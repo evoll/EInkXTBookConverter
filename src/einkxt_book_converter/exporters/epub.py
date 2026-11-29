@@ -331,7 +331,7 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
     for body_index, source_href in enumerate(source_spine_files):
         if body_index < len(chapter_files):
             source_key = posixpath.normpath(unquote(source_href.split('#', 1)[0].split('?', 1)[0]))
-            source_link_map[source_key] = chapter_files[body_index][1]
+            source_link_map.setdefault(source_key, chapter_files[body_index][1])
     for _content_id, chapter_href, body_index in chapter_files:
         source_chapter_href = source_spine_files[body_index] if body_index < len(source_spine_files) else None
         xroot = ET.fromstring(_write_xhtml(book, version, resource_map, body_indices=[body_index],
