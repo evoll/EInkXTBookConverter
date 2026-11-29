@@ -50,7 +50,9 @@
 - Distinguish unsupported constructs from supported syntax that becomes lossy in a target format.
 - Found and fixed a concrete FB2 loss: the exporter dropped XML mixed-content text stored in the `tail` immediately after `<empty-line/>`.
 - Added an FB2 → FB2 regression fixture asserting exact tail text and surrounding text order.
-- Python tests and Markdown conformance passed on audit checkpoint commit `ab4297144fbd38afeb977fc286f6655b9e271b79`; browser integration is being checked.
+- Found and fixed a second concrete FB2 semantic issue: FB2 requires XLink-qualified `href` on links and images. The exporter now writes the namespace, while the importer normalizes it to format-neutral `href` in the internal model.
+- Added a regression test for external links and embedded image references across FB2 → EPUB → FB2, asserting the output XML uses XLink and preserves targets.
+- Python tests and Markdown conformance passed on commit `3d9923b5b51926df0c964117d3aa3c986367fcaa`; browser integration is still in progress.
 - Continue the audit; this checkpoint does not close Stage 4.52.
 
 ## Stage 1 — Foundation (completed)
