@@ -317,7 +317,7 @@ def test_epub_export_retains_package_extensions_and_metadata(tmp_path):
 
     opf_ns = "http://www.idpf.org/2007/opf"
     book = BookDocument(
-        metadata=BookMetadata(title="Metadata retention", language="en", identifiers=["urn:source:book"]),
+        metadata=BookMetadata(title="Metadata retention", language="en", identifiers=["urn:alternate", "urn:source:book"]),
         bodies=[ContentNode("body", children=[ContentNode("p", text="Text")])],
         properties={
             "epub_package_attributes": {"prefix": "rendition: http://www.idpf.org/vocab/rendition/#"},
@@ -327,6 +327,7 @@ def test_epub_export_retains_package_extensions_and_metadata(tmp_path):
                 tag=f"{{{opf_ns}}}metadata",
                 attributes={"id": "metadata-main"},
                 children=[
+                ContentNode(tag=f"{{{opf_ns}}}identifier", text="urn:alternate", attributes={"id": "alt-id"}),
                 ContentNode(tag=f"{{{opf_ns}}}identifier", text="urn:source:book", attributes={"id": "pub-id"}),
                 ContentNode(tag=f"{{{opf_ns}}}creator", text="Additional Creator", attributes={"id": "creator-extra"}),
                 ContentNode(
@@ -368,6 +369,8 @@ def test_epub_export_retains_package_extensions_and_metadata(tmp_path):
     source_identifier = next(node for node in metadata if node.tag.endswith("identifier"))
     role = next(node for node in metadata if node.attrib.get("property") == "role")
     assert source_identifier.attrib["id"] == "pub-id"
+    alternate_identifier = next(node for node in metadata if node.tag.endswith("identifier") and node.attrib.get("id") == "alt-id")
+    assert alternate_identifier.text == "urn:alternate"
     extra_creator = next(node for node in metadata if node.tag.endswith("creator"))
     assert extra_creator.text == "Additional Creator"
     assert extra_creator.attrib["id"] == "creator-extra"
