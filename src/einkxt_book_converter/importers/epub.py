@@ -157,6 +157,77 @@ def import_epub(path: Path) -> BookDocument:
                 member = _safe_member(opf_dir, href)
                 if member in names and resource_key not in doc.resources and media not in {'application/xhtml+xml', 'text/html', 'application/x-dtbncx+xml', 'application/oebps-package+xml'} and 'nav' not in item.attrib.get('properties', '').split():
                     doc.resources[resource_key] = (media, zf.read(member))
+            # Preserve the source table of contents, including labels and
+            # hierarchy that may not be represented by XHTML heading tags.
+            toc_entries = []
+            nav_item = next((item for item in manifest.values()
+                             if 'nav' in item.attrib.get('properties', '').split()), None)
+            if nav_item is not None:
+                nav_href = nav_item.attrib.get('href', '')
+                nav_member = _safe_member(opf_dir, nav_href)
+                if nav_member in names:
+                    nav_root = ET.fromstring(zf.read(nav_member))
+                    toc_nav = next((element for element in nav_root.iter()
+                                    if local_name(element.tag) == 'nav'
+                                    and 'toc' in element.attrib.get('{http://www.idpf.org/2007/ops}type', '').split()), None)
+                    if toc_nav is not None:
+                        nav_base = posixpath.dirname(nav_member)
+                        def parse_nav_list(ol, level=1):
+                            for li in (child for child in list(ol) if local_name(child.tag) == 'li'):
+                                link = next((element for element in li.iter()
+                                             if local_name(element.tag) in {'a', 'span'}
+                                             and (element.attrib.get('href') or local_name(element.tag) == 'span')), None)
+                                if link is not None:
+                                    href = link.attrib.get('href', '')
+                                    if href:
+                                        target = _safe_member(nav_base, href)
+                                        relative = posixpath.relpath(target, opf_dir)
+                                        fragment = href.split('#', 1)[1] if '#' in href else ''
+                                        if fragment:
+                                            relative += '#' + fragment
+                                        label = ''.join(link.itertext()).strip()
+                                        if label:
+                                            toc_entries.append({'href': relative, 'label': label, 'level': level})
+                                nested = next((child for child in list(li) if local_name(child.tag) == 'ol'), None)
+                                if nested is not None:
+                                    parse_nav_list(nested, level + 1)
+                        toc_list = next((element for element in toc_nav.iter()
+                                         if local_name(element.tag) == 'ol'), None)
+                        if toc_list is not None:
+                            parse_nav_list(toc_list)
+            if not toc_entries:
+                ncx_id = spine_el.attrib.get('toc', '')
+                ncx_item = manifest.get(ncx_id) if ncx_id else next(
+                    (item for item in manifest.values()
+                     if item.attrib.get('media-type') == 'application/x-dtbncx+xml'), None)
+                if ncx_item is not None:
+                    ncx_member = _safe_member(opf_dir, ncx_item.attrib.get('href', ''))
+                    if ncx_member in names:
+                        ncx_root = ET.fromstring(zf.read(ncx_member))
+                        nav_map = next((element for element in ncx_root.iter()
+                                        if local_name(element.tag) == 'navMap'), None)
+                        if nav_map is not None:
+                            ncx_base = posixpath.dirname(ncx_member)
+                            def parse_ncx_points(parent, level=1):
+                                for point in (child for child in list(parent) if local_name(child.tag) == 'navPoint'):
+                                    label_el = next((element for element in point.iter()
+                                                     if local_name(element.tag) == 'text'), None)
+                                    content_el = next((element for element in point.iter()
+                                                       if local_name(element.tag) == 'content'), None)
+                                    if label_el is not None and content_el is not None:
+                                        href = content_el.attrib.get('src', '')
+                                        if href:
+                                            target = _safe_member(ncx_base, href)
+                                            relative = posixpath.relpath(target, opf_dir)
+                                            fragment = href.split('#', 1)[1] if '#' in href else ''
+                                            if fragment:
+                                                relative += '#' + fragment
+                                            label = ''.join(label_el.itertext()).strip()
+                                            if label:
+                                                toc_entries.append({'href': relative, 'label': label, 'level': level})
+                                    parse_ncx_points(point, level + 1)
+                            parse_ncx_points(nav_map)
+            doc.properties['epub_toc_entries'] = toc_entries
             doc.properties['epub_uid'] = opf.attrib.get('unique-identifier', '')
             doc.properties['epub_dir'] = opf_dir
             return doc
