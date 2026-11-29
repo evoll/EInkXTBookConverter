@@ -284,7 +284,7 @@ def _gfm_tagfilter(md):
                 # contents. Types 6–7 contain ordinary block HTML and do get
                 # filtered, including disallowed tags nested in blockquotes.
                 raw_block_start = re.match(
-                    r'(?is)^ {0,3}(?:<(?:script|pre|style)(?=[\\s/>])|<!--|<\\?|<!\\[CDATA\\[|<![A-Z])',
+                    r'(?is)^ {0,3}(?:<(?:script|pre|style)(?=[\s/>])|<!--|<\?|<!\[CDATA\[|<![A-Z])',
                     token.content,
                 )
                 if not raw_block_start:
