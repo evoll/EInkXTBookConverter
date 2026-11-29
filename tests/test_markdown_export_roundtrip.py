@@ -352,12 +352,12 @@ def test_nested_markdown_blocks_survive_native_epub_roundtrip(tmp_path):
     from einkxt_book_converter.importers.epub import import_epub
 
     source = tmp_path / "nested-blocks.md"
-    source.write_text(""" > quoted intro
+    source.write_text("""> quoted intro
 >
 > - parent
 >   - child
 >     1. deeper
-""".replace(" > quoted", "> quoted"), encoding="utf-8")
+""", encoding="utf-8")
     original = import_markdown(source)
     output = tmp_path / "nested-blocks.epub"
     export_epub(original, output)
