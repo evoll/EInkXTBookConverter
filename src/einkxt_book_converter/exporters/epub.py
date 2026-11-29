@@ -206,6 +206,17 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
     # Resource hrefs are kept when safe and unique; paths are stored beneath OEBPS.
     resource_entries = []
     resource_map = {}
+    source_manifest = book.properties.get('epub_manifest', [])
+    source_item_by_href = {item.get('href', ''): item for item in source_manifest}
+    source_id_to_new = {}
+    for body_index, spine_item in enumerate(source_spine):
+        source_id = spine_item.get('idref', '')
+        if source_id and body_index < len(chapter_files):
+            source_id_to_new[source_id] = chapter_files[body_index][0]
+    for index, href in enumerate(book.resources, 1):
+        source_item = source_item_by_href.get(href)
+        if source_item and source_item.get('id'):
+            source_id_to_new[source_item['id']] = f'res{index}'
     used = {'nav.xhtml', 'toc.ncx', 'styles/book.css'} | {href for _cid, href, _index in chapter_files}
     for index, (href, (media, data)) in enumerate(book.resources.items(), 1):
         clean = href.replace('\\', '/')
@@ -219,9 +230,22 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
         encoded_clean = quote(clean, safe='/._-')
         resource_map[href] = '../' + encoded_clean
         resource_map[href.lstrip('#')] = '../' + encoded_clean
-        props = 'cover-image' if book.cover_bytes is data and version == '3.0' else None
         attrs = {'id':f'res{index}', 'href':encoded_clean, 'media-type':media}
-        if props: attrs['properties'] = props
+        source_item = source_item_by_href.get(href)
+        if source_item and version == '3.0':
+            properties = [token for token in source_item.get('properties', '').split()
+                          if token not in {'nav'}]
+            if book.cover_bytes is data and 'cover-image' not in properties:
+                properties.append('cover-image')
+            if properties:
+                attrs['properties'] = ' '.join(properties)
+        elif book.cover_bytes is data and version == '3.0':
+            attrs['properties'] = 'cover-image'
+        if source_item:
+            fallback = source_item.get('fallback', '')
+            mapped_fallback = source_id_to_new.get(fallback)
+            if mapped_fallback:
+                attrs['fallback'] = mapped_fallback
         ET.SubElement(manifest, f'{{{OPF_NS}}}item', attrs)
     if version == '3.0':
         nav = ET.SubElement(manifest, f'{{{OPF_NS}}}item', {'id':'nav', 'href':'nav.xhtml', 'media-type':'application/xhtml+xml', 'properties':'nav'})
