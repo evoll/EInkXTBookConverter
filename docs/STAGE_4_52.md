@@ -107,3 +107,9 @@ This is not a full EPUBCheck certification or a complete semantic audit of all E
 - FB2 sections containing both prose and nested sections are normalized into schema-valid section groups; generated content wrappers are flattened on import.
 - Native FB2 section-count regression coverage remains passing after the schema normalization.
 - GitHub Actions run for commit `72bfa22bdc932e32d16f4b3e901977b726600235` passed: **293 Python tests passed, 2 skipped**, browser integration and pinned Markdown conformance/report audit passed, and the source checkpoint artifact uploaded.
+
+## Desktop packaging baseline
+
+- PySide6 is now an optional `desktop` dependency; the headless CLI installs without Qt.
+- Added the `einkxt-book-converter-desktop` entry point and CI offscreen launch test.
+- The package version is now `0.4.43`; this is a development checkpoint, not a release.

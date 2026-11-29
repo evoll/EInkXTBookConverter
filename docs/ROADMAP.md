@@ -60,8 +60,9 @@
 - FB2 body paragraph output is grouped into schema-required sections; nested lists, task states, ordered-list starts, tables, horizontal rules, blockquotes, footnotes and common XHTML blocks use schema-valid structures and restore supported model semantics on import.
 - FB2 note/reference IDs, backlink/noteref semantics and ordinary link titles survive schema-valid export/import.
 - EPUB active content, event handlers, unsafe URL schemes, script resources, SVG and CSS are sanitized during import.
+- Headless CLI installation no longer pulls Qt; the PySide6 desktop interface is an explicit `desktop` extra and has a dedicated offscreen launch smoke test in CI.
 - Detailed checkpoint: [Stage 4.52 EPUB and FB2 audit](STAGE_4_52.md).
-- Python tests (293 passed, 2 skipped), Markdown conformance/report audit, browser integration and source-checkpoint artifact passed on commit `72bfa22bdc932e32d16f4b3e901977b726600235` (workflow run `46325151186`).
+- Python tests (293 passed, 2 skipped), Markdown conformance/report audit, browser integration, desktop UI smoke test and source-checkpoint artifact passed on commit `05402f0d1e76958922f370e9f624cb69c22aca65` (workflow run `46325491296`).
 - Continue the broader audit; this checkpoint does not close Stage 4.52.
 
 ## Stage 1 — Foundation (completed)
