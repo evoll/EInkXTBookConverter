@@ -90,3 +90,12 @@ This is not a full EPUBCheck certification or a complete semantic audit of all E
 - FB2 noteref/backlink `epub:type` semantics are restored in both the format-neutral and expanded-namespace attribute forms.
 - Official XSD footnote test and existing FB2 note-ID/backlink tests pass.
 - GitHub Actions run for commit `9e1dc6543efe611853d45828b956dcfc61c583d5` passed: **290 Python tests passed, 2 skipped**, browser integration and pinned Markdown conformance/report audit passed, and the source checkpoint artifact uploaded.
+
+## EPUB active-content and resource sanitization
+
+- Spine XHTML removes script/iframe/object/embed/applet/form/base and refresh meta content; event-handler attributes and unsafe JavaScript/VBScript/file URLs are removed.
+- Inline and embedded CSS strips `@import`, CSS expressions and external/script URL loads.
+- JavaScript manifest resources are not retained. SVG resources are parsed and sanitized for script, foreignObject, event attributes and unsafe links; malformed SVG is dropped with a diagnostic.
+- A final sanitization pass runs over all retained SVG/CSS resources to cover alternate resource-loading paths.
+- Regression fixtures cover XHTML, SVG, CSS and active script resources.
+- GitHub Actions run for commit `c294bd23c9c755be830a0d40fd78c8eab479a9fd` passed: **292 Python tests passed, 2 skipped**, browser integration and pinned Markdown conformance/report audit passed, and the source checkpoint artifact uploaded.
