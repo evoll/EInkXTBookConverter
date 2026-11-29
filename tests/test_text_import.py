@@ -321,7 +321,7 @@ def test_legacy_encoding_diagnostic_counts_control_characters(tmp_path):
 def test_txt_paragraph_mode_joins_wrapped_lines_with_single_space(tmp_path):
     path = tmp_path / "wrapped-mixed-newlines.txt"
     path.write_bytes(
-        b"First \\r\\n  wrapped\\r\\n \\t\\r\\nSecond\\rThird\\r\\n\\r\\n"
+        b"First \r\n  wrapped\r\n \t\r\nSecond\rThird\r\n\r\n"
     )
     book = import_txt(path, line_mode="paragraphs")
     assert [node.text for node in book.bodies[0].children] == [
