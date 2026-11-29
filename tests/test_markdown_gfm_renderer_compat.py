@@ -93,11 +93,11 @@ def test_gfm_autolink_trims_period_before_unmatched_closing_paren_and_percent_en
     assert 'href="http://%F0%9F%8D%84.ga/"' in rendered
     assert 'xn--' not in rendered
 
-def test_gfm_tagfilter_does_not_rewrite_raw_html_blocks():
+def test_gfm_tagfilter_escapes_disallowed_tags_inside_html_blocks():
     parser = build_markdown_parser(gfm=True)
-    rendered = parser.render('<script>\nalert("x");\n</script>\n\n<style>p{color:red}</style>')
-    assert '<script>' in rendered and '</script>' in rendered
-    assert '<style>' in rendered and '</style>' in rendered
+    rendered = parser.render('<blockquote>\n<xmp>not allowed</xmp>\n</blockquote>')
+    assert '&lt;xmp>' in rendered and '&lt;/xmp>' in rendered
+    assert '<xmp>' not in rendered
 
 
 def test_gfm_tagfilter_escapes_disallowed_inline_html():
