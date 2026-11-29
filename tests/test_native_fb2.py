@@ -279,3 +279,26 @@ def test_epub_export_preserves_direct_body_text_before_children(tmp_path):
     # content and order must remain identical across export/import.
     assert body_text == "Opening text Following paragraph"
     assert body_text.index("Opening text") < body_text.index("Following paragraph")
+
+
+
+def test_epub_export_preserves_expanded_epub_type_attribute(tmp_path):
+    import zipfile
+    import xml.etree.ElementTree as ET
+    from einkxt_book_converter.book_model import BookDocument, BookMetadata, ContentNode
+    from einkxt_book_converter.exporters.epub import export_epub
+
+    ops_type = "{http://www.idpf.org/2007/ops}type"
+    book = BookDocument(
+        metadata=BookMetadata(title="EPUB semantics", language="en"),
+        bodies=[ContentNode("body", children=[ContentNode(
+            "section", children=[ContentNode("p", text="Text", attributes={ops_type: "chapter"})]
+        )])],
+    )
+    output = tmp_path / "ops-type.epub"
+    export_epub(book, output)
+    with zipfile.ZipFile(output) as zf:
+        chapter = ET.fromstring(zf.read("OEBPS/text/chapter-0001.xhtml"))
+    paragraph = next(node for node in chapter.iter() if node.tag.endswith("p"))
+    assert paragraph.attrib[ops_type] == "chapter"
+    assert "type" not in paragraph.attrib
