@@ -1,3 +1,9 @@
+## Stage 4.42 — GFM autolink correction
+
+- Fixed over-escaped autolink regex character classes that caused URL candidates to absorb whitespace and prevented www/email matching in CI.
+- Added regression coverage for adjacent URL/www/email candidates.
+- Stage 4.41 CI baseline: 227 passed, 5 failed, 2 skipped; upstream conformance 1318/1352, 34 mismatches. Re-run required after this patch.
+
 ## Stage 4.41 — GFM conformance fixes
 
 - Retrieved complete Stage 4.40 report; audit valid and all 42 failure details present.

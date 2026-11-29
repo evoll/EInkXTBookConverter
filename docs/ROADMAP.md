@@ -1,10 +1,10 @@
 # Roadmap
 
-## Stage 4.41 — GFM conformance fixes (current)
-- Full Stage 4.40 report audited; all 42 failure details available.
-- Fixed GFM strike/table/task-list serialization and improved autolinks.
-- Corrected runner mode for CommonMark core Autolinks.
-- Local pytest: 236 passed; updated upstream totals await CI.
+## Stage 4.42 — GFM autolink correction (current)
+- Corrected autolink regex escaping after Stage 4.41 CI showed URL whitespace being consumed and www/email candidates missed.
+- Added regression coverage for URL/www/email boundaries.
+- Fresh pytest and upstream conformance run required for acceptance.
+
 
 ## Stage 4.42 — next
 - Review fresh CI results and residual mismatches.

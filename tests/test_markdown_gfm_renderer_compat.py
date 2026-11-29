@@ -48,3 +48,13 @@ def test_gfm_core_commonmark_autolinks_can_be_disabled_for_fixture_section():
 def test_gfm_invalid_underscore_host_labels_are_not_autolinked():
     rendered = build_markdown_parser(gfm=True).render("www.xxx.yyy._zzz\nwww.xxx._yyy.zzz\nwww._xxx.yyy.zzz")
     assert rendered.count("<a ") == 1
+
+
+
+def test_gfm_autolink_regex_does_not_consume_adjacent_text():
+    parser = build_markdown_parser(gfm=True)
+    rendered = parser.render("https://example.com/path, www.example.org and user@example.net.")
+    assert 'href="https://example.com/path"' in rendered
+    assert 'href="http://www.example.org"' in rendered
+    assert 'href="mailto:user@example.net"' in rendered
+    assert "%20www.example.org" not in rendered

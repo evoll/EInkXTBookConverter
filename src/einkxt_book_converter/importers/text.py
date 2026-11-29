@@ -142,10 +142,15 @@ def _gfm_autolink_literals(md):
     from markdown_it.token import Token
     import re
     pattern = re.compile(
-        r'(?<![\\w@])(?:(?:https?|ftp)://[^\\s<>]+|www\\.[^\\s<>]+|'
-        r'mailto:[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{1,}|'
-        r'xmpp:[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{1,}|'
-        r'[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{1,})(?!\\w)', re.IGNORECASE)
+        r'(?<![\w@])(?:'
+        r'(?:https?|ftp)://[^\s<>"\']+|'
+        r'www\.[^\s<>"\']+|'
+        r'mailto:[\w.+-]+@[\w.-]+\.[A-Za-z]{1,}|'
+        r'xmpp:[\w.+-]+@[\w.-]+\.[A-Za-z]{1,}|'
+        r'[\w.+-]+@[\w.-]+\.[A-Za-z]{1,}'
+        r')(?!\w)',
+        re.IGNORECASE,
+    )
     trim_chars = ".,!?;:" + chr(34) + chr(39)
     def rule(state):
         for block in state.tokens:
@@ -181,7 +186,7 @@ def _gfm_autolink_literals(md):
                         href = clean
                     elif '@' in clean and not clean.lower().startswith(('http://','https://','ftp://')):
                         domain = clean.rsplit('@',1)[-1]
-                        if domain.startswith('_') or re.search(r'\\._', domain): continue
+                        if domain.startswith('_') or re.search(r'\._', domain): continue
                         href = 'mailto:' + clean
                     href = md.normalizeLink(href)
                     opening = Token('link_open','a',1); opening.attrs={'href':href}; opening.markup='autolink'
