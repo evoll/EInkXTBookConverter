@@ -133,3 +133,48 @@ def test_epub_member_path_rejects_backslash_and_nul(tmp_path: Path):
     for href in ("..\\escape.xhtml", "folder%5Cchapter.xhtml", "bad%00name.xhtml"):
         with pytest.raises(EPUBImportError, match="Unsafe path"):
             _safe_member("OEBPS", href)
+
+
+def test_epub_import_export_preserves_links_to_nonspine_xhtml_resources(tmp_path: Path):
+    source = tmp_path / "nonspine-xhtml.epub"
+    container = """<?xml version="1.0"?>
+    <container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0">
+      <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+    </container>"""
+    opf = """<?xml version="1.0"?>
+    <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid">
+      <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+        <dc:identifier id="uid">urn:test:nonspine</dc:identifier>
+        <dc:title>Non-spine XHTML</dc:title><dc:language>en</dc:language>
+      </metadata>
+      <manifest>
+        <item id="chapter" href="Text/chapter.xhtml" media-type="application/xhtml+xml"/>
+        <item id="supplement" href="Supplemental/notes.xhtml" media-type="application/xhtml+xml"/>
+      </manifest>
+      <spine><itemref idref="chapter"/></spine>
+    </package>"""
+    chapter = """<html xmlns="http://www.w3.org/1999/xhtml"><body>
+      <p><a href="../Supplemental/notes.xhtml#note">Notes</a></p>
+    </body></html>"""
+    supplement = """<html xmlns="http://www.w3.org/1999/xhtml"><body>
+      <p id="note">Supplemental note</p>
+    </body></html>"""
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr("META-INF/container.xml", container)
+        archive.writestr("OEBPS/content.opf", opf)
+        archive.writestr("OEBPS/Text/chapter.xhtml", chapter)
+        archive.writestr("OEBPS/Supplemental/notes.xhtml", supplement)
+
+    book = import_epub(source)
+    assert "Supplemental/notes.xhtml" in book.resources
+    link = next(node for node in book.walk() if node.tag.endswith("a"))
+    assert link.attributes["href"] == "Supplemental/notes.xhtml#note"
+
+    from einkxt_book_converter.exporters.epub import export_epub
+
+    output = tmp_path / "nonspine-xhtml-roundtrip.epub"
+    export_epub(book, output)
+    with zipfile.ZipFile(output) as archive:
+        chapter_out = archive.read("OEBPS/text/chapter-0001.xhtml").decode("utf-8")
+        assert 'href="../Supplemental/notes.xhtml#note"' in chapter_out
+        assert "OEBPS/Supplemental/notes.xhtml" in archive.namelist()
