@@ -20,7 +20,8 @@ Planned formats: FB2, EPUB 2/3, KEPUB, AZW3, AZW8/KFX, PDF, TXT and Markdown. Su
 
 - FB2 ↔ FB2: native XML import/export.
 - FB2 → EPUB 3 and EPUB 2: native package generation.
-- EPUB 2/3 → FB2 and EPUB 2/3: native ZIP/container, OPF, manifest/spine, XHTML and navigation parsing; imported TOC labels and hierarchy are retained when their targets map to spine documents.
+- EPUB 2/3 → FB2 and EPUB 2/3: native ZIP/container, OPF, manifest/spine, XHTML and navigation parsing; imported TOC labels and hierarchy are retained when their targets map to spine documents. Relative links between spine documents are remapped after chapter filenames change, and links to non-spine XHTML resources are retained as package resources.
+- EPUB path handling normalizes percent-encoded paths and rejects duplicate/colliding manifest resources, duplicate ZIP members, unsafe ZIP paths, encrypted members, unsupported compression methods and excessive archive sizes/member counts.
 - EPUB output contains an OCF container, OPF package, XHTML content, CSS, EPUB 3 Navigation Document or EPUB 2 NCX. Package extensions, non-core metadata, core metadata IDs, the package unique identifier, spine attributes and resource manifest properties/fallbacks are retained where compatible with regenerated fields.
 - FB2 title/subtitle, empty-line, emphasis, strike-through and image semantics use round-trip markers where EPUB has no direct equivalent.
 - Embedded FB2 image binaries are transferred into EPUB resources and re-embedded when converting back to FB2.
