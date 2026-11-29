@@ -104,11 +104,54 @@ def import_fb2(path: Path) -> BookDocument:
         if local_name(node.tag) == "p" and node.attributes.get("style") == "einkxt:hr":
             node.tag = "hr"
             node.attributes.pop("style", None)
+        if local_name(node.tag) == "a":
+            marker = node.attributes.get("type", "")
+            if marker.startswith("einkxt-noteref-"):
+                parts = marker.split("-", 3)
+                if len(parts) == 4:
+                    try:
+                        label = bytes.fromhex(parts[2]).decode("utf-8")
+                        anchor_id = bytes.fromhex(parts[3]).decode("utf-8")
+                        node.attributes["data-markdown-footnote-ref"] = label
+                        node.attributes["epub:type"] = "noteref"
+                        if anchor_id:
+                            node.attributes["id"] = anchor_id
+                    except (ValueError, UnicodeDecodeError):
+                        pass
+                node.attributes.pop("type", None)
+            elif marker.startswith("einkxt-backlink-"):
+                try:
+                    anchor_id = bytes.fromhex(marker[len("einkxt-backlink-"):]).decode("utf-8")
+                    if anchor_id:
+                        node.attributes["id"] = anchor_id
+                    node.attributes["epub:type"] = "backlink"
+                    node.attributes["rel"] = "backlink"
+                except (ValueError, UnicodeDecodeError):
+                    pass
+                node.attributes.pop("type", None)
+            elif marker.startswith("einkxt-anchor-"):
+                try:
+                    anchor_id = bytes.fromhex(marker[len("einkxt-anchor-"):]).decode("utf-8")
+                    if anchor_id:
+                        node.attributes["id"] = anchor_id
+                except (ValueError, UnicodeDecodeError):
+                    pass
+                node.attributes.pop("type", None)
         for child in node.children:
             normalize_xlink_href(child)
     def restore_fb2_lists(node):
         node.children = [restore_fb2_lists(child) for child in node.children]
         identifier = node.attributes.get("id", "")
+        if identifier.startswith("einkxt_footnote_"):
+            try:
+                label = bytes.fromhex(identifier[len("einkxt_footnote_"):]).decode("utf-8")
+                node.tag = "aside"
+                node.attributes["data-markdown-footnote-label"] = label
+                node.attributes["epub:type"] = "footnote"
+                node.attributes["role"] = "doc-footnote"
+                return node
+            except (ValueError, UnicodeDecodeError):
+                pass
         if identifier.startswith("einkxt_list_quote_"):
             restored_quote = ContentNode("blockquote")
             for child in node.children:

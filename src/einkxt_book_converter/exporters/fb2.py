@@ -84,6 +84,21 @@ def export_fb2(book: BookDocument, path: Path) -> None:
             continue  # FB2 binary resources are intended for embedded media, not CSS/fonts.
         resource_id = key if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.-]*", key) else f"einkxt-resource-{index}"
         resource_ids[key] = resource_id
+    footnote_target_ids = {}
+    footnote_section_ids = {}
+    for node in book.walk():
+        label = node.attributes.get("data-markdown-footnote-label")
+        if label:
+            section_id = "einkxt_footnote_" + label.encode("utf-8").hex()
+            footnote_section_ids[id(node)] = section_id
+            original_id = node.attributes.get("id")
+            if original_id:
+                footnote_target_ids[original_id] = section_id
+    footnote_ref_counter = 0
+    for node in book.walk():
+        if node.attributes.get("data-markdown-footnote-ref") and not node.attributes.get("id"):
+            footnote_ref_counter += 1
+            node.attributes["id"] = f"einkxt_fnref_{footnote_ref_counter}"
     used_fb2_ids = {
         value for node in book.walk() for key, value in node.attributes.items()
         if key == "id" and value
@@ -232,6 +247,33 @@ def export_fb2(book: BookDocument, path: Path) -> None:
             ET.SubElement(content_section, f"{{{FB_NS}}}p")
         return quote_section
 
+    def fb2_footnote_node(node):
+        label = node.attributes.get("data-markdown-footnote-label", "")
+        section_id = footnote_section_ids.get(id(node)) or ("einkxt_footnote_" + label.encode("utf-8").hex())
+        section = ET.Element(f"{{{FB_NS}}}section", {"id": section_id})
+        if node.text and node.text.strip():
+            content = ET.SubElement(section, f"{{{FB_NS}}}section", {"id": next_fb2_list_id("content")})
+            ET.SubElement(content, f"{{{FB_NS}}}p").text = node.text
+        for child in node.children:
+            mapped = fb2_node(child)
+            if local_name(mapped.tag) == "section":
+                section.append(mapped)
+            elif local_name(mapped.tag) in {"p", "cite", "poem", "subtitle", "title", "image", "empty-line"}:
+                section.append(mapped)
+            elif is_fb2_inline_tag(local_name(mapped.tag)):
+                content = ET.SubElement(section, f"{{{FB_NS}}}section", {"id": next_fb2_list_id("content")})
+                paragraph = ET.SubElement(content, f"{{{FB_NS}}}p")
+                paragraph.text = child.text
+                paragraph.append(mapped)
+                paragraph.tail = child.tail
+            else:
+                content = ET.SubElement(section, f"{{{FB_NS}}}section", {"id": next_fb2_list_id("content")})
+                content.append(mapped)
+        if len(section) == 0:
+            content = ET.SubElement(section, f"{{{FB_NS}}}section", {"id": next_fb2_list_id("content")})
+            ET.SubElement(content, f"{{{FB_NS}}}p")
+        return section
+
     def fb2_node(node):
         # EPUB XHTML semantics map back to FB2's namespace. Unsupported XHTML
         # attributes are retained where FB2 permits them; element semantics remain.
@@ -252,6 +294,8 @@ def export_fb2(book: BookDocument, path: Path) -> None:
             tag = source_tag
         if tag == "hr":
             return ET.Element(f"{{{FB_NS}}}p", {"style": "einkxt:hr"})
+        if tag == "aside" and node.attributes.get("data-markdown-footnote-label"):
+            return fb2_footnote_node(node)
         if tag in {"ul", "ol"}:
             return fb2_list_node(node)
         if tag == "blockquote":
@@ -279,14 +323,45 @@ def export_fb2(book: BookDocument, path: Path) -> None:
             tag = "strikethrough"
         elif tag == "span":
             tag = "style"
-        attrs = {('{http://www.idpf.org/2007/ops}type' if k == 'epub:type' else k):v for k,v in node.attributes.items() if k not in {"data-einkxt-fb2-tag", "class", "data-gfm-alert"}}
+        attrs = {k:v for k,v in node.attributes.items()
+                 if k not in {"data-einkxt-fb2-tag", "class", "data-gfm-alert",
+                              "epub:type", "role", "rel", "data-markdown-footnote-ref",
+                              "data-footnote-backref"}}
         if tag == "style" and local_name(node.tag) == "span":
             attrs["name"] = "einkxt:span"
+        if tag == "a":
+            href = node.attributes.get("href", node.attributes.get("{http://www.w3.org/1999/xlink}href", ""))
+            footnote_label = node.attributes.get("data-markdown-footnote-ref")
+            epub_type = node.attributes.get("epub:type", "")
+            backlink = epub_type == "backlink" or node.attributes.get("rel") == "backlink" or "data-footnote-backref" in node.attributes
+            original_anchor_id = node.attributes.get("id", "")
+            if footnote_label:
+                label_hex = footnote_label.encode("utf-8").hex()
+                anchor_hex = original_anchor_id.encode("utf-8").hex()
+                attrs = {"type": f"einkxt-noteref-{label_hex}-{anchor_hex}"}
+            elif backlink:
+                anchor_hex = original_anchor_id.encode("utf-8").hex()
+                attrs = {"type": f"einkxt-backlink-{anchor_hex}"}
+            elif original_anchor_id:
+                attrs = {"type": "einkxt-anchor-" + original_anchor_id.encode("utf-8").hex()}
+            else:
+                attrs = {"type": node.attributes["type"]} if node.attributes.get("type") else {}
+            if href:
+                if href.startswith("#") and href[1:] in footnote_target_ids:
+                    href = "#" + footnote_target_ids[href[1:]]
+                elif href.startswith("#") and href[1:] in resource_ids:
+                    href = "#" + resource_ids[href[1:]]
+                elif href in resource_ids:
+                    href = "#" + resource_ids[href]
+                attrs["{http://www.w3.org/1999/xlink}href"] = href
+            anchor_el = ET.Element(f"{{{FB_NS}}}a", attrs)
+            anchor_el.text, anchor_el.tail = node.text, node.tail
+            for child in node.children:
+                anchor_el.append(fb2_node(child))
+            return anchor_el
         if "src" in attrs and "href" not in attrs:
             attrs["href"] = attrs.pop("src")
-        # FB2 requires XLink-qualified href on <image> and <a>. XHTML uses
-        # unqualified href/src, so restore the FB2 namespace during export.
-        if tag in {"image", "a"} and "href" in attrs:
+        if tag == "image" and "href" in attrs:
             attrs["{http://www.w3.org/1999/xlink}href"] = attrs.pop("href")
         for attr in ("href", "src", "{http://www.w3.org/1999/xlink}href"):
             value = attrs.get(attr, "")
