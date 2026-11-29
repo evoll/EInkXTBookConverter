@@ -178,3 +178,32 @@ def test_active_content_remains_filtered_after_epub_then_fb2_export(tmp_path):
             assert forbidden not in serialized
     assert "safe-before" in epub_markup and "safe-after" in epub_markup
     assert any("active HTML element" in message for message in book.diagnostics)
+
+
+@pytest.mark.parametrize(("extension", "exporter", "importer"), [
+    ("epub", __import__("einkxt_book_converter.exporters.epub", fromlist=["export_epub"]).export_epub,
+     __import__("einkxt_book_converter.importers.epub", fromlist=["import_epub"]).import_epub),
+    ("fb2", __import__("einkxt_book_converter.exporters.fb2", fromlist=["export_fb2"]).export_fb2,
+     __import__("einkxt_book_converter.importers.fb2", fromlist=["import_fb2"]).import_fb2),
+])
+def test_safe_raw_html_inline_attributes_survive_ebook_roundtrip(
+    tmp_path, extension, exporter, importer
+):
+    from einkxt_book_converter.exporters.text import render_text
+
+    source = tmp_path / "safe-markup.md"
+    source.write_text(
+        'Before <mark data-label="A &amp; B">highlight</mark> after.',
+        encoding="utf-8",
+    )
+    original = import_markdown(source)
+    output = tmp_path / f"safe-markup.{extension}"
+    exporter(original, output)
+
+    converted = importer(output)
+    mark = next(node for node in converted.walk()
+                if node.tag.rsplit("}", 1)[-1] == "mark")
+    assert mark.attributes.get("data-label") == "A & B"
+    assert mark.text == "highlight"
+    markdown = render_text(converted, markdown=True)
+    assert '<mark data-label="A &amp; B">highlight</mark>' in markdown
