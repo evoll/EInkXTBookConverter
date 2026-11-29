@@ -139,8 +139,8 @@ def test_epub_export_preserves_multiple_spine_documents_and_linear_flag(tmp_path
             ContentNode(tag="h1", text="Chapter Two", attributes={"id": "ch-two"}),
             ContentNode(tag="p", text="Second body")])])
     ], properties={"epub_spine_attributes": {"page-progression-direction": "rtl"}, "epub_spine_items": [
-        {"itemref_attributes": {"idref": "old1"}},
-        {"itemref_attributes": {"idref": "old2", "linear": "no"}}
+        {"itemref_attributes": {"idref": "old1"}, "manifest_properties": "mathml"},
+        {"itemref_attributes": {"idref": "old2", "linear": "no"}, "manifest_properties": "scripted"}
     ]})
     output = tmp_path / "multi.epub"
     export_epub(book, output, version="3.0")
@@ -153,6 +153,8 @@ def test_epub_export_preserves_multiple_spine_documents_and_linear_flag(tmp_path
         items = opf.findall("opf:manifest/opf:item", ns)
         content_items = [i for i in items if i.attrib.get("media-type") == "application/xhtml+xml" and i.attrib.get("id", "").startswith("content-")]
         assert len(content_items) == 2
+        assert content_items[0].attrib["properties"] == "mathml"
+        assert content_items[1].attrib["properties"] == "scripted"
         spine = opf.find("opf:spine", ns)
         assert spine.attrib["page-progression-direction"] == "rtl"
         refs = opf.findall("opf:spine/opf:itemref", ns)
