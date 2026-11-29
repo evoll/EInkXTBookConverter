@@ -73,3 +73,11 @@ This is not a full EPUBCheck certification or a complete semantic audit of all E
 - Inline spans use FB2 `style` nodes with a converter marker and are normalized back to transparent span nodes on import.
 - Nested Markdown quote/list output now passes the bundled FictionBook 2.1 XSD and existing semantic round-trip tests.
 - GitHub Actions run for commit `09ad256483f82220fe754df1150057d94a4c46e7` passed: **287 Python tests passed, 2 skipped**, browser integration and pinned Markdown conformance/report audit passed, and the source checkpoint artifact uploaded.
+
+## FB2 list/table/rule fidelity
+
+- Ordered-list start values and task-list checked/unchecked state are encoded in valid FB2 section IDs and paragraph markers, then restored on import.
+- HTML table head/body wrappers are flattened into FB2 table rows; table cell semantics and alignment remain in supported FB2 table attributes.
+- Horizontal rules use a converter-marked FB2 paragraph and are restored as Markdown `hr` nodes.
+- XSD validation and round-trip tests cover nested lists, task state, ordered-list start, tables and horizontal rules.
+- GitHub Actions run for commit `cc88a9d22d18b1c6537f5c18714239d882b9c147` passed: **289 Python tests passed, 2 skipped**, browser integration and pinned Markdown conformance/report audit passed, and the source checkpoint artifact uploaded.
