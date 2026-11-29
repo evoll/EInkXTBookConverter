@@ -1,3 +1,10 @@
+## Stage 4.41 — GFM conformance fixes
+
+- Retrieved complete Stage 4.40 report; audit valid and all 42 failure details present.
+- Corrected GFM HTML serialization for strike, table alignment and task-list checkboxes, preserving semantic importer state.
+- Improved GFM literal autolinks and corrected CommonMark-core/GFM-extension test mode.
+- Added regression coverage; local pytest: 236 passed. Updated upstream totals await CI.
+
 ## Stage 4.40 — Markdown conformance diagnostics
 
 - Reviewed the supplied CI logs for pinned CommonMark 0.31.2 and cmark-gfm 0.29-gfm.13.

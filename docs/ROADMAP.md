@@ -1,17 +1,15 @@
 # Roadmap
 
-## Stage 4.40 — Markdown conformance diagnostics (current)
-- Reviewed the CI run for pinned CommonMark 0.31.2 and cmark-gfm 0.29-gfm fixtures.
-- CommonMark: 652/652 passed.
-- GFM: 1310/1352 total passed; 42 failed (29 core, 13 extension cases).
-- The runner previously retained only 20 failure details per suite; the core suite therefore omitted 9 detailed diffs.
-- Changed the runner default to retain every failure detail (`--max-failures 0`) and added a CLI regression test.
-- No Markdown parser behavior was changed in this diagnostic stage. The 42 mismatches include deliberate/security-related rendering differences and require complete diffs before being treated as defects.
-- The CI workflow also reports a GitHub Pages deployment configuration error: Pages is not enabled/configured for Actions. This is separate from converter tests and conformance.
+## Stage 4.41 — GFM conformance fixes (current)
+- Full Stage 4.40 report audited; all 42 failure details available.
+- Fixed GFM strike/table/task-list serialization and improved autolinks.
+- Corrected runner mode for CommonMark core Autolinks.
+- Local pytest: 236 passed; updated upstream totals await CI.
 
-## Stage 4.41 — next
-- Re-run CI with full failure details, inspect all 42 GFM mismatches, classify each as implementation defect, output-policy divergence, or intentional safety behavior.
-- Add a documented compatibility decision and targeted tests before changing parser behavior.
+## Stage 4.42 — next
+- Review fresh CI results and residual mismatches.
+- Address confirmed emphasis/strike and autolink algorithm gaps without weakening security policy.
+- Keep tagfilter and footnote output differences documented.
 
 ## Stage 1 — Foundation (completed)
 - Repository layout and packaging.
