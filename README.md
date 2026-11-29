@@ -21,7 +21,7 @@ Planned formats: FB2, EPUB 2/3, KEPUB, AZW3, AZW8/KFX, PDF, TXT and Markdown. Su
 - FB2 ↔ FB2: native XML import/export.
 - FB2 → EPUB 3 and EPUB 2: native package generation.
 - EPUB 2/3 → FB2 and EPUB 2/3: native ZIP/container, OPF, manifest/spine, XHTML and navigation parsing; imported TOC labels and hierarchy are retained when their targets map to spine documents.
-- EPUB output contains an OCF container, OPF package, XHTML content, CSS, EPUB 3 Navigation Document or EPUB 2 NCX. Package extensions, non-core metadata and core metadata IDs are retained where compatible with regenerated fields.
+- EPUB output contains an OCF container, OPF package, XHTML content, CSS, EPUB 3 Navigation Document or EPUB 2 NCX. Package extensions, non-core metadata, core metadata IDs, the package unique identifier, spine attributes and resource manifest properties/fallbacks are retained where compatible with regenerated fields.
 - FB2 title/subtitle, empty-line, emphasis, strike-through and image semantics use round-trip markers where EPUB has no direct equivalent.
 - Embedded FB2 image binaries are transferred into EPUB resources and re-embedded when converting back to FB2.
 - Native conversions are reparsed and checked for body/section structure before success. Original EPUB 3 Navigation Document and EPUB 2 NCX entries are imported into a standalone TOC model and reused when their targets remain in the output spine.
@@ -62,6 +62,8 @@ einkxt-book-converter input.azw3 output.epub --backend calibre
 ```bash
 python -m pytest
 ```
+
+After the Python, browser-integration and Markdown-conformance jobs all pass, GitHub Actions creates a source checkpoint ZIP artifact for that commit (90-day retention).
 
 The FB2 integration test can be run against a real file:
 
