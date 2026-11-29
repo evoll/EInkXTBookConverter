@@ -43,7 +43,10 @@ def export_fb2(book: BookDocument, path: Path) -> None:
             restored.text, restored.tail = node.text, node.tail
             return restored
         if source_tag == "empty-line":
-            return ET.Element(f"{{{FB_NS}}}empty-line")
+            # Preserve mixed content stored in the XML tail after this empty node.
+            empty_line = ET.Element(f"{{{FB_NS}}}empty-line")
+            empty_line.tail = node.tail
+            return empty_line
         if source_tag:
             tag = source_tag
         if tag in {"h1", "h2", "h3", "h4", "h5", "h6"}:
