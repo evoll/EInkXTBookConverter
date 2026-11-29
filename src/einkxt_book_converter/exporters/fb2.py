@@ -15,7 +15,9 @@ def export_fb2(book: BookDocument, path: Path) -> None:
     auxiliary_nodes = book.properties.get("auxiliary_nodes", [])
     for auxiliary in auxiliary_nodes:
         if local_name(auxiliary.tag) == "stylesheet":
-            root.append(to_element(auxiliary))
+            stylesheet = ET.Element(f"{{{FB_NS}}}stylesheet", auxiliary.attributes)
+            stylesheet.text, stylesheet.tail = auxiliary.text, auxiliary.tail
+            root.append(stylesheet)
     if book.source_metadata_tree is not None:
         root.append(to_element(book.source_metadata_tree))
     else:
@@ -121,6 +123,8 @@ def export_fb2(book: BookDocument, path: Path) -> None:
             tag = "emphasis"
         elif tag == "del":
             tag = "strikethrough"
+        elif tag == "blockquote":
+            tag = "cite"
         attrs = {('{http://www.idpf.org/2007/ops}type' if k == 'epub:type' else k):v for k,v in node.attributes.items() if k not in {"data-einkxt-fb2-tag", "class", "data-gfm-alert"}}
         if "src" in attrs and "href" not in attrs:
             attrs["href"] = attrs.pop("src")
@@ -134,9 +138,27 @@ def export_fb2(book: BookDocument, path: Path) -> None:
                 attrs[attr] = "#" + resource_ids[value[1:]]
             elif value in resource_ids:
                 attrs[attr] = "#" + resource_ids[value]
+        if tag == "body":
+            body_el = ET.Element(f"{{{FB_NS}}}body", attrs)
+            direct_body_tags = {"image", "title", "epigraph", "section"}
+            needs_section = bool(node.text and node.text.strip()) or any(
+                local_name(child.tag) not in direct_body_tags for child in node.children
+            )
+            if needs_section:
+                section = ET.SubElement(body_el, f"{{{FB_NS}}}section")
+                if node.text and node.text.strip():
+                    ET.SubElement(section, f"{{{FB_NS}}}p").text = node.text
+                for child in node.children:
+                    section.append(fb2_node(child))
+            else:
+                body_el.text = node.text
+                for child in node.children:
+                    body_el.append(fb2_node(child))
+            body_el.tail = node.tail
+            return body_el
         el = ET.Element(f"{{{FB_NS}}}{tag}", attrs)
         el.text, el.tail = node.text, node.tail
-        alert_type = node.attributes.get('data-gfm-alert', '').upper() if tag == 'blockquote' else ''
+        alert_type = node.attributes.get('data-gfm-alert', '').upper() if local_name(node.tag) == 'blockquote' else ''
         if alert_type in {'NOTE', 'TIP', 'IMPORTANT', 'WARNING', 'CAUTION'}:
             # FB2 has no native GFM-alert element. Preserve its marker as text
             # inside the blockquote so a later Markdown import can recover it.
