@@ -49,7 +49,7 @@ def import_fb2(path: Path) -> BookDocument:
                 elif name == "sequence":
                     doc.metadata.series = el.attrib.get("name", "")
                     doc.metadata.series_index = el.attrib.get("number", "")
-                elif name == "genre" and value and value not in doc.metadata.subjects: doc.metadata.subjects.append(value)
+                elif name == "genre" and el.attrib.get("match") != "0" and value and value not in doc.metadata.subjects: doc.metadata.subjects.append(value)
                 elif name == "annotation" and not doc.metadata.description: doc.metadata.description = value
                 elif name == "date" and not doc.metadata.date:
                     doc.metadata.date = el.attrib.get("value", value)
@@ -75,6 +75,17 @@ def import_fb2(path: Path) -> BookDocument:
                     # FB2 document-info/id is the primary document identifier;
                     # place it before publication ISBN values in the model.
                     doc.metadata.identifiers.insert(0, value)
+        custom_values = {
+            el.attrib.get("info-type", ""): ''.join(el.itertext()).strip()
+            for el in description if local_name(el.tag) == "custom-info"
+        }
+        if custom_values.get("einkxt:generated-author-placeholder") == "1":
+            doc.metadata.authors = [author for author in doc.metadata.authors if author != "Unknown"]
+        if custom_values.get("einkxt:generated-language-default") == doc.metadata.language:
+            doc.metadata.language = ""
+        generated_id = custom_values.get("einkxt:generated-document-id")
+        if generated_id and generated_id in doc.metadata.identifiers:
+            doc.metadata.identifiers.remove(generated_id)
         doc.source_metadata_tree = from_element(description)
     xlink_href = "{http://www.w3.org/1999/xlink}href"
     def normalize_xlink_href(node):
