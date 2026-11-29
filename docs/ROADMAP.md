@@ -52,7 +52,9 @@
 - Added an FB2 → FB2 regression fixture asserting exact tail text and surrounding text order.
 - Found and fixed a second concrete FB2 semantic issue: FB2 requires XLink-qualified `href` on links and images. The exporter now writes the namespace, while the importer normalizes it to format-neutral `href` in the internal model.
 - Added a regression test for external links and embedded image references across FB2 → EPUB → FB2, asserting the output XML uses XLink and preserves targets.
-- Python tests and Markdown conformance passed on commit `3d9923b5b51926df0c964117d3aa3c986367fcaa`; browser integration is still in progress.
+- Found and fixed another semantic loss in EPUB export: meaningful text stored directly in the XHTML `<body>` was emitted after its child elements, reversing mixed-content order. The exporter now writes that text before child nodes.
+- Added a regression test for direct body text preceding a paragraph.
+- Python tests, Markdown conformance and browser integration passed on commit `ab2e4ce645510f2221e5ee108088e41eb61e5b7d` (workflow run `46318933271`).
 - Continue the audit; this checkpoint does not close Stage 4.52.
 
 ## Stage 1 — Foundation (completed)
