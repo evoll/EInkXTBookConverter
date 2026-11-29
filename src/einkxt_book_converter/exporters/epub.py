@@ -122,23 +122,40 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
         version = '2.0' if path.suffix.lower() == '.epub2' else '3.0'
     if version not in {'2.0', '3.0'}:
         raise ValueError('EPUB version must be 2.0 or 3.0')
-    uid = book.metadata.identifiers[0] if book.metadata.identifiers else f'urn:uuid:{uuid.uuid4()}'
+    source_metadata_node = book.properties.get('epub_metadata_xml')
+    source_uid_id = book.properties.get('epub_uid', '')
+    source_uid_value = ''
+    if source_metadata_node is not None and source_uid_id:
+        source_metadata_element = to_element(source_metadata_node)
+        source_uid_element = next((child for child in list(source_metadata_element)
+                                   if local_name(child.tag) == 'identifier'
+                                   and child.attrib.get('id') == source_uid_id), None)
+        if source_uid_element is not None:
+            source_uid_value = ''.join(source_uid_element.itertext()).strip()
+    uid = source_uid_value or (book.metadata.identifiers[0] if book.metadata.identifiers else f'urn:uuid:{uuid.uuid4()}')
+    uid_id = source_uid_id if source_uid_value else 'book-id'
+    output_identifiers = list(book.metadata.identifiers)
+    if uid in output_identifiers:
+        uid_index = output_identifiers.index(uid)
+        output_identifiers = [uid] + output_identifiers[:uid_index] + output_identifiers[uid_index + 1:]
+    else:
+        output_identifiers = [uid] + output_identifiers
     title = book.metadata.title or path.stem
     package_attrs = dict(book.properties.get('epub_package_attributes', {}))
     if version == '2.0':
         package_attrs.pop('prefix', None)  # EPUB 3 package extension declaration.
     # Retain package-level EPUB extensions (prefixes, rendition metadata, etc.)
     # while regenerating the structural attributes controlled by this exporter.
-    package_attrs.update({'version': version, 'unique-identifier': 'book-id',
+    package_attrs.update({'version': version, 'unique-identifier': uid_id,
                           '{http://www.w3.org/XML/1998/namespace}lang': book.metadata.language or 'en'})
     opf = ET.Element(f'{{{OPF_NS}}}package', package_attrs)
     metadata = ET.SubElement(opf, f'{{{OPF_NS}}}metadata',
                             dict(book.properties.get('epub_metadata_attributes', {})))
     core_nodes = {}
-    identifier_node = ET.SubElement(metadata, f'{{{DC_NS}}}identifier', {'id':'book-id'})
+    identifier_node = ET.SubElement(metadata, f'{{{DC_NS}}}identifier', {'id':uid_id})
     identifier_node.text = uid
     core_nodes.setdefault('identifier', []).append(identifier_node)
-    for identifier in book.metadata.identifiers[1:]:
+    for identifier in output_identifiers[1:]:
         core_nodes.setdefault('identifier', []).append(ET.SubElement(metadata, f'{{{DC_NS}}}identifier'))
         core_nodes['identifier'][-1].text = identifier
     title_node = ET.SubElement(metadata, f'{{{DC_NS}}}title')
