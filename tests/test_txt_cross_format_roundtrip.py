@@ -7,8 +7,9 @@ from einkxt_book_converter.importers.fb2 import import_fb2
 
 
 def _paragraphs(book):
-    return [n.text for body in book.bodies for n in body.children
-            if n.tag.split('}')[-1] == 'p']
+    # FB2's schema requires body content to be grouped in sections; traverse
+    # the normalized document tree rather than only direct body children.
+    return [node.text for node in book.walk() if node.tag.split('}')[-1] == 'p']
 
 
 def test_txt_to_epub_preserves_paragraph_boundaries_and_unicode(tmp_path: Path):

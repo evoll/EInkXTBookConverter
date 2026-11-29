@@ -14,7 +14,7 @@ def test_native_txt_conversion_honors_encoding_and_line_mode(tmp_path: Path):
     convert_native(source, destination, clean=False, options=options)
 
     book = import_fb2(destination)
-    paragraphs = [node.text for node in book.bodies[0].children if node.tag.endswith("}p") or node.tag == "p"]
+    paragraphs = [node.text for node in book.walk() if node.tag.rsplit("}", 1)[-1] == "p"]
     assert paragraphs == ["Первый", "Второй", "Третий"]
 
 
@@ -26,5 +26,5 @@ def test_native_txt_default_uses_auto_and_paragraphs(tmp_path: Path):
     convert_native(source, destination, clean=False, options=ConversionOptions())
 
     book = import_fb2(destination)
-    paragraphs = [node.text for node in book.bodies[0].children if node.tag.endswith("}p") or node.tag == "p"]
+    paragraphs = [node.text for node in book.walk() if node.tag.rsplit("}", 1)[-1] == "p"]
     assert paragraphs == ["Wrapped line", "Second paragraph"]

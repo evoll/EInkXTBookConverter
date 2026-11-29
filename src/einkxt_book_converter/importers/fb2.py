@@ -94,6 +94,10 @@ def import_fb2(path: Path) -> BookDocument:
         if xlink_href in node.attributes:
             node.attributes.setdefault("href", node.attributes[xlink_href])
             del node.attributes[xlink_href]
+        # FB2 <cite> is the format's block-quotation construct; normalize it
+        # to the model's blockquote semantic node for Markdown round trips.
+        if local_name(node.tag) == "cite":
+            node.tag = "blockquote"
         for child in node.children:
             normalize_xlink_href(child)
     for body in root:
