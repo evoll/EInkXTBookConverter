@@ -320,7 +320,8 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
         source_to_body = {}
         for body_index, source_href in enumerate(source_spine_files):
             normalized = posixpath.normpath(posixpath.join(
-                book.properties.get('epub_dir', ''), source_href.split('#', 1)[0].split('?', 1)[0]))
+                book.properties.get('epub_dir', ''),
+                unquote(source_href.split('#', 1)[0].split('?', 1)[0])))
             source_to_body.setdefault(normalized, body_index)
         preserved_toc = []
         for entry in source_toc:
@@ -329,7 +330,7 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
                 continue
             path_part, separator, fragment = source_href.partition('#')
             normalized = posixpath.normpath(posixpath.join(
-                book.properties.get('epub_dir', ''), path_part.split('?', 1)[0]))
+                book.properties.get('epub_dir', ''), unquote(path_part.split('?', 1)[0])))
             body_index = source_to_body.get(normalized)
             if body_index is None or body_index >= len(chapter_files):
                 continue
