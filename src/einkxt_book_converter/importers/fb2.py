@@ -106,36 +106,50 @@ def import_fb2(path: Path) -> BookDocument:
             node.attributes.pop("style", None)
         if local_name(node.tag) == "a":
             marker = node.attributes.get("type", "")
-            if marker.startswith("einkxt-noteref-"):
-                parts = marker.split("-", 3)
+            if marker.startswith("einkxt-nref_"):
+                parts = marker.split("_", 3)
                 if len(parts) == 4:
                     try:
-                        label = bytes.fromhex(parts[2]).decode("utf-8")
-                        anchor_id = bytes.fromhex(parts[3]).decode("utf-8")
-                        node.attributes["data-markdown-footnote-ref"] = label
+                        label = bytes.fromhex(parts[1]).decode("utf-8")
+                        anchor_id = bytes.fromhex(parts[2]).decode("utf-8")
+                        title = bytes.fromhex(parts[3]).decode("utf-8")
+                        if label:
+                            node.attributes["data-markdown-footnote-ref"] = label
                         node.attributes["epub:type"] = "noteref"
                         if anchor_id:
                             node.attributes["id"] = anchor_id
+                        if title:
+                            node.attributes["title"] = title
                     except (ValueError, UnicodeDecodeError):
                         pass
                 node.attributes.pop("type", None)
-            elif marker.startswith("einkxt-backlink-"):
-                try:
-                    anchor_id = bytes.fromhex(marker[len("einkxt-backlink-"):]).decode("utf-8")
-                    if anchor_id:
-                        node.attributes["id"] = anchor_id
-                    node.attributes["epub:type"] = "backlink"
-                    node.attributes["rel"] = "backlink"
-                except (ValueError, UnicodeDecodeError):
-                    pass
+            elif marker.startswith("einkxt-bk_"):
+                parts = marker.split("_", 2)
+                if len(parts) == 3:
+                    try:
+                        anchor_id = bytes.fromhex(parts[1]).decode("utf-8")
+                        title = bytes.fromhex(parts[2]).decode("utf-8")
+                        if anchor_id:
+                            node.attributes["id"] = anchor_id
+                        if title:
+                            node.attributes["title"] = title
+                        node.attributes["epub:type"] = "backlink"
+                        node.attributes["rel"] = "backlink"
+                    except (ValueError, UnicodeDecodeError):
+                        pass
                 node.attributes.pop("type", None)
-            elif marker.startswith("einkxt-anchor-"):
-                try:
-                    anchor_id = bytes.fromhex(marker[len("einkxt-anchor-"):]).decode("utf-8")
-                    if anchor_id:
-                        node.attributes["id"] = anchor_id
-                except (ValueError, UnicodeDecodeError):
-                    pass
+            elif marker.startswith("einkxt-link_"):
+                parts = marker.split("_", 2)
+                if len(parts) == 3:
+                    try:
+                        anchor_id = bytes.fromhex(parts[1]).decode("utf-8")
+                        title = bytes.fromhex(parts[2]).decode("utf-8")
+                        if anchor_id:
+                            node.attributes["id"] = anchor_id
+                        if title:
+                            node.attributes["title"] = title
+                    except (ValueError, UnicodeDecodeError):
+                        pass
                 node.attributes.pop("type", None)
         for child in node.children:
             normalize_xlink_href(child)
@@ -149,6 +163,13 @@ def import_fb2(path: Path) -> BookDocument:
                 node.attributes["data-markdown-footnote-label"] = label
                 node.attributes["epub:type"] = "footnote"
                 node.attributes["role"] = "doc-footnote"
+                content_children = []
+                for child in node.children:
+                    if child.attributes.get("id", "").startswith("einkxt_list_content_"):
+                        content_children.extend(child.children)
+                    else:
+                        content_children.append(child)
+                node.children = content_children
                 return node
             except (ValueError, UnicodeDecodeError):
                 pass

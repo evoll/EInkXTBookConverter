@@ -258,17 +258,17 @@ def export_fb2(book: BookDocument, path: Path) -> None:
             mapped = fb2_node(child)
             if local_name(mapped.tag) == "section":
                 section.append(mapped)
-            elif local_name(mapped.tag) in {"p", "cite", "poem", "subtitle", "title", "image", "empty-line"}:
-                section.append(mapped)
-            elif is_fb2_inline_tag(local_name(mapped.tag)):
-                content = ET.SubElement(section, f"{{{FB_NS}}}section", {"id": next_fb2_list_id("content")})
-                paragraph = ET.SubElement(content, f"{{{FB_NS}}}p")
-                paragraph.text = child.text
-                paragraph.append(mapped)
-                paragraph.tail = child.tail
             else:
                 content = ET.SubElement(section, f"{{{FB_NS}}}section", {"id": next_fb2_list_id("content")})
-                content.append(mapped)
+                if local_name(mapped.tag) in {"p", "cite", "poem", "subtitle", "title", "image", "empty-line", "table"}:
+                    content.append(mapped)
+                elif is_fb2_inline_tag(local_name(mapped.tag)):
+                    paragraph = ET.SubElement(content, f"{{{FB_NS}}}p")
+                    paragraph.text = child.text
+                    paragraph.append(mapped)
+                    paragraph.tail = child.tail
+                else:
+                    content.append(mapped)
         if len(section) == 0:
             content = ET.SubElement(section, f"{{{FB_NS}}}section", {"id": next_fb2_list_id("content")})
             ET.SubElement(content, f"{{{FB_NS}}}p")
@@ -331,19 +331,19 @@ def export_fb2(book: BookDocument, path: Path) -> None:
             attrs["name"] = "einkxt:span"
         if tag == "a":
             href = node.attributes.get("href", node.attributes.get("{http://www.w3.org/1999/xlink}href", ""))
-            footnote_label = node.attributes.get("data-markdown-footnote-ref")
+            footnote_label = node.attributes.get("data-markdown-footnote-ref", "")
             epub_type = node.attributes.get("epub:type", "")
             backlink = epub_type == "backlink" or node.attributes.get("rel") == "backlink" or "data-footnote-backref" in node.attributes
             original_anchor_id = node.attributes.get("id", "")
-            if footnote_label:
+            title_hex = node.attributes.get("title", "").encode("utf-8").hex()
+            anchor_hex = original_anchor_id.encode("utf-8").hex()
+            if footnote_label or epub_type == "noteref":
                 label_hex = footnote_label.encode("utf-8").hex()
-                anchor_hex = original_anchor_id.encode("utf-8").hex()
-                attrs = {"type": f"einkxt-noteref-{label_hex}-{anchor_hex}"}
+                attrs = {"type": f"einkxt-nref_{label_hex}_{anchor_hex}_{title_hex}"}
             elif backlink:
-                anchor_hex = original_anchor_id.encode("utf-8").hex()
-                attrs = {"type": f"einkxt-backlink-{anchor_hex}"}
-            elif original_anchor_id:
-                attrs = {"type": "einkxt-anchor-" + original_anchor_id.encode("utf-8").hex()}
+                attrs = {"type": f"einkxt-bk_{anchor_hex}_{title_hex}"}
+            elif original_anchor_id or title_hex:
+                attrs = {"type": f"einkxt-link_{anchor_hex}_{title_hex}"}
             else:
                 attrs = {"type": node.attributes["type"]} if node.attributes.get("type") else {}
             if href:
