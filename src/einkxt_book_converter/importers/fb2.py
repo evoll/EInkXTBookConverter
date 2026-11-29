@@ -155,6 +155,8 @@ def import_fb2(path: Path) -> BookDocument:
                 node.attributes.pop("type", None)
         for child in node.children:
             normalize_xlink_href(child)
+    footnote_id_remap = {}
+
     def restore_fb2_lists(node):
         node.children = [restore_fb2_lists(child) for child in node.children]
         identifier = node.attributes.get("id", "")
@@ -166,6 +168,7 @@ def import_fb2(path: Path) -> BookDocument:
                 else:
                     original_id = bytes.fromhex(identifier[len("einkxt_footnote_id_"):]).decode("utf-8")
                     node.attributes["id"] = original_id
+                    footnote_id_remap[identifier] = original_id
                 node.tag = "aside"
                 node.attributes["epub:type"] = "footnote"
                 node.attributes["{http://www.idpf.org/2007/ops}type"] = "footnote"
@@ -242,6 +245,11 @@ def import_fb2(path: Path) -> BookDocument:
             normalize_xlink_href(imported_body)
             imported_body = restore_fb2_lists(imported_body)
             doc.bodies.append(imported_body)
+    if footnote_id_remap:
+        for node in doc.walk():
+            href = node.attributes.get("href", "")
+            if href.startswith("#") and href[1:] in footnote_id_remap:
+                node.attributes["href"] = "#" + footnote_id_remap[href[1:]]
     # Recover GFM alert markers that native FB2 export preserves as the first
     # paragraph of a blockquote. FB2 has no native alert construct, so the
     # marker is the interoperable round-trip representation.
