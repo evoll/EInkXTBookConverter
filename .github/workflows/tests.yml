@@ -73,8 +73,31 @@ jobs:
             markdown-conformance-audit.json
           if-no-files-found: warn
 
+  desktop-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e ".[desktop]"
+      - name: Launch Qt UI offscreen and verify main window
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          python - <<'PY'
+          from PySide6.QtWidgets import QApplication
+          from einkxt_book_converter.ui.app import MainWindow
+          app = QApplication([])
+          window = MainWindow()
+          assert window.windowTitle() == "EInkXT Book Converter"
+          assert window.convert_button is not None
+          window.close()
+          app.quit()
+          PY
+
   source-checkpoint:
-    needs: [test, browser-integration, markdown-conformance]
+    needs: [test, browser-integration, markdown-conformance, desktop-smoke]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

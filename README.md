@@ -1,3 +1,26 @@
+## Installation
+
+The headless conversion engine does not require Qt:
+
+```bash
+python -m pip install "einkxt-book-converter"
+einkxt-book-converter input.epub output.fb2
+```
+
+Install the cross-platform desktop interface with the `desktop` extra:
+
+```bash
+python -m pip install "einkxt-book-converter[desktop]"
+einkxt-book-converter-desktop
+```
+
+For development and tests:
+
+```bash
+python -m pip install -e ".[desktop,test]"
+python -m pytest
+```
+
 # EInkXT Book Converter
 
 Own ebook conversion engine with format-aware import/export, conservative markup cleanup, and book-structure repair.
