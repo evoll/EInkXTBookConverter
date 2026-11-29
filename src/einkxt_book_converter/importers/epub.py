@@ -60,7 +60,19 @@ def import_epub(path: Path) -> BookDocument:
             manifest_ids = [e.attrib['id'] for e in manifest_items]
             if len(manifest_ids) != len(set(manifest_ids)):
                 raise EPUBImportError("OPF manifest contains duplicate item IDs.")
-            manifest = {e.attrib['id']: e for e in manifest_items}
+            manifest = {}
+            manifest_members = {}
+            for item in manifest_items:
+                href = item.attrib.get('href', '')
+                if not href:
+                    raise EPUBImportError("OPF manifest item has an empty href.")
+                member = _safe_member(opf_dir, href)
+                previous_id = manifest_members.get(member)
+                if previous_id is not None:
+                    raise EPUBImportError(
+                        f"OPF manifest items {previous_id!r} and {item.attrib['id']!r} resolve to the same resource path.")
+                manifest_members[member] = item.attrib['id']
+                manifest[item.attrib['id']] = item
             doc = BookDocument(source_format='epub')
             doc.properties.update({'epub_version': package_version, 'opf_path': opf_path,
                                   'epub_package_attributes': dict(opf.attrib),
