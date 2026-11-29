@@ -98,6 +98,9 @@ def import_fb2(path: Path) -> BookDocument:
         # to the model's blockquote semantic node for Markdown round trips.
         if local_name(node.tag) == "cite":
             node.tag = "blockquote"
+        if local_name(node.tag) == "style" and node.attributes.get("name") == "span":
+            node.tag = "span"
+            node.attributes.pop("name", None)
         for child in node.children:
             normalize_xlink_href(child)
     def restore_fb2_lists(node):

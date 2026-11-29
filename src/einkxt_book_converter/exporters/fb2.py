@@ -99,6 +99,10 @@ def export_fb2(book: BookDocument, path: Path) -> None:
                 used_fb2_ids.add(candidate)
                 return candidate
 
+    def is_fb2_inline_tag(tag_name):
+        return tag_name in {"strong", "emphasis", "style", "a", "strikethrough",
+                            "sub", "sup", "code", "image"}
+
     def fb2_list_node(node):
         list_tag = local_name(node.tag)
         list_section = ET.Element(f"{{{FB_NS}}}section", {"id": next_fb2_list_id(list_tag)})
@@ -128,9 +132,21 @@ def export_fb2(book: BookDocument, path: Path) -> None:
                 else:
                     content_section = ET.SubElement(item_section, f"{{{FB_NS}}}section", {"id": next_fb2_list_id("content")})
                     mapped = fb2_node(child)
-                    if local_name(mapped.tag) == "p":
-                        mapped.set("style", "einkxt-list-continuation")
-                    content_section.append(mapped)
+                    mapped_tag = local_name(mapped.tag)
+                    if is_fb2_inline_tag(mapped_tag):
+                        number = start_number + item_index - 1
+                        if list_tag == "ol":
+                            marker, prefix = f"einkxt-list-item:ol:{number}", f"{number}. "
+                        else:
+                            marker, prefix = "einkxt-list-item:ul", "• "
+                        paragraph = ET.SubElement(content_section, f"{{{FB_NS}}}p", {"style": marker})
+                        paragraph.text = prefix + (child.text or "")
+                        paragraph.append(mapped)
+                        paragraph.tail = child.tail
+                    else:
+                        if mapped_tag == "p":
+                            mapped.set("style", "einkxt-list-continuation")
+                        content_section.append(mapped)
         if len(list_section) == 0:
             item_section = ET.SubElement(list_section, f"{{{FB_NS}}}section", {"id": next_fb2_list_id("item")})
             content_section = ET.SubElement(item_section, f"{{{FB_NS}}}section", {"id": next_fb2_list_id("content")})
@@ -159,7 +175,13 @@ def export_fb2(book: BookDocument, path: Path) -> None:
                     quote_section, f"{{{FB_NS}}}section",
                     {"id": next_fb2_list_id("content")},
                 )
-                content_section.append(mapped)
+                if is_fb2_inline_tag(local_name(mapped.tag)):
+                    paragraph = ET.SubElement(content_section, f"{{{FB_NS}}}p")
+                    paragraph.text = child.text
+                    paragraph.append(mapped)
+                    paragraph.tail = child.tail
+                else:
+                    content_section.append(mapped)
         if len(quote_section) == 0:
             content_section = ET.SubElement(
                 quote_section, f"{{{FB_NS}}}section",
@@ -242,7 +264,11 @@ def export_fb2(book: BookDocument, path: Path) -> None:
                     body_el.append(mapped)
                 else:
                     wrapper = ET.SubElement(body_el, f"{{{FB_NS}}}section")
-                    wrapper.append(mapped)
+                    if is_fb2_inline_tag(mapped_tag):
+                        paragraph = ET.SubElement(wrapper, f"{{{FB_NS}}}p")
+                        paragraph.append(mapped)
+                    else:
+                        wrapper.append(mapped)
             body_el.tail = node.tail
             return body_el
         el = ET.Element(f"{{{FB_NS}}}{tag}", attrs)
