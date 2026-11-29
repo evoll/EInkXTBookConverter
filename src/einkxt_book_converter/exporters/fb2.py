@@ -15,13 +15,22 @@ def export_fb2(book: BookDocument, path: Path) -> None:
     if book.source_metadata_tree is not None:
         root.append(to_element(book.source_metadata_tree))
     else:
+        import uuid
+        from datetime import datetime, timezone
+
         description = ET.SubElement(root, f"{{{FB_NS}}}description")
         title_info = ET.SubElement(description, f"{{{FB_NS}}}title-info")
-        for subject in book.metadata.subjects:
-            ET.SubElement(title_info, f"{{{FB_NS}}}genre").text = subject
-        for author in book.metadata.authors:
+        # FB2 requires at least one genre, author and language. Subjects are
+        # kept in keywords; a match=0 "other" genre is a schema-valid sentinel.
+        ET.SubElement(title_info, f"{{{FB_NS}}}genre", {"match": "0"}).text = "other"
+        if book.metadata.authors:
+            for author in book.metadata.authors:
+                author_el = ET.SubElement(title_info, f"{{{FB_NS}}}author")
+                ET.SubElement(author_el, f"{{{FB_NS}}}nickname").text = author
+        else:
             author_el = ET.SubElement(title_info, f"{{{FB_NS}}}author")
-            ET.SubElement(author_el, f"{{{FB_NS}}}nickname").text = author
+            ET.SubElement(author_el, f"{{{FB_NS}}}nickname").text = "Unknown"
+            ET.SubElement(description, f"{{{FB_NS}}}custom-info", {"info-type": "einkxt:generated-author-placeholder"}).text = "1"
         ET.SubElement(title_info, f"{{{FB_NS}}}book-title").text = book.metadata.title or path.stem
         if book.metadata.date:
             date_el = ET.SubElement(title_info, f"{{{FB_NS}}}date", {"value": book.metadata.date})
@@ -31,22 +40,34 @@ def export_fb2(book: BookDocument, path: Path) -> None:
             ET.SubElement(annotation, f"{{{FB_NS}}}p").text = book.metadata.description
         if book.metadata.subjects:
             ET.SubElement(title_info, f"{{{FB_NS}}}keywords").text = ", ".join(book.metadata.subjects)
-        if book.metadata.language:
-            ET.SubElement(title_info, f"{{{FB_NS}}}lang").text = book.metadata.language
+        ET.SubElement(title_info, f"{{{FB_NS}}}lang").text = book.metadata.language or "en"
+        if not book.metadata.language:
+            ET.SubElement(description, f"{{{FB_NS}}}custom-info", {"info-type": "einkxt:generated-language-default"}).text = "en"
         if book.metadata.series:
             ET.SubElement(title_info, f"{{{FB_NS}}}sequence", {"name": book.metadata.series, "number": book.metadata.series_index})
-        publish_info = ET.SubElement(description, f"{{{FB_NS}}}publish-info")
-        if book.metadata.title:
-            ET.SubElement(publish_info, f"{{{FB_NS}}}book-name").text = book.metadata.title
-        if book.metadata.publisher:
-            ET.SubElement(publish_info, f"{{{FB_NS}}}publisher").text = book.metadata.publisher
-        isbn = next((value for value in book.metadata.identifiers if "isbn" in value.lower()), None)
-        if isbn:
-            ET.SubElement(publish_info, f"{{{FB_NS}}}isbn").text = isbn
         document_info = ET.SubElement(description, f"{{{FB_NS}}}document-info")
-        if book.metadata.identifiers:
-            ET.SubElement(document_info, f"{{{FB_NS}}}id").text = book.metadata.identifiers[0]
+        document_authors = book.metadata.authors or ["EInkXT Book Converter"]
+        for author in document_authors:
+            author_el = ET.SubElement(document_info, f"{{{FB_NS}}}author")
+            ET.SubElement(author_el, f"{{{FB_NS}}}nickname").text = author
+        ET.SubElement(document_info, f"{{{FB_NS}}}program-used").text = "EInkXT Book Converter"
+        created = datetime.now(timezone.utc).date().isoformat()
+        ET.SubElement(document_info, f"{{{FB_NS}}}date", {"value": created}).text = created
+        primary_id = next((value for value in book.metadata.identifiers if value and not any(ch.isspace() for ch in value)), None)
+        if primary_id is None:
+            primary_id = str(uuid.uuid4())
+            ET.SubElement(description, f"{{{FB_NS}}}custom-info", {"info-type": "einkxt:generated-document-id"}).text = primary_id
+        ET.SubElement(document_info, f"{{{FB_NS}}}id").text = primary_id
         ET.SubElement(document_info, f"{{{FB_NS}}}version").text = "1.0"
+        if book.metadata.title or book.metadata.publisher or book.metadata.identifiers:
+            publish_info = ET.SubElement(description, f"{{{FB_NS}}}publish-info")
+            if book.metadata.title:
+                ET.SubElement(publish_info, f"{{{FB_NS}}}book-name").text = book.metadata.title
+            if book.metadata.publisher:
+                ET.SubElement(publish_info, f"{{{FB_NS}}}publisher").text = book.metadata.publisher
+            isbn = next((value for value in book.metadata.identifiers if "isbn" in value.lower()), None)
+            if isbn:
+                ET.SubElement(publish_info, f"{{{FB_NS}}}isbn").text = isbn
     resource_ids = {}
     for index, (key, (media, payload)) in enumerate(book.resources.items(), 1):
         if not media.startswith("image/"):
