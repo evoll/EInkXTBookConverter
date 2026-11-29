@@ -312,3 +312,36 @@ def test_gfm_alert_semantics_survive_epub_and_fb2_export(tmp_path):
     markdown = render_text(fb2_roundtrip, markdown=True)
     assert '[!IMPORTANT]' in markdown
     assert 'Keep this detail\\.' in markdown
+
+
+def test_markdown_link_destination_and_title_survive_epub_fb2_roundtrip(tmp_path):
+    from einkxt_book_converter.exporters.epub import export_epub
+    from einkxt_book_converter.exporters.fb2 import export_fb2
+    from einkxt_book_converter.importers.epub import import_epub
+    from einkxt_book_converter.importers.fb2 import import_fb2
+
+    source = tmp_path / "link-attributes.md"
+    source.write_text(
+        r'''[Read the guide](<https://example.test/a%20b?x=1&y=two> "A \"quoted\" title")''',
+        encoding="utf-8",
+    )
+    expected_href = "https://example.test/a%20b?x=1&y=two"
+    expected_title = 'A "quoted" title'
+    original = import_markdown(source)
+
+    for extension, exporter, importer in (
+        ("epub", export_epub, import_epub),
+        ("fb2", export_fb2, import_fb2),
+    ):
+        output = tmp_path / f"link-attributes.{extension}"
+        exporter(original, output)
+        converted = importer(output)
+        link = next(node for node in converted.walk()
+                    if node.tag.split("}")[-1] == "a"
+                    and "Read the guide" in (node.text or ""))
+        assert link.attributes.get("href") == expected_href
+        assert link.attributes.get("title") == expected_title
+
+        markdown = render_text(converted, markdown=True)
+        assert "https://example.test/a%20b?x=1&y=two" in markdown
+        assert r'A \\"quoted\\" title' in markdown or r'A \"quoted\" title' in markdown
