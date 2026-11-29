@@ -490,3 +490,30 @@ def test_epub_import_rejects_duplicate_zip_member_names(tmp_path):
             zf.writestr("META-INF/container.xml", b"second")
     with pytest.raises(EPUBImportError, match="duplicate ZIP member names"):
         import_epub(source)
+
+
+
+def test_epub_import_rejects_duplicate_manifest_ids(tmp_path):
+    import zipfile
+    import pytest
+    from einkxt_book_converter.importers.epub import EPUBImportError, import_epub
+
+    source = tmp_path / "duplicate-manifest-ids.epub"
+    container = b"""<?xml version='1.0'?>
+<container xmlns='urn:oasis:names:tc:opendocument:xmlns:container' version='1.0'>
+  <rootfiles><rootfile full-path='OEBPS/content.opf' media-type='application/oebps-package+xml'/></rootfiles>
+</container>"""
+    opf = b"""<?xml version='1.0'?>
+<package xmlns='http://www.idpf.org/2007/opf' version='3.0' unique-identifier='uid'>
+  <metadata xmlns:dc='http://purl.org/dc/elements/1.1/'><dc:identifier id='uid'>urn:test</dc:identifier></metadata>
+  <manifest>
+    <item id='duplicate' href='one.xhtml' media-type='application/xhtml+xml'/>
+    <item id='duplicate' href='two.xhtml' media-type='application/xhtml+xml'/>
+  </manifest>
+  <spine/>
+</package>"""
+    with zipfile.ZipFile(source, "w") as zf:
+        zf.writestr("META-INF/container.xml", container)
+        zf.writestr("OEBPS/content.opf", opf)
+    with pytest.raises(EPUBImportError, match="duplicate item IDs"):
+        import_epub(source)
