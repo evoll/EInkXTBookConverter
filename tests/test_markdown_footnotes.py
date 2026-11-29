@@ -173,3 +173,28 @@ def test_footnote_definition_in_blockquote_code_is_not_extracted(tmp_path):
     notes, refs = _footnote_nodes(book)
     assert notes == [] and refs == []
     assert "[^fake]: literal example" in render_text(book, markdown=True)
+
+def test_footnote_paragraph_after_blank_indented_code_stays_in_note(tmp_path):
+    source = _write(tmp_path, """Text[^note].
+
+[^note]:
+    > Quoted note text.
+
+        A code block.
+
+    Trailing paragraph belongs to the note.
+""")
+    book = import_markdown(source)
+    notes, refs = _footnote_nodes(book)
+    assert len(notes) == 1 and len(refs) == 1
+
+    def text_content(node):
+        return (node.text or "") + "".join(
+            (child.text or "") + "".join(text_content(grandchild) for grandchild in child.children)
+            for child in node.children
+        )
+
+    assert "Trailing paragraph belongs to the note." in text_content(notes[0])
+    body_text = text_content(book.bodies[0])
+    assert "Trailing paragraph belongs to the note." not in body_text
+
