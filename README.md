@@ -2,7 +2,7 @@
 
 Own ebook conversion engine with format-aware import/export, conservative markup cleanup, and book-structure repair.
 
-**Project status: Stage 4.46 completed — pinned CommonMark/GFM conformance passes (1351/1351 scanned; one upstream crash-only sentinel skipped). Markdown heading anchors, link destination/title attributes, safe inline HTML attributes, and nested blockquote/list hierarchy are regression-tested across native EPUB/FB2 round trips. Python tests, conformance, and browser integration passed. Stage 4.47 continues TXT and remaining semantic fidelity audits.**
+**Project status: Stage 4.47 completed — pinned CommonMark/GFM conformance passes (1351/1351 scanned; one upstream crash-only sentinel skipped). Markdown heading anchors, link attributes, safe inline HTML, nested block structure, and BOM-based UTF-8/16/32 TXT decoding are regression-tested through native EPUB/FB2 round trips. Python tests, conformance, and browser integration passed. Stage 4.48 continues legacy TXT diagnostics and remaining semantic fidelity audits.**
 
 Planned formats: FB2, EPUB 2/3, KEPUB, AZW3, AZW8/KFX, PDF, TXT and Markdown. Support is being implemented adapter-by-adapter. DRM-protected files are not supported.
 
