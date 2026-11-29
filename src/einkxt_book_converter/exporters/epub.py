@@ -181,12 +181,26 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
     if source_metadata is not None:
         source_el = to_element(source_metadata)
         source_core_counts = {}
+        mapped_identifier_nodes = set()
         for child in list(source_el):
             child_name = local_name(child.tag)
             child_namespace = child.tag.split('}', 1)[0][1:] if child.tag.startswith('{') else ''
             if child_namespace == DC_NS and child_name in {"title", "creator", "language", "identifier", "description", "publisher", "date", "subject"}:
                 source_core_counts[child_name] = source_core_counts.get(child_name, 0) + 1
                 targets = core_nodes.get(child_name, [])
+                if child_name == 'identifier':
+                    source_value = ''.join(child.itertext()).strip()
+                    if child.attrib.get('id') == source_uid_id and targets:
+                        target = targets[0]
+                    else:
+                        target = next((node for node in targets
+                                      if node.text == source_value and node not in mapped_identifier_nodes), None)
+                    if target is not None:
+                        target.attrib.update(child.attrib)
+                        mapped_identifier_nodes.add(target)
+                    else:
+                        metadata.append(child)
+                    continue
                 index = source_core_counts[child_name] - 1
                 if index < len(targets):
                     targets[index].attrib.update(child.attrib)
