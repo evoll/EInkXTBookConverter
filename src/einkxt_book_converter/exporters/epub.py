@@ -329,6 +329,7 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
             if not source_href:
                 continue
             path_part, separator, fragment = source_href.partition('#')
+            fragment = unquote(fragment)
             normalized = posixpath.normpath(posixpath.join(
                 book.properties.get('epub_dir', ''), unquote(path_part.split('?', 1)[0])))
             body_index = source_to_body.get(normalized)
