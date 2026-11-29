@@ -5,11 +5,14 @@ const languageSelect = document.querySelector('#language');
 const auditButton = document.querySelector('#audit-epub');
 const auditReport = document.querySelector('#audit-report');
 const repairButton = document.querySelector('#repair-epub');
+const convertButton = document.querySelector('#convert-books');
+const convertReport = document.querySelector('#convert-report');
+const outputFormat = document.querySelector('#output-format');
 const settingsIds = ['profile','max-side','jpeg-quality','split-kb','cleanup','optimize','gray','split','paragraphs'];
 const defaults = {profile:'generic','max-side':'1200','jpeg-quality':'84','split-kb':'30',cleanup:true,optimize:false,gray:false,split:false,paragraphs:'auto'};
 const translations = {
-  en: {languageLabel:'Language',system:'System default',eyebrow:'EBOOK TOOLKIT',headline:'Convert. Clean.<br><em>Read beautifully.</em>',intro:'Convert ebook formats and prepare clean, well-structured books for your reader.',drop:'Drop your books here',browse:'or click to browse files',noticeTitle:'Browser edition — in development',notice:'Files stay on your device. EPUB resource audit is available locally; ebook conversion is not yet implemented in this browser preview.',footer:'Local-first · Open source',settingsTitle:'Conversion settings',profile:'Device profile',maxSide:'Maximum image side (px)',quality:'JPEG quality',split:'Chapter split target (KB)',cleanup:'Clean/normalize markup',optimize:'Optimize images',gray:'Convert raster images to grayscale',splitEnabled:'Split long chapters',paragraphs:'Paragraph detection',reset:'Reset settings',saved:'Settings saved locally',selected:n=>`${n} file(s) selected`,auditButton:'Audit selected EPUBs',repairButton:'Apply unique repairs and download copy',auditHelp:'Runs a local resource audit. Repairs are available for one EPUB when filename matches are unique.',auditRunning:'Auditing EPUB files…',auditNoFiles:'Select one or more EPUB files first.',auditDone:'EPUB resource audit completed',auditUnsupported:'This browser does not support raw DEFLATE ZIP extraction.',auditFailed:'Audit failed',verifyTitle:'Post-repair verification',verifyPassed:'Verification passed: package structure and ZIP checksums are valid; resource audit completed.',verifyIssues:'Verification completed with remaining issues',verifyFailure:'Verification failed'},
-  ru: {languageLabel:'Язык',system:'По языку системы',eyebrow:'ИНСТРУМЕНТ ДЛЯ ЭЛЕКТРОННЫХ КНИГ',headline:'Конвертируйте. Исправляйте.<br><em>Читайте с удовольствием.</em>',intro:'Конвертация электронных книг и подготовка чистой, корректно структурированной книги для вашего устройства.',drop:'Перетащите книги сюда',browse:'или нажмите, чтобы выбрать файлы',noticeTitle:'Браузерная версия — в разработке',notice:'Файлы остаются на устройстве. Локальная проверка ресурсов EPUB доступна; конвертация книг в браузерной версии пока не реализована.',footer:'Локальная обработка · Открытый код',settingsTitle:'Настройки конвертации',profile:'Профиль устройства',maxSide:'Максимальная сторона изображения (px)',quality:'Качество JPEG',split:'Размер части главы (КБ)',cleanup:'Очистка и нормализация разметки',optimize:'Оптимизировать изображения',gray:'Перевести растровые изображения в оттенки серого',splitEnabled:'Разделять длинные главы',paragraphs:'Определение абзацев',reset:'Сбросить настройки',saved:'Настройки сохранены локально',selected:n=>`Выбрано файлов: ${n}`,auditButton:'Проверить выбранные EPUB',repairButton:'Применить уникальные исправления и скачать копию',auditHelp:'Локальная проверка ресурсов. Исправление доступно для одного EPUB при уникальных совпадениях.',auditRunning:'Проверка EPUB…',auditNoFiles:'Сначала выберите один или несколько EPUB-файлов.',auditDone:'Проверка ресурсов EPUB завершена',auditUnsupported:'Этот браузер не поддерживает распаковку ZIP методом raw DEFLATE.',auditFailed:'Ошибка проверки',verifyTitle:'Проверка после исправления',verifyPassed:'Проверка пройдена: структура пакета и контрольные суммы ZIP корректны; аудит ресурсов выполнен.',verifyIssues:'Проверка завершена, но остались проблемы',verifyFailure:'Проверка не пройдена'}
+  en: {languageLabel:'Language',system:'System default',eyebrow:'EBOOK TOOLKIT',headline:'Convert. Clean.<br><em>Read beautifully.</em>',intro:'Convert ebook formats and prepare clean, well-structured books for your reader.',drop:'Drop your books here',browse:'or click to browse files',noticeTitle:'Browser edition — in development',notice:'Files stay on your device. EPUB resource audit is available locally; ebook conversion is not yet implemented in this browser preview.',footer:'Local-first · Open source',settingsTitle:'Conversion settings',profile:'Device profile',maxSide:'Maximum image side (px)',quality:'JPEG quality',split:'Chapter split target (KB)',cleanup:'Clean/normalize markup',optimize:'Optimize images',gray:'Convert raster images to grayscale',splitEnabled:'Split long chapters',paragraphs:'Paragraph detection',reset:'Reset settings',saved:'Settings saved locally',selected:n=>`${n} file(s) selected`,outputFormat:'Output format',convertButton:'Convert and download',convertHelp:'Conversion uploads books to the configured server, uses temporary storage and removes files after the response. EPUB audit and repair stay local.',convertRunning:'Converting selected books…',convertNoFiles:'Select one or more books first.',convertDone:'Conversion finished',convertFailed:'Conversion failed',auditButton:'Audit selected EPUBs',repairButton:'Apply unique repairs and download copy',auditHelp:'Runs a local resource audit. Repairs are available for one EPUB when filename matches are unique.',auditRunning:'Auditing EPUB files…',auditNoFiles:'Select one or more EPUB files first.',auditDone:'EPUB resource audit completed',auditUnsupported:'This browser does not support raw DEFLATE ZIP extraction.',auditFailed:'Audit failed',verifyTitle:'Post-repair verification',verifyPassed:'Verification passed: package structure and ZIP checksums are valid; resource audit completed.',verifyIssues:'Verification completed with remaining issues',verifyFailure:'Verification failed'},
+  ru: {languageLabel:'Язык',system:'По языку системы',eyebrow:'ИНСТРУМЕНТ ДЛЯ ЭЛЕКТРОННЫХ КНИГ',headline:'Конвертируйте. Исправляйте.<br><em>Читайте с удовольствием.</em>',intro:'Конвертация электронных книг и подготовка чистой, корректно структурированной книги для вашего устройства.',drop:'Перетащите книги сюда',browse:'или нажмите, чтобы выбрать файлы',noticeTitle:'Браузерная версия — в разработке',notice:'Файлы остаются на устройстве. Локальная проверка ресурсов EPUB доступна; конвертация книг в браузерной версии пока не реализована.',footer:'Локальная обработка · Открытый код',settingsTitle:'Настройки конвертации',profile:'Профиль устройства',maxSide:'Максимальная сторона изображения (px)',quality:'Качество JPEG',split:'Размер части главы (КБ)',cleanup:'Очистка и нормализация разметки',optimize:'Оптимизировать изображения',gray:'Перевести растровые изображения в оттенки серого',splitEnabled:'Разделять длинные главы',paragraphs:'Определение абзацев',reset:'Сбросить настройки',saved:'Настройки сохранены локально',selected:n=>`Выбрано файлов: ${n}`,outputFormat:'Формат результата',convertButton:'Конвертировать и скачать',convertHelp:'Книги загружаются на настроенный сервер, обрабатываются во временном хранилище и удаляются после ответа. Проверка и исправление EPUB выполняются локально.',convertRunning:'Конвертация выбранных книг…',convertNoFiles:'Сначала выберите одну или несколько книг.',convertDone:'Конвертация завершена',convertFailed:'Ошибка конвертации',auditButton:'Проверить выбранные EPUB',repairButton:'Применить уникальные исправления и скачать копию',auditHelp:'Локальная проверка ресурсов. Исправление доступно для одного EPUB при уникальных совпадениях.',auditRunning:'Проверка EPUB…',auditNoFiles:'Сначала выберите один или несколько EPUB-файлов.',auditDone:'Проверка ресурсов EPUB завершена',auditUnsupported:'Этот браузер не поддерживает распаковку ZIP методом raw DEFLATE.',auditFailed:'Ошибка проверки',verifyTitle:'Проверка после исправления',verifyPassed:'Проверка пройдена: структура пакета и контрольные суммы ZIP корректны; аудит ресурсов выполнен.',verifyIssues:'Проверка завершена, но остались проблемы',verifyFailure:'Проверка не пройдена'}
 };
 function resolvedLanguage() {
   if (languageSelect.value === 'ru' || languageSelect.value === 'en') return languageSelect.value;
@@ -49,6 +52,7 @@ function showFiles(files) {
     row.append(name, size); list.append(row);
   });
   list.setAttribute('aria-label', translations[resolvedLanguage()].selected(files.length));
+  convertButton.disabled = files.length === 0;
 }
 dropzone.addEventListener('click', () => input.click());
 dropzone.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); input.click(); } });
@@ -302,5 +306,93 @@ repairButton.addEventListener('click',async()=>{
   }catch(error){auditReport.textContent+=`\n\n${t.auditFailed}: ${error.message}`;}
   finally{repairButton.textContent=original;repairButton.disabled=false;}
 });
+async function loadServerFormats() {
+  if (location.origin === 'null' || location.protocol === 'file:') return;
+  try {
+    const response = await fetch('/api/formats');
+    if (!response.ok) return;
+    const payload = await response.json();
+    const available = new Set((payload.formats || []).map(item => item.id));
+    [...outputFormat.options].forEach(option => { option.disabled = !available.has(option.value); });
+    if (outputFormat.selectedOptions[0]?.disabled) {
+      const firstAvailable = [...outputFormat.options].find(option => !option.disabled);
+      if (firstAvailable) outputFormat.value = firstAvailable.value;
+    }
+  } catch {
+    // Static-only hosting can still use the local EPUB audit/repair features.
+  }
+}
+
+function conversionOptions() {
+  return {
+    cleanup: document.querySelector('#cleanup').checked,
+    optimize_images: document.querySelector('#optimize').checked,
+    image_profile: document.querySelector('#profile').value,
+    image_max_side: Number(document.querySelector('#max-side').value),
+    jpeg_quality: Number(document.querySelector('#jpeg-quality').value),
+    image_grayscale: document.querySelector('#gray').checked,
+    split_chapters: document.querySelector('#split').checked,
+    split_target_kb: Number(document.querySelector('#split-kb').value),
+    paragraph_detection: document.querySelector('#paragraphs').value,
+    txt_encoding: 'auto',
+    txt_line_mode: 'paragraphs'
+  };
+}
+
+function responseFilename(response, fallback) {
+  const disposition = response.headers.get('content-disposition') || '';
+  const encoded = disposition.match(/filename\*=UTF-8''([^;]+)/i);
+  if (encoded) {
+    try { return decodeURIComponent(encoded[1]); } catch {}
+  }
+  const plain = disposition.match(/filename="?([^";]+)"?/i);
+  return plain ? plain[1] : fallback;
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob), anchor = document.createElement('a');
+  anchor.href = url; anchor.download = filename;
+  document.body.append(anchor); anchor.click(); anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+convertButton.addEventListener('click', async () => {
+  const t = translations[resolvedLanguage()], selected = [...input.files];
+  if (!selected.length) {
+    convertReport.hidden = false; convertReport.textContent = t.convertNoFiles; return;
+  }
+  convertButton.disabled = true;
+  convertReport.hidden = false;
+  convertReport.textContent = t.convertRunning;
+  const format = outputFormat.value, options = JSON.stringify(conversionOptions()), messages = [];
+  for (let index = 0; index < selected.length; index++) {
+    const file = selected[index];
+    try {
+      const form = new FormData();
+      form.append('file', file, file.name);
+      form.append('output_format', format);
+      form.append('backend', 'auto');
+      form.append('options', options);
+      const response = await fetch('/api/convert', {method: 'POST', body: form});
+      if (!response.ok) {
+        let detail = response.statusText;
+        try { detail = (await response.json()).detail || detail; } catch {}
+        throw new Error(detail);
+      }
+      const blob = await response.blob();
+      const extension = format === 'epub2' || format === 'epub3' ? 'epub' : format;
+      const fallback = file.name.replace(/\.[^.]+$/, '') + '.' + extension;
+      downloadBlob(blob, responseFilename(response, fallback));
+      messages.push((index + 1) + '/' + selected.length + ': ' + file.name + ' — OK');
+    } catch (error) {
+      messages.push((index + 1) + '/' + selected.length + ': ' + file.name + ' — ' + t.convertFailed + ': ' + error.message);
+    }
+    convertReport.textContent = messages.join('\n');
+  }
+  convertReport.textContent += '\n\n' + t.convertDone;
+  convertButton.disabled = selected.length === 0;
+});
+
 loadSettings();
 applyLanguage();
+loadServerFormats();
