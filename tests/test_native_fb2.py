@@ -39,7 +39,7 @@ def test_native_fb2_roundtrip_original_user_book(tmp_path):
 def test_native_fb2_epub_fb2_roundtrip(tmp_path):
     source = tmp_path / "input.fb2"
     source.write_text(f"""<?xml version='1.0' encoding='utf-8'?>
-<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:xlink="http://www.w3.org/1999/xlink">
 <description><title-info><book-title>Test book</book-title><lang>ru</lang></title-info></description>
 <body><section><title><p>Chapter 1</p></title><p>First <emphasis>styled <strong>nested</strong> inline tail</emphasis> paragraph, then <a xlink:href="https://example.org/a?x=1&amp;y=2">linked text</a> end.</p><image href="#cover" /></section><section><title><p>Chapter 2</p></title><p>Second.</p></section></body>
 <binary id="cover" content-type="image/png">iVBORw0KGgo=</binary>
