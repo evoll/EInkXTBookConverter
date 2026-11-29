@@ -35,10 +35,15 @@
 - Fixed wrapped paragraph joins to use one space rather than retaining trailing/leading wrap whitespace.
 - Added a mixed-newline regression fixture; Python tests, Markdown conformance and browser integration passed on commit `5de4b46587c9cd481ea23a97fa32f853f45b26ac`.
 
-## Stage 4.50 — remaining TXT and semantic fidelity audit (next)
-- Expand TXT line-mode and paragraph-boundary round-trip fixtures, including whitespace-only and mixed newline cases.
-- Continue auditing Markdown/EPUB/FB2 semantics not covered by parser conformance.
+## Stage 4.50 — TXT line and paragraph mode cross-format audit (completed)
+- Added native TXT → FB2 → EPUB tests for both `line_mode="lines"` and `line_mode="paragraphs"`, including mixed CRLF/CR and whitespace-only separators.
+- Verified paragraph sequence through EPUB/FB2 and TXT export/re-import; accounted for the existing behavior that TXT export includes the ebook's actual metadata title.
+- Python tests, Markdown conformance and browser integration passed on commit `cad4db77e912d1c8d7532bbed5e951d96fafe866`.
+
+## Stage 4.51 — remaining native text semantic fidelity audit (next)
+- Continue checking Markdown/EPUB/FB2 semantic edges not covered by parser conformance.
 - Distinguish unsupported constructs from supported syntax that becomes lossy in a target format.
+- Add focused round-trip tests only where a concrete semantic mismatch is reproduced.
 
 ## Stage 1 — Foundation (completed)
 - Repository layout and packaging.
