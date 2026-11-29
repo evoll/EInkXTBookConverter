@@ -50,3 +50,10 @@ This is not a full EPUBCheck certification or a complete semantic audit of all E
 - Primary `document-info/id` is restored ahead of publication ISBN values, retaining identifier order for the generated FB2 round trip.
 - Regression test `test_generated_fb2_roundtrip_preserves_common_metadata` verifies exact values and identifier ordering.
 - GitHub Actions for commit `77a4ea32a75fe70aaead634657a131864532b4e3` passed: **281 Python tests passed, 2 skipped**, browser integration passed, pinned Markdown conformance/report audit passed, and the source checkpoint artifact uploaded.
+
+## Official FB2 schema validation
+
+- Bundled the FictionBook 2.1 XSD and its three imported schema files from `gribuser/fb2`, upstream commit `4d3740e319039911c30d291abb0c8b26ec99703b`; the upstream `LICENSE.md` is included beside the schema fixtures.
+- Added `lxml` to the test extra and validate generated metadata-rich and minimal FB2 files against the bundled XSD. This caught an invalid fallback genre (`other`); the exporter now uses the schema-listed `unrecognised` genre with `match="0"`.
+- Fixed the FB2 poetry regression assertion to count content dates within the body, excluding the required `document-info/date` metadata element.
+- GitHub Actions run for commit `26944dabf07c66d2cc0bd03b3a4cccb4cb9867a7` passed: **284 Python tests passed, 2 skipped**, browser integration and pinned Markdown conformance/report audit passed, and the source checkpoint artifact uploaded.
