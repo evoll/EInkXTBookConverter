@@ -77,7 +77,7 @@ def test_txt_line_mode_sequence_survives_fb2_epub_and_txt_roundtrip(tmp_path: Pa
     epub = tmp_path / "line-sequence.epub"
     exported_txt = tmp_path / "line-sequence-export.txt"
     source.write_bytes(
-        b"Chapter 1\\r\\n  first line  \\r\\n \\t\\r\\nsecond line\\rthird line\\r\\n\\r\\n"
+        b"Chapter 1\r\n  first line  \r\n \t\r\nsecond line\rthird line\r\n\r\n"
     )
     line_options = ConversionOptions(txt_line_mode="lines")
     expected = ["Chapter 1", "first line", "second line", "third line"]
@@ -99,7 +99,7 @@ def test_txt_paragraph_mode_semantics_survive_fb2_epub_roundtrip(tmp_path: Path)
     fb2 = tmp_path / "paragraphs.fb2"
     epub = tmp_path / "paragraphs.epub"
     source.write_bytes(
-        b"Opening  paragraph\\r\\n  wrapped line\\r\\n \\t\\r\\nMiddle\\rline\\r\\n\\r\\nEnd"
+        b"Opening  paragraph\r\n  wrapped line\r\n \t\r\nMiddle\rline\r\n\r\nEnd"
     )
     expected = ["Opening  paragraph wrapped line", "Middle line", "End"]
 
