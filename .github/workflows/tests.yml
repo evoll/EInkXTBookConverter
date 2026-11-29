@@ -72,3 +72,18 @@ jobs:
             markdown-conformance-report.json
             markdown-conformance-audit.json
           if-no-files-found: warn
+
+  source-checkpoint:
+    needs: [test, browser-integration, markdown-conformance]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create source checkpoint archive
+        run: git archive --format=zip --output="EInkXTBookConverter-${GITHUB_SHA}.zip" HEAD
+      - name: Upload source checkpoint
+        uses: actions/upload-artifact@v4
+        with:
+          name: EInkXTBookConverter-source-${{ github.sha }}
+          path: EInkXTBookConverter-${{ github.sha }}.zip
+          if-no-files-found: error
+          retention-days: 90
