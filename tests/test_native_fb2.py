@@ -302,3 +302,40 @@ def test_epub_export_preserves_expanded_epub_type_attribute(tmp_path):
     paragraph = next(node for node in chapter.iter() if node.tag.endswith("p"))
     assert paragraph.attrib[ops_type] == "chapter"
     assert "type" not in paragraph.attrib
+
+
+
+def test_epub_export_retains_package_extensions_and_metadata(tmp_path):
+    import zipfile
+    import xml.etree.ElementTree as ET
+    from einkxt_book_converter.book_model import BookDocument, BookMetadata, ContentNode
+    from einkxt_book_converter.exporters.epub import export_epub
+
+    opf_ns = "http://www.idpf.org/2007/opf"
+    book = BookDocument(
+        metadata=BookMetadata(title="Metadata retention", language="en"),
+        bodies=[ContentNode("body", children=[ContentNode("p", text="Text")])],
+        properties={
+            "epub_package_attributes": {"prefix": "rendition: http://www.idpf.org/vocab/rendition/#"},
+            "epub_metadata_attributes": {"id": "metadata-main"},
+            "epub_metadata_xml": ContentNode(
+                tag=f"{{{opf_ns}}}metadata",
+                attributes={"id": "metadata-main"},
+                children=[ContentNode(
+                    tag=f"{{{opf_ns}}}meta",
+                    text="pre-paginated",
+                    attributes={"property": "rendition:layout"},
+                )],
+            ),
+        },
+    )
+    output = tmp_path / "metadata-extensions.epub"
+    export_epub(book, output)
+    with zipfile.ZipFile(output) as zf:
+        opf = ET.fromstring(zf.read("OEBPS/content.opf"))
+    package = opf
+    metadata = next(node for node in opf if node.tag.endswith("metadata"))
+    retained = next(node for node in metadata if node.tag.endswith("meta") and node.attrib.get("property") == "rendition:layout")
+    assert package.attrib["prefix"].startswith("rendition:")
+    assert metadata.attrib["id"] == "metadata-main"
+    assert retained.text == "pre-paginated"
