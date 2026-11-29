@@ -116,6 +116,7 @@ def import_fb2(path: Path) -> BookDocument:
                         if label:
                             node.attributes["data-markdown-footnote-ref"] = label
                         node.attributes["epub:type"] = "noteref"
+                        node.attributes["{http://www.idpf.org/2007/ops}type"] = "noteref"
                         if anchor_id:
                             node.attributes["id"] = anchor_id
                         if title:
@@ -134,6 +135,7 @@ def import_fb2(path: Path) -> BookDocument:
                         if title:
                             node.attributes["title"] = title
                         node.attributes["epub:type"] = "backlink"
+                        node.attributes["{http://www.idpf.org/2007/ops}type"] = "backlink"
                         node.attributes["rel"] = "backlink"
                     except (ValueError, UnicodeDecodeError):
                         pass

@@ -332,7 +332,7 @@ def export_fb2(book: BookDocument, path: Path) -> None:
         if tag == "a":
             href = node.attributes.get("href", node.attributes.get("{http://www.w3.org/1999/xlink}href", ""))
             footnote_label = node.attributes.get("data-markdown-footnote-ref", "")
-            epub_type = node.attributes.get("epub:type", "")
+            epub_type = node.attributes.get("epub:type", node.attributes.get("{http://www.idpf.org/2007/ops}type", ""))
             backlink = epub_type == "backlink" or node.attributes.get("rel") == "backlink" or "data-footnote-backref" in node.attributes
             original_anchor_id = node.attributes.get("id", "")
             title_hex = node.attributes.get("title", "").encode("utf-8").hex()
