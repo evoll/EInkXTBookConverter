@@ -92,3 +92,15 @@ def test_gfm_autolink_trims_period_before_unmatched_closing_paren_and_percent_en
     assert 'href="http://google.com/ok"' in rendered
     assert 'href="http://%F0%9F%8D%84.ga/"' in rendered
     assert 'xn--' not in rendered
+
+def test_gfm_tagfilter_does_not_rewrite_raw_html_blocks():
+    parser = build_markdown_parser(gfm=True)
+    rendered = parser.render('<script>\nalert("x");\n</script>\n\n<style>p{color:red}</style>')
+    assert '<script>' in rendered and '</script>' in rendered
+    assert '<style>' in rendered and '</style>' in rendered
+
+
+def test_gfm_tagfilter_escapes_disallowed_inline_html():
+    parser = build_markdown_parser(gfm=True)
+    rendered = parser.render('Text <script>alert("x")</script> end')
+    assert '&lt;script>' in rendered and '&lt;/script>' in rendered
