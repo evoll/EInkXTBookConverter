@@ -1,15 +1,11 @@
-## Stage 4.42 — GFM autolink and strike compatibility
+## Stage 4.42 — GFM autolink and conformance-runner corrections (completed)
 
-- Fixed over-escaped autolink regex character classes that caused URL candidates to absorb whitespace and prevented www/email matching in CI.
-- Added GFM single-tilde strikethrough using markdown-it's supported option, plus URL entity, XMPP path and email boundary handling.
-- Stage 4.41 CI baseline: 227 passed, 5 failed, 2 skipped; upstream conformance 1318/1352, 34 mismatches.
-- Stage 4.42 first CI pass: Python tests succeeded; upstream conformance 1329/1352, 23 mismatches. Remaining cases are documented in the stage report.
-
-## Stage 4.42 — GFM autolink correction
-
-- Fixed over-escaped autolink regex character classes that caused URL candidates to absorb whitespace and prevented www/email matching in CI.
-- Added regression coverage for adjacent URL/www/email candidates.
-- Stage 4.41 CI baseline: 227 passed, 5 failed, 2 skipped; upstream conformance 1318/1352, 34 mismatches. Re-run required after this patch.
+- Fixed over-escaped autolink regex character classes; URLs no longer absorb whitespace and www/email matching is restored.
+- Enabled markdown-it's GFM single-tilde strikethrough option; improved XMPP paths, email trailing-hyphen boundaries, named-entity URL boundaries, Unicode URI percent-encoding, and invalid-host handling.
+- Fixed text duplication when an invalid www host is rejected.
+- Conformance runner accounts for the pinned cmark-gfm extension crash-only case 20 as skipped; report/audit totals include skipped fixtures.
+- Stage 4.41 baseline: 1318/1352 passed, 34 mismatches. Stage 4.42 final CI: **1334/1351 scanned passed, 17 failed, 1 skipped**; audit valid.
+- Local pytest: 243 passed. GitHub Actions Python test job passed.
 
 ## Stage 4.41 — GFM conformance fixes
 

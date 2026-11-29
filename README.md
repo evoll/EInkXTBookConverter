@@ -2,7 +2,7 @@
 
 Own ebook conversion engine with format-aware import/export, conservative markup cleanup, and book-structure repair.
 
-**Project status: Stage 4.41 — full Stage 4.40 GFM report reviewed; confirmed renderer and conformance-runner divergences corrected. Updated totals await CI.**
+**Project status: Stage 4.42 completed — GFM conformance 1334/1351 passed, 17 mismatches remain (5 security/tagfilter, 9 emphasis, 3 footnote output). The upstream ignore sentinel is accounted for as skipped; audit is valid.**
 
 Planned formats: FB2, EPUB 2/3, KEPUB, AZW3, AZW8/KFX, PDF, TXT and Markdown. Support is being implemented adapter-by-adapter. DRM-protected files are not supported.
 

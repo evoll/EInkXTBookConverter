@@ -1,21 +1,27 @@
-# Stage 4.42 — GFM autolink and strike compatibility
+# Stage 4.42 — GFM autolink and conformance-runner corrections
 
-## Stage 4.41 CI findings
-- Python tests: 227 passed, 5 failed, 2 skipped. The failures were caused by over-escaped autolink regex character classes.
-- Upstream conformance: 1318/1352 passed, 34 failures, all details retained.
+## Baselines
+- Stage 4.41 CI: 1318/1352 passed, 34 failures; provenance audit valid, all failure details retained.
+- Stage 4.42 run 8 after regex repair: 1329/1352 passed, 23 failures.
+- Stage 4.42 run 10: 1333/1352 passed, 19 failures.
+- Stage 4.42 final run 16: **1334/1351 scanned passed, 17 failures, 1 skipped**; provenance audit valid.
 
-## Stage 4.42 changes and CI
-- Corrected autolink regex escaping; URL candidates no longer absorb whitespace and www/email matching works.
+## Changes
+- Corrected over-escaped regex character classes that caused URL candidates to absorb whitespace and prevented www/email matching.
 - Enabled markdown-it's GFM single-tilde strikethrough option.
-- Added trailing named-entity URL handling, XMPP path handling and email trailing-hyphen boundary checks.
-- Added regressions for URL/www/email boundaries, single/double tilde behavior and underscore host labels.
-- Stage 4.42 Python tests: passed in GitHub Actions. Local pytest: 240 passed.
-- Upstream conformance: 1329/1352 passed; 23 failures. Audit valid and full failure details retained.
+- Added XMPP path support, email trailing-hyphen boundary checks, named-entity URL trimming, first-host-label underscore compatibility, and GFM-compatible Unicode URI percent encoding.
+- Fixed text duplication when rejecting invalid www hostnames.
+- Conformance runner accounts for the pinned cmark-gfm extension case 20 crash-only ignore sentinel; report/audit include skipped counts.
+- Added regression coverage for all corrected behaviors.
 
-## Residual categories
-- Five raw-HTML tagfilter/security divergences.
-- Emphasis delimiter algorithm cases.
-- Two autolink boundary cases (to be rechecked after the latest code).
-- Project-specific footnote output/label differences.
-- Upstream fixture ignore-sentinel case handling.
+## Final residuals (17)
+- Five raw-HTML tagfilter/security divergences (cases 140, 141, 142, 145, 147).
+- Nine emphasis delimiter algorithm differences (398, 426, 434, 435, 436, 473, 474, 475, 477).
+- Three project footnote HTML/label differences (extension cases 23–25), including deliberate safe handling of hostile labels.
+- One upstream sentinel is skipped, not counted as a failure.
+
+## Validation
+- Local pytest: 243 passed.
+- GitHub Actions Python test job: passed.
+- GitHub Actions conformance report audit: valid; full details retained.
 - Version: 0.4.42.

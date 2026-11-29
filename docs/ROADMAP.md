@@ -1,15 +1,15 @@
 # Roadmap
 
-## Stage 4.42 — GFM autolink and strike compatibility (current)
-- Corrected autolink regex escaping; CI tests now pass.
-- Added single-tilde GFM strike option and URL/email boundary handling.
-- First post-fix CI: 1329/1352 upstream cases pass; 23 remain. Continue classifying the residuals before closing the stage.
+## Stage 4.42 — GFM autolink and conformance-runner corrections (completed)
+- Fixed autolink regex escaping and URI boundaries; enabled GFM single-tilde strikethrough.
+- Corrected invalid-host text duplication and XMPP/email edge cases.
+- Runner accounts for the upstream crash-only ignore sentinel and audits skipped fixture counts.
+- Final CI: 1334/1351 scanned passed, 17 failed, 1 skipped; audit valid. Python tests passed.
 
-
-## Stage 4.42 — next
-- Review fresh CI results and residual mismatches.
-- Address confirmed emphasis/strike and autolink algorithm gaps without weakening security policy.
-- Keep tagfilter and footnote output differences documented.
+## Stage 4.43 — next
+- Resolve the nine remaining emphasis delimiter algorithm cases against pinned cmark-gfm behavior.
+- Keep five raw-HTML tagfilter/security differences and three footnote HTML/label differences separately classified.
+- Improve exact fixture support without weakening sanitization or semantic EPUB footnote handling.
 
 ## Stage 1 — Foundation (completed)
 - Repository layout and packaging.
