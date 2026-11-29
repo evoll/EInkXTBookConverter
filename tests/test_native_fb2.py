@@ -411,6 +411,13 @@ def test_epub_toc_labels_and_hierarchy_survive_import_export(tmp_path):
     hrefs = [link.attrib["href"] for link in links]
     assert labels == ["Editorial Part Label", "Custom Chapter Label"]
     assert hrefs == ["text/chapter-0001.xhtml#part-anchor", "text/chapter-0002.xhtml#chapter-anchor"]
+    ncx_output = tmp_path / "toc-ncx.epub2"
+    export_epub(imported, ncx_output, version="2.0")
+    ncx_imported = import_epub(ncx_output)
+    assert [entry["label"] for entry in ncx_imported.properties["epub_toc_entries"]] == [
+        "Editorial Part Label", "Custom Chapter Label"
+    ]
+    assert [entry["level"] for entry in ncx_imported.properties["epub_toc_entries"]] == [1, 2]
 
 
 
