@@ -111,6 +111,7 @@ def import_epub(path: Path) -> BookDocument:
                     if 'cover-image' in item.attrib.get('properties', '') or item_id.lower() == 'cover':
                         doc.cover_bytes, doc.cover_media_type = data, media
             spine_items = [e for e in spine_el if local_name(e.tag) == 'itemref']
+            spine_resource_ids = {e.attrib.get('idref', '') for e in spine_items}
             for spine_index, spine_item in enumerate(spine_items):
                 idref = spine_item.attrib.get('idref')
                 item = manifest.get(idref)
@@ -153,7 +154,8 @@ def import_epub(path: Path) -> BookDocument:
                         # Keep relative XHTML spine links in their source form;
                         # the Markdown consolidator resolves them against each
                         # chapter's original directory later.
-                        if tag == 'a' and linked_media in {'application/xhtml+xml', 'text/html'}:
+                        if (tag == 'a' and linked_media in {'application/xhtml+xml', 'text/html'}
+                                and resource_id in spine_resource_ids):
                             continue
                         manifest_href = unquote(manifest[resource_id].attrib.get('href', normalized))
                         suffix = ('?' + source_ref.split('?', 1)[1].split('#', 1)[0]) if '?' in source_ref else ''
@@ -177,7 +179,11 @@ def import_epub(path: Path) -> BookDocument:
             for item_id, item in manifest.items():
                 href = item.attrib.get('href', ''); resource_key = unquote(href); media = item.attrib.get('media-type', 'application/octet-stream')
                 member = _safe_member(opf_dir, href)
-                if member in names and resource_key not in doc.resources and media not in {'application/xhtml+xml', 'text/html', 'application/x-dtbncx+xml', 'application/oebps-package+xml'} and 'nav' not in item.attrib.get('properties', '').split():
+                is_spine_document = item_id in spine_resource_ids
+                excluded_package_resource = media in {'application/x-dtbncx+xml', 'application/oebps-package+xml'}
+                if (member in names and resource_key not in doc.resources and not excluded_package_resource
+                        and not (is_spine_document and media in {'application/xhtml+xml', 'text/html'})
+                        and 'nav' not in item.attrib.get('properties', '').split()):
                     doc.resources[resource_key] = (media, zf.read(member))
             # Preserve the source table of contents, including labels and
             # hierarchy that may not be represented by XHTML heading tags.
