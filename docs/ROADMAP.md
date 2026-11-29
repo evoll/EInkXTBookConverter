@@ -40,7 +40,12 @@
 - Verified paragraph sequence through EPUB/FB2 and TXT export/re-import; accounted for the existing behavior that TXT export includes the ebook's actual metadata title.
 - Python tests, Markdown conformance and browser integration passed on commit `cad4db77e912d1c8d7532bbed5e951d96fafe866`.
 
-## Stage 4.51 — remaining native text semantic fidelity audit (next)
+## Stage 4.51 — FB2 poetry and empty-line semantics through EPUB (completed)
+- Added FB2 → EPUB → FB2 regression coverage for `title`, `subtitle`, `poem`, `stanza`, `v`, `text-author`, `date` and `empty-line`.
+- Verified structural counts, verse text order and text following the empty-line node.
+- Python tests, Markdown conformance and browser integration passed on commit `ca78836623e76836b2ae3e750c031bc414e88ccc`.
+
+## Stage 4.52 — remaining native text semantic fidelity audit (next)
 - Continue checking Markdown/EPUB/FB2 semantic edges not covered by parser conformance.
 - Distinguish unsupported constructs from supported syntax that becomes lossy in a target format.
 - Add focused round-trip tests only where a concrete semantic mismatch is reproduced.
