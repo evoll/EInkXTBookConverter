@@ -250,6 +250,8 @@ def export_fb2(book: BookDocument, path: Path) -> None:
             return empty_line
         if source_tag:
             tag = source_tag
+        if tag == "hr":
+            return ET.Element(f"{{{FB_NS}}}p", {"style": "einkxt:hr"})
         if tag in {"ul", "ol"}:
             return fb2_list_node(node)
         if tag == "blockquote":
@@ -275,8 +277,6 @@ def export_fb2(book: BookDocument, path: Path) -> None:
             tag = "emphasis"
         elif tag == "del":
             tag = "strikethrough"
-        elif tag == "hr":
-            tag = "empty-line"
         elif tag == "span":
             tag = "style"
         attrs = {('{http://www.idpf.org/2007/ops}type' if k == 'epub:type' else k):v for k,v in node.attributes.items() if k not in {"data-einkxt-fb2-tag", "class", "data-gfm-alert"}}

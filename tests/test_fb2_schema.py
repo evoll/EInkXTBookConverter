@@ -150,3 +150,11 @@ def test_markdown_table_and_horizontal_rule_export_to_schema_valid_fb2(tmp_path)
     output = tmp_path / "table-and-rule.fb2"
     export_fb2(book, output)
     validate_fb2(output)
+    from einkxt_book_converter.importers.fb2 import import_fb2
+    from einkxt_book_converter.exporters.text import render_text
+
+    restored = import_fb2(output)
+    assert any(node.tag == "hr" for node in restored.walk())
+    markdown = render_text(restored, markdown=True)
+    assert "| Name | Value |" in markdown
+    assert "---" in markdown

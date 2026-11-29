@@ -101,6 +101,9 @@ def import_fb2(path: Path) -> BookDocument:
         if local_name(node.tag) == "style" and node.attributes.get("name") == "einkxt:span":
             node.tag = "span"
             node.attributes.pop("name", None)
+        if local_name(node.tag) == "p" and node.attributes.get("style") == "einkxt:hr":
+            node.tag = "hr"
+            node.attributes.pop("style", None)
         for child in node.children:
             normalize_xlink_href(child)
     def restore_fb2_lists(node):
