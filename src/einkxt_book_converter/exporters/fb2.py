@@ -19,6 +19,7 @@ def export_fb2(book: BookDocument, path: Path) -> None:
         from datetime import datetime, timezone
 
         description = ET.SubElement(root, f"{{{FB_NS}}}description")
+        generated_markers = []
         title_info = ET.SubElement(description, f"{{{FB_NS}}}title-info")
         # FB2 requires at least one genre, author and language. Subjects are
         # kept in keywords; a match=0 "other" genre is a schema-valid sentinel.
@@ -30,19 +31,19 @@ def export_fb2(book: BookDocument, path: Path) -> None:
         else:
             author_el = ET.SubElement(title_info, f"{{{FB_NS}}}author")
             ET.SubElement(author_el, f"{{{FB_NS}}}nickname").text = "Unknown"
-            ET.SubElement(description, f"{{{FB_NS}}}custom-info", {"info-type": "einkxt:generated-author-placeholder"}).text = "1"
+            generated_markers.append(("einkxt:generated-author-placeholder", "1"))
         ET.SubElement(title_info, f"{{{FB_NS}}}book-title").text = book.metadata.title or path.stem
-        if book.metadata.date:
-            date_el = ET.SubElement(title_info, f"{{{FB_NS}}}date", {"value": book.metadata.date})
-            date_el.text = book.metadata.date
         if book.metadata.description:
             annotation = ET.SubElement(title_info, f"{{{FB_NS}}}annotation")
             ET.SubElement(annotation, f"{{{FB_NS}}}p").text = book.metadata.description
         if book.metadata.subjects:
             ET.SubElement(title_info, f"{{{FB_NS}}}keywords").text = ", ".join(book.metadata.subjects)
+        if book.metadata.date:
+            date_el = ET.SubElement(title_info, f"{{{FB_NS}}}date", {"value": book.metadata.date})
+            date_el.text = book.metadata.date
         ET.SubElement(title_info, f"{{{FB_NS}}}lang").text = book.metadata.language or "en"
         if not book.metadata.language:
-            ET.SubElement(description, f"{{{FB_NS}}}custom-info", {"info-type": "einkxt:generated-language-default"}).text = "en"
+            generated_markers.append(("einkxt:generated-language-default", "en"))
         if book.metadata.series:
             ET.SubElement(title_info, f"{{{FB_NS}}}sequence", {"name": book.metadata.series, "number": book.metadata.series_index})
         document_info = ET.SubElement(description, f"{{{FB_NS}}}document-info")
@@ -56,7 +57,7 @@ def export_fb2(book: BookDocument, path: Path) -> None:
         primary_id = next((value for value in book.metadata.identifiers if value and not any(ch.isspace() for ch in value)), None)
         if primary_id is None:
             primary_id = str(uuid.uuid4())
-            ET.SubElement(description, f"{{{FB_NS}}}custom-info", {"info-type": "einkxt:generated-document-id"}).text = primary_id
+            generated_markers.append(("einkxt:generated-document-id", primary_id))
         ET.SubElement(document_info, f"{{{FB_NS}}}id").text = primary_id
         ET.SubElement(document_info, f"{{{FB_NS}}}version").text = "1.0"
         if book.metadata.title or book.metadata.publisher or book.metadata.identifiers:
@@ -68,6 +69,8 @@ def export_fb2(book: BookDocument, path: Path) -> None:
             isbn = next((value for value in book.metadata.identifiers if "isbn" in value.lower()), None)
             if isbn:
                 ET.SubElement(publish_info, f"{{{FB_NS}}}isbn").text = isbn
+        for info_type, marker_value in generated_markers:
+            ET.SubElement(description, f"{{{FB_NS}}}custom-info", {"info-type": info_type}).text = marker_value
     resource_ids = {}
     for index, (key, (media, payload)) in enumerate(book.resources.items(), 1):
         if not media.startswith("image/"):
