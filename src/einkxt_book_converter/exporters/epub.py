@@ -101,11 +101,13 @@ def _write_xhtml(book: BookDocument, version: str, resource_map: dict[str, str] 
         if body_index < 0 or body_index >= len(book.bodies):
             continue
         source_body = book.bodies[body_index]
-        for child in source_body.children:
-            body.append(_node_to_xhtml(child, resource_map, chapter_link_map, current_chapter))
-        # Preserve direct text/tail nodes, which are unusual but legal in model.
+        # XML/XHTML mixed content is ordered: body.text precedes the first
+        # child. Wrap meaningful direct body text in a paragraph before emitting
+        # child nodes; appending it afterward silently reordered book content.
         if source_body.text and source_body.text.strip():
             p = ET.SubElement(body, f'{{{XHTML_NS}}}p'); p.text = source_body.text
+        for child in source_body.children:
+            body.append(_node_to_xhtml(child, resource_map, chapter_link_map, current_chapter))
     return ET.tostring(html, encoding='utf-8', xml_declaration=True)
 
 def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -> None:
