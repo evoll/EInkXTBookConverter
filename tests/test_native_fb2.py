@@ -323,6 +323,7 @@ def test_epub_export_retains_package_extensions_and_metadata(tmp_path):
                 attributes={"id": "metadata-main"},
                 children=[
                 ContentNode(tag=f"{{{opf_ns}}}identifier", text="urn:source:book", attributes={"id": "pub-id"}),
+                ContentNode(tag=f"{{{opf_ns}}}creator", text="Additional Creator", attributes={"id": "creator-extra"}),
                 ContentNode(
                     tag=f"{{{opf_ns}}}meta",
                     text="pre-paginated",
@@ -355,6 +356,9 @@ def test_epub_export_retains_package_extensions_and_metadata(tmp_path):
     source_identifier = next(node for node in metadata if node.tag.endswith("identifier"))
     role = next(node for node in metadata if node.attrib.get("property") == "role")
     assert source_identifier.attrib["id"] == "pub-id"
+    extra_creator = next(node for node in metadata if node.tag.endswith("creator"))
+    assert extra_creator.text == "Additional Creator"
+    assert extra_creator.attrib["id"] == "creator-extra"
     assert role.attrib["refines"] == "#pub-id"
     modified = [node for node in metadata if node.attrib.get("property") == "dcterms:modified"]
     assert len(modified) == 1
