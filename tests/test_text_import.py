@@ -311,7 +311,7 @@ def test_legacy_encoding_diagnostic_counts_control_characters(tmp_path):
     from einkxt_book_converter.importers.text import inspect_text_encoding
 
     path = tmp_path / "legacy-controls.txt"
-    path.write_bytes("Русский".encode("cp1251") + b"\\x01\\x02")
+    path.write_bytes("Русский".encode("cp1251") + b"\x01\x02")
     diagnostics = inspect_text_encoding(path)
     assert diagnostics["confidence"] == "low"
     assert diagnostics["control_characters"] == 2
