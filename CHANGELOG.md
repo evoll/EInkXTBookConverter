@@ -1,3 +1,12 @@
+## Stage 4.40 — Markdown conformance diagnostics
+
+- Reviewed the supplied CI logs for pinned CommonMark 0.31.2 and cmark-gfm 0.29-gfm.13.
+- CommonMark passed 652/652. GFM passed 1310/1352, with 42 mismatches (29 core, 13 extension cases).
+- The previous per-suite default retained at most 20 GFM core failure details; 9 diffs were missing from the log.
+- Changed the conformance runner default to retain all failure details and added a CLI regression test.
+- No parser behavior changed; complete diffs are required to distinguish defects from deliberate output/security policy.
+- CI logs: Python tests 222 passed/2 skipped; browser integration 1 passed. Pages deployment failed because Pages was not enabled/configured for Actions.
+
 ## Stage 4.38 — pinned Markdown conformance provenance
 
 - The upstream conformance runner accepts repeatable `--source-revision NAME=REV` metadata and rejects malformed or duplicate names.

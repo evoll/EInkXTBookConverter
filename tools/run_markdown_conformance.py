@@ -98,8 +98,8 @@ def main():
     ap.add_argument("--gfm-json", type=Path, action="append", default=[])
     ap.add_argument("--normalizer", type=Path, required=True,
                     help="path to upstream commonmark/cmark-gfm test/normalize.py")
-    ap.add_argument("--max-failures", type=int, default=20,
-                    help="retain up to this many detailed failure examples per suite; 0 retains all")
+    ap.add_argument("--max-failures", type=int, default=0,
+                    help="retain up to this many detailed failure examples per suite; 0 (default) retains all")
     ap.add_argument("--source-revision", action="append", default=[], metavar="NAME=REV",
                     help="record an upstream source revision in the report; repeatable")
     ap.add_argument("--json-report", type=Path,

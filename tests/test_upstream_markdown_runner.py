@@ -176,3 +176,34 @@ def test_conformance_report_records_upstream_source_revisions(tmp_path):
     payload = json.loads(report.read_text(encoding="utf-8"))
     assert payload["inputs"]["source_revisions"] == {
         "commonmark-spec": "abc123", "cmark-gfm": "def456"}
+
+
+def test_runner_cli_default_retains_all_failure_details(tmp_path):
+    import os
+    import subprocess
+    import sys
+
+    fixture = tmp_path / "cases.json"
+    fixture.write_text(json.dumps([
+        {"markdown": f"alpha {i}\n", "html": f"<p>incorrect {i}</p>\n",
+         "example": i, "section": "default-limit"}
+        for i in range(1, 4)
+    ]), encoding="utf-8")
+    normalizer = tmp_path / "normalize.py"
+    normalizer.write_text("def normalize_html(value):\n    return value.strip()\n",
+                          encoding="utf-8")
+    report = tmp_path / "report.json"
+    env = os.environ.copy()
+    env["PYTHONPATH"] = str(ROOT / "src")
+    result = subprocess.run([
+        sys.executable, str(RUNNER), "--commonmark-json", str(fixture),
+        "--normalizer", str(normalizer), "--json-report", str(report),
+    ], cwd=ROOT, env=env, text=True, capture_output=True, check=False)
+    assert result.returncode == 1
+    assert "3 failed" in result.stdout
+    payload = json.loads(report.read_text(encoding="utf-8"))
+    suite = payload["suites"][0]
+    assert suite["failed"] == 3
+    assert len(suite["failures"]) == 3
+    assert suite["failure_details_truncated"] is False
+    assert payload["failure_details_truncated"] is False
