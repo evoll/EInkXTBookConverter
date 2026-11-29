@@ -1,10 +1,11 @@
 """Native EPUB 2/3 importer (ZIP + OPF + XHTML; no Calibre dependency)."""
 from __future__ import annotations
 import posixpath
+import re
 import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import unquote, urlsplit
 from ..book_model import BookDocument
 from ..xml_nodes import from_element, local_name
 
@@ -27,6 +28,57 @@ def _safe_member(base: str, href: str) -> str:
 def _text(parent: ET.Element, name: str) -> str:
     el = next((x for x in parent.iter() if local_name(x.tag) == name), None)
     return ''.join(el.itertext()).strip() if el is not None else ''
+
+def _sanitize_css(css: str) -> str:
+    css = re.sub(r"@import\s+[^;]+;?", "", css, flags=re.IGNORECASE)
+    css = re.sub(r"expression\s*\([^)]*\)", "none", css, flags=re.IGNORECASE)
+    css = re.sub(r"url\(\s*(['\"]?)(?:https?:|//|javascript:)[^)]*\)", "none", css, flags=re.IGNORECASE)
+    return css
+
+
+def _sanitize_active_markup(root: ET.Element, diagnostics: list[str], context: str) -> None:
+    active_tags = {"script", "iframe", "object", "embed", "applet", "foreignobject", "form", "base"}
+
+    def clean_attributes(element: ET.Element) -> None:
+        for attr, value in list(element.attrib.items()):
+            name = local_name(attr).lower()
+            if name.startswith("on") or name in {"srcdoc", "formaction"}:
+                del element.attrib[attr]
+                diagnostics.append(f"Removed active attribute {name!r} from {context}.")
+                continue
+            if name in {"href", "src", "action", "xlink:href"}:
+                scheme = urlsplit(value.strip()).scheme.lower()
+                if scheme in {"javascript", "vbscript", "file"}:
+                    del element.attrib[attr]
+                    diagnostics.append(f"Removed unsafe {name} URL from {context}.")
+            elif name == "style":
+                safe_css = _sanitize_css(value)
+                if safe_css != value:
+                    del element.attrib[attr]
+                    diagnostics.append(f"Removed unsafe inline CSS from {context}.")
+
+    def visit(parent: ET.Element) -> None:
+        clean_attributes(parent)
+        for child in list(parent):
+            tag = local_name(child.tag).lower()
+            if tag in active_tags or (tag == "meta" and child.attrib.get("http-equiv", "").lower() == "refresh"):
+                parent.remove(child)
+                diagnostics.append(f"Removed active EPUB content <{tag}> from {context}.")
+                continue
+            if tag == "link":
+                href = child.attrib.get("href", "").strip()
+                if urlsplit(href).scheme.lower() in {"http", "https"} or href.startswith("//"):
+                    parent.remove(child)
+                    diagnostics.append(f"Removed external stylesheet/resource link from {context}.")
+                    continue
+            visit(child)
+            if tag == "style" and child.text:
+                safe_css = _sanitize_css(child.text)
+                if safe_css != child.text:
+                    child.text = safe_css
+                    diagnostics.append(f"Removed unsafe CSS directives from {context}.")
+    visit(root)
+
 
 def import_epub(path: Path) -> BookDocument:
     path = Path(path)
@@ -153,6 +205,7 @@ def import_epub(path: Path) -> BookDocument:
                     xhtml = ET.fromstring(zf.read(member))
                 except ET.ParseError as exc:
                     raise EPUBImportError(f"XHTML parse error in {member}: {exc}") from exc
+                _sanitize_active_markup(xhtml, doc.diagnostics, member)
                 body = next((e for e in xhtml.iter() if local_name(e.tag) == 'body'), None)
                 if body is None:
                     doc.diagnostics.append(f"XHTML has no body: {member}")
@@ -212,7 +265,26 @@ def import_epub(path: Path) -> BookDocument:
                 if (member in names and resource_key not in doc.resources and not excluded_package_resource
                         and not (is_spine_document and media in {'application/xhtml+xml', 'text/html'})
                         and 'nav' not in item.attrib.get('properties', '').split()):
-                    doc.resources[resource_key] = (media, zf.read(member))
+                    media_lower = media.lower()
+                    if media_lower in {'application/javascript', 'text/javascript', 'application/ecmascript'}:
+                        doc.diagnostics.append(f"Removed active script resource from EPUB: {resource_key}")
+                        continue
+                    data = zf.read(member)
+                    if media_lower in {'image/svg+xml', 'application/svg+xml'}:
+                        try:
+                            svg_root = ET.fromstring(data)
+                            _sanitize_active_markup(svg_root, doc.diagnostics, resource_key)
+                            data = ET.tostring(svg_root, encoding='utf-8', xml_declaration=True)
+                        except ET.ParseError:
+                            doc.diagnostics.append(f"Removed malformed SVG resource from EPUB: {resource_key}")
+                            continue
+                    elif media_lower == 'text/css':
+                        css = data.decode('utf-8', errors='replace')
+                        safe_css = _sanitize_css(css)
+                        if safe_css != css:
+                            doc.diagnostics.append(f"Removed unsafe CSS directives from EPUB resource: {resource_key}")
+                            data = safe_css.encode('utf-8')
+                    doc.resources[resource_key] = (media, data)
             # Preserve the source table of contents, including labels and
             # hierarchy that may not be represented by XHTML heading tags.
             toc_entries = []
