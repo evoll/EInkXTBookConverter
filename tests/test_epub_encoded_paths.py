@@ -43,3 +43,15 @@ def test_epub_import_resolves_resource_links_from_percent_encoded_spine_path(tmp
     image = next(node for node in book.walk() if node.tag.endswith("img"))
     assert image.attributes["src"] == "Text Files/Images/picture.png"
     assert "Text Files/Images/picture.png" in book.resources
+
+    from einkxt_book_converter.exporters.epub import export_epub
+
+    roundtrip = tmp_path / "encoded-path-roundtrip.epub"
+    export_epub(book, roundtrip)
+    with zipfile.ZipFile(roundtrip) as archive:
+        xhtml = archive.read("OEBPS/text/chapter-0001.xhtml").decode("utf-8")
+        assert "Text%20Files/Images/picture.png" in xhtml
+        assert "OEBPS/Text Files/Images/picture.png" in archive.namelist()
+    restored = import_epub(roundtrip)
+    restored_image = next(node for node in restored.walk() if node.tag.endswith("img"))
+    assert restored_image.attributes["src"] == "Text Files/Images/picture.png"
