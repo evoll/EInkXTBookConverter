@@ -66,6 +66,127 @@ def package_version(name: str) -> str | None:
         return None
 
 
+
+def render_gfm_footnotes(source: str, parser) -> str:
+    """Render GFM footnotes through the importer's semantic adapter."""
+    import html
+    import re
+    from urllib.parse import quote
+    from einkxt_book_converter.importers.markdown_footnotes import (
+        _normalize, prepare_footnotes,
+    )
+
+    prepared = prepare_footnotes(source)
+    if not prepared.definitions:
+        return parser.render(source)
+    body_html = parser.render(prepared.body)
+    definitions = {_normalize(label): (label, content)
+                   for label, content in prepared.definitions}
+    anchor_pattern = re.compile(r'<sup><a(?P<attrs>[^>]*)>(?P<number>\d+)</a></sup>')
+    label_attr = re.compile(r'data-markdown-footnote-ref="([^"]*)"')
+    id_attr = re.compile(r'id="([^"]*)"')
+    generated_ref = re.compile(r'(md-footnote-[0-9a-f]{12})-ref-(\d+)')
+
+    def anchors(markup):
+        result = []
+        for match in anchor_pattern.finditer(markup):
+            label_match = label_attr.search(match.group('attrs'))
+            id_match = id_attr.search(match.group('attrs'))
+            if not label_match or not id_match:
+                continue
+            label = html.unescape(label_match.group(1))
+            generated = generated_ref.search(id_match.group(1))
+            if generated:
+                result.append((label, int(generated.group(2))))
+        return result
+
+    # GFM places notes in first-reference order, not definition order.
+    ordered = []
+    for label, _occurrence in anchors(body_html):
+        normalized = _normalize(label)
+        if normalized in definitions and normalized not in ordered:
+            ordered.append(normalized)
+    scanned_notes = set()
+    while True:
+        pending = [label for label in ordered if label not in scanned_notes]
+        if not pending:
+            break
+        for normalized in pending:
+            scanned_notes.add(normalized)
+            note_html = parser.render(definitions[normalized][1])
+            for label, _occurrence in anchors(note_html):
+                target = _normalize(label)
+                if target in definitions and target not in ordered:
+                    ordered.append(target)
+    for normalized in definitions:
+        if normalized not in ordered:
+            ordered.append(normalized)
+
+    number_by_label = {label: index for index, label in enumerate(ordered, 1)}
+    rendered_notes = {label: parser.render(definitions[label][1])
+                      for label in ordered}
+    counts = {label: len([item for item in anchors(body_html)
+                          if _normalize(item[0]) == label]) for label in ordered}
+    for label, note_html in rendered_notes.items():
+        counts[label] += len([item for item in anchors(note_html)
+                              if _normalize(item[0]) == label])
+
+    def encoded_label(label):
+        return quote(label, safe='/()!-._~')
+
+    def convert_refs(markup):
+        def replace(match):
+            attrs = match.group('attrs')
+            label_match = label_attr.search(attrs)
+            id_match = id_attr.search(attrs)
+            if not label_match or not id_match:
+                return match.group(0)
+            label = html.unescape(label_match.group(1))
+            normalized = _normalize(label)
+            if normalized not in number_by_label:
+                return match.group(0)
+            generated = generated_ref.search(id_match.group(1))
+            if not generated:
+                return match.group(0)
+            slug = encoded_label(definitions[normalized][0])
+            occurrence = int(generated.group(2))
+            suffix = '' if occurrence == 1 else f'-{occurrence}'
+            number = number_by_label[normalized]
+            return (f'<sup class="footnote-ref"><a data-footnote-ref '
+                    f'href="#fn-{slug}" id="fnref-{slug}{suffix}">'
+                    f'{number}</a></sup>')
+        return anchor_pattern.sub(replace, markup)
+
+    body_html = convert_refs(body_html)
+    entries = []
+    for normalized in ordered:
+        label, _content = definitions[normalized]
+        slug = encoded_label(label)
+        number = number_by_label[normalized]
+        backlinks = []
+        for occurrence in range(1, counts[normalized] + 1):
+            idx = str(number) if occurrence == 1 else f'{number}-{occurrence}'
+            aria = f'Back to reference {idx}'
+            suffix = '' if occurrence == 1 else f'-{occurrence}'
+            backlink = (f'<a aria-label="{aria}" class="footnote-backref" '
+                        f'data-footnote-backref data-footnote-backref-idx="{idx}" '
+                        f'href="#fnref-{slug}{suffix}">↩')
+            if occurrence > 1:
+                backlink += f'<sup class="footnote-ref">{occurrence}</sup>'
+            backlinks.append(backlink + '</a>')
+        note_html = convert_refs(rendered_notes[normalized])
+        if backlinks:
+            back_html = ' '.join(backlinks)
+            closing = note_html.rfind('</p>')
+            if closing >= 0:
+                note_html = note_html[:closing] + ' ' + back_html + note_html[closing:]
+            else:
+                note_html += back_html
+        entries.append(f'<li id="fn-{slug}">{note_html}</li>')
+    section = '<section class="footnotes" data-footnotes><ol>' + ''.join(entries) + '</ol></section>'
+    return body_html + '\n' + section
+
+
 def run_suite(label: str, cases: list[dict], parser, normalize, max_failures: int = 20):
     failures = []
     failure_count = 0
@@ -92,7 +213,10 @@ def run_suite(label: str, cases: list[dict], parser, normalize, max_failures: in
         # GFM core's CommonMark Autolinks section must not enable GFM literal autolinks.
         if label == "GFM (gfm-core.json)" and case.get("section") == "Autolinks":
             case_parser = build_markdown_parser(gfm=True, autolink_literals=False)
-        actual = normalize(case_parser.render(source)) + "\n"
+        rendered = (render_gfm_footnotes(source, case_parser)
+                    if label == "GFM (gfm-extensions.json)" and "[^" in source
+                    else case_parser.render(source))
+        actual = normalize(rendered) + "\n"
         if actual != expected:
             header = f"{label} case {case.get('example', index)} — {case.get('section', 'unknown section')}"
             diff = "".join(unified_diff(expected.splitlines(True), actual.splitlines(True),
