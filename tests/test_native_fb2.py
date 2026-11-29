@@ -411,3 +411,34 @@ def test_epub_toc_labels_and_hierarchy_survive_import_export(tmp_path):
     hrefs = [link.attrib["href"] for link in links]
     assert labels == ["Editorial Part Label", "Custom Chapter Label"]
     assert hrefs == ["text/chapter-0001.xhtml#part-anchor", "text/chapter-0002.xhtml#chapter-anchor"]
+
+
+
+def test_epub_resource_manifest_properties_and_fallback_survive_export(tmp_path):
+    import zipfile
+    import xml.etree.ElementTree as ET
+    from einkxt_book_converter.book_model import BookDocument, BookMetadata, ContentNode
+    from einkxt_book_converter.exporters.epub import export_epub
+
+    book = BookDocument(
+        metadata=BookMetadata(title="Manifest resources", language="en"),
+        bodies=[ContentNode("body", children=[ContentNode("p", text="Resources")])],
+        resources={
+            "images/cover.svg": ("image/svg+xml", b"<svg xmlns='http://www.w3.org/2000/svg'/ >"),
+            "images/cover.png": ("image/png", b"\\x89PNG\\r\\n"),
+        },
+        properties={"epub_manifest": [
+            {"id": "svg-source", "href": "images/cover.svg", "media_type": "image/svg+xml", "properties": "svg", "fallback": "png-source"},
+            {"id": "png-source", "href": "images/cover.png", "media_type": "image/png", "properties": "", "fallback": ""},
+        ]},
+    )
+    output = tmp_path / "manifest-resources.epub"
+    export_epub(book, output)
+    with zipfile.ZipFile(output) as zf:
+        opf = ET.fromstring(zf.read("OEBPS/content.opf"))
+    ns = {"opf": "http://www.idpf.org/2007/opf"}
+    items = opf.findall("opf:manifest/opf:item", ns)
+    svg = next(item for item in items if item.attrib.get("media-type") == "image/svg+xml")
+    png = next(item for item in items if item.attrib.get("media-type") == "image/png")
+    assert svg.attrib["properties"] == "svg"
+    assert svg.attrib["fallback"] == png.attrib["id"]
