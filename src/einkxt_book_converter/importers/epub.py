@@ -40,7 +40,7 @@ def import_epub(path: Path) -> BookDocument:
                 normalized_name = member_name.rstrip('/')
                 parts = normalized_name.split('/')
                 if (not normalized_name or member_name.startswith('/') or '\\' in member_name
-                        or '\\x00' in member_name or any(part in {'', '.', '..'} for part in parts)):
+                        or '\x00' in member_name or any(part in {'', '.', '..'} for part in parts)):
                     raise EPUBImportError("EPUB contains an unsafe ZIP member path.")
                 if normalized_name in normalized_member_names:
                     raise EPUBImportError("EPUB contains colliding normalized ZIP member paths.")
@@ -57,6 +57,8 @@ def import_epub(path: Path) -> BookDocument:
             if rootfile is None or not rootfile.attrib.get('full-path'):
                 raise EPUBImportError("container.xml does not identify an OPF package.")
             rootfile_path = unquote(rootfile.attrib['full-path'].split('#', 1)[0].split('?', 1)[0])
+            if '\\' in rootfile_path or '\x00' in rootfile_path:
+                raise EPUBImportError("Unsafe OPF path in container.xml.")
             opf_path = posixpath.normpath(rootfile_path)
             if opf_path.startswith('../') or opf_path.startswith('/'):
                 raise EPUBImportError("Unsafe OPF path in container.xml.")
