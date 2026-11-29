@@ -390,8 +390,8 @@ def test_epub_toc_labels_and_hierarchy_survive_import_export(tmp_path):
     export_epub(imported, second)
     with zipfile.ZipFile(second) as zf:
         nav = ET.fromstring(zf.read("OEBPS/nav.xhtml"))
-    ns = {"x": "http://www.w3.org/1999/xhtml"}
-    links = nav.findall(".//x:nav[@*[local-name()='type']='toc']//x:a", ns)
+    toc_nav = next(node for node in nav.iter() if node.tag.endswith("nav") and node.attrib.get("{http://www.idpf.org/2007/ops}type") == "toc")
+    links = [node for node in toc_nav.iter() if node.tag.endswith("a")]
     labels = ["".join(link.itertext()) for link in links]
     hrefs = [link.attrib["href"] for link in links]
     assert labels == ["Editorial Part Label", "Custom Chapter Label"]
