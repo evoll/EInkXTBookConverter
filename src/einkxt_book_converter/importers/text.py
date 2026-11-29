@@ -138,13 +138,13 @@ def import_txt(path: Path, *, encoding: str = "auto", line_mode: str = "paragrap
 
 
 def _gfm_autolink_literals(md):
-    """Linkify GFM autolink literals without re-linking invalid angle syntax."""
+    """Linkify GFM autolink literals, preserving punctuation and boundaries."""
     from markdown_it.token import Token
     import re
     pattern = re.compile(
         r'(?<![\w@])(?:'
-        r'(?:https?|ftp)://[^\s<>"\']+|'
-        r'www\.[^\s<>"\']+|'
+        r'(?:https?|ftp)://[^\s<>]+|'
+        r'www\.[^\s<>]+|'
         r'mailto:[\w.+-]+@[\w.-]+\.[A-Za-z]{1,}|'
         r'xmpp:[\w.+-]+@[\w.-]+\.[A-Za-z]{1,}(?:/[^\s<>]+)?|'
         r'[\w.+-]+@[\w.-]+\.[A-Za-z]{1,}(?![\w-])'
@@ -152,6 +152,7 @@ def _gfm_autolink_literals(md):
         re.IGNORECASE,
     )
     trim_chars = ".,!?;:" + chr(34) + chr(39)
+
     def rule(state):
         for block in state.tokens:
             if block.type != 'inline' or not block.children:
@@ -159,42 +160,57 @@ def _gfm_autolink_literals(md):
             out = []
             in_link = False
             for token in block.children:
-                if token.type == 'link_open': in_link = True
-                if token.type == 'link_close': in_link = False
+                if token.type == 'link_open':
+                    in_link = True
+                if token.type == 'link_close':
+                    in_link = False
                 if token.type != 'text' or in_link:
-                    out.append(token); continue
+                    out.append(token)
+                    continue
                 text = token.content
                 pos = 0
                 for match in pattern.finditer(text):
-                    prefix = text[:match.start()]
-                    if re.search(r"[A-Za-z][A-Za-z0-9+.-]*:$", prefix): continue
-                    clean = match.group(0).rstrip(trim_chars)
-                    while clean.endswith(')') and clean.count(')') > clean.count('('): clean = clean[:-1]
-                    if not clean: continue
-                    left_angle = text.rfind("<", 0, match.start())
-                    left_close = text.rfind(">", 0, match.start())
-                    if left_angle > left_close and text.find(">", match.end()) >= 0: continue
+                    raw = match.group(0)
+                    entity = re.search(r'&[A-Za-z][A-Za-z0-9]+;$', raw)
+                    if entity:
+                        raw = raw[:entity.start()]
+                    clean = raw.rstrip(trim_chars)
+                    while clean.endswith(')') and clean.count(')') > clean.count('('):
+                        clean = clean[:-1]
+                    if not clean:
+                        continue
+                    left_angle = text.rfind('<', 0, match.start())
+                    left_close = text.rfind('>', 0, match.start())
+                    if left_angle > left_close and text.find('>', match.end()) >= 0:
+                        continue
                     if match.start() > pos:
                         out.append(Token('text', '', 0, content=text[pos:match.start()]))
                     href = clean
                     if clean.lower().startswith('www.'):
                         host = clean[4:].split('/', 1)[0].split(':', 1)[0]
                         labels = host.split('.')
-                        if any(label.startswith('_') for index, label in enumerate(labels) if index >= 1): continue
+                        if any(label.startswith('_') for index, label in enumerate(labels) if index >= 1):
+                            continue
                         href = 'http://' + clean
                     elif clean.lower().startswith(('mailto:', 'xmpp:')):
                         href = clean
-                    elif '@' in clean and not clean.lower().startswith(('http://','https://','ftp://')):
-                        domain = clean.rsplit('@',1)[-1]
-                        if domain.startswith('_') or re.search(r'\._', domain): continue
+                    elif '@' in clean and not clean.lower().startswith(('http://', 'https://', 'ftp://')):
+                        domain = clean.rsplit('@', 1)[-1]
+                        if domain.startswith('_') or re.search(r'\._', domain):
+                            continue
                         href = 'mailto:' + clean
                     href = md.normalizeLink(href)
-                    opening = Token('link_open','a',1); opening.attrs={'href':href}; opening.markup='autolink'
-                    label = Token('text','',0,content=clean)
-                    closing = Token('link_close','a',-1); closing.markup='autolink'
-                    out.extend([opening,label,closing]); pos=match.start()+len(clean)
-                if pos < len(text): out.append(Token('text','',0,content=text[pos:]))
-            block.children=out
+                    opening = Token('link_open', 'a', 1)
+                    opening.attrs = {'href': href}
+                    opening.markup = 'autolink'
+                    label = Token('text', '', 0, content=clean)
+                    closing = Token('link_close', 'a', -1)
+                    closing.markup = 'autolink'
+                    out.extend([opening, label, closing])
+                    pos = match.start() + len(clean)
+                if pos < len(text):
+                    out.append(Token('text', '', 0, content=text[pos:]))
+            block.children = out
     return rule
 
 
@@ -275,7 +291,7 @@ def build_markdown_parser(*, gfm: bool = True, autolink_literals: bool = True):
     """
     from markdown_it import MarkdownIt
 
-    parser = MarkdownIt('commonmark', {'html': True, 'linkify': False})
+    parser = MarkdownIt('commonmark', {'html': True, 'linkify': False, 'strikethrough_single_tilde': True})
 
     def render_image(tokens, idx, options, env):
         # markdown-it-py's default image alt renderer drops escaped punctuation
