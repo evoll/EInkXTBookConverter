@@ -35,6 +35,16 @@ def import_epub(path: Path) -> BookDocument:
             member_names = [info.filename for info in infos]
             if len(member_names) != len(set(member_names)):
                 raise EPUBImportError("EPUB contains duplicate ZIP member names.")
+            normalized_member_names = set()
+            for member_name in member_names:
+                normalized_name = member_name.rstrip('/')
+                parts = normalized_name.split('/')
+                if (not normalized_name or member_name.startswith('/') or '\\' in member_name
+                        or '\\x00' in member_name or any(part in {'', '.', '..'} for part in parts)):
+                    raise EPUBImportError("EPUB contains an unsafe ZIP member path.")
+                if normalized_name in normalized_member_names:
+                    raise EPUBImportError("EPUB contains colliding normalized ZIP member paths.")
+                normalized_member_names.add(normalized_name)
             if sum(i.file_size for i in infos) > MAX_TOTAL_UNCOMPRESSED:
                 raise EPUBImportError("EPUB exceeds the 512 MiB uncompressed safety limit.")
             if any(i.file_size > MAX_MEMBER for i in infos):
