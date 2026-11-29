@@ -40,6 +40,7 @@ def test_epub_import_resolves_resource_links_from_percent_encoded_spine_path(tmp
         archive.writestr("OEBPS/nav.xhtml", nav)
 
     book = import_epub(source)
+    assert any("mimetype member is missing" in diagnostic for diagnostic in book.diagnostics)
     image = next(node for node in book.walk() if node.tag.endswith("img"))
     assert image.attributes["src"] == "Text Files/Images/picture.png"
     assert "Text Files/Images/picture.png" in book.resources
