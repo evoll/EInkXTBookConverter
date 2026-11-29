@@ -16,7 +16,7 @@ MAX_MEMBER = 128 *  1024 * 1024
 
 def _safe_member(base: str, href: str) -> str:
     href = unquote(href.split('#', 1)[0].split('?', 1)[0])
-    if '\\' in href or '\\x00' in href:
+    if '\\' in href or '\x00' in href:
         raise EPUBImportError(f"Unsafe path in EPUB: {href}")
     joined = posixpath.normpath(posixpath.join(base, href))
     if joined.startswith('../') or joined == '..' or joined.startswith('/'):
