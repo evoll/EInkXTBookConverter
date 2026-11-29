@@ -17,14 +17,36 @@ def export_fb2(book: BookDocument, path: Path) -> None:
     else:
         description = ET.SubElement(root, f"{{{FB_NS}}}description")
         title_info = ET.SubElement(description, f"{{{FB_NS}}}title-info")
-        ET.SubElement(title_info, f"{{{FB_NS}}}book-title").text = book.metadata.title or path.stem
+        for subject in book.metadata.subjects:
+            ET.SubElement(title_info, f"{{{FB_NS}}}genre").text = subject
         for author in book.metadata.authors:
             author_el = ET.SubElement(title_info, f"{{{FB_NS}}}author")
             ET.SubElement(author_el, f"{{{FB_NS}}}nickname").text = author
+        ET.SubElement(title_info, f"{{{FB_NS}}}book-title").text = book.metadata.title or path.stem
+        if book.metadata.date:
+            date_el = ET.SubElement(title_info, f"{{{FB_NS}}}date", {"value": book.metadata.date})
+            date_el.text = book.metadata.date
+        if book.metadata.description:
+            annotation = ET.SubElement(title_info, f"{{{FB_NS}}}annotation")
+            ET.SubElement(annotation, f"{{{FB_NS}}}p").text = book.metadata.description
+        if book.metadata.subjects:
+            ET.SubElement(title_info, f"{{{FB_NS}}}keywords").text = ", ".join(book.metadata.subjects)
         if book.metadata.language:
             ET.SubElement(title_info, f"{{{FB_NS}}}lang").text = book.metadata.language
         if book.metadata.series:
             ET.SubElement(title_info, f"{{{FB_NS}}}sequence", {"name": book.metadata.series, "number": book.metadata.series_index})
+        publish_info = ET.SubElement(description, f"{{{FB_NS}}}publish-info")
+        if book.metadata.title:
+            ET.SubElement(publish_info, f"{{{FB_NS}}}book-name").text = book.metadata.title
+        if book.metadata.publisher:
+            ET.SubElement(publish_info, f"{{{FB_NS}}}publisher").text = book.metadata.publisher
+        isbn = next((value for value in book.metadata.identifiers if "isbn" in value.lower()), None)
+        if isbn:
+            ET.SubElement(publish_info, f"{{{FB_NS}}}isbn").text = isbn
+        document_info = ET.SubElement(description, f"{{{FB_NS}}}document-info")
+        if book.metadata.identifiers:
+            ET.SubElement(document_info, f"{{{FB_NS}}}id").text = book.metadata.identifiers[0]
+        ET.SubElement(document_info, f"{{{FB_NS}}}version").text = "1.0"
     resource_ids = {}
     for index, (key, (media, payload)) in enumerate(book.resources.items(), 1):
         if not media.startswith("image/"):
