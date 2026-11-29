@@ -124,8 +124,14 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
         raise ValueError('EPUB version must be 2.0 or 3.0')
     uid = book.metadata.identifiers[0] if book.metadata.identifiers else f'urn:uuid:{uuid.uuid4()}'
     title = book.metadata.title or path.stem
-    opf = ET.Element(f'{{{OPF_NS}}}package', {'version': version, 'unique-identifier': 'book-id', '{http://www.w3.org/XML/1998/namespace}lang': book.metadata.language or 'en'})
-    metadata = ET.SubElement(opf, f'{{{OPF_NS}}}metadata')
+    package_attrs = dict(book.properties.get('epub_package_attributes', {}))
+    # Retain package-level EPUB extensions (prefixes, rendition metadata, etc.)
+    # while regenerating the structural attributes controlled by this exporter.
+    package_attrs.update({'version': version, 'unique-identifier': 'book-id',
+                          '{http://www.w3.org/XML/1998/namespace}lang': book.metadata.language or 'en'})
+    opf = ET.Element(f'{{{OPF_NS}}}package', package_attrs)
+    metadata = ET.SubElement(opf, f'{{{OPF_NS}}}metadata',
+                            dict(book.properties.get('epub_metadata_attributes', {})))
     ET.SubElement(metadata, f'{{{DC_NS}}}identifier', {'id':'book-id'}).text = uid
     ET.SubElement(metadata, f'{{{DC_NS}}}title').text = title
     ET.SubElement(metadata, f'{{{DC_NS}}}language').text = book.metadata.language or 'en'
@@ -135,6 +141,16 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
     if book.metadata.publisher: ET.SubElement(metadata, f'{{{DC_NS}}}publisher').text = book.metadata.publisher
     if book.metadata.date: ET.SubElement(metadata, f'{{{DC_NS}}}date').text = book.metadata.date
     for subject in book.metadata.subjects: ET.SubElement(metadata, f'{{{DC_NS}}}subject').text = subject
+    # Preserve non-core metadata from imported EPUB packages. Core Dublin Core
+    # values are regenerated from BookMetadata so edits and normalization apply.
+    source_metadata = book.properties.get('epub_metadata_xml')
+    if source_metadata is not None:
+        source_el = to_element(source_metadata)
+        for child in list(source_el):
+            child_name = local_name(child.tag)
+            if child.tag.startswith('{') and child.tag.split('}', 1)[0][1:] == DC_NS and child_name in ["title","creator","language","identifier","description","publisher","date","subject"] :
+                continue
+            metadata.append(child)
     if version == '3.0':
         ET.SubElement(metadata, f'{{{OPF_NS}}}meta', {'property':'dcterms:modified'}).text = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     manifest = ET.SubElement(opf, f'{{{OPF_NS}}}manifest')
