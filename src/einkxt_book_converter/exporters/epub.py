@@ -171,6 +171,10 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
                 index = source_core_counts[child_name] - 1
                 if index < len(targets):
                     targets[index].attrib.update(child.attrib)
+                else:
+                    # Preserve source metadata entries not represented by the
+                    # normalized model (for example repeated creators).
+                    metadata.append(child)
                 continue
             if version == '3.0' and child_name == 'meta' and child.attrib.get('property') == 'dcterms:modified':
                 continue  # Emit one fresh EPUB 3 modified timestamp below.
