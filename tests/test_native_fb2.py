@@ -366,6 +366,15 @@ def test_epub_export_retains_package_extensions_and_metadata(tmp_path):
     assert imported.properties["epub_metadata_attributes"]["id"] == "metadata-main"
     imported_metadata = imported.properties["epub_metadata_xml"]
     assert imported_metadata.attributes["id"] == "metadata-main"
+    assert imported.properties["epub_uid"] == "pub-id"
+    roundtrip = tmp_path / "metadata-roundtrip.epub"
+    export_epub(imported, roundtrip)
+    with zipfile.ZipFile(roundtrip) as zf:
+        roundtrip_opf = ET.fromstring(zf.read("OEBPS/content.opf"))
+    assert roundtrip_opf.attrib["unique-identifier"] == "pub-id"
+    roundtrip_metadata = next(node for node in roundtrip_opf if node.tag.endswith("metadata"))
+    assert any(node.tag.endswith("identifier") and node.attrib.get("id") == "alt-id" and node.text == "urn:alternate"
+               for node in roundtrip_metadata)
     source_identifier = next(node for node in metadata if node.tag.endswith("identifier"))
     role = next(node for node in metadata if node.attrib.get("property") == "role")
     assert source_identifier.attrib["id"] == "pub-id"
