@@ -13,9 +13,15 @@
 - Verified external link destinations with percent-encoding/query parameters and quoted title attributes survive EPUB and FB2.
 - Python tests, Markdown conformance and browser integration passed on the Stage 4.45 commit.
 
-## Stage 4.46 — Markdown/ebook semantic audit (next)
-- Continue testing semantics beyond parser HTML conformance: raw HTML preservation/sanitization and nested block structures across Markdown ↔ EPUB/FB2.
+## Stage 4.46 — safe HTML and nested block semantics (completed)
+- Added cross-format regression coverage for safe raw inline HTML and its `data-label` attribute through Markdown ↔ EPUB/FB2.
+- Verified a blockquote with nested unordered and ordered lists retains hierarchy and text through EPUB and FB2 round trips.
+- Existing security boundary tests continue to verify that active subtrees and unsafe attributes/schemes are removed from native output.
+- Python tests, Markdown conformance and browser integration passed on commit `03b45c7ba2d3c581e41e82766f936b980a96c8f0`.
+
+## Stage 4.47 — TXT and remaining semantic fidelity audit (next)
 - Expand TXT decoding and round-trip fixtures; keep deterministic legacy fallback and uncertainty diagnostics explicit.
+- Continue auditing Markdown/EPUB/FB2 semantic edges that are not covered by parser conformance.
 - Distinguish unsupported constructs from supported syntax that becomes lossy in a target format.
 
 ## Stage 1 — Foundation (completed)
