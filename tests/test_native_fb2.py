@@ -191,9 +191,13 @@ def test_fb2_poetry_and_empty_line_semantics_survive_epub_roundtrip(tmp_path):
     original_root = ET.parse(source).getroot()
     restored_root = ET.parse(restored).getroot()
 
+    original_body = next(node for node in original_root if node.tag.endswith("body"))
+    restored_body = next(node for node in restored_root if node.tag.endswith("body"))
     for tag in ("title", "subtitle", "poem", "stanza", "v",
                  "text-author", "date", "empty-line"):
-        assert count(original_root, tag) == count(restored_root, tag), tag
+        # The exporter now emits a required document-info/date in addition
+        # to any book-body date; compare FB2 content semantics only.
+        assert count(original_body, tag) == count(restored_body, tag), tag
 
     text = "".join(restored_root.itertext())
     assert "First verse" in text
