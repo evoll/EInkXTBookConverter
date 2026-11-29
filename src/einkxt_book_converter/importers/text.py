@@ -300,6 +300,37 @@ def _gfm_tagfilter(md):
     return rule
 
 
+def _gfm_flatten_redundant_strong():
+    """Match cmark-gfm for repeated identical strong delimiter nesting.
+
+    markdown-it can produce nested strong tokens for delimiter runs that
+    cmark-gfm resolves as one strong span. Remove only nested strong pairs
+    using the same delimiter markup; leave other inline token types intact.
+    """
+    def rule(state):
+        for block in state.tokens:
+            if block.type != 'inline' or not block.children:
+                continue
+            children = block.children
+            stack = []
+            redundant_open = set()
+            remove = set()
+            for index, child in enumerate(children):
+                if child.type == 'strong_open':
+                    if any(children[opening].markup == child.markup
+                           for opening in stack):
+                        redundant_open.add(index)
+                    stack.append(index)
+                elif child.type == 'strong_close' and stack:
+                    opening = stack.pop()
+                    if opening in redundant_open:
+                        remove.add(opening)
+                        remove.add(index)
+            if remove:
+                block.children = [child for index, child in enumerate(children)
+                                  if index not in remove]
+    return rule
+
 def build_markdown_parser(*, gfm: bool = True, autolink_literals: bool = True):
     """Build the project's Markdown renderer for conformance and import.
 
@@ -338,6 +369,7 @@ def build_markdown_parser(*, gfm: bool = True, autolink_literals: bool = True):
             parser.core.ruler.after('gfm_autolink_literals', 'gfm_task_lists', _gfm_task_lists(parser))
         else:
             parser.core.ruler.after('inline', 'gfm_task_lists', _gfm_task_lists(parser))
+        parser.core.ruler.after('gfm_task_lists', 'gfm_flatten_redundant_strong', _gfm_flatten_redundant_strong())
         parser.core.ruler.after('gfm_task_lists', 'gfm_tagfilter', _gfm_tagfilter(parser))
         parser.core.ruler.after('gfm_tagfilter', 'gfm_renderer_compatibility', _gfm_renderer_compatibility())
     return parser
