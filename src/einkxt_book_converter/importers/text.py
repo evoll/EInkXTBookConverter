@@ -272,22 +272,15 @@ def _gfm_tagfilter(md):
     import re
     disallowed = re.compile(r'(?i)</?(?:title|textarea|style|xmp|iframe|noembed|noframes|script|plaintext)(?=[\s/>])')
     def rule(state):
-        # cmark-gfm's block parser preserves top-level raw HTML blocks
-        # (notably script/style blocks), but applies tagfilter to raw HTML
-        # nested in Markdown block containers such as blockquotes.
-        blockquote_depth = 0
+        # GFM tagfilter applies to raw HTML regardless of whether CommonMark
+        # tokenized it as an inline fragment or a complete HTML block.
+        # Filtering must happen before HTMLParser builds the semantic tree;
+        # otherwise disallowed tags (especially <plaintext>) become nodes.
         for token in state.tokens:
-            if token.type == 'blockquote_open':
-                blockquote_depth += 1
-                continue
-            if token.type == 'blockquote_close':
-                blockquote_depth = max(0, blockquote_depth - 1)
-                continue
             if token.type == 'html_block':
-                if blockquote_depth:
-                    token.content = disallowed.sub(
-                        lambda m: '&lt;' + m.group(0)[1:], token.content
-                    )
+                token.content = disallowed.sub(
+                    lambda m: '&lt;' + m.group(0)[1:], token.content
+                )
             elif token.type == 'inline' and token.children:
                 for child in token.children:
                     if child.type == 'html_inline':
