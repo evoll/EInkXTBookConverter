@@ -357,6 +357,12 @@ def test_epub_export_retains_package_extensions_and_metadata(tmp_path):
     assert package.attrib["prefix"].startswith("rendition:")
     assert metadata.attrib["id"] == "metadata-main"
     assert retained.text == "pre-paginated"
+    from einkxt_book_converter.importers.epub import import_epub
+    imported = import_epub(output)
+    assert imported.properties["epub_package_attributes"]["prefix"].startswith("rendition:")
+    assert imported.properties["epub_metadata_attributes"]["id"] == "metadata-main"
+    imported_metadata = imported.properties["epub_metadata_xml"]
+    assert imported_metadata.attributes["id"] == "metadata-main"
     source_identifier = next(node for node in metadata if node.tag.endswith("identifier"))
     role = next(node for node in metadata if node.attrib.get("property") == "role")
     assert source_identifier.attrib["id"] == "pub-id"
