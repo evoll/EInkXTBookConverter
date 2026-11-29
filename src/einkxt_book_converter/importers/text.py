@@ -201,7 +201,7 @@ def _gfm_autolink_literals(md):
                     if match.start() > pos:
                         out.append(Token('text', '', 0, content=text[pos:match.start()]))
                     from urllib.parse import quote
-                    href = quote(href, safe=":/?&=+;,#%()@!
+                    href = quote(href, safe=":/?&=+;,#%()@!$*-._~")
                     opening = Token('link_open', 'a', 1)
                     opening.attrs = {'href': href}
                     opening.markup = 'autolink'
