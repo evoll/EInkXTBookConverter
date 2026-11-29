@@ -278,9 +278,19 @@ def _gfm_tagfilter(md):
         # otherwise disallowed tags (especially <plaintext>) become nodes.
         for token in state.tokens:
             if token.type == 'html_block':
-                token.content = disallowed.sub(
-                    lambda m: '&lt;' + m.group(0)[1:], token.content
+                # CommonMark HTML block types 1–5 are opaque raw blocks
+                # (script/style/pre, comments, processing instructions,
+                # CDATA, declarations). cmark-gfm does not tagfilter their
+                # contents. Types 6–7 contain ordinary block HTML and do get
+                # filtered, including disallowed tags nested in blockquotes.
+                raw_block_start = re.match(
+                    r'(?is)^ {0,3}(?:<(?:script|pre|style)(?=[\\s/>])|<!--|<\\?|<!\\[CDATA\\[|<![A-Z])',
+                    token.content,
                 )
+                if not raw_block_start:
+                    token.content = disallowed.sub(
+                        lambda m: '&lt;' + m.group(0)[1:], token.content
+                    )
             elif token.type == 'inline' and token.children:
                 for child in token.children:
                     if child.type == 'html_inline':
