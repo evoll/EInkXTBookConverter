@@ -45,10 +45,13 @@
 - Verified structural counts, verse text order and text following the empty-line node.
 - Python tests, Markdown conformance and browser integration passed on commit `ca78836623e76836b2ae3e750c031bc414e88ccc`.
 
-## Stage 4.52 — remaining native text semantic fidelity audit (next)
+## Stage 4.52 — remaining native text semantic fidelity audit (in progress)
 - Continue checking Markdown/EPUB/FB2 semantic edges not covered by parser conformance.
 - Distinguish unsupported constructs from supported syntax that becomes lossy in a target format.
-- Add focused round-trip tests only where a concrete semantic mismatch is reproduced.
+- Found and fixed a concrete FB2 loss: the exporter dropped XML mixed-content text stored in the `tail` immediately after `<empty-line/>`.
+- Added an FB2 → FB2 regression fixture asserting exact tail text and surrounding text order.
+- Python tests and Markdown conformance passed on audit checkpoint commit `ab4297144fbd38afeb977fc286f6655b9e271b79`; browser integration is being checked.
+- Continue the audit; this checkpoint does not close Stage 4.52.
 
 ## Stage 1 — Foundation (completed)
 - Repository layout and packaging.
