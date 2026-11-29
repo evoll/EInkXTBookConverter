@@ -125,7 +125,13 @@ def import_txt(path: Path, *, encoding: str = "auto", line_mode: str = "paragrap
     if line_mode == "lines":
         paragraphs = [line.strip() for line in text.split("\n") if line.strip()]
     else:
-        paragraphs = [p.strip().replace('\n', ' ') for p in re.split(r'\n\s*\n+', text) if p.strip()]
+        # Blank lines delimit paragraphs; wrapped lines within a paragraph
+        # join with one separator, trimming horizontal whitespace at the wrap.
+        chunks = re.split(r'\n(?:[ \t]*\n)+', text)
+        paragraphs = [
+            re.sub(r'[ \t]*\n[ \t]*', ' ', chunk.strip())
+            for chunk in chunks if chunk.strip()
+        ]
     book = BookDocument(metadata=BookMetadata(title=Path(path).stem), source_format='txt')
     # The filename is useful as ebook metadata, but it is not part of the
     # source text. Text exporters must not inject it into the document body.
