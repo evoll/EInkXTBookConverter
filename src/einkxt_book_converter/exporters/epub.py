@@ -107,7 +107,7 @@ def _node_to_xhtml(node: ContentNode, resource_map: dict[str, str] | None = None
     el.text, el.tail = node.text, node.tail
     children = node.children
     for child in children:
-        el.append(_node_to_xhtml(child, resource_map, chapter_link_map, current_chapter))
+        el.append(_node_to_xhtml(child, resource_map, chapter_link_map, current_chapter,\n                                   source_link_map, source_chapter_href))
     return el
 
 def _write_xhtml(book: BookDocument, version: str, resource_map: dict[str, str] | None = None, *,
