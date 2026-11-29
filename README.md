@@ -14,6 +14,21 @@ python -m pip install "einkxt-book-converter[desktop]"
 einkxt-book-converter-desktop
 ```
 
+Run the self-hosted web application (uploads are processed on the server in temporary storage):
+
+```bash
+python -m pip install "einkxt-book-converter[web]"
+einkxt-book-converter-server
+```
+
+The server listens on `127.0.0.1:8000` by default. Configure `EINKXT_HOST`, `EINKXT_PORT` and `EINKXT_MAX_UPLOAD_MB` as needed.
+
+Docker deployment:
+
+```bash
+docker compose up --build -d
+```
+
 For development and tests:
 
 ```bash
@@ -158,3 +173,7 @@ Run the browser ZIP safety unit tests with Node.js:
 ```bash
 node --test tests_web/zip-security.test.js
 ```
+
+## Web privacy and upload handling
+
+The browser-only EPUB audit/repair tools run locally. Conversion through the web API uploads the selected book to the configured server, converts it in temporary storage, and removes temporary files after the response. Set a conservative upload limit and expose the service only over HTTPS when used beyond localhost.

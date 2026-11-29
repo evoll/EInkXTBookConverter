@@ -11,7 +11,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install -e ".[test]"
+      - run: python -m pip install -e ".[test,web]"
       - run: python -m pytest
 
   browser-integration:
@@ -100,8 +100,28 @@ jobs:
           app.quit()
           PY
 
+  web-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e ".[web]"
+      - name: Verify web API and packaged static assets
+        env:
+          EINKXT_WEB_DIR: ${{ github.workspace }}/web
+        run: |
+          python - <<'PY'
+          from einkxt_book_converter.webapp import app
+          paths = {route.path for route in app.routes}
+          assert "/api/health" in paths
+          assert "/api/convert" in paths
+          assert "/" in paths
+          PY
+
   source-checkpoint:
-    needs: [test, browser-integration, markdown-conformance, desktop-smoke]
+    needs: [test, browser-integration, markdown-conformance, desktop-smoke, web-smoke]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
