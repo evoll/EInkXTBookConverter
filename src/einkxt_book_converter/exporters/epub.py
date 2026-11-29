@@ -273,6 +273,33 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
                     level = int(local_name(heading.tag)[1])
                 if label:
                     toc_entries.append((chapter_href, hid, label, level))
+    # Prefer the source navigation map when available. It can contain
+    # editorial labels and hierarchy not inferable from document headings.
+    source_toc = book.properties.get('epub_toc_entries', [])
+    source_spine_files = book.properties.get('epub_spine_files', [])
+    if source_toc and source_spine_files:
+        source_to_body = {}
+        for body_index, source_href in enumerate(source_spine_files):
+            normalized = posixpath.normpath(posixpath.join(
+                book.properties.get('epub_dir', ''), source_href.split('#', 1)[0].split('?', 1)[0]))
+            source_to_body.setdefault(normalized, body_index)
+        preserved_toc = []
+        for entry in source_toc:
+            source_href = entry.get('href', '')
+            if not source_href:
+                continue
+            path_part, separator, fragment = source_href.partition('#')
+            normalized = posixpath.normpath(posixpath.join(
+                book.properties.get('epub_dir', ''), path_part.split('?', 1)[0]))
+            body_index = source_to_body.get(normalized)
+            if body_index is None or body_index >= len(chapter_files):
+                continue
+            chapter_href = chapter_files[body_index][1]
+            target = chapter_href + (('#' + fragment) if separator and fragment else '')
+            preserved_toc.append((chapter_href, target, entry.get('label', '').strip(),
+                                  max(1, min(int(entry.get('level', 1)), 6))))
+        if preserved_toc:
+            toc_entries = preserved_toc
     xhtml_files = [(href, ET.tostring(root, encoding='utf-8', xml_declaration=True)) for href, root in xroots]
     if version == '3.0':
         navroot = ET.Element(f'{{{XHTML_NS}}}html', {'{http://www.w3.org/XML/1998/namespace}lang': book.metadata.language or 'en'})
