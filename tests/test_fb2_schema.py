@@ -105,3 +105,48 @@ def test_nested_markdown_blocks_export_to_schema_valid_fb2(tmp_path):
     output = tmp_path / "nested-markdown.fb2"
     export_fb2(book, output)
     validate_fb2(output)
+
+
+def test_fb2_ordered_list_start_and_task_state_roundtrip(tmp_path):
+    from einkxt_book_converter.importers.text import import_markdown
+    from einkxt_book_converter.exporters.fb2 import export_fb2
+    from einkxt_book_converter.importers.fb2 import import_fb2
+    from einkxt_book_converter.exporters.text import render_text
+
+    source = tmp_path / "list-state.md"
+    source.write_text("""4. First item
+5. Second item
+
+- [x] Finished
+- [ ] Pending
+""", encoding="utf-8")
+    book = import_markdown(source)
+    output = tmp_path / "list-state.fb2"
+    export_fb2(book, output)
+    validate_fb2(output)
+    restored = import_fb2(output)
+    ordered = next(node for node in restored.walk() if node.tag == "ol")
+    tasks = [node for node in restored.walk() if node.tag == "li" and node.attributes.get("data-task")]
+    assert ordered.attributes.get("start") == "4"
+    assert [node.attributes["data-task"] for node in tasks] == ["checked", "unchecked"]
+    rendered = render_text(restored, markdown=True)
+    assert "4. First item" in rendered
+    assert "- [x] Finished" in rendered
+    assert "- [ ] Pending" in rendered
+
+
+def test_markdown_table_and_horizontal_rule_export_to_schema_valid_fb2(tmp_path):
+    from einkxt_book_converter.importers.text import import_markdown
+
+    source = tmp_path / "table-and-rule.md"
+    source.write_text("""| Name | Value |
+|:-----|------:|
+| alpha | 1 |
+| beta | 2 |
+
+---
+""", encoding="utf-8")
+    book = import_markdown(source)
+    output = tmp_path / "table-and-rule.fb2"
+    export_fb2(book, output)
+    validate_fb2(output)

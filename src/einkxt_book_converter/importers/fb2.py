@@ -98,7 +98,7 @@ def import_fb2(path: Path) -> BookDocument:
         # to the model's blockquote semantic node for Markdown round trips.
         if local_name(node.tag) == "cite":
             node.tag = "blockquote"
-        if local_name(node.tag) == "style" and node.attributes.get("name") == "span":
+        if local_name(node.tag) == "style" and node.attributes.get("name") == "einkxt:span":
             node.tag = "span"
             node.attributes.pop("name", None)
         for child in node.children:
@@ -118,10 +118,19 @@ def import_fb2(path: Path) -> BookDocument:
         if identifier.startswith("einkxt_list_ul_") or identifier.startswith("einkxt_list_ol_"):
             list_tag = "ol" if identifier.startswith("einkxt_list_ol_") else "ul"
             restored_list = ContentNode(list_tag)
+            if list_tag == "ol":
+                parts = identifier.split("_")
+                if len(parts) > 5 and parts[3] == "start" and parts[4].isdigit():
+                    restored_list.attributes["start"] = parts[4]
             for item_section in node.children:
-                if not item_section.attributes.get("id", "").startswith("einkxt_list_item_"):
+                item_id = item_section.attributes.get("id", "")
+                if not item_id.startswith("einkxt_list_item_"):
                     continue
                 restored_item = ContentNode("li")
+                if item_id.startswith("einkxt_list_item_checked_"):
+                    restored_item.attributes["data-task"] = "checked"
+                elif item_id.startswith("einkxt_list_item_unchecked_"):
+                    restored_item.attributes["data-task"] = "unchecked"
                 for child in item_section.children:
                     child_id = child.attributes.get("id", "")
                     if child_id.startswith("einkxt_list_content_"):
@@ -131,12 +140,20 @@ def import_fb2(path: Path) -> BookDocument:
                                 continue
                             style = paragraph.attributes.get("style", "")
                             if style.startswith("einkxt-list-item:"):
-                                if style == "einkxt-list-item:ul" and (paragraph.text or "").startswith("• "):
-                                    paragraph.text = paragraph.text[2:]
-                                elif style.startswith("einkxt-list-item:ol:"):
-                                    prefix = style.rsplit(":", 1)[-1] + ". "
-                                    if (paragraph.text or "").startswith(prefix):
-                                        paragraph.text = paragraph.text[len(prefix):]
+                                parts = style.split(":")
+                                task_state = parts[-1] if parts[-1] in {"checked", "unchecked"} else None
+                                if task_state:
+                                    task_prefix = "[x] " if task_state == "checked" else "[ ] "
+                                    if (paragraph.text or "").startswith(task_prefix):
+                                        paragraph.text = paragraph.text[len(task_prefix):]
+                                if len(parts) > 1 and parts[1] == "ul":
+                                    prefix = "• "
+                                elif len(parts) > 2 and parts[1] == "ol":
+                                    prefix = parts[2] + ". "
+                                else:
+                                    prefix = ""
+                                if prefix and (paragraph.text or "").startswith(prefix):
+                                    paragraph.text = paragraph.text[len(prefix):]
                                 paragraph.attributes.pop("style", None)
                             restored_item.children.append(paragraph)
                     elif local_name(child.tag) in {"ul", "ol"}:

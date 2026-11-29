@@ -103,50 +103,92 @@ def export_fb2(book: BookDocument, path: Path) -> None:
         return tag_name in {"strong", "emphasis", "style", "a", "strikethrough",
                             "sub", "sup", "code", "image"}
 
+    def fb2_list_paragraph(node, prefix, marker):
+        valid_attrs = {key: value for key, value in node.attributes.items()
+                       if key in {"id", "style", "{http://www.w3.org/XML/1998/namespace}lang"}}
+        paragraph = ET.Element(f"{{{FB_NS}}}p", valid_attrs)
+        paragraph.set("style", marker)
+        paragraph.text = prefix + (node.text or "")
+        previous = None
+        for child in node.children:
+            if local_name(child.tag) == "input" and child.attributes.get("type", "").lower() == "checkbox":
+                tail = child.tail or ""
+                if previous is None:
+                    paragraph.text = (paragraph.text or "") + tail
+                else:
+                    previous.tail = (previous.tail or "") + tail
+                continue
+            mapped = fb2_node(child)
+            paragraph.append(mapped)
+            previous = mapped
+        paragraph.tail = node.tail
+        return paragraph
+
     def fb2_list_node(node):
         list_tag = local_name(node.tag)
-        list_section = ET.Element(f"{{{FB_NS}}}section", {"id": next_fb2_list_id(list_tag)})
         try:
             start_number = max(1, int(node.attributes.get("start", "1")))
         except (TypeError, ValueError):
             start_number = 1
+        list_prefix = f"ol_start_{start_number}" if list_tag == "ol" and start_number > 1 else list_tag
+        list_section = ET.Element(f"{{{FB_NS}}}section", {"id": next_fb2_list_id(list_prefix)})
         for item_index, item in enumerate(node.children, 1):
             if local_name(item.tag) != "li":
                 continue
-            item_section = ET.SubElement(list_section, f"{{{FB_NS}}}section", {"id": next_fb2_list_id("item")})
+            task_state = item.attributes.get("data-task")
+            item_prefix = "item_" + task_state if task_state in {"checked", "unchecked"} else "item"
+            item_section = ET.SubElement(list_section, f"{{{FB_NS}}}section", {"id": next_fb2_list_id(item_prefix)})
+            number = start_number + item_index - 1
+            if list_tag == "ol":
+                list_marker, list_prefix_text = f"einkxt-list-item:ol:{number}", f"{number}. "
+            else:
+                list_marker, list_prefix_text = "einkxt-list-item:ul", "• "
+            task_prefix = "[x] " if task_state == "checked" else "[ ] " if task_state == "unchecked" else ""
+            first_content = True
+
+            if item.text and item.text.strip():
+                content = ET.SubElement(item_section, f"{{{FB_NS}}}section", {"id": next_fb2_list_id("content")})
+                marker = list_marker + (":" + task_state if task_state else "")
+                content.append(fb2_list_paragraph(item, task_prefix + list_prefix_text + item.text, marker))
+                first_content = False
+
             for child in item.children:
                 child_tag = local_name(child.tag)
                 if child_tag in {"ul", "ol"}:
                     item_section.append(fb2_list_node(child))
-                elif child_tag == "p":
-                    content_section = ET.SubElement(item_section, f"{{{FB_NS}}}section", {"id": next_fb2_list_id("content")})
-                    paragraph = fb2_node(child)
-                    number = start_number + item_index - 1
-                    if list_tag == "ol":
-                        marker, prefix = f"einkxt-list-item:ol:{number}", f"{number}. "
+                    continue
+                if child_tag == "input" and child.attributes.get("type", "").lower() == "checkbox":
+                    if child.tail and child.tail.strip():
+                        content = ET.SubElement(item_section, f"{{{FB_NS}}}section", {"id": next_fb2_list_id("content")})
+                        marker = list_marker + (":" + task_state if task_state else "") if first_content else "einkxt-list-continuation"
+                        prefix = (task_prefix + list_prefix_text) if first_content else ""
+                        paragraph = ET.SubElement(content, f"{{{FB_NS}}}p", {"style": marker})
+                        paragraph.text = prefix + child.tail
+                        first_content = False
+                    continue
+                content = ET.SubElement(item_section, f"{{{FB_NS}}}section", {"id": next_fb2_list_id("content")})
+                if child_tag == "p":
+                    if first_content:
+                        marker = list_marker + (":" + task_state if task_state else "")
+                        prefix = task_prefix + list_prefix_text
+                        content.append(fb2_list_paragraph(child, prefix, marker))
+                        first_content = False
                     else:
-                        marker, prefix = "einkxt-list-item:ul", "• "
-                    paragraph.set("style", marker)
-                    paragraph.text = prefix + (paragraph.text or "")
-                    content_section.append(paragraph)
+                        paragraph = fb2_node(child)
+                        paragraph.set("style", "einkxt-list-continuation")
+                        content.append(paragraph)
                 else:
-                    content_section = ET.SubElement(item_section, f"{{{FB_NS}}}section", {"id": next_fb2_list_id("content")})
                     mapped = fb2_node(child)
-                    mapped_tag = local_name(mapped.tag)
-                    if is_fb2_inline_tag(mapped_tag):
-                        number = start_number + item_index - 1
-                        if list_tag == "ol":
-                            marker, prefix = f"einkxt-list-item:ol:{number}", f"{number}. "
-                        else:
-                            marker, prefix = "einkxt-list-item:ul", "• "
-                        paragraph = ET.SubElement(content_section, f"{{{FB_NS}}}p", {"style": marker})
+                    if is_fb2_inline_tag(local_name(mapped.tag)):
+                        marker = list_marker + (":" + task_state if task_state else "") if first_content else "einkxt-list-continuation"
+                        prefix = (task_prefix + list_prefix_text) if first_content else ""
+                        paragraph = ET.SubElement(content, f"{{{FB_NS}}}p", {"style": marker})
                         paragraph.text = prefix + (child.text or "")
                         paragraph.append(mapped)
                         paragraph.tail = child.tail
+                        first_content = False
                     else:
-                        if mapped_tag == "p":
-                            mapped.set("style", "einkxt-list-continuation")
-                        content_section.append(mapped)
+                        content.append(mapped)
         if len(list_section) == 0:
             item_section = ET.SubElement(list_section, f"{{{FB_NS}}}section", {"id": next_fb2_list_id("item")})
             content_section = ET.SubElement(item_section, f"{{{FB_NS}}}section", {"id": next_fb2_list_id("content")})
@@ -233,11 +275,13 @@ def export_fb2(book: BookDocument, path: Path) -> None:
             tag = "emphasis"
         elif tag == "del":
             tag = "strikethrough"
+        elif tag == "hr":
+            tag = "empty-line"
         elif tag == "span":
             tag = "style"
         attrs = {('{http://www.idpf.org/2007/ops}type' if k == 'epub:type' else k):v for k,v in node.attributes.items() if k not in {"data-einkxt-fb2-tag", "class", "data-gfm-alert"}}
         if tag == "style" and local_name(node.tag) == "span":
-            attrs["name"] = node.attributes.get("class", "span")
+            attrs["name"] = "einkxt:span"
         if "src" in attrs and "href" not in attrs:
             attrs["href"] = attrs.pop("src")
         # FB2 requires XLink-qualified href on <image> and <a>. XHTML uses
@@ -250,6 +294,17 @@ def export_fb2(book: BookDocument, path: Path) -> None:
                 attrs[attr] = "#" + resource_ids[value[1:]]
             elif value in resource_ids:
                 attrs[attr] = "#" + resource_ids[value]
+        if tag == "table":
+            table_el = ET.Element(f"{{{FB_NS}}}table", attrs)
+            for child in node.children:
+                child_tag = local_name(child.tag)
+                if child_tag in {"thead", "tbody"}:
+                    for row in child.children:
+                        table_el.append(fb2_node(row))
+                else:
+                    table_el.append(fb2_node(child))
+            table_el.text, table_el.tail = node.text, node.tail
+            return table_el
         if tag == "body":
             body_el = ET.Element(f"{{{FB_NS}}}body", attrs)
             if node.text and node.text.strip():
