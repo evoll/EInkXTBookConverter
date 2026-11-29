@@ -282,6 +282,29 @@ def export_fb2(book: BookDocument, path: Path) -> None:
             ET.SubElement(content, f"{{{FB_NS}}}p")
         return section
 
+    def fb2_div_node(node):
+        div_section = ET.Element(f"{{{FB_NS}}}section", {"id": next_fb2_list_id("div")})
+        if node.text and node.text.strip():
+            content = ET.SubElement(div_section, f"{{{FB_NS}}}section", {"id": next_fb2_list_id("content")})
+            ET.SubElement(content, f"{{{FB_NS}}}p").text = node.text
+        for child in node.children:
+            mapped = fb2_node(child)
+            if local_name(mapped.tag) == "section":
+                div_section.append(mapped)
+            else:
+                content = ET.SubElement(div_section, f"{{{FB_NS}}}section", {"id": next_fb2_list_id("content")})
+                if is_fb2_inline_tag(local_name(mapped.tag)):
+                    paragraph = ET.SubElement(content, f"{{{FB_NS}}}p")
+                    paragraph.text = child.text
+                    paragraph.append(mapped)
+                    paragraph.tail = child.tail
+                else:
+                    content.append(mapped)
+        if len(div_section) == 0:
+            content = ET.SubElement(div_section, f"{{{FB_NS}}}section", {"id": next_fb2_list_id("content")})
+            ET.SubElement(content, f"{{{FB_NS}}}p")
+        return div_section
+
     def fb2_node(node):
         # EPUB XHTML semantics map back to FB2's namespace. Unsupported XHTML
         # attributes are retained where FB2 permits them; element semantics remain.
@@ -302,6 +325,19 @@ def export_fb2(book: BookDocument, path: Path) -> None:
             tag = source_tag
         if tag == "hr":
             return ET.Element(f"{{{FB_NS}}}p", {"style": "einkxt:hr"})
+        if tag == "br":
+            br_el = ET.Element(f"{{{FB_NS}}}style", {"name": "einkxt:br"})
+            br_el.tail = node.tail
+            return br_el
+        if tag == "pre":
+            pre_el = ET.Element(f"{{{FB_NS}}}p", {key: value for key, value in attrs.items() if key in {"id", "style", "{http://www.w3.org/XML/1998/namespace}lang"})
+            pre_el.set("style", "einkxt:pre")
+            pre_el.text, pre_el.tail = node.text, node.tail
+            for child in node.children:
+                pre_el.append(fb2_node(child))
+            return pre_el
+        if tag == "div":
+            return fb2_div_node(node)
         if tag == "aside" and (
                 node.attributes.get("data-markdown-footnote-label")
                 or node.attributes.get("epub:type", node.attributes.get("{http://www.idpf.org/2007/ops}type", "")) == "footnote"
@@ -380,6 +416,27 @@ def export_fb2(book: BookDocument, path: Path) -> None:
                 attrs[attr] = "#" + resource_ids[value[1:]]
             elif value in resource_ids:
                 attrs[attr] = "#" + resource_ids[value]
+        if tag == "section":
+            section_el = ET.Element(f"{{{FB_NS}}}section", attrs)
+            mapped_children = [fb2_node(child) for child in node.children]
+            if any(local_name(child.tag) == "section" for child in mapped_children):
+                for source_child, mapped in zip(node.children, mapped_children):
+                    if local_name(mapped.tag) == "section":
+                        section_el.append(mapped)
+                    else:
+                        content = ET.SubElement(section_el, f"{{{FB_NS}}}section", {"id": next_fb2_list_id("content")})
+                        if is_fb2_inline_tag(local_name(mapped.tag)):
+                            paragraph = ET.SubElement(content, f"{{{FB_NS}}}p")
+                            paragraph.text = source_child.text
+                            paragraph.append(mapped)
+                            paragraph.tail = source_child.tail
+                        else:
+                            content.append(mapped)
+            else:
+                for mapped in mapped_children:
+                    section_el.append(mapped)
+            section_el.text, section_el.tail = node.text, node.tail
+            return section_el
         if tag == "table":
             table_el = ET.Element(f"{{{FB_NS}}}table", attrs)
             for child in node.children:

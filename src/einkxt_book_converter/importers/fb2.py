@@ -104,6 +104,12 @@ def import_fb2(path: Path) -> BookDocument:
         if local_name(node.tag) == "p" and node.attributes.get("style") == "einkxt:hr":
             node.tag = "hr"
             node.attributes.pop("style", None)
+        if local_name(node.tag) == "p" and node.attributes.get("style") == "einkxt:pre":
+            node.tag = "pre"
+            node.attributes.pop("style", None)
+        if local_name(node.tag) == "style" and node.attributes.get("name") == "einkxt:br":
+            node.tag = "br"
+            node.attributes.pop("name", None)
         if local_name(node.tag) == "a":
             marker = node.attributes.get("type", "")
             if marker.startswith("einkxt-nref_"):
@@ -183,6 +189,14 @@ def import_fb2(path: Path) -> BookDocument:
                 return node
             except (ValueError, UnicodeDecodeError):
                 pass
+        if identifier.startswith("einkxt_list_div_"):
+            node.tag = "div"
+            node.children = [
+                grandchild
+                for child in node.children
+                for grandchild in (child.children if child.attributes.get("id", "").startswith("einkxt_list_content_") else [child])
+            ]
+            return node
         if identifier.startswith("einkxt_list_quote_"):
             restored_quote = ContentNode("blockquote")
             for child in node.children:
@@ -237,6 +251,13 @@ def import_fb2(path: Path) -> BookDocument:
                         restored_item.children.append(child)
                 restored_list.children.append(restored_item)
             return restored_list
+        if local_name(node.tag) == "section" and any(
+                child.attributes.get("id", "").startswith("einkxt_list_content_") for child in node.children):
+            node.children = [
+                grandchild
+                for child in node.children
+                for grandchild in (child.children if child.attributes.get("id", "").startswith("einkxt_list_content_") else [child])
+            ]
         return node
 
     for body in root:

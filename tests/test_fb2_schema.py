@@ -172,3 +172,30 @@ def test_markdown_footnotes_export_to_schema_valid_fb2(tmp_path):
     output = tmp_path / "footnotes.fb2"
     export_fb2(book, output)
     validate_fb2(output)
+
+
+def test_epub_div_pre_br_structures_export_to_schema_valid_fb2(tmp_path):
+    from einkxt_book_converter.exporters.epub import export_epub
+    from einkxt_book_converter.importers.epub import import_epub
+    from einkxt_book_converter.importers.fb2 import import_fb2
+    from einkxt_book_converter.book_model import BookDocument, BookMetadata, ContentNode
+
+    book = BookDocument(
+        metadata=BookMetadata(title="Block XHTML", authors=["Author"], language="en"),
+        bodies=[ContentNode("body", children=[
+            ContentNode("div", children=[ContentNode("p", text="Inside div.")]),
+            ContentNode("pre", children=[ContentNode("code", text="x = 1")]),
+            ContentNode("p", children=[ContentNode("span", text="before"),
+                                      ContentNode("br"), ContentNode("span", text="after")]),
+        ])],
+    )
+    epub = tmp_path / "blocks.epub"
+    export_epub(book, epub)
+    imported = import_epub(epub)
+    fb2 = tmp_path / "blocks.fb2"
+    export_fb2(imported, fb2)
+    validate_fb2(fb2)
+    restored = import_fb2(fb2)
+    assert any(node.tag == "div" for node in restored.walk())
+    assert any(node.tag == "pre" for node in restored.walk())
+    assert any(node.tag == "br" for node in restored.walk())
