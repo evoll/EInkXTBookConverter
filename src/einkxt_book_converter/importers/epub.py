@@ -116,7 +116,7 @@ def import_epub(path: Path) -> BookDocument:
                     continue
                 # Normalize local image references to manifest hrefs so the
                 # exporter can preserve resources and FB2 can re-embed them.
-                content_href = item.attrib.get('href', '')
+                content_href = unquote(item.attrib.get('href', '').split('#', 1)[0].split('?', 1)[0])
                 content_dir = posixpath.dirname(content_href)
                 href_to_id = {unquote(entry.attrib.get('href', '')).split('#', 1)[0].split('?', 1)[0]: entry.attrib.get('id', '') for entry in manifest.values()}
                 for element in body.iter():
