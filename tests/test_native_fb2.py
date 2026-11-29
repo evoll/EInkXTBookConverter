@@ -185,3 +185,23 @@ def test_fb2_poetry_and_empty_line_semantics_survive_epub_roundtrip(tmp_path):
     assert "First verse" in text
     assert "Second verse" in text
     assert text.index("First verse") < text.index("Second verse") < text.index("After the blank line.")
+
+
+
+def test_fb2_empty_line_preserves_following_mixed_content_tail(tmp_path):
+    source = tmp_path / "empty-line-tail.fb2"
+    output = tmp_path / "empty-line-tail-roundtrip.fb2"
+    source.write_text("""<?xml version="1.0" encoding="utf-8"?>
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">
+  <description><title-info><book-title>Empty line tail</book-title><lang>en</lang></title-info></description>
+  <body><section><p>Before</p><empty-line/>Tail text <emphasis>styled</emphasis> after the empty line.</section></body>
+</FictionBook>""", encoding="utf-8")
+
+    convert_native(source, output, clean=False)
+    original_root = ET.parse(source).getroot()
+    restored_root = ET.parse(output).getroot()
+    original_empty = next(node for node in original_root.iter() if node.tag.endswith("empty-line"))
+    restored_empty = next(node for node in restored_root.iter() if node.tag.endswith("empty-line"))
+    assert original_empty.tail == restored_empty.tail == "Tail text "
+    restored_text = "".join(restored_root.itertext())
+    assert "BeforeTail text styled after the empty line." in restored_text
