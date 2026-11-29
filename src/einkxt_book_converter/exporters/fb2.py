@@ -12,6 +12,10 @@ ET.register_namespace("epub", "http://www.idpf.org/2007/ops")
 
 def export_fb2(book: BookDocument, path: Path) -> None:
     root = ET.Element(f"{{{FB_NS}}}FictionBook", book.properties.get("root_attributes", {}))
+    auxiliary_nodes = book.properties.get("auxiliary_nodes", [])
+    for auxiliary in auxiliary_nodes:
+        if local_name(auxiliary.tag) == "stylesheet":
+            root.append(to_element(auxiliary))
     if book.source_metadata_tree is not None:
         root.append(to_element(book.source_metadata_tree))
     else:
@@ -39,7 +43,8 @@ def export_fb2(book: BookDocument, path: Path) -> None:
         if book.metadata.subjects:
             ET.SubElement(title_info, f"{{{FB_NS}}}keywords").text = ", ".join(book.metadata.subjects)
         if book.metadata.date:
-            date_el = ET.SubElement(title_info, f"{{{FB_NS}}}date", {"value": book.metadata.date})
+            date_attrs = {"value": book.metadata.date} if re.fullmatch(r"\d{4}-\d{2}-\d{2}", book.metadata.date) else {}
+            date_el = ET.SubElement(title_info, f"{{{FB_NS}}}date", date_attrs)
             date_el.text = book.metadata.date
         ET.SubElement(title_info, f"{{{FB_NS}}}lang").text = book.metadata.language or "en"
         if not book.metadata.language:
@@ -142,8 +147,10 @@ def export_fb2(book: BookDocument, path: Path) -> None:
         return el
     for body in book.bodies:
         root.append(fb2_node(body))
-    for auxiliary in book.properties.get("auxiliary_nodes", []):
-        root.append(to_element(auxiliary))
+    for auxiliary in auxiliary_nodes:
+        if local_name(auxiliary.tag) != "stylesheet":
+            book.diagnostics.append(
+                f"Unsupported FB2 root-level node omitted during export: {local_name(auxiliary.tag)}")
     for index, (key, (media, payload)) in enumerate(book.resources.items(), 1):
         if key not in resource_ids:
             continue
