@@ -72,7 +72,9 @@ def import_fb2(path: Path) -> BookDocument:
             if identifier is not None:
                 value = ''.join(identifier.itertext()).strip()
                 if value and value not in doc.metadata.identifiers:
-                    doc.metadata.identifiers.append(value)
+                    # FB2 document-info/id is the primary document identifier;
+                    # place it before publication ISBN values in the model.
+                    doc.metadata.identifiers.insert(0, value)
         doc.source_metadata_tree = from_element(description)
     xlink_href = "{http://www.w3.org/1999/xlink}href"
     def normalize_xlink_href(node):
