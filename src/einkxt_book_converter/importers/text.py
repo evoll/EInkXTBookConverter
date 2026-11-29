@@ -185,20 +185,6 @@ def _gfm_autolink_literals(md):
                         continue
                     if match.start() > pos:
                         out.append(Token('text', '', 0, content=text[pos:match.start()]))
-                    href = clean
-                    if clean.lower().startswith('www.'):
-                        host = clean[4:].split('/', 1)[0].split(':', 1)[0]
-                        labels = host.split('.')
-                        if any(label.startswith('_') for index, label in enumerate(labels) if index >= 1):
-                            continue
-                        href = 'http://' + clean
-                    elif clean.lower().startswith(('mailto:', 'xmpp:')):
-                        href = clean
-                    elif '@' in clean and not clean.lower().startswith(('http://', 'https://', 'ftp://')):
-                        domain = clean.rsplit('@', 1)[-1]
-                        if domain.startswith('_') or re.search(r'\._', domain):
-                            continue
-                        href = 'mailto:' + clean
                     href = md.normalizeLink(href)
                     opening = Token('link_open', 'a', 1)
                     opening.attrs = {'href': href}

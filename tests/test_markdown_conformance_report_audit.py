@@ -21,12 +21,12 @@ def _fingerprint(name):
 def valid_report():
     suites = [
         {"name": "CommonMark", "total": 2, "scanned": 2, "passed_scanned": 2,
-         "failed": 0, "failures": []},
+         "failed": 0, "skipped": 0, "failures": []},
         {"name": "GFM gfm-core.json", "total": 3, "scanned": 3, "passed_scanned": 2,
-         "failed": 1, "failures": [{"section": "Tables", "markdown": "|a|",
+         "failed": 1, "skipped": 0, "failures": [{"section": "Tables", "markdown": "|a|",
                                     "diff": "expected\nactual"}]},
         {"name": "GFM gfm-extensions.json", "total": 1, "scanned": 1,
-         "passed_scanned": 1, "failed": 0, "failures": []},
+         "passed_scanned": 1, "failed": 0, "skipped": 0, "failures": []},
     ]
     return {
         "report_version": 2,
@@ -37,7 +37,7 @@ def valid_report():
                          _fingerprint("gfm-extensions.json") | {"suite": "GFM (gfm-extensions.json)"}],
             "source_revisions": {"commonmark-spec": "1" * 40, "cmark-gfm": "2" * 40},
         },
-        "total": 6, "scanned": 6, "passed_scanned": 5, "failed": 1,
+        "total": 6, "scanned": 6, "passed_scanned": 5, "failed": 1, "skipped": 0,
         "suites": suites,
     }
 

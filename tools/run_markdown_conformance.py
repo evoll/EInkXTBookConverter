@@ -70,13 +70,18 @@ def run_suite(label: str, cases: list[dict], parser, normalize, max_failures: in
     failures = []
     failure_count = 0
     scanned = 0
+    skipped = 0
     sections = Counter()
     for index, case in enumerate(cases, 1):
+        if str(case.get("html", "")).strip() == "<ignore>":
+            skipped += 1
+            continue
         scanned += 1
         sections[str(case.get("section", "unknown section"))] += 1
         source = case["markdown"]
         expected = normalize(case["html"]) + "\n"
         case_parser = parser
+        # GFM core's CommonMark Autolinks section must not enable GFM literal autolinks.
         if label == "GFM (gfm-core.json)" and case.get("section") == "Autolinks":
             case_parser = build_markdown_parser(gfm=True, autolink_literals=False)
         actual = normalize(case_parser.render(source)) + "\n"
@@ -90,7 +95,7 @@ def run_suite(label: str, cases: list[dict], parser, normalize, max_failures: in
                                 str(case.get("section", "unknown section"))))
     return {"total": len(cases), "scanned": scanned,
             "passed_scanned": scanned - failure_count,
-            "failure_count": failure_count,
+            "failure_count": failure_count, "skipped": skipped,
             "failures": failures, "sections": dict(sections),
             "truncated": len(failures) < failure_count}
 
@@ -148,10 +153,10 @@ def main():
         status = (f"; showing {len(suite['failures'])} failure details"
                   if suite["truncated"] else "")
         print(f"{suite['name']}: {suite['passed_scanned']}/{suite['scanned']} passed; "
-              f"{suite['failure_count']} failed; {suite['total']} total{status}")
+              f"{suite['failure_count']} failed; {suite['skipped']} ignored; {suite['total']} total{status}")
         for title, source, diff, _example, _section in suite["failures"]:
             print(f"\n--- {title} ---\n{source}\n{diff}")
-    print(f"TOTAL: {passed}/{scanned} scanned passed; {failed} failed; "
+    print(f"TOTAL: {passed}/{scanned} scanned passed; {failed} failed; {skipped} ignored; "
           f"{total} cases in fixture(s)" + ("; failure details capped" if details_truncated else ""))
     if args.json_report:
         args.json_report.parent.mkdir(parents=True, exist_ok=True)

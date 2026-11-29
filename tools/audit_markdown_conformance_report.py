@@ -61,15 +61,17 @@ def validate_report(report: object) -> dict:
     suites = report.get("suites")
     _require(isinstance(suites, list) and len(suites) == 3,
              "expected three conformance suites")
-    totals = {"total": 0, "scanned": 0, "passed_scanned": 0, "failed": 0}
+    totals = {"total": 0, "scanned": 0, "passed_scanned": 0, "failed": 0, "skipped": 0}
     for suite in suites:
         _require(isinstance(suite, dict), "suite entry must be an object")
-        for key in ("total", "scanned", "passed_scanned", "failed"):
+        for key in ("total", "scanned", "passed_scanned", "failed", "skipped"):
             value = suite.get(key)
             _require(isinstance(value, int) and not isinstance(value, bool) and value >= 0,
                      f"suite {suite.get('name')} has invalid {key}")
-        _require(suite["scanned"] <= suite["total"],
-                 f"suite {suite.get('name')} scanned exceeds total")
+        _require(suite.get("skipped", 0) >= 0,
+                 f"suite {suite.get('name')} has invalid skipped count")
+        _require(suite["scanned"] + suite.get("skipped", 0) == suite["total"],
+                 f"suite {suite.get('name')} scanned plus skipped does not equal total")
         _require(suite["passed_scanned"] + suite["failed"] == suite["scanned"],
                  f"suite {suite.get('name')} pass/fail totals do not reconcile")
         details = suite.get("failures")
@@ -85,6 +87,7 @@ def validate_report(report: object) -> dict:
         totals["scanned"] += suite["scanned"]
         totals["passed_scanned"] += suite["passed_scanned"]
         totals["failed"] += suite["failed"]
+        totals["skipped"] += suite.get("skipped", 0)
 
     for key in ("total", "scanned", "passed_scanned", "failed"):
         _require(report.get(key) == totals[key], f"top-level {key} does not match suite totals")
@@ -93,7 +96,7 @@ def validate_report(report: object) -> dict:
         "report_version": 2,
         "source_revisions": revisions,
         "totals": totals,
-        "conformance": "passed" if totals["failed"] == 0 and totals["scanned"] == totals["total"]
+        "conformance": "passed" if totals["failed"] == 0 and totals["scanned"] + totals["skipped"] == totals["total"]
                       else "failed_or_incomplete",
     }
 

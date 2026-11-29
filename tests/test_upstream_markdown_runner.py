@@ -222,3 +222,21 @@ def test_gfm_core_autolinks_section_uses_commonmark_mode(tmp_path):
         runner.build_markdown_parser(gfm=True), lambda value: value.strip(),
     )
     assert result["failure_count"] == 0
+
+
+
+def test_runner_skips_upstream_ignore_sentinel_without_counting_failure():
+    runner = _module()
+    cases = [
+        {"markdown": "supported", "html": "<p>supported</p>\n", "example": 1},
+        {"markdown": "ignored", "html": "<ignore>\n", "example": 2},
+    ]
+    result = runner.run_suite(
+        "mini", cases, runner.build_markdown_parser(gfm=False),
+        lambda value: value.rstrip("\n"),
+    )
+    assert result["total"] == 2
+    assert result["scanned"] == 1
+    assert result["passed_scanned"] == 1
+    assert result["failure_count"] == 0
+    assert result["skipped"] == 1
