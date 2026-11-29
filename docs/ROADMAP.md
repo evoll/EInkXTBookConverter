@@ -54,8 +54,10 @@
 - Added a regression test for external links and embedded image references across FB2 → EPUB → FB2, asserting the output XML uses XLink and preserves targets.
 - Found and fixed another semantic loss in EPUB export: meaningful text stored directly in the XHTML `<body>` was emitted after its child elements, reversing mixed-content order. The exporter now writes that text before child nodes.
 - Added a regression test for direct body text preceding a paragraph.
-- Python tests, Markdown conformance and browser integration passed on commit `ab2e4ce645510f2221e5ee108088e41eb61e5b7d` (workflow run `46318933271`).
-- Continue the audit; this checkpoint does not close Stage 4.52.
+- Completed a focused EPUB package/navigation/link audit: retain EPUB3 nav and EPUB2 NCX labels/hierarchy, package identifiers and compatible metadata, spine/resource properties and fallback relationships; remap encoded/cross-spine links and preserve non-spine XHTML resources. Unsafe or ambiguous ZIP/manifest paths are rejected, and malformed `mimetype` placement/value is diagnosed.
+- Detailed checkpoint: [Stage 4.52 EPUB audit](STAGE_4_52.md).
+- Python tests (279 passed, 2 skipped), Markdown conformance/report audit, browser integration and source-checkpoint artifact passed on commit `c274ba36a40a97d936cd4a4ba53e1296b758f814` (workflow run `46321587194`).
+- Continue the broader audit; this checkpoint does not close Stage 4.52.
 
 ## Stage 1 — Foundation (completed)
 - Repository layout and packaging.
