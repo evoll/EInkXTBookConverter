@@ -345,3 +345,36 @@ def test_markdown_link_destination_and_title_survive_epub_fb2_roundtrip(tmp_path
         markdown = render_text(converted, markdown=True)
         assert "https://example.test/a%20b?x=1&y=two" in markdown
         assert r'A \\"quoted\\" title' in markdown or r'A \"quoted\" title' in markdown
+
+
+def test_nested_markdown_blocks_survive_native_epub_roundtrip(tmp_path):
+    from einkxt_book_converter.exporters.epub import export_epub
+    from einkxt_book_converter.importers.epub import import_epub
+
+    source = tmp_path / "nested-blocks.md"
+    source.write_text(""" > quoted intro
+>
+> - parent
+>   - child
+>     1. deeper
+""".replace(" > quoted", "> quoted"), encoding="utf-8")
+    original = import_markdown(source)
+    output = tmp_path / "nested-blocks.epub"
+    export_epub(original, output)
+    converted = import_epub(output)
+
+    def children_with_tag(node, tag):
+        return [child for child in node.children
+                if child.tag.rsplit("}", 1)[-1] == tag]
+
+    quote = next(node for node in converted.walk()
+                 if node.tag.rsplit("}", 1)[-1] == "blockquote")
+    outer_list = children_with_tag(quote, "ul")[0]
+    parent_item = children_with_tag(outer_list, "li")[0]
+    child_list = children_with_tag(parent_item, "ul")[0]
+    child_item = children_with_tag(child_list, "li")[0]
+    deeper_list = children_with_tag(child_item, "ol")[0]
+    deeper_item = children_with_tag(deeper_list, "li")[0]
+    assert "parent" in (parent_item.text or "")
+    assert "child" in (child_item.text or "")
+    assert "deeper" in (deeper_item.text or "")
