@@ -251,8 +251,9 @@ def import_fb2(path: Path) -> BookDocument:
                         restored_item.children.append(child)
                 restored_list.children.append(restored_item)
             return restored_list
-        if local_name(node.tag) == "section" and any(
-                child.attributes.get("id", "").startswith("einkxt_list_content_") for child in node.children):
+        if (local_name(node.tag) == "section"
+                and not identifier.startswith("einkxt_list_item_")
+                and any(child.attributes.get("id", "").startswith("einkxt_list_content_") for child in node.children)):
             node.children = [
                 grandchild
                 for child in node.children

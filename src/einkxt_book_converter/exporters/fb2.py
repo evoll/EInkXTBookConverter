@@ -330,7 +330,8 @@ def export_fb2(book: BookDocument, path: Path) -> None:
             br_el.tail = node.tail
             return br_el
         if tag == "pre":
-            pre_el = ET.Element(f"{{{FB_NS}}}p", {key: value for key, value in attrs.items() if key in {"id", "style", "{http://www.w3.org/XML/1998/namespace}lang"}})
+            pre_attrs = {key: value for key, value in node.attributes.items() if key in {"id", "style", "{http://www.w3.org/XML/1998/namespace}lang"}}
+            pre_el = ET.Element(f"{{{FB_NS}}}p", pre_attrs)
             pre_el.set("style", "einkxt:pre")
             pre_el.text, pre_el.tail = node.text, node.tail
             for child in node.children:
@@ -421,11 +422,12 @@ def export_fb2(book: BookDocument, path: Path) -> None:
             mapped_children = [fb2_node(child) for child in node.children]
             if any(local_name(child.tag) == "section" for child in mapped_children):
                 for source_child, mapped in zip(node.children, mapped_children):
-                    if local_name(mapped.tag) == "section":
+                    mapped_tag = local_name(mapped.tag)
+                    if mapped_tag == "section" or mapped_tag in {"title", "epigraph"}:
                         section_el.append(mapped)
                     else:
                         content = ET.SubElement(section_el, f"{{{FB_NS}}}section", {"id": next_fb2_list_id("content")})
-                        if is_fb2_inline_tag(local_name(mapped.tag)):
+                        if is_fb2_inline_tag(mapped_tag):
                             paragraph = ET.SubElement(content, f"{{{FB_NS}}}p")
                             paragraph.text = source_child.text
                             paragraph.append(mapped)
