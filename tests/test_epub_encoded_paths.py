@@ -189,3 +189,14 @@ def test_epub_import_rejects_traversal_in_zip_member_names(tmp_path: Path):
         archive.writestr("../outside.txt", "unsafe")
     with pytest.raises(EPUBImportError, match="unsafe ZIP member path"):
         import_epub(source)
+
+
+def test_epub_import_rejects_nonstandard_zip_compression(tmp_path: Path):
+    import pytest
+    from einkxt_book_converter.importers.epub import EPUBImportError
+
+    source = tmp_path / "unsupported-compression.epub"
+    with zipfile.ZipFile(source, "w", compression=zipfile.ZIP_BZIP2) as archive:
+        archive.writestr("META-INF/container.xml", "fixture")
+    with pytest.raises(EPUBImportError, match="unsupported ZIP compression"):
+        import_epub(source)
