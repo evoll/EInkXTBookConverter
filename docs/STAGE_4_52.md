@@ -42,3 +42,11 @@ The run also exposed and fixed an invalid exporter line continuation and correct
 ## Boundary
 
 This is not a full EPUBCheck certification or a complete semantic audit of all EPUB 2/3 metadata, CSS, SVG, scripted content, font obfuscation, media overlays or fixed-layout properties. Stage 4.52 remains open for additional cross-format semantic tests and explicit diagnostics for unsupported/lossy constructs.
+
+## Additional FB2 metadata round-trip coverage
+
+- The native FB2 importer now populates common model metadata from `title-info`, `publish-info` and `document-info`: author nickname fallback, subjects/keywords, annotation, date, publisher, ISBN and primary document ID.
+- The FB2 exporter writes these common fields when creating a new package from a format-neutral document, including series and publication metadata. Existing source metadata trees continue to be preserved unchanged.
+- Primary `document-info/id` is restored ahead of publication ISBN values, retaining identifier order for the generated FB2 round trip.
+- Regression test `test_generated_fb2_roundtrip_preserves_common_metadata` verifies exact values and identifier ordering.
+- GitHub Actions for commit `77a4ea32a75fe70aaead634657a131864532b4e3` passed: **281 Python tests passed, 2 skipped**, browser integration passed, pinned Markdown conformance/report audit passed, and the source checkpoint artifact uploaded.
