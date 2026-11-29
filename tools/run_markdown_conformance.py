@@ -73,7 +73,7 @@ def run_suite(label: str, cases: list[dict], parser, normalize, max_failures: in
     skipped = 0
     sections = Counter()
     for index, case in enumerate(cases, 1):
-        if str(case.get("html", "")).strip() == "<ignore>":
+        if "<ignore>" in str(case.get("html", "")):
             skipped += 1
             continue
         scanned += 1

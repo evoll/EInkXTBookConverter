@@ -83,3 +83,12 @@ def test_gfm_www_first_host_label_may_contain_underscore():
     rendered = parser.render("www._xxx.yyy.zzz www.xxx._yyy.zzz")
     assert 'href="http://www._xxx.yyy.zzz"' in rendered
     assert 'href="http://www.xxx._yyy.zzz"' not in rendered
+
+
+
+def test_gfm_autolink_trims_period_before_unmatched_closing_paren_and_percent_encodes_unicode_host():
+    parser = build_markdown_parser(gfm=True)
+    rendered = parser.render("(Visit http://google.com/ok.) http://🍄.ga/")
+    assert 'href="http://google.com/ok"' in rendered
+    assert 'href="http://%F0%9F%8D%84.ga/"' in rendered
+    assert 'xn--' not in rendered
