@@ -564,3 +564,36 @@ def test_generated_fb2_roundtrip_preserves_common_metadata(tmp_path):
     assert restored.metadata.series == book.metadata.series
     assert restored.metadata.series_index == book.metadata.series_index
     assert restored.metadata.identifiers == book.metadata.identifiers
+
+
+def test_generated_fb2_metadata_obeys_required_structure_without_inventing_book_metadata(tmp_path):
+    from einkxt_book_converter.book_model import BookDocument, BookMetadata, ContentNode
+
+    book = BookDocument(
+        metadata=BookMetadata(title="Minimal metadata"),
+        bodies=[ContentNode("body", children=[ContentNode("p", text="Text")])],
+    )
+    output = tmp_path / "minimal-generated.fb2"
+    export_fb2(book, output)
+    root = ET.parse(output).getroot()
+    description = next(node for node in root if node.tag.endswith("description"))
+    description_names = [node.tag.rsplit("}", 1)[-1] for node in description]
+    assert description_names[:3] == ["title-info", "document-info", "publish-info"]
+
+    title_info = next(node for node in description if node.tag.endswith("title-info"))
+    title_names = [node.tag.rsplit("}", 1)[-1] for node in title_info]
+    assert title_names[0:3] == ["genre", "author", "book-title"]
+    assert title_names[-1] == "lang"
+    assert title_info[0].attrib["match"] == "0"
+    assert title_info[0].text == "other"
+
+    document_info = next(node for node in description if node.tag.endswith("document-info"))
+    document_names = [node.tag.rsplit("}", 1)[-1] for node in document_info]
+    assert document_names == ["author", "program-used", "date", "id", "version"]
+    assert document_info.find(FB2 + "id").text
+
+    restored = import_fb2(output)
+    assert restored.metadata.authors == []
+    assert restored.metadata.language == ""
+    assert restored.metadata.subjects == []
+    assert restored.metadata.identifiers == []
