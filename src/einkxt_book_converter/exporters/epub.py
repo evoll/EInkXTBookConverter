@@ -148,8 +148,11 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
         source_el = to_element(source_metadata)
         for child in list(source_el):
             child_name = local_name(child.tag)
-            if child.tag.startswith('{') and child.tag.split('}', 1)[0][1:] == DC_NS and child_name in ["title","creator","language","identifier","description","publisher","date","subject"] :
+            child_namespace = child.tag.split('}', 1)[0][1:] if child.tag.startswith('{') else ''
+            if child_namespace == DC_NS and child_name in {"title", "creator", "language", "identifier", "description", "publisher", "date", "subject"}:
                 continue
+            if version == '3.0' and child_name == 'meta' and child.attrib.get('property') == 'dcterms:modified':
+                continue  # Emit one fresh EPUB 3 modified timestamp below.
             metadata.append(child)
     if version == '3.0':
         ET.SubElement(metadata, f'{{{OPF_NS}}}meta', {'property':'dcterms:modified'}).text = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
