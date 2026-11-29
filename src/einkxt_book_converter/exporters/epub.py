@@ -125,6 +125,8 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
     uid = book.metadata.identifiers[0] if book.metadata.identifiers else f'urn:uuid:{uuid.uuid4()}'
     title = book.metadata.title or path.stem
     package_attrs = dict(book.properties.get('epub_package_attributes', {}))
+    if version == '2.0':
+        package_attrs.pop('prefix', None)  # EPUB 3 package extension declaration.
     # Retain package-level EPUB extensions (prefixes, rendition metadata, etc.)
     # while regenerating the structural attributes controlled by this exporter.
     package_attrs.update({'version': version, 'unique-identifier': 'book-id',
@@ -178,6 +180,8 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
                 continue
             if version == '3.0' and child_name == 'meta' and child.attrib.get('property') == 'dcterms:modified':
                 continue  # Emit one fresh EPUB 3 modified timestamp below.
+            if version == '2.0' and child_name == 'meta' and ('property' in child.attrib or 'refines' in child.attrib):
+                continue  # EPUB 3 refinement syntax is not valid in an EPUB 2 package.
             metadata.append(child)
     if version == '3.0':
         ET.SubElement(metadata, f'{{{OPF_NS}}}meta', {'property':'dcterms:modified'}).text = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
@@ -192,7 +196,7 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
         chapter_href = f'text/chapter-{body_index + 1:04d}.xhtml'
         chapter_files.append((content_id, chapter_href, body_index))
         manifest_attrs = {'id': content_id, 'href': chapter_href, 'media-type': 'application/xhtml+xml'}
-        if body_index < len(source_spine):
+        if version == '3.0' and body_index < len(source_spine):
             source_properties = source_spine[body_index].get('manifest_properties', '')
             if source_properties:
                 manifest_attrs['properties'] = source_properties
