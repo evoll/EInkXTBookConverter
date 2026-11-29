@@ -50,9 +50,20 @@ def import_fb2(path: Path) -> BookDocument:
                 elif name == "genre" and value: doc.metadata.subjects.append(value)
                 elif name == "annotation" and not doc.metadata.description: doc.metadata.description = value
         doc.source_metadata_tree = from_element(description)
+    xlink_href = "{http://www.w3.org/1999/xlink}href"
+    def normalize_xlink_href(node):
+        # Store link/image destinations as the model's format-neutral href.
+        # The FB2 exporter restores the required XLink namespace on output.
+        if xlink_href in node.attributes:
+            node.attributes.setdefault("href", node.attributes[xlink_href])
+            del node.attributes[xlink_href]
+        for child in node.children:
+            normalize_xlink_href(child)
     for body in root:
         if local_name(body.tag) == "body":
-            doc.bodies.append(from_element(body))
+            imported_body = from_element(body)
+            normalize_xlink_href(imported_body)
+            doc.bodies.append(imported_body)
     # Recover GFM alert markers that native FB2 export preserves as the first
     # paragraph of a blockquote. FB2 has no native alert construct, so the
     # marker is the interoperable round-trip representation.
