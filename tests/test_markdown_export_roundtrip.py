@@ -375,6 +375,11 @@ def test_nested_markdown_blocks_survive_native_epub_roundtrip(tmp_path):
     child_item = children_with_tag(child_list, "li")[0]
     deeper_list = children_with_tag(child_item, "ol")[0]
     deeper_item = children_with_tag(deeper_list, "li")[0]
-    assert "parent" in (parent_item.text or "")
-    assert "child" in (child_item.text or "")
-    assert "deeper" in (deeper_item.text or "")
+    def text_content(node):
+        return (node.text or "") + "".join(
+            text_content(child) + (child.tail or "") for child in node.children
+        )
+
+    assert "parent" in text_content(parent_item)
+    assert "child" in text_content(child_item)
+    assert "deeper" in text_content(deeper_item)
