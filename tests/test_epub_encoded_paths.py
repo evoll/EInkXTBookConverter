@@ -118,8 +118,9 @@ def test_epub_export_remaps_internal_spine_links_after_chapter_renaming(tmp_path
     book = import_epub(source)
     from einkxt_book_converter.exporters.epub import export_epub
 
-    output = tmp_path / "cross-spine-roundtrip.epub"
-    export_epub(book, output)
-    with zipfile.ZipFile(output) as archive:
-        chapter = archive.read("OEBPS/text/chapter-0001.xhtml").decode("utf-8")
-        assert 'href="chapter-0002.xhtml#target"' in chapter
+    for version, suffix in (("3.0", ".epub"), ("2.0", ".epub2")):
+        output = tmp_path / ("cross-spine-roundtrip" + suffix)
+        export_epub(book, output, version=version)
+        with zipfile.ZipFile(output) as archive:
+            chapter = archive.read("OEBPS/text/chapter-0001.xhtml").decode("utf-8")
+            assert 'href="chapter-0002.xhtml#target"' in chapter
