@@ -99,3 +99,11 @@ This is not a full EPUBCheck certification or a complete semantic audit of all E
 - A final sanitization pass runs over all retained SVG/CSS resources to cover alternate resource-loading paths.
 - Regression fixtures cover XHTML, SVG, CSS and active script resources.
 - GitHub Actions run for commit `c294bd23c9c755be830a0d40fd78c8eab479a9fd` passed: **292 Python tests passed, 2 skipped**, browser integration and pinned Markdown conformance/report audit passed, and the source checkpoint artifact uploaded.
+
+## Common XHTML block normalization
+
+- EPUB `div` blocks are represented as schema-valid FB2 section wrappers and restored as `div` nodes.
+- XHTML `pre` and `br` use converter-marked FB2 paragraph/style constructs and restore to their original model tags.
+- FB2 sections containing both prose and nested sections are normalized into schema-valid section groups; generated content wrappers are flattened on import.
+- Native FB2 section-count regression coverage remains passing after the schema normalization.
+- GitHub Actions run for commit `72bfa22bdc932e32d16f4b3e901977b726600235` passed: **293 Python tests passed, 2 skipped**, browser integration and pinned Markdown conformance/report audit passed, and the source checkpoint artifact uploaded.

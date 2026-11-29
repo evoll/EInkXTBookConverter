@@ -57,11 +57,11 @@
 - Completed a focused EPUB package/navigation/link audit: retain EPUB3 nav and EPUB2 NCX labels/hierarchy, package identifiers and compatible metadata, spine/resource properties and fallback relationships; remap encoded/cross-spine links and preserve non-spine XHTML resources. Unsafe or ambiguous ZIP/manifest paths are rejected, and malformed `mimetype` placement/value is diagnosed.
 - Extended native FB2 metadata mapping for generated documents: subjects/keywords, annotation, date, publisher, ISBN, primary document ID and identifier ordering now have round-trip coverage.
 - Added bundled FictionBook 2.1 XSD validation for generated metadata-rich/minimal FB2, TXT → FB2 and EPUB → FB2 routes, plus root stylesheet output. This surfaced and corrected the schema-invalid `other` genre fallback; the exporter now emits the allowed `unrecognised` genre sentinel.
-- FB2 body paragraph output is grouped into schema-required sections; nested lists, task states, ordered-list starts, tables, horizontal rules, blockquotes and footnotes use schema-valid structures and restore supported model semantics on import.
+- FB2 body paragraph output is grouped into schema-required sections; nested lists, task states, ordered-list starts, tables, horizontal rules, blockquotes, footnotes and common XHTML blocks use schema-valid structures and restore supported model semantics on import.
 - FB2 note/reference IDs, backlink/noteref semantics and ordinary link titles survive schema-valid export/import.
 - EPUB active content, event handlers, unsafe URL schemes, script resources, SVG and CSS are sanitized during import.
 - Detailed checkpoint: [Stage 4.52 EPUB and FB2 audit](STAGE_4_52.md).
-- Python tests (292 passed, 2 skipped), Markdown conformance/report audit, browser integration and source-checkpoint artifact passed on commit `c294bd23c9c755be830a0d40fd78c8eab479a9fd` (workflow run `46324771360`).
+- Python tests (293 passed, 2 skipped), Markdown conformance/report audit, browser integration and source-checkpoint artifact passed on commit `72bfa22bdc932e32d16f4b3e901977b726600235` (workflow run `46325151186`).
 - Continue the broader audit; this checkpoint does not close Stage 4.52.
 
 ## Stage 1 — Foundation (completed)
