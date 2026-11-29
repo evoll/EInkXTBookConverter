@@ -366,6 +366,14 @@ def test_epub_export_retains_package_extensions_and_metadata(tmp_path):
     assert role.attrib["refines"] == "#pub-id"
     modified = [node for node in metadata if node.attrib.get("property") == "dcterms:modified"]
     assert len(modified) == 1
+    epub2_output = tmp_path / "metadata-extensions.epub2"
+    export_epub(book, epub2_output, version="2.0")
+    with zipfile.ZipFile(epub2_output) as zf:
+        opf2 = ET.fromstring(zf.read("OEBPS/content.opf"))
+    metadata2 = next(node for node in opf2 if node.tag.endswith("metadata"))
+    assert "prefix" not in opf2.attrib
+    assert all("property" not in node.attrib and "refines" not in node.attrib
+               for node in metadata2 if node.tag.endswith("meta"))
 
 
 
