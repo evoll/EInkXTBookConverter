@@ -1,15 +1,17 @@
 # Roadmap
 
-## Stage 4.42 — GFM autolink and conformance-runner corrections (completed)
-- Fixed autolink regex escaping and URI boundaries; enabled GFM single-tilde strikethrough.
-- Corrected invalid-host text duplication and XMPP/email edge cases.
-- Runner accounts for the upstream crash-only ignore sentinel and audits skipped fixture counts.
-- Final CI: 1334/1351 scanned passed, 17 failed, 1 skipped; audit valid. Python tests passed.
+## Stage 4.44 — CommonMark/GFM conformance closure (completed)
+- Resolved the remaining emphasis delimiter behavior against the pinned cmark-gfm fixtures.
+- Corrected GFM tagfilter behavior for ordinary HTML blocks while preserving opaque CommonMark HTML block types 1–5.
+- Routed GFM footnote extension fixtures through the converter's semantic footnote adapter and fixed blank-line continuation parsing.
+- Latest pinned upstream report: CommonMark 652/652, GFM core 670/670, GFM extensions 29/29 scanned; 1351/1351 scanned examples passed, with one upstream crash-only sentinel skipped (1352 total).
+- Python tests, Markdown conformance, and browser integration jobs passed on the Stage 4.44 head.
 
-## Stage 4.43 — next
-- Resolve the nine remaining emphasis delimiter algorithm cases against pinned cmark-gfm behavior.
-- Keep five raw-HTML tagfilter/security differences and three footnote HTML/label differences separately classified.
-- Improve exact fixture support without weakening sanitization or semantic EPUB footnote handling.
+## Stage 4.45 — native text semantic audit (next)
+- Audit Markdown ↔ EPUB/FB2 semantic preservation beyond parser HTML conformance.
+- Add targeted round-trip fixtures for heading/anchor IDs, link and image attributes, footnote relationships, raw HTML preservation/sanitization, and nested block structure.
+- Expand TXT decoding and round-trip fixtures; keep deterministic legacy fallback and uncertainty diagnostics explicit.
+- Distinguish unsupported constructs from supported syntax that becomes lossy in a target format.
 
 ## Stage 1 — Foundation (completed)
 - Repository layout and packaging.
@@ -131,8 +133,8 @@
 - Native TXT/Markdown conversion consumes the configured encoding; TXT consumes the selected line mode.
 
 ### Remaining global Stage 4 work
-- Complete and validate CommonMark/GFM behavior against an explicit supported-feature matrix and regression fixtures.
-- Audit Markdown import/export semantic preservation, including inline nesting, raw HTML, link destinations/titles, lists, tables, code fences and footnotes where supported by the model.
+- Upstream CommonMark 0.31.2 and GFM 0.29-gfm.13 conformance is complete for the pinned CI fixtures: 1351/1351 scanned passed; one upstream crash-only sentinel is skipped and reported.
+- Continue the semantic Markdown import/export audit; parser HTML conformance does not guarantee EPUB/FB2 round-trip fidelity.
 - Add comprehensive TXT decoding and round-trip fixtures, and document the deterministic encoding fallback (not probabilistic charset detection).
 - Clearly separate unsupported constructs from lossy conversions in diagnostics and documentation.
 
