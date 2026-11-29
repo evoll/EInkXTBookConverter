@@ -81,3 +81,12 @@ This is not a full EPUBCheck certification or a complete semantic audit of all E
 - Horizontal rules use a converter-marked FB2 paragraph and are restored as Markdown `hr` nodes.
 - XSD validation and round-trip tests cover nested lists, task state, ordered-list start, tables and horizontal rules.
 - GitHub Actions run for commit `cc88a9d22d18b1c6537f5c18714239d882b9c147` passed: **289 Python tests passed, 2 skipped**, browser integration and pinned Markdown conformance/report audit passed, and the source checkpoint artifact uploaded.
+
+## FB2 footnote and link conformance
+
+- Markdown footnote notes are serialized as schema-valid FB2 sections with stable converter IDs; source note IDs are remapped on export and restored on import.
+- Footnote references/backlinks use valid FB2 link `type` tokens to carry converter metadata, reference IDs and labels without emitting unsupported attributes on `<a>`.
+- Ordinary FB2 link titles and IDs are encoded in valid link `type` attributes and restored by the importer.
+- FB2 noteref/backlink `epub:type` semantics are restored in both the format-neutral and expanded-namespace attribute forms.
+- Official XSD footnote test and existing FB2 note-ID/backlink tests pass.
+- GitHub Actions run for commit `9e1dc6543efe611853d45828b956dcfc61c583d5` passed: **290 Python tests passed, 2 skipped**, browser integration and pinned Markdown conformance/report audit passed, and the source checkpoint artifact uploaded.
