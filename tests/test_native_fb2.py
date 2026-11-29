@@ -439,7 +439,7 @@ def test_epub_resource_manifest_properties_and_fallback_survive_export(tmp_path)
         metadata=BookMetadata(title="Manifest resources", language="en"),
         bodies=[ContentNode("body", children=[ContentNode("p", text="Resources")])],
         resources={
-            "images/cover.svg": ("image/svg+xml", b"<svg xmlns='http://www.w3.org/2000/svg'/ >"),
+            "images/cover.svg": ("image/svg+xml", b"<svg xmlns='http://www.w3.org/2000/svg'/>"),
             "images/cover.png": ("image/png", b"\\x89PNG\\r\\n"),
         },
         properties={"epub_manifest": [
