@@ -124,3 +124,12 @@ def test_epub_export_remaps_internal_spine_links_after_chapter_renaming(tmp_path
         with zipfile.ZipFile(output) as archive:
             chapter = archive.read("OEBPS/text/chapter-0001.xhtml").decode("utf-8")
             assert 'href="chapter-0002.xhtml#target"' in chapter
+
+
+def test_epub_member_path_rejects_backslash_and_nul(tmp_path: Path):
+    import pytest
+    from einkxt_book_converter.importers.epub import EPUBImportError, _safe_member
+
+    for href in ("..\\escape.xhtml", "folder%5Cchapter.xhtml", "bad%00name.xhtml"):
+        with pytest.raises(EPUBImportError, match="Unsafe path"):
+            _safe_member("OEBPS", href)
