@@ -102,6 +102,14 @@ def _extract(source: str) -> FootnoteSource:
                 # or same-container continuation makes that explicit.
                 if index + 1 < len(lines):
                     next_line = lines[index + 1]
+                    # Four-space/tab indentation is relative footnote content.
+                    # Check it before stripping up to three spaces as a quote
+                    # prefix; otherwise a four-space continuation is mistaken
+                    # for top-level code and the note is terminated.
+                    if next_line.startswith("    ") or next_line.startswith("\t"):
+                        content.append("")
+                        index += 1
+                        continue
                     quote_next = re.match(r"^ {0,3}(?:>\s*)*", next_line).group(0)
                     remainder_next = next_line[len(quote_next):]
                     if (remainder_next.startswith("    ") or remainder_next.startswith("\t")
