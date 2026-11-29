@@ -180,16 +180,17 @@ def test_active_content_remains_filtered_after_epub_then_fb2_export(tmp_path):
     assert any("active HTML element" in message for message in book.diagnostics)
 
 
-@pytest.mark.parametrize(("extension", "exporter", "importer"), [
-    ("epub", __import__("einkxt_book_converter.exporters.epub", fromlist=["export_epub"]).export_epub,
-     __import__("einkxt_book_converter.importers.epub", fromlist=["import_epub"]).import_epub),
-    ("fb2", __import__("einkxt_book_converter.exporters.fb2", fromlist=["export_fb2"]).export_fb2,
-     __import__("einkxt_book_converter.importers.fb2", fromlist=["import_fb2"]).import_fb2),
-])
+@pytest.mark.parametrize("extension", ["epub", "fb2"])
 def test_safe_raw_html_inline_attributes_survive_ebook_roundtrip(
-    tmp_path, extension, exporter, importer
+    tmp_path, extension
 ):
     from einkxt_book_converter.exporters.text import render_text
+    if extension == "epub":
+        from einkxt_book_converter.exporters.epub import export_epub as exporter
+        from einkxt_book_converter.importers.epub import import_epub as importer
+    else:
+        from einkxt_book_converter.exporters.fb2 import export_fb2 as exporter
+        from einkxt_book_converter.importers.fb2 import import_fb2 as importer
 
     source = tmp_path / "safe-markup.md"
     source.write_text(
