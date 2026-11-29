@@ -182,7 +182,9 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
     if version == '3.0':
         ET.SubElement(metadata, f'{{{OPF_NS}}}meta', {'property':'dcterms:modified'}).text = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     manifest = ET.SubElement(opf, f'{{{OPF_NS}}}manifest')
-    spine = ET.SubElement(opf, f'{{{OPF_NS}}}spine')
+    spine_attrs = dict(book.properties.get('epub_spine_attributes', {}))
+    spine_attrs.pop('toc', None)  # EPUB 2 NCX is regenerated with a new manifest ID.
+    spine = ET.SubElement(opf, f'{{{OPF_NS}}}spine', spine_attrs)
     chapter_files = []
     source_spine = book.properties.get('epub_spine_items', [])
     for body_index in range(max(1, len(book.bodies))):
