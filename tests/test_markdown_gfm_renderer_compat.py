@@ -104,3 +104,19 @@ def test_gfm_tagfilter_escapes_disallowed_inline_html():
     parser = build_markdown_parser(gfm=True)
     rendered = parser.render('Text <script>alert("x")</script> end')
     assert '&lt;script>' in rendered and '&lt;/script>' in rendered
+
+def test_gfm_repeated_strong_delimiters_do_not_create_redundant_nesting():
+    parser = build_markdown_parser(gfm=True)
+    cases = {
+        "****foo****": "<p><strong>foo</strong></p>",
+        "____foo____": "<p><strong>foo</strong></p>",
+        "******foo******": "<p><strong>foo</strong></p>",
+        "__foo, __bar__, baz__": "<p><strong>foo, bar, baz</strong></p>",
+        "__foo __bar__ baz__": "<p><strong>foo bar baz</strong></p>",
+        "____foo__ bar__": "<p><strong>foo bar</strong></p>",
+        "**foo **bar****": "<p><strong>foo bar</strong></p>",
+        "foo******bar*********baz": "<p>foo<strong>bar</strong>***baz</p>",
+    }
+    for source, expected in cases.items():
+        assert parser.render(source).strip() == expected, source
+
