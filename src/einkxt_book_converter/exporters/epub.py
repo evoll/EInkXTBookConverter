@@ -8,7 +8,7 @@ import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 from ..book_model import BookDocument, ContentNode
 from ..xml_nodes import to_element, local_name
 
@@ -207,7 +207,7 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
     resource_entries = []
     resource_map = {}
     source_manifest = book.properties.get('epub_manifest', [])
-    source_item_by_href = {item.get('href', ''): item for item in source_manifest}
+    source_item_by_href = {unquote(item.get('href', '')): item for item in source_manifest}
     source_id_to_new = {}
     for body_index, spine_item in enumerate(source_spine):
         source_id = spine_item.get('idref', '')
