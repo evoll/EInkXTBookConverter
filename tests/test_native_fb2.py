@@ -205,3 +205,28 @@ def test_fb2_empty_line_preserves_following_mixed_content_tail(tmp_path):
     assert original_empty.tail == restored_empty.tail == "Tail text "
     restored_text = "".join(restored_root.itertext())
     assert "BeforeTail text styled after the empty line." in restored_text
+
+
+
+def test_fb2_epub_roundtrip_restores_xlink_href_namespace(tmp_path):
+    source = tmp_path / "xlink-source.fb2"
+    epub = tmp_path / "xlink.epub"
+    restored = tmp_path / "xlink-restored.fb2"
+    source.write_text("""<?xml version="1.0" encoding="utf-8"?>
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"
+            xmlns:xlink="http://www.w3.org/1999/xlink">
+  <description><title-info><book-title>XLink semantics</book-title><lang>en</lang></title-info></description>
+  <body><section><p><a xlink:href="https://example.org/book?part=1&amp;ref=cover">External link</a></p>
+    <image xlink:href="#pic"/></section></body>
+  <binary id="pic" content-type="image/png">iVBORw0KGgo=</binary>
+</FictionBook>""", encoding="utf-8")
+
+    convert_native(source, epub, clean=False)
+    convert_native(epub, restored, clean=False)
+    restored_root = ET.parse(restored).getroot()
+    xlink_href = "{http://www.w3.org/1999/xlink}href"
+    anchor = next(node for node in restored_root.iter() if node.tag.endswith("a"))
+    image = next(node for node in restored_root.iter() if node.tag.endswith("image"))
+    assert anchor.attrib[xlink_href] == "https://example.org/book?part=1&ref=cover"
+    assert image.attrib[xlink_href] == "#pic"
+    assert "href" not in anchor.attrib and "href" not in image.attrib
