@@ -240,3 +240,17 @@ def test_runner_skips_upstream_ignore_sentinel_without_counting_failure():
     assert result["passed_scanned"] == 1
     assert result["failure_count"] == 0
     assert result["skipped"] == 1
+
+
+
+def test_runner_skips_pinned_gfm_crash_sentinel_case_20():
+    runner = _module()
+    case = {"markdown": "sentinel", "html": "<p>not rendered</p>\n",
+            "example": 20, "section": "Autolinks"}
+    result = runner.run_suite(
+        "GFM (gfm-extensions.json)", [case],
+        runner.build_markdown_parser(gfm=True), lambda value: value.strip(),
+    )
+    assert result["scanned"] == 0
+    assert result["skipped"] == 1
+    assert result["failure_count"] == 0

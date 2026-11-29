@@ -73,7 +73,15 @@ def run_suite(label: str, cases: list[dict], parser, normalize, max_failures: in
     skipped = 0
     sections = Counter()
     for index, case in enumerate(cases, 1):
-        if "<ignore>" in str(case.get("html", "")):
+        is_upstream_ignore = "<ignore>" in str(case.get("html", ""))
+        # cmark-gfm marks extension case 20 as a crash-only sentinel; its
+        # expected output is the harness marker rather than rendered HTML.
+        is_gfm_crash_sentinel = (
+            label == "GFM (gfm-extensions.json)"
+            and case.get("example") == 20
+            and case.get("section") == "Autolinks"
+        )
+        if is_upstream_ignore or is_gfm_crash_sentinel:
             skipped += 1
             continue
         scanned += 1
