@@ -87,11 +87,16 @@ def export_fb2(book: BookDocument, path: Path) -> None:
     footnote_target_ids = {}
     footnote_section_ids = {}
     for node in book.walk():
-        label = node.attributes.get("data-markdown-footnote-label")
-        if label:
-            section_id = "einkxt_footnote_" + label.encode("utf-8").hex()
+        label = node.attributes.get("data-markdown-footnote-label", "")
+        epub_type = node.attributes.get("epub:type", node.attributes.get("{http://www.idpf.org/2007/ops}type", ""))
+        is_footnote = bool(label) or (local_name(node.tag) == "aside" and epub_type == "footnote")
+        if is_footnote:
+            original_id = node.attributes.get("id", "")
+            if label:
+                section_id = "einkxt_footnote_label_" + label.encode("utf-8").hex()
+            else:
+                section_id = "einkxt_footnote_id_" + original_id.encode("utf-8").hex()
             footnote_section_ids[id(node)] = section_id
-            original_id = node.attributes.get("id")
             if original_id:
                 footnote_target_ids[original_id] = section_id
     footnote_ref_counter = 0
@@ -249,7 +254,10 @@ def export_fb2(book: BookDocument, path: Path) -> None:
 
     def fb2_footnote_node(node):
         label = node.attributes.get("data-markdown-footnote-label", "")
-        section_id = footnote_section_ids.get(id(node)) or ("einkxt_footnote_" + label.encode("utf-8").hex())
+        section_id = footnote_section_ids.get(id(node))
+        if not section_id:
+            original_id = node.attributes.get("id", "")
+            section_id = "einkxt_footnote_id_" + original_id.encode("utf-8").hex()
         section = ET.Element(f"{{{FB_NS}}}section", {"id": section_id})
         if node.text and node.text.strip():
             content = ET.SubElement(section, f"{{{FB_NS}}}section", {"id": next_fb2_list_id("content")})
@@ -294,7 +302,10 @@ def export_fb2(book: BookDocument, path: Path) -> None:
             tag = source_tag
         if tag == "hr":
             return ET.Element(f"{{{FB_NS}}}p", {"style": "einkxt:hr"})
-        if tag == "aside" and node.attributes.get("data-markdown-footnote-label"):
+        if tag == "aside" and (
+                node.attributes.get("data-markdown-footnote-label")
+                or node.attributes.get("epub:type", node.attributes.get("{http://www.idpf.org/2007/ops}type", "")) == "footnote"
+        ):
             return fb2_footnote_node(node)
         if tag in {"ul", "ol"}:
             return fb2_list_node(node)

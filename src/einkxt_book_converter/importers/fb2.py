@@ -158,12 +158,17 @@ def import_fb2(path: Path) -> BookDocument:
     def restore_fb2_lists(node):
         node.children = [restore_fb2_lists(child) for child in node.children]
         identifier = node.attributes.get("id", "")
-        if identifier.startswith("einkxt_footnote_"):
+        if identifier.startswith("einkxt_footnote_label_") or identifier.startswith("einkxt_footnote_id_"):
             try:
-                label = bytes.fromhex(identifier[len("einkxt_footnote_"):]).decode("utf-8")
+                if identifier.startswith("einkxt_footnote_label_"):
+                    label = bytes.fromhex(identifier[len("einkxt_footnote_label_"):]).decode("utf-8")
+                    node.attributes["data-markdown-footnote-label"] = label
+                else:
+                    original_id = bytes.fromhex(identifier[len("einkxt_footnote_id_"):]).decode("utf-8")
+                    node.attributes["id"] = original_id
                 node.tag = "aside"
-                node.attributes["data-markdown-footnote-label"] = label
                 node.attributes["epub:type"] = "footnote"
+                node.attributes["{http://www.idpf.org/2007/ops}type"] = "footnote"
                 node.attributes["role"] = "doc-footnote"
                 content_children = []
                 for child in node.children:
