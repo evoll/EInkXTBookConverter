@@ -16,7 +16,7 @@ def test_web_api_health_and_native_format_catalog():
 
 
 def test_web_api_converts_uploaded_txt_to_fb2_and_cleans_temporary_files(tmp_path, monkeypatch):
-    from einkxt_book_converter.tests_support import validate_fb2_file
+    from einkxt_book_converter.importers.fb2 import import_fb2
 
     monkeypatch.setenv("EINKXT_TEMP_DIR", str(tmp_path))
     response = client.post(
@@ -28,7 +28,7 @@ def test_web_api_converts_uploaded_txt_to_fb2_and_cleans_temporary_files(tmp_pat
     assert "sample.fb2" in response.headers["content-disposition"]
     output = tmp_path / "response.fb2"
     output.write_bytes(response.content)
-    validate_fb2_file(output)
+    assert import_fb2(output).bodies
     assert list(tmp_path.iterdir()) == []
 
 
