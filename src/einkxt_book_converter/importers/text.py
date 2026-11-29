@@ -303,10 +303,15 @@ def _gfm_tagfilter(md):
 def _gfm_flatten_redundant_strong():
     """Match cmark-gfm for repeated identical strong delimiter nesting.
 
-    markdown-it can produce nested strong tokens for delimiter runs that
-    cmark-gfm resolves as one strong span. Remove only nested strong pairs
-    using the same delimiter markup; leave other inline token types intact.
+    Remove nested strong pairs using the same delimiter markup when no
+    emphasis/strikethrough span separates the strong delimiters. Nested
+    strong inside emphasis is meaningful and must remain nested.
     """
+    open_to_close = {
+        'strong_open': 'strong_close',
+        'em_open': 'em_close',
+        's_open': 's_close',
+    }
     def rule(state):
         for block in state.tokens:
             if block.type != 'inline' or not block.children:
@@ -316,21 +321,33 @@ def _gfm_flatten_redundant_strong():
             redundant_open = set()
             remove = set()
             for index, child in enumerate(children):
-                if child.type == 'strong_open':
-                    if any(children[opening].markup == child.markup
-                           for opening in stack):
-                        redundant_open.add(index)
+                if child.type in open_to_close:
+                    if child.type == 'strong_open':
+                        ancestor = next((entry for entry in reversed(stack)
+                                        if children[entry].type == 'strong_open'
+                                        and children[entry].markup == child.markup), None)
+                        if ancestor is not None:
+                            position = stack.index(ancestor)
+                            intervening = stack[position + 1:]
+                            if not any(children[item].type in {'em_open', 's_open'}
+                                       for item in intervening):
+                                redundant_open.add(index)
                     stack.append(index)
-                elif child.type == 'strong_close' and stack:
-                    opening = stack.pop()
-                    if opening in redundant_open:
-                        remove.add(opening)
-                        remove.add(index)
+                elif child.type in open_to_close.values():
+                    expected_open = next((opening for opening, closing in open_to_close.items()
+                                          if closing == child.type), None)
+                    match = next((position for position in range(len(stack) - 1, -1, -1)
+                                  if children[stack[position]].type == expected_open), None)
+                    if match is not None:
+                        opening = stack[match]
+                        del stack[match:]
+                        if opening in redundant_open:
+                            remove.add(opening)
+                            remove.add(index)
             if remove:
                 block.children = [child for index, child in enumerate(children)
                                   if index not in remove]
     return rule
-
 def build_markdown_parser(*, gfm: bool = True, autolink_literals: bool = True):
     """Build the project's Markdown renderer for conformance and import.
 
