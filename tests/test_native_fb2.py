@@ -255,4 +255,7 @@ def test_epub_export_preserves_direct_body_text_before_children(tmp_path):
         return result
 
     body_text = text_in_order(imported.bodies[0])
+    # Direct XHTML body text is promoted to a paragraph, but its character
+    # content and order must remain identical across export/import.
+    assert body_text == "Opening text Following paragraph"
     assert body_text.index("Opening text") < body_text.index("Following paragraph")
