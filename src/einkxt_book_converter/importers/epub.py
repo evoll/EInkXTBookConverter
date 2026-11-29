@@ -12,7 +12,8 @@ class EPUBImportError(ValueError):
     pass
 
 MAX_TOTAL_UNCOMPRESSED = 512 * 1024 * 1024
-MAX_MEMBER = 128 *  1024 * 1024
+MAX_MEMBER = 128 * 1024 * 1024
+MAX_MEMBERS = 100_000
 
 def _safe_member(base: str, href: str) -> str:
     href = unquote(href.split('#', 1)[0].split('?', 1)[0])
@@ -32,6 +33,12 @@ def import_epub(path: Path) -> BookDocument:
     try:
         with zipfile.ZipFile(path) as zf:
             infos = zf.infolist()
+            if len(infos) > MAX_MEMBERS:
+                raise EPUBImportError("EPUB contains more than 100,000 ZIP members.")
+            if any(info.flag_bits & 0x1 for info in infos):
+                raise EPUBImportError("Encrypted ZIP members are not supported in EPUB.")
+            if any(info.compress_type not in {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED} for info in infos):
+                raise EPUBImportError("EPUB uses an unsupported ZIP compression method.")
             member_names = [info.filename for info in infos]
             if len(member_names) != len(set(member_names)):
                 raise EPUBImportError("EPUB contains duplicate ZIP member names.")
