@@ -347,9 +347,14 @@ def test_markdown_link_destination_and_title_survive_epub_fb2_roundtrip(tmp_path
         assert r'A \\"quoted\\" title' in markdown or r'A \"quoted\" title' in markdown
 
 
-def test_nested_markdown_blocks_survive_native_epub_roundtrip(tmp_path):
-    from einkxt_book_converter.exporters.epub import export_epub
-    from einkxt_book_converter.importers.epub import import_epub
+@pytest.mark.parametrize("extension", ["epub", "fb2"])
+def test_nested_markdown_blocks_survive_native_ebook_roundtrip(tmp_path, extension):
+    if extension == "epub":
+        from einkxt_book_converter.exporters.epub import export_epub as exporter
+        from einkxt_book_converter.importers.epub import import_epub as importer
+    else:
+        from einkxt_book_converter.exporters.fb2 import export_fb2 as exporter
+        from einkxt_book_converter.importers.fb2 import import_fb2 as importer
 
     source = tmp_path / "nested-blocks.md"
     source.write_text("""> quoted intro
@@ -359,13 +364,18 @@ def test_nested_markdown_blocks_survive_native_epub_roundtrip(tmp_path):
 >     1. deeper
 """, encoding="utf-8")
     original = import_markdown(source)
-    output = tmp_path / "nested-blocks.epub"
-    export_epub(original, output)
-    converted = import_epub(output)
+    output = tmp_path / f"nested-blocks.{extension}"
+    exporter(original, output)
+    converted = importer(output)
 
     def children_with_tag(node, tag):
         return [child for child in node.children
                 if child.tag.rsplit("}", 1)[-1] == tag]
+
+    def text_content(node):
+        return (node.text or "") + "".join(
+            text_content(child) + (child.tail or "") for child in node.children
+        )
 
     quote = next(node for node in converted.walk()
                  if node.tag.rsplit("}", 1)[-1] == "blockquote")
@@ -375,11 +385,6 @@ def test_nested_markdown_blocks_survive_native_epub_roundtrip(tmp_path):
     child_item = children_with_tag(child_list, "li")[0]
     deeper_list = children_with_tag(child_item, "ol")[0]
     deeper_item = children_with_tag(deeper_list, "li")[0]
-    def text_content(node):
-        return (node.text or "") + "".join(
-            text_content(child) + (child.tail or "") for child in node.children
-        )
-
     assert "parent" in text_content(parent_item)
     assert "child" in text_content(child_item)
     assert "deeper" in text_content(deeper_item)
