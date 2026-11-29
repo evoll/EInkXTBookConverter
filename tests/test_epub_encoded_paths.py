@@ -178,3 +178,14 @@ def test_epub_import_export_preserves_links_to_nonspine_xhtml_resources(tmp_path
         chapter_out = archive.read("OEBPS/text/chapter-0001.xhtml").decode("utf-8")
         assert 'href="../Supplemental/notes.xhtml#note"' in chapter_out
         assert "OEBPS/Supplemental/notes.xhtml" in archive.namelist()
+
+
+def test_epub_import_rejects_traversal_in_zip_member_names(tmp_path: Path):
+    import pytest
+    from einkxt_book_converter.importers.epub import EPUBImportError
+
+    source = tmp_path / "unsafe-member.epub"
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr("../outside.txt", "unsafe")
+    with pytest.raises(EPUBImportError, match="unsafe ZIP member path"):
+        import_epub(source)
