@@ -330,7 +330,7 @@ def export_fb2(book: BookDocument, path: Path) -> None:
             br_el.tail = node.tail
             return br_el
         if tag == "pre":
-            pre_el = ET.Element(f"{{{FB_NS}}}p", {key: value for key, value in attrs.items() if key in {"id", "style", "{http://www.w3.org/XML/1998/namespace}lang"})
+            pre_el = ET.Element(f"{{{FB_NS}}}p", {key: value for key, value in attrs.items() if key in {"id", "style", "{http://www.w3.org/XML/1998/namespace}lang"}})
             pre_el.set("style", "einkxt:pre")
             pre_el.text, pre_el.tail = node.text, node.tail
             for child in node.children:
