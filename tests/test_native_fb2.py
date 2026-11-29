@@ -317,11 +317,12 @@ def test_epub_export_retains_package_extensions_and_metadata(tmp_path):
 
     opf_ns = "http://www.idpf.org/2007/opf"
     book = BookDocument(
-        metadata=BookMetadata(title="Metadata retention", language="en"),
+        metadata=BookMetadata(title="Metadata retention", language="en", identifiers=["urn:source:book"]),
         bodies=[ContentNode("body", children=[ContentNode("p", text="Text")])],
         properties={
             "epub_package_attributes": {"prefix": "rendition: http://www.idpf.org/vocab/rendition/#"},
             "epub_metadata_attributes": {"id": "metadata-main"},
+            "epub_uid": "pub-id",
             "epub_metadata_xml": ContentNode(
                 tag=f"{{{opf_ns}}}metadata",
                 attributes={"id": "metadata-main"},
@@ -355,6 +356,7 @@ def test_epub_export_retains_package_extensions_and_metadata(tmp_path):
     metadata = next(node for node in opf if node.tag.endswith("metadata"))
     retained = next(node for node in metadata if node.tag.endswith("meta") and node.attrib.get("property") == "rendition:layout")
     assert package.attrib["prefix"].startswith("rendition:")
+    assert package.attrib["unique-identifier"] == "pub-id"
     assert metadata.attrib["id"] == "metadata-main"
     assert retained.text == "pre-paginated"
     from einkxt_book_converter.importers.epub import import_epub
