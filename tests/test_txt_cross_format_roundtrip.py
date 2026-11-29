@@ -91,7 +91,9 @@ def test_txt_line_mode_sequence_survives_fb2_epub_and_txt_roundtrip(tmp_path: Pa
     convert_native(epub, exported_txt, clean=False, options=ConversionOptions())
     from einkxt_book_converter.importers.text import import_txt
     restored = import_txt(exported_txt, line_mode="lines")
-    assert _paragraphs(restored) == expected
+    # Text export includes the real ebook metadata title; the body line
+    # sequence remains intact after that conventional title line.
+    assert _paragraphs(restored) == ["line-sequence", *expected]
 
 
 def test_txt_paragraph_mode_semantics_survive_fb2_epub_roundtrip(tmp_path: Path):
