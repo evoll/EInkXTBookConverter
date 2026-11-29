@@ -29,7 +29,7 @@ def test_web_api_converts_uploaded_txt_to_fb2_and_cleans_temporary_files(tmp_pat
     output = tmp_path / "response.fb2"
     output.write_bytes(response.content)
     assert import_fb2(output).bodies
-    assert list(tmp_path.iterdir()) == []
+    assert not any(path.name.startswith("einkxt-convert-") for path in tmp_path.iterdir())
 
 
 def test_web_api_rejects_unknown_output_and_invalid_options():

@@ -117,7 +117,7 @@ jobs:
           paths = {route.path for route in app.routes}
           assert "/api/health" in paths
           assert "/api/convert" in paths
-          assert "/" in paths
+          assert any(getattr(route, "name", "") == "web" for route in app.routes)
           PY
 
   source-checkpoint:
