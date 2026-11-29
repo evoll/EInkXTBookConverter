@@ -41,7 +41,7 @@ def test_native_fb2_epub_fb2_roundtrip(tmp_path):
     source.write_text(f"""<?xml version='1.0' encoding='utf-8'?>
 <FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">
 <description><title-info><book-title>Test book</book-title><lang>ru</lang></title-info></description>
-<body><section><title><p>Chapter 1</p></title><p>First <emphasis>styled</emphasis> paragraph.</p><image href="#cover" /></section><section><title><p>Chapter 2</p></title><p>Second.</p></section></body>
+<body><section><title><p>Chapter 1</p></title><p>First <emphasis>styled <strong>nested</strong> inline tail</emphasis> paragraph, then <a xlink:href="https://example.org/a?x=1&amp;y=2">linked text</a> end.</p><image href="#cover" /></section><section><title><p>Chapter 2</p></title><p>Second.</p></section></body>
 <binary id="cover" content-type="image/png">iVBORw0KGgo=</binary>
 </FictionBook>""", encoding="utf-8")
     epub = tmp_path / "roundtrip.epub"
@@ -52,7 +52,17 @@ def test_native_fb2_epub_fb2_roundtrip(tmp_path):
     original_root, result_root = ET.parse(source).getroot(), ET.parse(result).getroot()
     for tag in ("body", "section", "title", "p", "emphasis"):
         assert count(original_root, tag) == count(result_root, tag)
-    assert "First styled paragraph." in "".join(result_root.itertext())
+    assert "First styled nested inline tail paragraph, then linked text end." in "".join(result_root.itertext())
+    original_mixed = next(node for node in original_root.iter() if node.tag.endswith("p") and "First " in "".join(node.itertext()))
+    restored_mixed = next(node for node in result_root.iter() if node.tag.endswith("p") and "First " in "".join(node.itertext()))
+    def ordered_text(node):
+        value = node.text or ""
+        for child in node:
+            value += ordered_text(child)
+            value += child.tail or ""
+        return value
+    assert ordered_text(original_mixed) == "First styled nested inline tail paragraph, then linked text end."
+    assert ordered_text(restored_mixed) == ordered_text(original_mixed)
     assert count(original_root, "image") == count(result_root, "image") == 1
     assert count(original_root, "binary") == count(result_root, "binary") == 1
 
