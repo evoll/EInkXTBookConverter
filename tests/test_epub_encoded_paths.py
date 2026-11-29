@@ -83,3 +83,43 @@ def test_epub_import_rejects_duplicate_manifest_resource_paths(tmp_path: Path):
         archive.writestr("OEBPS/content.opf", opf)
     with pytest.raises(EPUBImportError, match="same resource path"):
         import_epub(source)
+
+
+def test_epub_export_remaps_internal_spine_links_after_chapter_renaming(tmp_path: Path):
+    source = tmp_path / "cross-spine.epub"
+    container = """<?xml version="1.0"?>
+    <container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0">
+      <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+    </container>"""
+    opf = """<?xml version="1.0"?>
+    <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid">
+      <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+        <dc:identifier id="uid">urn:test:cross-spine</dc:identifier>
+        <dc:title>Cross-spine links</dc:title><dc:language>en</dc:language>
+      </metadata>
+      <manifest>
+        <item id="one" href="Text%20Files/chapter%201.xhtml" media-type="application/xhtml+xml"/>
+        <item id="two" href="Text%20Files/chapter%202.xhtml" media-type="application/xhtml+xml"/>
+      </manifest>
+      <spine><itemref idref="one"/><itemref idref="two"/></spine>
+    </package>"""
+    chapter_one = """<html xmlns="http://www.w3.org/1999/xhtml"><body>
+      <p><a href="chapter%202.xhtml#target">Go to second chapter</a></p>
+    </body></html>"""
+    chapter_two = """<html xmlns="http://www.w3.org/1999/xhtml"><body>
+      <p id="target">Destination</p>
+    </body></html>"""
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr("META-INF/container.xml", container)
+        archive.writestr("OEBPS/content.opf", opf)
+        archive.writestr("OEBPS/Text Files/chapter 1.xhtml", chapter_one)
+        archive.writestr("OEBPS/Text Files/chapter 2.xhtml", chapter_two)
+
+    book = import_epub(source)
+    from einkxt_book_converter.exporters.epub import export_epub
+
+    output = tmp_path / "cross-spine-roundtrip.epub"
+    export_epub(book, output)
+    with zipfile.ZipFile(output) as archive:
+        chapter = archive.read("OEBPS/text/chapter-0001.xhtml").decode("utf-8")
+        assert 'href="chapter-0002.xhtml#target"' in chapter
