@@ -158,3 +158,17 @@ def test_markdown_table_and_horizontal_rule_export_to_schema_valid_fb2(tmp_path)
     markdown = render_text(restored, markdown=True)
     assert "| Name | Value |" in markdown
     assert "---" in markdown
+
+
+def test_markdown_footnotes_export_to_schema_valid_fb2(tmp_path):
+    from einkxt_book_converter.importers.text import import_markdown
+
+    source = tmp_path / "footnotes.md"
+    source.write_text("""Text[^n] and again[^n].
+
+[^n]: Note body with *emphasis*.
+""", encoding="utf-8")
+    book = import_markdown(source)
+    output = tmp_path / "footnotes.fb2"
+    export_fb2(book, output)
+    validate_fb2(output)
