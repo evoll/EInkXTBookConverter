@@ -42,13 +42,37 @@ def import_fb2(path: Path) -> BookDocument:
                 elif name == "author":
                     parts = [next((c.text or '' for c in el if local_name(c.tag)==part), '') for part in ("first-name", "middle-name", "last-name")]
                     author = ' '.join(p.strip() for p in parts if p.strip())
+                    if not author:
+                        author = next((c.text or '' for c in el if local_name(c.tag) == "nickname"), "").strip()
                     if author and author not in doc.metadata.authors: doc.metadata.authors.append(author)
                 elif name == "lang" and not doc.metadata.language: doc.metadata.language = value
                 elif name == "sequence":
                     doc.metadata.series = el.attrib.get("name", "")
                     doc.metadata.series_index = el.attrib.get("number", "")
-                elif name == "genre" and value: doc.metadata.subjects.append(value)
+                elif name == "genre" and value and value not in doc.metadata.subjects: doc.metadata.subjects.append(value)
                 elif name == "annotation" and not doc.metadata.description: doc.metadata.description = value
+                elif name == "date" and not doc.metadata.date:
+                    doc.metadata.date = el.attrib.get("value", value)
+                elif name == "keywords" and value:
+                    for keyword in (part.strip() for part in value.split(",")):
+                        if keyword and keyword not in doc.metadata.subjects:
+                            doc.metadata.subjects.append(keyword)
+        publish_info = next((e for e in description if local_name(e.tag) == "publish-info"), None)
+        if publish_info is not None:
+            for el in publish_info.iter():
+                name = local_name(el.tag)
+                value = ''.join(el.itertext()).strip()
+                if name == "publisher" and value and not doc.metadata.publisher:
+                    doc.metadata.publisher = value
+                elif name == "isbn" and value and value not in doc.metadata.identifiers:
+                    doc.metadata.identifiers.append(value)
+        document_info = next((e for e in description if local_name(e.tag) == "document-info"), None)
+        if document_info is not None:
+            identifier = next((el for el in document_info if local_name(el.tag) == "id"), None)
+            if identifier is not None:
+                value = ''.join(identifier.itertext()).strip()
+                if value and value not in doc.metadata.identifiers:
+                    doc.metadata.identifiers.append(value)
         doc.source_metadata_tree = from_element(description)
     xlink_href = "{http://www.w3.org/1999/xlink}href"
     def normalize_xlink_href(node):
