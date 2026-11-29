@@ -479,9 +479,13 @@ def test_epub_resource_manifest_properties_and_fallback_survive_export(tmp_path)
     assert svg.attrib["fallback"] == png.attrib["id"]
     from einkxt_book_converter.importers.epub import import_epub
     imported = import_epub(output)
-    source_svg = next(item for item in imported.properties["epub_manifest"] if item["media_type"] == "image/svg+xml")
+    imported_manifest = imported.properties["epub_manifest"]
+    source_svg = next(item for item in imported_manifest if item["media_type"] == "image/svg+xml")
+    source_png = next(item for item in imported_manifest if item["media_type"] == "image/png")
     assert source_svg["properties"] == "svg"
-    assert source_svg["fallback"] == "png-source"
+    # Export assigns stable generated manifest IDs; verify the fallback
+    # relationship, not the source package's original ID string.
+    assert source_svg["fallback"] == source_png["id"]
 
 
 
