@@ -285,6 +285,29 @@ def import_epub(path: Path) -> BookDocument:
                             doc.diagnostics.append(f"Removed unsafe CSS directives from EPUB resource: {resource_key}")
                             data = safe_css.encode('utf-8')
                     doc.resources[resource_key] = (media, data)
+            # Apply a final pass to every retained resource. This is intentionally
+            # redundant with the manifest loop above: it also covers resources
+            # populated by future import paths and prevents active SVG/CSS from
+            # slipping through an alternate resource-loading branch.
+            for resource_key, (resource_media, resource_data) in list(doc.resources.items()):
+                resource_type = resource_media.lower()
+                if resource_type in {'image/svg+xml', 'application/svg+xml'}:
+                    try:
+                        svg_root = ET.fromstring(resource_data)
+                        _sanitize_active_markup(svg_root, doc.diagnostics, resource_key)
+                        doc.resources[resource_key] = (
+                            resource_media,
+                            ET.tostring(svg_root, encoding='utf-8', xml_declaration=True),
+                        )
+                    except ET.ParseError:
+                        doc.resources.pop(resource_key, None)
+                        doc.diagnostics.append(f"Removed malformed SVG resource from EPUB: {resource_key}")
+                elif resource_type == 'text/css':
+                    css = resource_data.decode('utf-8', errors='replace')
+                    safe_css = _sanitize_css(css)
+                    if safe_css != css:
+                        doc.resources[resource_key] = (resource_media, safe_css.encode('utf-8'))
+                        doc.diagnostics.append(f"Removed unsafe CSS directives from EPUB resource: {resource_key}")
             # Preserve the source table of contents, including labels and
             # hierarchy that may not be represented by XHTML heading tags.
             toc_entries = []
