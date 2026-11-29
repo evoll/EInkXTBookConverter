@@ -48,3 +48,44 @@ def test_generated_minimal_fb2_validates_against_official_xsd(tmp_path):
     output = tmp_path / "minimal-schema-valid.fb2"
     export_fb2(book, output)
     validate_fb2(output)
+
+
+def test_txt_and_epub_native_routes_emit_schema_valid_fb2(tmp_path):
+    from einkxt_book_converter.engine.native import convert_native
+    from einkxt_book_converter.exporters.epub import export_epub
+
+    txt = tmp_path / "plain-source.txt"
+    txt.write_text("A paragraph from plain text.", encoding="utf-8")
+    txt_output = tmp_path / "plain-source.fb2"
+    convert_native(txt, txt_output, clean=False)
+    validate_fb2(txt_output)
+
+    epub_book = BookDocument(
+        metadata=BookMetadata(title="EPUB source", authors=["EPUB Author"], language="en"),
+        bodies=[ContentNode("body", children=[ContentNode("section", children=[
+            ContentNode("p", text="EPUB paragraph."),
+        ])])],
+    )
+    epub = tmp_path / "source.epub"
+    export_epub(epub_book, epub)
+    epub_output = tmp_path / "from-epub.fb2"
+    convert_native(epub, epub_output, clean=False)
+    validate_fb2(epub_output)
+
+
+def test_fb2_stylesheet_auxiliary_is_emitted_before_description(tmp_path):
+    book = BookDocument(
+        metadata=BookMetadata(title="Stylesheet ordering", authors=["Author"], language="en"),
+        bodies=[ContentNode("body", children=[ContentNode("section", children=[
+            ContentNode("p", text="Body."),
+        ])])],
+        properties={"auxiliary_nodes": [
+            ContentNode("stylesheet", text="p { color: black; }", attributes={"type": "text/css"})
+        ]},
+    )
+    output = tmp_path / "stylesheet-order.fb2"
+    export_fb2(book, output)
+    root = etree.parse(str(output)).getroot()
+    child_names = [node.tag.rsplit("}", 1)[-1] for node in root]
+    assert child_names[:3] == ["stylesheet", "description", "body"]
+    validate_fb2(output)
