@@ -272,7 +272,7 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
                     label = ''.join(heading.itertext()).strip()
                     level = int(local_name(heading.tag)[1])
                 if label:
-                    toc_entries.append((chapter_href, hid, label, level))
+                    toc_entries.append((chapter_href, chapter_href + '#' + hid, label, level))
     # Prefer the source navigation map when available. It can contain
     # editorial labels and hierarchy not inferable from document headings.
     source_toc = book.properties.get('epub_toc_entries', [])
@@ -311,7 +311,7 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
             toc_tree = []
             stack = [(0, toc_tree)]
             for entry in toc_entries:
-                chapter_href, hid, label, level = entry
+                chapter_href, target_href, label, level = entry
                 level = max(1, min(int(level), 6))
                 while stack[-1][0] >= level:
                     stack.pop()
@@ -320,9 +320,9 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
                 stack.append((level, item['children']))
             def render_nav(parent_ol, nodes):
                 for item in nodes:
-                    chapter_href, hid, label, _level = item['entry']
+                    _chapter_href, target_href, label, _level = item['entry']
                     li = ET.SubElement(parent_ol, f'{{{XHTML_NS}}}li')
-                    ET.SubElement(li, f'{{{XHTML_NS}}}a', {'href':chapter_href + '#' + hid}).text = label
+                    ET.SubElement(li, f'{{{XHTML_NS}}}a', {'href':target_href}).text = label
                     if item['children']:
                         child_ol = ET.SubElement(li, f'{{{XHTML_NS}}}ol')
                         render_nav(child_ol, item['children'])
@@ -336,7 +336,7 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
         ET.SubElement(ncxhead, f'{{{NCX_NS}}}meta', {'name':'dtb:uid','content':uid})
         ET.SubElement(ncx, f'{{{NCX_NS}}}docTitle').append(ET.Element(f'{{{NCX_NS}}}text')); ncx.find(f'{{{NCX_NS}}}docTitle/{{{NCX_NS}}}text').text = title
         navmap = ET.SubElement(ncx, f'{{{NCX_NS}}}navMap')
-        entries = toc_entries or [(chapter_files[0][1] if chapter_files else 'text/chapter-0001.xhtml', 'book-start', title, 1)]
+        entries = toc_entries or [(chapter_files[0][1] if chapter_files else 'text/chapter-0001.xhtml', chapter_files[0][1] if chapter_files else 'text/chapter-0001.xhtml', title, 1)]
         toc_tree = []
         stack = [(0, toc_tree)]
         for entry in entries:
@@ -351,10 +351,10 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
             nonlocal play_order
             for item in nodes:
                 play_order += 1
-                chapter_href, hid, label, _level = item['entry']
+                _chapter_href, target_href, label, _level = item['entry']
                 np = ET.SubElement(parent, f'{{{NCX_NS}}}navPoint', {'id':f'navpoint-{play_order}','playOrder':str(play_order)})
                 navlabel = ET.SubElement(np, f'{{{NCX_NS}}}navLabel'); ET.SubElement(navlabel, f'{{{NCX_NS}}}text').text = label
-                ET.SubElement(np, f'{{{NCX_NS}}}content', {'src':chapter_href + ('#' + hid if hid != 'book-start' else '')})
+                ET.SubElement(np, f'{{{NCX_NS}}}content', {'src':target_href})
                 write_navpoints(np, item['children'])
         write_navpoints(navmap, toc_tree)
         navdata = ET.tostring(ncx, encoding='utf-8', xml_declaration=True)
