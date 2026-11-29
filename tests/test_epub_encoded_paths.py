@@ -55,3 +55,31 @@ def test_epub_import_resolves_resource_links_from_percent_encoded_spine_path(tmp
     restored = import_epub(roundtrip)
     restored_image = next(node for node in restored.walk() if node.tag.endswith("img"))
     assert restored_image.attributes["src"] == "Text Files/Images/picture.png"
+
+
+def test_epub_import_rejects_duplicate_manifest_resource_paths(tmp_path: Path):
+    import pytest
+    from einkxt_book_converter.importers.epub import EPUBImportError
+
+    source = tmp_path / "duplicate-resource.epub"
+    container = """<?xml version="1.0"?>
+    <container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0">
+      <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+    </container>"""
+    opf = """<?xml version="1.0"?>
+    <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid">
+      <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+        <dc:identifier id="uid">urn:test:duplicate</dc:identifier>
+        <dc:title>Duplicate paths</dc:title><dc:language>en</dc:language>
+      </metadata>
+      <manifest>
+        <item id="chapter" href="chapter.xhtml" media-type="application/xhtml+xml"/>
+        <item id="alias" href="chapter.xhtml" media-type="application/xhtml+xml"/>
+      </manifest>
+      <spine><itemref idref="chapter"/></spine>
+    </package>"""
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr("META-INF/container.xml", container)
+        archive.writestr("OEBPS/content.opf", opf)
+    with pytest.raises(EPUBImportError, match="same resource path"):
+        import_epub(source)
