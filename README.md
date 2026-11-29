@@ -19,7 +19,7 @@ Planned formats: FB2, EPUB 2/3, KEPUB, AZW3, AZW8/KFX, PDF, TXT and Markdown. Su
 ## Native support in Stage 2.1
 
 - FB2 ↔ FB2: native XML import/export.
-- FB2 → EPUB 3 and EPUB 2: native package generation. Generated FB2 output is regression-validated against the bundled FictionBook 2.1 XSD, including metadata structure, native TXT/EPUB conversion routes and root stylesheet ordering.
+- FB2 → EPUB 3 and EPUB 2: native package generation. Generated FB2 output is regression-validated against the bundled FictionBook 2.1 XSD, including metadata, native TXT/EPUB routes, root stylesheet ordering and nested Markdown lists/blockquote structures.
 - EPUB 2/3 → FB2 and EPUB 2/3: native ZIP/container, OPF, manifest/spine, XHTML and navigation parsing; imported TOC labels and hierarchy are retained when their targets map to spine documents. Relative links between spine documents are remapped after chapter filenames change, and links to non-spine XHTML resources are retained as package resources.
 - EPUB path handling normalizes percent-encoded paths and rejects duplicate/colliding manifest resources, duplicate ZIP members, unsafe ZIP paths, encrypted members, unsupported compression methods and excessive archive sizes/member counts.
 - EPUB output contains an OCF container, OPF package, XHTML content, CSS, EPUB 3 Navigation Document or EPUB 2 NCX. Package extensions, non-core metadata, core metadata IDs, the package unique identifier, spine attributes and resource manifest properties/fallbacks are retained where compatible with regenerated fields.

@@ -65,3 +65,11 @@ This is not a full EPUBCheck certification or a complete semantic audit of all E
 - The bundled official FictionBook 2.1 XSD now validates generated metadata-rich/minimal FB2, native TXT → FB2, EPUB → FB2 and root stylesheet output.
 - Existing TXT/FB2 round-trip assertions now traverse schema-required body sections rather than assuming paragraphs are direct children of `body`.
 - GitHub Actions run for commit `91a53599cd697d898f02b8628402e1e96764c097` passed: **286 Python tests passed, 2 skipped**, browser integration and pinned Markdown conformance/report audit passed, and the source checkpoint artifact uploaded.
+
+## Nested block structure in schema-valid FB2
+
+- Markdown ordered/unordered lists are represented with schema-valid nested FB2 sections and paragraph style markers; importer reconstructs list hierarchy and strips presentation markers.
+- Blockquotes use generated section IDs and nested content sections because FB2 `cite` cannot contain nested list sections. Import restores blockquote semantics, including GFM alert markers.
+- Inline spans use FB2 `style` nodes with a converter marker and are normalized back to transparent span nodes on import.
+- Nested Markdown quote/list output now passes the bundled FictionBook 2.1 XSD and existing semantic round-trip tests.
+- GitHub Actions run for commit `09ad256483f82220fe754df1150057d94a4c46e7` passed: **287 Python tests passed, 2 skipped**, browser integration and pinned Markdown conformance/report audit passed, and the source checkpoint artifact uploaded.
