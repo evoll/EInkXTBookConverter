@@ -103,6 +103,15 @@ def import_fb2(path: Path) -> BookDocument:
     def restore_fb2_lists(node):
         node.children = [restore_fb2_lists(child) for child in node.children]
         identifier = node.attributes.get("id", "")
+        if identifier.startswith("einkxt_list_quote_"):
+            restored_quote = ContentNode("blockquote")
+            for child in node.children:
+                child_id = child.attributes.get("id", "")
+                if child_id.startswith("einkxt_list_content_"):
+                    restored_quote.children.extend(child.children)
+                elif local_name(child.tag) in {"ul", "ol", "blockquote"}:
+                    restored_quote.children.append(child)
+            return restored_quote
         if identifier.startswith("einkxt_list_ul_") or identifier.startswith("einkxt_list_ol_"):
             list_tag = "ol" if identifier.startswith("einkxt_list_ol_") else "ul"
             restored_list = ContentNode(list_tag)

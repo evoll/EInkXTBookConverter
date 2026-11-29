@@ -137,6 +137,37 @@ def export_fb2(book: BookDocument, path: Path) -> None:
             ET.SubElement(content_section, f"{{{FB_NS}}}p")
         return list_section
 
+    def fb2_blockquote_node(node):
+        quote_section = ET.Element(
+            f"{{{FB_NS}}}section",
+            {"id": next_fb2_list_id("quote")},
+        )
+        alert_type = node.attributes.get("data-gfm-alert", "").upper()
+        if alert_type in {"NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION"}:
+            marker_section = ET.SubElement(
+                quote_section, f"{{{FB_NS}}}section",
+                {"id": next_fb2_list_id("content")},
+            )
+            marker = ET.SubElement(marker_section, f"{{{FB_NS}}}p")
+            marker.text = f"[!{alert_type}]"
+        for child in node.children:
+            mapped = fb2_node(child)
+            if local_name(mapped.tag) == "section":
+                quote_section.append(mapped)
+            else:
+                content_section = ET.SubElement(
+                    quote_section, f"{{{FB_NS}}}section",
+                    {"id": next_fb2_list_id("content")},
+                )
+                content_section.append(mapped)
+        if len(quote_section) == 0:
+            content_section = ET.SubElement(
+                quote_section, f"{{{FB_NS}}}section",
+                {"id": next_fb2_list_id("content")},
+            )
+            ET.SubElement(content_section, f"{{{FB_NS}}}p")
+        return quote_section
+
     def fb2_node(node):
         # EPUB XHTML semantics map back to FB2's namespace. Unsupported XHTML
         # attributes are retained where FB2 permits them; element semantics remain.
@@ -157,6 +188,8 @@ def export_fb2(book: BookDocument, path: Path) -> None:
             tag = source_tag
         if tag in {"ul", "ol"}:
             return fb2_list_node(node)
+        if tag == "blockquote":
+            return fb2_blockquote_node(node)
         if tag in {"h1", "h2", "h3", "h4", "h5", "h6"}:
             # FB2 has no native HTML heading element. Preserve explicit
             # Markdown heading attributes on its structural <title> so they
@@ -178,9 +211,11 @@ def export_fb2(book: BookDocument, path: Path) -> None:
             tag = "emphasis"
         elif tag == "del":
             tag = "strikethrough"
-        elif tag == "blockquote":
-            tag = "cite"
+        elif tag == "span":
+            tag = "style"
         attrs = {('{http://www.idpf.org/2007/ops}type' if k == 'epub:type' else k):v for k,v in node.attributes.items() if k not in {"data-einkxt-fb2-tag", "class", "data-gfm-alert"}}
+        if tag == "style" and local_name(node.tag) == "span":
+            attrs["name"] = node.attributes.get("class", "span")
         if "src" in attrs and "href" not in attrs:
             attrs["href"] = attrs.pop("src")
         # FB2 requires XLink-qualified href on <image> and <a>. XHTML uses
