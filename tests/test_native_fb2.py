@@ -203,8 +203,18 @@ def test_fb2_empty_line_preserves_following_mixed_content_tail(tmp_path):
     original_empty = next(node for node in original_root.iter() if node.tag.endswith("empty-line"))
     restored_empty = next(node for node in restored_root.iter() if node.tag.endswith("empty-line"))
     assert original_empty.tail == restored_empty.tail == "Tail text "
-    restored_text = "".join(restored_root.itertext())
-    assert "BeforeTail text styled after the empty line." in restored_text
+    original_section = next(node for node in original_root.iter() if node.tag.endswith("section"))
+    restored_section = next(node for node in restored_root.iter() if node.tag.endswith("section"))
+
+    def ordered_text(node):
+        value = node.text or ""
+        for child in node:
+            value += ordered_text(child)
+            value += child.tail or ""
+        return value
+
+    assert ordered_text(original_section) == "BeforeTail text styled after the empty line."
+    assert ordered_text(restored_section) == ordered_text(original_section)
 
 
 
