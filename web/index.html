@@ -33,12 +33,31 @@
         </div><button id="reset-settings" type="button" data-i18n="reset">Reset settings</button><span id="settings-saved" aria-live="polite"></span>
       </details>
       <div class="file-list" id="filelist" aria-live="polite"></div>
+      <section class="convert-panel" aria-label="Book conversion">
+        <label for="output-format" data-i18n="outputFormat">Output format</label>
+        <select id="output-format">
+          <option value="epub3">EPUB 3</option>
+          <option value="epub2">EPUB 2</option>
+          <option value="fb2">FB2</option>
+          <option value="kepub">KEPUB</option>
+          <option value="txt">TXT</option>
+          <option value="md">Markdown</option>
+          <option value="azw3">AZW3 (Calibre)</option>
+          <option value="pdf">PDF (Calibre)</option>
+          <option value="mobi">MOBI (Calibre)</option>
+          <option value="azw">AZW (Calibre)</option>
+          <option value="kfx">KFX (Calibre)</option>
+        </select>
+        <button id="convert-books" type="button" data-i18n="convertButton" disabled>Convert and download</button>
+        <p data-i18n="convertHelp">Conversion uploads files to the configured server, uses temporary storage and removes them after the response. EPUB audit and repair remain local.</p>
+        <pre id="convert-report" aria-live="polite" hidden></pre>
+      </section>
       <div class="browser-audit">
         <div class="audit-actions"><button id="audit-epub" type="button" data-i18n="auditButton">Audit selected EPUBs</button><button id="repair-epub" type="button" data-i18n="repairButton" disabled>Apply unique repairs and download</button></div>
         <p data-i18n="auditHelp">Runs a local resource audit; repair is available for one EPUB with unique matches.</p>
         <pre id="audit-report" aria-live="polite" hidden></pre>
       </div>
-      <div class="notice"><strong data-i18n="noticeTitle">Browser edition — in development</strong><br><span data-i18n="notice">Files stay on your device. EPUB resource audit is available locally; ebook conversion is not yet implemented in this browser preview.</span></div>
+      <div class="notice"><strong data-i18n="noticeTitle">Local audit + server conversion</strong><br><span data-i18n="notice">EPUB audit and repair run in your browser. Conversion uploads files to the configured server, processes them in temporary storage and removes them after download.</span></div>
     </section>
     <footer><span>© EInkXT Book Converter</span><span data-i18n="footer">Local-first · Open source</span></footer>
   </main>
