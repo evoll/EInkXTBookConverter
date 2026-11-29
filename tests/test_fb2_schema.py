@@ -89,3 +89,19 @@ def test_fb2_stylesheet_auxiliary_is_emitted_before_description(tmp_path):
     child_names = [node.tag.rsplit("}", 1)[-1] for node in root]
     assert child_names[:3] == ["stylesheet", "description", "body"]
     validate_fb2(output)
+
+
+def test_nested_markdown_blocks_export_to_schema_valid_fb2(tmp_path):
+    from einkxt_book_converter.importers.text import import_markdown
+
+    source = tmp_path / "nested-markdown.md"
+    source.write_text("""> quoted intro
+>
+> - parent
+>   - child
+>     1. deeper
+""", encoding="utf-8")
+    book = import_markdown(source)
+    output = tmp_path / "nested-markdown.fb2"
+    export_fb2(book, output)
+    validate_fb2(output)
