@@ -116,7 +116,7 @@ def test_gfm_repeated_strong_delimiters_do_not_create_redundant_nesting():
         "____foo__ bar__": "<p><strong>foo bar</strong></p>",
         "**foo **bar****": "<p><strong>foo bar</strong></p>",
         "foo******bar*********baz": "<p>foo<strong>bar</strong>***baz</p>",
-        "**foo *bar **baz**\\nbim* bop**": "<p><strong>foo <em>bar <strong>baz</strong>\\nbim</em> bop</strong></p>",
+        "**foo *bar **baz**\nbim* bop**": "<p><strong>foo <em>bar <strong>baz</strong>\nbim</em> bop</strong></p>",
     }
     for source, expected in cases.items():
         assert parser.render(source).strip() == expected, source
