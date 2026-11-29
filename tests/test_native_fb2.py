@@ -397,7 +397,7 @@ def test_epub_toc_labels_and_hierarchy_survive_import_export(tmp_path):
             "epub_spine_files": ["text/source-part.xhtml", "text/source-chapter.xhtml"],
             "epub_spine_items": [{"itemref_attributes": {}}, {"itemref_attributes": {}}],
             "epub_toc_entries": [
-                {"href": "text/source-part.xhtml#part-anchor", "label": "Editorial Part Label", "level": 1},
+                {"href": "text/source-part.xhtml#%70art-anchor", "label": "Editorial Part Label", "level": 1},
                 {"href": "text/source-chapter.xhtml#chapter-anchor", "label": "Custom Chapter Label", "level": 2},
             ],
         },
