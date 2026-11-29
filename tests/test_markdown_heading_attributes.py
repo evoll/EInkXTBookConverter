@@ -164,3 +164,39 @@ def test_repeated_heading_text_keeps_distinct_attribute_sets(tmp_path):
     assert headings[0].attributes["class"] == "one"
     assert headings[1].attributes["id"] == "second"
     assert headings[1].attributes["class"] == "two"
+
+
+@pytest.mark.parametrize(("extension", "exporter", "importer"), [
+    ("epub", export_epub, import_epub),
+    ("fb2", export_fb2, import_fb2),
+])
+def test_markdown_anchor_link_targets_heading_after_ebook_roundtrip(
+    tmp_path, extension, exporter, importer
+):
+    source = _source(tmp_path, """[Jump to chapter](#chapter-2)
+
+## Chapter Two {#chapter-2 .chapter data-order="2"}
+""")
+    original = import_markdown(source)
+    output = tmp_path / f"anchor-link.{extension}"
+    exporter(original, output)
+
+    converted = importer(output)
+    heading_tag = "h2" if extension == "epub" else "title"
+    heading = next(
+        node for node in converted.walk()
+        if node.tag.split("}")[-1] == heading_tag
+        and node.attributes.get("id") == "chapter-2"
+    )
+    link = next(node for node in converted.walk()
+                if node.tag.split("}")[-1] == "a"
+                and "Jump to chapter" in (node.text or ""))
+    assert heading.attributes.get("class") == "chapter"
+    assert heading.attributes.get("data-order") == "2"
+    assert link.attributes.get("href") == "#chapter-2"
+
+    markdown = render_text(converted, markdown=True)
+    assert "[Jump to chapter](<#chapter-2>)" in markdown or (
+        "[Jump to chapter](#chapter-2)" in markdown
+    )
+    assert "{#chapter-2 .chapter data-order=\"2\"}" in markdown
