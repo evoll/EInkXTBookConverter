@@ -56,9 +56,10 @@
 - Added a regression test for direct body text preceding a paragraph.
 - Completed a focused EPUB package/navigation/link audit: retain EPUB3 nav and EPUB2 NCX labels/hierarchy, package identifiers and compatible metadata, spine/resource properties and fallback relationships; remap encoded/cross-spine links and preserve non-spine XHTML resources. Unsafe or ambiguous ZIP/manifest paths are rejected, and malformed `mimetype` placement/value is diagnosed.
 - Extended native FB2 metadata mapping for generated documents: subjects/keywords, annotation, date, publisher, ISBN, primary document ID and identifier ordering now have round-trip coverage.
-- Added bundled FictionBook 2.1 XSD validation for generated FB2 metadata-rich and minimal packages. This surfaced and corrected the schema-invalid `other` genre fallback; the exporter now emits the allowed `unrecognised` genre sentinel.
+- Added bundled FictionBook 2.1 XSD validation for generated metadata-rich/minimal FB2, TXT → FB2 and EPUB → FB2 routes, plus root stylesheet output. This surfaced and corrected the schema-invalid `other` genre fallback; the exporter now emits the allowed `unrecognised` genre sentinel.
+- FB2 body paragraph output is grouped into schema-required sections, and FB2 `cite` is normalized to the model's blockquote semantics.
 - Detailed checkpoint: [Stage 4.52 EPUB and FB2 audit](STAGE_4_52.md).
-- Python tests (284 passed, 2 skipped), Markdown conformance/report audit, browser integration and source-checkpoint artifact passed on commit `26944dabf07c66d2cc0bd03b3a4cccb4cb9867a7` (workflow run `46322301909`).
+- Python tests (286 passed, 2 skipped), Markdown conformance/report audit, browser integration and source-checkpoint artifact passed on commit `91a53599cd697d898f02b8628402e1e96764c097` (workflow run `46322681684`).
 - Continue the broader audit; this checkpoint does not close Stage 4.52.
 
 ## Stage 1 — Foundation (completed)

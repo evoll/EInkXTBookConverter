@@ -57,3 +57,11 @@ This is not a full EPUBCheck certification or a complete semantic audit of all E
 - Added `lxml` to the test extra and validate generated metadata-rich and minimal FB2 files against the bundled XSD. This caught an invalid fallback genre (`other`); the exporter now uses the schema-listed `unrecognised` genre with `match="0"`.
 - Fixed the FB2 poetry regression assertion to count content dates within the body, excluding the required `document-info/date` metadata element.
 - GitHub Actions run for commit `26944dabf07c66d2cc0bd03b3a4cccb4cb9867a7` passed: **284 Python tests passed, 2 skipped**, browser integration and pinned Markdown conformance/report audit passed, and the source checkpoint artifact uploaded.
+
+## FB2 output schema closure for this checkpoint
+
+- Added required FB2 body-section wrapping for direct paragraph content and restored the FB2 `stylesheet` namespace/order.
+- Normalized FB2 `cite` to the model's blockquote semantic node so nested quote and GFM-alert round trips remain semantic.
+- The bundled official FictionBook 2.1 XSD now validates generated metadata-rich/minimal FB2, native TXT → FB2, EPUB → FB2 and root stylesheet output.
+- Existing TXT/FB2 round-trip assertions now traverse schema-required body sections rather than assuming paragraphs are direct children of `body`.
+- GitHub Actions run for commit `91a53599cd697d898f02b8628402e1e96764c097` passed: **286 Python tests passed, 2 skipped**, browser integration and pinned Markdown conformance/report audit passed, and the source checkpoint artifact uploaded.
