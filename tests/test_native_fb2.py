@@ -333,6 +333,11 @@ def test_epub_export_retains_package_extensions_and_metadata(tmp_path):
                     text="aut",
                     attributes={"property": "role", "refines": "#pub-id", "scheme": "marc:relators"},
                 ),
+                ContentNode(
+                    tag=f"{{{opf_ns}}}meta",
+                    text="2000-01-01T00:00:00Z",
+                    attributes={"property": "dcterms:modified"},
+                ),
             ],
             ),
         },
@@ -351,6 +356,8 @@ def test_epub_export_retains_package_extensions_and_metadata(tmp_path):
     role = next(node for node in metadata if node.attrib.get("property") == "role")
     assert source_identifier.attrib["id"] == "pub-id"
     assert role.attrib["refines"] == "#pub-id"
+    modified = [node for node in metadata if node.attrib.get("property") == "dcterms:modified"]
+    assert len(modified) == 1
 
 
 
