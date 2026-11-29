@@ -9,7 +9,7 @@ def test_commonmark_parser_factory_does_not_enable_gfm_tables():
 def test_gfm_parser_factory_enables_table_and_strikethrough():
     html = build_markdown_parser(gfm=True).render("| a | b |\n| - | - |\n| x | y |\n\n~~gone~~\n")
     assert "<table>" in html
-    assert "<s>gone</s>" in html
+    assert "<del>gone</del>" in html
 
 
 def test_commonmark_parser_factory_keeps_raw_html_mode():

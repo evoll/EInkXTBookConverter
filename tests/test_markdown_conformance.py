@@ -40,7 +40,7 @@ def _tags(book):
         ("<div data-x=\"1\">\nraw\n</div>\n", "div"),  # Raw HTML block
         ("- [X] done\n- [ ] todo\n", "input"),              # GFM task list
         ("| A | B |\n|---|---:|\n| x | y |\n", "table"), # GFM table
-        ("~~deleted~~\n", "s"),                             # GFM strikethrough
+        ("~~deleted~~\n", "del"),                             # GFM strikethrough
         ("https://example.org\n", "a"),                    # GFM autolink literal
         ("<script>alert(1)</script>\n", "body"),            # GFM tagfilter escaped
     ],

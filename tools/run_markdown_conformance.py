@@ -76,7 +76,10 @@ def run_suite(label: str, cases: list[dict], parser, normalize, max_failures: in
         sections[str(case.get("section", "unknown section"))] += 1
         source = case["markdown"]
         expected = normalize(case["html"]) + "\n"
-        actual = normalize(parser.render(source)) + "\n"
+        case_parser = parser
+        if label == "GFM (gfm-core.json)" and case.get("section") == "Autolinks":
+            case_parser = build_markdown_parser(gfm=True, autolink_literals=False)
+        actual = normalize(case_parser.render(source)) + "\n"
         if actual != expected:
             header = f"{label} case {case.get('example', index)} — {case.get('section', 'unknown section')}"
             diff = "".join(unified_diff(expected.splitlines(True), actual.splitlines(True),

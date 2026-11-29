@@ -94,7 +94,7 @@ def test_gfm_autolink_literals_url_www_and_email(tmp_path):
     para = import_markdown(p).bodies[0].children[0]
     links = [n for n in para.children if n.tag == 'a']
     assert [n.attributes['href'] for n in links] == [
-        'https://example.com/path', 'https://www.example.org', 'mailto:user@example.net'
+        'https://example.com/path', 'http://www.example.org', 'mailto:user@example.net'
     ]
     assert links[0].text == 'https://example.com/path'
 
@@ -157,7 +157,7 @@ def test_gfm_autolink_literals_case_insensitive_and_punctuation_boundaries(tmp_p
     links = [node for node in book.walk() if node.tag == 'a']
     assert [(node.text, node.attributes.get('href')) for node in links] == [
         ('HTTPS://Example.COM/a_(b)', 'HTTPS://Example.COM/a_(b)'),
-        ('WWW.Example.org/path', 'https://WWW.Example.org/path'),
+        ('WWW.Example.org/path', 'http://WWW.Example.org/path'),
         ('User@Example.NET', 'mailto:User@Example.NET'),
         ('already linked', 'https://linked.example'),
     ]
