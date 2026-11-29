@@ -62,6 +62,7 @@ def import_epub(path: Path) -> BookDocument:
                                   'epub_spine_items': []})
             if metadata_el is not None:
                 doc.properties['epub_metadata_xml'] = from_element(metadata_el)
+                doc.properties['epub_metadata_attributes'] = dict(metadata_el.attrib)
                 for e in metadata_el.iter():
                     n = local_name(e.tag); value = ''.join(e.itertext()).strip()
                     if n == 'title' and value and not doc.metadata.title: doc.metadata.title = value
