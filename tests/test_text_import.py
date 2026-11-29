@@ -288,3 +288,31 @@ def test_gfm_alert_blocks_are_semantic_and_not_reported_unsupported(tmp_path):
     roundtrip = import_markdown(second)
     assert [node.attributes.get('data-gfm-alert') for node in roundtrip.walk()
             if node.tag == 'blockquote' and node.attributes.get('data-gfm-alert')] == ['warning', 'tip']
+
+
+def test_ambiguous_cp1252_text_requires_explicit_encoding_override(tmp_path):
+    from einkxt_book_converter.importers.text import inspect_text_encoding
+
+    path = tmp_path / "western-legacy.txt"
+    path.write_bytes("café".encode("cp1252"))
+
+    automatic = import_txt(path)
+    diagnostics = inspect_text_encoding(path)
+    assert diagnostics["confidence"] == "low"
+    assert diagnostics["method"] == "legacy fallback order"
+    assert automatic.bodies[0].children[0].text != "café"
+
+    explicit = import_txt(path, encoding="cp1252")
+    assert explicit.bodies[0].children[0].text == "café"
+    assert explicit.properties["text_encoding"] == "cp1252"
+
+
+def test_legacy_encoding_diagnostic_counts_control_characters(tmp_path):
+    from einkxt_book_converter.importers.text import inspect_text_encoding
+
+    path = tmp_path / "legacy-controls.txt"
+    path.write_bytes("Русский".encode("cp1251") + b"\\x01\\x02")
+    diagnostics = inspect_text_encoding(path)
+    assert diagnostics["confidence"] == "low"
+    assert diagnostics["control_characters"] == 2
+    assert any("2 control character" in warning for warning in diagnostics["warnings"])
