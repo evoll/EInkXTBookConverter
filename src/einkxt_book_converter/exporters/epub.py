@@ -25,7 +25,9 @@ def _safe_name(name: str, fallback: str) -> str:
     return name or fallback
 
 def _node_to_xhtml(node: ContentNode, resource_map: dict[str, str] | None = None,
-                    chapter_link_map: dict[str, str] | None = None, current_chapter: str | None = None) -> ET.Element:
+                    chapter_link_map: dict[str, str] | None = None, current_chapter: str | None = None,
+                    source_link_map: dict[str, str] | None = None,
+                    source_chapter_href: str | None = None) -> ET.Element:
     lname = local_name(node.tag)
     tag_map = {
         'title': 'div', 'subtitle': 'div', 'emphasis': 'em', 'strikethrough': 'del',
@@ -85,6 +87,21 @@ def _node_to_xhtml(node: ContentNode, resource_map: dict[str, str] | None = None
                 target_chapter = chapter_link_map[fragment]
                 if current_chapter and target_chapter != current_chapter:
                     value = posixpath.basename(target_chapter) + '#' + fragment
+        elif k == 'href' and source_link_map and source_chapter_href:
+            parsed_link = urlsplit(value)
+            if not parsed_link.scheme and not parsed_link.netloc and not value.startswith('//'):
+                source_path = unquote(parsed_link.path)
+                target_source = posixpath.normpath(posixpath.join(
+                    posixpath.dirname(unquote(source_chapter_href)), source_path))
+                target_chapter = source_link_map.get(target_source)
+                if target_chapter:
+                    output_dir = posixpath.dirname(current_chapter or '')
+                    relative_target = posixpath.relpath(target_chapter, output_dir or '.')
+                    value = quote(relative_target, safe='/._-')
+                    if parsed_link.query:
+                        value += '?' + parsed_link.query
+                    if parsed_link.fragment:
+                        value += '#' + parsed_link.fragment
         attrs[k] = value
     el = ET.Element(f'{{{XHTML_NS}}}{tag}', attrs)
     el.text, el.tail = node.text, node.tail
@@ -95,7 +112,9 @@ def _node_to_xhtml(node: ContentNode, resource_map: dict[str, str] | None = None
 
 def _write_xhtml(book: BookDocument, version: str, resource_map: dict[str, str] | None = None, *,
                  body_indices: list[int] | None = None, stylesheet_href: str = '../styles/book.css',
-                 chapter_link_map: dict[str, str] | None = None, current_chapter: str | None = None) -> bytes:
+                 chapter_link_map: dict[str, str] | None = None, current_chapter: str | None = None,
+                 source_link_map: dict[str, str] | None = None,
+                 source_chapter_href: str | None = None) -> bytes:
     html = ET.Element(f'{{{XHTML_NS}}}html', {'{http://www.w3.org/XML/1998/namespace}lang': book.metadata.language or 'en'})
     head = ET.SubElement(html, f'{{{XHTML_NS}}}head')
     ET.SubElement(head, f'{{{XHTML_NS}}}title').text = book.metadata.title or 'Book'
@@ -113,7 +132,8 @@ def _write_xhtml(book: BookDocument, version: str, resource_map: dict[str, str] 
         if source_body.text and source_body.text.strip():
             p = ET.SubElement(body, f'{{{XHTML_NS}}}p'); p.text = source_body.text
         for child in source_body.children:
-            body.append(_node_to_xhtml(child, resource_map, chapter_link_map, current_chapter))
+            body.append(_node_to_xhtml(child, resource_map, chapter_link_map, current_chapter,
+                                       source_link_map, source_chapter_href))
     return ET.tostring(html, encoding='utf-8', xml_declaration=True)
 
 def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -> None:
@@ -222,6 +242,11 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
     spine = ET.SubElement(opf, f'{{{OPF_NS}}}spine', spine_attrs)
     chapter_files = []
     source_spine = book.properties.get('epub_spine_items', [])
+    source_spine_files = book.properties.get('epub_spine_files', [])
+    source_link_map = {}
+    for body_index, source_href in enumerate(source_spine_files):
+        if body_index < len(book.bodies) and body_index < len(chapter_files):
+            source_link_map[posixpath.normpath(unquote(source_href.split('#', 1)[0].split('?', 1)[0]))] = chapter_files[body_index][1]
     for body_index in range(max(1, len(book.bodies))):
         content_id = f'content-{body_index + 1}'
         chapter_href = f'text/chapter-{body_index + 1:04d}.xhtml'
@@ -306,9 +331,17 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
                 if local_key == 'id' and value:
                     chapter_link_map.setdefault(value, chapter_href)
     xroots = []
+    source_link_map = {}
+    for body_index, source_href in enumerate(source_spine_files):
+        if body_index < len(chapter_files):
+            source_key = posixpath.normpath(unquote(source_href.split('#', 1)[0].split('?', 1)[0]))
+            source_link_map[source_key] = chapter_files[body_index][1]
     for _content_id, chapter_href, body_index in chapter_files:
+        source_chapter_href = source_spine_files[body_index] if body_index < len(source_spine_files) else None
         xroot = ET.fromstring(_write_xhtml(book, version, resource_map, body_indices=[body_index],
-                                          chapter_link_map=chapter_link_map, current_chapter=chapter_href))
+                                          chapter_link_map=chapter_link_map, current_chapter=chapter_href,
+                                          source_link_map=source_link_map,
+                                          source_chapter_href=source_chapter_href))
         xroots.append((chapter_href, xroot))
     # Add preserved stylesheets to each content document, relative to OEBPS/text.
     for _chapter_href, xroot in xroots:
@@ -346,7 +379,6 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
     # Prefer the source navigation map when available. It can contain
     # editorial labels and hierarchy not inferable from document headings.
     source_toc = book.properties.get('epub_toc_entries', [])
-    source_spine_files = book.properties.get('epub_spine_files', [])
     if source_toc and source_spine_files:
         source_to_body = {}
         for body_index, source_href in enumerate(source_spine_files):
