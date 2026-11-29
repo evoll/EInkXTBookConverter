@@ -30,7 +30,12 @@
 - Verified low-confidence fallback diagnostics count control characters; existing CP1251 fallback coverage remains.
 - Python tests, Markdown conformance and browser integration passed on commit `1b53858e58d7cbbdc3ca6eadafdf2b25a61c9c5a`.
 
-## Stage 4.49 — remaining TXT and semantic fidelity audit (next)
+## Stage 4.49 — TXT wrapped-paragraph normalization (completed)
+- Normalized CRLF/CR before paragraph parsing and treated whitespace-only blank lines as paragraph separators.
+- Fixed wrapped paragraph joins to use one space rather than retaining trailing/leading wrap whitespace.
+- Added a mixed-newline regression fixture; Python tests, Markdown conformance and browser integration passed on commit `5de4b46587c9cd481ea23a97fa32f853f45b26ac`.
+
+## Stage 4.50 — remaining TXT and semantic fidelity audit (next)
 - Expand TXT line-mode and paragraph-boundary round-trip fixtures, including whitespace-only and mixed newline cases.
 - Continue auditing Markdown/EPUB/FB2 semantics not covered by parser conformance.
 - Distinguish unsupported constructs from supported syntax that becomes lossy in a target format.
