@@ -88,14 +88,14 @@ def audit_archive(path: str, expected_version: str | None = None) -> dict:
                 else:
                     metadata_text = raw.decode("utf-8")
                     project_section = re.search(
-                        r"(?ms)^\\[project\\]\\s*$([\\s\\S]*?)(?=^\\[|\\Z)",
+                        r"(?ms)^\[project\]\s*$(.*?)(?=^\[|\Z)",
                         metadata_text,
                     )
                     version_match = re.search(
-                        r'(?m)^version\\s*=\\s*["\\']([^"\\']+)["\\']\\s*(?:#.*)?$',
+                        r"""(?m)^version\s*=\s*(['"])(.*?)\1\s*(?:#.*)?$""",
                         project_section.group(1) if project_section else "",
                     )
-                    project_version = version_match.group(1) if version_match else None
+                    project_version = version_match.group(2) if version_match else None
                     if not isinstance(project_version, str) or not project_version:
                         errors.append("project.version missing from pyproject.toml")
                     elif expected_version and project_version != expected_version:
