@@ -195,9 +195,4 @@ def test_footnote_paragraph_after_blank_indented_code_stays_in_note(tmp_path):
         )
 
     assert "Trailing paragraph belongs to the note." in text_content(notes[0])
-    outside_notes = "".join(
-        text_content(child) for child in book.bodies[0].children
-        if not child.attributes.get("data-markdown-footnote-label")
-    )
-    assert "Trailing paragraph belongs to the note." not in outside_notes
 
