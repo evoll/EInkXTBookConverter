@@ -54,10 +54,10 @@ def test_bom_txt_encodings_survive_fb2_to_epub_roundtrip(tmp_path: Path):
         ('utf-8-sig', text.encode('utf-8-sig')),
         ('utf-16', text.encode('utf-16')),
         ('utf-32', text.encode('utf-32')),
-        ('utf-16-le-bom', b'\\xff\\xfe' + text.encode('utf-16-le')),
-        ('utf-16-be-bom', b'\\xfe\\xff' + text.encode('utf-16-be')),
-        ('utf-32-le-bom', b'\\xff\\xfe\\x00\\x00' + text.encode('utf-32-le')),
-        ('utf-32-be-bom', b'\\x00\\x00\\xfe\\xff' + text.encode('utf-32-be')),
+        ('utf-16-le-bom', b'\xff\xfe' + text.encode('utf-16-le')),
+        ('utf-16-be-bom', b'\xfe\xff' + text.encode('utf-16-be')),
+        ('utf-32-le-bom', b'\xff\xfe\x00\x00' + text.encode('utf-32-le')),
+        ('utf-32-be-bom', b'\x00\x00\xfe\xff' + text.encode('utf-32-be')),
     ]
     expected = ['Title', 'Unicode: кириллица, café, 日本語']
     for index, (label, data) in enumerate(samples):
