@@ -2,7 +2,7 @@
 
 Own ebook conversion engine with format-aware import/export, conservative markup cleanup, and book-structure repair.
 
-**Project status: Stage 4.52 is in progress. Stage 4.51 completed with pinned CommonMark/GFM conformance passing (1351/1351 scanned; one upstream crash-only sentinel skipped). The current audit fixed two FB2 losses: text after `<empty-line/>`, and required XLink-qualified destinations on links/images. Regression tests and Python/conformance CI passed on `3d9923b5b51926df0c964117d3aa3c986367fcaa`; browser integration is still being checked.**
+**Project status: Stage 4.52 is in progress. Stage 4.51 completed with pinned CommonMark/GFM conformance passing (1351/1351 scanned; one upstream crash-only sentinel skipped). Stage 4.52 is auditing cross-format semantic preservation, including XML namespaces, EPUB package metadata and source navigation. CI for the latest audit commits has not been independently confirmed.**
 
 Planned formats: FB2, EPUB 2/3, KEPUB, AZW3, AZW8/KFX, PDF, TXT and Markdown. Support is being implemented adapter-by-adapter. DRM-protected files are not supported.
 
@@ -20,11 +20,11 @@ Planned formats: FB2, EPUB 2/3, KEPUB, AZW3, AZW8/KFX, PDF, TXT and Markdown. Su
 
 - FB2 ↔ FB2: native XML import/export.
 - FB2 → EPUB 3 and EPUB 2: native package generation.
-- EPUB 2/3 → FB2 and EPUB 2/3: native ZIP/container, OPF, manifest/spine and XHTML parsing; navigation is regenerated from detected title/heading nodes.
-- EPUB output contains an OCF container, OPF package, XHTML content, CSS, EPUB 3 Navigation Document or EPUB 2 NCX.
+- EPUB 2/3 → FB2 and EPUB 2/3: native ZIP/container, OPF, manifest/spine, XHTML and navigation parsing; imported TOC labels and hierarchy are retained when their targets map to spine documents.
+- EPUB output contains an OCF container, OPF package, XHTML content, CSS, EPUB 3 Navigation Document or EPUB 2 NCX. Package extensions, non-core metadata and core metadata IDs are retained where compatible with regenerated fields.
 - FB2 title/subtitle, empty-line, emphasis, strike-through and image semantics use round-trip markers where EPUB has no direct equivalent.
 - Embedded FB2 image binaries are transferred into EPUB resources and re-embedded when converting back to FB2.
-- Native conversions are reparsed and checked for body/section structure before success. Original NCX/Navigation Document entries are not yet imported as a standalone TOC model; output navigation is rebuilt from headings.
+- Native conversions are reparsed and checked for body/section structure before success. Original EPUB 3 Navigation Document and EPUB 2 NCX entries are imported into a standalone TOC model and reused when their targets remain in the output spine.
 
 EPUB 3 is the default `.epub` output. `.epub2` requests EPUB 2. KEPUB output currently creates an EPUB 3 package with a Kobo-style filename; Kobo-specific pagination markup and full KEPUB conformance are not yet implemented. AZW3, PDF and KFX are not native yet; TXT and Markdown have native import/export, with documented limitations in round-trip fidelity. Calibre remains optional for routes it supports.
 
@@ -73,6 +73,7 @@ EINKXT_FB2_FIXTURE=/path/to/book.fb2 python -m pytest tests/test_native_fb2.py -
 
 - Source files are never overwritten.
 - Native transformations are conservative and format-aware.
+- Imported EPUB navigation and package metadata are preserved when the target format can represent them; unsupported metadata is reported or retained in model properties rather than silently treated as fully portable.
 - Unsupported native routes fail explicitly instead of silently invoking Calibre.
 - Calibre is an optional backend and must be selected (`--backend calibre`) or requested via `auto`.
 
