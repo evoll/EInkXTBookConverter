@@ -44,7 +44,13 @@ def _node_to_xhtml(node: ContentNode, resource_map: dict[str, str] | None = None
     if alert_type in {'note', 'tip', 'important', 'warning', 'caution'}:
         attrs['class'] = 'markdown-alert markdown-alert-' + alert_type
     for key, value in node.attributes.items():
-        k = local_name(key) if key.startswith('{') else key
+        # Preserve expanded XML names. In particular, EPUB's `type` is an
+        # attribute in the OPS namespace, not an unqualified XHTML `type`.
+        if key.startswith('{'):
+            namespace, attr_name = key[1:].split('}', 1)
+            k = f'{{{namespace}}}{attr_name}'
+        else:
+            k = key
         if k == 'epub:type':
             k = '{http://www.idpf.org/2007/ops}type'
         if k.lower().startswith('on') or k in {'xmlns', 'xmlns:fb'}:
