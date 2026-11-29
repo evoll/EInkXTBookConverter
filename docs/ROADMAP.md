@@ -7,9 +7,14 @@
 - Latest pinned upstream report: CommonMark 652/652, GFM core 670/670, GFM extensions 29/29 scanned; 1351/1351 scanned examples passed, with one upstream crash-only sentinel skipped (1352 total).
 - Python tests, Markdown conformance, and browser integration jobs passed on the Stage 4.44 head.
 
-## Stage 4.45 — native text semantic audit (next)
-- Audit Markdown ↔ EPUB/FB2 semantic preservation beyond parser HTML conformance.
-- Add targeted round-trip fixtures for heading/anchor IDs, link and image attributes, footnote relationships, raw HTML preservation/sanitization, and nested block structure.
+## Stage 4.45 — Markdown link and heading-anchor semantics (completed)
+- Added cross-format regression coverage for Markdown fragment links targeting explicit heading IDs through EPUB and FB2 export/import.
+- Verified heading ID/class/data attributes and link fragment remain associated after round-trip.
+- Verified external link destinations with percent-encoding/query parameters and quoted title attributes survive EPUB and FB2.
+- Python tests, Markdown conformance and browser integration passed on the Stage 4.45 commit.
+
+## Stage 4.46 — Markdown/ebook semantic audit (next)
+- Continue testing semantics beyond parser HTML conformance: raw HTML preservation/sanitization and nested block structures across Markdown ↔ EPUB/FB2.
 - Expand TXT decoding and round-trip fixtures; keep deterministic legacy fallback and uncertainty diagnostics explicit.
 - Distinguish unsupported constructs from supported syntax that becomes lossy in a target format.
 
