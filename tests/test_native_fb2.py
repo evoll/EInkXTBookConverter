@@ -563,5 +563,4 @@ def test_generated_fb2_roundtrip_preserves_common_metadata(tmp_path):
     assert restored.metadata.date == book.metadata.date
     assert restored.metadata.series == book.metadata.series
     assert restored.metadata.series_index == book.metadata.series_index
-    assert "urn:book:123" in restored.metadata.identifiers
-    assert "ISBN 978-1-23456-789-0" in restored.metadata.identifiers
+    assert restored.metadata.identifiers == book.metadata.identifiers
