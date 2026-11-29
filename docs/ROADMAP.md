@@ -24,9 +24,15 @@
 - Verified mixed-script Unicode text survives TXT → FB2 → EPUB with exact paragraph text.
 - GitHub Actions Python tests, Markdown conformance and browser integration passed on commit `28b23add517f475a76c7df4c62ba527cec718a75`.
 
-## Stage 4.48 — TXT diagnostics and remaining semantic fidelity (next)
-- Expand tests for deterministic legacy-encoding fallback and its low-confidence diagnostics.
-- Continue auditing Markdown/EPUB/FB2 semantic edges that are not covered by parser conformance.
+## Stage 4.48 — legacy TXT encoding diagnostics (completed)
+- Added a Windows-1252 ambiguity fixture showing why automatic legacy fallback is not definitive charset detection.
+- Verified explicit `cp1252` selection decodes the same text correctly.
+- Verified low-confidence fallback diagnostics count control characters; existing CP1251 fallback coverage remains.
+- Python tests, Markdown conformance and browser integration passed on commit `1b53858e58d7cbbdc3ca6eadafdf2b25a61c9c5a`.
+
+## Stage 4.49 — remaining TXT and semantic fidelity audit (next)
+- Expand TXT line-mode and paragraph-boundary round-trip fixtures, including whitespace-only and mixed newline cases.
+- Continue auditing Markdown/EPUB/FB2 semantics not covered by parser conformance.
 - Distinguish unsupported constructs from supported syntax that becomes lossy in a target format.
 
 ## Stage 1 — Foundation (completed)
