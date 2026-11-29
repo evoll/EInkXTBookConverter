@@ -182,7 +182,7 @@ def import_epub(path: Path) -> BookDocument:
                                     if href:
                                         target = _safe_member(nav_base, href)
                                         relative = posixpath.relpath(target, opf_dir)
-                                        fragment = href.split('#', 1)[1] if '#' in href else ''
+                                        fragment = unquote(href.split('#', 1)[1]) if '#' in href else ''
                                         if fragment:
                                             relative += '#' + fragment
                                         label = ''.join(link.itertext()).strip()
@@ -219,7 +219,7 @@ def import_epub(path: Path) -> BookDocument:
                                         if href:
                                             target = _safe_member(ncx_base, href)
                                             relative = posixpath.relpath(target, opf_dir)
-                                            fragment = href.split('#', 1)[1] if '#' in href else ''
+                                            fragment = unquote(href.split('#', 1)[1]) if '#' in href else ''
                                             if fragment:
                                                 relative += '#' + fragment
                                             label = ''.join(label_el.itertext()).strip()
