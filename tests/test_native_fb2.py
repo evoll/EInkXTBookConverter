@@ -530,3 +530,38 @@ def test_epub_import_rejects_duplicate_manifest_ids(tmp_path):
         zf.writestr("OEBPS/content.opf", opf)
     with pytest.raises(EPUBImportError, match="duplicate item IDs"):
         import_epub(source)
+
+
+def test_generated_fb2_roundtrip_preserves_common_metadata(tmp_path):
+    from einkxt_book_converter.book_model import BookDocument, BookMetadata, ContentNode
+
+    book = BookDocument(
+        metadata=BookMetadata(
+            title="Metadata roundtrip",
+            authors=["Author Name"],
+            language="ru",
+            identifiers=["urn:book:123", "ISBN 978-1-23456-789-0"],
+            subjects=["fantasy", "adventure"],
+            description="A book description.",
+            publisher="Example Publisher",
+            date="2024-06-15",
+            series="Example Series",
+            series_index="2",
+        ),
+        bodies=[ContentNode("body", children=[ContentNode("p", text="Body text.")])],
+    )
+    output = tmp_path / "generated-metadata.fb2"
+    export_fb2(book, output)
+    restored = import_fb2(output)
+
+    assert restored.metadata.title == book.metadata.title
+    assert restored.metadata.authors == book.metadata.authors
+    assert restored.metadata.language == book.metadata.language
+    assert restored.metadata.subjects == book.metadata.subjects
+    assert restored.metadata.description == book.metadata.description
+    assert restored.metadata.publisher == book.metadata.publisher
+    assert restored.metadata.date == book.metadata.date
+    assert restored.metadata.series == book.metadata.series
+    assert restored.metadata.series_index == book.metadata.series_index
+    assert "urn:book:123" in restored.metadata.identifiers
+    assert "ISBN 978-1-23456-789-0" in restored.metadata.identifiers
