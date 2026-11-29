@@ -191,7 +191,12 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
         content_id = f'content-{body_index + 1}'
         chapter_href = f'text/chapter-{body_index + 1:04d}.xhtml'
         chapter_files.append((content_id, chapter_href, body_index))
-        ET.SubElement(manifest, f'{{{OPF_NS}}}item', {'id': content_id, 'href': chapter_href, 'media-type': 'application/xhtml+xml'})
+        manifest_attrs = {'id': content_id, 'href': chapter_href, 'media-type': 'application/xhtml+xml'}
+        if body_index < len(source_spine):
+            source_properties = source_spine[body_index].get('manifest_properties', '')
+            if source_properties:
+                manifest_attrs['properties'] = source_properties
+        ET.SubElement(manifest, f'{{{OPF_NS}}}item', manifest_attrs)
         itemref_attrs = {}
         if body_index < len(source_spine):
             itemref_attrs = dict(source_spine[body_index].get('itemref_attributes', {}))
