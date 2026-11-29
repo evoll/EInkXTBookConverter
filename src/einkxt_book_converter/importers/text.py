@@ -146,8 +146,8 @@ def _gfm_autolink_literals(md):
         r'(?:https?|ftp)://[^\s<>"\']+|'
         r'www\.[^\s<>"\']+|'
         r'mailto:[\w.+-]+@[\w.-]+\.[A-Za-z]{1,}|'
-        r'xmpp:[\w.+-]+@[\w.-]+\.[A-Za-z]{1,}|'
-        r'[\w.+-]+@[\w.-]+\.[A-Za-z]{1,}'
+        r'xmpp:[\w.+-]+@[\w.-]+\.[A-Za-z]{1,}(?:/[^\s<>]+)?|'
+        r'[\w.+-]+@[\w.-]+\.[A-Za-z]{1,}(?![\w-])'
         r')(?!\w)',
         re.IGNORECASE,
     )

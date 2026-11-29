@@ -58,3 +58,28 @@ def test_gfm_autolink_regex_does_not_consume_adjacent_text():
     assert 'href="http://www.example.org"' in rendered
     assert 'href="mailto:user@example.net"' in rendered
     assert "%20www.example.org" not in rendered
+
+
+
+def test_gfm_single_tilde_strikethrough_matches_gfm_delimiter_rules():
+    parser = build_markdown_parser(gfm=True)
+    assert parser.render("A proper ~strikethrough~.").strip() == "<p>A proper <del>strikethrough</del>.</p>"
+    rendered = parser.render("This is not ~~~~~one~~~~~ huge. ~one~ ~~two~~ ~~~three~~~")
+    assert "~~~~~one~~~~~" in rendered
+    assert "<del>one</del>" in rendered and "<del>two</del>" in rendered
+    assert "~~~three~~~" in rendered
+
+
+def test_gfm_autolink_entity_boundary_and_email_hyphen_boundary():
+    parser = build_markdown_parser(gfm=True)
+    rendered = parser.render("www.google.com/search?q=commonmark&hl;\na.b-c_d@a.b-")
+    assert 'href="http://www.google.com/search?q=commonmark"' in rendered
+    assert '&amp;hl;' in rendered
+    assert 'href="mailto:a.b-c_d@a.b"' not in rendered
+
+
+def test_gfm_www_first_host_label_may_contain_underscore():
+    parser = build_markdown_parser(gfm=True)
+    rendered = parser.render("www._xxx.yyy.zzz www.xxx._yyy.zzz")
+    assert 'href="http://www._xxx.yyy.zzz"' in rendered
+    assert 'href="http://www.xxx._yyy.zzz"' not in rendered

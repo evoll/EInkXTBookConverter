@@ -1,3 +1,10 @@
+## Stage 4.42 — GFM autolink and strike compatibility
+
+- Fixed over-escaped autolink regex character classes that caused URL candidates to absorb whitespace and prevented www/email matching in CI.
+- Added GFM single-tilde strikethrough using markdown-it's supported option, plus URL entity, XMPP path and email boundary handling.
+- Stage 4.41 CI baseline: 227 passed, 5 failed, 2 skipped; upstream conformance 1318/1352, 34 mismatches.
+- Stage 4.42 first CI pass: Python tests succeeded; upstream conformance 1329/1352, 23 mismatches. Remaining cases are documented in the stage report.
+
 ## Stage 4.42 — GFM autolink correction
 
 - Fixed over-escaped autolink regex character classes that caused URL candidates to absorb whitespace and prevented www/email matching in CI.

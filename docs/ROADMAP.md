@@ -1,9 +1,9 @@
 # Roadmap
 
-## Stage 4.42 — GFM autolink correction (current)
-- Corrected autolink regex escaping after Stage 4.41 CI showed URL whitespace being consumed and www/email candidates missed.
-- Added regression coverage for URL/www/email boundaries.
-- Fresh pytest and upstream conformance run required for acceptance.
+## Stage 4.42 — GFM autolink and strike compatibility (current)
+- Corrected autolink regex escaping; CI tests now pass.
+- Added single-tilde GFM strike option and URL/email boundary handling.
+- First post-fix CI: 1329/1352 upstream cases pass; 23 remain. Continue classifying the residuals before closing the stage.
 
 
 ## Stage 4.42 — next
