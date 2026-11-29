@@ -174,7 +174,7 @@ def import_epub(path: Path) -> BookDocument:
                         nav_base = posixpath.dirname(nav_member)
                         def parse_nav_list(ol, level=1):
                             for li in (child for child in list(ol) if local_name(child.tag) == 'li'):
-                                link = next((element for element in li.iter()
+                                link = next((element for element in list(li)
                                              if local_name(element.tag) in {'a', 'span'}
                                              and (element.attrib.get('href') or local_name(element.tag) == 'span')), None)
                                 if link is not None:
