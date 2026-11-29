@@ -73,7 +73,11 @@ def export_fb2(book: BookDocument, path: Path) -> None:
         attrs = {('{http://www.idpf.org/2007/ops}type' if k == 'epub:type' else k):v for k,v in node.attributes.items() if k not in {"data-einkxt-fb2-tag", "class", "data-gfm-alert"}}
         if "src" in attrs and "href" not in attrs:
             attrs["href"] = attrs.pop("src")
-        for attr in ("href", "src"):
+        # FB2 requires XLink-qualified href on <image> and <a>. XHTML uses
+        # unqualified href/src, so restore the FB2 namespace during export.
+        if tag in {"image", "a"} and "href" in attrs:
+            attrs["{http://www.w3.org/1999/xlink}href"] = attrs.pop("href")
+        for attr in ("href", "src", "{http://www.w3.org/1999/xlink}href"):
             value = attrs.get(attr, "")
             if value.startswith("#") and value[1:] in resource_ids:
                 attrs[attr] = "#" + resource_ids[value[1:]]
