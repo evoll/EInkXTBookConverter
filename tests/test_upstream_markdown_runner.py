@@ -207,3 +207,18 @@ def test_runner_cli_default_retains_all_failure_details(tmp_path):
     assert len(suite["failures"]) == 3
     assert suite["failure_details_truncated"] is False
     assert payload["failure_details_truncated"] is False
+
+
+def test_gfm_core_autolinks_section_uses_commonmark_mode(tmp_path):
+    runner = _module()
+    fixture = tmp_path / "core-autolinks.json"
+    fixture.write_text(json.dumps([
+        {"markdown": "http://example.com\n",
+         "html": "<p>http://example.com</p>\n",
+         "example": 619, "section": "Autolinks"},
+    ]), encoding="utf-8")
+    result = runner.run_suite(
+        "GFM (gfm-core.json)", runner.load_cases(fixture),
+        runner.build_markdown_parser(gfm=True), lambda value: value.strip(),
+    )
+    assert result["failure_count"] == 0
