@@ -132,24 +132,45 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
     opf = ET.Element(f'{{{OPF_NS}}}package', package_attrs)
     metadata = ET.SubElement(opf, f'{{{OPF_NS}}}metadata',
                             dict(book.properties.get('epub_metadata_attributes', {})))
-    ET.SubElement(metadata, f'{{{DC_NS}}}identifier', {'id':'book-id'}).text = uid
-    ET.SubElement(metadata, f'{{{DC_NS}}}title').text = title
-    ET.SubElement(metadata, f'{{{DC_NS}}}language').text = book.metadata.language or 'en'
+    core_nodes = {}
+    identifier_node = ET.SubElement(metadata, f'{{{DC_NS}}}identifier', {'id':'book-id'})
+    identifier_node.text = uid
+    core_nodes.setdefault('identifier', []).append(identifier_node)
+    for identifier in book.metadata.identifiers[1:]:
+        core_nodes.setdefault('identifier', []).append(ET.SubElement(metadata, f'{{{DC_NS}}}identifier'))
+        core_nodes['identifier'][-1].text = identifier
+    title_node = ET.SubElement(metadata, f'{{{DC_NS}}}title')
+    title_node.text = title
+    core_nodes.setdefault('title', []).append(title_node)
+    language_node = ET.SubElement(metadata, f'{{{DC_NS}}}language')
+    language_node.text = book.metadata.language or 'en'
+    core_nodes.setdefault('language', []).append(language_node)
     for author in book.metadata.authors:
-        ET.SubElement(metadata, f'{{{DC_NS}}}creator').text = author
-    if book.metadata.description: ET.SubElement(metadata, f'{{{DC_NS}}}description').text = book.metadata.description
-    if book.metadata.publisher: ET.SubElement(metadata, f'{{{DC_NS}}}publisher').text = book.metadata.publisher
-    if book.metadata.date: ET.SubElement(metadata, f'{{{DC_NS}}}date').text = book.metadata.date
-    for subject in book.metadata.subjects: ET.SubElement(metadata, f'{{{DC_NS}}}subject').text = subject
-    # Preserve non-core metadata from imported EPUB packages. Core Dublin Core
-    # values are regenerated from BookMetadata so edits and normalization apply.
+        core_nodes.setdefault('creator', []).append(ET.SubElement(metadata, f'{{{DC_NS}}}creator'))
+        core_nodes['creator'][-1].text = author
+    for field_name, field_value in (('description', book.metadata.description), ('publisher', book.metadata.publisher), ('date', book.metadata.date)):
+        if field_value:
+            core_nodes.setdefault(field_name, []).append(ET.SubElement(metadata, f'{{{DC_NS}}}{field_name}'))
+            core_nodes[field_name][-1].text = field_value
+    for subject in book.metadata.subjects:
+        core_nodes.setdefault('subject', []).append(ET.SubElement(metadata, f'{{{DC_NS}}}subject'))
+        core_nodes['subject'][-1].text = subject
+    # Preserve source core-element IDs as well as non-core metadata. IDs are
+    # referenced by EPUB 3 refinements (creator roles, collection metadata,
+    # accessibility properties), so dropping them would leave dangling refs.
     source_metadata = book.properties.get('epub_metadata_xml')
     if source_metadata is not None:
         source_el = to_element(source_metadata)
+        source_core_counts = {}
         for child in list(source_el):
             child_name = local_name(child.tag)
             child_namespace = child.tag.split('}', 1)[0][1:] if child.tag.startswith('{') else ''
             if child_namespace == DC_NS and child_name in {"title", "creator", "language", "identifier", "description", "publisher", "date", "subject"}:
+                source_core_counts[child_name] = source_core_counts.get(child_name, 0) + 1
+                targets = core_nodes.get(child_name, [])
+                index = source_core_counts[child_name] - 1
+                if index < len(targets):
+                    targets[index].attrib.update(child.attrib)
                 continue
             if version == '3.0' and child_name == 'meta' and child.attrib.get('property') == 'dcterms:modified':
                 continue  # Emit one fresh EPUB 3 modified timestamp below.
