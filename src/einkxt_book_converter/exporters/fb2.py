@@ -27,7 +27,7 @@ def export_fb2(book: BookDocument, path: Path) -> None:
         title_info = ET.SubElement(description, f"{{{FB_NS}}}title-info")
         # FB2 requires at least one genre, author and language. Subjects are
         # kept in keywords; a match=0 "other" genre is a schema-valid sentinel.
-        ET.SubElement(title_info, f"{{{FB_NS}}}genre", {"match": "0"}).text = "other"
+        ET.SubElement(title_info, f"{{{FB_NS}}}genre", {"match": "0"}).text = "unrecognised"
         if book.metadata.authors:
             for author in book.metadata.authors:
                 author_el = ET.SubElement(title_info, f"{{{FB_NS}}}author")

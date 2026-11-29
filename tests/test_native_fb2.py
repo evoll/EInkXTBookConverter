@@ -589,7 +589,7 @@ def test_generated_fb2_metadata_obeys_required_structure_without_inventing_book_
     assert title_names[0:3] == ["genre", "author", "book-title"]
     assert title_names[-1] == "lang"
     assert title_info[0].attrib["match"] == "0"
-    assert title_info[0].text == "other"
+    assert title_info[0].text == "unrecognised"
 
     document_info = next(node for node in description if node.tag.endswith("document-info"))
     document_names = [node.tag.rsplit("}", 1)[-1] for node in document_info]
