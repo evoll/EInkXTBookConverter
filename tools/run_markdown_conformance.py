@@ -148,6 +148,7 @@ def main():
     scanned = sum(suite["scanned"] for suite in suites)
     passed = sum(suite["passed_scanned"] for suite in suites)
     failed = sum(suite["failure_count"] for suite in suites)
+    skipped = sum(suite["skipped"] for suite in suites)
     details_truncated = any(suite["truncated"] for suite in suites)
     for suite in suites:
         status = (f"; showing {len(suite['failures'])} failure details"
@@ -165,7 +166,8 @@ def main():
             report_suites.append({
                 "name": suite["name"], "total": suite["total"],
                 "scanned": suite["scanned"], "passed_scanned": suite["passed_scanned"],
-                "failed": suite["failure_count"], "failure_details_truncated": suite["truncated"],
+                "failed": suite["failure_count"], "skipped": suite["skipped"],
+                "failure_details_truncated": suite["truncated"],
                 "sections": suite["sections"],
                 "failures": [{"title": f[0], "markdown": f[1], "diff": f[2],
                               "example": f[3], "section": f[4]}
@@ -178,7 +180,8 @@ def main():
                            "markdown_it_py": package_version("markdown-it-py")},
             "inputs": inputs,
             "total": total, "scanned": scanned, "passed_scanned": passed,
-            "failed": failed, "failure_details_truncated": details_truncated,
+            "failed": failed, "skipped": skipped,
+            "failure_details_truncated": details_truncated,
             "suites": report_suites,
         }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return 1 if failed else 0
