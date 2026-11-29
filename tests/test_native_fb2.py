@@ -152,3 +152,36 @@ def test_epub_export_preserves_multiple_spine_documents_and_linear_flag(tmp_path
     assert len(imported.bodies) == 2
     assert any(node.text == "Chapter One" for node in imported.walk())
     assert imported.properties["epub_spine_items"][1]["itemref_attributes"].get("linear") == "no"
+
+
+def test_fb2_poetry_and_empty_line_semantics_survive_epub_roundtrip(tmp_path):
+    source = tmp_path / "poetry.fb2"
+    epub = tmp_path / "poetry.epub"
+    restored = tmp_path / "poetry-restored.fb2"
+    source.write_text("""<?xml version="1.0" encoding="utf-8"?>
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">
+  <description><title-info><book-title>Poetry fidelity</book-title><lang>en</lang></title-info></description>
+  <body><section>
+    <title><p>Chapter</p></title>
+    <subtitle><p>Subtitle</p></subtitle>
+    <poem><stanza><v>First verse</v><v>Second verse</v></stanza>
+      <text-author>Poet</text-author><date>2024</date>
+    </poem>
+    <empty-line/>
+    <p>After the blank line.</p>
+  </section></body>
+</FictionBook>""", encoding="utf-8")
+
+    convert_native(source, epub, clean=False)
+    convert_native(epub, restored, clean=False)
+    original_root = ET.parse(source).getroot()
+    restored_root = ET.parse(restored).getroot()
+
+    for tag in ("title", "subtitle", "poem", "stanza", "v",
+                 "text-author", "date", "empty-line"):
+        assert count(original_root, tag) == count(restored_root, tag), tag
+
+    text = "".join(restored_root.itertext())
+    assert "First verse" in text
+    assert "Second verse" in text
+    assert text.index("First verse") < text.index("Second verse") < text.index("After the blank line.")
