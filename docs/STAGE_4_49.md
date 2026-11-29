@@ -17,7 +17,7 @@ A mixed CRLF/CR source containing trailing spaces on a wrapped line and a whites
 
 ## Validation
 
-GitHub Actions run for commit `5de4b46587c9cd481ea23a97fa32f853f45b26ac` passed the Python test job and Markdown conformance; browser integration was still completing at the time this note was prepared.
+GitHub Actions run for commit `5de4b46587c9cd481ea23a97fa32f853f45b26ac` passed all jobs: Python tests, Markdown conformance and browser integration.
 
 ## Boundary
 
