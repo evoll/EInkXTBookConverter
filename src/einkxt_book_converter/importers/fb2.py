@@ -2,7 +2,7 @@ from __future__ import annotations
 import xml.etree.ElementTree as ET
 import base64
 from pathlib import Path
-from ..book_model import BookDocument, BookMetadata
+from ..book_model import BookDocument, ContentNode, BookMetadata
 from ..xml_nodes import from_element, local_name
 
 class FB2ImportError(ValueError):
@@ -100,10 +100,44 @@ def import_fb2(path: Path) -> BookDocument:
             node.tag = "blockquote"
         for child in node.children:
             normalize_xlink_href(child)
+    def restore_fb2_lists(node):
+        node.children = [restore_fb2_lists(child) for child in node.children]
+        identifier = node.attributes.get("id", "")
+        if identifier.startswith("einkxt_list_ul_") or identifier.startswith("einkxt_list_ol_"):
+            list_tag = "ol" if identifier.startswith("einkxt_list_ol_") else "ul"
+            restored_list = ContentNode(list_tag)
+            for item_section in node.children:
+                if not item_section.attributes.get("id", "").startswith("einkxt_list_item_"):
+                    continue
+                restored_item = ContentNode("li")
+                for child in item_section.children:
+                    child_id = child.attributes.get("id", "")
+                    if child_id.startswith("einkxt_list_content_"):
+                        for paragraph in child.children:
+                            if local_name(paragraph.tag) != "p":
+                                restored_item.children.append(paragraph)
+                                continue
+                            style = paragraph.attributes.get("style", "")
+                            if style.startswith("einkxt-list-item:"):
+                                if style == "einkxt-list-item:ul" and (paragraph.text or "").startswith("• "):
+                                    paragraph.text = paragraph.text[2:]
+                                elif style.startswith("einkxt-list-item:ol:"):
+                                    prefix = style.rsplit(":", 1)[-1] + ". "
+                                    if (paragraph.text or "").startswith(prefix):
+                                        paragraph.text = paragraph.text[len(prefix):]
+                                paragraph.attributes.pop("style", None)
+                            restored_item.children.append(paragraph)
+                    elif local_name(child.tag) in {"ul", "ol"}:
+                        restored_item.children.append(child)
+                restored_list.children.append(restored_item)
+            return restored_list
+        return node
+
     for body in root:
         if local_name(body.tag) == "body":
             imported_body = from_element(body)
             normalize_xlink_href(imported_body)
+            imported_body = restore_fb2_lists(imported_body)
             doc.bodies.append(imported_body)
     # Recover GFM alert markers that native FB2 export preserves as the first
     # paragraph of a blockquote. FB2 has no native alert construct, so the

@@ -84,6 +84,59 @@ def export_fb2(book: BookDocument, path: Path) -> None:
             continue  # FB2 binary resources are intended for embedded media, not CSS/fonts.
         resource_id = key if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.-]*", key) else f"einkxt-resource-{index}"
         resource_ids[key] = resource_id
+    used_fb2_ids = {
+        value for node in book.walk() for key, value in node.attributes.items()
+        if key == "id" and value
+    }
+    fb2_list_id_counter = 0
+
+    def next_fb2_list_id(prefix):
+        nonlocal fb2_list_id_counter
+        while True:
+            fb2_list_id_counter += 1
+            candidate = f"einkxt_list_{prefix}_{fb2_list_id_counter}"
+            if candidate not in used_fb2_ids:
+                used_fb2_ids.add(candidate)
+                return candidate
+
+    def fb2_list_node(node):
+        list_tag = local_name(node.tag)
+        list_section = ET.Element(f"{{{FB_NS}}}section", {"id": next_fb2_list_id(list_tag)})
+        try:
+            start_number = max(1, int(node.attributes.get("start", "1")))
+        except (TypeError, ValueError):
+            start_number = 1
+        for item_index, item in enumerate(node.children, 1):
+            if local_name(item.tag) != "li":
+                continue
+            item_section = ET.SubElement(list_section, f"{{{FB_NS}}}section", {"id": next_fb2_list_id("item")})
+            for child in item.children:
+                child_tag = local_name(child.tag)
+                if child_tag in {"ul", "ol"}:
+                    item_section.append(fb2_list_node(child))
+                elif child_tag == "p":
+                    content_section = ET.SubElement(item_section, f"{{{FB_NS}}}section", {"id": next_fb2_list_id("content")})
+                    paragraph = fb2_node(child)
+                    number = start_number + item_index - 1
+                    if list_tag == "ol":
+                        marker, prefix = f"einkxt-list-item:ol:{number}", f"{number}. "
+                    else:
+                        marker, prefix = "einkxt-list-item:ul", "• "
+                    paragraph.set("style", marker)
+                    paragraph.text = prefix + (paragraph.text or "")
+                    content_section.append(paragraph)
+                else:
+                    content_section = ET.SubElement(item_section, f"{{{FB_NS}}}section", {"id": next_fb2_list_id("content")})
+                    mapped = fb2_node(child)
+                    if local_name(mapped.tag) == "p":
+                        mapped.set("style", "einkxt-list-continuation")
+                    content_section.append(mapped)
+        if len(list_section) == 0:
+            item_section = ET.SubElement(list_section, f"{{{FB_NS}}}section", {"id": next_fb2_list_id("item")})
+            content_section = ET.SubElement(item_section, f"{{{FB_NS}}}section", {"id": next_fb2_list_id("content")})
+            ET.SubElement(content_section, f"{{{FB_NS}}}p")
+        return list_section
+
     def fb2_node(node):
         # EPUB XHTML semantics map back to FB2's namespace. Unsupported XHTML
         # attributes are retained where FB2 permits them; element semantics remain.
@@ -102,6 +155,8 @@ def export_fb2(book: BookDocument, path: Path) -> None:
             return empty_line
         if source_tag:
             tag = source_tag
+        if tag in {"ul", "ol"}:
+            return fb2_list_node(node)
         if tag in {"h1", "h2", "h3", "h4", "h5", "h6"}:
             # FB2 has no native HTML heading element. Preserve explicit
             # Markdown heading attributes on its structural <title> so they
@@ -140,20 +195,19 @@ def export_fb2(book: BookDocument, path: Path) -> None:
                 attrs[attr] = "#" + resource_ids[value]
         if tag == "body":
             body_el = ET.Element(f"{{{FB_NS}}}body", attrs)
-            direct_body_tags = {"image", "title", "epigraph", "section"}
-            needs_section = bool(node.text and node.text.strip()) or any(
-                local_name(child.tag) not in direct_body_tags for child in node.children
-            )
-            if needs_section:
-                section = ET.SubElement(body_el, f"{{{FB_NS}}}section")
-                if node.text and node.text.strip():
-                    ET.SubElement(section, f"{{{FB_NS}}}p").text = node.text
-                for child in node.children:
-                    section.append(fb2_node(child))
-            else:
+            if node.text and node.text.strip():
+                text_section = ET.SubElement(body_el, f"{{{FB_NS}}}section")
+                ET.SubElement(text_section, f"{{{FB_NS}}}p").text = node.text
+            elif node.text:
                 body_el.text = node.text
-                for child in node.children:
-                    body_el.append(fb2_node(child))
+            for child in node.children:
+                mapped = fb2_node(child)
+                mapped_tag = local_name(mapped.tag)
+                if mapped_tag in {"section", "image", "title", "epigraph"}:
+                    body_el.append(mapped)
+                else:
+                    wrapper = ET.SubElement(body_el, f"{{{FB_NS}}}section")
+                    wrapper.append(mapped)
             body_el.tail = node.tail
             return body_el
         el = ET.Element(f"{{{FB_NS}}}{tag}", attrs)
