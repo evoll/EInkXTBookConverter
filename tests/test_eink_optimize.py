@@ -1,0 +1,28 @@
+from io import BytesIO
+import pytest
+
+PIL = pytest.importorskip("PIL")
+from PIL import Image
+from einkxt_book_converter.engine.eink_optimize import optimize_image
+
+def make_image(mode, fmt='PNG'):
+    image = Image.new(mode, (1600, 900), (120, 80, 40, 100) if mode == 'RGBA' else (120, 80, 40))
+    buffer = BytesIO(); image.save(buffer, format=fmt)
+    return buffer.getvalue()
+
+def test_resize_and_jpeg_output():
+    raw, mime = optimize_image(make_image('RGB'), 'image/png', max_side=800)
+    image = Image.open(BytesIO(raw))
+    assert mime == 'image/jpeg'
+    assert max(image.size) <= 800
+
+def test_alpha_preserved_as_png():
+    raw, mime = optimize_image(make_image('RGBA'), 'image/png', max_side=700)
+    image = Image.open(BytesIO(raw))
+    assert mime == 'image/png'
+    assert image.mode == 'RGBA'
+    assert max(image.size) <= 700
+
+def test_svg_and_gif_passthrough():
+    payload = b'<svg></svg>'
+    assert optimize_image(payload, 'image/svg+xml') == (payload, 'image/svg+xml')

@@ -1,0 +1,154 @@
+from pathlib import Path
+import xml.etree.ElementTree as ET
+from einkxt_book_converter.importers.fb2 import import_fb2
+from einkxt_book_converter.exporters.fb2 import export_fb2
+from einkxt_book_converter.engine.native import convert_native
+
+FB2 = '{http://www.gribuser.ru/xml/fictionbook/2.0}'
+def count(root, name):
+    return sum(1 for el in root.iter() if el.tag.rsplit('}', 1)[-1] == name)
+
+def test_fb2_roundtrip_keeps_semantic_structure(tmp_path):
+    source = tmp_path / 'in.fb2'
+    source.write_text(f'''<?xml version="1.0" encoding="utf-8"?>
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">
+ <description><title-info><book-title>Test</book-title><lang>ru</lang></title-info></description>
+ <body><section><title><p>Part One</p></title><section><title><p>Chapter 1</p></title><p>A <emphasis>styled</emphasis> paragraph.</p></section></section><section><title><p>Epilogue</p></title><p>End.</p></section></body>
+ <binary id="cover" content-type="image/png">iVBORw0KGgo=</binary>
+</FictionBook>''', encoding='utf-8')
+    output = tmp_path / 'out.fb2'
+    convert_native(source, output, clean=True)
+    a, b = ET.parse(source).getroot(), ET.parse(output).getroot()
+    for tag in ('section', 'title', 'p', 'emphasis', 'binary'):
+        assert count(a, tag) == count(b, tag)
+
+def test_native_fb2_roundtrip_original_user_book(tmp_path):
+    # Optional integration test activated by EINKXT_FB2_FIXTURE environment variable.
+    import os
+    fixture = os.environ.get('EINKXT_FB2_FIXTURE')
+    if not fixture: return
+    source = Path(fixture)
+    output = tmp_path / 'roundtrip.fb2'
+    convert_native(source, output, clean=True)
+    a, b = ET.parse(source).getroot(), ET.parse(output).getroot()
+    for tag in ('body', 'section', 'title', 'subtitle', 'p', 'image', 'binary'):
+        assert count(a, tag) == count(b, tag), f"Count changed for {tag}"
+
+
+
+def test_native_fb2_epub_fb2_roundtrip(tmp_path):
+    source = tmp_path / "input.fb2"
+    source.write_text(f"""<?xml version='1.0' encoding='utf-8'?>
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">
+<description><title-info><book-title>Test book</book-title><lang>ru</lang></title-info></description>
+<body><section><title><p>Chapter 1</p></title><p>First <emphasis>styled</emphasis> paragraph.</p><image href="#cover" /></section><section><title><p>Chapter 2</p></title><p>Second.</p></section></body>
+<binary id="cover" content-type="image/png">iVBORw0KGgo=</binary>
+</FictionBook>""", encoding="utf-8")
+    epub = tmp_path / "roundtrip.epub"
+    result = tmp_path / "roundtrip.fb2"
+    convert_native(source, epub, clean=False)
+    assert epub.is_file()
+    convert_native(epub, result, clean=False)
+    original_root, result_root = ET.parse(source).getroot(), ET.parse(result).getroot()
+    for tag in ("body", "section", "title", "p", "emphasis"):
+        assert count(original_root, tag) == count(result_root, tag)
+    assert "First styled paragraph." in "".join(result_root.itertext())
+    assert count(original_root, "image") == count(result_root, "image") == 1
+    assert count(original_root, "binary") == count(result_root, "binary") == 1
+
+
+def test_native_epub2_package_and_navigation(tmp_path):
+    import zipfile
+    source = tmp_path / "book.fb2"
+    source.write_text("""<?xml version='1.0' encoding='utf-8'?>
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><description><title-info><book-title>EPUB2 test</book-title><lang>en</lang></title-info></description><body><section><title><p>First chapter</p></title><p>Text.</p></section></body></FictionBook>""", encoding="utf-8")
+    output = tmp_path / "book.epub2"
+    convert_native(source, output, clean=False)
+    with zipfile.ZipFile(output) as zf:
+        assert zf.namelist()[0] == "mimetype"
+        assert zf.getinfo("mimetype").compress_type == zipfile.ZIP_STORED
+        opf = zf.read("OEBPS/content.opf").decode("utf-8")
+        ncx = zf.read("OEBPS/toc.ncx").decode("utf-8")
+        assert 'version="2.0"' in opf
+        assert "First chapter" in ncx
+        assert "text/chapter-0001.xhtml#" in ncx
+        assert "OEBPS/text/chapter-0001.xhtml" in zf.namelist()
+
+
+def test_cleanup_report_counts_and_resource_warning():
+    from einkxt_book_converter.book_model import BookDocument, ContentNode
+    from einkxt_book_converter.engine.cleanup import clean_book
+    book = BookDocument(source_format='fb2', bodies=[ContentNode(tag='body', children=[
+        ContentNode(tag='section', children=[
+            ContentNode(tag='p', children=[ContentNode(tag='style')]),
+            ContentNode(tag='image', attributes={'{http://www.w3.org/1999/xlink}href': '#missing'}),
+        ])
+    ])])
+    report = clean_book(book)
+    assert report.changes == ['Removed empty inline element: style']
+    assert report.node_counts_before['style'] == 1
+    assert 'style' not in report.node_counts_after
+    assert report.broken_resource_refs == ['#missing']
+
+
+def test_epub3_navigation_preserves_nested_fb2_sections(tmp_path):
+    import zipfile
+    from xml.etree import ElementTree as ET
+    source = tmp_path / 'nested.fb2'
+    source.write_text('''<?xml version="1.0" encoding="utf-8"?>
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">
+<description><title-info><book-title>Nested</book-title><lang>ru</lang></title-info></description>
+<body><section><title><p>Part</p></title><section><title><p>Chapter</p></title><section><title><p>Scene</p></title><p>Text</p></section></section></section><section><title><p>Afterword</p></title></section></body>
+</FictionBook>''', encoding='utf-8')
+    output = tmp_path / 'nested.epub'
+    convert_native(source, output, clean=False)
+    with zipfile.ZipFile(output) as zf:
+        nav = ET.fromstring(zf.read('OEBPS/nav.xhtml'))
+        ns = {'x': 'http://www.w3.org/1999/xhtml'}
+        ol = nav.find('.//x:nav[x:ol]/x:ol', ns)
+        assert ol is not None
+        # Part contains Chapter, which contains Scene; Afterword is a sibling.
+        first_li = ol.find('x:li', ns)
+        assert first_li is not None
+        assert first_li.find('x:ol/x:li/x:ol/x:li', ns) is not None
+        assert len(ol.findall('x:li', ns)) == 2
+
+
+def test_epub_export_preserves_multiple_spine_documents_and_linear_flag(tmp_path):
+    import zipfile
+    import xml.etree.ElementTree as ET
+    from einkxt_book_converter.book_model import BookDocument, BookMetadata, ContentNode
+    from einkxt_book_converter.exporters.epub import export_epub
+    from einkxt_book_converter.importers.epub import import_epub
+
+    book = BookDocument(metadata=BookMetadata(title="Spine chapters", language="en"), bodies=[
+        ContentNode(tag="body", children=[ContentNode(tag="section", children=[
+            ContentNode(tag="h1", text="Chapter One", attributes={"id": "ch-one"}),
+            ContentNode(tag="p", text="First body")])]),
+        ContentNode(tag="body", children=[ContentNode(tag="section", children=[
+            ContentNode(tag="h1", text="Chapter Two", attributes={"id": "ch-two"}),
+            ContentNode(tag="p", text="Second body")])])
+    ], properties={"epub_spine_items": [
+        {"itemref_attributes": {"idref": "old1"}},
+        {"itemref_attributes": {"idref": "old2", "linear": "no"}}
+    ]})
+    output = tmp_path / "multi.epub"
+    export_epub(book, output, version="3.0")
+    with zipfile.ZipFile(output) as zf:
+        names = set(zf.namelist())
+        assert "OEBPS/text/chapter-0001.xhtml" in names
+        assert "OEBPS/text/chapter-0002.xhtml" in names
+        opf = ET.fromstring(zf.read("OEBPS/content.opf"))
+        ns = {"opf": "http://www.idpf.org/2007/opf"}
+        items = opf.findall("opf:manifest/opf:item", ns)
+        content_items = [i for i in items if i.attrib.get("media-type") == "application/xhtml+xml" and i.attrib.get("id", "").startswith("content-")]
+        assert len(content_items) == 2
+        refs = opf.findall("opf:spine/opf:itemref", ns)
+        assert len(refs) == 2 and refs[1].attrib.get("linear") == "no"
+        nav = zf.read("OEBPS/nav.xhtml").decode("utf-8")
+        assert "chapter-0001.xhtml#ch-one" in nav
+        assert "chapter-0002.xhtml#ch-two" in nav
+    imported = import_epub(output)
+    assert len(imported.bodies) == 2
+    assert any(node.text == "Chapter One" for node in imported.walk())
+    assert imported.properties["epub_spine_items"][1]["itemref_attributes"].get("linear") == "no"

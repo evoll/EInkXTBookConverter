@@ -1,0 +1,302 @@
+"""Conservative audit and repair of EPUB package/resource references."""
+from __future__ import annotations
+
+import posixpath
+import re
+from dataclasses import dataclass, field
+from urllib.parse import unquote, urlsplit
+
+from ..book_model import BookDocument, ContentNode
+
+_URL_RE = re.compile(r"url\(\s*(?:['\"])?([^'\")]+)(?:['\"])?\s*\)", re.I)
+_IMPORT_RE = re.compile(r"@import\s+(?:url\(\s*)?['\"]?([^'\"\s);]+)", re.I)
+_EXTERNAL = {"http", "https", "data", "mailto", "tel", "ftp", "blob", "javascript"}
+_RESOURCE_ATTRS = {"src", "poster", "data"}
+
+
+@dataclass
+class ResourceAudit:
+    checked: int = 0
+    css_checked: int = 0
+    content_checked: int = 0
+    missing: list[str] = field(default_factory=list)
+    repairs: list[str] = field(default_factory=list)
+    missing_content_references: list[str] = field(default_factory=list)
+    missing_css_references: list[str] = field(default_factory=list)
+    missing_manifest_resources: list[str] = field(default_factory=list)
+
+
+def _normalize(base: str, target: str) -> str | None:
+    """Resolve a package-relative URL from the directory of *base*."""
+    target = target.strip()
+    if not target or target.startswith("#"):
+        return None
+    parsed = urlsplit(target)
+    if parsed.scheme.lower() in _EXTERNAL or parsed.netloc:
+        return None
+    path = unquote(parsed.path)
+    if not path:
+        return None
+    normalized = posixpath.normpath(posixpath.join(posixpath.dirname(base), path))
+    return normalized
+
+
+def _resource_target(target: str) -> bool:
+    target = target.strip()
+    if not target or target.startswith("#"):
+        return False
+    parsed = urlsplit(target)
+    return not (parsed.scheme.lower() in _EXTERNAL or parsed.netloc) and bool(parsed.path)
+
+
+def _css_refs(css: str) -> list[str]:
+    refs = [m.group(1).strip() for m in _URL_RE.finditer(css)]
+    refs.extend(m.group(1).strip() for m in _IMPORT_RE.finditer(css))
+    # Stable de-duplication avoids counting @import url(...) twice.
+    return list(dict.fromkeys(refs))
+
+
+def _spine_files(book: BookDocument) -> list[str]:
+    files = book.properties.get("epub_spine_files", [])
+    return [str(x) for x in files] if isinstance(files, list) else []
+
+
+def _content_resource_refs(book: BookDocument):
+    """Yield body index, location, attribute, URL and source document href."""
+    files = _spine_files(book)
+    for body_index, body in enumerate(book.bodies):
+        source_doc = files[body_index] if body_index < len(files) else ""
+        stack: list[tuple[ContentNode, str]] = [(body, f"body[{body_index}]")]
+        while stack:
+            node, location = stack.pop()
+            for key, value in node.attributes.items():
+                attr = key.rsplit("}", 1)[-1].split(":")[-1].lower()
+                if attr in _RESOURCE_ATTRS or attr == "href":
+                    if _resource_target(value):
+                        # href on an anchor/link is a package resource only when it
+                        # has a path; cross-document XHTML links are checked too.
+                        yield body_index, location, key, value, source_doc
+                elif attr == "style":
+                    for target in _css_refs(value):
+                        if _resource_target(target):
+                            yield body_index, location + "/@style", "style", target, source_doc
+            for child_index, child in reversed(list(enumerate(node.children))):
+                tag = child.tag.rsplit("}", 1)[-1]
+                stack.append((child, f"{location}/{tag}[{child_index}]"))
+
+
+def audit_epub_resources(book: BookDocument) -> ResourceAudit:
+    """Audit CSS and XHTML/body resource URLs against EPUB package resources.
+
+    ``BookDocument.resources`` uses paths relative to the source OPF directory.
+    EPUB spine files are also considered valid targets (they are stored as
+    content bodies, not as binary resources). The audit is read-only.
+    """
+    result = ResourceAudit()
+    resources = set(book.resources)
+    spine_paths = set(_spine_files(book))
+
+    # Manifest diagnostics are recorded by the importer when an OPF item is
+    # absent from the archive. Keep these separate from discovered CSS/body refs.
+    result.missing_manifest_resources = sorted({
+        d.partition(": ")[2] for d in book.diagnostics
+        if d.startswith("Missing manifest resource: ")
+    })
+
+    for href, (media, data) in book.resources.items():
+        if media != "text/css":
+            continue
+        try:
+            css = data.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            result.missing_css_references.append(
+                f"CSS is not UTF-8 and was not scanned: {href}")
+            continue
+        for target in _css_refs(css):
+            result.checked += 1
+            result.css_checked += 1
+            normalized = _normalize(href, target)
+            if normalized is None:
+                continue
+            if normalized not in resources and normalized not in spine_paths:
+                issue = f"{href} -> {target} (resolved: {normalized})"
+                result.missing_css_references.append(issue)
+                result.missing.append(issue)
+
+    for body_index, location, attr, target, source_doc in _content_resource_refs(book):
+        result.checked += 1
+        result.content_checked += 1
+        parsed = urlsplit(target)
+        path = unquote(parsed.path)
+        # Importers may normalize image URLs to an OPF-relative manifest href.
+        if path in resources or path in spine_paths:
+            continue
+        resolved = _normalize(source_doc, target) if source_doc else posixpath.normpath(path)
+        if resolved in resources or resolved in spine_paths:
+            continue
+        issue = (f"{location} @{attr} -> {target} "
+                 f"(resolved: {resolved or path})")
+        result.missing_content_references.append(issue)
+        result.missing.append(issue)
+
+    result.missing = sorted(set(result.missing))
+    result.missing_css_references = sorted(set(result.missing_css_references))
+    result.missing_content_references = sorted(set(result.missing_content_references))
+    result.missing_manifest_resources = sorted(set(result.missing_manifest_resources))
+    result.repairs = sorted(set(result.repairs))
+    return result
+
+
+@dataclass(frozen=True)
+class ResourceRepairSuggestion:
+    """A conservative, user-reviewable replacement for a missing package path."""
+    source: str
+    target: str
+    replacement: str | None
+    candidates: tuple[str, ...] = ()
+    reason: str = ""
+    body_index: int | None = None
+    attribute: str | None = None
+
+
+def _basename_candidates(available: set[str]) -> dict[str, list[str]]:
+    by_basename: dict[str, list[str]] = {}
+    for path in sorted(available):
+        by_basename.setdefault(posixpath.basename(path).casefold(), []).append(path)
+    return by_basename
+
+
+def _suggest(source: str, target: str, normalized: str, by_basename: dict[str, list[str]],
+             body_index: int | None = None, attribute: str | None = None) -> ResourceRepairSuggestion:
+    candidates = tuple(by_basename.get(posixpath.basename(normalized).casefold(), ()))
+    if len(candidates) == 1:
+        return ResourceRepairSuggestion(source, target, candidates[0], candidates,
+                                       "unique matching filename", body_index, attribute)
+    if candidates:
+        return ResourceRepairSuggestion(source, target, None, candidates,
+                                       "ambiguous filename; choose a candidate manually", body_index, attribute)
+    return ResourceRepairSuggestion(source, target, None, (), "no matching filename found",
+                                   body_index, attribute)
+
+
+def suggest_resource_repairs(book: BookDocument) -> list[ResourceRepairSuggestion]:
+    """Suggest basename matches for missing CSS and content resource references.
+
+    Suggestions are not applied. Each suggestion retains the source location
+    and original URL so the caller can present and obtain explicit approval.
+    """
+    available = set(book.resources) | set(_spine_files(book))
+    by_basename = _basename_candidates(available)
+    suggestions: list[ResourceRepairSuggestion] = []
+
+    for href, (media, data) in book.resources.items():
+        if media != "text/css":
+            continue
+        try:
+            css = data.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            continue
+        for target in _css_refs(css):
+            normalized = _normalize(href, target)
+            if normalized is not None and normalized not in available:
+                suggestions.append(_suggest(href, target, normalized, by_basename))
+
+    for body_index, location, attr, target, source_doc in _content_resource_refs(book):
+        path = unquote(urlsplit(target).path)
+        if path in available:
+            continue
+        normalized = _normalize(source_doc, target) if source_doc else posixpath.normpath(path)
+        if normalized is not None and normalized not in available:
+            suggestions.append(_suggest(location + f"/@{attr}", target, normalized, by_basename,
+                                        body_index, attr))
+
+    unique = {(s.source, s.target): s for s in suggestions}
+    return [unique[key] for key in sorted(unique)]
+
+
+def apply_css_resource_repairs(book: BookDocument, approved: dict[tuple[str, str], str]) -> int:
+    """Apply explicitly approved CSS resource replacements only."""
+    count = 0
+    available = set(book.resources)
+    grouped: dict[str, dict[str, str]] = {}
+    for (source, target), replacement in approved.items():
+        if source not in book.resources or book.resources[source][0] != "text/css":
+            raise ValueError(f"Not a CSS package resource: {source}")
+        if replacement not in available:
+            raise ValueError(f"Replacement resource does not exist: {replacement}")
+        grouped.setdefault(source, {})[target] = replacement
+
+    for source, mapping in grouped.items():
+        media, raw = book.resources[source]
+        text = raw.decode("utf-8-sig")
+        for old, replacement in mapping.items():
+            parsed = urlsplit(old)
+            rel = posixpath.relpath(replacement, posixpath.dirname(source) or ".")
+            new_url = rel + (f"?{parsed.query}" if parsed.query else "") + (f"#{parsed.fragment}" if parsed.fragment else "")
+            pattern = re.compile(r"(?P<prefix>url\(\s*['\"]?)" + re.escape(old) + r"(?P<suffix>['\"]?\s*\))", re.I)
+            text, replaced = pattern.subn(lambda m: m.group("prefix") + new_url + m.group("suffix"), text)
+            if not replaced:
+                pattern = re.compile(r"(@import\s+['\"]?)" + re.escape(old) + r"(['\"]?\s*;)", re.I)
+                text, replaced = pattern.subn(lambda m: m.group(1) + new_url + m.group(2), text)
+            count += replaced
+        book.resources[source] = (media, text.encode("utf-8"))
+    if count:
+        book.diagnostics.append(f"Applied {count} approved CSS resource repair(s).")
+    return count
+
+
+def apply_content_resource_repairs(book: BookDocument, approved: dict[tuple[int, str, str], str]) -> int:
+    """Apply explicit repairs to content-node resource attributes.
+
+    Keys are (body index, exact attribute key, original URL). The replacement
+    must identify an existing package resource or spine document. URL query and
+    fragment are retained, and paths are written relative to the body's source
+    XHTML when that provenance is available.
+    """
+    if not approved:
+        return 0
+    available = set(book.resources) | set(_spine_files(book))
+    files = _spine_files(book)
+    for (body_index, attr_key, old), replacement in approved.items():
+        if not 0 <= body_index < len(book.bodies):
+            raise ValueError(f"Invalid body index: {body_index}")
+        if replacement not in available:
+            raise ValueError(f"Replacement package resource does not exist: {replacement}")
+        if not old:
+            raise ValueError("Original resource URL cannot be empty")
+
+    count = 0
+    for body_index, body in enumerate(book.bodies):
+        source_doc = files[body_index] if body_index < len(files) else ""
+        stack = [body]
+        while stack:
+            node = stack.pop()
+            for (approved_body, attr_key, old), replacement in approved.items():
+                if approved_body != body_index or node.attributes.get(attr_key) != old:
+                    continue
+                parsed = urlsplit(old)
+                base = posixpath.dirname(source_doc) if source_doc else "."
+                rel = posixpath.relpath(replacement, base or ".")
+                new_value = rel + (f"?{parsed.query}" if parsed.query else "") + (f"#{parsed.fragment}" if parsed.fragment else "")
+                node.attributes[attr_key] = new_value
+                count += 1
+            stack.extend(reversed(node.children))
+    if count:
+        book.diagnostics.append(f"Applied {count} approved content resource repair(s).")
+    return count
+
+
+def audit_epub_file(path):
+    """Import an EPUB and return its read-only resource audit and repair proposals.
+
+    This is the shared entry point used by interactive front ends so the
+    desktop and other Python clients present the same engine report.
+    Returns ``(book, audit, suggestions)``; no repair is applied.
+    """
+    from pathlib import Path
+    from ..importers.epub import import_epub
+
+    book = import_epub(Path(path))
+    report = audit_epub_resources(book)
+    suggestions = suggest_resource_repairs(book)
+    return book, report, suggestions

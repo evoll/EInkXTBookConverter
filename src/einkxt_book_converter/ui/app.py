@@ -1,0 +1,376 @@
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+from PySide6.QtCore import Qt, QSettings, QLocale
+from PySide6.QtWidgets import (
+    QApplication, QFileDialog, QHBoxLayout, QLabel, QListWidget, QMainWindow,
+    QMessageBox, QPushButton, QComboBox, QCheckBox, QVBoxLayout, QWidget, QSpinBox, QGroupBox, QFormLayout,
+)
+
+from ..conversion.calibre import find_ebook_convert
+from ..conversion.dispatcher import convert_file
+from ..conversion_options import ConversionOptions
+
+SUPPORTED_OUTPUTS = ["EPUB 3", "EPUB 2", "KEPUB", "FB2", "AZW3 (Calibre)", "PDF (Calibre)", "TXT (Calibre)"]
+
+
+class MainWindow(QMainWindow):
+    def __init__(self) -> None:
+        super().__init__()
+        self.setWindowTitle("EInkXT Book Converter")
+        self.resize(900, 600)
+        self.files: list[Path] = []
+        self.settings = QSettings("EInkXT", "BookConverter")
+
+        root = QWidget()
+        layout = QVBoxLayout(root)
+        header = QLabel("EInkXT Book Converter")
+        self.header = header
+        header.setStyleSheet("font-size: 24px; font-weight: 600; padding: 8px;")
+        layout.addWidget(header)
+
+        language_bar = QHBoxLayout()
+        language_bar.addWidget(QLabel("Language / Язык:"))
+        self.language = QComboBox()
+        self.language.addItem("System default / По системе", "system")
+        self.language.addItem("Русский", "ru")
+        self.language.addItem("English", "en")
+        saved_language = self.settings.value("language", "system")
+        self.language.setCurrentIndex(max(0, self.language.findData(saved_language)))
+        language_bar.addWidget(self.language)
+        language_bar.addStretch(1)
+        layout.addLayout(language_bar)
+
+        toolbar = QHBoxLayout()
+        add_files = QPushButton("Add books…")
+        self.add_files_button = add_files
+        add_folder = QPushButton("Add folder…")
+        self.add_folder_button = add_folder
+        remove = QPushButton("Remove selected")
+        self.remove_button = remove
+        self.audit_resources_button = QPushButton("Audit EPUB resources…")
+        toolbar.addWidget(add_files)
+        toolbar.addWidget(add_folder)
+        toolbar.addWidget(remove)
+        toolbar.addWidget(self.audit_resources_button)
+        toolbar.addStretch(1)
+        layout.addLayout(toolbar)
+
+        self.list = QListWidget()
+        self.list.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
+        layout.addWidget(self.list, 1)
+
+        options = QHBoxLayout()
+        self.output_label = QLabel("Output format:")
+        options.addWidget(self.output_label)
+        self.format = QComboBox()
+        self.format.addItems(SUPPORTED_OUTPUTS)
+        options.addWidget(self.format)
+        self.clean = QCheckBox("Normalize during conversion")
+        self.clean.setObjectName("normalize")
+        self.clean.setChecked(True)
+        options.addWidget(self.clean)
+        self.engine_label = QLabel("Engine:")
+        options.addWidget(self.engine_label)
+        self.engine = QComboBox()
+        self.engine.addItem("EInkXT Native", "native")
+        self.engine.addItem("Calibre (optional)", "calibre")
+        self.engine.addItem("Auto / fallback", "auto")
+        options.addWidget(self.engine)
+        options.addStretch(1)
+        layout.addLayout(options)
+
+        advanced = QGroupBox("Advanced conversion settings / Дополнительные настройки")
+        advanced_form = QFormLayout(advanced)
+        self.optimize_images = QCheckBox("Optimize images for E-Ink / Оптимизировать изображения")
+        self.image_profile = QComboBox()
+        for label, key in [("Generic", "generic"), ("X4 Classic", "x4_classic"), ("X4 Pro", "x4_pro"), ("CrossPoint", "crosspoint"), ("Custom", "custom")]:
+            self.image_profile.addItem(label, key)
+        self.image_profile.currentIndexChanged.connect(self.apply_image_profile)
+        self.image_max_side = QSpinBox(); self.image_max_side.setRange(64, 10000); self.image_max_side.setValue(1200)
+        self.grayscale = QCheckBox("Grayscale / Оттенки серого")
+        self.jpeg_quality = QSpinBox(); self.jpeg_quality.setRange(1, 100); self.jpeg_quality.setValue(84)
+        advanced_form.addRow(self.optimize_images)
+        advanced_form.addRow("Image profile / Профиль", self.image_profile)
+        advanced_form.addRow("Maximum image side (px) / Макс. сторона", self.image_max_side)
+        advanced_form.addRow(self.grayscale)
+        advanced_form.addRow("JPEG quality / Качество JPEG", self.jpeg_quality)
+        self.split_chapters = QCheckBox("Split EPUB at existing chapter headings / Разделять EPUB по существующим заголовкам")
+        self.split_target_kb = QSpinBox(); self.split_target_kb.setRange(1, 5000); self.split_target_kb.setValue(30)
+        self.preview_split_button = QPushButton("Preview chapter split / Предпросмотр разделения")
+        advanced_form.addRow(self.split_chapters)
+        advanced_form.addRow("Target chapter size (KB) / Целевой размер главы (КБ)", self.split_target_kb)
+        advanced_form.addRow(self.preview_split_button)
+        self.txt_encoding = QComboBox()
+        for label, key in [("Auto detect", "auto"), ("UTF-8", "utf-8"), ("UTF-8 with BOM", "utf-8-sig"),
+                            ("Windows-1251 (Cyrillic)", "cp1251"), ("Windows-1252", "cp1252"),
+                            ("ISO-8859-1", "latin-1"), ("UTF-16", "utf-16"), ("UTF-16 LE", "utf-16-le"),
+                            ("UTF-16 BE", "utf-16-be"), ("UTF-32", "utf-32"), ("UTF-32 LE", "utf-32-le"),
+                            ("UTF-32 BE", "utf-32-be")]:
+            self.txt_encoding.addItem(label, key)
+        self.txt_line_mode = QComboBox()
+        self.txt_line_mode.addItem("Join wrapped lines into paragraphs", "paragraphs")
+        self.txt_line_mode.addItem("Keep each line as a paragraph", "lines")
+        self.txt_encoding_label = QLabel("TXT / Markdown encoding")
+        self.txt_line_mode_label = QLabel("TXT line handling")
+        advanced_form.addRow(self.txt_encoding_label, self.txt_encoding)
+        advanced_form.addRow(self.txt_line_mode_label, self.txt_line_mode)
+        layout.addWidget(advanced)
+        for widget, key in [(self.optimize_images,"optimize_images"),(self.image_profile,"image_profile"),(self.image_max_side,"image_max_side"),(self.grayscale,"image_grayscale"),(self.jpeg_quality,"jpeg_quality"),(self.split_chapters,"split_chapters"),(self.split_target_kb,"split_target_kb"),(self.txt_encoding,"txt_encoding"),(self.txt_line_mode,"txt_line_mode")]:
+            value = self.settings.value("conversion/"+key)
+            if value is not None:
+                if isinstance(widget, QCheckBox): widget.setChecked(str(value).lower() in ("true","1"))
+                elif isinstance(widget, QComboBox): widget.setCurrentIndex(max(0,widget.findData(value)))
+                else: widget.setValue(int(value))
+
+        footer = QHBoxLayout()
+        self.status = QLabel("Ready")
+        self.convert_button = QPushButton("Convert")
+        self.convert_button.setMinimumWidth(140)
+        footer.addWidget(self.status, 1)
+        footer.addWidget(self.convert_button)
+        layout.addLayout(footer)
+        self.setCentralWidget(root)
+
+        add_files.clicked.connect(self.add_files)
+        add_folder.clicked.connect(self.add_folder)
+        remove.clicked.connect(self.remove_selected)
+        self.audit_resources_button.clicked.connect(self.audit_resources)
+        self.convert_button.clicked.connect(self.convert)
+        self.preview_split_button.clicked.connect(self.preview_chapter_split)
+
+        self.status.setText("Native engine: FB2 ↔ EPUB 2/3. Calibre is an optional compatibility backend for additional formats.")
+        self.language.currentIndexChanged.connect(self.apply_language)
+        self.apply_language()
+
+    def apply_language(self) -> None:
+        lang = self.language.currentData()
+        if lang == "system":
+            lang = "ru" if QLocale.system().language() == QLocale.Language.Russian else "en"
+        self.settings.setValue("language", self.language.currentData())
+        ru = lang == "ru"
+        self.current_language = lang
+        self.setWindowTitle("EInkXT Book Converter" if not ru else "EInkXT Book Converter")
+        self.add_files_button.setText("Добавить книги…" if ru else "Add books…")
+        self.add_folder_button.setText("Добавить папку…" if ru else "Add folder…")
+        self.remove_button.setText("Удалить выбранное" if ru else "Remove selected")
+        self.output_label.setText("Формат вывода:" if ru else "Output format:")
+        self.clean.setText("Нормализовать при конвертации" if ru else "Normalize during conversion")
+        self.engine_label.setText("Движок:" if ru else "Engine:")
+        self.convert_button.setText("Конвертировать" if ru else "Convert")
+        self.status.setText("Готово" if ru else "Ready")
+        self.split_chapters.setText("Разделять EPUB по существующим заголовкам" if ru else "Split EPUB at existing chapter headings")
+        self.preview_split_button.setText("Предпросмотр разделения" if ru else "Preview chapter split")
+        self.audit_resources_button.setText("Проверить ресурсы EPUB…" if ru else "Audit EPUB resources…")
+        self.txt_encoding_label.setText("Кодировка TXT / Markdown" if ru else "TXT / Markdown encoding")
+        self.txt_line_mode_label.setText("Обработка строк TXT" if ru else "TXT line handling")
+        self.txt_line_mode.setItemText(0, "Объединять переносы в абзацы" if ru else "Join wrapped lines into paragraphs")
+        self.txt_line_mode.setItemText(1, "Каждая строка — отдельный абзац" if ru else "Keep each line as a paragraph")
+
+    def apply_image_profile(self) -> None:
+        profile = self.image_profile.currentData()
+        bounds = {"generic": 1200, "x4_classic": 800, "x4_pro": 800, "crosspoint": 800}
+        if profile in bounds and self.image_max_side.value() == 1200:
+            self.image_max_side.setValue(bounds[profile])
+
+    def add_files(self) -> None:
+        names, _ = QFileDialog.getOpenFileNames(self, "Add ebooks")
+        self._add_paths([Path(name) for name in names])
+
+    def add_folder(self) -> None:
+        folder = QFileDialog.getExistingDirectory(self, "Add folder")
+        if folder:
+            paths = [p for p in Path(folder).rglob("*") if p.is_file()]
+            self._add_paths(paths)
+
+    def _add_paths(self, paths: list[Path]) -> None:
+        for path in paths:
+            if path not in self.files:
+                self.files.append(path)
+                self.list.addItem(str(path))
+        self.status.setText(f"{len(self.files)} file(s) in queue")
+
+    def remove_selected(self) -> None:
+        rows = sorted((self.list.row(item) for item in self.list.selectedItems()), reverse=True)
+        for row in rows:
+            self.list.takeItem(row)
+            self.files.pop(row)
+        self.status.setText(f"{len(self.files)} file(s) in queue")
+
+    def preview_chapter_split(self) -> None:
+        filename, _ = QFileDialog.getOpenFileName(self, "Choose book for chapter preview")
+        if not filename:
+            return
+        source = Path(filename)
+        try:
+            ext = source.suffix.lower()
+            if ext == ".fb2":
+                from ..importers.fb2 import import_fb2
+                book = import_fb2(source)
+            elif ext in {".epub", ".kepub", ".epub2", ".epub3"} or source.name.lower().endswith(".kepub.epub"):
+                from ..importers.epub import import_epub
+                book = import_epub(source)
+            elif ext == ".mobi":
+                from ..importers.mobi import import_mobi
+                book = import_mobi(source)
+            elif ext == ".txt":
+                from ..importers.text import import_txt
+                book = import_txt(source)
+            elif ext in {".md", ".markdown"}:
+                from ..importers.text import import_markdown
+                book = import_markdown(source)
+            else:
+                raise ValueError(f"Native structure preview is not available for {ext}")
+            from ..engine.chapter_split import preview_chapter_splits
+            entries = preview_chapter_splits(book, target_kb=self.split_target_kb.value())
+            lines = [f"{index}. {entry.title} — ~{entry.estimated_text_bytes / 1024:.1f} KB" +
+                     (" (over target; no internal cut)" if entry.exceeds_target else "")
+                     for index, entry in enumerate(entries, 1)]
+            QMessageBox.information(self, "Chapter split preview", "\n".join(lines) or "No chapter boundaries found.")
+        except Exception as exc:
+            QMessageBox.warning(self, "Preview failed", str(exc))
+
+
+    def audit_resources(self) -> None:
+        filename, _ = QFileDialog.getOpenFileName(
+            self, "Выберите EPUB для проверки" if self.current_language == "ru" else "Choose EPUB to audit",
+            filter="EPUB books (*.epub *.kepub *.epub2 *.epub3);;All files (*)")
+        if not filename:
+            return
+        source = Path(filename)
+        try:
+            from ..engine.resource_audit import (
+                audit_epub_file, apply_css_resource_repairs,
+                apply_content_resource_repairs,
+            )
+            book, report, suggestions = audit_epub_file(source)
+            unique = [item for item in suggestions if item.replacement]
+            ambiguous = [item for item in suggestions if item.candidates and not item.replacement]
+            no_match = [item for item in suggestions if not item.candidates]
+            ru = self.current_language == "ru"
+            heading = (
+                f"Проверено ссылок: {report.checked}\n"
+                f"Ссылок из содержимого: {report.content_checked}\n"
+                f"CSS-ссылок: {report.css_checked}\n"
+                f"Отсутствует: {len(report.missing)}\n"
+                f"Отсутствуют в manifest: {len(report.missing_manifest_resources)}\n"
+                f"Уникальные предложения: {len(unique)}\n"
+                f"Неоднозначные предложения: {len(ambiguous)}\n"
+                f"Без кандидатов: {len(no_match)}"
+                if ru else
+                f"References checked: {report.checked}\n"
+                f"Content references: {report.content_checked}\n"
+                f"CSS references: {report.css_checked}\n"
+                f"Missing references: {len(report.missing)}\n"
+                f"Missing manifest resources: {len(report.missing_manifest_resources)}\n"
+                f"Unique repair suggestions: {len(unique)}\n"
+                f"Ambiguous suggestions: {len(ambiguous)}\n"
+                f"No candidates: {len(no_match)}"
+            )
+            details = ["\n--- Missing references ---", *(report.missing or (["None"])),
+                       "\n--- Missing manifest resources ---", *(report.missing_manifest_resources or (["None"])),
+                       "\n--- Repair suggestions ---"]
+            for item in suggestions:
+                candidate_text = ", ".join(item.candidates) if item.candidates else "no candidate"
+                details.append(f"{item.source}: {item.target} -> {item.replacement or candidate_text} [{item.reason}]")
+            box = QMessageBox(self)
+            box.setWindowTitle("Аудит ресурсов EPUB" if ru else "EPUB resource audit")
+            box.setIcon(QMessageBox.Icon.Information if not report.missing else QMessageBox.Icon.Warning)
+            box.setText(heading)
+            box.setDetailedText("\n".join(details))
+            repair_button = None
+            if unique:
+                repair_button = box.addButton(
+                    "Исправить уникальные совпадения и сохранить копию" if ru else
+                    "Repair unique matches and save copy", QMessageBox.ButtonRole.AcceptRole)
+            box.addButton(QMessageBox.StandardButton.Close)
+            box.exec()
+            if repair_button is not None and box.clickedButton() is repair_button:
+                confirm = QMessageBox.question(
+                    self, "Подтверждение" if ru else "Confirm repairs",
+                    (f"Будут применены {len(unique)} исправлений с единственным совпадением.\nИсходный файл не изменится. Продолжить?" if ru else
+                     f"Apply {len(unique)} repairs with a unique filename match?\nThe source file will remain unchanged."),
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                    QMessageBox.StandardButton.No)
+                if confirm != QMessageBox.StandardButton.Yes:
+                    return
+                css_approved = {}
+                content_approved = {}
+                for item in unique:
+                    if item.body_index is None:
+                        css_approved[(item.source, item.target)] = item.replacement
+                    elif item.attribute is not None:
+                        content_approved[(item.body_index, item.attribute, item.target)] = item.replacement
+                applied = 0
+                applied += apply_css_resource_repairs(book, css_approved)
+                applied += apply_content_resource_repairs(book, content_approved)
+                destination, _ = QFileDialog.getSaveFileName(
+                    self, "Сохранить исправленную копию" if ru else "Save repaired copy",
+                    str(source.with_name(source.stem + "_repaired.epub")),
+                    "EPUB (*.epub)")
+                if not destination:
+                    return
+                from ..exporters.epub import export_epub
+                export_epub(book, Path(destination), version="3.0")
+                QMessageBox.information(
+                    self, "Готово" if ru else "Completed",
+                    (f"Применено исправлений: {applied}\nСохранено: {destination}" if ru else
+                     f"Repairs applied: {applied}\nSaved: {destination}"))
+        except Exception as exc:
+            QMessageBox.warning(self, "Ошибка аудита" if self.current_language == "ru" else "Audit failed", str(exc))
+
+    def convert(self) -> None:
+        if not self.files:
+            QMessageBox.information(self, "No books", "Add one or more books first.")
+            return
+        output_dir = QFileDialog.getExistingDirectory(self, "Choose output folder")
+        if not output_dir:
+            return
+        selected = self.format.currentText()
+        extension = selected.lower().replace(" ", "")
+        if extension == "epub3":
+            extension = "epub"
+        elif extension == "kepub":
+            extension = "kepub.epub"
+        elif extension.endswith("(calibre)"):
+            extension = extension.split("(", 1)[0].strip()
+        failures: list[str] = []
+        self.convert_button.setEnabled(False)
+        try:
+            for index, source in enumerate(self.files, start=1):
+                destination = Path(output_dir) / f"{source.stem}.{extension}"
+                if destination.exists():
+                    destination = Path(output_dir) / f"{source.stem}_converted.{extension}"
+                self.status.setText(f"Converting {index}/{len(self.files)}: {source.name}")
+                QApplication.processEvents()
+                try:
+                    options = ConversionOptions(cleanup=self.clean.isChecked(), backend=self.engine.currentData(),
+                        optimize_images=self.optimize_images.isChecked(), image_profile=self.image_profile.currentData(),
+                        image_max_side=self.image_max_side.value(), image_grayscale=self.grayscale.isChecked(),
+                        jpeg_quality=self.jpeg_quality.value(), split_chapters=self.split_chapters.isChecked(),
+                        split_target_kb=self.split_target_kb.value(),
+                        txt_encoding=self.txt_encoding.currentData(),
+                        txt_line_mode=self.txt_line_mode.currentData()).validate()
+                    for key, value in options.to_dict().items():
+                        self.settings.setValue("conversion/" + key, value)
+                    convert_file(source, destination, clean=self.clean.isChecked(),
+                                 backend=self.engine.currentData(), options=options)
+                except Exception as exc:
+                    failures.append(f"{source.name}: {exc}")
+        finally:
+            self.convert_button.setEnabled(True)
+        if failures:
+            QMessageBox.warning(self, "Conversion completed with errors", "\n\n".join(failures))
+            self.status.setText(f"Finished with {len(failures)} error(s)")
+        else:
+            QMessageBox.information(self, "Finished", "All queued books were converted.")
+            self.status.setText("Conversion complete")
+
+
+def run() -> int:
+    app = QApplication(sys.argv)
+    window = MainWindow()
+    window.show()
+    return app.exec()

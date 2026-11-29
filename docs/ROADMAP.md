@@ -1,0 +1,385 @@
+# Roadmap
+
+## Stage 1 — Foundation (completed)
+- Repository layout and packaging.
+- Cross-platform desktop shell.
+- Optional Calibre subprocess wrapper.
+- GitHub Pages frontend scaffold.
+
+## Stage 1.1 — Conversion safety (completed)
+- Same-format copy safety.
+- Removed misuse of `--pretty-print` as semantic cleanup.
+- Initial format-preservation policy.
+
+## Stage 2 — Internal book model + native FB2 (completed in this release)
+- Format-neutral `BookDocument`, `BookMetadata`, `ContentNode` and resources.
+- Native FB2 XML importer/exporter.
+- Preserve FB2 metadata tree, body/section hierarchy, inline nodes and binary resources.
+- Conservative cleanup that does not merge or demote structural elements.
+- Native FB2 round-trip validation and regression tests.
+- Calibre moved to optional compatibility backend.
+
+## Stage 2.1 — Native EPUB container support (completed in this release)
+- EPUB ZIP/container reader with bounded uncompressed-size checks and path traversal rejection.
+- Parse `META-INF/container.xml`, OPF metadata/manifest/spine and XHTML; regenerate navigation from semantic headings.
+- Import spine XHTML and retain stylesheets/images/fonts as resources.
+- Native EPUB 2/3 package generation, including `mimetype`, OPF, XHTML, CSS, EPUB 3 nav or EPUB 2 NCX.
+- Generate TOC entries from FB2 title semantics and XHTML headings.
+- Preserve FB2 title/subtitle/empty-line semantics using round-trip markers.
+- Native FB2 → EPUB 2/3 → FB2 integration tests, including image binary resources.
+- Calibre remains optional; it is not used by native FB2/EPUB paths.
+
+## Stage 3 — Cleanup and repair (next)
+- Safe XHTML normalization.
+- CSS pruning with reference analysis.
+- Chapter/title detection with preview and user override.
+- TOC rebuilding and link validation.
+
+## Stage 4 — Native text formats (in progress)
+
+- Stage 4.3: Markdown exporter preserves nested ordered/unordered list hierarchy, ordered-list start values, and quote prefixes for lists inside blockquotes.
+- Stage 4.2: preserve fenced-code language identifiers and choose safe longer fences for embedded backticks.
+- TXT import now supports BOM-aware UTF-8/UTF-16/UTF-32 detection, explicit encoding selection, and paragraph-vs-line interpretation. Remaining: expose options in desktop/CLI and broaden encoding tests.
+- Markdown import uses the markdown-it-py CommonMark parser; tested GFM features include tables (including alignment), task lists, strikethrough, autolink literals, tagfilter and semantic alert blocks. Remaining: exporter edge cases, semantics audit, and explicit unsupported-feature reporting.
+- Preserve semantics through the internal book model; do not treat Markdown as plain text with regex substitutions.
+- Format-specific round-trip and edge-case tests. Stage 4.1 adds table-alignment round-trip coverage.
+- Complete in meaningful milestones rather than many micro-stages.
+
+## Stage 5 — Other adapters
+- KEPUB and AZW3 compatibility investigation and adapter implementation.
+- Investigate AZW8/KFX compatibility, tooling constraints and licensing.
+
+## Stage 6 — PDF
+- Text extraction and reading-order heuristics.
+- OCR as optional capability for scanned documents.
+- PDF-to-reflowable conversion warnings and preview.
+
+## Stage 7 — Desktop release
+- Windows, Linux and macOS packaging through CI.
+- Runtime dependency strategy and license review.
+
+## Stage 8 — Browser conversion
+- Web Workers and local-file processing.
+- Implement only formats supported by browser-compatible libraries/WASM.
+- No book upload to a server by default.
+
+## Stage 3 — Native cleanup and book repair
+
+### Stage 3.0 implemented
+- Structural element inventory before/after safe cleanup.
+- Detection of unresolved FB2 image/resource targets.
+- CLI analysis without output conversion: `einkxt-book-converter --analyze input.fb2 --report audit.json`.
+- Cleanup change/warning report.
+
+### Remaining in Stage 3
+- CSS selector/reference analysis and pruning.
+- Resource-link repair with preview and confidence levels.
+- Chapter/title detection and nested TOC model.
+- Footnote/backlink validation.
+- Interactive cleanup preview and apply/undo.
+
+## Stage 3.2 — Nested navigation
+- EPUB3 navigation is generated as nested XHTML ordered lists from FB2 section depth.
+- EPUB2 NCX navPoints are nested to reflect the same hierarchy.
+- Heading levels are bounded to avoid malformed/deep navigation structures.
+- Regression test covers Part → Chapter → Scene plus a sibling section.
+
+## Stage 3.6 — MOBI safety and flexible conversion controls
+- Validate Palm record offsets against the database header and record table.
+- Validate text record count and declared text size before decompression.
+- Treat the MOBI no-image sentinel correctly.
+- Shared `ConversionOptions` schema for desktop, browser settings and future CLI presets.
+- Desktop controls for image optimization, device profile, maximum dimension, grayscale and JPEG quality; settings persist via QSettings.
+- Browser settings panel in Russian/English with system language default and manual override; settings persist locally.
+- Image optimization settings are passed into native conversion. Browser conversion itself remains explicitly marked as not yet implemented.
+
+## Stage 3.22 — Heading-based EPUB chapter splitting
+- Read-only preview API for existing heading boundaries and estimated text size.
+- Apply split plan without modifying the source document model.
+- Native EPUB output can create separate spine documents when the split option is enabled.
+- Desktop has split toggle, target size and preview dialog.
+- Remaining: recursive split points inside a single large section, undo/apply preview UI, and functional browser-side conversion/preview.
+
+## Stage 3.23 — Cross-chapter links
+- Build a target ID index for generated EPUB spine documents.
+- Rewrite fragment-only links to relative XHTML chapter links when chapter splitting moves the target into another content document.
+- Keep same-document links local and preserve resource fragment resolution precedence.
+- Validate split EPUB cross-chapter links in unit and FB2 integration tests.
+
+## Stage 3.32 — EPUB navigation audit (implemented)
+- Read-only validation of EPUB 3 nav XHTML and EPUB 2 NCX targets, fragments, and spine membership.
+- Findings integrated into the browser audit report; no automatic navigation mutation.
+- See `docs/EPUB_NAVIGATION_AUDIT.md`. Stage 3 browser audit/repair milestone closed for this iteration.
+
+## Stage 4 — Native text formats (active)
+
+### Stage 4.4 — TXT configuration surfaces (implemented)
+- Shared options for TXT/Markdown encoding and TXT line interpretation.
+- CLI: `--txt-encoding` and `--txt-line-mode`.
+- Desktop controls with saved preferences and Russian/English labels.
+- Native TXT/Markdown conversion consumes the configured encoding; TXT consumes the selected line mode.
+
+### Remaining global Stage 4 work
+- Complete and validate CommonMark/GFM behavior against an explicit supported-feature matrix and regression fixtures.
+- Audit Markdown import/export semantic preservation, including inline nesting, raw HTML, link destinations/titles, lists, tables, code fences and footnotes where supported by the model.
+- Add comprehensive TXT decoding and round-trip fixtures, and document the deterministic encoding fallback (not probabilistic charset detection).
+- Clearly separate unsupported constructs from lossy conversions in diagnostics and documentation.
+
+
+### Stage 4.5 — Markdown raw HTML preservation (implemented)
+- Markdown export retains unknown inline HTML tags and attributes rather than dropping the tags.
+- Raw HTML block elements such as `details` and `summary` are preserved through Markdown import/export; attributes are escaped safely on serialization.
+- Regression fixtures cover custom inline elements and block HTML round-trip.
+- Remaining Stage 4 work: complete explicit CommonMark/GFM conformance matrix, resolve known lossy cases in links/footnotes/raw HTML and add TXT diagnostics/fixtures.
+
+### Stage 4.7 — Markdown link escaping (implemented)
+- Hardened Markdown link destination serialization for spaces, angle brackets, backslashes, and control characters.
+- Escaped link-title quotes/backslashes and normalized line breaks.
+- Added round-trip regression fixture; project remains in global Stage 4 pending full CommonMark/GFM conformance and broader TXT validation.
+
+
+### Stage 4.8 — Markdown reference links (implemented)
+- Reference definitions and full/collapsed/shortcut references are resolved by the CommonMark parser into native link nodes.
+- Export intentionally normalizes reference links to inline links; it preserves visible text, URL, and title rather than original reference-label syntax.
+- Added semantic round-trip tests with repeated labels, case-insensitive matching, titles, and encoded spaces.
+- Remaining: continue explicit CommonMark/GFM conformance fixtures and TXT encoding/diagnostic coverage.
+
+### Stage 4.9 — GFM autolink literal boundaries (implemented)
+- Case-insensitive recognition for URL schemes, `www.` literals, and email literals.
+- Regression checks for punctuation, balanced parentheses, existing Markdown links, and inline code.
+- This is a focused edge-case suite; the complete upstream CommonMark/GFM conformance suite remains outstanding.
+
+### Stage 4.10 — text encoding diagnostics
+- [x] Add an inspectable encoding decision with method and confidence label.
+- [x] Warn that legacy-codepage selection is heuristic rather than certain.
+- [x] Extend `--analyze` to TXT/Markdown with encoding and paragraph statistics.
+- [ ] Complete upstream CommonMark/GFM conformance run before claiming full compatibility.
+
+
+### Stage 4.11 — Markdown semantic fixture audit (implemented)
+- Added focused regression fixtures for major CommonMark core and enabled GFM constructs.
+- Added an explicit feature/preservation matrix in `docs/MARKDOWN_CONFORMANCE.md`.
+- Full upstream CommonMark 0.31.2 and GFM 0.29-gfm conformance datasets remain outstanding; do not claim complete spec conformance until run and reviewed.
+
+
+### Stage 4.12 — upstream conformance infrastructure
+
+- Shared parser factory and upstream JSON fixture runner added.
+- CI fetches pinned CommonMark 0.31.2 and GFM 0.29-gfm.13 fixtures and runs them.
+- Local full-suite result is pending the network-enabled CI run; full compatibility is not yet declared.
+
+
+### Stage 4.13 — upstream conformance report reliability (implemented)
+- Runner now scans all test examples while limiting stored failure detail separately.
+- JSON report records total/scanned/passed/failed counts, per-suite sections, and whether detailed failures were capped.
+- CI uploads the report on success or failure for inspection.
+- The full upstream result is still pending a network-enabled CI run.
+
+
+### Stage 4.15 — TXT decoder selection consistency (implemented)
+- Refactored automatic encoding selection into one shared routine used by both import and diagnostics, preventing the reported encoding from diverging from the decoder actually used.
+- Added tests for UTF-8/UTF-16/UTF-32 BOM variants, empty input, and legacy fallback metadata.
+- Remaining Stage 4 gates: obtain and inspect a network-enabled upstream CommonMark/GFM report; review failures; complete broader TXT fixtures and semantic round-trip audit.
+
+
+### Stage 4.18 — FB2 chapter titles in Markdown export
+
+- Markdown export maps FB2 structural `<title>` blocks to level-two Markdown headings rather than serializing them as raw XML/HTML.
+- Inline formatting within chapter titles is retained.
+- Regression tests cover direct model export and Markdown → FB2 → Markdown conversion.
+
+### Stage 4.19 — Markdown image alt/title fidelity (implemented)
+- Markdown image export now escapes alt text, encodes unsafe destination characters, and retains optional titles.
+- Markdown import now includes escaped punctuation and inline-code text when constructing image `alt` attributes; the previous markdown-it-py default omitted `text_special` tokens.
+- Added Markdown round-trip and native Markdown → EPUB/FB2 conversion tests for image alt/title.
+- Full upstream CommonMark/GFM fixtures remain unrun locally; Stage 4 is still in progress.
+
+
+## Stage 4.20 — local Markdown image resources
+
+- [x] Resolve and embed relative local Markdown images.
+- [x] Package resource bytes and rewrite image src during EPUB export.
+- [x] Preserve SVG fragment identifiers.
+- [x] Report missing assets without aborting import.
+- [x] Keep remote/data/absolute references untouched.
+- [x] Regression tests for local, remote, missing, and fragment-bearing images.
+
+
+## Stage 4.21 — Markdown local-resource boundary (implemented)
+
+- [x] Resolve local image paths and ensure the resolved target remains beneath the Markdown source directory.
+- [x] Reject parent traversal and symlink escapes with a diagnostic; do not embed the outside file.
+- [x] Preserve the source reference so the user can correct it manually.
+- [x] Add regression tests for traversal and symlink escape.
+
+## Stage 4.22 — Markdown image resource export (implemented)
+
+- [x] Copy referenced embedded image resources beside the Markdown output.
+- [x] Rewrite image `src` values to relative resource-folder paths.
+- [x] Preserve external and unresolved image references.
+- [x] Avoid overwriting pre-existing resource files; handle filename collisions.
+- [x] Add regression coverage for resource copy/rewrite and collision behavior.
+
+
+## Stage 4.23 — Repeatable Markdown resource export (implemented)
+
+- [x] Keep export-only `src` rewriting out of the caller's `BookDocument`.
+- [x] Make repeated exports to different paths independent.
+- [x] Retain local image query and fragment suffixes.
+- [x] Add regression coverage for model immutability and repeated export.
+
+## Stage 4.24 — Markdown linked-resource export (implemented)
+
+- [x] Copy linked embedded downloadable resources (for example PDF attachments) during Markdown export.
+- [x] Rewrite local resource hrefs and preserve query/fragment suffixes.
+- [x] Preserve external, unresolved, fragment-only, and internal XHTML document links.
+- [x] Keep the source BookDocument unchanged and add regression coverage.
+
+Next: chapter-aware Markdown export that maps EPUB internal document links and fragment targets to consolidated Markdown heading anchors or a multi-file Markdown structure. This requires stable source-document and ID mapping; current export intentionally leaves internal XHTML links unchanged.
+
+
+## Stage 4.25 — EPUB internal navigation in Markdown (implemented)
+
+- [x] Map EPUB spine documents to generated anchors in consolidated Markdown.
+- [x] Preserve source IDs and named anchors with per-chapter namespaces.
+- [x] Rewrite same-document and cross-chapter fragment links.
+- [x] Preserve external, unmatched, and unresolved links.
+- [x] Keep source model immutable and add navigation regression tests.
+
+Next native-text milestone: complete the resource/link round-trip audit across Markdown ↔ EPUB/FB2, add fixture coverage for title/anchor semantics and edge cases, and run the upstream CommonMark/GFM suite in a network-enabled environment before declaring full conformance.
+
+## Stage 4.26 — Markdown ↔ EPUB/FB2 resource round-trip audit (implemented)
+
+- [x] Embed safe local Markdown downloadable links, not only images.
+- [x] Preserve link query/fragment suffixes and source model immutability.
+- [x] Normalize EPUB manifest-resource hyperlinks on import and resolve them on export.
+- [x] Avoid changing chapter-relative XHTML spine links needed by consolidated Markdown navigation.
+- [x] Export FB2 embedded binary images into Markdown resource folders.
+- [x] Test Markdown ↔ EPUB and FB2 image-resource round trips.
+- [x] Reject linked-resource parent traversal and symlink escapes.
+
+Remaining Stage 4 exit criteria: run the complete upstream CommonMark 0.31.2 and GFM 0.29-gfm fixtures in a network-enabled environment, inspect the full report, and complete the broader TXT/Markdown semantic regression review. No full-conformance claim is made before those gates are satisfied.
+
+
+## Stage 4.27 — Markdown extension diagnostics (implemented)
+
+- [x] Warn when math notation, wiki links, or MDX/custom components occur in source Markdown; native footnotes, GFM alerts, and common ATX heading attributes are modeled separately (Stage 4.32).
+- [x] Mask fenced code, indented code, and inline code before scanning to reduce false positives.
+- [x] Report occurrence counts and make the conversion-loss risk explicit.
+- [x] Keep supported GFM features free of unsupported-extension warnings.
+- [x] Add regression tests for detections, code examples, supported syntax, and counts.
+
+Stage 4 remains open: the complete pinned upstream CommonMark 0.31.2 and GFM 0.29-gfm fixtures still need to be run in a network-enabled environment and all failures reviewed. The current diagnostics are advisory and do not provide full parser conformance.
+
+Next large milestone: finish the native text-format audit by running the upstream suites, triaging real parser deviations, and expanding TXT/Markdown/EPUB/FB2 semantic round-trip tests based on those findings.
+
+### Stage 4.28 — native GFM alert blocks (implemented)
+- Alert types NOTE, TIP, IMPORTANT, WARNING and CAUTION are represented semantically in the book model.
+- Markdown export preserves alert type; EPUB export adds alert classes and stylesheet styling; FB2 preserves the marker in blockquote text.
+- GFM alert blocks are no longer reported as unsupported extensions.
+- Full upstream CommonMark/GFM suite remains a separate release gate; this feature's focused round-trip tests do not establish full conformance.
+
+
+### Stage 4.29 — native GitHub-style Markdown footnotes (implemented)
+- [x] Parse `[^label]` references and definition blocks with indented continuation.
+- [x] Normalize labels case-insensitively and generate stable note/reference IDs.
+- [x] Preserve semantic noteref, footnote, and backlink relationships in BookDocument.
+- [x] Reconstruct footnote syntax on Markdown export.
+- [x] Validate Markdown ↔ EPUB/FB2 round-trips and footnote backlink audit.
+- [x] Exclude code examples and report undefined/duplicate definitions.
+
+Remaining: recursive references inside footnote definitions and definitions nested in blockquotes/lists; complete upstream CommonMark/GFM conformance remains a separate release gate.
+
+
+### Stage 4.30 — nested Markdown footnote dependencies (implemented)
+- [x] Resolve note references inside footnote definitions, including transitive dependencies.
+- [x] Include only definitions reachable from document references.
+- [x] Handle cyclic note dependencies without recursive expansion.
+- [x] Preserve unique noteref IDs and backlinks through Markdown round-trip.
+
+### Stage 4.31 — Markdown footnotes in blockquote/list containers (implemented)
+- [x] Recognize footnote definitions with blockquote prefixes and list-item markers.
+- [x] Strip matching container prefixes from indented note continuation lines.
+- [x] Keep blockquote fenced-code examples opaque.
+- [x] Add focused extraction and round-trip regression tests.
+- [ ] Full nested container grammar and upstream GFM footnote fixtures remain a separate conformance gate.
+
+Stage 4 remains open until the pinned upstream CommonMark 0.31.2 and GFM 0.29-gfm fixtures are run and reviewed in a network-enabled environment.
+
+
+## Stage 4.32 — ATX heading attributes (implemented)
+
+- [x] Parse `{#id .class key="value"}` on ATX headings into semantic attributes.
+- [x] Preserve heading attributes and ID-target links through Markdown and EPUB round trips.
+- [x] Preserve heading attributes through FB2 structural `<title>` and restore them on Markdown export.
+- [x] Reject unsafe event-handler and `style` attributes; leave malformed lists literal.
+- [x] Add regression coverage for mixed heading sequences, quoted values, code exclusion, and EPUB/FB2 conversion.
+
+Stage 4 remains open until the pinned upstream CommonMark/GFM suites are run and reviewed in a network-enabled environment.
+
+## Stage 4.33 — robust Markdown heading attribute association (implemented)
+
+- [x] Bind explicit attributes to their source heading using unique markers rather than positional heading order.
+- [x] Support annotated ATX headings inside blockquotes and indented list continuations.
+- [x] Keep blockquote fenced-code heading examples literal.
+- [x] Strip internal markers and report an association diagnostic if a parser edge case is encountered.
+- [x] Add semantic regression tests for mismatched heading order, repeated labels, containers, and code fences.
+
+The full upstream CommonMark 0.31.2 and GFM 0.29-gfm conformance suites remain a separate pending gate.
+
+
+## Stage 4.34 — container-aware extension diagnostics (implemented)
+- [x] Mask code blocks using CommonMark parser source maps, including blockquote/list containers.
+- [x] Mask multiline inline code spans with exact delimiter-run matching.
+- [x] Preserve source offsets and line breaks while masking.
+- [x] Add nested-code and post-code real-extension regression tests.
+
+Full pinned CommonMark/GFM upstream conformance remains open and must be run separately.
+
+
+## Stage 4.35 — Markdown HTML active-content filtering (implemented)
+
+- [x] Remove event-handler attributes and active HTML attributes from Markdown-derived nodes.
+- [x] Reject unsafe URL schemes and unsafe inline CSS; preserve safe links and raster data images.
+- [x] Prevent nested-scheme normalization from producing active suffix links.
+- [x] Add security regression tests and an EPUB serialization check.
+
+Stage 4 remains open until the complete pinned CommonMark/GFM upstream fixtures are run and reviewed. This sanitizer is scoped to Markdown import and is not a general-purpose browser HTML sanitizer.
+
+
+## Stage 4.36 — Markdown active-element subtree filtering (implemented)
+- [x] Remove active HTML elements and descendants from Markdown-derived trees.
+- [x] Preserve text following removed elements without retaining their contents.
+- [x] Report removed element categories.
+- [x] Add regression coverage for scripts, frames, objects, embeds, style, and SVG foreignObject.
+
+Stage 4 remains open until the pinned upstream CommonMark 0.31.2 and GFM 0.29-gfm fixtures are run in a network-enabled environment and all failures reviewed.
+
+
+## Stage 4.37 — Markdown security regression and export audit (implemented)
+- [x] Add an end-to-end hostile Markdown fixture with active subtree and URL payloads.
+- [x] Audit generated EPUB XHTML and FB2 XML for active tags, event handlers, unsafe schemes, and payload leakage.
+- [x] Confirm safe surrounding text and diagnostics remain.
+- [x] Run focused and full Python test suites.
+
+Stage 4 remains open until the pinned upstream CommonMark 0.31.2 and GFM 0.29-gfm.13 CI conformance results are retrieved and reviewed. Stage 4.37 is regression coverage, not a browser-grade sanitizer certification.
+
+
+## Stage 4.38 — pinned Markdown conformance provenance (implemented)
+- [x] Record exact upstream Git commit IDs for `commonmark-spec` and `cmark-gfm` in CI conformance reports.
+- [x] Extend the runner with repeatable `--source-revision NAME=REV` metadata and validation for malformed/duplicate entries.
+- [x] Bump the machine-readable report schema to version 2 and add regression coverage.
+- [x] Update CI to collect commit IDs from the exact fixture checkouts used for the run.
+- [ ] Retrieve and review the actual pinned upstream CI report; this remains blocked in the current local environment because GitHub cannot be resolved from the runtime.
+
+Stage 4.38 improves report reproducibility but does not constitute a CommonMark/GFM conformance run or compatibility claim.
+
+
+## Stage 4.39 — Markdown conformance report audit (implemented)
+
+- [x] Add report provenance and schema-v2 validation tool.
+- [x] Verify full upstream Git commit IDs and CommonMark/GFM fixture fingerprints.
+- [x] Reconcile per-suite and top-level pass/fail totals.
+- [x] Run CI report audit even when conformance tests fail; upload raw report and audit summary.
+- [x] Add valid/invalid report regression tests.
+- [ ] Retrieve and review the actual pinned upstream report; no upstream result is claimed until the CI artifact is inspected.

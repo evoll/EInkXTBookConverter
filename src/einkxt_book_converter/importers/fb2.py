@@ -1,0 +1,78 @@
+from __future__ import annotations
+import xml.etree.ElementTree as ET
+import base64
+from pathlib import Path
+from ..book_model import BookDocument, BookMetadata
+from ..xml_nodes import from_element, local_name
+
+class FB2ImportError(ValueError):
+    pass
+
+def import_fb2(path: Path) -> BookDocument:
+    try:
+        root = ET.parse(path).getroot()
+    except (ET.ParseError, OSError) as exc:
+        raise FB2ImportError(f"Invalid or unreadable FB2: {exc}") from exc
+    if local_name(root.tag) != "FictionBook":
+        raise FB2ImportError("The XML root is not FictionBook.")
+    doc = BookDocument(source_format="fb2")
+    doc.properties["root_attributes"] = dict(root.attrib)
+    doc.properties["auxiliary_nodes"] = [from_element(e) for e in root if local_name(e.tag) not in {"description", "body", "binary"}]
+    for binary in root:
+        if local_name(binary.tag) != "binary":
+            continue
+        binary_id = binary.attrib.get("id")
+        media = binary.attrib.get("content-type", "application/octet-stream")
+        if binary_id and binary.text:
+            try:
+                payload = base64.b64decode("".join(binary.text.split()), validate=False)
+                doc.resources[binary_id] = (media, payload)
+                if binary_id.lower() in {"cover", "cover-image"}:
+                    doc.cover_bytes, doc.cover_media_type = payload, media
+            except (ValueError, base64.binascii.Error):
+                doc.diagnostics.append(f"Could not decode FB2 binary resource: {binary_id}")
+    description = next((e for e in root if local_name(e.tag) == "description"), None)
+    if description is not None:
+        title_info = next((e for e in description if local_name(e.tag) == "title-info"), None)
+        if title_info is not None:
+            for el in title_info.iter():
+                name = local_name(el.tag)
+                value = ''.join(el.itertext()).strip()
+                if name == "book-title" and not doc.metadata.title: doc.metadata.title = value
+                elif name == "author":
+                    parts = [next((c.text or '' for c in el if local_name(c.tag)==part), '') for part in ("first-name", "middle-name", "last-name")]
+                    author = ' '.join(p.strip() for p in parts if p.strip())
+                    if author and author not in doc.metadata.authors: doc.metadata.authors.append(author)
+                elif name == "lang" and not doc.metadata.language: doc.metadata.language = value
+                elif name == "sequence":
+                    doc.metadata.series = el.attrib.get("name", "")
+                    doc.metadata.series_index = el.attrib.get("number", "")
+                elif name == "genre" and value: doc.metadata.subjects.append(value)
+                elif name == "annotation" and not doc.metadata.description: doc.metadata.description = value
+        doc.source_metadata_tree = from_element(description)
+    for body in root:
+        if local_name(body.tag) == "body":
+            doc.bodies.append(from_element(body))
+    # Recover GFM alert markers that native FB2 export preserves as the first
+    # paragraph of a blockquote. FB2 has no native alert construct, so the
+    # marker is the interoperable round-trip representation.
+    import re
+    alert_marker = re.compile(r"^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\](?:\s+|$)", re.IGNORECASE)
+    def promote_fb2_alerts(node):
+        if local_name(node.tag) == "blockquote" and node.children:
+            first = node.children[0]
+            if local_name(first.tag) == "p":
+                value = first.text or ""
+                match = alert_marker.match(value)
+                if match:
+                    node.attributes["data-gfm-alert"] = match.group(1).lower()
+                    first.text = value[match.end():] or None
+                    if not first.text and not first.children:
+                        node.children.pop(0)
+        for child in list(node.children):
+            promote_fb2_alerts(child)
+    for body in doc.bodies:
+        promote_fb2_alerts(body)
+    if not doc.bodies:
+        doc.diagnostics.append("FB2 contains no <body> element.")
+    return doc

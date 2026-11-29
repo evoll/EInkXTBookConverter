@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#10141c" />
+  <title>EInkXT Book Converter</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="shell">
+    <header><div class="brand">EInkXT <span>Book Converter</span></div><div class="header-actions"><label for="language" id="language-label">Language</label><select id="language"><option value="system">System default</option><option value="ru">Русский</option><option value="en">English</option></select><a href="https://github.com/evoll/EInkXTBookConverter">GitHub ↗</a></div></header>
+    <section class="hero">
+      <div class="eyebrow" data-i18n="eyebrow">EBOOK TOOLKIT</div>
+      <h1 data-i18n="headline">Convert. Clean.<br><em>Read beautifully.</em></h1>
+      <p data-i18n="intro">Convert ebook formats and prepare clean, well-structured books for your reader.</p>
+      <div class="drop" id="dropzone" tabindex="0" role="button" aria-label="Select ebook files">
+        <div class="file-icon">↥</div><strong data-i18n="drop">Drop your books here</strong><span data-i18n="browse">or click to browse files</span>
+        <input id="files" type="file" multiple hidden accept=".fb2,.epub,.kepub,.azw3,.azw,.kfx,.pdf,.txt,.md" />
+      </div>
+      <details class="settings" open>
+        <summary data-i18n="settingsTitle">Conversion settings</summary>
+        <div class="settings-grid">
+          <label><span data-i18n="profile">Device profile</span><select id="profile"><option value="generic">Generic</option><option value="x4_classic">X4 Classic</option><option value="x4_pro">X4 Pro</option><option value="crosspoint">CrossPoint</option><option value="custom">Custom</option></select></label>
+          <label><span data-i18n="maxSide">Maximum image side (px)</span><input id="max-side" type="number" min="64" max="10000" value="1200"></label>
+          <label><span data-i18n="quality">JPEG quality</span><input id="jpeg-quality" type="number" min="1" max="100" value="84"></label>
+          <label><span data-i18n="split">Chapter split target (KB)</span><input id="split-kb" type="number" min="1" max="5000" value="30"></label>
+          <label class="check"><input id="cleanup" type="checkbox" checked><span data-i18n="cleanup">Clean/normalize markup</span></label>
+          <label class="check"><input id="optimize" type="checkbox"><span data-i18n="optimize">Optimize images</span></label>
+          <label class="check"><input id="gray" type="checkbox"><span data-i18n="gray">Convert raster images to grayscale</span></label>
+          <label class="check"><input id="split" type="checkbox"><span data-i18n="splitEnabled">Split long chapters</span></label>
+          <label><span data-i18n="paragraphs">Paragraph detection</span><select id="paragraphs"><option value="auto">Auto</option><option value="blank-lines">Blank lines</option><option value="single-line">Single line</option><option value="none">None</option></select></label>
+        </div><button id="reset-settings" type="button" data-i18n="reset">Reset settings</button><span id="settings-saved" aria-live="polite"></span>
+      </details>
+      <div class="file-list" id="filelist" aria-live="polite"></div>
+      <div class="browser-audit">
+        <div class="audit-actions"><button id="audit-epub" type="button" data-i18n="auditButton">Audit selected EPUBs</button><button id="repair-epub" type="button" data-i18n="repairButton" disabled>Apply unique repairs and download</button></div>
+        <p data-i18n="auditHelp">Runs a local resource audit; repair is available for one EPUB with unique matches.</p>
+        <pre id="audit-report" aria-live="polite" hidden></pre>
+      </div>
+      <div class="notice"><strong data-i18n="noticeTitle">Browser edition — in development</strong><br><span data-i18n="notice">Files stay on your device. EPUB resource audit is available locally; ebook conversion is not yet implemented in this browser preview.</span></div>
+    </section>
+    <footer><span>© EInkXT Book Converter</span><span data-i18n="footer">Local-first · Open source</span></footer>
+  </main>
+  <script src="repair-report.js"></script>
+  <script src="zip-security.js"></script>
+  <script src="nav-audit.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

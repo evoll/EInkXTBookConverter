@@ -1,0 +1,101 @@
+from __future__ import annotations
+import xml.etree.ElementTree as ET
+import base64
+import re
+from pathlib import Path
+from ..book_model import BookDocument
+from ..xml_nodes import to_element, local_name
+
+FB_NS = "http://www.gribuser.ru/xml/fictionbook/2.0"
+ET.register_namespace("", FB_NS)
+ET.register_namespace("epub", "http://www.idpf.org/2007/ops")
+
+def export_fb2(book: BookDocument, path: Path) -> None:
+    root = ET.Element(f"{{{FB_NS}}}FictionBook", book.properties.get("root_attributes", {}))
+    if book.source_metadata_tree is not None:
+        root.append(to_element(book.source_metadata_tree))
+    else:
+        description = ET.SubElement(root, f"{{{FB_NS}}}description")
+        title_info = ET.SubElement(description, f"{{{FB_NS}}}title-info")
+        ET.SubElement(title_info, f"{{{FB_NS}}}book-title").text = book.metadata.title or path.stem
+        for author in book.metadata.authors:
+            author_el = ET.SubElement(title_info, f"{{{FB_NS}}}author")
+            ET.SubElement(author_el, f"{{{FB_NS}}}nickname").text = author
+        if book.metadata.language:
+            ET.SubElement(title_info, f"{{{FB_NS}}}lang").text = book.metadata.language
+        if book.metadata.series:
+            ET.SubElement(title_info, f"{{{FB_NS}}}sequence", {"name": book.metadata.series, "number": book.metadata.series_index})
+    resource_ids = {}
+    for index, (key, (media, payload)) in enumerate(book.resources.items(), 1):
+        if not media.startswith("image/"):
+            continue  # FB2 binary resources are intended for embedded media, not CSS/fonts.
+        resource_id = key if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.-]*", key) else f"einkxt-resource-{index}"
+        resource_ids[key] = resource_id
+    def fb2_node(node):
+        # EPUB XHTML semantics map back to FB2's namespace. Unsupported XHTML
+        # attributes are retained where FB2 permits them; element semantics remain.
+        tag = local_name(node.tag)
+        source_tag = node.attributes.get("data-einkxt-fb2-tag")
+        if source_tag in {"title", "subtitle"}:
+            restored = ET.Element(f"{{{FB_NS}}}{source_tag}", {k:v for k,v in node.attributes.items() if k not in {"data-einkxt-fb2-tag", "class"}})
+            for child in node.children:
+                restored.append(fb2_node(child))
+            restored.text, restored.tail = node.text, node.tail
+            return restored
+        if source_tag == "empty-line":
+            return ET.Element(f"{{{FB_NS}}}empty-line")
+        if source_tag:
+            tag = source_tag
+        if tag in {"h1", "h2", "h3", "h4", "h5", "h6"}:
+            # FB2 has no native HTML heading element. Preserve explicit
+            # Markdown heading attributes on its structural <title> so they
+            # survive this format's round-trip instead of silently vanishing.
+            heading_attrs = {
+                key: value for key, value in node.attributes.items()
+                if key == "id" or key == "class" or key.startswith("data-")
+            }
+            title_el = ET.Element(f"{{{FB_NS}}}title", heading_attrs)
+            paragraph = ET.SubElement(title_el, f"{{{FB_NS}}}p")
+            paragraph.text = node.text
+            paragraph.tail = node.tail
+            for child in node.children:
+                paragraph.append(fb2_node(child))
+            return title_el
+        if tag == "img":
+            tag = "image"
+        elif tag == "em":
+            tag = "emphasis"
+        elif tag == "del":
+            tag = "strikethrough"
+        attrs = {('{http://www.idpf.org/2007/ops}type' if k == 'epub:type' else k):v for k,v in node.attributes.items() if k not in {"data-einkxt-fb2-tag", "class", "data-gfm-alert"}}
+        if "src" in attrs and "href" not in attrs:
+            attrs["href"] = attrs.pop("src")
+        for attr in ("href", "src"):
+            value = attrs.get(attr, "")
+            if value.startswith("#") and value[1:] in resource_ids:
+                attrs[attr] = "#" + resource_ids[value[1:]]
+            elif value in resource_ids:
+                attrs[attr] = "#" + resource_ids[value]
+        el = ET.Element(f"{{{FB_NS}}}{tag}", attrs)
+        el.text, el.tail = node.text, node.tail
+        alert_type = node.attributes.get('data-gfm-alert', '').upper() if tag == 'blockquote' else ''
+        if alert_type in {'NOTE', 'TIP', 'IMPORTANT', 'WARNING', 'CAUTION'}:
+            # FB2 has no native GFM-alert element. Preserve its marker as text
+            # inside the blockquote so a later Markdown import can recover it.
+            marker = ET.SubElement(el, f"{{{FB_NS}}}p")
+            marker.text = f'[!{alert_type}]'
+        for child in node.children:
+            el.append(fb2_node(child))
+        return el
+    for body in book.bodies:
+        root.append(fb2_node(body))
+    for auxiliary in book.properties.get("auxiliary_nodes", []):
+        root.append(to_element(auxiliary))
+    for index, (key, (media, payload)) in enumerate(book.resources.items(), 1):
+        if key not in resource_ids:
+            continue
+        binary = ET.SubElement(root, f"{{{FB_NS}}}binary", {"id":resource_ids[key], "content-type":media})
+        binary.text = base64.b64encode(payload).decode("ascii")
+    tree = ET.ElementTree(root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tree.write(path, encoding="utf-8", xml_declaration=True)

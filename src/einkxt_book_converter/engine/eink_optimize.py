@@ -1,0 +1,61 @@
+"""Optional image optimization for e-ink readers (Pillow required)."""
+from __future__ import annotations
+from io import BytesIO
+from typing import Literal
+
+Profile = Literal["generic", "x4_classic", "x4_pro", "crosspoint"]
+PROFILES = {
+    "generic": (1200, 1200),
+    "x4_classic": (800, 480),
+    "x4_pro": (800, 480),
+    "crosspoint": (480, 800),
+}
+
+def optimize_image(data: bytes, media_type: str, profile: Profile = "generic", *,
+                  max_side: int | None = None, grayscale: bool = False,
+                  jpeg_quality: int = 84) -> tuple[bytes, str]:
+    """Resize raster image within bounds; preserve alpha as PNG and GIF/SVG unchanged.
+
+    `max_side` overrides the profile's largest dimension. Images are never stretched.
+    """
+    mt = (media_type or "").lower().split(";", 1)[0].strip()
+    if mt in {"image/svg+xml", "image/gif"}:
+        return data, media_type
+    try:
+        from PIL import Image, ImageOps
+    except ImportError as exc:
+        raise RuntimeError("Image optimization requires Pillow: pip install Pillow") from exc
+    try:
+        image = Image.open(BytesIO(data))
+        image.load()
+    except Exception as exc:
+        raise ValueError(f"Unsupported or damaged image: {exc}") from exc
+    bound = max_side or max(PROFILES.get(profile, PROFILES["generic"]))
+    if bound <= 0:
+        raise ValueError("max_side must be positive")
+    image.thumbnail((bound, bound), Image.Resampling.LANCZOS)
+    if grayscale:
+        image = ImageOps.grayscale(image)
+    has_alpha = image.mode in ("RGBA", "LA") or (image.mode == "P" and "transparency" in image.info)
+    output = BytesIO()
+    if has_alpha:
+        image.convert("RGBA").save(output, format="PNG", optimize=True)
+        return output.getvalue(), "image/png"
+    image.convert("RGB").save(output, format="JPEG", quality=max(1, min(100, int(jpeg_quality))), optimize=True, progressive=False)
+    return output.getvalue(), "image/jpeg"
+
+
+def optimize_document_images(document, profile: Profile = "generic", **options) -> int:
+    """Optimize embedded raster resources and cover in-place; return changed count."""
+    changed = 0
+    for key, (media_type, payload) in list(document.resources.items()):
+        result, result_type = optimize_image(payload, media_type, profile, **options)
+        if result != payload or result_type != media_type:
+            document.resources[key] = (result_type, result)
+            changed += 1
+    if document.cover_bytes and document.cover_media_type:
+        result, result_type = optimize_image(document.cover_bytes, document.cover_media_type, profile, **options)
+        if result != document.cover_bytes or result_type != document.cover_media_type:
+            document.cover_bytes, document.cover_media_type = result, result_type
+            changed += 1
+    return changed

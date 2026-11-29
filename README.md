@@ -1,0 +1,133 @@
+# EInkXT Book Converter
+
+Own ebook conversion engine with format-aware import/export, conservative markup cleanup, and book-structure repair.
+
+**Project status: Stage 4.39 — Markdown conformance report provenance audit added; full upstream CommonMark/GFM conformance is still pending.**
+
+Planned formats: FB2, EPUB 2/3, KEPUB, AZW3, AZW8/KFX, PDF, TXT and Markdown. Support is being implemented adapter-by-adapter. DRM-protected files are not supported.
+
+## Architecture
+
+- `book_model.py` — format-neutral metadata, semantic content nodes, resources and diagnostics.
+- `importers/` and `exporters/` — native format adapters.
+- `engine/` — native transformations and conversion orchestration.
+- `conversion/calibre.py` — optional Calibre backend only; it is not the primary engine.
+- `conversion/dispatcher.py` — selects native conversion first and permits explicit Calibre fallback.
+- `desktop/` — cross-platform PySide6 application.
+- `web/` — GitHub Pages frontend scaffold. Pages is static hosting; browser conversion will use compatible JavaScript/WASM adapters.
+
+## Native support in Stage 2.1
+
+- FB2 ↔ FB2: native XML import/export.
+- FB2 → EPUB 3 and EPUB 2: native package generation.
+- EPUB 2/3 → FB2 and EPUB 2/3: native ZIP/container, OPF, manifest/spine and XHTML parsing; navigation is regenerated from detected title/heading nodes.
+- EPUB output contains an OCF container, OPF package, XHTML content, CSS, EPUB 3 Navigation Document or EPUB 2 NCX.
+- FB2 title/subtitle, empty-line, emphasis, strike-through and image semantics use round-trip markers where EPUB has no direct equivalent.
+- Embedded FB2 image binaries are transferred into EPUB resources and re-embedded when converting back to FB2.
+- Native conversions are reparsed and checked for body/section structure before success. Original NCX/Navigation Document entries are not yet imported as a standalone TOC model; output navigation is rebuilt from headings.
+
+EPUB 3 is the default `.epub` output. `.epub2` requests EPUB 2. KEPUB output currently creates an EPUB 3 package with a Kobo-style filename; Kobo-specific pagination markup and full KEPUB conformance are not yet implemented. AZW3, PDF and KFX are not native yet; TXT and Markdown have native import/export, with documented limitations in round-trip fidelity. Calibre remains optional for routes it supports.
+
+## Requirements
+
+- Python 3.10+
+- PySide6 for the desktop UI
+- Calibre is optional and only needed when the user selects the Calibre backend for a route not yet supported natively.
+
+## Run from source
+
+```bash
+python -m venv .venv
+# Windows: .venv\\Scripts\\activate
+# Linux/macOS: source .venv/bin/activate
+python -m pip install -e .
+python -m einkxt_book_converter
+```
+
+CLI:
+
+```bash
+# Native FB2 → EPUB 3
+einkxt-book-converter input.fb2 output.epub
+
+# Native EPUB 2 → FB2
+einkxt-book-converter input.epub2 output.fb2
+
+# Optional Calibre compatibility backend for other formats
+einkxt-book-converter input.azw3 output.epub --backend calibre
+```
+
+## Tests
+
+```bash
+python -m pytest
+```
+
+The FB2 integration test can be run against a real file:
+
+```bash
+EINKXT_FB2_FIXTURE=/path/to/book.fb2 python -m pytest tests/test_native_fb2.py -q
+```
+
+## Safety
+
+- Source files are never overwritten.
+- Native transformations are conservative and format-aware.
+- Unsupported native routes fail explicitly instead of silently invoking Calibre.
+- Calibre is an optional backend and must be selected (`--backend calibre`) or requested via `auto`.
+
+### EPUB resource audit (Stage 3.1)
+
+`--analyze` now checks preserved CSS `url(...)` and `@import` references against package resources and reports missing targets. This audit is conservative and non-destructive; it does not invent replacement paths or remove CSS.
+
+### E-Ink image optimization (Stage 3.3)
+
+Optional image processing is available through `engine.eink_optimize.optimize_image` and `optimize_document_images`. Install Pillow to enable raster processing (`pip install Pillow`). Device presets are `generic`, `x4_classic`, `x4_pro`, and `crosspoint`; resizing preserves aspect ratio, alpha images remain PNG, and SVG/GIF are passed through unchanged. The web and desktop interfaces support Russian and English; language can be selected manually or follow the operating-system/browser language by default.
+
+### Native MOBI 6 import (Stage 3.4)
+
+The native importer accepts unencrypted PalmDOC/MOBI6 files using compression 1 or 2 and can convert their text/metadata to FB2 or EPUB without Calibre. DRM-encrypted files, KF8/AZW3, record-indexed MOBI images/cover and embedded fonts are not currently imported. Use Calibre as an optional fallback for those books.
+
+### Flexible conversion settings
+
+The shared `ConversionOptions` model defines per-conversion settings and validates values before execution. Desktop settings are saved with Qt `QSettings`; the browser edition stores its settings in `localStorage` and offers Russian/English labels with automatic system-language selection or manual override. Available controls currently include cleanup, device image profile, maximum image side, grayscale, JPEG quality, chapter splitting and paragraph detection. Only options wired into an implemented native path are applied; browser conversion remains under development and does not upload files.
+
+### Structure analysis API (Stage 3.8)
+
+The engine provides a non-mutating structural review:
+
+```python
+from einkxt_book_converter.engine.structure_audit import analyze_book_structure, preview_structure
+
+report = analyze_book_structure(book, long_section_words=5000, split_target_words=3500)
+outline = preview_structure(book)
+```
+
+`report.issues` contains heading checks and long-section warnings; `report.split_proposals` proposes review points for oversized nodes. Proposals are informational: the engine does not split or rewrite chapters automatically. The API is not yet wired to desktop/web controls.
+
+### Native TXT and Markdown input (Stages 3.11–4.1)
+Plain text (`.txt`) and Markdown (`.md`, `.markdown`) are imported natively. Markdown parsing uses `markdown-it-py` with CommonMark rules and GFM tables/strikethrough, plus converter rules for GFM task lists, autolink literals (URLs, `www` hosts, email), and the GFM raw-HTML tag filter. Nested lists, reference links, escaping, code blocks, blockquotes, headings and inline nesting are handled by the parser. Raw HTML is retained except for GFM-disallowed tags, which are represented as text. The importer maps parsed HTML to `BookDocument` semantic nodes; unsupported semantics may still be lossy when converted to formats that cannot represent them.
+
+
+### Stage 3.13–3.15: native text export and GFM input
+
+The native engine exports to TXT and Markdown. Markdown output supports headings, inline formatting, links, lists, blockquotes, fenced code and pipe tables; GFM task-list state is retained. The importer supports CommonMark plus GFM tables, strikethrough, task lists, autolink literals and tag filtering. TXT decoding is BOM-aware for UTF-8, UTF-16 and UTF-32; callers can override encoding and choose paragraph or line interpretation. Markdown table alignment is retained on export. The Markdown exporter is still being hardened for complete source-to-source fidelity; do not treat it as a lossless serializer. Relative local images and downloadable links are embedded when they resolve inside the Markdown source directory; EPUB resource links and FB2 embedded images are supported through tested conversion paths. External URLs are not fetched.
+
+## Browser edition resource audit
+The static browser preview can audit selected EPUB files locally for missing OPF manifest entries and package-relative XHTML/CSS resource references. Files are not uploaded. The browser audit supports ordinary ZIP and DEFLATE entries; ZIP64 and encrypted EPUB members are not supported. It reports basename repair candidates but does not modify EPUB files. Ebook conversion in the browser remains under development.
+
+
+### Browser-side EPUB resource repair (Stage 3.27)
+
+The browser edition can audit selected EPUBs locally. For a single selected EPUB, it can also apply **unique filename-match repairs** and download a repaired copy. The source file is not overwritten and book contents are not uploaded. Ambiguous matches are never auto-selected.
+
+The browser repair rebuilds the package as an uncompressed ZIP, places the required `mimetype` member first, and preserves the other package members' names and extracted content. ZIP64, encrypted entries, unsupported compression methods, duplicate ZIP member names, and EPUBs exceeding the 512 MiB browser processing limit are rejected. The browser converter itself is still not implemented.
+
+### Browser EPUB repair safety (Stage 3.30)
+Before auditing or rebuilding an EPUB in the browser, the ZIP reader validates package member paths, EOCD/central-directory bounds, local/central header consistency, supported flags and compression methods, data descriptors, CRC-32 and member overlap. It rejects absolute paths, traversal, backslash paths, normalization-colliding names, multi-disk/ZIP64/encrypted/unsupported entries and suspicious expansion ratios. Current browser limits are 512 MiB total uncompressed data, 128 MiB per member and 300:1 compression ratio. Repair output is rebuilt as stored ZIP entries, with original DOS timestamps and file attributes retained; the `mimetype` member remains first and uncompressed. These conservative checks may reject some otherwise readable ZIP/EPUB files rather than process ambiguous or potentially hazardous packages.
+
+Run the browser ZIP safety unit tests with Node.js:
+
+```bash
+node --test tests_web/zip-security.test.js
+```

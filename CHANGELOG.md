@@ -1,0 +1,509 @@
+## Stage 4.38 — pinned Markdown conformance provenance
+
+- The upstream conformance runner accepts repeatable `--source-revision NAME=REV` metadata and rejects malformed or duplicate names.
+- CI records the exact `commonmark-spec` and `cmark-gfm` Git commit IDs used to extract the pinned fixtures.
+- Machine-readable report schema is version 2 and includes upstream source revisions alongside fixture and normalizer SHA-256 fingerprints.
+- Added regression coverage for revision metadata.
+- Validation: 218 Python tests passed. The full upstream suite could not be fetched in this runtime because `github.com` DNS resolution failed; no conformance result is claimed.
+
+## Stage 4.37 — Markdown security regression and export audit
+
+- Added a hostile Markdown regression fixture spanning active HTML subtrees, nested payloads, event handlers, SVG `foreignObject`, and JavaScript destinations.
+- Audited native EPUB XHTML and FB2 XML serialization to ensure forbidden tags, attributes, URL schemes, and sentinel payloads do not reappear.
+- Verified surrounding safe text and sanitizer diagnostics remain intact.
+- No production filtering logic changed; this stage strengthens regression coverage at both export boundaries.
+- Validation: 22 focused Markdown security tests and 217 total Python tests passed; Python compilation passed.
+
+## Stage 4.35 — Markdown HTML active-content filtering
+
+- Added conservative sanitization of Markdown-derived HTML before resource embedding and EPUB/FB2 export.
+- Removed event handlers, srcdoc/srcset/ping/form actions, base URL overrides, meta refresh, unsafe URL schemes, and dangerous inline CSS.
+- Preserved safe relative/external links and raster data-image sources while rejecting SVG data URLs and executable destinations.
+- Prevented markdown-it nested-scheme normalization (for example `blob:https:`) from leaving an active suffix link.
+- Added security regressions including EPUB serialization checks. This is not a browser-grade sanitizer and is scoped to Markdown-derived content.
+
+## Stage 4.34 — container-aware Markdown extension diagnostics
+
+- Replaced code-masking heuristics with CommonMark parser source maps for fenced and indented code, including blockquotes and lists.
+- Masked matching-backtick inline code spans across line breaks while preserving offsets and newlines.
+- Reduced false-positive extension warnings in nested code examples and added regressions for nested and multiline cases.
+- The extension scan remains advisory; full upstream CommonMark/GFM conformance is still a separate gate.
+
+## Stage 4.33 — robust Markdown heading attribute association
+
+- Replaced fragile positional attribute restoration with per-heading temporary markers, preventing attributes from attaching to the wrong heading when source and rendered heading structures differ.
+- Added ATX heading attribute support inside blockquotes and indented list continuations.
+- Made blockquote fenced-code detection container-aware so heading-like code examples remain literal.
+- Ensured temporary markers are stripped even if a parser edge case prevents association; emit a diagnostic instead of leaking internal marker text.
+- Added regression coverage for nested/unannotated headings, repeated heading labels, container headings, and quoted code.
+- Validation results are recorded with the stage archive; full upstream CommonMark/GFM conformance remains unclaimed.
+
+## Stage 4.32 — native ATX heading attributes
+
+- Added semantic support for trailing ATX heading attribute lists: IDs, classes, and safe key/value attributes.
+- Markdown export reconstructs the attribute list and retains heading-anchor targets.
+- EPUB preserves attributes on XHTML headings; FB2 preserves them on structural title elements for round-trip recovery.
+- Rejects event-handler and style attributes; malformed lists remain literal.
+- Added tests for Markdown, EPUB, and FB2 round trips, quoted attribute values, code exclusion, and malformed input.
+
+## Stage 4.31 — Markdown footnote definitions in containers
+
+- Extended native GFM-style footnote extraction to recognize definitions prefixed by blockquote containers and list-item markers.
+- Strips the relevant container prefix from indented continuation paragraphs before parsing note content.
+- Keeps quoted fenced-code examples opaque so footnote-looking text inside them is not extracted.
+- Added regression coverage for blockquote/list definitions and quoted code fences.
+- Validation: 179 Python tests passed; 17 Node.js tests passed; compile and JavaScript syntax checks passed.
+- Scope note: this improves common container cases; it is not a claim of complete GFM footnote grammar or upstream conformance.
+
+## Stage 4.30 — nested Markdown footnote dependencies
+
+- Resolve footnote references inside note definitions and include reachable nested definitions.
+- Process transitive dependencies once and safely handle self/mutual reference cycles without recursion.
+- Generate globally unique per-note reference IDs and backlinks for nested references.
+- Added nested-reference Markdown round-trip and cyclic dependency integrity tests.
+- Footnote definitions nested in blockquotes/lists and full upstream CommonMark/GFM conformance remain out of scope.
+
+## Stage 4.29 — native GitHub-style Markdown footnotes
+
+- Added native import for `[^label]` references and `[^label]: definition` blocks, including indented continuation lines and case/whitespace-normalized labels.
+- Promoted generated references and notes into the existing noteref/footnote model (`epub:type`, `role`, IDs and backlinks) rather than retaining parser-generated HTML as visible content.
+- Markdown export reconstructs footnote reference/definition syntax and regenerates backlinks on re-import.
+- EPUB and FB2 export/import preserve footnote targets and backlinks; the feature is explicitly GitHub-style and outside the pinned CommonMark core suite.
+- References inside fenced, indented and inline code are not interpreted. Undefined references and duplicate definitions produce diagnostics; unused definitions are omitted.
+- Added native Markdown round-trip and EPUB/FB2 integration tests.
+- Validation: 174 Python tests passed; 17 Node.js tests passed; Python compilation and JavaScript syntax checks passed.
+
+## Stage 4.28 — native GFM alert blocks
+
+- Promoted GitHub Flavored Markdown alert markers (`[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`) from presentation text to semantic `data-gfm-alert` attributes in the book model.
+- Markdown export reconstructs the alert marker and blockquote structure, preserving alert type and body across import → export → import.
+- EPUB export emits alert-specific classes and an accessible, restrained stylesheet treatment suitable for reflowable/e-ink reading.
+- FB2 export preserves the alert marker as text inside the blockquote because FB2 has no native GFM alert element; subsequent Markdown import can recover the alert.
+- Removed the unsupported-extension warning for GFM alerts; diagnostics remain for extensions not natively modeled.
+- Added regression tests for all semantic steps and EPUB/FB2 round-trips.
+- Validation: 169 Python tests passed; 17 Node.js tests passed; Python compilation and JavaScript syntax checks passed.
+
+## Stage 4.27 — Markdown extension diagnostics
+
+- Added advisory diagnostics for Markdown footnotes, math notation, wiki links, GFM alert blocks, heading attributes, and MDX/custom components, which are not represented as native semantic features.
+- Scanner masks fenced/indented code and inline code to avoid warning on syntax examples.
+- Diagnostics report occurrence counts per extension and explicitly advise review before cross-format conversion.
+- Existing CommonMark/GFM supported features (tables, task lists, strikethrough, autolink literals and tagfilter) are not flagged.
+- Added tests for each detected extension, code exclusion, supported GFM exclusion, and occurrence counts.
+- Validation: 167 pytest tests passed. Upstream CommonMark/GFM fixtures remain unavailable in this offline environment; no full-conformance claim is made.
+
+## Stage 4.25 — EPUB internal navigation in Markdown export
+
+- Added spine-aware resolution of EPUB-relative links during consolidated Markdown export.
+- Added stable chapter anchors and chapter-namespaced fragment anchors to avoid cross-chapter ID collisions.
+- Rewrites cross-chapter, chapter-only, and same-document fragment links to the generated Markdown anchors.
+- Preserves external, unmatched, and unresolved links without speculative rewriting.
+- Export remains non-mutating; added regression tests for two-chapter navigation, duplicate-safe fragment names, and untouched unmatched/external links.
+- Validation: 157 pytest tests and 17 Node.js tests passed; Python compilation and JavaScript syntax checks passed.
+
+## Stage 4.21 — Restrict Markdown local image resources to source directory
+
+- Hardened Markdown image resource loading: resolved paths must remain inside the Markdown source directory.
+- Blocks parent-directory traversal and symlink escapes from packaging arbitrary local files into converted books.
+- Preserves the original image reference and adds a diagnostic when a resource resolves outside the allowed directory.
+- Added regression tests for `../` traversal and symlink escape cases.
+- Validation: 148 pytest tests and 17 Node.js tests passed; compile and JavaScript syntax checks passed.
+
+## Stage 4.19 — Markdown image alt/title fidelity
+
+- Fixed Markdown image serialization: alt text is escaped, destinations encode whitespace and angle brackets, and image titles are preserved with quote/backslash escaping and line-break normalization.
+- Fixed image alt-text extraction in the Markdown renderer: escaped punctuation (`text_special`) and code-span text are now included in the plain-text alt attribute instead of being silently dropped by markdown-it-py's default image renderer.
+- Added Markdown round-trip coverage for bracket/backslash punctuation, URL encoding, titles, and native Markdown → EPUB/FB2 conversion.
+- This stage improves image alt/title preservation; it does not claim complete CommonMark/GFM upstream conformance.
+
+## Stage 4.18 — FB2 chapter title export
+
+- Fixed Markdown export of FB2 chapter titles: `<title><p>…</p></title>` is now rendered as a level-two Markdown heading, not raw FB2 XML/HTML.
+- Preserved inline formatting inside chapter titles.
+- Added direct and Markdown → FB2 → Markdown regression tests.
+
+## Stage 4.16 — TXT cross-format round-trip validation
+
+- Added end-to-end TXT → EPUB and TXT → FB2 → EPUB tests covering BOM UTF-8, Unicode, wrapped paragraphs, explicit line mode, CP1251 and empty input.
+- Fixed native EPUB structural validation to accept an empty text source whose exported EPUB importer represents an empty spine/body differently; non-empty source documents still require matching body counts.
+- The complete upstream CommonMark/GFM fixtures are still not included or run locally; no full conformance claim is made.
+
+## Stage 4.15 — TXT decoder selection consistency
+
+- Centralized automatic text-encoding selection so TXT/Markdown import and encoding diagnostics use the same decoder-selection routine.
+- Added regression coverage for UTF-8, UTF-16 and UTF-32 BOMs (including explicit endian BOMs), empty files, and legacy CP1251 fallback consistency.
+- Diagnostics remain explicit that legacy-codepage selection is deterministic/heuristic rather than certain charset detection.
+- Validation in this local environment: 131 Python tests, Node.js tests, compile and syntax checks; no full upstream CommonMark/GFM run is claimed.
+
+## Stage 4.14 — reproducible and strict upstream conformance inputs
+
+- Fixture loading now rejects empty datasets and malformed records instead of silently filtering them, preventing incomplete upstream data from appearing as a valid run.
+- JSON conformance reports include Python/platform/parser versions and SHA-256 plus byte size for every fixture and the upstream HTML normalizer.
+- Added regression tests for strict fixture validation and reproducibility metadata.
+- Local upstream full-suite execution still requires the network-enabled CI job; this stage does not claim full CommonMark/GFM conformance.
+
+## Stage 4.13 — complete-scan Markdown conformance diagnostics
+
+- Fixed the upstream runner's failure cap: it now scans every case and caps only the number of detailed mismatch examples retained.
+- Summary and JSON report distinguish total cases, scanned cases, actual failed cases, and whether detailed failure examples were capped.
+- CI uploads `markdown-conformance-report.json` as an artifact even if the conformance job fails.
+- Added regression tests for failure-count accuracy under capped diagnostic output.
+- The complete upstream suite still requires a network-enabled CI execution; no compatibility pass claim is made from local focused tests.
+
+## Stage 4.12 — upstream Markdown conformance runner
+- Extracted a shared Markdown parser factory so native import and conformance testing exercise the same CommonMark/GFM parser configuration.
+- Added `tools/run_markdown_conformance.py` to compare renderer output against upstream JSON fixtures using the upstream HTML normalizer.
+- Added a CI job that extracts pinned CommonMark 0.31.2 and GFM 0.29-gfm.13 test fixtures and runs the full suites; fixture datasets are fetched in CI and are not vendored into the application.
+- Added runner tests for fixture loading, pass/fail reporting, and parser preset separation.
+- Local validation: 122 Python tests passed; Node.js tests and static checks run separately. The complete upstream dataset was not downloaded or executed in this local environment; its CI result remains the conformance result of record.
+
+# Changelog
+
+## Stage 4.9 — GFM autolink literal boundaries
+- Autolink literal recognition now treats URL schemes and `www.`/email text case-insensitively, consistent with case-insensitive scheme/host matching.
+- Original visible spelling is retained; `www.` links receive an `https://` target and email literals receive `mailto:`.
+- Added regression coverage for uppercase scheme/host, balanced URL parentheses, trailing punctuation, existing links, and inline code (which must not be linkified).
+- Documented this focused test coverage and explicitly noted that it is not the full upstream GFM conformance suite.
+- Validation: 89 Python tests passed; 17 Node.js tests passed; compileall and JavaScript syntax checks passed.
+
+
+## Stage 4.8 — Markdown reference-link semantic round-trip
+- Added regression coverage for full, repeated, collapsed, and shortcut reference links with case-insensitive labels.
+- Import resolves reference definitions into the native link model; export normalizes them to inline links while preserving link text, target, and title.
+- Added import → export → import assertions for URL/title semantics, including whitespace in angle-bracket destinations.
+- Validation: 88 Python tests passed; 17 Node.js tests passed; compilation and syntax checks passed.
+
+## Stage 4.7 — Markdown link destination/title escaping
+- Markdown link export now percent-encodes literal angle brackets, whitespace, control characters, and backslashes in destinations while preserving URL delimiters and existing percent escapes.
+- Link titles normalize line breaks/tabs to spaces and escape backslashes and double quotes for CommonMark title syntax.
+- Added import → export → import coverage for encoded destinations, query strings, angle-bracket characters, quoted titles, and multiline title normalization.
+- Validation: 87 Python tests passed; 17 Node.js tests passed; compileall and JavaScript syntax checks passed.
+
+## Stage 4.6 — GFM task-list semantic round-trip
+- Markdown import now converts rendered GFM checkbox inputs into the model's `data-task` state (`checked` / `unchecked`) on list items.
+- The checkbox presentation node remains available in the document model for compatibility with existing consumers; Markdown export omits that generated checkbox node and emits the canonical task marker from semantic state.
+- Added regression coverage for checked, unchecked, and ordinary list items across import → export → import.
+- Validation: 86 Python tests passed; 17 Node.js tests passed; Python compilation and JavaScript syntax checks passed.
+
+## Stage 4.3 — nested Markdown list fidelity
+- Markdown exporter now renders nested ordered/unordered lists recursively instead of flattening nested list content into the parent item.
+- Keeps nested list indentation and ordered-list start values (for example `3.`) in output.
+- List lines are emitted as a contiguous Markdown block, avoiding blank-line insertion that could break list nesting on re-import.
+- Blockquotes retain quote prefixes for each line, including nested list items.
+- Added regression tests for three-level mixed lists and nested lists inside blockquotes.
+- Validation: 79 Python tests passed; 17 Node.js tests passed.
+
+## Stage 4.2 — Markdown fenced-code fidelity
+- Markdown export now preserves fenced code language identifiers from `language-*` classes.
+- Fenced code uses a delimiter longer than any backtick run in the payload, preventing embedded backticks from prematurely closing the block.
+- Added import → export → import regression coverage for language hints and embedded backtick runs.
+- Validation: 77 Python tests passed.
+
+
+## Stage 3.26 — resource audit integration
+- Added a shared `audit_epub_file()` entry point returning the imported book, read-only resource audit, and repair proposals.
+- Added a desktop EPUB audit dialog with reference counts, missing package references, manifest omissions, and unique/ambiguous/no-match repair proposals.
+- Desktop can explicitly approve unique-basename repairs and export a repaired EPUB copy; the source file is never overwritten by the workflow.
+- Added local browser EPUB auditing for stored/DEFLATE ZIP entries, OPF manifest/spine, XHTML resource attributes, inline CSS, and stylesheet URLs/imports.
+- Browser report includes missing resources and basename candidates; it is read-only and does not apply repairs or upload the selected files.
+- Browser ZIP64/encrypted EPUB entries are not supported by this audit implementation and produce explicit errors.
+- Added an end-to-end importer/audit/proposal regression test.
+
+## Stage 3.25 — EPUB package resource audit
+- Expanded resource auditing from stylesheet-only references to XHTML/body `src`, `href`, `poster`, `data`, and inline-style URLs.
+- Checks image, stylesheet, font, and cross-spine XHTML references against preserved package resources and spine paths.
+- Reports missing OPF manifest resources captured during import.
+- Added non-destructive basename repair proposals for content references and an explicit, validated content-resource repair API.
+- Preserves CSS-only and content-only diagnostics separately in cleanup/analyze metadata.
+- Added regression coverage for package-relative resolution, external/data URL exclusions, spine targets, and explicit repair approval.
+
+## 0.2.1 — Stage 2.1
+- Added native EPUB 2/3 import and export.
+- Added OPF manifest/spine and EPUB container parsing.
+- Added EPUB 3 Navigation Document and EPUB 2 NCX generation.
+- Added FB2 semantic marker mapping and image resource round-trip.
+- Added package safety limits and native EPUB tests.
+- Kept Calibre as an optional compatibility backend.
+
+## 0.3.0 — Stage 3.0: Cleanup diagnostics
+- Added pre/post structural element counts and unresolved FB2 image-resource diagnostics.
+- Added non-destructive `--analyze` mode with optional JSON report output.
+- Kept cleanup conservative: no chapter flattening, title conversion, whitespace-only paragraph removal, or speculative resource rewriting.
+
+## Stage 3.1 — EPUB resource integrity audit
+
+- Added a conservative CSS resource audit for `url(...)` and `@import` references.
+- Internal references are resolved relative to each stylesheet and checked against preserved package resources.
+- External URLs, data URLs, and fragment-only references are excluded from missing-resource warnings.
+- Audit results are attached to the document and included in `--analyze` JSON output.
+- The pass is deliberately non-destructive: it reports unresolved paths instead of guessing a replacement or deleting CSS declarations.
+- Added regression tests for valid imports, missing image resources, external URLs, and non-destructive analysis.
+
+## Stage 3.2
+- Rebuilt native EPUB navigation to retain nested FB2 section hierarchy.
+- EPUB3 `nav.xhtml` now emits valid nested `ol/li` structures.
+- EPUB2 NCX now emits nested `navPoint` hierarchy with sequential playOrder.
+- Added nested-section navigation regression test.
+
+## Stage 3.3
+- Added optional Pillow-based e-ink raster image optimization: bounded resize, optional grayscale, JPEG quality control, alpha-preserving PNG output, and SVG/GIF passthrough.
+- Added device presets for Generic, X4 Classic, X4 Pro, and CrossPoint.
+- Added Russian/English UI language selection in the web and desktop frontends. Default follows system language; manual selection is persisted (web localStorage, desktop QSettings).
+- Web language selector translates the landing UI and selected-file accessibility label.
+
+## Stage 3.4 — Native MOBI 6 text importer
+
+- Added a native Palm database/Mobipocket parser for unencrypted MOBI 6/PalmDOC files.
+- Supports PalmDOC compression types 1 (uncompressed) and 2 (PalmDOC LZ-style compression), text decoding for UTF-8, Windows-1252 and Shift-JIS, basic MOBI metadata/EXTH fields, and HTML-like markup into `BookDocument`.
+- `.mobi` can now be used as a native source for FB2/EPUB conversion and `--analyze`.
+- Explicit limitations: DRM/encrypted books, KF8/AZW3, MOBI record-based images/cover, embedded fonts, and full MOBI-specific markup semantics are not supported in this stage. Import emits a diagnostic rather than silently claiming those assets were preserved.
+
+## Stage 3.5
+- MOBI6 importer now extracts recognized image payloads (JPEG, PNG, GIF, BMP, WebP) from Palm records beginning at the MOBI image-record index.
+- MOBI `<img recindex="…">` references are mapped to extracted resource paths.
+- EXTH 201 cover offset is resolved against the image-record index and exposed as the document cover when the record is a recognized image.
+- Import diagnostics report the number of extracted images and unresolved cover references.
+- Added regression test for image-record extraction and `recindex` mapping.
+
+## Stage 3.6
+- Hardened native MOBI 6 parser against invalid record offsets, oversized declared text, and out-of-range text record counts.
+- Added validated, serializable conversion options and initial advanced settings UI in desktop and web.
+- Desktop conversion applies configured image optimization; web settings are saved locally for browser engine integration.
+
+## Stage 3.8 — Structure audit and outline preview
+
+- Added read-only structural analysis for explicit headings and headingless nodes.
+- Detects long structural nodes using configurable word thresholds.
+- Creates chapter-split review proposals for very long nodes; does not split automatically.
+- Added a stable outline preview API with node type and approximate word count.
+- Added regression tests; no UI integration in this stage.
+
+## Stage 3.10 — Conversion profiles and expanded options
+- Added validated shared settings for structure analysis, preservation controls, and output compression mode.
+- Added named presets: balanced, E-Ink X4 Classic, E-Ink X4 Pro, Crosspoint, archive, and compact.
+- Added CLI `--preset` and `--options-json`; JSON settings override preset values.
+- CLI conversion now passes validated settings to the conversion dispatcher and respects the cleanup setting.
+- Added tests for presets, option serialization, and validation.
+
+## Stage 3.11
+- Added native TXT importer with paragraph grouping and UTF-8/Windows-1251 fallback decoding.
+- Added native Markdown importer for ATX headings, paragraphs, ordered/unordered lists, and blockquotes.
+- Enabled native TXT/Markdown source conversion to supported FB2 and EPUB outputs.
+- Added regression tests for encoding and Markdown structure.
+
+## Stage 3.13
+- Added native TXT and Markdown exporters.
+- Added Markdown rendering for headings, inline emphasis/code/links, lists, blockquotes, code blocks, and basic pipe tables.
+- Enabled native conversions to `.txt`, `.md`, and `.markdown` output.
+- Added exporter and dispatcher tests.
+
+
+## 0.3.4 — Stage 3.15: GFM import completion pass
+
+- Added GFM task list parsing with checked/unchecked state represented in semantic list-item attributes and disabled checkbox nodes.
+- Added autolink literals for HTTP(S) URLs, `www` hosts and email addresses, with trailing punctuation kept outside the link.
+- Added GFM tagfilter behavior for disallowed raw HTML tags, preserving them as text rather than active markup.
+- Extended Markdown export to retain task-list checked state.
+- Added regression coverage for task lists, autolinks, tagfilter and task-list export.
+- Validation: 43 tests passed; Python compileall passed.
+
+## Stage 3.17 — Markdown export round-trip improvements
+
+- Preserve Markdown hard line breaks and horizontal rules.
+- Percent-encode spaces and unsafe characters in exported link destinations.
+- Preserve link titles in Markdown link syntax.
+- Escape text tails when serializing inline children.
+- Add regression tests for task-list status, links, nested emphasis, hard breaks, and rules.
+
+## Stage 3.18
+- Added read-only semantic inspection for recognized footnotes/endnotes and noterefs.
+- Added explicit, validated backlink repair API; no automatic guesses or mutation during analysis.
+- Backlinks are inserted into the note's final paragraph where possible, otherwise in a new paragraph.
+- Added tests for detection, missing backlinks, idempotent repair, and invalid mappings.
+
+## Stage 3.19 — Footnote semantics in EPUB and FB2 round trips
+- Corrected namespaced `epub:type` serialization: convert the legacy literal `epub:type` attribute into the proper EPUB OPS namespace so output XML is well-formed.
+- Register the EPUB namespace when serializing FB2, retaining footnote/noteref type metadata as namespaced attributes alongside IDs, hrefs, roles and backlink relations.
+- Added EPUB 3, EPUB 2 and FB2 export/import round-trip tests asserting note IDs, noteref targets, note type, backlink href and semantic audit results.
+- Validation: 54 tests passed; Python compileall passed.
+
+## Stage 3.20
+- EPUB import now explicitly retains each readable XHTML spine item as an individual body in the exact spine reading order.
+- Captures spine itemref attributes (including `linear="no"`), manifest properties, media type, source href, idref, and original index in `BookDocument.properties['epub_spine_items']` for downstream conversion/export.
+- Added a multi-XHTML EPUB fixture regression test covering nontrivial spine order, preserved body boundaries, and non-linear itemref metadata.
+- Validation: 55 tests passed.
+
+## Stage 3.21 — Native EPUB multi-document export
+- EPUB exporter now writes one XHTML content document per internal `BookDocument.bodies` entry instead of flattening all bodies into `text/book.xhtml`.
+- Generates manifest items and spine itemrefs for each chapter file, preserving source `itemref` attributes such as `linear="no"` where available.
+- EPUB 3 navigation and EPUB 2 NCX targets now point to the chapter document containing each heading.
+- Retains chapter boundaries through native EPUB export/import round trips and keeps chapter-relative resource/CSS references valid.
+- Added regression coverage for two-chapter EPUB 3 export, nav targets, spine metadata and re-imported body boundaries.
+- Validation: 56 tests passed; Python compileall passed.
+
+## Stage 3.22 — Heading-based EPUB chapter split preview
+- Added a read-only chapter split planner that identifies existing top-level heading/section boundaries and reports chapter titles and estimated UTF-8 text size.
+- Keeps preface material attached to the first detected chapter; does not create a standalone preface chapter.
+- Added an apply transform that returns a separate BookDocument and preserves node identity, body attributes, metadata/resources/properties and internal IDs.
+- Integrated `ConversionOptions.split_chapters` and `split_target_kb` into native EPUB/EPUB2/EPUB3/KEPUB output.
+- Added desktop controls for enabling chapter splitting, choosing a target size and previewing chapter boundaries for supported native source formats.
+- Oversized content is flagged in preview; the splitter does not cut inside a paragraph/section or invent headings.
+- Validation: 60 tests passed; Python compileall passed.
+
+## Stage 3.23 — Cross-chapter link preservation in EPUB
+- Build an ID-to-spine-document index before serializing EPUB XHTML content.
+- Rewrite fragment-only internal links to relative chapter XHTML links when the target ID is located in a different spine document.
+- Preserve same-document fragment links as local `#fragment` references.
+- Give resource fragment references precedence over chapter-fragment routing, so FB2 image/resource references are not treated as navigation links.
+- Added exporter-level and FB2-to-split-EPUB integration tests for cross-chapter targets.
+- Validation: 62 tests passed; Python compileall passed.
+
+## Stage 3.24 — Navigation audit after chapter splitting
+- Expanded read-only navigation audit with per-occurrence locations for duplicate IDs and a set of missing fragment targets.
+- Added advisory repair suggestions for missing fragments using case-insensitive exact matches or string similarity; suggestions never modify content automatically.
+- Added explicit fragment repair validation and restricted repair application to local fragment-only hrefs, preventing accidental edits to external URLs and cross-document links.
+- Added empty-fragment detection (`href="#"`) and regression tests for duplicate locations, candidate suggestions, read-only analysis and repair scope.
+- Validation: 65 tests passed; Python compileall passed.
+
+## Stage 3.27 — Browser-side EPUB resource repair and copy export
+- Added a browser repair action for a single selected EPUB when audit results contain unique basename candidates.
+- Repairs only references that resolve to unique package-resource matches; ambiguous/no-match suggestions remain report-only.
+- XHTML resource attributes and CSS `url()`/`@import` references are updated in-memory; query strings and fragments are retained and paths are recalculated relative to the source document.
+- Rebuilds a new EPUB archive locally, with `mimetype` first and uncompressed, and triggers download of a `_repaired.epub` copy; the selected source file is never overwritten or uploaded.
+- Added duplicate ZIP-member rejection and a 512 MiB uncompressed-size limit for browser processing. ZIP64/encrypted entries and unsupported compression remain explicitly unsupported.
+- The browser audit/repair flow is gated to one EPUB for repair; multi-file selection remains audit-only.
+- Validation: JavaScript syntax check, Node helper/path tests, generated ZIP integrity check (`unzip -t`), and 70 Python tests passed. Full Chromium UI smoke test could not be completed because headless Chromium stalled during startup in this environment.
+
+
+## Stage 3.28 — Verify repaired EPUB output
+- Added ZIP CRC-32 verification during extraction; uncompressed size and checksum must both match central-directory metadata.
+- After browser-side resource repair and ZIP rebuild, reopen the generated EPUB and rerun package/resource audit before download.
+- Extract every output ZIP member to validate all member checksums and sizes, not only files read during the audit.
+- Verify the EPUB `mimetype` content, first local ZIP member placement, first central-directory entry, and uncompressed storage method.
+- Report the remaining broken references and missing manifest resources after repair; a generated copy is marked verified only after package/ZIP validation succeeds.
+- Validation: `node --check web/app.js`, Python `compileall`, and 70 pytest tests passed.
+
+## Stage 3.29 — Before/after EPUB repair report
+- Added a reusable browser-side report comparator for initial and post-rebuild audit results.
+- Reports issue counts before/after, resolved references, previously reported references still present, newly detected references, and manifest issues in the same categories.
+- Lists the concrete source/target/candidate for replacements that were actually applied, including occurrence counts; unique filename suggestions that did not change a reference are not reported as applied.
+- Added Russian and English detailed report formatting and Node.js regression tests for resolved/remaining/new reference and manifest issue classifications.
+- Validation: `node --check web/app.js`, `node --check web/repair-report.js`, `node tests/js/repair-report.test.cjs`, 70 pytest tests, and Python compileall passed.
+
+## Stage 3.30 — Harden browser EPUB ZIP validation and preserve package metadata
+- Added strict ZIP member-path validation: reject absolute/drive paths, backslashes, traversal segments, empty path components, control characters and unsafe names before resource audit or repair.
+- Validate EOCD disk fields/comment bounds, classic-ZIP limits and exact central-directory bounds; reject multi-disk and ZIP64 archives explicitly.
+- Validate central-directory entry bounds, UTF-8 names, NFC name collisions, supported compression methods/flags, local-vs-central names/flags/method/sizes/CRC, data descriptors and local data ranges; reject overlapping ZIP records.
+- Added resource-exhaustion guards: 512 MiB total uncompressed, 128 MiB per member and a 300:1 maximum expansion ratio.
+- Rebuilds retain original DOS timestamps and internal/external file attributes while normalizing output entries to stored ZIP members; `mimetype` remains first and stored.
+- Added 13 Node.js security tests covering traversal, path forms, EOCD, local/central consistency, overlapping entries, flags, compression and expansion limits.
+- Validation: Node.js ZIP security tests, JavaScript syntax checks, Python compileall and pytest suite passed.
+
+## Stage 3.31 — browser EPUB repair integration coverage
+
+- Added a real Chromium end-to-end test for the browser's complete local EPUB repair path: select a fixture, audit broken references, apply only a unique repair, rebuild, re-audit, verify ZIP structure/CRC, and validate the downloaded copy.
+- The fixture includes one uniquely repairable missing resource and one ambiguous filename match; the test confirms ambiguity is left unchanged and accurately reported.
+- Fixed a browser workflow integration bug: the post-repair comparison now calls the exported `EinkxtRepairReport.compare()` API rather than an undefined `compareAuditReports()` function.
+- Added the optional `browser-test` dependency extra and a dedicated CI job for Playwright Chromium integration tests.
+
+## Stage 3.32 — EPUB 2/3 navigation audit and Stage 3 closeout
+
+- Added a local, read-only navigation audit for EPUB 3 `nav.xhtml` and EPUB 2 NCX.
+- Checks nav manifest declarations, missing navigation documents, missing linked files, unresolved fragment IDs, malformed navigation XML, and XHTML destinations outside the spine.
+- Handles same-document fragment links correctly; external links are excluded.
+- Navigation findings are included in the browser audit report in Russian and English. No navigation links are automatically rewritten.
+- Added a Chromium integration fixture with intentionally broken EPUB 3 and NCX targets plus a valid same-document fragment.
+- Validation: 71 pytest tests passed; 17 Node tests passed; JavaScript syntax checks and Python compileall passed.
+
+### Roadmap transition
+
+Stage 3's browser EPUB audit/repair milestone is now closed for this iteration. The next **global stage is Stage 4: native text formats**, starting with TXT import/export and then full CommonMark/GFM Markdown support. Stage 4 will not be split into an endless chain of tiny numbered stages; changes will be grouped into meaningful implementation milestones and delivered with tests.
+
+
+## Stage 4.1 — Native text formats: decoding and Markdown round-trip
+
+- Started the Stage 4 global milestone for native TXT and Markdown adapters.
+- TXT and Markdown import now share deterministic BOM-aware decoding for UTF-8, UTF-16 and UTF-32; automatic fallback tries strict UTF-8, Windows-1251, Windows-1252, then ISO-8859-1.
+- Added explicit `encoding` override to `import_txt()` and `import_markdown()`; the selected codec is recorded in document properties.
+- Added `line_mode="paragraphs"|"lines"` to TXT import, retaining paragraph mode as the default.
+- Markdown GFM table alignment (left/center/right) is preserved by native export and round-trip tested.
+- Updated roadmap and project version to 0.4.0.
+- Validation: 76 pytest tests passed; Node.js ZIP/report tests, Python compileall, and JavaScript syntax checks passed.
+
+## Stage 4.4 — TXT import controls in CLI and desktop UI
+
+- Added validated shared conversion settings `txt_encoding` and `txt_line_mode`; settings serialize through the existing options JSON mechanism.
+- Native TXT conversion now passes the selected decoding and line interpretation to the TXT importer. Native Markdown conversion also uses the selected input encoding.
+- Added CLI flags `--txt-encoding` and `--txt-line-mode`; command-line values override preset and options JSON values.
+- Added desktop controls for TXT/Markdown input encoding and TXT line handling, with Russian/English labels and persisted settings.
+- Added regression coverage for option validation/serialization, native TXT-to-FB2 conversion with Windows-1251 and line-preserving mode, default paragraph joining, and CLI option propagation.
+- Validation: 83 pytest tests, Node.js ZIP/report tests, Python compileall, JavaScript syntax checks, and ZIP integrity checks passed.
+
+
+## Stage 4.5 — Preserve raw HTML in Markdown export
+
+- Fixed a Markdown round-trip loss: unrecognized inline HTML elements were flattened to their text content during export.
+- Markdown export now retains unknown inline HTML tags and their attributes, with HTML-safe attribute/text escaping and void-element serialization.
+- Raw block HTML such as `<details>`/`<summary>` is retained instead of being flattened; attribute-bearing `div`/`section` nodes are serialized as HTML.
+- Added regression tests for custom inline tags, attributes containing encoded ampersands, details/summary blocks, and repeated import/export.
+- Validation: 85 pytest tests passed; Node.js tests, syntax checks, compileall and ZIP integrity checks passed.
+
+## 0.4.9
+- Added deterministic text encoding diagnostics for BOM, strict UTF-8, and legacy fallback selection.
+- `--analyze` now supports TXT and Markdown input and reports selected encoding, detection method, confidence, warnings, and paragraph count.
+- Added regression tests for encoding diagnostics and CLI JSON reports.
+
+
+## Stage 4.11 — CommonMark/GFM semantic fixture audit
+
+- Added a focused 24-case semantic regression suite covering core CommonMark block and inline constructs plus the enabled GFM extensions.
+- Added `docs/MARKDOWN_CONFORMANCE.md` documenting parser dialect, tested feature matrix, source-format normalization, and known preservation boundaries.
+- Explicitly documented that the full upstream CommonMark 0.31.2 and GFM 0.29-gfm conformance datasets have not yet been run; focused fixtures are not presented as full conformance.
+- Validation: 116 pytest tests passed; Node.js ZIP/report tests and syntax checks passed.
+
+## Stage 4.17 — Keep inferred TXT filename title out of text content
+
+- TXT import continues to use the source filename as ebook title metadata, but now marks that title as inferred rather than source content.
+- TXT and Markdown export no longer inject that inferred filename as a visible first line or heading, preventing TXT → TXT from duplicating the filename and TXT → Markdown from inventing a heading.
+- Explicit titles from ebook metadata remain included in TXT export.
+- Added regression tests for TXT → TXT and TXT → Markdown, plus explicit metadata title export.
+- Validation: 138 pytest tests passed; 17 Node.js tests passed; Python compileall and JavaScript syntax checks passed.
+
+## Stage 4.20 — Embed local Markdown image resources
+
+- Markdown import resolves relative local image references and embeds the referenced bytes in the document resource collection.
+- EPUB export can now package those image assets and rewrite the image reference to the EPUB resource path.
+- Remote/data/absolute references are preserved without network access; missing local resources produce diagnostics.
+- Added tests for space-containing asset paths and Markdown → EPUB → Markdown-model resource round-trip.
+
+## Stage 4.22 — Markdown image resource export
+
+- Markdown export copies referenced embedded image bytes into a sibling `<stem>_resources` folder and rewrites image references to relative paths.
+- External and unresolved references are preserved; existing resource files are not overwritten and filename collisions receive hash-based suffixes.
+- Added regression tests for copied image content, rewritten paths, remote image preservation, and collision handling.
+
+
+## Stage 4.23 — Repeatable Markdown resource export
+
+- Markdown image `src` rewriting now operates on a deep copy; the source `BookDocument` is not mutated.
+- Exporting the same book to multiple output paths produces independent resource-folder paths.
+- Local image query strings and fragments are retained after rewriting.
+- Added regression test for repeated exports, source-model immutability, copied bytes, and query/fragment retention.
+- Version: 0.4.22.
+
+## Stage 4.24 — Markdown linked-resource export
+- Markdown export now copies embedded downloadable resources referenced by local hyperlinks (for example PDF attachments) to the sibling resources directory and rewrites their hrefs.
+- Query strings and fragments are retained; existing files are not overwritten and resource names are sanitized.
+- Export continues to operate on a deep copy. External, unresolved, fragment-only, and internal HTML/XHTML document links are preserved.
+- Added regression tests for linked-resource bytes, URL suffix preservation, model immutability, and exclusion of internal XHTML files.
+- Validation: 154 Python tests passed.
+
+## Stage 4.26 — Markdown ↔ EPUB/FB2 resource round-trip audit
+
+- Markdown import now embeds relative local downloadable links (for example PDF attachments) as book resources, preserving URL query/fragment suffixes and enforcing the same source-directory boundary as local images.
+- EPUB export maps resource references from both `href` and `src`; EPUB import normalizes manifest-resource links while leaving relative XHTML spine navigation intact for chapter-aware Markdown conversion.
+- FB2 embedded `<image href="#binary-id">` nodes export as Markdown images with copied resource bytes.
+- Added cross-format integration tests for Markdown → EPUB → Markdown downloadable-resource links, traversal/symlink protection, remote-link non-fetching, and FB2 image → Markdown → FB2 → Markdown binary preservation.
+- Validation: 163 Python tests and 17 Node.js tests passed; compile and JavaScript syntax checks passed.
+- Version: 0.4.25.
+\n\n## Stage 4.39 — Markdown conformance report audit\n\n- Added a validator for Stage 4.38 conformance report provenance, fixture fingerprints, upstream commit IDs, and reconciled totals.\n- CI now audits and uploads the report plus an audit summary even when upstream conformance failures occur.\n- No upstream conformance result is claimed without inspecting the CI artifact.\n

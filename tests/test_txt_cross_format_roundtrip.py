@@ -1,0 +1,48 @@
+from pathlib import Path
+
+from einkxt_book_converter.conversion_options import ConversionOptions
+from einkxt_book_converter.engine.native import convert_native
+from einkxt_book_converter.importers.epub import import_epub
+from einkxt_book_converter.importers.fb2 import import_fb2
+
+
+def _paragraphs(book):
+    return [n.text for body in book.bodies for n in body.children
+            if n.tag.split('}')[-1] == 'p']
+
+
+def test_txt_to_epub_preserves_paragraph_boundaries_and_unicode(tmp_path: Path):
+    source = tmp_path / 'source.txt'
+    epub = tmp_path / 'result.epub'
+    source.write_text('第一段 wrapped\nline\n\nКириллица и café\n\n最後', encoding='utf-8-sig')
+    convert_native(source, epub, clean=False, options=ConversionOptions())
+    imported = import_epub(epub)
+    assert _paragraphs(imported) == ['第一段 wrapped line', 'Кириллица и café', '最後']
+
+
+def test_cp1251_txt_through_fb2_and_epub_keeps_text(tmp_path: Path):
+    source = tmp_path / 'source.txt'
+    fb2 = tmp_path / 'middle.fb2'
+    epub = tmp_path / 'final.epub'
+    source.write_bytes('Заголовок\n\nТекст второго абзаца'.encode('cp1251'))
+    opts = ConversionOptions(txt_encoding='cp1251', txt_line_mode='paragraphs')
+    convert_native(source, fb2, clean=False, options=opts)
+    convert_native(fb2, epub, clean=False, options=ConversionOptions())
+    assert _paragraphs(import_epub(epub)) == ['Заголовок', 'Текст второго абзаца']
+
+
+def test_txt_line_mode_lines_preserves_each_nonempty_line_in_epub(tmp_path: Path):
+    source = tmp_path / 'lines.txt'
+    epub = tmp_path / 'lines.epub'
+    source.write_text('one\ntwo\n\nthree\n', encoding='utf-8')
+    convert_native(source, epub, clean=False,
+                   options=ConversionOptions(txt_line_mode='lines'))
+    assert _paragraphs(import_epub(epub)) == ['one', 'two', 'three']
+
+
+def test_empty_txt_converts_to_valid_empty_epub(tmp_path: Path):
+    source = tmp_path / 'empty.txt'
+    epub = tmp_path / 'empty.epub'
+    source.write_bytes(b'')
+    convert_native(source, epub, clean=False, options=ConversionOptions())
+    assert _paragraphs(import_epub(epub)) == []
