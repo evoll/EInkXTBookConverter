@@ -19,8 +19,13 @@
 - Existing security boundary tests continue to verify that active subtrees and unsafe attributes/schemes are removed from native output.
 - Python tests, Markdown conformance and browser integration passed on commit `03b45c7ba2d3c581e41e82766f936b980a96c8f0`.
 
-## Stage 4.47 — TXT and remaining semantic fidelity audit (next)
-- Expand TXT decoding and round-trip fixtures; keep deterministic legacy fallback and uncertainty diagnostics explicit.
+## Stage 4.47 — TXT BOM cross-format round-trip (completed)
+- Added UTF-8, UTF-16 and UTF-32 BOM coverage, including explicit little-/big-endian byte sequences.
+- Verified mixed-script Unicode text survives TXT → FB2 → EPUB with exact paragraph text.
+- GitHub Actions Python tests, Markdown conformance and browser integration passed on commit `28b23add517f475a76c7df4c62ba527cec718a75`.
+
+## Stage 4.48 — TXT diagnostics and remaining semantic fidelity (next)
+- Expand tests for deterministic legacy-encoding fallback and its low-confidence diagnostics.
 - Continue auditing Markdown/EPUB/FB2 semantic edges that are not covered by parser conformance.
 - Distinguish unsupported constructs from supported syntax that becomes lossy in a target format.
 
