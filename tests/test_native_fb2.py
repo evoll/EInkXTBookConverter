@@ -351,3 +351,48 @@ def test_epub_export_retains_package_extensions_and_metadata(tmp_path):
     role = next(node for node in metadata if node.attrib.get("property") == "role")
     assert source_identifier.attrib["id"] == "pub-id"
     assert role.attrib["refines"] == "#pub-id"
+
+
+
+def test_epub_toc_labels_and_hierarchy_survive_import_export(tmp_path):
+    import zipfile
+    import xml.etree.ElementTree as ET
+    from einkxt_book_converter.book_model import BookDocument, BookMetadata, ContentNode
+    from einkxt_book_converter.exporters.epub import export_epub
+    from einkxt_book_converter.importers.epub import import_epub
+
+    book = BookDocument(
+        metadata=BookMetadata(title="TOC fidelity", language="en"),
+        bodies=[
+            ContentNode("body", children=[ContentNode("section", children=[
+                ContentNode("p", text="Part body", attributes={"id": "part-anchor"})])]),
+            ContentNode("body", children=[ContentNode("section", children=[
+                ContentNode("p", text="Chapter body", attributes={"id": "chapter-anchor"})])]),
+        ],
+        properties={
+            "epub_dir": "OEBPS",
+            "epub_spine_files": ["text/source-part.xhtml", "text/source-chapter.xhtml"],
+            "epub_spine_items": [{"itemref_attributes": {}}, {"itemref_attributes": {}}],
+            "epub_toc_entries": [
+                {"href": "text/source-part.xhtml#part-anchor", "label": "Editorial Part Label", "level": 1},
+                {"href": "text/source-chapter.xhtml#chapter-anchor", "label": "Custom Chapter Label", "level": 2},
+            ],
+        },
+    )
+    first = tmp_path / "toc-first.epub"
+    second = tmp_path / "toc-second.epub"
+    export_epub(book, first)
+    imported = import_epub(first)
+    assert [entry["label"] for entry in imported.properties["epub_toc_entries"]] == [
+        "Editorial Part Label", "Custom Chapter Label"
+    ]
+    assert [entry["level"] for entry in imported.properties["epub_toc_entries"]] == [1, 2]
+    export_epub(imported, second)
+    with zipfile.ZipFile(second) as zf:
+        nav = ET.fromstring(zf.read("OEBPS/nav.xhtml"))
+    ns = {"x": "http://www.w3.org/1999/xhtml"}
+    links = nav.findall(".//x:nav[@*[local-name()='type']='toc']//x:a", ns)
+    labels = ["".join(link.itertext()) for link in links]
+    hrefs = [link.attrib["href"] for link in links]
+    assert labels == ["Editorial Part Label", "Custom Chapter Label"]
+    assert hrefs == ["text/chapter-0001.xhtml#part-anchor", "text/chapter-0002.xhtml#chapter-anchor"]
