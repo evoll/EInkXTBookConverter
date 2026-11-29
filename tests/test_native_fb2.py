@@ -321,11 +321,19 @@ def test_epub_export_retains_package_extensions_and_metadata(tmp_path):
             "epub_metadata_xml": ContentNode(
                 tag=f"{{{opf_ns}}}metadata",
                 attributes={"id": "metadata-main"},
-                children=[ContentNode(
+                children=[
+                ContentNode(tag=f"{{{opf_ns}}}identifier", text="urn:source:book", attributes={"id": "pub-id"}),
+                ContentNode(
                     tag=f"{{{opf_ns}}}meta",
                     text="pre-paginated",
                     attributes={"property": "rendition:layout"},
-                )],
+                ),
+                ContentNode(
+                    tag=f"{{{opf_ns}}}meta",
+                    text="aut",
+                    attributes={"property": "role", "refines": "#pub-id", "scheme": "marc:relators"},
+                ),
+            ],
             ),
         },
     )
@@ -339,3 +347,7 @@ def test_epub_export_retains_package_extensions_and_metadata(tmp_path):
     assert package.attrib["prefix"].startswith("rendition:")
     assert metadata.attrib["id"] == "metadata-main"
     assert retained.text == "pre-paginated"
+    source_identifier = next(node for node in metadata if node.tag.endswith("identifier"))
+    role = next(node for node in metadata if node.attrib.get("property") == "role")
+    assert source_identifier.attrib["id"] == "pub-id"
+    assert role.attrib["refines"] == "#pub-id"
