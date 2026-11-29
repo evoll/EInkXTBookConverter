@@ -230,3 +230,29 @@ def test_fb2_epub_roundtrip_restores_xlink_href_namespace(tmp_path):
     assert anchor.attrib[xlink_href] == "https://example.org/book?part=1&ref=cover"
     assert image.attrib[xlink_href] == "#pic"
     assert "href" not in anchor.attrib and "href" not in image.attrib
+
+
+def test_epub_export_preserves_direct_body_text_before_children(tmp_path):
+    from einkxt_book_converter.book_model import BookDocument, BookMetadata, ContentNode
+    from einkxt_book_converter.exporters.epub import export_epub
+    from einkxt_book_converter.importers.epub import import_epub
+
+    book = BookDocument(
+        metadata=BookMetadata(title="Mixed body content", language="en"),
+        bodies=[ContentNode("body", text="Opening text ", children=[
+            ContentNode("p", text="Following paragraph")
+        ])],
+    )
+    output = tmp_path / "mixed-body.epub"
+    export_epub(book, output)
+    imported = import_epub(output)
+
+    def text_in_order(node):
+        result = node.text or ""
+        for child in node.children:
+            result += text_in_order(child)
+            result += child.tail or ""
+        return result
+
+    body_text = text_in_order(imported.bodies[0])
+    assert body_text.index("Opening text") < body_text.index("Following paragraph")
