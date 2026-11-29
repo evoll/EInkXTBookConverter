@@ -57,6 +57,13 @@ def import_epub(path: Path) -> BookDocument:
             if any(i.file_size > MAX_MEMBER for i in infos):
                 raise EPUBImportError("EPUB contains a member larger than 128 MiB.")
             names = set(i.filename for i in infos)
+            mimetype_issue = None
+            if not infos or infos[0].filename != 'mimetype':
+                mimetype_issue = "EPUB mimetype member is missing or is not the first ZIP member."
+            elif infos[0].compress_type != zipfile.ZIP_STORED:
+                mimetype_issue = "EPUB mimetype member is compressed; it must be stored."
+            elif zf.read('mimetype') != b'application/epub+zip':
+                mimetype_issue = "EPUB mimetype member has an invalid value."
             if 'META-INF/container.xml' not in names:
                 raise EPUBImportError("Missing META-INF/container.xml.")
             container = ET.fromstring(zf.read('META-INF/container.xml'))
@@ -95,6 +102,8 @@ def import_epub(path: Path) -> BookDocument:
                 manifest_members[member] = item.attrib['id']
                 manifest[item.attrib['id']] = item
             doc = BookDocument(source_format='epub')
+            if mimetype_issue:
+                doc.diagnostics.append(mimetype_issue)
             doc.properties.update({'epub_version': package_version, 'opf_path': opf_path,
                                   'epub_package_attributes': dict(opf.attrib),
                                   'epub_spine_attributes': dict(spine_el.attrib),
