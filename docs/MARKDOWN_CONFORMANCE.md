@@ -1,7 +1,8 @@
 # Markdown conformance and preservation policy
 
-This document records the converter's tested Markdown feature coverage. It is
-not a claim that the complete upstream CommonMark or GFM test suite has passed.
+## Latest pinned upstream result — Stage 4.44
+
+The complete pinned CI fixtures have passed: CommonMark 0.31.2 **652/652**, GFM core **670/670**, and GFM extensions **29/29 scanned**. Overall, **1351/1351 scanned examples passed**; one of 1352 fixture records is an upstream crash-only ignore sentinel and is explicitly skipped. The report's provenance audit passed. This establishes conformance for these exact fixture revisions, not a guarantee of identical behavior for every future upstream revision or of lossless ebook-format round trips.
 
 ## Parser and dialect
 
@@ -83,11 +84,13 @@ python tools/run_markdown_conformance.py \
   headings: ID, class, and safe key/value attributes. Setext headings,
   attributes inside blockquotes/lists, and arbitrary attribute-list grammars
   are not covered. Event-handler attributes and `style` are rejected.
-- The upstream conformance job has been configured, but the complete pinned
-  datasets were not downloaded or executed in the local development runtime
-  for this release. Do not treat the focused fixtures or runner unit tests as
-  evidence that every upstream example passes; inspect the CI conformance job
-  result before claiming full CommonMark/GFM compatibility.
+- The pinned upstream CI run for Stage 4.44 has been retrieved and reviewed.
+  Its report records CommonMark revision `9103e341a973013013bb1a80e13567007c5cef6f`
+  and cmark-gfm revision `587a12bb54d95ac37241377e6ddc93ea0e45439b`, and all
+  scanned fixtures pass. The report is available as the `markdown-conformance-report`
+  artifact on the Stage 4.44 GitHub Actions run. Conformance is limited to these
+  pinned fixtures; semantic preservation across Markdown, EPUB and FB2 remains a
+  separate audit.
 
 ## Upstream references
 
