@@ -1,0 +1,45 @@
+from __future__ import annotations
+
+import zipfile
+from pathlib import Path
+
+from einkxt_book_converter.importers.epub import import_epub
+
+
+def test_epub_import_resolves_resource_links_from_percent_encoded_spine_path(tmp_path: Path):
+    source = tmp_path / "encoded-path.epub"
+    opf = """<?xml version="1.0" encoding="UTF-8"?>
+    <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid">
+      <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+        <dc:identifier id="uid">urn:test:encoded-path</dc:identifier>
+        <dc:title>Encoded paths</dc:title><dc:language>en</dc:language>
+      </metadata>
+      <manifest>
+        <item id="chapter" href="Text%20Files/chapter.xhtml" media-type="application/xhtml+xml"/>
+        <item id="image" href="Text%20Files/Images/picture.png" media-type="image/png"/>
+        <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+      </manifest>
+      <spine><itemref idref="chapter"/></spine>
+    </package>"""
+    chapter = """<?xml version="1.0" encoding="UTF-8"?>
+    <html xmlns="http://www.w3.org/1999/xhtml"><body>
+      <p><img src="Images/picture.png" alt="embedded"/></p>
+    </body></html>"""
+    nav = """<?xml version="1.0" encoding="UTF-8"?>
+    <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
+      <body><nav epub:type="toc"><ol><li><a href="Text%20Files/chapter.xhtml">Chapter</a></li></ol></nav></body>
+    </html>"""
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr("META-INF/container.xml", """<?xml version="1.0"?>
+        <container xmlns="urn:oasis:names:tc:opendocument:xmlns:container" version="1.0">
+          <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+        </container>""")
+        archive.writestr("OEBPS/content.opf", opf)
+        archive.writestr("OEBPS/Text Files/chapter.xhtml", chapter)
+        archive.writestr("OEBPS/Text Files/Images/picture.png", b"png-fixture")
+        archive.writestr("OEBPS/nav.xhtml", nav)
+
+    book = import_epub(source)
+    image = next(node for node in book.walk() if node.tag.endswith("img"))
+    assert image.attributes["src"] == "Text Files/Images/picture.png"
+    assert "Text Files/Images/picture.png" in book.resources
