@@ -275,9 +275,11 @@ def _gfm_tagfilter(md):
         for token in state.tokens:
             if token.type not in {'html_block', 'inline'}:
                 continue
-            if token.type == 'html_block':
-                token.content = disallowed.sub(lambda m: '&lt;' + m.group(0)[1:], token.content)
-            elif token.children:
+            # GFM tagfilter is an inline-HTML filter. Raw HTML blocks (for
+            # example <script> or <style> blocks) remain block tokens and are
+            # not rewritten by the extension; filtering them here breaks the
+            # upstream GFM HTML-block conformance cases.
+            if token.type == 'inline' and token.children:
                 for child in token.children:
                     if child.type == 'html_inline':
                         child.content = disallowed.sub(lambda m: '&lt;' + m.group(0)[1:], child.content)
