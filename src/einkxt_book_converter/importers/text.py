@@ -138,64 +138,76 @@ def import_txt(path: Path, *, encoding: str = "auto", line_mode: str = "paragrap
 
 
 def _gfm_autolink_literals(md):
-    """Linkify bare URLs, www hosts and email addresses in inline text tokens."""
+    """Linkify GFM autolink literals without re-linking invalid angle syntax."""
     from markdown_it.token import Token
     import re
-
-    pattern = re.compile(r'(?<![\w@])(?:https?://[^\s<>]+|www\.[^\s<>]+|[\w.+-]+@[\w.-]+\.[A-Za-z]{2,})(?!\w)', re.IGNORECASE)
-    trim_chars = '.,!?;:'
-
+    pattern = re.compile(
+        r'(?<![\\w@])(?:(?:https?|ftp)://[^\\s<>]+|www\\.[^\\s<>]+|'
+        r'mailto:[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{1,}|'
+        r'xmpp:[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{1,}|'
+        r'[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{1,})(?!\\w)', re.IGNORECASE)
+    trim_chars = ".,!?;:" + chr(34) + chr(39)
     def rule(state):
         for block in state.tokens:
             if block.type != 'inline' or not block.children:
                 continue
-            children = block.children
             out = []
             in_link = False
-            for token in children:
-                if token.type == 'link_open':
-                    in_link = True
-                if token.type == 'link_close':
-                    in_link = False
+            for token in block.children:
+                if token.type == 'link_open': in_link = True
+                if token.type == 'link_close': in_link = False
                 if token.type != 'text' or in_link:
-                    out.append(token)
-                    continue
+                    out.append(token); continue
                 text = token.content
                 pos = 0
                 for match in pattern.finditer(text):
-                    # Do not linkify the inner https:// portion of a nested
-                    # scheme such as filesystem:https:// or blob:https://.
-                    # markdown-it rejects the original destination, but the
-                    # remaining literal text can otherwise be re-autolinked
-                    # into a new, apparently safe external anchor.
                     prefix = text[:match.start()]
-                    if re.search(r"[A-Za-z][A-Za-z0-9+.-]*:$", prefix):
-                        continue
-                    raw = match.group(0)
-                    clean = raw.rstrip(trim_chars)
-                    # Do not consume a closing parenthesis that is unmatched in the URL.
-                    while clean.endswith(')') and clean.count(')') > clean.count('('):
-                        clean = clean[:-1]
-                    if not clean:
-                        continue
+                    if re.search(r"[A-Za-z][A-Za-z0-9+.-]*:$", prefix): continue
+                    clean = match.group(0).rstrip(trim_chars)
+                    while clean.endswith(')') and clean.count(')') > clean.count('('): clean = clean[:-1]
+                    if not clean: continue
+                    left_angle = text.rfind("<", 0, match.start())
+                    left_close = text.rfind(">", 0, match.start())
+                    if left_angle > left_close and text.find(">", match.end()) >= 0: continue
                     if match.start() > pos:
                         out.append(Token('text', '', 0, content=text[pos:match.start()]))
                     href = clean
                     if clean.lower().startswith('www.'):
-                        href = 'https://' + clean
-                    elif '@' in clean and not clean.lower().startswith(('http://', 'https://')):
+                        host = clean[4:].split('/', 1)[0].split(':', 1)[0]
+                        labels = host.split('.')
+                        if any(label.startswith('_') for index, label in enumerate(labels) if index >= 1): continue
+                        href = 'http://' + clean
+                    elif clean.lower().startswith(('mailto:', 'xmpp:')):
+                        href = clean
+                    elif '@' in clean and not clean.lower().startswith(('http://','https://','ftp://')):
+                        domain = clean.rsplit('@',1)[-1]
+                        if domain.startswith('_') or re.search(r'\\._', domain): continue
                         href = 'mailto:' + clean
-                    open_t = Token('link_open', 'a', 1)
-                    open_t.attrs = {'href': href}
-                    open_t.markup = 'autolink'
-                    text_t = Token('text', '', 0, content=clean)
-                    close_t = Token('link_close', 'a', -1)
-                    close_t.markup = 'autolink'
-                    out.extend([open_t, text_t, close_t])
-                    pos = match.start() + len(clean)
-                if pos < len(text):
-                    out.append(Token('text', '', 0, content=text[pos:]))
-            block.children = out
+                    href = md.normalizeLink(href)
+                    opening = Token('link_open','a',1); opening.attrs={'href':href}; opening.markup='autolink'
+                    label = Token('text','',0,content=clean)
+                    closing = Token('link_close','a',-1); closing.markup='autolink'
+                    out.extend([opening,label,closing]); pos=match.start()+len(clean)
+                if pos < len(text): out.append(Token('text','',0,content=text[pos:]))
+            block.children=out
+    return rule
+
+
+def _gfm_renderer_compatibility():
+    """Match cmark-gfm's HTML element names and table alignment attributes."""
+    import re
+    def rule(state):
+        for token in state.tokens:
+            candidates = token.children if token.type == 'inline' and token.children else [token]
+            for item in candidates:
+                if item.type in {'s_open','s_close'}: item.tag='del'
+                elif item.type in {'th_open','td_open'}:
+                    style=item.attrGet('style')
+                    if style:
+                        match=re.fullmatch(r'text-align:(left|center|right)',style)
+                        if match:
+                            item.attrSet('align',match.group(1))
+                            if item.attrs: item.attrs.pop('style',None)
     return rule
 
 
@@ -226,12 +238,9 @@ def _gfm_task_lists(md):
                 continue
             checked = match.group(1).lower() == 'x'
             first.content = first.content[match.end():]
-            token.attrJoin('class', 'task-list-item')
             checkbox = Token('html_inline', '', 0, content='')
             input_open = Token('html_inline', '', 0, content='<input type="checkbox" disabled=""' + (' checked=""' if checked else '') + '> ')
             inline.children.insert(inline.children.index(first), input_open)
-            # Keep task list status in semantic attributes for exporters/editors.
-            token.attrSet('data-task', 'checked' if checked else 'unchecked')
     return rule
 
 
@@ -252,7 +261,7 @@ def _gfm_tagfilter(md):
     return rule
 
 
-def build_markdown_parser(*, gfm: bool = True):
+def build_markdown_parser(*, gfm: bool = True, autolink_literals: bool = True):
     """Build the project's Markdown renderer for conformance and import.
 
     The CommonMark preset is the parser baseline. When ``gfm`` is true, the
@@ -285,9 +294,13 @@ def build_markdown_parser(*, gfm: bool = True):
     parser.renderer.rules['image'] = render_image
     if gfm:
         parser.enable(['table', 'strikethrough'])
-        parser.core.ruler.after('inline', 'gfm_autolink_literals', _gfm_autolink_literals(parser))
-        parser.core.ruler.after('gfm_autolink_literals', 'gfm_task_lists', _gfm_task_lists(parser))
+        if autolink_literals:
+            parser.core.ruler.after('inline', 'gfm_autolink_literals', _gfm_autolink_literals(parser))
+            parser.core.ruler.after('gfm_autolink_literals', 'gfm_task_lists', _gfm_task_lists(parser))
+        else:
+            parser.core.ruler.after('inline', 'gfm_task_lists', _gfm_task_lists(parser))
         parser.core.ruler.after('gfm_task_lists', 'gfm_tagfilter', _gfm_tagfilter(parser))
+        parser.core.ruler.after('gfm_tagfilter', 'gfm_renderer_compatibility', _gfm_renderer_compatibility())
     return parser
 
 
@@ -591,7 +604,10 @@ def import_markdown(path: Path, *, encoding: str = "auto") -> BookDocument:
                     self.stack[-1].attributes['data-task'] = (
                         'checked' if 'checked' in attr_names else 'unchecked'
                     )
-            node = ContentNode(tag, attributes={k: v for k, v in attrs if v is not None})
+            node_attrs = {k: v for k, v in attrs if v is not None}
+            if tag in {'th', 'td'} and node_attrs.get('align') in {'left', 'center', 'right'}:
+                node_attrs.setdefault('style', 'text-align:' + node_attrs['align'])
+            node = ContentNode(tag, attributes=node_attrs)
             self.stack[-1].children.append(node)
             if tag not in self.VOID:
                 self.stack.append(node)
