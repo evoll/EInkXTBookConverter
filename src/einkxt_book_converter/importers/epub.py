@@ -30,6 +30,9 @@ def import_epub(path: Path) -> BookDocument:
     try:
         with zipfile.ZipFile(path) as zf:
             infos = zf.infolist()
+            member_names = [info.filename for info in infos]
+            if len(member_names) != len(set(member_names)):
+                raise EPUBImportError("EPUB contains duplicate ZIP member names.")
             if sum(i.file_size for i in infos) > MAX_TOTAL_UNCOMPRESSED:
                 raise EPUBImportError("EPUB exceeds the 512 MiB uncompressed safety limit.")
             if any(i.file_size > MAX_MEMBER for i in infos):
@@ -41,7 +44,8 @@ def import_epub(path: Path) -> BookDocument:
             rootfile = next((e for e in container.iter() if local_name(e.tag) == 'rootfile'), None)
             if rootfile is None or not rootfile.attrib.get('full-path'):
                 raise EPUBImportError("container.xml does not identify an OPF package.")
-            opf_path = posixpath.normpath(rootfile.attrib['full-path'])
+            rootfile_path = unquote(rootfile.attrib['full-path'].split('#', 1)[0].split('?', 1)[0])
+            opf_path = posixpath.normpath(rootfile_path)
             if opf_path.startswith('../') or opf_path.startswith('/'):
                 raise EPUBImportError("Unsafe OPF path in container.xml.")
             opf = ET.fromstring(zf.read(opf_path))
@@ -52,7 +56,11 @@ def import_epub(path: Path) -> BookDocument:
             spine_el = next((e for e in opf if local_name(e.tag) == 'spine'), None)
             if manifest_el is None or spine_el is None:
                 raise EPUBImportError("OPF is missing manifest or spine.")
-            manifest = {e.attrib.get('id'): e for e in manifest_el if local_name(e.tag) == 'item' and e.attrib.get('id')}
+            manifest_items = [e for e in manifest_el if local_name(e.tag) == 'item' and e.attrib.get('id')]
+            manifest_ids = [e.attrib['id'] for e in manifest_items]
+            if len(manifest_ids) != len(set(manifest_ids)):
+                raise EPUBImportError("OPF manifest contains duplicate item IDs.")
+            manifest = {e.attrib['id']: e for e in manifest_items}
             doc = BookDocument(source_format='epub')
             doc.properties.update({'epub_version': package_version, 'opf_path': opf_path,
                                   'epub_package_attributes': dict(opf.attrib),
