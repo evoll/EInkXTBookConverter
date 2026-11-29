@@ -138,7 +138,7 @@ def test_epub_export_preserves_multiple_spine_documents_and_linear_flag(tmp_path
         ContentNode(tag="body", children=[ContentNode(tag="section", children=[
             ContentNode(tag="h1", text="Chapter Two", attributes={"id": "ch-two"}),
             ContentNode(tag="p", text="Second body")])])
-    ], properties={"epub_spine_items": [
+    ], properties={"epub_spine_attributes": {"page-progression-direction": "rtl"}, "epub_spine_items": [
         {"itemref_attributes": {"idref": "old1"}},
         {"itemref_attributes": {"idref": "old2", "linear": "no"}}
     ]})
@@ -153,6 +153,8 @@ def test_epub_export_preserves_multiple_spine_documents_and_linear_flag(tmp_path
         items = opf.findall("opf:manifest/opf:item", ns)
         content_items = [i for i in items if i.attrib.get("media-type") == "application/xhtml+xml" and i.attrib.get("id", "").startswith("content-")]
         assert len(content_items) == 2
+        spine = opf.find("opf:spine", ns)
+        assert spine.attrib["page-progression-direction"] == "rtl"
         refs = opf.findall("opf:spine/opf:itemref", ns)
         assert len(refs) == 2 and refs[1].attrib.get("linear") == "no"
         nav = zf.read("OEBPS/nav.xhtml").decode("utf-8")
