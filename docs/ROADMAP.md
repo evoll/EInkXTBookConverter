@@ -55,8 +55,9 @@
 - Found and fixed another semantic loss in EPUB export: meaningful text stored directly in the XHTML `<body>` was emitted after its child elements, reversing mixed-content order. The exporter now writes that text before child nodes.
 - Added a regression test for direct body text preceding a paragraph.
 - Completed a focused EPUB package/navigation/link audit: retain EPUB3 nav and EPUB2 NCX labels/hierarchy, package identifiers and compatible metadata, spine/resource properties and fallback relationships; remap encoded/cross-spine links and preserve non-spine XHTML resources. Unsafe or ambiguous ZIP/manifest paths are rejected, and malformed `mimetype` placement/value is diagnosed.
-- Detailed checkpoint: [Stage 4.52 EPUB audit](STAGE_4_52.md).
-- Python tests (279 passed, 2 skipped), Markdown conformance/report audit, browser integration and source-checkpoint artifact passed on commit `c274ba36a40a97d936cd4a4ba53e1296b758f814` (workflow run `46321587194`).
+- Extended native FB2 metadata mapping for generated documents: subjects/keywords, annotation, date, publisher, ISBN, primary document ID and identifier ordering now have round-trip coverage.
+- Detailed checkpoint: [Stage 4.52 EPUB and FB2 audit](STAGE_4_52.md).
+- Python tests (281 passed, 2 skipped), Markdown conformance/report audit, browser integration and source-checkpoint artifact passed on commit `77a4ea32a75fe70aaead634657a131864532b4e3` (workflow run `46321842070`).
 - Continue the broader audit; this checkpoint does not close Stage 4.52.
 
 ## Stage 1 — Foundation (completed)
