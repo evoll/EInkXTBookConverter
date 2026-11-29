@@ -69,3 +69,43 @@ def test_bom_txt_encodings_survive_fb2_to_epub_roundtrip(tmp_path: Path):
         convert_native(fb2, epub, clean=False, options=ConversionOptions())
         assert _paragraphs(import_fb2(fb2)) == expected
         assert _paragraphs(import_epub(epub)) == expected
+
+
+def test_txt_line_mode_sequence_survives_fb2_epub_and_txt_roundtrip(tmp_path: Path):
+    source = tmp_path / "line-sequence.txt"
+    fb2 = tmp_path / "line-sequence.fb2"
+    epub = tmp_path / "line-sequence.epub"
+    exported_txt = tmp_path / "line-sequence-export.txt"
+    source.write_bytes(
+        b"Chapter 1\\r\\n  first line  \\r\\n \\t\\r\\nsecond line\\rthird line\\r\\n\\r\\n"
+    )
+    line_options = ConversionOptions(txt_line_mode="lines")
+    expected = ["Chapter 1", "first line", "second line", "third line"]
+
+    convert_native(source, fb2, clean=False, options=line_options)
+    assert _paragraphs(import_fb2(fb2)) == expected
+
+    convert_native(fb2, epub, clean=False, options=ConversionOptions())
+    assert _paragraphs(import_epub(epub)) == expected
+
+    convert_native(epub, exported_txt, clean=False, options=ConversionOptions())
+    from einkxt_book_converter.importers.text import import_txt
+    restored = import_txt(exported_txt, line_mode="lines")
+    assert _paragraphs(restored) == expected
+
+
+def test_txt_paragraph_mode_semantics_survive_fb2_epub_roundtrip(tmp_path: Path):
+    source = tmp_path / "paragraphs-mixed-newlines.txt"
+    fb2 = tmp_path / "paragraphs.fb2"
+    epub = tmp_path / "paragraphs.epub"
+    source.write_bytes(
+        b"Opening  paragraph\\r\\n  wrapped line\\r\\n \\t\\r\\nMiddle\\rline\\r\\n\\r\\nEnd"
+    )
+    expected = ["Opening  paragraph wrapped line", "Middle line", "End"]
+
+    convert_native(source, fb2, clean=False,
+                   options=ConversionOptions(txt_line_mode="paragraphs"))
+    assert _paragraphs(import_fb2(fb2)) == expected
+
+    convert_native(fb2, epub, clean=False, options=ConversionOptions())
+    assert _paragraphs(import_epub(epub)) == expected
