@@ -473,3 +473,20 @@ def test_epub_resource_manifest_properties_and_fallback_survive_export(tmp_path)
     source_svg = next(item for item in imported.properties["epub_manifest"] if item["media_type"] == "image/svg+xml")
     assert source_svg["properties"] == "svg"
     assert source_svg["fallback"] == "png-source"
+
+
+
+def test_epub_import_rejects_duplicate_zip_member_names(tmp_path):
+    import warnings
+    import zipfile
+    import pytest
+    from einkxt_book_converter.importers.epub import EPUBImportError, import_epub
+
+    source = tmp_path / "duplicate-members.epub"
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)
+        with zipfile.ZipFile(source, "w") as zf:
+            zf.writestr("META-INF/container.xml", b"first")
+            zf.writestr("META-INF/container.xml", b"second")
+    with pytest.raises(EPUBImportError, match="duplicate ZIP member names"):
+        import_epub(source)
