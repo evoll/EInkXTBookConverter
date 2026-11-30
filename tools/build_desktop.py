@@ -1,4 +1,4 @@
-"""Build the cross-platform desktop bundle with native KFX extension and license notices."""
+"""Build the cross-platform desktop bundle with the shared native app icon."""
 from __future__ import annotations
 
 import os
@@ -12,15 +12,14 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def main() -> int:
     separator = ";" if os.name == "nt" else ":"
-    import cairosvg
-    from PIL import Image
+    subprocess.run([sys.executable, "tools/generate_icon_assets.py"], cwd=ROOT, check=True)
 
-    icon_png = ROOT / "packaging" / "icon.png"
-    icon_png.parent.mkdir(parents=True, exist_ok=True)
-    cairosvg.svg2png(url=str(ROOT / "web" / "icon.svg"), write_to=str(icon_png), output_width=512, output_height=512)
-    icon_ico = ROOT / "packaging" / "icon.ico"
-    Image.open(icon_png).save(icon_ico, sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
-    icon = icon_ico if os.name == "nt" else icon_png
+    if sys.platform == "win32":
+        icon = ROOT / "packaging" / "icon.ico"
+    elif sys.platform == "darwin":
+        icon = ROOT / "packaging" / "icon.icns"
+    else:
+        icon = ROOT / "packaging" / "icon.png"
 
     command = [
         sys.executable, "-m", "PyInstaller",
@@ -28,6 +27,7 @@ def main() -> int:
         "--hidden-import", "ebook_rs",
         "--add-data", f"{ROOT / 'THIRD_PARTY_NOTICES.md'}{separator}.",
         "--add-data", f"{ROOT / 'licenses' / 'ebook-rs-MIT.txt'}{separator}licenses",
+        "--add-data", f"{ROOT / 'packaging' / 'icon.png'}{separator}packaging",
         "--name", "EInkXTBookConverter",
         "--icon", str(icon),
         "packaging/desktop_entry.py",
