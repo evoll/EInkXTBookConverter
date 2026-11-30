@@ -187,3 +187,22 @@ def test_native_pipeline_creates_valid_kepub_epub_container(tmp_path, monkeypatc
         assert opf.attrib["version"] == "3.0"
         assert any(b"koboSpan" in archive.read(name) for name in archive.namelist()
                    if name.endswith(".xhtml"))
+
+
+def test_native_epub_export_rejects_text_loss_even_when_body_count_matches(tmp_path, monkeypatch):
+    from einkxt_book_converter.engine import native
+
+    source = tmp_path / "source.fb2"
+    source.write_text("fixture", encoding="utf-8")
+    destination = tmp_path / "lossy.epub"
+    original = _sample()
+    altered = _sample()
+    altered.bodies[0].children[0].text = "Chapter text lost"
+
+    monkeypatch.setattr(native, "import_fb2", lambda path: original)
+    monkeypatch.setattr(native, "export_epub", lambda book, path, version=None: path.write_bytes(b"epub"))
+    monkeypatch.setattr(native, "import_epub", lambda path: altered)
+
+    with pytest.raises(RuntimeError, match="body text changed"):
+        native.convert_native(source, destination, clean=False)
+    assert not destination.exists()
