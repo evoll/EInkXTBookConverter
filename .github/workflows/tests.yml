@@ -148,6 +148,41 @@ jobs:
           assert any(getattr(route, "name", "") == "web" for route in app.routes)
           PY
 
+  windows-package-smoke:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup --yes --no-progress
+      - name: Install desktop and packaging dependencies
+        run: python -m pip install -e ".[desktop,build]"
+      - name: Build Windows desktop application
+        run: python tools/build_desktop.py
+      - name: Verify executable and data directory
+        shell: bash
+        run: |
+          test -f dist/EInkXTBookConverter/EInkXTBookConverter.exe
+          test -d dist/EInkXTBookConverter/data
+          test ! -e dist/EInkXTBookConverter/_internal
+      - name: Build portable ZIP and separate installer
+        run: python tools/package_installers.py
+      - name: Upload Windows portable ZIP
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-portable-package
+          path: dist/release-assets/*-windows-*-portable.zip
+          if-no-files-found: error
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-installer-package
+          path: dist/release-assets/*-windows-*-Setup.exe
+          if-no-files-found: error
+
   package-smoke:
     runs-on: ubuntu-latest
     steps:
