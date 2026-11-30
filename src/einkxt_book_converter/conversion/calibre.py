@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 
@@ -46,8 +47,20 @@ def convert_file(source: Path, destination: Path, *, clean: bool = True) -> None
 
     # Do not use --pretty-print as a cleanup option. It is not a semantic
     # repair engine and must not be used to claim that structure was improved.
-    command = [executable, str(source), str(destination)]
-    result = subprocess.run(command, capture_output=True, text=True, check=False)
+    input_path = source
+    alias_directory = None
+    if source.suffix.casefold() == ".azw8":
+        # AZW8/KF8 content is handled by Calibre's AZW3 input plugin. Use a
+        # temporary recognized extension without renaming or modifying source.
+        alias_directory = tempfile.TemporaryDirectory(prefix="einkxt-azw8-")
+        input_path = Path(alias_directory.name) / f"{source.stem}.azw3"
+        shutil.copy2(source, input_path)
+    command = [executable, str(input_path), str(destination)]
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, check=False)
+    finally:
+        if alias_directory is not None:
+            alias_directory.cleanup()
     if result.returncode != 0:
         detail = (result.stderr or result.stdout or "No backend details provided.").strip()
         raise RuntimeError(f"Conversion failed (exit {result.returncode}):\\n{detail}")
