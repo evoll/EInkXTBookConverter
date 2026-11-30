@@ -34,6 +34,7 @@ _NATIVE_FORMATS = {
     "txt": ("txt", "Plain text"),
     "md": ("md", "Markdown"),
     "mobi": ("mobi", "MOBI6 (native)"),
+    "azw": ("azw", "AZW (native MOBI6-compatible)"),
     "azw3": ("azw3", "AZW3 (native KF8)"),
     "azw8": ("azw8", "AZW8 (native KF8)"),
     "pdf": ("pdf", "PDF (native reflow)"),
