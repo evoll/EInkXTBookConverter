@@ -15,6 +15,12 @@ jobs:
       - uses: actions/checkout@v7
       - name: Audit the shared Python version
         run: python tools/audit_python_version.py
+      - name: Decode and validate WebAssembly core
+        run: python tools/build_wasm_core.py
+      - name: Test WebAssembly format policy and browser JavaScript syntax
+        run: |
+          node tests_web/test_wasm_core.mjs
+          node --check web/app.js
 
   test:
     runs-on: ubuntu-latest
