@@ -107,3 +107,58 @@ def test_web_api_native_kindle_and_pdf_outputs(tmp_path, monkeypatch):
         output.write_bytes(response.content)
         imported = importer(output)
         assert any(node.text and "Web native conversion content" in node.text for node in imported.walk())
+
+
+
+def test_epub_audit_and_repair_run_on_server(tmp_path, monkeypatch):
+    import zipfile
+
+    from einkxt_book_converter.exporters.epub import export_epub
+    from einkxt_book_converter.importers.text import import_txt
+    from einkxt_book_converter.importers.epub import import_epub
+
+    monkeypatch.setenv("EINKXT_TEMP_DIR", str(tmp_path))
+    book = import_txt(_write_text_fixture(tmp_path, "Server EPUB repair content."))
+    book.resources["OEBPS/images/cover.png"] = ("image/png", b"cover")
+    # Create a small valid package, then make its XHTML resource path broken.
+    source = tmp_path / "broken.epub"
+    export_epub(book, source, version="3.0")
+    with zipfile.ZipFile(source) as archive:
+        entries = [(info.filename, archive.read(info.filename)) for info in archive.infolist()]
+    chapter_name = next(name for name, _ in entries if name.endswith(".xhtml") and "nav" not in name)
+    entries = [
+        (name, data.replace(b"cover.png", b"missing.png") if name == chapter_name else data)
+        for name, data in entries
+    ]
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr("mimetype", "application/epub+zip", compress_type=zipfile.ZIP_STORED)
+        for name, data in entries:
+            if name != "mimetype":
+                archive.writestr(name, data)
+
+    audit = client.post("/api/epub/audit", files={"file": ("broken.epub", source.read_bytes(), "application/epub+zip")})
+    assert audit.status_code == 200, audit.text
+    report = audit.json()
+    assert "unique_repairs" in report and "missing" in report
+    assert report["checked"] >= 0
+    assert not list(tmp_path.glob("einkxt-epub-audit-*"))
+
+    repaired = client.post("/api/epub/repair", files={"file": ("broken.epub", source.read_bytes(), "application/epub+zip")})
+    assert repaired.status_code in {200, 409}, repaired.text
+    if repaired.status_code == 200:
+        output = tmp_path / "returned.epub"
+        output.write_bytes(repaired.content)
+        with zipfile.ZipFile(output) as archive:
+            assert archive.testzip() is None
+            assert archive.namelist()[0] == "mimetype"
+            assert archive.read("mimetype") == b"application/epub+zip"
+        verified = client.post("/api/epub/verify", files={"file": ("returned.epub", repaired.content, "application/epub+zip")})
+        assert verified.status_code == 200, verified.text
+        assert verified.json()["zip_crc_verified"] is True
+    assert not list(tmp_path.glob("einkxt-epub-repair-*"))
+
+
+def _write_text_fixture(directory: Path, content: str) -> Path:
+    path = directory / "server-fixture.txt"
+    path.write_text(content, encoding="utf-8")
+    return path
