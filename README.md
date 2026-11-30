@@ -40,7 +40,7 @@ python -m pytest
 
 Own ebook conversion engine with format-aware import/export, conservative markup cleanup, and book-structure repair.
 
-**Project status: ongoing native format and safety work. Stage 4.80 adds Kobo KEPUB reading-location markup (`koboSpan`) with sentence/length-based segmentation, mixed-content preservation and regression tests. The latest main commit (`d288b443`) passed the GitHub Actions Python test workflow. No public release has been tagged. Package version: `0.4.44`.**
+**Project status: ongoing native format and safety work. Stage 4.81 hardens KEPUB conversion by validating chapter structure after export/re-import and adds regression coverage for both `.kepub` and `.kepub.epub` output names, exact text preservation, bounded spans, and protected code/pre content. Full release validation is still in progress. No public release has been tagged. Package version: `0.4.44`.**
 
 Target formats: FB2, EPUB 2/3, KEPUB, AZW3, AZW8/KFX, PDF, TXT and Markdown. Native PDF support currently extracts selectable text and creates reflowed PDFs; it does not OCR scans or preserve fixed page layout. DRM-protected files are not supported.
 
