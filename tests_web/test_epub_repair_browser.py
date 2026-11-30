@@ -115,7 +115,9 @@ def test_epub_repair_full_browser_cycle(tmp_path: Path):
                 page.on("pageerror", lambda error: errors.append(str(error)))
                 page.on("console", lambda message: errors.append(message.text) if message.type == "error" else None)
                 page.goto(base_url, wait_until="networkidle")
-                assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "Mobile layout overflows horizontally"
+                for viewport_width in (320, 414, 375):
+                    page.set_viewport_size({"width": viewport_width, "height": 812})
+                    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), f"Layout overflows at {viewport_width}px"
                 assert page.locator("details.settings").evaluate("(element) => !element.open"), "Advanced settings should be collapsed initially"
                 page.locator("#language-button").click()
                 assert page.locator("#language-menu").is_visible()
