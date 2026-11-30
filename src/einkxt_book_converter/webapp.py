@@ -12,6 +12,7 @@ from pathlib import Path, PureWindowsPath
 from . import __version__
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.background import BackgroundTask
@@ -79,6 +80,25 @@ def _web_directory() -> Path:
 
 
 app = FastAPI(title="EInkXT Book Converter API", version=__version__)
+
+def _cors_origins() -> list[str]:
+    configured = os.environ.get("EINKXT_CORS_ORIGINS", "")
+    if configured.strip():
+        return [origin.strip().rstrip("/") for origin in configured.split(",") if origin.strip()]
+    return ["http://localhost:8000", "http://127.0.0.1:8000"]
+
+
+# GitHub Pages is static hosting; configure the self-hosted API origin through
+# EINKXT_CORS_ORIGINS. Credentials are deliberately disabled for book uploads.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_cors_origins(),
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["*"],
+    expose_headers=["Content-Disposition", "X-EInkXT-Repairs-Applied",
+                   "X-EInkXT-Remaining-Resource-Issues"],
+)
 
 
 @app.middleware("http")
