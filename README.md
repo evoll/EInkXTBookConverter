@@ -40,7 +40,7 @@ python -m pytest
 
 Own ebook conversion engine with format-aware import/export, conservative markup cleanup, and book-structure repair.
 
-**Project status: Stage 4.52 is in progress. Stage 4.51 completed with pinned CommonMark/GFM conformance passing (1351/1351 scanned; one upstream crash-only sentinel skipped). Stage 4.52 continues auditing cross-format semantic preservation, EPUB packaging and release readiness. GitHub Actions currently validates Python, browser, Markdown conformance, desktop smoke, web API and wheel/sdist packaging.**
+**Project status: Stage 4.52 remains in progress. Packaging/release automation is implemented and validated. Full CI on commit `245a4934b96e05310814b174a84a6180ebb4c170`: **312 Python tests passed, 2 skipped**; browser integration, pinned CommonMark/GFM conformance/report audit, web API, desktop UI, wheel/sdist install, and standalone Windows/Linux/macOS bundles all passed. GitHub Actions uploaded the source checkpoint and platform build artifacts. Development version: `0.4.44`; no public release has been tagged.**
 
 Planned formats: FB2, EPUB 2/3, KEPUB, AZW3, AZW8/KFX, PDF, TXT and Markdown. Support is being implemented adapter-by-adapter. DRM-protected files are not supported.
 
@@ -95,6 +95,10 @@ einkxt-book-converter input.epub2 output.fb2
 # Optional Calibre compatibility backend for other formats
 einkxt-book-converter input.azw3 output.epub --backend calibre
 ```
+
+## Desktop release builds
+
+CI creates standalone Windows, Linux and macOS desktop bundles and smoke-tests each executable. Successful build artifacts are attached to the corresponding GitHub Actions run. A tagged release workflow checks that the tag matches the package version, rebuilds all platforms and publishes the bundles with a source archive and SHA-256 checksums.
 
 ## Tests
 
