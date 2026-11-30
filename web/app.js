@@ -8,7 +8,7 @@ const epubTools=document.querySelector('#epub-tools');
 const verifyButton=document.querySelector('#verify-epub');
 let selectedEpubs=[];
 const inputCodes = Object.freeze({fb2:0,epub:1,epub2:1,epub3:1,kepub:2,azw:3,azw3:4,azw8:5,mobi:6,kfx:7,pdf:8,txt:9,md:10,markdown:10,html:11,htm:11,xhtml:11,docx:12,odt:13,rtf:14});
-const outputCodes = Object.freeze({epub2:0,epub3:1,kepub:2,fb2:3,txt:4,md:5,mobi:6,azw3:7,azw8:8,pdf:9,kfx:10});
+const outputCodes = Object.freeze({epub2:0,epub3:1,kepub:2,fb2:3,txt:4,md:5,mobi:6,azw3:7,azw8:8,pdf:9,kfx:10,azw:11});
 let wasmCore=null;
 function inputFormatCode(file){
   const name=file.name.toLowerCase();
