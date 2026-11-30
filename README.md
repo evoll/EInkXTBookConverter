@@ -40,7 +40,7 @@ python -m pytest
 
 Own ebook conversion engine with format-aware import/export, conservative markup cleanup, and book-structure repair.
 
-**Project status: Stage 4.53 cross-platform packaging/release automation is implemented. Stage 4.54 adds native text-based PDF import and reflowed PDF export, including CLI analysis; complete CI verification for this PDF stage is pending. The last fully verified baseline is commit `9a6c312e299c219ece68eac58aefb7b8e756a7b5` (workflow run `46329956095`): 312 Python tests passed, 2 skipped, and browser integration, Markdown conformance/report audit, web API, desktop UI, package audits and platform smoke tests passed. Development version: `0.4.44`; no public release has been tagged.**
+**Project status: Stage 4.54 native text-PDF import/reflow export and CLI analysis passed the full CI workflow on commit `430e98d94d88e1d9486aa9ef8109adf0e6b241f0` (run `46331636566`). CI covered Python tests, browser integration, Markdown conformance/report audit, web API, desktop UI, package audits, source archive audit and standalone Windows/Linux/macOS bundles. Native PDF remains text-based (no OCR or fixed-layout preservation). The Python unit-test matrix is now intentionally limited to the latest stable Python runtime (3.14) to avoid duplicate matrix runs. Development version: `0.4.44`; no public release has been tagged.**
 
 Target formats: FB2, EPUB 2/3, KEPUB, AZW3, AZW8/KFX, PDF, TXT and Markdown. Native PDF support currently extracts selectable text and creates reflowed PDFs; it does not OCR scans or preserve fixed page layout. DRM-protected files are not supported.
 
