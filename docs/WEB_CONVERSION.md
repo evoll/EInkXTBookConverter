@@ -8,13 +8,13 @@ No conversion API, external server address, CORS configuration or upload service
 
 Current browser routes:
 
-- Inputs: EPUB, KEPUB, FB2, TXT, Markdown, HTML/XHTML.
+- Inputs: EPUB, KEPUB, FB2, TXT, Markdown, HTML/XHTML, DOCX, ODT, RTF.
 - Outputs: EPUB 2, EPUB 3, FB2, TXT, Markdown, DOCX, ODT, RTF.
 - EPUB tools: package/resource audit, unique filename-match repair, ZIP CRC verification.
 
 The local EPUB reader validates central-directory entries and CRCs, handles stored and DEFLATE ZIP members, and rejects encrypted and ZIP64 archives. Repair changes only references with one unambiguous filename candidate. The original source is not overwritten. The repaired EPUB is rebuilt with the required uncompressed `mimetype` entry first.
 
-The browser engine currently preserves core text and basic chapter structure. Advanced native desktop features such as full image processing, detailed metadata fidelity, complex XHTML semantics, PDF, DOCX, MOBI, AZW and KFX are not yet available in the Pages edition. These formats must not be enabled in the browser UI until their local adapters are implemented and covered by tests.
+The browser engine currently preserves core text, chapter structure, images and basic formatting across the enabled local formats. Advanced native desktop features such as full image processing, detailed metadata fidelity, complex XHTML semantics, PDF, MOBI, AZW and KFX are not yet available in the Pages edition. These formats remain disabled until their local adapters are implemented and covered by tests.
 
 ## WebAssembly build
 
