@@ -167,12 +167,13 @@ def test_native_conversion_rejects_kepub_with_missing_chapter_after_reparse(tmp_
     assert not destination.exists()
 
 
-def test_native_pipeline_creates_valid_kepub_epub_container(tmp_path, monkeypatch):
+@pytest.mark.parametrize("filename", ["converted.kepub.epub", "converted.kepub"])
+def test_native_pipeline_creates_valid_kepub_epub_container(tmp_path, monkeypatch, filename):
     from einkxt_book_converter.engine import native
 
     source = tmp_path / "source.fb2"
     source.write_text("fixture", encoding="utf-8")
-    destination = tmp_path / "converted.kepub.epub"
+    destination = tmp_path / filename
     book = _sample()
     monkeypatch.setattr(native, "import_fb2", lambda path: book)
 
