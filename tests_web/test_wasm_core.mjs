@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const encoded = (await readFile(new URL("../web/wasm/format_core.wasm.b64", import.meta.url), "utf8")).trim();
-const bytes = Uint8Array.from(Buffer.from(encoded, "base64"));
+const sourcePath = process.argv[2];
+const bytes = sourcePath
+  ? new Uint8Array(await readFile(sourcePath))
+  : Uint8Array.from(Buffer.from(
+      (await readFile(new URL("../web/wasm/format_core.wasm.b64", import.meta.url), "utf8")).trim(),
+      "base64",
+    ));
 const { instance } = await WebAssembly.instantiate(bytes);
 const core = instance.exports;
 
