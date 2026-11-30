@@ -77,7 +77,7 @@
       if (entries.has(name)) throw new Error('В ZIP повторяется имя ресурса: ' + name);
       entries.set(name, data);
     }
-    return {entries, firstLocalName: decoder.decode(bytes.subarray(u16(view, 26) + 30, u16(view, 26) + 30 + u16(view, 26 + 26)))};
+    const firstLocalName = u32(view, 0) === 0x04034b50 ? decoder.decode(bytes.subarray(30, 30 + u16(view, 26))) : '';\n    return {entries, firstLocalName};
   }
   function writeZip(entries) {
     const ordered = [...entries.entries()].filter(([name]) => name !== 'mimetype');
