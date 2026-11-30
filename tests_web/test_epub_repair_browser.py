@@ -148,6 +148,20 @@ def test_github_pages_local_conversion_and_epub_repair(tmp_path: Path):
                     assert archive.read("mimetype") == b"application/epub+zip"
                     repaired_xhtml = archive.read("OEBPS/text/chapter.xhtml").decode("utf-8")
                     assert "../assets/missing.png" in repaired_xhtml
+
+                # Round-trip the repaired EPUB locally and verify its image package resources.
+                page.locator("#files").set_input_files(str(epub_path))
+                page.locator("#output-format").select_option("epub3")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                with page.expect_download() as roundtrip_info:
+                    page.locator("#convert-books").click()
+                roundtrip = roundtrip_info.value
+                roundtrip_path = tmp_path / roundtrip.suggested_filename
+                roundtrip.save_as(roundtrip_path)
+                with zipfile.ZipFile(roundtrip_path) as archive:
+                    assert archive.testzip() is None
+                    assert archive.read("OEBPS/assets/missing.png") == bytes([137, 80, 78, 71, 13, 10, 26, 10])
+                    assert "../assets/missing.png" in archive.read("OEBPS/text/chapter0.xhtml").decode("utf-8")
             finally:
                 browser.close()
     finally:
