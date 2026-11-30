@@ -83,6 +83,8 @@ class MainWindow(QMainWindow):
         layout.addLayout(options)
 
         advanced = QGroupBox("Advanced conversion settings / Дополнительные настройки")
+        advanced.setCheckable(True)
+        advanced.setChecked(False)
         advanced_form = QFormLayout(advanced)
         self.optimize_images = QCheckBox("Optimize images for E-Ink / Оптимизировать изображения")
         self.image_profile = QComboBox()
@@ -149,7 +151,6 @@ class MainWindow(QMainWindow):
         lang = self.language.currentData()
         if lang in {"system", "auto"}:
             lang = "ru" if QLocale.system().language() == QLocale.Language.Russian else "en"
-            self.language.setCurrentIndex(max(0, self.language.findData("auto")))
         self.settings.setValue("language", self.language.currentData())
         ru = lang == "ru"
         self.current_language = lang
