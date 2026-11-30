@@ -15,10 +15,16 @@ jobs:
       - uses: actions/checkout@v7
       - name: Audit the shared Python version
         run: python tools/audit_python_version.py
+      - name: Install WebAssembly text tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y wabt
       - name: Decode and validate WebAssembly core
         run: python tools/build_wasm_core.py
-      - name: Test WebAssembly format policy and browser JavaScript syntax
+      - name: Compile WAT source and test both WebAssembly artifacts
         run: |
+          wat2wasm web/wasm/format_core.wat -o /tmp/format_core_from_wat.wasm
+          node tests_web/test_wasm_core.mjs /tmp/format_core_from_wat.wasm
           node tests_web/test_wasm_core.mjs
           node --check web/app.js
 
