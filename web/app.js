@@ -50,7 +50,7 @@ function refreshConvertButton(files=input.files){const chosen=Array.from(files||
  if(valid)valid=chosen.every(file=>{const code=inputCode(file);return code!==null&&wasmCore.supports_input(code)===1&&wasmCore.conversion_route(code,outputCodes[outputSelect.value])===1;});
  convertButton.disabled=!valid;
 }
-outputSelect.addEventListener('change',refreshConvertButton);
+outputSelect.addEventListener('change',()=>refreshConvertButton());
 function showFiles(files){const fileArray=Array.from(files||[]);selectedEpubs=fileArray.filter(file=>/\.(?:epub|kepub)(?:\.epub)?$/i.test(file.name));epubTools.hidden=selectedEpubs.length===0;lastAudit=[];lastRepaired=[];repairButton.disabled=true;verifyButton.disabled=true;auditReport.hidden=true;
  list.replaceChildren();fileArray.forEach(file=>{const row=document.createElement('div');row.className='file-item';const name=document.createElement('span');name.textContent=file.name;const size=document.createElement('small');size.textContent=(file.size/1048576).toFixed(2)+' MB';row.append(name,size);list.append(row);});
  list.setAttribute('aria-label',t().selected(fileArray.length));refreshConvertButton(fileArray);}
