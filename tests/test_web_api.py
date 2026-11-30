@@ -13,6 +13,8 @@ def test_web_api_health_and_native_format_catalog():
     assert client.get("/api/health").json()["status"] == "ok"
     formats = client.get("/api/formats").json()["formats"]
     assert {item["id"] for item in formats} >= {"fb2", "epub2", "epub3", "kepub", "txt", "md", "mobi", "azw3", "azw8", "pdf", "kfx"}
+    assert all(item["backend"] == "native" for item in formats)
+    assert not any("calibre" in item["id"].lower() for item in formats)
 
 
 def test_web_api_converts_uploaded_txt_to_fb2_and_cleans_temporary_files(tmp_path, monkeypatch):
