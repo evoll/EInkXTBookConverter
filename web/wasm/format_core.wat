@@ -18,6 +18,7 @@
     local.get $format i32.const 12 i32.eq i32.or
     local.get $format i32.const 13 i32.eq i32.or
     local.get $format i32.const 14 i32.eq i32.or
+    local.get $format i32.const 15 i32.eq i32.or
   )
   (func $supports_input (export "supports_input") (param $format i32) (result i32)
     local.get $format i32.const 0 i32.eq
