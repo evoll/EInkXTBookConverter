@@ -1,3 +1,11 @@
+## Stage 4.89 — browser HUFF/CDIC decompression
+
+- Added bounded HUFF/CDIC decompression to browser MOBI6 and KF8/AZW3 importers.
+- Enforced dictionary, phrase, recursion and output-size limits.
+- Added a standalone decoder unit test and end-to-end synthetic compressed MOBI6 fixture.
+- Package version advanced to 0.4.51.
+- CI run 46540437290 passed all 13 jobs; Pages deployment run 46539877833 succeeded.
+
 ## Stage 4.88 — browser-local KF8/AZW3/AZW8 import
 
 - Added static browser import of standalone and combo KF8/AZW3, exposed as AZW3/AZW8 input.

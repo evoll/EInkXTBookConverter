@@ -1,3 +1,9 @@
+## Stage 4.89 — browser HUFF/CDIC text decompression (completed)
+- Added a bounded HUFF/CDIC decoder shared by MOBI6 and KF8/AZW3 import paths.
+- Safety limits: 16 MiB dictionary, 64 KiB phrase expansion, 32 recursive phrase levels, and caller-bounded output.
+- Added decoder unit tests and a synthetic HUFF-compressed MOBI6 browser conversion fixture.
+- Package version 0.4.51; CI run 46540437290 passed all 13 jobs; Pages deployment 46539877833 succeeded.
+
 ## Stage 4.88 — browser-local KF8/AZW3/AZW8 import (completed)
 - Added standalone and combo KF8/AZW3 parsing with PalmDB bounds checks, uncompressed/PalmDOC text, FDST primary flow, INDX/TAGX skeleton/fragment reconstruction and embedded image references.
 - Added AZW3/AZW8 input routes, synthetic browser fixture and text/image extraction assertions.
