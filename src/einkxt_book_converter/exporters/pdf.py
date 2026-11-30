@@ -1,0 +1,88 @@
+"""Native PDF exporter for normalized book text.
+
+This writer creates a readable, reflowed text PDF. It does not reproduce
+source page geometry or embed the original EPUB/FB2 styling.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+from xml.sax.saxutils import escape
+
+from ..book_model import BookDocument, ContentNode
+
+
+def _node_text(node: ContentNode) -> str:
+    parts = [node.text or ""]
+    for child in node.children:
+        parts.append(_node_text(child))
+        parts.append(child.tail or "")
+    return "".join(parts)
+
+
+def _paragraphs(node: ContentNode):
+    """Yield (kind, text) pairs in source order, omitting empty wrappers."""
+    tag = node.tag.split("}")[-1].lower()
+    if tag in {"p", "h1", "h2", "h3", "h4", "h5", "h6", "title", "subtitle", "blockquote", "li", "pre"}:
+        text = _node_text(node).strip()
+        if text:
+            yield (tag, text)
+        return
+    if tag in {"img", "image"}:
+        alt = node.attributes.get("alt", "").strip()
+        if alt:
+            yield ("p", f"[Image: {alt}]")
+        return
+    if tag in {"br", "hr"}:
+        yield ("p", "")
+        return
+    for child in node.children:
+        yield from _paragraphs(child)
+        if child.tail and child.tail.strip():
+            yield ("p", child.tail.strip())
+
+
+def export_pdf(book: BookDocument, path: Path) -> None:
+    try:
+        from reportlab.lib import pagesizes
+        from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+        from reportlab.lib.enums import TA_CENTER
+        from reportlab.lib.units import mm
+        from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, PageBreak
+    except ImportError as exc:
+        raise RuntimeError("PDF export requires the reportlab package.") from exc
+
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(name="BookTitle", parent=styles["Title"], alignment=TA_CENTER, spaceAfter=12))
+    styles.add(ParagraphStyle(name="BookHeading", parent=styles["Heading2"], keepWithNext=True, spaceBefore=10, spaceAfter=6))
+    styles.add(ParagraphStyle(name="BookBody", parent=styles["BodyText"], leading=15, spaceAfter=8))
+    document = SimpleDocTemplate(
+        str(path), pagesize=pagesizes.A4,
+        rightMargin=22 * mm, leftMargin=22 * mm,
+        topMargin=20 * mm, bottomMargin=20 * mm,
+        title=book.metadata.title or "EInkXT Book",
+        author=", ".join(book.metadata.authors),
+    )
+    story = []
+    if book.metadata.title:
+        story.append(Paragraph(escape(book.metadata.title), styles["BookTitle"]))
+    if book.metadata.authors:
+        story.append(Paragraph(escape(", ".join(book.metadata.authors)), styles["Italic"]))
+        story.append(Spacer(1, 8))
+    heading_tags = {"h1", "h2", "h3", "h4", "h5", "h6", "title", "subtitle"}
+    for body_index, body in enumerate(book.bodies):
+        if body_index:
+            story.append(PageBreak())
+        for kind, text in _paragraphs(body):
+            if not text:
+                story.append(Spacer(1, 6))
+                continue
+            safe = escape(text).replace("\n", "<br/>")
+            style = styles["BookHeading"] if kind in heading_tags else styles["BookBody"]
+            story.append(Paragraph(safe, style))
+    if not story:
+        story.append(Paragraph("No extractable text content.", styles["BookBody"]))
+    document.build(story)
+    if not path.exists() or path.stat().st_size == 0:
+        raise RuntimeError("PDF exporter did not create a non-empty output file.")
