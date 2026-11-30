@@ -81,7 +81,7 @@ def test_import_mobi_limits_palm_doc_expansion_to_declared_text_length(tmp_path)
     rec0_start=struct.unpack_from('>I',raw,78)[0]
     rec1_start=struct.unpack_from('>I',raw,86)[0]
     struct.pack_into('>H',raw,rec0_start,2)
-    struct.pack_into('>I',raw,rec0_start+2,40)
+    struct.pack_into('>H',raw,rec0_start+2,40)
     compressed=b''.join(bytes([8])+b'12345678' for _ in range(4))+bytes([0x41,0x07])
     p.write_bytes(bytes(raw[:rec1_start])+compressed)
     with pytest.raises(MobiImportError, match='exceeds the declared'):
