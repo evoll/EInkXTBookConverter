@@ -40,7 +40,7 @@ python -m pytest
 
 Own ebook conversion engine with format-aware import/export, conservative markup cleanup, and book-structure repair.
 
-**Project status: ongoing native format and safety work. Stage 4.82 adds atomic publication for native and Calibre conversions, preserves existing destination files when conversion fails, and verifies per-body text after FB2/EPUB re-import. KEPUB structural validation and filename variants are covered by regression tests. Full release validation is still in progress; no public release has been tagged. Package version: `0.4.44`.**
+**Project status: first release candidate validation. Stage 4.83 adds round-trip text-retention checks for native text/PDF exports and confirms atomic output publication. Full Python, browser, Markdown conformance, web, package, release-archive, and Windows/macOS/Linux desktop-bundle CI passed for the release-candidate source. A public release is not yet published. Package version: `0.4.45`.**
 
 Target formats: FB2, EPUB 2/3, KEPUB, AZW3, AZW8/KFX, PDF, TXT and Markdown. Native PDF support currently extracts selectable text and creates reflowed PDFs; it does not OCR scans or preserve fixed page layout. DRM-protected files are not supported.
 
