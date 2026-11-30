@@ -43,9 +43,12 @@ class HuffCdic:
         self.base_by_length = [0] * 33
         self.phrases: list[dict[str, object]] = []
         self.dictionary_bytes = 0
+        self.total_phrases: int | None = None
         self._read_huff(huff_record)
         for record in cdic_records:
             self._read_cdic(record)
+        if self.total_phrases is None or len(self.phrases) != self.total_phrases:
+            raise HuffCdicError('CDIC records do not contain the declared complete phrase table.')
 
     def _read_huff(self, data: bytes) -> None:
         if len(data) < 24 or data[:4] != b"HUFF":
@@ -78,6 +81,10 @@ class HuffCdic:
             raise HuffCdicError("Missing or malformed CDIC record.")
         total = _u32(data, 8)
         index_bits = _u32(data, 12)
+        if self.total_phrases is None:
+            self.total_phrases = total
+        elif total != self.total_phrases:
+            raise HuffCdicError("CDIC records disagree about the total phrase count.")
         if index_bits > 16:
             raise HuffCdicError("CDIC index bits exceed the safety limit.")
         expected = min(1 << index_bits, total - len(self.phrases))
@@ -87,6 +94,8 @@ class HuffCdic:
             at = 16 + i * 2
             relative = _u16(data, at)
             start = 16 + relative
+            if start < 16 + expected * 2:
+                raise HuffCdicError("CDIC phrase overlaps its offset table.")
             if start + 2 > len(data):
                 raise HuffCdicError("CDIC phrase offset is outside its record.")
             length_flag = _u16(data, start)

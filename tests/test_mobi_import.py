@@ -159,3 +159,18 @@ def test_import_mobi6_huffcdic_text(tmp_path):
     book = import_mobi(p)
     assert any(node.tag == "p" and node.text == "HUFF decoded" for node in book.walk())
     assert book.properties["mobi_compression"] == 17480
+
+def test_huffcdic_rejects_phrase_offset_into_offset_table():
+    from einkxt_book_converter.importers.huffcdic import HuffCdic, HuffCdicError
+    cdic = bytearray(make_cdic_record(b"A", b"B"))
+    struct.pack_into(">H", cdic, 16, 0)
+    with pytest.raises(HuffCdicError, match="overlaps"):
+        HuffCdic(make_huff_record(), [bytes(cdic)])
+
+
+def test_huffcdic_rejects_incomplete_phrase_table():
+    from einkxt_book_converter.importers.huffcdic import HuffCdic, HuffCdicError
+    cdic = bytearray(make_cdic_record(b"A", b"B"))
+    struct.pack_into(">I", cdic, 8, 3)
+    with pytest.raises(HuffCdicError, match="complete phrase table"):
+        HuffCdic(make_huff_record(), [bytes(cdic)])

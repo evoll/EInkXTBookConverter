@@ -143,7 +143,7 @@ def import_mobi(path: Path) -> BookDocument:
     payload_parts=[]; produced=0
     huff_decoder=None
     if compression==17480:
-        if len(rec0)<120:
+        if len(rec0)<120 or mobi_len<0x68:
             raise MobiImportError('MOBI header is too short for HUFF/CDIC record indices.')
         huff_index,huff_count=struct.unpack_from('>II',rec0,112)
         if huff_index==0xFFFFFFFF or huff_count<2 or huff_index+huff_count>len(records):

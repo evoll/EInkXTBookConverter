@@ -1,3 +1,8 @@
+## Stage 4.63 — validate complete HUFF/CDIC dictionary boundaries (completed)
+- HUFF/CDIC import now verifies that its record indices fit within the declared MOBI header.
+- CDIC records must agree on phrase count, provide the full declared dictionary, and keep phrase data outside the offset table.
+- Added malformed dictionary regression tests.
+
 ## Stage 4.62 — native HUFF/CDIC text decompression (completed)
 - Added a clean-room HUFF/CDIC decoder for compression type 17480, with bounded dictionary size, phrase length, recursive phrase depth, and output length.
 - MOBI6 import now reads HUFF/CDIC records and decodes text records incrementally using the declared text-length budget.
