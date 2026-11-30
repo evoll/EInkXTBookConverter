@@ -1,8 +1,8 @@
 ## Stage 4.82 — verified atomic output publication (in progress)
-- Native conversions now write to a unique staging file beside the requested destination.
+- Native and Calibre conversions now write to a unique staging file beside the requested destination.
 - The staged filename retains the complete target name, so format detection (including `.kepub.epub`) remains correct.
 - The destination is replaced atomically only after native export and re-import validation succeeds; failed conversions clean up the staging file and leave an existing destination untouched.
-- Added tests for partial-output failure, preservation of the previous destination, successful publication, and staging-file cleanup.
+- Added tests for partial-output failure, preservation of the previous destination, successful native publication, and staging-file cleanup; Calibre failure preservation is also covered.
 - Native EPUB/KEPUB and FB2 exports now compare per-body text signatures after re-import, in addition to chapter/body-count validation; text loss rejects and removes the staged output.
 - Full cross-platform CI is pending.
 
