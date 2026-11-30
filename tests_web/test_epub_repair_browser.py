@@ -308,6 +308,18 @@ A **bold** and *italic* [link](https://example.com).
                     assert archive.namelist()[0] == "mimetype"
                     assert "OEBPS/nav.xhtml" in archive.namelist()
 
+                page.locator("#files").set_input_files(str(text_file))
+                page.locator("#output-format").select_option("kepub")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                with page.expect_download() as kepub_info:
+                    page.locator("#convert-books").click()
+                kepub_download = kepub_info.value
+                kepub_path = tmp_path / kepub_download.suggested_filename
+                kepub_download.save_as(kepub_path)
+                with zipfile.ZipFile(kepub_path) as archive:
+                    assert archive.testzip() is None
+                    assert "koboSpan" in archive.read("OEBPS/text/chapter0.xhtml").decode("utf-8")
+
                 page.locator("#files").set_input_files(str(epub_created_path))
                 page.locator("#output-format").select_option("fb2")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
