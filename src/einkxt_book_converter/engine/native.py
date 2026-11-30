@@ -7,6 +7,7 @@ from ..importers.kfx import import_kfx, import_azw8
 from ..importers.kf8 import import_kf8
 from ..importers.pdf import import_pdf
 from ..importers.text import import_txt, import_markdown, import_html
+from ..importers.office import import_docx, import_odt, import_rtf
 from ..exporters.fb2 import export_fb2
 from ..exporters.epub import export_epub
 from ..exporters.pdf import export_pdf
@@ -16,7 +17,7 @@ from ..exporters.mobi import export_mobi
 from ..exporters.kfx import export_kfx
 from .cleanup import clean_book
 
-NATIVE_SUPPORTED = {"fb2", "epub", "kepub", "epub2", "epub3", "mobi", "azw3", "azw8", "kfx", "pdf", "txt", "md", "markdown"}
+NATIVE_SUPPORTED = {"fb2", "epub", "kepub", "epub2", "epub3", "mobi", "azw3", "azw8", "kfx", "pdf", "txt", "md", "markdown", "html", "htm", "xhtml", "docx", "odt", "rtf"}
 
 
 def _body_text_signature(book) -> list[str]:
@@ -56,7 +57,7 @@ def can_convert_native(source: Path, destination: Path) -> bool:
     src = source.suffix.lower().lstrip(".")
     dst = destination.suffix.lower().lstrip(".")
     source_supported = (
-        src in {"fb2", "mobi", "txt", "md", "markdown", "pdf", "html", "htm", "xhtml"}
+        src in {"fb2", "mobi", "txt", "md", "markdown", "pdf", "html", "htm", "xhtml", "docx", "odt", "rtf"}
         or src in {"azw3", "azw8", "kfx"}
         or src in {"epub", "epub2", "epub3", "kepub"}
         or source.name.lower().endswith(".kepub.epub")
@@ -78,6 +79,12 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
         book = import_pdf(source)
     elif src in {".html", ".htm", ".xhtml"}:
         book = import_html(source)
+    elif src == ".docx":
+        book = import_docx(source)
+    elif src == ".odt":
+        book = import_odt(source)
+    elif src == ".rtf":
+        book = import_rtf(source)
     elif src == ".txt":
         book = import_txt(source, encoding=getattr(options, "txt_encoding", "auto"),
                           line_mode=getattr(options, "txt_line_mode", "paragraphs"))
