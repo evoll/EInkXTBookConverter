@@ -142,7 +142,7 @@ def _kepub_text_chunks(text: str, max_chunk_chars: int = 500) -> list[str]:
     """Split text into Kobo reading-location chunks without dropping whitespace."""
     if not text:
         return []
-    sentences = re.split(r'(?<=[.!?…])(?=\\s)', text)
+    sentences = re.split(r'(?<=[.!?…])(?=\s)', text)
     chunks = []
     for sentence in sentences:
         remaining = sentence
@@ -166,7 +166,7 @@ def _inject_kepub_spans(root: ET.Element, chapter_number: int) -> None:
     existing_ids = [
         int(match.group(1))
         for element in body.iter()
-        for match in [re.fullmatch(r'kobo\\.\\d+\\.(\\d+)', element.attrib.get('id', ''))]
+        for match in [re.fullmatch(r'kobo\.\d+\.(\d+)', element.attrib.get('id', ''))]
         if match
     ]
     counter = max(existing_ids, default=0)
