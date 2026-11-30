@@ -1,0 +1,115 @@
+name: Build and publish desktop release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            executable: dist/EInkXTBookConverter/EInkXTBookConverter
+          - os: windows-latest
+            executable: dist/EInkXTBookConverter/EInkXTBookConverter.exe
+          - os: macos-latest
+            executable: dist/EInkXTBookConverter.app/Contents/MacOS/EInkXTBookConverter
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Verify tag matches package version
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          python - <<'PY'
+          import os
+          import tomllib
+          from pathlib import Path
+          version = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+          tag = os.environ["RELEASE_TAG"].removeprefix("v")
+          if tag != version:
+              raise SystemExit(f"Tag {tag} does not match package version {version}")
+          PY
+      - name: Install Linux Qt runtime libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1
+      - name: Install desktop and packaging dependencies
+        run: python -m pip install -e ".[desktop,build]"
+      - name: Build standalone desktop application
+        run: python -m PyInstaller --noconfirm --clean --windowed --name EInkXTBookConverter packaging/desktop_entry.py
+      - name: Launch packaged executable in smoke-test mode
+        shell: bash
+        env:
+          EINKXT_SMOKE_TEST: "1"
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          test -f "${{ matrix.executable }}"
+          "${{ matrix.executable }}"
+      - name: Upload platform bundle
+        uses: actions/upload-artifact@v7
+        with:
+          name: EInkXTBookConverter-desktop-${{ matrix.os }}
+          path: dist/EInkXTBookConverter*
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: EInkXTBookConverter-desktop-*
+          path: release-assets
+          merge-multiple: false
+      - name: Package platform bundles and source archive
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          python - <<'PY'
+          import os
+          import subprocess
+          import zipfile
+          from pathlib import Path
+
+          root = Path("release-assets")
+          for bundle in sorted(root.iterdir()):
+              if not bundle.is_dir():
+                  continue
+              archive = root / f"{bundle.name}.zip"
+              with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                  for item in sorted(bundle.rglob("*")):
+                      if item.is_file():
+                          zf.write(item, item.relative_to(bundle.parent))
+          tag = os.environ["RELEASE_TAG"]
+          source = root / f"EInkXTBookConverter-{tag}-source.zip"
+          with source.open("wb") as stream:
+              subprocess.run(["git", "archive", "--format=zip", "--prefix=f"EInkXTBookConverter-{tag}/", "HEAD"], stdout=stream, check=True)
+          assets = sorted(root.glob("*.zip"))
+          with (root / "SHA256SUMS.txt").open("w", encoding="utf-8") as checksums:
+              for asset in assets:
+                  digest = subprocess.check_output(["sha256sum", str(asset)], text=True).split()[0]
+                  checksums.write(f"{digest}  {asset.name}\n")
+          PY
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$RELEASE_TAG" release-assets/*.zip release-assets/SHA256SUMS.txt \
+            --title "EInkXT Book Converter $RELEASE_TAG" \
+            --generate-notes
