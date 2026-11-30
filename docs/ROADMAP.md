@@ -1,3 +1,8 @@
+## Stage 4.65 — document current native Kindle/MOBI scope (completed)
+- Updated README project status to reflect the completed HUFF/CDIC and EXTH stages rather than the older PDF milestone.
+- Explicitly documented supported MOBI6 compression types and remaining KF8/AZW3, KFX, DRM, and resource/font limitations.
+- No format is marked fully supported before its native implementation and regression coverage are complete.
+
 ## Stage 4.64 — complete common MOBI EXTH metadata mapping (completed)
 - Native MOBI import now reads EXTH ISBN/identifier (104), publishing date (106), ASIN (113), updated title (503), and language (524).
 - Updated title metadata takes precedence over the PalmDB full-title string.

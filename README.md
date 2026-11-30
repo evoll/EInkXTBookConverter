@@ -40,7 +40,7 @@ python -m pytest
 
 Own ebook conversion engine with format-aware import/export, conservative markup cleanup, and book-structure repair.
 
-**Project status: Stage 4.54 native text-PDF import/reflow export and CLI analysis passed the full CI workflow on commit `430e98d94d88e1d9486aa9ef8109adf0e6b241f0` (run `46331636566`). CI covered Python tests, browser integration, Markdown conformance/report audit, web API, desktop UI, package audits, source archive audit and standalone Windows/Linux/macOS bundles. Native PDF remains text-based (no OCR or fixed-layout preservation). The Python unit-test matrix is now intentionally limited to the latest stable Python runtime (3.14) to avoid duplicate matrix runs. Development version: `0.4.44`; no public release has been tagged.**
+**Project status: ongoing native format and safety work. Stage 4.64 adds bounded MOBI6 HUFF/CDIC decompression and common EXTH metadata mapping; full CI is being validated on the current main commit. Python unit tests run on the latest stable Python runtime (3.14) only. Development version: `0.4.44`; no public release has been tagged.**
 
 Target formats: FB2, EPUB 2/3, KEPUB, AZW3, AZW8/KFX, PDF, TXT and Markdown. Native PDF support currently extracts selectable text and creates reflowed PDFs; it does not OCR scans or preserve fixed page layout. DRM-protected files are not supported.
 
@@ -65,7 +65,7 @@ Target formats: FB2, EPUB 2/3, KEPUB, AZW3, AZW8/KFX, PDF, TXT and Markdown. Nat
 - Embedded FB2 image binaries are transferred into EPUB resources and re-embedded when converting back to FB2.
 - Native conversions are reparsed and checked for body/section structure before success. Original EPUB 3 Navigation Document and EPUB 2 NCX entries are imported into a standalone TOC model and reused when their targets remain in the output spine.
 
-EPUB 3 is the default `.epub` output. `.epub2` requests EPUB 2. KEPUB output currently creates an EPUB 3 package with a Kobo-style filename; Kobo-specific pagination markup and full KEPUB conformance are not yet implemented. PDF has native selectable-text import and reflowed export, with no OCR or fixed-layout preservation. AZW3/KF8 and KFX are not native yet; TXT and Markdown have native import/export, with documented limitations in round-trip fidelity. Calibre remains optional for routes it supports.
+EPUB 3 is the default `.epub` output. `.epub2` requests EPUB 2. KEPUB output currently creates an EPUB 3 package with a Kobo-style filename; Kobo-specific pagination markup and full KEPUB conformance are not yet implemented. PDF has native selectable-text import and reflowed export, with no OCR or fixed-layout preservation. Native MOBI6 import supports unencrypted PalmDOC stored, PalmDOC LZ77 and HUFF/CDIC text compression, common EXTH metadata, and recognized image records; it does not yet support KF8/AZW3 skeleton/fragment reconstruction, KFX, DRM, or full Kindle resource/font handling. TXT and Markdown have native import/export, with documented limitations in round-trip fidelity. Calibre remains optional for routes it supports.
 
 ## Requirements
 
