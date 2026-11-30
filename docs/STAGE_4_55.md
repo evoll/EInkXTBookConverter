@@ -6,7 +6,7 @@ The Markdown exporter treated `sup` and `sub` as internal semantic tags but had 
 
 ## Fix
 
-The exporter now serializes these two tags through the existing raw-HTML serializer. That preserves the tag and safe attribute representation while HTML-escaping text and attributes. This is appropriate because CommonMark has no native superscript/subscript syntax.
+The exporter now serializes these two tags through the existing raw-HTML serializer. That preserves the tag and safe attribute representation while HTML-escaping text and attributes. This is appropriate because CommonMark has no native superscript/subscript syntax. Parser-generated superscript wrappers around Markdown footnote references are handled specially: the exporter emits the native `[^label]` extension syntax, avoiding a regression in footnote serialization.
 
 ## Regression coverage
 

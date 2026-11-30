@@ -131,6 +131,12 @@ def _inline(node: ContentNode, markdown: bool) -> str:
     # Superscript/subscript have no CommonMark syntax. Emit safe raw HTML
     # rather than silently flattening their typographic semantics to plain text.
     if markdown and tag in {'sup', 'sub'}:
+        # Markdown footnote references are generated inside <sup> wrappers
+        # by the parser; the extension syntax already carries superscript
+        # presentation, so retain the reference marker rather than nesting
+        # the generated HTML anchor in literal raw HTML.
+        if any(child.attributes.get('data-markdown-footnote-ref') for child in node.children):
+            return value
         return _raw_html(node)
     if markdown and tag not in _INTERNAL_TAGS:
         return _raw_html(node)
