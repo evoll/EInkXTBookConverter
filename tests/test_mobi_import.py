@@ -106,7 +106,7 @@ def make_huff_record():
     struct.pack_into(">I", record, 8, 24)
     struct.pack_into(">I", record, 12, 24 + 256 * 4)
     for i in range(256):
-        struct.pack_into(">I", record, 24 + i * 4, 0xFFFFFF81)
+        struct.pack_into(">I", record, 24 + i * 4, 0x00000181)
     return bytes(record)
 
 
