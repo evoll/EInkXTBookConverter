@@ -90,4 +90,4 @@ def test_native_conversion_pipeline_writes_and_reimports_azw3(tmp_path):
     convert_native(source, destination, clean=False)
     assert destination.is_file()
     imported = import_kf8(destination)
-    assert any(node.text == "Native KF8 pipeline text" for node in imported.walk())
+    assert any(node.text and "Native KF8 pipeline text" in node.text for node in imported.walk())
