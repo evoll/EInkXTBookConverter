@@ -32,7 +32,13 @@ with zipfile.ZipFile(wheels[0]) as archive:
         raise SystemExit("Wheel has no console entry-point metadata")
 with tarfile.open(sdists[0], "r:gz") as archive:
     names = archive.getnames()
-    missing = [f"web/{asset}" for asset in required if not any(member.endswith(f"/web/{asset}") for member in names)]
+    missing = [
+        f"web/{asset}" for asset in required
+        if asset != "format_core.wasm.b64"
+        and not any(member.endswith(f"/web/{asset}") for member in names)
+    ]
+    if not any(member.endswith("/web/wasm/format_core.wasm.b64") for member in names):
+        missing.append("web/wasm/format_core.wasm.b64")
     if missing:
         raise SystemExit(f"Source distribution is missing web assets: {missing}")
     if not any(member.endswith("/src/einkxt_book_converter/ui/icon.svg") for member in names):
