@@ -190,6 +190,28 @@ A **bold** and *italic* [link](https://example.com).
                 assert "**bold**" in markdown_text and "*italic*" in markdown_text
                 assert "[link](https://example.com)" in markdown_text
 
+                page.locator("#files").set_input_files(str(markdown_file))
+                page.locator("#output-format").select_option("html")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                with page.expect_download() as html_info:
+                    page.locator("#convert-books").click()
+                html_download = html_info.value
+                html_path = tmp_path / html_download.suggested_filename
+                html_download.save_as(html_path)
+                html_text = html_path.read_text(encoding="utf-8")
+                assert "<strong>bold</strong>" in html_text
+                assert '<a href="https://example.com">link</a>' in html_text
+
+                page.locator("#files").set_input_files(str(html_path))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                with page.expect_download() as html_fb2_info:
+                    page.locator("#convert-books").click()
+                html_fb2 = html_fb2_info.value
+                html_fb2_path = tmp_path / html_fb2.suggested_filename
+                html_fb2.save_as(html_fb2_path)
+                assert "bold" in html_fb2_path.read_text(encoding="utf-8")
+
                 page.locator("#files").set_input_files(str(text_file))
                 page.locator("#output-format").select_option("rtf")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
