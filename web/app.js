@@ -8,8 +8,8 @@ const epubTools=$('#epub-tools'),auditButton=$('#audit-epub'),auditReport=$('#au
 const repairButton=$('#repair-epub'),verifyButton=$('#verify-epub');
 const convertButton=$('#convert-books'),convertReport=$('#convert-report'),outputSelect=$('#output-format');
 const apiStatus=$('#api-status');
-const settingsIds=['profile','max-side','jpeg-quality','split-kb','cleanup','optimize','gray','split','paragraphs','txt-encoding','txt-line-mode'];
-const defaults={profile:'generic','max-side':'1200','jpeg-quality':'84','split-kb':'30',cleanup:true,optimize:false,gray:false,split:false,paragraphs:'auto','txt-encoding':'auto','txt-line-mode':'paragraphs'};
+const settingsIds=['txt-encoding','txt-line-mode'];
+const defaults={'txt-encoding':'auto','txt-line-mode':'paragraphs'};
 const inputCodes={fb2:0,epub:1,kepub:2,azw:3,azw3:4,azw8:5,mobi:6,kfx:7,pdf:8,txt:9,md:10,markdown:10,html:11,htm:11,xhtml:11,docx:12,odt:13,rtf:14};
 const outputCodes={epub2:0,epub3:1,kepub:2,fb2:3,txt:4,md:5,mobi:6,azw3:7,azw8:8,pdf:9,kfx:10,azw:11};
 let wasmCore=null,backendReady=false,backendFormats=new Set(),selectedEpubs=[],lastAudit=[],lastRepaired=[];
@@ -49,7 +49,7 @@ for(const eventName of ['dragenter','dragover'])dropzone.addEventListener(eventN
 for(const eventName of ['dragleave','drop'])dropzone.addEventListener(eventName,event=>{event.preventDefault();dropzone.classList.remove('drag');});
 dropzone.addEventListener('drop',event=>{input.files=event.dataTransfer.files;showFiles(input.files);});
 function downloadBlob(blob,filename){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
-function optionsPayload(){return {cleanup:$('#cleanup').checked,optimize_images:$('#optimize').checked,image_profile:$('#profile').value,image_max_side:Number($('#max-side').value),image_grayscale:$('#gray').checked,jpeg_quality:Number($('#jpeg-quality').value),split_chapters:$('#split').checked,split_target_kb:Number($('#split-kb').value),paragraph_detection:$('#paragraphs').value,txt_encoding:$('#txt-encoding').value,txt_line_mode:$('#txt-line-mode').value};}
+function optionsPayload(){return {txt_encoding:$('#txt-encoding').value,txt_line_mode:$('#txt-line-mode').value,paragraph_detection:'auto'};}
 async function convertOne(file){const result=await convertBook(file,outputSelect.value,optionsPayload());downloadBlob(result.blob,result.filename);}
 convertButton.addEventListener('click',async()=>{if(!input.files.length){convertReport.textContent=t().convertNoFiles;return;}convertButton.disabled=true;convertReport.hidden=false;convertReport.textContent=t().convertRunning;
  try{for(const file of Array.from(input.files||[])){convertReport.textContent+= '\n'+file.name;await convertOne(file);}convertReport.textContent+='\n'+t().convertDone;}
