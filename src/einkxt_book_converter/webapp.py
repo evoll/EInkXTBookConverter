@@ -21,7 +21,6 @@ from .engine.resource_audit import (
 )
 from .exporters.epub import export_epub
 
-from .conversion.calibre import BackendUnavailable, find_ebook_convert
 from .conversion.dispatcher import convert_file
 from .conversion_options import ConversionOptions
 
@@ -37,13 +36,6 @@ _NATIVE_FORMATS = {
     "azw8": ("azw8", "AZW8 (native KF8)"),
     "pdf": ("pdf", "PDF (native reflow)"),
     "kfx": ("kfx", "KFX (native)"),
-}
-_CALIBRE_FORMATS = {
-    "azw3_calibre": ("azw3", "AZW3 (Calibre)"),
-    "azw_calibre": ("azw", "AZW (Calibre)"),
-    "mobi_calibre": ("mobi", "MOBI (Calibre)"),
-    "pdf_calibre": ("pdf", "PDF (Calibre)"),
-    "kfx_calibre": ("kfx", "KFX (Calibre)"),
 }
 _INPUT_EXTENSIONS = {
     ".fb2", ".epub", ".kepub", ".azw3", ".azw8", ".azw", ".mobi", ".kfx",
