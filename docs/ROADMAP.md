@@ -1,5 +1,15 @@
 # Roadmap
 
+## Stage 4.53 — cross-platform packaging and release automation (completed)
+- Added distribution audit for wheel and source archive assets and console entry points; fixed the audit after CI exposed a variable-shadowing defect.
+- CI builds wheel and sdist, installs the wheel in an isolated virtual environment, and validates the packaged static web UI/API and CLI.
+- Added PyInstaller standalone desktop builds for Windows, Linux and macOS, with a noninteractive executable smoke test on each platform.
+- Added tag-driven release automation that checks the tag against the project version, rebuilds platform bundles, and publishes desktop archives, source archive and SHA-256 checksums.
+- Updated GitHub Actions to Node 24-compatible action releases.
+- Full CI on commit `245a4934b96e05310814b174a84a6180ebb4c170`: **312 passed, 2 skipped**; all required jobs and source checkpoint passed.
+- Development version: `0.4.44`; release tag has not yet been created.
+
+
 ## Stage 4.44 — CommonMark/GFM conformance closure (completed)
 - Resolved the remaining emphasis delimiter behavior against the pinned cmark-gfm fixtures.
 - Corrected GFM tagfilter behavior for ordinary HTML blocks while preserving opaque CommonMark HTML block types 1–5.
@@ -62,7 +72,7 @@
 - EPUB active content, event handlers, unsafe URL schemes, script resources, SVG and CSS are sanitized during import.
 - Headless CLI installation no longer pulls Qt; the PySide6 desktop interface is an explicit `desktop` extra and has a dedicated offscreen launch smoke test in CI.
 - Detailed checkpoint: [Stage 4.52 EPUB and FB2 audit](STAGE_4_52.md).
-- Python tests (293 passed, 2 skipped), Markdown conformance/report audit, browser integration, desktop UI smoke test and source-checkpoint artifact passed on commit `05402f0d1e76958922f370e9f624cb69c22aca65` (workflow run `46325491296`).
+- Full CI on commit `245a4934b96e05310814b174a84a6180ebb4c170`: **312 Python tests passed, 2 skipped**; browser integration, Markdown conformance/report audit, web API, desktop UI, wheel/sdist package smoke, Windows/Linux/macOS standalone bundle builds and source checkpoint all passed.
 - Continue the broader audit; this checkpoint does not close Stage 4.52.
 
 ## Stage 1 — Foundation (completed)
