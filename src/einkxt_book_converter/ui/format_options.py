@@ -5,9 +5,6 @@ from __future__ import annotations
 def output_spec(label: str) -> tuple[str, str]:
     """Return (extension, EPUB version) for a desktop format label."""
     normalized = " ".join(label.casefold().strip().split())
-    calibre = normalized.endswith("(calibre)")
-    if calibre:
-        normalized = normalized[: -len("(calibre)")].strip()
     mapping = {
         "epub 3": ("epub", "epub3"),
         "epub 2": ("epub", "epub2"),
