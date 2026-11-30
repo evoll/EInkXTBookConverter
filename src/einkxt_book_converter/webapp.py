@@ -9,6 +9,8 @@ import zipfile
 import unicodedata
 from pathlib import Path, PureWindowsPath
 
+from . import __version__
+
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -75,7 +77,7 @@ def _web_directory() -> Path:
     raise RuntimeError("EInkXT web assets are not installed. Set EINKXT_WEB_DIR to the web/ directory.")
 
 
-app = FastAPI(title="EInkXT Book Converter API", version="0.4.43")
+app = FastAPI(title="EInkXT Book Converter API", version=__version__)
 
 
 @app.middleware("http")
