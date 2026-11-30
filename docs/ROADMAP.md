@@ -1,3 +1,9 @@
+## Stage 4.81 — KEPUB conversion integrity (in progress)
+- Native conversion now reparses KEPUB output and validates the expected chapter/body count instead of skipping structural validation for the `.kepub.epub` filename.
+- A structural validation failure removes the invalid generated output and raises a clear error.
+- Regression tests cover malformed/truncated chapter output, exact chapter text preservation, maximum span chunk length, actual newlines in protected regions, and the native FB2-to-KEPUB pipeline for both `.kepub` and `.kepub.epub` naming conventions.
+- Full CI validation is pending; do not mark this stage release-ready until the Python, browser, conformance, packaging, and desktop bundle jobs complete successfully.
+
 ## Stage 4.80 — Kobo KEPUB reading-location markup (completed)
 - Exporter recognizes `.kepub.epub` and `.kepub` output names and emits EPUB 3.
 - Adds Kobo `koboSpan` reading-location spans with chapter-scoped IDs and sentence/length-based text segmentation.
