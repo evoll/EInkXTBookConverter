@@ -284,7 +284,7 @@ async def convert(
         await file.close()
         raise HTTPException(status_code=415, detail=f"Unsupported input extension: {source_ext or '(none)'}")
     output_format = output_format.lower().strip()
-    selected = _NATIVE_FORMATS.get(output_format) or _CALIBRE_FORMATS.get(output_format)
+    selected = _NATIVE_FORMATS.get(output_format)
     if selected is None:
         await file.close()
         raise HTTPException(status_code=400, detail="Unsupported output format.")
