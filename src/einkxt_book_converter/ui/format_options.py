@@ -22,6 +22,7 @@ def output_spec(label: str) -> tuple[str, str]:
         "azw8 (native)": ("azw8", "auto"),
         "mobi (native)": ("mobi", "auto"),
         "azw": ("azw", "auto"),
+        "azw (native mobi6-compatible)": ("azw", "auto"),
         "mobi": ("mobi", "auto"),
         "pdf": ("pdf", "auto"),
         "kfx": ("kfx", "auto"),
