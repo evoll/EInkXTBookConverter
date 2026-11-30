@@ -15,6 +15,7 @@
     local.get $format i32.const 3 i32.eq i32.or
     local.get $format i32.const 4 i32.eq i32.or
     local.get $format i32.const 5 i32.eq i32.or
+    local.get $format i32.const 14 i32.eq i32.or
   )
   (func $supports_input (export "supports_input") (param $format i32) (result i32)
     local.get $format i32.const 0 i32.eq
@@ -23,6 +24,7 @@
     local.get $format i32.const 9 i32.eq i32.or
     local.get $format i32.const 10 i32.eq i32.or
     local.get $format i32.const 11 i32.eq i32.or
+    local.get $format i32.const 14 i32.eq i32.or
   )
   (func (export "conversion_route") (param $input i32) (param $output i32) (result i32)
     local.get $input
