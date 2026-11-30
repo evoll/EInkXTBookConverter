@@ -3,33 +3,47 @@ from pathlib import Path
 from ..importers.fb2 import import_fb2
 from ..importers.epub import import_epub
 from ..importers.mobi import import_mobi
+from ..importers.pdf import import_pdf
 from ..importers.text import import_txt, import_markdown
 from ..exporters.fb2 import export_fb2
 from ..exporters.epub import export_epub
+from ..exporters.pdf import export_pdf
 from ..exporters.text import export_txt, export_markdown
 from .cleanup import clean_book
 
-NATIVE_SUPPORTED = {"fb2", "epub", "kepub", "epub2", "epub3", "mobi"}
+NATIVE_SUPPORTED = {"fb2", "epub", "kepub", "epub2", "epub3", "mobi", "pdf", "txt", "md", "markdown"}
+
 
 def can_convert_native(source: Path, destination: Path) -> bool:
-    src = source.suffix.lower().lstrip('.')
-    dst = destination.suffix.lower().lstrip('.')
-    source_supported = src in {'fb2', 'mobi', 'txt', 'md', 'markdown'} or src in {'epub', 'epub2', 'epub3', 'kepub'} or source.name.lower().endswith('.kepub.epub')
-    destination_supported = dst in {'fb2', 'txt', 'md', 'markdown'} or dst in {'epub', 'epub2', 'epub3', 'kepub'} or destination.name.lower().endswith('.kepub.epub')
+    src = source.suffix.lower().lstrip(".")
+    dst = destination.suffix.lower().lstrip(".")
+    source_supported = (
+        src in {"fb2", "mobi", "txt", "md", "markdown", "pdf"}
+        or src in {"epub", "epub2", "epub3", "kepub"}
+        or source.name.lower().endswith(".kepub.epub")
+    )
+    destination_supported = (
+        dst in {"fb2", "txt", "md", "markdown", "pdf"}
+        or dst in {"epub", "epub2", "epub3", "kepub"}
+        or destination.name.lower().endswith(".kepub.epub")
+    )
     return source_supported and destination_supported
+
 
 def convert_native(source: Path, destination: Path, *, clean: bool = True, options=None) -> None:
     src = source.suffix.lower()
-    if src == '.fb2':
+    if src == ".fb2":
         book = import_fb2(source)
-    elif src == '.txt':
+    elif src == ".pdf":
+        book = import_pdf(source)
+    elif src == ".txt":
         book = import_txt(source, encoding=getattr(options, "txt_encoding", "auto"),
                           line_mode=getattr(options, "txt_line_mode", "paragraphs"))
-    elif src in {'.md', '.markdown'}:
+    elif src in {".md", ".markdown"}:
         book = import_markdown(source, encoding=getattr(options, "txt_encoding", "auto"))
-    elif src == '.mobi':
+    elif src == ".mobi":
         book = import_mobi(source)
-    elif src in {'.epub', '.epub2', '.epub3', '.kepub'} or source.name.lower().endswith('.kepub.epub'):
+    elif src in {".epub", ".epub2", ".epub3", ".kepub"} or source.name.lower().endswith(".kepub.epub"):
         book = import_epub(source)
     else:
         raise NotImplementedError(f"Native importer for {source.suffix} is not available.")
@@ -46,20 +60,26 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
     if options is not None and getattr(options, "split_chapters", False) and dst in {".epub", ".epub2", ".epub3", ".kepub"}:
         from .chapter_split import apply_chapter_splits
         book = apply_chapter_splits(book, target_kb=options.split_target_kb)
-    if dst == '.fb2':
+    if dst == ".fb2":
         export_fb2(book, destination)
         verified = import_fb2(destination)
-    elif dst in {'.epub', '.kepub', '.epub2', '.epub3'} or destination.name.lower().endswith('.kepub.epub'):
-        version = '2.0' if dst == '.epub2' else ('3.0' if dst == '.epub3' else None)
+    elif dst in {".epub", ".kepub", ".epub2", ".epub3"} or destination.name.lower().endswith(".kepub.epub"):
+        version = "2.0" if dst == ".epub2" else ("3.0" if dst == ".epub3" else None)
         export_epub(book, destination, version=version)
         verified = import_epub(destination)
-    elif dst == '.txt':
+    elif dst == ".pdf":
+        export_pdf(book, destination)
+        verified = import_pdf(destination)
+    elif dst == ".txt":
         export_txt(book, destination)
-    elif dst in {'.md', '.markdown'}:
+    elif dst in {".md", ".markdown"}:
         export_markdown(book, destination)
     else:
         raise NotImplementedError(f"Native exporter for {destination.suffix} is not available.")
-    if dst in {'.fb2', '.epub', '.kepub', '.epub2', '.epub3'} and not destination.name.lower().endswith('.kepub.epub'):
+    if dst in {".fb2", ".epub", ".kepub", ".epub2", ".epub3"} and not destination.name.lower().endswith(".kepub.epub"):
         if book.bodies and len(verified.bodies) != len(book.bodies):
             destination.unlink(missing_ok=True)
             raise RuntimeError("Native export failed structural validation: body count changed.")
+    if dst == ".pdf" and book.bodies and not verified.bodies:
+        destination.unlink(missing_ok=True)
+        raise RuntimeError("Native PDF export failed text validation.")
