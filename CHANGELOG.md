@@ -1,3 +1,10 @@
+## Stage 4.86 — browser-local native MOBI6 adapter
+
+- Added unencrypted MOBI6/PalmDB import and native output in the GitHub Pages browser converter.
+- Supports uncompressed/PalmDOC text, common EXTH metadata and recognized image records; explicitly rejects DRM and HUFF/CDIC compression.
+- Added MOBI6 input/output route policy and browser round-trip coverage.
+- Package version advanced to 0.4.48; CI validation pending.
+
 ## Stage 4.85 — browser-only network boundary regression
 
 - Browser integration now fails on any external HTTP(S) request during the full local conversion and EPUB audit/repair workflow.

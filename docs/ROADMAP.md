@@ -1,3 +1,9 @@
+## Stage 4.86 — browser-local native MOBI6 adapter (in progress)
+- Browser-local unencrypted MOBI6/PalmDB import and output are implemented with text, common EXTH metadata and recognized image records.
+- Supports uncompressed and PalmDOC text; HUFF/CDIC, DRM and KF8/AZW3 are not included in this stage.
+- Pages route policy and browser format catalog include native MOBI6; version 0.4.48.
+- CI must pass before completion.
+
 ## Stage 4.85 — enforce the browser-only conversion boundary (completed)
 - Browser integration records outbound requests and fails if the Pages converter contacts any external HTTP(S) host.
 - Keeps the existing no-API assertion and adds an explicit no-third-party-server regression.
