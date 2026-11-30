@@ -55,7 +55,7 @@ def zip_bundle(source: Path, destination: Path, archive_root: str) -> None:
 
 def build_windows_installer(version: str, arch: str) -> Path:
     script = ROOT / "packaging" / "windows" / "EInkXTBookConverter.iss"
-    output = OUT / f"EInkXTBookConverter-{version}-windows-{arch}-Setup.exe"
+    output = OUT / f"EInkXTBookConverter-release-windows-{arch}.exe"
     compiler = shutil.which("ISCC.exe") or shutil.which("iscc")
     if not compiler:
         candidates = [
@@ -177,7 +177,7 @@ def main() -> int:
     arch = architecture()
 
     if sys.platform == "win32":
-        portable = OUT / f"EInkXTBookConverter-{args.version}-windows-{arch}-portable.zip"
+        portable = OUT / f"EInkXTBookConverter-portable-windows-{arch}.zip"
         zip_bundle(BUNDLE, portable, "EInkXTBookConverter")
         installer = build_windows_installer(args.version, arch)
     elif sys.platform == "darwin":
