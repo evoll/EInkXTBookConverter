@@ -518,6 +518,18 @@ def test_epub3_landmarks_and_page_list_survive_roundtrip(tmp_path):
     assert [link.attrib["href"] for link in page_links] == [
         "text/chapter-0001.xhtml#page-one", "text/chapter-0002.xhtml#main-start", "pages/front.xhtml#front-page"
     ]
+    # EPUB 3 page-list entries are represented by NCX pageTarget nodes in EPUB 2.
+    epub2_output = tmp_path / "aux-nav-ncx.epub2"
+    export_epub(imported, epub2_output, version="2.0")
+    with zipfile.ZipFile(epub2_output) as zf:
+        ncx = ET.fromstring(zf.read("OEBPS/toc.ncx"))
+    page_targets = [node for node in ncx.iter() if node.tag.endswith("pageTarget")]
+    assert [node.attrib["value"] for node in page_targets] == ["1", "2", "3"]
+    assert [node.attrib["type"] for node in page_targets] == ["pagebreak", "pagebreak", "pagebreak"]
+    page_contents = [next(child for child in node if child.tag.endswith("content")) for node in page_targets]
+    assert [node.attrib["src"] for node in page_contents] == [
+        "text/chapter-0001.xhtml#page-one", "text/chapter-0002.xhtml#main-start", "pages/front.xhtml#front-page"
+    ]
 
 
 def test_epub2_ncx_page_list_survives_roundtrip(tmp_path):
@@ -551,6 +563,16 @@ def test_epub2_ncx_page_list_survives_roundtrip(tmp_path):
     page_entries = imported.properties["epub_nav_aux_entries"]["page-list"]
     assert [entry["label"] for entry in page_entries] == ["1"]
     assert [entry["type"] for entry in page_entries] == ["normal"]
+    epub3_output = tmp_path / "ncx-page-list.epub3"
+    export_epub(imported, epub3_output, version="3.0")
+    with zipfile.ZipFile(epub3_output) as zf:
+        nav = ET.fromstring(zf.read("OEBPS/nav.xhtml"))
+    ns = "{http://www.idpf.org/2007/ops}"
+    page_nav = next(node for node in nav.iter() if node.tag.endswith("nav") and "page-list" in node.attrib.get(ns + "type", "").split())
+    page_link = next(node for node in page_nav.iter() if node.tag.endswith("a"))
+    assert page_link.text == "1"
+    assert page_link.attrib[ns + "type"] == "normal"
+    assert page_link.attrib["href"] == "text/chapter-0001.xhtml#p1"
 
 
 def test_epub2_guide_and_epub3_landmarks_roundtrip(tmp_path):
