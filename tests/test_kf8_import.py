@@ -50,7 +50,11 @@ def _write_kf8(path: Path):
     frag_first, frag_entry = _indx(frag_tags, str(insert_at), 0x0F, [0, 0, 0, 0, len(fragment)])
 
     palm = bytearray(16)
-    struct.pack_into(">HHIHH", palm, 0, 1, len(raw_flow), 1, 4096, 0)
+    struct.pack_into(">H", palm, 0, 1)
+    struct.pack_into(">I", palm, 4, len(raw_flow))
+    struct.pack_into(">H", palm, 8, 1)
+    struct.pack_into(">H", palm, 10, 4096)
+    struct.pack_into(">H", palm, 12, 0)
     mobi = bytearray(248)
     mobi[:4] = b"MOBI"
     struct.pack_into(">I", mobi, 4, 248)

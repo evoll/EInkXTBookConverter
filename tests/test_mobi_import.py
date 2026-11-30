@@ -5,7 +5,11 @@ from einkxt_book_converter.importers.mobi import import_mobi, MobiImportError, _
 
 def make_mobi(path: Path, text: bytes, compression=1, encrypted=0):
     palm=bytearray(16)
-    struct.pack_into('>HHIHH',palm,0,compression,len(text),1,4096,encrypted)
+    struct.pack_into('>H',palm,0,compression)
+    struct.pack_into('>I',palm,4,len(text))
+    struct.pack_into('>H',palm,8,1)
+    struct.pack_into('>H',palm,10,4096)
+    struct.pack_into('>H',palm,12,encrypted)
     mobi=bytearray(232)
     mobi[:4]=b'MOBI'; struct.pack_into('>I',mobi,4,232); struct.pack_into('>I',mobi,12,65001)
     # Header's title offset/length points to the Palm record's trailing title string.
@@ -138,7 +142,11 @@ def test_import_mobi6_huffcdic_text(tmp_path):
     p = tmp_path / "huff.mobi"
     text = b"<html><body><p>HUFF decoded</p></body></html>"
     palm = bytearray(16)
-    struct.pack_into(">HHIHH", palm, 0, 17480, len(text), 1, 4096, 0)
+    struct.pack_into(">H", palm, 0, 17480)
+    struct.pack_into(">I", palm, 4, len(text))
+    struct.pack_into(">H", palm, 8, 1)
+    struct.pack_into(">H", palm, 10, 4096)
+    struct.pack_into(">H", palm, 12, 0)
     mobi = bytearray(232)
     mobi[:4] = b"MOBI"
     struct.pack_into(">I", mobi, 4, 232)
@@ -178,7 +186,11 @@ def test_huffcdic_rejects_incomplete_phrase_table():
 def test_mobi_exth_metadata_overrides_title_and_preserves_identifiers(tmp_path):
     p = tmp_path / "exth.mobi"
     palm = bytearray(16)
-    struct.pack_into(">HHIHH", palm, 0, 1, 4, 1, 4096, 0)
+    struct.pack_into(">H", palm, 0, 1)
+    struct.pack_into(">I", palm, 4, 4)
+    struct.pack_into(">H", palm, 8, 1)
+    struct.pack_into(">H", palm, 10, 4096)
+    struct.pack_into(">H", palm, 12, 0)
     mobi = bytearray(232)
     mobi[:4] = b"MOBI"
     struct.pack_into(">I", mobi, 4, 232)

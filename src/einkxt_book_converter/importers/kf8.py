@@ -236,7 +236,10 @@ def import_kf8(path: Path) -> BookDocument:
     codec = {65001: "utf-8", 1252: "cp1252"}.get(encoding)
     if codec is None:
         raise MobiImportError(f"Unsupported AZW3 text encoding: {encoding}.")
-    compression, text_len, text_count, _, encryption = struct.unpack_from(">HHIHH", rec0, 0)
+    compression = _u16(rec0, 0)
+    text_len = _u32(rec0, 4)
+    text_count = _u16(rec0, 8)
+    encryption = _u16(rec0, 12)
     if encryption:
         raise MobiImportError("Encrypted AZW3 is not supported (DRM).")
     raw_flow = _decode_text(records, rec0, compression, text_len, text_count)

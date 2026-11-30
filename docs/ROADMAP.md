@@ -1,3 +1,8 @@
+## Stage 4.67 — correct PalmDOC header field offsets (completed)
+- Corrected MOBI and KF8 PalmDOC header parsing to use the format's actual field offsets: compression @0, text length @4, text record count @8, record size @10, encryption @12.
+- Updated all synthetic MOBI/KF8 fixtures to write spec-layout headers rather than matching the prior parser's incorrect packed layout.
+- This fixes real-file text length and DRM detection behavior; the encrypted KF8 regression now exercises the correct field.
+
 ## Stage 4.66 — initial native standalone KF8/AZW3 XHTML reconstruction (completed)
 - Added bounded PalmDB, FDST, INDX/TAGX/CNCX and skeleton/fragment parsing for standalone KF8/AZW3.
 - Reconstructs primary XHTML sections from skeleton and fragment records; maps recognized image resources and Kindle embed references.

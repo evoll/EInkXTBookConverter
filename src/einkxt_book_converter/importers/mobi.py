@@ -115,7 +115,11 @@ def import_mobi(path: Path) -> BookDocument:
     records=[raw[offsets[i]:offsets[i+1]] for i in range(count)]
     rec0=records[0]
     if len(rec0)<16: raise MobiImportError('Missing PalmDOC header.')
-    compression,text_len,text_records,record_size,encryption=struct.unpack_from('>HHIHH',rec0,0)
+    compression=struct.unpack_from('>H',rec0,0)[0]
+    text_len=struct.unpack_from('>I',rec0,4)[0]
+    text_records=struct.unpack_from('>H',rec0,8)[0]
+    record_size=struct.unpack_from('>H',rec0,10)[0]
+    encryption=struct.unpack_from('>H',rec0,12)[0]
     if encryption!=0: raise MobiImportError('Encrypted MOBI is not supported (DRM).')
     mobi=rec0[16:]
     mobi_len=struct.unpack_from('>I',mobi,4)[0] if len(mobi)>=8 else 0
