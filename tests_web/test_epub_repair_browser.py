@@ -390,6 +390,18 @@ A **bold** and *italic* [link](https://example.com).
                 assert "A regular text file." in epub_fb2_text
 
                 page.locator("#files").set_input_files(str(fb2_image))
+                page.locator("#output-format").select_option("mobi")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                image_mobi_path = tmp_path / "image-book.mobi"
+                image_mobi_path.write_bytes(capture_local_download(page))
+                page.locator("#files").set_input_files(str(image_mobi_path))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                mobi_image_fb2 = capture_local_download(page).decode("utf-8")
+                assert '<binary id="img1" content-type="image/png">' in mobi_image_fb2
+                assert 'l:href="#img1"' in mobi_image_fb2
+
+                page.locator("#files").set_input_files(str(fb2_image))
                 page.locator("#output-format").select_option("epub3")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
                 fb2_epub_path = tmp_path / "image-book.epub"
