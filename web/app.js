@@ -95,9 +95,12 @@ repairButton.addEventListener('click',async()=>{
   if(!lastServerAudit||lastServerAudit.length!==1)return;
   repairButton.disabled=true;
   try{
-    const blob=await epubApi('repair',lastServerAudit[0].file);
+    const original=lastServerAudit[0].file;
+    const blob=await epubApi('repair',original);
+    const repairedName=original.name.replace(/\\.epub$/i,'')+'_repaired.epub';
+    lastServerAudit[0].repairedFile=new File([blob],repairedName,{type:'application/epub+zip'});
     const url=URL.createObjectURL(blob),anchor=document.createElement('a');
-    anchor.href=url;anchor.download=lastServerAudit[0].file.name.replace(/\\.epub$/i,'')+'_repaired.epub';
+    anchor.href=url;anchor.download=repairedName;
     document.body.append(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
     auditReport.textContent+=`\\n\\n${resolvedLanguage()==='ru'?'Исправленная копия создана и проверена сервером.':'Repaired copy created and verified by the server.'}`;
     verifyButton.disabled=false;
@@ -107,7 +110,8 @@ repairButton.addEventListener('click',async()=>{
 verifyButton.addEventListener('click',async()=>{
   if(!lastServerAudit||lastServerAudit.length!==1)return;
   verifyButton.disabled=true;
-  try{const report=await epubApi('verify',lastServerAudit[0].file);auditReport.textContent=renderEpubReport(lastServerAudit[0].file.name,report)+'\\n\\n'+(report.zip_crc_verified?'ZIP CRC: OK':'ZIP CRC: failed');}
+  try{const target=lastServerAudit[0].repairedFile||lastServerAudit[0].file;
+    const report=await epubApi('verify',target);auditReport.textContent=renderEpubReport(target.name,report)+'\\n\\n'+(report.zip_crc_verified?'ZIP CRC: OK':'ZIP CRC: failed');}
   catch(error){auditReport.textContent=translations[resolvedLanguage()].auditFailed+': '+error.message;}
   finally{verifyButton.disabled=false;}
 });
