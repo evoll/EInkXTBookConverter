@@ -48,8 +48,9 @@ def _text_tokens_preserved(source, exported, minimum_retention: float = 0.7) -> 
     if not total:
         return True
     retained = sum(min(count, exported_tokens[token]) for token, count in source_tokens.items())
-    # Reflow exporters can normalize punctuation and headings; requiring 60%
-    # retained words catches truncation without rejecting layout changes.
+    # Reflow exporters can normalize punctuation and headings; the caller
+    # selects a format-appropriate threshold to catch truncation without
+    # rejecting legitimate layout changes.
     return retained / total >= minimum_retention
 
 
