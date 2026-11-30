@@ -40,7 +40,7 @@ python -m pytest
 
 Own ebook conversion engine with format-aware import/export, conservative markup cleanup, and book-structure repair.
 
-**Project status: first release candidate validation. Stage 4.83 adds round-trip text-retention checks for native text/PDF exports and confirms atomic output publication. Full Python, browser, Markdown conformance, web, package, release-archive, and Windows/macOS/Linux desktop-bundle CI passed for the release-candidate source. A public release is not yet published. Package version: `0.4.45`.**
+**Project status: first release candidate validation. Stage 4.83 adds round-trip text-retention checks for native text/PDF exports and confirms atomic output publication. Full Python, browser, Markdown conformance, web, package, release-archive, and Windows/macOS/Linux desktop-bundle CI passed for the release-candidate source. The first public release `v0.4.45` is published. The current development branch targets Python 3.15.2.**
 
 Target formats: FB2, EPUB 2/3, KEPUB, AZW3, AZW8/KFX, PDF, TXT and Markdown. Native PDF support currently extracts selectable text and creates reflowed PDFs; it does not OCR scans or preserve fixed page layout. DRM-protected files are not supported.
 
@@ -69,7 +69,7 @@ EPUB 3 is the default `.epub` output. `.epub2` requests EPUB 2. KEPUB output now
 
 ## Requirements
 
-- Python 3.10+
+- Python 3.15.2 or newer
 - PySide6 for the desktop UI
 - Desktop and web extras install the optional MIT-licensed `ebook-rs` extension for KFX. For CLI-only installs, use `python -m pip install .[kfx]`.
 - Calibre remains optional and is only needed when the user selects its backend for a route not yet supported natively.
