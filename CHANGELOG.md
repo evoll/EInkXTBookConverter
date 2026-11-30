@@ -1,3 +1,11 @@
+## Stage 4.83 — native text/PDF integrity audit
+
+- Added post-export re-import checks for native TXT, Markdown and PDF outputs.
+- Corrected Unicode token matching, accounted for reflow/format normalization, and retained source-format-aware validation thresholds.
+- Restored and regression-validated native format dispatch after audit refactoring.
+- Full release-candidate CI passed across Python tests, browser/web, Markdown conformance, packaging/archive smoke, and Windows/macOS/Linux desktop bundles.
+- Package version advanced to 0.4.45; release publication follows the final tagged build.
+
 ## Stage 4.42 — GFM autolink and conformance-runner corrections (completed)
 
 - Fixed over-escaped autolink regex character classes; URLs no longer absorb whitespace and www/email matching is restored.
