@@ -187,7 +187,8 @@ async def audit_epub_upload(file: UploadFile = File(...)):
             book, report, suggestions = audit_epub_file(source)
         except (OSError, ValueError, zipfile.BadZipFile, RuntimeError) as exc:
             raise HTTPException(status_code=422, detail=f"EPUB audit failed: {exc}") from exc
-        return JSONResponse(_audit_payload(book, report, suggestions))
+        payload = _audit_payload(book, report, suggestions)
+        return JSONResponse(payload)
     finally:
         temporary.cleanup()
 
