@@ -145,24 +145,11 @@ verifyButton.addEventListener('click',async()=>{
  }catch(error){auditReport.textContent=translations[resolvedLanguage()].auditFailed+': '+error.message;}
  finally{verifyButton.disabled=false;}
 });
-async function loadServerFormats(){
-  await wasmReady;
-  if(location.protocol==='file:')return;
-  const response=await fetch('/api/formats');
-  if(!response.ok)throw new Error('Server format catalog is unavailable.');
-  const payload=await response.json();
-  const available=new Set((payload.formats||[]).filter(item=>item.backend==='native').map(item=>item.id));
-  [...outputFormat.options].forEach(option=>{
-    const code=outputCodes[option.value];
-    const supported=available.has(option.value)&&code!==undefined&&wasmCore.supports_output(code)===1;
-    option.hidden=!supported;
-    option.disabled=!supported;
-  });
-  const selected=outputFormat.selectedOptions[0];
-  if(!selected||selected.disabled){
-    const first=[...outputFormat.options].find(option=>!option.disabled);
-    if(first)outputFormat.value=first.value;
-  }
+function loadLocalCapabilities(){
+ // This static site includes a format-policy WASM module, not a conversion engine.
+ [...outputFormat.options].forEach(option=>{option.disabled=false;option.hidden=false;});
+ convertButton.disabled=true;convertReport.hidden=false;
+ convertReport.textContent=translations[resolvedLanguage()].serverUnavailable;
 }
 function conversionOptions() {
   return {
@@ -237,4 +224,4 @@ convertButton.addEventListener('click', async () => {
 loadSettings();
 applyLanguage();
 wasmReady.then(()=>{if(input.files.length)showFiles(input.files);}).catch(()=>{convertButton.disabled=true;convertReport.hidden=false;convertReport.textContent=translations[resolvedLanguage()].wasmUnavailable;});
-loadServerFormats().catch(()=>{convertButton.disabled=true;convertReport.hidden=false;convertReport.textContent=translations[resolvedLanguage()].serverUnavailable;});
+loadLocalCapabilities();
