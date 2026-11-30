@@ -1,3 +1,8 @@
+## Stage 4.69 — preserve KF8 navigation labels in EPUB output (completed)
+- Parses the KF8 NCX INDX record and CNCX label pool, maps fragment IDs to reconstructed section bodies, and inserts stable target anchors.
+- EPUB export now uses imported native KF8 navigation entries when available, preserving chapter labels rather than relying only on heading text.
+- Added a synthetic NCX/CNCX fixture and an EPUB navigation output regression test.
+
 ## Stage 4.68 — resolve KF8 embeds, auxiliary flows, and cover (completed)
 - KF8 import now maps recognized 1-based `kindle:embed` references, extracts auxiliary FDST flows, and resolves `kindle:flow` links using the MIME query.
 - EXTH 201 cover offsets are mapped to recognized image records and populate the document cover.

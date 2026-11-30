@@ -373,7 +373,23 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
                     level = int(local_name(heading.tag)[1])
                 if label:
                     toc_entries.append((chapter_href, chapter_href + '#' + hid, label, level))
-    # Prefer the source navigation map when available. It can contain
+    # Native KF8 navigation labels and targets come from its NCX INDX
+    # record. Use them when available; the importer inserts stable anchors
+    # into the reconstructed section bodies.
+    native_toc = book.properties.get('native_toc_entries', [])
+    if native_toc:
+        native_entries = []
+        for entry in native_toc:
+            body_index = int(entry.get('body_index', 0))
+            if 0 <= body_index < len(chapter_files) and entry.get('label'):
+                chapter_href = chapter_files[body_index][1]
+                anchor = entry.get('anchor', '')
+                target = chapter_href + (('#' + anchor) if anchor else '')
+                native_entries.append((chapter_href, target, entry['label'],
+                                       max(1, min(int(entry.get('level', 1)), 6))))
+        if native_entries:
+            toc_entries = native_entries
+    # Prefer a source EPUB navigation map when available. It can contain
     # editorial labels and hierarchy not inferable from document headings.
     source_toc = book.properties.get('epub_toc_entries', [])
     if source_toc and source_spine_files:

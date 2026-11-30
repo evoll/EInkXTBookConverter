@@ -15,12 +15,13 @@ def _varlen(value):
     return bytes(parts)
 
 
-def _indx(tag_rows, entry_name, control, values):
+def _indx(tag_rows, entry_name, control, values, cnc_count=0):
     tagx = b"TAGX" + struct.pack(">II", 12 + 4 * len(tag_rows), 1) + b"".join(bytes(row) for row in tag_rows)
     first = bytearray(56)
     first[:4] = b"INDX"
     struct.pack_into(">I", first, 4, 56)
     struct.pack_into(">I", first, 24, 1)
+    struct.pack_into(">I", first, 52, cnc_count)
     entry = bytes([len(entry_name)]) + entry_name.encode("ascii") + bytes([control]) + b"".join(_varlen(v) for v in values)
     entry_record = bytearray(56 + len(entry) + 6)
     entry_record[:4] = b"INDX"
@@ -62,12 +63,18 @@ def _write_kf8(path: Path):
     struct.pack_into(">I", mobi, 12, 65001)
     struct.pack_into(">I", mobi, 20, 8)
     struct.pack_into(">I", mobi, 176, 2)  # FDST record index at record-0 offset 192
+    struct.pack_into(">I", mobi, 228, 8) # NCX index at record-0 offset 244
     struct.pack_into(">I", mobi, 232, 5) # FRAG index at record-0 offset 248
     struct.pack_into(">I", mobi, 236, 3) # SKEL index at record-0 offset 252
     struct.pack_into(">I", mobi, 92, 7)  # resourceStart at record-0 offset 108
     rec0 = bytes(palm + mobi)
     image = bytes([0x89]) + b"PNG\r\n\x1a\n" + b"KF8_IMAGE"
-    records = [rec0, raw_flow, bytes(fdst), skel_first, skel_entry, frag_first, frag_entry, image]
+    ncx_tags = [(3, 1, 1, 0), (4, 1, 2, 0), (6, 2, 4, 0), (0, 0, 0, 1)]
+    ncx_first, ncx_entry = _indx(ncx_tags, "0", 0x07, [0, 0, 0, 0], cnc_count=1)
+    label = b"Chapter One"
+    cncx = _varlen(len(label)) + label
+    records = [rec0, raw_flow, bytes(fdst), skel_first, skel_entry, frag_first, frag_entry, image,
+               ncx_first, ncx_entry, cncx]
     header = bytearray(78)
     header[60:68] = b"BOOKMOBI"
     struct.pack_into(">H", header, 76, len(records))
@@ -89,6 +96,8 @@ def test_import_kf8_reconstructs_skeleton_and_fragment(tmp_path):
     image_node = next(node for node in book.walk() if node.tag == "img")
     assert image_node.attributes["src"] in book.resources
     assert book.resources[image_node.attributes["src"]][0] == "image/png"
+    assert book.properties["native_toc_entries"][0]["label"] == "Chapter One"
+    assert book.properties["native_toc_entries"][0]["body_index"] == 0
 
 
 def test_kf8_rejects_encrypted_input(tmp_path):
@@ -119,3 +128,15 @@ def test_native_dispatch_accepts_azw3_and_azw8_sources(tmp_path):
     azw8.write_bytes(b"placeholder")
     assert can_convert_native(azw3, out)
     assert can_convert_native(azw8, out)
+
+def test_kf8_native_toc_is_written_to_epub_nav(tmp_path):
+    source = tmp_path / "synthetic.azw3"
+    _write_kf8(source)
+    book = import_kf8(source)
+    from einkxt_book_converter.exporters.epub import export_epub
+    output = tmp_path / "out.epub"
+    export_epub(book, output)
+    import zipfile
+    with zipfile.ZipFile(output) as archive:
+        nav = archive.read("OEBPS/nav.xhtml").decode("utf-8")
+    assert "Chapter One" in nav

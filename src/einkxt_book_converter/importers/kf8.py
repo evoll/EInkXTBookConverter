@@ -8,7 +8,7 @@ from __future__ import annotations
 import struct
 from pathlib import Path
 
-from ..book_model import BookDocument, BookMetadata
+from ..book_model import BookDocument, BookMetadata, ContentNode
 from .huffcdic import HuffCdic, HuffCdicError
 from .mobi import MobiImportError, _Markup, _image_type, _palm_doc
 
