@@ -145,7 +145,7 @@ The native importer accepts unencrypted PalmDOC/MOBI6 files using compression 1 
 
 ### Flexible conversion settings
 
-The shared `ConversionOptions` model defines per-conversion settings and validates values before execution. Desktop settings are saved with Qt `QSettings`; the browser edition stores its settings in `localStorage` and offers Russian/English labels with automatic system-language selection or manual override. Available controls currently include cleanup, device image profile, maximum image side, grayscale, JPEG quality, chapter splitting and paragraph detection. Only options wired into an implemented native path are applied. Browser conversion posts selected books to same-origin `/api/convert`; the server enforces a configurable upload-size limit, processes each file in temporary storage and removes the working directory after the response. EPUB audit, repair and verification also upload only to this EInkXT server and clean temporary files after processing.
+The shared `ConversionOptions` model defines and validates native conversion settings. Desktop settings are saved with Qt `QSettings`; the browser edition stores its currently implemented TXT encoding and line-handling settings in `localStorage` and supports Russian/English with automatic browser-language selection or manual override. The GitHub Pages edition does not post files to `/api/convert`: source books remain in browser memory and generated files are downloaded directly.
 
 ### Structure analysis API (Stage 3.8)
 
@@ -174,18 +174,13 @@ The GitHub Pages web edition is a static application: conversion, EPUB audit, re
 
 ### Browser-side EPUB resource repair (Stage 3.27)
 
-The self-hosted web edition audits EPUBs on the same EInkXT server. For selected EPUBs it can apply **unique filename-match repairs** and download repaired copies. The source file is never overwritten; ambiguous matches are never auto-selected.
+The GitHub Pages edition audits EPUBs locally. For selected EPUBs it can apply **unique filename-match repairs** and download repaired copies. The source file is never overwritten; ambiguous matches are never auto-selected.
 
-The browser repair rebuilds the package as an uncompressed ZIP, places the required `mimetype` member first, and preserves the other package members' names and extracted content. ZIP64, encrypted entries, unsupported compression methods, duplicate ZIP member names, and EPUBs exceeding the 512 MiB browser processing limit are rejected. The browser converter itself is still not implemented.
+The browser repair rebuilds the package as an uncompressed ZIP and places the required `mimetype` member first. The current implementation supports stored and DEFLATE ZIP members, verifies each member's size and CRC-32, rejects encrypted and ZIP64 archives, and never modifies the original file. The local converter currently handles core text/chapter content; complete metadata, image, layout and native desktop format parity remains in development.
 
-### Browser EPUB repair safety (Stage 3.30)
-Before auditing or rebuilding an EPUB in the browser, the ZIP reader validates package member paths, EOCD/central-directory bounds, local/central header consistency, supported flags and compression methods, data descriptors, CRC-32 and member overlap. It rejects absolute paths, traversal, backslash paths, normalization-colliding names, multi-disk/ZIP64/encrypted/unsupported entries and suspicious expansion ratios. Current browser limits are 512 MiB total uncompressed data, 128 MiB per member and 300:1 compression ratio. Repair output is rebuilt as stored ZIP entries, with original DOS timestamps and file attributes retained; the `mimetype` member remains first and uncompressed. These conservative checks may reject some otherwise readable ZIP/EPUB files rather than process ambiguous or potentially hazardous packages.
+### Browser EPUB repair safety
 
-Run the browser ZIP safety unit tests with Node.js:
-
-```bash
-node --test tests_web/zip-security.test.js
-```
+The local ZIP reader rejects encrypted and ZIP64 archives, duplicate normalized member names, path traversal outside the archive root, unsupported compression methods, truncated entries and CRC/size mismatches. Further archive resource limits and local-engine conformance tests are being added as the browser implementation expands.
 
 ## Web privacy and upload handling
 
