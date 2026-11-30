@@ -233,7 +233,7 @@ convertButton.addEventListener('click', async () => {
     convertReport.textContent = messages.join('\n');
   }
   convertReport.textContent += '\n\n' + t.convertDone;
-  convertButton.disabled = selected.length === 0 || !wasmCore || selected.some(file=>{const code=inputFormatCode(file);return code===null||wasmCore.supports_input(code)!==1;});
+  refreshConvertButton(selected);
 });
 
 loadSettings();
