@@ -305,3 +305,27 @@ def test_native_dispatcher_atomically_publishes_verified_output(tmp_path, monkey
 
     assert destination.read_bytes() == b"verified output"
     assert list(tmp_path.glob(".*-result.fb2")) == []
+
+
+def test_calibre_dispatcher_preserves_existing_output_on_failure(tmp_path, monkeypatch):
+    from einkxt_book_converter.conversion import dispatcher
+
+    source = tmp_path / "source.fb2"
+    source.write_text("source", encoding="utf-8")
+    destination = tmp_path / "result.azw3"
+    destination.write_bytes(b"previous output")
+
+    def fail(source, staged, *, clean):
+        staged.write_bytes(b"partial calibre output")
+        raise RuntimeError("calibre failed")
+
+    monkeypatch.setattr(dispatcher, "convert_with_calibre", fail)
+    try:
+        dispatcher.convert_file(source, destination, backend="calibre")
+    except RuntimeError as exc:
+        assert "calibre failed" in str(exc)
+    else:
+        assert False, "expected Calibre failure"
+
+    assert destination.read_bytes() == b"previous output"
+    assert list(tmp_path.glob(".*-result.azw3")) == []
