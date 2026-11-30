@@ -32,4 +32,11 @@ def convert_file(source: Path, destination: Path, *, clean: bool = True, backend
             f"Native conversion for {source.suffix.upper()} → {destination.suffix.upper()} "
             "is not implemented yet. Use --backend calibre as an optional fallback."
         )
-    convert_with_calibre(source, destination, clean=clean)
+    staged = destination.with_name('.' + uuid4().hex + '-' + destination.name)
+    try:
+        convert_with_calibre(source, staged, clean=clean)
+        if not staged.is_file():
+            raise RuntimeError('Calibre conversion completed without creating an output file.')
+        staged.replace(destination)
+    finally:
+        staged.unlink(missing_ok=True)
