@@ -8,8 +8,8 @@
 - Updated GitHub Actions to Node 24-compatible action releases.
 - Expanded core tests to Python 3.10, 3.11, 3.12 and 3.13; all four environments passed **315 tests, 2 skipped**.
 - Added a release-source archive smoke job that creates the exact Git archive root and validates required files, project version, paths, symlinks, size limits and ZIP integrity before release publication.
-- Full CI on commit `7e02eab32b61e86897ca9a4948751787ed22f33f` (run `46329213673`): browser integration, web and desktop smoke, wheel/sdist packaging, source archive audit, Windows/Linux/macOS standalone builds, Markdown conformance and source checkpoint all passed.
-- EPUB 3 landmarks/page-list and EPUB 2 NCX page-list/guide semantics are preserved and remapped when chapter filenames are regenerated.
+- Full CI on commit `a6cc2f82d79b831ff90573116ccd5ca4b59d30a4` (run `46329482138`): browser integration, web and desktop smoke, wheel/sdist packaging, source archive audit, Windows/Linux/macOS standalone builds, Markdown conformance and source checkpoint all passed.
+- EPUB 3 landmarks/page-list and EPUB 2 NCX page-list/guide semantics are preserved; targets resolve to regenerated spine documents or retained non-spine XHTML resources.
 - Development version: `0.4.44`; release tag has not yet been created.
 
 
