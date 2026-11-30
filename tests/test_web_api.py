@@ -249,6 +249,7 @@ def test_browser_delegates_epub_and_book_conversion_to_server():
     assert "JSZip" not in script
     assert "epub.js" not in script
     html = (root / "web" / "index.html").read_text(encoding="utf-8")
-    assert 'id="api-base"' in html
+    assert 'id="api-base"' not in html
+    assert 'id="api-status"' in html
     assert 'id="txt-encoding"' in html
     assert 'id="txt-line-mode"' in html
