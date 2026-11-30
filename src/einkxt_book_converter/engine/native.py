@@ -116,7 +116,9 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
         original_text = _body_text_signature(book)
         verified_text = _body_text_signature(verified)
         if options is not None and getattr(options, "split_chapters", False):
-            text_matches = "".join(original_text) == "".join(verified_text)
+            # EPUB serializers may normalize inter-block whitespace when the
+            # source body is split into separate spine documents.
+            text_matches = " ".join("".join(original_text).split()) == " ".join("".join(verified_text).split())
         else:
             text_matches = original_text == verified_text
         if not text_matches:
