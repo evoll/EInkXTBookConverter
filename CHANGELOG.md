@@ -3,7 +3,8 @@
 - Added unencrypted MOBI6/PalmDB import and native output in the GitHub Pages browser converter.
 - Supports uncompressed/PalmDOC text, common EXTH metadata and recognized image records; explicitly rejects DRM and HUFF/CDIC compression.
 - Added MOBI6 input/output route policy and browser round-trip coverage.
-- Package version advanced to 0.4.48; CI validation pending.
+- Package version advanced to 0.4.48.
+- CI run 46534771106 passed all 13 jobs (386 Python tests passed, 1 skipped), including browser MOBI6 text/image round-trips and all cross-platform packaging checks.
 
 ## Stage 4.85 — browser-only network boundary regression
 
