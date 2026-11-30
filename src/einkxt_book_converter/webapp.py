@@ -331,7 +331,7 @@ async def convert(
                 backend=backend,
                 options=conversion_options,
             )
-        except (BackendUnavailable, OSError, RuntimeError, ValueError, NotImplementedError) as exc:
+        except (OSError, RuntimeError, ValueError, NotImplementedError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         if not destination.is_file() or destination.stat().st_size == 0:
             raise HTTPException(status_code=500, detail="Converter produced no output.")
