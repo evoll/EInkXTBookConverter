@@ -1,3 +1,8 @@
+## Stage 4.64 — complete common MOBI EXTH metadata mapping (completed)
+- Native MOBI import now reads EXTH ISBN/identifier (104), publishing date (106), ASIN (113), updated title (503), and language (524).
+- Updated title metadata takes precedence over the PalmDB full-title string.
+- Added an end-to-end EXTH metadata regression fixture.
+
 ## Stage 4.63 — validate complete HUFF/CDIC dictionary boundaries (completed)
 - HUFF/CDIC import now verifies that its record indices fit within the declared MOBI header.
 - CDIC records must agree on phrase count, provide the full declared dictionary, and keep phrase data outside the offset table.

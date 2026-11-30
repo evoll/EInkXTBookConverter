@@ -129,10 +129,15 @@ def import_mobi(path: Path) -> BookDocument:
                 if typ==100 and val: metadata.authors.extend(a.strip() for a in val.split(';') if a.strip())
                 elif typ==101 and val and not metadata.publisher: metadata.publisher=val
                 elif typ==103 and val and not metadata.description: metadata.description=val
-                elif typ == 105: metadata.subjects.append(val)
-                elif typ == 201:
+                elif typ==104 and val and val not in metadata.identifiers: metadata.identifiers.append(val)
+                elif typ==105 and val and val not in metadata.subjects: metadata.subjects.append(val)
+                elif typ==106 and val and not metadata.date: metadata.date=val
+                elif typ==113 and val and val not in metadata.identifiers: metadata.identifiers.append(val)
+                elif typ==201:
                     raw_cover=exth[p+8:p+size]
                     if raw_cover: cover_offset=int.from_bytes(raw_cover, 'big')
+                if typ==503 and val: metadata.title=val
+                elif typ==524 and val and not metadata.language: metadata.language=val
                 p+=size
     if text_records < 1 or 1 + text_records > len(records):
         raise MobiImportError('PalmDOC text record count exceeds the record table.')

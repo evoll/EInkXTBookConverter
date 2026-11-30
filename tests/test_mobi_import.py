@@ -174,3 +174,34 @@ def test_huffcdic_rejects_incomplete_phrase_table():
     struct.pack_into(">I", cdic, 8, 3)
     with pytest.raises(HuffCdicError, match="complete phrase table"):
         HuffCdic(make_huff_record(), [bytes(cdic)])
+
+def test_mobi_exth_metadata_overrides_title_and_preserves_identifiers(tmp_path):
+    p = tmp_path / "exth.mobi"
+    palm = bytearray(16)
+    struct.pack_into(">HHIHH", palm, 0, 1, 4, 1, 4096, 0)
+    mobi = bytearray(232)
+    mobi[:4] = b"MOBI"
+    struct.pack_into(">I", mobi, 4, 232)
+    struct.pack_into(">I", mobi, 12, 65001)
+    struct.pack_into(">I", mobi, 0x80, 0x40)
+    exth_entries = []
+    for kind, value in [(104, b"9781234567890"), (106, b"2024"), (503, b"EXTH Title"), (524, b"ru")]:
+        exth_entries.append(struct.pack(">II", kind, 8 + len(value)) + value)
+    exth_body = b"".join(exth_entries)
+    exth = b"EXTH" + struct.pack(">II", 12 + len(exth_body), len(exth_entries)) + exth_body
+    rec0 = bytes(palm + mobi) + exth + b"Test Book"
+    records = [rec0, b"Text"]
+    header = bytearray(78)
+    header[60:68] = b"BOOKMOBI"
+    struct.pack_into(">H", header, 76, len(records))
+    table = bytearray()
+    offset = 78 + len(records) * 8
+    for index, record in enumerate(records):
+        table.extend(struct.pack(">I", offset) + bytes(3) + bytes([index]))
+        offset += len(record)
+    p.write_bytes(bytes(header) + bytes(table) + b"".join(records))
+    book = import_mobi(p)
+    assert book.metadata.title == "EXTH Title"
+    assert book.metadata.identifiers == ["9781234567890"]
+    assert book.metadata.date == "2024"
+    assert book.metadata.language == "ru"
