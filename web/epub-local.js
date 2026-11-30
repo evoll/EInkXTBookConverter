@@ -168,9 +168,9 @@
     const opfPath=getOpfPath(entries), missing=[], missingManifest=[], checked=0;
     const textExtensions=/\.(?:opf|xhtml|html?|xml|css|svg)$/i;
     for(const [path,data] of entries) {
-      if(!textExtensions.test(path)||path.endsWith('/'))continue;
+      if(!textExtensions.test(path)||path.endsWith('/')||path==='META-INF/container.xml')continue;
       const text=decoder.decode(data);
-      const refs=findRefs(text);
+      const refs=findRefs(text);\n      const manifestHrefs=path===opfPath?[...text.matchAll(/<item\\b[^>]*\\bhref\\s*=\\s*([\"'])(.*?)\\1[^>]*>/gi)].map(match=>match[2]):[];
       for(const ref of refs) {
         if(isExternal(ref.value))continue;
         const target=resolveRef(path,ref.value);
