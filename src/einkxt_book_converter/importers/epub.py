@@ -382,6 +382,30 @@ def import_epub(path: Path) -> BookDocument:
             # page-list) separately from the table of contents. These are useful
             # navigation semantics even when they do not map to body headings.
             auxiliary_navigation = {'landmarks': [], 'page-list': []}
+            # EPUB 2 package guide references are the predecessor of EPUB 3
+            # landmarks. Normalize both into the shared auxiliary nav model.
+            guide_entries = []
+            guide_element = next((element for element in list(opf)
+                                      if local_name(element.tag) == 'guide'), None)
+            if guide_element is not None:
+                for reference in (element for element in list(guide_element)
+                                      if local_name(element.tag) == 'reference'):
+                    href = reference.attrib.get('href', '')
+                    if not href:
+                        continue
+                    target = _safe_member(opf_dir, href)
+                    relative = posixpath.relpath(target, opf_dir)
+                    fragment = unquote(href.split('#', 1)[1]) if '#' in href else ''
+                    if fragment:
+                        relative += '#' + fragment
+                    entry_type = reference.attrib.get('type', '').strip()
+                    title = reference.attrib.get('title', '').strip()
+                    guide_entries.append({'href': relative, 'type': entry_type, 'title': title})
+                    auxiliary_navigation['landmarks'].append({
+                        'href': relative,
+                        'label': title or entry_type,
+                        'type': entry_type,
+                    })
             # EPUB 2 NCX carries pagination in pageList/pageTarget rather than
             # an EPUB 3 Navigation Document. Preserve these entries for EPUB2
             # round trips and when exporting to EPUB3.
@@ -459,6 +483,7 @@ def import_epub(path: Path) -> BookDocument:
                                 parse_auxiliary_list(nested_list)
                     parse_auxiliary_list(nav_list)
             doc.properties['epub_nav_aux_entries'] = auxiliary_navigation
+            doc.properties['epub_guide_entries'] = guide_entries
             doc.properties['epub_toc_entries'] = toc_entries
             doc.properties['epub_uid'] = opf.attrib.get('unique-identifier', '')
             doc.properties['epub_dir'] = opf_dir
