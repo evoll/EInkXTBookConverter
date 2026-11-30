@@ -22,7 +22,7 @@
       <details class="settings">
         <summary data-i18n="settingsTitle">Conversion settings</summary>
         <div class="settings-grid">
-          <label><span data-i18n="profile">Device profile</span><select id="profile"><option value="generic">Generic</option><option value="x4_classic">X4 Classic</option><option value="x4_pro">X4 Pro</option><option value="crosspoint">CrossPoint</option><option value="custom">Custom</option></select></label>
+          <label><span data-i18n="profile">Device profile</span><select id="profile"><option value="generic" data-i18n="profileGeneric">Generic</option><option value="x4_classic">X4 Classic</option><option value="x4_pro">X4 Pro</option><option value="crosspoint">CrossPoint</option><option value="custom" data-i18n="profileCustom">Custom</option></select></label>
           <label><span data-i18n="maxSide">Maximum image side (px)</span><input id="max-side" type="number" min="64" max="10000" value="1200"></label>
           <label><span data-i18n="quality">JPEG quality</span><input id="jpeg-quality" type="number" min="1" max="100" value="84"></label>
           <label><span data-i18n="split">Chapter split target (KB)</span><input id="split-kb" type="number" min="1" max="5000" value="30"></label>
@@ -30,7 +30,7 @@
           <label class="check"><input id="optimize" type="checkbox"><span data-i18n="optimize">Optimize images</span></label>
           <label class="check"><input id="gray" type="checkbox"><span data-i18n="gray">Convert raster images to grayscale</span></label>
           <label class="check"><input id="split" type="checkbox"><span data-i18n="splitEnabled">Split long chapters</span></label>
-          <label><span data-i18n="paragraphs">Paragraph detection</span><select id="paragraphs"><option value="auto">Auto</option><option value="blank-lines">Blank lines</option><option value="single-line">Single line</option><option value="none">None</option></select></label>
+          <label><span data-i18n="paragraphs">Paragraph detection</span><select id="paragraphs"><option value="auto" data-i18n="paragraphAuto">Auto</option><option value="blank-lines" data-i18n="paragraphBlank">Blank lines</option><option value="single-line" data-i18n="paragraphSingle">Single line</option><option value="none" data-i18n="paragraphNone">None</option></select></label>
         </div><button id="reset-settings" type="button" data-i18n="reset">Reset settings</button><span id="settings-saved" aria-live="polite"></span>
       </details>
       <div class="file-list" id="filelist" aria-live="polite"></div>
@@ -39,8 +39,8 @@
         <select id="output-format">
           <option value="epub3">EPUB 3</option><option value="epub2">EPUB 2</option><option value="fb2">FB2</option>
           <option value="kepub">KEPUB</option><option value="txt">TXT</option><option value="md">Markdown</option>
-          <option value="azw3">AZW3 (Native KF8)</option><option value="azw8">AZW8 (Native KF8)</option>
-          <option value="mobi">MOBI6 (Native)</option><option value="azw">AZW (Native MOBI6-compatible)</option><option value="pdf">PDF (Native reflow)</option><option value="kfx">KFX (Native)</option>
+          <option value="azw3" data-i18n="outputAzw3">AZW3 (Native KF8)</option><option value="azw8" data-i18n="outputAzw8">AZW8 (Native KF8)</option>
+          <option value="mobi" data-i18n="outputMobi">MOBI6 (Native)</option><option value="azw" data-i18n="outputAzw">AZW (Native MOBI6-compatible)</option><option value="pdf" data-i18n="outputPdf">PDF (Native reflow)</option><option value="kfx" data-i18n="outputKfx">KFX (Native)</option>
         </select>
         <button id="convert-books" type="button" data-i18n="convertButton" disabled>Convert and download</button>
         <p data-i18n="convertHelp">Conversion uploads books to the configured server, processes them in temporary storage and removes them after the response.</p>
