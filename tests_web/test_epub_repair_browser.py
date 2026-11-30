@@ -217,6 +217,7 @@ A **bold** and *italic* [link](https://example.com).
                 page.locator("#files").set_input_files(str(text_file))
                 page.locator("#output-format").select_option("rtf")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                page.locator("#convert-report").evaluate("(e) => { e.textContent = ''; }")
                 rtf_downloads = []
                 page.on("download", lambda download: rtf_downloads.append(download))
                 page.locator("#convert-books").click()
@@ -274,6 +275,7 @@ A **bold** and *italic* [link](https://example.com).
                 page.locator("#files").set_input_files(str(docx_path))
                 page.locator("#output-format").select_option("fb2")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                page.locator("#convert-report").evaluate("(e) => { e.textContent = ''; }")
                 docx_roundtrip_downloads = []
                 page.on("download", lambda download: docx_roundtrip_downloads.append(download))
                 page.locator("#convert-books").click()
