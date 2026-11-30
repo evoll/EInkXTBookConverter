@@ -263,3 +263,45 @@ def test_shared_epub_resource_audit_entrypoint_returns_report_and_proposals(tmp_
     proposal = next(item for item in proposals if item.target == 'wrong/path/cover.png')
     assert proposal.replacement == 'images/cover.png'
     assert book.bodies[0].children[0].attributes['src'] == 'wrong/path/cover.png'
+
+
+def test_native_dispatcher_keeps_previous_output_on_failed_conversion(tmp_path, monkeypatch):
+    from einkxt_book_converter.conversion import dispatcher
+
+    source = tmp_path / "source.fb2"
+    source.write_text("source", encoding="utf-8")
+    destination = tmp_path / "result.fb2"
+    destination.write_bytes(b"previous valid output")
+
+    def fail_after_partial_write(source, staged, *, clean, options):
+        staged.write_bytes(b"partial output")
+        raise RuntimeError("simulated export validation failure")
+
+    monkeypatch.setattr(dispatcher, "convert_native", fail_after_partial_write)
+    try:
+        dispatcher.convert_file(source, destination, backend="native")
+    except RuntimeError as exc:
+        assert "simulated" in str(exc)
+    else:
+        assert False, "expected conversion failure"
+
+    assert destination.read_bytes() == b"previous valid output"
+    assert list(tmp_path.glob(".*-result.fb2")) == []
+
+
+def test_native_dispatcher_atomically_publishes_verified_output(tmp_path, monkeypatch):
+    from einkxt_book_converter.conversion import dispatcher
+
+    source = tmp_path / "source.fb2"
+    source.write_text("source", encoding="utf-8")
+    destination = tmp_path / "result.fb2"
+
+    def write_verified(source, staged, *, clean, options):
+        assert staged.name.endswith(destination.name)
+        staged.write_bytes(b"verified output")
+
+    monkeypatch.setattr(dispatcher, "convert_native", write_verified)
+    dispatcher.convert_file(source, destination, backend="native")
+
+    assert destination.read_bytes() == b"verified output"
+    assert list(tmp_path.glob(".*-result.fb2")) == []
