@@ -59,8 +59,8 @@ def _serialized_text_preserved(expected_text: str, exported, minimum_retention: 
     import re
     from collections import Counter
 
-    expected = Counter(re.findall(r"\\w+", expected_text.casefold()))
-    actual = Counter(re.findall(r"\\w+", _normalized_text_signature(exported).casefold()))
+    expected = Counter(re.findall(r"\w+", expected_text.casefold()))
+    actual = Counter(re.findall(r"\w+", _normalized_text_signature(exported).casefold()))
     total = sum(expected.values())
     if not total:
         return not actual
