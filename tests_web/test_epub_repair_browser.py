@@ -112,6 +112,8 @@ def test_epub_repair_full_browser_cycle(tmp_path: Path):
                 page = context.new_page()
                 page.set_viewport_size({"width": 375, "height": 812})
                 errors: list[str] = []
+                api_requests: list[str] = []
+                page.on("request", lambda request: api_requests.append(request.url) if "/api/" in request.url else None)
                 page.on("pageerror", lambda error: errors.append(str(error)))
                 page.on("console", lambda message: errors.append(message.text) if message.type == "error" else None)
                 page.goto(base_url, wait_until="networkidle")
@@ -134,6 +136,17 @@ def test_epub_repair_full_browser_cycle(tmp_path: Path):
                 assert page.locator("#epub-tools").is_hidden()
                 page.locator("#files").set_input_files(str(ordinary_text))
                 assert page.locator("#epub-tools").is_hidden()
+                page.wait_for_function("document.querySelector('#api-status').textContent.includes('ready')")
+                page.locator("#output-format").select_option("fb2")
+                assert not page.locator("#convert-books").is_disabled()
+                with page.expect_download() as conversion_download_info:
+                    page.locator("#convert-books").click()
+                conversion_download = conversion_download_info.value
+                converted_text = tmp_path / conversion_download.suggested_filename
+                conversion_download.save_as(converted_text)
+                assert converted_text.suffix.lower() == ".fb2"
+                assert "A regular text file." in converted_text.read_text(encoding="utf-8")
+                assert api_requests and all(url.startswith(base_url + "/api/") for url in api_requests)
 
                 page.locator("#files").set_input_files(str(fixture))
                 assert page.locator("#epub-tools").is_visible()
