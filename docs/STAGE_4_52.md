@@ -113,3 +113,11 @@ This is not a full EPUBCheck certification or a complete semantic audit of all E
 - PySide6 is now an optional `desktop` dependency; the headless CLI installs without Qt.
 - Added the `einkxt-book-converter-desktop` entry point and CI offscreen launch test.
 - The package version is now `0.4.43`; this is a development checkpoint, not a release.
+
+## Latest semantic and release-readiness validation
+
+- Web conversion is connected to the self-hosted API; the browser's EPUB audit/repair remains local. The UI explicitly explains server-side upload and temporary processing.
+- AZW8 input is accepted by the web picker/API and routed through Calibre's AZW3 reader using a temporary recognized-extension copy; source files are not renamed or overwritten.
+- Desktop output selection now maps explicitly to backend format/version, including EPUB 2 vs EPUB 3.
+- Full CI on commit `245a4934b96e05310814b174a84a6180ebb4c170`: **312 Python tests passed, 2 skipped**; browser integration, web and desktop smoke, distribution package audit, standalone Windows/Linux/macOS builds, Markdown conformance and source checkpoint passed.
+- This confirms CI status for the current checkpoint, but Stage 4.52 remains open for additional format-semantic edge cases and explicit loss diagnostics.
