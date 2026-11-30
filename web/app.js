@@ -23,7 +23,7 @@ const wasmReady=(async()=>{
   const bytes=Uint8Array.from(atob(encoded),character=>character.charCodeAt(0));
   const {instance}=await WebAssembly.instantiate(bytes);
   const exports=instance.exports;
-  if(typeof exports.is_epub_input!=='function'||typeof exports.supports_output!=='function'||typeof exports.supports_input!=='function')
+  if(typeof exports.is_epub_input!=='function'||typeof exports.needs_server_epub_tools!=='function'||typeof exports.conversion_route!=='function'||typeof exports.supports_output!=='function'||typeof exports.supports_input!=='function')
     throw new Error('The WebAssembly format core has an incompatible ABI.');
   wasmCore=exports;
   return exports;
@@ -33,6 +33,7 @@ const auditButton = document.querySelector('#audit-epub');
 const auditReport = document.querySelector('#audit-report');
 const repairButton = document.querySelector('#repair-epub');
 const convertButton = document.querySelector('#convert-books');
+const outputSelect = document.querySelector('#output-format');
 const convertReport = document.querySelector('#convert-report');
 const outputFormat = document.querySelector('#output-format');
 const settingsIds = ['profile','max-side','jpeg-quality','split-kb','cleanup','optimize','gray','split','paragraphs'];
@@ -62,7 +63,7 @@ document.querySelector('#reset-settings').addEventListener('click',()=>{localSto
 function showFiles(files) {
  selectedEpubs=[...files].filter(file=>{
    const code=inputFormatCode(file);
-   return wasmCore?code!==null&&wasmCore.is_epub_input(code)===1:/\.(?:epub|kepub)(?:\.epub)?$|\.epub[23]$/i.test(file.name);
+   return wasmCore?code!==null&&wasmCore.needs_server_epub_tools(code)===1:/\.(?:epub|kepub)(?:\.epub)?$|\.epub[23]$/i.test(file.name);
  });
  epubTools.hidden=selectedEpubs.length===0;lastServerAudit=null;repairButton.disabled=true;verifyButton.disabled=true;auditReport.hidden=true;auditReport.textContent='';
   list.replaceChildren();
@@ -73,7 +74,7 @@ function showFiles(files) {
     row.append(name, size); list.append(row);
   });
   list.setAttribute('aria-label', translations[resolvedLanguage()].selected(files.length));
-  convertButton.disabled = files.length === 0 || !wasmCore || [...files].some(file=>{const code=inputFormatCode(file);return code===null||wasmCore.supports_input(code)!==1;});
+  convertButton.disabled = files.length === 0 || !wasmCore || [...files].some(file=>{const code=inputFormatCode(file);return code===null||wasmCore.supports_input(code)!==1||wasmCore.conversion_route(code,outputCodes[outputSelect.value])!==1;});
 }
 dropzone.addEventListener('click', () => input.click());
 dropzone.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); input.click(); } });
