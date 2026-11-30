@@ -288,9 +288,9 @@ async def convert(
     if selected is None:
         await file.close()
         raise HTTPException(status_code=400, detail="Unsupported output format.")
-    if backend not in {"native", "calibre", "auto"}:
+    if backend != "native":
         await file.close()
-        raise HTTPException(status_code=400, detail="Invalid conversion backend.")
+        raise HTTPException(status_code=400, detail="The web converter exposes only the native conversion backend.")
     try:
         option_data = json.loads(options)
         if not isinstance(option_data, dict):
