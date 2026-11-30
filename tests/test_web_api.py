@@ -61,3 +61,23 @@ def test_web_api_enforces_upload_limit_and_rejects_unsupported_input(tmp_path, m
         data={"output_format": "fb2", "backend": "native"},
     )
     assert unsupported.status_code == 415
+
+
+def test_web_api_accepts_azw8_input_extension(tmp_path, monkeypatch):
+    import einkxt_book_converter.webapp as webapp
+
+    monkeypatch.setenv("EINKXT_TEMP_DIR", str(tmp_path))
+
+    def fake_convert(source, destination, **kwargs):
+        assert source.suffix.lower() == ".azw8"
+        destination.write_bytes(b"converted book")
+
+    monkeypatch.setattr(webapp, "convert_file", fake_convert)
+    response = client.post(
+        "/api/convert",
+        files={"file": ("legacy.azw8", b"KF8 fixture", "application/octet-stream")},
+        data={"output_format": "fb2", "backend": "calibre", "options": "{}"},
+    )
+    assert response.status_code == 200, response.text
+    assert response.content == b"converted book"
+    assert not any(path.name.startswith("einkxt-convert-") for path in tmp_path.iterdir())
