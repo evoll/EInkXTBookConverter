@@ -31,6 +31,11 @@ def _body_text_signature(book) -> list[str]:
     return [collect(body) for body in book.bodies]
 
 
+def _normalized_text_signature(book) -> str:
+    """Normalize layout whitespace for formats such as reflowed PDF."""
+    return " ".join(" ".join(_body_text_signature(book)).split())
+
+
 def can_convert_native(source: Path, destination: Path) -> bool:
     src = source.suffix.lower().lstrip(".")
     dst = destination.suffix.lower().lstrip(".")
@@ -128,6 +133,7 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
     if dst in {".mobi", ".kfx"} and book.bodies and not verified.bodies:
         destination.unlink(missing_ok=True)
         raise RuntimeError("Native MOBI export failed text validation.")
-    if dst == ".pdf" and book.bodies and not verified.bodies:
-        destination.unlink(missing_ok=True)
-        raise RuntimeError("Native PDF export failed text validation.")
+    if dst == ".pdf" and book.bodies:
+        if not verified.bodies or _normalized_text_signature(book) != _normalized_text_signature(verified):
+            destination.unlink(missing_ok=True)
+            raise RuntimeError("Native PDF export failed text validation: extracted text changed.")
