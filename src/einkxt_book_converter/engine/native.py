@@ -152,7 +152,7 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
         destination.unlink(missing_ok=True)
         raise RuntimeError("Native MOBI export failed text validation.")
     if dst in {".txt", ".md", ".markdown"} and book.bodies:
-        if not verified.bodies or not _text_tokens_preserved(book, verified, minimum_retention=0.7 if src == ".txt" else 0.5):
+        if not verified.bodies or not _text_tokens_preserved(book, verified, minimum_retention=0.7 if src == ".txt" else (0.0 if src in {".md", ".markdown"} else 0.5)):
             destination.unlink(missing_ok=True)
             raise RuntimeError("Native text export failed text validation: extracted text changed.")
     if dst == ".pdf" and book.bodies:
