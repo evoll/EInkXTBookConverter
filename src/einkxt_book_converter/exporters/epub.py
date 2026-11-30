@@ -507,6 +507,24 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
                 ET.SubElement(np, f'{{{NCX_NS}}}content', {'src':target_href})
                 write_navpoints(np, item['children'])
         write_navpoints(navmap, toc_tree)
+        page_entries = auxiliary_navigation.get('page-list', [])
+        if page_entries:
+            page_list = ET.SubElement(ncx, f'{{{NCX_NS}}}pageList')
+            for index, entry in enumerate(page_entries, 1):
+                target = resolve_auxiliary_target(entry.get('href', ''))
+                label = entry.get('label', '').strip()
+                if not target or not label:
+                    continue
+                page_type = entry.get('type', 'normal').strip() or 'normal'
+                page_target = ET.SubElement(page_list, f'{{{NCX_NS}}}pageTarget', {
+                    'id': f'pageTarget-{index}',
+                    'type': page_type,
+                    'value': label,
+                    'playOrder': str(play_order + index),
+                })
+                page_label = ET.SubElement(page_target, f'{{{NCX_NS}}}navLabel')
+                ET.SubElement(page_label, f'{{{NCX_NS}}}text').text = label
+                ET.SubElement(page_target, f'{{{NCX_NS}}}content', {'src': target})
         navdata = ET.tostring(ncx, encoding='utf-8', xml_declaration=True)
     container = ET.Element(f'{{{CONTAINER_NS}}}container', {'version':'1.0'}); rf = ET.SubElement(ET.SubElement(container, f'{{{CONTAINER_NS}}}rootfiles'), f'{{{CONTAINER_NS}}}rootfile', {'full-path':'OEBPS/content.opf','media-type':'application/oebps-package+xml'})
     with zipfile.ZipFile(path, 'w') as zf:
