@@ -1,0 +1,3 @@
+include README.md LICENSE
+recursive-include web *
+recursive-include docs *.md
