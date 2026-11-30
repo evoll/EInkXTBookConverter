@@ -14,14 +14,14 @@ python -m pip install "einkxt-book-converter[desktop]"
 einkxt-book-converter-desktop
 ```
 
-Run the self-hosted web application (uploads are processed on the server in temporary storage):
+Run the optional self-hosted native API (not required by GitHub Pages):
 
 ```bash
 python -m pip install "einkxt-book-converter[web]"
 einkxt-book-converter-server
 ```
 
-The server listens on `127.0.0.1:8000` by default. Configure `EINKXT_HOST`, `EINKXT_PORT` and `EINKXT_MAX_UPLOAD_MB` as needed. The web UI and API are served by this same process and use same-origin `/api/...` requests; no external API address or CORS setting is required.
+The API listens on `127.0.0.1:8000` by default. Configure `EINKXT_HOST`, `EINKXT_PORT` and `EINKXT_MAX_UPLOAD_MB` as needed. The GitHub Pages edition does not use this API.
 
 Docker deployment:
 
@@ -52,7 +52,7 @@ Target formats: FB2, EPUB 2/3, KEPUB, AZW3, AZW8/KFX, PDF, TXT and Markdown. Nat
 - `conversion/calibre.py` — optional Calibre backend only; it is not the primary engine.
 - `conversion/dispatcher.py` — selects native conversion first and permits explicit Calibre fallback.
 - `src/einkxt_book_converter/ui/` — cross-platform PySide6 desktop application.
-- `web/` — browser interface for native server-backed conversion and EPUB audit/repair. It uses the same FastAPI conversion API and native dispatcher as the desktop application. The functional website must be served by this application on our server. GitHub Pages can only publish a static preview and cannot run conversion; see [Web conversion deployment](docs/WEB_CONVERSION.md).
+- `web/` — static GitHub Pages browser converter. TXT, Markdown, HTML, FB2 and EPUB/KEPUB inputs can be processed locally; EPUB audit, deterministic resource repair and CRC verification run in the browser. The browser does not upload books or require a conversion API. Supported local output formats are EPUB 2/3, FB2, TXT and Markdown. Native desktop-only formats are not yet exposed in the Pages UI.
 
 ## Native support in Stage 2.1
 
@@ -137,7 +137,7 @@ EINKXT_FB2_FIXTURE=/path/to/book.fb2 python -m pytest tests/test_native_fb2.py -
 
 ### E-Ink image optimization (Stage 3.3)
 
-Optional image processing is available through `engine.eink_optimize.optimize_image` and `optimize_document_images`. Install Pillow to enable raster processing (`pip install Pillow`). Device presets are `generic`, `x4_classic`, `x4_pro`, and `crosspoint`; resizing preserves aspect ratio, alpha images remain PNG, and SVG/GIF are passed through unchanged. The web and desktop interfaces support Russian and English; language can be selected manually or follow the operating-system/browser language by default. Web conversion and EPUB audit/repair use the same-origin EInkXT server and temporary working storage.
+Optional image processing is available through `engine.eink_optimize.optimize_image` and `optimize_document_images`. Install Pillow to enable raster processing (`pip install Pillow`). Device presets are `generic`, `x4_classic`, `x4_pro`, and `crosspoint`; resizing preserves aspect ratio, alpha images remain PNG, and SVG/GIF are passed through unchanged. The web and desktop interfaces support Russian and English; language can be selected manually or follow the operating-system/browser language by default. GitHub Pages conversion and EPUB audit/repair run locally in the browser and do not upload source books.
 
 ### Native MOBI 6 import (Stage 3.4)
 
@@ -169,7 +169,7 @@ Plain text (`.txt`) and Markdown (`.md`, `.markdown`) are imported natively. Mar
 The native engine exports to TXT and Markdown. Markdown output supports headings, inline formatting, links, lists, blockquotes, fenced code and pipe tables; GFM task-list state is retained. The importer supports CommonMark plus GFM tables, strikethrough, task lists, autolink literals and tag filtering. TXT decoding is BOM-aware for UTF-8, UTF-16 and UTF-32; callers can override encoding and choose paragraph or line interpretation. Markdown table alignment is retained on export. The Markdown exporter is still being hardened for complete source-to-source fidelity; do not treat it as a lossless serializer. Relative local images and downloadable links are embedded when they resolve inside the Markdown source directory; EPUB resource links and FB2 embedded images are supported through tested conversion paths. External URLs are not fetched.
 
 ## Browser edition resource audit
-The GitHub Pages preview is static and cannot access the native EPUB API. Use the self-hosted FastAPI website for server-side EPUB audit, repair and verification.
+The GitHub Pages web edition is a static application: conversion, EPUB audit, repair and verification execute locally in the browser. Current browser routes support EPUB/KEPUB, FB2, TXT, Markdown and HTML inputs and EPUB 2/3, FB2, TXT and Markdown outputs. The broader native desktop format matrix is still being ported.
 
 
 ### Browser-side EPUB resource repair (Stage 3.27)
