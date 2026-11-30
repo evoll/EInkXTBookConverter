@@ -120,6 +120,41 @@ def make_docx(path: Path) -> None:
         archive.writestr("docProps/core.xml", core)
 
 
+def make_mobi(path: Path) -> None:
+    """Build an independent minimal uncompressed MOBI6 fixture."""
+    import struct
+
+    title = b"Synthetic MOBI6 fixture"
+    markup = b'<html><head><meta charset="utf-8"/></head><body><h1>MOBI fixture</h1><p>Synthetic MOBI6 import fixture.</p></body></html>'
+    palm = bytearray(16)
+    struct.pack_into(">H", palm, 0, 1)
+    struct.pack_into(">I", palm, 4, len(markup))
+    struct.pack_into(">H", palm, 8, 1)
+    struct.pack_into(">H", palm, 10, 4096)
+    mobi = bytearray(232)
+    mobi[:4] = b"MOBI"
+    struct.pack_into(">I", mobi, 4, len(mobi))
+    struct.pack_into(">I", mobi, 8, 2)
+    struct.pack_into(">I", mobi, 12, 65001)
+    struct.pack_into(">I", mobi, 20, 6)
+    struct.pack_into(">I", mobi, 0x44, 16 + len(mobi))
+    struct.pack_into(">I", mobi, 0x48, len(title))
+    struct.pack_into(">I", mobi, 0x5C, 0xFFFFFFFF)
+    records = [bytes(palm + mobi + title), markup]
+    header = bytearray(78)
+    header[:len(title)] = title
+    header[60:68] = b"BOOKMOBI"
+    struct.pack_into(">I", header, 68, 1)
+    struct.pack_into(">H", header, 76, len(records))
+    table = bytearray(len(records) * 8)
+    offset = 78 + len(table)
+    for index, record in enumerate(records):
+        struct.pack_into(">I", table, index * 8, offset)
+        table[index * 8 + 5:index * 8 + 8] = index.to_bytes(3, "big")
+        offset += len(record)
+    path.write_bytes(bytes(header + table) + b"".join(records))
+
+
 def test_github_pages_local_conversion_and_epub_repair(tmp_path: Path):
     """Prove conversion/audit/repair run in the browser without an API server."""
     import urllib.request
@@ -219,6 +254,24 @@ A **bold** and *italic* [link](https://example.com).
                 fb2_text = fb2_path.read_text(encoding="utf-8")
                 assert fb2_path.suffix == ".fb2"
                 assert "A regular text file." in fb2_text and "Second paragraph." in fb2_text
+
+                page.locator("#output-format").select_option("mobi")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                mobi_bytes = capture_local_download(page)
+                assert mobi_bytes[60:68] == b"BOOKMOBI"
+                mobi_path = tmp_path / "ordinary.mobi"
+                mobi_path.write_bytes(mobi_bytes)
+                page.locator("#files").set_input_files(str(mobi_path))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                mobi_to_fb2 = capture_local_download(page).decode("utf-8")
+                assert "A regular text file." in mobi_to_fb2 and "Second paragraph." in mobi_to_fb2
+
+                page.locator("#files").set_input_files(str(mobi_fixture))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                synthetic_mobi_to_fb2 = capture_local_download(page).decode("utf-8")
+                assert "Synthetic MOBI6 import fixture." in synthetic_mobi_to_fb2
 
                 page.locator("#files").set_input_files(str(pdf_file))
                 page.locator("#output-format").select_option("fb2")

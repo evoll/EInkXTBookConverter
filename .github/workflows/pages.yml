@@ -41,6 +41,7 @@ jobs:
         run: |
           node --check web/app.js
           node --check web/local-converter.js
+          node --check web/mobi-browser.js
       - name: Vendor pinned PDF.js assets for same-origin offline parsing
         run: |
           npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP" pdfjs-dist@6.5.438
