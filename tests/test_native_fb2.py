@@ -767,3 +767,21 @@ def test_generated_fb2_metadata_obeys_required_structure_without_inventing_book_
     assert restored.metadata.language == ""
     assert restored.metadata.subjects == []
     assert restored.metadata.identifiers == []
+
+def test_fb2_rejects_oversized_input_before_xml_parse(tmp_path):
+    import pytest
+    from einkxt_book_converter.importers.fb2 import FB2ImportError
+    source = tmp_path / "oversized.fb2"
+    with source.open("wb") as stream:
+        stream.truncate(256 * 1024 * 1024 + 1)
+    with pytest.raises(FB2ImportError, match="input safety limit"):
+        import_fb2(source)
+
+
+def test_fb2_rejects_invalid_base64_binary_resource(tmp_path):
+    import pytest
+    from einkxt_book_converter.importers.fb2 import FB2ImportError
+    source = tmp_path / "invalid-binary.fb2"
+    source.write_text("""<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><binary id="x" content-type="image/png">%%%invalid%%%</binary></FictionBook>""", encoding="utf-8")
+    with pytest.raises(FB2ImportError, match="Could not decode"):
+        import_fb2(source)

@@ -8,7 +8,17 @@ from ..xml_nodes import from_element, local_name
 class FB2ImportError(ValueError):
     pass
 
+MAX_FB2_FILE_SIZE = 256 * 1024 * 1024
+MAX_FB2_BINARY_SIZE = 128 * 1024 * 1024
+
 def import_fb2(path: Path) -> BookDocument:
+    path = Path(path)
+    try:
+        file_size = path.stat().st_size
+    except OSError as exc:
+        raise FB2ImportError(f"Cannot stat FB2: {exc}") from exc
+    if file_size > MAX_FB2_FILE_SIZE:
+        raise FB2ImportError("FB2 file exceeds the 256 MiB input safety limit.")
     try:
         root = ET.parse(path).getroot()
     except (ET.ParseError, OSError) as exc:
@@ -25,7 +35,12 @@ def import_fb2(path: Path) -> BookDocument:
         media = binary.attrib.get("content-type", "application/octet-stream")
         if binary_id and binary.text:
             try:
-                payload = base64.b64decode("".join(binary.text.split()), validate=False)
+                encoded = "".join(binary.text.split())
+                if len(encoded) > ((MAX_FB2_BINARY_SIZE + 2) // 3) * 4:
+                    raise FB2ImportError(f"FB2 binary resource {binary_id!r} exceeds the 128 MiB decoded safety limit.")
+                payload = base64.b64decode(encoded, validate=True)
+                if len(payload) > MAX_FB2_BINARY_SIZE:
+                    raise FB2ImportError(f"FB2 binary resource {binary_id!r} exceeds the 128 MiB decoded safety limit.")
                 doc.resources[binary_id] = (media, payload)
                 if binary_id.lower() in {"cover", "cover-image"}:
                     doc.cover_bytes, doc.cover_media_type = payload, media

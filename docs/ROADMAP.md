@@ -1,3 +1,8 @@
+## Stage 4.61 — bounded FB2 XML and binary import (completed)
+- FB2 import rejects source files larger than 256 MiB before XML parsing.
+- Embedded base64 resources are limited to 128 MiB decoded, and malformed base64 is rejected instead of silently accepted.
+- Added sparse-file and malformed-resource regression tests.
+
 ## Stage 4.60 — cap native MOBI input size (completed)
 - Added a 512 MiB file-size limit checked with filesystem metadata before reading the MOBI into memory.
 - Oversized files are rejected with a clear importer error; the regression test uses a sparse file to avoid allocating the full test payload.
