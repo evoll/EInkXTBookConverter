@@ -149,7 +149,7 @@ class MainWindow(QMainWindow):
         self.convert_button.clicked.connect(self.convert)
         self.preview_split_button.clicked.connect(self.preview_chapter_split)
 
-        self.status.setText("Native engine: FB2 ↔ EPUB 2/3. Calibre is an optional compatibility backend for additional formats.")
+        self.status.setText("Native conversion engine")
         self.language.currentIndexChanged.connect(self.apply_language)
         self.apply_language()
 
