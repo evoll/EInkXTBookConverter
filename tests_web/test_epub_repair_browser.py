@@ -95,7 +95,7 @@ def test_github_pages_local_conversion_and_epub_repair(tmp_path: Path):
     fixture = tmp_path / "integration.epub"
     make_epub(fixture)
     text_file = tmp_path / "ordinary.txt"
-    text_file.write_text("A regular text file.\n\nSecond paragraph.", encoding="utf-8")
+    text_file.write_text("A regular text file.\n\nSecond paragraph.", encoding="utf-8")\n    markdown_file = tmp_path / "formatting.md"\n    markdown_file.write_text("# Markdown title\\n\\nA **bold** and *italic* [link](https://example.com).\\n\\n- first\\n- second\\n", encoding="utf-8")
     docx_file = tmp_path / "docx-fixture.docx"
     make_docx(docx_file)
     odt_file = tmp_path / "odt-fixture.odt"
@@ -159,6 +159,30 @@ def test_github_pages_local_conversion_and_epub_repair(tmp_path: Path):
                 fb2_text = fb2_path.read_text(encoding="utf-8")
                 assert fb2_path.suffix == ".fb2"
                 assert "A regular text file." in fb2_text and "Second paragraph." in fb2_text
+
+                page.locator("#files").set_input_files(str(markdown_file))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                with page.expect_download() as markdown_fb2_info:
+                    page.locator("#convert-books").click()
+                markdown_fb2 = markdown_fb2_info.value
+                markdown_fb2_path = tmp_path / markdown_fb2.suggested_filename
+                markdown_fb2.save_as(markdown_fb2_path)
+                markdown_fb2_text = markdown_fb2_path.read_text(encoding="utf-8")
+                assert "<strong>bold</strong>" in markdown_fb2_text
+                assert "<emphasis>italic</emphasis>" in markdown_fb2_text
+
+                page.locator("#files").set_input_files(str(markdown_file))
+                page.locator("#output-format").select_option("md")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                with page.expect_download() as markdown_roundtrip_info:
+                    page.locator("#convert-books").click()
+                markdown_roundtrip = markdown_roundtrip_info.value
+                markdown_roundtrip_path = tmp_path / markdown_roundtrip.suggested_filename
+                markdown_roundtrip.save_as(markdown_roundtrip_path)
+                markdown_text = markdown_roundtrip_path.read_text(encoding="utf-8")
+                assert "**bold**" in markdown_text and "*italic*" in markdown_text
+                assert "[link](https://example.com)" in markdown_text
 
                 page.locator("#files").set_input_files(str(text_file))
                 page.locator("#output-format").select_option("rtf")
