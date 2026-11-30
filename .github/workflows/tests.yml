@@ -136,7 +136,7 @@ jobs:
         run: |
           python -m venv /tmp/einkxt-wheel-env
           wheel=$(ls dist/*.whl)
-          /tmp/einkxt-wheel-env/bin/python -m pip install "${wheel}[web]"
+          /tmp/einkxt-wheel-env/bin/python -m pip install "${wheel}[web,test]"
           /tmp/einkxt-wheel-env/bin/einkxt-book-converter --help
           /tmp/einkxt-wheel-env/bin/python - <<'PY'
           from fastapi.testclient import TestClient
