@@ -59,23 +59,59 @@ for (const eventName of ['dragenter', 'dragover']) dropzone.addEventListener(eve
 for (const eventName of ['dragleave', 'drop']) dropzone.addEventListener(eventName, event => { event.preventDefault(); dropzone.classList.remove('drag'); });
 dropzone.addEventListener('drop', event => { input.files = event.dataTransfer.files; showFiles(input.files); });
 
-async function loadServerFormats() {
-  if (location.origin === 'null' || location.protocol === 'file:') return;
-  try {
-    const response = await fetch('/api/formats');
-    if (!response.ok) return;
-    const payload = await response.json();
-    const available = new Set((payload.formats || []).map(item => {formatBackend.set(item.id,item.backend);return item.id;}));
-    [...outputFormat.options].forEach(option => { option.hidden=!available.has(option.value); option.disabled=!available.has(option.value); });
-    if (outputFormat.selectedOptions[0]?.disabled) {
-      const firstAvailable = [...outputFormat.options].find(option => !option.disabled);
-      if (firstAvailable) outputFormat.value = firstAvailable.value;
-    }
-  } catch {
-    // Static-only hosting can still use the local EPUB audit/repair features.
-  }
+async function epubApi(action,file){
+  const form=new FormData();form.append('file',file,file.name);
+  const response=await fetch('/api/epub/'+action,{method:'POST',body:form});
+  if(!response.ok){let detail=response.statusText;try{detail=(await response.json()).detail||detail;}catch{}throw new Error(detail);}
+  return action==='repair'?response.blob():response.json();
 }
-
+function renderEpubReport(name,report){
+  const t=translations[resolvedLanguage()];
+  const lines=[name, t.auditDone, `${resolvedLanguage()==='ru'?'Проверено ссылок':'References checked'}: ${report.checked}`,
+    `${resolvedLanguage()==='ru'?'Отсутствует':'Missing references'}: ${report.missing.length}`,
+    `${resolvedLanguage()==='ru'?'Отсутствуют в manifest':'Missing manifest resources'}: ${report.missing_manifest.length}`,
+    `${resolvedLanguage()==='ru'?'Уникальные исправления':'Unique repair suggestions'}: ${report.unique_repairs.length}`,
+    `${resolvedLanguage()==='ru'?'Неоднозначные исправления':'Ambiguous repair suggestions'}: ${report.ambiguous_repairs.length}`,
+    `${resolvedLanguage()==='ru'?'Без совпадений':'No matches'}: ${report.unmatched.length}`];
+  if(report.unique_repairs.length)lines.push('',resolvedLanguage()==='ru'?'Уникальные исправления:':'Unique repairs:',...report.unique_repairs.map(x=>`${x.source}: ${x.target} → ${x.replacement}`));
+  if(report.ambiguous_repairs.length)lines.push('',resolvedLanguage()==='ru'?'Неоднозначные совпадения:':'Ambiguous matches:',...report.ambiguous_repairs.map(x=>`${x.source}: ${x.target} → ${x.candidates.join(', ')}`));
+  if(report.missing_manifest.length)lines.push('',...report.missing_manifest);
+  return lines.join('\\n');
+}
+auditButton.addEventListener('click',async()=>{
+  if(!selectedEpubs.length)return;
+  auditButton.disabled=true;repairButton.disabled=true;verifyButton.disabled=true;
+  auditReport.hidden=false;auditReport.textContent=translations[resolvedLanguage()].auditRunning;
+  const reports=[];
+  try{
+    for(const file of selectedEpubs){const report=await epubApi('audit',file);reports.push({file,report});}
+    lastServerAudit=reports;
+    auditReport.textContent=reports.map(x=>renderEpubReport(x.file.name,x.report)).join('\\n\\n'+ '='.repeat(54)+'\\n\\n');
+    repairButton.disabled=!(reports.length===1&&reports[0].report.repairable);
+    verifyButton.disabled=reports.length!==1;
+  }catch(error){auditReport.textContent=translations[resolvedLanguage()].auditFailed+': '+error.message;}
+  finally{auditButton.disabled=false;}
+});
+repairButton.addEventListener('click',async()=>{
+  if(!lastServerAudit||lastServerAudit.length!==1)return;
+  repairButton.disabled=true;
+  try{
+    const blob=await epubApi('repair',lastServerAudit[0].file);
+    const url=URL.createObjectURL(blob),anchor=document.createElement('a');
+    anchor.href=url;anchor.download=lastServerAudit[0].file.name.replace(/\\.epub$/i,'')+'_repaired.epub';
+    document.body.append(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+    auditReport.textContent+=`\\n\\n${resolvedLanguage()==='ru'?'Исправленная копия создана и проверена сервером.':'Repaired copy created and verified by the server.'}`;
+    verifyButton.disabled=false;
+  }catch(error){auditReport.textContent+=`\\n\\n${translations[resolvedLanguage()].auditFailed}: ${error.message}`;}
+  finally{repairButton.disabled=false;}
+});
+verifyButton.addEventListener('click',async()=>{
+  if(!lastServerAudit||lastServerAudit.length!==1)return;
+  verifyButton.disabled=true;
+  try{const report=await epubApi('verify',lastServerAudit[0].file);auditReport.textContent=renderEpubReport(lastServerAudit[0].file.name,report)+'\\n\\n'+(report.zip_crc_verified?'ZIP CRC: OK':'ZIP CRC: failed');}
+  catch(error){auditReport.textContent=translations[resolvedLanguage()].auditFailed+': '+error.message;}
+  finally{verifyButton.disabled=false;}
+});
 function conversionOptions() {
   return {
     cleanup: document.querySelector('#cleanup').checked,
@@ -124,7 +160,7 @@ convertButton.addEventListener('click', async () => {
       const form = new FormData();
       form.append('file', file, file.name);
       form.append('output_format', format);
-      form.append('backend', formatBackend.get(format) || 'native');
+      form.append('backend', 'native');
       form.append('options', options);
       const response = await fetch('/api/convert', {method: 'POST', body: form});
       if (!response.ok) {
@@ -133,7 +169,7 @@ convertButton.addEventListener('click', async () => {
         throw new Error(detail);
       }
       const blob = await response.blob();
-      const extension = ({epub2:'epub',epub3:'epub',azw3_calibre:'azw3',azw_calibre:'azw',mobi_calibre:'mobi',pdf_calibre:'pdf',kfx_calibre:'kfx',kepub:'kepub.epub'})[format] || format;
+      const extension = ({epub2:'epub',epub3:'epub',kepub:'kepub.epub'})[format] || format;
       const fallback = file.name.replace(/\.[^.]+$/, '') + '.' + extension;
       downloadBlob(blob, responseFilename(response, fallback));
       messages.push((index + 1) + '/' + selected.length + ': ' + file.name + ' — OK');
