@@ -199,7 +199,7 @@ def test_web_serves_browser_wasm_format_core():
     response = client.get("/wasm/format_core.wasm.b64")
     assert response.status_code == 200
     module = base64.b64decode(response.text.strip(), validate=True)
-    assert module.startswith(b"\\x00asm\\x01\\x00\\x00\\x00")
+    assert module.startswith(b"\x00asm\x01\x00\x00\x00")
 
 
 def test_web_api_version_matches_package_version():
