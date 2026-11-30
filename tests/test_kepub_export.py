@@ -1,6 +1,8 @@
 from pathlib import Path
 import re
 import zipfile
+
+import pytest
 import xml.etree.ElementTree as ET
 
 from einkxt_book_converter.book_model import BookDocument, BookMetadata, ContentNode
@@ -139,5 +141,5 @@ def test_kepub_suffix_forces_epub3_and_rejects_epub2(tmp_path):
             for element in chapter.iter(XHTML + "span")
         )
 
-    with __import__("pytest").raises(ValueError, match="requires EPUB 3.0"):
+    with pytest.raises(ValueError, match="requires EPUB 3.0"):
         export_epub(_sample(), tmp_path / "invalid.kepub", version="2.0")
