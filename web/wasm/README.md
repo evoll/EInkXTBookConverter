@@ -1,15 +1,12 @@
-# Browser WebAssembly format-policy core
+# WebAssembly format-policy core
 
-The website loads `format_core.wasm.b64` and instantiates it as WebAssembly. The checked-in WAT source is `format_core.wat`; the base64 binary is validated and packaged by the web build.
+The browser loads `format_core.wasm.b64` and instantiates it as WebAssembly. The WAT source is `format_core.wat`; CI decodes, validates and tests the compiled binary.
 
-The module is deliberately a format-policy layer, not a conversion engine:
-- `is_epub_input(id)` and `needs_server_epub_tools(id)` identify EPUB/KEPUB input IDs.
-- `conversion_route(input_id, output_id)`, `supports_output(id)` and `supports_input(id)` expose the supported format policy.
-- The static GitHub Pages build does not call a server format catalog or upload book files.
+The module is a format-policy and route-validation layer:
+- `is_epub_input(id)` and `needs_server_epub_tools(id)` identify EPUB/KEPUB inputs.
+- `conversion_route(input_id, output_id)`, `supports_output(id)` and `supports_input(id)` validate format IDs and supported routes.
 
-EPUB resource audit, conservative unique-basename repair, ZIP CRC validation and post-repair verification are implemented in `web/epub-local.js`. They run in the browser without uploading the selected EPUB. The local ZIP writer puts the required `mimetype` entry first and stores entries uncompressed.
-
-Full format conversion is not compiled to WASM. The static website disables conversion when no backend is configured; the desktop application or a separately deployed FastAPI server provides the native conversion engine.
+The complete ebook conversion engine is Python and is not compiled to WASM. The website delegates conversion, EPUB audit, repair and verification to the same FastAPI/native conversion dispatcher used by the desktop application. GitHub Pages is static; enter the HTTPS origin of a deployed EInkXT API in the website's Conversion settings. The API must allow the Pages origin through `EINKXT_CORS_ORIGINS`.
 
 Input IDs: FB2=0, EPUB=1, KEPUB=2, AZW=3, AZW3=4, AZW8=5, MOBI=6, KFX=7, PDF=8, TXT=9, Markdown=10, HTML/XHTML=11, DOCX=12, ODT=13, RTF=14.
 
