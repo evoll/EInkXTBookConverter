@@ -120,7 +120,7 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
         version = "2.0" if dst == ".epub2" else ("3.0" if dst == ".epub3" else None)
         export_epub(book, destination, version=version)
         verified = import_epub(destination)
-    elif dst == ".mobi":
+    elif dst in {".mobi", ".azw"}:
         export_mobi(book, destination)
         verified = import_mobi(destination)
     elif dst == ".kfx":
@@ -157,7 +157,7 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
             destination.unlink(missing_ok=True)
             raise RuntimeError("Native export failed text validation: body text changed.")
 
-    if dst in {".mobi", ".kfx"} and book.bodies and not verified.bodies:
+    if dst in {".mobi", ".azw", ".kfx"} and book.bodies and not verified.bodies:
         destination.unlink(missing_ok=True)
         raise RuntimeError("Native MOBI export failed text validation.")
     if dst in {".txt", ".md", ".markdown"} and book.bodies:
