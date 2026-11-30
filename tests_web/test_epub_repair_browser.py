@@ -320,6 +320,16 @@ A **bold** and *italic* [link](https://example.com).
                     assert archive.testzip() is None
                     assert "koboSpan" in archive.read("OEBPS/text/chapter0.xhtml").decode("utf-8")
 
+                page.locator("#files").set_input_files(str(kepub_path))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                with page.expect_download() as kepub_fb2_info:
+                    page.locator("#convert-books").click()
+                kepub_fb2 = kepub_fb2_info.value
+                kepub_fb2_path = tmp_path / kepub_fb2.suggested_filename
+                kepub_fb2.save_as(kepub_fb2_path)
+                assert "A regular text file." in kepub_fb2_path.read_text(encoding="utf-8")
+
                 page.locator("#files").set_input_files(str(epub_created_path))
                 page.locator("#output-format").select_option("fb2")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
