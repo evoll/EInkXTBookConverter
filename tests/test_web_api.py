@@ -171,3 +171,22 @@ def _write_text_fixture(directory: Path, content: str) -> Path:
     path = directory / "server-fixture.txt"
     path.write_text(content, encoding="utf-8")
     return path
+
+
+def test_web_native_html_input_conversion(tmp_path, monkeypatch):
+    from einkxt_book_converter.importers.fb2 import import_fb2
+    monkeypatch.setenv("EINKXT_TEMP_DIR", str(tmp_path))
+    html = b"""<!doctype html><html><head><title>HTML source title</title><script>alert('x')</script></head><body><h1>HTML chapter</h1><p>Native HTML import content.</p><img src="cover.png" onerror="alert(1)"></body></html>"""
+    (tmp_path / "cover.png").write_bytes(b"fake image bytes")
+    response = client.post(
+        "/api/convert",
+        files={"file": ("source.html", html, "text/html")},
+        data={"output_format": "fb2", "backend": "native", "options": "{}"},
+    )
+    assert response.status_code == 200, response.text
+    output = tmp_path / "html.fb2"
+    output.write_bytes(response.content)
+    imported = import_fb2(output)
+    text_content = " ".join(node.text or "" for node in imported.walk())
+    assert "Native HTML import content." in text_content
+    assert "alert" not in text_content
