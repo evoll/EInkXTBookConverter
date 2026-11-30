@@ -138,6 +138,7 @@ def test_epub_repair_full_browser_cycle(tmp_path: Path):
                 assert page.locator("#epub-tools").is_hidden()
                 page.wait_for_function("document.querySelector('#api-status').textContent.includes('ready')")
                 page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
                 assert not page.locator("#convert-books").is_disabled()
                 with page.expect_download() as conversion_download_info:
                     page.locator("#convert-books").click()
