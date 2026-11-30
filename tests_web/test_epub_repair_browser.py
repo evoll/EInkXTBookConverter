@@ -124,8 +124,8 @@ def test_epub_repair_full_browser_cycle(tmp_path: Path):
                 assert page.locator("#language-flag").inner_text() == "🌐"
                 page.locator("#language-button").click()
                 page.locator('[data-language="ru"]').click()
-                assert page.locator('#profile option[value="generic"]').inner_text() == "Универсальный"
-                assert page.locator('#output-format option[value="azw3"]').inner_text() == "AZW3 (встроенный KF8)"
+                assert page.locator('#profile option[value="generic"]').text_content() == "Универсальный"
+                assert page.locator('#output-format option[value="azw3"]').text_content() == "AZW3 (встроенный KF8)"
                 page.locator("#language-button").click()
                 page.locator('[data-language="en"]').click()
 
