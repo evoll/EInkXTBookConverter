@@ -165,3 +165,24 @@ def test_native_conversion_rejects_kepub_with_missing_chapter_after_reparse(tmp_
     with pytest.raises(RuntimeError, match="body count changed"):
         native.convert_native(source, destination, clean=False)
     assert not destination.exists()
+
+
+def test_native_pipeline_creates_valid_kepub_epub_container(tmp_path, monkeypatch):
+    from einkxt_book_converter.engine import native
+
+    source = tmp_path / "source.fb2"
+    source.write_text("fixture", encoding="utf-8")
+    destination = tmp_path / "converted.kepub.epub"
+    book = _sample()
+    monkeypatch.setattr(native, "import_fb2", lambda path: book)
+
+    native.convert_native(source, destination, clean=False)
+
+    assert destination.is_file()
+    imported = native.import_epub(destination)
+    assert len(imported.bodies) == len(book.bodies)
+    with zipfile.ZipFile(destination) as archive:
+        opf = ET.fromstring(archive.read("OEBPS/content.opf"))
+        assert opf.attrib["version"] == "3.0"
+        assert any(b"koboSpan" in archive.read(name) for name in archive.namelist()
+                   if name.endswith(".xhtml"))
