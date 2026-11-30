@@ -188,7 +188,19 @@ def main() -> int:
     if sys.platform == "win32":
         portable = OUT / f"EInkXTBookConverter-{args.version}-windows-{arch}-portable.zip"
         zip_bundle(BUNDLE, portable, "EInkXTBookConverter")
+        with zipfile.ZipFile(portable) as archive:
+            members = set(archive.namelist())
+            if not any(name.startswith("EInkXTBookConverter/data/") for name in members):
+                raise SystemExit("Windows portable ZIP is missing its data/ runtime directory")
+            if "EInkXTBookConverter/EInkXTBookConverter.exe" not in members:
+                raise SystemExit("Windows portable ZIP is missing the application executable")
+            if any("/_internal/" in name for name in members):
+                raise SystemExit("Windows portable ZIP contains the legacy _internal directory")
+            if any(name.lower().endswith("-setup.exe") for name in members):
+                raise SystemExit("Windows installer must not be included inside the portable ZIP")
         installer = build_windows_installer(args.version, arch)
+        if installer == portable or installer.suffix.lower() != ".exe":
+            raise SystemExit("Windows installer and portable ZIP must be distinct deliverables")
     elif sys.platform == "darwin":
         app_bundle = BUNDLE.with_suffix(".app")
         portable = OUT / f"EInkXTBookConverter-{args.version}-macos-{arch}-portable.zip"
