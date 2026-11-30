@@ -77,8 +77,11 @@
       if (entries.has(name)) throw new Error('В ZIP повторяется имя ресурса: ' + name);
       entries.set(name, data);
     }
-    const firstLocalName = u32(view, 0) === 0x04034b50 ? decoder.decode(bytes.subarray(30, 30 + u16(view, 26))) : '';
-    return {entries, firstLocalName};
+    const hasLocalHeader = u32(view, 0) === 0x04034b50;
+    const firstLocalName = hasLocalHeader ? decoder.decode(bytes.subarray(30, 30 + u16(view, 26))) : '';
+    const firstLocalMethod = hasLocalHeader ? u16(view, 8) : -1;
+    const firstLocalExtraLength = hasLocalHeader ? u16(view, 28) : -1;
+    return {entries, firstLocalName, firstLocalMethod, firstLocalExtraLength};
   }
   function writeZip(entries) {
     const ordered = [...entries.entries()].filter(([name]) => name !== 'mimetype');
@@ -166,6 +169,10 @@
     const mime=decoder.decode(entries.get('mimetype'));
     if(mime!=='application/epub+zip')throw new Error('Некорректное содержимое mimetype: '+mime);
     const opfPath=getOpfPath(entries), missing=[], missingManifest=[];
+    const packageErrors=[];
+    if(firstLocalName!=='mimetype')packageErrors.push('OCF mimetype entry is not the first ZIP member.');
+    if(firstLocalMethod!==0)packageErrors.push('OCF mimetype entry is not stored without compression.');
+    if(firstLocalExtraLength!==0)packageErrors.push('OCF mimetype entry has an unexpected ZIP extra field.');
     let checked=0;
     const textExtensions=/\.(?:opf|xhtml|html?|xml|css|svg)$/i;
     for(const [path,data] of entries) {
@@ -213,8 +220,8 @@
       .replace(/(url\(\s*(["']?))(.*?)(\2\s*\))/gi,(all,prefix,quote,value,suffix)=>prefix+apply(value)+suffix);
   }
   async function repair(source) {
-    const zip=await readZip(source),report=auditEntries(zip.entries,zip.firstLocalName);
-    if(!report.unique_repairs.length)throw new Error('Нет однозначных исправлений: нечего безопасно менять.');
+    const zip=await readZip(source),report=auditEntries(zip.entries,zip.firstLocalName,zip.firstLocalMethod,zip.firstLocalExtraLength);
+    if(!report.unique_repairs.length&&!report.package_errors.length)throw new Error('Нет однозначных исправлений: нечего безопасно менять.');
     const repairs=new Map(report.unique_repairs.map(item=>[item.resolved,item.replacement]));
     for(const [path,data] of zip.entries) {
       if(!/\.(?:opf|xhtml|html?|xml|css|svg)$/i.test(path))continue;
