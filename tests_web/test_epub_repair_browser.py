@@ -413,6 +413,7 @@ A **bold** and *italic* [link](https://example.com).
                 huff_mobi_to_fb2 = capture_local_download(page).decode("utf-8")
                 assert ">A<" in huff_mobi_to_fb2
 
+                page.locator("#files").set_input_files(str(mobi_fixture))
                 page.locator("#output-format").select_option("azw")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
                 azw_bytes = capture_local_download(page)
