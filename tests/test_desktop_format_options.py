@@ -26,3 +26,9 @@ def test_desktop_output_spec(label, expected):
 def test_desktop_output_spec_rejects_unknown_label():
     with pytest.raises(ValueError, match="Unsupported desktop output format"):
         output_spec("Unknown format")
+
+
+@pytest.mark.parametrize("label", ["AZW3 (Calibre)", "MOBI (Calibre)", "PDF (Calibre)"])
+def test_desktop_format_spec_rejects_legacy_calibre_choices(label):
+    with pytest.raises(ValueError, match="Unsupported desktop output format"):
+        output_spec(label)
