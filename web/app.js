@@ -41,7 +41,7 @@ async function request(path,options={}){let response;try{response=await fetch(ap
 async function refreshBackend(){
  backendReady=false;backendFormats.clear();apiStatus.textContent=t().serverUnavailable;convertButton.disabled=true;auditButton.disabled=true;
  try{const health=await request('/api/health');await health.json();const formats=await request('/api/formats');const data=await formats.json();backendFormats=new Set((data.formats||[]).map(item=>item.id));backendReady=true;apiStatus.textContent=t().serverReady;apiStatus.classList.add('connected');auditButton.disabled=false;}
- catch(error){apiStatus.textContent=error.message;apiStatus.classList.remove('connected');}
+ catch(error){const detail=error.message||t().serverError;apiStatus.textContent=detail.includes('HTTP 404')||detail.includes('HTTP 405')?t().serverUnavailable:t().serverUnavailable+' ('+detail+')';apiStatus.classList.remove('connected');}
  refreshConvertButton();
 }
 localStorage.removeItem('einkxt-api-base');
