@@ -15,7 +15,7 @@ from ..conversion.dispatcher import convert_file
 from ..conversion_options import ConversionOptions
 from .format_options import output_spec
 
-SUPPORTED_OUTPUTS = ["EPUB 3", "EPUB 2", "KEPUB", "FB2", "TXT", "Markdown", "AZW3 (Native)", "AZW8 (Native)", "MOBI (Native)", "AZW3 (Calibre)", "AZW (Calibre)", "MOBI (Calibre)", "PDF (Calibre)", "KFX (Native)", "KFX (Calibre)"]
+SUPPORTED_OUTPUTS = ["EPUB 3", "EPUB 2", "KEPUB", "FB2", "TXT", "Markdown", "AZW3 (Native)", "AZW8 (Native)", "MOBI (Native)", "PDF (Native)", "KFX (Native)"]
 
 
 class MainWindow(QMainWindow):
@@ -36,10 +36,10 @@ class MainWindow(QMainWindow):
         language_bar = QHBoxLayout()
         language_bar.addWidget(QLabel("Language / Язык:"))
         self.language = QComboBox()
-        self.language.addItem("System default / По системе", "system")
+        self.language.addItem("Auto / Авто", "auto")
         self.language.addItem("Русский", "ru")
         self.language.addItem("English", "en")
-        saved_language = self.settings.value("language", "system")
+        saved_language = self.settings.value("language", "auto")
         self.language.setCurrentIndex(max(0, self.language.findData(saved_language)))
         language_bar.addWidget(self.language)
         language_bar.addStretch(1)
@@ -69,11 +69,6 @@ class MainWindow(QMainWindow):
         options.addWidget(self.output_label)
         self.format = QComboBox()
         self.format.addItems(SUPPORTED_OUTPUTS)
-        calibre_available = find_ebook_convert() is not None
-        format_model = self.format.model()
-        for index, label in enumerate(SUPPORTED_OUTPUTS):
-            if "(Calibre)" in label and not calibre_available:
-                format_model.item(index).setEnabled(False)
         options.addWidget(self.format)
         self.clean = QCheckBox("Normalize during conversion")
         self.clean.setObjectName("normalize")
@@ -83,8 +78,6 @@ class MainWindow(QMainWindow):
         options.addWidget(self.engine_label)
         self.engine = QComboBox()
         self.engine.addItem("EInkXT Native", "native")
-        self.engine.addItem("Calibre (optional)", "calibre")
-        self.engine.addItem("Auto / fallback", "auto")
         options.addWidget(self.engine)
         options.addStretch(1)
         layout.addLayout(options)
@@ -154,8 +147,9 @@ class MainWindow(QMainWindow):
 
     def apply_language(self) -> None:
         lang = self.language.currentData()
-        if lang == "system":
+        if lang in {"system", "auto"}:
             lang = "ru" if QLocale.system().language() == QLocale.Language.Russian else "en"
+            self.language.setCurrentIndex(max(0, self.language.findData("auto")))
         self.settings.setValue("language", self.language.currentData())
         ru = lang == "ru"
         self.current_language = lang
