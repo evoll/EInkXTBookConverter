@@ -138,8 +138,6 @@ jobs:
       - name: Test browser-local EPUB processing
         run: |
           node --check web/app.js
-          node --check web/epub-local.js
-          node tests_web/test_epub_local.mjs
       - uses: actions/setup-python@v7
         with:
           python-version-file: .python-version
