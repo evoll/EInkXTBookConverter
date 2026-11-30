@@ -163,9 +163,14 @@ def test_github_pages_local_conversion_and_epub_repair(tmp_path: Path):
                 page.locator("#files").set_input_files(str(text_file))
                 page.locator("#output-format").select_option("rtf")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
-                with page.expect_download() as rtf_info:
-                    page.locator("#convert-books").click()
-                rtf_download = rtf_info.value
+                rtf_downloads = []
+                page.on("download", lambda download: rtf_downloads.append(download))
+                page.locator("#convert-books").click()
+                page.wait_for_function("document.querySelector('#convert-report').textContent.includes('Conversion finished') || document.querySelector('#convert-report').textContent.includes('Conversion failed')")
+                rtf_report = page.locator("#convert-report").inner_text()
+                assert "Conversion finished" in rtf_report, rtf_report
+                assert len(rtf_downloads) == 1, rtf_report
+                rtf_download = rtf_downloads[0]
                 rtf_path = tmp_path / rtf_download.suggested_filename
                 rtf_download.save_as(rtf_path)
                 assert rtf_path.read_text(encoding="utf-8").startswith("{\\rtf1")
