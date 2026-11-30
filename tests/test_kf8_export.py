@@ -81,3 +81,13 @@ def test_native_kf8_export_rejects_referenced_non_image_resource(tmp_path):
     )
     with pytest.raises(ValueError, match="non-image resource"):
         export_kf8(book, tmp_path / "unsupported.azw3")
+
+def test_native_conversion_pipeline_writes_and_reimports_azw3(tmp_path):
+    from einkxt_book_converter.engine.native import convert_native
+    source = tmp_path / "source.txt"
+    destination = tmp_path / "converted.azw3"
+    source.write_text("Chapter One\\n\\nNative KF8 pipeline text", encoding="utf-8")
+    convert_native(source, destination, clean=False)
+    assert destination.is_file()
+    imported = import_kf8(destination)
+    assert any(node.text == "Native KF8 pipeline text" for node in imported.walk())

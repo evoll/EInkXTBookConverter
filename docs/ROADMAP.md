@@ -1,3 +1,7 @@
+## Stage 4.72 — validate native conversion pipeline to AZW3 (completed)
+- Added an end-to-end native conversion test from TXT through the dispatcher/cleanup/export/verification path to AZW3.
+- The test confirms the produced KF8 package is re-importable and retains the source text.
+
 ## Stage 4.73 — preserve KF8 multi-body structure and harden output (completed)
 - KF8 export now writes one skeleton/fragment pair per source body and maps NCX targets to the corresponding reconstructed body.
 - Large text flows are split into PalmDOC records of 4096 bytes; FDST/SKEL/FRAG/NCX/resource record indexes are computed from the actual text-record count.
