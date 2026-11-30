@@ -546,6 +546,50 @@ def test_epub2_ncx_page_list_survives_roundtrip(tmp_path):
     assert [entry["type"] for entry in page_entries] == ["normal"]
 
 
+def test_epub2_guide_and_epub3_landmarks_roundtrip(tmp_path):
+    import zipfile
+    import xml.etree.ElementTree as ET
+    from einkxt_book_converter.book_model import BookDocument, BookMetadata, ContentNode
+    from einkxt_book_converter.exporters.epub import export_epub
+    from einkxt_book_converter.importers.epub import import_epub
+
+    book = BookDocument(
+        metadata=BookMetadata(title="Guide landmarks", language="en"),
+        bodies=[ContentNode("body", children=[ContentNode("p", text="Main text", attributes={"id": "body-start"})])],
+        properties={
+            "epub_dir": "OEBPS",
+            "epub_spine_files": ["text/source.xhtml"],
+            "epub_spine_items": [{"itemref_attributes": {}}],
+            "epub_nav_aux_entries": {
+                "landmarks": [{"href": "text/source.xhtml#body-start", "label": "Read", "type": "bodymatter"}],
+                "page-list": [],
+            },
+        },
+    )
+    epub2 = tmp_path / "guide.epub2"
+    epub3 = tmp_path / "guide-roundtrip.epub"
+    export_epub(book, epub2, version="2.0")
+    with zipfile.ZipFile(epub2) as zf:
+        opf = ET.fromstring(zf.read("OEBPS/content.opf"))
+    guide = next(node for node in opf.iter() if node.tag.endswith("guide"))
+    reference = next(node for node in guide if node.tag.endswith("reference"))
+    assert reference.attrib["type"] == "bodymatter"
+    assert reference.attrib["title"] == "Read"
+    imported = import_epub(epub2)
+    assert imported.properties["epub_nav_aux_entries"]["landmarks"] == [
+        {"href": "text/chapter-0001.xhtml#body-start", "label": "Read", "type": "bodymatter"}
+    ]
+    export_epub(imported, epub3)
+    with zipfile.ZipFile(epub3) as zf:
+        nav = ET.fromstring(zf.read("OEBPS/nav.xhtml"))
+    ns = "{http://www.idpf.org/2007/ops}"
+    landmark_nav = next(node for node in nav.iter() if node.tag.endswith("nav") and "landmarks" in node.attrib.get(ns + "type", "").split())
+    landmark = next(node for node in landmark_nav.iter() if node.tag.endswith("a"))
+    assert landmark.text == "Read"
+    assert landmark.attrib[ns + "type"] == "bodymatter"
+    assert landmark.attrib["href"] == "text/chapter-0001.xhtml#body-start"
+
+
 def test_epub_resource_manifest_properties_and_fallback_survive_export(tmp_path):
     import zipfile
     import xml.etree.ElementTree as ET
