@@ -20,7 +20,10 @@ ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
 
 
-def capture_local_download(page, *, timeout=30000) -> bytes:
+def capture_local_download(
+    page, *, timeout=30000, button_selector="#convert-books",
+    report_selector="#convert-report", wait_for=None,
+) -> bytes:
     page.evaluate("""() => {
         window.__lastLocalDownloadBlob = null;
         if (!window.__captureLocalDownload) {
@@ -32,15 +35,19 @@ def capture_local_download(page, *, timeout=30000) -> bytes:
             window.__captureLocalDownload = true;
         }
     }""")
-    page.locator("#convert-report").evaluate("(e) => { e.textContent = ''; }")
-    page.locator("#convert-books").click()
-    page.wait_for_function(
-        "document.querySelector('#convert-report').textContent.includes('Conversion finished') "
-        "|| document.querySelector('#convert-report').textContent.includes('Conversion failed')",
-        timeout=timeout,
-    )
-    report = page.locator("#convert-report").inner_text()
-    assert "Conversion finished" in report, report
+    page.locator(report_selector).evaluate("(e) => { e.textContent = ''; }")
+    page.locator(button_selector).click()
+    if wait_for:
+        page.wait_for_function(wait_for, timeout=timeout)
+        report = page.locator(report_selector).inner_text()
+    else:
+        page.wait_for_function(
+            "document.querySelector('#convert-report').textContent.includes('Conversion finished') "
+            "|| document.querySelector('#convert-report').textContent.includes('Conversion failed')",
+            timeout=timeout,
+        )
+        report = page.locator("#convert-report").inner_text()
+        assert "Conversion finished" in report, report
     encoded = page.evaluate("""async () => {
         const blob = window.__lastLocalDownloadBlob;
         if (!blob) return null;
@@ -248,11 +255,8 @@ A **bold** and *italic* [link](https://example.com).
                 page.locator("#files").set_input_files(str(text_file))
                 page.locator("#output-format").select_option("fb2")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
-                with page.expect_download() as info:
-                    page.locator("#convert-books").click()
-                download = info.value
-                fb2_path = tmp_path / download.suggested_filename
-                download.save_as(fb2_path)
+                fb2_path = tmp_path / "ordinary.fb2"
+                fb2_path.write_bytes(capture_local_download(page))
                 fb2_text = fb2_path.read_text(encoding="utf-8")
                 assert fb2_path.suffix == ".fb2"
                 assert "A regular text file." in fb2_text and "Second paragraph." in fb2_text
@@ -292,35 +296,22 @@ A **bold** and *italic* [link](https://example.com).
                 page.locator("#files").set_input_files(str(markdown_file))
                 page.locator("#output-format").select_option("fb2")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
-                with page.expect_download() as markdown_fb2_info:
-                    page.locator("#convert-books").click()
-                markdown_fb2 = markdown_fb2_info.value
-                markdown_fb2_path = tmp_path / markdown_fb2.suggested_filename
-                markdown_fb2.save_as(markdown_fb2_path)
-                markdown_fb2_text = markdown_fb2_path.read_text(encoding="utf-8")
+                markdown_fb2_text = capture_local_download(page).decode("utf-8")
                 assert "<strong>bold</strong>" in markdown_fb2_text
                 assert "<emphasis>italic</emphasis>" in markdown_fb2_text
 
                 page.locator("#files").set_input_files(str(markdown_file))
                 page.locator("#output-format").select_option("md")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
-                with page.expect_download() as markdown_roundtrip_info:
-                    page.locator("#convert-books").click()
-                markdown_roundtrip = markdown_roundtrip_info.value
-                markdown_roundtrip_path = tmp_path / markdown_roundtrip.suggested_filename
-                markdown_roundtrip.save_as(markdown_roundtrip_path)
-                markdown_text = markdown_roundtrip_path.read_text(encoding="utf-8")
+                markdown_text = capture_local_download(page).decode("utf-8")
                 assert "**bold**" in markdown_text and "*italic*" in markdown_text
                 assert "[link](https://example.com)" in markdown_text
 
                 page.locator("#files").set_input_files(str(markdown_file))
                 page.locator("#output-format").select_option("html")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
-                with page.expect_download() as html_info:
-                    page.locator("#convert-books").click()
-                html_download = html_info.value
-                html_path = tmp_path / html_download.suggested_filename
-                html_download.save_as(html_path)
+                html_path = tmp_path / "formatting.html"
+                html_path.write_bytes(capture_local_download(page))
                 html_text = html_path.read_text(encoding="utf-8")
                 assert "<strong>bold</strong>" in html_text
                 assert '<a href="https://example.com">link</a>' in html_text
@@ -328,12 +319,8 @@ A **bold** and *italic* [link](https://example.com).
                 page.locator("#files").set_input_files(str(html_path))
                 page.locator("#output-format").select_option("fb2")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
-                with page.expect_download() as html_fb2_info:
-                    page.locator("#convert-books").click()
-                html_fb2 = html_fb2_info.value
-                html_fb2_path = tmp_path / html_fb2.suggested_filename
-                html_fb2.save_as(html_fb2_path)
-                assert "bold" in html_fb2_path.read_text(encoding="utf-8")
+                html_fb2_text = capture_local_download(page).decode("utf-8")
+                assert "bold" in html_fb2_text
 
                 page.locator("#files").set_input_files(str(text_file))
                 page.locator("#output-format").select_option("rtf")
@@ -351,12 +338,8 @@ A **bold** and *italic* [link](https://example.com).
                 page.locator("#files").set_input_files(str(odt_file))
                 page.locator("#output-format").select_option("fb2")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
-                with page.expect_download() as odt_fb2_info:
-                    page.locator("#convert-books").click()
-                odt_fb2 = odt_fb2_info.value
-                odt_fb2_path = tmp_path / odt_fb2.suggested_filename
-                odt_fb2.save_as(odt_fb2_path)
-                assert "ODT local conversion paragraph." in odt_fb2_path.read_text(encoding="utf-8")
+                odt_fb2_text = capture_local_download(page).decode("utf-8")
+                assert "ODT local conversion paragraph." in odt_fb2_text
 
                 page.locator("#files").set_input_files(str(docx_file))
                 page.locator("#output-format").select_option("fb2")
@@ -367,11 +350,8 @@ A **bold** and *italic* [link](https://example.com).
                 page.locator("#files").set_input_files(str(text_file))
                 page.locator("#output-format").select_option("docx")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
-                with page.expect_download() as docx_create_info:
-                    page.locator("#convert-books").click()
-                docx_download = docx_create_info.value
-                docx_path = tmp_path / docx_download.suggested_filename
-                docx_download.save_as(docx_path)
+                docx_path = tmp_path / "created.docx"
+                docx_path.write_bytes(capture_local_download(page))
                 with zipfile.ZipFile(docx_path) as archive:
                     assert archive.testzip() is None
                     assert "A regular text file." in archive.read("word/document.xml").decode("utf-8")
@@ -406,33 +386,21 @@ A **bold** and *italic* [link](https://example.com).
                 page.locator("#files").set_input_files(str(epub_created_path))
                 page.locator("#output-format").select_option("fb2")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
-                with page.expect_download() as epub_fb2_info:
-                    page.locator("#convert-books").click()
-                epub_fb2 = epub_fb2_info.value
-                epub_fb2_path = tmp_path / epub_fb2.suggested_filename
-                epub_fb2.save_as(epub_fb2_path)
-                assert "A regular text file." in epub_fb2_path.read_text(encoding="utf-8")
+                epub_fb2_text = capture_local_download(page).decode("utf-8")
+                assert "A regular text file." in epub_fb2_text
 
                 page.locator("#files").set_input_files(str(fb2_image))
                 page.locator("#output-format").select_option("epub3")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
-                with page.expect_download() as fb2_image_info:
-                    page.locator("#convert-books").click()
-                fb2_epub_download = fb2_image_info.value
-                fb2_epub_path = tmp_path / fb2_epub_download.suggested_filename
-                fb2_epub_download.save_as(fb2_epub_path)
+                fb2_epub_path = tmp_path / "image-book.epub"
+                fb2_epub_path.write_bytes(capture_local_download(page))
                 with zipfile.ZipFile(fb2_epub_path) as archive:
                     assert archive.read("OEBPS/images/cover.png") == bytes([137, 80, 78, 71, 13, 10, 26, 10])
                     assert "../images/cover.png" in archive.read("OEBPS/text/chapter0.xhtml").decode("utf-8")
                 page.locator("#files").set_input_files(str(fb2_epub_path))
                 page.locator("#output-format").select_option("fb2")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
-                with page.expect_download() as epub_image_fb2_info:
-                    page.locator("#convert-books").click()
-                image_fb2 = epub_image_fb2_info.value
-                image_fb2_path = tmp_path / image_fb2.suggested_filename
-                image_fb2.save_as(image_fb2_path)
-                image_fb2_text = image_fb2_path.read_text(encoding="utf-8")
+                image_fb2_text = capture_local_download(page).decode("utf-8")
                 assert '<binary id="img1" content-type="image/png">' in image_fb2_text
                 assert 'l:href="#img1"' in image_fb2_text
 
@@ -445,11 +413,11 @@ A **bold** and *italic* [link](https://example.com).
                 assert "Unique repair suggestions: 1" in report
                 assert "Ambiguous repair suggestions: 1" in report
                 assert not page.locator("#repair-epub").is_disabled()
-                with page.expect_download() as repair_info:
-                    page.locator("#repair-epub").click()
-                repaired = repair_info.value
-                epub_path = tmp_path / repaired.suggested_filename
-                repaired.save_as(epub_path)
+                epub_path = tmp_path / "repaired.epub"
+                epub_path.write_bytes(capture_local_download(
+                    page, button_selector="#repair-epub", report_selector="#audit-report",
+                    wait_for="window.__lastLocalDownloadBlob !== null",
+                ))
                 assert epub_path.is_file() and epub_path.stat().st_size > 0
                 page.locator("#verify-epub").click()
                 page.wait_for_function("document.querySelector('#audit-report').textContent.includes('ZIP CRC: OK')")
@@ -472,11 +440,8 @@ A **bold** and *italic* [link](https://example.com).
                 page.locator("#files").set_input_files(str(epub_path))
                 page.locator("#output-format").select_option("epub3")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
-                with page.expect_download() as roundtrip_info:
-                    page.locator("#convert-books").click()
-                roundtrip = roundtrip_info.value
-                roundtrip_path = tmp_path / roundtrip.suggested_filename
-                roundtrip.save_as(roundtrip_path)
+                roundtrip_path = tmp_path / "repaired-roundtrip.epub"
+                roundtrip_path.write_bytes(capture_local_download(page))
                 with zipfile.ZipFile(roundtrip_path) as archive:
                     assert archive.testzip() is None
                     assert archive.read("OEBPS/assets/missing.png") == bytes([137, 80, 78, 71, 13, 10, 26, 10])
