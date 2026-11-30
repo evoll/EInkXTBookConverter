@@ -12,7 +12,7 @@ client = TestClient(app)
 def test_web_api_health_and_native_format_catalog():
     assert client.get("/api/health").json()["status"] == "ok"
     formats = client.get("/api/formats").json()["formats"]
-    assert {item["id"] for item in formats} >= {"fb2", "epub2", "epub3", "kepub", "txt", "md", "mobi", "azw3", "azw8", "pdf", "kfx"}
+    assert {item["id"] for item in formats} >= {"fb2", "epub2", "epub3", "kepub", "txt", "md", "mobi", "azw", "azw3", "azw8", "pdf", "kfx"}
     assert all(item["backend"] == "native" for item in formats)
     assert not any("calibre" in item["id"].lower() for item in formats)
 
@@ -102,6 +102,7 @@ def test_web_api_native_kindle_and_pdf_outputs(tmp_path, monkeypatch):
         ("azw3", import_kf8, "converted.azw3"),
         ("azw8", import_kf8, "converted.azw8"),
         ("mobi", import_mobi, "converted.mobi"),
+        ("azw", import_mobi, "converted.azw"),
         ("pdf", import_pdf, "converted.pdf"),
         ("kfx", import_kfx, "converted.kfx"),
     ]
