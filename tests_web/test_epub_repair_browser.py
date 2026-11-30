@@ -338,27 +338,14 @@ A **bold** and *italic* [link](https://example.com).
                 page.locator("#files").set_input_files(str(text_file))
                 page.locator("#output-format").select_option("rtf")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
-                page.locator("#convert-report").evaluate("(e) => { e.textContent = ''; }")
-                rtf_downloads = []
-                page.on("download", lambda download: rtf_downloads.append(download))
-                page.locator("#convert-books").click()
-                page.wait_for_function("document.querySelector('#convert-report').textContent.includes('Conversion finished') || document.querySelector('#convert-report').textContent.includes('Conversion failed')")
-                rtf_report = page.locator("#convert-report").inner_text()
-                assert "Conversion finished" in rtf_report, rtf_report
-                assert len(rtf_downloads) == 1, rtf_report
-                rtf_download = rtf_downloads[0]
-                rtf_path = tmp_path / rtf_download.suggested_filename
-                rtf_download.save_as(rtf_path)
-                assert rtf_path.read_text(encoding="utf-8").startswith("{\\rtf1")
+                rtf_text = capture_local_download(page).decode("utf-8")
+                assert rtf_text.startswith("{\\rtf1")
+                rtf_path = tmp_path / "ordinary.rtf"
+                rtf_path.write_text(rtf_text, encoding="utf-8")
                 page.locator("#files").set_input_files(str(rtf_path))
                 page.locator("#output-format").select_option("fb2")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
-                with page.expect_download() as rtf_fb2_info:
-                    page.locator("#convert-books").click()
-                rtf_fb2 = rtf_fb2_info.value
-                rtf_fb2_path = tmp_path / rtf_fb2.suggested_filename
-                rtf_fb2.save_as(rtf_fb2_path)
-                rtf_fb2_text = rtf_fb2_path.read_text(encoding="utf-8")
+                rtf_fb2_text = capture_local_download(page).decode("utf-8")
                 assert "A regular text file." in rtf_fb2_text and "Second paragraph." in rtf_fb2_text
 
                 page.locator("#files").set_input_files(str(odt_file))
