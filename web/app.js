@@ -52,9 +52,9 @@ function applyLanguage(){
  document.querySelectorAll('[data-i18n]').forEach(el=>{
   const v=t[el.dataset.i18n];if(typeof v!=='string')return;
   if(el.id==='headline'){
-   const parts=v.split('\\\\n');
+   const parts=v.split('\\n');
    el.replaceChildren(document.createTextNode(parts[0]||''),document.createElement('br'));
-   const emphasis=document.createElement('em');emphasis.textContent=parts.slice(1).join('\\\\n');el.append(emphasis);
+   const emphasis=document.createElement('em');emphasis.textContent=parts.slice(1).join('\\n');el.append(emphasis);
   }else el.textContent=v;
  });
  document.querySelector('#language-flag').textContent=languagePreference()==='ru'?'🇷🇺':languagePreference()==='en'?'🇬🇧':'🌐';
