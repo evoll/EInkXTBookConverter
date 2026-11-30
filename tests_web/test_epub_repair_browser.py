@@ -121,6 +121,29 @@ def test_github_pages_local_conversion_and_epub_repair(tmp_path: Path):
                 assert fb2_path.suffix == ".fb2"
                 assert "A regular text file." in fb2_text and "Second paragraph." in fb2_text
 
+                page.locator("#files").set_input_files(str(text_file))
+                page.locator("#output-format").select_option("epub3")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                with page.expect_download() as epub_create_info:
+                    page.locator("#convert-books").click()
+                epub_created = epub_create_info.value
+                epub_created_path = tmp_path / epub_created.suggested_filename
+                epub_created.save_as(epub_created_path)
+                with zipfile.ZipFile(epub_created_path) as archive:
+                    assert archive.testzip() is None
+                    assert archive.namelist()[0] == "mimetype"
+                    assert "OEBPS/nav.xhtml" in archive.namelist()
+
+                page.locator("#files").set_input_files(str(epub_created_path))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                with page.expect_download() as epub_fb2_info:
+                    page.locator("#convert-books").click()
+                epub_fb2 = epub_fb2_info.value
+                epub_fb2_path = tmp_path / epub_fb2.suggested_filename
+                epub_fb2.save_as(epub_fb2_path)
+                assert "A regular text file." in epub_fb2_path.read_text(encoding="utf-8")
+
                 page.locator("#files").set_input_files(str(fixture))
                 assert page.locator("#epub-tools").is_visible()
                 page.locator("#audit-epub").click()
