@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QSettings, QLocale
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication, QFileDialog, QHBoxLayout, QLabel, QListWidget, QMainWindow,
     QMessageBox, QPushButton, QComboBox, QCheckBox, QVBoxLayout, QWidget, QSpinBox, QGroupBox, QFormLayout,
@@ -21,6 +22,8 @@ class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle("EInkXT Book Converter")
+        asset_root = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[3]))
+        self.setWindowIcon(QIcon(str(asset_root / "packaging" / "icon.png")))
         self.resize(900, 600)
         self.files: list[Path] = []
         self.settings = QSettings("EInkXT", "BookConverter")
