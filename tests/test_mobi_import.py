@@ -87,7 +87,7 @@ def test_import_mobi_limits_palm_doc_expansion_to_declared_text_length(tmp_path)
     with pytest.raises(MobiImportError, match='exceeds the declared'):
         import_mobi(p)
 
-@pytest.mark.parametrize("compressed", [b'\\x00', b'\\xc0'])
-def test_palm_doc_enforces_limit_for_single_byte_expansion(compressed):
+@pytest.mark.parametrize(("compressed", "limit"), [(bytes([0]), 0), (bytes([0xC0]), 1)])
+def test_palm_doc_enforces_limit_for_single_byte_expansion(compressed, limit):
     with pytest.raises(MobiImportError, match='exceeds the declared'):
-        _palm_doc(compressed, max_output=1)
+        _palm_doc(compressed, max_output=limit)
