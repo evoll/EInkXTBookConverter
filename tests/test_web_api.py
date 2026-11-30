@@ -30,6 +30,7 @@ def test_web_frontend_uses_only_same_origin_native_api():
     script = (root / "web" / "app.js").read_text(encoding="utf-8")
     assert 'id="api-base"' not in html
     assert 'id="save-api-base"' not in html
+    assert 'id="api-status"' in html
     assert "function apiUrl(path){return path;}" in script
     assert "fetch(apiUrl(path),options)" in script
     assert "einkxt-api-base" not in script.replace("localStorage.removeItem('einkxt-api-base');", "")
