@@ -99,12 +99,6 @@ for (const eventName of ['dragenter', 'dragover']) dropzone.addEventListener(eve
 for (const eventName of ['dragleave', 'drop']) dropzone.addEventListener(eventName, event => { event.preventDefault(); dropzone.classList.remove('drag'); });
 dropzone.addEventListener('drop', event => { input.files = event.dataTransfer.files; showFiles(input.files); });
 
-async function epubApi(action,file){
-  const form=new FormData();form.append('file',file,file.name);
-  const response=await fetch('/api/epub/'+action,{method:'POST',body:form});
-  if(!response.ok){let detail=response.statusText;try{detail=(await response.json()).detail||detail;}catch{}throw new Error(detail);}
-  return action==='repair'?response.blob():response.json();
-}
 function renderEpubReport(name,report){
   const t=translations[resolvedLanguage()];
   const lines=[name, t.auditDone, `${resolvedLanguage()==='ru'?'Проверено ссылок':'References checked'}: ${report.checked}`,
@@ -119,42 +113,37 @@ function renderEpubReport(name,report){
   return lines.join('\n');
 }
 auditButton.addEventListener('click',async()=>{
-  if(!selectedEpubs.length)return;
-  auditButton.disabled=true;repairButton.disabled=true;verifyButton.disabled=true;
-  auditReport.hidden=false;auditReport.textContent=translations[resolvedLanguage()].auditRunning;
-  const reports=[];
-  try{
-    for(const file of selectedEpubs){const report=await epubApi('audit',file);reports.push({file,report});}
-    lastServerAudit=reports;
-    auditReport.textContent=reports.map(x=>renderEpubReport(x.file.name,x.report)).join('\n\n'+ '='.repeat(54)+'\n\n');
-    repairButton.disabled=!(reports.length===1&&reports[0].report.repairable);
-    verifyButton.disabled=reports.length!==1;
-  }catch(error){auditReport.textContent=translations[resolvedLanguage()].auditFailed+': '+error.message;}
-  finally{auditButton.disabled=false;}
+ if(!selectedEpubs.length)return;
+ auditButton.disabled=true;repairButton.disabled=true;verifyButton.disabled=true;
+ auditReport.hidden=false;auditReport.textContent=translations[resolvedLanguage()].auditRunning;
+ const reports=[];
+ try{for(const file of selectedEpubs){const report=await EpubLocal.audit(file);reports.push({file,report});}
+  lastLocalAudit=reports;
+  auditReport.textContent=reports.map(x=>renderEpubReport(x.file.name,x.report)).join('\\n\\n'+'='.repeat(54)+'\\n\\n');
+  repairButton.disabled=!(reports.length===1&&reports[0].report.repairable);verifyButton.disabled=reports.length!==1;
+ }catch(error){auditReport.textContent=translations[resolvedLanguage()].auditFailed+': '+error.message;}
+ finally{auditButton.disabled=false;}
 });
 repairButton.addEventListener('click',async()=>{
-  if(!lastServerAudit||lastServerAudit.length!==1)return;
-  repairButton.disabled=true;
-  try{
-    const original=lastServerAudit[0].file;
-    const blob=await epubApi('repair',original);
-    const repairedName=original.name.replace(/\\.epub$/i,'')+'_repaired.epub';
-    lastServerAudit[0].repairedFile=new File([blob],repairedName,{type:'application/epub+zip'});
-    const url=URL.createObjectURL(blob),anchor=document.createElement('a');
-    anchor.href=url;anchor.download=repairedName;
-    document.body.append(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
-    auditReport.textContent+=`\\n\\n${resolvedLanguage()==='ru'?'Исправленная копия создана и проверена сервером.':'Repaired copy created and verified by the server.'}`;
-    verifyButton.disabled=false;
-  }catch(error){auditReport.textContent+=`\\n\\n${translations[resolvedLanguage()].auditFailed}: ${error.message}`;}
-  finally{repairButton.disabled=false;}
+ if(!lastLocalAudit||lastLocalAudit.length!==1)return;
+ repairButton.disabled=true;verifyButton.disabled=true;
+ try{
+  const original=lastLocalAudit[0].file,result=await EpubLocal.repair(original);
+  const repairedName=original.name.replace(/\\.epub$/i,'')+'_repaired.epub';
+  lastLocalAudit[0].repairedFile=new File([result.blob],repairedName,{type:'application/epub+zip'});
+  lastLocalAudit[0].verification=result.verification;downloadBlob(result.blob,repairedName);
+  auditReport.textContent=renderEpubReport(original.name,result.report)+'\\n\\n'+(resolvedLanguage()==='ru'?'Исправленная копия сохранена локально.':'Repaired copy saved locally.');
+  verifyButton.disabled=false;
+ }catch(error){auditReport.textContent+= '\\n\\n'+translations[resolvedLanguage()].auditFailed+': '+error.message;}
+ finally{repairButton.disabled=false;}
 });
 verifyButton.addEventListener('click',async()=>{
-  if(!lastServerAudit||lastServerAudit.length!==1)return;
-  verifyButton.disabled=true;
-  try{const target=lastServerAudit[0].repairedFile||lastServerAudit[0].file;
-    const report=await epubApi('verify',target);auditReport.textContent=renderEpubReport(target.name,report)+'\\n\\n'+(report.zip_crc_verified?'ZIP CRC: OK':'ZIP CRC: failed');}
-  catch(error){auditReport.textContent=translations[resolvedLanguage()].auditFailed+': '+error.message;}
-  finally{verifyButton.disabled=false;}
+ if(!lastLocalAudit||lastLocalAudit.length!==1)return;verifyButton.disabled=true;
+ try{
+  const target=lastLocalAudit[0].repairedFile||lastLocalAudit[0].file,report=await EpubLocal.audit(target);
+  auditReport.textContent=renderEpubReport(target.name,report)+'\\n\\n'+(report.zip_crc_verified?'ZIP CRC: OK':'ZIP CRC: failed')+'\\n'+(report.mimetype_first?'mimetype first: OK':'mimetype first: not verified');
+ }catch(error){auditReport.textContent=translations[resolvedLanguage()].auditFailed+': '+error.message;}
+ finally{verifyButton.disabled=false;}
 });
 async function loadServerFormats(){
   await wasmReady;
