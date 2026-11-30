@@ -10,6 +10,7 @@ from ..exporters.fb2 import export_fb2
 from ..exporters.epub import export_epub
 from ..exporters.pdf import export_pdf
 from ..exporters.text import export_txt, export_markdown
+from ..exporters.kf8 import export_kf8
 from .cleanup import clean_book
 
 NATIVE_SUPPORTED = {"fb2", "epub", "kepub", "epub2", "epub3", "mobi", "azw3", "azw8", "pdf", "txt", "md", "markdown"}
@@ -26,6 +27,7 @@ def can_convert_native(source: Path, destination: Path) -> bool:
     )
     destination_supported = (
         dst in {"fb2", "txt", "md", "markdown", "pdf"}
+        or dst in {"azw3", "azw8"}
         or dst in {"epub", "epub2", "epub3", "kepub"}
         or destination.name.lower().endswith(".kepub.epub")
     )
@@ -71,6 +73,9 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
         version = "2.0" if dst == ".epub2" else ("3.0" if dst == ".epub3" else None)
         export_epub(book, destination, version=version)
         verified = import_epub(destination)
+    elif dst in {".azw3", ".azw8"}:
+        export_kf8(book, destination)
+        verified = import_kf8(destination)
     elif dst == ".pdf":
         export_pdf(book, destination)
         verified = import_pdf(destination)
@@ -80,7 +85,7 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
         export_markdown(book, destination)
     else:
         raise NotImplementedError(f"Native exporter for {destination.suffix} is not available.")
-    if dst in {".fb2", ".epub", ".kepub", ".epub2", ".epub3"} and not destination.name.lower().endswith(".kepub.epub"):
+    if dst in {".fb2", ".epub", ".kepub", ".epub2", ".epub3", ".azw3", ".azw8"} and not destination.name.lower().endswith(".kepub.epub"):
         if book.bodies and len(verified.bodies) != len(book.bodies):
             destination.unlink(missing_ok=True)
             raise RuntimeError("Native export failed structural validation: body count changed.")

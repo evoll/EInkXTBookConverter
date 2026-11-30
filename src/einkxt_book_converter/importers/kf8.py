@@ -288,7 +288,7 @@ def import_kf8(path: Path) -> BookDocument:
                                "body_index": int(body_index), "anchor": f"kf8-toc-{entry_index}",
                                "parent": (tags.get(21) or [None])[0]})
     metadata = BookMetadata(title=path.stem)
-    title_offset, title_length = struct.unpack_from(">II", rec0, 84) if len(rec0) >= 92 else (0, 0)
+    title_offset, title_length = struct.unpack_from(">II", rec0, 100) if len(rec0) >= 108 else (0, 0)
     if title_length and title_offset + title_length <= len(rec0):
         metadata.title = rec0[title_offset:title_offset + title_length].decode(codec, "replace").strip("\x00 ")
     exth_start = 16 + mobi_length

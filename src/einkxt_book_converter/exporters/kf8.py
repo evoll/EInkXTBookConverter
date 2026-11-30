@@ -1,0 +1,260 @@
+"""Native standalone KF8/AZW3 writer for basic XHTML books."""
+from __future__ import annotations
+
+import posixpath
+import re
+import struct
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from ..book_model import BookDocument
+from ..xml_nodes import local_name
+from .epub import _write_xhtml, XHTML_NS
+
+
+MAX_KF8_OUTPUT = 256 * 1024 * 1024
+MAX_INDEX_ENTRY_RECORD = 60_000
+IMAGE_TYPES = {"image/jpeg": "jpg", "image/png": "png", "image/gif": "gif",
+               "image/bmp": "bmp", "image/webp": "webp"}
+
+
+def _varlen(value: int) -> bytes:
+    if value < 0 or value >= 1 << 28:
+        raise ValueError("KF8 variable-length integer is out of range.")
+    parts = [value & 0x7F]
+    value >>= 7
+    while value:
+        parts.append(value & 0x7F)
+        value >>= 7
+    parts.reverse()
+    parts[-1] |= 0x80
+    return bytes(parts)
+
+
+def _base32(value: int, width: int = 4) -> str:
+    alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUV"
+    if value < 0:
+        raise ValueError("KF8 embed index must be non-negative.")
+    result = ""
+    while value:
+        result = alphabet[value & 31] + result
+        value >>= 5
+    return (result or "0").rjust(width, "0")
+
+
+def _make_index(tag_rows, entries, *, cnc_count=1, label_tag=None):
+    """Build a bounded INDX/TAGX index and its optional CNCX label record."""
+    if len(entries) > 2000:
+        raise ValueError("KF8 output index is limited to 2,000 entries per index.")
+    tagx = b"TAGX" + struct.pack(">II", 12 + 4 * len(tag_rows), 1)
+    tagx += b"".join(bytes(row) for row in tag_rows)
+    first = bytearray(56)
+    first[:4] = b"INDX"
+    struct.pack_into(">I", first, 4, 56)
+    struct.pack_into(">I", first, 24, 1)
+    struct.pack_into(">I", first, 52, cnc_count)
+    first_record = bytes(first) + tagx
+
+    cnc_data = bytearray()
+    cnc_offsets = {}
+    if cnc_count:
+        for entry_index, (_name, _tag_values, label) in enumerate(entries):
+            encoded = str(label).encode("utf-8")
+            cnc_offsets[entry_index] = len(cnc_data)
+            cnc_data.extend(_varlen(len(encoded)))
+            cnc_data.extend(encoded)
+
+    entry_payload = bytearray()
+    entry_offsets = []
+    for entry_index, (name, tag_values, _label) in enumerate(entries):
+        name_bytes = str(name).encode("ascii")
+        if len(name_bytes) > 255:
+            raise ValueError("KF8 index entry name is too long.")
+        entry_offsets.append(56 + len(entry_payload))
+        control = 0
+        value_bytes = bytearray()
+        for tag, values_per_entry, mask, end_flags in tag_rows:
+            if end_flags & 1 or mask == 0:
+                continue
+            values = list(tag_values.get(tag, []))
+            if not values:
+                continue
+            if tag == label_tag:
+                values = [cnc_offsets[int(value)] for value in values]
+            if len(values) % values_per_entry:
+                raise ValueError(f"KF8 tag {tag} has an invalid value count.")
+            groups = len(values) // values_per_entry
+            if groups != 1 or mask.bit_count() != 1:
+                raise ValueError("KF8 writer supports one group per TAGX field.")
+            control |= mask
+            for value in values:
+                value_bytes.extend(_varlen(int(value)))
+        entry_payload.extend(bytes([len(name_bytes)]) + name_bytes + bytes([control]) + value_bytes)
+
+    if len(cnc_data) > 0xFFFF or len(entry_payload) + 56 > MAX_INDEX_ENTRY_RECORD:
+        raise ValueError("KF8 index exceeds the supported single-record size.")
+    entry_record = bytearray(56 + len(entry_payload) + 4 + 2 * len(entries))
+    entry_record[:4] = b"INDX"
+    idxt_offset = 56 + len(entry_payload)
+    struct.pack_into(">I", entry_record, 20, idxt_offset)
+    struct.pack_into(">I", entry_record, 24, len(entries))
+    entry_record[56:56 + len(entry_payload)] = entry_payload
+    entry_record[idxt_offset:idxt_offset + 4] = b"IDXT"
+    for i, offset in enumerate(entry_offsets):
+        if offset > 0xFFFF:
+            raise ValueError("KF8 IDXT entry offset exceeds 16-bit limit.")
+        struct.pack_into(">H", entry_record, idxt_offset + 4 + i * 2, offset)
+    return first_record, bytes(entry_record), bytes(cnc_data), cnc_offsets
+
+
+def _heading_entries(book: BookDocument):
+    entries = []
+    for body_index, body in enumerate(book.bodies):
+        def walk(node):
+            yield node
+            for child in node.children:
+                yield from walk(child)
+        for node in walk(body):
+            tag = local_name(node.tag).lower()
+            if tag in {"h1", "h2", "h3", "h4", "h5", "h6"}:
+                label = "".join(part.text or "" for part in walk(node)).strip()
+                if label:
+                    entries.append((label, int(tag[1]) - 1, body_index))
+    if not entries:
+        entries.append((book.metadata.title or "Contents", 0, 0))
+    return entries[:2000]
+
+
+def export_kf8(book: BookDocument, path: Path) -> None:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not book.bodies:
+        raise ValueError("Cannot export an empty book to KF8/AZW3.")
+
+    # Only recognized image resources are emitted in this initial writer.
+    resources = []
+    resource_map = {}
+    for href, (media, data) in book.resources.items():
+        ext = IMAGE_TYPES.get(media)
+        if not ext:
+            continue
+        embed_index = len(resources) + 1
+        uri = f"kindle:embed:{_base32(embed_index)}?mime={media}"
+        resource_map[href] = uri
+        resources.append((href, media, data, embed_index))
+
+    xhtml = _write_xhtml(book, "3.0", resource_map)
+    root = ET.fromstring(xhtml)
+    body = next((element for element in root.iter() if local_name(element.tag) == "body"), None)
+    if body is None:
+        raise ValueError("XHTML serialization did not produce a body.")
+    parts = []
+    if body.text:
+        parts.append("<p>" + body.text + "</p>")
+    for child in body:
+        serialized = ET.tostring(child, encoding="unicode")
+        serialized = serialized.replace("xhtml:", "").replace("epub:", "")
+        serialized = re.sub(r"ns\d+:", "", serialized)
+        parts.append(serialized)
+    fragment = "".join(parts).encode("utf-8")
+    if not fragment:
+        fragment = b"<p></p>"
+    title = book.metadata.title or path.stem
+    escaped_title = (title.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+    skeleton = (f'<html xmlns="{XHTML_NS}" xmlns:epub="http://www.idpf.org/2007/ops">'
+                f'<head><title>{escaped_title}</title></head><body></body></html>').encode("utf-8")
+    insert_at = skeleton.index(b"</body>")
+    raw_flow = skeleton + fragment
+    if len(raw_flow) > MAX_KF8_OUTPUT:
+        raise ValueError("KF8 output exceeds the 256 MiB text safety limit.")
+
+    fdst = bytearray(20)
+    fdst[:4] = b"FDST"
+    struct.pack_into(">I", fdst, 4, len(fdst))
+    struct.pack_into(">I", fdst, 8, 1)
+    struct.pack_into(">II", fdst, 12, 0, len(raw_flow))
+
+    skel_rows = [(1, 1, 1, 0), (6, 2, 2, 0), (0, 0, 0, 1)]
+    skel_first, skel_entry, _skel_cncx, _ = _make_index(
+        skel_rows, [("0", {1: [1], 6: [0, len(skeleton)]}, "")], cnc_count=0)
+
+    frag_rows = [(2, 1, 1, 0), (3, 1, 2, 0), (4, 1, 4, 0),
+                 (6, 2, 8, 0), (0, 0, 0, 1)]
+    frag_first, frag_entry, _frag_cncx, _ = _make_index(
+        frag_rows, [(str(insert_at), {2: [0], 3: [0], 4: [0], 6: [0, len(fragment)]}, "")], cnc_count=0)
+
+    heading_items = _heading_entries(book)
+    ncx_rows = [(3, 1, 1, 0), (4, 1, 2, 0), (6, 2, 4, 0), (0, 0, 0, 1)]
+    ncx_entries = []
+    for index, (label, level, body_index) in enumerate(heading_items):
+        ncx_entries.append((str(index), {3: [index], 4: [level], 6: [0, 0]}, label))
+    ncx_first, ncx_entry, cnc_data, _ = _make_index(ncx_rows, ncx_entries, label_tag=3)
+
+    # Record layout is fixed before resourceStart is written.
+    resource_start = 10
+    records = [None, raw_flow, bytes(fdst), skel_first, skel_entry,
+               frag_first, frag_entry, ncx_first, ncx_entry, cnc_data]
+    for _href, _media, data, _embed in resources:
+        records.append(data)
+
+    exth_entries = []
+    def add_exth(kind: int, value: bytes):
+        exth_entries.append(struct.pack(">II", kind, 8 + len(value)) + value)
+    if book.metadata.authors:
+        add_exth(100, ";".join(book.metadata.authors).encode("utf-8"))
+    if book.metadata.publisher:
+        add_exth(101, book.metadata.publisher.encode("utf-8"))
+    if book.metadata.description:
+        add_exth(103, book.metadata.description.encode("utf-8"))
+    for identifier in book.metadata.identifiers:
+        add_exth(104, identifier.encode("utf-8"))
+    for subject in book.metadata.subjects:
+        add_exth(105, subject.encode("utf-8"))
+    if book.metadata.date:
+        add_exth(106, book.metadata.date.encode("utf-8"))
+    if book.cover_bytes:
+        cover_index = next((i for i, item in enumerate(resources) if item[2] == book.cover_bytes), None)
+        if cover_index is not None:
+            add_exth(201, struct.pack(">I", cover_index))
+    add_exth(503, title.encode("utf-8"))
+    if book.metadata.language:
+        add_exth(524, book.metadata.language.encode("utf-8"))
+    exth_body = b"".join(exth_entries)
+    exth = b"EXTH" + struct.pack(">II", 12 + len(exth_body), len(exth_entries)) + exth_body
+    title_bytes = title.encode("utf-8")
+    title_offset = 16 + 248 + len(exth)
+    rec0 = bytearray(16 + 248)
+    struct.pack_into(">H", rec0, 0, 1)  # no compression
+    struct.pack_into(">I", rec0, 4, len(raw_flow))
+    struct.pack_into(">H", rec0, 8, 1)
+    struct.pack_into(">H", rec0, 10, 4096)
+    struct.pack_into(">H", rec0, 12, 0)
+    rec0[16:20] = b"MOBI"
+    struct.pack_into(">I", rec0, 20, 248)
+    struct.pack_into(">I", rec0, 24, 248)
+    struct.pack_into(">I", rec0, 28, 65001)
+    struct.pack_into(">I", rec0, 36, 8)
+    struct.pack_into(">I", rec0, 100, title_offset)
+    struct.pack_into(">I", rec0, 104, len(title_bytes))
+    struct.pack_into(">I", rec0, 108, resource_start)
+    struct.pack_into(">I", rec0, 128, 0x40)  # EXTH present
+    struct.pack_into(">I", rec0, 192, 2)  # FDST
+    struct.pack_into(">I", rec0, 244, 7)  # NCX
+    struct.pack_into(">I", rec0, 248, 5)  # FRAG
+    struct.pack_into(">I", rec0, 252, 3)  # SKEL
+    rec0.extend(exth)
+    rec0.extend(title_bytes)
+    records[0] = bytes(rec0)
+
+    header = bytearray(78)
+    header[:32] = title.encode("utf-8")[:31].ljust(32, b"\x00")
+    header[60:64] = b"BOOK"
+    header[64:68] = b"MOBI"
+    struct.pack_into(">H", header, 76, len(records))
+    table = bytearray()
+    offset = 78 + len(records) * 8
+    for index, record in enumerate(records):
+        table.extend(struct.pack(">I", offset) + index.to_bytes(3, "big") + bytes([0]))
+        offset += len(record)
+    path.write_bytes(bytes(header) + bytes(table) + b"".join(records))

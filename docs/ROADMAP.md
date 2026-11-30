@@ -1,3 +1,9 @@
+## Stage 4.70 — native basic KF8/AZW3 export (completed)
+- Added a standalone KF8 writer that packages XHTML into FDST/SKEL/FRAG/INDX/CNCX records, emits EXTH metadata and NCX navigation, and writes recognized image resources.
+- Native conversion now accepts AZW3/AZW8 as destination formats and validates the produced file by re-importing it.
+- Added a round-trip regression covering metadata, chapter navigation, image resource and cover.
+- Output is a basic standalone KF8 package; advanced Kindle typography, fonts, DRM, KFX and combo-file features are not included.
+
 ## Stage 4.70 — enforce declared MOBI/KF8 decoded text length (completed)
 - Native MOBI6 and KF8 import now require the decoded text stream to match the PalmDOC header's declared byte length exactly.
 - Truncated or malformed record sequences that previously could be silently accepted now raise a format-specific import error.
