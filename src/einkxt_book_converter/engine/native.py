@@ -54,19 +54,19 @@ def _text_tokens_preserved(source, exported, minimum_retention: float = 0.7) -> 
     return retained / total >= minimum_retention
 
 
-def _serialized_text_preserved(expected_text: str, exported, minimum_retention: float = 0.9) -> bool:
-    """Validate a plain-text file against the exact text serialized before export."""
+def _serialized_text_preserved(expected_text: str, destination: Path, minimum_retention: float = 0.9) -> bool:
+    """Verify the serialized UTF-8 text survives writing without token loss."""
     import re
     from collections import Counter
 
+    actual_text = destination.read_text(encoding="utf-8")
     expected = Counter(re.findall(r"\w+", expected_text.casefold()))
-    actual = Counter(re.findall(r"\w+", _normalized_text_signature(exported).casefold()))
+    actual = Counter(re.findall(r"\w+", actual_text.casefold()))
     total = sum(expected.values())
     if not total:
         return not actual
     retained = sum(min(count, actual[token]) for token, count in expected.items())
     return retained / total >= minimum_retention
-
 
 def can_convert_native(source: Path, destination: Path) -> bool:
     src = source.suffix.lower().lstrip(".")
@@ -177,11 +177,11 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
         raise RuntimeError("Native MOBI export failed text validation.")
     if dst == ".txt" and book.bodies:
         expected_text = render_text(book, markdown=False)
-        if not verified.bodies or not _serialized_text_preserved(expected_text, verified):
+        if not verified.bodies or not _serialized_text_preserved(expected_text, destination):
             destination.unlink(missing_ok=True)
             raise RuntimeError("Native TXT export failed text validation: serialized text changed.")
     if dst in {".md", ".markdown"} and book.bodies:
-        if not verified.bodies or not _text_tokens_preserved(book, verified, minimum_retention=0.5):
+        if not verified.bodies or not _text_tokens_preserved(book, verified):
             destination.unlink(missing_ok=True)
             raise RuntimeError("Native Markdown export failed text validation: extracted text changed.")
     if dst == ".pdf" and book.bodies:
