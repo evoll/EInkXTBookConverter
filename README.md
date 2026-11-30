@@ -40,9 +40,9 @@ python -m pytest
 
 Own ebook conversion engine with format-aware import/export, conservative markup cleanup, and book-structure repair.
 
-**Project status: Stage 4.52 remains in progress. Packaging/release automation is implemented and validated. Full CI on commit `a6cc2f82d79b831ff90573116ccd5ca4b59d30a4` (workflow run `46329482138`) passed: **315 Python tests passed, 2 skipped on each supported Python version 3.10–3.13**; browser integration, pinned CommonMark/GFM conformance/report audit, web API, desktop UI, wheel/sdist install, release-source archive audit, and standalone Windows/Linux/macOS bundles all passed. EPUB 3 landmarks/page-list and EPUB 2 NCX page-list/guide navigation are preserved, including links to retained non-spine XHTML resources. GitHub Actions uploaded the source checkpoint and platform build artifacts. Development version: `0.4.44`; no public release has been tagged.**
+**Project status: Stage 4.53 cross-platform packaging/release automation is implemented. Stage 4.54 adds native text-based PDF import and reflowed PDF export, including CLI analysis; complete CI verification for this PDF stage is pending. The last fully verified baseline is commit `9a6c312e299c219ece68eac58aefb7b8e756a7b5` (workflow run `46329956095`): 312 Python tests passed, 2 skipped, and browser integration, Markdown conformance/report audit, web API, desktop UI, package audits and platform smoke tests passed. Development version: `0.4.44`; no public release has been tagged.**
 
-Planned formats: FB2, EPUB 2/3, KEPUB, AZW3, AZW8/KFX, PDF, TXT and Markdown. Support is being implemented adapter-by-adapter. DRM-protected files are not supported.
+Target formats: FB2, EPUB 2/3, KEPUB, AZW3, AZW8/KFX, PDF, TXT and Markdown. Native PDF support currently extracts selectable text and creates reflowed PDFs; it does not OCR scans or preserve fixed page layout. DRM-protected files are not supported.
 
 ## Architecture
 
@@ -65,7 +65,7 @@ Planned formats: FB2, EPUB 2/3, KEPUB, AZW3, AZW8/KFX, PDF, TXT and Markdown. Su
 - Embedded FB2 image binaries are transferred into EPUB resources and re-embedded when converting back to FB2.
 - Native conversions are reparsed and checked for body/section structure before success. Original EPUB 3 Navigation Document and EPUB 2 NCX entries are imported into a standalone TOC model and reused when their targets remain in the output spine.
 
-EPUB 3 is the default `.epub` output. `.epub2` requests EPUB 2. KEPUB output currently creates an EPUB 3 package with a Kobo-style filename; Kobo-specific pagination markup and full KEPUB conformance are not yet implemented. AZW3, PDF and KFX are not native yet; TXT and Markdown have native import/export, with documented limitations in round-trip fidelity. Calibre remains optional for routes it supports.
+EPUB 3 is the default `.epub` output. `.epub2` requests EPUB 2. KEPUB output currently creates an EPUB 3 package with a Kobo-style filename; Kobo-specific pagination markup and full KEPUB conformance are not yet implemented. PDF has native selectable-text import and reflowed export, with no OCR or fixed-layout preservation. AZW3/KF8 and KFX are not native yet; TXT and Markdown have native import/export, with documented limitations in round-trip fidelity. Calibre remains optional for routes it supports.
 
 ## Requirements
 
@@ -106,7 +106,7 @@ The CI workflow builds and smoke-launches standalone desktop bundles for Windows
 
 A tagged release is published when a `vX.Y.Z` tag matches the package version in `pyproject.toml`. Each release includes platform bundles, a source ZIP and `SHA256SUMS.txt`.
 
-See [Stage 4.53 packaging details](docs/STAGE_4_53.md).
+See [Stage 4.53 packaging details](docs/STAGE_4_53.md) and [Stage 4.54 native PDF details](docs/STAGE_4_54.md).
 
 ## Tests
 
