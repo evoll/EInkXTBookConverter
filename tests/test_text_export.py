@@ -277,3 +277,37 @@ def test_markdown_export_preserves_block_and_multiline_table_cells():
     assert '<p>Heading</p>' in rendered
     assert 'First line\nSecond line' in rendered
     assert '| Heading |' not in rendered
+
+
+def test_native_txt_export_rejects_text_loss(tmp_path, monkeypatch):
+    from einkxt_book_converter.engine.native import convert_native
+
+    source = tmp_path / "source.txt"
+    destination = tmp_path / "broken.txt"
+    source.write_text("Keep every source sentence.\n\nSecond paragraph.", encoding="utf-8")
+
+    def truncated(_book, path):
+        path.write_text("Keep every source sentence.\n", encoding="utf-8")
+
+    monkeypatch.setattr("einkxt_book_converter.engine.native.export_txt", truncated)
+    import pytest
+    with pytest.raises(RuntimeError, match="text validation"):
+        convert_native(source, destination, clean=False)
+    assert not destination.exists()
+
+
+def test_native_markdown_export_rejects_text_loss(tmp_path, monkeypatch):
+    from einkxt_book_converter.engine.native import convert_native
+
+    source = tmp_path / "source.txt"
+    destination = tmp_path / "broken.md"
+    source.write_text("First source paragraph.\n\nSecond source paragraph.", encoding="utf-8")
+
+    def truncated(_book, path):
+        path.write_text("First source paragraph.\n", encoding="utf-8")
+
+    monkeypatch.setattr("einkxt_book_converter.engine.native.export_markdown", truncated)
+    import pytest
+    with pytest.raises(RuntimeError, match="text validation"):
+        convert_native(source, destination, clean=False)
+    assert not destination.exists()
