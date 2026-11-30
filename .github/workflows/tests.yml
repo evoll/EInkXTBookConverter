@@ -9,6 +9,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  python-version-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Audit the shared Python version
+        run: python tools/audit_python_version.py
+
   test:
     runs-on: ubuntu-latest
     steps:
