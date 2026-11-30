@@ -123,6 +123,7 @@ def make_docx(path: Path) -> None:
 def test_github_pages_local_conversion_and_epub_repair(tmp_path: Path):
     """Prove conversion/audit/repair run in the browser without an API server."""
     import urllib.request
+    from reportlab.pdfgen import canvas as pdf_canvas
 
     if sync_playwright is None:
         pytest.skip("Install the optional browser-test extra to run Playwright integration tests")
@@ -134,6 +135,10 @@ def test_github_pages_local_conversion_and_epub_repair(tmp_path: Path):
     make_epub(fixture)
     text_file = tmp_path / "ordinary.txt"
     text_file.write_text("A regular text file.\n\nSecond paragraph.", encoding="utf-8")
+    pdf_file = tmp_path / "selectable-text.pdf"
+    pdf_canvas_file = pdf_canvas.Canvas(str(pdf_file))
+    pdf_canvas_file.drawString(72, 720, "PDF selectable text fixture.")
+    pdf_canvas_file.save()
     markdown_file = tmp_path / "formatting.md"
     markdown_file.write_text("""# Markdown title
 
@@ -205,6 +210,20 @@ A **bold** and *italic* [link](https://example.com).
                 fb2_text = fb2_path.read_text(encoding="utf-8")
                 assert fb2_path.suffix == ".fb2"
                 assert "A regular text file." in fb2_text and "Second paragraph." in fb2_text
+
+                page.locator("#files").set_input_files(str(pdf_file))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                pdf_to_fb2 = capture_local_download(page).decode("utf-8")
+                assert "PDF selectable text fixture." in pdf_to_fb2
+
+                page.locator("#files").set_input_files(str(text_file))
+                page.locator("#output-format").select_option("pdf")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                pdf_bytes = capture_local_download(page)
+                assert pdf_bytes.startswith(b"%PDF-1.4")
+                assert b"/Subtype /Image" in pdf_bytes
+                assert pdf_bytes.rstrip().endswith(b"%%EOF")
 
                 page.locator("#files").set_input_files(str(markdown_file))
                 page.locator("#output-format").select_option("fb2")
