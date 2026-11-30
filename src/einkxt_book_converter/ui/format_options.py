@@ -18,6 +18,8 @@ def output_spec(label: str) -> tuple[str, str]:
         "markdown": ("md", "auto"),
         "md": ("md", "auto"),
         "azw3": ("azw3", "auto"),
+        "azw3 (native)": ("azw3", "auto"),
+        "azw8 (native)": ("azw8", "auto"),
         "azw": ("azw", "auto"),
         "mobi": ("mobi", "auto"),
         "pdf": ("pdf", "auto"),

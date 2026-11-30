@@ -1,3 +1,9 @@
+## Stage 4.71 — expose native AZW3/AZW8 in desktop and analysis CLI (completed)
+- Desktop output selector now offers AZW3 and AZW8 as native formats independent of Calibre availability.
+- Output mapping routes both labels to the native writer; Calibre AZW3 remains an optional separate choice.
+- CLI `--analyze` now recognizes AZW3/AZW8 and uses the native KF8 importer.
+- Added desktop output mapping tests.
+
 ## Stage 4.70 — native basic KF8/AZW3 export (completed)
 - Added a standalone KF8 writer that packages XHTML into FDST/SKEL/FRAG/INDX/CNCX records, emits EXTH metadata and NCX navigation, and writes recognized image resources.
 - Native conversion now accepts AZW3/AZW8 as destination formats and validates the produced file by re-importing it.

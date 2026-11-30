@@ -12,6 +12,8 @@ from einkxt_book_converter.ui.format_options import output_spec
         ("FB2", ("fb2", "auto")),
         ("TXT", ("txt", "auto")),
         ("Markdown", ("md", "auto")),
+        ("AZW3 (Native)", ("azw3", "auto")),
+        ("AZW8 (Native)", ("azw8", "auto")),
         ("AZW3 (Calibre)", ("azw3", "auto")),
         ("AZW (Calibre)", ("azw", "auto")),
         ("MOBI (Calibre)", ("mobi", "auto")),

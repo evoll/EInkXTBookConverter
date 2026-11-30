@@ -40,6 +40,7 @@ def main() -> int:
             from .importers.fb2 import import_fb2
             from .importers.epub import import_epub
             from .importers.mobi import import_mobi
+            from .importers.kf8 import import_kf8
             from .importers.pdf import import_pdf
             from .importers.text import import_txt, import_markdown, inspect_text_encoding
             from .engine.cleanup import clean_book
@@ -57,6 +58,8 @@ def main() -> int:
                 book = import_fb2(args.source)
             elif ext == ".mobi":
                 book = import_mobi(args.source)
+            elif ext in {".azw3", ".azw8"}:
+                book = import_kf8(args.source)
             else:
                 book = import_epub(args.source)
             report = clean_book(book)
