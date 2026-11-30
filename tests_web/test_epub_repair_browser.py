@@ -63,6 +63,8 @@ def test_github_pages_local_conversion_and_epub_repair(tmp_path: Path):
     make_epub(fixture)
     text_file = tmp_path / "ordinary.txt"
     text_file.write_text("A regular text file.\n\nSecond paragraph.", encoding="utf-8")
+    fb2_image = tmp_path / "image-book.fb2"
+    fb2_image.write_text('<?xml version="1.0"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink"><description><title-info><book-title>Image fixture</book-title><lang>en</lang></title-info></description><body><section><title><p>Chapter</p></title><p>Image follows <image l:href="#cover"/></p></section></body><binary id="cover" content-type="image/png">iVBORw0KGgo=</binary></FictionBook>', encoding="utf-8")
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
@@ -143,6 +145,29 @@ def test_github_pages_local_conversion_and_epub_repair(tmp_path: Path):
                 epub_fb2_path = tmp_path / epub_fb2.suggested_filename
                 epub_fb2.save_as(epub_fb2_path)
                 assert "A regular text file." in epub_fb2_path.read_text(encoding="utf-8")
+
+                page.locator("#files").set_input_files(str(fb2_image))
+                page.locator("#output-format").select_option("epub3")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                with page.expect_download() as fb2_image_info:
+                    page.locator("#convert-books").click()
+                fb2_epub_download = fb2_image_info.value
+                fb2_epub_path = tmp_path / fb2_epub_download.suggested_filename
+                fb2_epub_download.save_as(fb2_epub_path)
+                with zipfile.ZipFile(fb2_epub_path) as archive:
+                    assert archive.read("OEBPS/images/cover.png") == bytes([137, 80, 78, 71, 13, 10, 26, 10])
+                    assert "../images/cover.png" in archive.read("OEBPS/text/chapter0.xhtml").decode("utf-8")
+                page.locator("#files").set_input_files(str(fb2_epub_path))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                with page.expect_download() as epub_image_fb2_info:
+                    page.locator("#convert-books").click()
+                image_fb2 = epub_image_fb2_info.value
+                image_fb2_path = tmp_path / image_fb2.suggested_filename
+                image_fb2.save_as(image_fb2_path)
+                image_fb2_text = image_fb2_path.read_text(encoding="utf-8")
+                assert '<binary id="img1" content-type="image/png">' in image_fb2_text
+                assert 'l:href="#img1"' in image_fb2_text
 
                 page.locator("#files").set_input_files(str(fixture))
                 assert page.locator("#epub-tools").is_visible()
