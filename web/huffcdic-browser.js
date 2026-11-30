@@ -26,10 +26,11 @@ class HuffCdic {
  next32(b,bitPos){const byte=Math.floor(bitPos/8),shift=bitPos%8;let window=0;for(let i=0;i<5;i++)window=window*256+(b[byte+i]||0);return Math.floor(window/2**(8-shift))%0x100000000;}
  decode(data,maxOutput){if(!Number.isSafeInteger(maxOutput)||maxOutput<0)throw new RangeError("maxOutput must be a non-negative integer.");return this.decodeStream(data,maxOutput,0);}
  decodeStream(data,maxOutput,depth){
-  const out=[];let bitPos=0,totalBits=data.length*8;
-  while(bitPos<=totalBits&&out.length<maxOutput){const window=this.next32(data,bitPos),first=window>>>24;let len=this.lengthFirst[first],base=this.baseFirst[first];if(!this.settledFirst[first]){while(len<=32&&window<this.smallest[len])len++;if(len>32)throw new HuffCdicError("HUFF code matches no code length.");base=this.baseLength[len];}
-   bitPos+=len;if(bitPos>totalBits)break;const index=Math.floor((base-window)/2**(32-len));if(index<0||index>=this.phrases.length)throw new HuffCdicError("HUFF code outside CDIC dictionary.");const phrase=this.getPhrase(index,depth),remain=maxOutput-out.length;if(phrase.length>remain){if(depth)throw new HuffCdicError("Nested CDIC phrase exceeds output limit.");for(let i=0;i<remain;i++)out.push(phrase[i]);break;}for(const v of phrase)out.push(v);
-  }return Uint8Array.from(out);
+  let out=new Uint8Array(Math.min(maxOutput,Math.max(256,Math.min(data.length*4,65536)))),outLen=0,bitPos=0,totalBits=data.length*8;
+  const append=(bytes,count)=>{if(count<=0)return;if(outLen+count>out.length){const cap=Math.min(maxOutput,Math.max(out.length*2,outLen+count)),grown=new Uint8Array(cap);grown.set(out.subarray(0,outLen));out=grown;}out.set(bytes.subarray(0,count),outLen);outLen+=count;};
+  while(bitPos<=totalBits&&outLen<maxOutput){const window=this.next32(data,bitPos),first=window>>>24;let len=this.lengthFirst[first],base=this.baseFirst[first];if(!this.settledFirst[first]){while(len<=32&&window<this.smallest[len])len++;if(len>32)throw new HuffCdicError("HUFF code matches no code length.");base=this.baseLength[len];}
+   bitPos+=len;if(bitPos>totalBits)break;const index=Math.floor((base-window)/2**(32-len));if(index<0||index>=this.phrases.length)throw new HuffCdicError("HUFF code outside CDIC dictionary.");const phrase=this.getPhrase(index,depth),remain=maxOutput-outLen;if(phrase.length>remain){if(depth)throw new HuffCdicError("Nested CDIC phrase exceeds output limit.");append(phrase,remain);break;}append(phrase,phrase.length);
+  }return out.slice(0,outLen);
  }
  getPhrase(index,depth){const p=this.phrases[index];if(p.literal)return p.data;if(p.decoding)throw new HuffCdicError("CDIC phrase recursively references itself.");if(depth>=MAX_DEPTH)throw new HuffCdicError("CDIC phrase nesting exceeds 32 levels.");p.decoding=true;try{const decoded=this.decodeStream(p.data,MAX_PHRASE,depth+1);this.charge(decoded.length-p.data.length);p.data=decoded;p.literal=true;return decoded;}finally{p.decoding=false;}}
 }

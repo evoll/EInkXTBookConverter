@@ -30,6 +30,8 @@ jobs:
           node --check web/local-converter.js
           node --check web/mobi-browser.js
           node --check web/kf8-browser.js
+          node --check web/huffcdic-browser.js
+          node tests_web/test_huffcdic_browser.mjs
 
   test:
     runs-on: ubuntu-latest
