@@ -371,7 +371,7 @@ convertButton.addEventListener('click', async () => {
       const form = new FormData();
       form.append('file', file, file.name);
       form.append('output_format', format);
-      form.append('backend', (format.endsWith('_calibre') || format === 'kfx') ? 'calibre' : 'native');
+      form.append('backend', format.endsWith('_calibre') ? 'calibre' : 'native');
       form.append('options', options);
       const response = await fetch('/api/convert', {method: 'POST', body: form});
       if (!response.ok) {
@@ -380,7 +380,7 @@ convertButton.addEventListener('click', async () => {
         throw new Error(detail);
       }
       const blob = await response.blob();
-      const extension = ({epub2:'epub',epub3:'epub',azw3_calibre:'azw3',azw_calibre:'azw',mobi_calibre:'mobi',pdf_calibre:'pdf',kepub:'kepub.epub'})[format] || format;
+      const extension = ({epub2:'epub',epub3:'epub',azw3_calibre:'azw3',azw_calibre:'azw',mobi_calibre:'mobi',pdf_calibre:'pdf',kfx_calibre:'kfx',kepub:'kepub.epub'})[format] || format;
       const fallback = file.name.replace(/\.[^.]+$/, '') + '.' + extension;
       downloadBlob(blob, responseFilename(response, fallback));
       messages.push((index + 1) + '/' + selected.length + ': ' + file.name + ' — OK');

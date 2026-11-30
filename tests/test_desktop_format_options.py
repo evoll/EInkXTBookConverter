@@ -15,6 +15,7 @@ from einkxt_book_converter.ui.format_options import output_spec
         ("AZW3 (Native)", ("azw3", "auto")),
         ("AZW8 (Native)", ("azw8", "auto")),
         ("MOBI (Native)", ("mobi", "auto")),
+        ("KFX (Native)", ("kfx", "auto")),
         ("AZW3 (Calibre)", ("azw3", "auto")),
         ("AZW (Calibre)", ("azw", "auto")),
         ("MOBI (Calibre)", ("mobi", "auto")),

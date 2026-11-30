@@ -40,7 +40,7 @@ python -m pytest
 
 Own ebook conversion engine with format-aware import/export, conservative markup cleanup, and book-structure repair.
 
-**Project status: ongoing native format and safety work. Stage 4.76 exposes native MOBI6, basic KF8/AZW3/AZW8 and reflowed PDF conversion in the web format catalog; the web UI now selects the native engine for these outputs and keeps Calibre alternatives explicit. CI for this change is pending; no public release has been tagged. Python unit tests run on the latest stable Python runtime (3.14) only. Development version: `0.4.44`.**
+**Project status: ongoing native format and safety work. Stage 4.77 adds native DRM-free KFX/KF10 import and export through the MIT-licensed `ebook-rs` engine, exposed in desktop and web. Full CI is pending; no public release has been tagged. Python unit tests run on the latest stable Python runtime (3.14) only. Development version: `0.4.44`.**
 
 Target formats: FB2, EPUB 2/3, KEPUB, AZW3, AZW8/KFX, PDF, TXT and Markdown. Native PDF support currently extracts selectable text and creates reflowed PDFs; it does not OCR scans or preserve fixed page layout. DRM-protected files are not supported.
 
@@ -65,13 +65,14 @@ Target formats: FB2, EPUB 2/3, KEPUB, AZW3, AZW8/KFX, PDF, TXT and Markdown. Nat
 - Embedded FB2 image binaries are transferred into EPUB resources and re-embedded when converting back to FB2.
 - Native conversions are reparsed and checked for body/section structure before success. Original EPUB 3 Navigation Document and EPUB 2 NCX entries are imported into a standalone TOC model and reused when their targets remain in the output spine.
 
-EPUB 3 is the default `.epub` output. `.epub2` requests EPUB 2. KEPUB output currently creates an EPUB 3 package with a Kobo-style filename; Kobo-specific pagination markup and full KEPUB conformance are not yet implemented. PDF has native selectable-text import and reflowed export, with no OCR or fixed-layout preservation. Native MOBI6 import supports unencrypted PalmDOC stored, PalmDOC LZ77 and HUFF/CDIC text compression; native MOBI6 export writes uncompressed PalmDOC text records, common EXTH metadata, recognized image records and cover data. MOBI6 is available as a native desktop output. Native standalone KF8/AZW3 import reconstructs primary XHTML sections, resolves recognized image embeds, and preserves NCX navigation. Native AZW3/AZW8 export now writes a basic standalone KF8 package with XHTML, metadata, NCX, and recognized images. Combo-file edge cases, full Kindle navigation/fonts/resource fidelity, KFX, and DRM remain unsupported. TXT and Markdown have native import/export, with documented limitations in round-trip fidelity. Calibre remains optional for routes it supports.
+EPUB 3 is the default `.epub` output. `.epub2` requests EPUB 2. KEPUB output currently creates an EPUB 3 package with a Kobo-style filename; Kobo-specific pagination markup and full KEPUB conformance are not yet implemented. PDF has native selectable-text import and reflowed export, with no OCR or fixed-layout preservation. Native MOBI6 import supports unencrypted PalmDOC stored, PalmDOC LZ77 and HUFF/CDIC text compression; native MOBI6 export writes uncompressed PalmDOC text records, common EXTH metadata, recognized image records and cover data. MOBI6 is available as a native desktop output. Native standalone KF8/AZW3 import reconstructs primary XHTML sections, resolves recognized image embeds, and preserves NCX navigation. Native AZW3/AZW8 export now writes a basic standalone KF8 package with XHTML, metadata, NCX, and recognized images. MOBI/KF8 combo-file edge cases and full Kindle fonts/resource fidelity remain unsupported. Native KFX support is limited to readable DRM-free monolithic CONT containers through ebook-rs; encrypted KFX, KFX-ZIP packages, Kindle in Motion and specialized notebook variants are unsupported. TXT and Markdown have native import/export, with documented limitations in round-trip fidelity. Calibre remains optional for routes it supports.
 
 ## Requirements
 
 - Python 3.10+
 - PySide6 for the desktop UI
-- Calibre is optional and only needed when the user selects the Calibre backend for a route not yet supported natively.
+- Desktop and web extras install the optional MIT-licensed `ebook-rs` extension for KFX. For CLI-only installs, use `python -m pip install .[kfx]`.
+- Calibre remains optional and is only needed when the user selects its backend for a route not yet supported natively.
 
 ## Run from source
 
@@ -79,7 +80,7 @@ EPUB 3 is the default `.epub` output. `.epub2` requests EPUB 2. KEPUB output cur
 python -m venv .venv
 # Windows: .venv\\Scripts\\activate
 # Linux/macOS: source .venv/bin/activate
-python -m pip install -e .
+python -m pip install -e ".[desktop,web]"
 python -m einkxt_book_converter
 ```
 

@@ -1,3 +1,12 @@
+## Stage 4.77 — native DRM-free KFX adapter (completed)
+- Added native KFX import/export through the optional MIT-licensed `ebook-rs` Python extension (pinned to the 0.20.x API line).
+- KFX import normalizes the KFX book through an in-memory EPUB 3 package and the existing native EPUB importer.
+- KFX export uses the native EPUB 3 writer as the interchange and validates the resulting CONT container.
+- `.azw8` input dispatches by magic: CONT KFX or standalone KF8/AZW3.
+- Added KFX native output to desktop and web catalogs; Calibre KFX options remain separate.
+- Desktop and web extras install the engine; added PyInstaller hidden import and third-party MIT notice.
+- DRM, KFX-ZIP, Kindle in Motion and specialized notebook variants remain unsupported.
+
 ## Stage 4.76 — expose native outputs in web converter (completed)
 - Web API native format catalog now includes MOBI6, AZW3, AZW8 and reflowed PDF.
 - Web output selector distinguishes native options from explicit Calibre options.

@@ -12,7 +12,7 @@ client = TestClient(app)
 def test_web_api_health_and_native_format_catalog():
     assert client.get("/api/health").json()["status"] == "ok"
     formats = client.get("/api/formats").json()["formats"]
-    assert {item["id"] for item in formats} >= {"fb2", "epub2", "epub3", "kepub", "txt", "md", "mobi", "azw3", "azw8", "pdf"}
+    assert {item["id"] for item in formats} >= {"fb2", "epub2", "epub3", "kepub", "txt", "md", "mobi", "azw3", "azw8", "pdf", "kfx"}
 
 
 def test_web_api_converts_uploaded_txt_to_fb2_and_cleans_temporary_files(tmp_path, monkeypatch):
@@ -86,6 +86,7 @@ def test_web_api_native_kindle_and_pdf_outputs(tmp_path, monkeypatch):
     from einkxt_book_converter.importers.kf8 import import_kf8
     from einkxt_book_converter.importers.mobi import import_mobi
     from einkxt_book_converter.importers.pdf import import_pdf
+    from einkxt_book_converter.importers.kfx import import_kfx
 
     monkeypatch.setenv("EINKXT_TEMP_DIR", str(tmp_path))
     cases = [
@@ -93,6 +94,7 @@ def test_web_api_native_kindle_and_pdf_outputs(tmp_path, monkeypatch):
         ("azw8", import_kf8, "converted.azw8"),
         ("mobi", import_mobi, "converted.mobi"),
         ("pdf", import_pdf, "converted.pdf"),
+        ("kfx", import_kfx, "converted.kfx"),
     ]
     for output_format, importer, filename in cases:
         response = client.post(

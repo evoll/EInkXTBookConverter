@@ -28,13 +28,14 @@ _NATIVE_FORMATS = {
     "azw3": ("azw3", "AZW3 (native KF8)"),
     "azw8": ("azw8", "AZW8 (native KF8)"),
     "pdf": ("pdf", "PDF (native reflow)"),
+    "kfx": ("kfx", "KFX (native)"),
 }
 _CALIBRE_FORMATS = {
     "azw3_calibre": ("azw3", "AZW3 (Calibre)"),
     "azw_calibre": ("azw", "AZW (Calibre)"),
     "mobi_calibre": ("mobi", "MOBI (Calibre)"),
     "pdf_calibre": ("pdf", "PDF (Calibre)"),
-    "kfx": ("kfx", "KFX"),
+    "kfx_calibre": ("kfx", "KFX (Calibre)"),
 }
 _INPUT_EXTENSIONS = {
     ".fb2", ".epub", ".kepub", ".azw3", ".azw8", ".azw", ".mobi", ".kfx",

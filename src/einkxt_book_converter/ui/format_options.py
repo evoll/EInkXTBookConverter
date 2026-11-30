@@ -25,6 +25,7 @@ def output_spec(label: str) -> tuple[str, str]:
         "mobi": ("mobi", "auto"),
         "pdf": ("pdf", "auto"),
         "kfx": ("kfx", "auto"),
+        "kfx (native)": ("kfx", "auto"),
     }
     try:
         return mapping[normalized]

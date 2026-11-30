@@ -3,6 +3,7 @@ from pathlib import Path
 from ..importers.fb2 import import_fb2
 from ..importers.epub import import_epub
 from ..importers.mobi import import_mobi
+from ..importers.kfx import import_kfx, import_azw8
 from ..importers.kf8 import import_kf8
 from ..importers.pdf import import_pdf
 from ..importers.text import import_txt, import_markdown
@@ -12,9 +13,10 @@ from ..exporters.pdf import export_pdf
 from ..exporters.text import export_txt, export_markdown
 from ..exporters.kf8 import export_kf8
 from ..exporters.mobi import export_mobi
+from ..exporters.kfx import export_kfx
 from .cleanup import clean_book
 
-NATIVE_SUPPORTED = {"fb2", "epub", "kepub", "epub2", "epub3", "mobi", "azw3", "azw8", "pdf", "txt", "md", "markdown"}
+NATIVE_SUPPORTED = {"fb2", "epub", "kepub", "epub2", "epub3", "mobi", "azw3", "azw8", "kfx", "pdf", "txt", "md", "markdown"}
 
 
 def can_convert_native(source: Path, destination: Path) -> bool:
@@ -22,13 +24,13 @@ def can_convert_native(source: Path, destination: Path) -> bool:
     dst = destination.suffix.lower().lstrip(".")
     source_supported = (
         src in {"fb2", "mobi", "txt", "md", "markdown", "pdf"}
-        or src in {"azw3", "azw8"}
+        or src in {"azw3", "azw8", "kfx"}
         or src in {"epub", "epub2", "epub3", "kepub"}
         or source.name.lower().endswith(".kepub.epub")
     )
     destination_supported = (
         dst in {"fb2", "mobi", "txt", "md", "markdown", "pdf"}
-        or dst in {"azw3", "azw8"}
+        or dst in {"azw3", "azw8", "kfx"}
         or dst in {"epub", "epub2", "epub3", "kepub"}
         or destination.name.lower().endswith(".kepub.epub")
     )
@@ -48,8 +50,10 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
         book = import_markdown(source, encoding=getattr(options, "txt_encoding", "auto"))
     elif src == ".mobi":
         book = import_mobi(source)
+    elif src == ".kfx":
+        book = import_kfx(source)
     elif src in {".azw3", ".azw8"}:
-        book = import_kf8(source)
+        book = import_azw8(source) if src == ".azw8" else import_kf8(source)
     elif src in {".epub", ".epub2", ".epub3", ".kepub"} or source.name.lower().endswith(".kepub.epub"):
         book = import_epub(source)
     else:
@@ -77,6 +81,9 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
     elif dst == ".mobi":
         export_mobi(book, destination)
         verified = import_mobi(destination)
+    elif dst == ".kfx":
+        export_kfx(book, destination)
+        verified = import_kfx(destination)
     elif dst in {".azw3", ".azw8"}:
         export_kf8(book, destination)
         verified = import_kf8(destination)
@@ -93,7 +100,7 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
         if book.bodies and len(verified.bodies) != len(book.bodies):
             destination.unlink(missing_ok=True)
             raise RuntimeError("Native export failed structural validation: body count changed.")
-    if dst == ".mobi" and book.bodies and not verified.bodies:
+    if dst in {".mobi", ".kfx"} and book.bodies and not verified.bodies:
         destination.unlink(missing_ok=True)
         raise RuntimeError("Native MOBI export failed text validation.")
     if dst == ".pdf" and book.bodies and not verified.bodies:
