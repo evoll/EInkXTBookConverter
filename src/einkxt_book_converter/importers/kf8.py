@@ -217,6 +217,8 @@ def _decode_text(records: list[bytes], rec0: bytes, compression: int, text_len: 
         else:
             raise MobiImportError(f"Unsupported AZW3 text compression: {compression}.")
         output.extend(part)
+    if len(output) != text_len:
+        raise MobiImportError(f'Declared AZW3 text length is {text_len} bytes, but only {len(output)} bytes were decoded.')
     return bytes(output)
 
 

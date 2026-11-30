@@ -40,7 +40,7 @@ python -m pytest
 
 Own ebook conversion engine with format-aware import/export, conservative markup cleanup, and book-structure repair.
 
-**Project status: ongoing native format and safety work. Stage 4.66 adds initial native standalone KF8/AZW3 XHTML skeleton/fragment reconstruction, with bounded FDST/INDX parsing; full CI is being validated on the current main commit. Python unit tests run on the latest stable Python runtime (3.14) only. Development version: `0.4.44`; no public release has been tagged.**
+**Project status: ongoing native format and safety work. Stage 4.70 hardens MOBI6/KF8 text integrity checks and rejects truncated decoded streams against declared byte lengths. The latest full CI run passed all 344 tests and Windows/Linux/macOS bundle smoke checks; the current stage is being validated. Python unit tests run on the latest stable Python runtime (3.14) only. Development version: `0.4.44`; no public release has been tagged.**
 
 Target formats: FB2, EPUB 2/3, KEPUB, AZW3, AZW8/KFX, PDF, TXT and Markdown. Native PDF support currently extracts selectable text and creates reflowed PDFs; it does not OCR scans or preserve fixed page layout. DRM-protected files are not supported.
 

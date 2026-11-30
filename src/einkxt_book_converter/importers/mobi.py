@@ -195,6 +195,8 @@ def import_mobi(path: Path) -> BookDocument:
         payload_parts.append(part); produced+=len(part)
     if compression not in (1,2,17480):
         raise MobiImportError(f'Unsupported MOBI compression type: {compression}.')
+    if produced != text_len:
+        raise MobiImportError(f'Declared MOBI text length is {text_len} bytes, but only {produced} bytes were decoded.')
     payload=b''.join(payload_parts)
     try: markup=payload.decode(codec,'replace')
     except LookupError as e: raise MobiImportError(f'Unsupported text encoding: {codec}') from e

@@ -140,3 +140,14 @@ def test_kf8_native_toc_is_written_to_epub_nav(tmp_path):
     with zipfile.ZipFile(output) as archive:
         nav = archive.read("OEBPS/nav.xhtml").decode("utf-8")
     assert "Chapter One" in nav
+
+def test_kf8_rejects_text_records_shorter_than_declared_length(tmp_path):
+    source = tmp_path / "truncated-text.azw3"
+    _write_kf8(source)
+    raw = bytearray(source.read_bytes())
+    rec0 = struct.unpack_from(">I", raw, 78)[0]
+    declared = struct.unpack_from(">I", raw, rec0 + 4)[0]
+    struct.pack_into(">I", raw, rec0 + 4, declared + 7)
+    source.write_bytes(raw)
+    with pytest.raises(MobiImportError, match="Declared AZW3 text length"):
+        import_kf8(source)

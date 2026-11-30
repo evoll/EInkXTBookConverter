@@ -217,3 +217,10 @@ def test_mobi_exth_metadata_overrides_title_and_preserves_identifiers(tmp_path):
     assert book.metadata.identifiers == ["9781234567890"]
     assert book.metadata.date == "2024"
     assert book.metadata.language == "ru"
+
+def test_mobi_rejects_text_record_shorter_than_declared_length(tmp_path):
+    p = tmp_path / "truncated-text.mobi"
+    make_mobi(p, b"declared text")
+    p.write_bytes(p.read_bytes()[:-3])
+    with pytest.raises(MobiImportError, match="Declared MOBI text length"):
+        import_mobi(p)

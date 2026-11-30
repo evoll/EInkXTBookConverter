@@ -1,3 +1,9 @@
+## Stage 4.70 — enforce declared MOBI/KF8 decoded text length (completed)
+- Native MOBI6 and KF8 import now require the decoded text stream to match the PalmDOC header's declared byte length exactly.
+- Truncated or malformed record sequences that previously could be silently accepted now raise a format-specific import error.
+- Added regression tests for truncated MOBI6 and KF8 text records.
+- README status updated to reflect navigation/cover/resource improvements through Stage 4.69 and the current integrity work.
+
 ## Stage 4.69 — preserve KF8 navigation labels in EPUB output (completed)
 - Parses the KF8 NCX INDX record and CNCX label pool, maps fragment IDs to reconstructed section bodies, and inserts stable target anchors.
 - EPUB export now uses imported native KF8 navigation entries when available, preserving chapter labels rather than relying only on heading text.
