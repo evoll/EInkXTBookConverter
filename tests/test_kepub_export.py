@@ -61,7 +61,8 @@ def test_kepub_export_injects_reading_location_spans_and_keeps_text(tmp_path):
         assert "First sentence. " in joined
         assert "Second sentence!" in joined
         assert "ending." in joined
-        assert chapter_body_text == ["".join(body.itertext()) for body in book.bodies]
+        from einkxt_book_converter.engine.native import _body_text_signature
+        assert chapter_body_text == _body_text_signature(book)
 
 
 def test_regular_epub_does_not_add_kobo_spans(tmp_path):
