@@ -319,12 +319,8 @@ A **bold** and *italic* [link](https://example.com).
                 page.locator("#files").set_input_files(str(docx_file))
                 page.locator("#output-format").select_option("fb2")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
-                with page.expect_download() as docx_fb2_info:
-                    page.locator("#convert-books").click()
-                docx_fb2 = docx_fb2_info.value
-                docx_fb2_path = tmp_path / docx_fb2.suggested_filename
-                docx_fb2.save_as(docx_fb2_path)
-                assert "DOCX local conversion paragraph." in docx_fb2_path.read_text(encoding="utf-8")
+                docx_fb2_text = capture_local_download(page).decode("utf-8")
+                assert "DOCX local conversion paragraph." in docx_fb2_text
 
                 page.locator("#files").set_input_files(str(text_file))
                 page.locator("#output-format").select_option("docx")
