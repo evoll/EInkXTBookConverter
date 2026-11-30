@@ -21,7 +21,7 @@ python -m pip install "einkxt-book-converter[web]"
 einkxt-book-converter-server
 ```
 
-The server listens on `127.0.0.1:8000` by default. Configure `EINKXT_HOST`, `EINKXT_PORT` and `EINKXT_MAX_UPLOAD_MB` as needed. For GitHub Pages with a separately hosted API, set `EINKXT_CORS_ORIGINS=https://evoll.github.io` (the exact site origin) and enter the API's HTTPS origin in the website's Conversion settings.
+The server listens on `127.0.0.1:8000` by default. Configure `EINKXT_HOST`, `EINKXT_PORT` and `EINKXT_MAX_UPLOAD_MB` as needed. The web UI and API are served by this same process and use same-origin `/api/...` requests; no external API address or CORS setting is required.
 
 Docker deployment:
 
@@ -52,7 +52,7 @@ Target formats: FB2, EPUB 2/3, KEPUB, AZW3, AZW8/KFX, PDF, TXT and Markdown. Nat
 - `conversion/calibre.py` — optional Calibre backend only; it is not the primary engine.
 - `conversion/dispatcher.py` — selects native conversion first and permits explicit Calibre fallback.
 - `src/einkxt_book_converter/ui/` — cross-platform PySide6 desktop application.
-- `web/` — browser interface for native server-backed conversion and EPUB audit/repair. It uses the same FastAPI conversion API and native dispatcher as the desktop application. GitHub Pages is static hosting, so configure a separately hosted HTTPS API origin; see [Web conversion deployment](docs/WEB_CONVERSION.md).
+- `web/` — browser interface for native server-backed conversion and EPUB audit/repair. It uses the same FastAPI conversion API and native dispatcher as the desktop application. The functional website must be served by this application on our server. GitHub Pages can only publish a static preview and cannot run conversion; see [Web conversion deployment](docs/WEB_CONVERSION.md).
 
 ## Native support in Stage 2.1
 
@@ -169,12 +169,12 @@ Plain text (`.txt`) and Markdown (`.md`, `.markdown`) are imported natively. Mar
 The native engine exports to TXT and Markdown. Markdown output supports headings, inline formatting, links, lists, blockquotes, fenced code and pipe tables; GFM task-list state is retained. The importer supports CommonMark plus GFM tables, strikethrough, task lists, autolink literals and tag filtering. TXT decoding is BOM-aware for UTF-8, UTF-16 and UTF-32; callers can override encoding and choose paragraph or line interpretation. Markdown table alignment is retained on export. The Markdown exporter is still being hardened for complete source-to-source fidelity; do not treat it as a lossless serializer. Relative local images and downloadable links are embedded when they resolve inside the Markdown source directory; EPUB resource links and FB2 embedded images are supported through tested conversion paths. External URLs are not fetched.
 
 ## Browser edition resource audit
-The static browser preview can audit selected EPUB files locally for missing OPF manifest entries and package-relative XHTML/CSS resource references. Files are not uploaded. The browser audit supports ordinary ZIP and DEFLATE entries; ZIP64 and encrypted EPUB members are not supported. It reports basename repair candidates but does not modify EPUB files. Ebook conversion in the browser remains under development.
+The GitHub Pages preview is static and cannot access the native EPUB API. Use the self-hosted FastAPI website for server-side EPUB audit, repair and verification.
 
 
 ### Browser-side EPUB resource repair (Stage 3.27)
 
-The browser edition can audit selected EPUBs locally. For a single selected EPUB, it can also apply **unique filename-match repairs** and download a repaired copy. The source file is not overwritten and book contents are not uploaded. Ambiguous matches are never auto-selected.
+The self-hosted web edition audits EPUBs on the same EInkXT server. For selected EPUBs it can apply **unique filename-match repairs** and download repaired copies. The source file is never overwritten; ambiguous matches are never auto-selected.
 
 The browser repair rebuilds the package as an uncompressed ZIP, places the required `mimetype` member first, and preserves the other package members' names and extracted content. ZIP64, encrypted entries, unsupported compression methods, duplicate ZIP member names, and EPUBs exceeding the 512 MiB browser processing limit are rejected. The browser converter itself is still not implemented.
 
@@ -189,4 +189,4 @@ node --test tests_web/zip-security.test.js
 
 ## Web privacy and upload handling
 
-The browser-only EPUB audit/repair tools run locally. Conversion through the web API uploads the selected book to the configured server, converts it in temporary storage, and removes temporary files after the response. Set a conservative upload limit and expose the service only over HTTPS when used beyond localhost.
+The web application and API share the same origin. Selected books are uploaded only to this EInkXT server, processed in temporary storage, and removed after the response. Set a conservative upload limit and expose the service only over HTTPS when used beyond localhost.
