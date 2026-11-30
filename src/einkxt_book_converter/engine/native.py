@@ -6,17 +6,18 @@ from ..importers.mobi import import_mobi
 from ..importers.kfx import import_kfx, import_azw8
 from ..importers.kf8 import import_kf8
 from ..importers.pdf import import_pdf
-from ..importers.text import import_txt, import_markdown
+from ..importers.text import import_txt, import_markdown, import_html
+from ..importers.office import import_docx, import_odt, import_rtf
 from ..exporters.fb2 import export_fb2
 from ..exporters.epub import export_epub
 from ..exporters.pdf import export_pdf
-from ..exporters.text import export_txt, export_markdown
+from ..exporters.text import export_txt, export_markdown, render_text
 from ..exporters.kf8 import export_kf8
 from ..exporters.mobi import export_mobi
 from ..exporters.kfx import export_kfx
 from .cleanup import clean_book
 
-NATIVE_SUPPORTED = {"fb2", "epub", "kepub", "epub2", "epub3", "mobi", "azw3", "azw8", "kfx", "pdf", "txt", "md", "markdown"}
+NATIVE_SUPPORTED = {"fb2", "epub", "kepub", "epub2", "epub3", "mobi", "azw3", "azw8", "kfx", "pdf", "txt", "md", "markdown", "html", "htm", "xhtml", "docx", "odt", "rtf"}
 
 
 def _body_text_signature(book) -> list[str]:
@@ -47,22 +48,37 @@ def _text_tokens_preserved(source, exported, minimum_retention: float = 0.7) -> 
     if not total:
         return True
     retained = sum(min(count, exported_tokens[token]) for token, count in source_tokens.items())
-    # Reflow exporters can normalize punctuation and headings; requiring 60%
-    # retained words catches truncation without rejecting layout changes.
+    # Reflow exporters can normalize punctuation and headings; the caller
+    # selects a format-appropriate threshold to catch truncation without
+    # rejecting legitimate layout changes.
     return retained / total >= minimum_retention
 
+
+def _serialized_text_preserved(expected_text: str, destination: Path, minimum_retention: float = 0.9) -> bool:
+    """Verify the serialized UTF-8 text survives writing without token loss."""
+    import re
+    from collections import Counter
+
+    actual_text = destination.read_text(encoding="utf-8")
+    expected = Counter(re.findall(r"\w+", expected_text.casefold()))
+    actual = Counter(re.findall(r"\w+", actual_text.casefold()))
+    total = sum(expected.values())
+    if not total:
+        return not actual
+    retained = sum(min(count, actual[token]) for token, count in expected.items())
+    return retained / total >= minimum_retention
 
 def can_convert_native(source: Path, destination: Path) -> bool:
     src = source.suffix.lower().lstrip(".")
     dst = destination.suffix.lower().lstrip(".")
     source_supported = (
-        src in {"fb2", "mobi", "txt", "md", "markdown", "pdf"}
+        src in {"fb2", "mobi", "azw", "txt", "md", "markdown", "pdf", "html", "htm", "xhtml", "docx", "odt", "rtf"}
         or src in {"azw3", "azw8", "kfx"}
         or src in {"epub", "epub2", "epub3", "kepub"}
         or source.name.lower().endswith(".kepub.epub")
     )
     destination_supported = (
-        dst in {"fb2", "mobi", "txt", "md", "markdown", "pdf"}
+        dst in {"fb2", "mobi", "azw", "txt", "md", "markdown", "pdf"}
         or dst in {"azw3", "azw8", "kfx"}
         or dst in {"epub", "epub2", "epub3", "kepub"}
         or destination.name.lower().endswith(".kepub.epub")
@@ -76,12 +92,20 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
         book = import_fb2(source)
     elif src == ".pdf":
         book = import_pdf(source)
+    elif src in {".html", ".htm", ".xhtml"}:
+        book = import_html(source)
+    elif src == ".docx":
+        book = import_docx(source)
+    elif src == ".odt":
+        book = import_odt(source)
+    elif src == ".rtf":
+        book = import_rtf(source)
     elif src == ".txt":
         book = import_txt(source, encoding=getattr(options, "txt_encoding", "auto"),
                           line_mode=getattr(options, "txt_line_mode", "paragraphs"))
     elif src in {".md", ".markdown"}:
         book = import_markdown(source, encoding=getattr(options, "txt_encoding", "auto"))
-    elif src == ".mobi":
+    elif src in {".mobi", ".azw"}:
         book = import_mobi(source)
     elif src == ".kfx":
         book = import_kfx(source)
@@ -111,7 +135,7 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
         version = "2.0" if dst == ".epub2" else ("3.0" if dst == ".epub3" else None)
         export_epub(book, destination, version=version)
         verified = import_epub(destination)
-    elif dst == ".mobi":
+    elif dst in {".mobi", ".azw"}:
         export_mobi(book, destination)
         verified = import_mobi(destination)
     elif dst == ".kfx":
@@ -148,13 +172,18 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
             destination.unlink(missing_ok=True)
             raise RuntimeError("Native export failed text validation: body text changed.")
 
-    if dst in {".mobi", ".kfx"} and book.bodies and not verified.bodies:
+    if dst in {".mobi", ".azw", ".kfx"} and book.bodies and not verified.bodies:
         destination.unlink(missing_ok=True)
         raise RuntimeError("Native MOBI export failed text validation.")
-    if dst in {".txt", ".md", ".markdown"} and book.bodies:
-        if not verified.bodies or not _text_tokens_preserved(book, verified, minimum_retention=0.7 if src == ".txt" else (0.0 if src in {".md", ".markdown"} else 0.5)):
+    if dst == ".txt" and book.bodies:
+        expected_text = render_text(book, markdown=False)
+        if not verified.bodies or not _serialized_text_preserved(expected_text, destination):
             destination.unlink(missing_ok=True)
-            raise RuntimeError("Native text export failed text validation: extracted text changed.")
+            raise RuntimeError("Native TXT export failed text validation: serialized text changed.")
+    if dst in {".md", ".markdown"} and book.bodies:
+        if not verified.bodies or not _text_tokens_preserved(book, verified):
+            destination.unlink(missing_ok=True)
+            raise RuntimeError("Native Markdown export failed text validation: extracted text changed.")
     if dst == ".pdf" and book.bodies:
         if not verified.bodies or not _text_tokens_preserved(book, verified):
             destination.unlink(missing_ok=True)

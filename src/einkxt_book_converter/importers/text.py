@@ -902,3 +902,123 @@ def import_markdown(path: Path, *, encoding: str = "auto") -> BookDocument:
         except OSError as exc:
             book.diagnostics.append(f"Could not read Markdown {('image' if tag == 'img' else 'linked')} resource {decoded_path}: {exc}")
     return book
+
+def import_html(path: Path) -> BookDocument:
+    """Import HTML/XHTML into the shared semantic document tree.
+
+    Scripts, stylesheets and active content are discarded; relative images are
+    packaged only when they resolve inside the source directory.
+    """
+    from html.parser import HTMLParser
+    from mimetypes import guess_type
+    from urllib.parse import unquote, urlsplit
+
+    source = Path(path).resolve()
+    raw, encoding = _read(source, "auto")
+
+    class Builder(HTMLParser):
+        VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input",
+                "link", "meta", "param", "source", "track", "wbr"}
+        DROP = {"script", "style", "iframe", "object", "embed", "noscript", "svg"}
+
+        def __init__(self):
+            super().__init__(convert_charrefs=True)
+            self.root = ContentNode("body")
+            self.stack = [self.root]
+            self.dropped = 0
+
+        def handle_starttag(self, tag, attrs):
+            tag = tag.lower()
+            if tag in self.DROP:
+                self.dropped += 1
+                return
+            if self.dropped:
+                return
+            attrs = {key.lower(): value for key, value in attrs if value is not None}
+            attrs = {key: value for key, value in attrs.items()
+                     if key in {"href", "src", "alt", "title", "colspan", "rowspan", "start", "value"}
+                     and not key.startswith("on")}
+            if tag == "a":
+                target = attrs.get("href", "").strip().lower()
+                if target.startswith(("javascript:", "vbscript:", "data:")):
+                    attrs.pop("href", None)
+            node = ContentNode(tag, attributes=attrs)
+            parent = self.stack[-1]
+            parent.children.append(node)
+            if tag not in self.VOID:
+                self.stack.append(node)
+            if tag in {"img", "source"} and "src" in attrs:
+                self._embed_image(node, attrs["src"])
+
+        def _embed_image(self, node, url):
+            parsed = urlsplit(url)
+            if parsed.scheme or parsed.netloc or not parsed.path or parsed.path.startswith("/"):
+                return
+            candidate = (source.parent / unquote(parsed.path)).resolve()
+            try:
+                candidate.relative_to(source.parent)
+            except ValueError:
+                return
+            if not candidate.is_file():
+                return
+            media = guess_type(candidate.name)[0] or "application/octet-stream"
+            key = candidate.relative_to(source.parent).as_posix()
+            self.resources[key] = (media, candidate.read_bytes())
+            node.attributes["src"] = key
+
+        @property
+        def resources(self):
+            return self._resources
+
+        @resources.setter
+        def resources(self, value):
+            self._resources = value
+
+        def handle_endtag(self, tag):
+            if tag.lower() in self.DROP:
+                self.dropped = max(0, self.dropped - 1)
+                return
+            if self.dropped:
+                return
+            for index in range(len(self.stack) - 1, 0, -1):
+                if self.stack[index].tag.lower() == tag.lower():
+                    del self.stack[index:]
+                    break
+
+        def handle_data(self, data):
+            if self.dropped or not data:
+                return
+            parent = self.stack[-1]
+            if parent.tag in {"p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "td", "th", "a"}:
+                parent.children.append(ContentNode("span", text=data))
+            elif parent.children:
+                parent.children[-1].tail = (parent.children[-1].tail or "") + data
+            else:
+                parent.text = (parent.text or "") + data
+
+        def handle_startendtag(self, tag, attrs):
+            self.handle_starttag(tag, attrs)
+            if tag.lower() not in self.VOID:
+                self.handle_endtag(tag)
+
+    builder = Builder()
+    builder.resources = {}
+    builder.feed(raw)
+    builder.close()
+    title_node = next((node for node in [builder.root, *list(_walk_nodes(builder.root))]
+                       if node.tag.lower() == "title"), None)
+    title = " ".join((title_node.text or "").split()) if title_node else source.stem
+    book = BookDocument(metadata=BookMetadata(title=title or source.stem),
+                        bodies=[builder.root] if builder.root.children else [],
+                        resources=builder.resources, source_format="html")
+    book.properties["text_encoding"] = encoding
+    if builder.dropped:
+        book.diagnostics.append("Active HTML content was removed during import.")
+    return book
+
+
+def _walk_nodes(node: ContentNode):
+    yield node
+    for child in node.children:
+        yield from _walk_nodes(child)
+

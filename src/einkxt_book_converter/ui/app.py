@@ -5,23 +5,29 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QSettings, QLocale
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication, QFileDialog, QHBoxLayout, QLabel, QListWidget, QMainWindow,
-    QMessageBox, QPushButton, QComboBox, QCheckBox, QVBoxLayout, QWidget, QSpinBox, QGroupBox, QFormLayout,
+    QMessageBox, QPushButton, QComboBox, QCheckBox, QVBoxLayout, QWidget, QSpinBox, QFormLayout, QToolButton,
 )
 
-from ..conversion.calibre import find_ebook_convert
 from ..conversion.dispatcher import convert_file
 from ..conversion_options import ConversionOptions
 from .format_options import output_spec
 
-SUPPORTED_OUTPUTS = ["EPUB 3", "EPUB 2", "KEPUB", "FB2", "TXT", "Markdown", "AZW3 (Native)", "AZW8 (Native)", "MOBI (Native)", "AZW3 (Calibre)", "AZW (Calibre)", "MOBI (Calibre)", "PDF (Calibre)", "KFX (Native)", "KFX (Calibre)"]
+SUPPORTED_OUTPUTS = ["EPUB 3", "EPUB 2", "KEPUB", "FB2", "TXT", "Markdown", "AZW3 (Native)", "AZW8 (Native)", "MOBI (Native)", "AZW (Native MOBI6-compatible)", "PDF (Native)", "KFX (Native)"]
 
 
 class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle("EInkXT Book Converter")
+        icon_path = (
+            Path(sys._MEIPASS) / "packaging" / "icon.png"
+            if getattr(sys, "frozen", False)
+            else Path(__file__).with_name("icon.svg")
+        )
+        self.setWindowIcon(QIcon(str(icon_path)))
         self.resize(900, 600)
         self.files: list[Path] = []
         self.settings = QSettings("EInkXT", "BookConverter")
@@ -36,10 +42,10 @@ class MainWindow(QMainWindow):
         language_bar = QHBoxLayout()
         language_bar.addWidget(QLabel("Language / Язык:"))
         self.language = QComboBox()
-        self.language.addItem("System default / По системе", "system")
+        self.language.addItem("Auto / Авто", "auto")
         self.language.addItem("Русский", "ru")
         self.language.addItem("English", "en")
-        saved_language = self.settings.value("language", "system")
+        saved_language = self.settings.value("language", "auto")
         self.language.setCurrentIndex(max(0, self.language.findData(saved_language)))
         language_bar.addWidget(self.language)
         language_bar.addStretch(1)
@@ -69,11 +75,6 @@ class MainWindow(QMainWindow):
         options.addWidget(self.output_label)
         self.format = QComboBox()
         self.format.addItems(SUPPORTED_OUTPUTS)
-        calibre_available = find_ebook_convert() is not None
-        format_model = self.format.model()
-        for index, label in enumerate(SUPPORTED_OUTPUTS):
-            if "(Calibre)" in label and not calibre_available:
-                format_model.item(index).setEnabled(False)
         options.addWidget(self.format)
         self.clean = QCheckBox("Normalize during conversion")
         self.clean.setObjectName("normalize")
@@ -83,14 +84,24 @@ class MainWindow(QMainWindow):
         options.addWidget(self.engine_label)
         self.engine = QComboBox()
         self.engine.addItem("EInkXT Native", "native")
-        self.engine.addItem("Calibre (optional)", "calibre")
-        self.engine.addItem("Auto / fallback", "auto")
         options.addWidget(self.engine)
         options.addStretch(1)
         layout.addLayout(options)
 
-        advanced = QGroupBox("Advanced conversion settings / Дополнительные настройки")
-        advanced_form = QFormLayout(advanced)
+        self.advanced_toggle = QToolButton()
+        self.advanced_toggle.setText("Advanced settings / Дополнительные настройки")
+        self.advanced_toggle.setCheckable(True)
+        self.advanced_toggle.setArrowType(Qt.ArrowType.RightArrow)
+        self.advanced_toggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.advanced_panel = QWidget()
+        self.advanced_panel.setVisible(False)
+        advanced_form = QFormLayout(self.advanced_panel)
+        self.advanced_toggle.toggled.connect(self.advanced_panel.setVisible)
+        self.advanced_toggle.toggled.connect(
+            lambda expanded: self.advanced_toggle.setArrowType(
+                Qt.ArrowType.DownArrow if expanded else Qt.ArrowType.RightArrow
+            )
+        )
         self.optimize_images = QCheckBox("Optimize images for E-Ink / Оптимизировать изображения")
         self.image_profile = QComboBox()
         for label, key in [("Generic", "generic"), ("X4 Classic", "x4_classic"), ("X4 Pro", "x4_pro"), ("CrossPoint", "crosspoint"), ("Custom", "custom")]:
@@ -124,7 +135,8 @@ class MainWindow(QMainWindow):
         self.txt_line_mode_label = QLabel("TXT line handling")
         advanced_form.addRow(self.txt_encoding_label, self.txt_encoding)
         advanced_form.addRow(self.txt_line_mode_label, self.txt_line_mode)
-        layout.addWidget(advanced)
+        layout.addWidget(self.advanced_toggle)
+        layout.addWidget(self.advanced_panel)
         for widget, key in [(self.optimize_images,"optimize_images"),(self.image_profile,"image_profile"),(self.image_max_side,"image_max_side"),(self.grayscale,"image_grayscale"),(self.jpeg_quality,"jpeg_quality"),(self.split_chapters,"split_chapters"),(self.split_target_kb,"split_target_kb"),(self.txt_encoding,"txt_encoding"),(self.txt_line_mode,"txt_line_mode")]:
             value = self.settings.value("conversion/"+key)
             if value is not None:
@@ -148,13 +160,13 @@ class MainWindow(QMainWindow):
         self.convert_button.clicked.connect(self.convert)
         self.preview_split_button.clicked.connect(self.preview_chapter_split)
 
-        self.status.setText("Native engine: FB2 ↔ EPUB 2/3. Calibre is an optional compatibility backend for additional formats.")
+        self.status.setText("Native conversion engine")
         self.language.currentIndexChanged.connect(self.apply_language)
         self.apply_language()
 
     def apply_language(self) -> None:
         lang = self.language.currentData()
-        if lang == "system":
+        if lang in {"system", "auto"}:
             lang = "ru" if QLocale.system().language() == QLocale.Language.Russian else "en"
         self.settings.setValue("language", self.language.currentData())
         ru = lang == "ru"
@@ -166,6 +178,7 @@ class MainWindow(QMainWindow):
         self.output_label.setText("Формат вывода:" if ru else "Output format:")
         self.clean.setText("Нормализовать при конвертации" if ru else "Normalize during conversion")
         self.engine_label.setText("Движок:" if ru else "Engine:")
+        self.advanced_toggle.setText("Дополнительные настройки" if ru else "Advanced settings")
         self.convert_button.setText("Конвертировать" if ru else "Convert")
         self.status.setText("Готово" if ru else "Ready")
         self.split_chapters.setText("Разделять EPUB по существующим заголовкам" if ru else "Split EPUB at existing chapter headings")
@@ -379,6 +392,7 @@ def run() -> int:
         # an interactive window; used by the cross-platform bundle CI.
         assert window.windowTitle() == "EInkXT Book Converter"
         assert window.convert_button is not None
+        assert not window.windowIcon().isNull()
         window.close()
         app.quit()
         return 0

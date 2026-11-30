@@ -226,3 +226,18 @@ def test_mobi_rejects_text_record_shorter_than_declared_length(tmp_path):
     p.write_bytes(p.read_bytes()[:-3])
     with pytest.raises(MobiImportError, match="Declared MOBI text length"):
         import_mobi(p)
+
+
+def test_native_dispatch_accepts_legacy_azw_extension(tmp_path):
+    from einkxt_book_converter.engine.native import convert_native
+    from einkxt_book_converter.importers.fb2 import import_fb2
+
+    source = tmp_path / "legacy.azw"
+    make_mobi(source, b"<html><body><h1>AZW Chapter</h1><p>AZW format text retained.</p></body></html>")
+    output = tmp_path / "converted.fb2"
+
+    convert_native(source, output, clean=False)
+
+    imported = import_fb2(output)
+    extracted = " ".join(node.text or "" for node in imported.walk())
+    assert "AZW format text retained." in extracted

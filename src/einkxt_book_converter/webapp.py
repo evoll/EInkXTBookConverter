@@ -5,15 +5,24 @@ import mimetypes
 import os
 import re
 import tempfile
+import zipfile
 import unicodedata
 from pathlib import Path, PureWindowsPath
+
+from . import __version__
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.background import BackgroundTask
 
-from .conversion.calibre import BackendUnavailable, find_ebook_convert
+from .engine.resource_audit import (
+    audit_epub_file,
+    apply_css_resource_repairs,
+    apply_content_resource_repairs,
+)
+from .exporters.epub import export_epub
+
 from .conversion.dispatcher import convert_file
 from .conversion_options import ConversionOptions
 
@@ -25,21 +34,15 @@ _NATIVE_FORMATS = {
     "txt": ("txt", "Plain text"),
     "md": ("md", "Markdown"),
     "mobi": ("mobi", "MOBI6 (native)"),
+    "azw": ("azw", "AZW (native MOBI6-compatible)"),
     "azw3": ("azw3", "AZW3 (native KF8)"),
     "azw8": ("azw8", "AZW8 (native KF8)"),
     "pdf": ("pdf", "PDF (native reflow)"),
     "kfx": ("kfx", "KFX (native)"),
 }
-_CALIBRE_FORMATS = {
-    "azw3_calibre": ("azw3", "AZW3 (Calibre)"),
-    "azw_calibre": ("azw", "AZW (Calibre)"),
-    "mobi_calibre": ("mobi", "MOBI (Calibre)"),
-    "pdf_calibre": ("pdf", "PDF (Calibre)"),
-    "kfx_calibre": ("kfx", "KFX (Calibre)"),
-}
 _INPUT_EXTENSIONS = {
     ".fb2", ".epub", ".kepub", ".azw3", ".azw8", ".azw", ".mobi", ".kfx",
-    ".pdf", ".txt", ".md", ".markdown",
+    ".pdf", ".txt", ".md", ".markdown", ".html", ".htm", ".xhtml", ".docx", ".odt", ".rtf",
 }
 
 
@@ -75,12 +78,12 @@ def _web_directory() -> Path:
     raise RuntimeError("EInkXT web assets are not installed. Set EINKXT_WEB_DIR to the web/ directory.")
 
 
-app = FastAPI(title="EInkXT Book Converter API", version="0.4.43")
+app = FastAPI(title="EInkXT Book Converter API", version=__version__)
 
 
 @app.middleware("http")
 async def enforce_upload_content_length(request: Request, call_next):
-    if request.url.path == "/api/convert":
+    if request.url.path == "/api/convert" or request.url.path.startswith("/api/epub/"):
         length = request.headers.get("content-length")
         if length:
             try:
@@ -100,10 +103,167 @@ def health():
 def formats():
     result = [{"id": key, "extension": ext, "label": label, "backend": "native"}
               for key, (ext, label) in _NATIVE_FORMATS.items()]
-    if find_ebook_convert():
-        result.extend({"id": key, "extension": ext, "label": label, "backend": "calibre"}
-                      for key, (ext, label) in _CALIBRE_FORMATS.items())
     return {"formats": result, "max_upload_bytes": _max_upload_bytes()}
+
+
+def _epub_upload_name(file: UploadFile) -> str:
+    name = _safe_filename(file.filename)
+    lower = name.lower()
+    if not (lower.endswith(".epub") or lower.endswith(".kepub")):
+        raise HTTPException(status_code=415, detail="EPUB files only are accepted by this endpoint.")
+    return name
+
+
+async def _save_epub_upload(file: UploadFile, workdir: Path) -> Path:
+    name = _epub_upload_name(file)
+    target = workdir / name
+    size = 0
+    try:
+        with target.open("wb") as stream:
+            while chunk := await file.read(1024 * 1024):
+                size += len(chunk)
+                if size > _max_upload_bytes():
+                    raise HTTPException(status_code=413, detail="Upload exceeds the configured size limit.")
+                stream.write(chunk)
+    finally:
+        await file.close()
+    if size == 0:
+        raise HTTPException(status_code=400, detail="Uploaded EPUB is empty.")
+    return target
+
+
+def _audit_payload(book, report, suggestions) -> dict:
+    unique = [item for item in suggestions if item.replacement]
+    ambiguous = [item for item in suggestions if item.candidates and not item.replacement]
+    unmatched = [item for item in suggestions if not item.candidates]
+    return {
+        "checked": report.checked,
+        "content_checked": report.content_checked,
+        "css_checked": report.css_checked,
+        "missing": report.missing,
+        "missing_content": report.missing_content_references,
+        "missing_css": report.missing_css_references,
+        "missing_manifest": report.missing_manifest_resources,
+        "unique_repairs": [
+            {"source": item.source, "target": item.target, "replacement": item.replacement,
+             "body_index": item.body_index, "attribute": item.attribute, "reason": item.reason}
+            for item in unique
+        ],
+        "ambiguous_repairs": [
+            {"source": item.source, "target": item.target, "candidates": list(item.candidates)}
+            for item in ambiguous
+        ],
+        "unmatched": [
+            {"source": item.source, "target": item.target, "reason": item.reason}
+            for item in unmatched
+        ],
+        "repairable": bool(unique),
+        "healthy": not report.missing and not report.missing_manifest_resources,
+    }
+
+
+def _temporary_root() -> str | None:
+    root = os.environ.get("EINKXT_TEMP_DIR")
+    if root:
+        Path(root).mkdir(parents=True, exist_ok=True)
+    return root or None
+
+
+@app.post("/api/epub/audit")
+async def audit_epub_upload(file: UploadFile = File(...)):
+    """Validate EPUB structure and report broken package resources on the server."""
+    temporary = tempfile.TemporaryDirectory(prefix="einkxt-epub-audit-", dir=_temporary_root())
+    try:
+        source = await _save_epub_upload(file, Path(temporary.name))
+        try:
+            book, report, suggestions = audit_epub_file(source)
+        except (OSError, ValueError, zipfile.BadZipFile, RuntimeError) as exc:
+            raise HTTPException(status_code=422, detail=f"EPUB audit failed: {exc}") from exc
+        payload = _audit_payload(book, report, suggestions)
+        return JSONResponse(payload)
+    finally:
+        temporary.cleanup()
+
+
+@app.post("/api/epub/repair")
+async def repair_epub_upload(file: UploadFile = File(...)):
+    """Apply only unique, deterministic resource repairs; never mutate the uploaded file."""
+    temporary = tempfile.TemporaryDirectory(prefix="einkxt-epub-repair-", dir=_temporary_root())
+    workdir = Path(temporary.name)
+    try:
+        source = await _save_epub_upload(file, workdir)
+        try:
+            book, report, suggestions = audit_epub_file(source)
+            css_approved = {}
+            content_approved = {}
+            for item in suggestions:
+                if not item.replacement:
+                    continue
+                if item.body_index is None:
+                    css_approved[(item.source, item.target)] = item.replacement
+                elif item.attribute is not None:
+                    content_approved[(item.body_index, item.attribute, item.target)] = item.replacement
+            applied_css = apply_css_resource_repairs(book, css_approved)
+            applied_content = apply_content_resource_repairs(book, content_approved)
+            applied = applied_css + applied_content
+            if not applied:
+                raise HTTPException(status_code=409, detail="No unique, applicable EPUB resource repairs were found.")
+            output = workdir / f"{source.stem}_repaired.epub"
+            export_epub(book, output, version="3.0")
+            # Re-import the exact emitted package and verify ZIP CRCs plus EPUB resource findings.
+            with zipfile.ZipFile(output) as archive:
+                bad_member = archive.testzip()
+                names = archive.namelist()
+                if bad_member:
+                    raise RuntimeError(f"ZIP checksum failure in {bad_member}")
+                if not names or names[0] != "mimetype" or archive.getinfo("mimetype").compress_type != zipfile.ZIP_STORED:
+                    raise RuntimeError("EPUB mimetype must be the first uncompressed ZIP member.")
+                if archive.read("mimetype") != b"application/epub+zip":
+                    raise RuntimeError("Invalid EPUB mimetype.")
+            _verified_book, verified_report, _verified_suggestions = audit_epub_file(output)
+            if verified_report.missing_manifest_resources:
+                raise RuntimeError("Repaired EPUB still has missing manifest resources.")
+            response_name = output.name
+            return FileResponse(
+                output,
+                filename=response_name,
+                media_type="application/epub+zip",
+                background=BackgroundTask(temporary.cleanup),
+                headers={"X-EInkXT-Repairs-Applied": str(applied),
+                         "X-EInkXT-Remaining-Resource-Issues": str(len(verified_report.missing))},
+            )
+        except HTTPException:
+            raise
+        except (OSError, ValueError, zipfile.BadZipFile, RuntimeError, KeyError) as exc:
+            raise HTTPException(status_code=422, detail=f"EPUB repair failed: {exc}") from exc
+    except Exception:
+        temporary.cleanup()
+        raise
+
+
+@app.post("/api/epub/verify")
+async def verify_epub_upload(file: UploadFile = File(...)):
+    """Re-validate a repaired EPUB server-side, including ZIP checksums."""
+    temporary = tempfile.TemporaryDirectory(prefix="einkxt-epub-verify-", dir=_temporary_root())
+    try:
+        source = await _save_epub_upload(file, Path(temporary.name))
+        with zipfile.ZipFile(source) as archive:
+            bad_member = archive.testzip()
+            if bad_member:
+                raise HTTPException(status_code=422, detail=f"ZIP checksum failure in {bad_member}")
+            if not archive.namelist() or archive.namelist()[0] != "mimetype":
+                raise HTTPException(status_code=422, detail="EPUB mimetype is not the first ZIP member.")
+            if archive.getinfo("mimetype").compress_type != zipfile.ZIP_STORED or archive.read("mimetype") != b"application/epub+zip":
+                raise HTTPException(status_code=422, detail="Invalid EPUB mimetype member.")
+        try:
+            book, report, suggestions = audit_epub_file(source)
+        except (OSError, ValueError, zipfile.BadZipFile, RuntimeError) as exc:
+            raise HTTPException(status_code=422, detail=f"EPUB verification failed: {exc}") from exc
+        payload = _audit_payload(book, report, suggestions)
+        payload["zip_crc_verified"] = True
+        return JSONResponse(payload)
+    finally:
+        temporary.cleanup()
 
 
 @app.post("/api/convert")
@@ -119,13 +279,13 @@ async def convert(
         await file.close()
         raise HTTPException(status_code=415, detail=f"Unsupported input extension: {source_ext or '(none)'}")
     output_format = output_format.lower().strip()
-    selected = _NATIVE_FORMATS.get(output_format) or _CALIBRE_FORMATS.get(output_format)
+    selected = _NATIVE_FORMATS.get(output_format)
     if selected is None:
         await file.close()
         raise HTTPException(status_code=400, detail="Unsupported output format.")
-    if backend not in {"native", "calibre", "auto"}:
+    if backend != "native":
         await file.close()
-        raise HTTPException(status_code=400, detail="Invalid conversion backend.")
+        raise HTTPException(status_code=400, detail="The web converter exposes only the native conversion backend.")
     try:
         option_data = json.loads(options)
         if not isinstance(option_data, dict):
@@ -171,7 +331,7 @@ async def convert(
                 backend=backend,
                 options=conversion_options,
             )
-        except (BackendUnavailable, OSError, RuntimeError, ValueError, NotImplementedError) as exc:
+        except (OSError, RuntimeError, ValueError, NotImplementedError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         if not destination.is_file() or destination.stat().st_size == 0:
             raise HTTPException(status_code=500, detail="Converter produced no output.")

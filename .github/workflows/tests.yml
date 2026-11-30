@@ -9,17 +9,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  python-version-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Audit the shared Python version
+        run: python tools/audit_python_version.py
+      - name: Install WebAssembly text tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y wabt
+      - name: Decode and validate WebAssembly core
+        run: python tools/build_wasm_core.py
+      - name: Compile WAT source and test both WebAssembly artifacts
+        run: |
+          wat2wasm web/wasm/format_core.wat -o /tmp/format_core_from_wat.wasm
+          node tests_web/test_wasm_core.mjs /tmp/format_core_from_wat.wasm
+          node tests_web/test_wasm_core.mjs
+          node --check web/app.js
+
   test:
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.14"]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: ${{ matrix.python-version }}
+          python-version-file: .python-version
       - run: python -m pip install -e ".[test,web]"
       - run: python -m pytest
 
@@ -29,8 +44,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
-      - run: python -m pip install -e ".[test,browser-test]"
+          python-version-file: .python-version
+      - run: python -m pip install -e ".[test,browser-test,web]"
       - run: python -m playwright install --with-deps chromium
       - run: python -m pytest -q tests_web/test_epub_repair_browser.py
 
@@ -40,7 +55,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version-file: .python-version
       - run: python -m pip install -e "."
       - name: Fetch and extract pinned CommonMark 0.31.2 fixtures
         run: |
@@ -88,7 +103,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version-file: .python-version
       - name: Install Qt runtime libraries
         run: |
           sudo apt-get update
@@ -105,6 +120,10 @@ jobs:
           window = MainWindow()
           assert window.windowTitle() == "EInkXT Book Converter"
           assert window.convert_button is not None
+          assert not window.windowIcon().isNull()
+          assert window.advanced_panel.isHidden()
+          window.advanced_toggle.click()
+          assert not window.advanced_panel.isHidden()
           window.close()
           app.quit()
           PY
@@ -115,7 +134,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version-file: .python-version
       - run: python -m pip install -e ".[web]"
       - name: Verify web API and packaged static assets
         env:
@@ -135,7 +154,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version-file: .python-version
       - name: Build wheel and source distribution
         run: |
           python -m pip install build
@@ -162,22 +181,35 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
+            artifact: linux-x64
+            executable: dist/EInkXTBookConverter/EInkXTBookConverter
+          - os: ubuntu-24.04-arm
+            artifact: linux-arm64
             executable: dist/EInkXTBookConverter/EInkXTBookConverter
           - os: windows-latest
+            artifact: windows-x64
             executable: dist/EInkXTBookConverter/EInkXTBookConverter.exe
           - os: macos-latest
+            artifact: macos-arm64
+            executable: dist/EInkXTBookConverter.app/Contents/MacOS/EInkXTBookConverter
+          - os: macos-15-intel
+            artifact: macos-x64
             executable: dist/EInkXTBookConverter.app/Contents/MacOS/EInkXTBookConverter
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version-file: .python-version
       - name: Install Linux Qt runtime libraries
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libegl1 libgl1
+          sudo apt-get install -y libegl1 libgl1 libglib2.0-0 libxcb-cursor0 libxkbcommon-x11-0
+      - name: Install Inno Setup
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install innosetup --yes --no-progress
       - name: Install desktop and packaging dependencies
         run: python -m pip install -e ".[desktop,build]"
       - name: Build standalone desktop application
@@ -190,11 +222,24 @@ jobs:
         run: |
           test -f "${{ matrix.executable }}"
           "${{ matrix.executable }}"
-      - name: Upload platform bundle
+      - name: Build native installer and portable archive
+        run: python tools/package_installers.py
+      - name: Verify Debian package metadata
+        if: runner.os == 'Linux'
+        shell: bash
+        run: dpkg-deb --info dist/release-assets/*.deb
+      - name: Verify macOS disk image
+        if: runner.os == 'macOS'
+        run: hdiutil verify dist/release-assets/*.dmg
+      - name: Verify Windows installer
+        if: runner.os == 'Windows'
+        shell: bash
+        run: test -f dist/release-assets/*-Setup.exe
+      - name: Upload installable platform artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: EInkXTBookConverter-desktop-${{ matrix.os }}
-          path: dist/EInkXTBookConverter*
+          name: EInkXTBookConverter-release-${{ matrix.artifact }}
+          path: dist/release-assets/*
           if-no-files-found: error
           retention-days: 90
 
@@ -204,7 +249,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version-file: .python-version
       - name: Create and audit the exact source archive layout used by releases
         run: |
           python - <<'PY'
