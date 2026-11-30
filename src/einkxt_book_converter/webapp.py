@@ -47,7 +47,7 @@ _CALIBRE_FORMATS = {
 }
 _INPUT_EXTENSIONS = {
     ".fb2", ".epub", ".kepub", ".azw3", ".azw8", ".azw", ".mobi", ".kfx",
-    ".pdf", ".txt", ".md", ".markdown", ".html", ".htm", ".xhtml",
+    ".pdf", ".txt", ".md", ".markdown", ".html", ".htm", ".xhtml", ".docx", ".odt", ".rtf",
 }
 
 
