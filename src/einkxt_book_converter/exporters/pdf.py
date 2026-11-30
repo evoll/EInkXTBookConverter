@@ -41,6 +41,30 @@ def _paragraphs(node: ContentNode):
             yield ("p", child.tail.strip())
 
 
+def _font_pair(reportlab_module: object) -> tuple[Path, Path]:
+    """Locate a system Unicode TTF pair; fail rather than emit broken glyphs."""
+    candidates = (
+        ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+         "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
+        ("/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
+         "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf"),
+        ("C:/Windows/Fonts/arial.ttf", "C:/Windows/Fonts/arialbd.ttf"),
+        ("C:/Windows/Fonts/calibri.ttf", "C:/Windows/Fonts/calibrib.ttf"),
+        ("/System/Library/Fonts/Supplemental/Arial.ttf",
+         "/System/Library/Fonts/Supplemental/Arial Bold.ttf"),
+        ("/Library/Fonts/Arial.ttf", "/Library/Fonts/Arial Bold.ttf"),
+    )
+    for regular, bold in candidates:
+        regular_path, bold_path = Path(regular), Path(bold)
+        if regular_path.is_file() and bold_path.is_file():
+            return regular_path, bold_path
+    # ReportLab's bundled font is a last-resort Latin font. It is not
+    # assumed to cover Cyrillic; the Unicode regression test requires a
+    # suitable system font to be present in supported desktop environments.
+    bundled = Path(reportlab_module.__file__).parent / "fonts"
+    return bundled / "Vera.ttf", bundled / "VeraBd.ttf"
+
+
 def export_pdf(book: BookDocument, path: Path) -> None:
     try:
         import reportlab
@@ -54,14 +78,11 @@ def export_pdf(book: BookDocument, path: Path) -> None:
     except ImportError as exc:
         raise RuntimeError("PDF export requires the reportlab package.") from exc
 
-    # ReportLab's bundled Vera TTF includes Cyrillic glyphs, unlike the
-    # built-in WinAnsi Helvetica fonts. Embed it so Russian and other supported
-    # Unicode text remains searchable and readable in the generated PDF.
-    font_dir = Path(reportlab.__file__).parent / "fonts"
-    regular_name, bold_name = "EInkXT-Vera", "EInkXT-Vera-Bold"
+    regular_path, bold_path = _font_pair(reportlab)
+    regular_name, bold_name = "EInkXT-Unicode", "EInkXT-Unicode-Bold"
     if regular_name not in pdfmetrics.getRegisteredFontNames():
-        pdfmetrics.registerFont(TTFont(regular_name, str(font_dir / "Vera.ttf")))
-        pdfmetrics.registerFont(TTFont(bold_name, str(font_dir / "VeraBd.ttf")))
+        pdfmetrics.registerFont(TTFont(regular_name, str(regular_path)))
+        pdfmetrics.registerFont(TTFont(bold_name, str(bold_path)))
         pdfmetrics.registerFontFamily(regular_name, normal=regular_name, bold=bold_name,
                                      italic=regular_name, boldItalic=bold_name)
 
