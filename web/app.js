@@ -60,6 +60,13 @@ function saveSettings() {
 settingsIds.forEach(id=>document.getElementById(id).addEventListener('change',saveSettings));
 document.querySelector('#profile').addEventListener('change',()=>{const sizes={generic:1200,x4_classic:800,x4_pro:800,crosspoint:800};if(sizes[document.querySelector('#profile').value])document.querySelector('#max-side').value=sizes[document.querySelector('#profile').value];saveSettings();});
 document.querySelector('#reset-settings').addEventListener('click',()=>{localStorage.removeItem('einkxt-conversion-settings');loadSettings();saveSettings();});
+function refreshConvertButton(files=input.files){
+  convertButton.disabled=files.length===0||!wasmCore||[...files].some(file=>{
+    const code=inputFormatCode(file);
+    return code===null||wasmCore.supports_input(code)!==1||wasmCore.conversion_route(code,outputCodes[outputSelect.value])!==1;
+  });
+}
+outputSelect.addEventListener('change',()=>refreshConvertButton());
 function showFiles(files) {
  selectedEpubs=[...files].filter(file=>{
    const code=inputFormatCode(file);
@@ -74,7 +81,7 @@ function showFiles(files) {
     row.append(name, size); list.append(row);
   });
   list.setAttribute('aria-label', translations[resolvedLanguage()].selected(files.length));
-  convertButton.disabled = files.length === 0 || !wasmCore || [...files].some(file=>{const code=inputFormatCode(file);return code===null||wasmCore.supports_input(code)!==1||wasmCore.conversion_route(code,outputCodes[outputSelect.value])!==1;});
+  refreshConvertButton(files);
 }
 dropzone.addEventListener('click', () => input.click());
 dropzone.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); input.click(); } });
