@@ -378,6 +378,48 @@ def import_epub(path: Path) -> BookDocument:
                                                 toc_entries.append({'href': relative, 'label': label, 'level': level})
                                     parse_ncx_points(point, level + 1)
                             parse_ncx_points(nav_map)
+            # Preserve EPUB 3 auxiliary navigation lists (landmarks and
+            # page-list) separately from the table of contents. These are useful
+            # navigation semantics even when they do not map to body headings.
+            auxiliary_navigation = {'landmarks': [], 'page-list': []}
+            if nav_item is not None and nav_member in names:
+                nav_base = posixpath.dirname(nav_member)
+                for nav_type in auxiliary_navigation:
+                    nav_element = next((element for element in nav_root.iter()
+                                        if local_name(element.tag) == 'nav'
+                                        and nav_type in element.attrib.get(
+                                            '{http://www.idpf.org/2007/ops}type', '').split()), None)
+                    if nav_element is None:
+                        continue
+                    nav_list = next((element for element in nav_element.iter()
+                                     if local_name(element.tag) == 'ol'), None)
+                    if nav_list is None:
+                        continue
+                    def parse_auxiliary_list(parent):
+                        for list_item in (child for child in list(parent) if local_name(child.tag) == 'li'):
+                            link = next((child for child in list(list_item)
+                                         if local_name(child.tag) == 'a' and child.attrib.get('href')), None)
+                            if link is not None:
+                                href = link.attrib.get('href', '')
+                                target = _safe_member(nav_base, href)
+                                relative = posixpath.relpath(target, opf_dir)
+                                fragment = unquote(href.split('#', 1)[1]) if '#' in href else ''
+                                if fragment:
+                                    relative += '#' + fragment
+                                label = ''.join(link.itertext()).strip()
+                                if label:
+                                    auxiliary_navigation[nav_type].append({
+                                        'href': relative,
+                                        'label': label,
+                                        'type': link.attrib.get(
+                                            '{http://www.idpf.org/2007/ops}type', ''),
+                                    })
+                            nested_list = next((child for child in list(list_item)
+                                                if local_name(child.tag) == 'ol'), None)
+                            if nested_list is not None:
+                                parse_auxiliary_list(nested_list)
+                    parse_auxiliary_list(nav_list)
+            doc.properties['epub_nav_aux_entries'] = auxiliary_navigation
             doc.properties['epub_toc_entries'] = toc_entries
             doc.properties['epub_uid'] = opf.attrib.get('unique-identifier', '')
             doc.properties['epub_dir'] = opf_dir
