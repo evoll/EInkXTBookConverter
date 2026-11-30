@@ -170,6 +170,8 @@ def test_github_pages_local_conversion_and_epub_repair(tmp_path: Path):
     make_epub(fixture)
     text_file = tmp_path / "ordinary.txt"
     text_file.write_text("A regular text file.\n\nSecond paragraph.", encoding="utf-8")
+    mobi_fixture = tmp_path / "synthetic.mobi"
+    make_mobi(mobi_fixture)
     pdf_file = tmp_path / "selectable-text.pdf"
     pdf_canvas_file = pdf_canvas.Canvas(str(pdf_file))
     pdf_canvas_file.drawString(72, 720, "PDF selectable text fixture.")
