@@ -6,7 +6,7 @@ The Markdown exporter previously rendered every semantic table as a GFM pipe tab
 
 ## Fix
 
-Pipe-table serialization is now used only when the table has exactly one explicit `thead` row and no structural attributes that cannot be represented in GFM. Other tables are serialized through the existing raw-HTML path, which preserves table/group/row/cell tags and escaped attributes.
+Pipe-table serialization is now used only when the table has exactly one explicit header row (a single `thead` row, or a first row consisting entirely of `th` cells) and no structural attributes that cannot be represented in GFM. Other tables are serialized through the existing raw-HTML path, which preserves table/group/row/cell tags and escaped attributes.
 
 ## Regression coverage
 

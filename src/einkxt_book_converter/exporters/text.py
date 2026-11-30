@@ -274,8 +274,20 @@ def _blocks(node: ContentNode, markdown: bool, depth: int = 0) -> list[str]:
                          if child.tag.split('}')[-1].lower() == 'thead'), None)
             head_rows = [child for child in head.children
                          if child.tag.split('}')[-1].lower() == 'tr'] if head else []
-            if len(head_rows) != 1:
-                return [_raw_html(node)]
+            if head:
+                if len(head_rows) != 1:
+                    return [_raw_html(node)]
+            else:
+                # Some source formats (notably FB2) express a header with
+                # <th> cells but have no <thead> container. This is still a
+                # representable single GFM header row.
+                first_row = next((row for group in node.children
+                                  for row in (group.children if group.tag.split('}')[-1].lower() in {'thead', 'tbody'} else [group])
+                                  if row.tag.split('}')[-1].lower() == 'tr'), None)
+                if (first_row is None or not first_row.children
+                        or any(cell.tag.split('}')[-1].lower() != 'th' for cell in first_row.children)):
+                    return [_raw_html(node)]
+                head_rows = [first_row]
             for element in descendants:
                 element_tag = element.tag.split('}')[-1].lower()
                 if element_tag in {'table', 'thead', 'tbody', 'tr'} and element.attributes:
@@ -298,14 +310,7 @@ def _blocks(node: ContentNode, markdown: bool, depth: int = 0) -> list[str]:
         if markdown and rows:
             width=max(len(r) for r in rows)
             rows=[r+['']*(width-len(r)) for r in rows]
-            header_cells = next((n.children for n in node.children
-                                if n.tag.split('}')[-1].lower() == 'thead'), None)
-            if header_cells:
-                header_row = next((r for r in header_cells if r.tag.split('}')[-1].lower() == 'tr'), None)
-                cells = header_row.children if header_row else []
-            else:
-                first_row = next((r for r in node.children if r.tag.split('}')[-1].lower() == 'tr'), None)
-                cells = first_row.children if first_row else []
+            cells = head_rows[0].children if head_rows else []
             alignments = []
             for cell in cells[:width]:
                 style = cell.attributes.get('style', '').lower().replace(' ', '')

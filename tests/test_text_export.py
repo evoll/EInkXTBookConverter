@@ -69,7 +69,9 @@ def test_markdown_export_escapes_plain_text_and_table_pipes(tmp_path):
     content = output.read_text(encoding='utf-8')
     assert r'\*stars\*' in content
     assert r'\[brackets\]' in content
-    assert r'a\|b' in content
+    assert '<table>' in content
+    assert '<td>a|b</td>' in content
+    assert r'a\|b' not in content
 
 
 def test_markdown_export_uses_safe_code_fence_and_link_destination(tmp_path):

@@ -1,5 +1,5 @@
 ## Stage 4.56 — preserve non-GFM table structure in Markdown export (completed)
-- Markdown pipe-table output is now limited to tables with exactly one explicit header row and no unsupported table/group/row/cell attributes.
+- Markdown pipe-table output is now limited to tables with exactly one explicit header row (a single `thead` row or a first row of `th` cells) and no unsupported table/group/row/cell attributes.
 - Tables without a header row or with layout attributes such as `rowspan`, `colspan`, `scope`, IDs/classes on structural elements, or multiple header rows are emitted as escaped raw HTML instead of being flattened or having a data row promoted to a header.
 - Added regression coverage for a headerless table with a class and merged cell.
 - This closes the audited table-structure edge; full cross-format semantic fidelity remains in progress.
