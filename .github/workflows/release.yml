@@ -85,12 +85,33 @@ jobs:
       - name: Verify Windows installer
         if: runner.os == 'Windows'
         shell: bash
-        run: test -f dist/release-assets/*-Setup.exe
+        run: test -f dist/release-assets/EInkXTBookConverter-release-windows-x64.exe
+      - name: Verify Windows portable archive
+        if: runner.os == 'Windows'
+        shell: bash
+        run: test -f dist/release-assets/EInkXTBookConverter-portable-windows-x64.zip
       - name: Upload installable platform artifacts
+        if: runner.os != 'Windows'
         uses: actions/upload-artifact@v7
         with:
           name: EInkXTBookConverter-release-${{ matrix.artifact }}
           path: dist/release-assets/*
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload Windows installer artifact
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v7
+        with:
+          name: EInkXTBookConverter-release-windows-x64
+          path: dist/release-assets/EInkXTBookConverter-release-windows-x64.exe
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload Windows portable artifact
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v7
+        with:
+          name: EInkXTBookConverter-portable-windows-x64
+          path: dist/release-assets/EInkXTBookConverter-portable-windows-x64.zip
           if-no-files-found: error
           retention-days: 7
 
@@ -104,7 +125,7 @@ jobs:
           python-version-file: .python-version
       - uses: actions/download-artifact@v8
         with:
-          pattern: EInkXTBookConverter-release-*
+          pattern: EInkXTBookConverter-*
           path: release-assets
           merge-multiple: true
       - name: Package source archive and checksums
