@@ -110,11 +110,15 @@ def test_epub_repair_full_browser_cycle(tmp_path: Path):
             try:
                 context = browser.new_context(accept_downloads=True)
                 page = context.new_page()
+                page.set_viewport_size({"width": 375, "height": 812})
                 errors: list[str] = []
                 page.on("pageerror", lambda error: errors.append(str(error)))
                 page.on("console", lambda message: errors.append(message.text) if message.type == "error" else None)
                 page.goto(base_url, wait_until="networkidle")
+                assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "Mobile layout overflows horizontally"
+                assert page.locator("details.settings").evaluate("(element) => !element.open"), "Advanced settings should be collapsed initially"
                 page.locator("#language-button").click()
+                assert page.locator("#language-menu").is_visible()
                 page.locator('[data-language="en"]').click()
 
                 assert page.locator("#epub-tools").is_hidden()
