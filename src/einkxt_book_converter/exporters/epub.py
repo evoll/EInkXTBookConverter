@@ -210,8 +210,11 @@ def _inject_kepub_spans(root: ET.Element, chapter_number: int) -> None:
 
 def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -> None:
     path = Path(path); path.parent.mkdir(parents=True, exist_ok=True)
+    kepub_mode = path.name.lower().endswith('.kepub.epub') or path.suffix.lower() == '.kepub'
     if version is None:
         version = '2.0' if path.suffix.lower() == '.epub2' else '3.0'
+    if kepub_mode and version != '3.0':
+        raise ValueError('KEPUB output requires EPUB 3.0.')
     if version not in {'2.0', '3.0'}:
         raise ValueError('EPUB version must be 2.0 or 3.0')
     source_metadata_node = book.properties.get('epub_metadata_xml')
