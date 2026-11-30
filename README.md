@@ -107,7 +107,7 @@ The CI workflow builds and smoke-launches standalone desktop bundles for Windows
 
 A tagged release is published when a `vX.Y.Z` tag matches the package version in `pyproject.toml`. Each release includes platform bundles, a source ZIP and `SHA256SUMS.txt`.
 
-See [Stage 4.53 packaging details](docs/STAGE_4_53.md) and [Stage 4.54 native PDF details](docs/STAGE_4_54.md).
+See [Stage 4.53 packaging details](docs/STAGE_4_53.md) and [Stage 4.54 native PDF details](docs/STAGE_4_54.md). For KEPUB integrity validation, see [Stage 4.81](docs/STAGE_4_81.md).
 
 ## Tests
 
