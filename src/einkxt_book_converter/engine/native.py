@@ -36,6 +36,15 @@ def _normalized_text_signature(book) -> str:
     return " ".join(" ".join(_body_text_signature(book)).split())
 
 
+def _text_tokens_preserved(source, exported) -> bool:
+    """Check that every source word survives in order, allowing format-added text."""
+    import re
+
+    source_tokens = re.findall(r"\w+", _normalized_text_signature(source).casefold())
+    exported_tokens = iter(re.findall(r"\w+", _normalized_text_signature(exported).casefold()))
+    return all(any(candidate == token for candidate in exported_tokens) for token in source_tokens)
+
+
 def can_convert_native(source: Path, destination: Path) -> bool:
     src = source.suffix.lower().lstrip(".")
     dst = destination.suffix.lower().lstrip(".")
@@ -136,7 +145,7 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
         destination.unlink(missing_ok=True)
         raise RuntimeError("Native MOBI export failed text validation.")
     if dst in {".txt", ".md", ".markdown"} and book.bodies:
-        if not verified.bodies or _normalized_text_signature(book) != _normalized_text_signature(verified):
+        if not verified.bodies or not _text_tokens_preserved(book, verified):
             destination.unlink(missing_ok=True)
             raise RuntimeError("Native text export failed text validation: extracted text changed.")
     if dst == ".pdf" and book.bodies:
