@@ -380,6 +380,7 @@ def run() -> int:
         # an interactive window; used by the cross-platform bundle CI.
         assert window.windowTitle() == "EInkXT Book Converter"
         assert window.convert_button is not None
+        assert not window.windowIcon().isNull()
         window.close()
         app.quit()
         return 0
