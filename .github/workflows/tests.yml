@@ -132,6 +132,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Test browser-local EPUB processing
+        run: |
+          node --check web/app.js
+          node --check web/epub-local.js
+          node tests_web/test_epub_local.mjs
       - uses: actions/setup-python@v7
         with:
           python-version-file: .python-version
