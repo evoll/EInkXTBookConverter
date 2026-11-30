@@ -7,6 +7,27 @@ const languageChoices=document.querySelectorAll('[data-language]');
 const epubTools=document.querySelector('#epub-tools');
 const verifyButton=document.querySelector('#verify-epub');
 let selectedEpubs=[];
+const inputCodes = Object.freeze({fb2:0,epub:1,epub2:1,epub3:1,kepub:2,azw:3,azw3:4,azw8:5,mobi:6,kfx:7,pdf:8,txt:9,md:10,markdown:10,html:11,htm:11,xhtml:11,docx:12,odt:13,rtf:14});
+const outputCodes = Object.freeze({epub2:0,epub3:1,kepub:2,fb2:3,txt:4,md:5,mobi:6,azw3:7,azw8:8,pdf:9,kfx:10});
+let wasmCore=null;
+function inputFormatCode(file){
+  const name=file.name.toLowerCase();
+  if(name.endsWith('.kepub.epub'))return inputCodes.kepub;
+  const extension=name.includes('.')?name.slice(name.lastIndexOf('.')+1):'';
+  return Object.prototype.hasOwnProperty.call(inputCodes,extension)?inputCodes[extension]:null;
+}
+const wasmReady=(async()=>{
+  const response=await fetch('/wasm/format_core.wasm.b64',{cache:'no-store'});
+  if(!response.ok)throw new Error('The WebAssembly format core is unavailable on this server.');
+  const encoded=(await response.text()).trim();
+  const bytes=Uint8Array.from(atob(encoded),character=>character.charCodeAt(0));
+  const {instance}=await WebAssembly.instantiate(bytes);
+  const exports=instance.exports;
+  if(typeof exports.is_epub_input!=='function'||typeof exports.supports_output!=='function'||typeof exports.supports_input!=='function')
+    throw new Error('The WebAssembly format core has an incompatible ABI.');
+  wasmCore=exports;
+  return exports;
+})();
 let lastServerAudit=null;
 const auditButton = document.querySelector('#audit-epub');
 const auditReport = document.querySelector('#audit-report');
@@ -39,7 +60,10 @@ settingsIds.forEach(id=>document.getElementById(id).addEventListener('change',sa
 document.querySelector('#profile').addEventListener('change',()=>{const sizes={generic:1200,x4_classic:800,x4_pro:800,crosspoint:800};if(sizes[document.querySelector('#profile').value])document.querySelector('#max-side').value=sizes[document.querySelector('#profile').value];saveSettings();});
 document.querySelector('#reset-settings').addEventListener('click',()=>{localStorage.removeItem('einkxt-conversion-settings');loadSettings();saveSettings();});
 function showFiles(files) {
- selectedEpubs=[...files].filter(f=>/\.(?:epub|kepub)(?:\.epub)?$|\.epub[23]$/i.test(f.name));
+ selectedEpubs=[...files].filter(file=>{
+   const code=inputFormatCode(file);
+   return wasmCore?code!==null&&wasmCore.is_epub_input(code)===1:/\.(?:epub|kepub)(?:\.epub)?$|\.epub[23]$/i.test(file.name);
+ });
  epubTools.hidden=selectedEpubs.length===0;lastServerAudit=null;repairButton.disabled=true;verifyButton.disabled=true;auditReport.hidden=true;auditReport.textContent='';
   list.replaceChildren();
   [...files].forEach(file => {
@@ -49,7 +73,7 @@ function showFiles(files) {
     row.append(name, size); list.append(row);
   });
   list.setAttribute('aria-label', translations[resolvedLanguage()].selected(files.length));
-  convertButton.disabled = files.length === 0;
+  convertButton.disabled = files.length === 0 || !wasmCore || [...files].some(file=>{const code=inputFormatCode(file);return code===null||wasmCore.supports_input(code)!==1;});
 }
 dropzone.addEventListener('click', () => input.click());
 dropzone.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); input.click(); } });
@@ -116,13 +140,15 @@ verifyButton.addEventListener('click',async()=>{
   finally{verifyButton.disabled=false;}
 });
 async function loadServerFormats(){
+  await wasmReady;
   if(location.protocol==='file:')return;
   const response=await fetch('/api/formats');
   if(!response.ok)throw new Error('Server format catalog is unavailable.');
   const payload=await response.json();
   const available=new Set((payload.formats||[]).filter(item=>item.backend==='native').map(item=>item.id));
   [...outputFormat.options].forEach(option=>{
-    const supported=available.has(option.value);
+    const code=outputCodes[option.value];
+    const supported=available.has(option.value)&&code!==undefined&&wasmCore.supports_output(code)===1;
     option.hidden=!supported;
     option.disabled=!supported;
   });
@@ -204,4 +230,5 @@ convertButton.addEventListener('click', async () => {
 
 loadSettings();
 applyLanguage();
+wasmReady.then(()=>{if(input.files.length)showFiles(input.files);}).catch(error=>{convertButton.disabled=true;convertReport.hidden=false;convertReport.textContent=error.message;});
 loadServerFormats().catch(error=>{convertButton.disabled=true;convertReport.hidden=false;convertReport.textContent=error.message;});
