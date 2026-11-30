@@ -1,3 +1,9 @@
+## Stage 4.58 — bounded MOBI6/PalmDOC decompression (completed)
+- PalmDOC decoding now accepts an output ceiling and checks it after literal, ordinary-byte and back-reference expansion.
+- MOBI6 import decodes text records incrementally, capped by the declared text length, instead of joining attacker-controlled records before truncation.
+- Added regression tests for direct decoder expansion limits and a malformed MOBI whose compressed stream exceeds its declared output length.
+- This is a memory-safety hardening for the supported MOBI6/PalmDOC path; it does not add KF8/AZW3 or KFX support.
+
 # Stage 4.57 — preserve semantic table cell content in Markdown export
 
 ## Findings

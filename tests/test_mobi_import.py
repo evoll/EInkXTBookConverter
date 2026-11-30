@@ -66,3 +66,23 @@ def test_rejects_record_offset_into_header(tmp_path):
     raw=bytearray(p.read_bytes()); struct.pack_into('>I',raw,78,80); p.write_bytes(raw)
     with pytest.raises(MobiImportError,match='overlaps'):
         import_mobi(p)
+
+def test_palm_doc_enforces_expansion_limit():
+    # 32 literal bytes followed by a 10-byte back-reference.
+    compressed = b''.join(bytes([8]) + b'12345678' for _ in range(4)) + bytes([0x41, 0x07])
+    with pytest.raises(MobiImportError, match='exceeds the declared'):
+        _palm_doc(compressed, max_output=40)
+
+
+def test_import_mobi_limits_palm_doc_expansion_to_declared_text_length(tmp_path):
+    p=tmp_path/'oversized-expansion.mobi'
+    make_mobi(p, b'placeholder')
+    raw=bytearray(p.read_bytes())
+    rec0_start=struct.unpack_from('>I',raw,78)[0]
+    rec1_start=struct.unpack_from('>I',raw,86)[0]
+    struct.pack_into('>H',raw,rec0_start,2)
+    struct.pack_into('>I',raw,rec0_start+2,40)
+    compressed=b''.join(bytes([8])+b'12345678' for _ in range(4))+bytes([0x41,0x07])
+    p.write_bytes(bytes(raw[:rec1_start])+compressed)
+    with pytest.raises(MobiImportError, match='exceeds the declared'):
+        import_mobi(p)

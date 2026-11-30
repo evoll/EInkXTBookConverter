@@ -8,7 +8,8 @@ from ..book_model import BookDocument, BookMetadata, ContentNode
 class MobiImportError(ValueError):
     pass
 
-def _palm_doc(data: bytes) -> bytes:
+def _palm_doc(data: bytes, max_output: int | None = None) -> bytes:
+    """Decode PalmDOC compression with an optional strict expansion limit."""
     out = bytearray(); i = 0
     while i < len(data):
         c = data[i]; i += 1
@@ -17,6 +18,8 @@ def _palm_doc(data: bytes) -> bytes:
         elif 1 <= c <= 8:
             if i + c > len(data): raise MobiImportError('Truncated PalmDOC literal run.')
             out.extend(data[i:i+c]); i += c
+            if max_output is not None and len(out) > max_output:
+                raise MobiImportError('PalmDOC output exceeds the declared text length.')
         elif 0xC0 <= c <= 0xFF:
             out.extend((0x20, c ^ 0x80))
         elif 0x40 <= c <= 0x7F:
@@ -24,9 +27,14 @@ def _palm_doc(data: bytes) -> bytes:
             pair = (c << 8) | data[i]; i += 1
             distance = (pair >> 3) & 0x7FF; length = (pair & 7) + 3
             if distance == 0 or distance > len(out): raise MobiImportError('Invalid PalmDOC back-reference distance.')
-            for _ in range(length): out.append(out[-distance])
+            for _ in range(length):
+                out.append(out[-distance])
+                if max_output is not None and len(out) > max_output:
+                    raise MobiImportError('PalmDOC output exceeds the declared text length.')
         else:
             out.append(c)
+            if max_output is not None and len(out) > max_output:
+                raise MobiImportError('PalmDOC output exceeds the declared text length.')
     return bytes(out)
 
 def _image_type(data: bytes) -> str | None:
@@ -116,10 +124,22 @@ def import_mobi(path: Path) -> BookDocument:
         raise MobiImportError('PalmDOC text record count exceeds the record table.')
     if text_len > 256 * 1024 * 1024:
         raise MobiImportError('Declared MOBI text length exceeds the 256 MiB safety limit.')
-    if compression==1: payload=b''.join(records[1:1+text_records])
-    elif compression==2: payload=b''.join(_palm_doc(r) for r in records[1:1+text_records])
-    else: raise MobiImportError(f'Unsupported MOBI compression type: {compression}.')
-    payload=payload[:text_len]
+    # Decode incrementally and enforce the declared output size while expanding.
+    # Joining every record first can multiply attacker-controlled input in memory.
+    payload_parts=[]; produced=0
+    for record in records[1:1+text_records]:
+        remaining=text_len-produced
+        if remaining <= 0: break
+        if compression==1:
+            part=record[:remaining]
+        elif compression==2:
+            part=_palm_doc(record, max_output=remaining)
+        else:
+            raise MobiImportError(f'Unsupported MOBI compression type: {compression}.')
+        payload_parts.append(part); produced+=len(part)
+    if compression not in (1,2):
+        raise MobiImportError(f'Unsupported MOBI compression type: {compression}.')
+    payload=b''.join(payload_parts)
     try: markup=payload.decode(codec,'replace')
     except LookupError as e: raise MobiImportError(f'Unsupported text encoding: {codec}') from e
     image_start=struct.unpack_from('>I',mobi,0x6C)[0] if len(mobi)>=0x70 else 0xFFFFFFFF
