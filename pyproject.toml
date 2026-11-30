@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "einkxt-book-converter"
-version = "0.4.47"
+version = "0.4.48"
 description = "Ebook conversion and conservative markup cleanup"
 readme = "README.md"
 requires-python = ">=3.15.2"
@@ -31,6 +31,7 @@ where = ["src"]
   "web/index.html",
   "web/app.js",
   "web/local-converter.js",
+  "web/mobi-browser.js",
   "web/style.css",
   "web/icon.svg",
 ]
