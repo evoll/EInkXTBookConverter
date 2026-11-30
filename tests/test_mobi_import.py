@@ -91,3 +91,10 @@ def test_import_mobi_limits_palm_doc_expansion_to_declared_text_length(tmp_path)
 def test_palm_doc_enforces_limit_for_single_byte_expansion(compressed, limit):
     with pytest.raises(MobiImportError, match='exceeds the declared'):
         _palm_doc(compressed, max_output=limit)
+
+def test_import_mobi_rejects_oversized_input_before_read(tmp_path):
+    p=tmp_path/'oversized.mobi'
+    with p.open('wb') as stream:
+        stream.truncate(512 * 1024 * 1024 + 1)
+    with pytest.raises(MobiImportError, match='input safety limit'):
+        import_mobi(p)

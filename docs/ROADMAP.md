@@ -1,3 +1,8 @@
+## Stage 4.60 — cap native MOBI input size (completed)
+- Added a 512 MiB file-size limit checked with filesystem metadata before reading the MOBI into memory.
+- Oversized files are rejected with a clear importer error; the regression test uses a sparse file to avoid allocating the full test payload.
+- This input cap complements the 256 MiB declared text and bounded PalmDOC expansion limits.
+
 ## Stage 4.59 — complete PalmDOC expansion-bound coverage (completed)
 - Closed a second-order edge in the Stage 4.58 decompression guard: single-byte control tokens (zero and the space-pair range) now also check the output ceiling.
 - Added parameterized regression tests for both token classes.

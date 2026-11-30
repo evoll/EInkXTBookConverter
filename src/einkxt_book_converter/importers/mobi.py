@@ -8,6 +8,8 @@ from ..book_model import BookDocument, BookMetadata, ContentNode
 class MobiImportError(ValueError):
     pass
 
+MAX_MOBI_FILE_SIZE = 512 * 1024 * 1024
+
 def _palm_doc(data: bytes, max_output: int | None = None) -> bytes:
     """Decode PalmDOC compression with an optional strict expansion limit."""
     out = bytearray(); i = 0
@@ -78,7 +80,14 @@ class _Markup(HTMLParser):
         else: node.text=(node.text or '')+data
 
 def import_mobi(path: Path) -> BookDocument:
-    try: raw=Path(path).read_bytes()
+    path = Path(path)
+    try:
+        file_size = path.stat().st_size
+    except OSError as e:
+        raise MobiImportError(f'Cannot stat MOBI: {e}') from e
+    if file_size > MAX_MOBI_FILE_SIZE:
+        raise MobiImportError('MOBI file exceeds the 512 MiB input safety limit.')
+    try: raw=path.read_bytes()
     except OSError as e: raise MobiImportError(f'Cannot read MOBI: {e}') from e
     if len(raw)<86: raise MobiImportError('File is too short to be a Palm database.')
     if raw[60:68] not in (b'BOOKMOBI',b'TEXtREAd'): raise MobiImportError('Palm database is not a recognized Mobipocket/PalmDOC book.')
