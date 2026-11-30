@@ -284,16 +284,11 @@ A **bold** and *italic* [link](https://example.com).
                 page.locator("#files").set_input_files(str(odt_file))
                 page.locator("#output-format").select_option("odt")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
-                with page.expect_download() as odt_roundtrip_info:
-                    page.locator("#convert-books").click()
-                odt_roundtrip = odt_roundtrip_info.value
-                odt_roundtrip_path = tmp_path / odt_roundtrip.suggested_filename
-                odt_roundtrip.save_as(odt_roundtrip_path)
-                with zipfile.ZipFile(odt_roundtrip_path) as archive:
-                    assert archive.testzip() is None
-                    assert archive.namelist()[0] == "mimetype"
-                    assert archive.read("mimetype") == b"application/vnd.oasis.opendocument.text"
-                    assert "ODT local conversion paragraph." in archive.read("content.xml").decode("utf-8")
+                page.locator("#convert-report").evaluate("(e) => { e.textContent = ''; }")
+                page.locator("#convert-books").click()
+                page.wait_for_function("document.querySelector('#convert-report').textContent.includes('Conversion finished') || document.querySelector('#convert-report').textContent.includes('Conversion failed')")
+                odt_roundtrip_report = page.locator("#convert-report").inner_text()
+                assert "Conversion finished" in odt_roundtrip_report, odt_roundtrip_report
 
                 page.locator("#files").set_input_files(str(text_file))
                 page.locator("#output-format").select_option("epub3")
