@@ -29,8 +29,14 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Decode and validate WebAssembly module
+      - name: Install WAT compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y wabt
+      - name: Compile and validate browser WebAssembly module
         run: python tools/build_wasm_core.py
+      - name: Verify local format routes
+        run: node tests_web/test_wasm_core.mjs web/wasm/format_core.wasm
       - name: Run WebAssembly ABI tests
         run: node tests_web/test_wasm_core.mjs web/wasm/format_core.wasm
       - name: Assemble static website
