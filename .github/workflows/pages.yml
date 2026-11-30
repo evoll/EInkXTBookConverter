@@ -37,8 +37,10 @@ jobs:
         run: python tools/build_wasm_core.py
       - name: Verify local format routes
         run: node tests_web/test_wasm_core.mjs web/wasm/format_core.wasm
-      - name: Run WebAssembly ABI tests
-        run: node tests_web/test_wasm_core.mjs web/wasm/format_core.wasm
+      - name: Check browser JavaScript syntax
+        run: |
+          node --check web/app.js
+          node --check web/local-converter.js
       - name: Assemble static website
         run: |
           mkdir -p _site
