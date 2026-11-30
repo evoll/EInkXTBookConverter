@@ -10,7 +10,6 @@ from PySide6.QtWidgets import (
     QMessageBox, QPushButton, QComboBox, QCheckBox, QVBoxLayout, QWidget, QSpinBox, QGroupBox, QFormLayout,
 )
 
-from ..conversion.calibre import find_ebook_convert
 from ..conversion.dispatcher import convert_file
 from ..conversion_options import ConversionOptions
 from .format_options import output_spec
