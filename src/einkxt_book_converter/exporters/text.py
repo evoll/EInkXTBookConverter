@@ -285,7 +285,7 @@ def _blocks(node: ContentNode, markdown: bool, depth: int = 0) -> list[str]:
                         if key == 'align' and value.lower() in {'left', 'center', 'right'}:
                             continue
                         if key == 'style' and re.fullmatch(
-                                r'\\s*text-align\\s*:\\s*(left|center|right)\\s*;?\\s*',
+                                r'\s*text-align\s*:\s*(left|center|right)\s*;?\s*',
                                 value, re.IGNORECASE):
                             continue
                         return [_raw_html(node)]
