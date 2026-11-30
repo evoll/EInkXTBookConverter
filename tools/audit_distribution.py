@@ -29,7 +29,7 @@ with zipfile.ZipFile(wheels[0]) as archive:
         raise SystemExit("Wheel has no console entry-point metadata")
 with tarfile.open(sdists[0], "r:gz") as archive:
     names = archive.getnames()
-    missing = [f"web/{name}" for name in required if not any(name.endswith(f"/web/{name}") for name in names)]
+    missing = [f"web/{asset}" for asset in required if not any(member.endswith(f"/web/{asset}") for member in names)]
     if missing:
         raise SystemExit(f"Source distribution is missing web assets: {missing}")
 print(f"Distribution audit passed: {wheels[0].name}, {sdists[0].name}; all web assets and console scripts are packaged.")
