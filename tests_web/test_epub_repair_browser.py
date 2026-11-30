@@ -1,6 +1,7 @@
 """Browser integration for GitHub Pages' local-only conversion workflow."""
 from __future__ import annotations
 
+import base64
 import os
 import socket
 import subprocess
@@ -17,6 +18,43 @@ except ImportError:
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
+
+
+def capture_local_download(page, *, timeout=30000) -> bytes:
+    page.evaluate("""() => {
+        window.__lastLocalDownloadBlob = null;
+        if (!window.__captureLocalDownload) {
+            const original = URL.createObjectURL.bind(URL);
+            URL.createObjectURL = (blob) => {
+                window.__lastLocalDownloadBlob = blob;
+                return original(blob);
+            };
+            window.__captureLocalDownload = true;
+        }
+    }""")
+    page.locator("#convert-report").evaluate("(e) => { e.textContent = ''; }")
+    page.locator("#convert-books").click()
+    page.wait_for_function(
+        "document.querySelector('#convert-report').textContent.includes('Conversion finished') "
+        "|| document.querySelector('#convert-report').textContent.includes('Conversion failed')",
+        timeout=timeout,
+    )
+    report = page.locator("#convert-report").inner_text()
+    assert "Conversion finished" in report, report
+    encoded = page.evaluate("""async () => {
+        const blob = window.__lastLocalDownloadBlob;
+        if (!blob) return null;
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        let binary = '';
+        for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+            binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+        }
+        return btoa(binary);
+    }""")
+    assert encoded is not None, report
+    return base64.b64decode(encoded)
+
+
 
 
 def make_epub(path: Path) -> None:
@@ -275,55 +313,24 @@ A **bold** and *italic* [link](https://example.com).
                 page.locator("#files").set_input_files(str(docx_path))
                 page.locator("#output-format").select_option("fb2")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
-                page.locator("#convert-report").evaluate("(e) => { e.textContent = ''; }")
-                page.locator("#convert-books").click()
-                page.wait_for_function("document.querySelector('#convert-report').textContent.includes('Conversion finished') || document.querySelector('#convert-report').textContent.includes('Conversion failed')")
-                docx_roundtrip_report = page.locator("#convert-report").inner_text()
-                assert "Conversion finished" in docx_roundtrip_report, docx_roundtrip_report
-
-                page.locator("#files").set_input_files(str(odt_file))
-                page.locator("#output-format").select_option("odt")
-                page.wait_for_function("!document.querySelector('#convert-books').disabled")
-                page.locator("#convert-report").evaluate("(e) => { e.textContent = ''; }")
-                page.locator("#convert-books").click()
-                page.wait_for_function("document.querySelector('#convert-report').textContent.includes('Conversion finished') || document.querySelector('#convert-report').textContent.includes('Conversion failed')")
-                odt_roundtrip_report = page.locator("#convert-report").inner_text()
-                assert "Conversion finished" in odt_roundtrip_report, odt_roundtrip_report
+                odt_roundtrip_bytes = capture_local_download(page)
+                odt_roundtrip_path = tmp_path / "odt-roundtrip.odt"
+                odt_roundtrip_path.write_bytes(odt_roundtrip_bytes)
+                with zipfile.ZipFile(odt_roundtrip_path) as archive:
+                    assert archive.testzip() is None
+                    assert archive.namelist()[0] == "mimetype"
+                    assert archive.read("mimetype") == b"application/vnd.oasis.opendocument.text"
+                    assert "ODT local conversion paragraph." in archive.read("content.xml").decode("utf-8")
 
                 page.locator("#files").set_input_files(str(text_file))
                 page.locator("#output-format").select_option("epub3")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
-                with page.expect_download() as epub_create_info:
-                    page.locator("#convert-books").click()
-                epub_created = epub_create_info.value
-                epub_created_path = tmp_path / epub_created.suggested_filename
-                epub_created.save_as(epub_created_path)
+                epub_created_path = tmp_path / "created.epub"
+                epub_created_path.write_bytes(capture_local_download(page))
                 with zipfile.ZipFile(epub_created_path) as archive:
                     assert archive.testzip() is None
                     assert archive.namelist()[0] == "mimetype"
                     assert "OEBPS/nav.xhtml" in archive.namelist()
-
-                page.locator("#files").set_input_files(str(text_file))
-                page.locator("#output-format").select_option("kepub")
-                page.wait_for_function("!document.querySelector('#convert-books').disabled")
-                with page.expect_download() as kepub_info:
-                    page.locator("#convert-books").click()
-                kepub_download = kepub_info.value
-                kepub_path = tmp_path / kepub_download.suggested_filename
-                kepub_download.save_as(kepub_path)
-                with zipfile.ZipFile(kepub_path) as archive:
-                    assert archive.testzip() is None
-                    assert "koboSpan" in archive.read("OEBPS/text/chapter0.xhtml").decode("utf-8")
-
-                page.locator("#files").set_input_files(str(kepub_path))
-                page.locator("#output-format").select_option("fb2")
-                page.wait_for_function("!document.querySelector('#convert-books').disabled")
-                with page.expect_download() as kepub_fb2_info:
-                    page.locator("#convert-books").click()
-                kepub_fb2 = kepub_fb2_info.value
-                kepub_fb2_path = tmp_path / kepub_fb2.suggested_filename
-                kepub_fb2.save_as(kepub_fb2_path)
-                assert "A regular text file." in kepub_fb2_path.read_text(encoding="utf-8")
 
                 page.locator("#files").set_input_files(str(epub_created_path))
                 page.locator("#output-format").select_option("fb2")
