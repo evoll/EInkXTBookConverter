@@ -19,6 +19,18 @@ from .cleanup import clean_book
 NATIVE_SUPPORTED = {"fb2", "epub", "kepub", "epub2", "epub3", "mobi", "azw3", "azw8", "kfx", "pdf", "txt", "md", "markdown"}
 
 
+def _body_text_signature(book) -> list[str]:
+    """Return body-wise text including node tails for round-trip integrity checks."""
+    def collect(node):
+        pieces = [node.text or ""]
+        for child in node.children:
+            pieces.append(collect(child))
+            pieces.append(child.tail or "")
+        return "".join(pieces)
+
+    return [collect(body) for body in book.bodies]
+
+
 def can_convert_native(source: Path, destination: Path) -> bool:
     src = source.suffix.lower().lstrip(".")
     dst = destination.suffix.lower().lstrip(".")
@@ -100,6 +112,11 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
         if book.bodies and len(verified.bodies) != len(book.bodies):
             destination.unlink(missing_ok=True)
             raise RuntimeError("Native export failed structural validation: body count changed.")
+    if dst in {".fb2", ".epub", ".kepub", ".epub2", ".epub3"} and book.bodies:
+        if _body_text_signature(book) != _body_text_signature(verified):
+            destination.unlink(missing_ok=True)
+            raise RuntimeError("Native export failed text validation: body text changed.")
+
     if dst in {".mobi", ".kfx"} and book.bodies and not verified.bodies:
         destination.unlink(missing_ok=True)
         raise RuntimeError("Native MOBI export failed text validation.")
