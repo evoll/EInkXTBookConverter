@@ -137,7 +137,7 @@ EINKXT_FB2_FIXTURE=/path/to/book.fb2 python -m pytest tests/test_native_fb2.py -
 
 ### E-Ink image optimization (Stage 3.3)
 
-Optional image processing is available through `engine.eink_optimize.optimize_image` and `optimize_document_images`. Install Pillow to enable raster processing (`pip install Pillow`). Device presets are `generic`, `x4_classic`, `x4_pro`, and `crosspoint`; resizing preserves aspect ratio, alpha images remain PNG, and SVG/GIF are passed through unchanged. The web and desktop interfaces support Russian and English; language can be selected manually or follow the operating-system/browser language by default. Web conversion uses the configured server and temporary working storage; EPUB resource audit and repair run locally in the browser.
+Optional image processing is available through `engine.eink_optimize.optimize_image` and `optimize_document_images`. Install Pillow to enable raster processing (`pip install Pillow`). Device presets are `generic`, `x4_classic`, `x4_pro`, and `crosspoint`; resizing preserves aspect ratio, alpha images remain PNG, and SVG/GIF are passed through unchanged. The web and desktop interfaces support Russian and English; language can be selected manually or follow the operating-system/browser language by default. Web conversion and EPUB audit/repair use the same-origin EInkXT server and temporary working storage.
 
 ### Native MOBI 6 import (Stage 3.4)
 
@@ -145,7 +145,7 @@ The native importer accepts unencrypted PalmDOC/MOBI6 files using compression 1 
 
 ### Flexible conversion settings
 
-The shared `ConversionOptions` model defines per-conversion settings and validates values before execution. Desktop settings are saved with Qt `QSettings`; the browser edition stores its settings in `localStorage` and offers Russian/English labels with automatic system-language selection or manual override. Available controls currently include cleanup, device image profile, maximum image side, grayscale, JPEG quality, chapter splitting and paragraph detection. Only options wired into an implemented native path are applied. Browser conversion posts selected books to `/api/convert`; the server enforces a configurable upload-size limit, processes each file in temporary storage and removes the working directory after the response. Local EPUB audit and repair do not upload the book.
+The shared `ConversionOptions` model defines per-conversion settings and validates values before execution. Desktop settings are saved with Qt `QSettings`; the browser edition stores its settings in `localStorage` and offers Russian/English labels with automatic system-language selection or manual override. Available controls currently include cleanup, device image profile, maximum image side, grayscale, JPEG quality, chapter splitting and paragraph detection. Only options wired into an implemented native path are applied. Browser conversion posts selected books to same-origin `/api/convert`; the server enforces a configurable upload-size limit, processes each file in temporary storage and removes the working directory after the response. EPUB audit, repair and verification also upload only to this EInkXT server and clean temporary files after processing.
 
 ### Structure analysis API (Stage 3.8)
 
