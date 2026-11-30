@@ -432,6 +432,20 @@ A **bold** and *italic* [link](https://example.com).
                 synthetic_azw_to_fb2 = capture_local_download(page).decode("utf-8")
                 assert "Synthetic MOBI6 import fixture." in synthetic_azw_to_fb2
 
+                page.locator("#files").set_input_files(str(text_file))
+                page.locator("#output-format").select_option("azw3")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                azw3_bytes = capture_local_download(page)
+                first_record = struct.unpack_from(">I", azw3_bytes, 78)[0]
+                assert struct.unpack_from(">I", azw3_bytes, first_record + 36)[0] == 8
+                azw3_path = tmp_path / "ordinary.azw3"
+                azw3_path.write_bytes(azw3_bytes)
+                page.locator("#files").set_input_files(str(azw3_path))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                azw3_roundtrip = capture_local_download(page).decode("utf-8")
+                assert "A regular text file." in azw3_roundtrip and "Second paragraph." in azw3_roundtrip
+
                 page.locator("#files").set_input_files(str(azw3_fixture))
                 page.locator("#output-format").select_option("fb2")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
@@ -567,6 +581,18 @@ A **bold** and *italic* [link](https://example.com).
                 mobi_image_fb2 = capture_local_download(page).decode("utf-8")
                 assert '<binary id="img1" content-type="image/png">' in mobi_image_fb2
                 assert 'l:href="#img1"' in mobi_image_fb2
+
+                page.locator("#files").set_input_files(str(fb2_image))
+                page.locator("#output-format").select_option("azw3")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                azw3_image_path = tmp_path / "image-book.azw3"
+                azw3_image_path.write_bytes(capture_local_download(page))
+                page.locator("#files").set_input_files(str(azw3_image_path))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                azw3_image_fb2 = capture_local_download(page).decode("utf-8")
+                assert '<binary id="img1" content-type="image/png">' in azw3_image_fb2
+                assert 'l:href="#img1"' in azw3_image_fb2
 
                 page.locator("#files").set_input_files(str(fb2_image))
                 page.locator("#output-format").select_option("epub3")
