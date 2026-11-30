@@ -7,8 +7,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: python -m pip install -e ".[test,web]"
@@ -17,8 +17,8 @@ jobs:
   browser-integration:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: python -m pip install -e ".[test,browser-test]"
@@ -28,8 +28,8 @@ jobs:
   markdown-conformance:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: python -m pip install -e "."
@@ -65,7 +65,7 @@ jobs:
           fi
       - name: Upload Markdown conformance report and audit
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: markdown-conformance-report
           path: |
@@ -76,8 +76,8 @@ jobs:
   desktop-smoke:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install Qt runtime libraries
@@ -103,8 +103,8 @@ jobs:
   web-smoke:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: python -m pip install -e ".[web]"
@@ -123,8 +123,8 @@ jobs:
   package-smoke:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Build wheel and source distribution
@@ -160,8 +160,8 @@ jobs:
             executable: dist/EInkXTBookConverter.app/Contents/MacOS/EInkXTBookConverter
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install desktop and packaging dependencies
@@ -177,7 +177,7 @@ jobs:
           test -f "${{ matrix.executable }}"
           "${{ matrix.executable }}"
       - name: Upload platform bundle
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: EInkXTBookConverter-desktop-${{ matrix.os }}
           path: dist/EInkXTBookConverter*
@@ -188,11 +188,11 @@ jobs:
     needs: [test, browser-integration, markdown-conformance, desktop-smoke, web-smoke, package-smoke, desktop-bundle]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Create source checkpoint archive
         run: git archive --format=zip --output="EInkXTBookConverter-${GITHUB_SHA}.zip" HEAD
       - name: Upload source checkpoint
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: EInkXTBookConverter-source-${{ github.sha }}
           path: EInkXTBookConverter-${{ github.sha }}.zip
