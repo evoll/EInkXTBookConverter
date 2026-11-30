@@ -199,3 +199,11 @@ def test_web_serves_browser_wasm_format_core():
     assert response.status_code == 200
     module = base64.b64decode(response.text.strip(), validate=True)
     assert module.startswith(b"\\x00asm\\x01\\x00\\x00\\x00")
+
+
+def test_web_api_version_matches_package_version():
+    from einkxt_book_converter import __version__
+
+    response = client.get("/openapi.json")
+    assert response.status_code == 200
+    assert response.json()["info"]["version"] == __version__
