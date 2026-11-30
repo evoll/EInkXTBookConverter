@@ -142,3 +142,21 @@ def test_kepub_suffix_forces_epub3_and_rejects_epub2(tmp_path):
 
     with pytest.raises(ValueError, match="requires EPUB 3.0"):
         export_epub(_sample(), tmp_path / "invalid.kepub", version="2.0")
+
+
+def test_native_conversion_rejects_kepub_with_missing_chapter_after_reparse(tmp_path, monkeypatch):
+    from einkxt_book_converter.engine import native
+
+    source = tmp_path / "source.fb2"
+    source.write_text("fixture", encoding="utf-8")
+    destination = tmp_path / "broken.kepub.epub"
+    original = _sample()
+    truncated = BookDocument(metadata=original.metadata, bodies=[original.bodies[0]])
+
+    monkeypatch.setattr(native, "import_fb2", lambda path: original)
+    monkeypatch.setattr(native, "export_epub", lambda book, path, version=None: path.write_bytes(b"epub"))
+    monkeypatch.setattr(native, "import_epub", lambda path: truncated)
+
+    with pytest.raises(RuntimeError, match="body count changed"):
+        native.convert_native(source, destination, clean=False)
+    assert not destination.exists()
