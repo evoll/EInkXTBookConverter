@@ -262,6 +262,29 @@ def import_kf8(path: Path) -> BookDocument:
 
     skeletons, _ = _parse_index(records, skel_index)
     fragments, frag_cncx = _parse_index(records, frag_index)
+    fragment_section_by_fid = {}
+    for fragment in fragments:
+        ftags = fragment["tags"]
+        fid = (ftags.get(4) or [None])[0]
+        section = (ftags.get(3) or [None])[0]
+        if fid is not None and section is not None:
+            fragment_section_by_fid[fid] = section
+    native_toc = []
+    ncx_index = _u32(rec0, 244) if 248 <= 16 + mobi_length else 0xFFFFFFFF
+    if ncx_index not in (0, 0xFFFFFFFF) and ncx_index < len(records) and records[ncx_index][:4] == b"INDX":
+        ncx_entries, ncx_pool = _parse_index(records, ncx_index)
+        for entry_index, entry in enumerate(ncx_entries):
+            tags = entry["tags"]
+            label_values = tags.get(3) or []
+            label = ncx_pool.get(label_values[0], "") if label_values else ""
+            heading_level = (tags.get(4) or [0])[0]
+            position = tags.get(6) or []
+            fid = position[0] if position else None
+            body_index = fragment_section_by_fid.get(fid, 0)
+            native_toc.append({"index": entry_index, "label": label,
+                               "level": max(1, min(int(heading_level) + 1, 6)),
+                               "body_index": int(body_index), "anchor": f"kf8-toc-{entry_index}",
+                               "parent": (tags.get(21) or [None])[0]})
     metadata = BookMetadata(title=path.stem)
     title_offset, title_length = struct.unpack_from(">II", rec0, 84) if len(rec0) >= 92 else (0, 0)
     if title_length and title_offset + title_length <= len(rec0):
@@ -396,6 +419,13 @@ def import_kf8(path: Path) -> BookDocument:
                     node.attributes[attr] = target
     if not doc.bodies:
         raise MobiImportError("AZW3 skeleton/fragment indices produced no readable XHTML sections.")
+    if native_toc:
+        for item in native_toc:
+            body_index = item["body_index"]
+            if 0 <= body_index < len(doc.bodies):
+                doc.bodies[body_index].children.insert(
+                    0, ContentNode("span", attributes={"id": item["anchor"]}))
+        doc.properties["native_toc_entries"] = native_toc
     doc.properties["kf8_file_version"] = version
     doc.properties["kf8_flow_count"] = flow_count
     doc.diagnostics.append(
