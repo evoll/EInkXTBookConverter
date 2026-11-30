@@ -178,6 +178,7 @@ class MainWindow(QMainWindow):
         self.output_label.setText("Формат вывода:" if ru else "Output format:")
         self.clean.setText("Нормализовать при конвертации" if ru else "Normalize during conversion")
         self.engine_label.setText("Движок:" if ru else "Engine:")
+        self.advanced_toggle.setText("Дополнительные настройки" if ru else "Advanced settings")
         self.convert_button.setText("Конвертировать" if ru else "Convert")
         self.status.setText("Готово" if ru else "Ready")
         self.split_chapters.setText("Разделять EPUB по существующим заголовкам" if ru else "Split EPUB at existing chapter headings")
