@@ -1,4 +1,5 @@
 from pathlib import Path
+import json
 
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
@@ -58,3 +59,15 @@ def test_native_pdf_export_validates_text_output(tmp_path):
     book = import_pdf(destination)
     assert len(book.bodies[0].children) >= 1
     assert destination.read_bytes().startswith(b"%PDF-")
+
+
+def test_cli_analyze_handles_pdf_input(tmp_path, monkeypatch, capsys):
+    source = tmp_path / "analyze.pdf"
+    _make_text_pdf(source, "CLI PDF analysis content.")
+    monkeypatch.setattr("sys.argv", ["einkxt-book-converter", str(source), "--analyze"])
+
+    from einkxt_book_converter.cli import main
+    assert main() == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["format"] == "pdf"
+    assert payload["metadata"]["title"] == "PDF Test Book"
