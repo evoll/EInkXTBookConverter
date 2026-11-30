@@ -119,5 +119,6 @@ This is not a full EPUBCheck certification or a complete semantic audit of all E
 - Web conversion is connected to the self-hosted API; the browser's EPUB audit/repair remains local. The UI explicitly explains server-side upload and temporary processing.
 - AZW8 input is accepted by the web picker/API and routed through Calibre's AZW3 reader using a temporary recognized-extension copy; source files are not renamed or overwritten.
 - Desktop output selection now maps explicitly to backend format/version, including EPUB 2 vs EPUB 3.
-- Full CI on commit `d44a4d3ad12f110abe26cc062a5297b86d047153` (run `46328210239`): **312 tests passed, 2 skipped on Python 3.10, 3.11, 3.12 and 3.13**; browser integration, web/desktop smoke, distribution package audit, standalone Windows/Linux/macOS builds, Markdown conformance and source checkpoint passed.
+- EPUB 3 landmarks and page-list navigation are imported as auxiliary navigation semantics and remapped to generated spine/resource targets on export; EPUB 2 NCX page-list entries are also imported and exported.
+- CI on commit `a14d0003e7f3945166dc0774833c931d9da00adf` (run `46328694945`): **314 tests passed, 2 skipped on each Python version 3.10–3.13**; browser integration, web/desktop smoke, distribution package audit, standalone Windows/Linux/macOS builds, Markdown conformance and source checkpoint passed.
 - This confirms CI status for the current checkpoint, but Stage 4.52 remains open for additional format-semantic edge cases and explicit loss diagnostics.
