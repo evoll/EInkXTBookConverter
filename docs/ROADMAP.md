@@ -458,3 +458,14 @@ Stage 4.38 improves report reproducibility but does not constitute a CommonMark/
 - [x] Run CI report audit even when conformance tests fail; upload raw report and audit summary.
 - [x] Add valid/invalid report regression tests.
 - [ ] Retrieve and review the actual pinned upstream report; no upstream result is claimed until the CI artifact is inspected.
+
+
+## Stage 4.53 — cross-platform desktop packaging and release automation (completed)
+
+- [x] Make Qt a separate desktop extra so the headless CLI and web server install without PySide6.
+- [x] Build standalone PyInstaller applications for Windows, Linux and macOS.
+- [x] Launch packaged binaries in noninteractive smoke mode and verify Qt initialization and core UI controls.
+- [x] Audit wheel and source-distribution contents, including web assets and console entry points.
+- [x] Upgrade GitHub Actions to current Node 24-compatible releases and verify Pages deployment.
+- [x] Add tag-driven release automation with package-version validation, platform bundles, source archive and SHA-256 manifest.
+- [x] Verify full CI on commit `245a4934b96e05310814b174a84a6180ebb4c170`: 312 Python tests passed, 2 skipped; browser integration, Markdown conformance/report audit, desktop/web smoke tests, wheel/sdist packaging and Windows/Linux/macOS bundle builds passed.
