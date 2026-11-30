@@ -108,9 +108,6 @@ def health():
 def formats():
     result = [{"id": key, "extension": ext, "label": label, "backend": "native"}
               for key, (ext, label) in _NATIVE_FORMATS.items()]
-    if find_ebook_convert():
-        result.extend({"id": key, "extension": ext, "label": label, "backend": "calibre"}
-                      for key, (ext, label) in _CALIBRE_FORMATS.items())
     return {"formats": result, "max_upload_bytes": _max_upload_bytes()}
 
 
