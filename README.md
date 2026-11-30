@@ -100,6 +100,14 @@ einkxt-book-converter input.azw3 output.epub --backend calibre
 
 CI creates standalone Windows, Linux and macOS desktop bundles and smoke-tests each executable. Successful build artifacts are attached to the corresponding GitHub Actions run. A tagged release workflow checks that the tag matches the package version, rebuilds all platforms and publishes the bundles with a source archive and SHA-256 checksums.
 
+## Standalone desktop bundles
+
+The CI workflow builds and smoke-launches standalone desktop bundles for Windows, Linux and macOS. Download the matching `EInkXTBookConverter-desktop-<runner>` artifact from a successful GitHub Actions run. Bundles include the Qt runtime; Calibre remains an optional external backend.
+
+A tagged release is published when a `vX.Y.Z` tag matches the package version in `pyproject.toml`. Each release includes platform bundles, a source ZIP and `SHA256SUMS.txt`.
+
+See [Stage 4.53 packaging details](docs/STAGE_4_53.md).
+
 ## Tests
 
 ```bash
