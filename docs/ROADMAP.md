@@ -1,3 +1,10 @@
+## Stage 4.76 — expose native outputs in web converter (completed)
+- Web API native format catalog now includes MOBI6, AZW3, AZW8 and reflowed PDF.
+- Web output selector distinguishes native options from explicit Calibre options.
+- Client sends the native backend for native format IDs and the Calibre backend for Calibre-specific IDs.
+- Corrected fallback download extensions for Calibre-specific IDs.
+- API tests exercise TXT-to-AZW3/AZW8/MOBI/PDF conversion and native re-import.
+
 ## Stage 4.75 — expose native MOBI6 in desktop (completed)
 - Added the native MOBI6 output option to the desktop format selector.
 - Maps `MOBI (Native)` to the `.mobi` extension independently of Calibre availability.

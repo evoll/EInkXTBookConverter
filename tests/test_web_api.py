@@ -12,7 +12,7 @@ client = TestClient(app)
 def test_web_api_health_and_native_format_catalog():
     assert client.get("/api/health").json()["status"] == "ok"
     formats = client.get("/api/formats").json()["formats"]
-    assert {item["id"] for item in formats} >= {"fb2", "epub2", "epub3", "kepub", "txt", "md"}
+    assert {item["id"] for item in formats} >= {"fb2", "epub2", "epub3", "kepub", "txt", "md", "mobi", "azw3", "azw8", "pdf"}
 
 
 def test_web_api_converts_uploaded_txt_to_fb2_and_cleans_temporary_files(tmp_path, monkeypatch):
@@ -81,3 +81,27 @@ def test_web_api_accepts_azw8_input_extension(tmp_path, monkeypatch):
     assert response.status_code == 200, response.text
     assert response.content == b"converted book"
     assert not any(path.name.startswith("einkxt-convert-") for path in tmp_path.iterdir())
+
+def test_web_api_native_kindle_and_pdf_outputs(tmp_path, monkeypatch):
+    from einkxt_book_converter.importers.kf8 import import_kf8
+    from einkxt_book_converter.importers.mobi import import_mobi
+    from einkxt_book_converter.importers.pdf import import_pdf
+
+    monkeypatch.setenv("EINKXT_TEMP_DIR", str(tmp_path))
+    cases = [
+        ("azw3", import_kf8, "converted.azw3"),
+        ("azw8", import_kf8, "converted.azw8"),
+        ("mobi", import_mobi, "converted.mobi"),
+        ("pdf", import_pdf, "converted.pdf"),
+    ]
+    for output_format, importer, filename in cases:
+        response = client.post(
+            "/api/convert",
+            files={"file": ("source.txt", b"Web native conversion content", "text/plain")},
+            data={"output_format": output_format, "backend": "native", "options": json.dumps({"cleanup": False})},
+        )
+        assert response.status_code == 200, response.text
+        output = tmp_path / filename
+        output.write_bytes(response.content)
+        imported = importer(output)
+        assert any(node.text and "Web native conversion content" in node.text for node in imported.walk())

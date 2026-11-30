@@ -24,12 +24,16 @@ _NATIVE_FORMATS = {
     "kepub": ("kepub", "KEPUB"),
     "txt": ("txt", "Plain text"),
     "md": ("md", "Markdown"),
+    "mobi": ("mobi", "MOBI6 (native)"),
+    "azw3": ("azw3", "AZW3 (native KF8)"),
+    "azw8": ("azw8", "AZW8 (native KF8)"),
+    "pdf": ("pdf", "PDF (native reflow)"),
 }
 _CALIBRE_FORMATS = {
-    "azw3": ("azw3", "AZW3"),
-    "azw": ("azw", "AZW"),
-    "mobi": ("mobi", "MOBI"),
-    "pdf": ("pdf", "PDF"),
+    "azw3_calibre": ("azw3", "AZW3 (Calibre)"),
+    "azw_calibre": ("azw", "AZW (Calibre)"),
+    "mobi_calibre": ("mobi", "MOBI (Calibre)"),
+    "pdf_calibre": ("pdf", "PDF (Calibre)"),
     "kfx": ("kfx", "KFX"),
 }
 _INPUT_EXTENSIONS = {

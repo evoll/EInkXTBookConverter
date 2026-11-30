@@ -40,7 +40,7 @@ python -m pytest
 
 Own ebook conversion engine with format-aware import/export, conservative markup cleanup, and book-structure repair.
 
-**Project status: ongoing native format and safety work. Stage 4.75 exposes native MOBI6 output in the desktop format selector; native conversion now supports MOBI6 export from the engine and desktop. CI for this change is pending; no public release has been tagged. Python unit tests run on the latest stable Python runtime (3.14) only. Development version: `0.4.44`.**
+**Project status: ongoing native format and safety work. Stage 4.76 exposes native MOBI6, basic KF8/AZW3/AZW8 and reflowed PDF conversion in the web format catalog; the web UI now selects the native engine for these outputs and keeps Calibre alternatives explicit. CI for this change is pending; no public release has been tagged. Python unit tests run on the latest stable Python runtime (3.14) only. Development version: `0.4.44`.**
 
 Target formats: FB2, EPUB 2/3, KEPUB, AZW3, AZW8/KFX, PDF, TXT and Markdown. Native PDF support currently extracts selectable text and creates reflowed PDFs; it does not OCR scans or preserve fixed page layout. DRM-protected files are not supported.
 
