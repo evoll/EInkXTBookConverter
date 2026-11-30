@@ -22,15 +22,6 @@
       <details class="settings">
         <summary data-i18n="settingsTitle">Conversion settings</summary>
         <div class="settings-grid">
-          <label><span data-i18n="profile">Device profile</span><select id="profile"><option value="generic" data-i18n="profileGeneric">Generic</option><option value="x4_classic" data-i18n="profileX4Classic">X4 Classic</option><option value="x4_pro" data-i18n="profileX4Pro">X4 Pro</option><option value="crosspoint" data-i18n="profileCrossPoint">CrossPoint</option><option value="custom" data-i18n="profileCustom">Custom</option></select></label>
-          <label><span data-i18n="maxSide">Maximum image side (px)</span><input id="max-side" type="number" min="64" max="10000" value="1200"></label>
-          <label><span data-i18n="quality">JPEG quality</span><input id="jpeg-quality" type="number" min="1" max="100" value="84"></label>
-          <label><span data-i18n="split">Chapter split target (KB)</span><input id="split-kb" type="number" min="1" max="5000" value="30"></label>
-          <label class="check"><input id="cleanup" type="checkbox" checked><span data-i18n="cleanup">Clean/normalize markup</span></label>
-          <label class="check"><input id="optimize" type="checkbox"><span data-i18n="optimize">Optimize images</span></label>
-          <label class="check"><input id="gray" type="checkbox"><span data-i18n="gray">Convert raster images to grayscale</span></label>
-          <label class="check"><input id="split" type="checkbox"><span data-i18n="splitEnabled">Split long chapters</span></label>
-          <label><span data-i18n="paragraphs">Paragraph detection</span><select id="paragraphs"><option value="auto" data-i18n="paragraphAuto">Auto</option><option value="blank-lines" data-i18n="paragraphBlank">Blank lines</option><option value="single-line" data-i18n="paragraphSingle">Single line</option><option value="none" data-i18n="paragraphNone">None</option></select></label>
           <label><span data-i18n="txtEncoding">TXT / Markdown encoding</span><select id="txt-encoding"><option value="auto">Auto</option><option value="utf-8">UTF-8</option><option value="utf-8-sig">UTF-8 BOM</option><option value="cp1251">Windows-1251</option><option value="cp1252">Windows-1252</option><option value="latin-1">ISO-8859-1</option><option value="utf-16">UTF-16</option><option value="utf-16-le">UTF-16 LE</option><option value="utf-16-be">UTF-16 BE</option><option value="utf-32">UTF-32</option><option value="utf-32-le">UTF-32 LE</option><option value="utf-32-be">UTF-32 BE</option></select></label>
           <label><span data-i18n="txtLineMode">TXT line handling</span><select id="txt-line-mode"><option value="paragraphs" data-i18n="txtLineParagraphs">Join wrapped lines into paragraphs</option><option value="lines" data-i18n="txtLineLines">Keep each line as a paragraph</option></select></label>
         </div><button id="reset-settings" type="button" data-i18n="reset">Reset settings</button><span id="settings-saved" aria-live="polite"></span>
