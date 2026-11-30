@@ -11,4 +11,4 @@ The ZIP reader/writer, ebook importers/exporters and EPUB audit/repair logic are
 
 Input IDs: FB2=0, EPUB=1, KEPUB=2, AZW=3, AZW3=4, AZW8=5, MOBI=6, KFX=7, PDF=8, TXT=9, Markdown=10, HTML/XHTML=11, DOCX=12, ODT=13, RTF=14.
 
-Output IDs: EPUB2=0, EPUB3=1, KEPUB=2, FB2=3, TXT=4, Markdown=5, MOBI=6, AZW3=7, AZW8=8, PDF=9, KFX=10, AZW=11. Only IDs 0, 1, 3, 4, 5 and 14 are currently enabled for browser output.
+Output IDs: EPUB2=0, EPUB3=1, KEPUB=2, FB2=3, TXT=4, Markdown=5, MOBI=6, AZW3=7, AZW8=8, PDF=9, KFX=10, AZW=11. Only IDs 0, 1, 3, 4, 5, 13 and 14 are currently enabled for browser output.
