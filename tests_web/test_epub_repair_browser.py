@@ -49,6 +49,23 @@ def make_epub(path: Path) -> None:
             archive.writestr(name, value, compress_type=zipfile.ZIP_STORED)
 
 
+def make_odt(path: Path) -> None:
+    content = '''<?xml version="1.0" encoding="UTF-8"?>
+    <office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+      xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.2">
+      <office:body><office:text><text:h text:outline-level="1">ODT fixture</text:h>
+      <text:p>ODT local conversion paragraph.</text:p></office:text></office:body></office:document-content>'''
+    styles = '''<?xml version="1.0"?><office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" office:version="1.2"><office:styles/></office:document-styles>'''
+    meta = '''<?xml version="1.0"?><office:document-meta xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" office:version="1.2"><office:meta><dc:title>ODT fixture</dc:title><dc:language>en</dc:language></office:meta></office:document-meta>'''
+    manifest = '''<?xml version="1.0"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2"><manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/></manifest:manifest>'''
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("mimetype", "application/vnd.oasis.opendocument.text", compress_type=zipfile.ZIP_STORED)
+        archive.writestr("content.xml", content)
+        archive.writestr("styles.xml", styles)
+        archive.writestr("meta.xml", meta)
+        archive.writestr("META-INF/manifest.xml", manifest)
+
+
 def test_github_pages_local_conversion_and_epub_repair(tmp_path: Path):
     """Prove conversion/audit/repair run in the browser without an API server."""
     import urllib.request
@@ -63,6 +80,8 @@ def test_github_pages_local_conversion_and_epub_repair(tmp_path: Path):
     make_epub(fixture)
     text_file = tmp_path / "ordinary.txt"
     text_file.write_text("A regular text file.\n\nSecond paragraph.", encoding="utf-8")
+    odt_file = tmp_path / "odt-fixture.odt"
+    make_odt(odt_file)
     fb2_image = tmp_path / "image-book.fb2"
     fb2_image.write_text('<?xml version="1.0"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink"><description><title-info><book-title>Image fixture</book-title><lang>en</lang></title-info></description><body><section><title><p>Chapter</p></title><p>Image follows <image l:href="#cover"/></p></section></body><binary id="cover" content-type="image/png">iVBORw0KGgo=</binary></FictionBook>', encoding="utf-8")
     with socket.socket() as listener:
@@ -142,6 +161,30 @@ def test_github_pages_local_conversion_and_epub_repair(tmp_path: Path):
                 rtf_fb2.save_as(rtf_fb2_path)
                 rtf_fb2_text = rtf_fb2_path.read_text(encoding="utf-8")
                 assert "A regular text file." in rtf_fb2_text and "Second paragraph." in rtf_fb2_text
+
+                page.locator("#files").set_input_files(str(odt_file))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                with page.expect_download() as odt_fb2_info:
+                    page.locator("#convert-books").click()
+                odt_fb2 = odt_fb2_info.value
+                odt_fb2_path = tmp_path / odt_fb2.suggested_filename
+                odt_fb2.save_as(odt_fb2_path)
+                assert "ODT local conversion paragraph." in odt_fb2_path.read_text(encoding="utf-8")
+
+                page.locator("#files").set_input_files(str(odt_file))
+                page.locator("#output-format").select_option("odt")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                with page.expect_download() as odt_roundtrip_info:
+                    page.locator("#convert-books").click()
+                odt_roundtrip = odt_roundtrip_info.value
+                odt_roundtrip_path = tmp_path / odt_roundtrip.suggested_filename
+                odt_roundtrip.save_as(odt_roundtrip_path)
+                with zipfile.ZipFile(odt_roundtrip_path) as archive:
+                    assert archive.testzip() is None
+                    assert archive.namelist()[0] == "mimetype"
+                    assert archive.read("mimetype") == b"application/vnd.oasis.opendocument.text"
+                    assert "ODT local conversion paragraph." in archive.read("content.xml").decode("utf-8")
 
                 page.locator("#files").set_input_files(str(text_file))
                 page.locator("#output-format").select_option("epub3")
