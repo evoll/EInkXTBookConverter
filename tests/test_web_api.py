@@ -234,9 +234,9 @@ def test_web_translations_cover_every_localized_html_key():
 def test_browser_delegates_epub_and_book_conversion_to_server():
     root = Path(__file__).resolve().parents[1]
     script = (root / "web" / "app.js").read_text(encoding="utf-8")
-    assert "request('/api/epub/audit'" in script
-    assert "request('/api/epub/repair'" in script
-    assert "request('/api/epub/verify'" in script
+    assert "postFile('/api/epub/audit'" in script
+    assert "postFile('/api/epub/repair'" in script
+    assert "postFile('/api/epub/verify'" in script
     assert "request('/api/convert'" in script
     assert "WebAssembly.instantiate(bytes)" in script
     assert "JSZip" not in script
