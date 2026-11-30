@@ -47,6 +47,13 @@ jobs:
         with:
           python-version-file: .python-version
       - run: python -m pip install -e ".[test,browser-test,web]"
+      - name: Vendor pinned PDF.js for browser integration
+        run: |
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP" pdfjs-dist@6.5.438
+          mkdir -p web/vendor/pdfjs
+          tar -xzf "$RUNNER_TEMP/pdfjs-dist-6.5.438.tgz" -C web/vendor/pdfjs --strip-components=1 package/build/pdf.mjs package/build/pdf.worker.mjs package/cmaps package/standard_fonts package/wasm package/LICENSE
+          test -s web/vendor/pdfjs/build/pdf.mjs
+          test -s web/vendor/pdfjs/build/pdf.worker.mjs
       - name: Build current local WebAssembly format policy
         run: |
           sudo apt-get update
