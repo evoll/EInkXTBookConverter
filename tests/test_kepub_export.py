@@ -43,6 +43,7 @@ def test_kepub_export_injects_reading_location_spans_and_keeps_text(tmp_path):
         assert len(chapters) == 2
         all_ids = []
         all_text = []
+        chapter_body_text = []
         for chapter in chapters:
             root = ET.fromstring(archive.read(chapter))
             spans = [element for element in root.iter(XHTML + "span")
@@ -50,6 +51,9 @@ def test_kepub_export_injects_reading_location_spans_and_keeps_text(tmp_path):
             assert spans
             all_ids.extend(element.attrib["id"] for element in spans)
             all_text.append("".join(root.itertext()))
+            body = next(element for element in root.iter() if element.tag == XHTML + "body")
+            chapter_body_text.append("".join(body.itertext()))
+            assert all(len(element.text or "") <= 500 for element in spans)
         assert all_ids[0] == "kobo.1.1"
         assert any(value.startswith("kobo.2.") for value in all_ids)
         assert len(all_ids) == len(set(all_ids))
@@ -57,6 +61,7 @@ def test_kepub_export_injects_reading_location_spans_and_keeps_text(tmp_path):
         assert "First sentence. " in joined
         assert "Second sentence!" in joined
         assert "ending." in joined
+        assert chapter_body_text == ["".join(body.itertext()) for body in book.bodies]
 
 
 def test_regular_epub_does_not_add_kobo_spans(tmp_path):
