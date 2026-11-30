@@ -43,6 +43,9 @@ def _paragraphs(node: ContentNode):
 
 def export_pdf(book: BookDocument, path: Path) -> None:
     try:
+        import reportlab
+        from reportlab.pdfbase import pdfmetrics
+        from reportlab.pdfbase.ttfonts import TTFont
         from reportlab.lib import pagesizes
         from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
         from reportlab.lib.enums import TA_CENTER
@@ -51,12 +54,28 @@ def export_pdf(book: BookDocument, path: Path) -> None:
     except ImportError as exc:
         raise RuntimeError("PDF export requires the reportlab package.") from exc
 
+    # ReportLab's bundled Vera TTF includes Cyrillic glyphs, unlike the
+    # built-in WinAnsi Helvetica fonts. Embed it so Russian and other supported
+    # Unicode text remains searchable and readable in the generated PDF.
+    font_dir = Path(reportlab.__file__).parent / "fonts"
+    regular_name, bold_name = "EInkXT-Vera", "EInkXT-Vera-Bold"
+    if regular_name not in pdfmetrics.getRegisteredFontNames():
+        pdfmetrics.registerFont(TTFont(regular_name, str(font_dir / "Vera.ttf")))
+        pdfmetrics.registerFont(TTFont(bold_name, str(font_dir / "VeraBd.ttf")))
+        pdfmetrics.registerFontFamily(regular_name, normal=regular_name, bold=bold_name,
+                                     italic=regular_name, boldItalic=bold_name)
+
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     styles = getSampleStyleSheet()
-    styles.add(ParagraphStyle(name="BookTitle", parent=styles["Title"], alignment=TA_CENTER, spaceAfter=12))
-    styles.add(ParagraphStyle(name="BookHeading", parent=styles["Heading2"], keepWithNext=True, spaceBefore=10, spaceAfter=6))
-    styles.add(ParagraphStyle(name="BookBody", parent=styles["BodyText"], leading=15, spaceAfter=8))
+    styles.add(ParagraphStyle(name="BookTitle", parent=styles["Title"], fontName=regular_name,
+                              alignment=TA_CENTER, spaceAfter=12))
+    styles.add(ParagraphStyle(name="BookAuthor", parent=styles["BodyText"], fontName=regular_name,
+                              alignment=TA_CENTER, spaceAfter=8))
+    styles.add(ParagraphStyle(name="BookHeading", parent=styles["Heading2"], fontName=bold_name,
+                              keepWithNext=True, spaceBefore=10, spaceAfter=6))
+    styles.add(ParagraphStyle(name="BookBody", parent=styles["BodyText"], fontName=regular_name,
+                              leading=15, spaceAfter=8))
     document = SimpleDocTemplate(
         str(path), pagesize=pagesizes.A4,
         rightMargin=22 * mm, leftMargin=22 * mm,
@@ -68,7 +87,7 @@ def export_pdf(book: BookDocument, path: Path) -> None:
     if book.metadata.title:
         story.append(Paragraph(escape(book.metadata.title), styles["BookTitle"]))
     if book.metadata.authors:
-        story.append(Paragraph(escape(", ".join(book.metadata.authors)), styles["Italic"]))
+        story.append(Paragraph(escape(", ".join(book.metadata.authors)), styles["BookAuthor"]))
         story.append(Spacer(1, 8))
     heading_tags = {"h1", "h2", "h3", "h4", "h5", "h6", "title", "subtitle"}
     for body_index, body in enumerate(book.bodies):
