@@ -313,9 +313,14 @@ A **bold** and *italic* [link](https://example.com).
                 page.locator("#files").set_input_files(str(docx_path))
                 page.locator("#output-format").select_option("fb2")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
-                odt_roundtrip_bytes = capture_local_download(page)
+                docx_roundtrip_text = capture_local_download(page).decode("utf-8")
+                assert "A regular text file." in docx_roundtrip_text and "Second paragraph." in docx_roundtrip_text
+
+                page.locator("#files").set_input_files(str(odt_file))
+                page.locator("#output-format").select_option("odt")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
                 odt_roundtrip_path = tmp_path / "odt-roundtrip.odt"
-                odt_roundtrip_path.write_bytes(odt_roundtrip_bytes)
+                odt_roundtrip_path.write_bytes(capture_local_download(page))
                 with zipfile.ZipFile(odt_roundtrip_path) as archive:
                     assert archive.testzip() is None
                     assert archive.namelist()[0] == "mimetype"
