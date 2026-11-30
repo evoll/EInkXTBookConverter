@@ -46,14 +46,14 @@ async function refreshBackend(){
 }
 localStorage.removeItem('einkxt-api-base');
 function inputCode(file){const name=file.name.toLowerCase();if(name.endsWith('.kepub.epub'))return inputCodes.kepub;const ext=name.includes('.')?name.slice(name.lastIndexOf('.')+1):'';return Object.hasOwn(inputCodes,ext)?inputCodes[ext]:null;}
-function refreshConvertButton(files=input.files){const chosen=[...files];let valid=chosen.length>0&&backendReady&&wasmCore!==null&&backendFormats.has(outputSelect.value);
+function refreshConvertButton(files=input.files){const chosen=Array.from(files||[]);let valid=chosen.length>0&&backendReady&&wasmCore!==null&&backendFormats.has(outputSelect.value);
  if(valid)valid=chosen.every(file=>{const code=inputCode(file);return code!==null&&wasmCore.supports_input(code)===1&&wasmCore.conversion_route(code,outputCodes[outputSelect.value])===1;});
  convertButton.disabled=!valid;
 }
 outputSelect.addEventListener('change',refreshConvertButton);
-function showFiles(files){selectedEpubs=[...files].filter(file=>/\.(?:epub|kepub)(?:\.epub)?$/i.test(file.name));epubTools.hidden=selectedEpubs.length===0;lastAudit=[];lastRepaired=[];repairButton.disabled=true;verifyButton.disabled=true;auditReport.hidden=true;
- list.replaceChildren();[...files].forEach(file=>{const row=document.createElement('div');row.className='file-item';const name=document.createElement('span');name.textContent=file.name;const size=document.createElement('small');size.textContent=(file.size/1048576).toFixed(2)+' MB';row.append(name,size);list.append(row);});
- list.setAttribute('aria-label',t().selected(files.length));refreshConvertButton(files);}
+function showFiles(files){const fileArray=Array.from(files||[]);selectedEpubs=fileArray.filter(file=>/\.(?:epub|kepub)(?:\.epub)?$/i.test(file.name));epubTools.hidden=selectedEpubs.length===0;lastAudit=[];lastRepaired=[];repairButton.disabled=true;verifyButton.disabled=true;auditReport.hidden=true;
+ list.replaceChildren();fileArray.forEach(file=>{const row=document.createElement('div');row.className='file-item';const name=document.createElement('span');name.textContent=file.name;const size=document.createElement('small');size.textContent=(file.size/1048576).toFixed(2)+' MB';row.append(name,size);list.append(row);});
+ list.setAttribute('aria-label',t().selected(fileArray.length));refreshConvertButton(fileArray);}
 dropzone.addEventListener('click',()=>input.click());dropzone.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();input.click();}});
 input.addEventListener('change',()=>showFiles(input.files));
 for(const eventName of ['dragenter','dragover'])dropzone.addEventListener(eventName,event=>{event.preventDefault();dropzone.classList.add('drag');});
@@ -63,7 +63,7 @@ function downloadBlob(blob,filename){const url=URL.createObjectURL(blob),a=docum
 function optionsPayload(){return {cleanup:$('#cleanup').checked,optimize_images:$('#optimize').checked,image_profile:$('#profile').value,image_max_side:Number($('#max-side').value),image_grayscale:$('#gray').checked,jpeg_quality:Number($('#jpeg-quality').value),split_chapters:$('#split').checked,split_target_kb:Number($('#split-kb').value),paragraph_detection:$('#paragraphs').value,txt_encoding:$('#txt-encoding').value,txt_line_mode:$('#txt-line-mode').value};}
 async function convertOne(file){const form=new FormData();form.append('file',file,file.name);form.append('output_format',outputSelect.value);form.append('options',JSON.stringify(optionsPayload()));form.append('backend','native');const response=await request('/api/convert',{method:'POST',body:form});const blob=await response.blob();const disposition=response.headers.get('content-disposition')||'';const match=disposition.match(/filename\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i);const name=match?decodeURIComponent(match[1]||match[2]):file.name.replace(/\.[^.]+$/,'')+'.'+(outputSelect.value==='epub2'||outputSelect.value==='epub3'?'epub':outputSelect.value);downloadBlob(blob,name);}
 convertButton.addEventListener('click',async()=>{if(!input.files.length){convertReport.textContent=t().convertNoFiles;return;}convertButton.disabled=true;convertReport.hidden=false;convertReport.textContent=t().convertRunning;
- try{for(const file of input.files){convertReport.textContent+= '\n'+file.name;await convertOne(file);}convertReport.textContent+='\n'+t().convertDone;}
+ try{for(const file of Array.from(input.files||[])){convertReport.textContent+= '\n'+file.name;await convertOne(file);}convertReport.textContent+='\n'+t().convertDone;}
  catch(error){convertReport.textContent+='\n'+t().convertFailed+': '+error.message;}
  finally{refreshConvertButton();}});
 async function postFile(path,file){const form=new FormData();form.append('file',file,file.name);return request(path,{method:'POST',body:form});}
