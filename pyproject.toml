@@ -30,6 +30,7 @@ where = ["src"]
 "share/einkxt-book-converter/web" = [
   "web/index.html",
   "web/app.js",
+  "web/local-converter.js",
   "web/style.css",
   "web/icon.svg",
 ]
