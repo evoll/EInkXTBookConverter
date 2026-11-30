@@ -500,6 +500,39 @@ def test_epub3_landmarks_and_page_list_survive_roundtrip(tmp_path):
     assert [link.attrib[ns + "type"] for link in page_links] == ["pagebreak", "pagebreak"]
 
 
+def test_epub2_ncx_page_list_survives_roundtrip(tmp_path):
+    import zipfile
+    import xml.etree.ElementTree as ET
+    from einkxt_book_converter.book_model import BookDocument, BookMetadata, ContentNode
+    from einkxt_book_converter.exporters.epub import export_epub
+    from einkxt_book_converter.importers.epub import import_epub
+
+    book = BookDocument(
+        metadata=BookMetadata(title="NCX page list", language="en"),
+        bodies=[ContentNode("body", children=[ContentNode("p", text="Page content", attributes={"id": "p1"})])],
+        properties={
+            "epub_dir": "OEBPS",
+            "epub_spine_files": ["text/source.xhtml"],
+            "epub_spine_items": [{"itemref_attributes": {}}],
+            "epub_nav_aux_entries": {
+                "landmarks": [],
+                "page-list": [{"href": "text/source.xhtml#p1", "label": "1", "type": "normal"}],
+            },
+        },
+    )
+    output = tmp_path / "ncx-page-list.epub2"
+    export_epub(book, output, version="2.0")
+    with zipfile.ZipFile(output) as zf:
+        ncx = ET.fromstring(zf.read("OEBPS/toc.ncx"))
+    page_target = next(node for node in ncx.iter() if node.tag.endswith("pageTarget"))
+    assert page_target.attrib["type"] == "normal"
+    assert page_target.attrib["value"] == "1"
+    imported = import_epub(output)
+    page_entries = imported.properties["epub_nav_aux_entries"]["page-list"]
+    assert [entry["label"] for entry in page_entries] == ["1"]
+    assert [entry["type"] for entry in page_entries] == ["normal"]
+
+
 def test_epub_resource_manifest_properties_and_fallback_survive_export(tmp_path):
     import zipfile
     import xml.etree.ElementTree as ET
