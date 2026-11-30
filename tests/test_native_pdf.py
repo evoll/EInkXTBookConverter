@@ -1,0 +1,60 @@
+from pathlib import Path
+
+from reportlab.lib.pagesizes import A4
+from reportlab.pdfgen import canvas
+
+from einkxt_book_converter.conversion.dispatcher import convert_file
+from einkxt_book_converter.engine.native import can_convert_native, convert_native
+from einkxt_book_converter.importers.pdf import import_pdf
+
+
+def _make_text_pdf(path: Path, text: str = "A selectable-text PDF paragraph.") -> None:
+    pdf = canvas.Canvas(str(path), pagesize=A4)
+    pdf.setTitle("PDF Test Book")
+    pdf.setAuthor("EInkXT Test")
+    pdf.drawString(72, 760, text)
+    pdf.save()
+
+
+def test_pdf_import_extracts_metadata_and_selectable_text(tmp_path):
+    source = tmp_path / "input.pdf"
+    _make_text_pdf(source)
+
+    book = import_pdf(source)
+
+    assert book.source_format == "pdf"
+    assert book.metadata.title == "PDF Test Book"
+    assert book.metadata.authors == ["EInkXT Test"]
+    assert "selectable-text PDF paragraph" in book.bodies[0].children[0].text
+    assert book.properties["pdf_page_count"] == 1
+    assert any("selectable text only" in item for item in book.diagnostics)
+
+
+def test_native_pdf_to_txt_and_txt_to_pdf_roundtrip(tmp_path):
+    source = tmp_path / "input.pdf"
+    text_output = tmp_path / "output.txt"
+    pdf_output = tmp_path / "reflowed.pdf"
+    _make_text_pdf(source, "PDF text survives native conversion.")
+
+    assert can_convert_native(source, text_output)
+    assert can_convert_native(text_output, pdf_output)
+    convert_file(source, text_output, backend="native")
+    convert_file(text_output, pdf_output, backend="native")
+
+    assert "PDF text survives native conversion." in text_output.read_text(encoding="utf-8")
+    converted = import_pdf(pdf_output)
+    extracted = " ".join(node.text or "" for node in converted.walk())
+    assert "PDF text survives native conversion." in extracted
+    assert pdf_output.stat().st_size > 0
+
+
+def test_native_pdf_export_validates_text_output(tmp_path):
+    source = tmp_path / "source.txt"
+    destination = tmp_path / "book.pdf"
+    source.write_text("First paragraph.\n\nSecond paragraph.", encoding="utf-8")
+
+    convert_native(source, destination, clean=False)
+
+    book = import_pdf(destination)
+    assert len(book.bodies[0].children) >= 1
+    assert destination.read_bytes().startswith(b"%PDF-")
