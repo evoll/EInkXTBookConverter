@@ -1,5 +1,6 @@
 from __future__ import annotations
 from pathlib import Path
+from uuid import uuid4
 import shutil
 from .calibre import convert_file as convert_with_calibre
 from ..engine.native import can_convert_native, convert_native
@@ -16,7 +17,15 @@ def convert_file(source: Path, destination: Path, *, clean: bool = True, backend
     # Native is the default and preferred engine. Calibre is an explicit
     # fallback/optional backend, never a mandatory dependency.
     if backend in {"native", "auto"} and can_convert_native(source, destination):
-        convert_native(source, destination, clean=clean, options=options)
+        # Stage beside destination; publish only after native verification.
+        staged = destination.with_name("." + uuid4().hex + "-" + destination.name)
+        try:
+            convert_native(source, staged, clean=clean, options=options)
+            if not staged.is_file():
+                raise RuntimeError("Native conversion completed without creating an output file.")
+            staged.replace(destination)
+        finally:
+            staged.unlink(missing_ok=True)
         return
     if backend == "native":
         raise NotImplementedError(
