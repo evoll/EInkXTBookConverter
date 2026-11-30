@@ -71,3 +71,14 @@ def test_cli_analyze_handles_pdf_input(tmp_path, monkeypatch, capsys):
     payload = json.loads(capsys.readouterr().out)
     assert payload["format"] == "pdf"
     assert payload["metadata"]["title"] == "PDF Test Book"
+
+def test_pdf_export_embeds_unicode_text(tmp_path):
+    source = tmp_path / "russian.txt"
+    destination = tmp_path / "russian.pdf"
+    phrase = "Привет, мир! Электронная книга."
+    source.write_text(phrase, encoding="utf-8")
+
+    convert_file(source, destination, backend="native")
+    extracted = " ".join(page.extract_text() or "" for page in __import__("pypdf").PdfReader(str(destination)).pages)
+
+    assert phrase in extracted
