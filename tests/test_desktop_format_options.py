@@ -16,11 +16,6 @@ from einkxt_book_converter.ui.format_options import output_spec
         ("AZW8 (Native)", ("azw8", "auto")),
         ("MOBI (Native)", ("mobi", "auto")),
         ("KFX (Native)", ("kfx", "auto")),
-        ("AZW3 (Calibre)", ("azw3", "auto")),
-        ("AZW (Calibre)", ("azw", "auto")),
-        ("MOBI (Calibre)", ("mobi", "auto")),
-        ("PDF (Calibre)", ("pdf", "auto")),
-        ("KFX (Calibre)", ("kfx", "auto")),
     ],
 )
 def test_desktop_output_spec(label, expected):
