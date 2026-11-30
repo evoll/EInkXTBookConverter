@@ -44,8 +44,10 @@ def import_fb2(path: Path) -> BookDocument:
                 doc.resources[binary_id] = (media, payload)
                 if binary_id.lower() in {"cover", "cover-image"}:
                     doc.cover_bytes, doc.cover_media_type = payload, media
+            except FB2ImportError:
+                raise
             except (ValueError, base64.binascii.Error):
-                doc.diagnostics.append(f"Could not decode FB2 binary resource: {binary_id}")
+                raise FB2ImportError(f"Could not decode FB2 binary resource: {binary_id}")
     description = next((e for e in root if local_name(e.tag) == "description"), None)
     if description is not None:
         title_info = next((e for e in description if local_name(e.tag) == "title-info"), None)
