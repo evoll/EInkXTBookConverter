@@ -4,9 +4,45 @@ const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
 const r16=(b,o)=>b[o]|b[o+1]<<8,r32=(b,o)=>(r16(b,o)+r16(b,o+2)*65536)>>>0;
 const w16=(b,o,v)=>{b[o]=v&255;b[o+1]=v>>>8&255;},w32=(b,o,v)=>{w16(b,o,v);w16(b,o+2,v>>>16);};
-const cleanPath=p=>{const a=[];for(const x of p.replace(/\\/g,'/').split('/')){if(!x||x==='.')continue;if(x==='..'){if(!a.length)throw Error('ZIP path escapes root');a.pop();}else a.push(x);}return a.join('/');};
+const cleanPath=p=>{const a=[];for(const x of p.replace(/\\/g,'/').split('/')){if(!x||x==='.')continue;if(x==='..'){if(!a.length)throw Error('Path escapes package root');a.pop();}else a.push(x);}return a.join('/');};
+const zipPath=p=>{if(p.startsWith('/')||p.includes('\\')||/^[a-z]:/i.test(p))throw Error('Unsafe absolute/backslash ZIP path');const parts=p.split('/');if(parts.some(x=>x==='..'))throw Error('ZIP path traversal is forbidden');return parts.filter(x=>x&&x!=='.').join('/');};
 async function inflate(b){if(!('DecompressionStream'in globalThis))throw Error('This browser cannot decompress deflated ZIP entries.');return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());}
-async function unzip(input){const b=input instanceof Uint8Array?input:new Uint8Array(await input.arrayBuffer());let e=-1;for(let i=Math.max(0,b.length-65557);i<=b.length-22;i++)if(r32(b,i)===0x06054b50)e=i;if(e<0)throw Error('Invalid ZIP: end directory not found');const n=r16(b,e+10),off=r32(b,e+16);if(n===65535||off===0xffffffff)throw Error('ZIP64 is not supported by this browser version');const m=new Map();let p=off;for(let i=0;i<n;i++){if(r32(b,p)!==0x02014b50)throw Error('Invalid ZIP directory');const flags=r16(b,p+8),method=r16(b,p+10),crc=r32(b,p+16),cs=r32(b,p+20),us=r32(b,p+24),nl=r16(b,p+28),el=r16(b,p+30),cl=r16(b,p+32),lo=r32(b,p+42),name=cleanPath(new TextDecoder().decode(b.slice(p+46,p+46+nl)));if(flags&1)throw Error('Encrypted ZIP entries are unsupported');if(m.has(name))throw Error('Duplicate ZIP entry: '+name);if(r32(b,lo)!==0x04034b50)throw Error('Invalid ZIP local header');const start=lo+30+r16(b,lo+26)+r16(b,lo+28),packed=b.slice(start,start+cs);const data=method===0?packed:method===8?await inflate(packed):null;if(!data)throw Error('Unsupported ZIP compression method '+method);if(data.length!==us||crc32(data)!==crc)throw Error('ZIP CRC verification failed: '+name);m.set(name,data);p+=46+nl+el+cl;}return m;}
+async function unzip(input){
+ const b=input instanceof Uint8Array?input:new Uint8Array(await input.arrayBuffer());
+ let e=-1;for(let i=Math.max(0,b.length-65557);i<=b.length-22;i++)if(r32(b,i)===0x06054b50)e=i;
+ if(e<0)throw Error('Invalid ZIP: end directory not found');
+ const disk=r16(b,e+4),cdDisk=r16(b,e+6),diskCount=r16(b,e+8),n=r16(b,e+10),cdSize=r32(b,e+12),off=r32(b,e+16),comment=r16(b,e+20);
+ if(disk||cdDisk||diskCount!==n)throw Error('Multi-disk ZIP archives are unsupported');
+ if(e+22+comment>b.length)throw Error('Truncated ZIP comment');
+ if(n===65535||cdSize===0xffffffff||off===0xffffffff)throw Error('ZIP64 is not supported');
+ if(n>10000||off+cdSize>e||off+cdSize>b.length)throw Error('ZIP directory bounds or entry count is invalid');
+ const m=new Map(),ranges=[];let p=off,total=0;
+ for(let i=0;i<n;i++){
+  if(p+46>off+cdSize||r32(b,p)!==0x02014b50)throw Error('Invalid ZIP central directory');
+  const flags=r16(b,p+8),method=r16(b,p+10),crc=r32(b,p+16),cs=r32(b,p+20),us=r32(b,p+24),nl=r16(b,p+28),el=r16(b,p+30),cl=r16(b,p+32),lo=r32(b,p+42);
+  if(p+46+nl+el+cl>off+cdSize)throw Error('Truncated ZIP directory entry');
+  if(flags&1)throw Error('Encrypted ZIP entries are unsupported');
+  if(flags&~0x080e)throw Error('Unsupported ZIP general-purpose flags');
+  if(method!==0&&method!==8)throw Error('Unsupported ZIP compression method '+method);
+  if(us>134217728||cs>134217728)throw Error('ZIP member exceeds the 128 MiB browser limit');
+  total+=us;if(total>536870912)throw Error('EPUB exceeds the 512 MiB expanded-size limit');
+  if(us&&(!cs||us/cs>300))throw Error('ZIP member exceeds the 300:1 expansion-ratio limit');
+  if(method===0&&cs!==us)throw Error('Stored ZIP entry has inconsistent sizes');
+  const nameBytes=b.slice(p+46,p+46+nl),name=zipPath(new TextDecoder(flags&0x800?'utf-8':'utf-8').decode(nameBytes));
+  if(!name||m.has(name))throw Error('Empty or duplicate normalized ZIP entry: '+name);
+  if(lo+30>b.length||r32(b,lo)!==0x04034b50)throw Error('Invalid ZIP local header: '+name);
+  const localFlags=r16(b,lo+6),localMethod=r16(b,lo+8),localNameLen=r16(b,lo+26),localExtraLen=r16(b,lo+28),localName=b.slice(lo+30,lo+30+localNameLen);
+  if(localFlags!==flags||localMethod!==method||localNameLen!==nl||localName.some((v,j)=>v!==nameBytes[j]))throw Error('ZIP local/central header mismatch: '+name);
+  const start=lo+30+localNameLen+localExtraLen,end=start+cs;
+  if(start>b.length||end>off||end>b.length)throw Error('Truncated or overlapping ZIP data: '+name);
+  const packed=b.slice(start,end),data=method===0?packed:await inflate(packed);
+  if(data.length!==us||crc32(data)!==crc)throw Error('ZIP CRC/size verification failed: '+name);
+  ranges.push([lo,end,name]);m.set(name,data);p+=46+nl+el+cl;
+ }
+ if(p!==off+cdSize)throw Error('ZIP central directory size mismatch');
+ ranges.sort((x,y)=>x[0]-y[0]);for(let i=1;i<ranges.length;i++)if(ranges[i][0]<ranges[i-1][1])throw Error('Overlapping ZIP entries: '+ranges[i-1][2]+' and '+ranges[i][2]);
+ return m;
+}
 function zip(entries){const locals=[],centrals=[];let offset=0;for(const [name,data0]of entries){const nb=enc.encode(cleanPath(name)),data=data0 instanceof Uint8Array?data0:enc.encode(data0),crc=crc32(data),l=new Uint8Array(30+nb.length+data.length);w32(l,0,0x04034b50);w16(l,4,20);w16(l,6,0x800);w32(l,14,crc);w32(l,18,data.length);w32(l,22,data.length);w16(l,26,nb.length);l.set(nb,30);l.set(data,30+nb.length);locals.push(l);const c=new Uint8Array(46+nb.length);w32(c,0,0x02014b50);w16(c,4,20);w16(c,6,20);w16(c,8,0x800);w32(c,16,crc);w32(c,20,data.length);w32(c,24,data.length);w16(c,28,nb.length);w32(c,42,offset);c.set(nb,46);centrals.push(c);offset+=l.length;}const cd=centrals.reduce((a,x)=>a+x.length,0),e=new Uint8Array(22);w32(e,0,0x06054b50);w16(e,8,entries.length);w16(e,10,entries.length);w32(e,12,cd);w32(e,16,offset);return new Blob([...locals,...centrals,e],{type:'application/epub+zip'});}
 function xml(s){const d=new DOMParser().parseFromString(s,'application/xml');if(d.querySelector('parsererror'))throw Error('Malformed XML');return d;}
 const nodes=(d,n)=>[...d.getElementsByTagName('*')].filter(x=>x.localName===n),node=(d,n)=>nodes(d,n)[0],val=(d,n)=>node(d,n)?.textContent.trim()||'';
