@@ -21,7 +21,7 @@ python -m pip install "einkxt-book-converter[web]"
 einkxt-book-converter-server
 ```
 
-The server listens on `127.0.0.1:8000` by default. Configure `EINKXT_HOST`, `EINKXT_PORT` and `EINKXT_MAX_UPLOAD_MB` as needed.
+The server listens on `127.0.0.1:8000` by default. Configure `EINKXT_HOST`, `EINKXT_PORT` and `EINKXT_MAX_UPLOAD_MB` as needed. For GitHub Pages with a separately hosted API, set `EINKXT_CORS_ORIGINS=https://evoll.github.io` (the exact site origin) and enter the API's HTTPS origin in the website's Conversion settings.
 
 Docker deployment:
 
@@ -52,7 +52,7 @@ Target formats: FB2, EPUB 2/3, KEPUB, AZW3, AZW8/KFX, PDF, TXT and Markdown. Nat
 - `conversion/calibre.py` — optional Calibre backend only; it is not the primary engine.
 - `conversion/dispatcher.py` — selects native conversion first and permits explicit Calibre fallback.
 - `src/einkxt_book_converter/ui/` — cross-platform PySide6 desktop application.
-- `web/` — browser interface for local EPUB resource audit/repair and server-backed conversion. Conversion uploads are processed by the configured EInkXT server; static hosting alone does not provide the conversion API.
+- `web/` — browser interface for native server-backed conversion and EPUB audit/repair. It uses the same FastAPI conversion API and native dispatcher as the desktop application. GitHub Pages is static hosting, so configure a separately hosted HTTPS API origin; see [Web conversion deployment](docs/WEB_CONVERSION.md).
 
 ## Native support in Stage 2.1
 
