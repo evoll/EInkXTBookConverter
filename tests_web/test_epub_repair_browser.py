@@ -192,6 +192,48 @@ def kf8_index(tag_rows, entry_name, control, values):
     return bytes(first) + tagx, bytes(entry_record)
 
 
+def make_huff_mobi(path: Path) -> None:
+    """Create a minimal HUFF/CDIC-compressed MOBI6 fixture."""
+    huff = bytearray(1304)
+    huff[:4] = b"HUFF"
+    struct.pack_into(">I", huff, 8, 24)
+    struct.pack_into(">I", huff, 12, 1048)
+    for first in range(256):
+        struct.pack_into(">I", huff, 24 + first * 4, (first << 8) | 0x80 | 8)
+    cdic = bytearray(21)
+    cdic[:4] = b"CDIC"
+    struct.pack_into(">I", cdic, 4, len(cdic))
+    struct.pack_into(">I", cdic, 8, 1)
+    struct.pack_into(">I", cdic, 12, 0)
+    struct.pack_into(">H", cdic, 16, 2)
+    struct.pack_into(">H", cdic, 18, 0x8001)
+    cdic[20] = ord("A")
+    palm = bytearray(16)
+    struct.pack_into(">H", palm, 0, 17480)
+    struct.pack_into(">I", palm, 4, 1)
+    struct.pack_into(">H", palm, 8, 1)
+    struct.pack_into(">H", palm, 10, 4096)
+    mobi = bytearray(232)
+    mobi[:4] = b"MOBI"
+    struct.pack_into(">I", mobi, 4, len(mobi))
+    struct.pack_into(">I", mobi, 8, 2)
+    struct.pack_into(">I", mobi, 12, 65001)
+    struct.pack_into(">I", mobi, 20, 6)
+    struct.pack_into(">I", mobi, 0x5C, 0xFFFFFFFF)
+    struct.pack_into(">I", mobi, 96, 2)
+    struct.pack_into(">I", mobi, 100, 2)
+    records = [bytes(palm + mobi), b"\x00", bytes(huff), bytes(cdic)]
+    header = bytearray(78)
+    header[60:68] = b"BOOKMOBI"
+    struct.pack_into(">H", header, 76, len(records))
+    table = bytearray()
+    offset = 78 + len(records) * 8
+    for index, record in enumerate(records):
+        table.extend(struct.pack(">I", offset) + bytes(3) + bytes([index]))
+        offset += len(record)
+    path.write_bytes(bytes(header) + bytes(table) + b"".join(records))
+
+
 def make_kf8(path: Path) -> None:
     """Create a small independent KF8 skeleton/fragment/image fixture."""
     import struct
@@ -263,6 +305,8 @@ def test_github_pages_local_conversion_and_epub_repair(tmp_path: Path):
     make_kf8(azw3_fixture)
     azw8_fixture = tmp_path / "synthetic.azw8"
     make_kf8(azw8_fixture)
+    huff_mobi_fixture = tmp_path / "huff.mobi"
+    make_huff_mobi(huff_mobi_fixture)
     pdf_file = tmp_path / "selectable-text.pdf"
     pdf_canvas_file = pdf_canvas.Canvas(str(pdf_file))
     pdf_canvas_file.drawString(72, 720, "PDF selectable text fixture.")
@@ -362,6 +406,12 @@ A **bold** and *italic* [link](https://example.com).
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
                 synthetic_mobi_to_fb2 = capture_local_download(page).decode("utf-8")
                 assert "Synthetic MOBI6 import fixture." in synthetic_mobi_to_fb2
+
+                page.locator("#files").set_input_files(str(huff_mobi_fixture))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                huff_mobi_to_fb2 = capture_local_download(page).decode("utf-8")
+                assert ">A<" in huff_mobi_to_fb2
 
                 page.locator("#output-format").select_option("azw")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
