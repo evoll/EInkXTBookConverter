@@ -90,7 +90,7 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
                           line_mode=getattr(options, "txt_line_mode", "paragraphs"))
     elif src in {".md", ".markdown"}:
         book = import_markdown(source, encoding=getattr(options, "txt_encoding", "auto"))
-    elif src == ".mobi":
+    elif src in {".mobi", ".azw"}:
         book = import_mobi(source)
     elif src == ".kfx":
         book = import_kfx(source)
