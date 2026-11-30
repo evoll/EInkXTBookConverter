@@ -98,3 +98,64 @@ def test_import_mobi_rejects_oversized_input_before_read(tmp_path):
         stream.truncate(512 * 1024 * 1024 + 1)
     with pytest.raises(MobiImportError, match='input safety limit'):
         import_mobi(p)
+
+def make_huff_record():
+    record = bytearray(24 + 256 * 4 + 32 * 8)
+    record[:4] = b"HUFF"
+    struct.pack_into(">I", record, 4, len(record))
+    struct.pack_into(">I", record, 8, 24)
+    struct.pack_into(">I", record, 12, 24 + 256 * 4)
+    for i in range(256):
+        struct.pack_into(">I", record, 24 + i * 4, 0xFFFFFF81)
+    return bytes(record)
+
+
+def make_cdic_record(phrase0: bytes, phrase1: bytes):
+    record = bytearray(16 + 4 + 4 + len(phrase0) + len(phrase1))
+    record[:4] = b"CDIC"
+    struct.pack_into(">I", record, 4, len(record))
+    struct.pack_into(">I", record, 8, 2)
+    struct.pack_into(">I", record, 12, 1)
+    struct.pack_into(">H", record, 16, 4)
+    struct.pack_into(">H", record, 18, 4 + 2 + len(phrase0))
+    at = 20
+    struct.pack_into(">H", record, at, 0x8000 | len(phrase0))
+    record[at + 2:at + 2 + len(phrase0)] = phrase0
+    at += 2 + len(phrase0)
+    struct.pack_into(">H", record, at, 0x8000 | len(phrase1))
+    record[at + 2:at + 2 + len(phrase1)] = phrase1
+    return bytes(record)
+
+
+def test_huffcdic_decodes_canonical_single_bit_codes():
+    from einkxt_book_converter.importers.huffcdic import HuffCdic
+    decoder = HuffCdic(make_huff_record(), [make_cdic_record(b"A", b"B")])
+    assert decoder.decode(bytes([0]), 1) == b"B"
+    assert decoder.decode(bytes([0x80]), 1) == b"A"
+
+
+def test_import_mobi6_huffcdic_text(tmp_path):
+    p = tmp_path / "huff.mobi"
+    text = b"<html><body><p>HUFF decoded</p></body></html>"
+    palm = bytearray(16)
+    struct.pack_into(">HHIHH", palm, 0, 17480, len(text), 1, 4096, 0)
+    mobi = bytearray(232)
+    mobi[:4] = b"MOBI"
+    struct.pack_into(">I", mobi, 4, 232)
+    struct.pack_into(">I", mobi, 12, 65001)
+    struct.pack_into(">I", mobi, 0x60, 2)
+    struct.pack_into(">I", mobi, 0x64, 2)
+    rec0 = bytes(palm + mobi) + b"Test Book"
+    records = [rec0, bytes([0]), make_huff_record(), make_cdic_record(b"unused", text)]
+    header = bytearray(78)
+    header[60:68] = b"BOOKMOBI"
+    struct.pack_into(">H", header, 76, len(records))
+    table = bytearray()
+    offset = 78 + len(records) * 8
+    for index, record in enumerate(records):
+        table.extend(struct.pack(">I", offset) + bytes(3) + bytes([index]))
+        offset += len(record)
+    p.write_bytes(bytes(header) + bytes(table) + b"".join(records))
+    book = import_mobi(p)
+    assert any(node.tag == "p" and node.text == "HUFF decoded" for node in book.walk())
+    assert book.properties["mobi_compression"] == 17480

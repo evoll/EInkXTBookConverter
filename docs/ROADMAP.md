@@ -1,3 +1,9 @@
+## Stage 4.62 — native HUFF/CDIC text decompression (completed)
+- Added a clean-room HUFF/CDIC decoder for compression type 17480, with bounded dictionary size, phrase length, recursive phrase depth, and output length.
+- MOBI6 import now reads HUFF/CDIC records and decodes text records incrementally using the declared text-length budget.
+- Added synthetic canonical-code tests and an end-to-end PalmDB/MOBI fixture.
+- This adds HUFF/CDIC text support for the existing MOBI6 path; it does not reconstruct KF8/AZW3 skeleton/fragment content or support KFX/DRM.
+
 ## Stage 4.61 — bounded FB2 XML and binary import (completed)
 - FB2 import rejects source files larger than 256 MiB before XML parsing.
 - Embedded base64 resources are limited to 128 MiB decoded, and malformed base64 is rejected instead of silently accepted.
