@@ -173,6 +173,15 @@ def main() -> int:
 
     if not BUNDLE.is_dir():
         raise SystemExit(f"PyInstaller application bundle is missing: {BUNDLE}")
+    if sys.platform == "win32":
+        runtime_data = BUNDLE / "data"
+        legacy_internal = BUNDLE / "_internal"
+        if not runtime_data.is_dir():
+            raise SystemExit(f"Windows desktop bundle must contain the PyInstaller data directory: {runtime_data}")
+        if legacy_internal.exists():
+            raise SystemExit(f"Windows desktop bundle still contains the legacy _internal directory: {legacy_internal}")
+        if not (BUNDLE / "EInkXTBookConverter.exe").is_file():
+            raise SystemExit("Windows desktop bundle is missing EInkXTBookConverter.exe")
     OUT.mkdir(parents=True, exist_ok=True)
     arch = architecture()
 
