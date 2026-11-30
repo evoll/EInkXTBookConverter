@@ -1,3 +1,9 @@
+## Stage 4.75 — expose native MOBI6 in desktop (completed)
+- Added the native MOBI6 output option to the desktop format selector.
+- Maps `MOBI (Native)` to the `.mobi` extension independently of Calibre availability.
+- Added desktop output-label mapping regression coverage.
+- MOBI6 native output is distinct from optional Calibre MOBI/KFX formats.
+
 ## Stage 4.74 — native MOBI6 export (completed)
 - Added a native unencrypted MOBI6 writer using UTF-8 and uncompressed PalmDOC text records.
 - Emits PalmDB record tables, MOBI6 headers, common EXTH metadata, recognized image records and cover metadata.
