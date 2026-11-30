@@ -48,7 +48,7 @@ async function refreshBackend(){
 apiInput.addEventListener('change',()=>{localStorage.setItem('einkxt-api-base',apiInput.value.trim().replace(/\/+$/,''));refreshBackend();});
 const apiSave=$('#save-api-base');apiSave.addEventListener('click',()=>{localStorage.setItem('einkxt-api-base',apiInput.value.trim().replace(/\/+$/,''));refreshBackend();});
 function inputCode(file){const name=file.name.toLowerCase();if(name.endsWith('.kepub.epub'))return inputCodes.kepub;const ext=name.includes('.')?name.slice(name.lastIndexOf('.')+1):'';return Object.hasOwn(inputCodes,ext)?inputCodes[ext]:null;}
-function refreshConvertButton(files=input.files){const chosen=[...files];let valid=chosen.length>0&&backendReady&&wasmCore!==null;
+function refreshConvertButton(files=input.files){const chosen=[...files];let valid=chosen.length>0&&backendReady&&wasmCore!==null&&backendFormats.has(outputSelect.value);
  if(valid)valid=chosen.every(file=>{const code=inputCode(file);return code!==null&&wasmCore.supports_input(code)===1&&wasmCore.conversion_route(code,outputCodes[outputSelect.value])===1;});
  convertButton.disabled=!valid;
 }
