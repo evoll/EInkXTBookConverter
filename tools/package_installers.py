@@ -115,7 +115,10 @@ def build_linux_deb(version: str, arch: str) -> Path:
         f"Architecture: {deb_arch}\n"
         f"Maintainer: EInkXT Project <noreply@github.com>\n"
         f"Depends: libc6, libstdc++6, libgcc-s1, libglib2.0-0, libx11-6, "
-        f"libxext6, libxrender1, libxcb1, libxkbcommon0, libxcb-cursor0, "
+        f"libxext6, libxrender1, libxcb1, libxcb-cursor0, libxcb-icccm4, "
+        f"libxcb-keysyms1, libxcb-image0, libxcb-render-util0, libxcb-randr0, "
+        f"libxcb-shape0, libxcb-xfixes0, libxcb-xinerama0, libxcb-xkb1, "
+        f"libxkbcommon0, libxkbcommon-x11-0, libx11-xcb1, "
         f"libegl1, libgl1, libfontconfig1, libdbus-1-3\n"
         f"Description: EInkXT Book Converter\n"
         f" Desktop application for converting and cleaning ebook formats.\n",
