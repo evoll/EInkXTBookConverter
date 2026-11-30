@@ -1,34 +1,40 @@
-# Web conversion deployment
+# GitHub Pages browser conversion
 
-The web application and conversion API are one EInkXT service. The browser does not accept or store an API/server address and never sends books to a user-configured third-party endpoint.
+The GitHub Pages edition is a static application. It downloads HTML, JavaScript and the WebAssembly format-policy module; book processing runs locally in the user's browser.
 
-## Run the complete web application on our server
+## Local conversion
 
-Deploy the repository's Docker service:
+No conversion API, external server address, CORS configuration or upload service is required. Source files are read with the browser File API and remain on the device. Output files are generated as browser Blobs and downloaded directly.
+
+Current browser routes:
+
+- Inputs: EPUB, KEPUB, FB2, TXT, Markdown, HTML/XHTML.
+- Outputs: EPUB 2, EPUB 3, FB2, TXT, Markdown.
+- EPUB tools: package/resource audit, unique filename-match repair, ZIP CRC verification.
+
+The local EPUB reader validates central-directory entries and CRCs, handles stored and DEFLATE ZIP members, and rejects encrypted and ZIP64 archives. Repair changes only references with one unambiguous filename candidate. The original source is not overwritten. The repaired EPUB is rebuilt with the required uncompressed `mimetype` entry first.
+
+The browser engine currently preserves core text and basic chapter structure. Advanced native desktop features such as full image processing, detailed metadata fidelity, complex XHTML semantics, PDF, DOCX, MOBI, AZW and KFX are not yet available in the Pages edition. These formats must not be enabled in the browser UI until their local adapters are implemented and covered by tests.
+
+## WebAssembly build
+
+`web/wasm/format_core.wat` is compiled by WABT during the Pages build. CI updates the static base64 payload and validates the exported input/output route policy. The conversion and EPUB package logic is currently implemented in the browser JavaScript module `web/local-converter.js`; the WASM module validates which browser routes are exposed.
+
+## Build and test
 
 ```bash
-docker compose up --build -d
+sudo apt-get install wabt
+python tools/build_wasm_core.py
+node tests_web/test_wasm_core.mjs web/wasm/format_core.wasm
+node --check web/app.js
 ```
 
-The container serves both:
-- the website from `web/`;
-- the native conversion and EPUB endpoints from the same FastAPI application.
+The browser integration test serves the `web/` directory as static files, uses Chromium to convert TXT to FB2, audits and repairs a test EPUB, verifies ZIP CRCs, and asserts that no `/api/` requests occur.
 
-Put this service behind the server's HTTPS reverse proxy and open the converter at that same origin. The browser calls relative `/api/...` paths; there is no CORS configuration, external API URL, or separate conversion host. Uploaded books are processed in temporary server storage and removed after processing.
+```bash
+python -m pip install -e ".[test,browser-test]"
+python -m playwright install --with-deps chromium
+python -m pytest -q tests_web/test_epub_repair_browser.py
+```
 
-## GitHub Pages limitation
-
-GitHub Pages is static hosting. It can build and publish the HTML, CSS, JavaScript and WebAssembly format-policy module, but it cannot run the Python native conversion engine or the EPUB API.
-
-Therefore the GitHub Pages copy is only a static preview and cannot convert or audit books. Do not configure a second server address in the page. The functional converter must be opened from the EInkXT FastAPI application running on our server. The Pages workflow remains a static build/deployment check; it is not the production conversion service.
-
-## Native API
-
-- `GET /api/health` — service health.
-- `GET /api/formats` — formats supported by the native dispatcher.
-- `POST /api/convert` — desktop-equivalent native conversion.
-- `POST /api/epub/audit` — EPUB resource audit.
-- `POST /api/epub/repair` — apply only unique, deterministic repairs.
-- `POST /api/epub/verify` — verify repaired EPUB and ZIP CRCs.
-
-The browser sends the selected conversion options to the same API origin. The WebAssembly module validates format IDs/routes only; it is not the ebook serializer.
+The Pages workflow compiles the WAT source, validates the local route table, assembles the static site and deploys it to GitHub Pages.
