@@ -36,7 +36,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.15.2"
+          python-version-file: .python-version
       - run: python -m pip install -e "."
       - name: Fetch and extract pinned CommonMark 0.31.2 fixtures
         run: |
