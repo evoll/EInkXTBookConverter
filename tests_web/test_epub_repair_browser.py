@@ -279,6 +279,24 @@ A **bold** and *italic* [link](https://example.com).
                 synthetic_mobi_to_fb2 = capture_local_download(page).decode("utf-8")
                 assert "Synthetic MOBI6 import fixture." in synthetic_mobi_to_fb2
 
+                page.locator("#output-format").select_option("azw")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                azw_bytes = capture_local_download(page)
+                assert azw_bytes[60:68] == b"BOOKMOBI"
+                azw_path = tmp_path / "compatible.azw"
+                azw_path.write_bytes(azw_bytes)
+                page.locator("#files").set_input_files(str(azw_path))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                azw_to_fb2 = capture_local_download(page).decode("utf-8")
+                assert "Synthetic MOBI6 import fixture." in azw_to_fb2
+
+                page.locator("#files").set_input_files(str(azw_fixture))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                synthetic_azw_to_fb2 = capture_local_download(page).decode("utf-8")
+                assert "Synthetic MOBI6 import fixture." in synthetic_azw_to_fb2
+
                 page.locator("#files").set_input_files(str(pdf_file))
                 page.locator("#output-format").select_option("fb2")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
