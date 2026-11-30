@@ -25,6 +25,7 @@ def main() -> int:
     command = [
         sys.executable, "-m", "PyInstaller",
         "--noconfirm", "--clean", "--windowed",
+        "--contents-directory", "data",
         "--hidden-import", "ebook_rs",
         "--add-data", f"{ROOT / 'THIRD_PARTY_NOTICES.md'}{separator}.",
         "--add-data", f"{ROOT / 'licenses' / 'ebook-rs-MIT.txt'}{separator}licenses",
