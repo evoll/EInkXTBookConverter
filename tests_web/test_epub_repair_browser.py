@@ -193,7 +193,7 @@ A **bold** and *italic* [link](https://example.com).
                     and request.url != base_url
                     and not request.url.startswith(base_url + "/")
                     else None,
-                ))
+                )
                 page.on("pageerror", lambda error: errors.append(str(error)))
                 page.on("console", lambda message: errors.append(message.text) if message.type == "error" else None)
                 page.goto(base_url, wait_until="networkidle")
