@@ -24,11 +24,17 @@ def test_web_api_health_and_native_format_catalog():
     assert calibre_output.status_code == 400
 
 
-def test_web_api_cors_origin_configuration(monkeypatch):
-    import einkxt_book_converter.webapp as webapp
+def test_web_frontend_uses_only_same_origin_native_api():
+    root = Path(__file__).resolve().parents[1]
+    html = (root / "web" / "index.html").read_text(encoding="utf-8")
+    script = (root / "web" / "app.js").read_text(encoding="utf-8")
+    assert 'id="api-base"' not in html
+    assert 'id="save-api-base"' not in html
+    assert "function apiUrl(path){return path;}" in script
+    assert "fetch(apiUrl(path),options)" in script
+    assert "einkxt-api-base" not in script.replace("localStorage.removeItem('einkxt-api-base');", "")
+    assert "https://converter.example.com" not in html
 
-    monkeypatch.setenv("EINKXT_CORS_ORIGINS", "https://evoll.github.io, https://books.example.net/")
-    assert webapp._cors_origins() == ["https://evoll.github.io", "https://books.example.net"]
 
 def test_web_api_converts_uploaded_txt_to_fb2_and_cleans_temporary_files(tmp_path, monkeypatch):
     from einkxt_book_converter.importers.fb2 import import_fb2
