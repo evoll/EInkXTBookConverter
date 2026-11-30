@@ -8,7 +8,7 @@ from PySide6.QtCore import Qt, QSettings, QLocale
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication, QFileDialog, QHBoxLayout, QLabel, QListWidget, QMainWindow,
-    QMessageBox, QPushButton, QComboBox, QCheckBox, QVBoxLayout, QWidget, QSpinBox, QGroupBox, QFormLayout,
+    QMessageBox, QPushButton, QComboBox, QCheckBox, QVBoxLayout, QWidget, QSpinBox, QFormLayout, QToolButton,
 )
 
 from ..conversion.dispatcher import convert_file
@@ -88,10 +88,20 @@ class MainWindow(QMainWindow):
         options.addStretch(1)
         layout.addLayout(options)
 
-        advanced = QGroupBox("Advanced conversion settings / Дополнительные настройки")
-        advanced.setCheckable(True)
-        advanced.setChecked(False)
-        advanced_form = QFormLayout(advanced)
+        self.advanced_toggle = QToolButton()
+        self.advanced_toggle.setText("Advanced settings / Дополнительные настройки")
+        self.advanced_toggle.setCheckable(True)
+        self.advanced_toggle.setArrowType(Qt.ArrowType.RightArrow)
+        self.advanced_toggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.advanced_panel = QWidget()
+        self.advanced_panel.setVisible(False)
+        advanced_form = QFormLayout(self.advanced_panel)
+        self.advanced_toggle.toggled.connect(self.advanced_panel.setVisible)
+        self.advanced_toggle.toggled.connect(
+            lambda expanded: self.advanced_toggle.setArrowType(
+                Qt.ArrowType.DownArrow if expanded else Qt.ArrowType.RightArrow
+            )
+        )
         self.optimize_images = QCheckBox("Optimize images for E-Ink / Оптимизировать изображения")
         self.image_profile = QComboBox()
         for label, key in [("Generic", "generic"), ("X4 Classic", "x4_classic"), ("X4 Pro", "x4_pro"), ("CrossPoint", "crosspoint"), ("Custom", "custom")]:
@@ -125,7 +135,8 @@ class MainWindow(QMainWindow):
         self.txt_line_mode_label = QLabel("TXT line handling")
         advanced_form.addRow(self.txt_encoding_label, self.txt_encoding)
         advanced_form.addRow(self.txt_line_mode_label, self.txt_line_mode)
-        layout.addWidget(advanced)
+        layout.addWidget(self.advanced_toggle)
+        layout.addWidget(self.advanced_panel)
         for widget, key in [(self.optimize_images,"optimize_images"),(self.image_profile,"image_profile"),(self.image_max_side,"image_max_side"),(self.grayscale,"image_grayscale"),(self.jpeg_quality,"jpeg_quality"),(self.split_chapters,"split_chapters"),(self.split_target_kb,"split_target_kb"),(self.txt_encoding,"txt_encoding"),(self.txt_line_mode,"txt_line_mode")]:
             value = self.settings.value("conversion/"+key)
             if value is not None:
