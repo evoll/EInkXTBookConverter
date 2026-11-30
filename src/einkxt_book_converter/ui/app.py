@@ -12,8 +12,9 @@ from PySide6.QtWidgets import (
 from ..conversion.calibre import find_ebook_convert
 from ..conversion.dispatcher import convert_file
 from ..conversion_options import ConversionOptions
+from .format_options import output_spec
 
-SUPPORTED_OUTPUTS = ["EPUB 3", "EPUB 2", "KEPUB", "FB2", "AZW3 (Calibre)", "PDF (Calibre)", "TXT (Calibre)"]
+SUPPORTED_OUTPUTS = ["EPUB 3", "EPUB 2", "KEPUB", "FB2", "TXT", "Markdown", "AZW3 (Calibre)", "AZW (Calibre)", "MOBI (Calibre)", "PDF (Calibre)", "KFX (Calibre)"]
 
 
 class MainWindow(QMainWindow):
@@ -67,6 +68,11 @@ class MainWindow(QMainWindow):
         options.addWidget(self.output_label)
         self.format = QComboBox()
         self.format.addItems(SUPPORTED_OUTPUTS)
+        calibre_available = find_ebook_convert() is not None
+        format_model = self.format.model()
+        for index, label in enumerate(SUPPORTED_OUTPUTS):
+            if "(Calibre)" in label and not calibre_available:
+                format_model.item(index).setEnabled(False)
         options.addWidget(self.format)
         self.clean = QCheckBox("Normalize during conversion")
         self.clean.setObjectName("normalize")
@@ -329,13 +335,7 @@ class MainWindow(QMainWindow):
         if not output_dir:
             return
         selected = self.format.currentText()
-        extension = selected.lower().replace(" ", "")
-        if extension == "epub3":
-            extension = "epub"
-        elif extension == "kepub":
-            extension = "kepub.epub"
-        elif extension.endswith("(calibre)"):
-            extension = extension.split("(", 1)[0].strip()
+        extension, epub_version = output_spec(selected)
         failures: list[str] = []
         self.convert_button.setEnabled(False)
         try:
@@ -347,6 +347,7 @@ class MainWindow(QMainWindow):
                 QApplication.processEvents()
                 try:
                     options = ConversionOptions(cleanup=self.clean.isChecked(), backend=self.engine.currentData(),
+                        output_version=epub_version,
                         optimize_images=self.optimize_images.isChecked(), image_profile=self.image_profile.currentData(),
                         image_max_side=self.image_max_side.value(), image_grayscale=self.grayscale.isChecked(),
                         jpeg_quality=self.jpeg_quality.value(), split_chapters=self.split_chapters.isChecked(),
