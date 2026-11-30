@@ -104,6 +104,7 @@ function renderEpubReport(name,report){
   if(report.unique_repairs.length)lines.push('',resolvedLanguage()==='ru'?'Уникальные исправления:':'Unique repairs:',...report.unique_repairs.map(x=>`${x.source}: ${x.target} → ${x.replacement}`));
   if(report.ambiguous_repairs.length)lines.push('',resolvedLanguage()==='ru'?'Неоднозначные совпадения:':'Ambiguous matches:',...report.ambiguous_repairs.map(x=>`${x.source}: ${x.target} → ${x.candidates.join(', ')}`));
   if(report.missing_manifest.length)lines.push('',...report.missing_manifest);
+  if(report.package_errors?.length)lines.push('',resolvedLanguage()==='ru'?'Ошибки структуры EPUB:':'EPUB package errors:',...report.package_errors);
   return lines.join('\n');
 }
 auditButton.addEventListener('click',async()=>{
