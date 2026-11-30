@@ -52,7 +52,7 @@ Target formats: FB2, EPUB 2/3, KEPUB, AZW3, AZW8/KFX, PDF, TXT and Markdown. Nat
 - `conversion/calibre.py` — optional Calibre backend only; it is not the primary engine.
 - `conversion/dispatcher.py` — selects native conversion first and permits explicit Calibre fallback.
 - `src/einkxt_book_converter/ui/` — cross-platform PySide6 desktop application.
-- `web/` — static GitHub Pages browser converter. TXT, Markdown, HTML, FB2 and EPUB/KEPUB inputs can be processed locally; EPUB audit, deterministic resource repair and CRC verification run in the browser. The browser does not upload books or require a conversion API. Supported local output formats are EPUB 2/3, FB2, TXT and Markdown. Native desktop-only formats are not yet exposed in the Pages UI.
+- `web/` — static GitHub Pages browser converter. TXT, Markdown, HTML, FB2 and EPUB/KEPUB inputs can be processed locally; EPUB audit, deterministic resource repair and CRC verification run in the browser. The browser does not upload books or require a conversion API. Supported local output formats are EPUB 2/3, FB2, TXT, Markdown and RTF. Native desktop-only formats are not yet exposed in the Pages UI.
 
 ## Native support in Stage 2.1
 
@@ -169,7 +169,7 @@ Plain text (`.txt`) and Markdown (`.md`, `.markdown`) are imported natively. Mar
 The native engine exports to TXT and Markdown. Markdown output supports headings, inline formatting, links, lists, blockquotes, fenced code and pipe tables; GFM task-list state is retained. The importer supports CommonMark plus GFM tables, strikethrough, task lists, autolink literals and tag filtering. TXT decoding is BOM-aware for UTF-8, UTF-16 and UTF-32; callers can override encoding and choose paragraph or line interpretation. Markdown table alignment is retained on export. The Markdown exporter is still being hardened for complete source-to-source fidelity; do not treat it as a lossless serializer. Relative local images and downloadable links are embedded when they resolve inside the Markdown source directory; EPUB resource links and FB2 embedded images are supported through tested conversion paths. External URLs are not fetched.
 
 ## Browser edition resource audit
-The GitHub Pages web edition is a static application: conversion, EPUB audit, repair and verification execute locally in the browser. Current browser routes support EPUB/KEPUB, FB2, TXT, Markdown and HTML inputs and EPUB 2/3, FB2, TXT and Markdown outputs. The broader native desktop format matrix is still being ported.
+The GitHub Pages web edition is a static application: conversion, EPUB audit, repair and verification execute locally in the browser. Current browser routes support EPUB/KEPUB, FB2, TXT, Markdown and HTML inputs and EPUB 2/3, FB2, TXT, Markdown and RTF outputs. The broader native desktop format matrix is still being ported.
 
 
 ### Browser-side EPUB resource repair (Stage 3.27)
