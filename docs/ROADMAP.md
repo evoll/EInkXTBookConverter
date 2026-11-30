@@ -1,3 +1,9 @@
+## Stage 4.78 — import MOBI/KF8 combo files (completed)
+- Detects EXTH 121 KF8 boundary metadata and validates the following BOUNDARY sentinel/KF8 record-0 header.
+- Slices the PalmDB at the KF8 record-0 segment so KF8-relative record indexes remain valid.
+- MOBI6 importer dispatches combo files to the native KF8 reconstruction path rather than silently exporting the legacy KF7 text.
+- Added synthetic hybrid PalmDB fixtures covering direct AZW3 import and `.mobi` dispatch.
+
 ## Stage 4.77 — native DRM-free KFX adapter (completed)
 - Added native KFX import/export through the optional MIT-licensed `ebook-rs` Python extension (pinned to the 0.20.x API line).
 - KFX import normalizes the KFX book through an in-memory EPUB 3 package and the existing native EPUB importer.

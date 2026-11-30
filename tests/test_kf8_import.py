@@ -151,3 +151,61 @@ def test_kf8_rejects_text_records_shorter_than_declared_length(tmp_path):
     source.write_bytes(raw)
     with pytest.raises(MobiImportError, match="Declared AZW3 text length"):
         import_kf8(source)
+
+def _write_combo(path: Path):
+    _write_kf8(path)
+    raw = path.read_bytes()
+    count = struct.unpack_from(">H", raw, 76)[0]
+    offsets = [struct.unpack_from(">I", raw, 78 + i * 8)[0] for i in range(count)]
+    offsets.append(len(raw))
+    kf8_records = [raw[offsets[i]:offsets[i + 1]] for i in range(count)]
+
+    boundary_index = 2
+    old_text = b"<html><body>Legacy KF7 text</body></html>"
+    old_palm = bytearray(16)
+    struct.pack_into(">H", old_palm, 0, 1)
+    struct.pack_into(">I", old_palm, 4, len(old_text))
+    struct.pack_into(">H", old_palm, 8, 1)
+    struct.pack_into(">H", old_palm, 10, 4096)
+    struct.pack_into(">H", old_palm, 12, 0)
+    old_mobi = bytearray(232)
+    old_mobi[:4] = b"MOBI"
+    struct.pack_into(">I", old_mobi, 4, 232)
+    struct.pack_into(">I", old_mobi, 8, 2)
+    struct.pack_into(">I", old_mobi, 12, 65001)
+    struct.pack_into(">I", old_mobi, 20, 6)
+    struct.pack_into(">I", old_mobi, 128, 0x40)
+    exth_record = struct.pack(">II", 121, 12) + struct.pack(">I", boundary_index)
+    exth = b"EXTH" + struct.pack(">II", 12 + len(exth_record), 1) + exth_record
+    title = b"Combo Test"
+    title_offset = len(old_palm) + len(old_mobi) + len(exth)
+    struct.pack_into(">II", old_mobi, 84, title_offset, len(title))
+    old_rec0 = bytes(old_palm + old_mobi) + exth + title
+
+    records = [old_rec0, old_text, b"BOUNDARY", *kf8_records]
+    header = bytearray(78)
+    header[60:68] = b"BOOKMOBI"
+    struct.pack_into(">H", header, 76, len(records))
+    table = bytearray()
+    offset = 78 + len(records) * 8
+    for index, record in enumerate(records):
+        table.extend(struct.pack(">I", offset) + bytes([0]) + index.to_bytes(3, "big"))
+        offset += len(record)
+    path.write_bytes(bytes(header) + bytes(table) + b"".join(records))
+
+
+def test_import_kf8_reconstructs_combo_file_from_boundary(tmp_path):
+    source = tmp_path / "combo.azw3"
+    _write_combo(source)
+    book = import_kf8(source)
+    assert book.source_format == "azw3"
+    assert any(node.tag == "p" and node.text == "KF8 native" for node in book.walk())
+
+
+def test_import_mobi_dispatches_combo_file_to_kf8(tmp_path):
+    from einkxt_book_converter.importers.mobi import import_mobi
+    source = tmp_path / "combo.mobi"
+    _write_combo(source)
+    book = import_mobi(source)
+    assert book.source_format == "azw3"
+    assert any(node.tag == "p" and node.text == "KF8 native" for node in book.walk())

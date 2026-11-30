@@ -130,6 +130,10 @@ def import_mobi(path: Path) -> BookDocument:
     if file_version>=8 or mobi_type==248:
         from .kf8 import import_kf8
         return import_kf8(path)
+    from .kf8 import _find_kf8_combo_record
+    if _find_kf8_combo_record(records, rec0) is not None:
+        from .kf8 import import_kf8
+        return import_kf8(path)
     codec={65001:'utf-8',1252:'cp1252',932:'cp932'}.get(encoding)
     if codec is None: raise MobiImportError(f'Unsupported MOBI text encoding: {encoding}.')
     title_off,title_len=struct.unpack_from('>II',mobi,0x54) if len(mobi)>=0x5C else (0,0)

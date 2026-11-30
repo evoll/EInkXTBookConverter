@@ -222,6 +222,52 @@ def _decode_text(records: list[bytes], rec0: bytes, compression: int, text_len: 
     return bytes(output)
 
 
+def _is_kf8_record0(record: bytes) -> bool:
+    return (
+        len(record) >= 40
+        and record[16:20] == b"MOBI"
+        and (_u32(record, 36) >= 8 or _u32(record, 24) == 248)
+    )
+
+
+def _find_kf8_combo_record(records: list[bytes], old_rec0: bytes) -> int | None:
+    """Return the KF8 record-0 index for a MOBI6/KF8 hybrid PalmDB."""
+    boundary_hint = None
+    if len(old_rec0) >= 132 and old_rec0[16:20] == b"MOBI":
+        mobi_length = _u32(old_rec0, 20)
+        exth_start = 16 + mobi_length
+        if _u32(old_rec0, 128) & 0x40 and exth_start + 12 <= len(old_rec0):
+            if old_rec0[exth_start:exth_start + 4] == b"EXTH":
+                exth_length = _u32(old_rec0, exth_start + 4)
+                exth_count = _u32(old_rec0, exth_start + 8)
+                end = exth_start + exth_length
+                pos = exth_start + 12
+                if 12 <= exth_length <= len(old_rec0) - exth_start:
+                    for _ in range(min(exth_count, 4096)):
+                        if pos + 8 > end:
+                            break
+                        kind, length = struct.unpack_from(">II", old_rec0, pos)
+                        if length < 8 or pos + length > end:
+                            break
+                        if kind == 121 and length >= 12:
+                            boundary_hint = _u32(old_rec0, pos + 8)
+                            break
+                        pos += length
+
+    candidates = []
+    if boundary_hint is not None:
+        candidates.append(boundary_hint)
+    candidates.extend(i for i, record in enumerate(records) if i != boundary_hint and record[:8] == b"BOUNDARY")
+    for boundary in candidates:
+        if boundary < 0 or boundary + 1 >= len(records):
+            continue
+        if records[boundary][:8] != b"BOUNDARY":
+            continue
+        if _is_kf8_record0(records[boundary + 1]):
+            return boundary + 1
+    return None
+
+
 def import_kf8(path: Path) -> BookDocument:
     records = _read_pdb(path)
     rec0 = records[0]
@@ -234,7 +280,23 @@ def import_kf8(path: Path) -> BookDocument:
     encoding = _u32(rec0, 28)
     version = _u32(rec0, 36)
     if version < 8 and mobi_type != 248:
-        raise MobiImportError("Input is MOBI6, not a KF8/AZW3 book.")
+        kf8_record0 = _find_kf8_combo_record(records, rec0)
+        if kf8_record0 is None:
+            raise MobiImportError("Input is MOBI6, not a standalone or combo KF8/AZW3 book.")
+        # KF8 index fields are relative to the KF8 record-0 segment. Slicing
+        # at its record-0 preserves those indices without rebasing.
+        records = records[kf8_record0:]
+        rec0 = records[0]
+        if len(rec0) < 40 or rec0[16:20] != b"MOBI":
+            raise MobiImportError("Combo file's KF8 record 0 is malformed.")
+        mobi_length = _u32(rec0, 20)
+        if mobi_length < 24 or 16 + mobi_length > len(rec0):
+            raise MobiImportError("Combo file's KF8 MOBI header length is invalid.")
+        mobi_type = _u32(rec0, 24)
+        encoding = _u32(rec0, 28)
+        version = _u32(rec0, 36)
+    if version < 8 and mobi_type != 248:
+        raise MobiImportError("Input is not a KF8/AZW3 book.")
     codec = {65001: "utf-8", 1252: "cp1252"}.get(encoding)
     if codec is None:
         raise MobiImportError(f"Unsupported AZW3 text encoding: {encoding}.")
