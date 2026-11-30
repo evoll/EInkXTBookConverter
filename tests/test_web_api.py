@@ -85,7 +85,7 @@ def test_web_api_accepts_azw8_input_extension(tmp_path, monkeypatch):
     response = client.post(
         "/api/convert",
         files={"file": ("legacy.azw8", b"KF8 fixture", "application/octet-stream")},
-        data={"output_format": "fb2", "backend": "calibre", "options": "{}"},
+        data={"output_format": "fb2", "backend": "native", "options": "{}"},
     )
     assert response.status_code == 200, response.text
     assert response.content == b"converted book"
