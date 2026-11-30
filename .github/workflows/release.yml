@@ -76,7 +76,24 @@ jobs:
         if: runner.os == 'Windows'
         shell: bash
         run: test -f dist/release-assets/*-Setup.exe
-      - name: Upload installable platform artifacts
+      - name: Upload Windows portable package separately
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v7
+        with:
+          name: EInkXTBookConverter-release-windows-portable
+          path: dist/release-assets/*-windows-*-portable.zip
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload Windows installer separately
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v7
+        with:
+          name: EInkXTBookConverter-release-windows-installer
+          path: dist/release-assets/*-windows-*-Setup.exe
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload non-Windows platform packages
+        if: runner.os != 'Windows'
         uses: actions/upload-artifact@v7
         with:
           name: EInkXTBookConverter-release-${{ matrix.artifact }}
