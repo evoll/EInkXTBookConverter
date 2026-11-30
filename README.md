@@ -51,8 +51,8 @@ Planned formats: FB2, EPUB 2/3, KEPUB, AZW3, AZW8/KFX, PDF, TXT and Markdown. Su
 - `engine/` — native transformations and conversion orchestration.
 - `conversion/calibre.py` — optional Calibre backend only; it is not the primary engine.
 - `conversion/dispatcher.py` — selects native conversion first and permits explicit Calibre fallback.
-- `desktop/` — cross-platform PySide6 application.
-- `web/` — GitHub Pages frontend scaffold. Pages is static hosting; browser conversion will use compatible JavaScript/WASM adapters.
+- `src/einkxt_book_converter/ui/` — cross-platform PySide6 desktop application.
+- `web/` — browser interface for local EPUB resource audit/repair and server-backed conversion. Conversion uploads are processed by the configured EInkXT server; static hosting alone does not provide the conversion API.
 
 ## Native support in Stage 2.1
 
