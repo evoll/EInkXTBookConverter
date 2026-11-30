@@ -268,12 +268,12 @@ def test_markdown_export_preserves_block_and_multiline_table_cells():
                 ContentNode('th', children=[ContentNode('p', text='Heading')])
             ])]),
             ContentNode('tbody', children=[ContentNode('tr', children=[
-                ContentNode('td', text='First line\\nSecond line')
+                ContentNode('td', text='First line\nSecond line')
             ])]),
         ])
     ])])
 
     rendered = render_text(book, markdown=True)
     assert '<p>Heading</p>' in rendered
-    assert 'First line\\nSecond line' in rendered
+    assert 'First line\nSecond line' in rendered
     assert '| Heading |' not in rendered

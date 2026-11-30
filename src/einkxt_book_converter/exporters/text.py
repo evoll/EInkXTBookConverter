@@ -305,7 +305,7 @@ def _blocks(node: ContentNode, markdown: bool, depth: int = 0) -> list[str]:
                            for child in _walk_node(element) if child is not element):
                         return [_raw_html(node)]
                     rendered_cell = _inline(element, True)
-                    if '\\n' in rendered_cell or '\\r' in rendered_cell:
+                    if ('\n' in rendered_cell or '\r' in rendered_cell:
                         return [_raw_html(node)]
                     for key, value in element.attributes.items():
                         if key == 'align' and value.lower() in {'left', 'center', 'right'}:
