@@ -1,0 +1,85 @@
+from pathlib import Path
+import re
+import zipfile
+import xml.etree.ElementTree as ET
+
+from einkxt_book_converter.book_model import BookDocument, BookMetadata, ContentNode
+from einkxt_book_converter.exporters.epub import export_epub
+
+XHTML = "{http://www.w3.org/1999/xhtml}"
+
+
+def _sample():
+    return BookDocument(
+        metadata=BookMetadata(title="Kobo Conversion", language="en"),
+        bodies=[
+            ContentNode("body", children=[
+                ContentNode("h1", text="Chapter"),
+                ContentNode("p", children=[
+                    ContentNode("span", text="First sentence. "),
+                    ContentNode("em", text="Second sentence!"),
+                ]),
+                ContentNode("p", text="A long sentence " + ("continued " * 90) + "ending."),
+            ]),
+            ContentNode("body", children=[ContentNode("p", text="Second chapter.")]),
+        ],
+    )
+
+
+def test_kepub_export_injects_reading_location_spans_and_keeps_text(tmp_path):
+    path = tmp_path / "sample.kepub.epub"
+    book = _sample()
+    export_epub(book, path)
+    with zipfile.ZipFile(path) as archive:
+        opf = ET.fromstring(archive.read("OEBPS/content.opf"))
+        assert opf.attrib["version"] == "3.0"
+        chapters = sorted(name for name in archive.namelist()
+                         if name.startswith("OEBPS/text/chapter-") and name.endswith(".xhtml"))
+        assert len(chapters) == 2
+        all_ids = []
+        all_text = []
+        for chapter in chapters:
+            root = ET.fromstring(archive.read(chapter))
+            spans = [element for element in root.iter(XHTML + "span")
+                     if "koboSpan" in element.attrib.get("class", "").split()]
+            assert spans
+            all_ids.extend(element.attrib["id"] for element in spans)
+            all_text.append("".join(root.itertext()))
+        assert all_ids[0] == "kobo.1.1"
+        assert any(value.startswith("kobo.2.") for value in all_ids)
+        assert len(all_ids) == len(set(all_ids))
+        joined = "".join(all_text)
+        assert "First sentence. " in joined
+        assert "Second sentence!" in joined
+        assert "ending." in joined
+
+
+def test_regular_epub_does_not_add_kobo_spans(tmp_path):
+    path = tmp_path / "ordinary.epub"
+    export_epub(_sample(), path)
+    with zipfile.ZipFile(path) as archive:
+        chapter = archive.read("OEBPS/text/chapter-0001.xhtml")
+    assert b"koboSpan" not in chapter
+
+
+def test_kepub_does_not_double_wrap_existing_kobo_spans(tmp_path):
+    book = BookDocument(
+        metadata=BookMetadata(title="Existing spans"),
+        bodies=[ContentNode("body", children=[
+            ContentNode("p", children=[
+                ContentNode("span", text="Already wrapped", attributes={
+                    "class": "koboSpan", "id": "kobo.1.1",
+                }),
+                ContentNode("span", text="New text"),
+            ]),
+        ])],
+    )
+    path = tmp_path / "existing.kepub.epub"
+    export_epub(book, path)
+    with zipfile.ZipFile(path) as archive:
+        chapter = ET.fromstring(archive.read("OEBPS/text/chapter-0001.xhtml"))
+    spans = [element for element in chapter.iter(XHTML + "span")
+             if "koboSpan" in element.attrib.get("class", "").split()]
+    assert len(spans) == 2
+    assert spans[0].attrib["id"] == "kobo.1.1"
+    assert spans[1].attrib["id"] != "kobo.1.1"

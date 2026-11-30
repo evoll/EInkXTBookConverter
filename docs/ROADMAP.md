@@ -1,3 +1,11 @@
+## Stage 4.80 — Kobo KEPUB reading-location markup (completed)
+- Exporter recognizes `.kepub.epub` and `.kepub` output names and emits EPUB 3.
+- Adds Kobo `koboSpan` reading-location spans with chapter-scoped IDs and sentence/length-based text segmentation.
+- Preserves XHTML mixed-content order and whitespace when wrapping text and tails.
+- Avoids wrapping code/pre/script/style text and avoids nesting already marked Kobo spans.
+- Added tests for chapter IDs, span uniqueness, long text segmentation, regular EPUB remaining unchanged and re-export of existing spans.
+- This is Kobo-optimized reflowable EPUB output; complete vendor-specific behavior and physical Kobo device validation remain outside the test environment.
+
 ## Stage 4.79 — correct MOBI/KF8 record-0 field offsets (completed)
 - MOBI6 import now reads full-title offset/length, EXTH flags and first-image record from the documented record-0 offsets.
 - MOBI6 export writes those fields at the corresponding record-0 positions while keeping their values relative to record 0.

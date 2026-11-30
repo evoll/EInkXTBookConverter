@@ -137,6 +137,77 @@ def _write_xhtml(book: BookDocument, version: str, resource_map: dict[str, str] 
                                        source_link_map, source_chapter_href))
     return ET.tostring(html, encoding='utf-8', xml_declaration=True)
 
+
+def _kepub_text_chunks(text: str, max_chunk_chars: int = 500) -> list[str]:
+    """Split text into Kobo reading-location chunks without dropping whitespace."""
+    if not text:
+        return []
+    sentences = re.split(r'(?<=[.!?…])(?=\\s)', text)
+    chunks = []
+    for sentence in sentences:
+        remaining = sentence
+        while len(remaining) > max_chunk_chars:
+            cut = remaining.rfind(' ', 0, max_chunk_chars + 1)
+            if cut <= 0:
+                cut = max_chunk_chars
+            chunks.append(remaining[:cut])
+            remaining = remaining[cut:]
+        if remaining:
+            chunks.append(remaining)
+    return chunks
+
+
+def _inject_kepub_spans(root: ET.Element, chapter_number: int) -> None:
+    """Add Kobo reading-location spans while preserving XHTML mixed-content order."""
+    body = next((element for element in root.iter()
+                 if local_name(element.tag) == 'body'), None)
+    if body is None:
+        return
+    existing_ids = [
+        int(match.group(1))
+        for element in body.iter()
+        for match in [re.fullmatch(r'kobo\\.\\d+\\.(\\d+)', element.attrib.get('id', ''))]
+        if match
+    ]
+    counter = max(existing_ids, default=0)
+
+    def is_existing_span(element: ET.Element) -> bool:
+        return 'koboSpan' in element.attrib.get('class', '').split()
+
+    def add_spans(parent: ET.Element, text: str, insertion_index: int) -> int:
+        nonlocal counter
+        for chunk in _kepub_text_chunks(text):
+            counter += 1
+            span = ET.Element(f'{{{XHTML_NS}}}span', {
+                'class': 'koboSpan',
+                'id': f'kobo.{chapter_number}.{counter}',
+            })
+            span.text = chunk
+            parent.insert(insertion_index, span)
+            insertion_index += 1
+        return insertion_index
+
+    def visit(element: ET.Element) -> None:
+        if is_existing_span(element):
+            return
+        original_children = list(element)
+        if element.text:
+            text = element.text
+            element.text = None
+            add_spans(element, text, 0)
+        for child in original_children:
+            tail = child.tail
+            if tail:
+                child.tail = None
+                insertion_index = list(element).index(child) + 1
+                add_spans(element, tail, insertion_index)
+            if local_name(child.tag).lower() not in {'pre', 'code', 'script', 'style'}:
+                visit(child)
+
+    for child in list(body):
+        if local_name(child.tag).lower() not in {'pre', 'code', 'script', 'style'}:
+            visit(child)
+
 def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -> None:
     path = Path(path); path.parent.mkdir(parents=True, exist_ok=True)
     if version is None:
@@ -339,7 +410,7 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
                                           chapter_link_map=chapter_link_map, current_chapter=chapter_href,
                                           source_link_map=source_link_map,
                                           source_chapter_href=source_chapter_href))
-        xroots.append((chapter_href, xroot))
+        if kepub_mode:\n            _inject_kepub_spans(xroot, body_index + 1)\n        xroots.append((chapter_href, xroot))
     # Add preserved stylesheets to each content document, relative to OEBPS/text.
     for _chapter_href, xroot in xroots:
         xhead = next((e for e in xroot if local_name(e.tag) == 'head'), None)
