@@ -410,7 +410,9 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
                                           chapter_link_map=chapter_link_map, current_chapter=chapter_href,
                                           source_link_map=source_link_map,
                                           source_chapter_href=source_chapter_href))
-        if kepub_mode:\n            _inject_kepub_spans(xroot, body_index + 1)\n        xroots.append((chapter_href, xroot))
+        if kepub_mode:
+            _inject_kepub_spans(xroot, body_index + 1)
+        xroots.append((chapter_href, xroot))
     # Add preserved stylesheets to each content document, relative to OEBPS/text.
     for _chapter_href, xroot in xroots:
         xhead = next((e for e in xroot if local_name(e.tag) == 'head'), None)
