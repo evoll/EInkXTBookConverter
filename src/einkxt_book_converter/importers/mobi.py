@@ -136,13 +136,13 @@ def import_mobi(path: Path) -> BookDocument:
         return import_kf8(path)
     codec={65001:'utf-8',1252:'cp1252',932:'cp932'}.get(encoding)
     if codec is None: raise MobiImportError(f'Unsupported MOBI text encoding: {encoding}.')
-    title_off,title_len=struct.unpack_from('>II',mobi,0x54) if len(mobi)>=0x5C else (0,0)
+    title_off,title_len=struct.unpack_from('>II',rec0,0x54) if len(rec0)>=0x5C else (0,0)
     title=''
     if title_len and title_off+title_len<=len(rec0): title=rec0[title_off:title_off+title_len].decode(codec,'replace').strip('\x00 ')
     # EXTH records follow MOBI header when the EXTH flag is set.
     exth_start=16+mobi_len; metadata=BookMetadata(title=title)
     cover_offset=None
-    if len(mobi)>=0x84 and struct.unpack_from('>I',mobi,0x80)[0]&0x40 and rec0[exth_start:exth_start+4]==b'EXTH':
+    if len(rec0)>=0x84 and struct.unpack_from('>I',rec0,0x80)[0]&0x40 and rec0[exth_start:exth_start+4]==b'EXTH':
         exth=rec0[exth_start:]; total,n=struct.unpack_from('>II',exth,4)
         if 12<=total<=len(exth):
             p=12
@@ -204,7 +204,7 @@ def import_mobi(path: Path) -> BookDocument:
     payload=b''.join(payload_parts)
     try: markup=payload.decode(codec,'replace')
     except LookupError as e: raise MobiImportError(f'Unsupported text encoding: {codec}') from e
-    image_start=struct.unpack_from('>I',mobi,0x6C)[0] if len(mobi)>=0x70 else 0xFFFFFFFF
+    image_start=struct.unpack_from('>I',rec0,0x6C)[0] if len(rec0)>=0x70 else 0xFFFFFFFF
     resources={}; record_map={}
     if image_start != 0xFFFFFFFF and image_start < len(records):
         for ri in range(image_start,len(records)):

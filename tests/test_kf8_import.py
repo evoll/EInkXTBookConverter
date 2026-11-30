@@ -174,12 +174,12 @@ def _write_combo(path: Path):
     struct.pack_into(">I", old_mobi, 8, 2)
     struct.pack_into(">I", old_mobi, 12, 65001)
     struct.pack_into(">I", old_mobi, 20, 6)
-    struct.pack_into(">I", old_mobi, 128, 0x40)
+    struct.pack_into(">I", old_mobi, 112, 0x40)
     exth_record = struct.pack(">II", 121, 12) + struct.pack(">I", boundary_index)
     exth = b"EXTH" + struct.pack(">II", 12 + len(exth_record), 1) + exth_record
     title = b"Combo Test"
     title_offset = len(old_palm) + len(old_mobi) + len(exth)
-    struct.pack_into(">II", old_mobi, 84, title_offset, len(title))
+    struct.pack_into(">II", old_mobi, 68, title_offset, len(title))
     old_rec0 = bytes(old_palm + old_mobi) + exth + title
 
     records = [old_rec0, old_text, b"BOUNDARY", *kf8_records]

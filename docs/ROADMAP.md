@@ -1,3 +1,9 @@
+## Stage 4.79 — correct MOBI/KF8 record-0 field offsets (completed)
+- MOBI6 import now reads full-title offset/length, EXTH flags and first-image record from the documented record-0 offsets.
+- MOBI6 export writes those fields at the corresponding record-0 positions while keeping their values relative to record 0.
+- KF8 export now writes full-title offset/length at record-0 offsets 0x54/0x58.
+- Updated synthetic fixtures and added byte-level header assertions so importer/exporter agreement cannot mask malformed headers.
+
 ## Stage 4.78 — import MOBI/KF8 combo files (completed)
 - Detects EXTH 121 KF8 boundary metadata and validates the following BOUNDARY sentinel/KF8 record-0 header.
 - Slices the PalmDB at the KF8 record-0 segment so KF8-relative record indexes remain valid.

@@ -186,11 +186,11 @@ def export_mobi(book: BookDocument, path: Path) -> None:
     struct.pack_into(">I", mobi, 12, 65001)  # UTF-8
     struct.pack_into(">I", mobi, 16, 1)  # unique ID
     struct.pack_into(">I", mobi, 20, 6)  # MOBI6
-    struct.pack_into(">I", mobi, 0x6C, image_start if image_records else 0xFFFFFFFF)
-    struct.pack_into(">I", mobi, 0x80, 0x40 if exth_records else 0)
+    struct.pack_into(">I", mobi, 0x5C, image_start if image_records else 0xFFFFFFFF)
+    struct.pack_into(">I", mobi, 0x70, 0x40 if exth_records else 0)
     exth = _exth(exth_records) if exth_records else b""
     title_offset = len(palm) + len(mobi) + len(exth)
-    struct.pack_into(">II", mobi, 0x54, title_offset, len(title_bytes))
+    struct.pack_into(">II", mobi, 0x44, title_offset, len(title_bytes))
     rec0 = bytes(palm + mobi) + exth + title_bytes
 
     records = [rec0, *text_parts, *(data for _name, _media, data in image_records)]

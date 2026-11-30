@@ -12,6 +12,7 @@ def make_mobi(path: Path, text: bytes, compression=1, encrypted=0):
     struct.pack_into('>H',palm,12,encrypted)
     mobi=bytearray(232)
     mobi[:4]=b'MOBI'; struct.pack_into('>I',mobi,4,232); struct.pack_into('>I',mobi,12,65001)
+    struct.pack_into('>II',mobi,68,16+232,len(b'Test Book'))
     # Header's title offset/length points to the Palm record's trailing title string.
     rec0=bytes(palm+mobi)+b'Test Book'
     rec1=text if compression==1 else _palm_doc(text)
@@ -26,6 +27,7 @@ def test_import_mobi6_plain_text(tmp_path):
     p=tmp_path/'sample.mobi'; make_mobi(p,b'<html><body><h1>Chapter</h1><p>Hello MOBI</p></body></html>')
     book=import_mobi(p)
     assert book.source_format=='mobi6'
+    assert book.metadata.title == 'Test Book'
     assert book.bodies[0].children[0].tag=='html'
     assert any(n.tag=='p' and n.children==[] and n.text=='Hello MOBI' for n in book.walk())
 
@@ -46,9 +48,9 @@ def test_extracts_image_records_and_maps_recindex(tmp_path):
     rec0=bytes(raw[rec0_start:rec1_start])
     rec1=bytes(raw[rec1_start:])
     # MOBI image index is the Palm record index; first resource is record 2.
-    mobi=bytearray(rec0[16:])
-    struct.pack_into('>I',mobi,0x6C,2)
-    rec0=rec0[:16]+bytes(mobi)
+    rec0=bytearray(rec0)
+    struct.pack_into('>I',rec0,0x6C,2)
+    rec0=bytes(rec0)
     header=bytearray(raw[:78]); struct.pack_into('>H',header,76,3)
     image=b'\x89PNG\r\n\x1a\n'+b'PNG_TEST_BYTES'
     records=[rec0,rec1,image]
@@ -195,7 +197,7 @@ def test_mobi_exth_metadata_overrides_title_and_preserves_identifiers(tmp_path):
     mobi[:4] = b"MOBI"
     struct.pack_into(">I", mobi, 4, 232)
     struct.pack_into(">I", mobi, 12, 65001)
-    struct.pack_into(">I", mobi, 0x80, 0x40)
+    struct.pack_into(">I", mobi, 0x70, 0x40)
     exth_entries = []
     for kind, value in [(104, b"9781234567890"), (106, b"2024"), (503, b"EXTH Title"), (524, b"ru")]:
         exth_entries.append(struct.pack(">II", kind, 8 + len(value)) + value)

@@ -46,6 +46,12 @@ def test_native_mobi_export_has_palmdb_and_mobi6_headers(tmp_path):
     output = tmp_path / "minimal.mobi"
     export_mobi(book, output)
     raw = output.read_bytes()
+    record0_offset = int.from_bytes(raw[78:82], "big")
+    title_offset = int.from_bytes(raw[record0_offset + 0x54:record0_offset + 0x58], "big")
+    title_length = int.from_bytes(raw[record0_offset + 0x58:record0_offset + 0x5C], "big")
+    assert raw[record0_offset + title_offset:record0_offset + title_offset + title_length] == b"Round-trip Book"
+    assert int.from_bytes(raw[record0_offset + 0x80:record0_offset + 0x84], "big") & 0x40
+    assert int.from_bytes(raw[record0_offset + 0x6C:record0_offset + 0x70], "big") != 0xFFFFFFFF
     assert raw[60:68] == b"BOOKMOBI"
     rec0 = int.from_bytes(raw[78:82], "big")
     assert raw[rec0 + 16:rec0 + 20] == b"MOBI"

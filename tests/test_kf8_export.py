@@ -25,6 +25,13 @@ def test_native_kf8_export_roundtrip_metadata_toc_cover_and_image(tmp_path):
     )
     output = tmp_path / "roundtrip.azw3"
     export_kf8(book, output)
+    raw = output.read_bytes()
+    record0_offset = int.from_bytes(raw[78:82], "big")
+    title_offset = int.from_bytes(raw[record0_offset + 0x54:record0_offset + 0x58], "big")
+    title_length = int.from_bytes(raw[record0_offset + 0x58:record0_offset + 0x5C], "big")
+    assert raw[record0_offset + title_offset:record0_offset + title_offset + title_length] == b"Writer Test"
+    assert int.from_bytes(raw[record0_offset + 0x80:record0_offset + 0x84], "big") & 0x40
+    assert int.from_bytes(raw[record0_offset + 0x6C:record0_offset + 0x70], "big") != 0xFFFFFFFF
     imported = import_kf8(output)
     assert imported.metadata.title == "Writer Test"
     assert imported.metadata.authors == ["Test Author"]

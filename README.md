@@ -40,7 +40,7 @@ python -m pytest
 
 Own ebook conversion engine with format-aware import/export, conservative markup cleanup, and book-structure repair.
 
-**Project status: ongoing native format and safety work. Stage 4.77 adds native DRM-free KFX/KF10 import and export through the MIT-licensed `ebook-rs` engine, exposed in desktop and web. Full CI is pending; no public release has been tagged. Python unit tests run on the latest stable Python runtime (3.14) only. Development version: `0.4.44`.**
+**Project status: ongoing native format and safety work. Stage 4.79 corrects MOBI6/KF8 record-0 title, EXTH and image-index offsets in native import/export, with byte-level regression tests; full CI is pending. No public release has been tagged. Python unit tests run on the latest stable Python runtime (3.14) only. Development version: `0.4.44`.**
 
 Target formats: FB2, EPUB 2/3, KEPUB, AZW3, AZW8/KFX, PDF, TXT and Markdown. Native PDF support currently extracts selectable text and creates reflowed PDFs; it does not OCR scans or preserve fixed page layout. DRM-protected files are not supported.
 
