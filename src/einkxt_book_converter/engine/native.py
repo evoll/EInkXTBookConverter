@@ -57,13 +57,13 @@ def can_convert_native(source: Path, destination: Path) -> bool:
     src = source.suffix.lower().lstrip(".")
     dst = destination.suffix.lower().lstrip(".")
     source_supported = (
-        src in {"fb2", "mobi", "txt", "md", "markdown", "pdf", "html", "htm", "xhtml", "docx", "odt", "rtf"}
+        src in {"fb2", "mobi", "azw", "txt", "md", "markdown", "pdf", "html", "htm", "xhtml", "docx", "odt", "rtf"}
         or src in {"azw3", "azw8", "kfx"}
         or src in {"epub", "epub2", "epub3", "kepub"}
         or source.name.lower().endswith(".kepub.epub")
     )
     destination_supported = (
-        dst in {"fb2", "mobi", "txt", "md", "markdown", "pdf"}
+        dst in {"fb2", "mobi", "azw", "txt", "md", "markdown", "pdf"}
         or dst in {"azw3", "azw8", "kfx"}
         or dst in {"epub", "epub2", "epub3", "kepub"}
         or destination.name.lower().endswith(".kepub.epub")
