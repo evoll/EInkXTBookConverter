@@ -135,9 +135,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Test browser-local EPUB processing
-        run: |
-          node --check web/app.js
+      - name: Check web client syntax
+        run: node --check web/app.js
       - uses: actions/setup-python@v7
         with:
           python-version-file: .python-version
