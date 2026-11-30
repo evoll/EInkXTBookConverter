@@ -40,7 +40,7 @@ python -m pytest
 
 Own ebook conversion engine with format-aware import/export, conservative markup cleanup, and book-structure repair.
 
-**Project status: Stage 4.52 remains in progress. Packaging/release automation is implemented and validated. Full CI on commit `a14d0003e7f3945166dc0774833c931d9da00adf` (workflow run `46328694945`) passed: **314 Python tests passed, 2 skipped on each supported Python version 3.10–3.13**; browser integration, pinned CommonMark/GFM conformance/report audit, web API, desktop UI, wheel/sdist install, and standalone Windows/Linux/macOS bundles all passed. EPUB 3 landmarks/page-list and EPUB 2 NCX page-list navigation are preserved. GitHub Actions uploaded the source checkpoint and platform build artifacts. Development version: `0.4.44`; no public release has been tagged.**
+**Project status: Stage 4.52 remains in progress. Packaging/release automation is implemented and validated. Full CI on commit `7e02eab32b61e86897ca9a4948751787ed22f33f` (workflow run `46329213673`) passed: **315 Python tests passed, 2 skipped on each supported Python version 3.10–3.13**; browser integration, pinned CommonMark/GFM conformance/report audit, web API, desktop UI, wheel/sdist install, release-source archive audit, and standalone Windows/Linux/macOS bundles all passed. EPUB 3 landmarks/page-list and EPUB 2 NCX page-list/guide navigation are preserved. GitHub Actions uploaded the source checkpoint and platform build artifacts. Development version: `0.4.44`; no public release has been tagged.**
 
 Planned formats: FB2, EPUB 2/3, KEPUB, AZW3, AZW8/KFX, PDF, TXT and Markdown. Support is being implemented adapter-by-adapter. DRM-protected files are not supported.
 
