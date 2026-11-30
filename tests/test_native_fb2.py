@@ -485,7 +485,16 @@ def test_epub3_landmarks_and_page_list_survive_roundtrip(tmp_path):
     second = tmp_path / "aux-nav-second.epub"
     export_epub(book, first)
     imported = import_epub(first)
-    assert imported.properties["epub_nav_aux_entries"] == book.properties["epub_nav_aux_entries"]
+    imported_aux = imported.properties["epub_nav_aux_entries"]
+    assert [entry["label"] for entry in imported_aux["landmarks"]] == ["Start Reading"]
+    assert [entry["type"] for entry in imported_aux["landmarks"]] == ["bodymatter"]
+    assert [entry["label"] for entry in imported_aux["page-list"]] == ["1", "2"]
+    assert [entry["type"] for entry in imported_aux["page-list"]] == ["pagebreak", "pagebreak"]
+    # The exporter intentionally regenerates spine filenames; auxiliary nav
+    # targets must follow the generated chapter documents and retain fragments.
+    assert [entry["href"] for entry in imported_aux["page-list"]] == [
+        "text/chapter-0001.xhtml#page-one", "text/chapter-0002.xhtml#main-start"
+    ]
     export_epub(imported, second)
     with zipfile.ZipFile(second) as zf:
         nav = ET.fromstring(zf.read("OEBPS/nav.xhtml"))
@@ -496,8 +505,12 @@ def test_epub3_landmarks_and_page_list_survive_roundtrip(tmp_path):
     page_links = [node for node in pages.iter() if node.tag.endswith("a")]
     assert landmark.text == "Start Reading"
     assert landmark.attrib[ns + "type"] == "bodymatter"
+    assert landmark.attrib["href"] == "text/chapter-0002.xhtml#main-start"
     assert [link.text for link in page_links] == ["1", "2"]
     assert [link.attrib[ns + "type"] for link in page_links] == ["pagebreak", "pagebreak"]
+    assert [link.attrib["href"] for link in page_links] == [
+        "text/chapter-0001.xhtml#page-one", "text/chapter-0002.xhtml#main-start"
+    ]
 
 
 def test_epub2_ncx_page_list_survives_roundtrip(tmp_path):
