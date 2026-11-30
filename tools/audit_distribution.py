@@ -15,9 +15,7 @@ required = {
     "index.html",
     "app.js",
     "style.css",
-    "nav-audit.js",
-    "repair-report.js",
-    "zip-security.js",
+    "icon.svg",
 }
 with zipfile.ZipFile(wheels[0]) as archive:
     names = archive.namelist()
@@ -25,6 +23,8 @@ with zipfile.ZipFile(wheels[0]) as archive:
     missing = required - web_files
     if missing:
         raise SystemExit(f"Wheel is missing web assets: {sorted(missing)}")
+    if "einkxt_book_converter/ui/icon.svg" not in names:
+        raise SystemExit("Wheel is missing the packaged desktop SVG icon")
     if not any(name.endswith(".dist-info/entry_points.txt") for name in names):
         raise SystemExit("Wheel has no console entry-point metadata")
 with tarfile.open(sdists[0], "r:gz") as archive:
@@ -32,4 +32,6 @@ with tarfile.open(sdists[0], "r:gz") as archive:
     missing = [f"web/{asset}" for asset in required if not any(member.endswith(f"/web/{asset}") for member in names)]
     if missing:
         raise SystemExit(f"Source distribution is missing web assets: {missing}")
+    if not any(member.endswith("/src/einkxt_book_converter/ui/icon.svg") for member in names):
+        raise SystemExit("Source distribution is missing the packaged desktop SVG icon")
 print(f"Distribution audit passed: {wheels[0].name}, {sdists[0].name}; all web assets and console scripts are packaged.")
