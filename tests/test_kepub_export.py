@@ -4,7 +4,11 @@ import zipfile
 import xml.etree.ElementTree as ET
 
 from einkxt_book_converter.book_model import BookDocument, BookMetadata, ContentNode
-from einkxt_book_converter.exporters.epub import export_epub
+from einkxt_book_converter.exporters.epub import (
+    _inject_kepub_spans,
+    _write_xhtml,
+    export_epub,
+)
 
 XHTML = "{http://www.w3.org/1999/xhtml}"
 
@@ -83,3 +87,39 @@ def test_kepub_does_not_double_wrap_existing_kobo_spans(tmp_path):
     assert len(spans) == 2
     assert spans[0].attrib["id"] == "kobo.1.1"
     assert spans[1].attrib["id"] != "kobo.1.1"
+
+
+
+def test_kepub_span_injection_preserves_mixed_content_and_skips_code_regions():
+    book = BookDocument(
+        metadata=BookMetadata(title="Mixed content"),
+        bodies=[ContentNode("body", children=[
+            ContentNode("p", text="Before ", children=[
+                ContentNode("em", text="emphasized", tail=" after. "),
+                ContentNode("span", text="Existing non-Kobo span", tail=" end."),
+            ]),
+            ContentNode("pre", text="literal  whitespace\\nline two"),
+            ContentNode("p", children=[ContentNode("code", text="x = 1", tail=" ordinary text")]),
+            ContentNode("script", text="const untouched = true;"),
+            ContentNode("style", text=".untouched { display: block; }"),
+        ])],
+    )
+    root = ET.fromstring(_write_xhtml(book, "3.0"))
+    body = next(element for element in root.iter() if element.tag == XHTML + "body")
+    before = "".join(body.itertext())
+
+    _inject_kepub_spans(root, 1)
+
+    body = next(element for element in root.iter() if element.tag == XHTML + "body")
+    assert "".join(body.itertext()) == before
+    protected = {"pre", "code", "script", "style"}
+    for element in body.iter():
+        if element.tag.split("}")[-1].lower() in protected:
+            assert not any(
+                "koboSpan" in descendant.attrib.get("class", "").split()
+                for descendant in element.iter()
+            )
+    assert any(
+        "koboSpan" in element.attrib.get("class", "").split()
+        for element in body.iter(XHTML + "span")
+    )
