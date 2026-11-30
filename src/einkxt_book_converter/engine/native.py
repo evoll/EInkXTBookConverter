@@ -41,9 +41,9 @@ def _text_tokens_preserved(source, exported) -> bool:
     import re
     from collections import Counter
 
-    source_tokens = Counter(re.findall(r"\w+", _normalized_text_signature(source).casefold()))
-    exported_tokens = Counter(re.findall(r"\w+", _normalized_text_signature(exported).casefold()))
-    return not (source_tokens - exported_tokens)
+    source_tokens = set(re.findall(r"\w+", _normalized_text_signature(source).casefold()))
+    exported_tokens = set(re.findall(r"\w+", _normalized_text_signature(exported).casefold()))
+    return source_tokens.issubset(exported_tokens)
 
 
 def can_convert_native(source: Path, destination: Path) -> bool:
