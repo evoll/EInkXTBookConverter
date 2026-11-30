@@ -34,5 +34,9 @@ where = ["src"]
   "web/icon.svg",
 ]
 
+"share/einkxt-book-converter/web/wasm" = [
+  "web/wasm/format_core.wasm.b64",
+]
+
 [tool.setuptools.package-data]
 einkxt_book_converter = ["ui/icon.svg"]
