@@ -1,159 +1,87 @@
-const input = document.querySelector('#files');
-const dropzone = document.querySelector('#dropzone');
-const list = document.querySelector('#filelist');
-const languageButton=document.querySelector('#language-button');
-const languageMenu=document.querySelector('#language-menu');
+'use strict';
+const $=selector=>document.querySelector(selector);
+const input=$('#files'),dropzone=$('#dropzone'),list=$('#filelist');
+const languageButton=$('#language-button'),languageMenu=$('#language-menu');
 const languageChoices=document.querySelectorAll('[data-language]');
-const epubTools=document.querySelector('#epub-tools');
-const verifyButton=document.querySelector('#verify-epub');
-let selectedEpubs=[];
-const inputCodes = Object.freeze({fb2:0,epub:1,epub2:1,epub3:1,kepub:2,azw:3,azw3:4,azw8:5,mobi:6,kfx:7,pdf:8,txt:9,md:10,markdown:10,html:11,htm:11,xhtml:11,docx:12,odt:13,rtf:14});
-const outputCodes = Object.freeze({epub2:0,epub3:1,kepub:2,fb2:3,txt:4,md:5,mobi:6,azw3:7,azw8:8,pdf:9,kfx:10,azw:11});
-let wasmCore=null;
-function inputFormatCode(file){
-  const name=file.name.toLowerCase();
-  if(name.endsWith('.kepub.epub'))return inputCodes.kepub;
-  const extension=name.includes('.')?name.slice(name.lastIndexOf('.')+1):'';
-  return Object.prototype.hasOwnProperty.call(inputCodes,extension)?inputCodes[extension]:null;
-}
-const wasmReady=(async()=>{
-  const response=await fetch(new URL('wasm/format_core.wasm.b64',document.baseURI),{cache:'no-store'});
-  if(!response.ok)throw new Error('The WebAssembly format core is unavailable on this server.');
-  const encoded=(await response.text()).trim();
-  const bytes=Uint8Array.from(atob(encoded),character=>character.charCodeAt(0));
-  const {instance}=await WebAssembly.instantiate(bytes);
-  const exports=instance.exports;
-  if(typeof exports.is_epub_input!=='function'||typeof exports.needs_server_epub_tools!=='function'||typeof exports.conversion_route!=='function'||typeof exports.supports_output!=='function'||typeof exports.supports_input!=='function')
-    throw new Error('The WebAssembly format core has an incompatible ABI.');
-  wasmCore=exports;
-  return exports;
-})();
-let lastLocalAudit=null;
-const auditButton = document.querySelector('#audit-epub');
-const auditReport = document.querySelector('#audit-report');
-const repairButton = document.querySelector('#repair-epub');
-const convertButton = document.querySelector('#convert-books');
-const outputSelect = document.querySelector('#output-format');
-const convertReport = document.querySelector('#convert-report');
-const outputFormat = document.querySelector('#output-format');
-const settingsIds = ['profile','max-side','jpeg-quality','split-kb','cleanup','optimize','gray','split','paragraphs'];
-const defaults = {profile:'generic','max-side':'1200','jpeg-quality':'84','split-kb':'30',cleanup:true,optimize:false,gray:false,split:false,paragraphs:'auto'};
-const translations = {
-  en: {languageLabel:'Language',system:'Auto',eyebrow:'EBOOK TOOLKIT',headline:'Convert. Clean.\\nRead beautifully.',intro:'Convert ebook formats and prepare clean, well-structured books for your reader.',drop:'Drop your books here',browse:'or click to browse files',noticeTitle:'Local EPUB validation',notice:'EPUB validation and conservative resource-path repair run locally in your browser. Books are not uploaded. Full format conversion requires the desktop application or a configured conversion backend.',footer:'Local EPUB tools · Open source',settingsTitle:'Conversion settings',profile:'Device profile',profileGeneric:'Generic',profileCustom:'Custom',profileX4Classic:'X4 Classic',profileX4Pro:'X4 Pro',profileCrossPoint:'CrossPoint',paragraphAuto:'Auto',paragraphBlank:'Blank lines',paragraphSingle:'Single line',paragraphNone:'None',outputEpub3:'EPUB 3',outputEpub2:'EPUB 2',outputFb2:'FB2',outputKepub:'KEPUB',outputTxt:'TXT',outputMarkdown:'Markdown',outputAzw3:'AZW3 (native KF8)',outputAzw8:'AZW8 (native KF8)',outputMobi:'MOBI6 (native)',outputAzw:'AZW (MOBI6-compatible)',outputPdf:'PDF (native reflow)',outputKfx:'KFX (native)',wasmUnavailable:'The WebAssembly format core could not be loaded.',serverUnavailable:'The static website has no conversion backend. Use the desktop application for conversion; EPUB validation and repair are available locally here.',maxSide:'Maximum image side (px)',quality:'JPEG quality',split:'Chapter split target (KB)',cleanup:'Clean/normalize markup',optimize:'Optimize images',gray:'Convert raster images to grayscale',splitEnabled:'Split long chapters',paragraphs:'Paragraph detection',reset:'Reset settings',saved:'Settings saved locally',selected:n=>`${n} file(s) selected`,outputFormat:'Output format',convertButton:'Convert and download',convertHelp:'The GitHub Pages build does not include a conversion backend. EPUB validation and resource-path repair run locally in your browser.',convertRunning:'Converting selected books…',convertNoFiles:'Select one or more books first.',convertDone:'Conversion finished',convertFailed:'Conversion failed',auditButton:'Check EPUB locally',repairButton:'Apply unique repairs and download',auditHelp:'EPUB files are checked, repaired and rechecked locally. Files are not uploaded.',auditRunning:'Auditing EPUB files…',auditNoFiles:'Select one or more EPUB files first.',auditDone:'EPUB resource audit completed',auditUnsupported:'The server could not process this EPUB archive.',auditFailed:'Audit failed',verifyButton:'Verify repaired EPUB',verifyTitle:'Post-repair verification',verifyPassed:'Verification passed: package structure and ZIP checksums are valid; resource audit completed.',verifyIssues:'Verification completed with remaining issues',verifyFailure:'Verification failed'},
-  ru: {languageLabel:'Язык',system:'Авто',eyebrow:'ИНСТРУМЕНТ ДЛЯ ЭЛЕКТРОННЫХ КНИГ',headline:'Конвертируйте. Исправляйте.\\nЧитайте с удовольствием.',intro:'Конвертация электронных книг и подготовка чистой, корректно структурированной книги для вашего устройства.',drop:'Перетащите книги сюда',browse:'или нажмите, чтобы выбрать файлы',noticeTitle:'Локальная проверка EPUB',notice:'Проверка EPUB и безопасное исправление путей к ресурсам выполняются в браузере. Файлы не отправляются на сервер. Для полной конвертации используйте настольное приложение или настроенный сервер конвертации.',footer:'Локальная обработка EPUB · Открытый код',settingsTitle:'Настройки конвертации',profile:'Профиль устройства',profileGeneric:'Универсальный',profileCustom:'Настраиваемый',profileX4Classic:'X4 Classic',profileX4Pro:'X4 Pro',profileCrossPoint:'CrossPoint',paragraphAuto:'Авто',paragraphBlank:'Пустые строки',paragraphSingle:'Одна строка',paragraphNone:'Нет',outputEpub3:'EPUB 3',outputEpub2:'EPUB 2',outputFb2:'FB2',outputKepub:'KEPUB',outputTxt:'TXT',outputMarkdown:'Markdown',outputAzw3:'AZW3 (встроенный KF8)',outputAzw8:'AZW8 (встроенный KF8)',outputMobi:'MOBI6 (встроенный)',outputAzw:'AZW (совместимый с MOBI6)',outputPdf:'PDF (перекомпоновка текста)',outputKfx:'KFX (встроенный)',wasmUnavailable:'Не удалось загрузить модуль WebAssembly для форматов.',serverUnavailable:'На статическом сайте нет сервера конвертации. Для конвертации используйте настольное приложение; проверка и исправление EPUB доступны здесь локально.',maxSide:'Максимальная сторона изображения (px)',quality:'Качество JPEG',split:'Размер части главы (КБ)',cleanup:'Очистка и нормализация разметки',optimize:'Оптимизировать изображения',gray:'Перевести растровые изображения в оттенки серого',splitEnabled:'Разделять длинные главы',paragraphs:'Определение абзацев',reset:'Сбросить настройки',saved:'Настройки сохранены локально',selected:n=>`Выбрано файлов: ${n}`,outputFormat:'Формат результата',convertButton:'Конвертировать и скачать',convertHelp:'В версии GitHub Pages нет сервера конвертации. Проверка EPUB и исправление путей к ресурсам выполняются локально в браузере.',convertRunning:'Конвертация выбранных книг…',convertNoFiles:'Сначала выберите одну или несколько книг.',convertDone:'Конвертация завершена',convertFailed:'Ошибка конвертации',auditButton:'Проверить EPUB локально',repairButton:'Применить уникальные исправления и скачать копию',auditHelp:'EPUB проверяется, исправляется и повторно проверяется локально. Файлы не отправляются на сервер.',auditRunning:'Проверка EPUB…',auditNoFiles:'Сначала выберите один или несколько EPUB-файлов.',auditDone:'Проверка ресурсов EPUB завершена',auditUnsupported:'Сервер не смог обработать архив EPUB.',auditFailed:'Ошибка проверки',verifyButton:'Повторно проверить EPUB',verifyTitle:'Проверка после исправления',verifyPassed:'Проверка пройдена: структура EPUB и контрольные суммы ZIP корректны; проверка ресурсов выполнена.',verifyIssues:'Проверка завершена, но остались проблемы',verifyFailure:'Проверка не пройдена'}
+const epubTools=$('#epub-tools'),auditButton=$('#audit-epub'),auditReport=$('#audit-report');
+const repairButton=$('#repair-epub'),verifyButton=$('#verify-epub');
+const convertButton=$('#convert-books'),convertReport=$('#convert-report'),outputSelect=$('#output-format');
+const apiInput=$('#api-base'),apiStatus=$('#api-status');
+const settingsIds=['profile','max-side','jpeg-quality','split-kb','cleanup','optimize','gray','split','paragraphs'];
+const defaults={profile:'generic','max-side':'1200','jpeg-quality':'84','split-kb':'30',cleanup:true,optimize:false,gray:false,split:false,paragraphs:'auto'};
+const inputCodes={fb2:0,epub:1,kepub:2,azw:3,azw3:4,azw8:5,mobi:6,kfx:7,pdf:8,txt:9,md:10,markdown:10,html:11,htm:11,xhtml:11,docx:12,odt:13,rtf:14};
+const outputCodes={epub2:0,epub3:1,kepub:2,fb2:3,txt:4,md:5,mobi:6,azw3:7,azw8:8,pdf:9,kfx:10,azw:11};
+let wasmCore=null,backendReady=false,backendFormats=new Set(),selectedEpubs=[],lastAudit=[],lastRepaired=[];
+const translations={
+en:{languageLabel:'Language',eyebrow:'EBOOK TOOLKIT',headline:'Convert. Clean.\nRead beautifully.',intro:'Convert ebook formats and prepare clean, well-structured books for your reader.',drop:'Drop your books here',browse:'or click to browse files',settingsTitle:'Conversion settings',profile:'Device profile',profileGeneric:'Generic',profileCustom:'Custom',profileX4Classic:'X4 Classic',profileX4Pro:'X4 Pro',profileCrossPoint:'CrossPoint',maxSide:'Maximum image side (px)',quality:'JPEG quality',split:'Chapter split target (KB)',cleanup:'Clean/normalize markup',optimize:'Optimize images',gray:'Convert raster images to grayscale',splitEnabled:'Split long chapters',paragraphs:'Paragraph detection',paragraphAuto:'Auto',paragraphBlank:'Blank lines',paragraphSingle:'Single line',paragraphNone:'None',reset:'Reset settings',saved:'Settings saved locally',selected:n=>`${n} file(s) selected`,outputFormat:'Output format',convertButton:'Convert and download',convertHelp:'Conversion and EPUB tools run through the configured EInkXT server. Files are sent to that server for processing.',noticeTitle:'Server-side conversion',notice:'All supported formats use the same native conversion engine as the desktop application. Configure a trusted HTTPS conversion server below.',footer:'Native conversion engine · Open source',convertRunning:'Converting selected books…',convertNoFiles:'Select one or more books first.',convertDone:'Conversion finished',convertFailed:'Conversion failed',auditButton:'Check EPUB on server',repairButton:'Apply unique repairs and download',auditHelp:'EPUB validation, repair and verification run on the configured server.',auditRunning:'Auditing EPUB files…',auditNoFiles:'Select one or more EPUB files first.',auditDone:'EPUB resource audit completed',auditFailed:'EPUB audit failed',verifyButton:'Verify repaired EPUB',serverUnavailable:'Conversion server unavailable. Set its URL in the settings below.',serverReady:'Conversion server connected',serverUrl:'Conversion server URL',serverUrlHelp:'For GitHub Pages, enter the HTTPS address of your EInkXT server. Leave empty when the site and API share an origin.',wasmUnavailable:'The WebAssembly format policy module could not be loaded.',serverError:'Server request failed'},
+ru:{languageLabel:'Язык',eyebrow:'ИНСТРУМЕНТ ДЛЯ ЭЛЕКТРОННЫХ КНИГ',headline:'Конвертируйте. Исправляйте.\nЧитайте с удовольствием.',intro:'Конвертация электронных книг и подготовка чистой, корректно структурированной книги для вашего устройства.',drop:'Перетащите книги сюда',browse:'или нажмите, чтобы выбрать файлы',settingsTitle:'Настройки конвертации',profile:'Профиль устройства',profileGeneric:'Универсальный',profileCustom:'Настраиваемый',profileX4Classic:'X4 Classic',profileX4Pro:'X4 Pro',profileCrossPoint:'CrossPoint',maxSide:'Максимальная сторона изображения (px)',quality:'Качество JPEG',split:'Размер части главы (КБ)',cleanup:'Очистка и нормализация разметки',optimize:'Оптимизировать изображения',gray:'Перевести растровые изображения в оттенки серого',splitEnabled:'Разделять длинные главы',paragraphs:'Определение абзацев',paragraphAuto:'Авто',paragraphBlank:'Пустые строки',paragraphSingle:'Одна строка',paragraphNone:'Нет',reset:'Сбросить настройки',saved:'Настройки сохранены локально',selected:n=>`Выбрано файлов: ${n}`,outputFormat:'Формат результата',convertButton:'Конвертировать и скачать',convertHelp:'Конвертация и инструменты EPUB выполняются на настроенном сервере EInkXT. Файлы передаются серверу для обработки.',noticeTitle:'Серверная конвертация',notice:'Все поддерживаемые форматы используют тот же native-движок конвертации, что и настольная версия. Укажите доверенный HTTPS-сервер конвертации.',footer:'Native-движок конвертации · Открытый код',convertRunning:'Конвертация выбранных книг…',convertNoFiles:'Сначала выберите одну или несколько книг.',convertDone:'Конвертация завершена',convertFailed:'Ошибка конвертации',auditButton:'Проверить EPUB на сервере',repairButton:'Применить уникальные исправления и скачать',auditHelp:'Проверка EPUB, исправление и повторная проверка выполняются на настроенном сервере.',auditRunning:'Проверка EPUB…',auditNoFiles:'Сначала выберите один или несколько EPUB-файлов.',auditDone:'Проверка ресурсов EPUB завершена',auditFailed:'Ошибка проверки EPUB',verifyButton:'Повторно проверить исправленный EPUB',serverUnavailable:'Сервер конвертации недоступен. Укажите его адрес в настройках ниже.',serverReady:'Сервер конвертации подключён',serverUrl:'Адрес сервера конвертации',serverUrlHelp:'Для GitHub Pages укажите HTTPS-адрес сервера EInkXT. Оставьте поле пустым, если сайт и API имеют один origin.',wasmUnavailable:'Не удалось загрузить модуль WebAssembly проверки форматов.',serverError:'Ошибка запроса к серверу'}
 };
 function languagePreference(){return localStorage.getItem('einkxt-language')||'auto';}
 function resolvedLanguage(){const p=languagePreference();if(p==='ru'||p==='en')return p;return(navigator.languages?.[0]||navigator.language||'en').toLowerCase().startsWith('ru')?'ru':'en';}
+function t(){return translations[resolvedLanguage()];}
 function applyLanguage(){
- const lang=resolvedLanguage(),t=translations[lang];
- document.documentElement.lang=lang;
+ const lang=resolvedLanguage(),dict=t();document.documentElement.lang=lang;
  dropzone.setAttribute('aria-label',lang==='ru'?'Выбрать файлы книг':'Select ebook files');
- document.querySelector('.convert-panel').setAttribute('aria-label',lang==='ru'?'Конвертация книг':'Book conversion');
- document.querySelectorAll('[data-i18n]').forEach(el=>{
-  const v=t[el.dataset.i18n];if(typeof v!=='string')return;
-  if(el.id==='headline'){
-   const parts=v.split('\\n');
-   el.replaceChildren(document.createTextNode(parts[0]||''),document.createElement('br'));
-   const emphasis=document.createElement('em');emphasis.textContent=parts.slice(1).join('\\n');el.append(emphasis);
-  }else el.textContent=v;
- });
- document.querySelector('#language-flag').textContent=languagePreference()==='ru'?'🇷🇺':languagePreference()==='en'?'🇬🇧':'🌐';
- languageButton.setAttribute('aria-label',t.languageLabel);
+ document.querySelectorAll('[data-i18n]').forEach(el=>{const value=dict[el.dataset.i18n];if(typeof value!=='string')return;
+  if(el.id==='headline'){const parts=value.split('\n');el.replaceChildren(document.createTextNode(parts[0]||''),document.createElement('br'));const em=document.createElement('em');em.textContent=parts.slice(1).join('\n');el.append(em);}else el.textContent=value;});
+ $('#language-flag').textContent=languagePreference()==='ru'?'🇷🇺':languagePreference()==='en'?'🇬🇧':'🌐';
+ languageButton.setAttribute('aria-label',dict.languageLabel);
  if(input.files.length)showFiles(input.files);
 }
 languageButton.addEventListener('click',()=>{languageMenu.hidden=!languageMenu.hidden;languageButton.setAttribute('aria-expanded',String(!languageMenu.hidden));});
 languageChoices.forEach(button=>button.addEventListener('click',()=>{localStorage.setItem('einkxt-language',button.dataset.language);languageMenu.hidden=true;languageButton.setAttribute('aria-expanded','false');applyLanguage();}));
 document.addEventListener('click',event=>{if(!event.target.closest('.language-picker')){languageMenu.hidden=true;languageButton.setAttribute('aria-expanded','false');}});
-function loadSettings() {
-  let saved = {}; try { saved = JSON.parse(localStorage.getItem('einkxt-conversion-settings') || '{}'); } catch {}
-  settingsIds.forEach(id => { const el=document.getElementById(id); const value=saved[id] ?? defaults[id]; if(el.type==='checkbox') el.checked=Boolean(value); else el.value=value; });
+function loadSettings(){let saved={};try{saved=JSON.parse(localStorage.getItem('einkxt-conversion-settings')||'{}');}catch{}settingsIds.forEach(id=>{const el=$('#'+id),value=saved[id]??defaults[id];if(el.type==='checkbox')el.checked=Boolean(value);else el.value=value;});apiInput.value=localStorage.getItem('einkxt-api-base')||'';}
+function saveSettings(){const values={};settingsIds.forEach(id=>{const el=$('#'+id);values[id]=el.type==='checkbox'?el.checked:el.value;});localStorage.setItem('einkxt-conversion-settings',JSON.stringify(values));$('#settings-saved').textContent=t().saved;}
+settingsIds.forEach(id=>$('#'+id).addEventListener('change',()=>{if(id==='profile'){const sizes={generic:1200,x4_classic:800,x4_pro:800,crosspoint:800};if(sizes[$('#profile').value])$('#max-side').value=sizes[$('#profile').value];}saveSettings();refreshConvertButton();}));
+$('#reset-settings').addEventListener('click',()=>{localStorage.removeItem('einkxt-conversion-settings');loadSettings();saveSettings();refreshConvertButton();});
+function apiBase(){const configured=apiInput.value.trim()||localStorage.getItem('einkxt-api-base')||'';return configured.replace(/\/+$/,'');}
+function apiUrl(path){return (apiBase()||location.origin)+path;}
+async function request(path,options={}){let response;try{response=await fetch(apiUrl(path),options);}catch(error){throw new Error((t().serverUnavailable)+' ('+error.message+')');}
+ if(!response.ok){let detail='HTTP '+response.status;try{const body=await response.json();detail=body.detail||body.message||detail;}catch{}throw new Error(detail);}return response;}
+async function refreshBackend(){
+ backendReady=false;backendFormats.clear();apiStatus.textContent=t().serverUnavailable;convertButton.disabled=true;
+ try{const health=await request('/api/health');await health.json();const formats=await request('/api/formats');const data=await formats.json();backendFormats=new Set((data.formats||[]).map(item=>item.id));backendReady=true;apiStatus.textContent=t().serverReady;apiStatus.classList.add('connected');}
+ catch(error){apiStatus.textContent=error.message;apiStatus.classList.remove('connected');}
+ refreshConvertButton();
 }
-function saveSettings() {
-  const values={}; settingsIds.forEach(id=>{const el=document.getElementById(id); values[id]=el.type==='checkbox'?el.checked:el.value;});
-  localStorage.setItem('einkxt-conversion-settings',JSON.stringify(values));
-  document.querySelector('#settings-saved').textContent=translations[resolvedLanguage()].saved;
+apiInput.addEventListener('change',()=>{localStorage.setItem('einkxt-api-base',apiInput.value.trim().replace(/\/+$/,''));refreshBackend();});
+const apiSave=$('#save-api-base');apiSave.addEventListener('click',()=>{localStorage.setItem('einkxt-api-base',apiInput.value.trim().replace(/\/+$/,''));refreshBackend();});
+function inputCode(file){const name=file.name.toLowerCase();if(name.endsWith('.kepub.epub'))return inputCodes.kepub;const ext=name.includes('.')?name.slice(name.lastIndexOf('.')+1):'';return Object.hasOwn(inputCodes,ext)?inputCodes[ext]:null;}
+function refreshConvertButton(files=input.files){const chosen=[...files];let valid=chosen.length>0&&backendReady&&wasmCore!==null;
+ if(valid)valid=chosen.every(file=>{const code=inputCode(file);return code!==null&&wasmCore.supports_input(code)===1&&wasmCore.conversion_route(code,outputCodes[outputSelect.value])===1;});
+ convertButton.disabled=!valid;
 }
-settingsIds.forEach(id=>document.getElementById(id).addEventListener('change',saveSettings));
-document.querySelector('#profile').addEventListener('change',()=>{const sizes={generic:1200,x4_classic:800,x4_pro:800,crosspoint:800};if(sizes[document.querySelector('#profile').value])document.querySelector('#max-side').value=sizes[document.querySelector('#profile').value];saveSettings();});
-document.querySelector('#reset-settings').addEventListener('click',()=>{localStorage.removeItem('einkxt-conversion-settings');loadSettings();saveSettings();});
-function refreshConvertButton(){convertButton.disabled=true;}
-outputSelect.addEventListener('change',()=>refreshConvertButton());
-function showFiles(files) {
- selectedEpubs=[...files].filter(file=>/\.(?:epub|kepub)(?:\.epub)?$/i.test(file.name));
- epubTools.hidden=selectedEpubs.length===0;lastLocalAudit=null;repairButton.disabled=true;verifyButton.disabled=true;auditReport.hidden=true;auditReport.textContent='';
- list.replaceChildren();
- [...files].forEach(file=>{const row=document.createElement('div');row.className='file-item';const name=document.createElement('span');name.textContent=file.name;const size=document.createElement('small');size.textContent=(file.size/1024/1024).toFixed(2)+' MB';row.append(name,size);list.append(row);});
- list.setAttribute('aria-label',translations[resolvedLanguage()].selected(files.length));
- refreshConvertButton(files);
-}
-dropzone.addEventListener('click', () => input.click());
-dropzone.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); input.click(); } });
-input.addEventListener('change', () => showFiles(input.files));
-for (const eventName of ['dragenter', 'dragover']) dropzone.addEventListener(eventName, event => { event.preventDefault(); dropzone.classList.add('drag'); });
-for (const eventName of ['dragleave', 'drop']) dropzone.addEventListener(eventName, event => { event.preventDefault(); dropzone.classList.remove('drag'); });
-dropzone.addEventListener('drop', event => { input.files = event.dataTransfer.files; showFiles(input.files); });
-
-function renderEpubReport(name,report){
-  const t=translations[resolvedLanguage()];
-  const lines=[name, t.auditDone, `${resolvedLanguage()==='ru'?'Проверено ссылок':'References checked'}: ${report.checked}`,
-    `${resolvedLanguage()==='ru'?'Отсутствует':'Missing references'}: ${report.missing.length}`,
-    `${resolvedLanguage()==='ru'?'Отсутствуют в manifest':'Missing manifest resources'}: ${report.missing_manifest.length}`,
-    `${resolvedLanguage()==='ru'?'Уникальные исправления':'Unique repair suggestions'}: ${report.unique_repairs.length}`,
-    `${resolvedLanguage()==='ru'?'Неоднозначные исправления':'Ambiguous repair suggestions'}: ${report.ambiguous_repairs.length}`,
-    `${resolvedLanguage()==='ru'?'Без совпадений':'No matches'}: ${report.unmatched.length}`];
-  if(report.unique_repairs.length)lines.push('',resolvedLanguage()==='ru'?'Уникальные исправления:':'Unique repairs:',...report.unique_repairs.map(x=>`${x.source}: ${x.target} → ${x.replacement}`));
-  if(report.ambiguous_repairs.length)lines.push('',resolvedLanguage()==='ru'?'Неоднозначные совпадения:':'Ambiguous matches:',...report.ambiguous_repairs.map(x=>`${x.source}: ${x.target} → ${x.candidates.join(', ')}`));
-  if(report.missing_manifest.length)lines.push('',...report.missing_manifest);
-  if(report.package_errors?.length)lines.push('',resolvedLanguage()==='ru'?'Ошибки структуры EPUB:':'EPUB package errors:',...report.package_errors);
-  return lines.join('\n');
-}
-auditButton.addEventListener('click',async()=>{
- if(!selectedEpubs.length)return;
- auditButton.disabled=true;repairButton.disabled=true;verifyButton.disabled=true;
- auditReport.hidden=false;auditReport.textContent=translations[resolvedLanguage()].auditRunning;
- const reports=[];
- try{for(const file of selectedEpubs){const report=await EpubLocal.audit(file);reports.push({file,report});}
-  lastLocalAudit=reports;
-  auditReport.textContent=reports.map(x=>renderEpubReport(x.file.name,x.report)).join('\n\n'+'='.repeat(54)+'\n\n');
-  repairButton.disabled=!(reports.length===1&&reports[0].report.repairable);verifyButton.disabled=reports.length!==1;
- }catch(error){auditReport.textContent=translations[resolvedLanguage()].auditFailed+': '+error.message;}
- finally{auditButton.disabled=false;}
-});
-repairButton.addEventListener('click',async()=>{
- if(!lastLocalAudit||lastLocalAudit.length!==1)return;
- repairButton.disabled=true;verifyButton.disabled=true;
- try{
-  const original=lastLocalAudit[0].file,result=await EpubLocal.repair(original);
-  const repairedName=original.name.replace(/\.epub$/i,'')+'_repaired.epub';
-  lastLocalAudit[0].repairedFile=new File([result.blob],repairedName,{type:'application/epub+zip'});
-  lastLocalAudit[0].verification=result.verification;downloadBlob(result.blob,repairedName);
-  auditReport.textContent=renderEpubReport(original.name,result.report)+'\n\n'+(resolvedLanguage()==='ru'?'Исправленная копия сохранена локально.':'Repaired copy saved locally.');
-  verifyButton.disabled=false;
- }catch(error){auditReport.textContent+= '\n\n'+translations[resolvedLanguage()].auditFailed+': '+error.message;}
- finally{repairButton.disabled=false;}
-});
-verifyButton.addEventListener('click',async()=>{
- if(!lastLocalAudit||lastLocalAudit.length!==1)return;verifyButton.disabled=true;
- try{
-  const target=lastLocalAudit[0].repairedFile||lastLocalAudit[0].file,report=await EpubLocal.audit(target);
-  auditReport.textContent=renderEpubReport(target.name,report)+'\n\n'+(report.zip_crc_verified?'ZIP CRC: OK':'ZIP CRC: failed')+'\n'+(report.mimetype_first?'mimetype first: OK':'mimetype first: not verified');
- }catch(error){auditReport.textContent=translations[resolvedLanguage()].auditFailed+': '+error.message;}
- finally{verifyButton.disabled=false;}
-});
-function loadLocalCapabilities(){
- // This static site includes a format-policy WASM module, not a conversion engine.
- [...outputFormat.options].forEach(option=>{option.disabled=false;option.hidden=false;});
- convertButton.disabled=true;convertReport.hidden=false;
- convertReport.textContent=translations[resolvedLanguage()].serverUnavailable;
-}
-function downloadBlob(blob, filename) {
-  const url = URL.createObjectURL(blob), anchor = document.createElement('a');
-  anchor.href = url; anchor.download = filename;
-  document.body.append(anchor); anchor.click(); anchor.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
-}
-
-loadSettings();
-applyLanguage();
-wasmReady.then(()=>{if(input.files.length)showFiles(input.files);}).catch(()=>{convertButton.disabled=true;convertReport.hidden=false;convertReport.textContent=translations[resolvedLanguage()].wasmUnavailable;});
-loadLocalCapabilities();
+outputSelect.addEventListener('change',refreshConvertButton);
+function showFiles(files){selectedEpubs=[...files].filter(file=>/\.(?:epub|kepub)(?:\.epub)?$/i.test(file.name));epubTools.hidden=selectedEpubs.length===0;lastAudit=[];lastRepaired=[];repairButton.disabled=true;verifyButton.disabled=true;auditReport.hidden=true;
+ list.replaceChildren();[...files].forEach(file=>{const row=document.createElement('div');row.className='file-item';const name=document.createElement('span');name.textContent=file.name;const size=document.createElement('small');size.textContent=(file.size/1048576).toFixed(2)+' MB';row.append(name,size);list.append(row);});
+ list.setAttribute('aria-label',t().selected(files.length));refreshConvertButton(files);}
+dropzone.addEventListener('click',()=>input.click());dropzone.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();input.click();}});
+input.addEventListener('change',()=>showFiles(input.files));
+for(const eventName of ['dragenter','dragover'])dropzone.addEventListener(eventName,event=>{event.preventDefault();dropzone.classList.add('drag');});
+for(const eventName of ['dragleave','drop'])dropzone.addEventListener(eventName,event=>{event.preventDefault();dropzone.classList.remove('drag');});
+dropzone.addEventListener('drop',event=>{input.files=event.dataTransfer.files;showFiles(input.files);});
+function downloadBlob(blob,filename){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
+function optionsPayload(){return {cleanup:$('#cleanup').checked,optimize_images:$('#optimize').checked,image_profile:$('#profile').value,image_max_side:Number($('#max-side').value),image_grayscale:$('#gray').checked,jpeg_quality:Number($('#jpeg-quality').value),split_chapters:$('#split').checked,split_target_kb:Number($('#split-kb').value),paragraph_detection:$('#paragraphs').value};}
+async function convertOne(file){const form=new FormData();form.append('file',file,file.name);form.append('output_format',outputSelect.value);form.append('options',JSON.stringify(optionsPayload()));form.append('backend','native');const response=await request('/api/convert',{method:'POST',body:form});const blob=await response.blob();const disposition=response.headers.get('content-disposition')||'';const match=disposition.match(/filename\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i);const name=match?decodeURIComponent(match[1]||match[2]):file.name.replace(/\.[^.]+$/,'')+'.'+(outputSelect.value==='epub2'||outputSelect.value==='epub3'?'epub':outputSelect.value);downloadBlob(blob,name);}
+convertButton.addEventListener('click',async()=>{if(!input.files.length){convertReport.textContent=t().convertNoFiles;return;}convertButton.disabled=true;convertReport.hidden=false;convertReport.textContent=t().convertRunning;
+ try{for(const file of input.files){convertReport.textContent+= '\n'+file.name;await convertOne(file);}convertReport.textContent+='\n'+t().convertDone;}
+ catch(error){convertReport.textContent+='\n'+t().convertFailed+': '+error.message;}
+ finally{refreshConvertButton();}});
+async function postFile(path,file){const form=new FormData();form.append('file',file,file.name);return request(path,{method:'POST',body:form});}
+function renderAudit(name,report){const ru=resolvedLanguage()==='ru',lines=[name,t().auditDone,(ru?'Проверено ссылок: ':'References checked: ')+report.checked,(ru?'Отсутствует: ':'Missing: ')+report.missing.length,(ru?'В manifest отсутствует: ':'Missing manifest resources: ')+report.missing_manifest.length,(ru?'Уникальные исправления: ':'Unique repair suggestions: ')+report.unique_repairs.length,(ru?'Неоднозначные совпадения: ':'Ambiguous matches: ')+report.ambiguous_repairs.length];
+ if(report.unique_repairs.length)lines.push('',ru?'Возможные исправления:':'Unique repairs:',...report.unique_repairs.map(x=>`${x.source}: ${x.target} → ${x.replacement}`));
+ if(report.ambiguous_repairs.length)lines.push('',ru?'Неоднозначные пути:':'Ambiguous paths:',...report.ambiguous_repairs.map(x=>`${x.source}: ${x.target} → ${(x.candidates||[]).join(', ')}`));
+ if(report.missing_manifest.length)lines.push('',...report.missing_manifest);return lines.join('\n');}
+auditButton.addEventListener('click',async()=>{if(!selectedEpubs.length)return;auditButton.disabled=true;repairButton.disabled=true;verifyButton.disabled=true;auditReport.hidden=false;auditReport.textContent=t().auditRunning;lastAudit=[];
+ try{for(const file of selectedEpubs){const response=await postFile('/api/epub/audit',file),report=await response.json();lastAudit.push({file,report});}
+ auditReport.textContent=lastAudit.map(x=>renderAudit(x.file.name,x.report)).join('\n\n'+'='.repeat(50)+'\n\n');repairButton.disabled=!(lastAudit.length===1&&lastAudit[0].report.unique_repairs.length>0);}
+ catch(error){auditReport.textContent=t().auditFailed+': '+error.message;}finally{auditButton.disabled=false;}});
+repairButton.addEventListener('click',async()=>{if(lastAudit.length!==1)return;repairButton.disabled=true;verifyButton.disabled=true;
+ try{const response=await postFile('/api/epub/repair',lastAudit[0].file),blob=await response.blob(),name=response.headers.get('content-disposition')?.match(/filename="?([^";]+)"?/i)?.[1]||lastAudit[0].file.name.replace(/\.epub$/i,'')+'_repaired.epub';lastRepaired=[new File([blob],name,{type:'application/epub+zip'})];downloadBlob(blob,name);auditReport.textContent+= '\n\n'+(resolvedLanguage()==='ru'?'Исправленная копия загружена.':'Repaired copy downloaded.');verifyButton.disabled=false;}
+ catch(error){auditReport.textContent+='\n\n'+t().auditFailed+': '+error.message;}finally{repairButton.disabled=false;}});
+verifyButton.addEventListener('click',async()=>{if(!lastRepaired.length)return;verifyButton.disabled=true;
+ try{const response=await postFile('/api/epub/verify',lastRepaired[0]),report=await response.json();auditReport.textContent=renderAudit(lastRepaired[0].name,report)+'\n\n'+(report.zip_crc_verified?'ZIP CRC: OK':'ZIP CRC: failed');}
+ catch(error){auditReport.textContent=t().auditFailed+': '+error.message;}finally{verifyButton.disabled=false;}});
+loadSettings();applyLanguage();refreshBackend();
+(async()=>{try{const response=await fetch(new URL('wasm/format_core.wasm.b64',document.baseURI));if(!response.ok)throw new Error('WASM fetch failed');const bytes=Uint8Array.from(atob((await response.text()).trim()),c=>c.charCodeAt(0));const {instance}=await WebAssembly.instantiate(bytes);wasmCore=instance.exports;if(!wasmCore.supports_input||!wasmCore.conversion_route)throw new Error('WASM ABI mismatch');refreshConvertButton();}catch(error){convertReport.hidden=false;convertReport.textContent=t().wasmUnavailable+': '+error.message;}})();
