@@ -24,17 +24,27 @@ def test_web_api_health_and_native_format_catalog():
     assert calibre_output.status_code == 400
 
 
-def test_web_frontend_uses_only_same_origin_native_api():
+def test_web_frontend_uses_local_browser_engine_without_conversion_api():
     root = Path(__file__).resolve().parents[1]
     html = (root / "web" / "index.html").read_text(encoding="utf-8")
     script = (root / "web" / "app.js").read_text(encoding="utf-8")
+    engine = (root / "web" / "local-converter.js").read_text(encoding="utf-8")
     assert 'id="api-base"' not in html
     assert 'id="save-api-base"' not in html
     assert 'id="api-status"' in html
-    assert "function apiUrl(path){return path;}" in script
-    assert "fetch(apiUrl(path),options)" in script
-    assert "einkxt-api-base" not in script.replace("localStorage.removeItem('einkxt-api-base');", "")
+    assert '<script type="module" src="app.js"></script>' in html
+    assert "from './local-converter.js'" in script
+    assert "convertBook(file,outputSelect.value" in script
+    assert "auditEpub(file)" in script
+    assert "/api/" not in script
+    assert "apiUrl" not in script
+    assert "einkxt-api-base" not in script
     assert "https://converter.example.com" not in html
+    assert "export async function convertBook" in engine
+    assert "export async function auditEpub" in engine
+    assert "export async function repairEpub" in engine
+    assert "export async function verifyEpub" in engine
+
 
 
 def test_web_api_converts_uploaded_txt_to_fb2_and_cleans_temporary_files(tmp_path, monkeypatch):
@@ -238,16 +248,21 @@ def test_web_translations_cover_every_localized_html_key():
     assert 'data-language="auto"' in html
 
 
-def test_browser_delegates_epub_and_book_conversion_to_server():
+def test_browser_uses_local_wasm_routes_and_zip_engine():
     root = Path(__file__).resolve().parents[1]
     script = (root / "web" / "app.js").read_text(encoding="utf-8")
-    assert "postFile('/api/epub/audit'" in script
-    assert "postFile('/api/epub/repair'" in script
-    assert "postFile('/api/epub/verify'" in script
-    assert "request('/api/convert'" in script
+    engine = (root / "web" / "local-converter.js").read_text(encoding="utf-8")
     assert "WebAssembly.instantiate(bytes)" in script
-    assert "JSZip" not in script
-    assert "epub.js" not in script
+    assert "convertBook(file,outputSelect.value" in script
+    assert "postFile('/api/" not in script
+    assert "request('/api/" not in script
+    assert "JSZip" not in engine
+    assert "function unzip(input)" in engine
+    assert "function zip(entries" in engine
+    assert "function toDocx" in engine
+    assert "function toOdt" in engine
+    assert "function textToRtf" in engine
+    assert "function toHtml" in engine
     html = (root / "web" / "index.html").read_text(encoding="utf-8")
     assert 'id="api-base"' not in html
     assert 'id="api-status"' in html
