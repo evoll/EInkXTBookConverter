@@ -1,3 +1,10 @@
+## Stage 4.87 — browser-local MOBI-compatible AZW
+
+- Added browser-local AZW input/output for the MOBI6-compatible AZW variant.
+- Updated WebAssembly route policy and tested AZW generation/import using independent synthetic fixtures.
+- Package version advanced to 0.4.49.
+- CI run 46536905040 passed all 13 jobs; Pages deployment run 46536905046 succeeded.
+
 ## Stage 4.86 — browser-local native MOBI6 adapter
 
 - Added unencrypted MOBI6/PalmDB import and native output in the GitHub Pages browser converter.

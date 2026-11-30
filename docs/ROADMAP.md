@@ -1,3 +1,8 @@
+## Stage 4.87 — browser-local MOBI-compatible AZW (completed)
+- Added AZW input and AZW output using the browser's unencrypted MOBI6-compatible adapter.
+- Enabled AZW format IDs in the WebAssembly route policy and added synthetic AZW import plus output round-trip tests.
+- Package version 0.4.49; GitHub Actions run 46536905040 passed all 13 jobs; Pages deployment 46536905046 succeeded.
+
 ## Stage 4.86 — browser-local native MOBI6 adapter (completed)
 - Browser-local unencrypted MOBI6/PalmDB import and output are implemented with text, common EXTH metadata and recognized image records.
 - Supports uncompressed and PalmDOC text; HUFF/CDIC, DRM and KF8/AZW3 are not included in this stage.
