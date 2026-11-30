@@ -275,7 +275,9 @@ def _blocks(node: ContentNode, markdown: bool, depth: int = 0) -> list[str]:
             head_rows = [child for child in head.children
                          if child.tag.split('}')[-1].lower() == 'tr'] if head else []
             if head:
-                if len(head_rows) != 1:
+                if (len(head_rows) != 1 or not head_rows[0].children
+                        or any(cell.tag.split('}')[-1].lower() != 'th'
+                               for cell in head_rows[0].children)):
                     return [_raw_html(node)]
             else:
                 # Some source formats (notably FB2) express a header with
@@ -293,6 +295,18 @@ def _blocks(node: ContentNode, markdown: bool, depth: int = 0) -> list[str]:
                 if element_tag in {'table', 'thead', 'tbody', 'tr'} and element.attributes:
                     return [_raw_html(node)]
                 if element_tag in {'td', 'th'}:
+                    # GFM cells are inline-only. Flattening paragraph/list/
+                    # preformatted content would silently alter structure;
+                    # multiline cell text also cannot be represented as a
+                    # single pipe-table row. Preserve such tables as HTML.
+                    block_cell_tags = {'p', 'div', 'section', 'ul', 'ol',
+                                       'pre', 'blockquote', 'table', 'hr'}
+                    if any(child.tag.split('}')[-1].lower() in block_cell_tags
+                           for child in _walk_node(element) if child is not element):
+                        return [_raw_html(node)]
+                    rendered_cell = _inline(element, True)
+                    if '\\n' in rendered_cell or '\\r' in rendered_cell:
+                        return [_raw_html(node)]
                     for key, value in element.attributes.items():
                         if key == 'align' and value.lower() in {'left', 'center', 'right'}:
                             continue

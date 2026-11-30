@@ -241,3 +241,39 @@ def test_markdown_export_is_repeatable_and_does_not_mutate_book(tmp_path):
     assert 'second_resources/cover.png?size=large#preview' in second_text
     assert (tmp_path / 'first_resources' / 'cover.png').read_bytes() == b'IMAGE BYTES'
     assert (tmp_path / 'nested' / 'second_resources' / 'cover.png').read_bytes() == b'IMAGE BYTES'
+
+
+def test_markdown_export_falls_back_when_thead_contains_data_cells():
+    book = BookDocument(bodies=[ContentNode('body', children=[
+        ContentNode('table', children=[
+            ContentNode('thead', children=[ContentNode('tr', children=[
+                ContentNode('td', text='Not a semantic header')
+            ])]),
+            ContentNode('tbody', children=[ContentNode('tr', children=[
+                ContentNode('td', text='Data')
+            ])]),
+        ])
+    ])])
+
+    rendered = render_text(book, markdown=True)
+    assert '<thead>' in rendered
+    assert '<td>Not a semantic header</td>' in rendered
+    assert '| Not a semantic header |' not in rendered
+
+
+def test_markdown_export_preserves_block_and_multiline_table_cells():
+    book = BookDocument(bodies=[ContentNode('body', children=[
+        ContentNode('table', children=[
+            ContentNode('thead', children=[ContentNode('tr', children=[
+                ContentNode('th', children=[ContentNode('p', text='Heading')])
+            ])]),
+            ContentNode('tbody', children=[ContentNode('tr', children=[
+                ContentNode('td', text='First line\\nSecond line')
+            ])]),
+        ])
+    ])])
+
+    rendered = render_text(book, markdown=True)
+    assert '<p>Heading</p>' in rendered
+    assert 'First line\\nSecond line' in rendered
+    assert '| Heading |' not in rendered
