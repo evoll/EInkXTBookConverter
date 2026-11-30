@@ -466,6 +466,12 @@ def test_epub3_landmarks_and_page_list_survive_roundtrip(tmp_path):
             ContentNode("body", children=[ContentNode("p", text="First page", attributes={"id": "page-one"})]),
             ContentNode("body", children=[ContentNode("p", text="Main text", attributes={"id": "main-start"})]),
         ],
+        resources={
+            "pages/front.xhtml": (
+                "application/xhtml+xml",
+                b"<html xmlns='http://www.w3.org/1999/xhtml'><body><p id='front-page'>Front</p></body></html>",
+            ),
+        },
         properties={
             "epub_dir": "OEBPS",
             "epub_spine_files": ["text/source-page.xhtml", "text/source-main.xhtml"],
@@ -477,6 +483,7 @@ def test_epub3_landmarks_and_page_list_survive_roundtrip(tmp_path):
                 "page-list": [
                     {"href": "text/source-page.xhtml#page-one", "label": "1", "type": "pagebreak"},
                     {"href": "text/source-main.xhtml#main-start", "label": "2", "type": "pagebreak"},
+                    {"href": "pages/front.xhtml#front-page", "label": "3", "type": "pagebreak"},
                 ],
             },
         },
@@ -488,12 +495,12 @@ def test_epub3_landmarks_and_page_list_survive_roundtrip(tmp_path):
     imported_aux = imported.properties["epub_nav_aux_entries"]
     assert [entry["label"] for entry in imported_aux["landmarks"]] == ["Start Reading"]
     assert [entry["type"] for entry in imported_aux["landmarks"]] == ["bodymatter"]
-    assert [entry["label"] for entry in imported_aux["page-list"]] == ["1", "2"]
-    assert [entry["type"] for entry in imported_aux["page-list"]] == ["pagebreak", "pagebreak"]
+    assert [entry["label"] for entry in imported_aux["page-list"]] == ["1", "2", "3"]
+    assert [entry["type"] for entry in imported_aux["page-list"]] == ["pagebreak", "pagebreak", "pagebreak"]
     # The exporter intentionally regenerates spine filenames; auxiliary nav
     # targets must follow the generated chapter documents and retain fragments.
     assert [entry["href"] for entry in imported_aux["page-list"]] == [
-        "text/chapter-0001.xhtml#page-one", "text/chapter-0002.xhtml#main-start"
+        "text/chapter-0001.xhtml#page-one", "text/chapter-0002.xhtml#main-start", "pages/front.xhtml#front-page"
     ]
     export_epub(imported, second)
     with zipfile.ZipFile(second) as zf:
@@ -506,10 +513,10 @@ def test_epub3_landmarks_and_page_list_survive_roundtrip(tmp_path):
     assert landmark.text == "Start Reading"
     assert landmark.attrib[ns + "type"] == "bodymatter"
     assert landmark.attrib["href"] == "text/chapter-0002.xhtml#main-start"
-    assert [link.text for link in page_links] == ["1", "2"]
-    assert [link.attrib[ns + "type"] for link in page_links] == ["pagebreak", "pagebreak"]
+    assert [link.text for link in page_links] == ["1", "2", "3"]
+    assert [link.attrib[ns + "type"] for link in page_links] == ["pagebreak", "pagebreak", "pagebreak"]
     assert [link.attrib["href"] for link in page_links] == [
-        "text/chapter-0001.xhtml#page-one", "text/chapter-0002.xhtml#main-start"
+        "text/chapter-0001.xhtml#page-one", "text/chapter-0002.xhtml#main-start", "pages/front.xhtml#front-page"
     ]
 
 
