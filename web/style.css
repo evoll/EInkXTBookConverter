@@ -53,11 +53,7 @@
  .file-item{align-items:flex-start}
 }
 
-.api-config{display:grid;grid-template-columns:1fr auto;gap:.55rem  .8rem;margin-top:1.2rem;padding-top:1rem;border-top:1px solid #303846;text-align:left}
-.api-config label,.api-config small,#api-status{grid-column:1/-1;color:var(--muted);font-size:.85rem}
-.api-config input{min-width:0;width:100%;padding:.65rem .75rem;border:1px solid #3a4555;border-radius:8px;background:#0e131b;color:inherit;font:inherit}
-.api-config button{padding:.6rem 1rem;border:1px solid #465366;border-radius:8px;background:#202a38;color:inherit;font:inherit;cursor:pointer}
-#api-status{margin:0;color:#e5a56a;overflow-wrap:anywhere}
+#api-status{margin:.25rem 0;color:#e5a56a;font-size:.9rem;overflow-wrap:anywhere}
 #api-status.connected{color:var(--accent)}
 .convert-panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:.8rem;align-items:center;margin-top:1.2rem;padding:1rem;border:1px solid var(--line);border-radius:14px;background:var(--panel);text-align:left}
 .convert-panel label{color:var(--muted);font-size:.9rem}
