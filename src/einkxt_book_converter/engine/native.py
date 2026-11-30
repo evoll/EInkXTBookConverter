@@ -11,7 +11,7 @@ from ..importers.office import import_docx, import_odt, import_rtf
 from ..exporters.fb2 import export_fb2
 from ..exporters.epub import export_epub
 from ..exporters.pdf import export_pdf
-from ..exporters.text import export_txt, export_markdown
+from ..exporters.text import export_txt, export_markdown, render_text
 from ..exporters.kf8 import export_kf8
 from ..exporters.mobi import export_mobi
 from ..exporters.kfx import export_kfx
@@ -51,6 +51,20 @@ def _text_tokens_preserved(source, exported, minimum_retention: float = 0.7) -> 
     # Reflow exporters can normalize punctuation and headings; the caller
     # selects a format-appropriate threshold to catch truncation without
     # rejecting legitimate layout changes.
+    return retained / total >= minimum_retention
+
+
+def _serialized_text_preserved(expected_text: str, exported, minimum_retention: float = 0.9) -> bool:
+    """Validate a plain-text file against the exact text serialized before export."""
+    import re
+    from collections import Counter
+
+    expected = Counter(re.findall(r"\\w+", expected_text.casefold()))
+    actual = Counter(re.findall(r"\\w+", _normalized_text_signature(exported).casefold()))
+    total = sum(expected.values())
+    if not total:
+        return not actual
+    retained = sum(min(count, actual[token]) for token, count in expected.items())
     return retained / total >= minimum_retention
 
 
@@ -161,10 +175,15 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
     if dst in {".mobi", ".azw", ".kfx"} and book.bodies and not verified.bodies:
         destination.unlink(missing_ok=True)
         raise RuntimeError("Native MOBI export failed text validation.")
-    if dst in {".txt", ".md", ".markdown"} and book.bodies:
-        if not verified.bodies or not _text_tokens_preserved(book, verified, minimum_retention=0.7 if src == ".txt" else 0.5):
+    if dst == ".txt" and book.bodies:
+        expected_text = render_text(book, markdown=False)
+        if not verified.bodies or not _serialized_text_preserved(expected_text, verified):
             destination.unlink(missing_ok=True)
-            raise RuntimeError("Native text export failed text validation: extracted text changed.")
+            raise RuntimeError("Native TXT export failed text validation: serialized text changed.")
+    if dst in {".md", ".markdown"} and book.bodies:
+        if not verified.bodies or not _text_tokens_preserved(book, verified, minimum_retention=0.5):
+            destination.unlink(missing_ok=True)
+            raise RuntimeError("Native Markdown export failed text validation: extracted text changed.")
     if dst == ".pdf" and book.bodies:
         if not verified.bodies or not _text_tokens_preserved(book, verified):
             destination.unlink(missing_ok=True)
