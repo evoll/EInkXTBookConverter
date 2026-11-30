@@ -96,7 +96,7 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
         export_markdown(book, destination)
     else:
         raise NotImplementedError(f"Native exporter for {destination.suffix} is not available.")
-    if dst in {".fb2", ".epub", ".kepub", ".epub2", ".epub3", ".azw3", ".azw8"} and not destination.name.lower().endswith(".kepub.epub"):
+    if dst in {".fb2", ".epub", ".kepub", ".epub2", ".epub3", ".azw3", ".azw8"}:
         if book.bodies and len(verified.bodies) != len(book.bodies):
             destination.unlink(missing_ok=True)
             raise RuntimeError("Native export failed structural validation: body count changed.")
