@@ -37,4 +37,4 @@ python -m playwright install --with-deps chromium
 python -m pytest -q tests_web/test_epub_repair_browser.py
 ```
 
-The Pages workflow compiles the WAT source, validates the local route table, assembles the static site and deploys it to GitHub Pages.
+The Pages workflow compiles the WAT source, validates the local route table, vendors PDF.js into the static artifact, assembles the site and deploys it to GitHub Pages. Browser integration also asserts that conversion and EPUB tools do not issue requests to external hosts; only same-origin static assets are fetched.

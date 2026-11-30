@@ -1,3 +1,14 @@
+## Stage 4.85 — enforce the browser-only conversion boundary (in progress)
+- Browser integration records outbound requests and fails if the Pages converter contacts any external HTTP(S) host.
+- Keeps the existing no-API assertion and adds an explicit no-third-party-server regression.
+- Package version advanced to 0.4.47.
+- Full GitHub Actions validation is required before this stage is considered complete.
+
+## Stage 4.84 — browser-local PDF import/export and Pages deployment (completed)
+- Added same-origin PDF.js assets to the Pages build for selectable-text PDF import.
+- Added image-page PDF export and explicit limitations for scanned/OCR and searchable/reflowable output.
+- Browser integration and Pages deployment passed; CI validated the Windows portable and installer artifacts separately.
+
 ## Stage 4.83 — native text/PDF output integrity and release-candidate CI (completed)
 - Native TXT/Markdown/PDF outputs are re-imported and checked for retained text; checks tolerate reflow and source-format-specific normalization while rejecting substantial truncation.
 - Regression coverage exercises text-loss rejection and PDF/TXT/Markdown conversion paths.

@@ -1,3 +1,16 @@
+## Stage 4.85 — browser-only network boundary regression
+
+- Browser integration now fails on any external HTTP(S) request during the full local conversion and EPUB audit/repair workflow.
+- Retains the explicit no-API assertion and verifies that static browser processing is not dependent on an external conversion endpoint.
+- Package version advanced to 0.4.47; full CI validation pending.
+
+## Stage 4.84 — browser-local PDF support and same-origin PDF.js
+
+- Added selectable-text PDF import and image-page PDF export to the static browser converter.
+- GitHub Pages vendors pinned PDF.js assets, worker, CMaps, fonts and decoder WASM; runtime parsing uses same-origin assets.
+- Scanned PDFs requiring OCR remain unsupported; image-based PDF output is non-searchable and non-reflowable.
+- Full CI passed, including browser integration, Pages deployment and cross-platform desktop bundle smoke tests.
+
 ## Stage 4.83 — native text/PDF integrity audit
 
 - Added post-export re-import checks for native TXT, Markdown and PDF outputs.

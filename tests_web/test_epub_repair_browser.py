@@ -184,7 +184,16 @@ A **bold** and *italic* [link](https://example.com).
                 page.set_viewport_size({"width": 375, "height": 812})
                 errors: list[str] = []
                 api_requests: list[str] = []
+                external_requests: list[str] = []
                 page.on("request", lambda request: api_requests.append(request.url) if "/api/" in request.url else None)
+                page.on(
+                    "request",
+                    lambda request: external_requests.append(request.url)
+                    if request.url.startswith(("http://", "https://"))
+                    and request.url != base_url
+                    and not request.url.startswith(base_url + "/")
+                    else None,
+                ))
                 page.on("pageerror", lambda error: errors.append(str(error)))
                 page.on("console", lambda message: errors.append(message.text) if message.type == "error" else None)
                 page.goto(base_url, wait_until="networkidle")
@@ -408,6 +417,10 @@ A **bold** and *italic* [link](https://example.com).
                 page.wait_for_function("document.querySelector('#audit-report').textContent.includes('ZIP CRC: OK')")
                 assert "ZIP CRC: OK" in page.locator("#audit-report").inner_text()
                 assert not api_requests, f"Browser made unexpected API requests: {api_requests}"
+                assert not external_requests, (
+                    "GitHub Pages conversion must not contact external servers: "
+                    f"{external_requests}"
+                )
                 assert errors == [], f"Browser console errors: {errors}"
                 with zipfile.ZipFile(epub_path) as archive:
                     assert archive.testzip() is None
