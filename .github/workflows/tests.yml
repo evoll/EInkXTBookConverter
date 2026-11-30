@@ -27,6 +27,7 @@ jobs:
           node tests_web/test_wasm_core.mjs /tmp/format_core_from_wat.wasm
           node tests_web/test_wasm_core.mjs
           node --check web/app.js
+          node --check web/local-converter.js
 
   test:
     runs-on: ubuntu-latest
