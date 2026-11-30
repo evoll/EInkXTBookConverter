@@ -198,8 +198,35 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
+  release-archive-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Create and audit the exact source archive layout used by releases
+        run: |
+          python - <<'PY'
+          import subprocess
+          import sys
+          import tomllib
+          from pathlib import Path
+          version = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+          archive = Path("/tmp/EInkXTBookConverter-release-source.zip")
+          with archive.open("wb") as stream:
+              subprocess.run(
+                  ["git", "archive", "--format=zip", "--prefix=EInkXTBookConverter/", "HEAD"],
+                  stdout=stream, check=True,
+              )
+          subprocess.run(
+              [sys.executable, "tools/audit_release_zip.py", str(archive), "--expected-version", version],
+              check=True,
+          )
+          PY
+
   source-checkpoint:
-    needs: [test, browser-integration, markdown-conformance, desktop-smoke, web-smoke, package-smoke, desktop-bundle]
+    needs: [test, browser-integration, markdown-conformance, desktop-smoke, web-smoke, package-smoke, desktop-bundle, release-archive-smoke]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
