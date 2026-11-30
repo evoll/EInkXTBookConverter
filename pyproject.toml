@@ -31,7 +31,5 @@ where = ["src"]
   "web/index.html",
   "web/app.js",
   "web/style.css",
-  "web/nav-audit.js",
-  "web/repair-report.js",
-  "web/zip-security.js",
+  "web/icon.svg",
 ]
