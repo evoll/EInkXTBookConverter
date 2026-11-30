@@ -79,7 +79,7 @@ document.querySelector('#reset-settings').addEventListener('click',()=>{localSto
 function refreshConvertButton(){convertButton.disabled=true;}
 outputSelect.addEventListener('change',()=>refreshConvertButton());
 function showFiles(files) {
- selectedEpubs=[...files].filter(file=>/\\.(?:epub|kepub)(?:\\.epub)?$/i.test(file.name));
+ selectedEpubs=[...files].filter(file=>/\.(?:epub|kepub)(?:\.epub)?$/i.test(file.name));
  epubTools.hidden=selectedEpubs.length===0;lastLocalAudit=null;repairButton.disabled=true;verifyButton.disabled=true;auditReport.hidden=true;auditReport.textContent='';
  list.replaceChildren();
  [...files].forEach(file=>{const row=document.createElement('div');row.className='file-item';const name=document.createElement('span');name.textContent=file.name;const size=document.createElement('small');size.textContent=(file.size/1024/1024).toFixed(2)+' MB';row.append(name,size);list.append(row);});
@@ -113,7 +113,7 @@ auditButton.addEventListener('click',async()=>{
  const reports=[];
  try{for(const file of selectedEpubs){const report=await EpubLocal.audit(file);reports.push({file,report});}
   lastLocalAudit=reports;
-  auditReport.textContent=reports.map(x=>renderEpubReport(x.file.name,x.report)).join('\\n\\n'+'='.repeat(54)+'\\n\\n');
+  auditReport.textContent=reports.map(x=>renderEpubReport(x.file.name,x.report)).join('\n\n'+'='.repeat(54)+'\n\n');
   repairButton.disabled=!(reports.length===1&&reports[0].report.repairable);verifyButton.disabled=reports.length!==1;
  }catch(error){auditReport.textContent=translations[resolvedLanguage()].auditFailed+': '+error.message;}
  finally{auditButton.disabled=false;}
@@ -123,19 +123,19 @@ repairButton.addEventListener('click',async()=>{
  repairButton.disabled=true;verifyButton.disabled=true;
  try{
   const original=lastLocalAudit[0].file,result=await EpubLocal.repair(original);
-  const repairedName=original.name.replace(/\\.epub$/i,'')+'_repaired.epub';
+  const repairedName=original.name.replace(/\.epub$/i,'')+'_repaired.epub';
   lastLocalAudit[0].repairedFile=new File([result.blob],repairedName,{type:'application/epub+zip'});
   lastLocalAudit[0].verification=result.verification;downloadBlob(result.blob,repairedName);
-  auditReport.textContent=renderEpubReport(original.name,result.report)+'\\n\\n'+(resolvedLanguage()==='ru'?'Исправленная копия сохранена локально.':'Repaired copy saved locally.');
+  auditReport.textContent=renderEpubReport(original.name,result.report)+'\n\n'+(resolvedLanguage()==='ru'?'Исправленная копия сохранена локально.':'Repaired copy saved locally.');
   verifyButton.disabled=false;
- }catch(error){auditReport.textContent+= '\\n\\n'+translations[resolvedLanguage()].auditFailed+': '+error.message;}
+ }catch(error){auditReport.textContent+= '\n\n'+translations[resolvedLanguage()].auditFailed+': '+error.message;}
  finally{repairButton.disabled=false;}
 });
 verifyButton.addEventListener('click',async()=>{
  if(!lastLocalAudit||lastLocalAudit.length!==1)return;verifyButton.disabled=true;
  try{
   const target=lastLocalAudit[0].repairedFile||lastLocalAudit[0].file,report=await EpubLocal.audit(target);
-  auditReport.textContent=renderEpubReport(target.name,report)+'\\n\\n'+(report.zip_crc_verified?'ZIP CRC: OK':'ZIP CRC: failed')+'\\n'+(report.mimetype_first?'mimetype first: OK':'mimetype first: not verified');
+  auditReport.textContent=renderEpubReport(target.name,report)+'\n\n'+(report.zip_crc_verified?'ZIP CRC: OK':'ZIP CRC: failed')+'\n'+(report.mimetype_first?'mimetype first: OK':'mimetype first: not verified');
  }catch(error){auditReport.textContent=translations[resolvedLanguage()].auditFailed+': '+error.message;}
  finally{verifyButton.disabled=false;}
 });
