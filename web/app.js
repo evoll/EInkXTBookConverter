@@ -40,8 +40,8 @@ function apiUrl(path){return (apiBase()||location.origin)+path;}
 async function request(path,options={}){let response;try{response=await fetch(apiUrl(path),options);}catch(error){throw new Error((t().serverUnavailable)+' ('+error.message+')');}
  if(!response.ok){let detail='HTTP '+response.status;try{const body=await response.json();detail=body.detail||body.message||detail;}catch{}throw new Error(detail);}return response;}
 async function refreshBackend(){
- backendReady=false;backendFormats.clear();apiStatus.textContent=t().serverUnavailable;convertButton.disabled=true;
- try{const health=await request('/api/health');await health.json();const formats=await request('/api/formats');const data=await formats.json();backendFormats=new Set((data.formats||[]).map(item=>item.id));backendReady=true;apiStatus.textContent=t().serverReady;apiStatus.classList.add('connected');}
+ backendReady=false;backendFormats.clear();apiStatus.textContent=t().serverUnavailable;convertButton.disabled=true;auditButton.disabled=true;
+ try{const health=await request('/api/health');await health.json();const formats=await request('/api/formats');const data=await formats.json();backendFormats=new Set((data.formats||[]).map(item=>item.id));backendReady=true;apiStatus.textContent=t().serverReady;apiStatus.classList.add('connected');auditButton.disabled=false;}
  catch(error){apiStatus.textContent=error.message;apiStatus.classList.remove('connected');}
  refreshConvertButton();
 }
