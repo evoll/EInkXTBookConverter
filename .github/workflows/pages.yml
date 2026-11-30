@@ -9,7 +9,6 @@ on:
       - 'tests_web/test_wasm_core.mjs'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
-  workflow_call:
 permissions:
   contents: read
   pages: write
