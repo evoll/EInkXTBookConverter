@@ -162,10 +162,19 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
+            artifact: linux-x64
+            executable: dist/EInkXTBookConverter/EInkXTBookConverter
+          - os: ubuntu-24.04-arm
+            artifact: linux-arm64
             executable: dist/EInkXTBookConverter/EInkXTBookConverter
           - os: windows-latest
+            artifact: windows-x64
             executable: dist/EInkXTBookConverter/EInkXTBookConverter.exe
           - os: macos-latest
+            artifact: macos-arm64
+            executable: dist/EInkXTBookConverter.app/Contents/MacOS/EInkXTBookConverter
+          - os: macos-15-intel
+            artifact: macos-x64
             executable: dist/EInkXTBookConverter.app/Contents/MacOS/EInkXTBookConverter
     runs-on: ${{ matrix.os }}
     steps:
@@ -177,7 +186,11 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libegl1 libgl1
+          sudo apt-get install -y libegl1 libgl1 libglib2.0-0 libxcb-cursor0 libxkbcommon-x11-0
+      - name: Install Inno Setup
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install innosetup --yes --no-progress
       - name: Install desktop and packaging dependencies
         run: python -m pip install -e ".[desktop,build]"
       - name: Build standalone desktop application
@@ -190,11 +203,24 @@ jobs:
         run: |
           test -f "${{ matrix.executable }}"
           "${{ matrix.executable }}"
-      - name: Upload platform bundle
+      - name: Build native installer and portable archive
+        run: python tools/package_installers.py
+      - name: Verify Debian package metadata
+        if: runner.os == 'Linux'
+        shell: bash
+        run: dpkg-deb --info dist/release-assets/*.deb
+      - name: Verify macOS disk image
+        if: runner.os == 'macOS'
+        run: hdiutil verify dist/release-assets/*.dmg
+      - name: Verify Windows installer
+        if: runner.os == 'Windows'
+        shell: bash
+        run: test -f dist/release-assets/*-Setup.exe
+      - name: Upload installable platform artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: EInkXTBookConverter-desktop-${{ matrix.os }}
-          path: dist/EInkXTBookConverter*
+          name: EInkXTBookConverter-release-${{ matrix.artifact }}
+          path: dist/release-assets/*
           if-no-files-found: error
           retention-days: 90
 
