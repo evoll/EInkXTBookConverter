@@ -401,6 +401,35 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
                                   max(1, min(int(entry.get('level', 1)), 6))))
         if preserved_toc:
             toc_entries = preserved_toc
+    # Resolve auxiliary EPUB navigation targets against the source package.
+    auxiliary_navigation = book.properties.get('epub_nav_aux_entries', {})
+    auxiliary_source_to_body = {}
+    for body_index, source_href in enumerate(source_spine_files):
+        normalized = posixpath.normpath(posixpath.join(
+            book.properties.get('epub_dir', ''),
+            unquote(source_href.split('#', 1)[0].split('?', 1)[0])))
+        auxiliary_source_to_body.setdefault(normalized, body_index)
+    auxiliary_resource_targets = {}
+    for source_href, output_entry in zip(book.resources, resource_entries):
+        normalized = posixpath.normpath(posixpath.join(
+            book.properties.get('epub_dir', ''), unquote(source_href.split('#', 1)[0])))
+        auxiliary_resource_targets[normalized] = output_entry[0]
+
+    def resolve_auxiliary_target(source_href):
+        path_part, separator, fragment = source_href.partition('#')
+        normalized = posixpath.normpath(posixpath.join(
+            book.properties.get('epub_dir', ''), unquote(path_part.split('?', 1)[0])))
+        body_index = auxiliary_source_to_body.get(normalized)
+        if body_index is not None and body_index < len(chapter_files):
+            target = chapter_files[body_index][1]
+        else:
+            target = auxiliary_resource_targets.get(normalized)
+        if not target:
+            return ''
+        if separator and fragment:
+            target += '#' + unquote(fragment)
+        return target
+
     xhtml_files = [(href, ET.tostring(root, encoding='utf-8', xml_declaration=True)) for href, root in xroots]
     if version == '3.0':
         navroot = ET.Element(f'{{{XHTML_NS}}}html', {'{http://www.w3.org/XML/1998/namespace}lang': book.metadata.language or 'en'})
@@ -431,6 +460,26 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
         else:
             fallback_href = chapter_files[0][1] if chapter_files else 'text/chapter-0001.xhtml'
             li = ET.SubElement(ol, f'{{{XHTML_NS}}}li'); ET.SubElement(li, f'{{{XHTML_NS}}}a', {'href':fallback_href}).text = title
+        for nav_type, heading_text in (('landmarks', 'Landmarks'), ('page-list', 'Pages')):
+            auxiliary_entries = auxiliary_navigation.get(nav_type, [])
+            if not auxiliary_entries:
+                continue
+            auxiliary_nav = ET.SubElement(
+                navbody, f'{{{XHTML_NS}}}nav',
+                {'{http://www.idpf.org/2007/ops}type': nav_type})
+            ET.SubElement(auxiliary_nav, f'{{{XHTML_NS}}}h2').text = heading_text
+            auxiliary_ol = ET.SubElement(auxiliary_nav, f'{{{XHTML_NS}}}ol')
+            for entry in auxiliary_entries:
+                target = resolve_auxiliary_target(entry.get('href', ''))
+                label = entry.get('label', '').strip()
+                if not target or not label:
+                    continue
+                auxiliary_li = ET.SubElement(auxiliary_ol, f'{{{XHTML_NS}}}li')
+                link_attrs = {'href': target}
+                entry_type = entry.get('type', '').strip()
+                if entry_type:
+                    link_attrs['{http://www.idpf.org/2007/ops}type'] = entry_type
+                ET.SubElement(auxiliary_li, f'{{{XHTML_NS}}}a', link_attrs).text = label
         navdata = ET.tostring(navroot, encoding='utf-8', xml_declaration=True)
     else:
         ncx = ET.Element(f'{{{NCX_NS}}}ncx', {'version':'2005-1'}); ncxhead = ET.SubElement(ncx, f'{{{NCX_NS}}}head')
