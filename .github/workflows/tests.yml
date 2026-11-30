@@ -120,8 +120,35 @@ jobs:
           assert any(getattr(route, "name", "") == "web" for route in app.routes)
           PY
 
+  package-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build wheel and source distribution
+        run: |
+          python -m pip install build
+          python -m build
+          python tools/audit_distribution.py dist
+      - name: Install wheel with web extra in an isolated environment
+        run: |
+          python -m venv /tmp/einkxt-wheel-env
+          wheel=$(ls dist/*.whl)
+          /tmp/einkxt-wheel-env/bin/python -m pip install "${wheel}[web]"
+          /tmp/einkxt-wheel-env/bin/einkxt-book-converter --help
+          /tmp/einkxt-wheel-env/bin/python - <<'PY'
+          from fastapi.testclient import TestClient
+          from einkxt_book_converter.webapp import app
+          client = TestClient(app)
+          assert client.get("/api/health").status_code == 200
+          page = client.get("/")
+          assert page.status_code == 200 and "EInkXT Book Converter" in page.text
+          PY
+
   source-checkpoint:
-    needs: [test, browser-integration, markdown-conformance, desktop-smoke, web-smoke]
+    needs: [test, browser-integration, markdown-conformance, desktop-smoke, web-smoke, package-smoke]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
