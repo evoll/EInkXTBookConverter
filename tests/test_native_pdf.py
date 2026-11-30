@@ -61,6 +61,24 @@ def test_native_pdf_export_validates_text_output(tmp_path):
     assert destination.read_bytes().startswith(b"%PDF-")
 
 
+def test_pdf_export_rejects_text_loss(tmp_path, monkeypatch):
+    source = tmp_path / "source.txt"
+    destination = tmp_path / "broken.pdf"
+    source.write_text("Required source text must survive.", encoding="utf-8")
+
+    def write_truncated_pdf(_book, path):
+        _make_text_pdf(path, "Different content.")
+
+    monkeypatch.setattr("einkxt_book_converter.engine.native.export_pdf", write_truncated_pdf)
+    try:
+        convert_native(source, destination, clean=False)
+    except RuntimeError as exc:
+        assert "text validation" in str(exc)
+    else:
+        raise AssertionError("PDF text loss must be rejected")
+    assert not destination.exists()
+
+
 def test_cli_analyze_handles_pdf_input(tmp_path, monkeypatch, capsys):
     source = tmp_path / "analyze.pdf"
     _make_text_pdf(source, "CLI PDF analysis content.")
@@ -71,6 +89,7 @@ def test_cli_analyze_handles_pdf_input(tmp_path, monkeypatch, capsys):
     payload = json.loads(capsys.readouterr().out)
     assert payload["format"] == "pdf"
     assert payload["metadata"]["title"] == "PDF Test Book"
+
 
 def test_pdf_export_embeds_unicode_text(tmp_path):
     source = tmp_path / "russian.txt"
