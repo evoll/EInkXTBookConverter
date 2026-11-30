@@ -9,7 +9,7 @@ No conversion API, external server address, CORS configuration or upload service
 Current browser routes:
 
 - Inputs: EPUB, KEPUB, FB2, TXT, Markdown, HTML/XHTML.
-- Outputs: EPUB 2, EPUB 3, FB2, TXT, Markdown.
+- Outputs: EPUB 2, EPUB 3, FB2, TXT, Markdown, RTF.
 - EPUB tools: package/resource audit, unique filename-match repair, ZIP CRC verification.
 
 The local EPUB reader validates central-directory entries and CRCs, handles stored and DEFLATE ZIP members, and rejects encrypted and ZIP64 archives. Repair changes only references with one unambiguous filename candidate. The original source is not overwritten. The repaired EPUB is rebuilt with the required uncompressed `mimetype` entry first.
