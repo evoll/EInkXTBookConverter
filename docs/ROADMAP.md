@@ -1,3 +1,8 @@
+## Stage 4.68 — resolve KF8 embeds, auxiliary flows, and cover (completed)
+- KF8 import now maps recognized 1-based `kindle:embed` references, extracts auxiliary FDST flows, and resolves `kindle:flow` links using the MIME query.
+- EXTH 201 cover offsets are mapped to recognized image records and populate the document cover.
+- Added an end-to-end KF8 fixture containing an embedded PNG reference.
+
 ## Stage 4.67 — correct PalmDOC header field offsets (completed)
 - Corrected MOBI and KF8 PalmDOC header parsing to use the format's actual field offsets: compression @0, text length @4, text record count @8, record size @10, encryption @12.
 - Updated all synthetic MOBI/KF8 fixtures to write spec-layout headers rather than matching the prior parser's incorrect packed layout.

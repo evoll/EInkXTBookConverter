@@ -34,7 +34,7 @@ def _indx(tag_rows, entry_name, control, values):
 
 
 def _write_kf8(path: Path):
-    skeleton = b"<html><body><p></p></body></html>"
+    skeleton = b'<html><body><p></p><img src="kindle:embed:0001"/></body></html>'
     fragment = b"KF8 native"
     insert_at = skeleton.index(b"</p>")
     raw_flow = skeleton + fragment
@@ -64,8 +64,10 @@ def _write_kf8(path: Path):
     struct.pack_into(">I", mobi, 176, 2)  # FDST record index at record-0 offset 192
     struct.pack_into(">I", mobi, 232, 5) # FRAG index at record-0 offset 248
     struct.pack_into(">I", mobi, 236, 3) # SKEL index at record-0 offset 252
+    struct.pack_into(">I", mobi, 92, 7)  # resourceStart at record-0 offset 108
     rec0 = bytes(palm + mobi)
-    records = [rec0, raw_flow, bytes(fdst), skel_first, skel_entry, frag_first, frag_entry]
+    image = bytes([0x89]) + b"PNG\r\n\x1a\n" + b"KF8_IMAGE"
+    records = [rec0, raw_flow, bytes(fdst), skel_first, skel_entry, frag_first, frag_entry, image]
     header = bytearray(78)
     header[60:68] = b"BOOKMOBI"
     struct.pack_into(">H", header, 76, len(records))
@@ -84,6 +86,9 @@ def test_import_kf8_reconstructs_skeleton_and_fragment(tmp_path):
     assert book.source_format == "azw3"
     assert len(book.bodies) == 1
     assert any(node.tag == "p" and node.text == "KF8 native" for node in book.walk())
+    image_node = next(node for node in book.walk() if node.tag == "img")
+    assert image_node.attributes["src"] in book.resources
+    assert book.resources[image_node.attributes["src"]][0] == "image/png"
 
 
 def test_kf8_rejects_encrypted_input(tmp_path):

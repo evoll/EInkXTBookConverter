@@ -267,6 +267,7 @@ def import_kf8(path: Path) -> BookDocument:
     if title_length and title_offset + title_length <= len(rec0):
         metadata.title = rec0[title_offset:title_offset + title_length].decode(codec, "replace").strip("\x00 ")
     exth_start = 16 + mobi_length
+    cover_offset = None
     if len(rec0) >= 132 and _u32(rec0, 128) & 0x40 and rec0[exth_start:exth_start + 4] == b"EXTH":
         total = _u32(rec0, exth_start + 4)
         count = _u32(rec0, exth_start + 8)
@@ -278,8 +279,11 @@ def import_kf8(path: Path) -> BookDocument:
                 kind, length = struct.unpack_from(">II", rec0, pos)
                 if length < 8 or pos + length > exth_start + total:
                     break
-                value = rec0[pos + 8:pos + length].decode(codec, "replace").strip("\x00 ")
-                if kind == 100 and value:
+                raw_value = rec0[pos + 8:pos + length]
+                value = raw_value.decode(codec, "replace").strip("\x00 ")
+                if kind == 201 and len(raw_value) == 4:
+                    cover_offset = int.from_bytes(raw_value, "big")
+                elif kind == 100 and value:
                     metadata.authors.extend(a.strip() for a in value.split(";") if a.strip())
                 elif kind == 101 and value and not metadata.publisher:
                     metadata.publisher = value
@@ -312,6 +316,20 @@ def import_kf8(path: Path) -> BookDocument:
             doc.resources[name] = (media, data)
             record_map[ri] = name
             record_map[str(ri - resource_start + 1)] = name
+
+    if cover_offset is not None and resource_start != 0xFFFFFFFF:
+        cover_record = resource_start + cover_offset
+        cover_name = record_map.get(cover_record)
+        if cover_name and cover_name in doc.resources:
+            doc.cover_media_type, doc.cover_bytes = doc.resources[cover_name]
+
+    flow_resources = {}
+    for flow_index, (flow_start, flow_end) in enumerate(flows[1:], start=1):
+        if flow_start > flow_end or flow_end > len(raw_flow):
+            raise MobiImportError("AZW3 auxiliary FDST flow is outside decompressed text.")
+        flow_name = f"resources/kf8-flow-{flow_index}.bin"
+        doc.resources[flow_name] = ("application/octet-stream", raw_flow[flow_start:flow_end])
+        flow_resources[flow_index] = flow_name
 
     frag_cursor = 0
     for skeleton in skeletons:
@@ -349,6 +367,33 @@ def import_kf8(path: Path) -> BookDocument:
         parser.feed(markup)
         parser.close()
         doc.bodies.append(parser.root)
+
+    # Resolve embedded resource URIs after parsing; embeds are 1-based.
+    from urllib.parse import parse_qs, urlsplit
+    for node in doc.walk():
+        for attr, value in list(node.attributes.items()):
+            if value.startswith("kindle:embed:"):
+                token = value.split(":", 2)[2].split("?", 1)[0]
+                try:
+                    embed_index = int(token, 32)
+                except ValueError:
+                    continue
+                target = record_map.get(str(embed_index))
+                if target:
+                    node.attributes[attr] = target
+            elif value.startswith("kindle:flow:"):
+                parsed = urlsplit(value)
+                token = parsed.path.rsplit(":", 1)[-1]
+                try:
+                    flow_index = int(token, 32)
+                except ValueError:
+                    continue
+                target = flow_resources.get(flow_index)
+                if target:
+                    mime = parse_qs(parsed.query).get("mime", ["application/octet-stream"])[0]
+                    if target in doc.resources:
+                        doc.resources[target] = (mime, doc.resources[target][1])
+                    node.attributes[attr] = target
     if not doc.bodies:
         raise MobiImportError("AZW3 skeleton/fragment indices produced no readable XHTML sections.")
     doc.properties["kf8_file_version"] = version
