@@ -34,13 +34,7 @@
           <label><span data-i18n="txtEncoding">TXT / Markdown encoding</span><select id="txt-encoding"><option value="auto">Auto</option><option value="utf-8">UTF-8</option><option value="utf-8-sig">UTF-8 BOM</option><option value="cp1251">Windows-1251</option><option value="cp1252">Windows-1252</option><option value="latin-1">ISO-8859-1</option><option value="utf-16">UTF-16</option><option value="utf-16-le">UTF-16 LE</option><option value="utf-16-be">UTF-16 BE</option><option value="utf-32">UTF-32</option><option value="utf-32-le">UTF-32 LE</option><option value="utf-32-be">UTF-32 BE</option></select></label>
           <label><span data-i18n="txtLineMode">TXT line handling</span><select id="txt-line-mode"><option value="paragraphs" data-i18n="txtLineParagraphs">Join wrapped lines into paragraphs</option><option value="lines" data-i18n="txtLineLines">Keep each line as a paragraph</option></select></label>
         </div><button id="reset-settings" type="button" data-i18n="reset">Reset settings</button><span id="settings-saved" aria-live="polite"></span>
-      <div class="api-config">
-          <label for="api-base" data-i18n="serverUrl">Conversion server URL</label>
-          <input id="api-base" type="url" placeholder="https://converter.example.com" autocomplete="url">
-          <button id="save-api-base" type="button" data-i18n="connectButton">Connect</button>
-          <p id="api-status" role="status" aria-live="polite"></p>
-          <small data-i18n="serverUrlHelp">For GitHub Pages, enter the HTTPS address of your EInkXT server.</small>
-        </div>
+
       </details>
       <div class="file-list" id="filelist" aria-live="polite"></div>
       <section class="convert-panel" aria-label="Book conversion">
@@ -52,17 +46,17 @@
           <option value="mobi" data-i18n="outputMobi">MOBI6 (Native)</option><option value="azw" data-i18n="outputAzw">AZW (Native MOBI6-compatible)</option><option value="pdf" data-i18n="outputPdf">PDF (Native reflow)</option><option value="kfx" data-i18n="outputKfx">KFX (Native)</option>
         </select>
         <button id="convert-books" type="button" data-i18n="convertButton" disabled>Convert and download</button>
-        <p data-i18n="convertHelp">Conversion and EPUB tools run through the configured EInkXT server.</p>
+        <p data-i18n="convertHelp">Books are processed by the native EInkXT engine on this server.</p>
         <pre id="convert-report" aria-live="polite" hidden></pre>
       </section>
       <div id="epub-tools" class="browser-audit" hidden>
-        <div class="audit-actions"><button id="audit-epub" type="button" data-i18n="auditButton">Проверить EPUB локально</button>
+        <div class="audit-actions"><button id="audit-epub" type="button" data-i18n="auditButton">Проверить EPUB на сервере</button>
           <button id="repair-epub" type="button" data-i18n="repairButton" disabled>Исправить и скачать</button>
           <button id="verify-epub" type="button" data-i18n="verifyButton" disabled>Повторная проверка</button></div>
-        <p data-i18n="auditHelp">EPUB проверяется, исправляется и повторно проверяется локально. Файлы не отправляются на сервер.</p>
+        <p data-i18n="auditHelp">EPUB проверяется, исправляется и повторно проверяется этим сервером.</p>
         <pre id="audit-report" aria-live="polite" hidden></pre>
       </div>
-      <div class="notice"><strong data-i18n="noticeTitle">Server-side conversion</strong><br><span data-i18n="notice">All formats use the native conversion engine shared with the desktop application. Files are sent to the configured trusted server for processing.</span></div>
+      <div class="notice"><strong data-i18n="noticeTitle">Server-side conversion</strong><br><span data-i18n="notice">All supported formats use the native conversion engine shared with the desktop application. Files are processed by this EInkXT server in temporary storage.</span></div>
     </section>
     <footer><span>© EInkXT Book Converter</span><span data-i18n="footer">Native conversion engine · Open source</span></footer>
   </main>
