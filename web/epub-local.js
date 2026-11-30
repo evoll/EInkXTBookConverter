@@ -165,7 +165,8 @@
     if(!entries.has('mimetype'))throw new Error('В EPUB отсутствует обязательный файл mimetype.');
     const mime=decoder.decode(entries.get('mimetype')).trim();
     if(mime!=='application/epub+zip')throw new Error('Некорректное содержимое mimetype: '+mime);
-    const opfPath=getOpfPath(entries), missing=[], missingManifest=[];\n    let checked=0;
+    const opfPath=getOpfPath(entries), missing=[], missingManifest=[];
+    let checked=0;
     const textExtensions=/\.(?:opf|xhtml|html?|xml|css|svg)$/i;
     for(const [path,data] of entries) {
       if(!textExtensions.test(path)||path.endsWith('/')||path==='META-INF/container.xml')continue;
