@@ -68,10 +68,10 @@ function textToRtf(text){
 }
 function mdInline(s){
  const tokens=[];const keep=x=>{const id=tokens.length;tokens.push(x);return '\uE000'+id+'\uE001';};
- s=s.replace(/!\[([^\]]*)\]\(([^)]+)\)/g,(m,alt,url)=>keep('<img alt="'+esc(alt)+'" src="'+esc(url.trim().replace(/^<|>$/g,''))+'"/>'));
- s=s.replace(/\[([^\]]+)\]\(([^)]+)\)/g,(m,label,url)=>keep('<a href="'+esc(url.trim().replace(/^<|>$/g,''))+'">'+esc(label)+'</a>'));
- s=s.replace(/\x60([^\x60]+)\x60/g,(m,code)=>keep('<code>'+esc(code)+'</code>'));
- s=esc(s).replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/__([^_]+)__/g,'<strong>$1</strong>').replace(/\*([^*]+)\*/g,'<em>$1</em>').replace(/_([^_]+)_/g,'<em>$1</em>').replace(/~~([^~]+)~~/g,'<del>$1</del>');
+ s = s.replace(/!\[([^\]]*)\]\(([^)]+)\)/g,(m,alt,url)=>keep('<img alt="'+esc(alt)+'" src="'+esc(url.trim().replace(/^<|>$/g,''))+'"/>'));
+ s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g,(m,label,url)=>keep('<a href="'+esc(url.trim().replace(/^<|>$/g,''))+'">'+esc(label)+'</a>'));
+ s = s.replace(/\x60([^\x60]+)\x60/g,(m,code)=>keep('<code>'+esc(code)+'</code>'));
+ s = esc(s).replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/__([^_]+)__/g,'<strong>$1</strong>').replace(/\*([^*]+)\*/g,'<em>$1</em>').replace(/_([^_]+)_/g,'<em>$1</em>').replace(/~~([^~]+)~~/g,'<del>$1</del>');
  return s.replace(/\uE000(\d+)\uE001/g,(m,i)=>tokens[Number(i)]);
 }
 function mdHtml(s){
