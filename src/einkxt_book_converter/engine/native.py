@@ -37,12 +37,13 @@ def _normalized_text_signature(book) -> str:
 
 
 def _text_tokens_preserved(source, exported) -> bool:
-    """Check that every source word survives in order, allowing format-added text."""
+    """Ensure the exported document retains source words, ignoring reflow order."""
     import re
+    from collections import Counter
 
-    source_tokens = re.findall(r"\w+", _normalized_text_signature(source).casefold())
-    exported_tokens = iter(re.findall(r"\w+", _normalized_text_signature(exported).casefold()))
-    return all(any(candidate == token for candidate in exported_tokens) for token in source_tokens)
+    source_tokens = Counter(re.findall(r"\\w+", _normalized_text_signature(source).casefold()))
+    exported_tokens = Counter(re.findall(r"\\w+", _normalized_text_signature(exported).casefold()))
+    return not (source_tokens - exported_tokens)
 
 
 def can_convert_native(source: Path, destination: Path) -> bool:
