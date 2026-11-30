@@ -1,3 +1,8 @@
+## Stage 4.55 — Markdown superscript/subscript semantic preservation (completed)
+- Fixed native Markdown export for semantic `sup` and `sub` nodes: because CommonMark has no dedicated syntax, the exporter now retains them as escaped raw HTML instead of flattening them to plain text.
+- Added a regression test for superscript/subscript markup, including a class attribute, through Markdown import → export → import → export.
+- This closes only the audited superscript/subscript edge; the broader Stage 4.52 cross-format semantic-fidelity audit remains open.
+
 # Roadmap
 
 ## Stage 4.53 — cross-platform packaging and release automation (completed)

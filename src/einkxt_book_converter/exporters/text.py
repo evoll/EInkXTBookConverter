@@ -128,6 +128,10 @@ def _inline(node: ContentNode, markdown: bool) -> str:
         return value
     if tag == 'br':
         return '  \n' if markdown else '\n'
+    # Superscript/subscript have no CommonMark syntax. Emit safe raw HTML
+    # rather than silently flattening their typographic semantics to plain text.
+    if markdown and tag in {'sup', 'sub'}:
+        return _raw_html(node)
     if markdown and tag not in _INTERNAL_TAGS:
         return _raw_html(node)
     return value

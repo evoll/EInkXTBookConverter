@@ -389,3 +389,19 @@ def test_nested_markdown_blocks_survive_native_ebook_roundtrip(tmp_path, extensi
     assert "parent" in text_content(parent_item)
     assert "child" in text_content(child_item)
     assert "deeper" in text_content(deeper_item)
+
+
+def test_markdown_preserves_superscript_and_subscript_raw_html_roundtrip(tmp_path):
+    source = tmp_path / 'script-semantics.md'
+    source.write_text('H<sup class="chem">2</sup>O and CO<sub>2</sub>.', encoding='utf-8')
+
+    imported = import_markdown(source)
+    rendered = render_text(imported, markdown=True)
+    assert '<sup class="chem">2</sup>' in rendered
+    assert '<sub>2</sub>' in rendered
+
+    target = tmp_path / 'script-semantics-roundtrip.md'
+    target.write_text(rendered, encoding='utf-8')
+    second = render_text(import_markdown(target), markdown=True)
+    assert '<sup class="chem">2</sup>' in second
+    assert '<sub>2</sub>' in second
