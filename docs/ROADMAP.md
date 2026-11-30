@@ -1,3 +1,9 @@
+## Stage 4.56 — preserve non-GFM table structure in Markdown export (completed)
+- Markdown pipe-table output is now limited to tables with exactly one explicit header row and no unsupported table/group/row/cell attributes.
+- Tables without a header row or with layout attributes such as `rowspan`, `colspan`, `scope`, IDs/classes on structural elements, or multiple header rows are emitted as escaped raw HTML instead of being flattened or having a data row promoted to a header.
+- Added regression coverage for a headerless table with a class and merged cell.
+- This closes the audited table-structure edge; full cross-format semantic fidelity remains in progress.
+
 ## Stage 4.55 — Markdown superscript/subscript semantic preservation (completed)
 - Fixed native Markdown export for semantic `sup` and `sub` nodes: because CommonMark has no dedicated syntax, the exporter now retains them as escaped raw HTML instead of flattening them to plain text. Parser-generated superscript wrappers around footnote references retain native `[^label]` syntax.
 - Added a regression test for superscript/subscript markup, including a class attribute, through Markdown import → export → import → export.

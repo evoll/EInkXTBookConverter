@@ -405,3 +405,22 @@ def test_markdown_preserves_superscript_and_subscript_raw_html_roundtrip(tmp_pat
     second = render_text(import_markdown(target), markdown=True)
     assert '<sup class="chem">2</sup>' in second
     assert '<sub>2</sub>' in second
+
+
+def test_markdown_export_uses_raw_html_for_tables_without_gfm_header(tmp_path):
+    table = ContentNode('table', attributes={'class': 'layout'}, children=[
+        ContentNode('tbody', children=[
+            ContentNode('tr', children=[
+                ContentNode('td', attributes={'rowspan': '2'}, text='Merged'),
+                ContentNode('td', text='First row'),
+            ]),
+            ContentNode('tr', children=[ContentNode('td', text='Second row')]),
+        ])
+    ])
+    book = BookDocument(bodies=[ContentNode('body', children=[table])])
+
+    rendered = render_text(book, markdown=True)
+    assert '<table class="layout">' in rendered
+    assert '<td rowspan="2">Merged</td>' in rendered
+    assert '<td>Second row</td>' in rendered
+    assert '| Merged |' not in rendered

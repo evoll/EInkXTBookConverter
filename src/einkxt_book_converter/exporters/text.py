@@ -261,6 +261,36 @@ def _blocks(node: ContentNode, markdown: bool, depth: int = 0) -> list[str]:
     if tag == 'li':
         return [' '.join(_blocks(c, markdown, depth+1)).strip() for c in node.children]
     if tag == 'table':
+        if markdown:
+            # GFM pipe tables require exactly one header row and cannot encode
+            # table layout attributes (rowspan/colspan, scope, IDs, etc.).
+            # Keep those tables as raw HTML instead of silently rewriting
+            # their structure or promoting a data row to a header.
+            descendants = [node]
+            for parent in list(_walk_node(node)):
+                if parent is not node:
+                    descendants.append(parent)
+            head = next((child for child in node.children
+                         if child.tag.split('}')[-1].lower() == 'thead'), None)
+            head_rows = [child for child in head.children
+                         if child.tag.split('}')[-1].lower() == 'tr'] if head else []
+            if len(head_rows) != 1:
+                return [_raw_html(node)]
+            for element in descendants:
+                element_tag = element.tag.split('}')[-1].lower()
+                if element_tag in {'table', 'thead', 'tbody', 'tr'} and element.attributes:
+                    return [_raw_html(node)]
+                if element_tag in {'td', 'th'}:
+                    for key, value in element.attributes.items():
+                        if key == 'align' and value.lower() in {'left', 'center', 'right'}:
+                            continue
+                        if key == 'style' and re.fullmatch(
+                                r'\\s*text-align\\s*:\\s*(left|center|right)\\s*;?\\s*',
+                                value, re.IGNORECASE):
+                            continue
+                        return [_raw_html(node)]
+                if element_tag == 'th' and element not in head_rows[0].children:
+                    return [_raw_html(node)]
         rows=[]
         for row in (n for n in node.children for n in (n.children if n.tag.split('}')[-1].lower() in {'thead','tbody'} else [n])):
             if row.tag.split('}')[-1].lower() != 'tr': continue
