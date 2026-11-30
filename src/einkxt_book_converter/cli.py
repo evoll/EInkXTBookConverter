@@ -40,6 +40,7 @@ def main() -> int:
             from .importers.fb2 import import_fb2
             from .importers.epub import import_epub
             from .importers.mobi import import_mobi
+            from .importers.pdf import import_pdf
             from .importers.text import import_txt, import_markdown, inspect_text_encoding
             from .engine.cleanup import clean_book
             ext = args.source.suffix.lower()
@@ -50,8 +51,14 @@ def main() -> int:
             elif ext in {".md", ".markdown"}:
                 text_report = inspect_text_encoding(args.source)
                 book = import_markdown(args.source, encoding="auto")
+            elif ext == ".pdf":
+                book = import_pdf(args.source)
+            elif ext == ".fb2":
+                book = import_fb2(args.source)
+            elif ext == ".mobi":
+                book = import_mobi(args.source)
             else:
-                book = import_fb2(args.source) if ext == ".fb2" else (import_mobi(args.source) if ext == ".mobi" else import_epub(args.source))
+                book = import_epub(args.source)
             report = clean_book(book)
             payload = {
                 "source": str(args.source), "format": book.source_format,
