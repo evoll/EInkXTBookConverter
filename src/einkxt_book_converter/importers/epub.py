@@ -382,6 +382,45 @@ def import_epub(path: Path) -> BookDocument:
             # page-list) separately from the table of contents. These are useful
             # navigation semantics even when they do not map to body headings.
             auxiliary_navigation = {'landmarks': [], 'page-list': []}
+            # EPUB 2 NCX carries pagination in pageList/pageTarget rather than
+            # an EPUB 3 Navigation Document. Preserve these entries for EPUB2
+            # round trips and when exporting to EPUB3.
+            if nav_item is None:
+                ncx_id = spine_el.attrib.get('toc', '')
+                ncx_item = manifest.get(ncx_id) if ncx_id else next(
+                    (item for item in manifest.values()
+                     if item.attrib.get('media-type') == 'application/x-dtbncx+xml'), None)
+                if ncx_item is not None:
+                    ncx_member = _safe_member(opf_dir, ncx_item.attrib.get('href', ''))
+                    if ncx_member in names:
+                        ncx_root = ET.fromstring(zf.read(ncx_member))
+                        ncx_base = posixpath.dirname(ncx_member)
+                        page_list = next((element for element in ncx_root.iter()
+                                          if local_name(element.tag) == 'pageList'), None)
+                        if page_list is not None:
+                            for page_target in (element for element in page_list.iter()
+                                                if local_name(element.tag) == 'pageTarget'):
+                                label_element = next((element for element in page_target.iter()
+                                                      if local_name(element.tag) == 'text'), None)
+                                content_element = next((element for element in page_target.iter()
+                                                        if local_name(element.tag) == 'content'), None)
+                                if label_element is None or content_element is None:
+                                    continue
+                                href = content_element.attrib.get('src', '')
+                                if not href:
+                                    continue
+                                target = _safe_member(ncx_base, href)
+                                relative = posixpath.relpath(target, opf_dir)
+                                fragment = unquote(href.split('#', 1)[1]) if '#' in href else ''
+                                if fragment:
+                                    relative += '#' + fragment
+                                label = ''.join(label_element.itertext()).strip()
+                                if label:
+                                    auxiliary_navigation['page-list'].append({
+                                        'href': relative,
+                                        'label': label,
+                                        'type': page_target.attrib.get('type', 'normal'),
+                                    })
             if nav_item is not None and nav_member in names:
                 nav_base = posixpath.dirname(nav_member)
                 for nav_type in auxiliary_navigation:
