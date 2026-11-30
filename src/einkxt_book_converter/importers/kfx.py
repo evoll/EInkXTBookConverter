@@ -24,14 +24,14 @@ def is_kfx_file(path: Path) -> bool:
 
 def _pybook(path: Path):
     try:
-        from ebook_rs import PyBook
+        from ebook_rs import Book
     except ImportError as exc:
         raise KfxImportError(
             "Native KFX support requires the optional ebook-rs package. "
             "Install EInkXT Book Converter with the [kfx] extra."
         ) from exc
     try:
-        return PyBook.open(str(path))
+        return Book.open(str(path))
     except Exception as exc:
         raise KfxImportError(f"ebook-rs could not parse this KFX book: {exc}") from exc
 

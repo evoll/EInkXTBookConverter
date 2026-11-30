@@ -18,7 +18,7 @@ def export_kfx(book: BookDocument, path: Path) -> None:
     if not book.bodies:
         raise KfxExportError("Cannot export an empty book to KFX.")
     try:
-        from ebook_rs import PyBook
+        from ebook_rs import Book
     except ImportError as exc:
         raise KfxExportError(
             "Native KFX support requires the optional ebook-rs package. "
@@ -31,7 +31,7 @@ def export_kfx(book: BookDocument, path: Path) -> None:
         epub_path = Path(temp_dir) / "source.epub"
         export_epub(book, epub_path, version="3.0")
         try:
-            source_book = PyBook.open(str(epub_path))
+            source_book = Book.open(str(epub_path))
             output = source_book.export_kfx_bytes()
         except Exception as exc:
             raise KfxExportError(f"ebook-rs could not generate a KFX container: {exc}") from exc
