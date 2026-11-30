@@ -1,3 +1,8 @@
+## Stage 4.59 — complete PalmDOC expansion-bound coverage (completed)
+- Closed a second-order edge in the Stage 4.58 decompression guard: single-byte control tokens (zero and the space-pair range) now also check the output ceiling.
+- Added parameterized regression tests for both token classes.
+- The full Python 3.14 test job and all packaging/smoke jobs passed on the preceding Stage 4.58 commit; this follow-up is covered by the next CI run.
+
 ## Stage 4.58 — bounded MOBI6/PalmDOC decompression (completed)
 - PalmDOC decoding now accepts an output ceiling and checks it after literal, ordinary-byte and back-reference expansion.
 - MOBI6 import decodes text records incrementally, capped by the declared text length, instead of joining attacker-controlled records before truncation.

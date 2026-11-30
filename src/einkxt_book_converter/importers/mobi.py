@@ -15,6 +15,8 @@ def _palm_doc(data: bytes, max_output: int | None = None) -> bytes:
         c = data[i]; i += 1
         if c == 0:
             out.append(0)
+            if max_output is not None and len(out) > max_output:
+                raise MobiImportError('PalmDOC output exceeds the declared text length.')
         elif 1 <= c <= 8:
             if i + c > len(data): raise MobiImportError('Truncated PalmDOC literal run.')
             out.extend(data[i:i+c]); i += c
@@ -22,6 +24,8 @@ def _palm_doc(data: bytes, max_output: int | None = None) -> bytes:
                 raise MobiImportError('PalmDOC output exceeds the declared text length.')
         elif 0xC0 <= c <= 0xFF:
             out.extend((0x20, c ^ 0x80))
+            if max_output is not None and len(out) > max_output:
+                raise MobiImportError('PalmDOC output exceeds the declared text length.')
         elif 0x40 <= c <= 0x7F:
             if i >= len(data): raise MobiImportError('Truncated PalmDOC back-reference.')
             pair = (c << 8) | data[i]; i += 1
