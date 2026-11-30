@@ -41,8 +41,8 @@ def _text_tokens_preserved(source, exported) -> bool:
     import re
     from collections import Counter
 
-    source_tokens = Counter(re.findall(r"\\w+", _normalized_text_signature(source).casefold()))
-    exported_tokens = Counter(re.findall(r"\\w+", _normalized_text_signature(exported).casefold()))
+    source_tokens = Counter(re.findall(r"\w+", _normalized_text_signature(source).casefold()))
+    exported_tokens = Counter(re.findall(r"\w+", _normalized_text_signature(exported).casefold()))
     return not (source_tokens - exported_tokens)
 
 
