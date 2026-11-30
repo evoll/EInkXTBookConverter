@@ -10,16 +10,12 @@ concurrency:
 
 jobs:
   test:
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.15.2"]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: ${{ matrix.python-version }}
+          python-version-file: .python-version
       - run: python -m pip install -e ".[test,web]"
       - run: python -m pytest
 
@@ -29,7 +25,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.15.2"
+          python-version-file: .python-version
       - run: python -m pip install -e ".[test,browser-test,web]"
       - run: python -m playwright install --with-deps chromium
       - run: python -m pytest -q tests_web/test_epub_repair_browser.py
