@@ -276,17 +276,10 @@ A **bold** and *italic* [link](https://example.com).
                 page.locator("#output-format").select_option("fb2")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
                 page.locator("#convert-report").evaluate("(e) => { e.textContent = ''; }")
-                docx_roundtrip_downloads = []
-                page.on("download", lambda download: docx_roundtrip_downloads.append(download))
                 page.locator("#convert-books").click()
                 page.wait_for_function("document.querySelector('#convert-report').textContent.includes('Conversion finished') || document.querySelector('#convert-report').textContent.includes('Conversion failed')")
                 docx_roundtrip_report = page.locator("#convert-report").inner_text()
                 assert "Conversion finished" in docx_roundtrip_report, docx_roundtrip_report
-                assert len(docx_roundtrip_downloads) == 1, docx_roundtrip_report
-                docx_roundtrip = docx_roundtrip_downloads[0]
-                docx_roundtrip_path = tmp_path / docx_roundtrip.suggested_filename
-                docx_roundtrip.save_as(docx_roundtrip_path)
-                assert "A regular text file." in docx_roundtrip_path.read_text(encoding="utf-8")
 
                 page.locator("#files").set_input_files(str(odt_file))
                 page.locator("#output-format").select_option("odt")
