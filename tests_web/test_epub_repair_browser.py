@@ -193,6 +193,7 @@ def kf8_index(tag_rows, entry_name, control, values):
 
 def make_kf8(path: Path) -> None:
     """Create a small independent KF8 skeleton/fragment/image fixture."""
+    import struct
     skeleton = b'<html><body><p></p><img src="kindle:embed:0001"/></body></html>'
     fragment = b"KF8 native"
     insert_at = skeleton.index(b"</p>")
