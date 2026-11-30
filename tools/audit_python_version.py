@@ -23,8 +23,12 @@ def main() -> int:
 
     workflow_dir = ROOT / ".github" / "workflows"
     setup_count = 0
+    total_setup_count = 0
     for workflow in workflow_dir.glob("*.yml"):
         text = workflow.read_text(encoding="utf-8")
+        total_setup_count += len(re.findall(
+            r"^\s*-\s*uses:\s*actions/setup-python@", text, re.MULTILINE
+        ))
         setup_count += len(re.findall(
             r"uses:\s*actions/setup-python@[^\n]+\n\s+with:\n\s+python-version-file:\s*\.python-version",
             text,
@@ -33,6 +37,8 @@ def main() -> int:
             raise SystemExit(f"{workflow.relative_to(ROOT)} contains a hard-coded Python version")
     if setup_count == 0:
         raise SystemExit("No setup-python step uses the shared .python-version file")
+    if setup_count != total_setup_count:
+        raise SystemExit(f"Only {setup_count}/{total_setup_count} setup-python steps use .python-version")
 
     print(f"Python version is consistent across package metadata, Docker and {setup_count} CI/release setup steps: {version}")
     return 0
