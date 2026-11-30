@@ -43,20 +43,20 @@
           <option value="mobi" data-i18n="outputMobi">MOBI6 (Native)</option><option value="azw" data-i18n="outputAzw">AZW (Native MOBI6-compatible)</option><option value="pdf" data-i18n="outputPdf">PDF (Native reflow)</option><option value="kfx" data-i18n="outputKfx">KFX (Native)</option>
         </select>
         <button id="convert-books" type="button" data-i18n="convertButton" disabled>Convert and download</button>
-        <p data-i18n="convertHelp">Conversion uploads books to the configured server, processes them in temporary storage and removes them after the response.</p>
+        <p data-i18n="convertHelp">The GitHub Pages build does not include a conversion backend. EPUB validation and resource-path repair run locally in your browser.</p>
         <pre id="convert-report" aria-live="polite" hidden></pre>
       </section>
       <div id="epub-tools" class="browser-audit" hidden>
-        <div class="audit-actions"><button id="audit-epub" type="button" data-i18n="auditButton">Проверить EPUB на сервере</button>
+        <div class="audit-actions"><button id="audit-epub" type="button" data-i18n="auditButton">Проверить EPUB локально</button>
           <button id="repair-epub" type="button" data-i18n="repairButton" disabled>Исправить и скачать</button>
           <button id="verify-epub" type="button" data-i18n="verifyButton" disabled>Повторная проверка</button></div>
-        <p data-i18n="auditHelp">Проверка, восстановление и повторная проверка выполняются на сервере.</p>
+        <p data-i18n="auditHelp">EPUB проверяется, исправляется и повторно проверяется локально. Файлы не отправляются на сервер.</p>
         <pre id="audit-report" aria-live="polite" hidden></pre>
       </div>
-      <div class="notice"><strong data-i18n="noticeTitle">Server-side conversion and EPUB validation</strong><br><span data-i18n="notice">Book conversion and EPUB validation run on the server using temporary storage.</span></div>
+      <div class="notice"><strong data-i18n="noticeTitle">Local EPUB validation</strong><br><span data-i18n="notice">EPUB audit and conservative resource repair run entirely in your browser. Books are not uploaded. Full format conversion requires the desktop application or a separately configured conversion backend.</span></div>
     </section>
     <footer><span>© EInkXT Book Converter</span><span data-i18n="footer">Local-first · Open source</span></footer>
   </main>
-  <script src="app.js"></script>
+  <script src="epub-local.js"></script>\n  <script src="app.js"></script>
 </body>
 </html>
