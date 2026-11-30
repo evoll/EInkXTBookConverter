@@ -33,3 +33,6 @@ where = ["src"]
   "web/style.css",
   "web/icon.svg",
 ]
+
+[tool.setuptools.package-data]
+einkxt_book_converter = ["ui/icon.svg"]
