@@ -76,13 +76,7 @@ function saveSettings() {
 settingsIds.forEach(id=>document.getElementById(id).addEventListener('change',saveSettings));
 document.querySelector('#profile').addEventListener('change',()=>{const sizes={generic:1200,x4_classic:800,x4_pro:800,crosspoint:800};if(sizes[document.querySelector('#profile').value])document.querySelector('#max-side').value=sizes[document.querySelector('#profile').value];saveSettings();});
 document.querySelector('#reset-settings').addEventListener('click',()=>{localStorage.removeItem('einkxt-conversion-settings');loadSettings();saveSettings();});
-function refreshConvertButton(files=input.files){
-  const outputCode=outputCodes[outputSelect.value];
-  convertButton.disabled=files.length===0||!wasmCore||outputCode===undefined||wasmCore.supports_output(outputCode)!==1||[...files].some(file=>{
-    const code=inputFormatCode(file);
-    return code===null||wasmCore.supports_input(code)!==1||wasmCore.conversion_route(code,outputCode)!==1;
-  });
-}
+function refreshConvertButton(){convertButton.disabled=true;}
 outputSelect.addEventListener('change',()=>refreshConvertButton());
 function showFiles(files) {
  selectedEpubs=[...files].filter(file=>/\\.(?:epub|kepub)(?:\\.epub)?$/i.test(file.name));
