@@ -66,6 +66,22 @@ def make_odt(path: Path) -> None:
         archive.writestr("META-INF/manifest.xml", manifest)
 
 
+def make_docx(path: Path) -> None:
+    document = '''<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>DOCX fixture</w:t></w:r></w:p><w:p><w:r><w:t>DOCX local conversion paragraph.</w:t></w:r></w:p></w:body></w:document>'''
+    styles = '''<?xml version="1.0"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/></w:style></w:styles>'''
+    rels = '''<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>'''
+    core = '''<?xml version="1.0"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>DOCX fixture</dc:title></cp:coreProperties>'''
+    types = '''<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'''
+    root_rels = '''<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'''
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("[Content_Types].xml", types)
+        archive.writestr("_rels/.rels", root_rels)
+        archive.writestr("word/document.xml", document)
+        archive.writestr("word/styles.xml", styles)
+        archive.writestr("word/_rels/document.xml.rels", rels)
+        archive.writestr("docProps/core.xml", core)
+
+
 def test_github_pages_local_conversion_and_epub_repair(tmp_path: Path):
     """Prove conversion/audit/repair run in the browser without an API server."""
     import urllib.request
@@ -80,6 +96,8 @@ def test_github_pages_local_conversion_and_epub_repair(tmp_path: Path):
     make_epub(fixture)
     text_file = tmp_path / "ordinary.txt"
     text_file.write_text("A regular text file.\n\nSecond paragraph.", encoding="utf-8")
+    docx_file = tmp_path / "docx-fixture.docx"
+    make_docx(docx_file)
     odt_file = tmp_path / "odt-fixture.odt"
     make_odt(odt_file)
     fb2_image = tmp_path / "image-book.fb2"
@@ -171,6 +189,38 @@ def test_github_pages_local_conversion_and_epub_repair(tmp_path: Path):
                 odt_fb2_path = tmp_path / odt_fb2.suggested_filename
                 odt_fb2.save_as(odt_fb2_path)
                 assert "ODT local conversion paragraph." in odt_fb2_path.read_text(encoding="utf-8")
+
+                page.locator("#files").set_input_files(str(docx_file))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                with page.expect_download() as docx_fb2_info:
+                    page.locator("#convert-books").click()
+                docx_fb2 = docx_fb2_info.value
+                docx_fb2_path = tmp_path / docx_fb2.suggested_filename
+                docx_fb2.save_as(docx_fb2_path)
+                assert "DOCX local conversion paragraph." in docx_fb2_path.read_text(encoding="utf-8")
+
+                page.locator("#files").set_input_files(str(text_file))
+                page.locator("#output-format").select_option("docx")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                with page.expect_download() as docx_create_info:
+                    page.locator("#convert-books").click()
+                docx_download = docx_create_info.value
+                docx_path = tmp_path / docx_download.suggested_filename
+                docx_download.save_as(docx_path)
+                with zipfile.ZipFile(docx_path) as archive:
+                    assert archive.testzip() is None
+                    assert "A regular text file." in archive.read("word/document.xml").decode("utf-8")
+
+                page.locator("#files").set_input_files(str(docx_path))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                with page.expect_download() as docx_roundtrip_info:
+                    page.locator("#convert-books").click()
+                docx_roundtrip = docx_roundtrip_info.value
+                docx_roundtrip_path = tmp_path / docx_roundtrip.suggested_filename
+                docx_roundtrip.save_as(docx_roundtrip_path)
+                assert "A regular text file." in docx_roundtrip_path.read_text(encoding="utf-8")
 
                 page.locator("#files").set_input_files(str(odt_file))
                 page.locator("#output-format").select_option("odt")
