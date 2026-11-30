@@ -7,7 +7,7 @@
 - Extracts page text in order and maps paragraph chunks into the common book model.
 - Records page count, pages without extractable text, and explicit limitations in diagnostics.
 - Added a native PDF writer based on ReportLab that creates a reflowed, selectable-text PDF from the normalized book model.
-- Embedded ReportLab's bundled Vera Unicode font so Cyrillic and other included glyphs are searchable in output.
+- Register and embed a system Unicode TrueType font (DejaVu Sans, Liberation Sans, Arial, or a supported fallback) for multilingual output; a Cyrillic extraction regression test guards against missing glyph mappings.
 - Wired PDF input/output into the native dispatcher and structural output verification.
 - Added PDF support to CLI `--analyze`; previously PDF analysis fell through to the EPUB importer.
 - Added regression tests for metadata/text extraction, PDF → TXT → PDF conversion, native PDF output validation, and CLI analysis.
