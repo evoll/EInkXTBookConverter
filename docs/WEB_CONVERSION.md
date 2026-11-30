@@ -8,13 +8,13 @@ No conversion API, external server address, CORS configuration or upload service
 
 Current browser routes:
 
-- Inputs: EPUB, KEPUB, FB2, DRM-free MOBI6 and MOBI6-compatible AZW (uncompressed/PalmDOC), TXT, Markdown, HTML/XHTML, DOCX, ODT, RTF, and text-based PDF (selectable text; scanned PDFs require OCR and are not supported).
+- Inputs: EPUB, KEPUB, FB2, DRM-free MOBI6 and compatible AZW plus AZW3/AZW8 (KF8 skeleton/fragment import), TXT, Markdown, HTML/XHTML, DOCX, ODT, RTF, and text-based PDF (selectable text; scanned PDFs require OCR and are not supported).
 - Outputs: EPUB 2, EPUB 3, KEPUB, FB2, native unencrypted MOBI6 and compatible AZW, TXT, Markdown, HTML, DOCX, ODT, RTF, and image-based PDF.
 - EPUB tools: package/resource audit, unique filename-match repair, ZIP CRC verification.
 
 The local EPUB reader validates central-directory entries and CRCs, handles stored and DEFLATE ZIP members, and rejects encrypted and ZIP64 archives. Repair changes only references with one unambiguous filename candidate. The original source is not overwritten. The repaired EPUB is rebuilt with the required uncompressed `mimetype` entry first.
 
-The browser engine preserves core text, chapter structure, images and basic formatting for the supported local formats. PDF import extracts selectable text only; it does not perform OCR. PDF export renders book content to image pages, so it is not searchable or reflowable. Advanced native desktop features such as full image processing, detailed metadata fidelity, complex XHTML semantics, KF8/AZW3, AZW8 and KFX remain unavailable in the Pages edition until their local adapters are implemented and covered by tests. Browser MOBI6 supports unencrypted PalmDOC/uncompressed text, common EXTH metadata and recognized image records; HUFF/CDIC compression and DRM are not supported.
+The browser engine preserves core text, chapter structure, images and basic formatting for the supported local formats. PDF import extracts selectable text only; it does not perform OCR. PDF export renders book content to image pages, so it is not searchable or reflowable. Advanced native desktop features such as full image processing, detailed metadata fidelity, complex XHTML semantics, KF8/AZW3/AZW8 import now reconstructs XHTML skeletons/fragments and embedded images; native TOC preservation, HUFF/CDIC compression, DRM, KFX and AZW3 output remain unsupported. Browser MOBI6 supports unencrypted PalmDOC/uncompressed text, common EXTH metadata and recognized image records; HUFF/CDIC compression and DRM are not supported.
 
 ## WebAssembly build
 

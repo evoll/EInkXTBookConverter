@@ -1,3 +1,9 @@
+## Stage 4.88 — browser-local KF8/AZW3/AZW8 import (completed)
+- Added standalone and combo KF8/AZW3 parsing with PalmDB bounds checks, uncompressed/PalmDOC text, FDST primary flow, INDX/TAGX skeleton/fragment reconstruction and embedded image references.
+- Added AZW3/AZW8 input routes, synthetic browser fixture and text/image extraction assertions.
+- HUFF/CDIC, DRM, KFX, native TOC and AZW3 output remain outside this stage.
+- Package version 0.4.50; GitHub Actions run 46538944295 passed all 13 jobs; Pages deployment 46538048963 succeeded.
+
 ## Stage 4.87 — browser-local MOBI-compatible AZW (completed)
 - Added AZW input and AZW output using the browser's unencrypted MOBI6-compatible adapter.
 - Enabled AZW format IDs in the WebAssembly route policy and added synthetic AZW import plus output round-trip tests.

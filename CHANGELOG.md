@@ -1,3 +1,11 @@
+## Stage 4.88 — browser-local KF8/AZW3/AZW8 import
+
+- Added static browser import of standalone and combo KF8/AZW3, exposed as AZW3/AZW8 input.
+- Reconstructs primary XHTML from FDST flow, INDX/TAGX skeleton/fragment records and resolves embedded image records.
+- Explicitly excludes DRM, HUFF/CDIC compression, KFX, native TOC preservation and AZW3 output.
+- Package version advanced to 0.4.50.
+- CI run 46538944295 passed all 13 jobs; Pages deployment run 46538048963 succeeded.
+
 ## Stage 4.87 — browser-local MOBI-compatible AZW
 
 - Added browser-local AZW input/output for the MOBI6-compatible AZW variant.
