@@ -526,6 +526,22 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
                 ET.SubElement(page_label, f'{{{NCX_NS}}}text').text = label
                 ET.SubElement(page_target, f'{{{NCX_NS}}}content', {'src': target})
         navdata = ET.tostring(ncx, encoding='utf-8', xml_declaration=True)
+    if version == '2.0':
+        guide_entries = book.properties.get('epub_guide_entries') or auxiliary_navigation.get('landmarks', [])
+        valid_guide_entries = []
+        for entry in guide_entries:
+            target = resolve_auxiliary_target(entry.get('href', ''))
+            entry_type = entry.get('type', '').strip()
+            title_text = (entry.get('title') or entry.get('label') or '').strip()
+            if target and entry_type:
+                valid_guide_entries.append((target, entry_type, title_text))
+        if valid_guide_entries:
+            guide = ET.SubElement(opf, f'{{{OPF_NS}}}guide')
+            for target, entry_type, title_text in valid_guide_entries:
+                attrs = {'type': entry_type, 'href': target}
+                if title_text:
+                    attrs['title'] = title_text
+                ET.SubElement(guide, f'{{{OPF_NS}}}reference', attrs)
     container = ET.Element(f'{{{CONTAINER_NS}}}container', {'version':'1.0'}); rf = ET.SubElement(ET.SubElement(container, f'{{{CONTAINER_NS}}}rootfiles'), f'{{{CONTAINER_NS}}}rootfile', {'full-path':'OEBPS/content.opf','media-type':'application/oebps-package+xml'})
     with zipfile.ZipFile(path, 'w') as zf:
         zf.writestr('mimetype', 'application/epub+zip', compress_type=zipfile.ZIP_STORED)
