@@ -11,6 +11,7 @@ from ..exporters.epub import export_epub
 from ..exporters.pdf import export_pdf
 from ..exporters.text import export_txt, export_markdown
 from ..exporters.kf8 import export_kf8
+from ..exporters.mobi import export_mobi
 from .cleanup import clean_book
 
 NATIVE_SUPPORTED = {"fb2", "epub", "kepub", "epub2", "epub3", "mobi", "azw3", "azw8", "pdf", "txt", "md", "markdown"}
@@ -26,7 +27,7 @@ def can_convert_native(source: Path, destination: Path) -> bool:
         or source.name.lower().endswith(".kepub.epub")
     )
     destination_supported = (
-        dst in {"fb2", "txt", "md", "markdown", "pdf"}
+        dst in {"fb2", "mobi", "txt", "md", "markdown", "pdf"}
         or dst in {"azw3", "azw8"}
         or dst in {"epub", "epub2", "epub3", "kepub"}
         or destination.name.lower().endswith(".kepub.epub")
@@ -73,6 +74,9 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
         version = "2.0" if dst == ".epub2" else ("3.0" if dst == ".epub3" else None)
         export_epub(book, destination, version=version)
         verified = import_epub(destination)
+    elif dst == ".mobi":
+        export_mobi(book, destination)
+        verified = import_mobi(destination)
     elif dst in {".azw3", ".azw8"}:
         export_kf8(book, destination)
         verified = import_kf8(destination)
@@ -89,6 +93,9 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
         if book.bodies and len(verified.bodies) != len(book.bodies):
             destination.unlink(missing_ok=True)
             raise RuntimeError("Native export failed structural validation: body count changed.")
+    if dst == ".mobi" and book.bodies and not verified.bodies:
+        destination.unlink(missing_ok=True)
+        raise RuntimeError("Native MOBI export failed text validation.")
     if dst == ".pdf" and book.bodies and not verified.bodies:
         destination.unlink(missing_ok=True)
         raise RuntimeError("Native PDF export failed text validation.")

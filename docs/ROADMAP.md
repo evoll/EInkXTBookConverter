@@ -1,3 +1,11 @@
+## Stage 4.74 — native MOBI6 export (completed)
+- Added a native unencrypted MOBI6 writer using UTF-8 and uncompressed PalmDOC text records.
+- Emits PalmDB record tables, MOBI6 headers, common EXTH metadata, recognized image records and cover metadata.
+- Maps local image references to MOBI record indexes and validates generated files by native re-import.
+- Adds .mobi destination support to the native engine.
+- Round-trip tests cover text, metadata, image, cover, PalmDB/MOBI6 headers and native TXT-to-MOBI pipeline.
+- MOBI6 output is not KF8/AZW3 or KFX output.
+
 ## Stage 4.72 — validate native conversion pipeline to AZW3 (completed)
 - Added an end-to-end native conversion test from TXT through the dispatcher/cleanup/export/verification path to AZW3.
 - The test confirms the produced KF8 package is re-importable and retains the source text.
