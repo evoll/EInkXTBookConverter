@@ -95,7 +95,13 @@ def test_github_pages_local_conversion_and_epub_repair(tmp_path: Path):
     fixture = tmp_path / "integration.epub"
     make_epub(fixture)
     text_file = tmp_path / "ordinary.txt"
-    text_file.write_text("A regular text file.\n\nSecond paragraph.", encoding="utf-8")\n    markdown_file = tmp_path / "formatting.md"\n    markdown_file.write_text("# Markdown title\\n\\nA **bold** and *italic* [link](https://example.com).\\n\\n- first\\n- second\\n", encoding="utf-8")
+    markdown_file.write_text("""# Markdown title
+
+A **bold** and *italic* [link](https://example.com).
+
+- first
+- second
+""", encoding="utf-8")
     docx_file = tmp_path / "docx-fixture.docx"
     make_docx(docx_file)
     odt_file = tmp_path / "odt-fixture.odt"
