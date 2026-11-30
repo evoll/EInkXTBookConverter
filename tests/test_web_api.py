@@ -190,3 +190,12 @@ def test_web_native_html_input_conversion(tmp_path, monkeypatch):
     text_content = " ".join(node.text or "" for node in imported.walk())
     assert "Native HTML import content." in text_content
     assert "alert" not in text_content
+
+
+def test_web_serves_browser_wasm_format_core():
+    import base64
+
+    response = client.get("/wasm/format_core.wasm.b64")
+    assert response.status_code == 200
+    module = base64.b64decode(response.text.strip(), validate=True)
+    assert module.startswith(b"\\x00asm\\x01\\x00\\x00\\x00")
