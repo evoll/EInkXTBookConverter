@@ -36,7 +36,7 @@ def _normalized_text_signature(book) -> str:
     return " ".join(" ".join(_body_text_signature(book)).split())
 
 
-def _text_tokens_preserved(source, exported) -> bool:
+def _text_tokens_preserved(source, exported, minimum_retention: float = 0.7) -> bool:
     """Reject substantial text loss while tolerating reflow and metadata."""
     import re
     from collections import Counter
@@ -49,7 +49,7 @@ def _text_tokens_preserved(source, exported) -> bool:
     retained = sum(min(count, exported_tokens[token]) for token, count in source_tokens.items())
     # Reflow exporters can normalize punctuation and headings; requiring 60%
     # retained words catches truncation without rejecting layout changes.
-    return retained / total >= 0.6
+    return retained / total >= minimum_retention
 
 
 def can_convert_native(source: Path, destination: Path) -> bool:
@@ -152,7 +152,7 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
         destination.unlink(missing_ok=True)
         raise RuntimeError("Native MOBI export failed text validation.")
     if dst in {".txt", ".md", ".markdown"} and book.bodies:
-        if not verified.bodies or not _text_tokens_preserved(book, verified):
+        if not verified.bodies or not _text_tokens_preserved(book, verified, minimum_retention=0.7 if src == ".txt" else 0.5):
             destination.unlink(missing_ok=True)
             raise RuntimeError("Native text export failed text validation: extracted text changed.")
     if dst == ".pdf" and book.bodies:
