@@ -119,6 +119,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
+          RELEASE_TAG="${RELEASE_TAG##*/}"
           gh release create "$RELEASE_TAG" release-assets/*.zip release-assets/SHA256SUMS.txt \
             --title "EInkXT Book Converter $RELEASE_TAG" \
             --generate-notes
