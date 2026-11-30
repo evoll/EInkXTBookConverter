@@ -29,6 +29,7 @@ jobs:
           node --check web/app.js
           node --check web/local-converter.js
           node --check web/mobi-browser.js
+          node --check web/kf8-browser.js
 
   test:
     runs-on: ubuntu-latest

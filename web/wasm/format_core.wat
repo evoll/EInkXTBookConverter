@@ -29,6 +29,8 @@
     local.get $format i32.const 1 i32.eq i32.or
     local.get $format i32.const 2 i32.eq i32.or
     local.get $format i32.const 3 i32.eq i32.or
+    local.get $format i32.const 4 i32.eq i32.or
+    local.get $format i32.const 5 i32.eq i32.or
     local.get $format i32.const 6 i32.eq i32.or
     local.get $format i32.const 8 i32.eq i32.or
     local.get $format i32.const 9 i32.eq i32.or

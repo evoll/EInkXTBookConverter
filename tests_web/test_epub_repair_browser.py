@@ -162,6 +162,82 @@ def make_mobi(path: Path) -> None:
     path.write_bytes(bytes(header + table) + b"".join(records))
 
 
+def kf8_varlen(value: int) -> bytes:
+    parts = [value & 0x7F]
+    value >>= 7
+    while value:
+        parts.append(value & 0x7F)
+        value >>= 7
+    parts.reverse()
+    parts[-1] |= 0x80
+    return bytes(parts)
+
+
+def kf8_index(tag_rows, entry_name, control, values):
+    tagx = b"TAGX" + struct.pack(">II", 12 + 4 * len(tag_rows), 1) + b"".join(bytes(row) for row in tag_rows)
+    first = bytearray(56)
+    first[:4] = b"INDX"
+    struct.pack_into(">I", first, 4, 56)
+    struct.pack_into(">I", first, 24, 1)
+    entry = bytes([len(entry_name)]) + entry_name.encode("ascii") + bytes([control]) + b"".join(kf8_varlen(v) for v in values)
+    entry_record = bytearray(56 + len(entry) + 6)
+    entry_record[:4] = b"INDX"
+    struct.pack_into(">I", entry_record, 20, 56 + len(entry))
+    struct.pack_into(">I", entry_record, 24, 1)
+    entry_record[56:56 + len(entry)] = entry
+    idxt = 56 + len(entry)
+    entry_record[idxt:idxt + 4] = b"IDXT"
+    struct.pack_into(">H", entry_record, idxt + 4, 56)
+    return bytes(first) + tagx, bytes(entry_record)
+
+
+def make_kf8(path: Path) -> None:
+    """Create a small independent KF8 skeleton/fragment/image fixture."""
+    skeleton = b'<html><body><p></p><img src="kindle:embed:0001"/></body></html>'
+    fragment = b"KF8 native"
+    insert_at = skeleton.index(b"</p>")
+    raw_flow = skeleton + fragment
+    fdst = bytearray(20)
+    fdst[:4] = b"FDST"
+    struct.pack_into(">I", fdst, 4, len(fdst))
+    struct.pack_into(">I", fdst, 8, 1)
+    struct.pack_into(">II", fdst, 12, 0, len(raw_flow))
+    skel_tags = [(1, 1, 1, 0), (6, 2, 2, 0), (0, 0, 0, 1)]
+    skel_first, skel_entry = kf8_index(skel_tags, "0", 0x03, [1, 0, len(skeleton)])
+    frag_tags = [(2, 1, 1, 0), (3, 1, 2, 0), (4, 1, 4, 0), (6, 2, 8, 0), (0, 0, 0, 1)]
+    frag_first, frag_entry = kf8_index(frag_tags, str(insert_at), 0x0F, [0, 0, 0, 0, len(fragment)])
+    palm = bytearray(16)
+    struct.pack_into(">H", palm, 0, 1)
+    struct.pack_into(">I", palm, 4, len(raw_flow))
+    struct.pack_into(">H", palm, 8, 1)
+    struct.pack_into(">H", palm, 10, 4096)
+    mobi = bytearray(248)
+    mobi[:4] = b"MOBI"
+    struct.pack_into(">I", mobi, 4, 248)
+    struct.pack_into(">I", mobi, 8, 248)
+    struct.pack_into(">I", mobi, 12, 65001)
+    struct.pack_into(">I", mobi, 20, 8)
+    struct.pack_into(">I", mobi, 176, 2)
+    struct.pack_into(">I", mobi, 228, 8)
+    struct.pack_into(">I", mobi, 232, 5)
+    struct.pack_into(">I", mobi, 236, 3)
+    struct.pack_into(">I", mobi, 92, 7)
+    rec0 = bytes(palm + mobi)
+    image = bytes([0x89]) + b"PNG\r\n\x1a\n" + b"KF8_IMAGE"
+    ncx_tags = [(3, 1, 1, 0), (4, 1, 2, 0), (6, 2, 4, 0), (0, 0, 0, 1)]
+    ncx_first, ncx_entry = kf8_index(ncx_tags, "0", 0x07, [0, 0, 0, 0])
+    records = [rec0, raw_flow, bytes(fdst), skel_first, skel_entry, frag_first, frag_entry, image, ncx_first, ncx_entry, kf8_varlen(11) + b"Chapter One"]
+    header = bytearray(78)
+    header[60:68] = b"BOOKMOBI"
+    struct.pack_into(">H", header, 76, len(records))
+    table = bytearray()
+    offset = 78 + len(records) * 8
+    for index, record in enumerate(records):
+        table.extend(struct.pack(">I", offset) + bytes(3) + bytes([index]))
+        offset += len(record)
+    path.write_bytes(bytes(header) + bytes(table) + b"".join(records))
+
+
 def test_github_pages_local_conversion_and_epub_repair(tmp_path: Path):
     """Prove conversion/audit/repair run in the browser without an API server."""
     import urllib.request
@@ -181,6 +257,10 @@ def test_github_pages_local_conversion_and_epub_repair(tmp_path: Path):
     make_mobi(mobi_fixture)
     azw_fixture = tmp_path / "synthetic.azw"
     make_mobi(azw_fixture)
+    azw3_fixture = tmp_path / "synthetic.azw3"
+    make_kf8(azw3_fixture)
+    azw8_fixture = tmp_path / "synthetic.azw8"
+    make_kf8(azw8_fixture)
     pdf_file = tmp_path / "selectable-text.pdf"
     pdf_canvas_file = pdf_canvas.Canvas(str(pdf_file))
     pdf_canvas_file.drawString(72, 720, "PDF selectable text fixture.")
@@ -298,6 +378,20 @@ A **bold** and *italic* [link](https://example.com).
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
                 synthetic_azw_to_fb2 = capture_local_download(page).decode("utf-8")
                 assert "Synthetic MOBI6 import fixture." in synthetic_azw_to_fb2
+
+                page.locator("#files").set_input_files(str(azw3_fixture))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                azw3_to_fb2 = capture_local_download(page).decode("utf-8")
+                assert "KF8 native" in azw3_to_fb2
+                assert '<binary id="img1" content-type="image/png">' in azw3_to_fb2
+                assert 'l:href="#img1"' in azw3_to_fb2
+
+                page.locator("#files").set_input_files(str(azw8_fixture))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                azw8_to_fb2 = capture_local_download(page).decode("utf-8")
+                assert "KF8 native" in azw8_to_fb2
 
                 page.locator("#files").set_input_files(str(pdf_file))
                 page.locator("#output-format").select_option("fb2")
