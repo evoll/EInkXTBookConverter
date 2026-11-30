@@ -2,7 +2,8 @@
 
 - Browser integration now fails on any external HTTP(S) request during the full local conversion and EPUB audit/repair workflow.
 - Retains the explicit no-API assertion and verifies that static browser processing is not dependent on an external conversion endpoint.
-- Package version advanced to 0.4.47; full CI validation pending.
+- Package version advanced to 0.4.47.
+- Full GitHub Actions run 46530800538 passed: 386 Python tests passed, 1 skipped; browser integration, web/desktop smoke, Markdown conformance, archive audits and cross-platform bundles all passed.
 
 ## Stage 4.84 — browser-local PDF support and same-origin PDF.js
 

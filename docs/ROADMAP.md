@@ -1,8 +1,8 @@
-## Stage 4.85 — enforce the browser-only conversion boundary (in progress)
+## Stage 4.85 — enforce the browser-only conversion boundary (completed)
 - Browser integration records outbound requests and fails if the Pages converter contacts any external HTTP(S) host.
 - Keeps the existing no-API assertion and adds an explicit no-third-party-server regression.
 - Package version advanced to 0.4.47.
-- Full GitHub Actions validation is required before this stage is considered complete.
+- GitHub Actions run 46530800538 passed all 13 jobs; Python suite 386 passed, 1 skipped; browser integration and all packaging/smoke/conformance jobs passed.
 
 ## Stage 4.84 — browser-local PDF import/export and Pages deployment (completed)
 - Added same-origin PDF.js assets to the Pages build for selectable-text PDF import.

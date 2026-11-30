@@ -7,4 +7,8 @@
 - Package version advanced from 0.4.46 to 0.4.47.
 
 ## Validation
-- Pending GitHub Actions on this commit: Python tests, browser integration, web/desktop smoke, Markdown conformance, package/archive audits and cross-platform bundles.
+- GitHub Actions run **46530800538** passed all 13 jobs.
+- Python suite: **386 passed, 1 skipped**.
+- Browser integration passed with the no-external-host assertion active.
+- Web/desktop smoke, Markdown conformance, package and release-archive audits, Python-version audit, and Windows/macOS/Linux x64/arm64 bundles passed.
+- Browser conversion and EPUB audit/repair remain local; no external conversion server is contacted.
