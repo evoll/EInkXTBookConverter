@@ -6,8 +6,9 @@
 - Added PyInstaller standalone desktop builds for Windows, Linux and macOS, with a noninteractive executable smoke test on each platform.
 - Added tag-driven release automation that checks the tag against the project version, rebuilds platform bundles, and publishes desktop archives, source archive and SHA-256 checksums.
 - Updated GitHub Actions to Node 24-compatible action releases.
-- Expanded core tests to Python 3.10, 3.11, 3.12 and 3.13; all four environments passed **312 tests, 2 skipped**.
-- Full CI on commit `d44a4d3ad12f110abe26cc062a5297b86d047153` (run `46328210239`): browser integration, web and desktop smoke, wheel/sdist packaging, Windows/Linux/macOS standalone builds, Markdown conformance and source checkpoint all passed.
+- Expanded core tests to Python 3.10, 3.11, 3.12 and 3.13; all four environments passed **314 tests, 2 skipped** after adding EPUB auxiliary-navigation round trips.
+- Full CI on commit `a14d0003e7f3945166dc0774833c931d9da00adf` (run `46328694945`): browser integration, web and desktop smoke, wheel/sdist packaging, Windows/Linux/macOS standalone builds, Markdown conformance and source checkpoint all passed.
+- EPUB 3 landmarks/page-list and EPUB 2 NCX page-list semantics are preserved and remapped when chapter filenames are regenerated.
 - Development version: `0.4.44`; release tag has not yet been created.
 
 
