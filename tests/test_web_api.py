@@ -24,6 +24,12 @@ def test_web_api_health_and_native_format_catalog():
     assert calibre_output.status_code == 400
 
 
+def test_web_api_cors_origin_configuration(monkeypatch):
+    import einkxt_book_converter.webapp as webapp
+
+    monkeypatch.setenv("EINKXT_CORS_ORIGINS", "https://evoll.github.io, https://books.example.net/")
+    assert webapp._cors_origins() == ["https://evoll.github.io", "https://books.example.net"]
+
 def test_web_api_converts_uploaded_txt_to_fb2_and_cleans_temporary_files(tmp_path, monkeypatch):
     from einkxt_book_converter.importers.fb2 import import_fb2
 
