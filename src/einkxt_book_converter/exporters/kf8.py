@@ -126,50 +126,120 @@ def _heading_entries(book: BookDocument):
     return entries[:2000]
 
 
+def _valid_image(media: str, data: bytes) -> bool:
+    if media == "image/jpeg":
+        return data.startswith(b"\xff\xd8\xff")
+    if media == "image/png":
+        return data.startswith(b"\x89PNG\r\n\x1a\n")
+    if media == "image/gif":
+        return data.startswith((b"GIF87a", b"GIF89a"))
+    if media == "image/bmp":
+        return data.startswith(b"BM")
+    if media == "image/webp":
+        return len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+    return False
+
+
 def export_kf8(book: BookDocument, path: Path) -> None:
+    """Write a bounded native standalone KF8/AZW3 book with per-body skeletons."""
     path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
     if not book.bodies:
         raise ValueError("Cannot export an empty book to KF8/AZW3.")
 
-    # Only recognized image resources are emitted in this initial writer.
     resources = []
     resource_map = {}
     for href, (media, data) in book.resources.items():
-        ext = IMAGE_TYPES.get(media)
-        if not ext:
+        if media not in IMAGE_TYPES:
             continue
+        if not _valid_image(media, data):
+            raise ValueError(f"KF8 image resource {href!r} has an invalid {media} signature.")
         embed_index = len(resources) + 1
         uri = f"kindle:embed:{_base32(embed_index)}?mime={media}"
         resource_map[href] = uri
         resources.append((href, media, data, embed_index))
 
-    xhtml = _write_xhtml(book, "3.0", resource_map)
-    root = ET.fromstring(xhtml)
-    body = next((element for element in root.iter() if local_name(element.tag) == "body"), None)
-    if body is None:
-        raise ValueError("XHTML serialization did not produce a body.")
-    parts = []
-    if body.text:
-        parts.append("<p>" + body.text + "</p>")
-    for child in body:
-        serialized = ET.tostring(child, encoding="unicode")
-        serialized = serialized.replace("xhtml:", "").replace("epub:", "")
-        serialized = re.sub(r"ns\d+:", "", serialized)
-        parts.append(serialized)
-    fragment = "".join(parts).encode("utf-8")
-    if not fragment:
-        fragment = b"<p></p>"
-    title = book.metadata.title or path.stem
+    if book.cover_bytes:
+        cover_media = book.cover_media_type or next(
+            (media for _href, media, data, _index in resources if data == book.cover_bytes), None)
+        if cover_media not in IMAGE_TYPES or not _valid_image(cover_media, book.cover_bytes):
+            raise ValueError("KF8 cover must be a recognized, valid image resource.")
+        if not any(data == book.cover_bytes for _href, _media, data, _index in resources):
+            href = "images/einkxt-cover"
+            embed_index = len(resources) + 1
+            resource_map[href] = f"kindle:embed:{_base32(embed_index)}?mime={cover_media}"
+            resources.append((href, cover_media, book.cover_bytes, embed_index))
+
+    # Do not silently drop local non-image resources referenced by content.
+    for node in book.walk():
+        for attr in ("src", "href"):
+            value = node.attributes.get(attr, "")
+            local_path = urlsplit(value).path
+            if local_path in book.resources and local_path not in resource_map:
+                raise ValueError(
+                    f"KF8 native writer cannot yet package referenced non-image resource {local_path!r}.")
+
+    title = book.metadata.title or path.stem or "Untitled"
     escaped_title = (title.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
     skeleton = (f'<html xmlns="{XHTML_NS}" xmlns:epub="http://www.idpf.org/2007/ops">'
                 f'<head><title>{escaped_title}</title></head><body></body></html>').encode("utf-8")
     insert_at = skeleton.index(b"</body>")
-    raw_flow = skeleton + fragment
-    if len(raw_flow) > MAX_KF8_OUTPUT:
-        raise ValueError("KF8 output exceeds the 256 MiB text safety limit.")
 
-    fdst = bytearray(20)
+    # Each source body gets its own skeleton/fragment pair so the importer
+    # and native conversion validation preserve the spine/body count.
+    body_fragments = []
+    for body in book.bodies:
+        single = BookDocument(
+            metadata=book.metadata,
+            bodies=[body],
+            resources=book.resources,
+            cover_bytes=book.cover_bytes,
+            cover_media_type=book.cover_media_type,
+            source_format=book.source_format,
+            source_metadata_tree=book.source_metadata_tree,
+            diagnostics=book.diagnostics,
+            properties=book.properties,
+        )
+        xhtml = _write_xhtml(single, "3.0", resource_map, stylesheet_href="")
+        root = ET.fromstring(xhtml)
+        body_element = next((element for element in root.iter()
+                             if local_name(element.tag) == "body"), None)
+        if body_element is None:
+            raise ValueError("XHTML serialization did not produce a body.")
+        pieces = []
+        if body_element.text:
+            pieces.append("<p>" + body_element.text + "</p>")
+        for child in body_element:
+            serialized = ET.tostring(child, encoding="unicode")
+            serialized = serialized.replace("xhtml:", "").replace("epub:", "")
+            serialized = re.sub(r"ns\d+:", "", serialized)
+            pieces.append(serialized)
+        fragment = "".join(pieces).encode("utf-8") or b"<p></p>"
+        body_fragments.append(fragment)
+
+    raw_flow_parts = []
+    skeleton_entries = []
+    fragment_entries = []
+    cursor = 0
+    for body_index, fragment in enumerate(body_fragments):
+        skeleton_offset = cursor
+        raw_flow_parts.extend((skeleton, fragment))
+        skeleton_entries.append((
+            str(body_index),
+            {1: [1], 6: [skeleton_offset, len(skeleton)]},
+            "",
+        ))
+        fragment_entries.append((
+            str(skeleton_offset + insert_at),
+            {2: [body_index], 3: [body_index], 4: [body_index],
+             6: [0, len(fragment)]},
+            "",
+        ))
+        cursor += len(skeleton) + len(fragment)
+    raw_flow = b"".join(raw_flow_parts)
+    if len(raw_flow) > MAX_KF8_OUTPUT:
+        raise ValueError("KF8 output text exceeds the 256 MiB safety limit.")
+
+    fdst = bytearray(12 + 8)
     fdst[:4] = b"FDST"
     struct.pack_into(">I", fdst, 4, len(fdst))
     struct.pack_into(">I", fdst, 8, 1)
@@ -177,23 +247,36 @@ def export_kf8(book: BookDocument, path: Path) -> None:
 
     skel_rows = [(1, 1, 1, 0), (6, 2, 2, 0), (0, 0, 0, 1)]
     skel_first, skel_entry, _skel_cncx, _ = _make_index(
-        skel_rows, [("0", {1: [1], 6: [0, len(skeleton)]}, "")], cnc_count=0)
-
+        skel_rows, skeleton_entries, cnc_count=0)
     frag_rows = [(2, 1, 1, 0), (3, 1, 2, 0), (4, 1, 4, 0),
                  (6, 2, 8, 0), (0, 0, 0, 1)]
     frag_first, frag_entry, _frag_cncx, _ = _make_index(
-        frag_rows, [(str(insert_at), {2: [0], 3: [0], 4: [0], 6: [0, len(fragment)]}, "")], cnc_count=0)
+        frag_rows, fragment_entries, cnc_count=0)
 
     heading_items = _heading_entries(book)
-    ncx_rows = [(3, 1, 1, 0), (4, 1, 2, 0), (6, 2, 4, 0), (0, 0, 0, 1)]
+    ncx_rows = [(3, 1, 1, 0), (4, 1, 2, 0), (6, 2, 4, 0),
+                (0, 0, 0, 1)]
     ncx_entries = []
     for index, (label, level, body_index) in enumerate(heading_items):
-        ncx_entries.append((str(index), {3: [index], 4: [level], 6: [0, 0]}, label))
-    ncx_first, ncx_entry, cnc_data, _ = _make_index(ncx_rows, ncx_entries, label_tag=3)
+        target_body = max(0, min(int(body_index), len(book.bodies) - 1))
+        ncx_entries.append((
+            str(index),
+            {3: [index], 4: [level], 6: [target_body, 0]},
+            label,
+        ))
+    ncx_first, ncx_entry, cnc_data, _ = _make_index(
+        ncx_rows, ncx_entries, label_tag=3)
 
-    # Record layout is fixed before resourceStart is written.
-    resource_start = 10
-    records = [None, raw_flow, bytes(fdst), skel_first, skel_entry,
+    text_parts = [raw_flow[i:i + 4096] for i in range(0, len(raw_flow), 4096)] or [b""]
+    if len(text_parts) > 0xFFFF:
+        raise ValueError("KF8 text requires more than 65535 PalmDOC records.")
+    fdst_index = 1 + len(text_parts)
+    skel_index = fdst_index + 1
+    frag_index = fdst_index + 3
+    ncx_index = fdst_index + 5
+    resource_start = fdst_index + 8
+
+    records = [None, *text_parts, bytes(fdst), skel_first, skel_entry,
                frag_first, frag_entry, ncx_first, ncx_entry, cnc_data]
     for _href, _media, data, _embed in resources:
         records.append(data)
@@ -214,7 +297,8 @@ def export_kf8(book: BookDocument, path: Path) -> None:
     if book.metadata.date:
         add_exth(106, book.metadata.date.encode("utf-8"))
     if book.cover_bytes:
-        cover_index = next((i for i, item in enumerate(resources) if item[2] == book.cover_bytes), None)
+        cover_index = next((i for i, item in enumerate(resources)
+                            if item[2] == book.cover_bytes), None)
         if cover_index is not None:
             add_exth(201, struct.pack(">I", cover_index))
     add_exth(503, title.encode("utf-8"))
@@ -225,9 +309,9 @@ def export_kf8(book: BookDocument, path: Path) -> None:
     title_bytes = title.encode("utf-8")
     title_offset = 16 + 248 + len(exth)
     rec0 = bytearray(16 + 248)
-    struct.pack_into(">H", rec0, 0, 1)  # no compression
+    struct.pack_into(">H", rec0, 0, 1)
     struct.pack_into(">I", rec0, 4, len(raw_flow))
-    struct.pack_into(">H", rec0, 8, 1)
+    struct.pack_into(">H", rec0, 8, len(text_parts))
     struct.pack_into(">H", rec0, 10, 4096)
     struct.pack_into(">H", rec0, 12, 0)
     rec0[16:20] = b"MOBI"
@@ -238,15 +322,17 @@ def export_kf8(book: BookDocument, path: Path) -> None:
     struct.pack_into(">I", rec0, 100, title_offset)
     struct.pack_into(">I", rec0, 104, len(title_bytes))
     struct.pack_into(">I", rec0, 108, resource_start)
-    struct.pack_into(">I", rec0, 128, 0x40)  # EXTH present
-    struct.pack_into(">I", rec0, 192, 2)  # FDST
-    struct.pack_into(">I", rec0, 244, 7)  # NCX
-    struct.pack_into(">I", rec0, 248, 5)  # FRAG
-    struct.pack_into(">I", rec0, 252, 3)  # SKEL
+    struct.pack_into(">I", rec0, 128, 0x40)
+    struct.pack_into(">I", rec0, 192, fdst_index)
+    struct.pack_into(">I", rec0, 244, ncx_index)
+    struct.pack_into(">I", rec0, 248, frag_index)
+    struct.pack_into(">I", rec0, 252, skel_index)
     rec0.extend(exth)
     rec0.extend(title_bytes)
     records[0] = bytes(rec0)
 
+    if len(records) > 0xFFFF:
+        raise ValueError("KF8 PalmDB exceeds the 65535-record limit.")
     header = bytearray(78)
     header[:32] = title.encode("utf-8")[:31].ljust(32, b"\x00")
     header[60:64] = b"BOOK"
@@ -255,6 +341,10 @@ def export_kf8(book: BookDocument, path: Path) -> None:
     table = bytearray()
     offset = 78 + len(records) * 8
     for index, record in enumerate(records):
-        table.extend(struct.pack(">I", offset) + index.to_bytes(3, "big") + bytes([0]))
+        table.extend(struct.pack(">I", offset) + bytes([0]) + index.to_bytes(3, "big"))
         offset += len(record)
-    path.write_bytes(bytes(header) + bytes(table) + b"".join(records))
+    output = bytes(header) + bytes(table) + b"".join(records)
+    if len(output) > MAX_KF8_OUTPUT:
+        raise ValueError("KF8 output exceeds the 256 MiB safety limit.")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(output)

@@ -1,3 +1,4 @@
+import pytest
 from pathlib import Path
 import zipfile
 
@@ -44,3 +45,39 @@ def test_native_conversion_can_write_azw3_and_azw8(tmp_path):
     source.write_bytes(b"placeholder")
     assert can_convert_native(source, destination3)
     assert can_convert_native(source, destination8)
+
+def test_native_kf8_export_preserves_multiple_bodies_and_splits_text_records(tmp_path):
+    long_text = "A" * 5200
+    book = BookDocument(
+        metadata=BookMetadata(title="Multi-body"),
+        bodies=[
+            ContentNode("body", children=[
+                ContentNode("h1", text="First chapter"),
+                ContentNode("p", text=long_text),
+            ]),
+            ContentNode("body", children=[
+                ContentNode("h1", text="Second chapter"),
+                ContentNode("p", text="Second body content"),
+            ]),
+        ],
+    )
+    output = tmp_path / "multi.azw3"
+    export_kf8(book, output)
+    imported = import_kf8(output)
+    assert len(imported.bodies) == 2
+    assert any(node.text == long_text for node in imported.walk())
+    assert any(node.text == "Second body content" for node in imported.walk())
+    toc = imported.properties["native_toc_entries"]
+    assert [entry["body_index"] for entry in toc] == [0, 1]
+
+
+def test_native_kf8_export_rejects_referenced_non_image_resource(tmp_path):
+    book = BookDocument(
+        metadata=BookMetadata(title="Unsupported resource"),
+        bodies=[ContentNode("body", children=[
+            ContentNode("a", text="Local CSS", attributes={"href": "styles/book.css"}),
+        ])],
+        resources={"styles/book.css": ("text/css", b"body { color: black; }")},
+    )
+    with pytest.raises(ValueError, match="non-image resource"):
+        export_kf8(book, tmp_path / "unsupported.azw3")

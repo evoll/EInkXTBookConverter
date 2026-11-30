@@ -1,3 +1,10 @@
+## Stage 4.73 — preserve KF8 multi-body structure and harden output (completed)
+- KF8 export now writes one skeleton/fragment pair per source body and maps NCX targets to the corresponding reconstructed body.
+- Large text flows are split into PalmDOC records of 4096 bytes; FDST/SKEL/FRAG/NCX/resource record indexes are computed from the actual text-record count.
+- Added validation for recognized image signatures, automatic inclusion of a valid cover image, and rejection of referenced local non-image resources the writer cannot yet package.
+- Enforces the 256 MiB complete output limit and correct PalmDB record-table attributes/unique IDs.
+- Regression tests cover multiple bodies, multi-record text and unsupported resource rejection.
+
 ## Stage 4.71 — expose native AZW3/AZW8 in desktop and analysis CLI (completed)
 - Desktop output selector now offers AZW3 and AZW8 as native formats independent of Calibre availability.
 - Output mapping routes both labels to the native writer; Calibre AZW3 remains an optional separate choice.
