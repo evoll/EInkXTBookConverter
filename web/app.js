@@ -85,20 +85,12 @@ function refreshConvertButton(files=input.files){
 }
 outputSelect.addEventListener('change',()=>refreshConvertButton());
 function showFiles(files) {
- selectedEpubs=[...files].filter(file=>{
-   const code=inputFormatCode(file);
-   return wasmCore?code!==null&&wasmCore.needs_server_epub_tools(code)===1:/\.(?:epub|kepub)(?:\.epub)?$|\.epub[23]$/i.test(file.name);
- });
- epubTools.hidden=selectedEpubs.length===0;lastServerAudit=null;repairButton.disabled=true;verifyButton.disabled=true;auditReport.hidden=true;auditReport.textContent='';
-  list.replaceChildren();
-  [...files].forEach(file => {
-    const row = document.createElement('div'); row.className = 'file-item';
-    const name = document.createElement('span'); name.textContent = file.name;
-    const size = document.createElement('small'); size.textContent = `${(file.size / 1024 / 1024).toFixed(2)} MB`;
-    row.append(name, size); list.append(row);
-  });
-  list.setAttribute('aria-label', translations[resolvedLanguage()].selected(files.length));
-  refreshConvertButton(files);
+ selectedEpubs=[...files].filter(file=>/\\.(?:epub|kepub)(?:\\.epub)?$/i.test(file.name));
+ epubTools.hidden=selectedEpubs.length===0;lastLocalAudit=null;repairButton.disabled=true;verifyButton.disabled=true;auditReport.hidden=true;auditReport.textContent='';
+ list.replaceChildren();
+ [...files].forEach(file=>{const row=document.createElement('div');row.className='file-item';const name=document.createElement('span');name.textContent=file.name;const size=document.createElement('small');size.textContent=(file.size/1024/1024).toFixed(2)+' MB';row.append(name,size);list.append(row);});
+ list.setAttribute('aria-label',translations[resolvedLanguage()].selected(files.length));
+ refreshConvertButton(files);
 }
 dropzone.addEventListener('click', () => input.click());
 dropzone.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); input.click(); } });
