@@ -161,9 +161,9 @@
     if(hash>=0)cut=Math.min(cut,hash);if(query>=0)cut=Math.min(cut,query);
     return [value.slice(0,cut),value.slice(cut)];
   }
-  function auditEntries(entries, firstLocalName) {
+  function auditEntries(entries, firstLocalName, firstLocalMethod, firstLocalExtraLength) {
     if(!entries.has('mimetype'))throw new Error('В EPUB отсутствует обязательный файл mimetype.');
-    const mime=decoder.decode(entries.get('mimetype')).trim();
+    const mime=decoder.decode(entries.get('mimetype'));
     if(mime!=='application/epub+zip')throw new Error('Некорректное содержимое mimetype: '+mime);
     const opfPath=getOpfPath(entries), missing=[], missingManifest=[];
     let checked=0;
@@ -196,11 +196,11 @@
       else if(candidates.length>1)ambiguousRepairs.push({...item,candidates});
       else unmatched.push(item);
     }
-    return {opfPath,checked,missing,missing_manifest:missingManifest,unique_repairs:uniqueRepairs,ambiguous_repairs:ambiguousRepairs,unmatched,repairable:uniqueRepairs.length>0,zip_crc_verified:true,mimetype_first:firstLocalName==='mimetype'};
+    return {opfPath,checked,missing,missing_manifest:missingManifest,unique_repairs:uniqueRepairs,ambiguous_repairs:ambiguousRepairs,unmatched,package_errors:packageErrors,repairable:uniqueRepairs.length>0||packageErrors.length>0,zip_crc_verified:true,mimetype_first:firstLocalName==='mimetype',mimetype_stored:firstLocalName==='mimetype'&&firstLocalMethod===0&&firstLocalExtraLength===0};
   }
   async function audit(source) {
     const zip=await readZip(source);
-    return auditEntries(zip.entries,zip.firstLocalName);
+    return auditEntries(zip.entries,zip.firstLocalName,zip.firstLocalMethod,zip.firstLocalExtraLength);
   }
   function rewriteReferences(text,sourcePath,repairs) {
     const apply=value=>{
