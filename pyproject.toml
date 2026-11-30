@@ -7,7 +7,7 @@ name = "einkxt-book-converter"
 version = "0.4.45"
 description = "Ebook conversion and conservative markup cleanup"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.15"
 dependencies = ["markdown-it-py>=3.0", "pypdf>=5.0", "reportlab>=4.0"]
 
 [project.optional-dependencies]
