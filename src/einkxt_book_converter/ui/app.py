@@ -15,7 +15,7 @@ from ..conversion.dispatcher import convert_file
 from ..conversion_options import ConversionOptions
 from .format_options import output_spec
 
-SUPPORTED_OUTPUTS = ["EPUB 3", "EPUB 2", "KEPUB", "FB2", "TXT", "Markdown", "AZW3 (Native)", "AZW8 (Native)", "MOBI (Native)", "PDF (Native)", "KFX (Native)"]
+SUPPORTED_OUTPUTS = ["EPUB 3", "EPUB 2", "KEPUB", "FB2", "TXT", "Markdown", "AZW3 (Native)", "AZW8 (Native)", "MOBI (Native)", "AZW (Native MOBI6-compatible)", "PDF (Native)", "KFX (Native)"]
 
 
 class MainWindow(QMainWindow):
