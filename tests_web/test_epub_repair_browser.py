@@ -119,6 +119,10 @@ def test_epub_repair_full_browser_cycle(tmp_path: Path):
                 assert page.locator("details.settings").evaluate("(element) => !element.open"), "Advanced settings should be collapsed initially"
                 page.locator("#language-button").click()
                 assert page.locator("#language-menu").is_visible()
+                page.locator('[data-language="ru"]').click()
+                assert page.locator('#profile option[value="generic"]').inner_text() == "Универсальный"
+                assert page.locator('#output-format option[value="azw3"]').inner_text() == "AZW3 (встроенный KF8)"
+                page.locator("#language-button").click()
                 page.locator('[data-language="en"]').click()
 
                 assert page.locator("#epub-tools").is_hidden()
