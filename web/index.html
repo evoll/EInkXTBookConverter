@@ -30,7 +30,7 @@
           <label class="check"><input id="optimize" type="checkbox"><span data-i18n="optimize">Optimize images</span></label>
           <label class="check"><input id="gray" type="checkbox"><span data-i18n="gray">Convert raster images to grayscale</span></label>
           <label class="check"><input id="split" type="checkbox"><span data-i18n="splitEnabled">Split long chapters</span></label>
-          <label><span data-i18n="paragraphs">Paragraph detection</span><select id="paragraphs"><option value="auto" data-i18n="paragraphAuto">Auto</option><option value="blank-lines" data-i18n="paragraphBlank">Blank lines</option><option value="single-line" data-i18n="paragraphSingle">Single line</option><option value="none" data-i18n="paragraphNone">None</option></select></label>
+          <label><span data-i18n="paragraphs">Paragraph detection</span><select id="paragraphs"><option value="auto" data-i18n="paragraphAuto">Auto</option><option value="blank-lines" data-i18n="paragraphBlank">Blank lines</option><option value="single-line" data-i18n="paragraphSingle">Single line</option><option value="none" data-i18n="paragraphNone">None</option></select></label>\n          <label><span>TXT / Markdown encoding</span><select id="txt-encoding"><option value="auto">Auto</option><option value="utf-8">UTF-8</option><option value="utf-8-sig">UTF-8 BOM</option><option value="cp1251">Windows-1251</option><option value="cp1252">Windows-1252</option><option value="latin-1">ISO-8859-1</option><option value="utf-16">UTF-16</option><option value="utf-16-le">UTF-16 LE</option><option value="utf-16-be">UTF-16 BE</option><option value="utf-32">UTF-32</option><option value="utf-32-le">UTF-32 LE</option><option value="utf-32-be">UTF-32 BE</option></select></label>\n          <label><span>TXT line handling</span><select id="txt-line-mode"><option value="paragraphs">Join wrapped lines into paragraphs</option><option value="lines">Keep each line as a paragraph</option></select></label>
         </div><button id="reset-settings" type="button" data-i18n="reset">Reset settings</button><span id="settings-saved" aria-live="polite"></span>
       </details>
       <div class="file-list" id="filelist" aria-live="polite"></div>
@@ -43,7 +43,7 @@
           <option value="mobi" data-i18n="outputMobi">MOBI6 (Native)</option><option value="azw" data-i18n="outputAzw">AZW (Native MOBI6-compatible)</option><option value="pdf" data-i18n="outputPdf">PDF (Native reflow)</option><option value="kfx" data-i18n="outputKfx">KFX (Native)</option>
         </select>
         <button id="convert-books" type="button" data-i18n="convertButton" disabled>Convert and download</button>
-        <p data-i18n="convertHelp">The GitHub Pages build does not include a conversion backend. EPUB validation and resource-path repair run locally in your browser.</p>
+        <p data-i18n="convertHelp">Conversion and EPUB tools run through the configured EInkXT server.</p>
         <pre id="convert-report" aria-live="polite" hidden></pre>
       </section>
       <div id="epub-tools" class="browser-audit" hidden>
@@ -53,10 +53,10 @@
         <p data-i18n="auditHelp">EPUB проверяется, исправляется и повторно проверяется локально. Файлы не отправляются на сервер.</p>
         <pre id="audit-report" aria-live="polite" hidden></pre>
       </div>
-      <div class="notice"><strong data-i18n="noticeTitle">Local EPUB validation</strong><br><span data-i18n="notice">EPUB audit and conservative resource repair run entirely in your browser. Books are not uploaded. Full format conversion requires the desktop application or a separately configured conversion backend.</span></div>
+      <div class="notice"><strong data-i18n="noticeTitle">Server-side conversion</strong><br><span data-i18n="notice">All formats use the native conversion engine shared with the desktop application. Files are sent to the configured trusted server for processing.</span></div>
     </section>
     <footer><span>© EInkXT Book Converter</span><span data-i18n="footer">Local-first · Open source</span></footer>
   </main>
-  <script src="epub-local.js"></script>\n  <script src="app.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
