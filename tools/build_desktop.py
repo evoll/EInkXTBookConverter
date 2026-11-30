@@ -12,7 +12,6 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def main() -> int:
     separator = ";" if os.name == "nt" else ":"
-    from io import BytesIO
     import cairosvg
     from PIL import Image
 
