@@ -219,7 +219,7 @@ def test_web_translations_cover_every_localized_html_key():
     keys = set(re.findall(r'data-i18n="([^"]+)"', html))
     missing = [
         key for key in sorted(keys)
-        if len(re.findall(rf"\\b{re.escape(key)}\\s*:", script)) < 2
+        if len(re.findall(rf"\b{re.escape(key)}\s*:", script)) < 2
     ]
     assert not missing, f"Missing English/Russian translations for: {missing}"
     assert 'data-language="auto"' in html
