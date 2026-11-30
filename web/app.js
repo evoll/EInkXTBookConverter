@@ -145,75 +145,12 @@ function loadLocalCapabilities(){
  convertButton.disabled=true;convertReport.hidden=false;
  convertReport.textContent=translations[resolvedLanguage()].serverUnavailable;
 }
-function conversionOptions() {
-  return {
-    cleanup: document.querySelector('#cleanup').checked,
-    optimize_images: document.querySelector('#optimize').checked,
-    image_profile: document.querySelector('#profile').value,
-    image_max_side: Number(document.querySelector('#max-side').value),
-    jpeg_quality: Number(document.querySelector('#jpeg-quality').value),
-    image_grayscale: document.querySelector('#gray').checked,
-    split_chapters: document.querySelector('#split').checked,
-    split_target_kb: Number(document.querySelector('#split-kb').value),
-    paragraph_detection: document.querySelector('#paragraphs').value,
-    txt_encoding: 'auto',
-    txt_line_mode: 'paragraphs'
-  };
-}
-
-function responseFilename(response, fallback) {
-  const disposition = response.headers.get('content-disposition') || '';
-  const encoded = disposition.match(/filename\*=UTF-8''([^;]+)/i);
-  if (encoded) {
-    try { return decodeURIComponent(encoded[1]); } catch {}
-  }
-  const plain = disposition.match(/filename="?([^";]+)"?/i);
-  return plain ? plain[1] : fallback;
-}
-
 function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob), anchor = document.createElement('a');
   anchor.href = url; anchor.download = filename;
   document.body.append(anchor); anchor.click(); anchor.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
-
-convertButton.addEventListener('click', async () => {
-  const t = translations[resolvedLanguage()], selected = [...input.files];
-  if (!selected.length) {
-    convertReport.hidden = false; convertReport.textContent = t.convertNoFiles; return;
-  }
-  convertButton.disabled = true;
-  convertReport.hidden = false;
-  convertReport.textContent = t.convertRunning;
-  const format = outputFormat.value, options = JSON.stringify(conversionOptions()), messages = [];
-  for (let index = 0; index < selected.length; index++) {
-    const file = selected[index];
-    try {
-      const form = new FormData();
-      form.append('file', file, file.name);
-      form.append('output_format', format);
-      form.append('backend', 'native');
-      form.append('options', options);
-      const response = await fetch('/api/convert', {method: 'POST', body: form});
-      if (!response.ok) {
-        let detail = response.statusText;
-        try { detail = (await response.json()).detail || detail; } catch {}
-        throw new Error(detail);
-      }
-      const blob = await response.blob();
-      const extension = ({epub2:'epub',epub3:'epub',kepub:'kepub.epub'})[format] || format;
-      const fallback = file.name.replace(/\.[^.]+$/, '') + '.' + extension;
-      downloadBlob(blob, responseFilename(response, fallback));
-      messages.push((index + 1) + '/' + selected.length + ': ' + file.name + ' — OK');
-    } catch (error) {
-      messages.push((index + 1) + '/' + selected.length + ': ' + file.name + ' — ' + t.convertFailed + ': ' + error.message);
-    }
-    convertReport.textContent = messages.join('\n');
-  }
-  convertReport.textContent += '\n\n' + t.convertDone;
-  refreshConvertButton(selected);
-});
 
 loadSettings();
 applyLanguage();
