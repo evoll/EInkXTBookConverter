@@ -33,7 +33,7 @@ _CALIBRE_FORMATS = {
     "kfx": ("kfx", "KFX"),
 }
 _INPUT_EXTENSIONS = {
-    ".fb2", ".epub", ".kepub", ".azw3", ".azw", ".mobi", ".kfx",
+    ".fb2", ".epub", ".kepub", ".azw3", ".azw8", ".azw", ".mobi", ".kfx",
     ".pdf", ".txt", ".md", ".markdown",
 }
 
