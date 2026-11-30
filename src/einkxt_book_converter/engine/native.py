@@ -109,8 +109,10 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
         verified = import_pdf(destination)
     elif dst == ".txt":
         export_txt(book, destination)
+        verified = import_txt(destination)
     elif dst in {".md", ".markdown"}:
         export_markdown(book, destination)
+        verified = import_markdown(destination)
     else:
         raise NotImplementedError(f"Native exporter for {destination.suffix} is not available.")
     if dst in {".fb2", ".epub", ".kepub", ".epub2", ".epub3", ".azw3", ".azw8"}:
@@ -133,6 +135,10 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
     if dst in {".mobi", ".kfx"} and book.bodies and not verified.bodies:
         destination.unlink(missing_ok=True)
         raise RuntimeError("Native MOBI export failed text validation.")
+    if dst in {".txt", ".md", ".markdown"} and book.bodies:
+        if not verified.bodies or _normalized_text_signature(book) != _normalized_text_signature(verified):
+            destination.unlink(missing_ok=True)
+            raise RuntimeError("Native text export failed text validation: extracted text changed.")
     if dst == ".pdf" and book.bodies:
         if not verified.bodies or _normalized_text_signature(book) != _normalized_text_signature(verified):
             destination.unlink(missing_ok=True)
