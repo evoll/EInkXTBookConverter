@@ -188,7 +188,7 @@
         if(!entries.has(target)) {
           const item={source:path,target:ref.value,resolved:target};
           missing.push(item);
-          if(path===opfPath && /<item\b/i.test(text.slice(Math.max(0,ref.index-30),ref.index+100)))missingManifest.push(path+': '+ref.value);
+          if(path===opfPath && manifestHrefs.includes(ref.value))missingManifest.push(path+': '+ref.value);
         }
       }
     }
