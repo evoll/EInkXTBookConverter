@@ -16,6 +16,13 @@ def test_web_api_health_and_native_format_catalog():
     assert all(item["backend"] == "native" for item in formats)
     assert not any("calibre" in item["id"].lower() for item in formats)
 
+    calibre_output = client.post(
+        "/api/convert",
+        files={"file": ("source.txt", b"Native only web.", "text/plain")},
+        data={"output_format": "azw3_calibre", "backend": "native", "options": "{}"},
+    )
+    assert calibre_output.status_code == 400
+
 
 def test_web_api_converts_uploaded_txt_to_fb2_and_cleans_temporary_files(tmp_path, monkeypatch):
     from einkxt_book_converter.importers.fb2 import import_fb2
