@@ -453,6 +453,53 @@ def test_epub_toc_labels_and_hierarchy_survive_import_export(tmp_path):
 
 
 
+def test_epub3_landmarks_and_page_list_survive_roundtrip(tmp_path):
+    import zipfile
+    import xml.etree.ElementTree as ET
+    from einkxt_book_converter.book_model import BookDocument, BookMetadata, ContentNode
+    from einkxt_book_converter.exporters.epub import export_epub
+    from einkxt_book_converter.importers.epub import import_epub
+
+    book = BookDocument(
+        metadata=BookMetadata(title="Auxiliary navigation", language="en"),
+        bodies=[
+            ContentNode("body", children=[ContentNode("p", text="First page", attributes={"id": "page-one"})]),
+            ContentNode("body", children=[ContentNode("p", text="Main text", attributes={"id": "main-start"})]),
+        ],
+        properties={
+            "epub_dir": "OEBPS",
+            "epub_spine_files": ["text/source-page.xhtml", "text/source-main.xhtml"],
+            "epub_spine_items": [{"itemref_attributes": {}}, {"itemref_attributes": {}}],
+            "epub_nav_aux_entries": {
+                "landmarks": [
+                    {"href": "text/source-main.xhtml#main-start", "label": "Start Reading", "type": "bodymatter"},
+                ],
+                "page-list": [
+                    {"href": "text/source-page.xhtml#page-one", "label": "1", "type": "pagebreak"},
+                    {"href": "text/source-main.xhtml#main-start", "label": "2", "type": "pagebreak"},
+                ],
+            },
+        },
+    )
+    first = tmp_path / "aux-nav-first.epub"
+    second = tmp_path / "aux-nav-second.epub"
+    export_epub(book, first)
+    imported = import_epub(first)
+    assert imported.properties["epub_nav_aux_entries"] == book.properties["epub_nav_aux_entries"]
+    export_epub(imported, second)
+    with zipfile.ZipFile(second) as zf:
+        nav = ET.fromstring(zf.read("OEBPS/nav.xhtml"))
+    ns = "{http://www.idpf.org/2007/ops}"
+    landmarks = next(node for node in nav.iter() if node.tag.endswith("nav") and "landmarks" in node.attrib.get(ns + "type", "").split())
+    pages = next(node for node in nav.iter() if node.tag.endswith("nav") and "page-list" in node.attrib.get(ns + "type", "").split())
+    landmark = next(node for node in landmarks.iter() if node.tag.endswith("a"))
+    page_links = [node for node in pages.iter() if node.tag.endswith("a")]
+    assert landmark.text == "Start Reading"
+    assert landmark.attrib[ns + "type"] == "bodymatter"
+    assert [link.text for link in page_links] == ["1", "2"]
+    assert [link.attrib[ns + "type"] for link in page_links] == ["pagebreak", "pagebreak"]
+
+
 def test_epub_resource_manifest_properties_and_fallback_survive_export(tmp_path):
     import zipfile
     import xml.etree.ElementTree as ET
