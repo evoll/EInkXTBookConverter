@@ -176,7 +176,7 @@ The GitHub Pages web edition is a static application: conversion, EPUB audit, re
 
 The GitHub Pages edition audits EPUBs locally. For selected EPUBs it can apply **unique filename-match repairs** and download repaired copies. The source file is never overwritten; ambiguous matches are never auto-selected.
 
-The browser repair rebuilds the package as an uncompressed ZIP and places the required `mimetype` member first. The current implementation supports stored and DEFLATE ZIP members, verifies each member's size and CRC-32, rejects encrypted and ZIP64 archives, and never modifies the original file. The local converter currently handles core text/chapter content; complete metadata, image, layout and native desktop format parity remains in development.
+The browser repair rebuilds the package as an uncompressed ZIP and places the required `mimetype` member first. The ZIP reader supports stored and DEFLATE members, verifies member sizes and CRC-32, and rejects encrypted, ZIP64, unsafe-path, overlapping and excessive-expansion archives. EPUB-to-EPUB round trips preserve manifest resources such as images and stylesheets where the package structure maps cleanly. Complete metadata and native desktop format parity remain in development.
 
 ### Browser EPUB repair safety
 
