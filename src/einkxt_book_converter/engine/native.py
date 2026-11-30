@@ -113,7 +113,13 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
             destination.unlink(missing_ok=True)
             raise RuntimeError("Native export failed structural validation: body count changed.")
     if dst in {".fb2", ".epub", ".kepub", ".epub2", ".epub3"} and book.bodies:
-        if _body_text_signature(book) != _body_text_signature(verified):
+        original_text = _body_text_signature(book)
+        verified_text = _body_text_signature(verified)
+        if options is not None and getattr(options, "split_chapters", False):
+            text_matches = "".join(original_text) == "".join(verified_text)
+        else:
+            text_matches = original_text == verified_text
+        if not text_matches:
             destination.unlink(missing_ok=True)
             raise RuntimeError("Native export failed text validation: body text changed.")
 
