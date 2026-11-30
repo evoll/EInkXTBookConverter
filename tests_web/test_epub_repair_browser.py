@@ -124,6 +124,26 @@ def test_github_pages_local_conversion_and_epub_repair(tmp_path: Path):
                 assert "A regular text file." in fb2_text and "Second paragraph." in fb2_text
 
                 page.locator("#files").set_input_files(str(text_file))
+                page.locator("#output-format").select_option("rtf")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                with page.expect_download() as rtf_info:
+                    page.locator("#convert-books").click()
+                rtf_download = rtf_info.value
+                rtf_path = tmp_path / rtf_download.suggested_filename
+                rtf_download.save_as(rtf_path)
+                assert rtf_path.read_text(encoding="utf-8").startswith("{\\rtf1")
+                page.locator("#files").set_input_files(str(rtf_path))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                with page.expect_download() as rtf_fb2_info:
+                    page.locator("#convert-books").click()
+                rtf_fb2 = rtf_fb2_info.value
+                rtf_fb2_path = tmp_path / rtf_fb2.suggested_filename
+                rtf_fb2.save_as(rtf_fb2_path)
+                rtf_fb2_text = rtf_fb2_path.read_text(encoding="utf-8")
+                assert "A regular text file." in rtf_fb2_text and "Second paragraph." in rtf_fb2_text
+
+                page.locator("#files").set_input_files(str(text_file))
                 page.locator("#output-format").select_option("epub3")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
                 with page.expect_download() as epub_create_info:
