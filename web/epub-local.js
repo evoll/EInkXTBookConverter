@@ -188,7 +188,7 @@
     const files=[...entries.keys()].filter(path=>!path.endsWith('/'));
     const seen=new Set();
     for(const item of missing) {
-      const key=item.source+'\n'+item.resolved;
+      const key=item.resolved;
       if(seen.has(key))continue;seen.add(key);
       const candidates=files.filter(path=>basename(path)===basename(item.resolved));
       if(candidates.length===1)uniqueRepairs.push({...item,replacement:candidates[0]});
