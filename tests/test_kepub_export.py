@@ -104,7 +104,7 @@ def test_kepub_span_injection_preserves_mixed_content_and_skips_code_regions():
                 ContentNode("em", text="emphasized", tail=" after. "),
                 ContentNode("span", text="Existing non-Kobo span", tail=" end."),
             ]),
-            ContentNode("pre", text="literal  whitespace\\nline two"),
+            ContentNode("pre", text="literal  whitespace\nline two"),
             ContentNode("p", children=[ContentNode("code", text="x = 1", tail=" ordinary text")]),
             ContentNode("script", text="const untouched = true;"),
             ContentNode("style", text=".untouched { display: block; }"),
