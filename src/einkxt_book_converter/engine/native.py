@@ -149,6 +149,6 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
             destination.unlink(missing_ok=True)
             raise RuntimeError("Native text export failed text validation: extracted text changed.")
     if dst == ".pdf" and book.bodies:
-        if not verified.bodies or _normalized_text_signature(book) != _normalized_text_signature(verified):
+        if not verified.bodies or not _text_tokens_preserved(book, verified):
             destination.unlink(missing_ok=True)
             raise RuntimeError("Native PDF export failed text validation: extracted text changed.")
