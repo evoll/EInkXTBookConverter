@@ -22,8 +22,12 @@ class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle("EInkXT Book Converter")
-        asset_root = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[3]))
-        self.setWindowIcon(QIcon(str(asset_root / "packaging" / "icon.png")))
+        icon_path = (
+            Path(sys._MEIPASS) / "packaging" / "icon.png"
+            if getattr(sys, "frozen", False)
+            else Path(__file__).with_name("icon.svg")
+        )
+        self.setWindowIcon(QIcon(str(icon_path)))
         self.resize(900, 600)
         self.files: list[Path] = []
         self.settings = QSettings("EInkXT", "BookConverter")
