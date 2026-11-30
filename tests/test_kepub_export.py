@@ -123,3 +123,21 @@ def test_kepub_span_injection_preserves_mixed_content_and_skips_code_regions():
         "koboSpan" in element.attrib.get("class", "").split()
         for element in body.iter(XHTML + "span")
     )
+
+
+
+def test_kepub_suffix_forces_epub3_and_rejects_epub2(tmp_path):
+    for filename in ("suffix.kepub", "suffix.KEPUB", "suffix.kepub.epub"):
+        path = tmp_path / filename
+        export_epub(_sample(), path)
+        with zipfile.ZipFile(path) as archive:
+            opf = ET.fromstring(archive.read("OEBPS/content.opf"))
+            assert opf.attrib["version"] == "3.0"
+            chapter = ET.fromstring(archive.read("OEBPS/text/chapter-0001.xhtml"))
+        assert any(
+            "koboSpan" in element.attrib.get("class", "").split()
+            for element in chapter.iter(XHTML + "span")
+        )
+
+    with __import__("pytest").raises(ValueError, match="requires EPUB 3.0"):
+        export_epub(_sample(), tmp_path / "invalid.kepub", version="2.0")
