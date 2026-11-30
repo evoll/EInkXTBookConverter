@@ -76,7 +76,7 @@ function renderEpubReport(name,report){
   if(report.unique_repairs.length)lines.push('',resolvedLanguage()==='ru'?'Уникальные исправления:':'Unique repairs:',...report.unique_repairs.map(x=>`${x.source}: ${x.target} → ${x.replacement}`));
   if(report.ambiguous_repairs.length)lines.push('',resolvedLanguage()==='ru'?'Неоднозначные совпадения:':'Ambiguous matches:',...report.ambiguous_repairs.map(x=>`${x.source}: ${x.target} → ${x.candidates.join(', ')}`));
   if(report.missing_manifest.length)lines.push('',...report.missing_manifest);
-  return lines.join('\\n');
+  return lines.join('\n');
 }
 auditButton.addEventListener('click',async()=>{
   if(!selectedEpubs.length)return;
@@ -86,7 +86,7 @@ auditButton.addEventListener('click',async()=>{
   try{
     for(const file of selectedEpubs){const report=await epubApi('audit',file);reports.push({file,report});}
     lastServerAudit=reports;
-    auditReport.textContent=reports.map(x=>renderEpubReport(x.file.name,x.report)).join('\\n\\n'+ '='.repeat(54)+'\\n\\n');
+    auditReport.textContent=reports.map(x=>renderEpubReport(x.file.name,x.report)).join('\n\n'+ '='.repeat(54)+'\n\n');
     repairButton.disabled=!(reports.length===1&&reports[0].report.repairable);
     verifyButton.disabled=reports.length!==1;
   }catch(error){auditReport.textContent=translations[resolvedLanguage()].auditFailed+': '+error.message;}
@@ -112,6 +112,23 @@ verifyButton.addEventListener('click',async()=>{
   catch(error){auditReport.textContent=translations[resolvedLanguage()].auditFailed+': '+error.message;}
   finally{verifyButton.disabled=false;}
 });
+async function loadServerFormats(){
+  if(location.protocol==='file:')return;
+  const response=await fetch('/api/formats');
+  if(!response.ok)throw new Error('Server format catalog is unavailable.');
+  const payload=await response.json();
+  const available=new Set((payload.formats||[]).filter(item=>item.backend==='native').map(item=>item.id));
+  [...outputFormat.options].forEach(option=>{
+    const supported=available.has(option.value);
+    option.hidden=!supported;
+    option.disabled=!supported;
+  });
+  const selected=outputFormat.selectedOptions[0];
+  if(!selected||selected.disabled){
+    const first=[...outputFormat.options].find(option=>!option.disabled);
+    if(first)outputFormat.value=first.value;
+  }
+}
 function conversionOptions() {
   return {
     cleanup: document.querySelector('#cleanup').checked,
@@ -184,4 +201,4 @@ convertButton.addEventListener('click', async () => {
 
 loadSettings();
 applyLanguage();
-loadServerFormats();
+loadServerFormats().catch(error=>{convertButton.disabled=true;convertReport.hidden=false;convertReport.textContent=error.message;});
