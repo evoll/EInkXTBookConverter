@@ -1,3 +1,9 @@
+## Stage 4.83 — native text/PDF output integrity and release-candidate CI (completed)
+- Native TXT/Markdown/PDF outputs are re-imported and checked for retained text; checks tolerate reflow and source-format-specific normalization while rejecting substantial truncation.
+- Regression coverage exercises text-loss rejection and PDF/TXT/Markdown conversion paths.
+- Fixed Unicode word tokenization and preserved native format capability dispatch during the integrity audit.
+- Full CI for release-candidate commit `ed2fba0677dcf4e5619bf7dd5d75734ae59ff9c5` passed: Python 3.14, browser integration, Markdown conformance, web and desktop smoke, package/release archive checks, and Windows/macOS/Linux bundles.
+
 ## Stage 4.82 — verified atomic output publication (in progress)
 - Native and Calibre conversions now write to a unique staging file beside the requested destination.
 - The staged filename retains the complete target name, so format detection (including `.kepub.epub`) remains correct.
