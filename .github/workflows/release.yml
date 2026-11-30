@@ -98,7 +98,11 @@ jobs:
           tag = os.environ["RELEASE_TAG"]
           source = root / f"EInkXTBookConverter-{tag}-source.zip"
           with source.open("wb") as stream:
-              subprocess.run(["git", "archive", "--format=zip", f"--prefix=EInkXTBookConverter-{tag}/", "HEAD"], stdout=stream, check=True)
+              subprocess.run(["git", "archive", "--format=zip", "--prefix=EInkXTBookConverter/", "HEAD"], stdout=stream, check=True)
+          subprocess.run(
+              ["python", "tools/audit_release_zip.py", str(source), "--expected-version", tag.removeprefix("v")],
+              check=True,
+          )
           assets = sorted(root.glob("*.zip"))
           with (root / "SHA256SUMS.txt").open("w", encoding="utf-8") as checksums:
               for asset in assets:
