@@ -37,24 +37,20 @@
       <section class="convert-panel" aria-label="Book conversion">
         <label for="output-format" data-i18n="outputFormat">Output format</label>
         <select id="output-format">
-          <option value="epub3">EPUB 3</option>
-          <option value="epub2">EPUB 2</option>
-          <option value="fb2">FB2</option>
-          <option value="kepub">KEPUB</option>
-          <option value="txt">TXT</option>
-          <option value="md">Markdown</option>
-          <option value="azw3">AZW3 (Native KF8)</option>
-          <option value="azw8">AZW8 (Native KF8)</option>
-          <option value="mobi">MOBI6 (Native)</option>
-          <option value="pdf">PDF (Native reflow)</option>
-          <option value="azw3_calibre">AZW3 (Calibre)</option>
-          <option value="pdf_calibre">PDF (Calibre)</option>
-          <option value="mobi_calibre">MOBI (Calibre)</option>
-          <option value="azw_calibre">AZW (Calibre)</option>
-          <option value="kfx">KFX (Native)</option>
-          <option      <div id="epub-tools" class="browser-audit" hidden><div class="audit-actions"><button id="audit-epub" type="button">Проверить EPUB на сервере</button><button id="repair-epub" type="button" disabled>Исправить и скачать</button><button id="verify-epub" type="button" disabled>Повторная проверка</button></div><p>Проверка EPUB выполняется на сервере. Файл обрабатывается во временном хранилище.</p><pre id="audit-report" aria-live="polite" hidden></pre></div>
-        <div class="audit-actions"><button id="audit-epub" type="button" data-i18n="auditButton">Audit selected EPUBs</button><button id="repair-epub" type="button" data-i18n="repairButton" disabled>Apply unique repairs and download</button></div>
-        <p data-i18n="auditHelp">Runs a local resource audit; repair is available for one EPUB with unique matches.</p>
+          <option value="epub3">EPUB 3</option><option value="epub2">EPUB 2</option><option value="fb2">FB2</option>
+          <option value="kepub">KEPUB</option><option value="txt">TXT</option><option value="md">Markdown</option>
+          <option value="azw3">AZW3 (Native KF8)</option><option value="azw8">AZW8 (Native KF8)</option>
+          <option value="mobi">MOBI6 (Native)</option><option value="pdf">PDF (Native reflow)</option><option value="kfx">KFX (Native)</option>
+        </select>
+        <button id="convert-books" type="button" data-i18n="convertButton" disabled>Convert and download</button>
+        <p data-i18n="convertHelp">Conversion uploads books to the configured server, processes them in temporary storage and removes them after the response.</p>
+        <pre id="convert-report" aria-live="polite" hidden></pre>
+      </section>
+      <div id="epub-tools" class="browser-audit" hidden>
+        <div class="audit-actions"><button id="audit-epub" type="button" data-i18n="auditButton">Проверить EPUB на сервере</button>
+          <button id="repair-epub" type="button" data-i18n="repairButton" disabled>Исправить и скачать</button>
+          <button id="verify-epub" type="button" data-i18n="verifyButton" disabled>Повторная проверка</button></div>
+        <p data-i18n="auditHelp">Проверка, восстановление и повторная проверка выполняются на сервере.</p>
         <pre id="audit-report" aria-live="polite" hidden></pre>
       </div>
       <div class="notice"><strong data-i18n="noticeTitle">Server-side conversion and EPUB validation</strong><br><span data-i18n="notice">Book conversion and EPUB validation run on the server using temporary storage.</span></div>
