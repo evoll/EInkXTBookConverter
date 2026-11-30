@@ -223,3 +223,13 @@ def test_web_translations_cover_every_localized_html_key():
     ]
     assert not missing, f"Missing English/Russian translations for: {missing}"
     assert 'data-language="auto"' in html
+
+
+def test_browser_delegates_epub_and_book_conversion_to_server():
+    root = Path(__file__).resolve().parents[1]
+    script = (root / "web" / "app.js").read_text(encoding="utf-8")
+    assert "fetch('/api/epub/'" in script
+    assert "fetch('/api/convert'" in script
+    assert "WebAssembly.instantiate(bytes)" in script
+    assert "JSZip" not in script
+    assert "epub.js" not in script
