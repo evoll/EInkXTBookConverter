@@ -1,3 +1,11 @@
+## Stage 4.82 — verified atomic output publication (in progress)
+- Native conversions now write to a unique staging file beside the requested destination.
+- The staged filename retains the complete target name, so format detection (including `.kepub.epub`) remains correct.
+- The destination is replaced atomically only after native export and re-import validation succeeds; failed conversions clean up the staging file and leave an existing destination untouched.
+- Added tests for partial-output failure, preservation of the previous destination, successful publication, and staging-file cleanup.
+- Native EPUB/KEPUB and FB2 exports now compare per-body text signatures after re-import, in addition to chapter/body-count validation; text loss rejects and removes the staged output.
+- Full cross-platform CI is pending.
+
 ## Stage 4.81 — KEPUB conversion integrity (in progress)
 - Native conversion now reparses KEPUB output and validates the expected chapter/body count instead of skipping structural validation for the `.kepub.epub` filename.
 - A structural validation failure removes the invalid generated output and raises a clear error.
