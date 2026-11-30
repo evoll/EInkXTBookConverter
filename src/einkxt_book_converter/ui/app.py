@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -373,5 +374,13 @@ class MainWindow(QMainWindow):
 def run() -> int:
     app = QApplication(sys.argv)
     window = MainWindow()
+    if os.environ.get("EINKXT_SMOKE_TEST") == "1":
+        # Verify the packaged Qt application can initialize without opening
+        # an interactive window; used by the cross-platform bundle CI.
+        assert window.windowTitle() == "EInkXT Book Converter"
+        assert window.convert_button is not None
+        window.close()
+        app.quit()
+        return 0
     window.show()
     return app.exec()
