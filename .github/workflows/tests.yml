@@ -115,6 +115,9 @@ jobs:
           assert window.windowTitle() == "EInkXT Book Converter"
           assert window.convert_button is not None
           assert not window.windowIcon().isNull()
+          assert window.advanced_panel.isHidden()
+          window.advanced_toggle.click()
+          assert not window.advanced_panel.isHidden()
           window.close()
           app.quit()
           PY
