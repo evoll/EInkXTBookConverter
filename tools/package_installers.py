@@ -8,6 +8,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import time
 import tomllib
 import zipfile
 from pathlib import Path
@@ -141,10 +142,27 @@ def build_macos_dmg(version: str, arch: str) -> Path:
     shutil.copytree(app_bundle, staging / app_bundle.name, symlinks=True)
     (staging / "Applications").symlink_to("/Applications")
     output = OUT / f"EInkXTBookConverter-{version}-macos-{arch}.dmg"
-    subprocess.run([
+    command = [
         "hdiutil", "create", "-volname", "EInkXT Book Converter",
         "-srcfolder", str(staging), "-ov", "-format", "UDZO", str(output),
-    ], check=True)
+    ]
+    # Intel macOS runners occasionally report a transient "Resource busy"
+    # while the disk-image service releases a previous temporary mount.
+    for attempt, delay in enumerate((0, 5, 12), start=1):
+        if delay:
+            time.sleep(delay)
+        output.unlink(missing_ok=True)
+        result = subprocess.run(command, capture_output=True, text=True)
+        if result.returncode == 0:
+            break
+        message = (result.stderr or result.stdout or "").strip()
+        if "Resource busy" not in message or attempt == 3:
+            raise subprocess.CalledProcessError(
+                result.returncode, command, output=result.stdout, stderr=result.stderr
+            )
+        print(f"hdiutil reported Resource busy; retry {attempt}/2 after transient failure.")
+    else:
+        raise RuntimeError("Unable to create macOS disk image after retries.")
     return output
 
 
