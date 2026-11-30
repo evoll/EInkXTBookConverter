@@ -41,6 +41,14 @@ jobs:
         run: |
           node --check web/app.js
           node --check web/local-converter.js
+      - name: Vendor pinned PDF.js assets for same-origin offline parsing
+        run: |
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP" pdfjs-dist@6.5.438
+          mkdir -p web/vendor/pdfjs
+          tar -xzf "$RUNNER_TEMP/pdfjs-dist-6.5.438.tgz" -C web/vendor/pdfjs --strip-components=1 package/build/pdf.mjs package/build/pdf.worker.mjs package/cmaps package/standard_fonts package/wasm package/LICENSE
+          test -s web/vendor/pdfjs/build/pdf.mjs
+          test -s web/vendor/pdfjs/build/pdf.worker.mjs
+          test -s web/vendor/pdfjs/LICENSE
       - name: Assemble static website
         run: |
           mkdir -p _site
@@ -48,6 +56,8 @@ jobs:
           touch _site/.nojekyll
           test -s _site/wasm/format_core.wasm.b64
           test -s _site/app.js
+          test -s _site/vendor/pdfjs/build/pdf.mjs
+          test -s _site/vendor/pdfjs/build/pdf.worker.mjs
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4
         with:
