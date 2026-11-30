@@ -44,6 +44,13 @@ def test_web_frontend_uses_local_browser_engine_without_conversion_api():
     assert "export async function auditEpub" in engine
     assert "export async function repairEpub" in engine
     assert "export async function verifyEpub" in engine
+    assert "./vendor/pdfjs/build/pdf.mjs" in engine
+    assert "./vendor/pdfjs/build/pdf.worker.mjs" in engine
+    assert "https://cdn.jsdelivr.net/npm/pdfjs-dist" not in engine
+    assert "cMapUrl" in engine
+    pages_workflow = (root / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
+    assert "pdfjs-dist@6.5.438" in pages_workflow
+    assert "vendor/pdfjs/build/pdf.mjs" in pages_workflow
 
 
 
