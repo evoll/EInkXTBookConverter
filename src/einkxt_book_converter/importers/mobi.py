@@ -61,9 +61,21 @@ class _Markup(HTMLParser):
         attributes={k:v for k,v in attrs if k and v is not None}
         if tag.lower() == 'img':
             ri=attributes.pop('recindex', None)
-            key=ri if ri is not None else attributes.get('src')
-            if key is not None and key.isdigit() and int(key) in self.record_resources:
-                attributes['src']=self.record_resources[int(key)]
+            src=attributes.get('src', '')
+            resource_name=None
+            if ri is not None and ri.isdigit():
+                resource_name=self.record_resources.get(int(ri))
+            if resource_name is None and src.startswith('kindle:embed:'):
+                token=src.split(':', 2)[2].split('?', 1)[0]
+                try:
+                    embed_index=str(int(token, 32))
+                except ValueError:
+                    embed_index=''
+                resource_name=self.record_resources.get(embed_index)
+            if resource_name is None and src.isdigit():
+                resource_name=self.record_resources.get(int(src))
+            if resource_name:
+                attributes['src']=resource_name
         node=ContentNode(tag.lower(), attributes=attributes)
         self.stack[-1].children.append(node)
         if tag.lower() not in self.VOID: self.stack.append(node)
@@ -109,6 +121,11 @@ def import_mobi(path: Path) -> BookDocument:
     mobi_len=struct.unpack_from('>I',mobi,4)[0] if len(mobi)>=8 else 0
     if mobi[:4]!=b'MOBI' or mobi_len<24 or len(mobi)<mobi_len: raise MobiImportError('Missing or malformed MOBI header.')
     encoding=struct.unpack_from('>I',mobi,12)[0]
+    file_version=struct.unpack_from('>I',mobi,20)[0] if len(mobi)>=24 else 0
+    mobi_type=struct.unpack_from('>I',mobi,8)[0] if len(mobi)>=12 else 0
+    if file_version>=8 or mobi_type==248:
+        from .kf8 import import_kf8
+        return import_kf8(path)
     codec={65001:'utf-8',1252:'cp1252',932:'cp932'}.get(encoding)
     if codec is None: raise MobiImportError(f'Unsupported MOBI text encoding: {encoding}.')
     title_off,title_len=struct.unpack_from('>II',mobi,0x54) if len(mobi)>=0x5C else (0,0)

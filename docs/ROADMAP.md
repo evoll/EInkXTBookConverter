@@ -1,3 +1,10 @@
+## Stage 4.66 — initial native standalone KF8/AZW3 XHTML reconstruction (completed)
+- Added bounded PalmDB, FDST, INDX/TAGX/CNCX and skeleton/fragment parsing for standalone KF8/AZW3.
+- Reconstructs primary XHTML sections from skeleton and fragment records; maps recognized image resources and Kindle embed references.
+- Added .azw3 and .azw8 native source routing and version-8 dispatch from .mobi.
+- Synthetic end-to-end fixtures verify fragment insertion, MOBI version-8 dispatch and extension routing.
+- This is an initial native KF8 reader, not complete Kindle support: combo-file edge cases, full navigation/resource/font fidelity, KFX and DRM remain outside scope.
+
 ## Stage 4.65 — document current native Kindle/MOBI scope (completed)
 - Updated README project status to reflect the completed HUFF/CDIC and EXTH stages rather than the older PDF milestone.
 - Explicitly documented supported MOBI6 compression types and remaining KF8/AZW3, KFX, DRM, and resource/font limitations.

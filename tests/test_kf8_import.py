@@ -1,0 +1,112 @@
+import struct
+from pathlib import Path
+import pytest
+from einkxt_book_converter.importers.kf8 import import_kf8, MobiImportError
+
+
+def _varlen(value):
+    parts = [value & 0x7F]
+    value >>= 7
+    while value:
+        parts.append(value & 0x7F)
+        value >>= 7
+    parts.reverse()
+    parts[-1] |= 0x80
+    return bytes(parts)
+
+
+def _indx(tag_rows, entry_name, control, values):
+    tagx = b"TAGX" + struct.pack(">II", 12 + 4 * len(tag_rows), 1) + b"".join(bytes(row) for row in tag_rows)
+    first = bytearray(56)
+    first[:4] = b"INDX"
+    struct.pack_into(">I", first, 4, 56)
+    struct.pack_into(">I", first, 24, 1)
+    entry = bytes([len(entry_name)]) + entry_name.encode("ascii") + bytes([control]) + b"".join(_varlen(v) for v in values)
+    entry_record = bytearray(56 + len(entry) + 6)
+    entry_record[:4] = b"INDX"
+    struct.pack_into(">I", entry_record, 20, 56 + len(entry))
+    struct.pack_into(">I", entry_record, 24, 1)
+    entry_record[56:56 + len(entry)] = entry
+    idxt = 56 + len(entry)
+    entry_record[idxt:idxt + 4] = b"IDXT"
+    struct.pack_into(">H", entry_record, idxt + 4, 56)
+    return bytes(first) + tagx, bytes(entry_record)
+
+
+def _write_kf8(path: Path):
+    skeleton = b"<html><body><p></p></body></html>"
+    fragment = b"KF8 native"
+    insert_at = skeleton.index(b"</p>")
+    raw_flow = skeleton + fragment
+    fdst = bytearray(20)
+    fdst[:4] = b"FDST"
+    struct.pack_into(">I", fdst, 4, len(fdst))
+    struct.pack_into(">I", fdst, 8, 1)
+    struct.pack_into(">II", fdst, 12, 0, len(raw_flow))
+
+    skel_tags = [(1, 1, 1, 0), (6, 2, 2, 0), (0, 0, 0, 1)]
+    skel_first, skel_entry = _indx(skel_tags, "0", 0x03, [1, 0, len(skeleton)])
+    frag_tags = [(2, 1, 1, 0), (3, 1, 2, 0), (4, 1, 4, 0), (6, 2, 8, 0), (0, 0, 0, 1)]
+    frag_first, frag_entry = _indx(frag_tags, str(insert_at), 0x0F, [0, 0, 0, 0, len(fragment)])
+
+    palm = bytearray(16)
+    struct.pack_into(">HHIHH", palm, 0, 1, len(raw_flow), 1, 4096, 0)
+    mobi = bytearray(248)
+    mobi[:4] = b"MOBI"
+    struct.pack_into(">I", mobi, 4, 248)
+    struct.pack_into(">I", mobi, 8, 248)
+    struct.pack_into(">I", mobi, 12, 65001)
+    struct.pack_into(">I", mobi, 20, 8)
+    struct.pack_into(">I", mobi, 176, 2)  # FDST record index at record-0 offset 192
+    struct.pack_into(">I", mobi, 232, 5) # FRAG index at record-0 offset 248
+    struct.pack_into(">I", mobi, 236, 3) # SKEL index at record-0 offset 252
+    rec0 = bytes(palm + mobi)
+    records = [rec0, raw_flow, bytes(fdst), skel_first, skel_entry, frag_first, frag_entry]
+    header = bytearray(78)
+    header[60:68] = b"BOOKMOBI"
+    struct.pack_into(">H", header, 76, len(records))
+    table = bytearray()
+    offset = 78 + len(records) * 8
+    for index, record in enumerate(records):
+        table.extend(struct.pack(">I", offset) + bytes(3) + bytes([index]))
+        offset += len(record)
+    path.write_bytes(bytes(header) + bytes(table) + b"".join(records))
+
+
+def test_import_kf8_reconstructs_skeleton_and_fragment(tmp_path):
+    source = tmp_path / "synthetic.azw3"
+    _write_kf8(source)
+    book = import_kf8(source)
+    assert book.source_format == "azw3"
+    assert len(book.bodies) == 1
+    assert any(node.tag == "p" and node.text == "KF8 native" for node in book.walk())
+
+
+def test_kf8_rejects_encrypted_input(tmp_path):
+    source = tmp_path / "encrypted.azw3"
+    _write_kf8(source)
+    raw = bytearray(source.read_bytes())
+    rec0 = struct.unpack_from(">I", raw, 78)[0]
+    struct.pack_into(">H", raw, rec0 + 12, 1)
+    source.write_bytes(raw)
+    with pytest.raises(MobiImportError, match="Encrypted"):
+        import_kf8(source)
+
+def test_import_mobi_dispatches_version8_to_kf8(tmp_path):
+    source = tmp_path / "synthetic.mobi"
+    _write_kf8(source)
+    from einkxt_book_converter.importers.mobi import import_mobi
+    book = import_mobi(source)
+    assert book.source_format == "azw3"
+    assert any(node.tag == "p" and node.text == "KF8 native" for node in book.walk())
+
+
+def test_native_dispatch_accepts_azw3_and_azw8_sources(tmp_path):
+    from einkxt_book_converter.engine.native import can_convert_native
+    azw3 = tmp_path / "book.azw3"
+    azw8 = tmp_path / "book.azw8"
+    out = tmp_path / "book.epub"
+    azw3.write_bytes(b"placeholder")
+    azw8.write_bytes(b"placeholder")
+    assert can_convert_native(azw3, out)
+    assert can_convert_native(azw8, out)

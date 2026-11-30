@@ -3,6 +3,7 @@ from pathlib import Path
 from ..importers.fb2 import import_fb2
 from ..importers.epub import import_epub
 from ..importers.mobi import import_mobi
+from ..importers.kf8 import import_kf8
 from ..importers.pdf import import_pdf
 from ..importers.text import import_txt, import_markdown
 from ..exporters.fb2 import export_fb2
@@ -11,7 +12,7 @@ from ..exporters.pdf import export_pdf
 from ..exporters.text import export_txt, export_markdown
 from .cleanup import clean_book
 
-NATIVE_SUPPORTED = {"fb2", "epub", "kepub", "epub2", "epub3", "mobi", "pdf", "txt", "md", "markdown"}
+NATIVE_SUPPORTED = {"fb2", "epub", "kepub", "epub2", "epub3", "mobi", "azw3", "azw8", "pdf", "txt", "md", "markdown"}
 
 
 def can_convert_native(source: Path, destination: Path) -> bool:
@@ -19,6 +20,7 @@ def can_convert_native(source: Path, destination: Path) -> bool:
     dst = destination.suffix.lower().lstrip(".")
     source_supported = (
         src in {"fb2", "mobi", "txt", "md", "markdown", "pdf"}
+        or src in {"azw3", "azw8"}
         or src in {"epub", "epub2", "epub3", "kepub"}
         or source.name.lower().endswith(".kepub.epub")
     )
@@ -43,6 +45,8 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
         book = import_markdown(source, encoding=getattr(options, "txt_encoding", "auto"))
     elif src == ".mobi":
         book = import_mobi(source)
+    elif src in {".azw3", ".azw8"}:
+        book = import_kf8(source)
     elif src in {".epub", ".epub2", ".epub3", ".kepub"} or source.name.lower().endswith(".kepub.epub"):
         book = import_epub(source)
     else:
