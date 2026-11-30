@@ -1,0 +1,29 @@
+"""Pure helpers for mapping desktop format labels to output paths/options."""
+from __future__ import annotations
+
+
+def output_spec(label: str) -> tuple[str, str]:
+    """Return (extension, EPUB version) for a desktop format label."""
+    normalized = " ".join(label.casefold().strip().split())
+    calibre = normalized.endswith("(calibre)")
+    if calibre:
+        normalized = normalized[: -len("(calibre)")].strip()
+    mapping = {
+        "epub 3": ("epub", "epub3"),
+        "epub 2": ("epub", "epub2"),
+        "kepub": ("kepub.epub", "auto"),
+        "fb2": ("fb2", "auto"),
+        "txt": ("txt", "auto"),
+        "plain text": ("txt", "auto"),
+        "markdown": ("md", "auto"),
+        "md": ("md", "auto"),
+        "azw3": ("azw3", "auto"),
+        "azw": ("azw", "auto"),
+        "mobi": ("mobi", "auto"),
+        "pdf": ("pdf", "auto"),
+        "kfx": ("kfx", "auto"),
+    }
+    try:
+        return mapping[normalized]
+    except KeyError as exc:
+        raise ValueError(f"Unsupported desktop output format: {label}") from exc
