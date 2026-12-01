@@ -65,7 +65,7 @@ def _font_pair(reportlab_module: object) -> tuple[Path, Path]:
     return bundled / "Vera.ttf", bundled / "VeraBd.ttf"
 
 
-def export_pdf(book: BookDocument, path: Path) -> None:
+def export_pdf(book: BookDocument, path: Path, *, page_size: str = "A4") -> None:
     try:
         import reportlab
         from reportlab.pdfbase import pdfmetrics
@@ -97,8 +97,12 @@ def export_pdf(book: BookDocument, path: Path) -> None:
                               keepWithNext=True, spaceBefore=10, spaceAfter=6))
     styles.add(ParagraphStyle(name="BookBody", parent=styles["BodyText"], fontName=regular_name,
                               leading=15, spaceAfter=8))
+    page_sizes = {"A4": pagesizes.A4, "A5": pagesizes.A5, "A6": pagesizes.A6,
+                  "LETTER": pagesizes.LETTER, "LEGAL": pagesizes.LEGAL}
+    if page_size not in page_sizes:
+        raise ValueError(f"Unsupported PDF page size: {page_size}")
     document = SimpleDocTemplate(
-        str(path), pagesize=pagesizes.A4,
+        str(path), pagesize=page_sizes[page_size],
         rightMargin=22 * mm, leftMargin=22 * mm,
         topMargin=20 * mm, bottomMargin=20 * mm,
         title=book.metadata.title or "EInkXT Book",
