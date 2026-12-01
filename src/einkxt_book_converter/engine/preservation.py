@@ -32,7 +32,7 @@ def _is_font(href: str, media: str) -> bool:
 
 def _strip_font_faces(css: bytes) -> bytes:
     text = css.decode("utf-8", errors="replace")
-    text = re.sub(r"@font-face\\s*\\{[^{}]*(?:\\{[^{}]*\\}[^{}]*)*\\}", "", text, flags=re.I)
+    text = re.sub(r"@font-face\s*\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}", "", text, flags=re.I)
     return text.encode("utf-8")
 
 
@@ -136,6 +136,9 @@ def apply_preservation_options(book: BookDocument, options) -> BookDocument:
             if href_key is None:
                 continue
             href = node.attributes[href_key].strip()
+            resource_path = href.split("#", 1)[0].split("?", 1)[0].lstrip("./")
+            if resource_path in book.resources:
+                continue
             if not href or href.startswith("#") or not re.match(
                 r"^(?:[a-z][a-z0-9+.-]*:|//)", href, flags=re.I
             ):
