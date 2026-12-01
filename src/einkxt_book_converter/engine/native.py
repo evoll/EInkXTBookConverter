@@ -86,6 +86,33 @@ def can_convert_native(source: Path, destination: Path) -> bool:
     return source_supported and destination_supported
 
 
+def _apply_unique_resource_repairs(book) -> int:
+    """Apply only unambiguous resource basename matches when explicitly requested."""
+    from .resource_audit import (
+        suggest_resource_repairs, apply_css_resource_repairs,
+        apply_content_resource_repairs,
+    )
+    suggestions = suggest_resource_repairs(book)
+    css: dict[tuple[str, str], str] = {}
+    content: dict[tuple[int, str, str], str] = {}
+    ambiguous = 0
+    for item in suggestions:
+        if not item.replacement:
+            ambiguous += 1
+            continue
+        if item.body_index is None or item.attribute is None:
+            css[(item.source, item.target)] = item.replacement
+        else:
+            content[(item.body_index, item.attribute, item.target)] = item.replacement
+    repaired = apply_css_resource_repairs(book, css)
+    repaired += apply_content_resource_repairs(book, content)
+    if ambiguous:
+        book.diagnostics.append(
+            f"Skipped {ambiguous} ambiguous or unresolved resource repair suggestion(s)."
+        )
+    return repaired
+
+
 def convert_native(source: Path, destination: Path, *, clean: bool = True, options=None) -> None:
     src = source.suffix.lower()
     if src == ".fb2":
@@ -116,6 +143,9 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
         book = import_epub(source)
     else:
         raise NotImplementedError(f"Native importer for {source.suffix} is not available.")
+    if options is not None and getattr(options, "repair_resources", False):
+        repaired = _apply_unique_resource_repairs(book)
+        book.diagnostics.append(f"Applied unique resource repairs: {repaired}.")
     if options is not None and getattr(options, "optimize_images", False):
         from .eink_optimize import optimize_document_images
         optimize_document_images(book, profile=options.image_profile if options.image_profile != "custom" else "generic",
