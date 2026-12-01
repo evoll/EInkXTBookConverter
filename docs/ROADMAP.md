@@ -1,3 +1,8 @@
+## Stage 4.100 — nested-container Markdown footnote fence regression (implemented; CI pending)
+- Add regression coverage for an unterminated fence in a list nested within a blockquote.
+- Verify that leaving both containers restores top-level footnote parsing and keeps code examples literal.
+- No production behavior change; package version 0.4.62. See docs/STAGE_4_100.md.
+
 ## Stage 4.99 — list-item-scoped Markdown footnote fences (implementation committed; CI pending)
 - Track list-item content indentation for fences opened after list markers or on indented continuation lines.
 - Stop protecting code when a nonblank line leaves the list item's content indentation; nested fences inherit the continuation indentation.
