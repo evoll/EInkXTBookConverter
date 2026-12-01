@@ -2,7 +2,7 @@ import pytest
 from einkxt_book_converter.conversion_options import ConversionOptions
 
 def test_options_roundtrip():
-    options=ConversionOptions(optimize_images=True,image_profile='x4_pro',image_max_side=800,jpeg_quality=90)
+    options=ConversionOptions(optimize_images=True,image_profile='x4',image_max_side=800,jpeg_quality=90)
     assert ConversionOptions.from_dict(options.to_dict()) == options
 
 def test_invalid_options_rejected():
@@ -10,10 +10,14 @@ def test_invalid_options_rejected():
     with pytest.raises(ValueError): ConversionOptions(backend='unknown').validate()
 
 def test_named_presets_are_valid_and_device_specific():
-    classic = ConversionOptions.preset('eink_x4_classic')
-    pro = ConversionOptions.preset('eink_x4_pro')
-    assert classic.optimize_images and classic.image_profile == 'x4_classic'
-    assert pro.optimize_images and pro.image_profile == 'x4_pro'
+    x4 = ConversionOptions.preset('eink_x4')
+    x3 = ConversionOptions.preset('xteink_x3')
+    assert x4.optimize_images and x4.image_profile == 'x4' and x4.image_max_side == 800
+    assert x3.optimize_images and x3.image_profile == 'xteink_x3' and x3.image_max_side == 792
+    assert ConversionOptions.preset('eink_x4_classic').image_profile == 'x4'
+    assert ConversionOptions.preset('eink_x4_pro').image_profile == 'x4'
+    assert ConversionOptions(image_profile='crosspoint').validate().image_profile == 'x4'
+    assert 'crosspoint' not in ConversionOptions.preset_names()
     assert 'balanced' in ConversionOptions.preset_names()
 
 def test_extended_options_roundtrip_and_validation():
