@@ -1,3 +1,8 @@
+## Stage 4.95 — blockquote fenced-code footnote isolation (validation pending)
+- Updated code masking so footnote references inside fenced/indented code nested in blockquotes remain literal.
+- Added regression test contrasting a quoted-code reference with a real reference.
+- Package version 0.4.57. CI validation pending; see docs/STAGE_4_95.md.
+
 ## Stage 4.94 — pinned CommonMark/GFM conformance report audited (completed)
 - Retrieved and audited CI artifact 15464975647 from workflow run 46601996381; report schema v2 is valid.
 - CommonMark 652/652 and GFM core 670/670 passed; GFM extensions 29/29 scanned passed; 1,351 passed, 0 failed, 1 skipped overall.
