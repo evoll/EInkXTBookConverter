@@ -44,7 +44,9 @@ def capture_local_download(
     else:
         page.wait_for_function(
             "document.querySelector('#convert-report').textContent.includes('Conversion finished') "
-            "|| document.querySelector('#convert-report').textContent.includes('Conversion failed')",
+            "|| document.querySelector('#convert-report').textContent.includes('Conversion failed') "
+            "|| document.querySelector('#convert-report').textContent.includes('Конвертация завершена') "
+            "|| document.querySelector('#convert-report').textContent.includes('Ошибка конвертации')",
             timeout=timeout,
         )
         report = page.locator("#convert-report").inner_text()
