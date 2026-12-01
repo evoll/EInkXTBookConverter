@@ -1,3 +1,10 @@
+## Stage 4.113 — preserve DOCX hyperlinks and local bookmarks in browser export (implemented; CI pending)
+
+- Generate OOXML hyperlink relationships for external HTTP(S) and mailto links in browser DOCX output.
+- Preserve same-document fragment links as Word hyperlinks and emit matching bookmarks for elements carrying the referenced IDs.
+- Retain nested inline formatting inside hyperlinks and add browser assertions for relationship targets, anchor references and bookmark targets.
+- Package version 0.4.75.
+
 ## Stage 4.112 — preserve nested inline styles in browser DOCX export (implemented; CI pending)
 
 - Replace flattened strong/emphasis/strike rendering with recursive run-property propagation in the browser DOCX writer.

@@ -549,6 +549,18 @@ A **bold** and *italic* [link](https://example.com).
                 assert b'href="https://example.com"' in option_chapter
                 page.locator("#preserve-styles").check()
                 page.locator("#preserve-links").check()
+                page.locator("#files").set_input_files(str(options_html))
+                page.locator("#output-format").select_option("docx")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                linked_docx = tmp_path / "linked-options.docx"
+                linked_docx.write_bytes(capture_local_download(page))
+                with zipfile.ZipFile(linked_docx) as archive:
+                    linked_document = archive.read("word/document.xml")
+                    linked_rels = archive.read("word/_rels/document.xml.rels")
+                    assert b'Target="https://example.com"' in linked_rels
+                    assert b'<w:hyperlink r:id=' in linked_document
+                    assert b'w:anchor="target"' in linked_document
+                    assert b'w:name="target"' in linked_document
                 page.locator("#profile").select_option("generic")
 
                 page.locator("#repair-resources").check()
