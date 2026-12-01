@@ -129,11 +129,15 @@ def import_txt(path: Path, *, encoding: str = "auto", line_mode: str = "paragrap
     if line_mode == "lines" or paragraph_detection == "single-line":
         paragraphs = [line.strip() for line in text.split("\n") if line.strip()]
     else:
-        chunks = [text] if paragraph_detection == "none" else re.split(r'\n(?:[ \t]*\n)+', text)
-        paragraphs = [
-            re.sub(r'[ \t]*\n[ \t]*', ' ', chunk.strip())
-            for chunk in chunks if chunk.strip()
-        ]
+        if paragraph_detection == "none":
+            normalized = re.sub(r"\s+", " ", text).strip()
+            paragraphs = [normalized] if normalized else []
+        else:
+            chunks = re.split(r'\n(?:[ \t]*\n)+', text)
+            paragraphs = [
+                re.sub(r'[ \t]*\n[ \t]*', ' ', chunk.strip())
+                for chunk in chunks if chunk.strip()
+            ]
     book = BookDocument(metadata=BookMetadata(title=Path(path).stem), source_format='txt')
     book.properties["title_inferred_from_filename"] = True
     book.properties["text_encoding"] = used_encoding
