@@ -21,7 +21,6 @@ class ConversionOptions:
     pdf_page_size: str = "A4"
     output_version: str = "auto"
     backend: str = "native"
-    # Structure and output controls (shared by GUI, web and CLI consumers).
     long_section_threshold_words: int = 8000
     suggest_chapter_splits: bool = True
     preserve_styles: bool = True
@@ -32,7 +31,14 @@ class ConversionOptions:
     output_compression: str = "standard"
 
     def validate(self) -> "ConversionOptions":
-        if self.image_profile not in {"generic", "x4_classic", "x4_pro", "crosspoint", "custom"}:
+        # Canonicalize profiles saved by earlier versions. CrossPoint shared
+        # the same 800x480 target as the X4 family; no separate profile remains.
+        self.image_profile = {
+            "x4_classic": "x4",
+            "x4_pro": "x4",
+            "crosspoint": "x4",
+        }.get(self.image_profile, self.image_profile)
+        if self.image_profile not in {"generic", "x4", "xteink_x3", "custom"}:
             raise ValueError("Invalid image profile")
         if not 64 <= int(self.image_max_side) <= 10000:
             raise ValueError("Image maximum side must be between 64 and 10000 px")
@@ -64,11 +70,16 @@ class ConversionOptions:
     @classmethod
     def preset(cls, name: str) -> "ConversionOptions":
         """Return a validated named settings preset."""
+        aliases = {
+            "eink_x4_classic": "eink_x4",
+            "eink_x4_pro": "eink_x4",
+            "crosspoint": "eink_x4",
+        }
+        name = aliases.get(name, name)
         presets = {
             "balanced": {},
-            "eink_x4_classic": {"optimize_images": True, "image_profile": "x4_classic", "image_max_side": 800, "image_grayscale": True},
-            "eink_x4_pro": {"optimize_images": True, "image_profile": "x4_pro", "image_max_side": 800, "image_grayscale": True},
-            "crosspoint": {"optimize_images": True, "image_profile": "crosspoint", "image_max_side": 800, "image_grayscale": True},
+            "eink_x4": {"optimize_images": True, "image_profile": "x4", "image_max_side": 800, "image_grayscale": True},
+            "xteink_x3": {"optimize_images": True, "image_profile": "xteink_x3", "image_max_side": 792, "image_grayscale": True},
             "archive": {"cleanup": False, "optimize_images": False, "preserve_styles": True, "preserve_internal_links": True, "preserve_footnotes": True, "preserve_cover": True},
             "compact": {"cleanup": True, "optimize_images": True, "image_profile": "generic", "image_max_side": 1000, "jpeg_quality": 75, "image_grayscale": False},
         }
@@ -78,7 +89,7 @@ class ConversionOptions:
 
     @classmethod
     def preset_names(cls) -> tuple[str, ...]:
-        return ("balanced", "eink_x4_classic", "eink_x4_pro", "crosspoint", "archive", "compact")
+        return ("balanced", "eink_x4", "xteink_x3", "archive", "compact")
 
     @classmethod
     def from_dict(cls, data: dict) -> "ConversionOptions":
