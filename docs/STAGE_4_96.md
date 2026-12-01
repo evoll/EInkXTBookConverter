@@ -10,4 +10,6 @@ Extend Markdown footnote code protection to fenced code blocks opened inside lis
 - Package version advanced to 0.4.58.
 
 ## Validation
-CI validation pending. Stage remains open until the focused regression, full Python suite, browser integration, conformance, package audits, version audit, and platform bundles pass.
+- GitHub Actions run 46644216949 completed successfully.
+- Python tests, web smoke, browser integration, Python-version audit, Markdown conformance, desktop smoke, package and release-archive smoke, source checkpoint, and Windows x64, Linux x64/ARM64, macOS x64/ARM64 bundles all passed.
+- Stage closed.
