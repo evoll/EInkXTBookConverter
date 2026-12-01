@@ -240,7 +240,7 @@ async function optimizeBrowserImage(data,media,opts){
 function applyBrowserPreservation(book,opts){
  if(!opts.preserve_metadata)book.author='';
  if(!opts.preserve_cover){book.coverData=null;book.coverMediaType=null;}
- const isFont=r=>/^(?:font\/|application\/(?:font-woff2?|vnd\.ms-opentype|x-font-))/i.test(r.media||'')||/\.(?:ttf|otf|woff2?|eot|pfa|pfb)(?:[?#]|$)/i.test(r.path||'');
+ const isFont=r=>/^(?:font\/|application\/(?:font-woff2?|vnd\.ms-opentype|vnd\.ms-fontobject|font-sfnt|x-font-))/i.test(r.media||'')||/\.(?:ttf|otf|woff2?|eot|pfa|pfb)(?:[?#]|$)/i.test(r.path||'');
  book.resources=(book.resources||[]).filter(r=>{
   if(!opts.preserve_styles&&((r.media||'').toLowerCase().split(';')[0].trim()==='text/css'||/\.css(?:[?#]|$)/i.test(r.path||'')))return false;
   if(!opts.embed_fonts&&isFont(r))return false;
