@@ -112,32 +112,33 @@ def _inline(text: str) -> list[ContentNode]:
     return out
 
 
-def import_txt(path: Path, *, encoding: str = "auto", line_mode: str = "paragraphs") -> BookDocument:
-    """Import TXT with selectable decoding and line interpretation.
+def import_txt(path: Path, *, encoding: str = "auto", line_mode: str = "paragraphs",
+               paragraph_detection: str = "auto") -> BookDocument:
+    """Import TXT with selectable encoding, line handling and paragraph detection.
 
-    ``paragraphs`` joins wrapped lines inside blank-line-separated paragraphs;
-    ``lines`` treats each non-empty source line as a separate paragraph.
+    line_mode='lines' forces one paragraph per non-empty line. Otherwise
+    paragraph_detection can detect blank-line boundaries, preserve the entire
+    text as one paragraph, or split every source line.
     """
     if line_mode not in {"paragraphs", "lines"}:
         raise ValueError("line_mode must be 'paragraphs' or 'lines'")
+    if paragraph_detection not in {"auto", "blank-lines", "single-line", "none"}:
+        raise ValueError("Invalid paragraph detection mode")
     text, used_encoding = _read(path, encoding)
     text = text.replace('\r\n', '\n').replace('\r', '\n')
-    if line_mode == "lines":
+    if line_mode == "lines" or paragraph_detection == "single-line":
         paragraphs = [line.strip() for line in text.split("\n") if line.strip()]
     else:
-        # Blank lines delimit paragraphs; wrapped lines within a paragraph
-        # join with one separator, trimming horizontal whitespace at the wrap.
-        chunks = re.split(r'\n(?:[ \t]*\n)+', text)
+        chunks = [text] if paragraph_detection == "none" else re.split(r'\n(?:[ \t]*\n)+', text)
         paragraphs = [
             re.sub(r'[ \t]*\n[ \t]*', ' ', chunk.strip())
             for chunk in chunks if chunk.strip()
         ]
     book = BookDocument(metadata=BookMetadata(title=Path(path).stem), source_format='txt')
-    # The filename is useful as ebook metadata, but it is not part of the
-    # source text. Text exporters must not inject it into the document body.
     book.properties["title_inferred_from_filename"] = True
     book.properties["text_encoding"] = used_encoding
     book.properties["txt_line_mode"] = line_mode
+    book.properties["paragraph_detection"] = paragraph_detection
     children = [ContentNode('p', text=p) for p in paragraphs]
     book.bodies = [ContentNode('body', children=children)] if children else []
     return book
