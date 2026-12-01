@@ -160,7 +160,7 @@ def test_native_conversion_rejects_kepub_with_missing_chapter_after_reparse(tmp_
     truncated = BookDocument(metadata=original.metadata, bodies=[original.bodies[0]])
 
     monkeypatch.setattr(native, "import_fb2", lambda path: original)
-    monkeypatch.setattr(native, "export_epub", lambda book, path, version=None: path.write_bytes(b"epub"))
+    monkeypatch.setattr(native, "export_epub", lambda book, path, version=None, compression="standard": path.write_bytes(b"epub"))
     monkeypatch.setattr(native, "import_epub", lambda path: truncated)
 
     with pytest.raises(RuntimeError, match="body count changed"):
