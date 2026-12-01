@@ -68,7 +68,7 @@ def test_pdf_export_rejects_text_loss(tmp_path, monkeypatch):
     destination = tmp_path / "broken.pdf"
     source.write_text("Required source text must survive.", encoding="utf-8")
 
-    def write_truncated_pdf(_book, path):
+    def write_truncated_pdf(_book, path, page_size="A4"):
         _make_text_pdf(path, "Different content.")
 
     monkeypatch.setattr("einkxt_book_converter.engine.native.export_pdf", write_truncated_pdf)
