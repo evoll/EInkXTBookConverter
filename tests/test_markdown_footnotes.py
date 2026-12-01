@@ -196,3 +196,22 @@ def test_footnote_paragraph_after_blank_indented_code_stays_in_note(tmp_path):
 
     assert "Trailing paragraph belongs to the note." in text_content(notes[0])
 
+
+
+def test_footnote_reference_inside_blockquote_fence_is_literal(tmp_path):
+    source = _write(tmp_path, """Quoted code:
+> ```md
+> Literal[^note] inside quoted fence.
+> ```
+
+Real reference[^note].
+
+[^note]: Actual note.
+""")
+    book = import_markdown(source)
+    notes, refs = _footnote_nodes(book)
+    assert len(notes) == 1
+    assert len(refs) == 1
+    markdown = render_text(book, markdown=True)
+    assert "Literal[^note] inside quoted fence." in markdown
+    assert "Real[^note]" in markdown
