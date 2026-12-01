@@ -208,7 +208,7 @@ def _inject_kepub_spans(root: ET.Element, chapter_number: int) -> None:
         if local_name(child.tag).lower() not in {'pre', 'code', 'script', 'style'}:
             visit(child)
 
-def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -> None:
+def export_epub(book: BookDocument, path: Path, *, version: str | None = None, compression: str = "standard") -> None:
     path = Path(path); path.parent.mkdir(parents=True, exist_ok=True)
     kepub_mode = path.name.lower().endswith('.kepub.epub') or path.suffix.lower() == '.kepub'
     if version is None:
@@ -217,6 +217,10 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
         raise ValueError('KEPUB output requires EPUB 3.0.')
     if version not in {'2.0', '3.0'}:
         raise ValueError('EPUB version must be 2.0 or 3.0')
+    compression_levels = {'fast': 1, 'standard': 6, 'maximum': 9}
+    if compression not in compression_levels:
+        raise ValueError('EPUB compression must be fast, standard or maximum')
+    compression_level = compression_levels[compression]
     source_metadata_node = book.properties.get('epub_metadata_xml')
     source_uid_id = book.properties.get('epub_uid', '')
     source_uid_value = ''
@@ -635,7 +639,7 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None) -
                     attrs['title'] = title_text
                 ET.SubElement(guide, f'{{{OPF_NS}}}reference', attrs)
     container = ET.Element(f'{{{CONTAINER_NS}}}container', {'version':'1.0'}); rf = ET.SubElement(ET.SubElement(container, f'{{{CONTAINER_NS}}}rootfiles'), f'{{{CONTAINER_NS}}}rootfile', {'full-path':'OEBPS/content.opf','media-type':'application/oebps-package+xml'})
-    with zipfile.ZipFile(path, 'w') as zf:
+    with zipfile.ZipFile(path, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=compression_level) as zf:
         zf.writestr('mimetype', 'application/epub+zip', compress_type=zipfile.ZIP_STORED)
         zf.writestr('META-INF/container.xml', ET.tostring(container, encoding='utf-8', xml_declaration=True))
         zf.writestr('OEBPS/content.opf', ET.tostring(opf, encoding='utf-8', xml_declaration=True))
