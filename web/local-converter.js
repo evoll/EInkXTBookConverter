@@ -106,12 +106,12 @@ async function readEpub(file){
  const opfPath=cleanPath(opfRel),opf=z.get(opfPath);if(!opf)throw Error('EPUB OPF file missing');
  const d=xml(utf8.decode(opf)),base=pathBase(opfPath),manifest=new Map(),items=new Map();
  for(const it of nodes(d,'item')){const id=it.getAttribute('id'),href=it.getAttribute('href'),media=it.getAttribute('media-type')||'';if(id&&href){const path=pathResolve(base,href);manifest.set(id,path);items.set(path,{media,properties:it.getAttribute('properties')||'',id});}}
- const spinePaths=nodes(node(d,'spine')||d,'itemref').map(ref=>manifest.get(ref.getAttribute('idref'))).filter(Boolean),spineMap=new Map(spinePaths.map((p,i)=>[p,i])),navLabels=new Map(),navTocEntries=[],ncxTocEntries=[];let hasNavItem=false;
+ const spinePaths=nodes(node(d,'spine')||d,'itemref').map(ref=>manifest.get(ref.getAttribute('idref'))).filter(Boolean),spineMap=new Map(spinePaths.map((p,i)=>[p,i])),navLabels=new Map(),navTocEntries=[],ncxTocEntries=[];
  for(const [path,item]of items){
   if(item.properties.split(/\s+/).includes('nav')){
    const navDoc=xml(utf8.decode(z.get(path)||new Uint8Array()));
    const tocNav=nodes(navDoc,'nav').find(n=>(n.getAttribute('epub:type')||n.getAttribute('type')||'').toLowerCase()==='toc');
-   const links=tocNav?nodes(tocNav,'a'):nodes(navDoc,'a');
+   const links=tocNav?nodes(tocNav,'a'):[];
    for(const link of links){
     const href=link.getAttribute('href')||'',parts=href.split('#'),target=pathResolve(pathBase(path),parts[0]);
     if(spineMap.has(target)){
@@ -126,7 +126,7 @@ async function readEpub(file){
    for(const point of nodes(ncx,'navPoint')){
     const src=node(point,'content')?.getAttribute('src')||'',parts=src.split('#'),label=node(point,'text')?.textContent.trim()||'',target=pathResolve(pathBase(path),parts[0]);
     if(spineMap.has(target)&&label){
-     if(!hasNavItem)navLabels.set(target,label);let level=1,parent=point.parentElement;
+     if(!navTocEntries.length)navLabels.set(target,label);let level=1,parent=point.parentElement;
      while(parent){if(parent.localName?.toLowerCase()==='navpoint')level++;parent=parent.parentElement;}
      ncxTocEntries.push({bodyIndex:spineMap.get(target),fragment:parts[1]||'',label,level});
     }

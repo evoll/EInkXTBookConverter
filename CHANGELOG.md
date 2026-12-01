@@ -1,3 +1,10 @@
+## Stage 4.109 — EPUB navigation fallback correctness
+
+- Collect EPUB 3 navigation links only from a recognized `epub:type="toc"` nav; do not promote landmarks or page-list links into chapter TOC entries.
+- When the EPUB 3 navigation document has no TOC nav, use the NCX navigation map for source labels and hierarchy.
+- Add browser regression coverage with landmarks, page-list and NCX entries; verify that only the NCX editorial entry is retained.
+- Package version 0.4.71.
+
 ## Stage 4.108 — Unicode-aware browser chapter analysis
 
 - Corrected browser long-chapter word counting to use Unicode property escapes for letters and numbers, so non-Latin text such as Cyrillic is counted as words rather than being ignored.

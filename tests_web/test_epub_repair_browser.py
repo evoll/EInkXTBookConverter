@@ -77,7 +77,8 @@ def make_epub(path: Path) -> None:
         <item id="amb1" href="assets/one/ambiguous.png" media-type="image/png"/>
         <item id="amb2" href="assets/two/ambiguous.png" media-type="image/png"/>
         <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
-      </manifest><spine><itemref idref="chapter"/></spine>
+        <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
+      </manifest><spine toc="ncx"><itemref idref="chapter"/></spine>
     </package>'''
     chapter = '''<?xml version="1.0" encoding="UTF-8"?>
     <html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Chapter</h1><p>Local EPUB repair fixture.</p><img src="../images/missing.png"/><img src="../images/ambiguous.png"/></body></html>'''
@@ -86,7 +87,8 @@ def make_epub(path: Path) -> None:
         ("META-INF/container.xml", '''<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'''),
         ("OEBPS/content.opf", opf),
         ("OEBPS/text/chapter.xhtml", chapter),
-        ("OEBPS/nav.xhtml", '''<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><nav><ol><li><a href="text/chapter.xhtml">Editorial chapter label</a></li></ol></nav></body></html>'''),
+        ("OEBPS/nav.xhtml", '''<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="landmarks"><ol><li><a href="text/chapter.xhtml">Start of book</a></li></ol></nav><nav epub:type="page-list"><ol><li><a href="text/chapter.xhtml#page1">Page 1</a></li></ol></nav></body></html>'''),
+        ("OEBPS/toc.ncx", '''<?xml version="1.0"?><ncx xmlns="http://www.daisy.org/z3986/2005/ncx/"><navMap><navPoint id="chapter" playOrder="1"><navLabel><text>NCX editorial label</text></navLabel><content src="text/chapter.xhtml"/></navPoint></navMap></ncx>'''),
         ("OEBPS/assets/missing.png", bytes([137, 80, 78, 71, 13, 10, 26, 10])),
         ("OEBPS/assets/one/ambiguous.png", bytes([1, 2, 3])),
         ("OEBPS/assets/two/ambiguous.png", bytes([4, 5, 6])),
@@ -463,7 +465,9 @@ A **bold** and *italic* [link](https://example.com).
                 preserved_toc_epub.write_bytes(capture_local_download(page))
                 with zipfile.ZipFile(preserved_toc_epub) as archive:
                     preserved_nav = archive.read("OEBPS/nav.xhtml")
-                assert b"Editorial chapter label" in preserved_nav
+                assert b"NCX editorial label" in preserved_nav
+                assert b"Start of book" not in preserved_nav
+                assert b"Page 1" not in preserved_nav
                 page.locator("#rebuild-toc").check()
                 page.locator("#files").set_input_files(str(fixture))
                 page.locator("#output-format").select_option("epub3")

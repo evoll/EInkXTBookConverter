@@ -1,3 +1,14 @@
+## Stage 4.109 — EPUB navigation fallback correctness (implemented; CI pending)
+
+- Collect EPUB 3 navigation links only from a recognized `epub:type="toc"` nav; do not promote landmarks or page-list links into chapter TOC entries.
+- When the EPUB 3 navigation document has no TOC nav, use the NCX navigation map for source labels and hierarchy.
+- Add browser regression coverage with landmarks, page-list and NCX entries; verify that only the NCX editorial entry is retained.
+- Package version 0.4.71.
+
+## Stage 4.108 — Unicode-aware browser chapter analysis (implemented; CI passed)
+- Count Unicode letters and numbers in browser chapter analysis, including Cyrillic; add localized 125-word integration coverage.
+- Advisory only; chapter content and split boundaries are unchanged. Package version 0.4.70.
+
 ## Stage 4.103 — opt-in unique EPUB resource repair (implemented; CI pending)
 - Add a persisted Desktop/Pages setting to apply unique EPUB resource repairs during conversion.
 - Apply unique CSS/content matches only; preserve ambiguous/unresolved references and report them.
