@@ -117,6 +117,7 @@ class MainWindow(QMainWindow):
         self.image_profile.currentIndexChanged.connect(self.apply_image_profile)
         self.image_max_side = QSpinBox(); self.image_max_side.setRange(64, 10000); self.image_max_side.setValue(1200)
         self.grayscale = QCheckBox("Grayscale / Оттенки серого")
+        self.grayscale.toggled.connect(lambda checked: self.optimize_images.setChecked(True) if checked else None)
         self.jpeg_quality = QSpinBox(); self.jpeg_quality.setRange(1, 100); self.jpeg_quality.setValue(84)
         advanced_form.addRow(self.optimize_images)
         advanced_form.addRow("Image profile / Профиль", self.image_profile)
