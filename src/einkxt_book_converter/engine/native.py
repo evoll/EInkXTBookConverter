@@ -102,7 +102,8 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
         book = import_rtf(source)
     elif src == ".txt":
         book = import_txt(source, encoding=getattr(options, "txt_encoding", "auto"),
-                          line_mode=getattr(options, "txt_line_mode", "paragraphs"))
+                          line_mode=getattr(options, "txt_line_mode", "paragraphs"),
+                          paragraph_detection=getattr(options, "paragraph_detection", "auto"))
     elif src in {".md", ".markdown"}:
         book = import_markdown(source, encoding=getattr(options, "txt_encoding", "auto"))
     elif src in {".mobi", ".azw"}:
