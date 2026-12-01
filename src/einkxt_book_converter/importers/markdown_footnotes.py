@@ -30,7 +30,7 @@ def _normalize(label: str) -> str:
 def _strip_code_container_prefix(line: str) -> str:
     """Remove blockquote/list prefixes for recognizing nested code fences."""
     line = re.sub(r"^ {0,3}(?:> ?)+", "", line)
-    list_marker = re.match(r"^ {0,3}(?:[-+*]|\\d{1,9}[.)])[ \\t]+", line)
+    list_marker = re.match(r"^ {0,3}(?:[-+*]|\d{1,9}[.)])[ \t]+", line)
     if list_marker:
         line = line[list_marker.end():]
     return line
