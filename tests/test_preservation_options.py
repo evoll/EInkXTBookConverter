@@ -79,7 +79,8 @@ def test_internal_links_can_be_removed_without_touching_external_or_footnote_lin
 def test_footnotes_are_removed_without_dangling_noteref_links():
     book = BookDocument(bodies=[ContentNode("body", children=[
         ContentNode("p", children=[
-            ContentNode("a", text="1", attributes={"id": "ref1", "href": "#note1", "epub:type": "noteref"})
+            ContentNode("a", text="1", attributes={"id": "ref1", "href": "#note1", "epub:type": "noteref"}),
+            ContentNode("a", text="2", attributes={"href": "#note1"})
         ]),
         ContentNode("aside", text="Note text", attributes={"id": "note1", "epub:type": "footnote"}),
     ])])
@@ -90,6 +91,9 @@ def test_footnotes_are_removed_without_dangling_noteref_links():
     assert ref.text == "1"
     assert "href" not in ref.attributes
     assert "id" not in ref.attributes
+    untyped_ref = book.bodies[0].children[0].children[1]
+    assert untyped_ref.tag == "span" and untyped_ref.text == "2"
+    assert "href" not in untyped_ref.attributes
 
 
 def test_epub_compression_option_keeps_mimetype_stored(tmp_path: Path):
