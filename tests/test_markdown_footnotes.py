@@ -215,3 +215,23 @@ Real reference[^note].
     markdown = render_text(book, markdown=True)
     assert "Literal[^note] inside quoted fence." in markdown
     assert "Real reference[^note]" in markdown
+
+
+
+def test_footnote_reference_inside_list_fence_is_literal(tmp_path):
+    source = _write(tmp_path, """- Example code:
+  ```md
+  Literal[^note] inside list fence.
+  ```
+
+Real reference[^note].
+
+[^note]: Actual note.
+""")
+    book = import_markdown(source)
+    notes, refs = _footnote_nodes(book)
+    assert len(notes) == 1
+    assert len(refs) == 1
+    markdown = render_text(book, markdown=True)
+    assert "Literal[^note] inside list fence." in markdown
+    assert "Real reference[^note]" in markdown
