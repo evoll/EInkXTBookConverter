@@ -1,3 +1,10 @@
+## Stage 4.100 — nested-container Markdown footnote fence regression
+
+- Added an end-to-end regression for an unclosed fenced code block inside a list nested in a blockquote.
+- Verifies code-literal footnote syntax remains literal while a valid top-level footnote after both containers resolves.
+- Production behavior is unchanged; package version advanced to 0.4.62.
+- GitHub Actions status is not visible for the commit; test execution remains unverified.
+
 ## Stage 4.99 — list-item-scoped Markdown footnote fences
 
 - Scope fenced-code protection to the list item's content indentation as well as its blockquote depth. Indented fences on list-item continuation lines inherit their indentation as the container boundary.
