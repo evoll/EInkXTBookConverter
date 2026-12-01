@@ -1,7 +1,7 @@
-## Stage 4.96 — list-container fenced-code footnote isolation (in progress)
+## Stage 4.96 — list-container fenced-code footnote isolation (completed; CI run 46644216949 passed)
 - Added list-prefix-aware fence detection to protect footnote-like syntax inside fenced code in list items.
 - Added regression coverage for literal list-code references and a real outside reference.
-- Package version 0.4.58. Validation pending; see docs/STAGE_4_96.md.
+- Package version 0.4.58. All Python, browser, conformance, audit, smoke, packaging and Windows/Linux/macOS x64/ARM64 bundle jobs passed; see docs/STAGE_4_96.md.
 
 ## Stage 4.95 — blockquote fenced-code footnote isolation (completed; CI run 46641188195 passed)
 - Updated code masking so footnote references inside fenced/indented code nested in blockquotes remain literal.
