@@ -1,4 +1,11 @@
-## Stage 4.111 — browser ZIP compression fallback and package coverage (implemented; CI pending)
+## Stage 4.112 — preserve nested inline styles in browser DOCX export (implemented; CI pending)
+
+- Replace flattened strong/emphasis/strike rendering with recursive run-property propagation in the browser DOCX writer.
+- Preserve combined formatting on nested text, including bold+italic and bold+strikethrough, instead of flattening nested inline nodes to plain text.
+- Add a Markdown → DOCX browser round-trip assertion that inspects the OOXML run properties.
+- Package version 0.4.74.
+
+## Stage 4.111 — browser ZIP compression fallback and package coverage (implemented; browser integration passed; full matrix pending)
 
 - Add an integration path with `CompressionStream` disabled to verify graceful, valid stored-entry fallback rather than a failed browser conversion.
 - Assert DEFLATE on EPUB navigation, DOCX document XML and ODT content XML; verify EPUB/ODT `mimetype` remains first and stored.

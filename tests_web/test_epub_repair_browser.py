@@ -8,6 +8,7 @@ import struct
 import subprocess
 import time
 import zipfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
@@ -337,6 +338,8 @@ A **bold** and *italic* [link](https://example.com).
 - first
 - second
 """, encoding="utf-8")
+    nested_inline_markdown = tmp_path / "nested-inline.md"
+    nested_inline_markdown.write_text("# Nested styles\n\n**bold *nested italic* and ~~nested strike~~**\n", encoding="utf-8")
     options_html = tmp_path / "preservation-options.html"
     options_html.write_text('<h1>Options</h1><p style="color:red">Styled text.</p><p><a href="#target">Internal</a> <a href="https://example.com">External</a></p><p id="target">Target.</p>', encoding="utf-8")
     docx_file = tmp_path / "docx-fixture.docx"
@@ -737,6 +740,29 @@ A **bold** and *italic* [link](https://example.com).
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
                 docx_roundtrip_text = capture_local_download(page).decode("utf-8")
                 assert "A regular text file." in docx_roundtrip_text and "Second paragraph." in docx_roundtrip_text
+
+                page.locator("#files").set_input_files(str(nested_inline_markdown))
+                page.locator("#output-format").select_option("docx")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                nested_docx = tmp_path / "nested-inline.docx"
+                nested_docx.write_bytes(capture_local_download(page))
+                with zipfile.ZipFile(nested_docx) as archive:
+                    xml_text = archive.read("word/document.xml").decode("utf-8")
+                    root = ET.fromstring(xml_text)
+                    ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+                    styles_by_text = {}
+                    for run in root.findall(".//w:r", ns):
+                        text = "".join(node.text or "" for node in run.findall(".//w:t", ns))
+                        if text not in {"nested italic", "nested strike"}:
+                            continue
+                        props = run.find("w:rPr", ns)
+                        styles_by_text[text] = {
+                            "bold": props is not None and props.find("w:b", ns) is not None,
+                            "italic": props is not None and props.find("w:i", ns) is not None,
+                            "strike": props is not None and props.find("w:strike", ns) is not None,
+                        }
+                    assert styles_by_text["nested italic"] == {"bold": True, "italic": True, "strike": False}
+                    assert styles_by_text["nested strike"] == {"bold": True, "italic": False, "strike": True}
 
                 page.locator("#files").set_input_files(str(odt_file))
                 page.locator("#output-format").select_option("odt")
