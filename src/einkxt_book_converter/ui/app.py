@@ -154,9 +154,28 @@ class MainWindow(QMainWindow):
             self.pdf_page_size.addItem(label, key)
         self.pdf_page_size_label = QLabel("PDF page size")
         advanced_form.addRow(self.pdf_page_size_label, self.pdf_page_size)
+        self.preserve_metadata = QCheckBox("Preserve metadata / Сохранять метаданные"); self.preserve_metadata.setChecked(True)
+        self.preserve_styles = QCheckBox("Preserve stylesheets / Сохранять стили"); self.preserve_styles.setChecked(True)
+        self.preserve_internal_links = QCheckBox("Preserve internal links / Сохранять внутренние ссылки"); self.preserve_internal_links.setChecked(True)
+        self.preserve_footnotes = QCheckBox("Preserve footnotes / Сохранять сноски"); self.preserve_footnotes.setChecked(True)
+        self.preserve_cover = QCheckBox("Preserve cover / Сохранять обложку"); self.preserve_cover.setChecked(True)
+        self.embed_fonts = QCheckBox("Embed source fonts / Встраивать исходные шрифты")
+        self.rebuild_toc = QCheckBox("Rebuild TOC from headings / Перестраивать оглавление"); self.rebuild_toc.setChecked(True)
+        for control in (self.preserve_metadata, self.preserve_styles, self.preserve_internal_links,
+                        self.preserve_footnotes, self.preserve_cover, self.embed_fonts, self.rebuild_toc):
+            advanced_form.addRow(control)
+        self.output_compression = QComboBox()
+        self.output_compression.addItem("Standard", "standard")
+        self.output_compression.addItem("Maximum", "maximum")
+        self.output_compression.addItem("Fast", "fast")
+        advanced_form.addRow("EPUB compression / Сжатие EPUB", self.output_compression)
+        self.long_section_threshold_words = QSpinBox(); self.long_section_threshold_words.setRange(100, 100000); self.long_section_threshold_words.setValue(8000)
+        self.suggest_chapter_splits = QCheckBox("Suggest chapter splits / Предлагать разделение глав"); self.suggest_chapter_splits.setChecked(True)
+        advanced_form.addRow("Long section threshold (words) / Порог длинной главы (слов)", self.long_section_threshold_words)
+        advanced_form.addRow(self.suggest_chapter_splits)
         layout.addWidget(self.advanced_toggle)
         layout.addWidget(self.advanced_panel)
-        for widget, key in [(self.clean,"cleanup"),(self.engine,"backend"),(self.repair_resources,"repair_resources"),(self.optimize_images,"optimize_images"),(self.image_profile,"image_profile"),(self.image_max_side,"image_max_side"),(self.grayscale,"image_grayscale"),(self.jpeg_quality,"jpeg_quality"),(self.split_chapters,"split_chapters"),(self.split_target_kb,"split_target_kb"),(self.txt_encoding,"txt_encoding"),(self.txt_line_mode,"txt_line_mode"),(self.paragraph_detection,"paragraph_detection"),(self.pdf_page_size,"pdf_page_size")]:
+        for widget, key in [(self.clean,"cleanup"),(self.engine,"backend"),(self.repair_resources,"repair_resources"),(self.optimize_images,"optimize_images"),(self.image_profile,"image_profile"),(self.image_max_side,"image_max_side"),(self.grayscale,"image_grayscale"),(self.jpeg_quality,"jpeg_quality"),(self.split_chapters,"split_chapters"),(self.split_target_kb,"split_target_kb"),(self.txt_encoding,"txt_encoding"),(self.txt_line_mode,"txt_line_mode"),(self.paragraph_detection,"paragraph_detection"),(self.pdf_page_size,"pdf_page_size"),(self.preserve_metadata,"preserve_metadata"),(self.preserve_styles,"preserve_styles"),(self.preserve_internal_links,"preserve_internal_links"),(self.preserve_footnotes,"preserve_footnotes"),(self.preserve_cover,"preserve_cover"),(self.embed_fonts,"embed_fonts"),(self.rebuild_toc,"rebuild_toc"),(self.output_compression,"output_compression"),(self.long_section_threshold_words,"long_section_threshold_words"),(self.suggest_chapter_splits,"suggest_chapter_splits")]:
             value = self.settings.value("conversion/"+key)
             if key == "image_profile" and value in {"x4_classic", "x4_pro", "crosspoint"}:
                 value = "x4"
@@ -216,6 +235,14 @@ class MainWindow(QMainWindow):
         self.txt_line_mode_label.setText("Обработка строк TXT" if ru else "TXT line handling")
         self.paragraph_detection_label.setText("Определение абзацев" if ru else "Paragraph detection")
         self.pdf_page_size_label.setText("Размер страницы PDF" if ru else "PDF page size")
+        self.preserve_metadata.setText("Сохранять метаданные" if ru else "Preserve metadata")
+        self.preserve_styles.setText("Сохранять стили" if ru else "Preserve stylesheets")
+        self.preserve_internal_links.setText("Сохранять внутренние ссылки" if ru else "Preserve internal links")
+        self.preserve_footnotes.setText("Сохранять сноски" if ru else "Preserve footnotes")
+        self.preserve_cover.setText("Сохранять обложку" if ru else "Preserve cover")
+        self.embed_fonts.setText("Встраивать исходные шрифты" if ru else "Embed source fonts")
+        self.rebuild_toc.setText("Перестраивать оглавление по заголовкам" if ru else "Rebuild TOC from headings")
+        self.suggest_chapter_splits.setText("Предлагать разделение глав" if ru else "Suggest chapter splits")
         self.paragraph_detection.setItemText(0, "Авто" if ru else "Automatic")
         self.paragraph_detection.setItemText(1, "По пустым строкам" if ru else "Blank lines")
         self.paragraph_detection.setItemText(2, "Каждая строка" if ru else "Every line")
@@ -243,6 +270,16 @@ class MainWindow(QMainWindow):
         self.txt_encoding.setCurrentIndex(max(0, self.txt_encoding.findData(values["txt_encoding"])))
         self.txt_line_mode.setCurrentIndex(max(0, self.txt_line_mode.findData(values["txt_line_mode"])))
         self.paragraph_detection.setCurrentIndex(max(0, self.paragraph_detection.findData(values["paragraph_detection"])))
+        self.preserve_metadata.setChecked(values["preserve_metadata"])
+        self.preserve_styles.setChecked(values["preserve_styles"])
+        self.preserve_internal_links.setChecked(values["preserve_internal_links"])
+        self.preserve_footnotes.setChecked(values["preserve_footnotes"])
+        self.preserve_cover.setChecked(values["preserve_cover"])
+        self.embed_fonts.setChecked(values["embed_fonts"])
+        self.rebuild_toc.setChecked(values["rebuild_toc"])
+        self.output_compression.setCurrentIndex(max(0, self.output_compression.findData(values["output_compression"])))
+        self.long_section_threshold_words.setValue(values["long_section_threshold_words"])
+        self.suggest_chapter_splits.setChecked(values["suggest_chapter_splits"])
         self.settings.setValue("conversion/preset", name)
 
     def apply_image_profile(self) -> None:
@@ -301,6 +338,8 @@ class MainWindow(QMainWindow):
                 raise ValueError(f"Native structure preview is not available for {ext}")
             from ..engine.chapter_split import preview_chapter_splits
             entries = preview_chapter_splits(book, target_kb=self.split_target_kb.value())
+            from ..engine.structure_audit import analyze_book_structure
+            audit = analyze_book_structure(book, long_section_words=self.long_section_threshold_words.value())
             lines = [f"{index}. {entry.title} — ~{entry.estimated_text_bytes / 1024:.1f} KB" +
                      (" (over target; no internal cut)" if entry.exceeds_target else "")
                      for index, entry in enumerate(entries, 1)]
@@ -426,7 +465,17 @@ class MainWindow(QMainWindow):
                         txt_encoding=self.txt_encoding.currentData(),
                         txt_line_mode=self.txt_line_mode.currentData(),
                         paragraph_detection=self.paragraph_detection.currentData(),
-                        pdf_page_size=self.pdf_page_size.currentData()).validate()
+                        pdf_page_size=self.pdf_page_size.currentData(),
+                        preserve_metadata=self.preserve_metadata.isChecked(),
+                        preserve_styles=self.preserve_styles.isChecked(),
+                        preserve_internal_links=self.preserve_internal_links.isChecked(),
+                        preserve_footnotes=self.preserve_footnotes.isChecked(),
+                        preserve_cover=self.preserve_cover.isChecked(),
+                        embed_fonts=self.embed_fonts.isChecked(),
+                        rebuild_toc=self.rebuild_toc.isChecked(),
+                        output_compression=self.output_compression.currentData(),
+                        long_section_threshold_words=self.long_section_threshold_words.value(),
+                        suggest_chapter_splits=self.suggest_chapter_splits.isChecked()).validate()
                     for key, value in options.to_dict().items():
                         self.settings.setValue("conversion/" + key, value)
                     convert_file(source, destination, clean=self.clean.isChecked(),
