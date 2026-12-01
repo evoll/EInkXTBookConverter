@@ -436,6 +436,16 @@ A **bold** and *italic* [link](https://example.com).
                 with zipfile.ZipFile(rebuilt_toc_epub) as archive:
                     rebuilt_nav = archive.read("OEBPS/nav.xhtml")
                 assert b">Chapter<" in rebuilt_nav
+                page.locator("#preserve-metadata").uncheck()
+                page.locator("#preserve-cover").uncheck()
+                page.locator("#files").set_input_files(str(fb2_image))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                stripped_metadata_fb2 = capture_local_download(page)
+                assert b"<author>" not in stripped_metadata_fb2
+                assert b"<coverpage>" not in stripped_metadata_fb2
+                page.locator("#preserve-metadata").check()
+                page.locator("#preserve-cover").check()
 
                 assert page.locator('#profile option[value="x4"]').count() == 1
                 assert page.locator('#profile option[value="xteink_x3"]').count() == 1
