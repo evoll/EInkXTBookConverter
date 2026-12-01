@@ -462,6 +462,20 @@ A **bold** and *italic* [link](https://example.com).
                 azw3_roundtrip = capture_local_download(page).decode("utf-8")
                 assert "A regular text file." in azw3_roundtrip and "Second paragraph." in azw3_roundtrip
 
+                page.locator("#files").set_input_files(str(text_file))
+                page.locator("#output-format").select_option("azw8")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                azw8_bytes = capture_local_download(page)
+                assert azw8_bytes[60:68] == b"BOOKMOBI"
+                azw8_path = tmp_path / "ordinary.azw8"
+                azw8_path.write_bytes(azw8_bytes)
+                page.locator("#files").set_input_files(str(azw8_path))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                azw8_roundtrip = capture_local_download(page).decode("utf-8")
+                assert "A regular text file." in azw8_roundtrip and "Second paragraph." in azw8_roundtrip
+
+
                 page.locator("#files").set_input_files(str(azw3_fixture))
                 page.locator("#output-format").select_option("fb2")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
