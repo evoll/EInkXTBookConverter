@@ -99,7 +99,7 @@ class MainWindow(QMainWindow):
         self.advanced_panel.setVisible(False)
         advanced_form = QFormLayout(self.advanced_panel)
         self.preset = QComboBox()
-        for label, key in [("Balanced", "balanced"), ("X4 Classic", "eink_x4_classic"), ("X4 Pro", "eink_x4_pro"), ("CrossPoint", "crosspoint"), ("Archive", "archive"), ("Compact", "compact")]:
+        for label, key in [("Balanced", "balanced"), ("X4 Classic / X4 Pro", "eink_x4"), ("Xteink X3", "xteink_x3"), ("Archive", "archive"), ("Compact", "compact")]:
             self.preset.addItem(label, key)
         advanced_form.addRow("Preset / Профиль настроек", self.preset)
         self.advanced_toggle.toggled.connect(self.advanced_panel.setVisible)
@@ -112,7 +112,7 @@ class MainWindow(QMainWindow):
         advanced_form.addRow(self.repair_resources)
         self.optimize_images = QCheckBox("Optimize images for E-Ink / Оптимизировать изображения")
         self.image_profile = QComboBox()
-        for label, key in [("Generic", "generic"), ("X4 Classic", "x4_classic"), ("X4 Pro", "x4_pro"), ("CrossPoint", "crosspoint"), ("Custom", "custom")]:
+        for label, key in [("Generic", "generic"), ("X4 Classic / X4 Pro", "x4"), ("Xteink X3", "xteink_x3"), ("Custom", "custom")]:
             self.image_profile.addItem(label, key)
         self.image_profile.currentIndexChanged.connect(self.apply_image_profile)
         self.image_max_side = QSpinBox(); self.image_max_side.setRange(64, 10000); self.image_max_side.setValue(1200)
@@ -158,12 +158,16 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.advanced_panel)
         for widget, key in [(self.clean,"cleanup"),(self.engine,"backend"),(self.repair_resources,"repair_resources"),(self.optimize_images,"optimize_images"),(self.image_profile,"image_profile"),(self.image_max_side,"image_max_side"),(self.grayscale,"image_grayscale"),(self.jpeg_quality,"jpeg_quality"),(self.split_chapters,"split_chapters"),(self.split_target_kb,"split_target_kb"),(self.txt_encoding,"txt_encoding"),(self.txt_line_mode,"txt_line_mode"),(self.paragraph_detection,"paragraph_detection"),(self.pdf_page_size,"pdf_page_size")]:
             value = self.settings.value("conversion/"+key)
+            if key == "image_profile" and value in {"x4_classic", "x4_pro", "crosspoint"}:
+                value = "x4"
             if value is not None:
                 if isinstance(widget, QCheckBox): widget.setChecked(str(value).lower() in ("true","1"))
                 elif isinstance(widget, QComboBox): widget.setCurrentIndex(max(0,widget.findData(value)))
                 else: widget.setValue(int(value))
 
         saved_preset = self.settings.value("conversion/preset", "balanced")
+        if saved_preset in {"eink_x4_classic", "eink_x4_pro", "crosspoint"}:
+            saved_preset = "eink_x4"
         self.preset.setCurrentIndex(max(0, self.preset.findData(saved_preset)))
         self.preset.currentIndexChanged.connect(self.apply_preset)
 
@@ -243,7 +247,7 @@ class MainWindow(QMainWindow):
 
     def apply_image_profile(self) -> None:
         profile = self.image_profile.currentData()
-        bounds = {"generic": 1200, "x4_classic": 800, "x4_pro": 800, "crosspoint": 800}
+        bounds = {"generic": 1200, "x4": 800, "xteink_x3": 792}
         if profile in bounds and self.image_max_side.value() == 1200:
             self.image_max_side.setValue(bounds[profile])
 
