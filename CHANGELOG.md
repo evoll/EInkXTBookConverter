@@ -1,3 +1,11 @@
+## Stage 4.107 — browser chapter split target enforcement
+
+- Made the browser chapter splitter honor the configured target size instead of splitting at every heading regardless of size.
+- The target is measured against UTF-8 serialized HTML; splits occur only before existing H1–H6 headings and only after the current part reaches the threshold.
+- Paragraphs and other block elements remain intact; no synthetic headings or mid-paragraph splits are introduced.
+- Expanded browser integration coverage with a low target and chapter content that crosses the threshold.
+- Browser EPUB ZIP compression remains store-only; no compression level is exposed in the browser UI.
+
 ## Stage 4.106 — browser chapter structure recommendations
 
 - Renamed the unified X4 device profile to Xteink X4-X4 Pro in Desktop and GitHub Pages.
