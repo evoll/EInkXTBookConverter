@@ -9,4 +9,8 @@ Verify that the native KF8 writer exposed under the AZW8 extension preserves EPU
 - Package version advanced to 0.4.56.
 
 ## Validation
-CI validation pending. Stage remains open until browser integration, Python tests, WebAssembly policy, packaging, platform bundles and GitHub Pages deployment succeed.
+- GitHub Actions run 46601996381 passed: Python tests, browser integration, WebAssembly policy, web/desktop smoke, package and release archive audits, Python-version audit, Markdown conformance, and all Windows/Linux/macOS x64/ARM64 bundles.
+- The initially cancelled macOS ARM64 bundle was rerun and passed within the same workflow run.
+- GitHub Pages deployment 46601230333 succeeded for the unchanged web application assets; Stage 4.93 changes are regression tests and package/docs metadata, not browser runtime code.
+
+Stage completed.
