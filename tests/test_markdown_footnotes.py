@@ -254,3 +254,23 @@ Outside[^real].
     rendered = render_text(book, markdown=True)
     assert "Literal[^fake] inside quoted code." in rendered
     assert "Outside[^real]" in rendered
+
+
+def test_unclosed_list_fence_does_not_hide_following_top_level_footnote(tmp_path):
+    source = _write(tmp_path, """\
+- Example code:
+  ```md
+  Literal[^fake] inside list code.
+  
+Outside[^real].
+
+[^real]: Real note outside the list.
+""")
+    book = import_markdown(source)
+    notes, refs = _footnote_nodes(book)
+    assert len(notes) == 1
+    assert len(refs) == 1
+    assert notes[0].attributes["data-markdown-footnote-label"] == "real"
+    rendered = render_text(book, markdown=True)
+    assert "Literal[^fake] inside list code." in rendered
+    assert "Outside[^real]" in rendered
