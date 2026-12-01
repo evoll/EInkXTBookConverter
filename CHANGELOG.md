@@ -1,3 +1,8 @@
+## Stage 4.93 — AZW8 cover metadata round-trip regression (validation pending)
+
+- Added browser coverage for EPUB-declared cover → AZW8 → FB2, asserting coverpage and embedded image preservation.
+- Package version 0.4.56. CI and Pages deployment pending.
+
 ## Stage 4.92 — browser AZW8/KF8 output (completed)
 
 - Added AZW8 output via the native KF8 writer, retaining the .azw8 extension.
