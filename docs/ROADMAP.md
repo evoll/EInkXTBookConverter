@@ -1,3 +1,8 @@
+## Stage 4.97 — roadmap conformance-status reconciliation (completed)
+- Corrected historical stage notes that still described the pinned upstream CommonMark/GFM execution as pending after Stage 4.94 had completed.
+- Preserved historical implementation notes while distinguishing the closed upstream fixture gate from the still-open broader semantic round-trip audit.
+- No runtime behavior or package version changed.
+
 ## Stage 4.96 — list-container fenced-code footnote isolation (completed; CI run 46644216949 passed)
 - Added list-prefix-aware fence detection to protect footnote-like syntax inside fenced code in list items.
 - Added regression coverage for literal list-code references and a real outside reference.
@@ -484,7 +489,7 @@ This prevents these specific lossy GFM conversions; it does not claim complete s
 ### Stage 4.7 — Markdown link escaping (implemented)
 - Hardened Markdown link destination serialization for spaces, angle brackets, backslashes, and control characters.
 - Escaped link-title quotes/backslashes and normalized line breaks.
-- Added round-trip regression fixture; project remains in global Stage 4 pending full CommonMark/GFM conformance and broader TXT validation.
+- Added round-trip regression fixture; pinned CommonMark/GFM conformance is complete (Stage 4.94), while broader TXT decoding and cross-format semantic validation remain release-readiness work.
 
 
 ### Stage 4.8 — Markdown reference links (implemented)
@@ -626,7 +631,7 @@ Next large milestone: finish the native text-format audit by running the upstrea
 - Alert types NOTE, TIP, IMPORTANT, WARNING and CAUTION are represented semantically in the book model.
 - Markdown export preserves alert type; EPUB export adds alert classes and stylesheet styling; FB2 preserves the marker in blockquote text.
 - GFM alert blocks are no longer reported as unsupported extensions.
-- Full upstream CommonMark/GFM suite remains a separate release gate; this feature's focused round-trip tests do not establish full conformance.
+- The pinned upstream CommonMark/GFM suite was completed and audited in Stage 4.94; this feature's focused round-trip tests are narrower than the broader semantic-fidelity audit.
 
 
 ### Stage 4.29 — native GitHub-style Markdown footnotes (implemented)
@@ -637,7 +642,7 @@ Next large milestone: finish the native text-format audit by running the upstrea
 - [x] Validate Markdown ↔ EPUB/FB2 round-trips and footnote backlink audit.
 - [x] Exclude code examples and report undefined/duplicate definitions.
 
-Remaining: recursive references inside footnote definitions and definitions nested in blockquotes/lists; complete upstream CommonMark/GFM conformance remains a separate release gate.
+Remaining: complete nested-container footnote grammar and broader semantic round-trip review. The upstream GFM/CommonMark fixture gate was completed in Stage 4.94.
 
 
 ### Stage 4.30 — nested Markdown footnote dependencies (implemented)
@@ -651,7 +656,7 @@ Remaining: recursive references inside footnote definitions and definitions nest
 - [x] Strip matching container prefixes from indented note continuation lines.
 - [x] Keep blockquote fenced-code examples opaque.
 - [x] Add focused extraction and round-trip regression tests.
-- [ ] Full nested container grammar and upstream GFM footnote fixtures remain a separate conformance gate.
+- [ ] Full nested container grammar remains a semantic-coverage task; the upstream GFM footnote fixture suite was run and audited in Stage 4.94.
 
 Stage 4 remains open for broader semantic regression review; pinned upstream fixture execution was completed in Stage 4.94.
 
@@ -674,7 +679,7 @@ Stage 4 remains open for broader semantic regression review; the pinned upstream
 - [x] Strip internal markers and report an association diagnostic if a parser edge case is encountered.
 - [x] Add semantic regression tests for mismatched heading order, repeated labels, containers, and code fences.
 
-The full upstream CommonMark 0.31.2 and GFM 0.29-gfm conformance suites remain a separate pending gate.
+Pinned CommonMark 0.31.2 and GFM 0.29-gfm fixture execution and report audit completed in Stage 4.94; broader semantic round-trip coverage remains open.
 
 
 ## Stage 4.34 — container-aware extension diagnostics (implemented)
@@ -683,7 +688,7 @@ The full upstream CommonMark 0.31.2 and GFM 0.29-gfm conformance suites remain a
 - [x] Preserve source offsets and line breaks while masking.
 - [x] Add nested-code and post-code real-extension regression tests.
 
-Full pinned CommonMark/GFM upstream conformance remains open and must be run separately.
+Pinned upstream CommonMark/GFM conformance completed and audited in Stage 4.94; broader semantic regression review remains open.
 
 
 ## Stage 4.35 — Markdown HTML active-content filtering (implemented)
@@ -702,7 +707,7 @@ The pinned upstream CommonMark/GFM fixtures passed in Stage 4.94. This sanitizer
 - [x] Report removed element categories.
 - [x] Add regression coverage for scripts, frames, objects, embeds, style, and SVG foreignObject.
 
-Stage 4 remains open until the pinned upstream CommonMark 0.31.2 and GFM 0.29-gfm fixtures are run in a network-enabled environment and all failures reviewed.
+Stage 4 remains open for broader semantic regression review. The pinned upstream CommonMark 0.31.2 and GFM 0.29-gfm fixture suites were run and audited in Stage 4.94 with zero failures.
 
 
 ## Stage 4.37 — Markdown security regression and export audit (implemented)
