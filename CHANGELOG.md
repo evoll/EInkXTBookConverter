@@ -1,8 +1,8 @@
-## Stage 4.95 — blockquote fenced-code footnote isolation (validation pending)
+## Stage 4.95 — blockquote fenced-code footnote isolation (completed)
 
 - Code masking now detects fenced/indented code nested in blockquotes without shifting source offsets.
 - Added regression coverage for literal footnote syntax in quoted code versus a live footnote reference.
-- Package version 0.4.57. CI validation pending.
+- Package version 0.4.57. CI run 46641188195 passed: 387 Python tests, 1 skipped; browser integration, web smoke, pinned Markdown conformance, packaging/archive smoke, version audit, desktop smoke, and all Windows/Linux/macOS x64/ARM64 bundles passed.
 
 ## Stage 4.94 — pinned CommonMark/GFM conformance audited (completed)
 
