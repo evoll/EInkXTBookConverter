@@ -396,6 +396,27 @@ A **bold** and *italic* [link](https://example.com).
                 page.locator("#language-button").click()
                 page.locator('[data-language="en"]').click()
 
+                page.locator("#pdf-page-size").select_option("A5")
+                assert page.evaluate("JSON.parse(localStorage.getItem('einkxt-conversion-settings')).pdf-page-size") == "A5"
+                page.locator("#files").set_input_files(str(text_file))
+                page.locator("#output-format").select_option("pdf")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                browser_pdf = capture_local_download(page)
+                assert b"/MediaBox [0 0 420 595]" in browser_pdf
+
+                markdown_split = tmp_path / "chapter-split.md"
+                markdown_split.write_text("# Book\\n\\nPreface\\n\\n## First chapter\\n\\nFirst body.\\n\\n## Second chapter\\n\\nSecond body.", encoding="utf-8")
+                page.locator("#files").set_input_files(str(markdown_split))
+                page.locator("#split-enabled").check()
+                page.locator("#output-format").select_option("epub3")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                split_epub = tmp_path / "chapter-split.epub"
+                split_epub.write_bytes(capture_local_download(page))
+                with zipfile.ZipFile(split_epub) as archive:
+                    chapter_files = [name for name in archive.namelist() if name.startswith("OEBPS/text/chapter") and name.endswith(".xhtml")]
+                assert len(chapter_files) == 3
+                page.locator("#split-enabled").uncheck()
+
                 page.locator("#files").set_input_files(str(text_file))
                 page.locator("#output-format").select_option("fb2")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
