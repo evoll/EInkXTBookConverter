@@ -235,3 +235,22 @@ Real reference[^note].
     markdown = render_text(book, markdown=True)
     assert "Literal[^note] inside list fence." in markdown
     assert "Real reference[^note]" in markdown
+
+
+def test_unclosed_blockquote_fence_does_not_hide_following_top_level_footnote(tmp_path):
+    source = _write(tmp_path, """\
+> ```md
+> Literal[^fake] inside quoted code.
+>
+Outside[^real].
+
+[^real]: Real note outside the quote.
+""")
+    book = import_markdown(source)
+    notes, refs = _footnote_nodes(book)
+    assert len(notes) == 1
+    assert len(refs) == 1
+    assert notes[0].attributes["data-markdown-footnote-label"] == "real"
+    rendered = render_text(book, markdown=True)
+    assert "Literal[^fake] inside quoted code." in rendered
+    assert "Outside[^real]" in rendered
