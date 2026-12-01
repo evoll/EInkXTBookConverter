@@ -417,6 +417,18 @@ A **bold** and *italic* [link](https://example.com).
                 assert len(chapter_files) == 3
                 page.locator("#split-enabled").uncheck()
 
+                page.locator("#repair-resources").check()
+                page.locator("#files").set_input_files(str(fixture))
+                page.locator("#output-format").select_option("epub3")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                repaired_conversion = tmp_path / "repaired-during-conversion.epub"
+                repaired_conversion.write_bytes(capture_local_download(page))
+                with zipfile.ZipFile(repaired_conversion) as archive:
+                    repaired_chapter = archive.read("OEBPS/text/chapter0.xhtml")
+                assert b"../assets/missing.png" in repaired_chapter
+                assert b"../images/ambiguous.png" in repaired_chapter
+                page.locator("#repair-resources").uncheck()
+
                 page.locator("#files").set_input_files(str(text_file))
                 page.locator("#output-format").select_option("fb2")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
