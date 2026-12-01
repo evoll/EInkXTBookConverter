@@ -21,6 +21,7 @@ def main() -> int:
     parser.add_argument("--options-json", type=Path, help="Load conversion settings from a JSON file (overrides preset values)")
     parser.add_argument("--txt-encoding", choices=("auto", "utf-8", "utf-8-sig", "cp1251", "cp1252", "latin-1", "utf-16", "utf-16-le", "utf-16-be", "utf-32", "utf-32-le", "utf-32-be"), default=None, help="TXT/Markdown input encoding (default: auto)")
     parser.add_argument("--txt-line-mode", choices=("paragraphs", "lines"), default=None, help="TXT line interpretation: join wrapped lines into paragraphs or keep each line separately")
+    parser.add_argument("--paragraph-detection", choices=("auto", "blank-lines", "single-line", "none"), default=None, help="TXT paragraph detection strategy")
     parser.add_argument("--analyze", action="store_true", help="Analyze source structure without converting")
     parser.add_argument("--report", type=Path, help="Write cleanup/structure report as JSON (used with --analyze)")
     args = parser.parse_args()
@@ -94,6 +95,8 @@ def main() -> int:
             options.txt_encoding = args.txt_encoding
         if args.txt_line_mode is not None:
             options.txt_line_mode = args.txt_line_mode
+        if args.paragraph_detection is not None:
+            options.paragraph_detection = args.paragraph_detection
         options.backend = args.backend
         options.validate()
         convert_file(args.source, args.destination, clean=(not args.no_clean and options.cleanup), backend=args.backend, options=options)
