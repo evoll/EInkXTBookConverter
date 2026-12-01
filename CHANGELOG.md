@@ -1,3 +1,13 @@
+## Stage 4.102 — restore extended conversion settings
+
+- Restored named desktop presets, optional Calibre/native-first Auto backend choices, persisted cleanup/backend settings, TXT paragraph detection and PDF page size.
+- Restored the GitHub Pages advanced settings panel with device profiles, image optimization, grayscale, image bounds/quality, heading-based chapter splitting, TXT paragraph/encoding controls and PDF page size.
+- Browser settings persist locally and are passed to the local converter; PNG/JPEG optimization preserves source raster type, while unsupported raster formats are left unchanged.
+- Added native TXT paragraph detection and CLI options; added configurable PDF page sizes (A4, A5, A6, US Letter, US Legal) to native and browser PDF exporters.
+- Corrected X4 Pro/CrossPoint preset bounds to 800 px.
+- Added regression tests for paragraph detection, PDF page geometry and browser settings behavior. CI validation is pending.
+- Package version advanced to 0.4.64.
+
 ## Stage 4.101 — nested blockquote/list footnote definitions
 
 - Added regression coverage for a GitHub-style footnote definition inside a list nested in a blockquote, including an indented continuation.
