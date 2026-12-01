@@ -1,3 +1,14 @@
+## Stage 4.105 — implement extended preservation and structure settings
+
+- Connected metadata, stylesheet, internal-link, footnote, cover and embedded-font preservation policies to the native conversion pipeline and the local browser converter.
+- When preservation is disabled, footnote references are flattened and note bodies removed; external links and local downloadable attachments remain intact when internal navigation links are disabled.
+- Added EPUB ZIP compression levels (fast, standard, maximum); the required mimetype entry remains uncompressed and first in the archive.
+- Wired the TOC setting: rebuild navigation from the current heading structure, or retain the imported EPUB/native navigation map where available.
+- Desktop chapter preview now reports configurable long-section warnings and advisory split proposals. CLI --analyze includes the same structural report and accepts a custom word threshold.
+- Added regression coverage for preservation policies, legacy profile migration, device image bounds and EPUB compression.
+- Browser edition applies the preservation options supported by its local document model; browser ZIP compression remains store-only and is not exposed as a selectable option.
+- GitHub Actions validation is pending; test success is not claimed.
+
 ## Stage 4.104 — consolidate Xteink device image profiles
 
 - Merged X4 Classic and X4 Pro into one shared X4 profile: both use the same 800×480 panel geometry.
