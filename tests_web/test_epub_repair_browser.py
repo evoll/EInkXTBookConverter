@@ -392,6 +392,7 @@ A **bold** and *italic* [link](https://example.com).
                     page.set_viewport_size({"width": width, "height": 812})
                     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
                 assert not page.locator("details.settings").evaluate("(e) => e.open")
+                page.locator("details.settings").evaluate("(e) => { e.open = true; }")
                 page.locator("#language-button").click()
                 page.locator('[data-language="ru"]').click()
                 assert page.locator('#profile option[value="generic"]').count() == 1
