@@ -41,3 +41,20 @@ def test_device_profiles_use_panel_bounds():
     assert max(Image.open(BytesIO(x3)).size) == 792
     legacy, _ = optimize_image(make_image('RGB'), 'image/png', profile='x4_pro')
     assert max(Image.open(BytesIO(legacy)).size) == 800
+
+
+def test_cover_payload_stays_synchronized_with_optimized_resource():
+    from einkxt_book_converter.book_model import BookDocument
+    from einkxt_book_converter.engine.eink_optimize import optimize_document_images
+
+    raw = make_image("RGB")
+    book = BookDocument(
+        cover_bytes=raw,
+        cover_media_type="image/png",
+        resources={"images/cover.png": ("image/png", raw)},
+    )
+    optimize_document_images(book, profile="x4")
+    resource_media, resource_data = book.resources["images/cover.png"]
+    assert book.cover_bytes is resource_data
+    assert book.cover_media_type == resource_media == "image/png"
+    assert max(Image.open(BytesIO(book.cover_bytes)).size) == 800
