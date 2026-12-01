@@ -48,12 +48,19 @@ def optimize_image(data: bytes, media_type: str, profile: Profile = "generic", *
 def optimize_document_images(document, profile: Profile = "generic", **options) -> int:
     """Optimize embedded raster resources and cover in-place; return changed count."""
     changed = 0
+    cover_resource_key = next(
+        (key for key, (_, payload) in document.resources.items()
+         if document.cover_bytes is not None and payload is document.cover_bytes),
+        None,
+    )
     for key, (media_type, payload) in list(document.resources.items()):
         result, result_type = optimize_image(payload, media_type, profile, **options)
         if result != payload or result_type != media_type:
             document.resources[key] = (result_type, result)
             changed += 1
-    if document.cover_bytes and document.cover_media_type:
+    if cover_resource_key is not None:
+        document.cover_media_type, document.cover_bytes = document.resources[cover_resource_key]
+    elif document.cover_bytes and document.cover_media_type:
         result, result_type = optimize_image(document.cover_bytes, document.cover_media_type, profile, **options)
         if result != document.cover_bytes or result_type != document.cover_media_type:
             document.cover_bytes, document.cover_media_type = result, result_type
