@@ -1,3 +1,10 @@
+## Stage 4.92 — browser AZW8/KF8 output (validation pending)
+
+- Added AZW8 output via the native KF8 writer, retaining the .azw8 extension.
+- Enabled local route ID 8 and added browser round-trip test coverage.
+- KFX remains explicitly unsupported; it is not emitted as KF8.
+- Package version 0.4.55. CI validation pending.
+
 ## Stage 4.91 — browser cover metadata preservation (completed)
 - Preserve cover image declared by EPUB3 manifest `cover-image` or EPUB2 `meta name="cover"`.
 - Extract FB2 `coverpage` image and carry it through the browser book model.
