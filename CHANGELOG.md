@@ -1,3 +1,11 @@
+## Stage 4.91 — browser cover metadata preservation (completed)
+- Preserve cover image declared by EPUB3 manifest `cover-image` or EPUB2 `meta name="cover"`.
+- Extract FB2 `coverpage` image and carry it through the browser book model.
+- Preserve cover images through FB2, MOBI6/AZW and AZW3/KF8 round-trips using embedded image resources and EXTH cover metadata.
+- Add a dedicated EPUB cover fixture and browser integration assertions for MOBI and AZW3 cover round-trips.
+- Package version advanced to 0.4.54.
+- GitHub Actions run 46543935661 passed: 386 Python tests, 1 skipped; browser integration, web/desktop smoke, packaging, conformance, version audit and all platform bundles succeeded.
+
 ## Stage 4.90 — native browser AZW3/KF8 output
 
 - Added native AZW3 output with PalmDB/KF8 header, FDST, skeleton/fragment indexes, TAGX/INDX and CNCX heading-derived navigation records.
