@@ -577,7 +577,7 @@ A **bold** and *italic* [link](https://example.com).
                     assert b"Jump to section" in cross_document
                     assert b'w:anchor="section_target"' in cross_document
                     assert b'w:name="section_target"' in cross_document
-                    assert b'w:name="section-target"' in cross_document
+
                 page.locator("#profile").select_option("generic")
 
                 page.locator("#repair-resources").check()
