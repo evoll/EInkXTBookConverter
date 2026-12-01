@@ -3,12 +3,11 @@ from __future__ import annotations
 from io import BytesIO
 from typing import Literal
 
-Profile = Literal["generic", "x4_classic", "x4_pro", "crosspoint"]
+Profile = Literal["generic", "x4", "xteink_x3"]
 PROFILES = {
     "generic": (1200, 1200),
-    "x4_classic": (800, 480),
-    "x4_pro": (800, 480),
-    "crosspoint": (480, 800),
+    "x4": (800, 480),
+    "xteink_x3": (792, 528),
 }
 
 def optimize_image(data: bytes, media_type: str, profile: Profile = "generic", *,
