@@ -465,6 +465,9 @@ A **bold** and *italic* [link](https://example.com).
                 preserved_toc_epub.write_bytes(capture_local_download(page))
                 with zipfile.ZipFile(preserved_toc_epub) as archive:
                     preserved_nav = archive.read("OEBPS/nav.xhtml")
+                    assert archive.namelist()[0] == "mimetype"
+                    assert archive.getinfo("mimetype").compress_type == zipfile.ZIP_STORED
+                    assert archive.getinfo("OEBPS/nav.xhtml").compress_type == zipfile.ZIP_DEFLATED
                 assert b"NCX editorial label" in preserved_nav
                 assert b"Start of book" not in preserved_nav
                 assert b"Page 1" not in preserved_nav

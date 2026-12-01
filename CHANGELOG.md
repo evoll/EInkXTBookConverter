@@ -1,3 +1,11 @@
+## Stage 4.110 — browser ZIP DEFLATE compression
+
+- Add standards-compliant raw DEFLATE compression to the browser ZIP writer for compressible document resources.
+- Keep EPUB and ODT `mimetype` entries first and stored; avoid recompressing already-compressed image, media, archive and PDF payloads.
+- Fall back to valid stored entries when the browser lacks raw DEFLATE support or compression does not reduce size.
+- Convert package writers to asynchronous ZIP assembly and add browser assertions for entry order and compression methods.
+- Package version 0.4.72.
+
 ## Stage 4.109 — EPUB navigation fallback correctness
 
 - Collect EPUB 3 navigation links only from a recognized `epub:type="toc"` nav; do not promote landmarks or page-list links into chapter TOC entries.
