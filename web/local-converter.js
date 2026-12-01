@@ -350,7 +350,7 @@ function analyzeBrowserStructure(book,opts){
  for(const chapter of book.chapters||[]){
   const doc=new DOMParser().parseFromString('<html><body>'+sanitize(chapter.html)+'</body></html>','text/html');
   const words=(doc.body.textContent||'').trim().match(/[\\p{L}\\p{N}]+(?:[’'’-][\\p{L}\\p{N}]+)*/gu)||[];
-  if(words.length>=threshold)long_sections.push({title:chapter.title||'',words:words.length});
+  if(words.length>=threshold){const headings=[...doc.body.querySelectorAll('h1,h2,h3,h4,h5,h6')].map(h=>h.textContent.trim()).filter(Boolean);long_sections.push({title:chapter.title||'',words:words.length,candidates:headings.slice(1)});}
  }
  return {chapter_count:(book.chapters||[]).length,long_sections:opts.suggest_chapter_splits===false?[]:long_sections};
 }
