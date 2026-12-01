@@ -84,7 +84,7 @@ def make_epub(path: Path) -> None:
         ("META-INF/container.xml", '''<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'''),
         ("OEBPS/content.opf", opf),
         ("OEBPS/text/chapter.xhtml", chapter),
-        ("OEBPS/nav.xhtml", '''<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><nav><ol><li><a href="text/chapter.xhtml">Chapter</a></li></ol></nav></body></html>'''),
+        ("OEBPS/nav.xhtml", '''<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><nav><ol><li><a href="text/chapter.xhtml">Editorial chapter label</a></li></ol></nav></body></html>'''),
         ("OEBPS/assets/missing.png", bytes([137, 80, 78, 71, 13, 10, 26, 10])),
         ("OEBPS/assets/one/ambiguous.png", bytes([1, 2, 3])),
         ("OEBPS/assets/two/ambiguous.png", bytes([4, 5, 6])),
@@ -418,6 +418,24 @@ A **bold** and *italic* [link](https://example.com).
                     chapter_files = [name for name in archive.namelist() if name.startswith("OEBPS/text/chapter") and name.endswith(".xhtml")]
                 assert len(chapter_files) == 3
                 page.locator("#split-enabled").uncheck()
+                page.locator("#rebuild-toc").uncheck()
+                page.locator("#files").set_input_files(str(fixture))
+                page.locator("#output-format").select_option("epub3")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                preserved_toc_epub = tmp_path / "preserved-toc.epub"
+                preserved_toc_epub.write_bytes(capture_local_download(page))
+                with zipfile.ZipFile(preserved_toc_epub) as archive:
+                    preserved_nav = archive.read("OEBPS/nav.xhtml")
+                assert b"Editorial chapter label" in preserved_nav
+                page.locator("#rebuild-toc").check()
+                page.locator("#files").set_input_files(str(fixture))
+                page.locator("#output-format").select_option("epub3")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                rebuilt_toc_epub = tmp_path / "rebuilt-toc.epub"
+                rebuilt_toc_epub.write_bytes(capture_local_download(page))
+                with zipfile.ZipFile(rebuilt_toc_epub) as archive:
+                    rebuilt_nav = archive.read("OEBPS/nav.xhtml")
+                assert b">Chapter<" in rebuilt_nav
 
                 assert page.locator('#profile option[value="x4"]').count() == 1
                 assert page.locator('#profile option[value="xteink_x3"]').count() == 1
