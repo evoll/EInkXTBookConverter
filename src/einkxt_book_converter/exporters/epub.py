@@ -457,7 +457,7 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None, c
     # record. Use them when available; the importer inserts stable anchors
     # into the reconstructed section bodies.
     native_toc = book.properties.get('native_toc_entries', [])
-    if native_toc and not book.properties.get("rebuild_toc", True):
+    if native_toc and not book.properties.get("rebuild_toc", False):
         native_entries = []
         for entry in native_toc:
             body_index = int(entry.get('body_index', 0))
@@ -472,7 +472,7 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None, c
     # Prefer a source EPUB navigation map when available. It can contain
     # editorial labels and hierarchy not inferable from document headings.
     source_toc = book.properties.get('epub_toc_entries', [])
-    if source_toc and source_spine_files and not book.properties.get("rebuild_toc", True):
+    if source_toc and source_spine_files and not book.properties.get("rebuild_toc", False):
         source_to_body = {}
         for body_index, source_href in enumerate(source_spine_files):
             normalized = posixpath.normpath(posixpath.join(
