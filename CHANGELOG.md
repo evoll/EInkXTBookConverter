@@ -1,3 +1,9 @@
+## Stage 4.101 — nested blockquote/list footnote definitions
+
+- Added regression coverage for a GitHub-style footnote definition inside a list nested in a blockquote, including an indented continuation.
+- Corrected the text-format documentation: nested note references and common container definitions are supported; the previous limitation statement was stale.
+- Package version advanced to 0.4.63. CI/test execution remains unverified.
+
 ## Stage 4.100 — nested-container Markdown footnote fence regression
 
 - Added an end-to-end regression for an unclosed fenced code block inside a list nested in a blockquote.
