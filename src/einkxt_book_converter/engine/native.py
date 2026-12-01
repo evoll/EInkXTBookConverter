@@ -159,6 +159,8 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
         book.diagnostics.extend(report.changes)
         book.diagnostics.extend(report.warnings)
     dst = destination.suffix.lower()
+    if options is not None:
+        book.properties["rebuild_toc"] = bool(getattr(options, "rebuild_toc", True))
     if options is not None and getattr(options, "split_chapters", False) and dst in {".epub", ".epub2", ".epub3", ".kepub"}:
         from .chapter_split import apply_chapter_splits
         book = apply_chapter_splits(book, target_kb=options.split_target_kb)
