@@ -99,7 +99,7 @@ class MainWindow(QMainWindow):
         self.advanced_panel.setVisible(False)
         advanced_form = QFormLayout(self.advanced_panel)
         self.preset = QComboBox()
-        for label, key in [("Balanced", "balanced"), ("X4 Classic / X4 Pro", "eink_x4"), ("Xteink X3", "xteink_x3"), ("Archive", "archive"), ("Compact", "compact")]:
+        for label, key in [("Balanced", "balanced"), ("Xteink X4-X4 Pro", "eink_x4"), ("Xteink X3", "xteink_x3"), ("Archive", "archive"), ("Compact", "compact")]:
             self.preset.addItem(label, key)
         advanced_form.addRow("Preset / Профиль настроек", self.preset)
         self.advanced_toggle.toggled.connect(self.advanced_panel.setVisible)
