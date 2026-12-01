@@ -118,21 +118,22 @@ async function readEpub(file){
      const label=link.textContent.trim();navLabels.set(target,label);
      let level=1,parent=link.parentElement;
      while(parent&&parent!==tocNav){if(parent.localName==='ol')level++;parent=parent.parentElement;}
-     tocEntries.push({bodyIndex:spineMap.get(target),fragment:parts[1]||'',label,level});
+     navTocEntries.push({bodyIndex:spineMap.get(target),fragment:parts[1]||'',label,level});
     }
    }
-  }else if(/ncx/i.test(item.media)){
+  }else if(/ncx/i.test(item.media)&&!hasNavItem){
    const ncx=xml(utf8.decode(z.get(path)||new Uint8Array()));
    for(const point of nodes(ncx,'navPoint')){
     const src=node(point,'content')?.getAttribute('src')||'',parts=src.split('#'),label=node(point,'text')?.textContent.trim()||'',target=pathResolve(pathBase(path),parts[0]);
     if(spineMap.has(target)&&label){
      navLabels.set(target,label);let level=1,parent=point.parentElement;
      while(parent){if(parent.localName?.toLowerCase()==='navpoint')level++;parent=parent.parentElement;}
-     tocEntries.push({bodyIndex:spineMap.get(target),fragment:parts[1]||'',label,level});
+     ncxTocEntries.push({bodyIndex:spineMap.get(target),fragment:parts[1]||'',label,level});
     }
    }
   }
  }
+ const tocEntries=navTocEntries.length?navTocEntries:ncxTocEntries;
  const meta=node(d,'metadata'),book={title:val(meta||d,'title')||file.name,author:val(meta||d,'creator'),language:val(meta||d,'language')||'en',chapters:[],resources:[],spineMap,packageBase:base,tocEntries};
  for(const [path,item]of items){if(spineMap.has(path)||item.properties.split(/\s+/).includes('nav')||/ncx/i.test(item.media))continue;const data=z.get(path);if(!data)continue;const rel=base&&path.startsWith(base+'/')?path.slice(base.length+1):path;book.resources.push({sourcePath:path,path:'OEBPS/'+rel,media:item.media,data});}
  for(const path of spinePaths){const data=z.get(path);if(!data)continue;const doc=new DOMParser().parseFromString(utf8.decode(data),'text/html'),body=doc.body||doc.documentElement;book.chapters.push({title:body.querySelector('h1,h2,h3')?.textContent.trim()||navLabels.get(path)||'',html:sanitize(body.innerHTML),sourcePath:path});}
