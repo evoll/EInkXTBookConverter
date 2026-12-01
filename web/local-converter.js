@@ -232,7 +232,7 @@ function rewriteChapter(ch,index,b){
 }
 function koboWrapHtml(html,chapterIndex){const d=new DOMParser().parseFromString('<html><body>'+sanitize(html)+'</body></html>','text/html'),walker=d.createTreeWalker(d.body,NodeFilter.SHOW_TEXT),texts=[];let n,count=0;while((n=walker.nextNode()))if(n.nodeValue.trim()&&!/^(script|style)$/i.test(n.parentElement?.tagName||''))texts.push(n);for(const textNode of texts){const span=d.createElement('span');span.className='koboSpan';span.id='kobo.'+(chapterIndex+1)+'.'+(++count);span.textContent=textNode.nodeValue;textNode.replaceWith(span);}return d.body.innerHTML;}
 function toEpub(b,version,kepub=false,opts={}){
- const entries=[['mimetype',enc.encode('application/epub+zip')]],ids=b.chapters.map((_,i)=>'c'+i),chapManifest=b.chapters.map((_,i)=>'<item id="c'+i+'" href="text/chapter'+i+'.xhtml" media-type="application/xhtml+xml"/>').join(''),resourceManifest=(b.resources||[]).map((r,i)=>'<item id="r'+i+'" href="'+esc(r.path.slice('OEBPS/'.length))+'" media-type="'+esc(r.media||'application/octet-stream')+'"/>').join(''),spine=ids.map(id=>'<itemref idref="'+id+'"/>').join('');
+ const entries=[['mimetype',enc.encode('application/epub+zip')]],ids=b.chapters.map((_,i)=>'c'+i),chapManifest=b.chapters.map((_,i)=>'<item id="c'+i+'" href="text/chapter'+i+'.xhtml" media-type="application/xhtml+xml"/>').join(''),coverIndex=(b.resources||[]).findIndex(r=>b.coverData&&r.data===b.coverData),resourceManifest=(b.resources||[]).map((r,i)=>'<item id="r'+i+'" href="'+esc(r.path.slice('OEBPS/'.length))+'" media-type="'+esc(r.media||'application/octet-stream')+'"'+(version==='3.0'&&i===coverIndex?' properties="cover-image"':'')+'/>').join(''),coverMeta=version==='2.0'&&coverIndex>=0?'<meta name="cover" content="r'+coverIndex+'"/>':'',spine=ids.map(id=>'<itemref idref="'+id+'"/>').join('');
  const preserveSourceToc=opts.rebuild_toc===false&&!opts.split_chapters&&Array.isArray(b.tocEntries)&&b.tocEntries.length>0;
  const tocEntries=preserveSourceToc?b.tocEntries.map(entry=>({bodyIndex:Number(entry.bodyIndex)||0,fragment:entry.fragment||'',label:entry.label||'',level:Number(entry.level)||1})).filter(entry=>entry.bodyIndex>=0&&entry.bodyIndex<b.chapters.length&&entry.label).map(entry=>({...entry,href:'text/chapter'+entry.bodyIndex+'.xhtml'+(entry.fragment?'#'+entry.fragment:'')})):b.chapters.map((chapter,index)=>({bodyIndex:index,fragment:'',label:chapter.title||'Chapter '+(index+1),level:1,href:'text/chapter'+index+'.xhtml'}));
  const tocTree=[],tocStack=[{level:0,children:tocTree}];
@@ -323,8 +323,10 @@ function applyBrowserPreservation(book,opts){
 async function applyBrowserOptions(book,opts){
  applyBrowserPreservation(book,opts);
  if(opts.optimize_images){
+  const originalCover=book.coverData,coverResource=(book.resources||[]).find(resource=>originalCover&&resource.data===originalCover);
   for(const resource of book.resources||[]){const result=await optimizeBrowserImage(resource.data,resource.media,opts);resource.data=result.data;resource.media=result.media;}
-  if(book.coverData){const result=await optimizeBrowserImage(book.coverData,book.coverMediaType||'image/jpeg',opts);book.coverData=result.data;book.coverMediaType=result.media;}
+  if(coverResource){book.coverData=coverResource.data;book.coverMediaType=coverResource.media;}
+  else if(book.coverData){const result=await optimizeBrowserImage(book.coverData,book.coverMediaType||'image/jpeg',opts);book.coverData=result.data;book.coverMediaType=result.media;}
  }
  if(opts.split_chapters){
   const expanded=[];
