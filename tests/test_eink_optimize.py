@@ -26,3 +26,11 @@ def test_alpha_preserved_as_png():
 def test_svg_and_gif_passthrough():
     payload = b'<svg></svg>'
     assert optimize_image(payload, 'image/svg+xml') == (payload, 'image/svg+xml')
+
+
+def test_device_profiles_use_panel_bounds():
+    x4, x4_mime = optimize_image(make_image('RGB'), 'image/png', profile='x4')
+    x3, x3_mime = optimize_image(make_image('RGB'), 'image/png', profile='xteink_x3')
+    assert x4_mime == x3_mime == 'image/jpeg'
+    assert max(Image.open(BytesIO(x4)).size) == 800
+    assert max(Image.open(BytesIO(x3)).size) == 792
