@@ -1,3 +1,9 @@
+## Stage 4.102 — restore extended conversion settings (implemented; CI pending)
+- Restore Desktop presets, backend selection, persistence, paragraph detection and PDF page-size controls.
+- Restore browser settings for device profiles, image optimization, chapter splitting, TXT handling and PDF page size; persist and apply them in the local browser converter.
+- Add native TXT paragraph detection and configurable native/browser PDF page geometry.
+- Package version 0.4.64; see docs/STAGE_4_102.md.
+
 ## Stage 4.101 — nested blockquote/list footnote definitions (implemented; CI pending)
 - Add regression coverage for a footnote reference in a quoted list item and a definition in a nested list item, including continuation content.
 - Reconcile TEXT_FORMATS.md with the implemented nested dependency and container behavior.
