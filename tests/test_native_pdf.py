@@ -7,6 +7,8 @@ from reportlab.pdfgen import canvas
 from einkxt_book_converter.conversion.dispatcher import convert_file
 from einkxt_book_converter.engine.native import can_convert_native, convert_native
 from einkxt_book_converter.importers.pdf import import_pdf
+from einkxt_book_converter.conversion_options import ConversionOptions
+from pypdf import PdfReader
 
 
 def _make_text_pdf(path: Path, text: str = "A selectable-text PDF paragraph.") -> None:
@@ -101,3 +103,14 @@ def test_pdf_export_embeds_unicode_text(tmp_path):
     extracted = " ".join(page.extract_text() or "" for page in __import__("pypdf").PdfReader(str(destination)).pages)
 
     assert phrase in extracted
+
+
+def test_pdf_export_respects_selected_page_size(tmp_path):
+    source = tmp_path / "page-size.txt"
+    output = tmp_path / "page-size-a5.pdf"
+    source.write_text("PDF page size option is applied.", encoding="utf-8")
+    options = ConversionOptions(pdf_page_size="A5")
+    convert_file(source, output, backend="native", options=options)
+    page = PdfReader(str(output)).pages[0]
+    assert round(float(page.mediabox.width)) == 420
+    assert round(float(page.mediabox.height)) == 595
