@@ -333,6 +333,8 @@ A **bold** and *italic* [link](https://example.com).
 - first
 - second
 """, encoding="utf-8")
+    options_html = tmp_path / "preservation-options.html"
+    options_html.write_text('<h1>Options</h1><p style="color:red">Styled text.</p><p><a href="#target">Internal</a> <a href="https://example.com">External</a></p><p id="target">Target.</p>', encoding="utf-8")
     docx_file = tmp_path / "docx-fixture.docx"
     make_docx(docx_file)
     odt_file = tmp_path / "odt-fixture.odt"
@@ -416,6 +418,27 @@ A **bold** and *italic* [link](https://example.com).
                     chapter_files = [name for name in archive.namelist() if name.startswith("OEBPS/text/chapter") and name.endswith(".xhtml")]
                 assert len(chapter_files) == 3
                 page.locator("#split-enabled").uncheck()
+
+                assert page.locator('#profile option[value="x4"]').count() == 1
+                assert page.locator('#profile option[value="xteink_x3"]').count() == 1
+                assert page.locator('#profile option[value="crosspoint"]').count() == 0
+                page.locator("#profile").select_option("xteink_x3")
+                assert page.evaluate("JSON.parse(localStorage.getItem('einkxt-conversion-settings')).profile") == "xteink_x3"
+                page.locator("#preserve-styles").uncheck()
+                page.locator("#preserve-links").uncheck()
+                page.locator("#files").set_input_files(str(options_html))
+                page.locator("#output-format").select_option("epub3")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                preserved_options_epub = tmp_path / "preservation-options.epub"
+                preserved_options_epub.write_bytes(capture_local_download(page))
+                with zipfile.ZipFile(preserved_options_epub) as archive:
+                    option_chapter = archive.read("OEBPS/text/chapter0.xhtml")
+                assert b"style=" not in option_chapter
+                assert b'href="#target"' not in option_chapter
+                assert b'href="https://example.com"' in option_chapter
+                page.locator("#preserve-styles").check()
+                page.locator("#preserve-links").check()
+                page.locator("#profile").select_option("generic")
 
                 page.locator("#repair-resources").check()
                 page.locator("#files").set_input_files(str(fixture))
