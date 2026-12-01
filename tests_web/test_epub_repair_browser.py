@@ -638,6 +638,20 @@ A **bold** and *italic* [link](https://example.com).
                 assert '<coverpage><image l:href="#img1"/></coverpage>' in cover_fb2
                 assert '<binary id="img1" content-type="image/png">' in cover_fb2
 
+                page.locator("#files").set_input_files(str(cover_epub_fixture))
+                page.locator("#output-format").select_option("azw8")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                cover_azw8_path = tmp_path / "cover-meta.azw8"
+                cover_azw8_path.write_bytes(capture_local_download(page))
+                assert cover_azw8_path.read_bytes()[60:68] == b"BOOKMOBI"
+                page.locator("#files").set_input_files(str(cover_azw8_path))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                cover_azw8_fb2 = capture_local_download(page).decode("utf-8")
+                assert '<coverpage><image l:href="#img1"/></coverpage>' in cover_azw8_fb2
+                assert '<binary id="img1" content-type="image/png">' in cover_azw8_fb2
+
+
                 page.locator("#files").set_input_files(str(fb2_image))
                 page.locator("#output-format").select_option("epub3")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
