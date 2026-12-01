@@ -3,7 +3,7 @@ from __future__ import annotations
 from io import BytesIO
 from typing import Literal
 
-Profile = Literal["generic", "x4", "xteink_x3"]
+Profile = Literal["generic", "x4", "xteink_x3", "x4_classic", "x4_pro", "crosspoint"]
 PROFILES = {
     "generic": (1200, 1200),
     "x4": (800, 480),
@@ -17,6 +17,7 @@ def optimize_image(data: bytes, media_type: str, profile: Profile = "generic", *
 
     `max_side` overrides the profile's largest dimension. Images are never stretched.
     """
+    profile = {"x4_classic": "x4", "x4_pro": "x4", "crosspoint": "x4"}.get(profile, profile)
     mt = (media_type or "").lower().split(";", 1)[0].strip()
     if mt in {"image/svg+xml", "image/gif"}:
         return data, media_type
