@@ -1,7 +1,8 @@
-## Stage 4.93 — AZW8 cover metadata round-trip regression (validation pending)
+## Stage 4.93 — AZW8 cover metadata round-trip regression (completed)
 - Added EPUB cover fixture → AZW8 → FB2 browser assertions for the PalmDB signature and retained coverpage/binary image.
-- Package version 0.4.56. See docs/STAGE_4_93.md.
-- CI and Pages deployment pending.
+- Package version 0.4.56.
+- GitHub Actions run 46601996381 passed all tests, audits, browser integration, and Windows/Linux/macOS x64/ARM64 bundles; rerun of macOS ARM64 passed.
+- The unchanged web assets remain covered by successful Pages deployment 46601230333. See docs/STAGE_4_93.md.
 
 ## Stage 4.92 — browser AZW8/KF8 output (completed)
 - Enabled native KF8 writer as a separate AZW8 browser output option (route ID 8) with .azw8 extension.
