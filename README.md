@@ -137,7 +137,7 @@ EINKXT_FB2_FIXTURE=/path/to/book.fb2 python -m pytest tests/test_native_fb2.py -
 
 ### E-Ink image optimization (Stage 3.3)
 
-Optional image processing is available through `engine.eink_optimize.optimize_image` and `optimize_document_images`. Install Pillow to enable raster processing (`pip install Pillow`). Device presets are `generic`, `x4_classic`, `x4_pro`, and `crosspoint`; resizing preserves aspect ratio, alpha images remain PNG, and SVG/GIF are passed through unchanged. The web and desktop interfaces support Russian and English; language can be selected manually or follow the operating-system/browser language by default. GitHub Pages conversion and EPUB audit/repair run locally in the browser and do not upload source books.
+Optional image processing is available through `engine.eink_optimize.optimize_image` and `optimize_document_images`. Install Pillow to enable raster processing (`pip install Pillow`). Current device presets are `generic`, the unified `x4` profile for X4 Classic/X4 Pro, `xteink_x3` (792×528), and `custom`; the obsolete `x4_classic`, `x4_pro`, and `crosspoint` values are accepted only as compatibility aliases and migrated to `x4`. Resizing preserves aspect ratio, alpha images remain PNG, and SVG/GIF are passed through unchanged. The web and desktop interfaces support Russian and English; language can be selected manually or follow the operating-system/browser language by default. GitHub Pages conversion and EPUB audit/repair run locally in the browser and do not upload source books.
 
 ### Native MOBI 6 import (Stage 3.4)
 
