@@ -139,6 +139,9 @@ def apply_preservation_options(book: BookDocument, options) -> BookDocument:
             resource_path = href.split("#", 1)[0].split("?", 1)[0].lstrip("./")
             if resource_path in book.resources:
                 continue
+            extension = resource_path.rsplit(".", 1)[-1].lower() if "." in resource_path else ""
+            if extension and extension not in {"xhtml", "html", "htm"}:
+                continue
             if not href or href.startswith("#") or not re.match(
                 r"^(?:[a-z][a-z0-9+.-]*:|//)", href, flags=re.I
             ):
