@@ -1,3 +1,11 @@
+## Stage 4.106 — browser chapter structure recommendations
+
+- Renamed the unified X4 device profile to Xteink X4-X4 Pro in Desktop and GitHub Pages.
+- Added browser controls for long-chapter word threshold and optional split recommendations.
+- Browser conversion reports chapters at or above the configured threshold without modifying chapter content; suggestions remain advisory.
+- Added browser integration coverage for the threshold and recommendation report.
+- CI verification is pending.
+
 ## Stage 4.105 — implement extended preservation and structure settings
 
 - Connected metadata, stylesheet, internal-link, footnote, cover and embedded-font preservation policies to the native conversion pipeline and the local browser converter.
