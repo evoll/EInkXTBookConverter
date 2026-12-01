@@ -8,6 +8,7 @@ import struct
 import subprocess
 import time
 import zipfile
+import zlib
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -71,6 +72,15 @@ def capture_local_download(
 
 
 
+def png_rgb(width: int, height: int, color: tuple[int, int, int] = (120, 160, 200)) -> bytes:
+    raw = b"".join(b"\x00" + bytes(color) * width for _ in range(height))
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+
+
 def make_epub(path: Path) -> None:
     opf = '''<?xml version="1.0" encoding="UTF-8"?>
     <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid">
@@ -78,6 +88,7 @@ def make_epub(path: Path) -> None:
       <manifest>
         <item id="chapter" href="text/chapter.xhtml" media-type="application/xhtml+xml"/>
         <item id="chapter2" href="text/chapter2.xhtml" media-type="application/xhtml+xml"/>
+        <item id="wide" href="text/wide.png" media-type="image/png"/>
         <item id="good" href="assets/missing.png" media-type="image/png"/>
         <item id="amb1" href="assets/one/ambiguous.png" media-type="image/png"/>
         <item id="amb2" href="assets/two/ambiguous.png" media-type="image/png"/>
@@ -86,13 +97,14 @@ def make_epub(path: Path) -> None:
       </manifest><spine toc="ncx"><itemref idref="chapter"/><itemref idref="chapter2"/></spine>
     </package>'''
     chapter = '''<?xml version="1.0" encoding="UTF-8"?>
-    <html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Chapter</h1><p>Local EPUB repair fixture.</p><p><a href="chapter2.xhtml#section-target">Jump to section</a></p><img src="../images/missing.png"/><img src="../images/ambiguous.png"/></body></html>'''
+    <html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Chapter</h1><p>Local EPUB repair fixture.</p><p><a href="chapter2.xhtml#section-target">Jump to section</a></p><img src="wide.png" alt="wide"/><img src="../images/missing.png"/><img src="../images/ambiguous.png"/></body></html>'''
     entries = [
         ("mimetype", "application/epub+zip"),
         ("META-INF/container.xml", '''<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'''),
         ("OEBPS/content.opf", opf),
         ("OEBPS/text/chapter.xhtml", chapter),
         ("OEBPS/text/chapter2.xhtml", '''<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Second chapter</h1><h2 id="section-target">Section target</h2><p>Second chapter body.</p></body></html>'''),
+        ("OEBPS/text/wide.png", png_rgb(800, 400)),
         ("OEBPS/nav.xhtml", '''<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="landmarks"><ol><li><a href="text/chapter.xhtml">Start of book</a></li></ol></nav><nav epub:type="page-list"><ol><li><a href="text/chapter.xhtml#page1">Page 1</a></li></ol></nav></body></html>'''),
         ("OEBPS/toc.ncx", '''<?xml version="1.0"?><ncx xmlns="http://www.daisy.org/z3986/2005/ncx/"><navMap><navPoint id="chapter" playOrder="1"><navLabel><text>NCX editorial label</text></navLabel><content src="text/chapter.xhtml"/><navPoint id="chapter2" playOrder="2"><navLabel><text>NCX second chapter</text></navLabel><content src="text/chapter2.xhtml#section-target"/></navPoint></navPoint></navMap></ncx>'''),
         ("OEBPS/assets/missing.png", bytes([137, 80, 78, 71, 13, 10, 26, 10])),
@@ -577,6 +589,14 @@ A **bold** and *italic* [link](https://example.com).
                     assert b"Jump to section" in cross_document
                     assert b'w:anchor="section_target"' in cross_document
                     assert b'w:name="section_target"' in cross_document
+                    root = ET.fromstring(cross_document)
+                    namespaces = {
+                        "wp": "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing",
+                        "a": "http://schemas.openxmlformats.org/drawingml/2006/main",
+                    }
+                    extent = root.find(".//wp:extent", namespaces)
+                    assert extent is not None
+                    assert int(extent.get("cx")) == 2 * int(extent.get("cy"))
 
                 page.locator("#profile").select_option("generic")
 

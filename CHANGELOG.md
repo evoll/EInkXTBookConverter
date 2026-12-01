@@ -1,3 +1,10 @@
+## Stage 4.115 — preserve image aspect ratios in browser DOCX export
+
+- Decode embedded browser images before DOCX assembly and compute DrawingML extents from source pixel dimensions at 96 DPI.
+- Constrain images to a 6 × 8.5 inch content box without distorting aspect ratio; retain a safe 1-inch square fallback when decoding is unavailable.
+- Add a valid 800 × 400 EPUB image fixture and assert the emitted DOCX drawing extent preserves its 2:1 ratio.
+- Package version 0.4.77.
+
 ## Stage 4.114 — DOCX cross-chapter fragment navigation
 
 - Scope browser DOCX bookmarks per chapter so duplicate HTML IDs in different chapters remain unambiguous.
