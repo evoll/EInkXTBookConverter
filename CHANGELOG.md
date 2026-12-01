@@ -1,3 +1,9 @@
+## Stage 4.96 — list-container fenced-code footnote isolation (completed)
+
+- Code-fence boundary detection now strips list-item markers as well as blockquote prefixes, while masking retains original offsets.
+- Added a regression proving footnote-like syntax in list fenced code remains literal and a real outside reference resolves.
+- Package version 0.4.58. GitHub Actions run 46644216949 passed all Python, browser, conformance, audit, smoke, package/archive, and cross-platform bundle jobs.
+
 ## Stage 4.95 — blockquote fenced-code footnote isolation (completed)
 
 - Code masking now detects fenced/indented code nested in blockquotes without shifting source offsets.
