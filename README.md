@@ -40,7 +40,7 @@ python -m pytest
 
 Own ebook conversion engine with format-aware import/export, conservative markup cleanup, and book-structure repair.
 
-**Project status: active development, version 0.4.63 (Stages 4.98–4.101).** The recent Markdown footnote hardening scopes fenced-code masking to blockquote and list-item boundaries, including nested-container regression coverage. CI verification is pending. The first public release `v0.4.45` remains the published release; the current development branch targets Python 3.15.2.
+**Project status: active development, version 0.4.64 (Stages 4.98–4.102).** The recent work includes Markdown footnote container hardening and restoration of advanced conversion settings across Desktop and GitHub Pages: device image profiles, image optimization, chapter splitting, TXT paragraph/encoding controls and PDF page sizes. CI verification is pending. The first public release `v0.4.45` remains the published release; the current development branch targets Python 3.15.2.
 
 Target formats: FB2, EPUB 2/3, KEPUB, AZW3, AZW8/KFX, PDF, TXT and Markdown. Native PDF support currently extracts selectable text and creates reflowed PDFs; it does not OCR scans or preserve fixed page layout. DRM-protected files are not supported.
 
@@ -145,7 +145,7 @@ The native importer accepts unencrypted PalmDOC/MOBI6 files using compression 1 
 
 ### Flexible conversion settings
 
-The shared `ConversionOptions` model defines and validates native conversion settings. Desktop settings are saved with Qt `QSettings`; the browser edition stores its currently implemented TXT encoding and line-handling settings in `localStorage` and supports Russian/English with automatic browser-language selection or manual override. The GitHub Pages edition does not post files to `/api/convert`: source books remain in browser memory and generated files are downloaded directly.
+The shared `ConversionOptions` model defines and validates native conversion settings. Desktop settings are saved with Qt `QSettings`; browser settings are saved in `localStorage`. Both editions expose device image profiles, image optimization, chapter splitting, TXT decoding/paragraph controls and PDF page size where supported, and support Russian/English with automatic system/browser language selection or manual override. The GitHub Pages edition does not post files to `/api/convert`: source books remain in browser memory and generated files are downloaded directly.
 
 ### Structure analysis API (Stage 3.8)
 
