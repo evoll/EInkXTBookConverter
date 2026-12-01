@@ -1,8 +1,8 @@
 ## Stage 4.99 — list-item-scoped Markdown footnote fences (implementation committed; CI pending)
-- Track list-item content indentation for fences opened after list markers.
-- Stop protecting code when a nonblank line leaves the list item's content indentation.
+- Track list-item content indentation for fences opened after list markers or on indented continuation lines.
+- Stop protecting code when a nonblank line leaves the list item's content indentation; nested fences inherit the continuation indentation.
 - Add regression coverage for an unclosed list fence followed by a valid top-level footnote.
-- Package version 0.4.60; see docs/STAGE_4_99.md.
+- Package version 0.4.61; see docs/STAGE_4_99.md.
 
 ## Stage 4.98 — blockquote-scoped Markdown footnote fences (implementation committed; CI pending)
 - Track the blockquote depth for Markdown fences during footnote extraction and reference masking.
