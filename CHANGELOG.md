@@ -11,7 +11,7 @@
 
 ## Stage 4.104 — consolidate Xteink device image profiles
 
-- Merged X4 Classic and X4 Pro into one shared X4 profile: both use the same 800×480 panel geometry.
+- Merged X4 Classic and X4 Pro into one shared Xteink X4-X4 Pro profile: both use the same 800×480 panel geometry.
 - Removed the redundant CrossPoint profile because it duplicated the X4 Pro target.
 - Added a dedicated Xteink X3 profile using the 792×528 panel geometry (maximum side 792 px).
 - Updated Desktop and GitHub Pages profile selectors and presets; old saved X4 Classic, X4 Pro and CrossPoint settings are migrated to the unified X4 profile.
