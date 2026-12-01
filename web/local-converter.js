@@ -127,7 +127,7 @@ async function readEpub(file){
     const src=node(point,'content')?.getAttribute('src')||'',parts=src.split('#'),label=node(point,'text')?.textContent.trim()||'',target=pathResolve(pathBase(path),parts[0]);
     if(spineMap.has(target)&&label){
      navLabels.set(target,label);let level=1,parent=point.parentElement;
-     while(parent){if(parent.localName==='navpoint')level++;parent=parent.parentElement;}
+     while(parent){if(parent.localName?.toLowerCase()==='navpoint')level++;parent=parent.parentElement;}
      tocEntries.push({bodyIndex:spineMap.get(target),fragment:parts[1]||'',label,level});
     }
    }
