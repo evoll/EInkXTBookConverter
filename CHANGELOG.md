@@ -1,3 +1,9 @@
+## Stage 4.95 — blockquote fenced-code footnote isolation (validation pending)
+
+- Code masking now detects fenced/indented code nested in blockquotes without shifting source offsets.
+- Added regression coverage for literal footnote syntax in quoted code versus a live footnote reference.
+- Package version 0.4.57. CI validation pending.
+
 ## Stage 4.94 — pinned CommonMark/GFM conformance audited (completed)
 
 - Retrieved CI conformance artifact 15464975647 from run 46601996381 and verified report schema v2 audit.
