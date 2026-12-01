@@ -121,12 +121,12 @@ async function readEpub(file){
      navTocEntries.push({bodyIndex:spineMap.get(target),fragment:parts[1]||'',label,level});
     }
    }
-  }else if(/ncx/i.test(item.media)&&!hasNavItem){
+  }else if(/ncx/i.test(item.media)){
    const ncx=xml(utf8.decode(z.get(path)||new Uint8Array()));
    for(const point of nodes(ncx,'navPoint')){
     const src=node(point,'content')?.getAttribute('src')||'',parts=src.split('#'),label=node(point,'text')?.textContent.trim()||'',target=pathResolve(pathBase(path),parts[0]);
     if(spineMap.has(target)&&label){
-     navLabels.set(target,label);let level=1,parent=point.parentElement;
+     if(!hasNavItem)navLabels.set(target,label);let level=1,parent=point.parentElement;
      while(parent){if(parent.localName?.toLowerCase()==='navpoint')level++;parent=parent.parentElement;}
      ncxTocEntries.push({bodyIndex:spineMap.get(target),fragment:parts[1]||'',label,level});
     }
