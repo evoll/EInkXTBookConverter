@@ -80,7 +80,7 @@ class ConversionOptions:
             "balanced": {},
             "eink_x4": {"optimize_images": True, "image_profile": "x4", "image_max_side": 800, "image_grayscale": True},
             "xteink_x3": {"optimize_images": True, "image_profile": "xteink_x3", "image_max_side": 792, "image_grayscale": True},
-            "archive": {"cleanup": False, "optimize_images": False, "preserve_styles": True, "preserve_internal_links": True, "preserve_footnotes": True, "preserve_cover": True},
+            "archive": {"cleanup": False, "optimize_images": False, "preserve_styles": True, "preserve_internal_links": True, "preserve_footnotes": True, "preserve_cover": True, "embed_fonts": True},
             "compact": {"cleanup": True, "optimize_images": True, "image_profile": "generic", "image_max_side": 1000, "jpeg_quality": 75, "image_grayscale": False},
         }
         if name not in presets:
