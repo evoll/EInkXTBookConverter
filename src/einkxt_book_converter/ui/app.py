@@ -285,7 +285,7 @@ class MainWindow(QMainWindow):
     def apply_image_profile(self) -> None:
         profile = self.image_profile.currentData()
         bounds = {"generic": 1200, "x4": 800, "xteink_x3": 792}
-        if profile in bounds and self.image_max_side.value() == 1200:
+        if profile in bounds:
             self.image_max_side.setValue(bounds[profile])
 
     def add_files(self) -> None:
