@@ -146,7 +146,7 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
         export_kf8(book, destination)
         verified = import_kf8(destination)
     elif dst == ".pdf":
-        export_pdf(book, destination)
+        export_pdf(book, destination, page_size=getattr(options, "pdf_page_size", "A4"))
         verified = import_pdf(destination)
     elif dst == ".txt":
         export_txt(book, destination)
