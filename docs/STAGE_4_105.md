@@ -12,7 +12,8 @@
 
 ## Desktop and browser controls
 - Desktop exposes the preservation switches, compression level, TOC behavior, long-section word threshold and chapter-split recommendation toggle. Settings persist through QSettings.
-- GitHub Pages exposes metadata/styles/links/footnotes/cover/font switches and persists them in localStorage. Browser output compression is not exposed because the browser ZIP writer currently emits stored members only.
+- GitHub Pages exposes metadata/styles/links/footnotes/cover/font switches and the TOC policy, and persists them in localStorage. Browser EPUB import now reads EPUB 3 navigation or the EPUB 2 NCX map, preserving labels, fragments and hierarchy when TOC rebuilding is disabled. Enabling rebuild uses current chapter headings; after chapter splitting it always regenerates links against the new chapter sequence.
+- Browser output compression is not exposed because the browser ZIP writer currently emits stored members only.
 - Desktop chapter preview includes long-section warnings and optional split proposals. CLI --analyze reports heading/section counts, issues and optional split proposals; --long-section-threshold-words changes the threshold.
 
 ## Validation
