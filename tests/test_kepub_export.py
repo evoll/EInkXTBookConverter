@@ -201,7 +201,7 @@ def test_native_epub_export_rejects_text_loss_even_when_body_count_matches(tmp_p
     altered.bodies[0].children[0].text = "Chapter text lost"
 
     monkeypatch.setattr(native, "import_fb2", lambda path: original)
-    monkeypatch.setattr(native, "export_epub", lambda book, path, version=None: path.write_bytes(b"epub"))
+    monkeypatch.setattr(native, "export_epub", lambda book, path, version=None, compression="standard": path.write_bytes(b"epub"))
     monkeypatch.setattr(native, "import_epub", lambda path: altered)
 
     with pytest.raises(RuntimeError, match="body text changed"):
