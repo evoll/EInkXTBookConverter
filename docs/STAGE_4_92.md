@@ -11,4 +11,4 @@ Expose the existing native KF8 writer as AZW8 output in the GitHub Pages browser
 - Package version advanced to 0.4.55.
 
 ## Validation
-CI validation pending. Stage is not considered complete until browser integration, Python tests, packaging, platform builds and Pages deployment succeed.
+Validation passed: Python tests, browser integration, WASM format policy, web smoke, package smoke, release archive audit, Python-version audit, Markdown conformance, desktop smoke, Linux x64/ARM64, Windows x64, macOS x64/ARM64 bundles. GitHub Pages build and deployment succeeded. Workflow run 46601230289 completed successfully; Pages run 46601230333 deployed successfully.
