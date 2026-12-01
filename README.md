@@ -40,7 +40,7 @@ python -m pytest
 
 Own ebook conversion engine with format-aware import/export, conservative markup cleanup, and book-structure repair.
 
-**Project status: active development, version 0.4.65 (Stages 4.98–4.103).** The recent work includes Markdown footnote container hardening and restoration of advanced conversion settings across Desktop and GitHub Pages: device image profiles, image optimization, chapter splitting, TXT paragraph/encoding controls, PDF page sizes and opt-in unique EPUB resource repair. CI verification is pending. The first public release `v0.4.45` remains the published release; the current development branch targets Python 3.15.2.
+**Project status: active development, version 0.4.66 (Stages 4.98–4.104).** The recent work includes Markdown footnote container hardening and restoration of advanced conversion settings across Desktop and GitHub Pages: unified X4 Classic/X4 Pro image profile, a dedicated Xteink X3 profile, image optimization, chapter splitting, TXT paragraph/encoding controls, PDF page sizes and opt-in unique EPUB resource repair. CI verification is pending. The first public release `v0.4.45` remains the published release; the current development branch targets Python 3.15.2.
 
 Target formats: FB2, EPUB 2/3, KEPUB, AZW3, AZW8/KFX, PDF, TXT and Markdown. Native PDF support currently extracts selectable text and creates reflowed PDFs; it does not OCR scans or preserve fixed page layout. DRM-protected files are not supported.
 
