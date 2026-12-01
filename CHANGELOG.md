@@ -1,3 +1,9 @@
+## Stage 4.97 — roadmap conformance-status reconciliation (completed)
+
+- Corrected historical roadmap entries that incorrectly left the audited CommonMark/GFM upstream fixture gate marked pending.
+- Clarified that upstream fixture execution is closed by Stage 4.94, while broader converter semantic round-trip review remains a distinct release-readiness task.
+- Documentation-only change; package version remains 0.4.58.
+
 ## Stage 4.96 — list-container fenced-code footnote isolation (completed)
 
 - Code-fence boundary detection now strips list-item markers as well as blockquote prefixes, while masking retains original offsets.
