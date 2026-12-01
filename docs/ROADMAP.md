@@ -1,4 +1,4 @@
-## Stage 4.95 — blockquote fenced-code footnote isolation (validation pending)
+## Stage 4.95 — blockquote fenced-code footnote isolation (completed; CI run 46641188195 passed)
 - Updated code masking so footnote references inside fenced/indented code nested in blockquotes remain literal.
 - Added regression test contrasting a quoted-code reference with a real reference.
 - Package version 0.4.57. CI validation pending; see docs/STAGE_4_95.md.
