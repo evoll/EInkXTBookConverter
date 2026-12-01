@@ -1,3 +1,9 @@
+## Stage 4.98 — blockquote-scoped Markdown footnote fences (implementation committed; CI pending)
+- Track the blockquote depth for Markdown fences during footnote extraction and reference masking.
+- Stop protecting code when its blockquote container ends, preventing following top-level footnote definitions/references from being swallowed.
+- Add regression coverage for an unclosed quoted fence and a real outside footnote.
+- Package version 0.4.59; see docs/STAGE_4_98.md.
+
 ## Stage 4.97 — roadmap conformance-status reconciliation (completed)
 - Corrected historical stage notes that still described the pinned upstream CommonMark/GFM execution as pending after Stage 4.94 had completed.
 - Preserved historical implementation notes while distinguishing the closed upstream fixture gate from the still-open broader semantic round-trip audit.
