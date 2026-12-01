@@ -17,6 +17,8 @@ def test_named_presets_are_valid_and_device_specific():
     assert ConversionOptions.preset('eink_x4_classic').image_profile == 'x4'
     assert ConversionOptions.preset('eink_x4_pro').image_profile == 'x4'
     assert ConversionOptions(image_profile='crosspoint').validate().image_profile == 'x4'
+    archive = ConversionOptions.preset('archive')
+    assert archive.embed_fonts and archive.preserve_styles and archive.preserve_cover
     assert 'crosspoint' not in ConversionOptions.preset_names()
     assert 'balanced' in ConversionOptions.preset_names()
 
