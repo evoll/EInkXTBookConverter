@@ -161,11 +161,15 @@ def _mask_code(source: str) -> tuple[str, dict[str, str]]:
     fence_len = 0
     for line in lines:
         bare = line.rstrip("\r\n")
-        fence = re.match(r"^ {0,3}(`{3,}|~{3,})", bare)
+        # CommonMark permits fenced and indented code inside blockquotes.
+        # Strip the quote container prefix for code-boundary detection;
+        # masking still uses the original source offsets.
+        container_bare = re.sub(r"^ {0,3}(?:> ?)+", "", bare)
+        fence = re.match(r"^ {0,3}(`{3,}|~{3,})", container_bare)
         if fence_char:
             for pos in range(offset, offset + len(line)):
                 if chars[pos] not in "\r\n": chars[pos] = " "
-            closing = re.match(r"^ {0,3}" + re.escape(fence_char) + r"{" + str(fence_len) + r",}[ \t]*$", bare)
+            closing = re.match(r"^ {0,3}" + re.escape(fence_char) + r"{" + str(fence_len) + r",}[ \t]*$", container_bare)
             if closing:
                 fence_char = ""
                 fence_len = 0
@@ -174,7 +178,7 @@ def _mask_code(source: str) -> tuple[str, dict[str, str]]:
             fence_char, fence_len = marker[0], len(marker)
             for pos in range(offset, offset + len(line)):
                 if chars[pos] not in "\r\n": chars[pos] = " "
-        elif re.match(r"^(?: {4}|\t)", bare):
+        elif re.match(r"^(?: {4}|\t)", container_bare):
             for pos in range(offset, offset + len(line)):
                 if chars[pos] not in "\r\n": chars[pos] = " "
         offset += len(line)
