@@ -64,6 +64,7 @@ def test_internal_links_can_be_removed_without_touching_external_or_footnote_lin
         ContentNode("a", text="chapter", attributes={"href": "chapter2.xhtml#part"}),
         ContentNode("a", text="fragment", attributes={"href": "#part"}),
         ContentNode("a", text="web", attributes={"href": "https://example.com"}),
+        ContentNode("a", text="attachment", attributes={"href": "downloads/appendix.pdf"}),
         ContentNode("a", text="note", attributes={"href": "#note", "epub:type": "noteref"}),
     ])])
     apply_preservation_options(book, ConversionOptions(preserve_internal_links=False))
@@ -71,7 +72,8 @@ def test_internal_links_can_be_removed_without_touching_external_or_footnote_lin
     assert "href" not in links[0].attributes
     assert "href" not in links[1].attributes
     assert links[2].attributes["href"] == "https://example.com"
-    assert links[3].attributes["href"] == "#note"
+    assert links[3].attributes["href"] == "downloads/appendix.pdf"
+    assert links[4].attributes["href"] == "#note"
 
 
 def test_footnotes_are_removed_without_dangling_noteref_links():
