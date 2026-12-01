@@ -74,22 +74,24 @@ def make_epub(path: Path) -> None:
       <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">test-book</dc:identifier><dc:title>Integration fixture</dc:title><dc:language>en</dc:language></metadata>
       <manifest>
         <item id="chapter" href="text/chapter.xhtml" media-type="application/xhtml+xml"/>
+        <item id="chapter2" href="text/chapter2.xhtml" media-type="application/xhtml+xml"/>
         <item id="good" href="assets/missing.png" media-type="image/png"/>
         <item id="amb1" href="assets/one/ambiguous.png" media-type="image/png"/>
         <item id="amb2" href="assets/two/ambiguous.png" media-type="image/png"/>
         <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
         <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
-      </manifest><spine toc="ncx"><itemref idref="chapter"/></spine>
+      </manifest><spine toc="ncx"><itemref idref="chapter"/><itemref idref="chapter2"/></spine>
     </package>'''
     chapter = '''<?xml version="1.0" encoding="UTF-8"?>
-    <html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Chapter</h1><p>Local EPUB repair fixture.</p><img src="../images/missing.png"/><img src="../images/ambiguous.png"/></body></html>'''
+    <html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Chapter</h1><p>Local EPUB repair fixture.</p><p><a href="chapter2.xhtml#section-target">Jump to section</a></p><img src="../images/missing.png"/><img src="../images/ambiguous.png"/></body></html>'''
     entries = [
         ("mimetype", "application/epub+zip"),
         ("META-INF/container.xml", '''<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'''),
         ("OEBPS/content.opf", opf),
         ("OEBPS/text/chapter.xhtml", chapter),
+        ("OEBPS/text/chapter2.xhtml", '''<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Second chapter</h1><h2 id="section-target">Section target</h2><p>Second chapter body.</p></body></html>'''),
         ("OEBPS/nav.xhtml", '''<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="landmarks"><ol><li><a href="text/chapter.xhtml">Start of book</a></li></ol></nav><nav epub:type="page-list"><ol><li><a href="text/chapter.xhtml#page1">Page 1</a></li></ol></nav></body></html>'''),
-        ("OEBPS/toc.ncx", '''<?xml version="1.0"?><ncx xmlns="http://www.daisy.org/z3986/2005/ncx/"><navMap><navPoint id="chapter" playOrder="1"><navLabel><text>NCX editorial label</text></navLabel><content src="text/chapter.xhtml"/></navPoint></navMap></ncx>'''),
+        ("OEBPS/toc.ncx", '''<?xml version="1.0"?><ncx xmlns="http://www.daisy.org/z3986/2005/ncx/"><navMap><navPoint id="chapter" playOrder="1"><navLabel><text>NCX editorial label</text></navLabel><content src="text/chapter.xhtml"/><navPoint id="chapter2" playOrder="2"><navLabel><text>NCX second chapter</text></navLabel><content src="text/chapter2.xhtml#section-target"/></navPoint></navPoint></navMap></ncx>'''),
         ("OEBPS/assets/missing.png", bytes([137, 80, 78, 71, 13, 10, 26, 10])),
         ("OEBPS/assets/one/ambiguous.png", bytes([1, 2, 3])),
         ("OEBPS/assets/two/ambiguous.png", bytes([4, 5, 6])),
@@ -562,6 +564,16 @@ A **bold** and *italic* [link](https://example.com).
                     assert b'w:anchor="target"' in linked_document
                     assert b'w:name="target"' in linked_document
                     assert b"<w:p><w:bookmarkStart" in linked_document
+                page.locator("#files").set_input_files(str(fixture))
+                page.locator("#output-format").select_option("docx")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                cross_chapter_docx = tmp_path / "cross-chapter.docx"
+                cross_chapter_docx.write_bytes(capture_local_download(page))
+                with zipfile.ZipFile(cross_chapter_docx) as archive:
+                    cross_document = archive.read("word/document.xml")
+                    assert b"Jump to section" in cross_document
+                    assert b'w:anchor="section-target"' in cross_document
+                    assert b'w:name="section-target"' in cross_document
                 page.locator("#profile").select_option("generic")
 
                 page.locator("#repair-resources").check()

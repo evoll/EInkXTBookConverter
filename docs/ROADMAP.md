@@ -1,3 +1,10 @@
+## Stage 4.114 — DOCX cross-chapter fragment navigation (implemented; CI pending)
+
+- Scope browser DOCX bookmarks per chapter so duplicate HTML IDs in different chapters remain unambiguous.
+- Resolve relative EPUB spine links and convert cross-chapter fragment links into Word anchor hyperlinks when their target chapter contains the referenced ID.
+- Extend the browser EPUB fixture with a second spine chapter and add EPUB → DOCX assertions for the cross-chapter hyperlink and target bookmark.
+- Package version 0.4.76.
+
 ## Stage 4.113 — preserve DOCX hyperlinks and local bookmarks in browser export (implemented; CI pending)
 
 - Generate OOXML hyperlink relationships for external HTTP(S) and mailto links in browser DOCX output.
