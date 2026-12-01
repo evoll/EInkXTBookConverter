@@ -238,13 +238,16 @@ async function optimizeBrowserImage(data,media,opts){
  return{data:new Uint8Array(await blob.arrayBuffer()),media:type};
 }
 function applyBrowserPreservation(book,opts){
- if(!opts.preserve_metadata)book.author='';
- if(!opts.preserve_cover){book.coverData=null;book.coverMediaType=null;}
+ const preserveMetadata=opts.preserve_metadata!==false,preserveCover=opts.preserve_cover!==false;
+ const preserveStyles=opts.preserve_styles!==false,preserveFootnotes=opts.preserve_footnotes!==false;
+ const preserveInternalLinks=opts.preserve_internal_links!==false,embedFonts=opts.embed_fonts===true;
+ if(!preserveMetadata)book.author='';
+ if(!preserveCover){book.coverData=null;book.coverMediaType=null;}
  const isFont=r=>/^(?:font\/|application\/(?:font-woff2?|vnd\.ms-opentype|vnd\.ms-fontobject|font-sfnt|x-font-))/i.test(r.media||'')||/\.(?:ttf|otf|woff2?|eot|pfa|pfb)(?:[?#]|$)/i.test(r.path||'');
  book.resources=(book.resources||[]).filter(r=>{
-  if(!opts.preserve_styles&&((r.media||'').toLowerCase().split(';')[0].trim()==='text/css'||/\.css(?:[?#]|$)/i.test(r.path||'')))return false;
-  if(!opts.embed_fonts&&isFont(r))return false;
-  if(!opts.embed_fonts&&(r.media||'').toLowerCase().split(';')[0].trim()==='text/css'){
+  if(!preserveStyles&&((r.media||'').toLowerCase().split(';')[0].trim()==='text/css'||/\.css(?:[?#]|$)/i.test(r.path||'')))return false;
+  if(!embedFonts&&isFont(r))return false;
+  if(!embedFonts&&(r.media||'').toLowerCase().split(';')[0].trim()==='text/css'){
    const css=typeof r.data==='string'?r.data:new TextDecoder().decode(r.data);
    r.data=new TextEncoder().encode(css.replace(/@font-face\s*\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}/gi,''));
   }
@@ -253,8 +256,8 @@ function applyBrowserPreservation(book,opts){
  const resourcePaths=new Set((book.resources||[]).flatMap(r=>[r.path,r.sourcePath].filter(Boolean).map(p=>p.replace(/^OEBPS\//,''))));
  for(const chapter of book.chapters||[]){
   const doc=new DOMParser().parseFromString('<html><body>'+sanitize(chapter.html)+'</body></html>','text/html'),body=doc.body;
-  if(!opts.preserve_styles){body.querySelectorAll('style').forEach(el=>el.remove());body.querySelectorAll('[style]').forEach(el=>el.removeAttribute('style'));}
-  if(!opts.preserve_footnotes){
+  if(!preserveStyles){body.querySelectorAll('style').forEach(el=>el.remove());body.querySelectorAll('[style]').forEach(el=>el.removeAttribute('style'));}
+  if(!preserveFootnotes){
    const noteEls=[...body.querySelectorAll('*')].filter(el=>{
     const semantic=[el.getAttribute('epub:type'),el.getAttribute('role'),el.getAttribute('type')].join(' ').toLowerCase();
     return /(?:^|\s)(?:doc-)?(?:footnote|endnote)(?:\s|$)/.test(semantic);
@@ -269,10 +272,10 @@ function applyBrowserPreservation(book,opts){
     }
    });
   }
-  if(!opts.preserve_internal_links){
+  if(!preserveInternalLinks){
    body.querySelectorAll('a[href]').forEach(a=>{
     const href=(a.getAttribute('href')||'').trim(),semantic=[a.getAttribute('epub:type'),a.getAttribute('role'),a.getAttribute('rel')].join(' ').toLowerCase();
-    if(opts.preserve_footnotes&&/noteref|backlink/.test(semantic))return;
+    if(preserveFootnotes&&/noteref|backlink/.test(semantic))return;
     if(/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(href))return;
     const resolved=pathResolve(chapter.sourcePath||'',href),target=resolved.replace(/^OEBPS\//,'');
     if(resourcePaths.has(resolved)||resourcePaths.has(target))return;
