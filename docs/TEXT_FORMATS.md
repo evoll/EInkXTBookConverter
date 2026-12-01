@@ -11,7 +11,7 @@
 - `line_mode="paragraphs"` (default): blank-line-separated paragraphs; wrapped lines within a paragraph are joined with spaces.
 - `line_mode="lines"`: each non-empty source line becomes a separate paragraph.
 
-The importer records the selected codec and line mode in `BookDocument.properties` as `text_encoding` and `txt_line_mode`. Auto-detection of legacy single-byte encodings is inherently ambiguous when the byte stream is valid in more than one code page; select an explicit encoding when the result is incorrect.
+The importer records the selected codec, line mode and paragraph-detection strategy in `BookDocument.properties` as `text_encoding`, `txt_line_mode` and `paragraph_detection`. Paragraph detection supports automatic/blank-line boundaries, one paragraph per non-empty line, or treating the entire input as one paragraph. Auto-detection of legacy single-byte encodings is inherently ambiguous when the byte stream is valid in more than one code page; select an explicit encoding when the result is incorrect.
 
 ## Markdown import
 
