@@ -40,7 +40,7 @@ python -m pytest
 
 Own ebook conversion engine with format-aware import/export, conservative markup cleanup, and book-structure repair.
 
-**Project status: active development, version 0.4.61 (Stages 4.98–4.99).** The recent Markdown footnote hardening scopes fenced-code masking to blockquote and list-item boundaries, with regression tests for unclosed container fences. CI verification is pending. The first public release `v0.4.45` remains the published release; the current development branch targets Python 3.15.2.
+**Project status: active development, version 0.4.62 (Stages 4.98–4.100).** The recent Markdown footnote hardening scopes fenced-code masking to blockquote and list-item boundaries, including nested-container regression coverage. CI verification is pending. The first public release `v0.4.45` remains the published release; the current development branch targets Python 3.15.2.
 
 Target formats: FB2, EPUB 2/3, KEPUB, AZW3, AZW8/KFX, PDF, TXT and Markdown. Native PDF support currently extracts selectable text and creates reflowed PDFs; it does not OCR scans or preserve fixed page layout. DRM-protected files are not supported.
 
