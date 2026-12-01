@@ -420,6 +420,17 @@ A **bold** and *italic* [link](https://example.com).
                 page.wait_for_function("document.querySelector('#convert-report').textContent.includes('Long chapters')")
                 assert "Long chapters" in page.locator("#convert-report").text_content()
                 assert "125 words" in page.locator("#convert-report").text_content()
+                page.locator("#language-button").click()
+                page.locator('[data-language="ru"]').click()
+                long_russian = tmp_path / "long-chapter-russian.txt"
+                long_russian.write_text(" ".join(["книга"] * 125), encoding="utf-8")
+                page.locator("#files").set_input_files(str(long_russian))
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                capture_local_download(page)
+                page.wait_for_function("document.querySelector('#convert-report').textContent.includes('Длинные главы')")
+                assert "125 слов" in page.locator("#convert-report").text_content()
+                page.locator("#language-button").click()
+                page.locator('[data-language="en"]').click()
                 long_markdown = tmp_path / "long-with-boundary.md"
                 long_markdown.write_text("# Main chapter\n\n" + " ".join(["word"] * 110) + "\n\n## Suggested boundary\n\nText.", encoding="utf-8")
                 page.locator("#files").set_input_files(str(long_markdown))
