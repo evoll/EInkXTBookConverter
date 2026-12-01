@@ -295,3 +295,21 @@ Outside[^real].
     rendered = render_text(book, markdown=True)
     assert "Literal[^fake] inside nested container code." in rendered
     assert "Outside[^real]" in rendered
+
+
+
+def test_footnote_definition_inside_list_nested_in_blockquote(tmp_path):
+    source = _write(tmp_path, """\\
+> - Quoted list reference[^nested].
+>   - [^nested]: Nested container note.
+>     Continuation of nested note.
+""")
+    book = import_markdown(source)
+    notes, refs = _footnote_nodes(book)
+    assert len(notes) == 1
+    assert len(refs) == 1
+    assert notes[0].attributes["data-markdown-footnote-label"] == "nested"
+    rendered = render_text(book, markdown=True)
+    assert "Quoted list reference[^nested]" in rendered
+    assert "Nested container note\\." in rendered
+    assert "Continuation of nested note\\." in rendered
