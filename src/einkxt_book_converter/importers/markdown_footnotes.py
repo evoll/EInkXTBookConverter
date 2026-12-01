@@ -33,6 +33,19 @@ def _blockquote_depth(line: str) -> int:
     return match.group("quotes").count(">") if match else 0
 
 
+def _list_content_indent(line: str) -> int | None:
+    """Return the indentation of content after a list marker, if present."""
+    line = re.sub(r"^ {0,3}(?:> ?)+", "", line)
+    marker = re.match(r"^(?: {0,3})(?:[-+*]|\d{1,9}[.)])[ \t]+", line)
+    return len(marker.group(0).expandtabs(4)) if marker else None
+
+
+def _container_line_indent(line: str) -> int:
+    """Measure indentation after removing blockquote prefixes."""
+    line = re.sub(r"^ {0,3}(?:> ?)+", "", line)
+    return len(line) - len(line.lstrip(" "))
+
+
 def _strip_code_container_prefix(line: str) -> str:
     """Remove blockquote/list prefixes for recognizing nested code fences."""
     line = re.sub(r"^ {0,3}(?:> ?)+", "", line)
@@ -63,6 +76,7 @@ def _extract(source: str) -> FootnoteSource:
     fence_char = ""
     fence_len = 0
     fence_quote_depth = 0
+    fence_list_indent: int | None = None
 
     # quote prefix, optional list marker, label, initial note text
     definition_pattern = re.compile(
@@ -77,8 +91,12 @@ def _extract(source: str) -> FootnoteSource:
         # opened. Once that container ends, an unclosed fence must not swallow
         # following top-level definitions or references.
         quote_depth = _blockquote_depth(line)
-        if fence_char and quote_depth < fence_quote_depth:
-            fence_char, fence_len, fence_quote_depth = "", 0, 0
+        if fence_char and (
+            quote_depth < fence_quote_depth
+            or (fence_list_indent is not None and line.strip()
+                and _container_line_indent(line) < fence_list_indent)
+        ):
+            fence_char, fence_len, fence_quote_depth, fence_list_indent = "", 0, 0, None
         stripped = _strip_code_container_prefix(line)
         fence = re.match(r"^ {0,3}(`{3,}|~{3,})", stripped)
         if fence_char:
@@ -89,12 +107,13 @@ def _extract(source: str) -> FootnoteSource:
                 closing_text,
             )
             if close and quote_depth == fence_quote_depth:
-                fence_char, fence_len, fence_quote_depth = "", 0, 0
+                fence_char, fence_len, fence_quote_depth, fence_list_indent = "", 0, 0, None
             index += 1
             continue
         if fence:
             marker = fence.group(1)
             fence_char, fence_len, fence_quote_depth = marker[0], len(marker), quote_depth
+            fence_list_indent = _list_content_indent(line)
             kept.append(line)
             index += 1
             continue
@@ -180,12 +199,17 @@ def _mask_code(source: str) -> tuple[str, dict[str, str]]:
     fence_char = ""
     fence_len = 0
     fence_quote_depth = 0
+    fence_list_indent: int | None = None
     for line in lines:
         bare = line.rstrip("\r\n")
         quote_depth = _blockquote_depth(bare)
-        # A blockquote fence cannot continue outside its quote container.
-        if fence_char and quote_depth < fence_quote_depth:
-            fence_char, fence_len, fence_quote_depth = "", 0, 0
+        # A fence is scoped to its blockquote and list-item container.
+        if fence_char and (
+            quote_depth < fence_quote_depth
+            or (fence_list_indent is not None and bare.strip()
+                and _container_line_indent(bare) < fence_list_indent)
+        ):
+            fence_char, fence_len, fence_quote_depth, fence_list_indent = "", 0, 0, None
         # CommonMark permits fenced and indented code inside blockquotes.
         # Strip the quote container prefix for code-boundary detection;
         # masking still uses the original source offsets.
@@ -196,10 +220,11 @@ def _mask_code(source: str) -> tuple[str, dict[str, str]]:
                 if chars[pos] not in "\r\n": chars[pos] = " "
             closing = re.match(r"^ {0,3}" + re.escape(fence_char) + r"{" + str(fence_len) + r",}[ \t]*$", container_bare)
             if closing and quote_depth == fence_quote_depth:
-                fence_char, fence_len, fence_quote_depth = "", 0, 0
+                fence_char, fence_len, fence_quote_depth, fence_list_indent = "", 0, 0, None
         elif fence:
             marker = fence.group(1)
             fence_char, fence_len, fence_quote_depth = marker[0], len(marker), quote_depth
+            fence_list_indent = _list_content_indent(bare)
             for pos in range(offset, offset + len(line)):
                 if chars[pos] not in "\r\n": chars[pos] = " "
         elif re.match(r"^(?: {4}|\t)", container_bare):
