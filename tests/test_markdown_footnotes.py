@@ -214,4 +214,4 @@ Real reference[^note].
     assert len(refs) == 1
     markdown = render_text(book, markdown=True)
     assert "Literal[^note] inside quoted fence." in markdown
-    assert "Real[^note]" in markdown
+    assert "Real reference[^note]" in markdown
