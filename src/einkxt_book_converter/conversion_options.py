@@ -64,8 +64,8 @@ class ConversionOptions:
         presets = {
             "balanced": {},
             "eink_x4_classic": {"optimize_images": True, "image_profile": "x4_classic", "image_max_side": 800, "image_grayscale": True},
-            "eink_x4_pro": {"optimize_images": True, "image_profile": "x4_pro", "image_max_side": 1200, "image_grayscale": True},
-            "crosspoint": {"optimize_images": True, "image_profile": "crosspoint", "image_max_side": 1400, "image_grayscale": True},
+            "eink_x4_pro": {"optimize_images": True, "image_profile": "x4_pro", "image_max_side": 800, "image_grayscale": True},
+            "crosspoint": {"optimize_images": True, "image_profile": "crosspoint", "image_max_side": 800, "image_grayscale": True},
             "archive": {"cleanup": False, "optimize_images": False, "preserve_styles": True, "preserve_internal_links": True, "preserve_footnotes": True, "preserve_cover": True},
             "compact": {"cleanup": True, "optimize_images": True, "image_profile": "generic", "image_max_side": 1000, "jpeg_quality": 75, "image_grayscale": False},
         }
