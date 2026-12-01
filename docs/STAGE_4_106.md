@@ -6,7 +6,7 @@
 
 ## Browser chapter structure controls
 - Added a configurable long-chapter word threshold (default 8,000) and a toggle for split recommendations.
-- After conversion preparation, the local browser analyzer counts words in each chapter and reports chapters at or above the threshold.
+- After conversion preparation, the local browser analyzer counts words in each chapter and reports chapters at or above the threshold and lists existing subheadings as candidate split points.
 - This is advisory only: it does not automatically split chapters or alter source content. Existing heading-based chapter splitting remains controlled separately.
 - Settings persist in localStorage and are passed to the browser conversion routine.
 - Added a Playwright regression for a 125-word chapter with a 100-word threshold.
