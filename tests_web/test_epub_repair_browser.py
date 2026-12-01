@@ -431,6 +431,7 @@ A **bold** and *italic* [link](https://example.com).
                 markdown_split.write_text("# Book\\n\\n" + ("Preface " * 180) + "\\n\\n## First chapter\\n\\n" + ("First body " * 180) + "\\n\\n## Second chapter\\n\\nSecond body.", encoding="utf-8")
                 page.locator("#files").set_input_files(str(markdown_split))
                 page.locator("#split-enabled").check()
+                page.locator("#split").fill("1")
                 page.locator("#output-format").select_option("epub3")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
                 split_epub = tmp_path / "chapter-split.epub"
