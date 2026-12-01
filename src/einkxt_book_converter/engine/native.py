@@ -167,7 +167,8 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
         verified = import_fb2(destination)
     elif dst in {".epub", ".kepub", ".epub2", ".epub3"} or destination.name.lower().endswith(".kepub.epub"):
         version = "2.0" if dst == ".epub2" else ("3.0" if dst == ".epub3" else None)
-        export_epub(book, destination, version=version)
+        export_epub(book, destination, version=version,
+                    compression=getattr(options, 'output_compression', 'standard'))
         verified = import_epub(destination)
     elif dst in {".mobi", ".azw"}:
         export_mobi(book, destination)
