@@ -417,6 +417,7 @@ A **bold** and *italic* [link](https://example.com).
                 page.locator("#output-format").select_option("txt")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
                 capture_local_download(page)
+                page.wait_for_function("document.querySelector('#convert-report').textContent.includes('Long chapters')")
                 assert "Long chapters" in page.locator("#convert-report").text_content()
                 assert "125 words" in page.locator("#convert-report").text_content()
                 long_markdown = tmp_path / "long-with-boundary.md"
@@ -431,6 +432,7 @@ A **bold** and *italic* [link](https://example.com).
                 markdown_split.write_text("# Book\\n\\n" + ("Preface " * 180) + "\\n\\n## First chapter\\n\\n" + ("First body " * 180) + "\\n\\n## Second chapter\\n\\nSecond body.", encoding="utf-8")
                 page.locator("#files").set_input_files(str(markdown_split))
                 page.locator("#split-enabled").check()
+                page.locator("#split").fill("1")
                 page.locator("#split").fill("1")
                 page.locator("#output-format").select_option("epub3")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
