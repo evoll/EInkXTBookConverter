@@ -1,7 +1,8 @@
-## Stage 4.93 — AZW8 cover metadata round-trip regression (validation pending)
+## Stage 4.93 — AZW8 cover metadata round-trip regression (completed)
 
 - Added browser coverage for EPUB-declared cover → AZW8 → FB2, asserting coverpage and embedded image preservation.
-- Package version 0.4.56. CI and Pages deployment pending.
+- Package version 0.4.56.
+- CI run 46601996381 passed all checks and platform bundles, including the rerun of macOS ARM64. The unchanged web assets are covered by successful Pages deployment 46601230333.
 
 ## Stage 4.92 — browser AZW8/KF8 output (completed)
 
