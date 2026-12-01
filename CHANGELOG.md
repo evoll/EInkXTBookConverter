@@ -1,3 +1,13 @@
+## Stage 4.104 — consolidate Xteink device image profiles
+
+- Merged X4 Classic and X4 Pro into one shared X4 profile: both use the same 800×480 panel geometry.
+- Removed the redundant CrossPoint profile because it duplicated the X4 Pro target.
+- Added a dedicated Xteink X3 profile using the 792×528 panel geometry (maximum side 792 px).
+- Updated Desktop and GitHub Pages profile selectors and presets; old saved X4 Classic, X4 Pro and CrossPoint settings are migrated to the unified X4 profile.
+- Kept legacy serialized preset names as compatibility aliases while removing them from the current preset list.
+- Added regression tests for canonical profile migration and per-device image bounds.
+- GitHub Actions validation is pending; test success is not claimed.
+
 ## Stage 4.103 — opt-in unique EPUB resource repair
 
 - Connected the existing conservative resource-repair engine to Desktop and GitHub Pages conversion settings.
