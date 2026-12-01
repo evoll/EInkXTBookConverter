@@ -1,7 +1,12 @@
+## Stage 4.96 — list-container fenced-code footnote isolation (in progress)
+- Added list-prefix-aware fence detection to protect footnote-like syntax inside fenced code in list items.
+- Added regression coverage for literal list-code references and a real outside reference.
+- Package version 0.4.58. Validation pending; see docs/STAGE_4_96.md.
+
 ## Stage 4.95 — blockquote fenced-code footnote isolation (completed; CI run 46641188195 passed)
 - Updated code masking so footnote references inside fenced/indented code nested in blockquotes remain literal.
 - Added regression test contrasting a quoted-code reference with a real reference.
-- Package version 0.4.57. CI validation pending; see docs/STAGE_4_95.md.
+- CI: 387 Python tests passed, 1 skipped; browser integration, web smoke, pinned Markdown conformance, package/archive smoke, version audit, desktop smoke, and all platform bundles passed.
 
 ## Stage 4.94 — pinned CommonMark/GFM conformance report audited (completed)
 - Retrieved and audited CI artifact 15464975647 from workflow run 46601996381; report schema v2 is valid.
