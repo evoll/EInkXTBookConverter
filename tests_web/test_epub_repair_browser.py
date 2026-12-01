@@ -403,7 +403,7 @@ A **bold** and *italic* [link](https://example.com).
                 page.locator('[data-language="en"]').click()
 
                 page.locator("#pdf-page-size").select_option("A5")
-                assert page.evaluate("JSON.parse(localStorage.getItem('einkxt-conversion-settings')).pdf-page-size") == "A5"
+                assert page.evaluate("JSON.parse(localStorage.getItem('einkxt-conversion-settings'))['pdf-page-size']") == "A5"
                 page.locator("#files").set_input_files(str(text_file))
                 page.locator("#output-format").select_option("pdf")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
