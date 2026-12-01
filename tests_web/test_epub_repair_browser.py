@@ -561,6 +561,7 @@ A **bold** and *italic* [link](https://example.com).
                     assert b'<w:hyperlink r:id=' in linked_document
                     assert b'w:anchor="target"' in linked_document
                     assert b'w:name="target"' in linked_document
+                    assert b"<w:p><w:bookmarkStart" in linked_document
                 page.locator("#profile").select_option("generic")
 
                 page.locator("#repair-resources").check()
