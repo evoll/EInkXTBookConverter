@@ -188,8 +188,8 @@ function makePdf(pages,pageSize='A4'){
  const objects=[];objects[1]=enc.encode('<< /Type /Catalog /Pages 2 0 R >>');
  const kids=pages.map((_,i)=>(3+i*3)+' 0 R').join(' ');objects[2]=enc.encode('<< /Type /Pages /Kids ['+kids+'] /Count '+pages.length+' >>');
  for(let i=0;i<pages.length;i++){const pageId=3+i*3,imageId=pageId+1,contentId=pageId+2,image=pages[i],stream=enc.encode('q '+pageW+' 0 0 '+pageH+' 0 0 cm /Im0 Do Q');
-  objects[pageId]=enc.encode('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 '+imageId+' 0 R >> >> /Contents '+contentId+' 0 R >>');
-  objects[imageId]=concatBytes([enc.encode('<< /Type /XObject /Subtype /Image /Width 1190 /Height 1684 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+image.length+' >>\nstream\n'),image,enc.encode('\nendstream')]);
+  objects[pageId]=enc.encode('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+pageW+' '+pageH+'] /Resources << /XObject << /Im0 '+imageId+' 0 R >> >> /Contents '+contentId+' 0 R >>');
+  objects[imageId]=concatBytes([enc.encode('<< /Type /XObject /Subtype /Image /Width '+pixelW+' /Height '+pixelH+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+image.length+' >>\nstream\n'),image,enc.encode('\nendstream')]);
   objects[contentId]=concatBytes([enc.encode('<< /Length '+stream.length+' >>\nstream\n'),stream,enc.encode('\nendstream')]);
  }
  const parts=[new Uint8Array([37,80,68,70,45,49,46,52,10,37,226,227,207,211,10])],offsets=[0];let offset=parts[0].length;
@@ -219,7 +219,7 @@ function toEpub(b,version,kepub=false){
  return zip(entries);
 }
 async function optimizeBrowserImage(data,media,opts){
- if(!/^image\\//i.test(media||'')||/image\\/(?:gif|svg\\+xml)/i.test(media||''))return{data,media};
+ if(!['image/png','image/jpeg'].includes((media||'').toLowerCase().split(';')[0].trim()))return{data,media};
  if(typeof createImageBitmap!=='function')return{data,media};
  const bitmap=await createImageBitmap(new Blob([data],{type:media}));
  const max=Math.max(64,Math.min(10000,Number(opts.image_max_side)||1200));
@@ -232,7 +232,7 @@ async function optimizeBrowserImage(data,media,opts){
  ctx.drawImage(bitmap,0,0,width,height);bitmap.close();
  const pixels=ctx.getImageData(0,0,width,height).data;let alpha=false;
  for(let i=3;i<pixels.length;i+=4){if(pixels[i]!==255){alpha=true;break;}}
- const type=alpha?'image/png':'image/jpeg';
+ const type=(alpha||media.toLowerCase().startsWith('image/png'))?'image/png':'image/jpeg';
  const blob=canvas.convertToBlob?await canvas.convertToBlob({type,quality:Math.max(.01,Math.min(1,(Number(opts.jpeg_quality)||84)/100))}):await new Promise(resolve=>canvas.toBlob(resolve,type,Math.max(.01,Math.min(1,(Number(opts.jpeg_quality)||84)/100))));
  if(!blob)throw new Error('Browser image optimization failed to encode an image.');
  return{data:new Uint8Array(await blob.arrayBuffer()),media:type};
