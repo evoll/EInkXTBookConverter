@@ -785,3 +785,33 @@ def test_fb2_rejects_invalid_base64_binary_resource(tmp_path):
     source.write_text("""<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><binary id="x" content-type="image/png">%%%invalid%%%</binary></FictionBook>""", encoding="utf-8")
     with pytest.raises(FB2ImportError, match="Could not decode"):
         import_fb2(source)
+
+
+def test_epub_rebuild_toc_uses_current_headings_when_enabled(tmp_path):
+    import zipfile
+    import xml.etree.ElementTree as ET
+    from einkxt_book_converter.book_model import BookDocument, BookMetadata, ContentNode
+    from einkxt_book_converter.exporters.epub import export_epub
+
+    book = BookDocument(
+        metadata=BookMetadata(title="Rebuilt TOC", language="en"),
+        bodies=[ContentNode("body", children=[
+            ContentNode("h1", text="Current heading"),
+            ContentNode("p", text="Chapter text"),
+        ])],
+        properties={
+            "epub_dir": "OEBPS",
+            "epub_spine_files": ["text/source.xhtml"],
+            "epub_toc_entries": [
+                {"href": "text/source.xhtml", "label": "Old editorial label", "level": 1}
+            ],
+            "rebuild_toc": True,
+        },
+    )
+    output = tmp_path / "rebuilt-toc.epub"
+    export_epub(book, output)
+    with zipfile.ZipFile(output) as archive:
+        nav = ET.fromstring(archive.read("OEBPS/nav.xhtml"))
+    toc_nav = next(node for node in nav.iter() if node.tag.endswith("nav") and node.attrib.get("{http://www.idpf.org/2007/ops}type") == "toc")
+    labels = ["".join(link.itertext()) for link in toc_nav.iter() if link.tag.endswith("a")]
+    assert labels == ["Current heading"]
