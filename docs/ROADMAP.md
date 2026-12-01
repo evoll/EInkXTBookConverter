@@ -1,3 +1,8 @@
+## Stage 4.103 — opt-in unique EPUB resource repair (implemented; CI pending)
+- Add a persisted Desktop/Pages setting to apply unique EPUB resource repairs during conversion.
+- Apply unique CSS/content matches only; preserve ambiguous/unresolved references and report them.
+- Add native/browser regression coverage. See docs/STAGE_4_103.md.
+
 ## Stage 4.102 — restore extended conversion settings (implemented; CI pending)
 - Restore Desktop presets, backend selection, persistence, paragraph detection and PDF page-size controls.
 - Restore browser settings for device profiles, image optimization, chapter splitting, TXT handling and PDF page size; persist and apply them in the local browser converter.
