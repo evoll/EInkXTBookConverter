@@ -274,8 +274,8 @@ function applyBrowserPreservation(book,opts){
     const href=(a.getAttribute('href')||'').trim(),semantic=[a.getAttribute('epub:type'),a.getAttribute('role'),a.getAttribute('rel')].join(' ').toLowerCase();
     if(opts.preserve_footnotes&&/noteref|backlink/.test(semantic))return;
     if(/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(href))return;
-    const target=href.split(/[?#]/,1)[0].replace(/^\.\//,'').replace(/^OEBPS\//,'');
-    if(resourcePaths.has(target))return;
+    const resolved=pathResolve(chapter.sourcePath||'',href),target=resolved.replace(/^OEBPS\//,'');
+    if(resourcePaths.has(resolved)||resourcePaths.has(target))return;
     a.removeAttribute('href');
    });
   }
