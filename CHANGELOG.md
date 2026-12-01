@@ -1,3 +1,10 @@
+## Stage 4.103 — opt-in unique EPUB resource repair
+
+- Connected the existing conservative resource-repair engine to Desktop and GitHub Pages conversion settings.
+- Native and browser conversion now apply only unique basename matches when explicitly enabled; ambiguous/unresolved references remain unchanged and are diagnosed.
+- Added native and browser regression coverage for unique versus ambiguous candidates.
+- CI validation is pending.
+
 ## Stage 4.102 — restore extended conversion settings
 
 - Restored named desktop presets, optional Calibre/native-first Auto backend choices, persisted cleanup/backend settings, TXT paragraph detection and PDF page size.
