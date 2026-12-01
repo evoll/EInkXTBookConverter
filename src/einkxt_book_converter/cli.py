@@ -23,6 +23,8 @@ def main() -> int:
     parser.add_argument("--txt-line-mode", choices=("paragraphs", "lines"), default=None, help="TXT line interpretation: join wrapped lines into paragraphs or keep each line separately")
     parser.add_argument("--paragraph-detection", choices=("auto", "blank-lines", "single-line", "none"), default=None, help="TXT paragraph detection strategy")
     parser.add_argument("--pdf-page-size", choices=("A4", "A5", "A6", "LETTER", "LEGAL"), default=None, help="PDF output page size")
+    parser.add_argument("--long-section-threshold-words", type=int, default=8000, help="Flag sections at or above this word count during --analyze")
+    parser.add_argument("--no-chapter-split-suggestions", action="store_true", help="Hide advisory chapter split proposals during --analyze")
     parser.add_argument("--analyze", action="store_true", help="Analyze source structure without converting")
     parser.add_argument("--report", type=Path, help="Write cleanup/structure report as JSON (used with --analyze)")
     args = parser.parse_args()
@@ -65,6 +67,8 @@ def main() -> int:
             else:
                 book = import_epub(args.source)
             report = clean_book(book)
+            from .engine.structure_audit import analyze_book_structure
+            structure = analyze_book_structure(book, long_section_words=args.long_section_threshold_words)
             payload = {
                 "source": str(args.source), "format": book.source_format,
                 "metadata": {"title": book.metadata.title, "authors": book.metadata.authors, "language": book.metadata.language},
@@ -75,6 +79,12 @@ def main() -> int:
                 "resource_audit": book.properties.get("resource_audit", {}),
                 "text_encoding": text_report,
                 "text_paragraphs": len(book.bodies[0].children) if text_report and book.bodies else 0,
+                "structure": {
+                    "heading_count": structure.heading_count,
+                    "section_count": structure.section_count,
+                    "issues": [issue.__dict__ for issue in structure.issues],
+                    "split_proposals": [] if args.no_chapter_split_suggestions else [proposal.__dict__ for proposal in structure.split_proposals],
+                },
             }
             encoded = json.dumps(payload, ensure_ascii=False, indent=2)
             if args.report:
