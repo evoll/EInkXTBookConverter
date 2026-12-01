@@ -1,3 +1,10 @@
+## Stage 4.111 — browser ZIP compression fallback and package coverage
+
+- Add an integration path with `CompressionStream` disabled to verify graceful, valid stored-entry fallback rather than a failed browser conversion.
+- Assert DEFLATE on EPUB navigation, DOCX document XML and ODT content XML; verify EPUB/ODT `mimetype` remains first and stored.
+- Reconcile historical changelog notes that described browser ZIP output as store-only before Stage 4.110.
+- Package version 0.4.73.
+
 ## Stage 4.110 — browser ZIP DEFLATE compression
 
 - Add standards-compliant raw DEFLATE compression to the browser ZIP writer for compressible document resources.
@@ -25,7 +32,7 @@
 - The target is measured against UTF-8 serialized HTML; splits occur only before existing H1–H6 headings and only after the current part reaches the threshold.
 - Paragraphs and other block elements remain intact; no synthetic headings or mid-paragraph splits are introduced.
 - Expanded browser integration coverage with a low target and chapter content that crosses the threshold.
-- Browser EPUB ZIP compression remains store-only; no compression level is exposed in the browser UI.
+- At this stage the browser EPUB ZIP writer stored entries without compression; Stage 4.110 supersedes this limitation with automatic DEFLATE (browser compression-level selection remains unavailable).
 
 ## Stage 4.106 — browser chapter structure recommendations
 
@@ -43,7 +50,7 @@
 - Wired the TOC setting: rebuild navigation from the current heading structure, or retain the imported EPUB/native navigation map where available.
 - Desktop chapter preview now reports configurable long-section warnings and advisory split proposals. CLI --analyze includes the same structural report and accepts a custom word threshold.
 - Added regression coverage for preservation policies, legacy profile migration, device image bounds and EPUB compression.
-- Browser edition applies the preservation options supported by its local document model; browser ZIP compression remains store-only and is not exposed as a selectable option.
+- Browser edition applies the preservation options supported by its local document model; at this stage ZIP output was store-only. Stage 4.110 subsequently added automatic DEFLATE with a stored-entry fallback.
 - GitHub Actions validation is pending; test success is not claimed.
 
 ## Stage 4.104 — consolidate Xteink device image profiles

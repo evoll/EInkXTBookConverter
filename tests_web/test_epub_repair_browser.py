@@ -471,6 +471,26 @@ A **bold** and *italic* [link](https://example.com).
                 assert b"NCX editorial label" in preserved_nav
                 assert b"Start of book" not in preserved_nav
                 assert b"Page 1" not in preserved_nav
+                page.evaluate("""() => {
+                    window.__savedCompressionStreamDescriptor = Object.getOwnPropertyDescriptor(window, "CompressionStream");
+                    Object.defineProperty(window, "CompressionStream", {configurable: true, writable: true, value: undefined});
+                }""")
+                page.locator("#files").set_input_files(str(fixture))
+                page.locator("#output-format").select_option("epub3")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                stored_fallback_epub = tmp_path / "stored-fallback.epub"
+                stored_fallback_epub.write_bytes(capture_local_download(page))
+                with zipfile.ZipFile(stored_fallback_epub) as archive:
+                    assert archive.testzip() is None
+                    assert archive.namelist()[0] == "mimetype"
+                    assert archive.getinfo("mimetype").compress_type == zipfile.ZIP_STORED
+                    assert archive.getinfo("OEBPS/nav.xhtml").compress_type == zipfile.ZIP_STORED
+                page.evaluate("""() => {
+                    const descriptor = window.__savedCompressionStreamDescriptor;
+                    if (descriptor) Object.defineProperty(window, "CompressionStream", descriptor);
+                    else delete window.CompressionStream;
+                    delete window.__savedCompressionStreamDescriptor;
+                }""")
                 page.locator("#rebuild-toc").check()
                 page.locator("#files").set_input_files(str(fixture))
                 page.locator("#output-format").select_option("epub3")
@@ -709,6 +729,7 @@ A **bold** and *italic* [link](https://example.com).
                 docx_path.write_bytes(capture_local_download(page))
                 with zipfile.ZipFile(docx_path) as archive:
                     assert archive.testzip() is None
+                    assert archive.getinfo("word/document.xml").compress_type == zipfile.ZIP_DEFLATED
                     assert "A regular text file." in archive.read("word/document.xml").decode("utf-8")
 
                 page.locator("#files").set_input_files(str(docx_path))
@@ -725,6 +746,8 @@ A **bold** and *italic* [link](https://example.com).
                 with zipfile.ZipFile(odt_roundtrip_path) as archive:
                     assert archive.testzip() is None
                     assert archive.namelist()[0] == "mimetype"
+                    assert archive.getinfo("mimetype").compress_type == zipfile.ZIP_STORED
+                    assert archive.getinfo("content.xml").compress_type == zipfile.ZIP_DEFLATED
                     assert archive.read("mimetype") == b"application/vnd.oasis.opendocument.text"
                     assert "ODT local conversion paragraph." in archive.read("content.xml").decode("utf-8")
 

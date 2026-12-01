@@ -1,4 +1,11 @@
-## Stage 4.110 — browser ZIP DEFLATE compression (implemented; CI pending)
+## Stage 4.111 — browser ZIP compression fallback and package coverage (implemented; CI pending)
+
+- Add an integration path with `CompressionStream` disabled to verify graceful, valid stored-entry fallback rather than a failed browser conversion.
+- Assert DEFLATE on EPUB navigation, DOCX document XML and ODT content XML; verify EPUB/ODT `mimetype` remains first and stored.
+- Reconcile historical changelog notes that described browser ZIP output as store-only before Stage 4.110.
+- Package version 0.4.73.
+
+## Stage 4.110 — browser ZIP DEFLATE compression (implemented; browser integration passed; full matrix pending)
 
 - Add standards-compliant raw DEFLATE compression to the browser ZIP writer for compressible document resources.
 - Keep EPUB and ODT `mimetype` entries first and stored; avoid recompressing already-compressed image, media, archive and PDF payloads.
@@ -6,7 +13,7 @@
 - Convert package writers to asynchronous ZIP assembly and add browser assertions for entry order and compression methods.
 - Package version 0.4.72.
 
-## Stage 4.109 — EPUB navigation fallback correctness (implemented; CI pending)
+## Stage 4.109 — EPUB navigation fallback correctness (implemented; browser integration passed; full matrix pending)
 
 - Collect EPUB 3 navigation links only from a recognized `epub:type="toc"` nav; do not promote landmarks or page-list links into chapter TOC entries.
 - When the EPUB 3 navigation document has no TOC nav, use the NCX navigation map for source labels and hierarchy.
