@@ -329,3 +329,25 @@ def test_calibre_dispatcher_preserves_existing_output_on_failure(tmp_path, monke
 
     assert destination.read_bytes() == b"previous output"
     assert list(tmp_path.glob(".*-result.azw3")) == []
+
+
+def test_opt_in_unique_resource_repair_applies_only_unique_matches():
+    from einkxt_book_converter.book_model import BookDocument, ContentNode
+    from einkxt_book_converter.engine.native import _apply_unique_resource_repairs
+
+    unique = ContentNode("img", attributes={"src": "../missing/cover.jpg"})
+    ambiguous = ContentNode("img", attributes={"src": "../missing/ambiguous.jpg"})
+    book = BookDocument(
+        source_format="epub",
+        bodies=[ContentNode("body", children=[unique, ambiguous])],
+        resources={
+            "images/cover.jpg": ("image/jpeg", b"cover"),
+            "images/one/ambiguous.jpg": ("image/jpeg", b"one"),
+            "images/two/ambiguous.jpg": ("image/jpeg", b"two"),
+        },
+    )
+    repaired = _apply_unique_resource_repairs(book)
+    assert repaired == 1
+    assert unique.attributes["src"] == "images/cover.jpg"
+    assert ambiguous.attributes["src"] == "../missing/ambiguous.jpg"
+    assert any("ambiguous or unresolved" in item for item in book.diagnostics)
