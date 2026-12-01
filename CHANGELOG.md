@@ -1,3 +1,9 @@
+## Stage 4.116 — unique DrawingML IDs for browser DOCX images
+
+- Allocate document-wide unique IDs for each emitted `wp:docPr` and `pic:cNvPr` drawing, including repeated uses of the same image across chapters.
+- Add a second image occurrence to the EPUB fixture and verify that both OOXML drawing ID sets contain unique values.
+- Package version 0.4.78.
+
 ## Stage 4.115 — preserve image aspect ratios in browser DOCX export
 
 - Decode embedded browser images before DOCX assembly and compute DrawingML extents from source pixel dimensions at 96 DPI.

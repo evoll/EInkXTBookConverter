@@ -103,7 +103,7 @@ def make_epub(path: Path) -> None:
         ("META-INF/container.xml", '''<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'''),
         ("OEBPS/content.opf", opf),
         ("OEBPS/text/chapter.xhtml", chapter),
-        ("OEBPS/text/chapter2.xhtml", '''<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Second chapter</h1><h2 id="section-target">Section target</h2><p>Second chapter body.</p></body></html>'''),
+        ("OEBPS/text/chapter2.xhtml", '''<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Second chapter</h1><h2 id="section-target">Section target</h2><p>Second chapter body.</p><img src="wide.png" alt="wide2"/></body></html>'''),
         ("OEBPS/text/wide.png", png_rgb(800, 400)),
         ("OEBPS/nav.xhtml", '''<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="landmarks"><ol><li><a href="text/chapter.xhtml">Start of book</a></li></ol></nav><nav epub:type="page-list"><ol><li><a href="text/chapter.xhtml#page1">Page 1</a></li></ol></nav></body></html>'''),
         ("OEBPS/toc.ncx", '''<?xml version="1.0"?><ncx xmlns="http://www.daisy.org/z3986/2005/ncx/"><navMap><navPoint id="chapter" playOrder="1"><navLabel><text>NCX editorial label</text></navLabel><content src="text/chapter.xhtml"/><navPoint id="chapter2" playOrder="2"><navLabel><text>NCX second chapter</text></navLabel><content src="text/chapter2.xhtml#section-target"/></navPoint></navPoint></navMap></ncx>'''),
@@ -593,10 +593,15 @@ A **bold** and *italic* [link](https://example.com).
                     namespaces = {
                         "wp": "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing",
                         "a": "http://schemas.openxmlformats.org/drawingml/2006/main",
+                        "pic": "http://schemas.openxmlformats.org/drawingml/2006/picture",
                     }
                     extent = root.find(".//wp:extent", namespaces)
                     assert extent is not None
                     assert int(extent.get("cx")) == 2 * int(extent.get("cy"))
+                    drawing_ids = [node.get("id") for node in root.findall(".//wp:docPr", namespaces)]
+                    picture_ids = [node.get("id") for node in root.findall(".//pic:cNvPr", namespaces)]
+                    assert len(drawing_ids) == 2 and len(set(drawing_ids)) == 2
+                    assert len(picture_ids) == 2 and len(set(picture_ids)) == 2
 
                 page.locator("#profile").select_option("generic")
 

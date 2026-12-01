@@ -1,4 +1,10 @@
-## Stage 4.115 — preserve image aspect ratios in browser DOCX export (implemented; CI pending)
+## Stage 4.116 — unique DrawingML IDs for browser DOCX images (implemented; CI pending)
+
+- Allocate document-wide unique IDs for each emitted `wp:docPr` and `pic:cNvPr` drawing, including repeated uses of the same image across chapters.
+- Add a second image occurrence to the EPUB fixture and verify that both OOXML drawing ID sets contain unique values.
+- Package version 0.4.78.
+
+## Stage 4.115 — preserve image aspect ratios in browser DOCX export (implemented; browser integration passed; full matrix pending)
 
 - Decode embedded browser images before DOCX assembly and compute DrawingML extents from source pixel dimensions at 96 DPI.
 - Constrain images to a 6 × 8.5 inch content box without distorting aspect ratio; retain a safe 1-inch square fallback when decoding is unavailable.
