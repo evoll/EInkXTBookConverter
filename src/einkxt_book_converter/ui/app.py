@@ -108,6 +108,8 @@ class MainWindow(QMainWindow):
                 Qt.ArrowType.DownArrow if expanded else Qt.ArrowType.RightArrow
             )
         )
+        self.repair_resources = QCheckBox("Repair unique EPUB resource paths / Исправлять однозначные пути ресурсов EPUB")
+        advanced_form.addRow(self.repair_resources)
         self.optimize_images = QCheckBox("Optimize images for E-Ink / Оптимизировать изображения")
         self.image_profile = QComboBox()
         for label, key in [("Generic", "generic"), ("X4 Classic", "x4_classic"), ("X4 Pro", "x4_pro"), ("CrossPoint", "crosspoint"), ("Custom", "custom")]:
@@ -153,7 +155,7 @@ class MainWindow(QMainWindow):
         advanced_form.addRow(self.pdf_page_size_label, self.pdf_page_size)
         layout.addWidget(self.advanced_toggle)
         layout.addWidget(self.advanced_panel)
-        for widget, key in [(self.clean,"cleanup"),(self.engine,"backend"),(self.optimize_images,"optimize_images"),(self.image_profile,"image_profile"),(self.image_max_side,"image_max_side"),(self.grayscale,"image_grayscale"),(self.jpeg_quality,"jpeg_quality"),(self.split_chapters,"split_chapters"),(self.split_target_kb,"split_target_kb"),(self.txt_encoding,"txt_encoding"),(self.txt_line_mode,"txt_line_mode"),(self.paragraph_detection,"paragraph_detection"),(self.pdf_page_size,"pdf_page_size")]:
+        for widget, key in [(self.clean,"cleanup"),(self.engine,"backend"),(self.repair_resources,"repair_resources"),(self.optimize_images,"optimize_images"),(self.image_profile,"image_profile"),(self.image_max_side,"image_max_side"),(self.grayscale,"image_grayscale"),(self.jpeg_quality,"jpeg_quality"),(self.split_chapters,"split_chapters"),(self.split_target_kb,"split_target_kb"),(self.txt_encoding,"txt_encoding"),(self.txt_line_mode,"txt_line_mode"),(self.paragraph_detection,"paragraph_detection"),(self.pdf_page_size,"pdf_page_size")]:
             value = self.settings.value("conversion/"+key)
             if value is not None:
                 if isinstance(widget, QCheckBox): widget.setChecked(str(value).lower() in ("true","1"))
@@ -197,6 +199,7 @@ class MainWindow(QMainWindow):
         self.remove_button.setText("Удалить выбранное" if ru else "Remove selected")
         self.output_label.setText("Формат вывода:" if ru else "Output format:")
         self.clean.setText("Нормализовать при конвертации" if ru else "Normalize during conversion")
+        self.repair_resources.setText("Исправлять однозначные пути ресурсов EPUB" if ru else "Repair unique EPUB resource paths")
         self.engine_label.setText("Движок:" if ru else "Engine:")
         self.advanced_toggle.setText("Дополнительные настройки" if ru else "Advanced settings")
         self.convert_button.setText("Конвертировать" if ru else "Convert")
@@ -224,6 +227,7 @@ class MainWindow(QMainWindow):
             return
         values = ConversionOptions.preset(name).to_dict()
         self.clean.setChecked(values["cleanup"])
+        self.repair_resources.setChecked(values["repair_resources"])
         self.optimize_images.setChecked(values["optimize_images"])
         self.image_profile.setCurrentIndex(max(0, self.image_profile.findData(values["image_profile"])))
         self.image_max_side.setValue(values["image_max_side"])
@@ -408,6 +412,7 @@ class MainWindow(QMainWindow):
                 QApplication.processEvents()
                 try:
                     options = ConversionOptions(cleanup=self.clean.isChecked(), backend=self.engine.currentData(),
+                        repair_resources=self.repair_resources.isChecked(),
                         output_version=epub_version,
                         optimize_images=self.optimize_images.isChecked(), image_profile=self.image_profile.currentData(),
                         image_max_side=self.image_max_side.value(), image_grayscale=self.grayscale.isChecked(),
