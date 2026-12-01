@@ -101,3 +101,27 @@ def test_epub_compression_option_keeps_mimetype_stored(tmp_path: Path):
     with zipfile.ZipFile(target) as archive:
         assert archive.getinfo("mimetype").compress_type == zipfile.ZIP_STORED
         assert archive.getinfo("OEBPS/content.opf").compress_type == zipfile.ZIP_DEFLATED
+
+
+def test_epub_cover_designation_obeys_preservation_option(tmp_path: Path):
+    cover = b"cover-image-bytes"
+    def make_book():
+        return BookDocument(
+            metadata=BookMetadata(title="Cover test"),
+            cover_bytes=cover,
+            cover_media_type="image/png",
+            resources={"images/cover.png": ("image/png", cover)},
+            bodies=[ContentNode("body", children=[ContentNode("p", text="Body")])],
+        )
+
+    preserved = tmp_path / "cover-preserved.epub"
+    export_epub(make_book(), preserved)
+    with zipfile.ZipFile(preserved) as archive:
+        assert b"cover-image" in archive.read("OEBPS/content.opf")
+
+    removed_book = make_book()
+    apply_preservation_options(removed_book, ConversionOptions(preserve_cover=False))
+    removed = tmp_path / "cover-removed.epub"
+    export_epub(removed_book, removed)
+    with zipfile.ZipFile(removed) as archive:
+        assert b"cover-image" not in archive.read("OEBPS/content.opf")
