@@ -13,13 +13,13 @@ PROFILES = {
 def optimize_image(data: bytes, media_type: str, profile: Profile = "generic", *,
                   max_side: int | None = None, grayscale: bool = False,
                   jpeg_quality: int = 84) -> tuple[bytes, str]:
-    """Resize raster image within bounds; preserve alpha as PNG and GIF/SVG unchanged.
+    """Resize PNG/JPEG images within bounds; preserve their media type and alpha.
 
     `max_side` overrides the profile's largest dimension. Images are never stretched.
     """
     profile = {"x4_classic": "x4", "x4_pro": "x4", "crosspoint": "x4"}.get(profile, profile)
     mt = (media_type or "").lower().split(";", 1)[0].strip()
-    if mt in {"image/svg+xml", "image/gif"}:
+    if mt not in {"image/png", "image/jpeg"}:
         return data, media_type
     try:
         from PIL import Image, ImageOps
@@ -38,8 +38,8 @@ def optimize_image(data: bytes, media_type: str, profile: Profile = "generic", *
         image = ImageOps.grayscale(image)
     has_alpha = image.mode in ("RGBA", "LA") or (image.mode == "P" and "transparency" in image.info)
     output = BytesIO()
-    if has_alpha:
-        image.convert("RGBA").save(output, format="PNG", optimize=True)
+    if has_alpha or mt == "image/png":
+        image.convert("RGBA" if has_alpha else "RGB").save(output, format="PNG", optimize=True)
         return output.getvalue(), "image/png"
     image.convert("RGB").save(output, format="JPEG", quality=max(1, min(100, int(jpeg_quality))), optimize=True, progressive=False)
     return output.getvalue(), "image/jpeg"
