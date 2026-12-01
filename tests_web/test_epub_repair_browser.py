@@ -282,6 +282,20 @@ def make_kf8(path: Path) -> None:
     path.write_bytes(bytes(header) + bytes(table) + b"".join(records))
 
 
+def make_cover_epub(path: Path) -> None:
+    """Build a minimal EPUB3 package with a manifest-declared cover image."""
+    container = b'<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'
+    opf = b'<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">urn:uuid:cover-fixture</dc:identifier><dc:title>Cover metadata fixture</dc:title><dc:language>en</dc:language></metadata><manifest><item id="cover" href="images/cover.png" media-type="image/png" properties="cover-image"/><item id="chapter" href="text/chapter.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="chapter"/></spine></package>'
+    chapter = b'<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><p>Cover metadata extraction.</p></body></html>'
+    image = base64.b64decode("iVBORw0KGgo=")
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("mimetype", "application/epub+zip", compress_type=zipfile.ZIP_STORED)
+        archive.writestr("META-INF/container.xml", container)
+        archive.writestr("OEBPS/content.opf", opf)
+        archive.writestr("OEBPS/text/chapter.xhtml", chapter)
+        archive.writestr("OEBPS/images/cover.png", image)
+
+
 def test_github_pages_local_conversion_and_epub_repair(tmp_path: Path):
     """Prove conversion/audit/repair run in the browser without an API server."""
     import urllib.request
@@ -324,7 +338,9 @@ A **bold** and *italic* [link](https://example.com).
     odt_file = tmp_path / "odt-fixture.odt"
     make_odt(odt_file)
     fb2_image = tmp_path / "image-book.fb2"
-    fb2_image.write_text('<?xml version="1.0"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink"><description><title-info><book-title>Image fixture</book-title><lang>en</lang></title-info></description><body><section><title><p>Chapter</p></title><p>Image follows <image l:href="#cover"/></p></section></body><binary id="cover" content-type="image/png">iVBORw0KGgo=</binary></FictionBook>', encoding="utf-8")
+    fb2_image.write_text('<?xml version="1.0"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink"><description><title-info><coverpage><image l:href="#cover"/></coverpage><book-title>Image fixture</book-title><lang>en</lang></title-info></description><body><section><title><p>Chapter</p></title><p>Image follows <image l:href="#cover"/></p></section></body><binary id="cover" content-type="image/png">iVBORw0KGgo=</binary></FictionBook>', encoding="utf-8")
+    cover_epub_fixture = tmp_path / "cover-meta.epub"
+    make_cover_epub(cover_epub_fixture)
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
@@ -580,6 +596,7 @@ A **bold** and *italic* [link](https://example.com).
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
                 mobi_image_fb2 = capture_local_download(page).decode("utf-8")
                 assert '<binary id="img1" content-type="image/png">' in mobi_image_fb2
+                assert '<coverpage><image l:href="#img1"/></coverpage>' in mobi_image_fb2
                 assert 'l:href="#img1"' in mobi_image_fb2
 
                 page.locator("#files").set_input_files(str(fb2_image))
@@ -592,7 +609,20 @@ A **bold** and *italic* [link](https://example.com).
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
                 azw3_image_fb2 = capture_local_download(page).decode("utf-8")
                 assert '<binary id="img1" content-type="image/png">' in azw3_image_fb2
+                assert '<coverpage><image l:href="#img1"/></coverpage>' in azw3_image_fb2
                 assert 'l:href="#img1"' in azw3_image_fb2
+
+                page.locator("#files").set_input_files(str(cover_epub_fixture))
+                page.locator("#output-format").select_option("azw3")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                cover_azw3_path = tmp_path / "cover-meta.azw3"
+                cover_azw3_path.write_bytes(capture_local_download(page))
+                page.locator("#files").set_input_files(str(cover_azw3_path))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                cover_fb2 = capture_local_download(page).decode("utf-8")
+                assert '<coverpage><image l:href="#img1"/></coverpage>' in cover_fb2
+                assert '<binary id="img1" content-type="image/png">' in cover_fb2
 
                 page.locator("#files").set_input_files(str(fb2_image))
                 page.locator("#output-format").select_option("epub3")
