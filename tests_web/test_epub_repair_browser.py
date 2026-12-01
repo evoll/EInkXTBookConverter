@@ -395,7 +395,7 @@ A **bold** and *italic* [link](https://example.com).
                 page.locator("#language-button").click()
                 page.locator('[data-language="ru"]').click()
                 assert page.locator('#profile option[value="generic"]').count() == 1
-                assert page.locator('#profile option[value="generic"]').inner_text() == "Универсальный"
+                assert page.locator('#profile option[value="generic"]').evaluate("e => e.textContent") == "Универсальный"
                 page.locator("#language-button").click()
                 page.locator('[data-language="en"]').click()
 
