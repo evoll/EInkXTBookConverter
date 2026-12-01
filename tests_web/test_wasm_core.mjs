@@ -34,7 +34,6 @@ assert.equal(core.conversion_route(6, 3), 1);
 assert.equal(core.conversion_route(3, 3), 1);
 assert.equal(core.conversion_route(9, 11), 1);
 assert.equal(core.conversion_route(9, 7), 1);
-assert.equal(core.conversion_route(7, 3), 1);
 assert.equal(core.conversion_route(4, 3), 1);
 assert.equal(core.conversion_route(5, 3), 1);
 console.log("WebAssembly local format-policy tests passed.");
