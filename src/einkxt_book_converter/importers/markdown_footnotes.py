@@ -27,6 +27,12 @@ def _normalize(label: str) -> str:
     return " ".join(label.split()).casefold()
 
 
+def _blockquote_depth(line: str) -> int:
+    """Return the blockquote nesting depth represented by a source line."""
+    match = re.match(r"^ {0,3}(?P<quotes>(?:> ?)+)", line)
+    return match.group("quotes").count(">") if match else 0
+
+
 def _strip_code_container_prefix(line: str) -> str:
     """Remove blockquote/list prefixes for recognizing nested code fences."""
     line = re.sub(r"^ {0,3}(?:> ?)+", "", line)
@@ -56,6 +62,7 @@ def _extract(source: str) -> FootnoteSource:
     index = 0
     fence_char = ""
     fence_len = 0
+    fence_quote_depth = 0
 
     # quote prefix, optional list marker, label, initial note text
     definition_pattern = re.compile(
@@ -66,8 +73,12 @@ def _extract(source: str) -> FootnoteSource:
 
     while index < len(lines):
         line = lines[index]
-        # Track fenced code at top level; container-prefixed fences are also
-        # recognized by stripping the quote markers for this line.
+        # A fenced block belongs to the blockquote container in which it was
+        # opened. Once that container ends, an unclosed fence must not swallow
+        # following top-level definitions or references.
+        quote_depth = _blockquote_depth(line)
+        if fence_char and quote_depth < fence_quote_depth:
+            fence_char, fence_len, fence_quote_depth = "", 0, 0
         stripped = _strip_code_container_prefix(line)
         fence = re.match(r"^ {0,3}(`{3,}|~{3,})", stripped)
         if fence_char:
@@ -77,13 +88,13 @@ def _extract(source: str) -> FootnoteSource:
                 r"^ {0,3}" + re.escape(fence_char) + r"{" + str(fence_len) + r",}[ \t]*$",
                 closing_text,
             )
-            if close:
-                fence_char, fence_len = "", 0
+            if close and quote_depth == fence_quote_depth:
+                fence_char, fence_len, fence_quote_depth = "", 0, 0
             index += 1
             continue
         if fence:
             marker = fence.group(1)
-            fence_char, fence_len = marker[0], len(marker)
+            fence_char, fence_len, fence_quote_depth = marker[0], len(marker), quote_depth
             kept.append(line)
             index += 1
             continue
@@ -168,8 +179,13 @@ def _mask_code(source: str) -> tuple[str, dict[str, str]]:
     offset = 0
     fence_char = ""
     fence_len = 0
+    fence_quote_depth = 0
     for line in lines:
         bare = line.rstrip("\r\n")
+        quote_depth = _blockquote_depth(bare)
+        # A blockquote fence cannot continue outside its quote container.
+        if fence_char and quote_depth < fence_quote_depth:
+            fence_char, fence_len, fence_quote_depth = "", 0, 0
         # CommonMark permits fenced and indented code inside blockquotes.
         # Strip the quote container prefix for code-boundary detection;
         # masking still uses the original source offsets.
@@ -179,12 +195,11 @@ def _mask_code(source: str) -> tuple[str, dict[str, str]]:
             for pos in range(offset, offset + len(line)):
                 if chars[pos] not in "\r\n": chars[pos] = " "
             closing = re.match(r"^ {0,3}" + re.escape(fence_char) + r"{" + str(fence_len) + r",}[ \t]*$", container_bare)
-            if closing:
-                fence_char = ""
-                fence_len = 0
+            if closing and quote_depth == fence_quote_depth:
+                fence_char, fence_len, fence_quote_depth = "", 0, 0
         elif fence:
             marker = fence.group(1)
-            fence_char, fence_len = marker[0], len(marker)
+            fence_char, fence_len, fence_quote_depth = marker[0], len(marker), quote_depth
             for pos in range(offset, offset + len(line)):
                 if chars[pos] not in "\r\n": chars[pos] = " "
         elif re.match(r"^(?: {4}|\t)", container_bare):
