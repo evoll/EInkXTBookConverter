@@ -575,7 +575,7 @@ A **bold** and *italic* [link](https://example.com).
                 with zipfile.ZipFile(cross_chapter_docx) as archive:
                     cross_document = archive.read("word/document.xml")
                     assert b"Jump to section" in cross_document
-                    assert b'w:anchor="section-target"' in cross_document
+                    assert b'w:anchor="section-target"' in cross_document, page.evaluate("JSON.stringify(window.__docxLinkTrace)")
                     assert b'w:name="section-target"' in cross_document
                 page.locator("#profile").select_option("generic")
 
