@@ -135,7 +135,7 @@ async function readEpub(file){
  }
  const meta=node(d,'metadata'),book={title:val(meta||d,'title')||file.name,author:val(meta||d,'creator'),language:val(meta||d,'language')||'en',chapters:[],resources:[],spineMap,packageBase:base,tocEntries};
  for(const [path,item]of items){if(spineMap.has(path)||item.properties.split(/\s+/).includes('nav')||/ncx/i.test(item.media))continue;const data=z.get(path);if(!data)continue;const rel=base&&path.startsWith(base+'/')?path.slice(base.length+1):path;book.resources.push({sourcePath:path,path:'OEBPS/'+rel,media:item.media,data});}
- for(const path of spinePaths){const data=z.get(path);if(!data)continue;const doc=new DOMParser().parseFromString(utf8.decode(data),'text/html'),body=doc.body||doc.documentElement;book.chapters.push({title:navLabels.get(path)||body.querySelector('h1,h2,h3')?.textContent.trim()||'',html:sanitize(body.innerHTML),sourcePath:path});}
+ for(const path of spinePaths){const data=z.get(path);if(!data)continue;const doc=new DOMParser().parseFromString(utf8.decode(data),'text/html'),body=doc.body||doc.documentElement;book.chapters.push({title:body.querySelector('h1,h2,h3')?.textContent.trim()||navLabels.get(path)||'',html:sanitize(body.innerHTML),sourcePath:path});}
  if(!book.chapters.length)throw Error('EPUB contains no readable chapters');
   let coverPath=null;for(const [path,item]of items)if(item.properties.split(/\s+/).includes('cover-image')){coverPath=path;break;}
   for(const m of nodes(meta||d,'meta'))if(m.getAttribute('name')==='cover'){coverPath=manifest.get(m.getAttribute('content')||'')||coverPath;break;}
