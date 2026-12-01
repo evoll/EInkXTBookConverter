@@ -38,3 +38,9 @@ def test_txt_options_roundtrip_and_validation():
         ConversionOptions(txt_line_mode="guess").validate()
     with pytest.raises(ValueError):
         ConversionOptions(txt_encoding="made-up-codec").validate()
+
+
+def test_pdf_page_size_option_validation():
+    assert ConversionOptions(pdf_page_size="A5").validate().pdf_page_size == "A5"
+    with pytest.raises(ValueError):
+        ConversionOptions(pdf_page_size="POSTER").validate()
