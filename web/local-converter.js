@@ -106,7 +106,7 @@ async function readEpub(file){
  const opfPath=cleanPath(opfRel),opf=z.get(opfPath);if(!opf)throw Error('EPUB OPF file missing');
  const d=xml(utf8.decode(opf)),base=pathBase(opfPath),manifest=new Map(),items=new Map();
  for(const it of nodes(d,'item')){const id=it.getAttribute('id'),href=it.getAttribute('href'),media=it.getAttribute('media-type')||'';if(id&&href){const path=pathResolve(base,href);manifest.set(id,path);items.set(path,{media,properties:it.getAttribute('properties')||'',id});}}
- const spinePaths=nodes(node(d,'spine')||d,'itemref').map(ref=>manifest.get(ref.getAttribute('idref'))).filter(Boolean),spineMap=new Map(spinePaths.map((p,i)=>[p,i])),navLabels=new Map();
+ const spinePaths=nodes(node(d,'spine')||d,'itemref').map(ref=>manifest.get(ref.getAttribute('idref'))).filter(Boolean),spineMap=new Map(spinePaths.map((p,i)=>[p,i])),navLabels=new Map(),navTocEntries=[],ncxTocEntries=[];let hasNavItem=false;
  for(const [path,item]of items){
   if(item.properties.split(/\s+/).includes('nav')){
    const navDoc=xml(utf8.decode(z.get(path)||new Uint8Array()));
