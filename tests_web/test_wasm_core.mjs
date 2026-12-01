@@ -18,7 +18,7 @@ assert.equal(core.needs_local_epub_tools(1), 1);
 assert.equal(core.needs_local_epub_tools(2), 1);
 assert.equal(core.needs_local_epub_tools(8), 0);
 for (const id of [0, 1, 2, 3, 4, 5, 6, 7, 9, 11, 12, 13, 14, 15]) assert.equal(core.supports_output(id), 1, `local output ${id}`);
-for (const id of [7, 8, 10]) assert.equal(core.supports_output(id), 0, `unsupported local output ${id}`);
+for (const id of [8, 10]) assert.equal(core.supports_output(id), 0, `unsupported local output ${id}`);
 for (const id of [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14]) assert.equal(core.supports_input(id), 1, `local input ${id}`);
 for (const id of [7, 15]) assert.equal(core.supports_input(id), 0, `unsupported local input ${id}`);
 assert.equal(core.conversion_route(0, 0), 1);
