@@ -396,6 +396,8 @@ A **bold** and *italic* [link](https://example.com).
                 page.locator('[data-language="ru"]').click()
                 assert page.locator('#profile option[value="generic"]').count() == 1
                 assert page.locator('#profile option[value="generic"]').evaluate("e => e.textContent") == "Универсальный"
+                assert page.locator('#profile option[value="x4"]').evaluate("e => e.textContent") == "Xteink X4-X4 Pro"
+                assert page.locator('#profile option[value="xteink_x3"]').evaluate("e => e.textContent") == "Xteink X3"
                 page.locator("#language-button").click()
                 page.locator('[data-language="en"]').click()
 
