@@ -84,6 +84,8 @@ class MainWindow(QMainWindow):
         options.addWidget(self.engine_label)
         self.engine = QComboBox()
         self.engine.addItem("EInkXT Native", "native")
+        self.engine.addItem("Calibre (optional)", "calibre")
+        self.engine.addItem("Auto (native first)", "auto")
         options.addWidget(self.engine)
         options.addStretch(1)
         layout.addLayout(options)
@@ -96,6 +98,10 @@ class MainWindow(QMainWindow):
         self.advanced_panel = QWidget()
         self.advanced_panel.setVisible(False)
         advanced_form = QFormLayout(self.advanced_panel)
+        self.preset = QComboBox()
+        for label, key in [("Balanced", "balanced"), ("X4 Classic", "eink_x4_classic"), ("X4 Pro", "eink_x4_pro"), ("CrossPoint", "crosspoint"), ("Archive", "archive"), ("Compact", "compact")]:
+            self.preset.addItem(label, key)
+        advanced_form.addRow("Preset / Профиль настроек", self.preset)
         self.advanced_toggle.toggled.connect(self.advanced_panel.setVisible)
         self.advanced_toggle.toggled.connect(
             lambda expanded: self.advanced_toggle.setArrowType(
@@ -135,14 +141,23 @@ class MainWindow(QMainWindow):
         self.txt_line_mode_label = QLabel("TXT line handling")
         advanced_form.addRow(self.txt_encoding_label, self.txt_encoding)
         advanced_form.addRow(self.txt_line_mode_label, self.txt_line_mode)
+        self.paragraph_detection = QComboBox()
+        for label, key in [("Automatic", "auto"), ("Blank lines", "blank-lines"), ("Every line", "single-line"), ("Whole file as one paragraph", "none")]:
+            self.paragraph_detection.addItem(label, key)
+        self.paragraph_detection_label = QLabel("Paragraph detection")
+        advanced_form.addRow(self.paragraph_detection_label, self.paragraph_detection)
         layout.addWidget(self.advanced_toggle)
         layout.addWidget(self.advanced_panel)
-        for widget, key in [(self.optimize_images,"optimize_images"),(self.image_profile,"image_profile"),(self.image_max_side,"image_max_side"),(self.grayscale,"image_grayscale"),(self.jpeg_quality,"jpeg_quality"),(self.split_chapters,"split_chapters"),(self.split_target_kb,"split_target_kb"),(self.txt_encoding,"txt_encoding"),(self.txt_line_mode,"txt_line_mode")]:
+        for widget, key in [(self.optimize_images,"optimize_images"),(self.image_profile,"image_profile"),(self.image_max_side,"image_max_side"),(self.grayscale,"image_grayscale"),(self.jpeg_quality,"jpeg_quality"),(self.split_chapters,"split_chapters"),(self.split_target_kb,"split_target_kb"),(self.txt_encoding,"txt_encoding"),(self.txt_line_mode,"txt_line_mode"),(self.paragraph_detection,"paragraph_detection")]:
             value = self.settings.value("conversion/"+key)
             if value is not None:
                 if isinstance(widget, QCheckBox): widget.setChecked(str(value).lower() in ("true","1"))
                 elif isinstance(widget, QComboBox): widget.setCurrentIndex(max(0,widget.findData(value)))
                 else: widget.setValue(int(value))
+
+        saved_preset = self.settings.value("conversion/preset", "balanced")
+        self.preset.setCurrentIndex(max(0, self.preset.findData(saved_preset)))
+        self.preset.currentIndexChanged.connect(self.apply_preset)
 
         footer = QHBoxLayout()
         self.status = QLabel("Ready")
@@ -186,8 +201,30 @@ class MainWindow(QMainWindow):
         self.audit_resources_button.setText("Проверить ресурсы EPUB…" if ru else "Audit EPUB resources…")
         self.txt_encoding_label.setText("Кодировка TXT / Markdown" if ru else "TXT / Markdown encoding")
         self.txt_line_mode_label.setText("Обработка строк TXT" if ru else "TXT line handling")
+        self.paragraph_detection_label.setText("Определение абзацев" if ru else "Paragraph detection")
+        self.engine.setItemText(0, "EInkXT (встроенный)" if ru else "EInkXT Native")
+        self.engine.setItemText(1, "Calibre (дополнительно)" if ru else "Calibre (optional)")
+        self.engine.setItemText(2, "Авто (сначала встроенный)" if ru else "Auto (native first)")
         self.txt_line_mode.setItemText(0, "Объединять переносы в абзацы" if ru else "Join wrapped lines into paragraphs")
         self.txt_line_mode.setItemText(1, "Каждая строка — отдельный абзац" if ru else "Keep each line as a paragraph")
+
+    def apply_preset(self) -> None:
+        name = self.preset.currentData()
+        if not name:
+            return
+        values = ConversionOptions.preset(name).to_dict()
+        self.clean.setChecked(values["cleanup"])
+        self.optimize_images.setChecked(values["optimize_images"])
+        self.image_profile.setCurrentIndex(max(0, self.image_profile.findData(values["image_profile"])))
+        self.image_max_side.setValue(values["image_max_side"])
+        self.grayscale.setChecked(values["image_grayscale"])
+        self.jpeg_quality.setValue(values["jpeg_quality"])
+        self.split_chapters.setChecked(values["split_chapters"])
+        self.split_target_kb.setValue(values["split_target_kb"])
+        self.txt_encoding.setCurrentIndex(max(0, self.txt_encoding.findData(values["txt_encoding"])))
+        self.txt_line_mode.setCurrentIndex(max(0, self.txt_line_mode.findData(values["txt_line_mode"])))
+        self.paragraph_detection.setCurrentIndex(max(0, self.paragraph_detection.findData(values["paragraph_detection"])))
+        self.settings.setValue("conversion/preset", name)
 
     def apply_image_profile(self) -> None:
         profile = self.image_profile.currentData()
@@ -367,7 +404,8 @@ class MainWindow(QMainWindow):
                         jpeg_quality=self.jpeg_quality.value(), split_chapters=self.split_chapters.isChecked(),
                         split_target_kb=self.split_target_kb.value(),
                         txt_encoding=self.txt_encoding.currentData(),
-                        txt_line_mode=self.txt_line_mode.currentData()).validate()
+                        txt_line_mode=self.txt_line_mode.currentData(),
+                        paragraph_detection=self.paragraph_detection.currentData()).validate()
                     for key, value in options.to_dict().items():
                         self.settings.setValue("conversion/" + key, value)
                     convert_file(source, destination, clean=self.clean.isChecked(),
