@@ -406,6 +406,16 @@ A **bold** and *italic* [link](https://example.com).
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
                 browser_pdf = capture_local_download(page)
                 assert b"/MediaBox [0 0 420 595]" in browser_pdf
+                long_text = tmp_path / "long-chapter.txt"
+                long_text.write_text(" ".join(["word"] * 125), encoding="utf-8")
+                page.locator("#files").set_input_files(str(long_text))
+                page.locator("#long-section-threshold").fill("100")
+                page.locator("#suggest-chapter-splits").check()
+                page.locator("#output-format").select_option("txt")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                capture_local_download(page)
+                assert "Long chapters" in page.locator("#convert-report").text_content()
+                assert "125 words" in page.locator("#convert-report").text_content()
 
                 markdown_split = tmp_path / "chapter-split.md"
                 markdown_split.write_text("# Book\\n\\nPreface\\n\\n## First chapter\\n\\nFirst body.\\n\\n## Second chapter\\n\\nSecond body.", encoding="utf-8")
