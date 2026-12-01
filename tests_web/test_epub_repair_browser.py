@@ -446,6 +446,22 @@ A **bold** and *italic* [link](https://example.com).
                 assert b"<coverpage>" not in stripped_metadata_fb2
                 page.locator("#preserve-metadata").check()
                 page.locator("#preserve-cover").check()
+                page.locator("#files").set_input_files(str(cover_epub_fixture))
+                page.locator("#output-format").select_option("epub3")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                cover_preserved_epub = tmp_path / "cover-preserved.epub"
+                cover_preserved_epub.write_bytes(capture_local_download(page))
+                with zipfile.ZipFile(cover_preserved_epub) as archive:
+                    assert b'properties="cover-image"' in archive.read("OEBPS/content.opf")
+                page.locator("#preserve-cover").uncheck()
+                page.locator("#files").set_input_files(str(cover_epub_fixture))
+                page.locator("#output-format").select_option("epub3")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                cover_removed_epub = tmp_path / "cover-removed.epub"
+                cover_removed_epub.write_bytes(capture_local_download(page))
+                with zipfile.ZipFile(cover_removed_epub) as archive:
+                    assert b"cover-image" not in archive.read("OEBPS/content.opf")
+                page.locator("#preserve-cover").check()
 
                 assert page.locator('#profile option[value="x4"]').count() == 1
                 assert page.locator('#profile option[value="xteink_x3"]').count() == 1
