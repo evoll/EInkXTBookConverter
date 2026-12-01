@@ -114,6 +114,10 @@ def _extract(source: str) -> FootnoteSource:
             marker = fence.group(1)
             fence_char, fence_len, fence_quote_depth = marker[0], len(marker), quote_depth
             fence_list_indent = _list_content_indent(line)
+            if fence_list_indent is None:
+                # A fence may be indented within an already-open list item;
+                # in that case its own content indentation marks the boundary.
+                fence_list_indent = _container_line_indent(line)
             kept.append(line)
             index += 1
             continue
@@ -225,6 +229,8 @@ def _mask_code(source: str) -> tuple[str, dict[str, str]]:
             marker = fence.group(1)
             fence_char, fence_len, fence_quote_depth = marker[0], len(marker), quote_depth
             fence_list_indent = _list_content_indent(bare)
+            if fence_list_indent is None:
+                fence_list_indent = _container_line_indent(bare)
             for pos in range(offset, offset + len(line)):
                 if chars[pos] not in "\r\n": chars[pos] = " "
         elif re.match(r"^(?: {4}|\t)", container_bare):
