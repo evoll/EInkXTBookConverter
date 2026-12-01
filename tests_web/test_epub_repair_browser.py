@@ -338,8 +338,8 @@ A **bold** and *italic* [link](https://example.com).
 - first
 - second
 """, encoding="utf-8")
-    nested_inline_markdown = tmp_path / "nested-inline.md"
-    nested_inline_markdown.write_text("# Nested styles\n\n**bold *nested italic* and ~~nested strike~~**\n", encoding="utf-8")
+    nested_inline_html = tmp_path / "nested-inline.html"
+    nested_inline_html.write_text('<html><body><p><strong>bold <em>nested italic</em> and <del>nested strike</del></strong></p></body></html>', encoding="utf-8")
     options_html = tmp_path / "preservation-options.html"
     options_html.write_text('<h1>Options</h1><p style="color:red">Styled text.</p><p><a href="#target">Internal</a> <a href="https://example.com">External</a></p><p id="target">Target.</p>', encoding="utf-8")
     docx_file = tmp_path / "docx-fixture.docx"
@@ -741,7 +741,7 @@ A **bold** and *italic* [link](https://example.com).
                 docx_roundtrip_text = capture_local_download(page).decode("utf-8")
                 assert "A regular text file." in docx_roundtrip_text and "Second paragraph." in docx_roundtrip_text
 
-                page.locator("#files").set_input_files(str(nested_inline_markdown))
+                page.locator("#files").set_input_files(str(nested_inline_html))
                 page.locator("#output-format").select_option("docx")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
                 nested_docx = tmp_path / "nested-inline.docx"
