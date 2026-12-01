@@ -428,7 +428,7 @@ A **bold** and *italic* [link](https://example.com).
                 assert "Suggested boundary" in page.locator("#convert-report").text_content()
 
                 markdown_split = tmp_path / "chapter-split.md"
-                markdown_split.write_text("# Book\\n\\nPreface\\n\\n## First chapter\\n\\nFirst body.\\n\\n## Second chapter\\n\\nSecond body.", encoding="utf-8")
+                markdown_split.write_text("# Book\\n\\n" + ("Preface " * 180) + "\\n\\n## First chapter\\n\\n" + ("First body " * 180) + "\\n\\n## Second chapter\\n\\nSecond body.", encoding="utf-8")
                 page.locator("#files").set_input_files(str(markdown_split))
                 page.locator("#split-enabled").check()
                 page.locator("#output-format").select_option("epub3")
