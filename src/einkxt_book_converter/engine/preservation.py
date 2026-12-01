@@ -117,7 +117,10 @@ def apply_preservation_options(book: BookDocument, options) -> BookDocument:
             body.children = _remove_note_nodes(body.children, report.note_ids)
         for node in book.walk():
             role = _role(node)
-            if "noteref" in role or "doc-noteref" in role or "backlink" in role:
+            href_key = next((key for key in node.attributes if _local(key) == "href"), None)
+            href = node.attributes.get(href_key, "") if href_key else ""
+            targets_removed_note = href.startswith("#") and href[1:] in report.note_ids
+            if "noteref" in role or "doc-noteref" in role or "backlink" in role or targets_removed_note:
                 if _local(node.tag) == "a":
                     node.tag = "span"
                 node.attributes = {
