@@ -59,19 +59,19 @@
 - Fixed Unicode word tokenization and preserved native format capability dispatch during the integrity audit.
 - Full CI for release-candidate commit `ed2fba0677dcf4e5619bf7dd5d75734ae59ff9c5` passed: Python 3.14, browser integration, Markdown conformance, web and desktop smoke, package/release archive checks, and Windows/macOS/Linux bundles.
 
-## Stage 4.82 — verified atomic output publication (in progress)
+## Stage 4.82 — verified atomic output publication (completed)
 - Native and Calibre conversions now write to a unique staging file beside the requested destination.
 - The staged filename retains the complete target name, so format detection (including `.kepub.epub`) remains correct.
 - The destination is replaced atomically only after native export and re-import validation succeeds; failed conversions clean up the staging file and leave an existing destination untouched.
 - Added tests for partial-output failure, preservation of the previous destination, successful native publication, and staging-file cleanup; Calibre failure preservation is also covered.
 - Native EPUB/KEPUB and FB2 exports now compare per-body text signatures after re-import, in addition to chapter/body-count validation; text loss rejects and removes the staged output.
-- Full cross-platform CI is pending.
+- Validation passed in full CI run 46601230289: Python suite, browser integration, package smoke, platform builds and release archive audit succeeded.
 
-## Stage 4.81 — KEPUB conversion integrity (in progress)
+## Stage 4.81 — KEPUB conversion integrity (completed)
 - Native conversion now reparses KEPUB output and validates the expected chapter/body count instead of skipping structural validation for the `.kepub.epub` filename.
 - A structural validation failure removes the invalid generated output and raises a clear error.
 - Regression tests cover malformed/truncated chapter output, exact chapter text preservation, maximum span chunk length, actual newlines in protected regions, and the native FB2-to-KEPUB pipeline for both `.kepub` and `.kepub.epub` naming conventions.
-- Full CI validation is pending; do not mark this stage release-ready until the Python, browser, conformance, packaging, and desktop bundle jobs complete successfully.
+- Full CI validation passed in run 46601230289, including Python, browser integration, conformance, packaging and platform bundles.
 
 ## Stage 4.80 — Kobo KEPUB reading-location markup (completed)
 - Exporter recognizes `.kepub.epub` and `.kepub` output names and emits EPUB 3.
