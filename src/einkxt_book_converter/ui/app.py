@@ -343,6 +343,10 @@ class MainWindow(QMainWindow):
             lines = [f"{index}. {entry.title} — ~{entry.estimated_text_bytes / 1024:.1f} KB" +
                      (" (over target; no internal cut)" if entry.exceeds_target else "")
                      for index, entry in enumerate(entries, 1)]
+            if self.suggest_chapter_splits.isChecked():
+                lines.extend(["", "Structure warnings:"])
+                lines.extend(f"{issue.location}: {issue.message}" for issue in audit.issues if issue.kind == "long-section")
+                lines.extend(f"Suggested split: {proposal.title} (~{proposal.estimated_words} words)" for proposal in audit.split_proposals)
             QMessageBox.information(self, "Chapter split preview", "\n".join(lines) or "No chapter boundaries found.")
         except Exception as exc:
             QMessageBox.warning(self, "Preview failed", str(exc))
