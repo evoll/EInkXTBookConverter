@@ -1,3 +1,9 @@
+## Stage 4.94 — pinned CommonMark/GFM conformance report audited (completed)
+- Retrieved and audited CI artifact 15464975647 from workflow run 46601996381; report schema v2 is valid.
+- CommonMark 652/652 and GFM core 670/670 passed; GFM extensions 29/29 scanned passed; 1,351 passed, 0 failed, 1 skipped overall.
+- Recorded exact upstream revisions and report fingerprint in docs/STAGE_4_94.md.
+- Closed the upstream fixture execution gate. Broader converter semantic round-trip review remains a release-readiness task.
+
 ## Stage 4.93 — AZW8 cover metadata round-trip regression (completed)
 - Added EPUB cover fixture → AZW8 → FB2 browser assertions for the PalmDB signature and retained coverpage/binary image.
 - Package version 0.4.56.
@@ -492,7 +498,7 @@ This prevents these specific lossy GFM conversions; it does not claim complete s
 ### Stage 4.11 — Markdown semantic fixture audit (implemented)
 - Added focused regression fixtures for major CommonMark core and enabled GFM constructs.
 - Added an explicit feature/preservation matrix in `docs/MARKDOWN_CONFORMANCE.md`.
-- Full upstream CommonMark 0.31.2 and GFM 0.29-gfm conformance datasets remain outstanding; do not claim complete spec conformance until run and reviewed.
+- Pinned upstream CommonMark/GFM fixture execution and report audit completed in Stage 4.94; broader converter semantic coverage remains separate.
 
 
 ### Stage 4.12 — upstream conformance infrastructure
@@ -525,7 +531,7 @@ This prevents these specific lossy GFM conversions; it does not claim complete s
 - Markdown image export now escapes alt text, encodes unsafe destination characters, and retains optional titles.
 - Markdown import now includes escaped punctuation and inline-code text when constructing image `alt` attributes; the previous markdown-it-py default omitted `text_special` tokens.
 - Added Markdown round-trip and native Markdown → EPUB/FB2 conversion tests for image alt/title.
-- Full upstream CommonMark/GFM fixtures remain unrun locally; Stage 4 is still in progress.
+- Upstream fixtures were run and audited in Stage 4.94; Stage 4 remains in progress for broader semantic and round-trip review.
 
 
 ## Stage 4.20 — local Markdown image resources
@@ -591,7 +597,7 @@ Next native-text milestone: complete the resource/link round-trip audit across M
 - [x] Test Markdown ↔ EPUB and FB2 image-resource round trips.
 - [x] Reject linked-resource parent traversal and symlink escapes.
 
-Remaining Stage 4 exit criteria: run the complete upstream CommonMark 0.31.2 and GFM 0.29-gfm fixtures in a network-enabled environment, inspect the full report, and complete the broader TXT/Markdown semantic regression review. No full-conformance claim is made before those gates are satisfied.
+Remaining Stage 4 exit criteria: complete the broader TXT/Markdown semantic regression review. The pinned upstream CommonMark/GFM fixture gate was completed and audited in Stage 4.94; its exact revisions and results are documented there.
 
 
 ## Stage 4.27 — Markdown extension diagnostics (implemented)
@@ -602,7 +608,7 @@ Remaining Stage 4 exit criteria: run the complete upstream CommonMark 0.31.2 and
 - [x] Keep supported GFM features free of unsupported-extension warnings.
 - [x] Add regression tests for detections, code examples, supported syntax, and counts.
 
-Stage 4 remains open: the complete pinned upstream CommonMark 0.31.2 and GFM 0.29-gfm fixtures still need to be run in a network-enabled environment and all failures reviewed. The current diagnostics are advisory and do not provide full parser conformance.
+Stage 4 remains open for broader converter semantic regression review. The pinned upstream CommonMark/GFM fixture report was audited in Stage 4.94 with zero failures; extension diagnostics remain advisory outside the tested fixture scope.
 
 Next large milestone: finish the native text-format audit by running the upstream suites, triaging real parser deviations, and expanding TXT/Markdown/EPUB/FB2 semantic round-trip tests based on those findings.
 
@@ -637,7 +643,7 @@ Remaining: recursive references inside footnote definitions and definitions nest
 - [x] Add focused extraction and round-trip regression tests.
 - [ ] Full nested container grammar and upstream GFM footnote fixtures remain a separate conformance gate.
 
-Stage 4 remains open until the pinned upstream CommonMark 0.31.2 and GFM 0.29-gfm fixtures are run and reviewed in a network-enabled environment.
+Stage 4 remains open for broader semantic regression review; pinned upstream fixture execution was completed in Stage 4.94.
 
 
 ## Stage 4.32 — ATX heading attributes (implemented)
@@ -648,7 +654,7 @@ Stage 4 remains open until the pinned upstream CommonMark 0.31.2 and GFM 0.29-gf
 - [x] Reject unsafe event-handler and `style` attributes; leave malformed lists literal.
 - [x] Add regression coverage for mixed heading sequences, quoted values, code exclusion, and EPUB/FB2 conversion.
 
-Stage 4 remains open until the pinned upstream CommonMark/GFM suites are run and reviewed in a network-enabled environment.
+Stage 4 remains open for broader semantic regression review; the pinned upstream CommonMark/GFM suites passed in Stage 4.94.
 
 ## Stage 4.33 — robust Markdown heading attribute association (implemented)
 
@@ -677,7 +683,7 @@ Full pinned CommonMark/GFM upstream conformance remains open and must be run sep
 - [x] Prevent nested-scheme normalization from producing active suffix links.
 - [x] Add security regression tests and an EPUB serialization check.
 
-Stage 4 remains open until the complete pinned CommonMark/GFM upstream fixtures are run and reviewed. This sanitizer is scoped to Markdown import and is not a general-purpose browser HTML sanitizer.
+The pinned upstream CommonMark/GFM fixtures passed in Stage 4.94. This sanitizer remains scoped to Markdown import and is not a general-purpose browser HTML sanitizer.
 
 
 ## Stage 4.36 — Markdown active-element subtree filtering (implemented)
@@ -695,7 +701,7 @@ Stage 4 remains open until the pinned upstream CommonMark 0.31.2 and GFM 0.29-gf
 - [x] Confirm safe surrounding text and diagnostics remain.
 - [x] Run focused and full Python test suites.
 
-Stage 4 remains open until the pinned upstream CommonMark 0.31.2 and GFM 0.29-gfm.13 CI conformance results are retrieved and reviewed. Stage 4.37 is regression coverage, not a browser-grade sanitizer certification.
+The pinned upstream CommonMark/GFM CI report was retrieved and audited in Stage 4.94 with no fixture failures. Stage 4.37 remains regression coverage, not a browser-grade sanitizer certification.
 
 
 ## Stage 4.38 — pinned Markdown conformance provenance (implemented)
@@ -703,7 +709,7 @@ Stage 4 remains open until the pinned upstream CommonMark 0.31.2 and GFM 0.29-gf
 - [x] Extend the runner with repeatable `--source-revision NAME=REV` metadata and validation for malformed/duplicate entries.
 - [x] Bump the machine-readable report schema to version 2 and add regression coverage.
 - [x] Update CI to collect commit IDs from the exact fixture checkouts used for the run.
-- [ ] Retrieve and review the actual pinned upstream CI report; this remains blocked in the current local environment because GitHub cannot be resolved from the runtime.
+- [x] Retrieved and reviewed the pinned upstream CI report in Stage 4.94; recorded exact fixture revisions and audited report totals.
 
 Stage 4.38 improves report reproducibility but does not constitute a CommonMark/GFM conformance run or compatibility claim.
 
@@ -715,7 +721,7 @@ Stage 4.38 improves report reproducibility but does not constitute a CommonMark/
 - [x] Reconcile per-suite and top-level pass/fail totals.
 - [x] Run CI report audit even when conformance tests fail; upload raw report and audit summary.
 - [x] Add valid/invalid report regression tests.
-- [ ] Retrieve and review the actual pinned upstream report; no upstream result is claimed until the CI artifact is inspected.
+- [x] Retrieved and audited the actual pinned upstream report in Stage 4.94; report audit passed with 1,351 passing, zero failing, and one skipped fixture.
 
 
 ## Stage 4.53 — cross-platform desktop packaging and release automation (completed)
