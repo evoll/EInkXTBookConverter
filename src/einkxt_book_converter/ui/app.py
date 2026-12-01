@@ -153,7 +153,7 @@ class MainWindow(QMainWindow):
         advanced_form.addRow(self.pdf_page_size_label, self.pdf_page_size)
         layout.addWidget(self.advanced_toggle)
         layout.addWidget(self.advanced_panel)
-        for widget, key in [(self.optimize_images,"optimize_images"),(self.image_profile,"image_profile"),(self.image_max_side,"image_max_side"),(self.grayscale,"image_grayscale"),(self.jpeg_quality,"jpeg_quality"),(self.split_chapters,"split_chapters"),(self.split_target_kb,"split_target_kb"),(self.txt_encoding,"txt_encoding"),(self.txt_line_mode,"txt_line_mode"),(self.paragraph_detection,"paragraph_detection"),(self.pdf_page_size,"pdf_page_size")]:
+        for widget, key in [(self.clean,"cleanup"),(self.engine,"backend"),(self.optimize_images,"optimize_images"),(self.image_profile,"image_profile"),(self.image_max_side,"image_max_side"),(self.grayscale,"image_grayscale"),(self.jpeg_quality,"jpeg_quality"),(self.split_chapters,"split_chapters"),(self.split_target_kb,"split_target_kb"),(self.txt_encoding,"txt_encoding"),(self.txt_line_mode,"txt_line_mode"),(self.paragraph_detection,"paragraph_detection"),(self.pdf_page_size,"pdf_page_size")]:
             value = self.settings.value("conversion/"+key)
             if value is not None:
                 if isinstance(widget, QCheckBox): widget.setChecked(str(value).lower() in ("true","1"))
