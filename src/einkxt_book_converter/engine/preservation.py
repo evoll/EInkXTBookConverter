@@ -23,8 +23,9 @@ def _is_font(href: str, media: str) -> bool:
         media.startswith("font/")
         or media in {
             "application/font-woff", "application/font-woff2",
-            "application/vnd.ms-opentype", "application/x-font-ttf",
-            "application/x-font-opentype",
+            "application/vnd.ms-opentype", "application/vnd.ms-fontobject",
+            "application/font-sfnt", "application/x-font-ttf",
+            "application/x-font-truetype", "application/x-font-opentype",
         }
         or suffix.endswith((".ttf", ".otf", ".woff", ".woff2", ".eot", ".pfa", ".pfb"))
     )
@@ -39,7 +40,8 @@ def _strip_font_faces(css: bytes) -> bytes:
 def _remove_note_nodes(nodes: list[ContentNode], note_ids: set[str]) -> list[ContentNode]:
     kept = []
     for node in nodes:
-        if node.attributes.get("id") in note_ids:
+        ident = next((value for key, value in node.attributes.items() if _local(key) == "id"), "")
+        if ident in note_ids:
             continue
         node.children = _remove_note_nodes(node.children, note_ids)
         kept.append(node)
