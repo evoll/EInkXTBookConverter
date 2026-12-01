@@ -1,9 +1,9 @@
 ## Stage 4.99 — list-item-scoped Markdown footnote fences
 
-- Scope fenced-code protection to the list item's content indentation as well as its blockquote depth.
+- Scope fenced-code protection to the list item's content indentation as well as its blockquote depth. Indented fences on list-item continuation lines inherit their indentation as the container boundary.
 - An unclosed fence in a list no longer hides top-level footnote definitions/references after the list ends.
 - Added regression coverage for literal footnote syntax in list code and a real outside note.
-- Package version advanced to 0.4.60. CI validation is pending.
+- Package version advanced to 0.4.61. CI validation is pending.
 
 ## Stage 4.98 — blockquote-scoped Markdown footnote fences
 
