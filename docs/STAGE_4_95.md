@@ -10,4 +10,4 @@ Prevent GFM footnote references embedded in fenced code blocks inside blockquote
 - Package version advanced to 0.4.57.
 
 ## Validation
-CI validation pending. Stage remains open until the focused regression, full Python suite, browser integration, conformance, packaging, version audit, and platform bundles pass.
+CI run 46641188195 passed: 387 Python tests passed and 1 skipped; browser integration, web smoke, pinned Markdown conformance, release archive/package smoke, Python-version audit, desktop smoke, and Windows x64, Linux x64/ARM64, macOS x64/ARM64 bundles all succeeded. Stage completed.
