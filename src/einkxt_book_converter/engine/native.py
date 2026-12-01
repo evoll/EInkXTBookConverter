@@ -143,6 +143,9 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
         book = import_epub(source)
     else:
         raise NotImplementedError(f"Native importer for {source.suffix} is not available.")
+    if options is not None:
+        from .preservation import apply_preservation_options
+        apply_preservation_options(book, options)
     if options is not None and getattr(options, "repair_resources", False):
         repaired = _apply_unique_resource_repairs(book)
         book.diagnostics.append(f"Applied unique resource repairs: {repaired}.")
