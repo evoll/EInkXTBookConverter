@@ -416,6 +416,13 @@ A **bold** and *italic* [link](https://example.com).
                 capture_local_download(page)
                 assert "Long chapters" in page.locator("#convert-report").text_content()
                 assert "125 words" in page.locator("#convert-report").text_content()
+                long_markdown = tmp_path / "long-with-boundary.md"
+                long_markdown.write_text("# Main chapter\n\n" + " ".join(["word"] * 110) + "\n\n## Suggested boundary\n\nText.", encoding="utf-8")
+                page.locator("#files").set_input_files(str(long_markdown))
+                page.locator("#output-format").select_option("txt")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                capture_local_download(page)
+                assert "Suggested boundary" in page.locator("#convert-report").text_content()
 
                 markdown_split = tmp_path / "chapter-split.md"
                 markdown_split.write_text("# Book\\n\\nPreface\\n\\n## First chapter\\n\\nFirst body.\\n\\n## Second chapter\\n\\nSecond body.", encoding="utf-8")
