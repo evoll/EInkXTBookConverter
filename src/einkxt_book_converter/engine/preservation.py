@@ -74,7 +74,7 @@ def apply_preservation_options(book: BookDocument, options) -> BookDocument:
         manifest = book.properties.get("epub_manifest")
         if isinstance(manifest, list):
             for item in manifest:
-                properties = [p for p in item.get("properties", "").split() if p != "cover-image"]
+                properties = [p for p in str(item.get("properties") or "").split() if p != "cover-image"]
                 item["properties"] = " ".join(properties)
         metadata = book.properties.get("epub_metadata_xml")
         if isinstance(metadata, ContentNode):
@@ -113,9 +113,8 @@ def apply_preservation_options(book: BookDocument, options) -> BookDocument:
     if not getattr(options, "preserve_footnotes", True):
         from .footnote_semantics import inspect_footnotes
         report = inspect_footnotes(book)
-        if report.note_ids:
-            for body in book.bodies:
-                body.children = _remove_note_nodes(body.children, report.note_ids)
+        for body in book.bodies:
+            body.children = _remove_note_nodes(body.children, report.note_ids)
         for node in book.walk():
             role = _role(node)
             if "noteref" in role or "doc-noteref" in role or "backlink" in role:
