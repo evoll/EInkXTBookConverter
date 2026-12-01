@@ -1,3 +1,11 @@
+## Stage 4.90 — native browser AZW3/KF8 output
+
+- Added native AZW3 output with PalmDB/KF8 header, FDST, skeleton/fragment indexes, TAGX/INDX and CNCX heading-derived navigation records.
+- Preserves basic chapter XHTML, supported embedded images and common EXTH metadata.
+- Enabled AZW3 output policy/UI and added text and image round-trip browser tests.
+- Package version advanced to 0.4.52.
+- CI run 46542536444 passed all tests, browser integration, packaging and cross-platform bundles; Pages deployment run 46542536463 succeeded.
+
 ## Stage 4.89 — browser HUFF/CDIC decompression
 
 - Added bounded HUFF/CDIC decompression to browser MOBI6 and KF8/AZW3 importers.

@@ -1,3 +1,9 @@
+## Stage 4.90 — native browser AZW3/KF8 output (completed)
+- Added a static AZW3 writer producing PalmDB/KF8 records, FDST, SKEL/FRAG/INDX/TAGX/CNCX, common EXTH metadata, chapter skeletons and embedded images.
+- Added AZW3 output route ID 7, UI option and text/image AZW3→FB2 round-trip coverage.
+- Package version 0.4.52; GitHub Actions run 46542536444 passed all Python, browser, packaging, conformance and platform jobs; Pages deployment 46542536463 succeeded.
+- Non-image resources and KFX remain unsupported in this browser writer.
+
 ## Stage 4.89 — browser HUFF/CDIC text decompression (completed)
 - Added a bounded HUFF/CDIC decoder shared by MOBI6 and KF8/AZW3 import paths.
 - Safety limits: 16 MiB dictionary, 64 KiB phrase expansion, 32 recursive phrase levels, and caller-bounded output.
