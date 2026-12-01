@@ -50,7 +50,7 @@ def capture_local_download(
             timeout=timeout,
         )
         report = page.locator("#convert-report").inner_text()
-        assert "Conversion finished" in report, report
+        assert "Conversion finished" in report or "Конвертация завершена" in report, report
     encoded = page.evaluate("""async () => {
         const blob = window.__lastLocalDownloadBlob;
         if (!blob) return null;
