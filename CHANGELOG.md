@@ -1,3 +1,10 @@
+## Stage 4.94 — pinned CommonMark/GFM conformance audited (completed)
+
+- Retrieved CI conformance artifact 15464975647 from run 46601996381 and verified report schema v2 audit.
+- CommonMark 652/652 and GFM core 670/670 passed; GFM extensions 29/29 scanned passed.
+- Overall: 1,351 passed, 0 failed, 1 skipped. Exact upstream revisions and report fingerprint are recorded in docs/STAGE_4_94.md.
+- Closed the pinned upstream fixture execution gate; broader converter semantic round-trip review remains open.
+
 ## Stage 4.93 — AZW8 cover metadata round-trip regression (completed)
 
 - Added browser coverage for EPUB-declared cover → AZW8 → FB2, asserting coverpage and embedded image preservation.
