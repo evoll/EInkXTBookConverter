@@ -329,13 +329,16 @@ async function applyBrowserOptions(book,opts){
   else if(book.coverData){const result=await optimizeBrowserImage(book.coverData,book.coverMediaType||'image/jpeg',opts);book.coverData=result.data;book.coverMediaType=result.media;}
  }
  if(opts.split_chapters){
-  const expanded=[];
+  const expanded=[],targetBytes=Math.max(1,Math.min(5000,Number(opts.split_target_kb)||30))*1024;
   for(const chapter of book.chapters||[]){
    const doc=new DOMParser().parseFromString('<html><body>'+sanitize(chapter.html)+'</body></html>','text/html');
-   const groups=[];let current=[];
+   const groups=[];let current=[],currentBytes=0;
    for(const child of [...doc.body.children]){
-    if(/^H[1-6]$/.test(child.tagName)&&current.length){groups.push(current);current=[];}
-    current.push(child.cloneNode(true));
+    const block=child.cloneNode(true),bytes=enc.encode(block.outerHTML).length;
+    // Keep every paragraph/section intact. Split only before an existing heading,
+    // and only once the current part has reached the configured target size.
+    if(/^H[1-6]$/.test(child.tagName)&&current.length&&currentBytes>=targetBytes){groups.push(current);current=[];currentBytes=0;}
+    current.push(block);currentBytes+=bytes;
    }
    if(current.length)groups.push(current);
    if(groups.length>1){for(const group of groups){const first=group.find(el=>/^H[1-6]$/.test(el.tagName));expanded.push({title:first?.textContent.trim()||chapter.title||'',html:group.map(el=>el.outerHTML).join(''),sourcePath:chapter.sourcePath});}}
