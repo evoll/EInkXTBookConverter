@@ -34,3 +34,5 @@ def test_device_profiles_use_panel_bounds():
     assert x4_mime == x3_mime == 'image/jpeg'
     assert max(Image.open(BytesIO(x4)).size) == 800
     assert max(Image.open(BytesIO(x3)).size) == 792
+    legacy, _ = optimize_image(make_image('RGB'), 'image/png', profile='x4_pro')
+    assert max(Image.open(BytesIO(legacy)).size) == 800
