@@ -41,7 +41,8 @@ def _remove_note_nodes(nodes: list[ContentNode], note_ids: set[str]) -> list[Con
     kept = []
     for node in nodes:
         ident = next((value for key, value in node.attributes.items() if _local(key) == "id"), "")
-        if ident in note_ids:
+        role = _role(node)
+        if ident in note_ids or any(token in role for token in ("footnote", "endnote")):
             continue
         node.children = _remove_note_nodes(node.children, note_ids)
         kept.append(node)
@@ -126,6 +127,10 @@ def apply_preservation_options(book: BookDocument, options) -> BookDocument:
                 }
 
     if not getattr(options, "preserve_internal_links", True):
+        protected_note_ids = set()
+        if getattr(options, "preserve_footnotes", True):
+            from .footnote_semantics import inspect_footnotes
+            protected_note_ids = inspect_footnotes(book).note_ids
         for node in book.walk():
             if _local(node.tag) != "a":
                 continue
@@ -143,6 +148,8 @@ def apply_preservation_options(book: BookDocument, options) -> BookDocument:
                 continue
             extension = resource_path.rsplit(".", 1)[-1].lower() if "." in resource_path else ""
             if extension and extension not in {"xhtml", "html", "htm"}:
+                continue
+            if href.startswith("#") and href[1:] in protected_note_ids:
                 continue
             if not href or href.startswith("#") or not re.match(
                 r"^(?:[a-z][a-z0-9+.-]*:|//)", href, flags=re.I
