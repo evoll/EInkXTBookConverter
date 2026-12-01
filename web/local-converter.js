@@ -276,6 +276,8 @@ function applyBrowserPreservation(book,opts){
     if(/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(href))return;
     const resolved=pathResolve(chapter.sourcePath||'',href),target=resolved.replace(/^OEBPS\//,'');
     if(resourcePaths.has(resolved)||resourcePaths.has(target))return;
+    const ext=target.includes('.')?target.split('.').pop().toLowerCase():'';
+    if(ext&&!['xhtml','html','htm'].includes(ext))return;
     a.removeAttribute('href');
    });
   }
