@@ -146,9 +146,14 @@ class MainWindow(QMainWindow):
             self.paragraph_detection.addItem(label, key)
         self.paragraph_detection_label = QLabel("Paragraph detection")
         advanced_form.addRow(self.paragraph_detection_label, self.paragraph_detection)
+        self.pdf_page_size = QComboBox()
+        for label, key in [("A4", "A4"), ("A5", "A5"), ("A6", "A6"), ("US Letter", "LETTER"), ("US Legal", "LEGAL")]:
+            self.pdf_page_size.addItem(label, key)
+        self.pdf_page_size_label = QLabel("PDF page size")
+        advanced_form.addRow(self.pdf_page_size_label, self.pdf_page_size)
         layout.addWidget(self.advanced_toggle)
         layout.addWidget(self.advanced_panel)
-        for widget, key in [(self.optimize_images,"optimize_images"),(self.image_profile,"image_profile"),(self.image_max_side,"image_max_side"),(self.grayscale,"image_grayscale"),(self.jpeg_quality,"jpeg_quality"),(self.split_chapters,"split_chapters"),(self.split_target_kb,"split_target_kb"),(self.txt_encoding,"txt_encoding"),(self.txt_line_mode,"txt_line_mode"),(self.paragraph_detection,"paragraph_detection")]:
+        for widget, key in [(self.optimize_images,"optimize_images"),(self.image_profile,"image_profile"),(self.image_max_side,"image_max_side"),(self.grayscale,"image_grayscale"),(self.jpeg_quality,"jpeg_quality"),(self.split_chapters,"split_chapters"),(self.split_target_kb,"split_target_kb"),(self.txt_encoding,"txt_encoding"),(self.txt_line_mode,"txt_line_mode"),(self.paragraph_detection,"paragraph_detection"),(self.pdf_page_size,"pdf_page_size")]:
             value = self.settings.value("conversion/"+key)
             if value is not None:
                 if isinstance(widget, QCheckBox): widget.setChecked(str(value).lower() in ("true","1"))
@@ -202,6 +207,11 @@ class MainWindow(QMainWindow):
         self.txt_encoding_label.setText("Кодировка TXT / Markdown" if ru else "TXT / Markdown encoding")
         self.txt_line_mode_label.setText("Обработка строк TXT" if ru else "TXT line handling")
         self.paragraph_detection_label.setText("Определение абзацев" if ru else "Paragraph detection")
+        self.pdf_page_size_label.setText("Размер страницы PDF" if ru else "PDF page size")
+        self.paragraph_detection.setItemText(0, "Авто" if ru else "Automatic")
+        self.paragraph_detection.setItemText(1, "По пустым строкам" if ru else "Blank lines")
+        self.paragraph_detection.setItemText(2, "Каждая строка" if ru else "Every line")
+        self.paragraph_detection.setItemText(3, "Весь файл одним абзацем" if ru else "Whole file as one paragraph")
         self.engine.setItemText(0, "EInkXT (встроенный)" if ru else "EInkXT Native")
         self.engine.setItemText(1, "Calibre (дополнительно)" if ru else "Calibre (optional)")
         self.engine.setItemText(2, "Авто (сначала встроенный)" if ru else "Auto (native first)")
@@ -405,7 +415,8 @@ class MainWindow(QMainWindow):
                         split_target_kb=self.split_target_kb.value(),
                         txt_encoding=self.txt_encoding.currentData(),
                         txt_line_mode=self.txt_line_mode.currentData(),
-                        paragraph_detection=self.paragraph_detection.currentData()).validate()
+                        paragraph_detection=self.paragraph_detection.currentData(),
+                        pdf_page_size=self.pdf_page_size.currentData()).validate()
                     for key, value in options.to_dict().items():
                         self.settings.setValue("conversion/" + key, value)
                     convert_file(source, destination, clean=self.clean.isChecked(),
