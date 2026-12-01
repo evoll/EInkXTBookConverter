@@ -18,6 +18,7 @@ class ConversionOptions:
     paragraph_detection: str = "auto"
     txt_encoding: str = "auto"
     txt_line_mode: str = "paragraphs"
+    pdf_page_size: str = "A4"
     output_version: str = "auto"
     backend: str = "native"
     # Structure and output controls (shared by GUI, web and CLI consumers).
@@ -45,6 +46,8 @@ class ConversionOptions:
             raise ValueError("Unsupported TXT/Markdown encoding")
         if self.paragraph_detection not in {"auto", "blank-lines", "single-line", "none"}:
             raise ValueError("Invalid paragraph detection mode")
+        if self.pdf_page_size not in {"A4", "A5", "A6", "LETTER", "LEGAL"}:
+            raise ValueError("Invalid PDF page size")
         if self.output_version not in {"auto", "epub2", "epub3"}:
             raise ValueError("Invalid EPUB version")
         if self.backend not in {"native", "calibre", "auto"}:
