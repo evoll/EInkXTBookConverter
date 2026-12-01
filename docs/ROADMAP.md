@@ -1,9 +1,9 @@
-## Stage 4.92 — browser AZW8/KF8 output (validation pending)
+## Stage 4.92 — browser AZW8/KF8 output (completed)
 - Enabled native KF8 writer as a separate AZW8 browser output option (route ID 8) with .azw8 extension.
 - Added WebAssembly route-policy and TXT → AZW8 → FB2 integration assertions.
 - KFX route ID 10 remains unsupported; KFX is not a KF8 alias.
 - Package version 0.4.55. See docs/STAGE_4_92.md.
-- CI and Pages deployment results are pending; do not mark complete until all required jobs pass.
+- CI and GitHub Pages deployment succeeded (workflow run 46601230289; Pages run 46601230333).
 
 ## Stage 4.91 — browser cover metadata preservation (completed)
 - Preserve cover image declared by EPUB3 manifest `cover-image` or EPUB2 `meta name="cover"`.
