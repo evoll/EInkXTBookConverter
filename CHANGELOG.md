@@ -1,3 +1,9 @@
+## Stage 4.108 — Unicode-aware browser chapter analysis
+
+- Corrected browser long-chapter word counting to use Unicode property escapes for letters and numbers, so non-Latin text such as Cyrillic is counted as words rather than being ignored.
+- Added browser integration coverage for Russian chapter analysis and the localized 125-word report.
+- This is advisory analysis only; chapter content and split boundaries are not changed by the recommendation feature.
+
 ## Stage 4.107 — browser chapter split target enforcement
 
 - Made the browser chapter splitter honor the configured target size instead of splitting at every heading regardless of size.
