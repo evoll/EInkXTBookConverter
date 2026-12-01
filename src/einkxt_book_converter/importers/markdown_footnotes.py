@@ -27,6 +27,15 @@ def _normalize(label: str) -> str:
     return " ".join(label.split()).casefold()
 
 
+def _strip_code_container_prefix(line: str) -> str:
+    """Remove blockquote/list prefixes for recognizing nested code fences."""
+    line = re.sub(r"^ {0,3}(?:> ?)+", "", line)
+    list_marker = re.match(r"^ {0,3}(?:[-+*]|\\d{1,9}[.)])[ \\t]+", line)
+    if list_marker:
+        line = line[list_marker.end():]
+    return line
+
+
 def _id(label: str) -> str:
     digest = hashlib.sha1(_normalize(label).encode("utf-8")).hexdigest()[:12]
     return "md-footnote-" + digest
@@ -59,11 +68,11 @@ def _extract(source: str) -> FootnoteSource:
         line = lines[index]
         # Track fenced code at top level; container-prefixed fences are also
         # recognized by stripping the quote markers for this line.
-        stripped = re.sub(r"^ {0,3}> ?", "", line)
+        stripped = _strip_code_container_prefix(line)
         fence = re.match(r"^ {0,3}(`{3,}|~{3,})", stripped)
         if fence_char:
             kept.append(line)
-            closing_text = re.sub(r"^ {0,3}> ?", "", line)
+            closing_text = _strip_code_container_prefix(line)
             close = re.match(
                 r"^ {0,3}" + re.escape(fence_char) + r"{" + str(fence_len) + r",}[ \t]*$",
                 closing_text,
@@ -164,7 +173,7 @@ def _mask_code(source: str) -> tuple[str, dict[str, str]]:
         # CommonMark permits fenced and indented code inside blockquotes.
         # Strip the quote container prefix for code-boundary detection;
         # masking still uses the original source offsets.
-        container_bare = re.sub(r"^ {0,3}(?:> ?)+", "", bare)
+        container_bare = _strip_code_container_prefix(bare)
         fence = re.match(r"^ {0,3}(`{3,}|~{3,})", container_bare)
         if fence_char:
             for pos in range(offset, offset + len(line)):
