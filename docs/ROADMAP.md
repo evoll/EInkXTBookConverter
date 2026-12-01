@@ -1,3 +1,8 @@
+## Stage 4.101 — nested blockquote/list footnote definitions (implemented; CI pending)
+- Add regression coverage for a footnote reference in a quoted list item and a definition in a nested list item, including continuation content.
+- Reconcile TEXT_FORMATS.md with the implemented nested dependency and container behavior.
+- Package version 0.4.63; see docs/STAGE_4_101.md.
+
 ## Stage 4.100 — nested-container Markdown footnote fence regression (implemented; CI pending)
 - Add regression coverage for an unterminated fence in a list nested within a blockquote.
 - Verify that leaving both containers restores top-level footnote parsing and keeps code examples literal.
