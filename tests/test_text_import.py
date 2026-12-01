@@ -328,3 +328,24 @@ def test_txt_paragraph_mode_joins_wrapped_lines_with_single_space(tmp_path):
         "First wrapped",
         "Second Third",
     ]
+
+
+
+def test_txt_paragraph_detection_modes(tmp_path):
+    path = tmp_path / "paragraph-modes.txt"
+    path.write_text("First line\nSecond line\n\nThird line", encoding="utf-8")
+
+    single = import_txt(path, paragraph_detection="single-line")
+    assert [node.text for node in single.bodies[0].children] == [
+        "First line", "Second line", "Third line"
+    ]
+
+    whole = import_txt(path, paragraph_detection="none")
+    assert [node.text for node in whole.bodies[0].children] == [
+        "First line Second line Third line"
+    ]
+
+    blank = import_txt(path, paragraph_detection="blank-lines")
+    assert [node.text for node in blank.bodies[0].children] == [
+        "First line Second line", "Third line"
+    ]
