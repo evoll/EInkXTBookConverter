@@ -126,7 +126,7 @@ def make_eocd_comment_epub(path: Path, source: Path) -> None:
     eocd = data.rfind(b"PK\x05\x06")
     if eocd < 0:
         raise ValueError("Source ZIP has no end-of-central-directory record")
-    comment = b"embedded signature:" + fake_eocd
+    comment = b"embedded signature:" + fake_eocd + b"tail"
     data[eocd + 20:eocd + 22] = struct.pack("<H", len(comment))
     data.extend(comment)
     path.write_bytes(data)
