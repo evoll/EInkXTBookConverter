@@ -62,6 +62,7 @@ def test_resource_pruning_requires_explicit_approval_and_rejects_referenced_path
         raise AssertionError("referenced resource must not be pruned")
     assert "Images/unused.png" in book.resources
     assert apply_resource_pruning(book, ["Images/unused.png"]) == ["Images/unused.png"]
+    assert book.properties["resource_usage"]["prune_candidates"] == []
     assert "Images/unused.png" not in book.resources
 
 
