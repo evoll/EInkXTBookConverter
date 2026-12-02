@@ -274,11 +274,7 @@ def apply_css_resource_repairs(book: BookDocument, approved: dict[tuple[str, str
             parsed = urlsplit(old)
             rel = posixpath.relpath(replacement, posixpath.dirname(source) or ".")
             new_url = rel + (f"?{parsed.query}" if parsed.query else "") + (f"#{parsed.fragment}" if parsed.fragment else "")
-            pattern = re.compile(r"(?P<prefix>url\(\s*['\"]?)" + re.escape(old) + r"(?P<suffix>['\"]?\s*\))", re.I)
-            text, replaced = pattern.subn(lambda m: m.group("prefix") + new_url + m.group("suffix"), text)
-            if not replaced:
-                pattern = re.compile(r"(@import\s+['\"]?)" + re.escape(old) + r"(['\"]?\s*;)", re.I)
-                text, replaced = pattern.subn(lambda m: m.group(1) + new_url + m.group(2), text)
+            text, replaced = _rewrite_css_reference(text, old, new_url)
             count += replaced
         book.resources[source] = (media, text.encode("utf-8"))
     if count:
@@ -324,14 +320,23 @@ def apply_content_resource_repairs(book: BookDocument, approved: dict[tuple[int,
         while stack:
             node = stack.pop()
             for (approved_body, attr_key, old), replacement in approved.items():
-                if approved_body != body_index or node.attributes.get(attr_key) != old:
+                if approved_body != body_index:
                     continue
                 parsed = urlsplit(old)
                 base = posixpath.dirname(source_doc) if source_doc else "."
                 rel = posixpath.relpath(replacement, base or ".")
                 new_value = rel + (f"?{parsed.query}" if parsed.query else "") + (f"#{parsed.fragment}" if parsed.fragment else "")
-                node.attributes[attr_key] = new_value
-                count += 1
+                current_value = node.attributes.get(attr_key)
+                if attr_key.rsplit("}", 1)[-1].split(":")[-1].lower() == "style":
+                    if current_value is None:
+                        continue
+                    rewritten, replaced = _rewrite_css_reference(current_value, old, new_value)
+                    if replaced:
+                        node.attributes[attr_key] = rewritten
+                        count += replaced
+                elif current_value == old:
+                    node.attributes[attr_key] = new_value
+                    count += 1
             stack.extend(reversed(node.children))
     if count:
         book.diagnostics.append(f"Applied {count} approved content resource repair(s).")
