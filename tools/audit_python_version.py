@@ -35,8 +35,8 @@ def main() -> int:
         ))
         if re.search(r"python-version:\s*['\"]?\d+\.\d+", text):
             raise SystemExit(f"{workflow.relative_to(ROOT)} contains a hard-coded Python version")
-    if setup_count == 0:
-        raise SystemExit("No setup-python step uses the shared .python-version file")
+    if total_setup_count == 0:
+        raise SystemExit("No setup-python steps found in CI/release workflows")
     if setup_count != total_setup_count:
         raise SystemExit(f"Only {setup_count}/{total_setup_count} setup-python steps use .python-version")
 
