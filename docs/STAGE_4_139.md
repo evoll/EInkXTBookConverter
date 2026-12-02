@@ -9,7 +9,7 @@
 
 ## Validation
 
-Automated GitHub Actions validation pending.
+Initial CI identified two regression issues; the corrective commit applies the missing image target check and synchronizes the runtime package version. Full validation is pending.
 
 ## Version
 

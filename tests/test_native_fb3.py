@@ -175,7 +175,7 @@ def test_fb3_rejects_missing_internal_image_relationship_target(tmp_path):
     with zipfile.ZipFile(source, "r") as original:
         members = {name: original.read(name) for name in original.namelist()}
     rels = members["fb3/_rels/body.xml.rels"].decode().replace(
-        "/fb3/img/cover.png", "/fb3/img/missing.png"
+        "cover.png", "missing.png"
     )
     members["fb3/_rels/body.xml.rels"] = rels.encode()
     with zipfile.ZipFile(source, "w", compression=zipfile.ZIP_DEFLATED) as archive:

@@ -1,4 +1,5 @@
 ## Stage 4.139 — FB3 relationship target integrity
+- Initial CI exposed a missed image-target validation insertion and runtime version mismatch; both were corrected in the follow-up commit.
 
 - Reject internal body and image relationships whose normalized targets do not exist in the package.
 - Reject unsupported OPC TargetMode values instead of silently treating them as internal resources.
