@@ -1,3 +1,9 @@
+## Stage 4.127 — strict conformance report count typing
+
+- Reject booleans and non-integer/negative values in top-level conformance counters before comparing report totals.
+- Add regression coverage for boolean count values.
+- Package version 0.4.89; CI validation pending.
+
 ## Stage 4.126 — Markdown conformance report audit reconciliation
 
 - Validate exact unique fixture and result-suite identities for CommonMark, GFM core, and GFM extensions.
