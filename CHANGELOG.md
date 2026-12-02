@@ -1,3 +1,9 @@
+## Stage 4.122 — Python-version audit YAML coverage and regression tests
+
+- Extend the shared Python pin audit to inspect both `.yml` and `.yaml` workflow files.
+- Add regression coverage for shared pin configuration, hard-coded versions in both extensions, and setup-python steps that bypass `.python-version`.
+- Package version 0.4.84; CI validation pending.
+
 ## Stage 4.121 — package and README version consistency guard
 
 - Add a test that parses the authoritative project version from `pyproject.toml`.
