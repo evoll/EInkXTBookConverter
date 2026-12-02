@@ -383,7 +383,8 @@ class MainWindow(QMainWindow):
                 f"Сносок: {navigation.footnotes}\n"
                 f"Сиротских сносок: {len(navigation.orphan_footnotes)}\n"
                 f"Без обратных ссылок: {len(navigation.missing_backlinks)}\n"
-                f"Некорректных обратных ссылок: {len(navigation.broken_backlinks)}"
+                f"Некорректных обратных ссылок: {len(navigation.broken_backlinks)}\n"
+                f"Неразрешённых внутренних фрагментов: {len(navigation.missing_fragments)}"
                 if ru else
                 f"References checked: {report.checked}\n"
                 f"Content references: {report.content_checked}\n"
@@ -396,24 +397,23 @@ class MainWindow(QMainWindow):
                 f"Footnotes: {navigation.footnotes}\n"
                 f"Orphan footnotes: {len(navigation.orphan_footnotes)}\n"
                 f"Missing backlinks: {len(navigation.missing_backlinks)}\n"
-                f"Broken backlinks: {len(navigation.broken_backlinks)}"
+                f"Broken backlinks: {len(navigation.broken_backlinks)}\n"
+                f"Missing internal fragments: {len(navigation.missing_fragments)}"
             )
-            details = ["\n--- Missing references ---", *(report.missing or (["None"])),
-                       "\n--- Missing manifest resources ---", *(report.missing_manifest_resources or (["None"])),
-                       "\n--- Repair suggestions ---",
-                       "\n--- Footnote navigation issues ---",
-                       *([f"Orphan footnote: {item}" for item in sorted(navigation.orphan_footnotes)]
-                         + [f"Missing backlink: {item}" for item in sorted(navigation.missing_backlinks)]
-                         + [f"Broken backlink: {note} -> {target}" for note, target in sorted(navigation.broken_backlinks)]
-                         + [f"{issue.kind}: {issue.location}: {issue.message}" for issue in navigation.issues
-                            if issue.kind in {"noteref-target", "duplicate-id", "ambiguous-fragment"}]
-                         or ["None"])]
+            details = ["\\n--- Missing references ---", *(report.missing or (["None"])),
+                       "\\n--- Missing manifest resources ---", *(report.missing_manifest_resources or (["None"])),
+                       "\\n--- Resource repair suggestions ---"]
             for item in suggestions:
                 candidate_text = ", ".join(item.candidates) if item.candidates else "no candidate"
                 details.append(f"{item.source}: {item.target} -> {item.replacement or candidate_text} [{item.reason}]")
+            details.extend([
+                "\\n--- Navigation integrity issues ---",
+                *([f"{issue.kind}: {issue.location}: {issue.message}" for issue in navigation.issues]
+                  or ["None"]),
+            ])
             box = QMessageBox(self)
-            box.setWindowTitle("Аудит ресурсов EPUB" if ru else "EPUB resource audit")
-            box.setIcon(QMessageBox.Icon.Information if not report.missing else QMessageBox.Icon.Warning)
+            box.setWindowTitle("Аудит EPUB" if ru else "EPUB audit")
+            box.setIcon(QMessageBox.Icon.Information if not report.missing and not navigation.issues else QMessageBox.Icon.Warning)
             box.setText(heading)
             box.setDetailedText("\n".join(details))
             repair_button = None

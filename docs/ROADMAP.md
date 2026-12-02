@@ -1,3 +1,10 @@
+## Stage 4.163 — complete Desktop navigation diagnostics
+- Surface every navigation integrity issue in the Desktop EPUB audit details.
+- Report missing internal fragments separately from missing package resources.
+- Highlight the audit result when navigation or resource integrity problems exist.
+- Clarify the dialog title as an EPUB audit rather than resource-only audit.
+- Package version 0.4.123; CI validation pending.
+
 ## Stage 4.162 — footnote backlink integrity audit
 - Detect orphaned footnote/endnote definitions without incoming noteref references.
 - Validate that each noteref ID has a matching backlink inside the referenced note.

@@ -27,18 +27,18 @@ def test_package_version_matches_readme_and_runtime() -> None:
     assert status.group(1) == project_version
 
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert changelog.startswith("## Stage 4.162 — ")
+    assert changelog.startswith("## Stage 4.163 — ")
     assert f"Package version {project_version}" in changelog[:1200]
 
     roadmap = (ROOT / "docs" / "ROADMAP.md").read_text(encoding="utf-8")
-    assert roadmap.startswith("## Stage 4.162 ")
+    assert roadmap.startswith("## Stage 4.163 ")
     assert f"version {project_version}" in roadmap[:800]
 
     import json
 
     web_manifest = json.loads((ROOT / "web" / "version.json").read_text(encoding="utf-8"))
     assert web_manifest["version"] == project_version
-    assert web_manifest["stage"] == "4.162"
+    assert web_manifest["stage"] == "4.163"
     web_html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     assert f"Web v{project_version}" in web_html
     assert 'id="web-version"' in web_html
