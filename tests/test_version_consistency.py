@@ -43,3 +43,6 @@ def test_package_version_matches_readme_and_runtime() -> None:
     assert f"Web v{project_version}" in web_html
     assert 'id="web-version"' in web_html
     assert "web/version.json" in (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    web_script = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
+    assert "loadWebVersion();" in web_script
+    assert "compareWebAndServerVersion(health.version)" in web_script
