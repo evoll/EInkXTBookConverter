@@ -1,3 +1,10 @@
+## Stage 4.121 — package and README version consistency guard (implemented; CI pending)
+
+- Add a test that parses the authoritative project version from `pyproject.toml`.
+- Verify runtime `__version__` and the README development-status version match exactly.
+- Prevent the version/status drift found during Stage 4.120 from recurring.
+- Package version 0.4.83.
+
 ## Stage 4.120 — document browser/native format parity accurately (implemented; CI pending)
 
 - Update the README Pages feature summary to include the implemented browser MOBI6, AZW, AZW3/AZW8, HTML, DOCX, ODT, RTF and PDF routes.
