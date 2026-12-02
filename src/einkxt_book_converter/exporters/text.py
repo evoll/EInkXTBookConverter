@@ -111,14 +111,14 @@ def _inline(node: ContentNode, markdown: bool) -> str:
     if tag == 'a' and node.attributes.get('data-markdown-footnote-ref'):
         label = node.attributes['data-markdown-footnote-ref']
         return f'[^' + label.replace('\\', '\\\\').replace(']', '\\]') + ']'
-    if tag in {'strong', 'b'}: return f'**{value}**'
-    if tag in {'em', 'i', 'emphasis'}: return f'*{value}*'
-    if tag in {'del', 's', 'strikethrough'}: return f'~~{value}~~'
-    if tag == 'code': return _code_span(value)
     if markdown and tag == 'span' and node.attributes: return _raw_html(node)
     if markdown and tag in {'strong', 'b', 'em', 'i', 'emphasis', 'del', 's', 'strikethrough', 'code'} and node.attributes: return _raw_html(node)
     if markdown and tag == 'a' and set(node.attributes) - {'href', 'title'}: return _raw_html(node)
     if markdown and tag in {'img', 'image'} and set(node.attributes) - {'src', 'alt', 'title'}: return _raw_html(node)
+    if tag in {'strong', 'b'}: return f'**{value}**'
+    if tag in {'em', 'i', 'emphasis'}: return f'*{value}*'
+    if tag in {'del', 's', 'strikethrough'}: return f'~~{value}~~'
+    if tag == 'code': return _code_span(value)
     if tag in {'html', 'raw'} and node.text: return node.text
     if tag == 'a':
         href = node.attributes.get('href', '')
