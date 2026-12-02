@@ -1,3 +1,10 @@
+## Stage 4.149 — safe approved navigation-fragment repair
+
+- Restrict repair sources to fragments confirmed missing by the current read-only audit; reject arbitrary mappings and stale sources.
+- Validate targets against audited IDs and percent-encode replacement fragments, including Unicode and spaces.
+- Keep external and cross-document links untouched; add navigation audit and repair safety regressions.
+- Package version 0.4.109; CI validation pending.
+
 ## Stage 4.148 — release/web version audit gate
 
 - Add a reusable version audit that checks package/runtime/web manifest, footer, API probe, installed assets and current stage records.
