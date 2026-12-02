@@ -214,6 +214,37 @@ def suggest_resource_repairs(book: BookDocument) -> list[ResourceRepairSuggestio
     return [unique[key] for key in sorted(unique)]
 
 
+def _rewrite_css_reference(css: str, old: str, new: str) -> tuple[str, int]:
+    """Rewrite exact CSS url()/@import tokens while preserving their quoting."""
+    count = 0
+
+    def replace_url(match: re.Match[str]) -> str:
+        nonlocal count
+        if match.group("target").strip() != old:
+            return match.group(0)
+        count += 1
+        quote = match.group("quote")
+        return f"url({quote}{new}{quote})"
+
+    css = re.sub(
+        r"url\\(\\s*(?P<quote>['\"]?)(?P<target>[^'\")]+)(?P=quote)\\s*\\)",
+        replace_url, css, flags=re.IGNORECASE,
+    )
+
+    def replace_import(match: re.Match[str]) -> str:
+        nonlocal count
+        if match.group("target") != old:
+            return match.group(0)
+        count += 1
+        quote = match.group("quote")
+        return match.group("prefix") + quote + new + quote
+
+    css = re.sub(
+        r"(?P<prefix>@import\\s+)(?P<quote>['\"]?)(?P<target>[^'\"\\s;)]+)(?P=quote)",
+        replace_import, css, flags=re.IGNORECASE,
+    )
+    return css, count
+
 def apply_css_resource_repairs(book: BookDocument, approved: dict[tuple[str, str], str]) -> int:
     """Apply explicitly approved CSS resource replacements only."""
     count = 0
