@@ -1,3 +1,11 @@
+## Stage 4.152 — transitive EPUB resource usage and prune preview
+
+- Build a read-only resource dependency graph from content references, linked CSS, nested @import rules and CSS url() targets.
+- Report reachable, unreferenced, protected and prune-candidate package resources; preserve metadata references, cover payloads, package documents, fonts and unknown binary entries conservatively.
+- Add explicit approval-only pruning that revalidates the current candidate set and rejects referenced/protected/missing paths and duplicate approvals.
+- Add regression tests for transitive CSS reachability, no-mutation analysis, protected resources and explicit pruning.
+- Package version 0.4.112; CI validation pending.
+
 ## Stage 4.151 — heading-aware chapter split proposals (corrective follow-up)
 
 - Correct heading split proposal estimates to place boundary-heading words in the following segment and count child tails exactly once.
