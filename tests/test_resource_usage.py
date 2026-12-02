@@ -19,7 +19,21 @@ def _resource_book():
             "Text/nav.xhtml": ("application/xhtml+xml", b"<html/>"),
         },
         cover_bytes=b"cover-payload",
-        properties={"epub_spine_files": ["Text/chapter.xhtml"]},
+        properties={
+            "epub_spine_files": ["Text/chapter.xhtml"],
+            "epub_manifest": [
+                {"id": f"item-{index}", "href": resource, "media_type": media}
+                for index, (resource, (media, _data)) in enumerate({
+                    "Styles/main.css": ("text/css", b""),
+                    "Styles/theme.css": ("text/css", b""),
+                    "Images/bg.png": ("image/png", b""),
+                    "Images/unused.png": ("image/png", b""),
+                    "Images/cover.png": ("image/png", b""),
+                    "Fonts/book.woff2": ("font/woff2", b""),
+                    "Text/nav.xhtml": ("application/xhtml+xml", b""),
+                }.items())
+            ],
+        },
     )
 
 
