@@ -171,7 +171,7 @@ def _load_package(payload: bytes, source_format: str, _depth: int = 0) -> BookDo
         raise FB3ImportError(f"Invalid FB3 ZIP container: {exc}") from exc
     with archive:
         infos = _validate(archive)
-        names = {i.filename.lower() for i in infos}
+        names = {i.filename for i in infos}
         # A .fb3.zip is commonly a ZIP wrapper around one .fb3 package.
         if "fb3/body.xml" not in names and not any(n.endswith("/fb3/body.xml") for n in names):
             nested = [i for i in infos if not i.is_dir() and i.filename.lower().endswith(".fb3")]
@@ -198,7 +198,7 @@ def _load_package(payload: bytes, source_format: str, _depth: int = 0) -> BookDo
                     body_target = _resolve_target(rel.attrib.get("Target", ""), source_part)
                     if body_target not in names:
                         raise FB3ImportError(f"FB3 body relationship target is missing: {body_target}.")
-                    if body_target != body_path.lower():
+                    if body_target != body_path:
                         body_root = _parse(archive.read(body_target), body_target)
                     break
 

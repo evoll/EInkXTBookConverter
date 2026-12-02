@@ -1,3 +1,11 @@
+## Stage 4.141 — FB3 relationship path case integrity
+
+- Match normalized OPC relationship targets against actual ZIP member paths with exact case.
+- Avoid false-positive target validation caused by a lowercased member-name set.
+- Compare body relationship targets with the actual resolved body part path.
+- Add regressions for case-mismatched body and image targets; malformed packages now raise FB3ImportError rather than leaking ZIP KeyError.
+- Package version 0.4.103; CI validation pending.
+
 ## Stage 4.140 — FB3 publisher and identifier round-trip
 
 - Import FB3 document-info identifiers into the shared metadata model.

@@ -206,3 +206,41 @@ def test_fb3_rejects_invalid_relationship_target_mode(tmp_path):
             archive.writestr(name, payload)
     with pytest.raises(FB3ImportError, match="invalid TargetMode"):
         import_fb3(source)
+
+
+def test_fb3_rejects_case_mismatched_relationship_target_cleanly(tmp_path):
+    import pytest
+    from einkxt_book_converter.importers.fb3 import FB3ImportError
+
+    source = tmp_path / "case-mismatch.fb3"
+    _make_fb3(source)
+    with zipfile.ZipFile(source, "r") as original:
+        members = {name: original.read(name) for name in original.namelist()}
+    rels = members["fb3/_rels/body.xml.rels"].decode().replace(
+        "/fb3/img/cover.png", "/fb3/img/Cover.png"
+    )
+    members["fb3/_rels/body.xml.rels"] = rels.encode()
+    with zipfile.ZipFile(source, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for name, payload in members.items():
+            archive.writestr(name, payload)
+    with pytest.raises(FB3ImportError, match="image relationship target is missing"):
+        import_fb3(source)
+
+
+def test_fb3_rejects_case_mismatched_body_relationship_target_cleanly(tmp_path):
+    import pytest
+    from einkxt_book_converter.importers.fb3 import FB3ImportError
+
+    source = tmp_path / "body-case-mismatch.fb3"
+    _make_fb3(source)
+    with zipfile.ZipFile(source, "r") as original:
+        members = {name: original.read(name) for name in original.namelist()}
+    rels = members["fb3/_rels/description.xml.rels"].decode().replace(
+        'Target="body.xml"', 'Target="Body.xml"'
+    )
+    members["fb3/_rels/description.xml.rels"] = rels.encode()
+    with zipfile.ZipFile(source, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for name, payload in members.items():
+            archive.writestr(name, payload)
+    with pytest.raises(FB3ImportError, match="body relationship target is missing"):
+        import_fb3(source)
