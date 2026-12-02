@@ -1,3 +1,9 @@
+## Stage 4.125 — portable ZIP Unix metadata regression coverage
+
+- Add a POSIX regression test for `zip_bundle()` confirming executable permission bits survive archive creation.
+- Verify symbolic links are stored as symbolic-link entries with their link target text, rather than dereferenced into regular files.
+- Package version 0.4.87; CI validation pending.
+
 ## Stage 4.124 — verify Windows release artifact separation
 
 - Add a packaging integration regression test that runs the Windows packaging entry point with mocked installer compilation.
