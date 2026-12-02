@@ -456,8 +456,12 @@ A **bold** and *italic* [link](https://example.com).
                 assert "Malformed ZIP extra field" in page.locator("#audit-report").inner_text()
                 page.locator("#files").set_input_files(str(eocd_comment_fixture))
                 page.locator("#audit-epub").click()
-                page.wait_for_function("document.querySelector('#audit-report').textContent.includes('EPUB resource audit completed')")
-                assert "EPUB audit failed" not in page.locator("#audit-report").inner_text()
+                page.wait_for_function("""() => {
+                    const report = document.querySelector('#audit-report').textContent;
+                    return report.includes('EPUB resource audit completed') || report.includes('EPUB audit failed');
+                }""")
+                comment_report = page.locator("#audit-report").inner_text()
+                assert "EPUB resource audit completed" in comment_report, comment_report
                 page.locator("#files").set_input_files(str(trailing_data_fixture))
                 page.locator("#audit-epub").click()
                 page.wait_for_function("document.querySelector('#audit-report').textContent.includes('EPUB audit failed')")
