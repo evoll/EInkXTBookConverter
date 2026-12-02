@@ -59,3 +59,15 @@ def test_resource_pruning_rejects_duplicate_approvals():
         assert "Duplicate" in str(exc)
     else:
         raise AssertionError("duplicate approval must be rejected")
+
+
+def test_cleanup_exposes_resource_usage_in_analysis_properties():
+    from einkxt_book_converter.engine.cleanup import clean_book
+
+    book = _resource_book()
+    before = dict(book.resources)
+    clean_book(book)
+    usage = book.properties["resource_usage"]
+    assert usage["prune_candidates"] == ["Images/unused.png"]
+    assert usage["reference_graph"]["Styles/main.css"] == ["Images/bg.png", "Styles/theme.css"]
+    assert book.resources == before
