@@ -168,7 +168,7 @@ def test_resource_repairs_reject_unproposed_destinations_and_stale_sources():
     )
 
     book = _resource_book()
-    book.resources["Other/theme.css"] = ("text/css", b"body {}")
+    book.resources["Other/missing.css"] = ("text/css", b"body {}")
     book.resources["Other/missing.png"] = ("image/png", b"candidate")
     book.resources["Styles/main.css"] = ("text/css", b'@import "missing.css";')
     with pytest.raises(ValueError, match="Replacement is not an audited candidate"):
@@ -188,11 +188,11 @@ def test_resource_repairs_accept_current_unique_candidates():
     )
 
     book = _resource_book()
-    book.resources["Other/theme.css"] = ("text/css", b"body {}")
+    book.resources["Other/missing.css"] = ("text/css", b"body {}")
     book.resources["Other/missing.png"] = ("image/png", b"candidate")
     book.resources["Styles/main.css"] = ("text/css", b'@import "missing.css";')
     assert apply_css_resource_repairs(book, {
-        ("Styles/main.css", "missing.css"): "Other/theme.css",
+        ("Styles/main.css", "missing.css"): "Other/missing.css",
     }) == 1
     book.bodies[0].children.append(ContentNode("img", attributes={"src": "../Images/missing.png"}))
     assert apply_content_resource_repairs(book, {
