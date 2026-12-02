@@ -8,4 +8,4 @@
 - Package version 0.4.110; development checkpoint Stage 4.150.
 
 ## Validation
-GitHub Actions validation pending.
+Validation is running against the committed source.
