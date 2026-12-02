@@ -1,3 +1,10 @@
+## Stage 4.131 — release ZIP directory-entry consistency
+
+- Validate directory-name/mode consistency and reject directory entries carrying data.
+- Apply declared and actual decompression limits and CRC verification to every ZIP member, including malformed directory entries.
+- Add regression coverage for these archive metadata inconsistencies.
+- Package version 0.4.93; CI validation pending.
+
 ## Stage 4.130 — Unicode-normalized release ZIP path audit
 
 - Reject non-NFC archive member names and detect NFC-normalized case-insensitive collisions.
