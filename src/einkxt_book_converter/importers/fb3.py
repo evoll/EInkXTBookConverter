@@ -213,7 +213,10 @@ def _load_package(payload: bytes, source_format: str, _depth: int = 0) -> BookDo
                         and rel.attrib.get("TargetMode", "").lower() != "external"):
                     rid, target = rel.attrib.get("Id"), rel.attrib.get("Target")
                     if rid and target:
-                        image_relations[rid] = _resolve_target(target, source_part)
+                        resolved_target = _resolve_target(target, source_part)
+                        if resolved_target not in names:
+                            raise FB3ImportError(f"FB3 image relationship target is missing: {resolved_target}.")
+                        image_relations[rid] = resolved_target
 
         title_node = _child(description_root, "title")
         title = _text(_child(title_node, "main")) or _text(title_node)
