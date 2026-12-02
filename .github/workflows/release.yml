@@ -169,6 +169,7 @@ jobs:
           test -s "$APK"
           test -s "$AAB"
           unzip -l "$APK" | grep -F "assets/www/index.html"
+          apkanalyzer dex packages "$APK" | grep -F "com.einkxt.bookconverter"
           unzip -l "$APK" | grep -F "assets/www/local-converter.js"
           unzip -l "$APK" | grep -F "assets/www/wasm/format_core.wasm.b64"
           unzip -l "$APK" | grep -F "assets/www/vendor/pdfjs/build/pdf.mjs"
