@@ -1,3 +1,10 @@
+## Stage 4.143 — FB3 truthful UTC creation metadata
+
+- Replace the fixed, misleading 2000 creation timestamp with the actual export time in UTC.
+- Emit an ISO 8601 timestamp with an explicit UTC offset.
+- Add a regression test that parses the generated FB3 document-info timestamp and verifies timezone awareness.
+- Package version 0.4.105; CI validation pending.
+
 ## Stage 4.142 — FB3 fragment image relationship references
 
 - Resolve image relationship IDs written as fragment references (for example, `src="#coverRel"`) as well as bare IDs.

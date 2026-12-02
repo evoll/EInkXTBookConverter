@@ -260,3 +260,23 @@ def test_fb3_resolves_fragment_style_image_relationship_ids(tmp_path):
     image = next(node for node in book.walk() if node.tag == "img")
     assert image.attributes["src"] == "fb3/img/cover.png"
     assert "fb3/img/cover.png" in book.resources
+
+
+def test_fb3_export_uses_real_utc_creation_timestamp(tmp_path):
+    from datetime import datetime, timezone
+    import xml.etree.ElementTree as ET
+    from einkxt_book_converter.exporters.fb3 import _make_fb3
+
+    source = tmp_path / "source.fb3"
+    _make_fb3(source)
+    exported = tmp_path / "timestamp.fb3"
+    from einkxt_book_converter.exporters.fb3 import export_fb3
+    export_fb3(import_fb3(source), exported)
+    with zipfile.ZipFile(exported) as archive:
+        description = ET.fromstring(archive.read("fb3/description.xml"))
+    created = next(node for node in description.iter() if node.tag.endswith("created"))
+    timestamp = datetime.fromisoformat(created.text)
+    assert timestamp.tzinfo is not None
+    assert timestamp.utcoffset().total_seconds() == 0
+    assert timestamp.year >= 2026
+    assert created.text != "2000-01-01T00:00:00"

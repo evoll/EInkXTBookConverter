@@ -1,0 +1,15 @@
+# Stage 4.143 — FB3 truthful UTC creation metadata
+
+## Changes
+
+- Generate the FB3 document-info created timestamp from the actual UTC export time.
+- Use ISO 8601 with an explicit UTC offset instead of a fixed historical date.
+- Add a regression test for valid, timezone-aware generated timestamp metadata.
+
+## Validation
+
+Automated GitHub Actions validation pending.
+
+## Version
+
+Package version: 0.4.105.

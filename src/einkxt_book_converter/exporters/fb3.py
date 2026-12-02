@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+from datetime import datetime, timezone
 import mimetypes
 import tempfile
 import xml.etree.ElementTree as ET
@@ -76,7 +77,8 @@ def _make_fb3(book) -> bytes:
         publish_info = ET.SubElement(desc, _q(FB3_DESC_NS, "paper-publish-info"))
         ET.SubElement(publish_info, _q(FB3_DESC_NS, "title")).text = book.metadata.publisher
     document = ET.SubElement(desc, _q(FB3_DESC_NS, "document-info"))
-    ET.SubElement(document, _q(FB3_DESC_NS, "created")).text = "2000-01-01T00:00:00"
+    created_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+    ET.SubElement(document, _q(FB3_DESC_NS, "created")).text = created_at
     source_id = ""
     if document_info is not None:
         id_node = next((e for e in document_info if local_name(e.tag) == "id"), None)
