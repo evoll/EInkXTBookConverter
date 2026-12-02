@@ -1,3 +1,8 @@
+## Stage 4.147 — web/build version synchronization
+- Add an explicit web version manifest and visible footer badge so GitHub Pages reports the exact version bundled with its assets.
+- Compare the browser manifest with the self-hosted API runtime version and flag mismatches instead of silently treating mixed assets as current.
+- Package version 0.4.108; Stage 4.147 CI validation pending.
+
 ## Stage 4.146 — package version and release-status consistency
 - Synchronize package metadata, runtime version, README and stage notes to 0.4.108.
 - Make the version consistency test cover the newest CHANGELOG and ROADMAP entries, preventing stale development-stage metadata.
