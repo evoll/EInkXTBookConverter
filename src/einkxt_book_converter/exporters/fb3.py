@@ -72,12 +72,18 @@ def _make_fb3(book) -> bytes:
         written = ET.SubElement(desc, _q(FB3_DESC_NS, "written"))
         date = ET.SubElement(written, _q(FB3_DESC_NS, "date"), {"value": book.metadata.date[:10]})
         date.text = book.metadata.date
+    if book.metadata.publisher:
+        publish_info = ET.SubElement(desc, _q(FB3_DESC_NS, "paper-publish-info"))
+        ET.SubElement(publish_info, _q(FB3_DESC_NS, "title")).text = book.metadata.publisher
     document = ET.SubElement(desc, _q(FB3_DESC_NS, "document-info"))
     ET.SubElement(document, _q(FB3_DESC_NS, "created")).text = "2000-01-01T00:00:00"
+    source_id = ""
     if document_info is not None:
         id_node = next((e for e in document_info if local_name(e.tag) == "id"), None)
         if id_node is not None and id_node.text:
-            document.set("id", id_node.text)
+            source_id = id_node.text.strip()
+    if source_id or book.metadata.identifiers:
+        document.set("id", source_id or book.metadata.identifiers[0])
 
     body = ET.Element(_q(FB3_BODY_NS, "fb3-body"))
     image_entries: list[tuple[str, bytes, str]] = []

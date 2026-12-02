@@ -238,6 +238,12 @@ def _load_package(payload: bytes, source_format: str, _depth: int = 0) -> BookDo
         written = _child(description_root, "written")
         metadata.date = _text(_child(written, "date"))
         metadata.publisher = _text(_child(_child(description_root, "paper-publish-info"), "title"))
+        document_info = _child(description_root, "document-info")
+        document_id = document_info.attrib.get("id", "") if document_info is not None else ""
+        if not document_id and document_info is not None:
+            document_id = _text(_child(document_info, "id"))
+        if document_id:
+            metadata.identifiers.append(document_id)
         doc = BookDocument(metadata=metadata, source_format=source_format)
         doc.properties["fb3_package_parts"] = [i.filename for i in infos]
 

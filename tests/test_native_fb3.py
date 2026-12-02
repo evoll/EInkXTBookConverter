@@ -18,7 +18,7 @@ def _make_fb3(path: Path):
     body = f'''<?xml version="1.0" encoding="UTF-8"?>
 <fb3-body xmlns="{FB3_BODY_NS}"><section><p>FB3 native package <strong>content</strong>.</p><p><img src="coverRel" alt="cover"/></p></section></fb3-body>'''
     description = f'''<?xml version="1.0" encoding="UTF-8"?>
-<fb3-description xmlns="{FB3_DESC_NS}" version="1.0"><title><main>FB3 sample</main></title><fb3-relations><subject id="author-1" link="author"><first-name>Test</first-name><last-name>Author</last-name></subject><object id="coverRel" link="cover"/></fb3-relations><fb3-classification><subject>ebooks</subject></fb3-classification><lang>ru</lang><annotation><p>Fixture description.</p></annotation></fb3-description>'''
+<fb3-description xmlns="{FB3_DESC_NS}" version="1.0"><title><main>FB3 sample</main></title><fb3-relations><subject id="author-1" link="author"><first-name>Test</first-name><last-name>Author</last-name></subject><object id="coverRel" link="cover"/></fb3-relations><fb3-classification><subject>ebooks</subject></fb3-classification><lang>ru</lang><annotation><p>Fixture description.</p></annotation><paper-publish-info><title>Test Publisher</title></paper-publish-info><document-info id="fb3-doc-123"/></fb3-description>'''
     root_rels = f'''<Relationships xmlns="{PKG_REL_NS}"><Relationship Id="rId1" Type="http://www.fictionbook.org/FictionBook3/relationships/Book" Target="fb3/description.xml"/></Relationships>'''
     desc_rels = f'''<Relationships xmlns="{PKG_REL_NS}"><Relationship Id="rId1" Type="http://www.fictionbook.org/FictionBook3/relationships/body" Target="body.xml"/></Relationships>'''
     body_rels = f'''<Relationships xmlns="{PKG_REL_NS}"><Relationship Id="coverRel" Type="http://www.fictionbook.org/FictionBook3/relationships/image" Target="/fb3/img/cover.png"/></Relationships>'''
@@ -40,6 +40,8 @@ def test_native_fb3_import_metadata_content_and_relationship_resources(tmp_path)
     assert book.metadata.title == "FB3 sample"
     assert book.metadata.authors == ["Test Author"]
     assert book.metadata.language == "ru"
+    assert book.metadata.publisher == "Test Publisher"
+    assert book.metadata.identifiers == ["fb3-doc-123"]
     assert "Fixture description." in book.metadata.description
     assert "FB3 native package" in "".join(node.text or "" for node in book.walk())
     assert len(book.resources) == 1
@@ -61,6 +63,8 @@ def test_native_fb3_and_fb3_zip_input_output_roundtrip(tmp_path):
     convert_native(source, exported, clean=False)
     restored = import_fb3(exported)
     assert restored.metadata.title == "FB3 sample"
+    assert restored.metadata.publisher == "Test Publisher"
+    assert restored.metadata.identifiers == ["fb3-doc-123"]
     assert len(restored.resources) == 1
 
     exported_zip = tmp_path / "exported.fb3.zip"
