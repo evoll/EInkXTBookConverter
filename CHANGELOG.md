@@ -1,3 +1,10 @@
+## Stage 4.130 — Unicode-normalized release ZIP path audit
+
+- Require archive paths to use Unicode NFC normalization.
+- Detect path collisions after NFC normalization and case folding, preventing extraction ambiguity on normalization-insensitive filesystems.
+- Add regression coverage for non-NFC path rejection and composed/decomposed Unicode collisions.
+- Package version 0.4.92; CI validation pending.
+
 ## Stage 4.129 — Python-version audit failure-path regression
 
 - Restore the expected actionable mismatch diagnostic when any setup-python step bypasses the shared .python-version file.
