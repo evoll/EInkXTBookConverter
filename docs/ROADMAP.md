@@ -1,3 +1,9 @@
+## Stage 4.152 — transitive EPUB resource usage and prune preview
+- Trace local package resource references from content nodes and recursively follow CSS @import and url() dependencies.
+- Distinguish reachable resources, unreferenced resources, conservatively protected entries and prune candidates.
+- Resource removal requires explicit approval and a fresh candidate validation; no automatic pruning.
+- Package version 0.4.112; CI validation pending.
+
 ## Stage 4.151 corrective follow-up — heading boundary word accounting
 - Fix segment estimates to measure at the start of a heading child; heading text belongs to the segment beginning at that heading, and child tails are counted once.
 - Add regression coverage for multi-word boundary headings.
