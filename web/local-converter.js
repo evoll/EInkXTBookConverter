@@ -8,6 +8,7 @@ const r16=(b,o)=>b[o]|b[o+1]<<8,r32=(b,o)=>(r16(b,o)+r16(b,o+2)*65536)>>>0;
 const w16=(b,o,v)=>{b[o]=v&255;b[o+1]=v>>>8&255;},w32=(b,o,v)=>{w16(b,o,v);w16(b,o+2,v>>>16);};
 const cleanPath=p=>{const a=[];for(const x of p.replace(/\\/g,'/').split('/')){if(!x||x==='.')continue;if(x==='..'){if(!a.length)throw Error('Path escapes package root');a.pop();}else a.push(x);}return a.join('/');};
 const zipPath=p=>{if(p.startsWith('/')||p.includes('\\')||/^[a-z]:/i.test(p))throw Error('Unsafe absolute/backslash ZIP path');const parts=p.split('/');if(parts.some(x=>x==='..'))throw Error('ZIP path traversal is forbidden');return parts.filter(x=>x&&x!=='.').join('/');};
+function validateExtraFields(bytes,start,length,name){const end=start+length;if(start<0||end>bytes.length)throw Error('Truncated ZIP extra fields: '+name);let p=start;while(p<end){if(p+4>end)throw Error('Malformed ZIP extra field: '+name);const size=r16(bytes,p+2);p+=4;if(p+size>end)throw Error('Malformed ZIP extra field: '+name);p+=size;}}
 async function inflate(b){if(!('DecompressionStream'in globalThis))throw Error('This browser cannot decompress deflated ZIP entries.');return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());}
 async function unzip(input){
  const b=input instanceof Uint8Array?input:new Uint8Array(await input.arrayBuffer());
@@ -22,7 +23,7 @@ async function unzip(input){
  for(let i=0;i<n;i++){
   if(p+46>off+cdSize||r32(b,p)!==0x02014b50)throw Error('Invalid ZIP central directory');
   const flags=r16(b,p+8),method=r16(b,p+10),crc=r32(b,p+16),cs=r32(b,p+20),us=r32(b,p+24),nl=r16(b,p+28),el=r16(b,p+30),cl=r16(b,p+32),lo=r32(b,p+42);
-  if(p+46+nl+el+cl>off+cdSize)throw Error('Truncated ZIP directory entry');
+  if(p+46+nl+el+cl>off+cdSize)throw Error('Truncated ZIP directory entry');validateExtraFields(b,p+46+nl,el,'central directory');
   if(flags&1)throw Error('Encrypted ZIP entries are unsupported');
   if(flags&~0x080e)throw Error('Unsupported ZIP general-purpose flags');
   if(method!==0&&method!==8)throw Error('Unsupported ZIP compression method '+method);
@@ -33,7 +34,7 @@ async function unzip(input){
   const nameBytes=b.slice(p+46,p+46+nl),name=zipPath(new TextDecoder(flags&0x800?'utf-8':'utf-8').decode(nameBytes));
   if(!name||m.has(name))throw Error('Empty or duplicate normalized ZIP entry: '+name);
   if(lo+30>b.length||r32(b,lo)!==0x04034b50)throw Error('Invalid ZIP local header: '+name);
-  const localFlags=r16(b,lo+6),localMethod=r16(b,lo+8),localNameLen=r16(b,lo+26),localExtraLen=r16(b,lo+28),localName=b.slice(lo+30,lo+30+localNameLen);
+  const localFlags=r16(b,lo+6),localMethod=r16(b,lo+8),localNameLen=r16(b,lo+26),localExtraLen=r16(b,lo+28),localName=b.slice(lo+30,lo+30+localNameLen);validateExtraFields(b,lo+30+localNameLen,localExtraLen,name);
   if(localFlags!==flags||localMethod!==method||localNameLen!==nl||localName.some((v,j)=>v!==nameBytes[j]))throw Error('ZIP local/central header mismatch: '+name);
   const start=lo+30+localNameLen+localExtraLen,end=start+cs;
   if(start>b.length||end>off||end>b.length)throw Error('Truncated or overlapping ZIP data: '+name);
