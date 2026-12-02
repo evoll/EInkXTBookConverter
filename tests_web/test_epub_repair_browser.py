@@ -99,7 +99,7 @@ def make_epub(path: Path) -> None:
       </manifest><spine toc="ncx"><itemref idref="chapter"/><itemref idref="chapter2"/></spine>
     </package>'''
     chapter = '''<?xml version="1.0" encoding="UTF-8"?>
-    <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body><h1>Chapter</h1><p style="background-image: url('../images/missing.png')">Local EPUB repair fixture. Literal path: ../images/missing.png</p><link rel="stylesheet" href="../styles/book.css"/><p><a href="chapter2.xhtml#section-target">Jump to section</a></p><a id="noteref-1" epub:type="noteref" href="#fn-1">1</a><aside id="fn-1" epub:type="footnote"><a href="#noteref-1" epub:type="backlink">↩</a></aside><a id="noteref-2" epub:type="noteref" href="#fn-2">2</a><aside id="fn-2" epub:type="footnote"><a href="#wrong-ref" epub:type="backlink">↩</a></aside><aside id="orphan" epub:type="footnote">Orphan note</aside><img src="wide.png" alt="wide"/><img src="../images/missing.png" srcset="data:image/png;base64,AAAA 1x, ../images/missing.png 2x"/><img src="../images/ambiguous.png"/></body></html>'''
+    <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body><h1>Chapter</h1><p style="background-image: url('../images/missing.png')">Local EPUB repair fixture. Literal path: ../images/missing.png</p><link rel="stylesheet" href="../styles/book.css"/><p><a href="chapter2.xhtml#section-target">Jump to section</a></p><a id="noteref-1" epub:type="noteref" href="#fn-1">1</a><aside id="fn-1" epub:type="footnote"><a href="#noteref-1" epub:type="backlink">↩</a></aside><a id="noteref-2" epub:type="noteref" href="#fn-2">2</a><aside id="fn-2" epub:type="footnote"><a href="#wrong-ref" epub:type="backlink">↩</a></aside><aside id="orphan" epub:type="footnote">Orphan note</aside><img src="wide.png" alt="wide"/><img src=" ../images/missing.png " alt="spaced"/><img src="../images/missing.png" srcset="data:image/png;base64,AAAA 1x, ../images/missing.png 2x"/><img src="../images/ambiguous.png"/></body></html>'''
     entries = [
         ("mimetype", "application/epub+zip"),
         ("META-INF/container.xml", '''<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'''),
@@ -1094,6 +1094,9 @@ A **bold** and *italic* [link](https://example.com).
                     assert archive.read("mimetype") == b"application/epub+zip"
                     repaired_xhtml = archive.read("OEBPS/text/chapter.xhtml").decode("utf-8")
                     assert "../assets/missing.png" in repaired_xhtml
+                    repaired_document = ET.fromstring(repaired_xhtml)
+                    image_sources = [element.attrib.get("src") for element in repaired_document.iter() if element.tag.rsplit("}", 1)[-1] == "img"]
+                    assert " ../assets/missing.png " in image_sources
                     assert "../assets/one/ambiguous.png" in repaired_xhtml
                     assert "Literal path: ../images/missing.png" in repaired_xhtml
                     assert "data:image/png;base64,AAAA 1x" in repaired_xhtml
