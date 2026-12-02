@@ -1,4 +1,4 @@
-# Stage 4.151 corrective follow-up — heading boundary word accounting
+## Stage 4.151 corrective follow-up — heading boundary word accounting
 - Fix segment estimates to measure at the start of a heading child; heading text belongs to the segment beginning at that heading, and child tails are counted once.
 - Add regression coverage for multi-word boundary headings.
 
