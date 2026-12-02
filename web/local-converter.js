@@ -410,6 +410,8 @@ export async function auditEpub(file){
  for(const issue of deduped){const targetPath=epubReferencePath(issue.target),baseName=targetPath.split("/").pop().toLowerCase(),candidates=[...z.keys()].filter(path=>path.split("/").pop().toLowerCase()===baseName),suffix=(issue.target.match(/[?#].*$/)||[""])[0];if(candidates.length===1)unique.push({...issue,replacement:relativePath(issue.source,candidates[0])+suffix});else if(candidates.length>1)ambiguous.push({...issue,candidates});}
  return{checked,missing:deduped,missing_manifest,unique_repairs:unique,ambiguous_repairs:ambiguous,zip_crc_verified:true};
 }
+export async function verifyEpub(file){const z=await unzip(file),r=await auditEpub(file);return{...r,zip_crc_verified:true,entries:z.size};}
+export async function repairEpub(file){
  const z=await unzip(file),report=await auditEpub(file);if(!report.unique_repairs.length)throw Error("No unique resource repairs available");let applied=0;
  for(const issue of report.unique_repairs){const raw=z.get(issue.source);if(!raw)throw Error("Repair source disappeared: "+issue.source);let changed=0;
   if(issue.kind==="css"){const result=replaceCssResource(utf8.decode(raw),issue.target,issue.replacement);changed=result.count;if(changed)z.set(issue.source,enc.encode(result.text));}
@@ -418,5 +420,3 @@ export async function auditEpub(file){
  }
  if(!applied)throw Error("No audited resource references were repaired");const entries=[...z.entries()].sort((a,b)=>a[0]==="mimetype"?-1:b[0]==="mimetype"?1:0);return zip(entries);
 }
-export async function verifyEpub(file){const z=await unzip(file),r=await auditEpub(file);return{...r,zip_crc_verified:true,entries:z.size};}
-export async function repairEpub(file){const z=await unzip(file),r=await auditEpub(file);if(!r.unique_repairs.length)throw Error('No unique resource repairs available');for(const issue of r.unique_repairs){const from=issue.target,to=issue.replacement;for(const [p,b]of z){if(!/\.(xhtml|html|xml|opf|ncx|css)$/i.test(p))continue;let s=utf8.decode(b);if(p===issue.source)s=s.split(from).join(to);z.set(p,enc.encode(s));}}const entries=[...z.entries()].sort((a,b)=>a[0]==='mimetype'?-1:b[0]==='mimetype'?1:0);return zip(entries);}
