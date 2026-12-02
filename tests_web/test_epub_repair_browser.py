@@ -452,6 +452,16 @@ A **bold** and *italic* [link](https://example.com).
                 )
                 page.on("pageerror", lambda error: errors.append(str(error)))
                 page.on("console", lambda message: errors.append(message.text) if message.type == "error" else None)
+                # GitHub Pages has no API route. Return an explicit unavailable status
+                # for capability detection so the browser does not log an expected 404.
+                page.route(
+                    "**/api/health",
+                    lambda route: route.fulfill(
+                        status=200,
+                        content_type="application/json",
+                        body='{"status":"unavailable"}',
+                    ),
+                )
                 page.goto(base_url, wait_until="networkidle")
                 page.wait_for_function("document.querySelector('#api-status').textContent.includes('ready')")
                 page.locator("#files").set_input_files(str(malformed_extra_fixture))

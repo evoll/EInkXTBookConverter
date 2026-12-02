@@ -14,3 +14,7 @@ The Stage 4.144 same-origin backend detection intentionally probes `/api/health`
 ## Validation
 
 Full GitHub Actions validation pending.
+
+## CI follow-up
+
+The first corrective run passed Python, package, web and version audits but the browser console recorded the static server's expected 404 for `/api/health`. The integration fixture now intercepts that probe and returns an explicit `unavailable` response, preserving the no-conversion-API test without a console error.

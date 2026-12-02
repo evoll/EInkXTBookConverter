@@ -1,3 +1,9 @@
+## Stage 4.145 follow-up — clean static API capability probe
+
+- The browser integration fixture now answers the same-origin health capability probe with an explicit unavailable status, rather than letting the static file server emit a noisy 404.
+- The test still verifies that only health/formats discovery endpoints are permitted and that no conversion API or external service is used.
+- Version remains 0.4.107; corrective CI validation pending.
+
 ## Stage 4.145 — GitHub Pages API discovery regression
 
 - Update the browser integration guard to permit the same-origin `GET /api/health` and `GET /api/formats` capability probes used to detect the optional self-hosted backend.

@@ -1,3 +1,8 @@
+## Stage 4.145 follow-up — clean static API capability probe
+- Static browser integration now mocks `/api/health` as unavailable to avoid a predictable static-server 404 console error while retaining the browser-local conversion path.
+- The API guard still permits only same-origin capability probes; conversion requests remain forbidden.
+- Version 0.4.107; corrective CI validation pending.
+
 ## Stage 4.145 — GitHub Pages API discovery regression
 - The browser integration test now recognizes the two same-origin GET capability probes required by self-hosted mode.
 - Any other API request remains a failure; the browser test still verifies the conversion and EPUB repair flow on the static server without a conversion API.
