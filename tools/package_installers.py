@@ -171,6 +171,10 @@ def main() -> int:
     parser.add_argument("--version", default=package_version())
     args = parser.parse_args()
 
+    subprocess.run([sys.executable, "tools/audit_web_version.py"], cwd=ROOT, check=True)
+    if args.version != package_version():
+        raise SystemExit(f"Requested package version {args.version} does not match project version {package_version()}")
+
     if not BUNDLE.is_dir():
         raise SystemExit(f"PyInstaller application bundle is missing: {BUNDLE}")
     OUT.mkdir(parents=True, exist_ok=True)
