@@ -102,7 +102,10 @@ def validate_report(report: object) -> dict:
              "suite names must be exactly CommonMark, GFM core, and GFM extensions")
 
     for key in ("total", "scanned", "passed_scanned", "failed", "skipped"):
-        _require(report.get(key) == totals[key], f"top-level {key} does not match suite totals")
+        value = report.get(key)
+        _require(isinstance(value, int) and not isinstance(value, bool) and value >= 0,
+                 f"top-level {key} must be a non-negative integer")
+        _require(value == totals[key], f"top-level {key} does not match suite totals")
     return {
         "valid": True,
         "report_version": 2,
