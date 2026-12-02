@@ -1,3 +1,11 @@
+## Stage 4.161 — browser srcset tokenization correction
+
+- Fix browser srcset tokenization to recognize actual whitespace separators rather than a literal backslash-s sequence.
+- Correctly isolate each URL candidate in srcset, including data URLs with embedded commas, while retaining candidate descriptors and original token spans.
+- Ensure audit proposals identify the missing responsive image URL and repair updates only that URL token.
+- Browser integration asserts six missing references, five unique suggestions and one ambiguous suggestion, then verifies the repaired srcset and ZIP CRC.
+- Package version 0.4.121; CI validation pending.
+
 ## Stage 4.160 — browser resource repair audit count regression
 
 - Correct the browser integration fixture's unique-repair expectation after the srcset/data-URL audit: five missing references comprise four unique suggestions and one ambiguous suggestion.
