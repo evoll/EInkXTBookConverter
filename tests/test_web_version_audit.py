@@ -11,13 +11,13 @@ def make_project(root: Path, version: str = "0.4.108", stage: str = "4.147") -> 
     (root / "docs").mkdir()
     (root / "tools").mkdir()
     (root / "pyproject.toml").write_text(
-        f'[project]\\nversion = "{version}"\\n'
-        '[tool.setuptools.data-files]\\n'
-        '"share/einkxt-book-converter/web" = ["web/version.json"]\\n',
+        f'[project]\nversion = "{version}"\n'
+        '[tool.setuptools.data-files]\n'
+        '"share/einkxt-book-converter/web" = ["web/version.json"]\n',
         encoding="utf-8",
     )
     (root / "src" / "einkxt_book_converter" / "__init__.py").write_text(
-        f'__version__ = "{version}"\\n', encoding="utf-8"
+        f'__version__ = "{version}"\n', encoding="utf-8"
     )
     (root / "web" / "version.json").write_text(
         json.dumps({"version": version, "stage": stage}), encoding="utf-8"
@@ -28,8 +28,8 @@ def make_project(root: Path, version: str = "0.4.108", stage: str = "4.147") -> 
     (root / "web" / "app.js").write_text(
         "loadWebVersion(); compareWebAndServerVersion(health.version)", encoding="utf-8"
     )
-    (root / "CHANGELOG.md").write_text(f"## Stage {stage} — audit\\n", encoding="utf-8")
-    (root / "docs" / "ROADMAP.md").write_text(f"## Stage {stage} — audit\\n", encoding="utf-8")
+    (root / "CHANGELOG.md").write_text(f"## Stage {stage} — audit\n", encoding="utf-8")
+    (root / "docs" / "ROADMAP.md").write_text(f"## Stage {stage} — audit\n", encoding="utf-8")
 
 
 def test_web_build_version_audit_accepts_synchronized_metadata(tmp_path):
@@ -48,5 +48,5 @@ def test_web_build_version_audit_rejects_manifest_drift(tmp_path):
 
 def test_web_build_version_audit_rejects_stage_drift(tmp_path):
     make_project(tmp_path, stage="4.147")
-    (tmp_path / "docs" / "ROADMAP.md").write_text("## Stage 4.146 — stale\\n", encoding="utf-8")
+    (tmp_path / "docs" / "ROADMAP.md").write_text("## Stage 4.146 — stale\n", encoding="utf-8")
     assert any("ROADMAP stage" in error for error in audit_web_build(tmp_path))
