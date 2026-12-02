@@ -3,6 +3,7 @@
 - Distinguish reachable resources, unreferenced resources, conservatively protected entries and prune candidates.
 - Resource removal requires explicit approval and a fresh candidate validation; no automatic pruning.
 - The CLI `--analyze` report includes the graph and candidates; OPF manifest inventories and cached reports are not treated as actual references.
+- Approved removal also updates preserved OPF manifest entries and cached resource-analysis results.
 - Package version 0.4.112; CI validation pending.
 
 ## Stage 4.151 corrective follow-up — heading boundary word accounting
