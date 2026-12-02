@@ -1,3 +1,10 @@
+## Stage 4.119 — reconcile browser format-policy documentation
+
+- Correct the WebAssembly format-policy guide to match the verified output routes: browser MOBI6, AZW3/AZW8, PDF and AZW routes are enabled.
+- Explicitly state that browser KFX output remains disabled; the native optional KFX backend is a separate capability.
+- Add a route-level regression assertion that the browser never advertises KFX output.
+- Package version 0.4.81.
+
 ## Stage 4.118 — single-pass browser DOCX table cell rendering
 
 - Handle table cells before generic child rendering so block/inline cell content is rendered exactly once.
