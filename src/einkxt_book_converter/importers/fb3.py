@@ -157,6 +157,9 @@ def _read_relationships(archive: zipfile.ZipFile, path: str):
         seen_ids.add(rel_id)
         if not rel.attrib.get("Type") or not rel.attrib.get("Target"):
             raise FB3ImportError(f"FB3 relationship is missing Type or Target in {path}.")
+        target_mode = rel.attrib.get("TargetMode", "Internal").lower()
+        if target_mode not in {"internal", "external"}:
+            raise FB3ImportError(f"FB3 relationship has an invalid TargetMode in {path}.")
     return root
 
 def _load_package(payload: bytes, source_format: str, _depth: int = 0) -> BookDocument:
@@ -193,9 +196,11 @@ def _load_package(payload: bytes, source_format: str, _depth: int = 0) -> BookDo
                         and "body" in rel.attrib.get("Type", "").lower()
                         and rel.attrib.get("TargetMode", "").lower() != "external"):
                     body_target = _resolve_target(rel.attrib.get("Target", ""), source_part)
+                    if body_target not in names:
+                        raise FB3ImportError(f"FB3 body relationship target is missing: {body_target}.")
+                    if body_target != body_path.lower():
+                        body_root = _parse(archive.read(body_target), body_target)
                     break
-        if body_target and body_target in names and body_target != body_path.lower():
-            body_root = _parse(archive.read(body_target), body_target)
 
         image_relations = {}
         rels_path = _relationship_part(infos, "fb3/_rels/body.xml.rels")

@@ -1,3 +1,10 @@
+## Stage 4.139 — FB3 relationship target integrity
+
+- Reject internal body and image relationships whose normalized targets do not exist in the package.
+- Reject unsupported OPC TargetMode values instead of silently treating them as internal resources.
+- Add regression tests for missing body/image targets and invalid TargetMode.
+- Package version 0.4.101; CI validation pending.
+
 ## Stage 4.138 — FB3 relationship integrity validation
 
 - Reject malformed OPC relationship parts, missing relationship fields and duplicate relationship IDs.
