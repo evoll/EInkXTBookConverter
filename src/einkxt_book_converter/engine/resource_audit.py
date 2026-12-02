@@ -300,3 +300,139 @@ def audit_epub_file(path):
     report = audit_epub_resources(book)
     suggestions = suggest_resource_repairs(book)
     return book, report, suggestions
+
+
+
+@dataclass
+class ResourceUsageReport:
+    """Read-only transitive resource reachability and conservative prune preview."""
+    referenced_resources: list[str] = field(default_factory=list)
+    unreferenced_resources: list[str] = field(default_factory=list)
+    protected_resources: dict[str, str] = field(default_factory=dict)
+    prune_candidates: list[str] = field(default_factory=list)
+    reference_graph: dict[str, list[str]] = field(default_factory=dict)
+
+
+def _resolve_available_resource(base: str, target: str, available: set[str]) -> str | None:
+    """Resolve a local URL to an existing package resource, preferring exact package hrefs."""
+    parsed = urlsplit(target)
+    if parsed.scheme.lower() in _EXTERNAL or parsed.netloc or not parsed.path:
+        return None
+    path = unquote(parsed.path)
+    if path in available:
+        return path
+    normalized = _normalize(base, target) if base else posixpath.normpath(path)
+    return normalized if normalized in available else None
+
+
+def _metadata_resource_paths(value, available: set[str]) -> set[str]:
+    """Collect exact resource hrefs stored in importer metadata/properties."""
+    found: set[str] = set()
+    if isinstance(value, str):
+        if value in available:
+            found.add(value)
+        else:
+            path = unquote(urlsplit(value).path)
+            if path in available:
+                found.add(path)
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            found.update(_metadata_resource_paths(key, available))
+            found.update(_metadata_resource_paths(item, available))
+    elif isinstance(value, (list, tuple, set)):
+        for item in value:
+            found.update(_metadata_resource_paths(item, available))
+    return found
+
+
+def analyze_resource_usage(book: BookDocument) -> ResourceUsageReport:
+    """Build a transitive resource graph and safe prune preview without mutation.
+
+    Content references seed reachability; CSS imports and url() references are
+    followed transitively. Unreferenced package entries are not removed.
+    """
+    available = set(book.resources)
+    graph: dict[str, set[str]] = {path: set() for path in available}
+    roots: set[str] = set()
+
+    for _body_index, _location, _attr, target, source_doc in _content_resource_refs(book):
+        resolved = _resolve_available_resource(source_doc, target, available)
+        if resolved is not None:
+            roots.add(resolved)
+
+    roots.update(_metadata_resource_paths(book.properties, available))
+    if book.cover_bytes:
+        roots.update(path for path, (_, data) in book.resources.items()
+                     if data == book.cover_bytes)
+
+    css_queue = [path for path in sorted(roots)
+                 if book.resources[path][0].split(";", 1)[0].strip().lower() == "text/css"]
+    visited_css: set[str] = set()
+    while css_queue:
+        css_path = css_queue.pop(0)
+        if css_path in visited_css:
+            continue
+        visited_css.add(css_path)
+        _media, raw = book.resources[css_path]
+        try:
+            css_text = raw.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            # Keep the unreadable stylesheet reachable; its dependencies cannot
+            # be safely inferred from undecodable content.
+            roots.add(css_path)
+            continue
+        for target in _css_refs(css_text):
+            resolved = _resolve_available_resource(css_path, target, available)
+            if resolved is None:
+                continue
+            graph[css_path].add(resolved)
+            roots.add(resolved)
+            if book.resources[resolved][0].split(";", 1)[0].strip().lower() == "text/css":
+                css_queue.append(resolved)
+
+    metadata_refs = _metadata_resource_paths(book.properties, available)
+    protected: dict[str, str] = {}
+    for path, (media, data) in book.resources.items():
+        media_type = media.split(";", 1)[0].strip().lower()
+        basename = posixpath.basename(path).casefold()
+        if path in metadata_refs:
+            protected[path] = "referenced by package metadata"
+        elif book.cover_bytes and data == book.cover_bytes:
+            protected[path] = "matches the imported cover payload"
+        elif media_type in {"application/xhtml+xml", "application/x-dtbncx+xml", "text/html"}:
+            protected[path] = "package navigation/content document"
+        elif "font" in media_type or media_type in {"application/vnd.ms-opentype", "application/font-sfnt"}:
+            protected[path] = "font resource retained conservatively"
+        elif media_type in {"application/octet-stream", "application/zip"} or not media_type:
+            protected[path] = "unknown/binary resource retained conservatively"
+        elif "cover" in basename and media_type.startswith("image/"):
+            protected[path] = "cover-named image retained conservatively"
+
+    referenced = roots | set(protected)
+    unreferenced = available - referenced
+    candidates = unreferenced - set(protected)
+    return ResourceUsageReport(
+        referenced_resources=sorted(referenced),
+        unreferenced_resources=sorted(unreferenced),
+        protected_resources=dict(sorted(protected.items())),
+        prune_candidates=sorted(candidates),
+        reference_graph={path: sorted(targets) for path, targets in sorted(graph.items())},
+    )
+
+
+def apply_resource_pruning(book: BookDocument, approved_paths: list[str] | tuple[str, ...]) -> list[str]:
+    """Remove only explicitly approved current prune candidates; never prune implicitly."""
+    if not approved_paths:
+        return []
+    if len(set(approved_paths)) != len(approved_paths):
+        raise ValueError("Duplicate resource paths in pruning approval")
+    report = analyze_resource_usage(book)
+    allowed = set(report.prune_candidates)
+    invalid = sorted(set(approved_paths) - allowed)
+    if invalid:
+        raise ValueError("Resource is referenced, protected, or absent: " + ", ".join(invalid))
+    for path in approved_paths:
+        book.resources.pop(path)
+    removed = sorted(approved_paths)
+    book.diagnostics.append(f"Removed {len(removed)} explicitly approved unused resource(s).")
+    return removed
