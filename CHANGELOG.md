@@ -1,4 +1,4 @@
-# Stage 4.151 corrective follow-up — heading boundary word accounting
+# Stage 4.151 — heading-aware chapter split proposals (corrective follow-up)
 
 - Correct heading split proposal estimates to place boundary-heading words in the following segment and count child tails exactly once.
 - Add a regression test with multi-word headings.
