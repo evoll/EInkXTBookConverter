@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def main() -> int:
     separator = ";" if os.name == "nt" else ":"
+    subprocess.run([sys.executable, "tools/audit_web_version.py"], cwd=ROOT, check=True)
     subprocess.run([sys.executable, "tools/generate_icon_assets.py"], cwd=ROOT, check=True)
     subprocess.run([sys.executable, "tools/build_wasm_core.py"], cwd=ROOT, check=True)
 
