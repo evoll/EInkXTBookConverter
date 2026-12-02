@@ -4,6 +4,8 @@
 - Report reachable, unreferenced, protected and prune-candidate package resources; preserve metadata references, cover payloads, package documents, fonts and unknown binary entries conservatively.
 - Add explicit approval-only pruning that revalidates the current candidate set and rejects referenced/protected/missing paths and duplicate approvals.
 - Add regression tests for transitive CSS reachability, no-mutation analysis, protected resources and explicit pruning.
+- Exclude the OPF manifest inventory and cached report from semantic reference roots.
+- Surface the dependency graph and prune candidates in `--analyze` JSON without removing resources.
 - Package version 0.4.112; CI validation pending.
 
 ## Stage 4.151 — heading-aware chapter split proposals (corrective follow-up)
