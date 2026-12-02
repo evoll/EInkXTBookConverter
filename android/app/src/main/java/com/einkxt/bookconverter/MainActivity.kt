@@ -110,7 +110,7 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    private inner class AndroidDownloadBridge {
+    inner class AndroidDownloadBridge {
         private var activeId: String? = null
         private var activeFile: File? = null
 
