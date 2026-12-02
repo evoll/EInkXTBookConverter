@@ -359,6 +359,8 @@ A **bold** and *italic* [link](https://example.com).
     nested_inline_html.write_text('<html><body><p><strong>bold <em>nested italic</em> and <del>nested strike</del></strong></p></body></html>', encoding="utf-8")
     options_html = tmp_path / "preservation-options.html"
     options_html.write_text('<h1>Options</h1><p style="color:red">Styled text.</p><p><a href="#target">Internal</a> <a href="https://example.com">External</a></p><p id="target">Target.</p>', encoding="utf-8")
+    table_structure_html = tmp_path / "table-structure.html"
+    table_structure_html.write_text('<html><body><table><tr><th><p>Header cell</p></th><td><p>First paragraph</p><p>Second paragraph</p></td></tr></table></body></html>', encoding="utf-8")
     docx_file = tmp_path / "docx-fixture.docx"
     make_docx(docx_file)
     odt_file = tmp_path / "odt-fixture.odt"
@@ -603,6 +605,21 @@ A **bold** and *italic* [link](https://example.com).
                     assert len(drawing_ids) == 2 and len(set(drawing_ids)) == 2
                     assert len(picture_ids) == 2 and len(set(picture_ids)) == 2
 
+                page.locator("#files").set_input_files(str(table_structure_html))
+                page.locator("#output-format").select_option("docx")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                table_docx = tmp_path / "table-structure.docx"
+                table_docx.write_bytes(capture_local_download(page))
+                with zipfile.ZipFile(table_docx) as archive:
+                    root = ET.fromstring(archive.read("word/document.xml"))
+                    ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+                    cells = root.findall(".//w:tc", ns)
+                    assert len(cells) == 2
+                    assert len(cells[0].findall("w:p", ns)) == 1
+                    assert len(cells[1].findall("w:p", ns)) == 2
+                    assert not root.findall(".//w:p/w:p", ns)
+                    header_run = cells[0].find(".//w:r", ns)
+                    assert header_run is not None and header_run.find("w:rPr/w:b", ns) is not None
                 page.locator("#profile").select_option("generic")
 
                 page.locator("#repair-resources").check()

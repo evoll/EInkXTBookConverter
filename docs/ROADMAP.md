@@ -1,3 +1,11 @@
+## Stage 4.117 — valid block structure in browser DOCX table cells (implemented; CI pending)
+
+- Render table-cell block children as independent Word paragraphs instead of nesting `w:p` elements inside another paragraph.
+- Preserve multiple paragraphs and headings/lists within cells; use inline wrapping only when a cell has no block children.
+- Apply bold run properties to table header cells.
+- Add browser integration checks for paragraph counts, absence of nested paragraphs and header emphasis.
+- Package version 0.4.79.
+
 ## Stage 4.116 — unique DrawingML IDs for browser DOCX images (implemented; CI pending)
 
 - Allocate document-wide unique IDs for each emitted `wp:docPr` and `pic:cNvPr` drawing, including repeated uses of the same image across chapters.
