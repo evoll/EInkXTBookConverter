@@ -4,7 +4,7 @@
 - Add safe ZIP member validation, nested FB3 package handling, OPC relationship-based image resources, and compound-extension dispatch.
 - Wire FictionBook variants into CLI analysis, desktop output selection, web API, and local browser conversion.
 - Add native conversion, archive, metadata, image-resource and web dispatch regression tests.
-- Package version 0.4.98; full GitHub Actions run 46867697774 passed (441 passed, 1 skipped; browser integration and all platform bundles successful).
+- Package version 0.4.98; full GitHub Actions run 46868688382 passed (441 tests passed, 1 skipped; browser FB2 ZIP/FB3/FB3.zip round-trips and all platform bundles successful).
 
 ## Stage 4.135 — preserve attributes on semantic inline Markdown nodes
 
