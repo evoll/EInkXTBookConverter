@@ -1,3 +1,10 @@
+## Stage 4.156 — interactive ambiguous resource repair
+- Provide explicit candidate pickers for ambiguous EPUB resource references in Desktop and browser UIs.
+- Skip ambiguous suggestions unless a user selects a concrete candidate.
+- Revalidate each selection against a fresh audit and reject stale/unknown sources or destinations outside the candidate set.
+- Add browser integration coverage for a manually selected ambiguous resource path.
+- Package version 0.4.116; CI validation pending.
+
 ## Stage 4.155 — exact browser EPUB resource repair
 - Audit CSS url() and @import dependencies with URL-aware local path resolution.
 - Retain exact source and attribute/token context for repair proposals.

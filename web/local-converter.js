@@ -411,9 +411,13 @@ export async function auditEpub(file){
  return{checked,missing:deduped,missing_manifest,unique_repairs:unique,ambiguous_repairs:ambiguous,zip_crc_verified:true};
 }
 export async function verifyEpub(file){const z=await unzip(file),r=await auditEpub(file);return{...r,zip_crc_verified:true,entries:z.size};}
-export async function repairEpub(file){
- const z=await unzip(file),report=await auditEpub(file);if(!report.unique_repairs.length)throw Error("No unique resource repairs available");let applied=0;
- for(const issue of report.unique_repairs){const raw=z.get(issue.source);if(!raw)throw Error("Repair source disappeared: "+issue.source);let changed=0;
+export async function repairEpub(file,ambiguousApprovals=[]){
+ const z=await unzip(file),report=await auditEpub(file);
+ const selected=[];
+ for(const approval of ambiguousApprovals){const issue=report.ambiguous_repairs.find(item=>item.source===approval.source&&item.target===approval.target&&item.kind===approval.kind&&(item.attribute||"")===(approval.attribute||""));if(!issue)throw Error("Ambiguous resource suggestion is stale or unknown: "+approval.source+" -> "+approval.target);if(!issue.candidates.includes(approval.candidate))throw Error("Selected resource is not an audited candidate: "+approval.candidate);const suffix=(issue.target.match(/[?#].*$/)||[""])[0];selected.push({...issue,replacement:relativePath(issue.source,approval.candidate)+suffix});}
+ const repairs=[...report.unique_repairs,...selected];if(!repairs.length)throw Error("No approved resource repairs available");
+ let applied=0;
+ for(const issue of repairs){const raw=z.get(issue.source);if(!raw)throw Error("Repair source disappeared: "+issue.source);let changed=0;
   if(issue.kind==="css"){const result=replaceCssResource(utf8.decode(raw),issue.target,issue.replacement);changed=result.count;if(changed)z.set(issue.source,enc.encode(result.text));}
   else{const content=xml(utf8.decode(raw));for(const element of [...content.getElementsByTagName("*")])for(const attribute of [...element.attributes])if(attribute.name===issue.attribute&&attribute.value===issue.target){element.setAttributeNS(attribute.namespaceURI,attribute.name,issue.replacement);changed++;}if(changed)z.set(issue.source,enc.encode(new XMLSerializer().serializeToString(content)));}
   if(!changed)throw Error("Audited resource reference changed before repair: "+issue.source+" -> "+issue.target);applied+=changed;

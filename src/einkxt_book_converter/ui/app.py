@@ -8,7 +8,7 @@ from PySide6.QtCore import Qt, QSettings, QLocale
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication, QFileDialog, QHBoxLayout, QLabel, QListWidget, QMainWindow,
-    QMessageBox, QPushButton, QComboBox, QCheckBox, QVBoxLayout, QWidget, QSpinBox, QFormLayout, QToolButton,
+    QMessageBox, QInputDialog, QPushButton, QComboBox, QCheckBox, QVBoxLayout, QWidget, QSpinBox, QFormLayout, QToolButton,
 )
 
 from ..conversion.dispatcher import convert_file
@@ -400,28 +400,40 @@ class MainWindow(QMainWindow):
             box.setText(heading)
             box.setDetailedText("\n".join(details))
             repair_button = None
-            if unique:
+            if unique or ambiguous:
                 repair_button = box.addButton(
-                    "Исправить уникальные совпадения и сохранить копию" if ru else
-                    "Repair unique matches and save copy", QMessageBox.ButtonRole.AcceptRole)
+                    "Выбрать совпадения и сохранить исправленную копию" if ru else
+                    "Review matches and save repaired copy", QMessageBox.ButtonRole.AcceptRole)
             box.addButton(QMessageBox.StandardButton.Close)
             box.exec()
             if repair_button is not None and box.clickedButton() is repair_button:
                 confirm = QMessageBox.question(
                     self, "Подтверждение" if ru else "Confirm repairs",
-                    (f"Будут применены {len(unique)} исправлений с единственным совпадением.\nИсходный файл не изменится. Продолжить?" if ru else
-                     f"Apply {len(unique)} repairs with a unique filename match?\nThe source file will remain unchanged."),
+                    (f"Однозначные исправления: {len(unique)}. Неоднозначные совпадения можно выбрать вручную.\nИсходный файл не изменится. Продолжить?" if ru else
+                     f"Unique repairs: {len(unique)}. Ambiguous matches can be selected manually.\nThe source file will remain unchanged."),
                     QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                     QMessageBox.StandardButton.No)
                 if confirm != QMessageBox.StandardButton.Yes:
                     return
                 css_approved = {}
                 content_approved = {}
-                for item in unique:
+                approved_items = [(item, item.replacement) for item in unique]
+                for item in ambiguous:
+                    prompt = (
+                        f"Выберите файл для {item.target}" if ru else
+                        f"Choose replacement for {item.target}"
+                    )
+                    selected, ok = QInputDialog.getItem(
+                        self, "Выбор ресурса" if ru else "Choose resource",
+                        prompt, list(item.candidates), 0, False)
+                    if not ok:
+                        return
+                    approved_items.append((item, selected))
+                for item, replacement in approved_items:
                     if item.body_index is None:
-                        css_approved[(item.source, item.target)] = item.replacement
+                        css_approved[(item.source, item.target)] = replacement
                     elif item.attribute is not None:
-                        content_approved[(item.body_index, item.attribute, item.target)] = item.replacement
+                        content_approved[(item.body_index, item.attribute, item.target)] = replacement
                 applied = 0
                 applied += apply_css_resource_repairs(book, css_approved)
                 applied += apply_content_resource_repairs(book, content_approved)

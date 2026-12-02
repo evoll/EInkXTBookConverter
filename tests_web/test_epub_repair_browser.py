@@ -1053,6 +1053,9 @@ A **bold** and *italic* [link](https://example.com).
                 assert "EPUB resource audit completed" in report
                 assert "Unique repair suggestions: 3" in report
                 assert "Ambiguous repair suggestions: 1" in report
+                ambiguous_choice = page.locator("#repair-choices select")
+                assert ambiguous_choice.count() == 1
+                ambiguous_choice.select_option("OEBPS/assets/one/ambiguous.png")
                 assert not page.locator("#repair-epub").is_disabled()
                 epub_path = tmp_path / "repaired.epub"
                 epub_path.write_bytes(capture_local_download(
@@ -1083,6 +1086,7 @@ A **bold** and *italic* [link](https://example.com).
                     assert archive.read("mimetype") == b"application/epub+zip"
                     repaired_xhtml = archive.read("OEBPS/text/chapter.xhtml").decode("utf-8")
                     assert "../assets/missing.png" in repaired_xhtml
+                    assert "../assets/one/ambiguous.png" in repaired_xhtml
                     assert "Literal path: ../images/missing.png" in repaired_xhtml
                     repaired_css = archive.read("OEBPS/styles/book.css").decode("utf-8")
                     assert '@import "../assets/theme.css";' in repaired_css

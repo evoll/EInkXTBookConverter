@@ -1,3 +1,11 @@
+## Stage 4.156 — interactive ambiguous resource repair
+
+- Expose ambiguous CSS/content resource suggestions as explicit candidate choices in the Desktop application and GitHub Pages interface.
+- Keep ambiguous repairs opt-in; unselected proposals are skipped and unique proposals retain their existing approval flow.
+- Validate each selected candidate against the fresh audit's exact source, target, reference kind and attribute before applying it.
+- Add browser integration coverage selecting one of two same-basename assets and verifying that the chosen target is repaired.
+- Package version 0.4.116; CI validation pending.
+
 ## Stage 4.155 — exact browser EPUB resource repair
 
 - Audit both CSS url() and @import references, including package-relative query/fragment paths and protocol-relative/external URL exclusions.

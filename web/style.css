@@ -64,3 +64,7 @@
 @media(max-width:650px){.convert-panel{grid-template-columns:1fr}.convert-panel label,.convert-panel select,.convert-panel button,.convert-panel p,.convert-panel pre{grid-column:1}}
 
 #web-version{font-size:11px;color:var(--muted);white-space:nowrap}#web-version[data-version-mismatch="true"],#web-version[data-version-error="true"]{color:#ffb36b;font-weight:700}
+
+.repair-choices{display:grid;gap:.65rem;margin-top:.75rem}
+.repair-choice{display:grid;gap:.35rem;padding:.7rem;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow-wrap:anywhere}
+.repair-choice select{width:100%;min-width:0;padding:.6rem;border:1px solid #3a4555;border-radius:8px;background:#0e131b;color:inherit;font:inherit}
