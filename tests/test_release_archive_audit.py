@@ -49,6 +49,7 @@ def test_version_mismatch_is_rejected(tmp_path):
     ("EInkXTBookConverter/docs/trailing-dot.", "Windows-ambiguous ZIP path component"),
     ("EInkXTBookConverter/docs/trailing-space ", "Windows-ambiguous ZIP path component"),
     ("EInkXTBookConverter/docs/file.txt:stream", "colon or alternate data stream"),
+    ("EInkXTBookConverter/docs/cafe\u0301.txt", "non-NFC Unicode path"),
 ])
 def test_unsafe_members_rejected(tmp_path, unsafe, expected):
     path = tmp_path / "release.zip"
@@ -98,3 +99,14 @@ def test_directory_mode_requires_directory_name_suffix(tmp_path):
     result = audit_archive(str(path), "0.4.42")
     assert not result["valid"]
     assert any("directory entry missing trailing slash" in error for error in result["errors"])
+
+
+def test_unicode_normalization_collision_rejected(tmp_path):
+    path = tmp_path / "release.zip"
+    members = valid_members()
+    members["EInkXTBookConverter/docs/café.txt"] = "NFC"
+    members["EInkXTBookConverter/docs/cafe\u0301.txt"] = "NFD"
+    write_zip(path, members)
+    result = audit_archive(str(path), "0.4.42")
+    assert not result["valid"]
+    assert any("Unicode-normalized path collision" in error for error in result["errors"])
