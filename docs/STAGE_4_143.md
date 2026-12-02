@@ -8,7 +8,7 @@
 
 ## Validation
 
-Initial CI identified a test-fixture helper mix-up; corrected in the follow-up commit. Full validation pending.
+Initial CI identified a test-fixture helper mix-up; corrected in the follow-up commit. Full GitHub Actions run 46881135250 passed for the corrected commit: 452 tests passed, 1 skipped; browser integration, web/package smoke, Markdown conformance, source checkpoint and Windows/Linux/macOS x64/arm64 bundles succeeded.
 
 ## Version
 

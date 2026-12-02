@@ -4,7 +4,7 @@
 - Replace the fixed, misleading 2000 creation timestamp with the actual export time in UTC.
 - Emit an ISO 8601 timestamp with an explicit UTC offset.
 - Add a regression test that parses the generated FB3 document-info timestamp and verifies timezone awareness.
-- Package version 0.4.105; CI validation pending.
+- Package version 0.4.105; Full GitHub Actions run 46881135250 passed for the corrected commit: 452 tests passed, 1 skipped; browser integration, web/package smoke, Markdown conformance, source checkpoint and Windows/Linux/macOS x64/arm64 bundles succeeded.
 
 ## Stage 4.142 — FB3 fragment image relationship references
 
