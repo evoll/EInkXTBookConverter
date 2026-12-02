@@ -1,3 +1,9 @@
+## Stage 4.122 — Python-version audit YAML coverage and regression tests (implemented; CI pending)
+
+- Scan both `.yml` and `.yaml` GitHub Actions workflow files in the Python-version audit.
+- Add focused regression tests for shared pin use, hard-coded version rejection in both YAML extensions, and detection of setup-python steps that do not use `.python-version`.
+- Package version 0.4.84; see `docs/STAGE_4_122.md`.
+
 ## Stage 4.121 — package and README version consistency guard (implemented; CI pending)
 
 - Add a test that parses the authoritative project version from `pyproject.toml`.
