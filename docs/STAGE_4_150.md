@@ -8,4 +8,4 @@
 - Package version 0.4.110; development checkpoint Stage 4.150.
 
 ## Validation
-Validation is running against the committed source.
+Initial CI found two pre-existing test expectations that treated duplicate IDs as repair suggestions and a fixture missing an ambiguous link. Tests were updated to assert the safer policy; validation rerun pending.
