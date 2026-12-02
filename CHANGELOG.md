@@ -1,3 +1,10 @@
+## Stage 4.147 — web/build version synchronization
+
+- Add a committed web version manifest and display the version in the GitHub Pages/self-hosted footer.
+- Compare the static web manifest against the self-hosted API runtime version and flag stale web/server asset combinations.
+- Include the manifest in installed web assets and add regression checks tying web, package, runtime, README, CHANGELOG and ROADMAP versions/stages together.
+- Package version 0.4.108; CI validation pending.
+
 ## Stage 4.146 — package version and release-status consistency
 
 - Correct the package/runtime version mismatch introduced during Stage 4.145: synchronize `pyproject.toml`, runtime `__version__`, README and stage records to 0.4.108.
