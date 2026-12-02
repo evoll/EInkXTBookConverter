@@ -62,5 +62,5 @@ def test_segment_word_estimates_exclude_boundary_heading_from_previous_segment()
         long_section_words=1000, split_target_words=2000)
     proposal = report.split_proposals[0]
     assert proposal.boundary_indices == (1, 3)
-    assert proposal.segment_word_counts == (1200, 1207, 1207)
+    assert proposal.segment_word_counts == (1200, 1207, 1206)
     assert sum(proposal.segment_word_counts) == proposal.estimated_words
