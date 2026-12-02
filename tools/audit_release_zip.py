@@ -22,6 +22,7 @@ FORBIDDEN = {".git", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache
 MAX_MEMBERS = 10_000
 MAX_FILE_BYTES = 64 * 1024 * 1024
 MAX_TOTAL_BYTES = 256 * 1024 * 1024
+WINDOWS_RESERVED = re.compile(r"^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:[.].*)?$", re.IGNORECASE)
 
 
 def audit_archive(path: str, expected_version: str | None = None) -> dict:
@@ -46,8 +47,20 @@ def audit_archive(path: str, expected_version: str | None = None) -> dict:
             if "\\" in name:
                 errors.append(f"backslash in ZIP path: {name}")
             path_obj = PurePosixPath(name)
+            raw_path = name[:-1] if name.endswith("/") else name
             if path_obj.is_absolute() or ".." in path_obj.parts:
                 errors.append(f"unsafe ZIP path: {name}")
+            if not raw_path or path_obj.as_posix() != raw_path:
+                errors.append(f"non-canonical ZIP path: {name}")
+            for part in path_obj.parts:
+                if any(ord(char) < 32 or ord(char) == 127 for char in part):
+                    errors.append(f"control character in ZIP path: {name}")
+                if ":" in part:
+                    errors.append(f"colon or alternate data stream in ZIP path: {name}")
+                if part.endswith((" ", ".")):
+                    errors.append(f"Windows-ambiguous ZIP path component: {name}")
+                if WINDOWS_RESERVED.fullmatch(part.split(".", 1)[0]):
+                    errors.append(f"Windows reserved device name in ZIP path: {name}")
             if not path_obj.parts or path_obj.parts[0] != ROOT:
                 errors.append(f"unexpected archive root: {name}")
             if any(part in FORBIDDEN for part in path_obj.parts):
@@ -58,6 +71,8 @@ def audit_archive(path: str, expected_version: str | None = None) -> dict:
             kind = stat.S_IFMT(mode)
             if kind == stat.S_IFLNK:
                 errors.append(f"symbolic link in ZIP: {name}")
+            elif kind == stat.S_IFDIR and not name.endswith("/"):
+                errors.append(f"directory entry missing trailing slash: {name}")
             elif kind not in (0, stat.S_IFREG, stat.S_IFDIR):
                 errors.append(f"special file in ZIP: {name}")
             if info.flag_bits & 1:
