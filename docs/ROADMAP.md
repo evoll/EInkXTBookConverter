@@ -1,3 +1,9 @@
+## Stage 4.128 — portable release ZIP path hardening
+
+- Harden the release archive auditor against Windows extraction ambiguities and non-canonical ZIP paths.
+- Cover reserved device names, alternate data streams, control characters, trailing dot/space components, duplicate separators, and inconsistent directory entry names.
+- Package version 0.4.90; automated validation pending.
+
 ## Stage 4.127 — strict conformance report count typing
 
 - Reject booleans and non-integer/negative values in top-level conformance counters before comparing report totals.
