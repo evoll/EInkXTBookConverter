@@ -1049,7 +1049,14 @@ A **bold** and *italic* [link](https://example.com).
                 page.locator("#verify-epub").click()
                 page.wait_for_function("document.querySelector('#audit-report').textContent.includes('ZIP CRC: OK')")
                 assert "ZIP CRC: OK" in page.locator("#audit-report").inner_text()
-                assert not api_requests, f"Browser made unexpected API requests: {api_requests}"
+                unexpected_api_requests = [
+                    url for url in api_requests
+                    if not url.endswith(("/api/health", "/api/formats"))
+                ]
+                assert not unexpected_api_requests, (
+                    "Browser conversion must not call conversion API endpoints; "
+                    f"unexpected requests: {unexpected_api_requests}"
+                )
                 assert not external_requests, (
                     "GitHub Pages conversion must not contact external servers: "
                     f"{external_requests}"

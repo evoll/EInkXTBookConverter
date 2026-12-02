@@ -1,3 +1,9 @@
+## Stage 4.145 — GitHub Pages API discovery regression
+
+- Update the browser integration guard to permit the same-origin `GET /api/health` and `GET /api/formats` capability probes used to detect the optional self-hosted backend.
+- Continue to reject unexpected API endpoints, ensuring GitHub Pages conversion, EPUB audit, repair and verification remain browser-local and do not call the server conversion endpoint.
+- Package version 0.4.107. CI validation pending.
+
 ## Stage 4.144 — same-origin self-hosted web conversion
 
 - Detect the project's own `/api/health` and `/api/formats` endpoints when the web UI is hosted by the native server.

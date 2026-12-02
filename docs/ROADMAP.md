@@ -1,3 +1,8 @@
+## Stage 4.145 — GitHub Pages API discovery regression
+- The browser integration test now recognizes the two same-origin GET capability probes required by self-hosted mode.
+- Any other API request remains a failure; the browser test still verifies the conversion and EPUB repair flow on the static server without a conversion API.
+- Package version 0.4.107; CI validation pending.
+
 ## Stage 4.143 — FB3 truthful UTC creation metadata
 - CI caught a test-fixture helper mix-up (the importer fixture was accidentally replaced with the exporter helper); the test now constructs an FB3 input fixture and exports the imported document correctly.
 
