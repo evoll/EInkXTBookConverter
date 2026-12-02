@@ -1,3 +1,11 @@
+## Stage 4.131 — release ZIP directory-entry consistency
+
+- Reject ZIP entries whose trailing-slash directory name conflicts with regular-file metadata.
+- Reject directory entries containing payload data.
+- Include directory entry sizes in archive limits and stream every member for actual-size and CRC validation, including malformed directory entries.
+- Add regression tests for mode mismatch and non-empty directory entries.
+- Package version 0.4.93; CI validation pending.
+
 ## Stage 4.130 — Unicode-normalized release ZIP path audit
 
 - Require archive paths to use Unicode NFC normalization.
