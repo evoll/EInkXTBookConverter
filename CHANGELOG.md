@@ -1,3 +1,10 @@
+## Stage 4.118 — single-pass browser DOCX table cell rendering
+
+- Handle table cells before generic child rendering so block/inline cell content is rendered exactly once.
+- Avoid duplicate side effects when cells contain images, hyperlinks or bookmarks; retain the multi-paragraph and bold-header behavior from Stage 4.117.
+- Keep generated DrawingML IDs deterministic and avoid consuming unused IDs while traversing table cells.
+- Package version 0.4.80.
+
 ## Stage 4.117 — valid block structure in browser DOCX table cells
 
 - Render table-cell block children as independent Word paragraphs instead of nesting `w:p` elements inside another paragraph.
