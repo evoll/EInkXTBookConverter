@@ -253,3 +253,28 @@ def test_ambiguous_content_repair_requires_and_accepts_explicit_candidate():
         (0, "src", "../Images/missing.png"): "A/missing.png",
     }) == 1
     assert book.bodies[0].children[-1].attributes["src"] == "../A/missing.png"
+
+
+
+def test_inline_style_resource_repair_uses_the_same_approval_validation():
+    from einkxt_book_converter.engine.resource_audit import (
+        apply_content_resource_repairs,
+        suggest_resource_repairs,
+    )
+
+    book = _resource_book()
+    style_node = ContentNode(
+        "p", attributes={"style": "background-image: url('../Images/missing.png')"}
+    )
+    book.bodies[0].children.append(style_node)
+    book.resources["Other/missing.png"] = ("image/png", b"replacement")
+    suggestion = next(
+        item for item in suggest_resource_repairs(book)
+        if item.body_index == 0 and item.attribute == "style"
+        and item.target == "../Images/missing.png"
+    )
+    assert suggestion.replacement == "Other/missing.png"
+    assert apply_content_resource_repairs(book, {
+        (0, "style", "../Images/missing.png"): "Other/missing.png",
+    }) == 1
+    assert style_node.attributes["style"] == "background-image: url('../Other/missing.png')"

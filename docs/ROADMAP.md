@@ -1,8 +1,15 @@
+## Stage 4.158 — inline CSS resource repair
+- Audit local CSS url() references inside XHTML style attributes.
+- Apply repairs only after fresh source-specific audit and explicit candidate approval.
+- Preserve other declarations and inline CSS text while rewriting the exact missing URL.
+- Add native and browser regression coverage.
+- Package version 0.4.118; CI validation pending.
+
 ## Stage 4.157 — native ambiguous-repair regression coverage
 - Prove ambiguous CSS/content repair accepts only an explicit current candidate.
 - Verify correct relative URL generation for CSS imports and content attributes.
 - Verify unapproved destinations are rejected without source mutation.
-- Package version 0.4.117; CI validation pending.
+- Package version 0.4.117; CI run 46983663541 passed all 14 jobs.
 
 ## Stage 4.156 — interactive ambiguous resource repair
 - Provide explicit candidate pickers for ambiguous EPUB resource references in Desktop and browser UIs.
