@@ -119,7 +119,7 @@ class MainActivity : ComponentActivity() {
         fun beginFile(name: String, mime: String): String {
             activeFile?.delete()
             val id = UUID.randomUUID().toString()
-            val safeName = name.substringAfterLast('/').substringAfterLast('\\\\')
+            val safeName = name.substringAfterLast('/').substringAfterLast(92.toChar())
                 .replace(Regex("[^A-Za-z0-9._ -]"), "_").take(120).ifBlank { "book" }
             val file = File(cacheDir, "converted-$id.tmp")
             file.outputStream().use { }
@@ -136,8 +136,7 @@ class MainActivity : ComponentActivity() {
             check(id == activeId) { "Invalid or expired download session" }
             val file = checkNotNull(activeFile)
             val bytes = Base64.decode(base64, Base64.NO_WRAP)
-            file.outputStream().buffered().use { output ->
-                // Appending is implemented with append mode to keep memory bounded.
+            java.io.FileOutputStream(file, true).buffered().use { output ->
                 output.write(bytes)
             }
         }
