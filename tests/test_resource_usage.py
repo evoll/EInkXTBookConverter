@@ -139,3 +139,62 @@ def test_cleanup_exposes_resource_repair_suggestions_without_applying_them():
     assert content["attribute"] == "src"
     assert book.resources == before
     assert image.attributes["src"] == "../Images/missing.png"
+
+
+
+def test_resource_repairs_reject_arbitrary_existing_references_and_replacements():
+    import pytest
+    from einkxt_book_converter.engine.resource_audit import (
+        apply_content_resource_repairs,
+        apply_css_resource_repairs,
+    )
+
+    book = _resource_book()
+    with pytest.raises(ValueError, match="not currently audited as missing"):
+        apply_css_resource_repairs(book, {
+            ("Styles/main.css", "theme.css"): "Images/bg.png",
+        })
+    with pytest.raises(ValueError, match="not currently audited as missing"):
+        apply_content_resource_repairs(book, {
+            (0, "src", "../Images/bg.png"): "Images/unused resource.png",
+        })
+
+
+def test_resource_repairs_reject_unproposed_destinations_and_stale_sources():
+    import pytest
+    from einkxt_book_converter.engine.resource_audit import (
+        apply_content_resource_repairs,
+        apply_css_resource_repairs,
+    )
+
+    book = _resource_book()
+    book.resources["Other/theme.css"] = ("text/css", b"body {}")
+    book.resources["Other/missing.png"] = ("image/png", b"candidate")
+    book.resources["Styles/main.css"] = ("text/css", b'@import "missing.css";')
+    with pytest.raises(ValueError, match="Replacement is not an audited candidate"):
+        apply_css_resource_repairs(book, {
+            ("Styles/main.css", "missing.css"): "Images/bg.png",
+        })
+    with pytest.raises(ValueError, match="not currently audited as missing"):
+        apply_content_resource_repairs(book, {
+            (0, "src", "../Images/missing.png"): "Other/missing.png",
+        })
+
+
+def test_resource_repairs_accept_current_unique_candidates():
+    from einkxt_book_converter.engine.resource_audit import (
+        apply_content_resource_repairs,
+        apply_css_resource_repairs,
+    )
+
+    book = _resource_book()
+    book.resources["Other/theme.css"] = ("text/css", b"body {}")
+    book.resources["Other/missing.png"] = ("image/png", b"candidate")
+    book.resources["Styles/main.css"] = ("text/css", b'@import "missing.css";')
+    assert apply_css_resource_repairs(book, {
+        ("Styles/main.css", "missing.css"): "Other/theme.css",
+    }) == 1
+    book.bodies[0].children.append(ContentNode("img", attributes={"src": "../Images/missing.png"}))
+    assert apply_content_resource_repairs(book, {
+        (0, "src", "../Images/missing.png"): "Other/missing.png",
+    }) == 1

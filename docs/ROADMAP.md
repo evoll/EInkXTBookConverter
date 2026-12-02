@@ -1,3 +1,9 @@
+## Stage 4.154 — approval-bound EPUB resource repair
+- Bind every CSS/content repair approval to a currently missing reference from the fresh audit.
+- Validate the selected replacement against that reference's audited candidate list, rejecting stale proposals and arbitrary rewrites.
+- Preserve explicit approval and allow manual selection only among the candidates identified for that exact missing path.
+- Package version 0.4.114; CI validation pending.
+
 ## Stage 4.153 — actionable EPUB resource repair proposals
 - Expose missing CSS/content resource suggestions through cleanup properties and CLI analysis JSON.
 - Include unique replacement candidates and ambiguity details while preserving exact source/attribute context.

@@ -218,10 +218,20 @@ def apply_css_resource_repairs(book: BookDocument, approved: dict[tuple[str, str
     """Apply explicitly approved CSS resource replacements only."""
     count = 0
     available = set(book.resources)
+    suggestions = {
+        (item.source, item.target): item
+        for item in suggest_resource_repairs(book)
+        if item.body_index is None
+    }
     grouped: dict[str, dict[str, str]] = {}
     for (source, target), replacement in approved.items():
         if source not in book.resources or book.resources[source][0] != "text/css":
             raise ValueError(f"Not a CSS package resource: {source}")
+        suggestion = suggestions.get((source, target))
+        if suggestion is None:
+            raise ValueError(f"CSS reference is not currently audited as missing: {source} -> {target}")
+        if replacement not in suggestion.candidates:
+            raise ValueError(f"Replacement is not an audited candidate for {source} -> {target}: {replacement}")
         if replacement not in available:
             raise ValueError(f"Replacement resource does not exist: {replacement}")
         grouped.setdefault(source, {})[target] = replacement
@@ -257,13 +267,24 @@ def apply_content_resource_repairs(book: BookDocument, approved: dict[tuple[int,
         return 0
     available = set(book.resources) | set(_spine_files(book))
     files = _spine_files(book)
+    suggestions = {
+        (item.body_index, item.attribute, item.target): item
+        for item in suggest_resource_repairs(book)
+        if item.body_index is not None
+    }
     for (body_index, attr_key, old), replacement in approved.items():
         if not 0 <= body_index < len(book.bodies):
             raise ValueError(f"Invalid body index: {body_index}")
-        if replacement not in available:
-            raise ValueError(f"Replacement package resource does not exist: {replacement}")
         if not old:
             raise ValueError("Original resource URL cannot be empty")
+        attr_name = attr_key.rsplit("}", 1)[-1].split(":")[-1].lower()
+        suggestion = suggestions.get((body_index, attr_name, old))
+        if suggestion is None:
+            raise ValueError(f"Content reference is not currently audited as missing: body[{body_index}] @{attr_key} -> {old}")
+        if replacement not in suggestion.candidates:
+            raise ValueError(f"Replacement is not an audited candidate for body[{body_index}] @{attr_key} -> {old}: {replacement}")
+        if replacement not in available:
+            raise ValueError(f"Replacement package resource does not exist: {replacement}")
 
     count = 0
     for body_index, body in enumerate(book.bodies):

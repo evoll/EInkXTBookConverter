@@ -1,3 +1,11 @@
+## Stage 4.154 — approval-bound EPUB resource repair
+
+- Require CSS and content repair approvals to match a reference that is currently reported missing by the shared audit.
+- Restrict each replacement to the candidate set computed for that exact source reference; reject stale suggestions and arbitrary existing-resource rewrites.
+- Keep unique and manually selected ambiguous candidates available while ensuring the source book is not modified during analysis.
+- Add regression coverage for existing-reference, stale-source, unproposed-destination and valid-candidate cases.
+- Package version 0.4.114; CI validation pending.
+
 ## Stage 4.153 — actionable EPUB resource repair proposals
 
 - Include conservative missing-resource repair suggestions in the shared cleanup report and `--analyze` JSON output.
