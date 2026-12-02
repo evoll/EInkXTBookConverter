@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 import zipfile
 from pathlib import Path
 
@@ -103,7 +104,7 @@ def test_windows_packaging_keeps_portable_and_installer_separate(
 
 
 
-@pytest.mark.skipif(__import__("os").name != "posix", reason="Unix mode and symlink metadata")
+@pytest.mark.skipif(os.name != "posix", reason="Unix mode and symlink metadata")
 def test_portable_zip_preserves_executable_mode_and_symlink(tmp_path: Path) -> None:
     package = _load_script(
         "package_installers_metadata_under_test", ROOT / "tools" / "package_installers.py"
