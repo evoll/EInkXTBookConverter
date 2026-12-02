@@ -1,3 +1,10 @@
+## Stage 4.165 — Android interrupted-export cleanup
+
+- Remove stale temporary export files left in the app cache after an Android process interruption.
+- Delete active and pending temporary exports when the Activity is destroyed, while preserving the Storage Access Framework save flow during normal operation.
+- Keep Android exports bounded to temporary app-private storage and avoid accumulating abandoned book copies.
+- Package version 0.4.125; CI validation pending.
+
 ## Stage 4.164 — browser footnote relationship audit
 
 - Extend the local browser EPUB audit to inspect footnote/endnote, noteref and backlink semantics in each XHTML document.
