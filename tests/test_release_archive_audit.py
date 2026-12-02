@@ -110,3 +110,31 @@ def test_unicode_normalization_collision_rejected(tmp_path):
     result = audit_archive(str(path), "0.4.42")
     assert not result["valid"]
     assert any("Unicode-normalized path collision" in error for error in result["errors"])
+
+
+def test_directory_name_requires_directory_mode(tmp_path):
+    path = tmp_path / "release.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        for name, content in valid_members().items():
+            archive.writestr(name, content)
+        file_mode_directory_name = zipfile.ZipInfo("EInkXTBookConverter/docs/mode-mismatch/")
+        file_mode_directory_name.create_system = 3
+        file_mode_directory_name.external_attr = 0o100644 << 16
+        archive.writestr(file_mode_directory_name, "")
+    result = audit_archive(str(path), "0.4.42")
+    assert not result["valid"]
+    assert any("directory name has non-directory mode" in error for error in result["errors"])
+
+
+def test_directory_entry_payload_is_rejected_and_checked(tmp_path):
+    path = tmp_path / "release.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        for name, content in valid_members().items():
+            archive.writestr(name, content)
+        directory_with_data = zipfile.ZipInfo("EInkXTBookConverter/docs/payload/")
+        directory_with_data.create_system = 3
+        directory_with_data.external_attr = 0o040755 << 16
+        archive.writestr(directory_with_data, "unexpected")
+    result = audit_archive(str(path), "0.4.42")
+    assert not result["valid"]
+    assert any("directory ZIP entry contains data" in error for error in result["errors"])
