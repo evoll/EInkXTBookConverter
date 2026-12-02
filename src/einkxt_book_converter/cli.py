@@ -84,6 +84,7 @@ def main() -> int:
                 "node_counts_before": report.node_counts_before,
                 "node_counts_after": report.node_counts_after,
                 "resource_audit": book.properties.get("resource_audit", {}),
+                "resource_usage": book.properties.get("resource_usage", {}),
                 "text_encoding": text_report,
                 "text_paragraphs": len(book.bodies[0].children) if text_report and book.bodies else 0,
                 "structure": {
