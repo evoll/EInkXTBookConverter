@@ -1,3 +1,10 @@
+## Stage 4.129 — Python-version audit failure-path regression
+
+- Preserve the test-backed mismatch message when setup-python steps do not all use the shared version file.
+- Fail explicitly when CI/release workflows contain no setup-python steps.
+- Add regression coverage for the empty setup-python case.
+- Package version 0.4.91; CI validation pending.
+
 ## Stage 4.128 — portable release ZIP path hardening
 
 - Harden the release archive auditor against Windows extraction ambiguities and non-canonical ZIP paths.
