@@ -1,3 +1,9 @@
+## Stage 4.130 — Unicode-normalized release ZIP path audit
+
+- Reject non-NFC archive member names and detect NFC-normalized case-insensitive collisions.
+- Cover composed/decomposed Unicode path variants with regression tests.
+- Package version 0.4.92; CI validation pending.
+
 ## Stage 4.129 — Python-version audit failure-path regression
 
 - Preserve the test-backed mismatch message when setup-python steps do not all use the shared version file.
