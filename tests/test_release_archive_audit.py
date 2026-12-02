@@ -44,6 +44,11 @@ def test_version_mismatch_is_rejected(tmp_path):
     ("EInkXTBookConverter/../outside.txt", "unsafe ZIP path"),
     ("EInkXTBookConverter/tests/__pycache__/x.pyc", "development cache included"),
     ("EInkXTBookConverter/README.md", "case-insensitive path collision"),
+    ("EInkXTBookConverter//docs/duplicate-separator.txt", "non-canonical ZIP path"),
+    ("EInkXTBookConverter/docs/CON.txt", "Windows reserved device name"),
+    ("EInkXTBookConverter/docs/trailing-dot.", "Windows-ambiguous ZIP path component"),
+    ("EInkXTBookConverter/docs/trailing-space ", "Windows-ambiguous ZIP path component"),
+    ("EInkXTBookConverter/docs/file.txt:stream", "colon or alternate data stream"),
 ])
 def test_unsafe_members_rejected(tmp_path, unsafe, expected):
     path = tmp_path / "release.zip"
@@ -79,3 +84,17 @@ def test_required_file_missing(tmp_path):
     write_zip(path, members)
     result = audit_archive(str(path), "0.4.42")
     assert any("required release file missing: LICENSE" in e for e in result["errors"])
+
+
+def test_directory_mode_requires_directory_name_suffix(tmp_path):
+    path = tmp_path / "release.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        for name, content in valid_members().items():
+            archive.writestr(name, content)
+        directory = zipfile.ZipInfo("EInkXTBookConverter/docs/misnamed-directory")
+        directory.create_system = 3
+        directory.external_attr = 0o040755 << 16
+        archive.writestr(directory, "")
+    result = audit_archive(str(path), "0.4.42")
+    assert not result["valid"]
+    assert any("directory entry missing trailing slash" in error for error in result["errors"])
