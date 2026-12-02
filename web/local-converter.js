@@ -12,11 +12,11 @@ function validateExtraFields(bytes,start,length,name){const end=start+length;if(
 async function inflate(b){if(!('DecompressionStream'in globalThis))throw Error('This browser cannot decompress deflated ZIP entries.');return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());}
 async function unzip(input){
  const b=input instanceof Uint8Array?input:new Uint8Array(await input.arrayBuffer());
- let e=-1;for(let i=Math.max(0,b.length-65557);i<=b.length-22;i++)if(r32(b,i)===0x06054b50)e=i;
+ let e=-1;for(let i=b.length-22;i>=Math.max(0,b.length-65557);i--)if(r32(b,i)===0x06054b50&&i+22+r16(b,i+20)===b.length){e=i;break;}
  if(e<0)throw Error('Invalid ZIP: end directory not found');
  const disk=r16(b,e+4),cdDisk=r16(b,e+6),diskCount=r16(b,e+8),n=r16(b,e+10),cdSize=r32(b,e+12),off=r32(b,e+16),comment=r16(b,e+20);
  if(disk||cdDisk||diskCount!==n)throw Error('Multi-disk ZIP archives are unsupported');
- if(e+22+comment>b.length)throw Error('Truncated ZIP comment');
+ if(e+22+comment!==b.length)throw Error('ZIP end directory comment length mismatch');
  if(n===65535||cdSize===0xffffffff||off===0xffffffff)throw Error('ZIP64 is not supported');
  if(n>10000||off+cdSize>e||off+cdSize>b.length)throw Error('ZIP directory bounds or entry count is invalid');
  const m=new Map(),ranges=[];let p=off,total=0;
