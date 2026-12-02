@@ -6,6 +6,7 @@
 - Keep the audit read-only; no split is applied to the source book.
 - Mark long content with no safe heading boundary as requiring manual review.
 - Add regression coverage for two heading boundaries, segment estimates, and the no-boundary case.
+- Correct segment accounting so boundary heading text is assigned to the following segment; validate multi-word heading estimates.
 - Package version 0.4.111; development checkpoint.
 
 ## Corrective follow-up
