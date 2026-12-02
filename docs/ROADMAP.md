@@ -1,6 +1,6 @@
 ## Stage 4.148 — release/web version audit gate
 - A shared audit now checks package/runtime/web manifest, visible web badge, API version comparison, installed asset inclusion and stage records.
-- CI must run the audit before the Pages deployment and desktop release build, so stale web resources cannot be published alongside a different native package version.
+- CI and manual desktop/installer build entry points run the audit before packaging/deployment; an installer version override that differs from the package is rejected.
 - Package version 0.4.108; Stage 4.148 CI validation pending.
 
 ## Stage 4.147 — web/build version synchronization
