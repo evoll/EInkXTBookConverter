@@ -10,7 +10,29 @@ def test_structure_analysis_flags_long_and_headingless_without_mutating():
     assert report.heading_count == 0
     assert any(i.kind == "long-section" for i in report.issues)
     assert report.split_proposals and report.split_proposals[0].estimated_words > 10000
+    proposal = report.split_proposals[0]
+    assert proposal.boundary_indices == ()
+    assert "ручн" in proposal.reason
     assert repr(book.bodies) == before
+
+def test_split_proposals_use_existing_heading_boundaries_and_estimate_segments():
+    section = ContentNode("section", children=[
+        ContentNode("h2", text="Part one"),
+        ContentNode("p", text="alpha " * 2000),
+        ContentNode("h2", text="Part two"),
+        ContentNode("p", text="beta " * 2000),
+        ContentNode("h2", text="Part three"),
+        ContentNode("p", text="gamma " * 2000),
+    ])
+    body = ContentNode("body", children=[section])
+    report = analyze_book_structure(BookDocument(bodies=[body]),
+                                   long_section_words=1000, split_target_words=2000)
+    proposal = report.split_proposals[0]
+    assert proposal.boundary_indices == (2, 4)
+    assert proposal.boundary_titles == ("Part two", "Part three")
+    assert len(proposal.segment_word_counts) == 3
+    assert all(1500 <= count <= 2500 for count in proposal.segment_word_counts)
+    assert sum(proposal.segment_word_counts) == proposal.estimated_words
 
 def test_preview_has_node_types_and_counts():
     book = BookDocument(bodies=[ContentNode("body", children=[ContentNode("h1", text="Chapter"), ContentNode("p", text="one two")])])

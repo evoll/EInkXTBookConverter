@@ -1,3 +1,11 @@
+## Stage 4.151 — heading-aware chapter split proposals
+
+- Extend read-only structure analysis to identify existing direct-child heading boundaries near the configured chapter target.
+- Include proposed boundary indices, heading labels and estimated word counts for each resulting segment; proposals remain preview-only and never mutate the book.
+- Clearly distinguish oversized content with no safe heading boundary and retain it for manual review.
+- Add regression tests for boundary selection, segment estimates, and no-boundary behavior.
+- Package version 0.4.111; CI validation pending.
+
 ## Stage 4.150 — ambiguous fragment target detection
 
 - Report local links to duplicate IDs as ambiguous; exclude ambiguous IDs from repair suggestions and reject them as repair targets.

@@ -1,3 +1,8 @@
+## Stage 4.151 — heading-aware chapter split proposals
+- Structure analysis now proposes only existing direct-child heading boundaries near the target word count, with preview indices, labels and segment estimates.
+- Oversized content without a safe heading boundary is explicitly marked for manual review; analysis remains read-only.
+- Package version 0.4.111; CI validation pending.
+
 ## Stage 4.150 — ambiguous fragment target detection
 - Navigation audit marks links to duplicate IDs as ambiguous, omits duplicate IDs from suggestions and rejects them as repair destinations.
 - Unique target repairs remain available when unrelated duplicate IDs exist.

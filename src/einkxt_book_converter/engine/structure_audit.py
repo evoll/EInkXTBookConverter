@@ -1,4 +1,4 @@
-"""Read-only structure analysis and chapter-split proposals."""
+"""Read-only structure analysis and heading-boundary split proposals."""
 from __future__ import annotations
 from dataclasses import dataclass, field
 import re
@@ -28,12 +28,51 @@ class ChapterSplitProposal:
     title: str
     reason: str
     estimated_words: int
+    boundary_indices: tuple[int, ...] = ()
+    boundary_titles: tuple[str, ...] = ()
+    segment_word_counts: tuple[int, ...] = ()
 @dataclass
 class StructureAudit:
     heading_count: int = 0
     section_count: int = 0
     issues: list[StructureIssue] = field(default_factory=list)
     split_proposals: list[ChapterSplitProposal] = field(default_factory=list)
+
+def _heading_boundaries(node: ContentNode, target_words: int, total_words: int
+                        ) -> tuple[tuple[int, ...], tuple[str, ...], tuple[int, ...]]:
+    """Choose safe direct-child heading boundaries near target-sized segments."""
+    candidates: list[tuple[int, str, int]] = []
+    running = _words(node.text or "")
+    for index, child in enumerate(node.children):
+        title = _text(child)
+        if _local(child.tag) in _HEADINGS and title and 0 < running < total_words:
+            candidates.append((index, title[:100], running))
+        running += _words(title + (child.tail or ""))
+    selected: list[tuple[int, str, int]] = []
+    start = 0
+    # Leave enough content on both sides; do not propose an empty or tiny tail.
+    min_segment = max(1, target_words // 3)
+    while total_words - start > target_words * 1.5:
+        eligible = [item for item in candidates
+                    if item[2] >= start + min_segment
+                    and item[2] <= total_words - min_segment
+                    and all(item[0] != chosen[0] for chosen in selected)]
+        if not eligible:
+            break
+        mark = start + target_words
+        chosen = min(eligible, key=lambda item: (abs(item[2] - mark), item[0]))
+        selected.append(chosen)
+        start = chosen[2]
+    selected.sort(key=lambda item: item[0])
+    boundaries = tuple(item[0] for item in selected)
+    titles = tuple(item[1] for item in selected)
+    counts: list[int] = []
+    previous = 0
+    for item in selected:
+        counts.append(max(0, item[2] - previous))
+        previous = item[2]
+    counts.append(max(0, total_words - previous))
+    return boundaries, titles, tuple(counts)
 
 def analyze_book_structure(book: BookDocument, *, long_section_words: int = 5000,
                           split_target_words: int = 3500) -> StructureAudit:
@@ -58,8 +97,14 @@ def analyze_book_structure(book: BookDocument, *, long_section_words: int = 5000
                 result.issues.append(StructureIssue("long-section", f"body[{bi}]/node[{i}]",
                     f"Длинный узел: примерно {count} слов.", "warning"))
                 if count >= split_target_words * 2:
-                    result.split_proposals.append(ChapterSplitProposal(bi, i, txt[:100] or f"Раздел {i+1}",
-                        "Рассмотреть разделение по существующим дочерним границам; автоматическое изменение не выполнено.", count))
+                    boundaries, titles, segments = _heading_boundaries(node, split_target_words, count)
+                    if boundaries:
+                        reason = "Предложены существующие дочерние заголовки; автоматическое изменение не выполнено."
+                    else:
+                        reason = "Безопасных дочерних заголовков для разделения не найдено; требуется ручная проверка."
+                    result.split_proposals.append(ChapterSplitProposal(
+                        bi, i, txt[:100] or f"Раздел {i+1}", reason, count,
+                        boundaries, titles, segments))
     return result
 
 def preview_structure(book: BookDocument) -> list[dict[str, object]]:
