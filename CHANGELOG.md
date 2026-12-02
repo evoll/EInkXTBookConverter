@@ -4,13 +4,13 @@
 - Add safe ZIP member validation, nested FB3 package handling, OPC relationship-based image resources, and compound-extension dispatch.
 - Wire FictionBook variants into CLI analysis, desktop output selection, web API, and local browser conversion.
 - Add native conversion, archive, metadata, image-resource and web dispatch regression tests.
-- Package version 0.4.98; CI validation pending.
+- Package version 0.4.98; full GitHub Actions run 46867697774 passed (441 passed, 1 skipped; browser integration and all platform bundles successful).
 
 ## Stage 4.135 — preserve attributes on semantic inline Markdown nodes
 
 - Preserve attributes on `strong`, `em`, `del`, `code`, links and images by using safe raw HTML when Markdown syntax cannot represent the attributes.
 - Add serializer coverage for formatting, link and image attributes.
-- Package version 0.4.97; CI validation pending.
+- Package version 0.4.97; full GitHub Actions run 46865444009 passed.
 
 ## Stage 4.134 — preserve attributes on inline HTML spans
 

@@ -25,7 +25,7 @@ Restore support for compressed FictionBook 2 and FictionBook 3 variants across t
 
 ## Validation
 
-GitHub Actions validation pending. The implementation is covered by native package round-trip and dispatch regression tests.
+Full GitHub Actions run 46867697774 passed for commit 83b0ca1959d9401de0f818fcb82fde350002e234: 441 tests passed, 1 skipped; browser integration, web smoke, release archive checks, and all Windows/Linux/macOS bundles succeeded.
 
 ## Version
 

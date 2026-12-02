@@ -4,13 +4,13 @@
 - Add native FB3 package and .fb3.zip wrapper input/output using OPC package relationships and image resources.
 - Register compound extensions across desktop, CLI, web API and local browser converter.
 - Add regression tests for import/export, metadata, resources and web dispatch.
-- Package version 0.4.98; CI validation pending.
+- Package version 0.4.98; full GitHub Actions run 46867697774 passed (441 passed, 1 skipped; browser integration and all platform bundles successful).
 
 ## Stage 4.135 — preserve attributes on semantic inline Markdown nodes
 
 - Retain non-syntax attributes on semantic inline formatting, links, code and images using the safe raw-HTML serializer.
 - Add serializer coverage for formatting, link and image attributes.
-- Package version 0.4.97; CI validation pending.
+- Package version 0.4.97; full GitHub Actions run 46865444009 passed.
 
 ## Stage 4.134 — preserve attributes on inline HTML spans
 

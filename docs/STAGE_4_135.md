@@ -19,7 +19,7 @@ Construct semantic `strong`, `em`, `del`, `code`, link and image nodes with attr
 
 ## Validation
 
-GitHub Actions validation pending.
+Full GitHub Actions run 46865444009 passed for commit 8bc6bb72a5bff7e637e2fd5d6dfd002b22be7005.
 
 ## Version
 
