@@ -13,7 +13,7 @@ The Stage 4.144 same-origin backend detection intentionally probes `/api/health`
 
 ## Validation
 
-Full GitHub Actions validation pending.
+Full GitHub Actions run 46892050703 passed all 13 jobs, including browser integration, source checkpoint and Windows/Linux/macOS x64/arm64 desktop bundles.
 
 ## CI follow-up
 

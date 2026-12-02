@@ -1,3 +1,10 @@
+## Stage 4.146 — package version and release-status consistency
+
+- Correct the package/runtime version mismatch introduced during Stage 4.145: synchronize `pyproject.toml`, runtime `__version__`, README and stage records to 0.4.108.
+- Extend the version consistency regression test to verify that the latest CHANGELOG and ROADMAP entries identify the same package version and stage.
+- Record Stage 4.145's full CI result as passed (run 46892050703); all 13 jobs succeeded, including browser integration, source checkpoint and Windows/Linux/macOS x64/arm64 bundles.
+- Package version 0.4.108; CI validation pending.
+
 ## Stage 4.145 follow-up — clean static API capability probe
 
 - The browser integration fixture now answers the same-origin health capability probe with an explicit unavailable status, rather than letting the static file server emit a noisy 404.
