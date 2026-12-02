@@ -1,3 +1,11 @@
+## Stage 4.129 — Python-version audit failure-path regression
+
+- Restore the expected actionable mismatch diagnostic when any setup-python step bypasses the shared .python-version file.
+- Reject workflows that contain no setup-python steps rather than silently accepting an empty audit.
+- Add regression coverage for the missing-step case.
+- Fixes a CI failure in the Python-version audit: 425 tests passed, 1 skipped, and 1 assertion failed because the diagnostic changed; the failure was reproduced from the workflow log.
+- Package version 0.4.91; validation of the corrective commit pending.
+
 ## Stage 4.128 — portable release ZIP path hardening
 
 - Reject non-canonical archive paths, control characters, colon/alternate-data-stream components, Windows reserved device names, and path components ending in a dot or space.
