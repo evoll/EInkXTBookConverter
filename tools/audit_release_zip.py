@@ -7,6 +7,7 @@ import json
 import re
 import stat
 import sys
+import unicodedata
 import zipfile
 from pathlib import PurePosixPath
 
@@ -35,6 +36,7 @@ def audit_archive(path: str, expected_version: str | None = None) -> dict:
             errors.append(f"too many ZIP members: {len(members)}")
         names: set[str] = set()
         folded: set[str] = set()
+        normalized_folded: set[str] = set()
         total = 0
         for info in members:
             name = info.filename
@@ -44,6 +46,13 @@ def audit_archive(path: str, expected_version: str | None = None) -> dict:
             if name.casefold() in folded:
                 errors.append(f"case-insensitive path collision: {name}")
             folded.add(name.casefold())
+            normalized_name = unicodedata.normalize("NFC", name)
+            if normalized_name != name:
+                errors.append(f"non-NFC Unicode path: {name}")
+            normalized_key = normalized_name.casefold()
+            if normalized_key in normalized_folded:
+                errors.append(f"Unicode-normalized path collision: {name}")
+            normalized_folded.add(normalized_key)
             if "\\" in name:
                 errors.append(f"backslash in ZIP path: {name}")
             path_obj = PurePosixPath(name)
