@@ -278,3 +278,31 @@ def test_inline_style_resource_repair_uses_the_same_approval_validation():
         (0, "style", "../Images/missing.png"): "Other/missing.png",
     }) == 1
     assert style_node.attributes["style"] == "background-image: url('../Other/missing.png')"
+
+
+
+def test_srcset_resource_repair_preserves_data_urls_and_descriptors():
+    from einkxt_book_converter.engine.resource_audit import (
+        apply_content_resource_repairs,
+        suggest_resource_repairs,
+    )
+
+    book = _resource_book()
+    node = ContentNode(
+        "img",
+        attributes={"srcset": "data:image/png;base64,AAAA 1x, ../Images/missing.png 2x"},
+    )
+    book.bodies[0].children.append(node)
+    book.resources["Other/missing.png"] = ("image/png", b"replacement")
+    suggestion = next(
+        item for item in suggest_resource_repairs(book)
+        if item.body_index == 0 and item.attribute == "srcset"
+        and item.target == "../Images/missing.png"
+    )
+    assert suggestion.replacement == "Other/missing.png"
+    assert apply_content_resource_repairs(book, {
+        (0, "srcset", "../Images/missing.png"): "Other/missing.png",
+    }) == 1
+    assert node.attributes["srcset"] == (
+        "data:image/png;base64,AAAA 1x, ../Other/missing.png 2x"
+    )
