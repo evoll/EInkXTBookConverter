@@ -26,7 +26,7 @@ jobs:
         with:
           python-version-file: .python-version
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 24
       - name: Compile browser WebAssembly module with pinned WABT
