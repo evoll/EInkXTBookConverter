@@ -1,0 +1,61 @@
+from einkxt_book_converter.book_model import BookDocument, ContentNode
+from einkxt_book_converter.engine.resource_audit import analyze_resource_usage, apply_resource_pruning
+
+
+def _resource_book():
+    return BookDocument(
+        source_format="epub",
+        bodies=[ContentNode("body", children=[
+            ContentNode("link", attributes={"href": "../Styles/main.css"}),
+            ContentNode("img", attributes={"src": "../Images/bg.png"}),
+        ])],
+        resources={
+            "Styles/main.css": ("text/css", b'@import "theme.css"; .hero { background: url(../Images/bg.png) }'),
+            "Styles/theme.css": ("text/css", b'@font-face { src: url(../Fonts/book.woff2) }'),
+            "Images/bg.png": ("image/png", b"background"),
+            "Images/unused.png": ("image/png", b"unused"),
+            "Images/cover.png": ("image/png", b"cover-payload"),
+            "Fonts/book.woff2": ("font/woff2", b"font"),
+            "Text/nav.xhtml": ("application/xhtml+xml", b"<html/>"),
+        },
+        cover_bytes=b"cover-payload",
+        properties={"epub_spine_files": ["Text/chapter.xhtml"]},
+    )
+
+
+def test_resource_usage_follows_css_imports_and_urls_transitively():
+    book = _resource_book()
+    before = dict(book.resources)
+    report = analyze_resource_usage(book)
+    assert set(report.referenced_resources) >= {
+        "Styles/main.css", "Styles/theme.css", "Images/bg.png", "Fonts/book.woff2",
+        "Images/cover.png", "Text/nav.xhtml",
+    }
+    assert report.reference_graph["Styles/main.css"] == ["Images/bg.png", "Styles/theme.css"]
+    assert report.reference_graph["Styles/theme.css"] == ["Fonts/book.woff2"]
+    assert report.prune_candidates == ["Images/unused.png"]
+    assert book.resources == before
+
+
+def test_resource_pruning_requires_explicit_approval_and_rejects_referenced_paths():
+    book = _resource_book()
+    assert apply_resource_pruning(book, []) == []
+    try:
+        apply_resource_pruning(book, ["Images/bg.png"])
+    except ValueError as exc:
+        assert "referenced, protected, or absent" in str(exc)
+    else:
+        raise AssertionError("referenced resource must not be pruned")
+    assert "Images/unused.png" in book.resources
+    assert apply_resource_pruning(book, ["Images/unused.png"]) == ["Images/unused.png"]
+    assert "Images/unused.png" not in book.resources
+
+
+def test_resource_pruning_rejects_duplicate_approvals():
+    book = _resource_book()
+    try:
+        apply_resource_pruning(book, ["Images/unused.png", "Images/unused.png"])
+    except ValueError as exc:
+        assert "Duplicate" in str(exc)
+    else:
+        raise AssertionError("duplicate approval must be rejected")
