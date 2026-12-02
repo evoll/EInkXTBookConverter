@@ -28,7 +28,7 @@ def audit_web_build(root: Path = ROOT) -> list[str]:
         if manifest.get("version") != package_version:
             errors.append(f"web manifest version {manifest.get('version')!r} != package version {package_version}")
         stage = manifest.get("stage")
-        if not isinstance(stage, str) or not re.fullmatch(r"4\\.\\d+", stage):
+        if not isinstance(stage, str) or not re.fullmatch(r"4\.\d+", stage):
             errors.append(f"web manifest stage is invalid: {stage!r}")
 
         html = (root / "web" / "index.html").read_text(encoding="utf-8")
