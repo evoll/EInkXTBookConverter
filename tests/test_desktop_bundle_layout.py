@@ -100,3 +100,31 @@ def test_windows_packaging_keeps_portable_and_installer_separate(
         assert "EInkXTBookConverter/data/runtime.dat" in names
         assert not any(name.lower().endswith(".exe") and "setup" in name.lower() for name in names)
         assert not any(name.lower().endswith(".exe") and "release-windows" in name.lower() for name in names)
+
+
+
+@pytest.mark.skipif(__import__("os").name != "posix", reason="Unix mode and symlink metadata")
+def test_portable_zip_preserves_executable_mode_and_symlink(tmp_path: Path) -> None:
+    package = _load_script(
+        "package_installers_metadata_under_test", ROOT / "tools" / "package_installers.py"
+    )
+    bundle = tmp_path / "EInkXTBookConverter"
+    bundle.mkdir()
+    executable = bundle / "converter"
+    executable.write_bytes(b"binary")
+    executable.chmod(0o755)
+    target = bundle / "runtime.dat"
+    target.write_bytes(b"runtime")
+    link = bundle / "runtime-link"
+    link.symlink_to("runtime.dat")
+    archive_path = tmp_path / "portable.zip"
+
+    package.zip_bundle(bundle, archive_path, "EInkXTBookConverter")
+
+    with zipfile.ZipFile(archive_path) as archive:
+        executable_info = archive.getinfo("EInkXTBookConverter/converter")
+        mode = executable_info.external_attr >> 16
+        assert mode & 0o111 == 0o111
+        link_info = archive.getinfo("EInkXTBookConverter/runtime-link")
+        assert link_info.external_attr >> 16 & 0o170000 == 0o120000
+        assert archive.read("EInkXTBookConverter/runtime-link") == b"runtime.dat"
