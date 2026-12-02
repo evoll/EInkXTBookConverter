@@ -64,6 +64,7 @@ def test_resource_pruning_requires_explicit_approval_and_rejects_referenced_path
     assert apply_resource_pruning(book, ["Images/unused.png"]) == ["Images/unused.png"]
     assert book.properties["resource_usage"]["prune_candidates"] == []
     assert "Images/unused.png" not in book.resources
+    assert all(item.get("href") != "Images/unused.png" for item in book.properties["epub_manifest"])
 
 
 def test_resource_pruning_rejects_duplicate_approvals():
