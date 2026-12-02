@@ -60,7 +60,7 @@ jobs:
           test -s android/app/src/main/assets/www/wasm/format_core.wasm.b64
           test -s android/app/src/main/assets/www/vendor/pdfjs/build/pdf.mjs
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "8.9"
 
