@@ -1,3 +1,9 @@
+## Stage 4.123 — portable desktop bundle layout regression tests (implemented; CI pending)
+
+- Add a portable archive layout test for executable + `data/` runtime, absence of `_internal/`, and exclusion of the installer.
+- Mock the PyInstaller build invocation and assert `--contents-directory data`.
+- Package version 0.4.85; see `docs/STAGE_4_123.md`.
+
 ## Stage 4.122 — Python-version audit YAML coverage and regression tests (implemented; CI pending)
 
 - Scan both `.yml` and `.yaml` GitHub Actions workflow files in the Python-version audit.
