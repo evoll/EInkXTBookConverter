@@ -1,3 +1,8 @@
+## Stage 4.149 — safe approved navigation-fragment repair
+- Fragment repairs are limited to currently missing IDs and existing audited targets; Unicode/reserved fragment characters are URI-encoded.
+- External and cross-document links are never rewritten by this repair path.
+- Package version 0.4.109; CI validation pending.
+
 ## Stage 4.148 — release/web version audit gate
 - A shared audit now checks package/runtime/web manifest, visible web badge, API version comparison, installed asset inclusion and stage records.
 - CI and manual desktop/installer build entry points run the audit before packaging/deployment; an installer version override that differs from the package is rejected.
