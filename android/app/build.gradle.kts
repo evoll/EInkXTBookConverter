@@ -2,7 +2,7 @@ plugins {
     id("com.android.application")
 }
 
-val projectVersion = Regex("""(?m)^version\\s*=\\s*"([^"]+)"\\s*$""")
+val projectVersion = Regex("""(?m)^version\s*=\s*"([^"]+)"\s*$""")
     .find(rootProject.file("../pyproject.toml").readText())
     ?.groupValues?.get(1) ?: error("Cannot read project version from pyproject.toml")
 val versionCodeFromProject = projectVersion.split(".").fold(0) { acc, part -> acc * 1000 + part.toInt() }
