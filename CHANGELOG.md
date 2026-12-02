@@ -1,4 +1,13 @@
-## Stage 4.144 — same-origin self-hosted web conversion\n\n- Detect the project's own `/api/health` and `/api/formats` endpoints when the web UI is hosted by the native server.\n- Route supported conversions through `/api/convert` with the selected native output format and conversion options; download the server-produced file.\n- Keep GitHub Pages fully functional with the local browser engine when no same-origin API exists.\n- Preserve local conversion as a fallback for formats or routes not exposed by the server API; never redirect files to a third-party conversion service.\n- Update the web UI status and deployment documentation to distinguish self-hosted server mode from GitHub Pages local mode.\n- Package version 0.4.106; initial CI identified stale runtime version and the legacy test asserting no API calls; both were updated to the optional same-origin design. Corrective validation pending.\n\n## Stage 4.143 — FB3 truthful UTC creation metadata
+## Stage 4.144 — same-origin self-hosted web conversion
+
+- Detect the project's own `/api/health` and `/api/formats` endpoints when the web UI is hosted by the native server.
+- Route supported conversions through `/api/convert` with the selected native output format and conversion options; download the server-produced file.
+- Keep GitHub Pages fully functional with the local browser engine when no same-origin API exists.
+- Preserve local conversion as a fallback for formats or routes not exposed by the server API; never redirect files to a third-party conversion service.
+- Update the web UI status and deployment documentation to distinguish self-hosted server mode from GitHub Pages local mode.
+- Package version 0.4.106; initial CI identified a stale runtime version and an outdated test expectation; both were corrected. The Stage 4.144 entry formatting was also normalized. Corrective CI pending.
+
+## Stage 4.143 — FB3 truthful UTC creation metadata
 - CI caught a test-fixture helper mix-up (the importer fixture was accidentally replaced with the exporter helper); the test now constructs an FB3 input fixture and exports the imported document correctly.
 
 - Replace the fixed, misleading 2000 creation timestamp with the actual export time in UTC.
@@ -975,4 +984,10 @@ Stage 3's browser EPUB audit/repair milestone is now closed for this iteration. 
 - Added cross-format integration tests for Markdown → EPUB → Markdown downloadable-resource links, traversal/symlink protection, remote-link non-fetching, and FB2 image → Markdown → FB2 → Markdown binary preservation.
 - Validation: 163 Python tests and 17 Node.js tests passed; compile and JavaScript syntax checks passed.
 - Version: 0.4.25.
-\n\n## Stage 4.39 — Markdown conformance report audit\n\n- Added a validator for Stage 4.38 conformance report provenance, fixture fingerprints, upstream commit IDs, and reconciled totals.\n- CI now audits and uploads the report plus an audit summary even when upstream conformance failures occur.\n- No upstream conformance result is claimed without inspecting the CI artifact.\n
+
+
+## Stage 4.39 — Markdown conformance report audit
+
+- Added a validator for Stage 4.38 conformance report provenance, fixture fingerprints, upstream commit IDs, and reconciled totals.
+- CI now audits and uploads the report plus an audit summary even when upstream conformance failures occur.
+- No upstream conformance result is claimed without inspecting the CI artifact.
