@@ -143,8 +143,9 @@ def test_navigation_audit_reports_duplicate_id_locations_and_suggests_only():
     assert 'chapter-2' in report.duplicate_ids
     assert len(report.duplicate_id_locations['chapter-2']) == 2
     assert report.missing_fragments == {'chaptr-2'}
-    suggestion = next(s for s in report.repair_suggestions if s.missing_fragment == 'chaptr-2')
-    assert 'chapter-2' in suggestion.candidates
+    assert not any(s.missing_fragment == 'chaptr-2' for s in report.repair_suggestions)
+    # Duplicate IDs are not safe repair candidates, even when their spelling
+    # is otherwise a close match to the missing fragment.
     assert link.attributes['href'] == '#chaptr-2'  # audit is read-only
 
 
