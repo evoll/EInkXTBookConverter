@@ -1,3 +1,11 @@
+## Stage 4.162 — footnote backlink integrity audit
+- Detect orphaned footnote/endnote definitions without incoming noteref references.
+- Validate that each noteref ID has a matching backlink inside the referenced note.
+- Detect backlinks that target unrelated or missing noteref IDs.
+- Support multiple noteref references to the same note.
+- Surface relationship diagnostics in Desktop's EPUB audit; keep audit read-only.
+- Package version 0.4.122; CI validation pending.
+
 ## Stage 4.161 — browser srcset tokenization correction
 - Recognize whitespace between srcset URL candidates and descriptors.
 - Preserve commas embedded in data URLs and retain candidate descriptors.

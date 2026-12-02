@@ -365,6 +365,8 @@ class MainWindow(QMainWindow):
                 apply_content_resource_repairs,
             )
             book, report, suggestions = audit_epub_file(source)
+            from ..engine.navigation_audit import audit_navigation
+            navigation = audit_navigation(book)
             unique = [item for item in suggestions if item.replacement]
             ambiguous = [item for item in suggestions if item.candidates and not item.replacement]
             no_match = [item for item in suggestions if not item.candidates]
@@ -377,7 +379,11 @@ class MainWindow(QMainWindow):
                 f"Отсутствуют в manifest: {len(report.missing_manifest_resources)}\n"
                 f"Уникальные предложения: {len(unique)}\n"
                 f"Неоднозначные предложения: {len(ambiguous)}\n"
-                f"Без кандидатов: {len(no_match)}"
+                f"Без кандидатов: {len(no_match)}\n"
+                f"Сносок: {navigation.footnotes}\n"
+                f"Сиротских сносок: {len(navigation.orphan_footnotes)}\n"
+                f"Без обратных ссылок: {len(navigation.missing_backlinks)}\n"
+                f"Некорректных обратных ссылок: {len(navigation.broken_backlinks)}"
                 if ru else
                 f"References checked: {report.checked}\n"
                 f"Content references: {report.content_checked}\n"
@@ -386,11 +392,22 @@ class MainWindow(QMainWindow):
                 f"Missing manifest resources: {len(report.missing_manifest_resources)}\n"
                 f"Unique repair suggestions: {len(unique)}\n"
                 f"Ambiguous suggestions: {len(ambiguous)}\n"
-                f"No candidates: {len(no_match)}"
+                f"No candidates: {len(no_match)}\n"
+                f"Footnotes: {navigation.footnotes}\n"
+                f"Orphan footnotes: {len(navigation.orphan_footnotes)}\n"
+                f"Missing backlinks: {len(navigation.missing_backlinks)}\n"
+                f"Broken backlinks: {len(navigation.broken_backlinks)}"
             )
             details = ["\n--- Missing references ---", *(report.missing or (["None"])),
                        "\n--- Missing manifest resources ---", *(report.missing_manifest_resources or (["None"])),
-                       "\n--- Repair suggestions ---"]
+                       "\n--- Repair suggestions ---",
+                       "\n--- Footnote navigation issues ---",
+                       *([f"Orphan footnote: {item}" for item in sorted(navigation.orphan_footnotes)]
+                         + [f"Missing backlink: {item}" for item in sorted(navigation.missing_backlinks)]
+                         + [f"Broken backlink: {note} -> {target}" for note, target in sorted(navigation.broken_backlinks)]
+                         + [f"{issue.kind}: {issue.location}: {issue.message}" for issue in navigation.issues
+                            if issue.kind in {"noteref-target", "duplicate-id", "ambiguous-fragment"}]
+                         or ["None"])]
             for item in suggestions:
                 candidate_text = ", ".join(item.candidates) if item.candidates else "no candidate"
                 details.append(f"{item.source}: {item.target} -> {item.replacement or candidate_text} [{item.reason}]")

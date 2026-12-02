@@ -87,3 +87,47 @@ def test_navigation_repair_accepts_unique_target_when_duplicates_exist_elsewhere
         ContentNode("a", attributes={"href": "#old"}),
     ])])
     assert apply_fragment_repairs(book, {"old": "unique"}) == 1
+
+
+
+def test_note_relationship_audit_reports_orphan_notes_and_missing_backlinks():
+    book = BookDocument(bodies=[ContentNode("body", children=[
+        ContentNode("a", attributes={"id": "ref-1", "href": "#fn-1", "epub:type": "noteref"}),
+        ContentNode("aside", attributes={"id": "fn-1", "epub:type": "footnote"}),
+        ContentNode("aside", attributes={"id": "orphan", "epub:type": "footnote"}),
+    ])])
+    report = audit_navigation(book)
+    assert report.orphan_footnotes == {"orphan"}
+    assert report.missing_backlinks == {"fn-1"}
+    assert any(issue.kind == "orphan-footnote" and issue.target == "orphan"
+               for issue in report.issues)
+    assert any(issue.kind == "missing-backlink" and issue.target == "fn-1"
+               for issue in report.issues)
+
+
+def test_note_relationship_audit_accepts_complete_multiple_noteref_backlinks():
+    book = BookDocument(bodies=[ContentNode("body", children=[
+        ContentNode("a", attributes={"id": "ref-1", "href": "#fn-1", "epub:type": "noteref"}),
+        ContentNode("a", attributes={"id": "ref-2", "href": "#fn-1", "rel": "noteref"}),
+        ContentNode("aside", attributes={"id": "fn-1", "epub:type": "footnote"}, children=[
+            ContentNode("a", attributes={"href": "#ref-1", "epub:type": "backlink"}),
+            ContentNode("a", attributes={"href": "#ref-2", "rel": "backlink"}),
+        ]),
+    ])])
+    report = audit_navigation(book)
+    assert report.orphan_footnotes == set()
+    assert report.missing_backlinks == set()
+    assert report.broken_backlinks == set()
+    assert report.note_backlinks == 2
+
+
+def test_note_relationship_audit_rejects_backlinks_to_wrong_noteref_ids():
+    book = BookDocument(bodies=[ContentNode("body", children=[
+        ContentNode("a", attributes={"id": "ref-1", "href": "#fn-1", "epub:type": "noteref"}),
+        ContentNode("aside", attributes={"id": "fn-1", "epub:type": "footnote"}, children=[
+            ContentNode("a", attributes={"href": "#other-ref", "epub:type": "backlink"}),
+        ]),
+    ])])
+    report = audit_navigation(book)
+    assert report.missing_backlinks == {"fn-1"}
+    assert ("fn-1", "other-ref") in report.broken_backlinks

@@ -1,3 +1,12 @@
+## Stage 4.162 — footnote backlink integrity audit
+
+- Extend the native navigation audit to detect footnotes without incoming noteref links, noterefs without matching backlinks, and backlinks that point to the wrong noteref IDs.
+- Validate each noteref/backlink pair, including notes referenced from multiple locations.
+- Keep the audit read-only and report relationship issues separately from generic missing fragments and duplicate IDs.
+- Surface footnote relationship findings in the Desktop EPUB audit details.
+- Add regression tests for orphan notes, missing backlinks, valid multiple references and broken backlink targets.
+- Package version 0.4.122; CI validation pending.
+
 ## Stage 4.161 — browser srcset tokenization correction
 
 - Fix browser srcset tokenization to recognize actual whitespace separators rather than a literal backslash-s sequence.
