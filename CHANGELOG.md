@@ -1,3 +1,10 @@
+## Stage 4.160 — browser resource repair audit count regression
+
+- Correct the browser integration fixture's unique-repair expectation after the srcset/data-URL audit: five missing references comprise four unique suggestions and one ambiguous suggestion.
+- Keep the separate missing-reference, unique-suggestion and ambiguous-suggestion counts asserted independently.
+- No production repair behavior is changed by this correction.
+- Package version 0.4.120; CI validation pending.
+
 ## Stage 4.159 — responsive image srcset resource repair
 
 - Audit local URL candidates in XHTML srcset attributes in native and browser EPUB resource audits.

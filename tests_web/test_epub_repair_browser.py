@@ -1051,7 +1051,8 @@ A **bold** and *italic* [link](https://example.com).
                 page.wait_for_function("document.querySelector('#audit-report').textContent.includes('Unique repair suggestions')")
                 report = page.locator("#audit-report").inner_text()
                 assert "EPUB resource audit completed" in report
-                assert "Unique repair suggestions: 5" in report
+                assert "Missing: 5" in report
+                assert "Unique repair suggestions: 4" in report
                 assert "Ambiguous repair suggestions: 1" in report
                 ambiguous_choice = page.locator("#repair-choices select")
                 assert ambiguous_choice.count() == 1

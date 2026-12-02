@@ -1,3 +1,9 @@
+## Stage 4.160 — browser resource repair audit count regression
+- Align browser integration assertions with the fixture's four unique and one ambiguous missing resource.
+- Assert the aggregate missing-reference count separately from actionable unique and ambiguous repair counts.
+- No production behavior changes.
+- Package version 0.4.120; CI validation pending.
+
 ## Stage 4.159 — responsive image srcset resource repair
 - Audit local srcset candidates in EPUB XHTML content.
 - Preserve data URL commas, candidate descriptors and all non-selected candidates.
