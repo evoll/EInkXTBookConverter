@@ -801,8 +801,17 @@ A **bold** and *italic* [link](https://example.com).
                 page.locator("#files").set_input_files(str(pdf_file))
                 page.locator("#output-format").select_option("fb2")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                page.evaluate("""() => {
+                    window.__pdfFileArrayBufferCalls = 0;
+                    const original = File.prototype.arrayBuffer;
+                    File.prototype.arrayBuffer = function () {
+                        window.__pdfFileArrayBufferCalls += 1;
+                        return original.call(this);
+                    };
+                }""")
                 pdf_to_fb2 = capture_local_download(page).decode("utf-8")
                 assert "PDF selectable text fixture." in pdf_to_fb2
+                assert page.evaluate("window.__pdfFileArrayBufferCalls") == 1
 
                 page.locator("#files").set_input_files(str(text_file))
                 page.locator("#output-format").select_option("pdf")
