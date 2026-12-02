@@ -99,7 +99,7 @@ def make_epub(path: Path) -> None:
       </manifest><spine toc="ncx"><itemref idref="chapter"/><itemref idref="chapter2"/></spine>
     </package>'''
     chapter = '''<?xml version="1.0" encoding="UTF-8"?>
-    <html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Chapter</h1><p>Local EPUB repair fixture. Literal path: ../images/missing.png</p><link rel="stylesheet" href="../styles/book.css"/><p><a href="chapter2.xhtml#section-target">Jump to section</a></p><img src="wide.png" alt="wide"/><img src="../images/missing.png"/><img src="../images/ambiguous.png"/></body></html>'''
+    <html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Chapter</h1><p style="background-image: url('../images/missing.png')">Local EPUB repair fixture. Literal path: ../images/missing.png</p><link rel="stylesheet" href="../styles/book.css"/><p><a href="chapter2.xhtml#section-target">Jump to section</a></p><img src="wide.png" alt="wide"/><img src="../images/missing.png"/><img src="../images/ambiguous.png"/></body></html>'''
     entries = [
         ("mimetype", "application/epub+zip"),
         ("META-INF/container.xml", '''<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'''),
@@ -1051,7 +1051,7 @@ A **bold** and *italic* [link](https://example.com).
                 page.wait_for_function("document.querySelector('#audit-report').textContent.includes('Unique repair suggestions')")
                 report = page.locator("#audit-report").inner_text()
                 assert "EPUB resource audit completed" in report
-                assert "Unique repair suggestions: 3" in report
+                assert "Unique repair suggestions: 4" in report
                 assert "Ambiguous repair suggestions: 1" in report
                 ambiguous_choice = page.locator("#repair-choices select")
                 assert ambiguous_choice.count() == 1
@@ -1088,6 +1088,7 @@ A **bold** and *italic* [link](https://example.com).
                     assert "../assets/missing.png" in repaired_xhtml
                     assert "../assets/one/ambiguous.png" in repaired_xhtml
                     assert "Literal path: ../images/missing.png" in repaired_xhtml
+                    assert "background-image: url('../assets/missing.png')" in repaired_xhtml
                     repaired_css = archive.read("OEBPS/styles/book.css").decode("utf-8")
                     assert '@import "../assets/theme.css";' in repaired_css
                     assert 'url("../assets/missing.png")' in repaired_css
