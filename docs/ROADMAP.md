@@ -1,10 +1,3 @@
-## Stage 4.155 — exact browser EPUB resource repair
-- Audit CSS url() and @import dependencies with URL-aware local path resolution.
-- Retain exact source and attribute/token context for repair proposals.
-- Rewrite only matching references in the audited source document; avoid global text replacement across EPUB files.
-- Preserve query and fragment suffixes and reject stale reference data.
-- Package version 0.4.115; CI validation pending.
-
 ## Stage 4.154 — approval-bound EPUB resource repair
 - Bind every CSS/content repair approval to a currently missing reference from the fresh audit.
 - Validate the selected replacement against that reference's audited candidate list, rejecting stale proposals and arbitrary rewrites.

@@ -1051,7 +1051,7 @@ A **bold** and *italic* [link](https://example.com).
                 page.wait_for_function("document.querySelector('#audit-report').textContent.includes('Unique repair suggestions')")
                 report = page.locator("#audit-report").inner_text()
                 assert "EPUB resource audit completed" in report
-                assert "Unique repair suggestions: 2" in report
+                assert "Unique repair suggestions: 3" in report
                 assert "Ambiguous repair suggestions: 1" in report
                 assert not page.locator("#repair-epub").is_disabled()
                 epub_path = tmp_path / "repaired.epub"
@@ -1086,7 +1086,7 @@ A **bold** and *italic* [link](https://example.com).
                     assert "Literal path: ../images/missing.png" in repaired_xhtml
                     repaired_css = archive.read("OEBPS/styles/book.css").decode("utf-8")
                     assert '@import "../assets/theme.css";' in repaired_css
-                    assert 'url("../images/missing.png")' in repaired_css
+                    assert 'url("../assets/missing.png")' in repaired_css
 
                 # Round-trip the repaired EPUB locally and verify its image package resources.
                 page.locator("#files").set_input_files(str(epub_path))
