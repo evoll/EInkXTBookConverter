@@ -86,3 +86,13 @@ def test_audit_rejects_setup_python_without_shared_version_file(
 
     with pytest.raises(SystemExit, match="Only 0/1 setup-python steps use"):
         audit.main()
+
+
+def test_audit_rejects_workflows_without_setup_python(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _write_project(tmp_path, workflow="jobs:\n  build:\n    steps:\n      - run: echo build\n")
+    monkeypatch.setattr(audit, "ROOT", tmp_path)
+
+    with pytest.raises(SystemExit, match="No setup-python steps found"):
+        audit.main()
