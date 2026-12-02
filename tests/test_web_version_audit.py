@@ -10,7 +10,11 @@ def make_project(root: Path, version: str = "0.4.108", stage: str = "4.147") -> 
     (root / "web").mkdir()
     (root / "docs").mkdir()
     (root / "tools").mkdir()
-    (root / "README.md").write_text(\n        f"Project status: active development, version {version} (Stages 4.98–{stage}).\\n",\n        encoding="utf-8",\n    )\n    (root / "pyproject.toml").write_text(
+    (root / "README.md").write_text(
+        f"Project status: active development, version {version} (Stages 4.98–{stage}).",
+        encoding="utf-8",
+    )
+    (root / "pyproject.toml").write_text(
         f'[project]\nversion = "{version}"\n'
         '[tool.setuptools.data-files]\n'
         '"share/einkxt-book-converter/web" = ["web/version.json"]\n',
