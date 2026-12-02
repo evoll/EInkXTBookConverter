@@ -1,3 +1,9 @@
+## Stage 4.165 — Android interrupted-export cleanup
+- Purge stale converted-file cache entries on app startup after process death.
+- Clean active temporary exports and pending save copies when the Activity is destroyed.
+- Preserve the existing chunked bridge and SAF export behavior.
+- Package version 0.4.125; CI validation pending.
+
 ## Stage 4.164 — browser footnote relationship audit
 - Add read-only footnote/endnote/noteref/backlink integrity checks to the local browser EPUB audit.
 - Detect orphan notes, missing or broken backlinks, noterefs without IDs, duplicate IDs and missing local fragments.
