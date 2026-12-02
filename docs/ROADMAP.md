@@ -1,3 +1,10 @@
+## Stage 4.133 — strict ZIP end-of-directory handling
+
+- Select the end-of-central-directory record only when its declared comment ends exactly at the archive boundary.
+- Ignore fake EOCD signatures embedded in a valid comment and reject appended trailing bytes.
+- Add browser integration tests for both cases.
+- Package version 0.4.95; CI validation pending.
+
 ## Stage 4.132 — browser ZIP extra-field validation
 
 - Validate extra-field TLV structure in central-directory and local ZIP headers.
