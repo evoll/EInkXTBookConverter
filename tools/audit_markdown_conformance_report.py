@@ -43,12 +43,14 @@ def validate_report(report: object) -> dict:
         _require(isinstance(item, dict), "fixture fingerprint must be an object")
         _validate_fingerprint(item, "fixture")
     fixture_suites = [str(item.get("suite", "")) for item in fixtures]
-    _require(any(name == "CommonMark" for name in fixture_suites),
-             "CommonMark fixture fingerprint is missing")
-    _require(any("gfm-core" in name.lower() for name in fixture_suites),
-             "GFM core fixture fingerprint is missing")
-    _require(any("gfm-extensions" in name.lower() for name in fixture_suites),
-             "GFM extensions fixture fingerprint is missing")
+    expected_fixture_suites = {
+        "CommonMark",
+        "GFM (gfm-core.json)",
+        "GFM (gfm-extensions.json)",
+    }
+    _require(set(fixture_suites) == expected_fixture_suites
+             and len(fixture_suites) == len(expected_fixture_suites),
+             "fixture suite names must be exactly CommonMark, GFM core, and GFM extensions")
 
     revisions = inputs.get("source_revisions")
     _require(isinstance(revisions, dict), "source_revisions must be an object")
@@ -89,7 +91,17 @@ def validate_report(report: object) -> dict:
         totals["failed"] += suite["failed"]
         totals["skipped"] += suite.get("skipped", 0)
 
-    for key in ("total", "scanned", "passed_scanned", "failed"):
+    suite_names = [str(suite.get("name", "")) for suite in suites]
+    expected_suite_names = {
+        "CommonMark",
+        "GFM gfm-core.json",
+        "GFM gfm-extensions.json",
+    }
+    _require(set(suite_names) == expected_suite_names
+             and len(suite_names) == len(expected_suite_names),
+             "suite names must be exactly CommonMark, GFM core, and GFM extensions")
+
+    for key in ("total", "scanned", "passed_scanned", "failed", "skipped"):
         _require(report.get(key) == totals[key], f"top-level {key} does not match suite totals")
     return {
         "valid": True,
