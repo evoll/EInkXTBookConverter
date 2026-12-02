@@ -19,8 +19,8 @@ def test_package_version_matches_readme_and_runtime() -> None:
 
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     status = re.search(
-        r"Project status: active development, version ([0-9]+\\.[0-9]+\\.[0-9]+) "
-        r"\\(Stages [^)]+\\)\\.",
+        r"Project status: active development, version ([0-9]+\.[0-9]+\.[0-9]+) "
+        r"\(Stages [^)]+\)\.",
         readme,
     )
     assert status is not None
