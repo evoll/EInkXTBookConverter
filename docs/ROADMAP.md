@@ -1,3 +1,11 @@
+## Stage 4.137 — FB3 OPC relationship resolution and nesting limits
+
+- Resolve relationship targets from the source part location instead of assuming package-root-relative paths.
+- Keep absolute package targets and prevent traversal outside the package root.
+- Enforce a bounded nested FB3 wrapper depth.
+- Add regression coverage for relative image resources and excessive nesting.
+- Package version 0.4.99; CI validation pending.
+
 ## Stage 4.136 — FictionBook ZIP variants and FB3 package support
 
 - Add native FB2 ZIP input/output (.fb2.zip, .fbz) with safe archive validation.

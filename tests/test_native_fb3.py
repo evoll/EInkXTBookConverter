@@ -80,3 +80,36 @@ def test_native_format_dispatch_recognizes_compound_fictionbook_extensions(tmp_p
     assert can_convert_native(source_fb2zip, output_fb3)
     assert can_convert_native(source_fb3zip, output_fb2zip)
     assert can_convert_native(source_fb3, output_fb3zip)
+
+
+def test_fb3_resolves_relative_relationship_targets(tmp_path):
+    source = tmp_path / "relative-targets.fb3"
+    _make_fb3(source)
+    with zipfile.ZipFile(source, "r") as original:
+        members = {name: original.read(name) for name in original.namelist()}
+    body_rels = members["fb3/_rels/body.xml.rels"].decode().replace("/fb3/img/cover.png", "img/cover.png")
+    members["fb3/_rels/body.xml.rels"] = body_rels.encode()
+    with zipfile.ZipFile(source, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for name, data in members.items():
+            archive.writestr(name, data)
+    book = import_fb3(source)
+    assert len(book.resources) == 1
+    assert next(iter(book.resources.values()))[0] == "image/png"
+
+
+def test_fb3_rejects_excessive_nested_packages(tmp_path):
+    import pytest
+    from einkxt_book_converter.importers.fb3 import FB3ImportError
+
+    inner = tmp_path / "inner.fb3"
+    _make_fb3(inner)
+    current = inner.read_bytes()
+    for index in range(3):
+        wrapped = tmp_path / f"layer-{index}.fb3"
+        with zipfile.ZipFile(wrapped, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr(f"layer-{index}.fb3", current)
+        current = wrapped.read_bytes()
+    too_deep = tmp_path / "too-deep.fb3"
+    too_deep.write_bytes(current)
+    with pytest.raises(FB3ImportError, match="nested package depth"):
+        import_fb3(too_deep)

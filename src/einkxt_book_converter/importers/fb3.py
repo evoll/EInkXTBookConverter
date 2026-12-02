@@ -68,6 +68,22 @@ def _safe_target(target: str) -> str:
         raise FB3ImportError("FB3 relationship escapes package root.")
     return normalized
 
+def _resolve_target(target: str, source_part: str) -> str:
+    """Resolve an OPC relationship target relative to its source part."""
+    decoded = unquote(target.strip())
+    if not decoded or "\\" in decoded or "\x00" in decoded:
+        raise FB3ImportError("Unsafe FB3 relationship target.")
+    if decoded.startswith("/"):
+        return _safe_target(decoded)
+    return _safe_target(posixpath.join(posixpath.dirname(source_part), decoded))
+
+
+def _source_part_from_relationships(rels_path: str) -> str:
+    parent, name = posixpath.split(rels_path)
+    if posixpath.basename(parent) != "_rels" or not name.endswith(".rels"):
+        raise FB3ImportError("Invalid FB3 relationships part path.")
+    return posixpath.join(posixpath.dirname(parent), name[:-5])
+
 
 def _parse(data: bytes, label: str) -> ET.Element:
     try:
@@ -120,7 +136,9 @@ def _find_part(infos, part: str) -> str:
     return found[0]
 
 
-def _load_package(payload: bytes, source_format: str) -> BookDocument:
+def _load_package(payload: bytes, source_format: str, _depth: int = 0) -> BookDocument:
+    if _depth >= 3:
+        raise FB3ImportError("FB3 nested package depth exceeds the limit.")
     try:
         archive = zipfile.ZipFile(BytesIO(payload))
     except (OSError, zipfile.BadZipFile) as exc:
@@ -133,7 +151,7 @@ def _load_package(payload: bytes, source_format: str) -> BookDocument:
             nested = [i for i in infos if not i.is_dir() and i.filename.lower().endswith(".fb3")]
             if len(nested) == 1:
                 nested_bytes = archive.read(nested[0])
-                return _load_package(nested_bytes, "fb3.zip")
+                return _load_package(nested_bytes, "fb3.zip", _depth + 1)
         body_path = _find_part(infos, "fb3/body.xml")
         description_path = _find_part(infos, "fb3/description.xml")
         body_root = _parse(archive.read(body_path), body_path)
@@ -141,31 +159,31 @@ def _load_package(payload: bytes, source_format: str) -> BookDocument:
         if local_name(body_root.tag) != "fb3-body" or local_name(description_root.tag) != "fb3-description":
             raise FB3ImportError("FB3 body/description root element is invalid.")
 
-        description_rel = _relationship_map(archive, infos, "fb3/_rels/description.xml.rels")
-        body_target = next((target for key, target in description_rel.items() if key), "")
-        # Description relationships may use a non-image type; resolve body relationship separately.
-        rel_paths = [i.filename for i in infos if i.filename.lower().endswith("fb3/_rels/description.xml.rels")]
-        if rel_paths:
-            rel_root = _parse(archive.read(rel_paths[0]), rel_paths[0])
+        # Resolve OPC relationship targets relative to their source parts.
+        rel_candidates = [i.filename for i in infos if i.filename.lower().endswith("fb3/_rels/description.xml.rels")]
+        body_target = ""
+        if rel_candidates:
+            rels_path = rel_candidates[0]
+            rel_root = _parse(archive.read(rels_path), rels_path)
+            source_part = _source_part_from_relationships(rels_path)
             for rel in rel_root:
                 if local_name(rel.tag) == "Relationship" and "body" in rel.attrib.get("Type", "").lower():
-                    body_target = _safe_target(rel.attrib.get("Target", ""))
+                    body_target = _resolve_target(rel.attrib.get("Target", ""), source_part)
                     break
-        if body_target:
-            target_candidate = body_target if body_target in names else posixpath.normpath(posixpath.join(posixpath.dirname(description_path), body_target))
-            if target_candidate in names and target_candidate != body_path.lower():
-                body_root = _parse(archive.read(target_candidate), target_candidate)
+        if body_target and body_target in names and body_target != body_path.lower():
+            body_root = _parse(archive.read(body_target), body_target)
 
-        # The body image relationships are OPC-relative and map the body src ID to a package part.
         image_relations = {}
         rel_candidates = [i.filename for i in infos if i.filename.lower().endswith("fb3/_rels/body.xml.rels")]
         if rel_candidates:
-            rel_root = _parse(archive.read(rel_candidates[0]), rel_candidates[0])
+            rels_path = rel_candidates[0]
+            rel_root = _parse(archive.read(rels_path), rels_path)
+            source_part = _source_part_from_relationships(rels_path)
             for rel in rel_root:
                 if local_name(rel.tag) == "Relationship" and "image" in rel.attrib.get("Type", "").lower():
                     rid, target = rel.attrib.get("Id"), rel.attrib.get("Target")
                     if rid and target:
-                        image_relations[rid] = _safe_target(target)
+                        image_relations[rid] = _resolve_target(target, source_part)
 
         title_node = _child(description_root, "title")
         title = _text(_child(title_node, "main")) or _text(title_node)

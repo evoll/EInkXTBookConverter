@@ -1,3 +1,11 @@
+## Stage 4.137 — FB3 OPC relationship resolution and nesting limits
+
+- Resolve FB3 body and image relationship targets according to OPC source-part-relative URI semantics, while retaining package-absolute target support.
+- Reject unsafe normalized relationship paths and malformed relationship-part locations.
+- Limit nested FB3 package recursion to prevent deeply nested wrapper denial-of-service.
+- Add regression tests for relative image targets and excessive nesting.
+- Package version 0.4.99; CI validation pending.
+
 ## Stage 4.136 — FictionBook ZIP variants and FB3 package support
 
 - Add native import/export for FB2 ZIP (.fb2.zip) and FB3 (.fb3, .fb3.zip) in the conversion engine.
