@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass, field
 from ..book_model import BookDocument, ContentNode
-from .resource_audit import audit_epub_resources
+from .resource_audit import audit_epub_resources, analyze_resource_usage
 
 
 @dataclass
@@ -71,6 +71,18 @@ def clean_book(book: BookDocument) -> CleanupReport:
     _check_resource_refs(book, report)
     if book.source_format.lower() in {'epub', 'epub2', 'epub3', 'kepub'} or book.properties.get('epub_manifest'):
         audit = audit_epub_resources(book)
+        usage = analyze_resource_usage(book)
+        book.properties['resource_usage'] = {
+            'referenced_resources': usage.referenced_resources,
+            'unreferenced_resources': usage.unreferenced_resources,
+            'protected_resources': usage.protected_resources,
+            'prune_candidates': usage.prune_candidates,
+            'reference_graph': usage.reference_graph,
+        }
+        if usage.prune_candidates:
+            report.warnings.append(
+                f"Unused resource prune candidates: {len(usage.prune_candidates)}; no resources removed."
+            )
         if audit.missing_css_references:
             report.warnings.append(f"Missing CSS resource references: {len(audit.missing_css_references)}")
             report.warnings.extend(f"CSS resource: {item}" for item in audit.missing_css_references)
