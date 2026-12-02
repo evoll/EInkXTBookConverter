@@ -1,5 +1,6 @@
 plugins {
     id("com.android.application")
+    id("org.jetbrains.kotlin.android")
 }
 
 val projectVersion = Regex("""(?m)^version\s*=\s*"([^"]+)"\s*$""")
