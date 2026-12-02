@@ -7,3 +7,8 @@ dist/
 build/
 *.spec
 .DS_Store
+
+# Android Gradle outputs and generated bundled web assets
+android/.gradle/
+android/app/build/
+android/app/src/main/assets/www/
