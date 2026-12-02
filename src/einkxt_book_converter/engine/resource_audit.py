@@ -444,7 +444,8 @@ def apply_resource_pruning(book: BookDocument, approved_paths: list[str] | tuple
         removed_set = set(removed)
         book.properties["epub_manifest"] = [
             item for item in manifest
-            if not isinstance(item, dict) or item.get("href") not in removed_set
+            if not isinstance(item, dict)
+            or unquote(urlsplit(str(item.get("href", ""))).path) not in removed_set
         ]
     book.diagnostics.append(f"Removed {len(removed)} explicitly approved unused resource(s).")
     if "resource_usage" in book.properties:
