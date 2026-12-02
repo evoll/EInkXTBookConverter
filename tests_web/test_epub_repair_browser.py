@@ -920,6 +920,50 @@ A **bold** and *italic* [link](https://example.com).
                 epub_fb2_text = capture_local_download(page).decode("utf-8")
                 assert "A regular text file." in epub_fb2_text
 
+                # Compound FB2 ZIP and native FB3/FB3.zip browser paths.
+                fb2_zip_path = tmp_path / "image-book.fb2.zip"
+                with zipfile.ZipFile(fb2_zip_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                    archive.write(fb2_image, "nested/image-book.fb2")
+                page.locator("#files").set_input_files(str(fb2_zip_path))
+                page.locator("#output-format").select_option("fb2zip")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                fb2_zip_bytes = capture_local_download(page)
+                with zipfile.ZipFile(__import__("io").BytesIO(fb2_zip_bytes)) as archive:
+                    assert archive.namelist() == ["book.fb2"]
+                    assert b"Image fixture" in archive.read("book.fb2")
+
+                page.locator("#files").set_input_files(str(fb2_zip_path))
+                page.locator("#output-format").select_option("fb3")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                fb3_bytes = capture_local_download(page)
+                fb3_path = tmp_path / "image-book.fb3"
+                fb3_path.write_bytes(fb3_bytes)
+                with zipfile.ZipFile(fb3_path) as archive:
+                    assert archive.testzip() is None
+                    assert "fb3/body.xml" in archive.namelist()
+                    assert "fb3/description.xml" in archive.namelist()
+                    assert "fb3/_rels/body.xml.rels" in archive.namelist()
+                    assert b"Image fixture" in archive.read("fb3/description.xml")
+                    assert b"image_1" in archive.read("fb3/body.xml")
+
+                page.locator("#files").set_input_files(str(fb3_path))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                fb3_fb2_text = capture_local_download(page).decode("utf-8")
+                assert "Image fixture" in fb3_fb2_text
+                assert "Image follows" in fb3_fb2_text
+                assert '<binary id="img1" content-type="image/png">' in fb3_fb2_text
+
+                page.locator("#files").set_input_files(str(fb3_path))
+                page.locator("#output-format").select_option("fb3zip")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                fb3_zip_bytes = capture_local_download(page)
+                with zipfile.ZipFile(__import__("io").BytesIO(fb3_zip_bytes)) as archive:
+                    nested_fb3 = archive.read("book.fb3")
+                with zipfile.ZipFile(__import__("io").BytesIO(nested_fb3)) as archive:
+                    assert archive.testzip() is None
+                    assert "fb3/body.xml" in archive.namelist()
+
                 page.locator("#files").set_input_files(str(fb2_image))
                 page.locator("#output-format").select_option("mobi")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
