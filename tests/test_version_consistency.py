@@ -46,3 +46,8 @@ def test_package_version_matches_readme_and_runtime() -> None:
     web_script = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
     assert "loadWebVersion();" in web_script
     assert "compareWebAndServerVersion(health.version)" in web_script
+    desktop_build = (ROOT / "tools" / "build_desktop.py").read_text(encoding="utf-8")
+    installer_build = (ROOT / "tools" / "package_installers.py").read_text(encoding="utf-8")
+    assert "tools/audit_web_version.py" in desktop_build
+    assert "tools/audit_web_version.py" in installer_build
+    assert "args.version != package_version()" in installer_build
