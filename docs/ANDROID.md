@@ -11,6 +11,7 @@ The Android edition packages the existing static browser converter in a native A
 - The Android document picker supplies input books through the Storage Access Framework.
 - Converted files are streamed in bounded Base64 chunks to a temporary app-cache file, then saved through ACTION_CREATE_DOCUMENT. This avoids keeping an additional full-size Base64 copy in the Java bridge.
 - Settings continue to use browser local storage inside the WebView.
+- Temporary export files are removed on normal Activity teardown; stale files from process termination are purged at next launch.
 
 ## CPU architecture coverage
 
