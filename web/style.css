@@ -62,3 +62,5 @@
 .convert-panel button:disabled,.browser-audit button:disabled{opacity:.45;cursor:not-allowed}
 .convert-panel p,.convert-panel pre{grid-column:1/-1;margin:.2rem 0;color:var(--muted);font-size:.85rem;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:650px){.convert-panel{grid-template-columns:1fr}.convert-panel label,.convert-panel select,.convert-panel button,.convert-panel p,.convert-panel pre{grid-column:1}}
+
+#web-version{font-size:11px;color:var(--muted);white-space:nowrap}#web-version[data-version-mismatch="true"],#web-version[data-version-error="true"]{color:#ffb36b;font-weight:700}
