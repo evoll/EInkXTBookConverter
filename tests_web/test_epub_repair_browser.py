@@ -121,7 +121,7 @@ def make_epub(path: Path) -> None:
 
 def make_eocd_comment_epub(path: Path, source: Path) -> None:
     """Place an EOCD signature-shaped record inside a valid ZIP comment."""
-    fake_eocd = struct.pack("<IHHHHHH", 0x06054B50, 0, 0, 0, 0, 0, 0)
+    fake_eocd = struct.pack("<IHHHHIIH", 0x06054B50, 0, 0, 0, 0, 0, 0, 0)
     with zipfile.ZipFile(source) as archive, zipfile.ZipFile(path, "w") as output:
         for member in archive.infolist():
             output.writestr(member, archive.read(member.filename))
