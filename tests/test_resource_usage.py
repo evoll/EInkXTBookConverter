@@ -198,3 +198,58 @@ def test_resource_repairs_accept_current_unique_candidates():
     assert apply_content_resource_repairs(book, {
         (0, "src", "../Images/missing.png"): "Other/missing.png",
     }) == 1
+
+
+
+def test_ambiguous_css_repair_requires_and_accepts_explicit_candidate():
+    from einkxt_book_converter.engine.resource_audit import (
+        apply_css_resource_repairs,
+        suggest_resource_repairs,
+    )
+
+    book = _resource_book()
+    book.resources["Styles/main.css"] = ("text/css", b'@import "missing-theme.css";')
+    book.resources["Other/a/missing-theme.css"] = ("text/css", b"body { color: red; }")
+    book.resources["Other/b/missing-theme.css"] = ("text/css", b"body { color: blue; }")
+    suggestion = next(
+        item for item in suggest_resource_repairs(book)
+        if item.source == "Styles/main.css" and item.target == "missing-theme.css"
+    )
+    assert suggestion.replacement is None
+    assert set(suggestion.candidates) == {
+        "Other/a/missing-theme.css", "Other/b/missing-theme.css",
+    }
+    assert apply_css_resource_repairs(book, {
+        ("Styles/main.css", "missing-theme.css"): "Other/a/missing-theme.css",
+    }) == 1
+    assert b'@import "../Other/a/missing-theme.css";' in book.resources["Styles/main.css"][1]
+
+
+def test_ambiguous_content_repair_requires_and_accepts_explicit_candidate():
+    import pytest
+    from einkxt_book_converter.engine.resource_audit import (
+        apply_content_resource_repairs,
+        suggest_resource_repairs,
+    )
+
+    book = _resource_book()
+    book.bodies[0].children.append(
+        ContentNode("img", attributes={"src": "../Images/missing.png"})
+    )
+    book.resources["A/missing.png"] = ("image/png", b"a")
+    book.resources["B/missing.png"] = ("image/png", b"b")
+    suggestion = next(
+        item for item in suggest_resource_repairs(book)
+        if item.body_index == 0 and item.target == "../Images/missing.png"
+    )
+    assert suggestion.replacement is None
+    assert set(suggestion.candidates) == {"A/missing.png", "B/missing.png"}
+    with pytest.raises(ValueError, match="not an audited candidate"):
+        apply_content_resource_repairs(book, {
+            (0, "src", "../Images/missing.png"): "Images/bg.png",
+        })
+    assert book.bodies[0].children[-1].attributes["src"] == "../Images/missing.png"
+    assert apply_content_resource_repairs(book, {
+        (0, "src", "../Images/missing.png"): "A/missing.png",
+    }) == 1
+    assert book.bodies[0].children[-1].attributes["src"] == "../A/missing.png"

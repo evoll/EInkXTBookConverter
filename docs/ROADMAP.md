@@ -1,22 +1,28 @@
+## Stage 4.157 — native ambiguous-repair regression coverage
+- Prove ambiguous CSS/content repair accepts only an explicit current candidate.
+- Verify correct relative URL generation for CSS imports and content attributes.
+- Verify unapproved destinations are rejected without source mutation.
+- Package version 0.4.117; CI validation pending.
+
 ## Stage 4.156 — interactive ambiguous resource repair
 - Provide explicit candidate pickers for ambiguous EPUB resource references in Desktop and browser UIs.
 - Skip ambiguous suggestions unless a user selects a concrete candidate.
 - Revalidate each selection against a fresh audit and reject stale/unknown sources or destinations outside the candidate set.
 - Add browser integration coverage for a manually selected ambiguous resource path.
-- Package version 0.4.116; CI validation pending.
+- Package version 0.4.116; CI run 46982882152 passed all 14 jobs.
 
 ## Stage 4.155 — exact browser EPUB resource repair
 - Audit CSS url() and @import dependencies with URL-aware local path resolution.
 - Retain exact source and attribute/token context for repair proposals.
 - Rewrite only matching references in the audited source document; avoid global text replacement across EPUB files.
 - Preserve query and fragment suffixes and reject stale reference data.
-- Package version 0.4.115; CI validation pending.
+- Package version 0.4.115; CI run 46981884197 passed all 14 jobs.
 
 ## Stage 4.154 — approval-bound EPUB resource repair
 - Bind every CSS/content repair approval to a currently missing reference from the fresh audit.
 - Validate the selected replacement against that reference's audited candidate list, rejecting stale proposals and arbitrary rewrites.
 - Preserve explicit approval and allow manual selection only among the candidates identified for that exact missing path.
-- Package version 0.4.114; CI validation pending.
+- Package version 0.4.114; included in successful CI run 46981884197.
 
 ## Stage 4.153 — actionable EPUB resource repair proposals
 - Expose missing CSS/content resource suggestions through cleanup properties and CLI analysis JSON.

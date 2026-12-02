@@ -1,10 +1,17 @@
+## Stage 4.157 — native ambiguous-repair regression coverage
+
+- Add native tests proving that ambiguous CSS and content references require an explicit destination selected from the current audit candidate set.
+- Verify relative-path rewriting for the selected CSS import and XHTML attribute.
+- Reject an unapproved existing resource path without mutating the source content.
+- Package version 0.4.117; CI validation pending.
+
 ## Stage 4.156 — interactive ambiguous resource repair
 
 - Expose ambiguous CSS/content resource suggestions as explicit candidate choices in the Desktop application and GitHub Pages interface.
 - Keep ambiguous repairs opt-in; unselected proposals are skipped and unique proposals retain their existing approval flow.
 - Validate each selected candidate against the fresh audit's exact source, target, reference kind and attribute before applying it.
 - Add browser integration coverage selecting one of two same-basename assets and verifying that the chosen target is repaired.
-- Package version 0.4.116; CI validation pending.
+- Package version 0.4.116; CI run 46982882152 passed all 14 jobs.
 
 ## Stage 4.155 — exact browser EPUB resource repair
 
@@ -13,7 +20,7 @@
 - Apply repairs only to the audited source file and exact matching attribute/token; do not perform broad string replacement across unrelated package entries.
 - Preserve query strings and fragments when generating replacement paths and verify each approved reference still exists before rewriting.
 - Extend browser integration coverage for stylesheet imports, CSS URLs, and literal text that resembles a missing resource path.
-- Package version 0.4.115; CI validation pending.
+- Package version 0.4.115; CI run 46981884197 passed all 14 jobs.
 
 ## Stage 4.154 — approval-bound EPUB resource repair
 
@@ -21,7 +28,7 @@
 - Restrict each replacement to the candidate set computed for that exact source reference; reject stale suggestions and arbitrary existing-resource rewrites.
 - Keep unique and manually selected ambiguous candidates available while ensuring the source book is not modified during analysis.
 - Add regression coverage for existing-reference, stale-source, unproposed-destination and valid-candidate cases.
-- Package version 0.4.114; CI validation pending.
+- Package version 0.4.114; included in successful CI run 46981884197.
 
 ## Stage 4.153 — actionable EPUB resource repair proposals
 
