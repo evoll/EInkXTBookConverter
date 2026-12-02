@@ -24,9 +24,8 @@ def test_navigation_audit_is_read_only_and_reports_missing_noteref():
 
 def test_repair_only_accepts_currently_missing_fragment_sources():
     book = _book()
-    assert apply_fragment_repairs(book, {"chapter": "note"}) == 0
     try:
-        apply_fragment_repairs(book, {"not-in-book": "note"})
+        apply_fragment_repairs(book, {"chapter": "note"})
     except ValueError as exc:
         assert "currently missing" in str(exc)
     else:
