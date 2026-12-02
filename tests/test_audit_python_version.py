@@ -75,9 +75,9 @@ def test_audit_rejects_setup_python_without_shared_version_file(
         tmp_path,
         workflow="jobs:\n  build:\n    steps:\n"
         "      - uses: actions/setup-python@v7\n"
-        "        with:\n          python-version: '3.15'\n",
+        "        with:\n          python-version: '${{ matrix.python }}'\n",
     )
     monkeypatch.setattr(audit, "ROOT", tmp_path)
 
-    with pytest.raises(SystemExit, match="hard-coded Python version"):
+    with pytest.raises(SystemExit, match="Only 0/1 setup-python steps use"):
         audit.main()
