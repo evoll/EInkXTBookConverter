@@ -265,8 +265,6 @@ def test_fb3_resolves_fragment_style_image_relationship_ids(tmp_path):
 def test_fb3_export_uses_real_utc_creation_timestamp(tmp_path):
     from datetime import datetime, timezone
     import xml.etree.ElementTree as ET
-    from einkxt_book_converter.exporters.fb3 import _make_fb3
-
     source = tmp_path / "source.fb3"
     _make_fb3(source)
     exported = tmp_path / "timestamp.fb3"

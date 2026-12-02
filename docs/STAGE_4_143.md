@@ -8,7 +8,7 @@
 
 ## Validation
 
-Automated GitHub Actions validation pending.
+Initial CI identified a test-fixture helper mix-up; corrected in the follow-up commit. Full validation pending.
 
 ## Version
 

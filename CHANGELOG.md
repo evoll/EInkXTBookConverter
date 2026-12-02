@@ -1,4 +1,5 @@
 ## Stage 4.143 — FB3 truthful UTC creation metadata
+- CI caught a test-fixture helper mix-up (the importer fixture was accidentally replaced with the exporter helper); the test now constructs an FB3 input fixture and exports the imported document correctly.
 
 - Replace the fixed, misleading 2000 creation timestamp with the actual export time in UTC.
 - Emit an ISO 8601 timestamp with an explicit UTC offset.
