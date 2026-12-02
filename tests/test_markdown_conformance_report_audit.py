@@ -91,3 +91,10 @@ def test_report_rejects_unreconciled_skips_and_duplicate_suite_identity(
     mutate(report)
     with pytest.raises(AUDIT.ReportError, match=message):
         AUDIT.validate_report(report)
+
+
+def test_report_rejects_boolean_top_level_count():
+    report = valid_report()
+    report["total"] = True
+    with pytest.raises(AUDIT.ReportError, match="top-level total must be a non-negative integer"):
+        AUDIT.validate_report(report)
