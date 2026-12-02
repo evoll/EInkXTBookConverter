@@ -1,3 +1,10 @@
+## Stage 4.126 — Markdown conformance report audit reconciliation
+
+- Validate exact unique fixture and result-suite identities for CommonMark, GFM core, and GFM extensions.
+- Reconcile the top-level skipped count against suite totals.
+- Add regression tests for skipped-total tampering and duplicate suite identities.
+- Package version 0.4.88; CI validation pending.
+
 ## Stage 4.125 — portable ZIP Unix metadata regression coverage
 
 - Add a POSIX regression test for `zip_bundle()` confirming executable permission bits survive archive creation.
