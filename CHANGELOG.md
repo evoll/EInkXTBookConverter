@@ -3,6 +3,7 @@
 - Add a reusable version audit that checks package/runtime/web manifest, footer, API probe, installed assets and current stage records.
 - Add regression coverage for synchronized metadata and deliberate package/stage drift.
 - Make the audit a required preflight for GitHub Pages deployment, the main test workflow and desktop release builds.
+- Run the same preflight in direct desktop/installer build scripts and reject mismatched installer version overrides.
 - Package version 0.4.108; Stage 4.148 CI validation pending.
 
 ## Stage 4.147 — web/build version synchronization
