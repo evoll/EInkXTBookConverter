@@ -120,7 +120,8 @@ class MainActivity : ComponentActivity() {
             activeFile?.delete()
             val id = UUID.randomUUID().toString()
             val safeName = name.substringAfterLast('/').substringAfterLast(92.toChar())
-                .replace(Regex("[^A-Za-z0-9._ -]"), "_").take(120).ifBlank { "book" }
+                .filter { it >= ' ' && it != '/' && it != 92.toChar() }
+                .take(120).ifBlank { "book" }
             val file = File(cacheDir, "converted-$id.tmp")
             file.outputStream().use { }
             activeId = id
