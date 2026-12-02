@@ -4,7 +4,7 @@
 - Reject duplicate relationship IDs and ambiguous relationship-part candidates.
 - Keep external targets out of internal resource resolution.
 - Add regression tests for duplicate IDs and ambiguous package paths.
-- Package version 0.4.100; CI validation pending.
+- Package version 0.4.100; full GitHub Actions run 46872612155 passed (445 tests passed, 1 skipped; browser integration, web smoke, release archive checks, source checkpoint, and all Windows/Linux/macOS bundles succeeded).
 
 ## Stage 4.137 — FB3 OPC relationship resolution and nesting limits
 

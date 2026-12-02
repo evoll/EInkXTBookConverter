@@ -4,7 +4,7 @@
 - Reject ambiguous relationship-part paths rather than selecting an arbitrary ZIP member.
 - Ignore external relationships when resolving internal body and image resources.
 - Add regression tests for duplicate IDs and ambiguous relationship parts.
-- Package version 0.4.100; CI validation pending.
+- Package version 0.4.100; full GitHub Actions run 46872612155 passed (445 tests passed, 1 skipped; browser integration, web smoke, release archive checks, source checkpoint, and all Windows/Linux/macOS bundles succeeded).
 
 ## Stage 4.137 — FB3 OPC relationship resolution and nesting limits
 

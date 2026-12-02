@@ -10,7 +10,7 @@
 
 ## Validation
 
-GitHub Actions validation pending.
+Full GitHub Actions run 46872612155 passed for commit 6786f3ccac10ef64ad10c0da659fec95affb1e38: 445 tests passed, 1 skipped; browser integration, web smoke, release archive checks, source checkpoint, and all Windows/Linux/macOS bundles succeeded.
 
 ## Version
 
