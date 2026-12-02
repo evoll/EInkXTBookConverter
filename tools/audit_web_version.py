@@ -33,8 +33,8 @@ def audit_web_build(root: Path = ROOT) -> list[str]:
 
         readme = (root / "README.md").read_text(encoding="utf-8")
         status = re.search(
-            r"Project status: active development, version ([0-9]+\\.[0-9]+\\.[0-9]+) "
-            r"\\(Stages [0-9]+\\.[0-9]+[–-]([0-9]+\\.[0-9]+)\\)\\.",
+            r"Project status: active development, version ([0-9]+\.[0-9]+\.[0-9]+) "
+            r"\(Stages [0-9]+\.[0-9]+[–-]([0-9]+\.[0-9]+)\)\.",
             readme,
         )
         if not status or status.group(1) != package_version or status.group(2) != stage:
