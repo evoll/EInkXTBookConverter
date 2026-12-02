@@ -4,7 +4,7 @@
 - Reject unsafe normalized relationship paths and malformed relationship-part locations.
 - Limit nested FB3 package recursion to prevent deeply nested wrapper denial-of-service.
 - Add regression tests for relative image targets and excessive nesting.
-- Package version 0.4.99; CI validation pending.
+- Package version 0.4.99; full GitHub Actions run 46871471978 passed (443 tests passed, 1 skipped; browser integration, web smoke, release archive checks, source checkpoint, and all Windows/Linux/macOS bundles succeeded).
 
 ## Stage 4.136 — FictionBook ZIP variants and FB3 package support
 

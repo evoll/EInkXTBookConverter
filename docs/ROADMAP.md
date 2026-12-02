@@ -4,7 +4,7 @@
 - Keep absolute package targets and prevent traversal outside the package root.
 - Enforce a bounded nested FB3 wrapper depth.
 - Add regression coverage for relative image resources and excessive nesting.
-- Package version 0.4.99; CI validation pending.
+- Package version 0.4.99; full GitHub Actions run 46871471978 passed (443 tests passed, 1 skipped; browser integration, web smoke, release archive checks, source checkpoint, and all Windows/Linux/macOS bundles succeeded).
 
 ## Stage 4.136 — FictionBook ZIP variants and FB3 package support
 
