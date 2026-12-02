@@ -24,7 +24,7 @@ def test_web_api_health_and_native_format_catalog():
     assert calibre_output.status_code == 400
 
 
-def test_web_frontend_uses_local_browser_engine_without_conversion_api():
+def test_web_frontend_uses_local_engine_and_optional_same_origin_api():
     root = Path(__file__).resolve().parents[1]
     html = (root / "web" / "index.html").read_text(encoding="utf-8")
     script = (root / "web" / "app.js").read_text(encoding="utf-8")
@@ -36,7 +36,10 @@ def test_web_frontend_uses_local_browser_engine_without_conversion_api():
     assert "from './local-converter.js'" in script
     assert "convertBook(file,outputSelect.value" in script
     assert "auditEpub(file)" in script
-    assert "/api/" not in script
+    assert "fetch('/api/health'" in script
+    assert "fetch('/api/formats'" in script
+    assert "fetch('/api/convert'" in script
+    assert "https://converter.example.com" not in script
     assert "apiUrl" not in script
     assert "einkxt-api-base" not in script
     assert "https://converter.example.com" not in html
