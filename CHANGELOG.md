@@ -6,6 +6,7 @@
 - Add regression tests for transitive CSS reachability, no-mutation analysis, protected resources and explicit pruning.
 - Exclude the OPF manifest inventory and cached report from semantic reference roots.
 - Surface the dependency graph and prune candidates in `--analyze` JSON without removing resources.
+- On explicit pruning, remove corresponding OPF manifest entries and refresh the cached report.
 - Package version 0.4.112; CI validation pending.
 
 ## Stage 4.151 — heading-aware chapter split proposals (corrective follow-up)
