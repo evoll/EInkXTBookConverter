@@ -169,6 +169,43 @@ def test_inline_span_attributes_survive_markdown_roundtrip(tmp_path):
     assert restored.children[0].text == "nested"
 
 
+def test_attributes_on_markdown_semantic_inline_nodes_survive_roundtrip(tmp_path):
+    source = tmp_path / "inline-node-attributes.md"
+    source.write_text(
+        '<strong class="emphasis" data-key="b">bold</strong> '
+        '<em class="tone">italic</em> '
+        '<a href="https://example.test/" class="reference" data-id="r1">link</a> '
+        '<img src="image.png" alt="cover" class="cover" data-kind="book"/>',
+        encoding="utf-8",
+    )
+    rendered = render_text(import_markdown(source), markdown=True)
+    for expected in (
+        '<strong class="emphasis" data-key="b">bold</strong>',
+        '<em class="tone">italic</em>',
+        '<a href="https://example.test/" class="reference" data-id="r1">link</a>',
+        '<img src="image.png" alt="cover" class="cover" data-kind="book" />',
+    ):
+        assert expected in rendered
+
+    target = tmp_path / "inline-node-attributes-roundtrip.md"
+    target.write_text(rendered, encoding="utf-8")
+    restored = import_markdown(target)
+    strong = next(node for node in restored.walk()
+                  if node.tag == "strong" and node.attributes.get("class") == "emphasis")
+    italic = next(node for node in restored.walk()
+                  if node.tag == "em" and node.attributes.get("class") == "tone")
+    link = next(node for node in restored.walk()
+                if node.tag == "a" and node.attributes.get("data-id") == "r1")
+    image = next(node for node in restored.walk()
+                 if node.tag == "img" and node.attributes.get("data-kind") == "book")
+    assert strong.attributes.get("data-key") == "b"
+    assert italic.attributes.get("class") == "tone"
+    assert link.attributes.get("class") == "reference"
+    assert link.attributes.get("href") == "https://example.test/"
+    assert image.attributes.get("class") == "cover"
+    assert image.attributes.get("alt") == "cover"
+
+
 def test_raw_html_block_details_and_attributes_survive_markdown_export(tmp_path):
     source = tmp_path / 'details.md'
     source.write_text('''<details class="note" data-state="open">

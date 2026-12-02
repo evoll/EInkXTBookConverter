@@ -1,8 +1,14 @@
+## Stage 4.135 — preserve attributes on semantic inline Markdown nodes
+
+- Retain non-syntax attributes on semantic inline formatting, links, code and images using the safe raw-HTML serializer.
+- Add round-trip coverage for formatting, link and image attributes.
+- Package version 0.4.97; CI validation pending.
+
 ## Stage 4.134 — preserve attributes on inline HTML spans
 
 - Retain non-empty attributes on inline `span` elements in Markdown export.
 - Add round-trip coverage for span class/data attributes and nested emphasis.
-- Package version 0.4.96; CI validation pending.
+- Package version 0.4.96; full GitHub Actions run 46863217200 passed.
 
 ## Stage 4.133 — strict ZIP end-of-directory handling
 

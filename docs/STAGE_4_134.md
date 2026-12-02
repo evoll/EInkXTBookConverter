@@ -16,7 +16,7 @@ Markdown serialization now sends attributed `span` nodes through the existing sa
 
 ## Validation
 
-GitHub Actions validation pending.
+Full GitHub Actions run 46863217200 passed for commit 8e31f7ecd6ad4771bba58a924e60f6fd534873c7. The test suite, browser integration, Markdown conformance, package checks and all platform bundles passed.
 
 ## Version
 
