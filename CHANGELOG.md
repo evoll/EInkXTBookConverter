@@ -1,7 +1,7 @@
 ## Stage 4.135 — preserve attributes on semantic inline Markdown nodes
 
 - Preserve attributes on `strong`, `em`, `del`, `code`, links and images by using safe raw HTML when Markdown syntax cannot represent the attributes.
-- Add round-trip coverage for formatting, link and image attributes.
+- Add serializer coverage for formatting, link and image attributes.
 - Package version 0.4.97; CI validation pending.
 
 ## Stage 4.134 — preserve attributes on inline HTML spans

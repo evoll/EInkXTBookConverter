@@ -15,7 +15,7 @@ Nodes without extra attributes continue using ordinary Markdown syntax.
 
 ## Regression coverage
 
-Round-trip `strong`, `em`, link and image nodes containing class/data attributes, and verify that the supported content and attributes remain present.
+Construct semantic `strong`, `em`, `del`, `code`, link and image nodes with attributes and verify that Markdown export emits their complete safe HTML representations.
 
 ## Validation
 

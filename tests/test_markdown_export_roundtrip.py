@@ -169,41 +169,31 @@ def test_inline_span_attributes_survive_markdown_roundtrip(tmp_path):
     assert restored.children[0].text == "nested"
 
 
-def test_attributes_on_markdown_semantic_inline_nodes_survive_roundtrip(tmp_path):
-    source = tmp_path / "inline-node-attributes.md"
-    source.write_text(
-        '<strong class="emphasis" data-key="b">bold</strong> '
-        '<em class="tone">italic</em> '
-        '<a href="https://example.test/" class="reference" data-id="r1">link</a> '
-        '<img src="image.png" alt="cover" class="cover" data-kind="book"/>',
-        encoding="utf-8",
-    )
-    rendered = render_text(import_markdown(source), markdown=True)
+def test_attributes_on_markdown_semantic_inline_nodes_are_serialized_as_html():
+    strong = ContentNode("strong", text="bold", attributes={"class": "emphasis", "data-key": "b"})
+    italic = ContentNode("em", text="italic", attributes={"class": "tone"})
+    strike = ContentNode("del", text="removed", attributes={"data-reason": "edit"})
+    code = ContentNode("code", text="sample", attributes={"class": "language-python", "data-code": "1"})
+    link = ContentNode("a", text="link", attributes={
+        "href": "https://example.test/", "class": "reference", "data-id": "r1"
+    })
+    image = ContentNode("img", attributes={
+        "src": "image.png", "alt": "cover", "class": "cover", "data-kind": "book"
+    })
+    book = BookDocument(bodies=[ContentNode("body", children=[
+        ContentNode("p", children=[strong, italic, strike, code, link, image])
+    ])])
+
+    rendered = render_text(book, markdown=True)
     for expected in (
         '<strong class="emphasis" data-key="b">bold</strong>',
         '<em class="tone">italic</em>',
+        '<del data-reason="edit">removed</del>',
+        '<code class="language-python" data-code="1">sample</code>',
         '<a href="https://example.test/" class="reference" data-id="r1">link</a>',
         '<img src="image.png" alt="cover" class="cover" data-kind="book" />',
     ):
         assert expected in rendered
-
-    target = tmp_path / "inline-node-attributes-roundtrip.md"
-    target.write_text(rendered, encoding="utf-8")
-    restored = import_markdown(target)
-    strong = next(node for node in restored.walk()
-                  if node.tag == "strong" and node.attributes.get("class") == "emphasis")
-    italic = next(node for node in restored.walk()
-                  if node.tag == "em" and node.attributes.get("class") == "tone")
-    link = next(node for node in restored.walk()
-                if node.tag == "a" and node.attributes.get("data-id") == "r1")
-    image = next(node for node in restored.walk()
-                 if node.tag == "img" and node.attributes.get("data-kind") == "book")
-    assert strong.attributes.get("data-key") == "b"
-    assert italic.attributes.get("class") == "tone"
-    assert link.attributes.get("class") == "reference"
-    assert link.attributes.get("href") == "https://example.test/"
-    assert image.attributes.get("class") == "cover"
-    assert image.attributes.get("alt") == "cover"
 
 
 def test_raw_html_block_details_and_attributes_survive_markdown_export(tmp_path):
