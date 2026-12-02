@@ -13,7 +13,7 @@ def _resource_book():
             "Styles/main.css": ("text/css", b'@import "theme.css"; .hero { background: url(../Images/bg.png) }'),
             "Styles/theme.css": ("text/css", b'@font-face { src: url(../Fonts/book.woff2) }'),
             "Images/bg.png": ("image/png", b"background"),
-            "Images/unused.png": ("image/png", b"unused"),
+            "Images/unused resource.png": ("image/png", b"unused"),
             "Images/cover.png": ("image/png", b"cover-payload"),
             "Fonts/book.woff2": ("font/woff2", b"font"),
             "Text/nav.xhtml": ("application/xhtml+xml", b"<html/>"),
@@ -22,12 +22,12 @@ def _resource_book():
         properties={
             "epub_spine_files": ["Text/chapter.xhtml"],
             "epub_manifest": [
-                {"id": f"item-{index}", "href": resource, "media_type": media}
+                {"id": f"item-{index}", "href": resource.replace(" ", "%20"), "media_type": media}
                 for index, (resource, (media, _data)) in enumerate({
                     "Styles/main.css": ("text/css", b""),
                     "Styles/theme.css": ("text/css", b""),
                     "Images/bg.png": ("image/png", b""),
-                    "Images/unused.png": ("image/png", b""),
+                    "Images/unused resource.png": ("image/png", b""),
                     "Images/cover.png": ("image/png", b""),
                     "Fonts/book.woff2": ("font/woff2", b""),
                     "Text/nav.xhtml": ("application/xhtml+xml", b""),
@@ -47,7 +47,7 @@ def test_resource_usage_follows_css_imports_and_urls_transitively():
     }
     assert report.reference_graph["Styles/main.css"] == ["Images/bg.png", "Styles/theme.css"]
     assert report.reference_graph["Styles/theme.css"] == ["Fonts/book.woff2"]
-    assert report.prune_candidates == ["Images/unused.png"]
+    assert report.prune_candidates == ["Images/unused resource.png"]
     assert book.resources == before
 
 
@@ -60,16 +60,16 @@ def test_resource_pruning_requires_explicit_approval_and_rejects_referenced_path
         assert "referenced, protected, or absent" in str(exc)
     else:
         raise AssertionError("referenced resource must not be pruned")
-    assert "Images/unused.png" in book.resources
-    assert apply_resource_pruning(book, ["Images/unused.png"]) == ["Images/unused.png"]
-    assert "Images/unused.png" not in book.resources
-    assert all(item.get("href") != "Images/unused.png" for item in book.properties["epub_manifest"])
+    assert "Images/unused resource.png" in book.resources
+    assert apply_resource_pruning(book, ["Images/unused resource.png"]) == ["Images/unused resource.png"]
+    assert "Images/unused resource.png" not in book.resources
+    assert all(item.get("href") != "Images/unused%20resource.png" for item in book.properties["epub_manifest"])
 
 
 def test_resource_pruning_rejects_duplicate_approvals():
     book = _resource_book()
     try:
-        apply_resource_pruning(book, ["Images/unused.png", "Images/unused.png"])
+        apply_resource_pruning(book, ["Images/unused resource.png", "Images/unused resource.png"])
     except ValueError as exc:
         assert "Duplicate" in str(exc)
     else:
@@ -83,11 +83,11 @@ def test_cleanup_exposes_resource_usage_in_analysis_properties():
     before = dict(book.resources)
     clean_book(book)
     usage = book.properties["resource_usage"]
-    assert usage["prune_candidates"] == ["Images/unused.png"]
+    assert usage["prune_candidates"] == ["Images/unused resource.png"]
     assert usage["reference_graph"]["Styles/main.css"] == ["Images/bg.png", "Styles/theme.css"]
     assert book.resources == before
-    assert analyze_resource_usage(book).prune_candidates == ["Images/unused.png"]
-    assert apply_resource_pruning(book, ["Images/unused.png"]) == ["Images/unused.png"]
+    assert analyze_resource_usage(book).prune_candidates == ["Images/unused resource.png"]
+    assert apply_resource_pruning(book, ["Images/unused resource.png"]) == ["Images/unused resource.png"]
     assert book.properties["resource_usage"]["prune_candidates"] == []
 
 
@@ -111,4 +111,4 @@ def test_css_dependency_cycles_and_external_urls_are_handled_safely():
     assert report.reference_graph["Styles/theme.css"] == ["Styles/main.css"]
     assert "Styles/main.css" in report.referenced_resources
     assert "Styles/theme.css" in report.referenced_resources
-    assert report.prune_candidates == ["Images/unused.png"]
+    assert report.prune_candidates == ["Images/unused resource.png"]
