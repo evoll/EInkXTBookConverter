@@ -4,14 +4,14 @@
 - Ignore signature-shaped bytes embedded inside a valid ZIP comment.
 - Reject trailing bytes after the declared ZIP comment.
 - Add browser regression coverage for valid signature-containing comments and trailing-data rejection.
-- Package version 0.4.95; CI validation pending.
+- Package version 0.4.95; full GitHub Actions run 46861256855 passed.
 
 ## Stage 4.132 — browser ZIP extra-field validation
 
 - Parse ZIP extra-field TLV records in both central-directory and local headers.
 - Reject truncated extra-field headers and payloads before reading package resources.
 - Add a browser integration regression fixture proving malformed EPUB extra fields fail closed.
-- Package version 0.4.94; CI validation pending.
+- Package version 0.4.94; validated by full GitHub Actions run 46861256855.
 
 ## Stage 4.131 — release ZIP directory-entry consistency
 
@@ -19,14 +19,14 @@
 - Reject directory entries containing payload data.
 - Include directory entry sizes in archive limits and stream every member for actual-size and CRC validation, including malformed directory entries.
 - Add regression tests for mode mismatch and non-empty directory entries.
-- Package version 0.4.93; CI validation pending.
+- Package version 0.4.93; validated by full GitHub Actions run 46861256855.
 
 ## Stage 4.130 — Unicode-normalized release ZIP path audit
 
 - Require archive paths to use Unicode NFC normalization.
 - Detect path collisions after NFC normalization and case folding, preventing extraction ambiguity on normalization-insensitive filesystems.
 - Add regression coverage for non-NFC path rejection and composed/decomposed Unicode collisions.
-- Package version 0.4.92; CI validation pending.
+- Package version 0.4.92; validated by full GitHub Actions run 46861256855.
 
 ## Stage 4.129 — Python-version audit failure-path regression
 

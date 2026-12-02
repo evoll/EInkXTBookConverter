@@ -3,27 +3,27 @@
 - Select the end-of-central-directory record only when its declared comment ends exactly at the archive boundary.
 - Ignore fake EOCD signatures embedded in a valid comment and reject appended trailing bytes.
 - Add browser integration tests for both cases.
-- Package version 0.4.95; CI validation pending.
+- Package version 0.4.95; full GitHub Actions run 46861256855 passed.
 
 ## Stage 4.132 — browser ZIP extra-field validation
 
 - Validate extra-field TLV structure in central-directory and local ZIP headers.
 - Reject truncated extra-field records and payloads before resource extraction.
 - Add browser integration coverage for malformed EPUB extra fields.
-- Package version 0.4.94; CI validation pending.
+- Package version 0.4.94; validated by full GitHub Actions run 46861256855.
 
 ## Stage 4.131 — release ZIP directory-entry consistency
 
 - Validate directory-name/mode consistency and reject directory entries carrying data.
 - Apply declared and actual decompression limits and CRC verification to every ZIP member, including malformed directory entries.
 - Add regression coverage for these archive metadata inconsistencies.
-- Package version 0.4.93; CI validation pending.
+- Package version 0.4.93; validated by full GitHub Actions run 46861256855.
 
 ## Stage 4.130 — Unicode-normalized release ZIP path audit
 
 - Reject non-NFC archive member names and detect NFC-normalized case-insensitive collisions.
 - Cover composed/decomposed Unicode path variants with regression tests.
-- Package version 0.4.92; CI validation pending.
+- Package version 0.4.92; validated by full GitHub Actions run 46861256855.
 
 ## Stage 4.129 — Python-version audit failure-path regression
 
