@@ -61,6 +61,39 @@ def _spine_files(book: BookDocument) -> list[str]:
     return [str(x) for x in files] if isinstance(files, list) else []
 
 
+def _srcset_urls(value: str) -> list[tuple[str, int, int]]:
+    """Return srcset URL tokens with their original character spans.
+
+    URL tokens are consumed up to whitespace, so commas inside data URLs
+    remain part of the URL; commas after a URL token terminate candidates.
+    """
+    result: list[tuple[str, int, int]] = []
+    index = 0
+    while index < len(value):
+        while index < len(value) and (value[index].isspace() or value[index] == ","):
+            index += 1
+        start = index
+        while index < len(value) and not value[index].isspace():
+            index += 1
+        raw = value[start:index]
+        url = raw.rstrip(",")
+        if url:
+            result.append((url, start, start + len(url)))
+        if raw.endswith(","):
+            continue
+        while index < len(value) and value[index] != ",":
+            index += 1
+        if index < len(value):
+            index += 1
+    return result
+
+
+def _rewrite_srcset_reference(value: str, old: str, new: str) -> tuple[str, int]:
+    spans = [(start, end) for url, start, end in _srcset_urls(value) if url == old]
+    for start, end in reversed(spans):
+        value = value[:start] + new + value[end:]
+    return value, len(spans)
+
 def _content_resource_refs(book: BookDocument):
     """Yield body index, location, attribute, URL and source document href."""
     files = _spine_files(book)
@@ -80,6 +113,10 @@ def _content_resource_refs(book: BookDocument):
                     for target in _css_refs(value):
                         if _resource_target(target):
                             yield body_index, location + "/@style", "style", target, source_doc
+                elif attr == "srcset":
+                    for target, _start, _end in _srcset_urls(value):
+                        if _resource_target(target):
+                            yield body_index, location + "/@srcset", "srcset", target, source_doc
             for child_index, child in reversed(list(enumerate(node.children))):
                 tag = child.tag.rsplit("}", 1)[-1]
                 stack.append((child, f"{location}/{tag}[{child_index}]"))
@@ -331,6 +368,13 @@ def apply_content_resource_repairs(book: BookDocument, approved: dict[tuple[int,
                     if current_value is None:
                         continue
                     rewritten, replaced = _rewrite_css_reference(current_value, old, new_value)
+                    if replaced:
+                        node.attributes[attr_key] = rewritten
+                        count += replaced
+                elif attr_key.rsplit("}", 1)[-1].split(":")[-1].lower() == "srcset":
+                    if current_value is None:
+                        continue
+                    rewritten, replaced = _rewrite_srcset_reference(current_value, old, new_value)
                     if replaced:
                         node.attributes[attr_key] = rewritten
                         count += replaced
