@@ -1,3 +1,7 @@
+# Stage 4.151 corrective follow-up — heading boundary word accounting
+- Fix segment estimates to measure at the start of a heading child; heading text belongs to the segment beginning at that heading, and child tails are counted once.
+- Add regression coverage for multi-word boundary headings.
+
 ## Stage 4.151 — heading-aware chapter split proposals
 - Structure analysis now proposes only existing direct-child heading boundaries near the target word count, with preview indices, labels and segment estimates.
 - Oversized content without a safe heading boundary is explicitly marked for manual review; analysis remains read-only.

@@ -8,5 +8,7 @@
 - Add regression coverage for two heading boundaries, segment estimates, and the no-boundary case.
 - Package version 0.4.111; development checkpoint.
 
-## Validation
-GitHub Actions has not yet reported a run for the current head; validation remains pending.
+## Corrective follow-up
+- Count each boundary at the start of its heading child, so heading words are assigned to the segment that begins at that heading.
+- Include each child tail exactly once when calculating cumulative word counts.
+- Add a regression with multi-word headings to verify segment estimates.

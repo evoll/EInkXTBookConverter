@@ -40,38 +40,38 @@ class StructureAudit:
 
 def _heading_boundaries(node: ContentNode, target_words: int, total_words: int
                         ) -> tuple[tuple[int, ...], tuple[str, ...], tuple[int, ...]]:
-    """Choose safe direct-child heading boundaries near target-sized segments."""
+    """Choose safe direct-child heading boundaries using word counts at child starts."""
     candidates: list[tuple[int, str, int]] = []
     running = _words(node.text or "")
     for index, child in enumerate(node.children):
         title = _text(child)
         if _local(child.tag) in _HEADINGS and title and 0 < running < total_words:
+            # A split before this heading must not count the heading's words
+            # in the preceding segment.
             candidates.append((index, title[:100], running))
-        running += _words(title + (child.tail or ""))
+        running += _words(title) + _words(child.tail or "")
     selected: list[tuple[int, str, int]] = []
-    start = 0
-    # Leave enough content on both sides; do not propose an empty or tiny tail.
+    start_words = 0
     min_segment = max(1, target_words // 3)
-    while total_words - start > target_words * 1.5:
+    while total_words - start_words > target_words * 1.5:
         eligible = [item for item in candidates
-                    if item[2] >= start + min_segment
+                    if item[2] >= start_words + min_segment
                     and item[2] <= total_words - min_segment
                     and all(item[0] != chosen[0] for chosen in selected)]
         if not eligible:
             break
-        mark = start + target_words
-        chosen = min(eligible, key=lambda item: (abs(item[2] - mark), item[0]))
+        chosen = min(eligible, key=lambda item: (abs(item[2] - (start_words + target_words)), item[0]))
         selected.append(chosen)
-        start = chosen[2]
+        start_words = chosen[2]
     selected.sort(key=lambda item: item[0])
     boundaries = tuple(item[0] for item in selected)
     titles = tuple(item[1] for item in selected)
     counts: list[int] = []
-    previous = 0
+    previous_words = 0
     for item in selected:
-        counts.append(max(0, item[2] - previous))
-        previous = item[2]
-    counts.append(max(0, total_words - previous))
+        counts.append(max(0, item[2] - previous_words))
+        previous_words = item[2]
+    counts.append(max(0, total_words - previous_words))
     return boundaries, titles, tuple(counts)
 
 def analyze_book_structure(book: BookDocument, *, long_section_words: int = 5000,
