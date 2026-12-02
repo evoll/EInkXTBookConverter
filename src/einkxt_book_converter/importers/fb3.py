@@ -252,7 +252,8 @@ def _load_package(payload: bytes, source_format: str, _depth: int = 0) -> BookDo
             attrs = {local_name(k): v for k, v in element.attrib.items()}
             if tag in {"img", "image"}:
                 source = attrs.get("src") or attrs.get("href") or attrs.get("id") or ""
-                target = image_relations.get(source, source)
+                relation_key = source[1:] if source.startswith("#") else source
+                target = image_relations.get(relation_key, source)
                 if target:
                     attrs["src"] = target
                     if target in names:

@@ -1,3 +1,10 @@
+## Stage 4.142 — FB3 fragment image relationship references
+
+- Resolve image relationship IDs written as fragment references (for example, `src="#coverRel"`) as well as bare IDs.
+- Preserve the resolved package resource path in the semantic image node.
+- Add an FB3 regression fixture verifying both resource extraction and image-node target resolution.
+- Package version 0.4.104; CI validation pending.
+
 ## Stage 4.141 — FB3 relationship path case integrity
 
 - Match normalized OPC relationship targets against actual ZIP member paths with exact case.

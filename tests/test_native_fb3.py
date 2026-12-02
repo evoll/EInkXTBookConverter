@@ -244,3 +244,19 @@ def test_fb3_rejects_case_mismatched_body_relationship_target_cleanly(tmp_path):
             archive.writestr(name, payload)
     with pytest.raises(FB3ImportError, match="body relationship target is missing"):
         import_fb3(source)
+
+
+def test_fb3_resolves_fragment_style_image_relationship_ids(tmp_path):
+    source = tmp_path / "fragment-image-id.fb3"
+    _make_fb3(source)
+    with zipfile.ZipFile(source, "r") as original:
+        members = {name: original.read(name) for name in original.namelist()}
+    body = members["fb3/body.xml"].decode().replace('src="coverRel"', 'src="#coverRel"')
+    members["fb3/body.xml"] = body.encode()
+    with zipfile.ZipFile(source, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for name, payload in members.items():
+            archive.writestr(name, payload)
+    book = import_fb3(source)
+    image = next(node for node in book.walk() if node.tag == "img")
+    assert image.attributes["src"] == "fb3/img/cover.png"
+    assert "fb3/img/cover.png" in book.resources
