@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from difflib import get_close_matches
-from urllib.parse import unquote, urlsplit, urlunsplit
+from urllib.parse import quote, unquote, urlsplit, urlunsplit
 
 from .structure_audit import _local
 from ..book_model import BookDocument, ContentNode
@@ -115,7 +115,10 @@ def apply_fragment_repairs(book: BookDocument, approved: dict[str, str]) -> int:
     """Apply approved missing-fragment -> existing-id replacements to local links."""
     if not approved:
         return 0
-    existing = {n.attributes.get('id') for n in book.walk() if n.attributes.get('id')}
+    audit = audit_navigation(book)
+    if any(source not in audit.missing_fragments for source in approved):
+        raise ValueError("Every replacement source must be a currently missing fragment")
+    existing = audit.ids
     if any(new not in existing for new in approved.values()):
         raise ValueError("Every replacement target must be an existing id")
     changed = 0
@@ -131,7 +134,8 @@ def apply_fragment_repairs(book: BookDocument, approved: dict[str, str]) -> int:
             fragment = unquote(parsed.fragment)
             replacement = approved.get(fragment)
             if replacement and replacement != fragment:
+                encoded_fragment = quote(replacement, safe="-._~")
                 node.attributes[key] = urlunsplit((parsed.scheme, parsed.netloc, parsed.path,
-                                                  parsed.query, replacement))
+                                                  parsed.query, encoded_fragment))
                 changed += 1
     return changed
