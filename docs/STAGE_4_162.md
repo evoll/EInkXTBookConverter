@@ -15,4 +15,4 @@ This stage adds read-only diagnostics. It does not rewrite note IDs, noteref lin
 
 ## Validation
 
-GitHub Actions validation pending for package version 0.4.122.
+GitHub Actions run 46989554044 passed all 14 jobs.

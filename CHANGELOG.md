@@ -4,7 +4,7 @@
 - Report unresolved internal fragment counts separately from missing package resources.
 - Set the audit dialog warning state when either resource or navigation integrity issues are present.
 - Rename the dialog to EPUB audit to reflect both resource and navigation checks.
-- Package version 0.4.123; CI validation pending.
+- Package version 0.4.123; CI run 46990403274 passed all 14 jobs.
 
 ## Stage 4.162 — footnote backlink integrity audit
 
@@ -13,7 +13,7 @@
 - Keep the audit read-only and report relationship issues separately from generic missing fragments and duplicate IDs.
 - Surface footnote relationship findings in the Desktop EPUB audit details.
 - Add regression tests for orphan notes, missing backlinks, valid multiple references and broken backlink targets.
-- Package version 0.4.122; CI validation pending.
+- Package version 0.4.122; CI run 46989554044 passed all 14 jobs.
 
 ## Stage 4.161 — browser srcset tokenization correction
 
@@ -21,7 +21,7 @@
 - Correctly isolate each URL candidate in srcset, including data URLs with embedded commas, while retaining candidate descriptors and original token spans.
 - Ensure audit proposals identify the missing responsive image URL and repair updates only that URL token.
 - Browser integration asserts six missing references, five unique suggestions and one ambiguous suggestion, then verifies the repaired srcset and ZIP CRC.
-- Package version 0.4.121; CI validation pending.
+- Package version 0.4.121; CI run 46988700540 passed all 14 jobs.
 
 ## Stage 4.160 — browser resource repair audit count regression
 

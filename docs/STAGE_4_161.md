@@ -13,4 +13,4 @@ The browser srcset tokenizer used an over-escaped whitespace regular expression.
 
 ## Validation
 
-GitHub Actions validation pending for package version 0.4.121.
+GitHub Actions run 46988700540 passed all 14 jobs.

@@ -3,7 +3,7 @@
 - Report missing internal fragments separately from missing package resources.
 - Highlight the audit result when navigation or resource integrity problems exist.
 - Clarify the dialog title as an EPUB audit rather than resource-only audit.
-- Package version 0.4.123; CI validation pending.
+- Package version 0.4.123; CI run 46990403274 passed all 14 jobs.
 
 ## Stage 4.162 — footnote backlink integrity audit
 - Detect orphaned footnote/endnote definitions without incoming noteref references.
@@ -11,14 +11,14 @@
 - Detect backlinks that target unrelated or missing noteref IDs.
 - Support multiple noteref references to the same note.
 - Surface relationship diagnostics in Desktop's EPUB audit; keep audit read-only.
-- Package version 0.4.122; CI validation pending.
+- Package version 0.4.122; CI run 46989554044 passed all 14 jobs.
 
 ## Stage 4.161 — browser srcset tokenization correction
 - Recognize whitespace between srcset URL candidates and descriptors.
 - Preserve commas embedded in data URLs and retain candidate descriptors.
 - Audit and repair only the exact selected responsive image URL token.
 - Expand browser integration assertions to include the repaired srcset candidate.
-- Package version 0.4.121; CI validation pending.
+- Package version 0.4.121; CI run 46988700540 passed all 14 jobs.
 
 ## Stage 4.160 — browser resource repair audit count regression
 - Align browser integration assertions with the fixture's four unique and one ambiguous missing resource.
