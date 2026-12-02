@@ -1,3 +1,10 @@
+## Stage 4.120 — document browser/native format parity accurately (implemented; CI pending)
+
+- Update the README Pages feature summary to include the implemented browser MOBI6, AZW, AZW3/AZW8, HTML, DOCX, ODT, RTF and PDF routes.
+- Distinguish browser-disabled KFX from the optional native DRM-free KFX backend.
+- Preserve the local-only GitHub Pages architecture and PDF OCR/rasterization limitations.
+- Package version 0.4.82.
+
 ## Stage 4.119 — reconcile browser format-policy documentation (implemented; CI pending)
 
 - Correct the WebAssembly format-policy guide to match the verified output routes: browser MOBI6, AZW3/AZW8, PDF and AZW routes are enabled.

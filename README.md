@@ -52,7 +52,7 @@ Target formats: FB2, EPUB 2/3, KEPUB, AZW3, AZW8/KFX, PDF, TXT and Markdown. Nat
 - `conversion/calibre.py` — optional Calibre backend only; it is not the primary engine.
 - `conversion/dispatcher.py` — selects native conversion first and permits explicit Calibre fallback.
 - `src/einkxt_book_converter/ui/` — cross-platform PySide6 desktop application.
-- `web/` — static GitHub Pages browser converter. TXT, Markdown, HTML, FB2, DOCX, ODT, RTF, EPUB/KEPUB and selectable-text PDF inputs can be processed locally; EPUB audit, deterministic resource repair and CRC verification run in the browser. The browser does not upload books or require a conversion API. Supported local output formats are EPUB 2/3, KEPUB, FB2, TXT, Markdown, HTML, DOCX, ODT, RTF and image-page PDF. Browser PDF import does not perform OCR; browser PDF export is rasterized, not searchable or reflowable. Native desktop-only formats are not yet exposed in the Pages UI.
+- `web/` — static GitHub Pages browser converter. Inputs include EPUB/KEPUB, FB2, unencrypted MOBI6 and compatible AZW, standalone KF8/AZW3/AZW8, TXT, Markdown, HTML/XHTML, DOCX, ODT, RTF and selectable-text PDF. Outputs include EPUB 2/3, KEPUB, FB2, TXT, Markdown, MOBI6, compatible AZW, basic standalone KF8/AZW3/AZW8, HTML, DOCX, ODT, RTF and image-page PDF. EPUB audit, deterministic resource repair and CRC verification run locally; books are not uploaded and no conversion API is required. Browser KFX routes remain disabled; native KFX support is an optional backend for supported DRM-free containers. Browser PDF import does not perform OCR; browser PDF export is rasterized, not searchable or reflowable.
 
 ## Native support in Stage 2.1
 
