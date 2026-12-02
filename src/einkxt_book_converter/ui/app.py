@@ -400,14 +400,14 @@ class MainWindow(QMainWindow):
                 f"Broken backlinks: {len(navigation.broken_backlinks)}\n"
                 f"Missing internal fragments: {len(navigation.missing_fragments)}"
             )
-            details = ["\\n--- Missing references ---", *(report.missing or (["None"])),
-                       "\\n--- Missing manifest resources ---", *(report.missing_manifest_resources or (["None"])),
-                       "\\n--- Resource repair suggestions ---"]
+            details = ["\n--- Missing references ---", *(report.missing or (["None"])),
+                       "\n--- Missing manifest resources ---", *(report.missing_manifest_resources or (["None"])),
+                       "\n--- Resource repair suggestions ---"]
             for item in suggestions:
                 candidate_text = ", ".join(item.candidates) if item.candidates else "no candidate"
                 details.append(f"{item.source}: {item.target} -> {item.replacement or candidate_text} [{item.reason}]")
             details.extend([
-                "\\n--- Navigation integrity issues ---",
+                "\n--- Navigation integrity issues ---",
                 *([f"{issue.kind}: {issue.location}: {issue.message}" for issue in navigation.issues]
                   or ["None"]),
             ])
