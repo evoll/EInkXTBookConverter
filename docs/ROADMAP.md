@@ -1,3 +1,9 @@
+## Stage 4.134 — preserve attributes on inline HTML spans
+
+- Retain non-empty attributes on inline `span` elements in Markdown export.
+- Add round-trip coverage for span class/data attributes and nested emphasis.
+- Package version 0.4.96; CI validation pending.
+
 ## Stage 4.133 — strict ZIP end-of-directory handling
 
 - Select the end-of-central-directory record only when its declared comment ends exactly at the archive boundary.

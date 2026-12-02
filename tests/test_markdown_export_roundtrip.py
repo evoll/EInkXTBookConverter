@@ -144,6 +144,31 @@ def test_raw_html_custom_inline_tag_and_attributes_survive_markdown_export(tmp_p
     assert '<mark data-label="A &amp; B">highlight</mark>' in second
 
 
+def test_inline_span_attributes_survive_markdown_roundtrip(tmp_path):
+    source = tmp_path / "span-attributes.md"
+    source.write_text(
+        'Text <span class="term" data-kind="technical">special <em>nested</em></span>.',
+        encoding="utf-8",
+    )
+    book = import_markdown(source)
+    span = next(node for node in book.walk()
+                if node.tag == "span" and node.attributes.get("class") == "term")
+    assert span.attributes.get("data-kind") == "technical"
+
+    rendered = render_text(book, markdown=True)
+    expected = '<span class="term" data-kind="technical">special <em>nested</em></span>'
+    assert expected in rendered
+
+    target = tmp_path / "span-attributes-roundtrip.md"
+    target.write_text(rendered, encoding="utf-8")
+    second = import_markdown(target)
+    restored = next(node for node in second.walk()
+                    if node.tag == "span" and node.attributes.get("class") == "term")
+    assert restored.attributes.get("data-kind") == "technical"
+    assert restored.children[0].tag == "em"
+    assert restored.children[0].text == "nested"
+
+
 def test_raw_html_block_details_and_attributes_survive_markdown_export(tmp_path):
     source = tmp_path / 'details.md'
     source.write_text('''<details class="note" data-state="open">

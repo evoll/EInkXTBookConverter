@@ -1,3 +1,9 @@
+## Stage 4.134 — preserve attributes on inline HTML spans
+
+- Preserve semantic `span` attributes in Markdown export using the safe raw-HTML serializer.
+- Add nested-inline round-trip coverage for `class` and `data-kind` attributes.
+- Package version 0.4.96; CI validation pending.
+
 ## Stage 4.133 — strict ZIP end-of-directory handling
 
 - Locate the ZIP end-of-central-directory record by validating its comment length against the actual end of the archive.

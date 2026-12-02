@@ -9,7 +9,7 @@
 
 ## Validation
 
-Full GitHub Actions run 46861256855 passed for commit c796ffc45254aab0b5e943beec7e5e5ffffd5b95. Verified: Python tests, browser integration, Markdown conformance, web/desktop smoke tests, package/release archive checks, and all Windows, Linux, and macOS desktop bundles.
+Full GitHub Actions run 46861256855 passed for commit c796ffc45254aab0b5e943beec7e5e5ffffd5b95, including Python tests, browser integration, Markdown conformance, package/release archive checks, and Windows/Linux/macOS bundles. Verified: Python tests, browser integration, Markdown conformance, web/desktop smoke tests, package/release archive checks, and all Windows, Linux, and macOS desktop bundles.
 
 ## Version
 
