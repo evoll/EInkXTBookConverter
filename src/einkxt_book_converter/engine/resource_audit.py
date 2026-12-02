@@ -440,4 +440,13 @@ def apply_resource_pruning(book: BookDocument, approved_paths: list[str] | tuple
         book.resources.pop(path)
     removed = sorted(approved_paths)
     book.diagnostics.append(f"Removed {len(removed)} explicitly approved unused resource(s).")
+    if "resource_usage" in book.properties:
+        refreshed = analyze_resource_usage(book)
+        book.properties["resource_usage"] = {
+            "referenced_resources": refreshed.referenced_resources,
+            "unreferenced_resources": refreshed.unreferenced_resources,
+            "protected_resources": refreshed.protected_resources,
+            "prune_candidates": refreshed.prune_candidates,
+            "reference_graph": refreshed.reference_graph,
+        }
     return removed
