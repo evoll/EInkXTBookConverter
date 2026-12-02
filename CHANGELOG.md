@@ -1,3 +1,11 @@
+## Stage 4.133 — strict ZIP end-of-directory handling
+
+- Locate the ZIP end-of-central-directory record by validating its comment length against the actual end of the archive.
+- Ignore signature-shaped bytes embedded inside a valid ZIP comment.
+- Reject trailing bytes after the declared ZIP comment.
+- Add browser regression coverage for valid signature-containing comments and trailing-data rejection.
+- Package version 0.4.95; CI validation pending.
+
 ## Stage 4.132 — browser ZIP extra-field validation
 
 - Parse ZIP extra-field TLV records in both central-directory and local headers.
