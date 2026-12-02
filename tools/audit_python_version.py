@@ -24,7 +24,7 @@ def main() -> int:
     workflow_dir = ROOT / ".github" / "workflows"
     setup_count = 0
     total_setup_count = 0
-    for workflow in workflow_dir.glob("*.yml"):
+    for workflow in sorted((*workflow_dir.glob("*.yml"), *workflow_dir.glob("*.yaml"))):
         text = workflow.read_text(encoding="utf-8")
         total_setup_count += len(re.findall(
             r"^\s*-\s*uses:\s*actions/setup-python@", text, re.MULTILINE
