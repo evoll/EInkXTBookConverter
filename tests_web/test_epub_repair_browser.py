@@ -123,7 +123,7 @@ def make_eocd_comment_epub(path: Path, source: Path) -> None:
     """Place an EOCD signature-shaped record inside a valid ZIP comment."""
     fake_eocd = struct.pack("<IHHHHIIH", 0x06054B50, 0, 0, 0, 0, 0, 0, 0)
     data = bytearray(source.read_bytes())
-    eocd = data.rfind(b"PK\\x05\\x06")
+    eocd = data.rfind(b"PK\x05\x06")
     if eocd < 0:
         raise ValueError("Source ZIP has no end-of-central-directory record")
     comment = b"embedded signature:" + fake_eocd
