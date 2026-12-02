@@ -73,3 +73,21 @@ def test_incomplete_fixture_coverage_is_rejected():
     report["inputs"]["fixtures"].pop()
     with pytest.raises(AUDIT.ReportError, match="fingerprints"):
         AUDIT.validate_report(report)
+
+
+@pytest.mark.parametrize("mutate, message", [
+    (lambda report: report.update(skipped=1), "top-level skipped"),
+    (lambda report: report["inputs"]["fixtures"][2].update(
+        suite="GFM (gfm-core.json)"
+    ), "fixture suite names"),
+    (lambda report: report["suites"][2].update(
+        name="GFM gfm-core.json"
+    ), "suite names"),
+])
+def test_report_rejects_unreconciled_skips_and_duplicate_suite_identity(
+    mutate, message
+):
+    report = copy.deepcopy(valid_report())
+    mutate(report)
+    with pytest.raises(AUDIT.ReportError, match=message):
+        AUDIT.validate_report(report)
