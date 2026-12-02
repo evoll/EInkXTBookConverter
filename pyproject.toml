@@ -29,6 +29,7 @@ where = ["src"]
 [tool.setuptools.data-files]
 "share/einkxt-book-converter/web" = [
   "web/index.html",
+  "web/version.json",
   "web/app.js",
   "web/local-converter.js",
   "web/mobi-browser.js",
