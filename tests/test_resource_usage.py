@@ -62,7 +62,6 @@ def test_resource_pruning_requires_explicit_approval_and_rejects_referenced_path
         raise AssertionError("referenced resource must not be pruned")
     assert "Images/unused.png" in book.resources
     assert apply_resource_pruning(book, ["Images/unused.png"]) == ["Images/unused.png"]
-    assert book.properties["resource_usage"]["prune_candidates"] == []
     assert "Images/unused.png" not in book.resources
     assert all(item.get("href") != "Images/unused.png" for item in book.properties["epub_manifest"])
 
@@ -89,6 +88,7 @@ def test_cleanup_exposes_resource_usage_in_analysis_properties():
     assert book.resources == before
     assert analyze_resource_usage(book).prune_candidates == ["Images/unused.png"]
     assert apply_resource_pruning(book, ["Images/unused.png"]) == ["Images/unused.png"]
+    assert book.properties["resource_usage"]["prune_candidates"] == []
 
 
 def test_explicit_metadata_resource_reference_is_protected_without_cover_payload():
