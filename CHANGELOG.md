@@ -1,3 +1,11 @@
+## Stage 4.136 — FictionBook ZIP variants and FB3 package support
+
+- Add native import/export for FB2 ZIP (.fb2.zip) and FB3 (.fb3, .fb3.zip) in the conversion engine.
+- Add safe ZIP member validation, nested FB3 package handling, OPC relationship-based image resources, and compound-extension dispatch.
+- Wire FictionBook variants into CLI analysis, desktop output selection, web API, and local browser conversion.
+- Add native conversion, archive, metadata, image-resource and web dispatch regression tests.
+- Package version 0.4.98; CI validation pending.
+
 ## Stage 4.135 — preserve attributes on semantic inline Markdown nodes
 
 - Preserve attributes on `strong`, `em`, `del`, `code`, links and images by using safe raw HTML when Markdown syntax cannot represent the attributes.

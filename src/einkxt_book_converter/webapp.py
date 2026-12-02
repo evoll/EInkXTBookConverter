@@ -28,6 +28,9 @@ from .conversion_options import ConversionOptions
 
 _NATIVE_FORMATS = {
     "fb2": ("fb2", "FictionBook 2"),
+    "fb2zip": ("fb2.zip", "FictionBook 2 ZIP"),
+    "fb3": ("fb3", "FictionBook 3"),
+    "fb3zip": ("fb3.zip", "FictionBook 3 ZIP"),
     "epub3": ("epub", "EPUB 3"),
     "epub2": ("epub", "EPUB 2"),
     "kepub": ("kepub", "KEPUB"),
@@ -41,7 +44,7 @@ _NATIVE_FORMATS = {
     "kfx": ("kfx", "KFX (native)"),
 }
 _INPUT_EXTENSIONS = {
-    ".fb2", ".epub", ".kepub", ".azw3", ".azw8", ".azw", ".mobi", ".kfx",
+    ".fb2", ".fb3", ".epub", ".kepub", ".azw3", ".azw8", ".azw", ".mobi", ".kfx",
     ".pdf", ".txt", ".md", ".markdown", ".html", ".htm", ".xhtml", ".docx", ".odt", ".rtf",
 }
 
@@ -276,7 +279,7 @@ async def convert(
 ):
     source_name = _safe_filename(file.filename)
     source_ext = Path(source_name).suffix.lower()
-    if source_ext not in _INPUT_EXTENSIONS:
+    if source_ext not in _INPUT_EXTENSIONS and not source_name.lower().endswith((".fb2.zip", ".fb3.zip", ".fbz")):
         await file.close()
         raise HTTPException(status_code=415, detail=f"Unsupported input extension: {source_ext or '(none)'}")
     output_format = output_format.lower().strip()
@@ -307,7 +310,9 @@ async def convert(
     workdir = Path(temporary.name)
     source_path = workdir / source_name
     extension, _label = selected
-    output_name = f"{Path(source_name).stem or 'book'}.{extension}"
+    output_base = re.sub(r"\.(?:fb2|fb3)\.zip$|\.fbz$", "", source_name, flags=re.IGNORECASE)
+    output_base = Path(output_base).stem or "book"
+    output_name = f"{output_base}.{extension}"
     destination = workdir / output_name
     size = 0
     limit = _max_upload_bytes()

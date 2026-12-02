@@ -1,6 +1,9 @@
 from __future__ import annotations
 from pathlib import Path
 from ..importers.fb2 import import_fb2
+from ..importers.fb2_archive import import_fb2_zip
+from ..importers.fb3 import import_fb3
+from ..exporters.fb3 import export_fb3
 from ..importers.epub import import_epub
 from ..importers.mobi import import_mobi
 from ..importers.kfx import import_kfx, import_azw8
@@ -17,7 +20,7 @@ from ..exporters.mobi import export_mobi
 from ..exporters.kfx import export_kfx
 from .cleanup import clean_book
 
-NATIVE_SUPPORTED = {"fb2", "epub", "kepub", "epub2", "epub3", "mobi", "azw3", "azw8", "kfx", "pdf", "txt", "md", "markdown", "html", "htm", "xhtml", "docx", "odt", "rtf"}
+NATIVE_SUPPORTED = {"fb2", "fb2.zip", "fb3", "fb3.zip", "epub", "kepub", "epub2", "epub3", "mobi", "azw3", "azw8", "kfx", "pdf", "txt", "md", "markdown", "html", "htm", "xhtml", "docx", "odt", "rtf"}
 
 
 def _body_text_signature(book) -> list[str]:
@@ -69,16 +72,24 @@ def _serialized_text_preserved(expected_text: str, destination: Path, minimum_re
     return retained / total >= minimum_retention
 
 def can_convert_native(source: Path, destination: Path) -> bool:
+    source_name = source.name.lower()
+    destination_name = destination.name.lower()
     src = source.suffix.lower().lstrip(".")
     dst = destination.suffix.lower().lstrip(".")
+    source_fb2zip = source_name.endswith(".fb2.zip")
+    source_fb3zip = source_name.endswith(".fb3.zip")
+    destination_fb2zip = destination_name.endswith(".fb2.zip")
+    destination_fb3zip = destination_name.endswith(".fb3.zip")
     source_supported = (
-        src in {"fb2", "mobi", "azw", "txt", "md", "markdown", "pdf", "html", "htm", "xhtml", "docx", "odt", "rtf"}
+        src in {"fb2", "fb3", "mobi", "azw", "txt", "md", "markdown", "pdf", "html", "htm", "xhtml", "docx", "odt", "rtf"}
+        or source_fb2zip or source_fb3zip
         or src in {"azw3", "azw8", "kfx"}
         or src in {"epub", "epub2", "epub3", "kepub"}
         or source.name.lower().endswith(".kepub.epub")
     )
     destination_supported = (
-        dst in {"fb2", "mobi", "azw", "txt", "md", "markdown", "pdf"}
+        dst in {"fb2", "fb3", "mobi", "azw", "txt", "md", "markdown", "pdf"}
+        or destination_fb2zip or destination_fb3zip
         or dst in {"azw3", "azw8", "kfx"}
         or dst in {"epub", "epub2", "epub3", "kepub"}
         or destination.name.lower().endswith(".kepub.epub")
@@ -115,7 +126,12 @@ def _apply_unique_resource_repairs(book) -> int:
 
 def convert_native(source: Path, destination: Path, *, clean: bool = True, options=None) -> None:
     src = source.suffix.lower()
-    if src == ".fb2":
+    source_name = source.name.lower()
+    if source_name.endswith(".fb2.zip"):
+        book = import_fb2_zip(source)
+    elif source_name.endswith(".fb3.zip") or src == ".fb3":
+        book = import_fb3(source)
+    elif src == ".fb2":
         book = import_fb2(source)
     elif src == ".pdf":
         book = import_pdf(source)
@@ -159,12 +175,27 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
         book.diagnostics.extend(report.changes)
         book.diagnostics.extend(report.warnings)
     dst = destination.suffix.lower()
+    destination_name = destination.name.lower()
     if options is not None:
         book.properties["rebuild_toc"] = bool(getattr(options, "rebuild_toc", True))
     if options is not None and getattr(options, "split_chapters", False) and dst in {".epub", ".epub2", ".epub3", ".kepub"}:
         from .chapter_split import apply_chapter_splits
         book = apply_chapter_splits(book, target_kb=options.split_target_kb)
-    if dst == ".fb2":
+    if destination_name.endswith(".fb2.zip"):
+        import tempfile, zipfile
+        with tempfile.TemporaryDirectory(prefix="einkxt-fb2zip-") as directory:
+            fb2_path = Path(directory) / "book.fb2"
+            export_fb2(book, fb2_path)
+            with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
+                archive.write(fb2_path, "book.fb2")
+        verified = import_fb2_zip(destination)
+    elif destination_name.endswith(".fb3.zip"):
+        export_fb3(book, destination, wrapped_zip=True)
+        verified = import_fb3(destination)
+    elif dst == ".fb3":
+        export_fb3(book, destination)
+        verified = import_fb3(destination)
+    elif dst == ".fb2":
         export_fb2(book, destination)
         verified = import_fb2(destination)
     elif dst in {".epub", ".kepub", ".epub2", ".epub3"} or destination.name.lower().endswith(".kepub.epub"):
@@ -192,11 +223,15 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
         verified = import_markdown(destination)
     else:
         raise NotImplementedError(f"Native exporter for {destination.suffix} is not available.")
-    if dst in {".fb2", ".epub", ".kepub", ".epub2", ".epub3", ".azw3", ".azw8"}:
+    if dst in {".fb2", ".fb3", ".epub", ".kepub", ".epub2", ".epub3", ".azw3", ".azw8"} or destination_name.endswith((".fb2.zip", ".fb3.zip")):
         if book.bodies and len(verified.bodies) != len(book.bodies):
             destination.unlink(missing_ok=True)
             raise RuntimeError("Native export failed structural validation: body count changed.")
-    if dst in {".fb2", ".epub", ".kepub", ".epub2", ".epub3"} and book.bodies:
+    if dst in {".fb2", ".fb3", ".epub", ".kepub", ".epub2", ".epub3"} or destination_name.endswith((".fb2.zip", ".fb3.zip")):
+        if book.bodies and not verified.bodies:
+            destination.unlink(missing_ok=True)
+            raise RuntimeError("Native FictionBook export failed structure validation.")
+    if dst in {".fb2", ".fb3", ".epub", ".kepub", ".epub2", ".epub3"} and book.bodies:
         original_text = _body_text_signature(book)
         verified_text = _body_text_signature(verified)
         if options is not None and getattr(options, "split_chapters", False):

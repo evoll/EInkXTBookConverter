@@ -275,3 +275,22 @@ def test_browser_uses_local_wasm_routes_and_zip_engine():
     assert 'id="api-status"' in html
     assert 'id="txt-encoding"' in html
     assert 'id="txt-line-mode"' in html
+
+
+def test_web_api_accepts_compound_fictionbook_inputs_and_outputs(tmp_path, monkeypatch):
+    import einkxt_book_converter.webapp as webapp
+
+    monkeypatch.setenv("EINKXT_TEMP_DIR", str(tmp_path))
+    def fake_convert(source, destination, **kwargs):
+        assert source.name.lower().endswith((".fb2.zip", ".fb3.zip"))
+        assert destination.name.lower().endswith(".fb3.zip")
+        destination.write_bytes(b"FB3 ZIP package")
+    monkeypatch.setattr(webapp, "convert_file", fake_convert)
+    response = client.post(
+        "/api/convert",
+        files={"file": ("sample.fb2.zip", b"fixture", "application/zip")},
+        data={"output_format": "fb3zip", "backend": "native", "options": "{}"},
+    )
+    assert response.status_code == 200, response.text
+    assert response.headers["content-disposition"].lower().endswith('filename="sample.fb3.zip"')
+    assert response.content == b"FB3 ZIP package"

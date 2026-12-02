@@ -15,7 +15,7 @@ from ..conversion.dispatcher import convert_file
 from ..conversion_options import ConversionOptions
 from .format_options import output_spec
 
-SUPPORTED_OUTPUTS = ["EPUB 3", "EPUB 2", "KEPUB", "FB2", "TXT", "Markdown", "AZW3 (Native)", "AZW8 (Native)", "MOBI (Native)", "AZW (Native MOBI6-compatible)", "PDF (Native)", "KFX (Native)"]
+SUPPORTED_OUTPUTS = ["EPUB 3", "EPUB 2", "KEPUB", "FB2", "FB2.zip", "FB3", "FB3.zip", "TXT", "Markdown", "AZW3 (Native)", "AZW8 (Native)", "MOBI (Native)", "AZW (Native MOBI6-compatible)", "PDF (Native)", "KFX (Native)"]
 
 
 class MainWindow(QMainWindow):
@@ -453,9 +453,16 @@ class MainWindow(QMainWindow):
         self.convert_button.setEnabled(False)
         try:
             for index, source in enumerate(self.files, start=1):
-                destination = Path(output_dir) / f"{source.stem}.{extension}"
+                source_base = source.name
+                for compound in (".fb2.zip", ".fb3.zip", ".fbz"):
+                    if source_base.lower().endswith(compound):
+                        source_base = source_base[:-len(compound)]
+                        break
+                else:
+                    source_base = source.stem
+                destination = Path(output_dir) / f"{source_base}.{extension}"
                 if destination.exists():
-                    destination = Path(output_dir) / f"{source.stem}_converted.{extension}"
+                    destination = Path(output_dir) / f"{source_base}_converted.{extension}"
                 self.status.setText(f"Converting {index}/{len(self.files)}: {source.name}")
                 QApplication.processEvents()
                 try:

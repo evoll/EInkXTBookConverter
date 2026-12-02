@@ -815,3 +815,20 @@ def test_epub_rebuild_toc_uses_current_headings_when_enabled(tmp_path):
     toc_nav = next(node for node in nav.iter() if node.tag.endswith("nav") and node.attrib.get("{http://www.idpf.org/2007/ops}type") == "toc")
     labels = ["".join(link.itertext()) for link in toc_nav.iter() if link.tag.endswith("a")]
     assert labels == ["Current heading"]
+
+
+def test_fb2_zip_native_input_and_output_roundtrip(tmp_path):
+    import zipfile
+    source = tmp_path / "source.fb2"
+    source.write_text(f'<FictionBook xmlns="{FB2}"><description><title-info><book-title>Zip book</book-title><lang>ru</lang></title-info></description><body><section><p>Compressed FictionBook content.</p></section></body></FictionBook>', encoding="utf-8")
+    compressed = tmp_path / "source.fb2.zip"
+    with zipfile.ZipFile(compressed, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.write(source, "nested/source.fb2")
+    output = tmp_path / "converted.epub"
+    convert_native(compressed, output, clean=False)
+    assert output.is_file()
+    exported = tmp_path / "output.fb2.zip"
+    convert_native(compressed, exported, clean=False)
+    with zipfile.ZipFile(exported) as archive:
+        assert archive.namelist() == ["book.fb2"]
+        assert b"Compressed FictionBook content." in archive.read("book.fb2")

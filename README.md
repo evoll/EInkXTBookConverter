@@ -1,5 +1,7 @@
 ## Installation
 
+Native FictionBook support includes plain FB2, ZIP-compressed FB2 (.fb2.zip / .fbz), FB3 packages (.fb3) and FB3 ZIP wrappers (.fb3.zip). The FB3 adapter reads and writes OPC-based packages with metadata, text and linked image resources.
+
 The headless conversion engine does not require Qt:
 
 ```bash
@@ -40,7 +42,7 @@ python -m pytest
 
 Own ebook conversion engine with format-aware import/export, conservative markup cleanup, and book-structure repair.
 
-**Project status: active development, version 0.4.97 (Stages 4.98–4.135).** The latest validated work includes preservation of attributes on semantic inline HTML elements, strict browser ZIP end-of-directory handling, and Markdown footnote container hardening and restoration of advanced conversion settings across Desktop and GitHub Pages: unified Xteink X4-X4 Pro image profile, a dedicated Xteink X3 profile, image optimization, configurable preservation of metadata/styles/links/footnotes/covers/fonts and TOC policy across Desktop and GitHub Pages, plus native and browser EPUB compression and chapter-structure analysis, TXT paragraph/encoding controls, PDF page sizes and opt-in unique EPUB resource repair. Stage 4.107 makes the browser chapter splitter honor its configured target size at existing heading boundaries. Stage 4.108 fixes Unicode-aware chapter word counting and adds Russian browser coverage; CI run 46767774183 passed. The first public release `v0.4.45` remains the published release; the current development branch targets Python 3.15.2.
+**Project status: active development, version 0.4.98 (Stages 4.98–4.136).** The latest validated work includes preservation of attributes on semantic inline HTML elements, strict browser ZIP end-of-directory handling, and Markdown footnote container hardening and restoration of advanced conversion settings across Desktop and GitHub Pages: unified Xteink X4-X4 Pro image profile, a dedicated Xteink X3 profile, image optimization, configurable preservation of metadata/styles/links/footnotes/covers/fonts and TOC policy across Desktop and GitHub Pages, plus native and browser EPUB compression and chapter-structure analysis, TXT paragraph/encoding controls, PDF page sizes and opt-in unique EPUB resource repair. Stage 4.107 makes the browser chapter splitter honor its configured target size at existing heading boundaries. Stage 4.108 fixes Unicode-aware chapter word counting and adds Russian browser coverage; CI run 46767774183 passed. The first public release `v0.4.45` remains the published release; the current development branch targets Python 3.15.2.
 
 Target formats: FB2, EPUB 2/3, KEPUB, AZW3, AZW8/KFX, PDF, TXT and Markdown. Native PDF support currently extracts selectable text and creates reflowed PDFs; it does not OCR scans or preserve fixed page layout. DRM-protected files are not supported.
 

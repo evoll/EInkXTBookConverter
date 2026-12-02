@@ -42,6 +42,8 @@ def main() -> int:
             parser.error("source is required with --analyze")
         try:
             from .importers.fb2 import import_fb2
+            from .importers.fb2_archive import import_fb2_zip
+            from .importers.fb3 import import_fb3
             from .importers.epub import import_epub
             from .importers.mobi import import_mobi
             from .importers.kf8 import import_kf8
@@ -49,6 +51,7 @@ def main() -> int:
             from .importers.text import import_txt, import_markdown, inspect_text_encoding
             from .engine.cleanup import clean_book
             ext = args.source.suffix.lower()
+            source_name = args.source.name.lower()
             text_report = None
             if ext == ".txt":
                 text_report = inspect_text_encoding(args.source)
@@ -58,6 +61,10 @@ def main() -> int:
                 book = import_markdown(args.source, encoding="auto")
             elif ext == ".pdf":
                 book = import_pdf(args.source)
+            elif source_name.endswith((".fb2.zip", ".fbz")):
+                book = import_fb2_zip(args.source)
+            elif source_name.endswith(".fb3.zip") or ext == ".fb3":
+                book = import_fb3(args.source)
             elif ext == ".fb2":
                 book = import_fb2(args.source)
             elif ext == ".mobi":
