@@ -1,10 +1,18 @@
+## Stage 4.159 — responsive image srcset resource repair
+
+- Audit local URL candidates in XHTML srcset attributes in native and browser EPUB resource audits.
+- Parse data URLs without splitting their embedded commas; retain each candidate's descriptor and source span.
+- Apply approved repairs only to the exact selected URL token, preserving all other candidates and descriptors.
+- Add native and browser regression coverage for data-URL candidates and responsive image descriptors.
+- Package version 0.4.119; CI validation pending.
+
 ## Stage 4.158 — inline CSS resource repair
 
 - Audit local url() references inside XHTML style attributes in native and browser EPUB resource audits.
 - Reuse the same source-specific missing-reference and approved-candidate validation used by stylesheet and content-attribute repairs.
 - Rewrite only the matching inline CSS token while preserving surrounding declarations and quote style.
 - Add native and browser regression coverage for inline style repairs without changing similar literal text.
-- Package version 0.4.118; CI validation pending.
+- Package version 0.4.118; CI run 46985478221 passed all 14 jobs.
 
 ## Stage 4.157 — native ambiguous-repair regression coverage
 
