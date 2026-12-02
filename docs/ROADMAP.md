@@ -1,7 +1,7 @@
 ## Stage 4.146 — package version and release-status consistency
 - Synchronize package metadata, runtime version, README and stage notes to 0.4.108.
 - Make the version consistency test cover the newest CHANGELOG and ROADMAP entries, preventing stale development-stage metadata.
-- Stage 4.145 full CI run 46892050703 passed all 13 jobs; Stage 4.146 validation pending.
+- Stage 4.145 full CI run 46892050703 passed all 13 jobs. Package version 0.4.108; Stage 4.146 validation pending.
 
 ## Stage 4.145 follow-up — clean static API capability probe
 - Static browser integration now mocks `/api/health` as unavailable to avoid a predictable static-server 404 console error while retaining the browser-local conversion path.

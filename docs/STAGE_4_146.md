@@ -12,4 +12,4 @@ The Stage 4.145 changelog declared version 0.4.107, while the package metadata, 
 
 ## Validation
 
-Full GitHub Actions validation pending.
+Initial CI run 46926319994: 451 tests passed, 1 skipped, 1 failed. The failure was a too-strict test assertion requiring the exact phrase “version 0.4.108” in the roadmap; the roadmap now explicitly records “Package version 0.4.108”. Corrective full CI validation pending.

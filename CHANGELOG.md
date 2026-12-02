@@ -4,6 +4,7 @@
 - Extend the version consistency regression test to verify that the latest CHANGELOG and ROADMAP entries identify the same package version and stage.
 - Record Stage 4.145's full CI result as passed (run 46892050703); all 13 jobs succeeded, including browser integration, source checkpoint and Windows/Linux/macOS x64/arm64 bundles.
 - Package version 0.4.108; CI validation pending.
+- Initial CI exposed a wording mismatch in the new roadmap-version assertion (the roadmap said “synchronize ... to 0.4.108” without the literal “version” marker). The roadmap entry now states the package version explicitly.
 
 ## Stage 4.145 follow-up — clean static API capability probe
 
