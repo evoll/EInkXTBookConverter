@@ -85,3 +85,12 @@ def test_cleanup_exposes_resource_usage_in_analysis_properties():
     assert usage["prune_candidates"] == ["Images/unused.png"]
     assert usage["reference_graph"]["Styles/main.css"] == ["Images/bg.png", "Styles/theme.css"]
     assert book.resources == before
+
+
+def test_explicit_metadata_resource_reference_is_protected_without_cover_payload():
+    book = _resource_book()
+    book.cover_bytes = None
+    book.properties["cover_href"] = "Images/cover.png"
+    report = analyze_resource_usage(book)
+    assert report.protected_resources["Images/cover.png"] == "referenced by package metadata"
+    assert "Images/cover.png" not in report.prune_candidates
