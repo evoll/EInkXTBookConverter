@@ -5,8 +5,13 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from importlib.util import module_from_spec, spec_from_file_location
 
-import tools.audit_python_version as audit
+AUDIT_PATH = Path(__file__).resolve().parents[1] / "tools" / "audit_python_version.py"
+AUDIT_SPEC = spec_from_file_location("audit_python_version_under_test", AUDIT_PATH)
+assert AUDIT_SPEC is not None and AUDIT_SPEC.loader is not None
+audit = module_from_spec(AUDIT_SPEC)
+AUDIT_SPEC.loader.exec_module(audit)
 
 
 def _write_project(root: Path, *, workflow_name: str = "ci.yml", workflow: str | None = None) -> None:
