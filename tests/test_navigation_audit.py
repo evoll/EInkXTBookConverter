@@ -63,6 +63,7 @@ def test_duplicate_ids_make_fragment_targets_ambiguous_and_unrepairable():
         ContentNode("p", attributes={"id": "duplicated"}),
         ContentNode("p", attributes={"id": "valid-target"}),
         ContentNode("a", attributes={"href": "#missing"}),
+        ContentNode("a", attributes={"href": "#duplicated"}),
     ])])
     report = audit_navigation(book)
     assert "duplicated" in report.duplicate_ids
