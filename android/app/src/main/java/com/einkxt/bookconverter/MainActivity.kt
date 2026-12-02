@@ -18,6 +18,7 @@ import java.util.UUID
 
 class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
+    private lateinit var downloadBridge: AndroidDownloadBridge
     private var fileChooserCallback: android.webkit.ValueCallback<Array<Uri>>? = null
     private var pendingDownload: File? = null
     private var pendingDownloadId: String? = null
@@ -69,6 +70,8 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Remove temporary exports left behind if Android terminated the process mid-save.
+        cacheDir.listFiles()?.filter { it.isFile && it.name.startsWith("converted-") }?.forEach { it.delete() }
         val assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             .build()
@@ -81,7 +84,8 @@ class MainActivity : ComponentActivity() {
         webView.settings.allowFileAccessFromFileURLs = false
         webView.settings.allowUniversalAccessFromFileURLs = false
         webView.settings.javaScriptCanOpenWindowsAutomatically = false
-        webView.addJavascriptInterface(AndroidDownloadBridge(), "AndroidDownload")
+        downloadBridge = AndroidDownloadBridge()
+        webView.addJavascriptInterface(downloadBridge, "AndroidDownload")
         webView.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) =
                 assetLoader.shouldInterceptRequest(request.url)
@@ -116,6 +120,9 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        if (::downloadBridge.isInitialized) downloadBridge.cleanup()
+        pendingDownload?.delete()
+        pendingDownload = null
         if (::webView.isInitialized) {
             webView.removeJavascriptInterface("AndroidDownload")
             webView.destroy()
@@ -182,6 +189,13 @@ class MainActivity : ComponentActivity() {
                 activeFile = null
                 activeId = null
             }
+        }
+
+        @Synchronized
+        fun cleanup() {
+            activeFile?.delete()
+            activeFile = null
+            activeId = null
         }
     }
 }
