@@ -122,10 +122,14 @@ def make_epub(path: Path) -> None:
 def make_eocd_comment_epub(path: Path, source: Path) -> None:
     """Place an EOCD signature-shaped record inside a valid ZIP comment."""
     fake_eocd = struct.pack("<IHHHHIIH", 0x06054B50, 0, 0, 0, 0, 0, 0, 0)
-    with zipfile.ZipFile(source) as archive, zipfile.ZipFile(path, "w") as output:
-        for member in archive.infolist():
-            output.writestr(member, archive.read(member.filename))
-        output.comment = b"embedded signature:" + fake_eocd
+    data = bytearray(source.read_bytes())
+    eocd = data.rfind(b"PK\\x05\\x06")
+    if eocd < 0:
+        raise ValueError("Source ZIP has no end-of-central-directory record")
+    comment = b"embedded signature:" + fake_eocd
+    data[eocd + 20:eocd + 22] = struct.pack("<H", len(comment))
+    data.extend(comment)
+    path.write_bytes(data)
 
 
 def make_trailing_data_epub(path: Path, source: Path) -> None:
