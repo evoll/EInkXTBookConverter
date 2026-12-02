@@ -99,6 +99,12 @@ einkxt-book-converter input.epub2 output.fb2
 einkxt-book-converter input.azw3 output.epub --backend calibre
 ```
 
+## Android application
+
+An offline Android WebView edition is included for Android 9+ on both 32-bit ARM (armeabi-v7a) and ARM64 (arm64-v8a). It reuses the JavaScript/WebAssembly browser conversion engine, uses the Android document picker for book imports and saves exports through the system file picker. No Calibre, Python runtime, or conversion server is required. The same universal APK supports both ARM variants because the app contains no architecture-specific native libraries.
+
+The Android Actions workflow builds a debug APK and an unsigned release AAB. See [Android application architecture and build instructions](docs/ANDROID.md). Physical-device validation and release signing are still required before a production release.
+
 ## Desktop release builds
 
 CI creates standalone Windows, Linux and macOS desktop bundles and smoke-tests each executable. Successful build artifacts are attached to the corresponding GitHub Actions run. A tagged release workflow checks that the tag matches the package version, rebuilds all platforms and publishes the bundles with a source archive and SHA-256 checksums.
