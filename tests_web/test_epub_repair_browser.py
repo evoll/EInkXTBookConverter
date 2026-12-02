@@ -89,6 +89,8 @@ def make_epub(path: Path) -> None:
         <item id="chapter" href="text/chapter.xhtml" media-type="application/xhtml+xml"/>
         <item id="chapter2" href="text/chapter2.xhtml" media-type="application/xhtml+xml"/>
         <item id="wide" href="text/wide.png" media-type="image/png"/>
+        <item id="style" href="styles/book.css" media-type="text/css"/>
+        <item id="theme" href="assets/theme.css" media-type="text/css"/>
         <item id="good" href="assets/missing.png" media-type="image/png"/>
         <item id="amb1" href="assets/one/ambiguous.png" media-type="image/png"/>
         <item id="amb2" href="assets/two/ambiguous.png" media-type="image/png"/>
@@ -97,7 +99,7 @@ def make_epub(path: Path) -> None:
       </manifest><spine toc="ncx"><itemref idref="chapter"/><itemref idref="chapter2"/></spine>
     </package>'''
     chapter = '''<?xml version="1.0" encoding="UTF-8"?>
-    <html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Chapter</h1><p>Local EPUB repair fixture.</p><p><a href="chapter2.xhtml#section-target">Jump to section</a></p><img src="wide.png" alt="wide"/><img src="../images/missing.png"/><img src="../images/ambiguous.png"/></body></html>'''
+    <html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Chapter</h1><p>Local EPUB repair fixture. Literal path: ../images/missing.png</p><link rel="stylesheet" href="../styles/book.css"/><p><a href="chapter2.xhtml#section-target">Jump to section</a></p><img src="wide.png" alt="wide"/><img src="../images/missing.png"/><img src="../images/ambiguous.png"/></body></html>'''
     entries = [
         ("mimetype", "application/epub+zip"),
         ("META-INF/container.xml", '''<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'''),
@@ -105,6 +107,8 @@ def make_epub(path: Path) -> None:
         ("OEBPS/text/chapter.xhtml", chapter),
         ("OEBPS/text/chapter2.xhtml", '''<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Second chapter</h1><h2 id="section-target">Section target</h2><p>Second chapter body.</p><img src="wide.png" alt="wide2"/></body></html>'''),
         ("OEBPS/text/wide.png", png_rgb(800, 400)),
+        ("OEBPS/styles/book.css", b'@import "../missing/theme.css";\nbody { background: url("../images/missing.png"); }'),
+        ("OEBPS/assets/theme.css", b"body { color: black; }"),
         ("OEBPS/nav.xhtml", '''<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="landmarks"><ol><li><a href="text/chapter.xhtml">Start of book</a></li></ol></nav><nav epub:type="page-list"><ol><li><a href="text/chapter.xhtml#page1">Page 1</a></li></ol></nav></body></html>'''),
         ("OEBPS/toc.ncx", '''<?xml version="1.0"?><ncx xmlns="http://www.daisy.org/z3986/2005/ncx/"><navMap><navPoint id="chapter" playOrder="1"><navLabel><text>NCX editorial label</text></navLabel><content src="text/chapter.xhtml"/><navPoint id="chapter2" playOrder="2"><navLabel><text>NCX second chapter</text></navLabel><content src="text/chapter2.xhtml#section-target"/></navPoint></navPoint></navMap></ncx>'''),
         ("OEBPS/assets/missing.png", bytes([137, 80, 78, 71, 13, 10, 26, 10])),
@@ -1047,7 +1051,7 @@ A **bold** and *italic* [link](https://example.com).
                 page.wait_for_function("document.querySelector('#audit-report').textContent.includes('Unique repair suggestions')")
                 report = page.locator("#audit-report").inner_text()
                 assert "EPUB resource audit completed" in report
-                assert "Unique repair suggestions: 1" in report
+                assert "Unique repair suggestions: 2" in report
                 assert "Ambiguous repair suggestions: 1" in report
                 assert not page.locator("#repair-epub").is_disabled()
                 epub_path = tmp_path / "repaired.epub"
@@ -1079,6 +1083,10 @@ A **bold** and *italic* [link](https://example.com).
                     assert archive.read("mimetype") == b"application/epub+zip"
                     repaired_xhtml = archive.read("OEBPS/text/chapter.xhtml").decode("utf-8")
                     assert "../assets/missing.png" in repaired_xhtml
+                    assert "Literal path: ../images/missing.png" in repaired_xhtml
+                    repaired_css = archive.read("OEBPS/styles/book.css").decode("utf-8")
+                    assert '@import "../assets/theme.css";' in repaired_css
+                    assert 'url("../images/missing.png")' in repaired_css
 
                 # Round-trip the repaired EPUB locally and verify its image package resources.
                 page.locator("#files").set_input_files(str(epub_path))

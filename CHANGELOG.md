@@ -1,3 +1,12 @@
+## Stage 4.155 — exact browser EPUB resource repair
+
+- Audit both CSS url() and @import references, including package-relative query/fragment paths and protocol-relative/external URL exclusions.
+- Identify content references by exact source attribute and CSS references by exact stylesheet source.
+- Apply repairs only to the audited source file and exact matching attribute/token; do not perform broad string replacement across unrelated package entries.
+- Preserve query strings and fragments when generating replacement paths and verify each approved reference still exists before rewriting.
+- Extend browser integration coverage for stylesheet imports, CSS URLs, and literal text that resembles a missing resource path.
+- Package version 0.4.115; CI validation pending.
+
 ## Stage 4.154 — approval-bound EPUB resource repair
 
 - Require CSS and content repair approvals to match a reference that is currently reported missing by the shared audit.
