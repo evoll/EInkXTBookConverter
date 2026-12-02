@@ -1,3 +1,11 @@
+## Stage 4.153 — actionable EPUB resource repair proposals
+
+- Include conservative missing-resource repair suggestions in the shared cleanup report and `--analyze` JSON output.
+- Preserve source location, original URL, unique replacement candidate, ambiguity candidates and reason for each suggestion.
+- Keep suggestions strictly advisory: analysis does not rewrite CSS/content references or modify package resources.
+- Add regression coverage for CSS and content suggestions and verify that the source book remains unchanged.
+- Package version 0.4.113; CI validation pending.
+
 ## Stage 4.152 — transitive EPUB resource usage and prune preview
 
 - Build a read-only resource dependency graph from content references, linked CSS, nested @import rules and CSS url() targets.
@@ -7,7 +15,7 @@
 - Exclude the OPF manifest inventory and cached report from semantic reference roots.
 - Surface the dependency graph and prune candidates in `--analyze` JSON without removing resources.
 - On explicit pruning, remove corresponding OPF manifest entries and refresh the cached report.
-- Package version 0.4.112; CI validation pending.
+- Package version 0.4.112; full GitHub Actions run 46955962592 passed all 13 jobs, including Python tests, browser integration, web/package smoke, release archive checks and Linux/Windows/macOS x64/arm64 bundles.
 
 ## Stage 4.151 — heading-aware chapter split proposals (corrective follow-up)
 

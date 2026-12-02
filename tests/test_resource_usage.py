@@ -112,3 +112,30 @@ def test_css_dependency_cycles_and_external_urls_are_handled_safely():
     assert "Styles/main.css" in report.referenced_resources
     assert "Styles/theme.css" in report.referenced_resources
     assert report.prune_candidates == ["Images/unused resource.png"]
+
+
+
+def test_cleanup_exposes_resource_repair_suggestions_without_applying_them():
+    from einkxt_book_converter.engine.cleanup import clean_book
+
+    book = _resource_book()
+    book.resources["Other/missing-theme.css"] = ("text/css", b"body { color: black; }")
+    book.resources["Other/missing.png"] = ("image/png", b"replacement")
+    book.resources["Styles/main.css"] = (
+        "text/css",
+        b'@import "missing-theme.css"; .hero { background: url(../Images/bg.png) }',
+    )
+    image = ContentNode("img", attributes={"src": "../Images/missing.png"})
+    book.bodies[0].children.append(image)
+    before = dict(book.resources)
+    clean_book(book)
+
+    suggestions = book.properties["resource_repair_suggestions"]
+    css = next(item for item in suggestions if item["target"] == "missing-theme.css")
+    content = next(item for item in suggestions if item["target"] == "../Images/missing.png")
+    assert css["replacement"] == "Other/missing-theme.css"
+    assert content["replacement"] == "Other/missing.png"
+    assert content["body_index"] == 0
+    assert content["attribute"] == "src"
+    assert book.resources == before
+    assert image.attributes["src"] == "../Images/missing.png"

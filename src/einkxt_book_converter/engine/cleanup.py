@@ -5,9 +5,10 @@ or unresolved structures and only removes empty, attribute-free inline wrappers.
 """
 from __future__ import annotations
 from collections import Counter
+from dataclasses import asdict
 from dataclasses import dataclass, field
 from ..book_model import BookDocument, ContentNode
-from .resource_audit import audit_epub_resources, analyze_resource_usage
+from .resource_audit import audit_epub_resources, analyze_resource_usage, suggest_resource_repairs
 
 
 @dataclass
@@ -72,6 +73,8 @@ def clean_book(book: BookDocument) -> CleanupReport:
     if book.source_format.lower() in {'epub', 'epub2', 'epub3', 'kepub'} or book.properties.get('epub_manifest'):
         audit = audit_epub_resources(book)
         usage = analyze_resource_usage(book)
+        repair_suggestions = suggest_resource_repairs(book)
+        book.properties['resource_repair_suggestions'] = [asdict(item) for item in repair_suggestions]
         book.properties['resource_usage'] = {
             'referenced_resources': usage.referenced_resources,
             'unreferenced_resources': usage.unreferenced_resources,

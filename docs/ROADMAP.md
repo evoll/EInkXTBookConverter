@@ -1,10 +1,16 @@
+## Stage 4.153 — actionable EPUB resource repair proposals
+- Expose missing CSS/content resource suggestions through cleanup properties and CLI analysis JSON.
+- Include unique replacement candidates and ambiguity details while preserving exact source/attribute context.
+- Keep the entire analysis path read-only; actual repairs still require explicit approval through the repair API.
+- Package version 0.4.113; CI validation pending.
+
 ## Stage 4.152 — transitive EPUB resource usage and prune preview
 - Trace local package resource references from content nodes and recursively follow CSS @import and url() dependencies.
 - Distinguish reachable resources, unreferenced resources, conservatively protected entries and prune candidates.
 - Resource removal requires explicit approval and a fresh candidate validation; no automatic pruning.
 - The CLI `--analyze` report includes the graph and candidates; OPF manifest inventories and cached reports are not treated as actual references.
 - Approved removal also updates preserved OPF manifest entries and cached resource-analysis results.
-- Package version 0.4.112; CI validation pending.
+- Package version 0.4.112; full GitHub Actions run 46955962592 passed all 13 jobs.
 
 ## Stage 4.151 corrective follow-up — heading boundary word accounting
 - Fix segment estimates to measure at the start of a heading child; heading text belongs to the segment beginning at that heading, and child tails are counted once.
