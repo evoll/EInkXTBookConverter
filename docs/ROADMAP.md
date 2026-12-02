@@ -1,3 +1,11 @@
+## Stage 4.140 — FB3 publisher and identifier round-trip
+
+- Import FB3 document-info identifiers into the shared metadata model.
+- Export publisher metadata and document identifiers into FB3 description metadata.
+- Preserve an existing source document ID when available; otherwise use the first model identifier.
+- Add metadata import/export round-trip regression coverage.
+- Package version 0.4.102; CI validation pending.
+
 ## Stage 4.139 — FB3 relationship target integrity
 - Initial CI exposed a missed image-target validation insertion and runtime version mismatch; both were corrected in the follow-up commit.
 
