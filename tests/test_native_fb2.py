@@ -820,7 +820,7 @@ def test_epub_rebuild_toc_uses_current_headings_when_enabled(tmp_path):
 def test_fb2_zip_native_input_and_output_roundtrip(tmp_path):
     import zipfile
     source = tmp_path / "source.fb2"
-    source.write_text(f'<FictionBook xmlns="{FB2}"><description><title-info><book-title>Zip book</book-title><lang>ru</lang></title-info></description><body><section><p>Compressed FictionBook content.</p></section></body></FictionBook>', encoding="utf-8")
+    source.write_text('<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><description><title-info><book-title>Zip book</book-title><lang>ru</lang></title-info></description><body><section><p>Compressed FictionBook content.</p></section></body></FictionBook>', encoding="utf-8")
     compressed = tmp_path / "source.fb2.zip"
     with zipfile.ZipFile(compressed, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         archive.write(source, "nested/source.fb2")
