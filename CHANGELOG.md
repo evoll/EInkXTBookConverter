@@ -1,3 +1,10 @@
+## Stage 4.132 — browser ZIP extra-field validation
+
+- Parse ZIP extra-field TLV records in both central-directory and local headers.
+- Reject truncated extra-field headers and payloads before reading package resources.
+- Add a browser integration regression fixture proving malformed EPUB extra fields fail closed.
+- Package version 0.4.94; CI validation pending.
+
 ## Stage 4.131 — release ZIP directory-entry consistency
 
 - Reject ZIP entries whose trailing-slash directory name conflicts with regular-file metadata.
