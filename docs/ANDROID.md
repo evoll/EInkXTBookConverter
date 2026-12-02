@@ -1,0 +1,48 @@
+# Android application
+
+The Android edition packages the existing static browser converter in a native Android WebView shell. It does not embed CPython, PySide6, Calibre, or a conversion server. The same Java/Kotlin APK is architecture-independent and can run on supported 32-bit ARM (armeabi-v7a) and 64-bit ARM (arm64-v8a) Android devices; the operating system supplies the matching native WebView implementation. This avoids maintaining two native conversion engines.
+
+## Runtime design
+
+- Android 9 (API 28) or newer.
+- Kotlin Activity with AndroidX WebKit WebViewAssetLoader; bundled files are served through the local https://appassets.androidplatform.net/ origin rather than unrestricted file:// access.
+- The web application, JavaScript conversion modules, WebAssembly format policy, and pinned PDF.js runtime are copied into the APK at build time.
+- Conversion, EPUB audit, repair and verification remain on-device. No book content is uploaded and no network permission or remote conversion endpoint is required.
+- The Android document picker supplies input books through the Storage Access Framework.
+- Converted files are streamed in bounded Base64 chunks to a temporary app-cache file, then saved through ACTION_CREATE_DOCUMENT. This avoids keeping an additional full-size Base64 copy in the Java bridge.
+- Settings continue to use browser local storage inside the WebView.
+
+## CPU architecture coverage
+
+The application contains no JNI libraries or architecture-specific native binaries. Therefore one universal APK/AAB is installable on both armeabi-v7a and arm64-v8a devices. The Android CI job verifies that the package embeds the full offline web engine and does not accidentally acquire ABI-specific native libraries. WebAssembly execution is provided by Android System WebView.
+
+This is deliberately different from a PySide6 Android port. The current PySide6 deployment toolchain and its Android Python runtime have a separate Python/Qt compatibility matrix; directly embedding the desktop PySide6 application would also require validating every native dependency and the ebook-rs extension for Android. The WebView shell reuses the already-tested browser conversion path instead.
+
+## Build outputs
+
+The Android Actions workflow produces:
+
+- app-debug.apk — debug-signed APK for direct installation and device testing.
+- app-release.aab — unsigned release bundle; production distribution requires signing with the project release key.
+
+The workflow vendors the same pinned PDF.js version used by browser integration tests. Android release signing, Play Store publication, device farm testing, and optional 32-bit device compatibility certification remain separate release-readiness tasks. A successful CI package build is not by itself a claim of physical-device validation.
+
+## Local build
+
+Install JDK 17, Android SDK platform 35, build-tools 35.0.0, and Gradle 8.9. From the repository root:
+
+```bash
+mkdir -p android/app/src/main/assets/www
+cp -a web/. android/app/src/main/assets/www/
+npm pack --ignore-scripts --pack-destination /tmp pdfjs-dist@6.5.438
+mkdir -p android/app/src/main/assets/www/vendor/pdfjs
+tar -xzf /tmp/pdfjs-dist-6.5.438.tgz \
+  -C android/app/src/main/assets/www/vendor/pdfjs \
+  --strip-components=1 \
+  package/build/pdf.mjs package/build/pdf.worker.mjs \
+  package/cmaps package/standard_fonts package/wasm package/LICENSE
+cd android
+gradle :app:assembleDebug :app:bundleRelease
+```
+
+The Android app version is read directly from pyproject.toml to prevent release version drift.
