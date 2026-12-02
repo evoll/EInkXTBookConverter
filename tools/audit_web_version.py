@@ -31,6 +31,15 @@ def audit_web_build(root: Path = ROOT) -> list[str]:
         if not isinstance(stage, str) or not re.fullmatch(r"4\.\d+", stage):
             errors.append(f"web manifest stage is invalid: {stage!r}")
 
+        readme = (root / "README.md").read_text(encoding="utf-8")
+        status = re.search(
+            r"Project status: active development, version ([0-9]+\\.[0-9]+\\.[0-9]+) "
+            r"\\(Stages [0-9]+\\.[0-9]+[–-]([0-9]+\\.[0-9]+)\\)\\.",
+            readme,
+        )
+        if not status or status.group(1) != package_version or status.group(2) != stage:
+            errors.append("README version/stage status does not match package and web manifest")
+
         html = (root / "web" / "index.html").read_text(encoding="utf-8")
         if f"Web v{package_version}" not in html or 'id="web-version"' not in html:
             errors.append("web footer badge does not match package version")
