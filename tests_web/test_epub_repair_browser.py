@@ -117,6 +117,20 @@ def make_epub(path: Path) -> None:
             archive.writestr(name, value, compress_type=zipfile.ZIP_STORED)
 
 
+
+def make_malformed_extra_epub(path: Path, source: Path) -> None:
+    """Create an EPUB whose central and local ZIP extra fields are truncated."""
+    with zipfile.ZipFile(source) as original, zipfile.ZipFile(path, "w") as output:
+        for member in original.infolist():
+            info = zipfile.ZipInfo(member.filename)
+            info.compress_type = member.compress_type
+            if member.filename == "OEBPS/content.opf":
+                # Header declares five data bytes but contains only one.
+                info.extra = b"\x34\x12\x05\x00\xff"
+            output.writestr(info, original.read(member.filename))
+
+
+
 def make_odt(path: Path) -> None:
     content = '''<?xml version="1.0" encoding="UTF-8"?>
     <office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
@@ -331,6 +345,8 @@ def test_github_pages_local_conversion_and_epub_repair(tmp_path: Path):
 
     fixture = tmp_path / "integration.epub"
     make_epub(fixture)
+    malformed_extra_fixture = tmp_path / "malformed-extra.epub"
+    make_malformed_extra_epub(malformed_extra_fixture, fixture)
     text_file = tmp_path / "ordinary.txt"
     text_file.write_text("A regular text file.\n\nSecond paragraph.", encoding="utf-8")
     mobi_fixture = tmp_path / "synthetic.mobi"
@@ -414,6 +430,10 @@ A **bold** and *italic* [link](https://example.com).
                 page.on("console", lambda message: errors.append(message.text) if message.type == "error" else None)
                 page.goto(base_url, wait_until="networkidle")
                 page.wait_for_function("document.querySelector('#api-status').textContent.includes('ready')")
+                page.locator("#files").set_input_files(str(malformed_extra_fixture))
+                page.locator("#audit-epub").click()
+                page.wait_for_function("document.querySelector('#audit-report').textContent.includes('EPUB audit failed')")
+                assert "Malformed ZIP extra field" in page.locator("#audit-report").inner_text()
                 for width in (320, 414, 375):
                     page.set_viewport_size({"width": width, "height": 812})
                     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
