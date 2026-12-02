@@ -96,3 +96,17 @@ def test_explicit_metadata_resource_reference_is_protected_without_cover_payload
     report = analyze_resource_usage(book)
     assert report.protected_resources["Images/cover.png"] == "referenced by package metadata"
     assert "Images/cover.png" not in report.prune_candidates
+
+
+def test_css_dependency_cycles_and_external_urls_are_handled_safely():
+    book = _resource_book()
+    book.resources["Styles/theme.css"] = (
+        "text/css",
+        b'@import "main.css"; @import url("https://cdn.example/theme.css"); '
+        b'.remote { background: url(data:image/png;base64,AAAA) }',
+    )
+    report = analyze_resource_usage(book)
+    assert report.reference_graph["Styles/theme.css"] == ["Styles/main.css"]
+    assert "Styles/main.css" in report.referenced_resources
+    assert "Styles/theme.css" in report.referenced_resources
+    assert report.prune_candidates == ["Images/unused.png"]
