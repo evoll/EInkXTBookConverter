@@ -337,10 +337,10 @@ def _metadata_resource_paths(value, available: set[str]) -> set[str]:
                 found.add(path)
     elif isinstance(value, dict):
         for key, item in value.items():
-            # The OPF manifest enumerates every package item; treating that
-            # inventory as a semantic reference would make every resource
-            # appear reachable and disable unused-resource analysis.
-            if isinstance(key, str) and key.casefold() == "epub_manifest":
+            # The OPF manifest enumerates every package item, while resource_usage is
+            # a cached analysis result. Neither is a semantic reference; treating
+            # either as one would disable unused-resource analysis.
+            if isinstance(key, str) and key.casefold() in {"epub_manifest", "resource_usage"}:
                 continue
             found.update(_metadata_resource_paths(key, available))
             found.update(_metadata_resource_paths(item, available))
