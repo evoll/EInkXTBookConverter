@@ -1,4 +1,4 @@
-## Stage 4.143 — FB3 truthful UTC creation metadata
+## Stage 4.144 — same-origin self-hosted web conversion\n\n- Detect the project's own `/api/health` and `/api/formats` endpoints when the web UI is hosted by the native server.\n- Route supported conversions through `/api/convert` with the selected native output format and conversion options; download the server-produced file.\n- Keep GitHub Pages fully functional with the local browser engine when no same-origin API exists.\n- Preserve local conversion as a fallback for formats or routes not exposed by the server API; never redirect files to a third-party conversion service.\n- Update the web UI status and deployment documentation to distinguish self-hosted server mode from GitHub Pages local mode.\n- Package version 0.4.106; validation pending.\n\n## Stage 4.143 — FB3 truthful UTC creation metadata
 - CI caught a test-fixture helper mix-up (the importer fixture was accidentally replaced with the exporter helper); the test now constructs an FB3 input fixture and exports the imported document correctly.
 
 - Replace the fixed, misleading 2000 creation timestamp with the actual export time in UTC.

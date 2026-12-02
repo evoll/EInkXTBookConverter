@@ -54,7 +54,7 @@
           <option value="txt" data-i18n="outputTxt">TXT</option><option value="md" data-i18n="outputMarkdown">Markdown</option><option value="pdf">PDF</option><option value="html">HTML</option><option value="docx">DOCX</option><option value="odt">ODT</option><option value="rtf">RTF</option>
         </select>
         <button id="convert-books" type="button" data-i18n="convertButton" disabled>Convert and download</button>
-        <p data-i18n="convertHelp">Books are converted locally in your browser. Your files are not uploaded.</p>
+        <p data-i18n="convertHelp">On GitHub Pages, conversion runs locally in your browser. When self-hosted, the app automatically uses your own conversion server.</p>
         <p id="api-status" role="status" aria-live="polite"></p>
         <pre id="convert-report" aria-live="polite" hidden></pre>
       </section>
@@ -65,7 +65,7 @@
         <p data-i18n="auditHelp">Проверка EPUB, исправление и повторная проверка выполняются локально в браузере.</p>
         <pre id="audit-report" aria-live="polite" hidden></pre>
       </div>
-      <div class="notice"><strong data-i18n="noticeTitle">Local browser conversion</strong><br><span data-i18n="notice">All supported formats use the native conversion engine shared with the desktop application. Files are processed locally in your browser and are never uploaded.</span></div>
+      <div class="notice"><strong data-i18n="noticeTitle">Browser / self-hosted conversion</strong><br><span data-i18n="notice">GitHub Pages uses local browser conversion. A self-hosted installation automatically sends supported conversion jobs to its same-origin native API; files are not sent to any third-party server.</span></div>
     </section>
     <footer><span>© EInkXT Book Converter</span><span data-i18n="footer">Native conversion engine · Open source</span></footer>
   </main>
