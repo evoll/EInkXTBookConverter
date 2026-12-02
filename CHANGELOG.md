@@ -1,3 +1,12 @@
+## Stage 4.164 — browser footnote relationship audit
+
+- Extend the local browser EPUB audit to inspect footnote/endnote, noteref and backlink semantics in each XHTML document.
+- Detect orphan notes, noterefs without IDs, noterefs that do not target recognized notes, missing backlinks, broken backlinks, duplicate IDs and missing local fragments.
+- Scope IDs and note relationships to their source XHTML document to avoid cross-document ID collisions.
+- Display navigation and footnote diagnostics in the GitHub Pages audit report without modifying the EPUB.
+- Add browser integration coverage for a valid noteref/backlink pair, an orphan note, a missing backlink and a backlink to the wrong noteref.
+- Package version 0.4.124; CI validation pending.
+
 ## Stage 4.163 — complete Desktop navigation diagnostics
 
 - Include all navigation audit findings in the Desktop EPUB audit details, including missing fragments, empty fragments, duplicate IDs, ambiguous destinations and note relationship errors.

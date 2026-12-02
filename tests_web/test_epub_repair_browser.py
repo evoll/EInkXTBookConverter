@@ -99,7 +99,7 @@ def make_epub(path: Path) -> None:
       </manifest><spine toc="ncx"><itemref idref="chapter"/><itemref idref="chapter2"/></spine>
     </package>'''
     chapter = '''<?xml version="1.0" encoding="UTF-8"?>
-    <html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Chapter</h1><p style="background-image: url('../images/missing.png')">Local EPUB repair fixture. Literal path: ../images/missing.png</p><link rel="stylesheet" href="../styles/book.css"/><p><a href="chapter2.xhtml#section-target">Jump to section</a></p><img src="wide.png" alt="wide"/><img src="../images/missing.png" srcset="data:image/png;base64,AAAA 1x, ../images/missing.png 2x"/><img src="../images/ambiguous.png"/></body></html>'''
+    <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body><h1>Chapter</h1><p style="background-image: url('../images/missing.png')">Local EPUB repair fixture. Literal path: ../images/missing.png</p><link rel="stylesheet" href="../styles/book.css"/><p><a href="chapter2.xhtml#section-target">Jump to section</a></p><a id="noteref-1" epub:type="noteref" href="#fn-1">1</a><aside id="fn-1" epub:type="footnote"><a href="#noteref-1" epub:type="backlink">↩</a></aside><a id="noteref-2" epub:type="noteref" href="#fn-2">2</a><aside id="fn-2" epub:type="footnote"><a href="#wrong-ref" epub:type="backlink">↩</a></aside><aside id="orphan" epub:type="footnote">Orphan note</aside><img src="wide.png" alt="wide"/><img src="../images/missing.png" srcset="data:image/png;base64,AAAA 1x, ../images/missing.png 2x"/><img src="../images/ambiguous.png"/></body></html>'''
     entries = [
         ("mimetype", "application/epub+zip"),
         ("META-INF/container.xml", '''<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'''),
@@ -1054,6 +1054,13 @@ A **bold** and *italic* [link](https://example.com).
                 assert "Missing: 6" in report
                 assert "Unique repair suggestions: 5" in report
                 assert "Ambiguous repair suggestions: 1" in report
+                assert "Footnotes: 3" in report
+                assert "Orphan footnotes: 1" in report
+                assert "Missing backlinks: 1" in report
+                assert "Broken backlinks: 1" in report
+                assert "orphan-footnote" in report
+                assert "missing-backlink" in report
+                assert "broken-backlink" in report
                 ambiguous_choice = page.locator("#repair-choices select")
                 assert ambiguous_choice.count() == 1
                 ambiguous_choice.select_option("OEBPS/assets/one/ambiguous.png")

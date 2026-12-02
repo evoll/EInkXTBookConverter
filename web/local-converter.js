@@ -396,6 +396,31 @@ function replaceCssResource(text,target,replacement){
  text=text.replace(/(@import\s+)(?:"([^"]+)"|\'([^\']+)\'|([^\s;]+))/gi,(whole,prefix,doubleQuoted,singleQuoted,unquoted)=>{const value=doubleQuoted??singleQuoted??unquoted??"";if(value.toLowerCase().startsWith("url(")||value!==target)return whole;count++;const quote=doubleQuoted!==undefined?"\"":singleQuoted!==undefined?"\'":"";return prefix+quote+replacement+quote;});
  return {text,count};
 }
+const EPUB_OPS_NS="http://www.idpf.org/2007/ops";
+function epubTypeTokens(element){let value="";for(const attribute of [...element.attributes])if((attribute.localName||attribute.name.split(":").pop()).toLowerCase()==="type"&&(attribute.namespaceURI===EPUB_OPS_NS||attribute.name.toLowerCase()==="epub:type"))value=attribute.value;return value.toLowerCase().split(/\s+/).filter(Boolean);}
+function isFootnoteElement(element){const rel=(element.getAttribute("rel")||"").toLowerCase().split(/\s+/),types=epubTypeTokens(element);return ["footnote","endnote"].some(token=>rel.includes(token)||types.includes(token));}
+function noteAncestor(element){for(let current=element;current&&current.nodeType===1;current=current.parentElement)if(isFootnoteElement(current))return current.getAttribute("id")||"";return "";}
+function localFragment(value){if(value===null||value===undefined)return null;const text=String(value).trim();if(!text.startsWith("#"))return null;try{return decodeURIComponent(text.slice(1));}catch{return text.slice(1);}}
+function auditEpubNavigation(z,manifest){
+ const result={footnotes:0,note_backlinks:0,orphan_footnotes:[],missing_backlinks:[],broken_backlinks:[],missing_fragments:[],duplicate_ids:[],issues:[]};
+ for(const [path,item] of manifest){const media=(item.getAttribute("media-type")||"").toLowerCase();if(!/(?:html|xml|ncx)/.test(media))continue;const raw=z.get(path);if(!raw)continue;const content=xml(utf8.decode(raw)),elements=[...content.getElementsByTagName("*")],ids=new Map(),notes=new Map(),noterefTargets=new Map(),backlinksByNote=new Map(),links=[];
+  for(const element of elements){const id=element.getAttribute("id")||"",rel=(element.getAttribute("rel")||"").toLowerCase().split(/\s+/),types=epubTypeTokens(element),isNote=isFootnoteElement(element),isNoteref=rel.includes("noteref")||types.includes("noteref"),isBacklink=rel.includes("backlink")||types.includes("backlink");
+   if(id)ids.set(id,(ids.get(id)||0)+1);
+   if(isNote){result.footnotes++;if(id)notes.set(id,element);else result.issues.push({kind:"footnote-without-id",source:path,target:"",message:"Footnote/endnote container has no ID."});}
+   const href=element.getAttribute("href"),fragment=localFragment(href);
+   if(fragment!==null){if(!fragment){result.issues.push({kind:"empty-fragment",source:path,target:href,message:"Internal link has an empty fragment."});continue;}links.push({source:path,target:fragment});
+    if(isNoteref){if(id){if(!noterefTargets.has(fragment))noterefTargets.set(fragment,new Set());noterefTargets.get(fragment).add(id);}else result.issues.push({kind:"noteref-without-id",source:path,target:fragment,message:"Noteref link has no ID for its backlink."});}
+    if(isBacklink){const noteId=noteAncestor(element);if(noteId){if(!backlinksByNote.has(noteId))backlinksByNote.set(noteId,new Set());backlinksByNote.get(noteId).add(fragment);result.note_backlinks++;}else result.broken_backlinks.push({source:path,note:"",target:fragment});}
+   }
+  }
+  for(const [id,count] of ids)if(count>1){result.duplicate_ids.push({source:path,id,count});result.issues.push({kind:"duplicate-id",source:path,target:id,message:"ID occurs "+count+" times in this XHTML document."});}
+  for(const link of links){if(!ids.has(link.target)){result.missing_fragments.push(link);result.issues.push({kind:"missing-fragment",source:path,target:link.target,message:"Internal fragment target does not exist."});}else if(ids.get(link.target)>1)result.issues.push({kind:"ambiguous-fragment",source:path,target:link.target,message:"Internal fragment target is duplicated."});}
+  for(const [noteId] of noterefTargets)if(!notes.has(noteId))result.issues.push({kind:"noteref-target",source:path,target:noteId,message:"Noteref does not target a recognized footnote/endnote."});
+  for(const [noteId] of notes){const expected=noterefTargets.get(noteId);if(!expected){result.orphan_footnotes.push({source:path,id:noteId});result.issues.push({kind:"orphan-footnote",source:path,target:noteId,message:"Footnote/endnote has no incoming noteref."});continue;}const actual=backlinksByNote.get(noteId)||new Set(),missing=[...expected].filter(id=>!actual.has(id)),broken=[...actual].filter(id=>!expected.has(id));if(missing.length){result.missing_backlinks.push({source:path,id:noteId,missing});result.issues.push({kind:"missing-backlink",source:path,target:noteId,message:"Missing backlink(s) for noteref ID(s): "+missing.join(", ")});}for(const target of broken){result.broken_backlinks.push({source:path,note:noteId,target});result.issues.push({kind:"broken-backlink",source:path,target:noteId+" -> "+target,message:"Backlink points to an unrelated noteref ID."});}}
+  for(const broken of result.broken_backlinks.filter(item=>item.source===path&&item.note===""))result.issues.push({kind:"broken-backlink",source:path,target:broken.target,message:"Backlink is outside a footnote/endnote container."});
+ }
+ return result;
+}
 export async function auditEpub(file){
  const z=await unzip(file),container=z.get("META-INF/container.xml");
  if(!container)throw Error("EPUB container.xml is missing");
@@ -410,21 +435,6 @@ export async function auditEpub(file){
  }
  const deduped=[...new Map(missing.map(item=>[item.source+"\0"+item.kind+"\0"+(item.attribute||"")+"\0"+item.target,item])).values()];
  for(const issue of deduped){const targetPath=epubReferencePath(issue.target),baseName=targetPath.split("/").pop().toLowerCase(),candidates=[...z.keys()].filter(path=>path.split("/").pop().toLowerCase()===baseName),suffix=(issue.target.match(/[?#].*$/)||[""])[0];if(candidates.length===1)unique.push({...issue,replacement:relativePath(issue.source,candidates[0])+suffix});else if(candidates.length>1)ambiguous.push({...issue,candidates});}
- return{checked,missing:deduped,missing_manifest,unique_repairs:unique,ambiguous_repairs:ambiguous,zip_crc_verified:true};
-}
-export async function verifyEpub(file){const z=await unzip(file),r=await auditEpub(file);return{...r,zip_crc_verified:true,entries:z.size};}
-export async function repairEpub(file,ambiguousApprovals=[]){
- const z=await unzip(file),report=await auditEpub(file);
- const selected=[];
- for(const approval of ambiguousApprovals){const issue=report.ambiguous_repairs.find(item=>item.source===approval.source&&item.target===approval.target&&item.kind===approval.kind&&(item.attribute||"")===(approval.attribute||""));if(!issue)throw Error("Ambiguous resource suggestion is stale or unknown: "+approval.source+" -> "+approval.target);if(!issue.candidates.includes(approval.candidate))throw Error("Selected resource is not an audited candidate: "+approval.candidate);const suffix=(issue.target.match(/[?#].*$/)||[""])[0];selected.push({...issue,replacement:relativePath(issue.source,approval.candidate)+suffix});}
- const repairs=[...report.unique_repairs,...selected];if(!repairs.length)throw Error("No approved resource repairs available");
- let applied=0;
- for(const issue of repairs){const raw=z.get(issue.source);if(!raw)throw Error("Repair source disappeared: "+issue.source);let changed=0;
-  if(issue.kind==="css"){const result=replaceCssResource(utf8.decode(raw),issue.target,issue.replacement);changed=result.count;if(changed)z.set(issue.source,enc.encode(result.text));}
-  else if(issue.kind==="inline-css"){const content=xml(utf8.decode(raw));for(const element of [...content.getElementsByTagName("*")]){const value=element.getAttribute(issue.attribute);if(value===null)continue;const result=replaceCssResource(value,issue.target,issue.replacement);if(result.count){element.setAttribute(issue.attribute,result.text);changed+=result.count;}}if(changed)z.set(issue.source,enc.encode(new XMLSerializer().serializeToString(content)));}
-  else if(issue.kind==="srcset"){const content=xml(utf8.decode(raw));for(const element of [...content.getElementsByTagName("*")]){const value=element.getAttribute(issue.attribute);if(value===null)continue;const result=replaceSrcsetResource(value,issue.target,issue.replacement);if(result.count){element.setAttribute(issue.attribute,result.text);changed+=result.count;}}if(changed)z.set(issue.source,enc.encode(new XMLSerializer().serializeToString(content)));}
-  else{const content=xml(utf8.decode(raw));for(const element of [...content.getElementsByTagName("*")])for(const attribute of [...element.attributes])if(attribute.name===issue.attribute&&attribute.value===issue.target){element.setAttributeNS(attribute.namespaceURI,attribute.name,issue.replacement);changed++;}if(changed)z.set(issue.source,enc.encode(new XMLSerializer().serializeToString(content)));}
-  if(!changed)throw Error("Audited resource reference changed before repair: "+issue.source+" -> "+issue.target);applied+=changed;
- }
- if(!applied)throw Error("No audited resource references were repaired");const entries=[...z.entries()].sort((a,b)=>a[0]==="mimetype"?-1:b[0]==="mimetype"?1:0);return zip(entries);
+ const navigation=auditEpubNavigation(z,manifest);
+ return{checked,missing:deduped,missing_manifest,unique_repairs:unique,ambiguous_repairs:ambiguous,navigation,zip_crc_verified:true};
 }

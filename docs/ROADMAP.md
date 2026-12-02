@@ -1,3 +1,10 @@
+## Stage 4.164 — browser footnote relationship audit
+- Add read-only footnote/endnote/noteref/backlink integrity checks to the local browser EPUB audit.
+- Detect orphan notes, missing or broken backlinks, noterefs without IDs, duplicate IDs and missing local fragments.
+- Scope fragment and note checks to the source XHTML document.
+- Surface diagnostics in the browser report; no automatic semantic rewrites.
+- Package version 0.4.124; CI validation pending.
+
 ## Stage 4.163 — complete Desktop navigation diagnostics
 - Surface every navigation integrity issue in the Desktop EPUB audit details.
 - Report missing internal fragments separately from missing package resources.
