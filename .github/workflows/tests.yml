@@ -40,6 +40,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version-file: .python-version
+      - name: Audit web, package and API version alignment
+        run: python tools/audit_web_version.py
       - run: python -m pip install -e ".[test,web]"
       - run: python -m pytest
 
