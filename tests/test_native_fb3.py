@@ -113,3 +113,35 @@ def test_fb3_rejects_excessive_nested_packages(tmp_path):
     too_deep.write_bytes(current)
     with pytest.raises(FB3ImportError, match="nested package depth"):
         import_fb3(too_deep)
+
+
+def test_fb3_rejects_duplicate_relationship_ids(tmp_path):
+    import pytest
+    from einkxt_book_converter.importers.fb3 import FB3ImportError
+
+    source = tmp_path / "duplicate-relationship-id.fb3"
+    _make_fb3(source)
+    with zipfile.ZipFile(source, "r") as original:
+        members = {name: original.read(name) for name in original.namelist()}
+    body_rels = members["fb3/_rels/body.xml.rels"].decode().replace(
+        "</Relationships>",
+        '<Relationship Id="coverRel" Type="http://example.test/other" Target="other.png"/></Relationships>',
+    )
+    members["fb3/_rels/body.xml.rels"] = body_rels.encode()
+    with zipfile.ZipFile(source, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for name, data in members.items():
+            archive.writestr(name, data)
+    with pytest.raises(FB3ImportError, match="duplicated"):
+        import_fb3(source)
+
+
+def test_fb3_rejects_ambiguous_relationship_parts(tmp_path):
+    import pytest
+    from einkxt_book_converter.importers.fb3 import FB3ImportError
+
+    source = tmp_path / "ambiguous-relationships.fb3"
+    _make_fb3(source)
+    with zipfile.ZipFile(source, "a", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("alternate/fb3/_rels/body.xml.rels", b'<Relationships/>')
+    with pytest.raises(FB3ImportError, match="ambiguous relationship parts"):
+        import_fb3(source)

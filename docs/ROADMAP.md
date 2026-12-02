@@ -1,3 +1,11 @@
+## Stage 4.138 — FB3 relationship integrity validation
+
+- Validate OPC relationship roots and required Id/Type/Target attributes.
+- Reject duplicate relationship IDs and ambiguous relationship-part candidates.
+- Keep external targets out of internal resource resolution.
+- Add regression tests for duplicate IDs and ambiguous package paths.
+- Package version 0.4.100; CI validation pending.
+
 ## Stage 4.137 — FB3 OPC relationship resolution and nesting limits
 
 - Resolve relationship targets from the source part location instead of assuming package-root-relative paths.

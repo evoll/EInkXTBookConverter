@@ -1,3 +1,11 @@
+## Stage 4.138 — FB3 relationship integrity validation
+
+- Reject malformed OPC relationship parts, missing relationship fields and duplicate relationship IDs.
+- Reject ambiguous relationship-part paths rather than selecting an arbitrary ZIP member.
+- Ignore external relationships when resolving internal body and image resources.
+- Add regression tests for duplicate IDs and ambiguous relationship parts.
+- Package version 0.4.100; CI validation pending.
+
 ## Stage 4.137 — FB3 OPC relationship resolution and nesting limits
 
 - Resolve FB3 body and image relationship targets according to OPC source-part-relative URI semantics, while retaining package-absolute target support.

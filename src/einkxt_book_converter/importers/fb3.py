@@ -136,6 +136,29 @@ def _find_part(infos, part: str) -> str:
     return found[0]
 
 
+def _relationship_part(infos, suffix: str) -> str | None:
+    candidates = [i.filename for i in infos if i.filename.lower().endswith(suffix.lower())]
+    if len(candidates) > 1:
+        raise FB3ImportError(f"FB3 package has ambiguous relationship parts: {suffix}.")
+    return candidates[0] if candidates else None
+
+
+def _read_relationships(archive: zipfile.ZipFile, path: str):
+    root = _parse(archive.read(path), path)
+    if local_name(root.tag) != "Relationships":
+        raise FB3ImportError(f"Invalid FB3 relationships root in {path}.")
+    seen_ids: set[str] = set()
+    for rel in root:
+        if local_name(rel.tag) != "Relationship":
+            continue
+        rel_id = rel.attrib.get("Id", "")
+        if not rel_id or rel_id in seen_ids:
+            raise FB3ImportError(f"FB3 relationship IDs are missing or duplicated in {path}.")
+        seen_ids.add(rel_id)
+        if not rel.attrib.get("Type") or not rel.attrib.get("Target"):
+            raise FB3ImportError(f"FB3 relationship is missing Type or Target in {path}.")
+    return root
+
 def _load_package(payload: bytes, source_format: str, _depth: int = 0) -> BookDocument:
     if _depth >= 3:
         raise FB3ImportError("FB3 nested package depth exceeds the limit.")
@@ -160,27 +183,29 @@ def _load_package(payload: bytes, source_format: str, _depth: int = 0) -> BookDo
             raise FB3ImportError("FB3 body/description root element is invalid.")
 
         # Resolve OPC relationship targets relative to their source parts.
-        rel_candidates = [i.filename for i in infos if i.filename.lower().endswith("fb3/_rels/description.xml.rels")]
+        rels_path = _relationship_part(infos, "fb3/_rels/description.xml.rels")
         body_target = ""
-        if rel_candidates:
-            rels_path = rel_candidates[0]
-            rel_root = _parse(archive.read(rels_path), rels_path)
+        if rels_path:
+            rel_root = _read_relationships(archive, rels_path)
             source_part = _source_part_from_relationships(rels_path)
             for rel in rel_root:
-                if local_name(rel.tag) == "Relationship" and "body" in rel.attrib.get("Type", "").lower():
+                if (local_name(rel.tag) == "Relationship"
+                        and "body" in rel.attrib.get("Type", "").lower()
+                        and rel.attrib.get("TargetMode", "").lower() != "external"):
                     body_target = _resolve_target(rel.attrib.get("Target", ""), source_part)
                     break
         if body_target and body_target in names and body_target != body_path.lower():
             body_root = _parse(archive.read(body_target), body_target)
 
         image_relations = {}
-        rel_candidates = [i.filename for i in infos if i.filename.lower().endswith("fb3/_rels/body.xml.rels")]
-        if rel_candidates:
-            rels_path = rel_candidates[0]
-            rel_root = _parse(archive.read(rels_path), rels_path)
+        rels_path = _relationship_part(infos, "fb3/_rels/body.xml.rels")
+        if rels_path:
+            rel_root = _read_relationships(archive, rels_path)
             source_part = _source_part_from_relationships(rels_path)
             for rel in rel_root:
-                if local_name(rel.tag) == "Relationship" and "image" in rel.attrib.get("Type", "").lower():
+                if (local_name(rel.tag) == "Relationship"
+                        and "image" in rel.attrib.get("Type", "").lower()
+                        and rel.attrib.get("TargetMode", "").lower() != "external"):
                     rid, target = rel.attrib.get("Id"), rel.attrib.get("Target")
                     if rid and target:
                         image_relations[rid] = _resolve_target(target, source_part)
