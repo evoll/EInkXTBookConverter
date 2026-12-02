@@ -1,3 +1,9 @@
+## Stage 4.123 — portable desktop bundle layout regression tests
+
+- Test that the portable Windows archive includes the executable and `data/` runtime layout and excludes the separate installer.
+- Verify the PyInstaller build invocation explicitly uses `--contents-directory data`.
+- Package version 0.4.85; CI validation pending.
+
 ## Stage 4.122 — Python-version audit YAML coverage and regression tests
 
 - Extend the shared Python pin audit to inspect both `.yml` and `.yaml` workflow files.
