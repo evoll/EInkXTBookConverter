@@ -29,11 +29,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Prepare checked-in WebAssembly payload
+      - name: Compile browser WebAssembly module with pinned WABT
         run: |
-          # GitHub-hosted Ubuntu runner images may no longer publish wabt in apt.
-          # The compiler helper deterministically decodes the checked-in payload
-          # when wat2wasm is absent; the Node validation step checks the module.
+          npx --yes --package=wabt@1.0.39 wat2wasm web/wasm/format_core.wat -o web/wasm/format_core.wasm
+          python -c "import base64,pathlib; p=pathlib.Path('web/wasm/format_core.wasm'); pathlib.Path('web/wasm/format_core.wasm.b64').write_text(base64.b64encode(p.read_bytes()).decode('ascii')+'\\n',encoding='ascii')"
           python tools/build_wasm_core.py
       - name: Verify local format routes
         run: node tests_web/test_wasm_core.mjs web/wasm/format_core.wasm
