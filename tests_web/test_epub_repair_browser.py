@@ -118,6 +118,22 @@ def make_epub(path: Path) -> None:
 
 
 
+
+def make_eocd_comment_epub(path: Path, source: Path) -> None:
+    """Place an EOCD signature-shaped record inside a valid ZIP comment."""
+    fake_eocd = struct.pack("<IHHHHHH", 0x06054B50, 0, 0, 0, 0, 0, 0)
+    with zipfile.ZipFile(source) as archive, zipfile.ZipFile(path, "w") as output:
+        for member in archive.infolist():
+            output.writestr(member, archive.read(member.filename))
+        output.comment = b"embedded signature:" + fake_eocd
+
+
+def make_trailing_data_epub(path: Path, source: Path) -> None:
+    """Append bytes after a valid ZIP end-of-central-directory record."""
+    path.write_bytes(source.read_bytes() + b"\x00trailing-data")
+
+
+
 def make_malformed_extra_epub(path: Path, source: Path) -> None:
     """Create an EPUB whose central and local ZIP extra fields are truncated."""
     with zipfile.ZipFile(source) as original, zipfile.ZipFile(path, "w") as output:
@@ -347,6 +363,10 @@ def test_github_pages_local_conversion_and_epub_repair(tmp_path: Path):
     make_epub(fixture)
     malformed_extra_fixture = tmp_path / "malformed-extra.epub"
     make_malformed_extra_epub(malformed_extra_fixture, fixture)
+    eocd_comment_fixture = tmp_path / "eocd-comment.epub"
+    make_eocd_comment_epub(eocd_comment_fixture, fixture)
+    trailing_data_fixture = tmp_path / "trailing-data.epub"
+    make_trailing_data_epub(trailing_data_fixture, fixture)
     text_file = tmp_path / "ordinary.txt"
     text_file.write_text("A regular text file.\n\nSecond paragraph.", encoding="utf-8")
     mobi_fixture = tmp_path / "synthetic.mobi"
@@ -434,6 +454,14 @@ A **bold** and *italic* [link](https://example.com).
                 page.locator("#audit-epub").click()
                 page.wait_for_function("document.querySelector('#audit-report').textContent.includes('EPUB audit failed')")
                 assert "Malformed ZIP extra field" in page.locator("#audit-report").inner_text()
+                page.locator("#files").set_input_files(str(eocd_comment_fixture))
+                page.locator("#audit-epub").click()
+                page.wait_for_function("document.querySelector('#audit-report').textContent.includes('EPUB resource audit completed')")
+                assert "EPUB audit failed" not in page.locator("#audit-report").inner_text()
+                page.locator("#files").set_input_files(str(trailing_data_fixture))
+                page.locator("#audit-epub").click()
+                page.wait_for_function("document.querySelector('#audit-report').textContent.includes('EPUB audit failed')")
+                assert "end directory not found" in page.locator("#audit-report").inner_text()
                 for width in (320, 414, 375):
                     page.set_viewport_size({"width": width, "height": 812})
                     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
