@@ -1,3 +1,8 @@
+## Stage 4.150 — ambiguous fragment target detection
+- Navigation audit marks links to duplicate IDs as ambiguous, omits duplicate IDs from suggestions and rejects them as repair destinations.
+- Unique target repairs remain available when unrelated duplicate IDs exist.
+- Package version 0.4.110; CI validation pending.
+
 ## Stage 4.149 — safe approved navigation-fragment repair
 - Fragment repairs are limited to currently missing IDs and existing audited targets; Unicode/reserved fragment characters are URI-encoded.
 - External and cross-document links are never rewritten by this repair path.

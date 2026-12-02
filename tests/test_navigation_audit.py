@@ -55,3 +55,34 @@ def test_repair_rejects_nonexistent_target():
         assert "existing id" in str(exc)
     else:
         raise AssertionError("repair target must exist")
+
+
+def test_duplicate_ids_make_fragment_targets_ambiguous_and_unrepairable():
+    book = BookDocument(bodies=[ContentNode("body", children=[
+        ContentNode("p", attributes={"id": "duplicated"}),
+        ContentNode("p", attributes={"id": "duplicated"}),
+        ContentNode("p", attributes={"id": "valid-target"}),
+        ContentNode("a", attributes={"href": "#missing"}),
+    ])])
+    report = audit_navigation(book)
+    assert "duplicated" in report.duplicate_ids
+    assert any(issue.kind == "ambiguous-fragment" and issue.target == "duplicated"
+               for issue in report.issues)
+    assert all("duplicated" not in suggestion.candidates
+               for suggestion in report.repair_suggestions)
+    try:
+        apply_fragment_repairs(book, {"missing": "duplicated"})
+    except ValueError as exc:
+        assert "unique id" in str(exc)
+    else:
+        raise AssertionError("ambiguous duplicate ID must not be a repair target")
+
+
+def test_navigation_repair_accepts_unique_target_when_duplicates_exist_elsewhere():
+    book = BookDocument(bodies=[ContentNode("body", children=[
+        ContentNode("p", attributes={"id": "duplicate"}),
+        ContentNode("p", attributes={"id": "duplicate"}),
+        ContentNode("p", attributes={"id": "unique"}),
+        ContentNode("a", attributes={"href": "#old"}),
+    ])])
+    assert apply_fragment_repairs(book, {"old": "unique"}) == 1

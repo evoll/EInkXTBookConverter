@@ -89,6 +89,9 @@ def audit_navigation(book: BookDocument) -> NavigationAudit:
             result.missing_fragments.add(target)
             result.issues.append(NavigationIssue('missing-fragment', loc, target,
                 f"Внутренняя ссылка не найдена: #{target}"))
+        elif target in result.duplicate_ids:
+            result.issues.append(NavigationIssue('ambiguous-fragment', loc, target,
+                f"Внутренняя ссылка ведёт к неоднозначному ID: #{target}"))
         if target in notes:
             result.backlinks += 1
         rel = attrs.get('rel', '').lower().split()
@@ -97,7 +100,7 @@ def audit_navigation(book: BookDocument) -> NavigationAudit:
                 f"Ссылка-примечание ведёт не к распознанной сноске: #{target}"))
 
     # Suggestions are deliberately advisory. Nothing is changed by audit.
-    known = sorted(result.ids)
+    known = sorted(result.ids - result.duplicate_ids)
     for missing in sorted(result.missing_fragments):
         exact_case = [ident for ident in known if ident.casefold() == missing.casefold()]
         if exact_case:
@@ -121,6 +124,8 @@ def apply_fragment_repairs(book: BookDocument, approved: dict[str, str]) -> int:
     existing = audit.ids
     if any(new not in existing for new in approved.values()):
         raise ValueError("Every replacement target must be an existing id")
+    if any(new in audit.duplicate_ids for new in approved.values()):
+        raise ValueError("Every replacement target must have a unique id")
     changed = 0
     for node in book.walk():
         for key in list(node.attributes):

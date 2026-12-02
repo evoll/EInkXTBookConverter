@@ -1,3 +1,9 @@
+## Stage 4.150 — ambiguous fragment target detection
+
+- Report local links to duplicate IDs as ambiguous; exclude ambiguous IDs from repair suggestions and reject them as repair targets.
+- Preserve repairs to unique targets even when unrelated duplicate IDs exist; add regression tests.
+- Package version 0.4.110; CI validation pending.
+
 ## Stage 4.149 — safe approved navigation-fragment repair
 
 - Restrict repair sources to fragments confirmed missing by the current read-only audit; reject arbitrary mappings and stale sources.
