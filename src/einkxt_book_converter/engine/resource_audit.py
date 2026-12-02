@@ -227,7 +227,7 @@ def _rewrite_css_reference(css: str, old: str, new: str) -> tuple[str, int]:
         return f"url({quote}{new}{quote})"
 
     css = re.sub(
-        r"url\\(\\s*(?P<quote>['\"]?)(?P<target>[^'\")]+)(?P=quote)\\s*\\)",
+        r"url\(\s*(?P<quote>['\"]?)(?P<target>[^'\")]+)(?P=quote)\s*\)",
         replace_url, css, flags=re.IGNORECASE,
     )
 
@@ -240,7 +240,7 @@ def _rewrite_css_reference(css: str, old: str, new: str) -> tuple[str, int]:
         return match.group("prefix") + quote + new + quote
 
     css = re.sub(
-        r"(?P<prefix>@import\\s+)(?P<quote>['\"]?)(?P<target>[^'\"\\s;)]+)(?P=quote)",
+        r"(?P<prefix>@import\s+)(?P<quote>['\"]?)(?P<target>[^'\"\s;)]+)(?P=quote)",
         replace_import, css, flags=re.IGNORECASE,
     )
     return css, count
