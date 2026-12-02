@@ -82,14 +82,17 @@ def audit_archive(path: str, expected_version: str | None = None) -> dict:
                 errors.append(f"symbolic link in ZIP: {name}")
             elif kind == stat.S_IFDIR and not name.endswith("/"):
                 errors.append(f"directory entry missing trailing slash: {name}")
+            elif info.is_dir() and kind not in (0, stat.S_IFDIR):
+                errors.append(f"directory name has non-directory mode: {name}")
             elif kind not in (0, stat.S_IFREG, stat.S_IFDIR):
                 errors.append(f"special file in ZIP: {name}")
+            if info.is_dir() and info.file_size:
+                errors.append(f"directory ZIP entry contains data: {name}")
             if info.flag_bits & 1:
                 errors.append(f"encrypted ZIP member: {name}")
-            if not info.is_dir():
-                if info.file_size > MAX_FILE_BYTES:
-                    errors.append(f"member exceeds size limit: {name}")
-                total += info.file_size
+            if info.file_size > MAX_FILE_BYTES:
+                errors.append(f"member exceeds size limit: {name}")
+            total += info.file_size
         if total > MAX_TOTAL_BYTES:
             errors.append("archive exceeds total uncompressed size limit")
 
@@ -132,8 +135,6 @@ def audit_archive(path: str, expected_version: str | None = None) -> dict:
         # Verify CRCs while bounding actual decompressed bytes.
         actual_total = 0
         for info in members:
-            if info.is_dir():
-                continue
             actual_file = 0
             try:
                 with archive.open(info) as stream:
