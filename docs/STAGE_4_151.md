@@ -9,4 +9,4 @@
 - Package version 0.4.111; development checkpoint.
 
 ## Validation
-GitHub Actions validation triggered by the follow-up documentation commit.
+GitHub Actions has not yet reported a run for the current head; validation remains pending.
