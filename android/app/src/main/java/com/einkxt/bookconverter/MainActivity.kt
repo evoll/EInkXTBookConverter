@@ -20,6 +20,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
     private var fileChooserCallback: android.webkit.ValueCallback<Array<Uri>>? = null
     private var pendingDownload: File? = null
+    private var pendingDownloadId: String? = null
     private var pendingDownloadName: String = "book"
     private var pendingDownloadMime: String = "application/octet-stream"
 
@@ -40,17 +41,29 @@ class MainActivity : ComponentActivity() {
 
     private val createDocument = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val source = pendingDownload
+        val downloadId = pendingDownloadId
         pendingDownload = null
+        pendingDownloadId = null
+        var saved = false
         if (result.resultCode == RESULT_OK && result.data?.data != null && source != null) {
             try {
                 contentResolver.openOutputStream(result.data!!.data!!)?.use { output ->
                     source.inputStream().use { input -> input.copyTo(output) }
                 } ?: error("Unable to open the selected destination")
+                saved = true
             } catch (error: Exception) {
                 android.util.Log.e("EInkXT", "Could not save converted book", error)
             }
         }
         source?.delete()
+        if (downloadId != null && ::webView.isInitialized) {
+            webView.post {
+                webView.evaluateJavascript(
+                    "window.onAndroidDownloadFinished && window.onAndroidDownloadFinished('$downloadId', $saved);",
+                    null
+                )
+            }
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -150,6 +163,7 @@ class MainActivity : ComponentActivity() {
             activeId = null
             activeFile = null
             pendingDownload = file
+            pendingDownloadId = id
             runOnUiThread {
                 val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
