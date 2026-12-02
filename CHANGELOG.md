@@ -1,3 +1,10 @@
+## Stage 4.128 — portable release ZIP path hardening
+
+- Reject non-canonical archive paths, control characters, colon/alternate-data-stream components, Windows reserved device names, and path components ending in a dot or space.
+- Require directory-mode ZIP entries to use a trailing slash.
+- Add regression cases for cross-platform path ambiguity and directory-entry metadata.
+- Package version 0.4.90; CI validation pending.
+
 ## Stage 4.127 — strict conformance report count typing
 
 - Reject booleans and non-integer/negative values in top-level conformance counters before comparing report totals.
