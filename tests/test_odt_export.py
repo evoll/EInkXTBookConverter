@@ -86,6 +86,8 @@ def test_native_odt_export_preserves_metadata_structure_links_bookmarks_and_imag
     assert imported.metadata.title == "ODT fixture — Привет"
     assert imported.metadata.authors == ["Author One"]
     assert imported.metadata.subjects == ["Conversion", "Unicode"]
+    assert imported.metadata.publisher == "EInkXT"
+    assert imported.metadata.language == "en"
     assert "ODT heading" in text
     assert "Bold" in text and "italic" in text
     assert "Third item" in text and "Fourth item" in text
