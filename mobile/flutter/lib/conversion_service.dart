@@ -308,11 +308,14 @@ class ConversionService {
       if (element.name.local == 'manifest') manifest ??= element;
       if (element.name.local == 'spine') spine ??= element;
     }
-    if (metadata == null || manifest == null || spine == null) {
+    final metadataElement = metadata;
+    final manifestElement = manifest;
+    final spineElement = spine;
+    if (metadataElement == null || manifestElement == null || spineElement == null) {
       throw const FormatException('OPF EPUB не содержит metadata, manifest или spine.');
     }
     String metadataValue(String localName) {
-      for (final element in metadata.descendants.whereType<XmlElement>()) {
+      for (final element in metadataElement.descendants.whereType<XmlElement>()) {
         if (element.name.local == localName && element.innerText.trim().isNotEmpty) return element.innerText.trim();
       }
       return '';
@@ -321,7 +324,7 @@ class ConversionService {
     final author = metadataValue('creator');
     final language = metadataValue('language');
     final items = <String, XmlElement>{};
-    for (final item in manifest.childElements.where((element) => element.name.local == 'item')) {
+    for (final item in manifestElement.childElements.where((element) => element.name.local == 'item')) {
       final id = item.getAttribute('id');
       if (id == null || id.isEmpty || items.containsKey(id)) {
         throw const FormatException('OPF EPUB содержит отсутствующий или повторяющийся ID manifest item.');
@@ -329,7 +332,7 @@ class ConversionService {
       items[id] = item;
     }
     final readingOrder = <String>[];
-    for (final itemref in spine.descendants.whereType<XmlElement>().where((element) => element.name.local == 'itemref')) {
+    for (final itemref in spineElement.descendants.whereType<XmlElement>().where((element) => element.name.local == 'itemref')) {
       final idref = itemref.getAttribute('idref');
       if (idref == null || !items.containsKey(idref)) {
         throw const FormatException('OPF spine ссылается на отсутствующий manifest item.');
