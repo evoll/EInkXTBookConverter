@@ -35,6 +35,8 @@ def test_flutter_android_release_artifact_uses_versioned_product_filename():
 
     assert "flutter build apk --release" in workflow
     assert "VERSION=" in workflow
+    assert "awk" in workflow
+    assert "split($2, parts, \"+\")" in workflow
     assert "EInkXTBookConverter-${VERSION}.apk" in workflow
     assert "EInkXTBookConverter-*.apk" in workflow
     assert "name: EInkXTBookConverter-android" in workflow
