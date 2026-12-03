@@ -49,7 +49,7 @@ Add the Base64 output and the three corresponding passwords/aliases as GitHub Ac
 - `EINKXT_ANDROID_KEY_ALIAS`
 - `EINKXT_ANDROID_KEY_PASSWORD`
 
-The regular Android workflow and tagged release workflow use the same signing configuration. When no project key is configured, CI creates a short-lived test keystore after uploading the unsigned artifacts and verifies signed APK/AAB generation; the test-signed outputs are not distributed. Keep a secure offline backup of the production keystore and passwords: losing the signing key prevents publishing compatible updates to an existing Android installation. If the secrets are absent, CI deliberately leaves release outputs unsigned.
+The regular Android workflow and tagged release workflow both run the API 35 WebView instrumentation smoke test before artifact publication and use the same signing configuration. When no project key is configured, CI creates a short-lived test keystore after uploading the unsigned artifacts and verifies signed APK/AAB generation; the test-signed outputs are not distributed. Keep a secure offline backup of the production keystore and passwords: losing the signing key prevents publishing compatible updates to an existing Android installation. If the secrets are absent, CI deliberately leaves release outputs unsigned.
 
 ## Local build
 
