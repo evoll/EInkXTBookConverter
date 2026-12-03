@@ -480,6 +480,13 @@ def import_rtf(path: Path) -> BookDocument:
         raise ValueError(f"Cannot read RTF document: {exc}") from exc
     from striprtf.striprtf import rtf_to_text
 
+    # Keep paragraph boundaries distinct from soft line breaks. striprtf maps
+    # both RTF control words to newline characters, so protect \par first.
+    paragraph_marker = "__EINKXT_RTF_PARAGRAPH_BREAK__"
+    while paragraph_marker in raw:
+        paragraph_marker += "_"
+    raw = re.sub(r"(?<!\\)\\par(?![a-z]) ?", paragraph_marker + " ", raw, flags=re.IGNORECASE)
+
     code_page = re.search(r"\\ansicpg(\d+)", raw[:4096], re.IGNORECASE)
     encoding = "cp1252"
     if code_page:
@@ -490,6 +497,7 @@ def import_rtf(path: Path) -> BookDocument:
         except LookupError:
             pass
     text = rtf_to_text(raw, encoding=encoding, errors="replace")
+    text = text.replace(paragraph_marker, "\n\n")
     text = text.replace("\r\n", "\n").replace("\r", "\n")
     paragraphs = [part.strip() for part in re.split(r"\n(?:[ \t]*\n)+", text) if part.strip()]
     if not paragraphs:
