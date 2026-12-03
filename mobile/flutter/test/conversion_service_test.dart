@@ -92,7 +92,8 @@ void main() {
     final xml = utf8.decode(result.bytes);
     expect(xml, contains('Схема устройства'));
     expect(xml, contains('void main() {'));
-    expect(xml, contains('print("Привет");'));
+    expect(xml, contains('print(&quot;Привет&quot;);'));
+    expect(xml, isNot(contains('&amp;quot;')));
     expect(xml, isNot(contains('https://example.com/device.png')));
   });
 
