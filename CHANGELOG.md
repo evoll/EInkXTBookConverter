@@ -5,7 +5,7 @@
 - Register RTF as a native destination in the conversion engine, desktop format selector and self-hosted web API format catalog.
 - Verify every native RTF export by re-importing it and checking extracted text retention.
 - Add native exporter, dispatcher, desktop mapping and web API regression tests.
-- Package version 0.4.140; CI validation pending.
+- Package version 0.4.140; Python/browser and all Linux, macOS and Windows desktop CI jobs passed in run 47093356133. Pages and Android checks passed on the Stage 4.180 release commit.
 
 ## Stage 4.179 — ODT bookmark and internal-link preservation
 
