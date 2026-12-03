@@ -1,0 +1,571 @@
+"""Native Microsoft Word DOCX exporter."""
+from __future__ import annotations
+
+import mimetypes
+import posixpath
+import re
+import zipfile
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+import xml.etree.ElementTree as ET
+
+from ..book_model import BookDocument, ContentNode
+
+
+W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+R_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+REL_NS = "http://schemas.openxmlformats.org/package/2006/relationships"
+CT_NS = "http://schemas.openxmlformats.org/package/2006/content-types"
+DC_NS = "http://purl.org/dc/elements/1.1/"
+CP_NS = "http://schemas.openxmlformats.org/package/2006/metadata/core-properties"
+DCTERMS_NS = "http://purl.org/dc/terms/"
+XSI_NS = "http://www.w3.org/2001/XMLSchema-instance"
+WP_NS = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+A_NS = "http://schemas.openxmlformats.org/drawingml/2006/main"
+PIC_NS = "http://schemas.openxmlformats.org/drawingml/2006/picture"
+
+for prefix, namespace in (
+    ("w", W_NS), ("r", R_NS), ("rel", REL_NS), ("ct", CT_NS),
+    ("dc", DC_NS), ("cp", CP_NS), ("dcterms", DCTERMS_NS),
+    ("xsi", XSI_NS), ("wp", WP_NS), ("a", A_NS), ("pic", PIC_NS),
+):
+    ET.register_namespace(prefix, namespace)
+
+
+def _q(namespace: str, local: str) -> str:
+    return f"{{{namespace}}}{local}"
+
+
+def _safe_extension(media_type: str, source: str) -> str:
+    extension = mimetypes.guess_extension(media_type.split(";", 1)[0].strip()) or Path(source).suffix
+    extension = extension.lower() if extension else ".bin"
+    return extension if re.fullmatch(r"\.[a-z0-9]{1,10}", extension) else ".bin"
+
+
+def _bookmark_name(value: str) -> str:
+    name = re.sub(r"[^A-Za-z0-9_]", "_", value).strip("_")
+    if not name or not name[0].isalpha():
+        name = "B_" + name
+    return name[:40]
+
+
+def _collect_bookmarks(book: BookDocument) -> dict[str, str]:
+    result: dict[str, str] = {}
+    used: set[str] = set()
+    for node in book.walk():
+        original = node.attributes.get("id", "")
+        if not original or original in result:
+            continue
+        base = _bookmark_name(original)
+        name = base
+        suffix = 2
+        while name in used:
+            ending = f"_{suffix}"
+            name = base[:40 - len(ending)] + ending
+            suffix += 1
+        used.add(name)
+        result[original] = name
+    return result
+
+
+def _text_run(parent: ET.Element, text: str, formatting: dict[str, object]) -> None:
+    if not text:
+        return
+    run = ET.SubElement(parent, _q(W_NS, "r"))
+    properties: list[tuple[str, dict[str, str] | None]] = []
+    if formatting.get("bold"):
+        properties.append(("b", None))
+    if formatting.get("italic"):
+        properties.append(("i", None))
+    if formatting.get("strike"):
+        properties.append(("strike", None))
+    if formatting.get("underline"):
+        properties.append(("u", {"val": "single"}))
+    if formatting.get("code"):
+        properties.append(("rStyle", {"val": "Code"}))
+    vertical = formatting.get("vertical")
+    if vertical in {"superscript", "subscript"}:
+        properties.append(("vertAlign", {"val": str(vertical)}))
+    if properties:
+        rpr = ET.SubElement(run, _q(W_NS, "rPr"))
+        for local, attributes in properties:
+            element = ET.SubElement(rpr, _q(W_NS, local))
+            if attributes:
+                element.attrib.update({_q(W_NS, key): value for key, value in attributes.items()})
+    value = text.replace("\r\n", "\n").replace("\r", "\n")
+    pieces = re.split(r"([\t\n])", value)
+    for piece in pieces:
+        if not piece:
+            continue
+        if piece == "\t":
+            ET.SubElement(run, _q(W_NS, "tab"))
+        elif piece == "\n":
+            ET.SubElement(run, _q(W_NS, "br"))
+        else:
+            text_element = ET.SubElement(run, _q(W_NS, "t"))
+            if piece[:1].isspace() or piece[-1:].isspace() or "  " in piece:
+                text_element.set(_q("http://www.w3.org/XML/1998/namespace", "space"), "preserve")
+            text_element.text = piece
+
+
+def _bookmark(parent: ET.Element, original: str, names: dict[str, str], start: bool,
+              ids: dict[str, int]) -> None:
+    name = names.get(original)
+    if not name:
+        return
+    if name not in ids:
+        ids[name] = len(ids) + 1
+    tag = "bookmarkStart" if start else "bookmarkEnd"
+    attrs = {_q(W_NS, "id"): str(ids[name])}
+    if start:
+        attrs[_q(W_NS, "name")] = name
+    ET.SubElement(parent, _q(W_NS, tag), attrs)
+
+
+def _docx_relationships_xml(relationships: list[dict[str, str]]) -> bytes:
+    root = ET.Element(_q(REL_NS, "Relationships"))
+    for item in relationships:
+        attrs = {"Id": item["id"], "Type": item["type"], "Target": item["target"]}
+        if item.get("external"):
+            attrs["TargetMode"] = "External"
+        ET.SubElement(root, _q(REL_NS, "Relationship"), attrs)
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True)
+
+
+def _render_image(parent: ET.Element, node: ContentNode, images: dict[str, tuple[str, bytes, str]],
+                  image_relationships: dict[str, str], diagnostics: list[str], image_counter: list[int]) -> None:
+    source = node.attributes.get("src", node.attributes.get("href", ""))
+    resource = images.get(source)
+    if resource is None:
+        normalized = unquote(urlsplit(source).path)
+        resource = images.get(normalized) or images.get(posixpath.basename(normalized))
+    if resource is None:
+        alt = node.attributes.get("alt", "").strip()
+        _text_run(parent, f"[Image: {alt}]" if alt else "[Image]", {})
+        diagnostics.append("DOCX export could not resolve an embedded image; inserted an alt-text placeholder.")
+        return
+    _media, _payload, package_path = resource
+    rid = image_relationships.get(package_path)
+    if not rid:
+        _text_run(parent, "[Image]", {})
+        diagnostics.append("DOCX export could not resolve an image relationship; inserted a placeholder.")
+        return
+    image_counter[0] += 1
+    name = Path(package_path).name
+    alt = node.attributes.get("alt", "")
+    run = ET.SubElement(parent, _q(W_NS, "r"))
+    drawing = ET.SubElement(run, _q(W_NS, "drawing"))
+    inline = ET.SubElement(drawing, _q(WP_NS, "inline"), {
+        "distT": "0", "distB": "0", "distL": "0", "distR": "0",
+    })
+    extent = {"cx": "914400", "cy": "914400"}
+    ET.SubElement(inline, _q(WP_NS, "extent"), extent)
+    ET.SubElement(inline, _q(WP_NS, "effectExtent"), {
+        "l": "0", "t": "0", "r": "0", "b": "0",
+    })
+    ET.SubElement(inline, _q(WP_NS, "docPr"), {
+        "id": str(image_counter[0]), "name": name, "descr": alt,
+    })
+    frame = ET.SubElement(inline, _q(WP_NS, "cNvGraphicFramePr"))
+    ET.SubElement(frame, _q(A_NS, "graphicFrameLocks"), {"noChangeAspect": "1"})
+    graphic = ET.SubElement(inline, _q(A_NS, "graphic"))
+    graphic_data = ET.SubElement(graphic, _q(A_NS, "graphicData"), {
+        "uri": "http://schemas.openxmlformats.org/drawingml/2006/picture",
+    })
+    picture = ET.SubElement(graphic_data, _q(PIC_NS, "pic"))
+    nonvisual = ET.SubElement(picture, _q(PIC_NS, "nvPicPr"))
+    ET.SubElement(nonvisual, _q(PIC_NS, "cNvPr"), {"id": "0", "name": name, "descr": alt})
+    ET.SubElement(nonvisual, _q(PIC_NS, "cNvPicPr"))
+    fill = ET.SubElement(picture, _q(PIC_NS, "blipFill"))
+    ET.SubElement(fill, _q(A_NS, "blip"), {_q(R_NS, "embed"): rid})
+    stretch = ET.SubElement(fill, _q(A_NS, "stretch"))
+    ET.SubElement(stretch, _q(A_NS, "fillRect"))
+    shape = ET.SubElement(picture, _q(PIC_NS, "spPr"))
+    transform = ET.SubElement(shape, _q(A_NS, "xfrm"))
+    ET.SubElement(transform, _q(A_NS, "off"), {"x": "0", "y": "0"})
+    ET.SubElement(transform, _q(A_NS, "ext"), extent)
+    geometry = ET.SubElement(shape, _q(A_NS, "prstGeom"), {"prst": "rect"})
+    ET.SubElement(geometry, _q(A_NS, "avLst"))
+
+
+def _render_inline(node: ContentNode, parent: ET.Element, formatting: dict[str, object],
+                   images: dict[str, tuple[str, bytes, str]], image_relationships: dict[str, str],
+                   relationships: list[dict[str, str]], relationship_ids: dict[tuple[str, str], str],
+                   bookmark_names: dict[str, str], bookmark_ids: dict[str, int],
+                   diagnostics: list[str], image_counter: list[int]) -> None:
+    if node.text:
+        _text_run(parent, node.text, formatting)
+    for child in node.children:
+        tag = child.tag.rsplit("}", 1)[-1].lower()
+        child_formatting = dict(formatting)
+        if tag in {"strong", "b"}:
+            child_formatting["bold"] = True
+        elif tag in {"em", "i", "emphasis"}:
+            child_formatting["italic"] = True
+        elif tag in {"del", "s", "strike"}:
+            child_formatting["strike"] = True
+        elif tag == "u":
+            child_formatting["underline"] = True
+        elif tag == "code":
+            child_formatting["code"] = True
+        elif tag == "sup":
+            child_formatting["vertical"] = "superscript"
+        elif tag == "sub":
+            child_formatting["vertical"] = "subscript"
+
+        anchor_id = child.attributes.get("id", "")
+        if anchor_id:
+            _bookmark(parent, anchor_id, bookmark_names, True, bookmark_ids)
+
+        if tag == "br":
+            run = ET.SubElement(parent, _q(W_NS, "r"))
+            ET.SubElement(run, _q(W_NS, "br"))
+        elif tag in {"img", "image"}:
+            _render_image(parent, child, images, image_relationships, diagnostics, image_counter)
+        elif tag == "a":
+            href = child.attributes.get("href", "")
+            parsed = urlsplit(href)
+            link_parent = parent
+            link_attrs: dict[str, str] = {}
+            if href.startswith("#") and len(href) > 1:
+                link_attrs[_q(W_NS, "anchor")] = bookmark_names.get(href[1:], _bookmark_name(href[1:]))
+            elif parsed.scheme.lower() in {"http", "https", "mailto"} and not parsed.username and not parsed.password:
+                key = ("hyperlink", href)
+                rid = relationship_ids.get(key)
+                if rid is None:
+                    rid = f"rId{len(relationships) + 1}"
+                    relationship_ids[key] = rid
+                    relationships.append({
+                        "id": rid,
+                        "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink",
+                        "target": href,
+                        "external": "1",
+                    })
+                link_attrs[_q(R_NS, "id")] = rid
+            else:
+                if href:
+                    diagnostics.append(f"Unsupported DOCX hyperlink target was kept as text: {href!r}.")
+            if link_attrs:
+                link_parent = ET.SubElement(parent, _q(W_NS, "hyperlink"), link_attrs)
+            _render_inline(child, link_parent, child_formatting, images, image_relationships,
+                           relationships, relationship_ids, bookmark_names, bookmark_ids,
+                           diagnostics, image_counter)
+        else:
+            _render_inline(child, parent, child_formatting, images, image_relationships,
+                           relationships, relationship_ids, bookmark_names, bookmark_ids,
+                           diagnostics, image_counter)
+        if anchor_id:
+            _bookmark(parent, anchor_id, bookmark_names, False, bookmark_ids)
+        if child.tail:
+            _text_run(parent, child.tail, formatting)
+
+
+def _paragraph(parent: ET.Element, node: ContentNode, *, style: str = "",
+               num_id: int | None = None, level: int = 0,
+               images: dict[str, tuple[str, bytes, str]],
+               image_relationships: dict[str, str],
+               relationships: list[dict[str, str]], relationship_ids: dict[tuple[str, str], str],
+               bookmark_names: dict[str, str], bookmark_ids: dict[str, int],
+               diagnostics: list[str], image_counter: list[int]) -> ET.Element:
+    paragraph = ET.SubElement(parent, _q(W_NS, "p"))
+    properties = None
+    if style or num_id is not None:
+        properties = ET.SubElement(paragraph, _q(W_NS, "pPr"))
+    if style and properties is not None:
+        ET.SubElement(properties, _q(W_NS, "pStyle"), {_q(W_NS, "val"): style})
+    if num_id is not None and properties is not None:
+        numbering = ET.SubElement(properties, _q(W_NS, "numPr"))
+        ET.SubElement(numbering, _q(W_NS, "ilvl"), {_q(W_NS, "val"): str(max(0, min(8, level)))})
+        ET.SubElement(numbering, _q(W_NS, "numId"), {_q(W_NS, "val"): str(num_id)})
+    anchor_id = node.attributes.get("id", "")
+    if anchor_id:
+        _bookmark(paragraph, anchor_id, bookmark_names, True, bookmark_ids)
+    _render_inline(node, paragraph, {}, images, image_relationships, relationships,
+                   relationship_ids, bookmark_names, bookmark_ids, diagnostics, image_counter)
+    if anchor_id:
+        _bookmark(paragraph, anchor_id, bookmark_names, False, bookmark_ids)
+    return paragraph
+
+
+def _render_table(node: ContentNode, parent: ET.Element, context: dict[str, object]) -> None:
+    table = ET.SubElement(parent, _q(W_NS, "tbl"))
+    properties = ET.SubElement(table, _q(W_NS, "tblPr"))
+    ET.SubElement(properties, _q(W_NS, "tblW"), {_q(W_NS, "w"): "0", _q(W_NS, "type"): "auto"})
+    borders = ET.SubElement(properties, _q(W_NS, "tblBorders"))
+    for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        ET.SubElement(borders, _q(W_NS, side), {
+            _q(W_NS, "val"): "single", _q(W_NS, "sz"): "4",
+            _q(W_NS, "space"): "0", _q(W_NS, "color"): "auto",
+        })
+    for row_node in node.children:
+        if row_node.tag.rsplit("}", 1)[-1].lower() != "tr":
+            continue
+        row = ET.SubElement(table, _q(W_NS, "tr"))
+        for cell_node in row_node.children:
+            if cell_node.tag.rsplit("}", 1)[-1].lower() not in {"td", "th"}:
+                continue
+            cell = ET.SubElement(row, _q(W_NS, "tc"))
+            if not any(child.tag.rsplit("}", 1)[-1].lower() in {"p", "h1", "h2", "h3", "h4", "h5", "h6"} for child in cell_node.children):
+                _paragraph(cell, cell_node, **context)
+            else:
+                for block in cell_node.children:
+                    if block.tag.rsplit("}", 1)[-1].lower() in {"p", "h1", "h2", "h3", "h4", "h5", "h6"}:
+                        style = f"Heading{block.tag[1:]}" if block.tag.lower().startswith("h") and len(block.tag) == 2 else ""
+                        _paragraph(cell, block, style=style, **context)
+                    elif block.tag.rsplit("}", 1)[-1].lower() == "table":
+                        _render_table(block, cell, context)
+            if not list(cell):
+                ET.SubElement(cell, _q(W_NS, "p"))
+
+
+def _render_block(node: ContentNode, parent: ET.Element, context: dict[str, object],
+                  list_num_id: int | None = None, list_level: int = 0) -> None:
+    tag = node.tag.rsplit("}", 1)[-1].lower()
+    if tag in {"body", "section", "div", "article", "html", "poem", "stanza", "thead", "tbody"}:
+        if node.text and node.text.strip():
+            _paragraph(parent, ContentNode("p", text=node.text), **context)
+        for child in node.children:
+            child_tag = child.tag.rsplit("}", 1)[-1].lower()
+            if child_tag in {"ul", "ol"}:
+                _render_block(child, parent, context)
+            elif child_tag == "li":
+                _paragraph(parent, child, num_id=list_num_id or 1, level=list_level, **context)
+            else:
+                _render_block(child, parent, context)
+            if child.tail and child.tail.strip():
+                _paragraph(parent, ContentNode("p", text=child.tail), **context)
+        return
+    if tag in {"p", "title", "subtitle", "empty-line", "v", "text-author", "date",
+               "blockquote", "pre", "aside", "footnote"}:
+        style = {
+            "title": "Title", "subtitle": "Subtitle", "blockquote": "Quote",
+            "pre": "CodeBlock", "aside": "Footnote", "footnote": "Footnote",
+        }.get(tag, "")
+        _paragraph(parent, node, style=style, **context)
+        return
+    if tag.startswith("h") and len(tag) == 2 and tag[1] in "123456":
+        _paragraph(parent, node, style=f"Heading{tag[1]}", **context)
+        return
+    if tag in {"ul", "ol"}:
+        num_id = 1 if tag == "ul" else 2
+        for child in node.children:
+            if child.tag.rsplit("}", 1)[-1].lower() == "li":
+                try:
+                    level = int(child.attributes.get("data-list-level", "0"))
+                except ValueError:
+                    level = 0
+                _paragraph(parent, child, num_id=num_id, level=level, **context)
+                for nested in child.children:
+                    if nested.tag.rsplit("}", 1)[-1].lower() in {"ul", "ol"}:
+                        _render_block(nested, parent, context, num_id, level + 1)
+            else:
+                _render_block(child, parent, context)
+        return
+    if tag == "li":
+        _paragraph(parent, node, num_id=list_num_id or 1, level=list_level, **context)
+        return
+    if tag == "table":
+        _render_table(node, parent, context)
+        return
+    if tag in {"img", "image"}:
+        wrapper = ContentNode("p", children=[node])
+        _paragraph(parent, wrapper, **context)
+        return
+    if tag == "hr":
+        _paragraph(parent, ContentNode("p", text="—"), **context)
+        return
+    if node.text or node.children:
+        _paragraph(parent, node, **context)
+
+
+def _styles_xml() -> bytes:
+    root = ET.Element(_q(W_NS, "styles"))
+    defaults = ET.SubElement(root, _q(W_NS, "docDefaults"))
+    run_default = ET.SubElement(defaults, _q(W_NS, "rPrDefault"))
+    run_props = ET.SubElement(run_default, _q(W_NS, "rPr"))
+    ET.SubElement(run_props, _q(W_NS, "rFonts"), {
+        _q(W_NS, "ascii"): "Times New Roman", _q(W_NS, "hAnsi"): "Times New Roman",
+    })
+    ET.SubElement(run_props, _q(W_NS, "sz"), {_q(W_NS, "val"): "22"})
+    normal = ET.SubElement(root, _q(W_NS, "style"), {
+        _q(W_NS, "type"): "paragraph", _q(W_NS, "default"): "1", _q(W_NS, "styleId"): "Normal",
+    })
+    ET.SubElement(normal, _q(W_NS, "name"), {_q(W_NS, "val"): "Normal"})
+    for level in range(1, 7):
+        style = ET.SubElement(root, _q(W_NS, "style"), {
+            _q(W_NS, "type"): "paragraph", _q(W_NS, "styleId"): f"Heading{level}",
+        })
+        ET.SubElement(style, _q(W_NS, "name"), {_q(W_NS, "val"): f"heading {level}"})
+        ET.SubElement(style, _q(W_NS, "basedOn"), {_q(W_NS, "val"): "Normal"})
+        ppr = ET.SubElement(style, _q(W_NS, "pPr"))
+        ET.SubElement(ppr, _q(W_NS, "keepNext"))
+        rpr = ET.SubElement(style, _q(W_NS, "rPr"))
+        ET.SubElement(rpr, _q(W_NS, "b"))
+        ET.SubElement(rpr, _q(W_NS, "sz"), {_q(W_NS, "val"): str(max(24, 36 - level * 2))})
+    for name, label in (("Title", "Title"), ("Subtitle", "Subtitle"), ("Quote", "Quote"),
+                        ("CodeBlock", "Code Block"), ("Footnote", "Footnote")):
+        style = ET.SubElement(root, _q(W_NS, "style"), {
+            _q(W_NS, "type"): "paragraph", _q(W_NS, "styleId"): name,
+        })
+        ET.SubElement(style, _q(W_NS, "name"), {_q(W_NS, "val"): label})
+        ET.SubElement(style, _q(W_NS, "basedOn"), {_q(W_NS, "val"): "Normal"})
+    code = ET.SubElement(root, _q(W_NS, "style"), {
+        _q(W_NS, "type"): "character", _q(W_NS, "styleId"): "Code",
+    })
+    ET.SubElement(code, _q(W_NS, "name"), {_q(W_NS, "val"): "Code"})
+    code_props = ET.SubElement(code, _q(W_NS, "rPr"))
+    ET.SubElement(code_props, _q(W_NS, "rFonts"), {
+        _q(W_NS, "ascii"): "Courier New", _q(W_NS, "hAnsi"): "Courier New",
+    })
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True)
+
+
+def _numbering_xml() -> bytes:
+    root = ET.Element(_q(W_NS, "numbering"))
+    for abstract_id, fmt, text in ((0, "bullet", "•"), (1, "decimal", "%1.")):
+        abstract = ET.SubElement(root, _q(W_NS, "abstractNum"), {_q(W_NS, "abstractNumId"): str(abstract_id)})
+        ET.SubElement(abstract, _q(W_NS, "multiLevelType"), {_q(W_NS, "val"): "singleLevel"})
+        level = ET.SubElement(abstract, _q(W_NS, "lvl"), {_q(W_NS, "ilvl"): "0"})
+        ET.SubElement(level, _q(W_NS, "start"), {_q(W_NS, "val"): "1"})
+        ET.SubElement(level, _q(W_NS, "numFmt"), {_q(W_NS, "val"): fmt})
+        ET.SubElement(level, _q(W_NS, "lvlText"), {_q(W_NS, "val"): text})
+        ET.SubElement(level, _q(W_NS, "lvlJc"), {_q(W_NS, "val"): "left"})
+        ppr = ET.SubElement(level, _q(W_NS, "pPr"))
+        tabs = ET.SubElement(ppr, _q(W_NS, "tabs"))
+        ET.SubElement(tabs, _q(W_NS, "tab"), {_q(W_NS, "val"): "num", _q(W_NS, "pos"): "720"})
+        ET.SubElement(ppr, _q(W_NS, "ind"), {_q(W_NS, "left"): "720", _q(W_NS, "hanging"): "360"})
+    for num_id, abstract_id in ((1, 0), (2, 1)):
+        num = ET.SubElement(root, _q(W_NS, "num"), {_q(W_NS, "numId"): str(num_id)})
+        ET.SubElement(num, _q(W_NS, "abstractNumId"), {_q(W_NS, "val"): str(abstract_id)})
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True)
+
+
+def _core_properties(book: BookDocument) -> bytes:
+    root = ET.Element(_q(CP_NS, "coreProperties"))
+    if book.metadata.title:
+        ET.SubElement(root, _q(DC_NS, "title")).text = book.metadata.title
+    if book.metadata.authors:
+        ET.SubElement(root, _q(DC_NS, "creator")).text = "; ".join(book.metadata.authors)
+    if book.metadata.subjects:
+        ET.SubElement(root, _q(DC_NS, "subject")).text = "; ".join(book.metadata.subjects)
+    if book.metadata.description:
+        ET.SubElement(root, _q(DC_NS, "description")).text = book.metadata.description
+    if book.metadata.publisher:
+        ET.SubElement(root, _q(CP_NS, "keywords")).text = book.metadata.publisher
+    if book.metadata.language:
+        ET.SubElement(root, _q(DC_NS, "language")).text = book.metadata.language
+    if book.metadata.date:
+        ET.SubElement(root, _q(DCTERMS_NS, "created"), {_q(XSI_NS, "type"): "dcterms:W3CDTF"}).text = book.metadata.date
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True)
+
+
+def _content_types(image_payloads: dict[str, tuple[str, bytes]]) -> bytes:
+    root = ET.Element(_q(CT_NS, "Types"))
+    ET.SubElement(root, _q(CT_NS, "Default"), {"Extension": "rels", "ContentType": "application/vnd.openxmlformats-package.relationships+xml"})
+    ET.SubElement(root, _q(CT_NS, "Default"), {"Extension": "xml", "ContentType": "application/xml"})
+    extensions: dict[str, str] = {}
+    for path, (media, _payload) in image_payloads.items():
+        extensions[Path(path).suffix.lstrip(".").lower()] = media
+    for extension, media in extensions.items():
+        ET.SubElement(root, _q(CT_NS, "Default"), {"Extension": extension, "ContentType": media})
+    for path, media in (
+        ("word/document.xml", "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"),
+        ("word/styles.xml", "application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"),
+        ("word/numbering.xml", "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"),
+        ("docProps/core.xml", "application/vnd.openxmlformats-package.core-properties+xml"),
+        ("docProps/app.xml", "application/vnd.openxmlformats-officedocument.extended-properties+xml"),
+    ):
+        ET.SubElement(root, _q(CT_NS, "Override"), {"PartName": "/" + path, "ContentType": media})
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True)
+
+
+def _root_relationships() -> bytes:
+    root = ET.Element(_q(REL_NS, "Relationships"))
+    for rid, target, kind in (
+        ("rId1", "word/document.xml", "officeDocument"),
+        ("rId2", "docProps/core.xml", "core-properties"),
+        ("rId3", "docProps/app.xml", "extended-properties"),
+    ):
+        ET.SubElement(root, _q(REL_NS, "Relationship"), {
+            "Id": rid,
+            "Type": f"http://schemas.openxmlformats.org/officeDocument/2006/relationships/{kind}",
+            "Target": target,
+        })
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True)
+
+
+def _app_properties() -> bytes:
+    namespace = "http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"
+    root = ET.Element(f"{{{namespace}}}Properties")
+    ET.SubElement(root, f"{{{namespace}}}Application").text = "EInkXT Book Converter"
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True)
+
+
+def export_docx(book: BookDocument, path: Path) -> None:
+    """Write a DOCX package with semantic text, lists, tables, links and embedded images."""
+    image_payloads: dict[str, tuple[str, bytes]] = {}
+    images: dict[str, tuple[str, bytes, str]] = {}
+    image_relationships: dict[str, str] = {}
+    relationships: list[dict[str, str]] = [
+        {"id": "rId1", "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles", "target": "styles.xml"},
+        {"id": "rId2", "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering", "target": "numbering.xml"},
+    ]
+    relationship_ids: dict[tuple[str, str], str] = {}
+    next_rid = 3
+    for index, (key, (media, payload)) in enumerate(book.resources.items(), 1):
+        if not media.startswith("image/"):
+            continue
+        extension = _safe_extension(media, key)
+        package_path = f"word/media/image-{index}{extension}"
+        image_payloads[package_path] = (media, payload)
+        record = (media, payload, package_path)
+        images[key] = record
+        images[unquote(urlsplit(key).path)] = record
+        images[posixpath.basename(key)] = record
+        rid = f"rId{next_rid}"
+        next_rid += 1
+        image_relationships[package_path] = rid
+        relationships.append({
+            "id": rid,
+            "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image",
+            "target": package_path.removeprefix("word/"),
+        })
+
+    document = ET.Element(_q(W_NS, "document"))
+    body = ET.SubElement(document, _q(W_NS, "body"))
+    diagnostics: list[str] = []
+    bookmark_names = _collect_bookmarks(book)
+    bookmark_ids: dict[str, int] = {}
+    image_counter = [0]
+    context = {
+        "images": images,
+        "image_relationships": image_relationships,
+        "relationships": relationships,
+        "relationship_ids": relationship_ids,
+        "bookmark_names": bookmark_names,
+        "bookmark_ids": bookmark_ids,
+        "diagnostics": diagnostics,
+        "image_counter": image_counter,
+    }
+    for source_body in book.bodies:
+        _render_block(source_body, body, context)
+    sect = ET.SubElement(body, _q(W_NS, "sectPr"))
+    ET.SubElement(sect, _q(W_NS, "pgSz"), {_q(W_NS, "w"): "11906", _q(W_NS, "h"): "16838"})
+    ET.SubElement(sect, _q(W_NS, "pgMar"), {
+        _q(W_NS, "top"): "1440", _q(W_NS, "right"): "1440",
+        _q(W_NS, "bottom"): "1440", _q(W_NS, "left"): "1440",
+        _q(W_NS, "header"): "720", _q(W_NS, "footer"): "720", _q(W_NS, "gutter"): "0",
+    })
+
+    with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
+        archive.writestr("[Content_Types].xml", _content_types(image_payloads))
+        archive.writestr("_rels/.rels", _root_relationships())
+        archive.writestr("word/document.xml", ET.tostring(document, encoding="utf-8", xml_declaration=True))
+        archive.writestr("word/styles.xml", _styles_xml())
+        archive.writestr("word/numbering.xml", _numbering_xml())
+        archive.writestr("word/_rels/document.xml.rels", _docx_relationships_xml(relationships))
+        archive.writestr("docProps/core.xml", _core_properties(book))
+        archive.writestr("docProps/app.xml", _app_properties())
+        for package_path, (_media, payload) in image_payloads.items():
+            archive.writestr(package_path, payload)
+    book.diagnostics.extend(diagnostics)
