@@ -502,7 +502,9 @@ A **bold** and *italic* [link](https://example.com).
                 page.wait_for_function("document.querySelector('#api-status').textContent.includes('ready')")
                 # A new picker selection replaces the previous batch; rows can be
                 # removed individually and the FileList used for conversion stays in sync.
-                page.locator("#files").set_input_files(str(text_file))
+                with page.expect_file_chooser() as chooser_info:
+                    page.locator("#dropzone").click()
+                chooser_info.value.set_files(str(text_file))
                 assert page.locator("#filelist .file-item").count() == 1
                 page.locator("#files").set_input_files(str(other_text_file))
                 assert page.locator("#filelist .file-item span").all_inner_texts() == ["replacement.txt"]
