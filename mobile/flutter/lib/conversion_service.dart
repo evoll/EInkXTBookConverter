@@ -285,6 +285,21 @@ class ConversionService {
         throw const FormatException('Распакованный EPUB превышает лимит 256 МиБ.');
       }
     }
+    ArchiveFile? firstFile;
+    for (final entry in archive.files) {
+      if (entry.isFile) {
+        firstFile = entry;
+        break;
+      }
+    }
+    if (firstFile == null || firstFile.name != 'mimetype') {
+      throw const FormatException('EPUB должен начинаться с ZIP-записи mimetype.');
+    }
+    final mimeEntry = _requiredEpubFile(archive, 'mimetype');
+    if (mimeEntry.isCompressed || _epubText(archive, 'mimetype') != 'application/epub+zip') {
+      throw const FormatException('EPUB содержит неверную или сжатую запись mimetype.');
+    }
+
     final container = XmlDocument.parse(_epubText(archive, 'META-INF/container.xml'));
     XmlElement? rootfile;
     for (final candidate in container.descendants.whereType<XmlElement>()) {
@@ -411,7 +426,7 @@ class ConversionService {
       collect(body);
     }
     if (paragraphs.isEmpty) throw const FormatException('В EPUB не найден читаемый текст в документах spine.');
-    final parsedPaths = <String>{'META-INF/container.xml', opfPath, ...readingOrder};
+    final parsedPaths = <String>{'mimetype', 'META-INF/container.xml', opfPath, ...readingOrder};
     // Verify CRCs for resources not needed by the text-only adapter too.
     // Each entry is released immediately to keep peak memory bounded.
     for (final entry in archive.files.where((file) => file.isFile && !parsedPaths.contains(file.name))) {
