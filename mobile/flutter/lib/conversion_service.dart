@@ -422,8 +422,8 @@ class ConversionService {
         '<rootfiles><rootfile full-path="EPUB/package.opf" media-type="application/oebps-package+xml"/>'
         '</rootfiles></container>'));
     final identifier = 'urn:einkxt:${DateTime.now().toUtc().microsecondsSinceEpoch}';
-    final modified = DateTime.now().toUtc().toIso8601String().split('.').first + 'Z';
-final creator = book.author.isEmpty ? '' : '<dc:creator>${_escapeXml(book.author)}</dc:creator>';
+    final modified = DateTime.now().toUtc().toIso8601String();
+    final creator = book.author.isEmpty ? '' : '<dc:creator>${_escapeXml(book.author)}</dc:creator>';
     archive.add(ArchiveFile.string('EPUB/package.opf',
         '<?xml version="1.0" encoding="UTF-8"?>'
         '<package xmlns="http://www.idpf.org/2007/opf" xmlns:dc="http://purl.org/dc/elements/1.1/" '
