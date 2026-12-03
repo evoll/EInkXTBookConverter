@@ -76,8 +76,14 @@
 @media(max-width:650px){.convert-panel p[data-i18n="convertHelp"]{white-space:normal;overflow-wrap:normal;hyphens:auto}}
 
 
-/* Stage 4.200: center helper text in a full-width flex row, independent of grid text alignment. */
-.convert-panel p[data-i18n="convertHelp"]{display:flex;justify-content:center;align-items:center;justify-self:stretch;width:100%;margin-inline:0;text-align:center}
-
-/* Stage 4.200: keep conversion helper content centered at every viewport width. */
-.convert-panel > p[data-i18n="convertHelp"]{display:flex!important;grid-column:1/-1!important;justify-content:center!important;align-items:center;width:100%;text-align:center!important;}
+/* Stage 4.201: override the inherited .hero p max-width so the helper's
+   text is centered against the whole conversion panel, not a 480px box. */
+.convert-panel > p[data-i18n="convertHelp"]{
+  grid-column:1/-1;
+  display:block;
+  justify-self:stretch;
+  width:100%;
+  max-width:none;
+  margin:0;
+  text-align:center;
+}
