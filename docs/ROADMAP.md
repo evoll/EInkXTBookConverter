@@ -1,3 +1,9 @@
+## Stage 4.170 — flat Android release assets
+- Stage Android APK and AAB outputs in a flat artifact directory before upload.
+- Use explicit filenames that distinguish signed release packages, unsigned release packages and debug APKs.
+- Ensure tagged release merging places Android files at the root consumed by release publishing and SHA-256 generation.
+- Package version 0.4.130; CI validation pending.
+
 ## Stage 4.169 — optional Android release signing
 - Support release APK and AAB signing when a project-owned keystore and all required secrets are configured.
 - Fail on partial signing configuration; retain clearly named unsigned outputs when no signing secrets are supplied.
