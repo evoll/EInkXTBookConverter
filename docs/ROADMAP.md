@@ -1,3 +1,10 @@
+## Stage 4.217 — retain all built-in DOCX heading boundaries
+- Recognize WordprocessingML paragraph styles Heading 1 through Heading 9 as structural section boundaries, rather than preserving only Heading 1 and flattening lower-level headings into body paragraphs.
+- Keep the heading text and following paragraph content in source reading order when exporting DOCX to Markdown, FB2 and EPUB.
+- Add a DOCX regression fixture containing Heading 2 and Heading 3 styles between existing chapter headings; verify all heading/content fragments survive in order.
+- Synchronize package, website and Flutter versions to 0.4.175; Flutter build number 4217.
+- CI validation pending.
+
 ## Stage 4.216 — preserve nested FB2 section hierarchy and reading order
 - Recursively import nested FB2 sections instead of stopping at the first nested section and silently dropping its text.
 - Preserve the source reading order when parent-section paragraphs occur before and after nested sections by splitting the flattened section stream at nested-section boundaries.
