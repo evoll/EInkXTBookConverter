@@ -1,3 +1,11 @@
+## Stage 4.208 — enforce EPUB mimetype conformance in the native Flutter engine
+- Require the first ZIP file entry to be the EPUB mimetype declaration.
+- Reject compressed mimetype entries and require the exact application/epub+zip media type.
+- Extend regression tests for misplaced and invalid mimetype entries.
+- Keep bounded ZIP validation and CRC verification for all package resources.
+- Synchronize package, web and Flutter versions to 0.4.166; Flutter build number 4208.
+- CI validation pending.
+
 ## Stage 4.207 — add bounded EPUB 3 import/export to the native Flutter engine
 - Add EPUB input/output using ZIP and XML adapters without a server or WebView.
 - Read container.xml, OPF metadata, manifest and spine order; extract readable XHTML blocks in reading order.
