@@ -834,7 +834,7 @@ class ConversionService {
         final tag = node.localName?.toLowerCase() ?? '';
         if (forbidden.contains(tag)) return '';
         if (tag == 'img') return node.attributes['alt'] ?? '';
-        if (tag == 'br') return '\n';
+        if (tag == 'br') return '\\n';
         if (skipNestedLists && (tag == 'ul' || tag == 'ol')) return '';
         return node.nodes
             .map((child) => plainText(child, skipNestedLists: skipNestedLists, depth: depth + 1))
@@ -860,25 +860,46 @@ class ConversionService {
     var language = document.documentElement?.attributes['lang']?.trim() ?? '';
     if (language.isEmpty) language = metaContent('http-equiv', 'content-language');
     final paragraphs = <String>[];
+    final sections = <BookSection>[];
+    var sectionTitle = '';
+    var sectionParagraphs = <String>[];
+
+    void flushSection() {
+      if (sectionTitle.isNotEmpty || sectionParagraphs.isNotEmpty) {
+        sections.add(BookSection(
+          title: sectionTitle,
+          paragraphs: List<String>.unmodifiable(sectionParagraphs),
+        ));
+      }
+    }
+
+    void addParagraph(String value) {
+      if (value.isEmpty) return;
+      paragraphs.add(value);
+      sectionParagraphs.add(value);
+    }
 
     void collect(html_dom.Node node, [int depth = 0]) {
       if (depth > 256) throw const FormatException('HTML/XHTML nesting exceeds the 256-level safety limit.');
       if (node is html_dom.Text) {
-        final value = node.data.trim();
-        if (value.isNotEmpty) paragraphs.add(value);
+        addParagraph(node.data.trim());
         return;
       }
       if (node is! html_dom.Element) return;
       final tag = node.localName?.toLowerCase() ?? '';
       if (forbidden.contains(tag)) return;
+      if (RegExp(r'^h[1-6]$').hasMatch(tag)) {
+        flushSection();
+        sectionTitle = plainText(node, depth: depth).trim();
+        sectionParagraphs = <String>[];
+        return;
+      }
       if (tag == 'img') {
-        final alternative = (node.attributes['alt'] ?? '').trim();
-        if (alternative.isNotEmpty) paragraphs.add(alternative);
+        addParagraph((node.attributes['alt'] ?? '').trim());
         return;
       }
       if (tag == 'li') {
-        final value = plainText(node, skipNestedLists: true, depth: depth).trim();
-        if (value.isNotEmpty) paragraphs.add(value);
+        addParagraph(plainText(node, skipNestedLists: true, depth: depth).trim());
         for (final child in node.nodes) {
           if (child is html_dom.Element) {
             final childTag = child.localName?.toLowerCase();
@@ -887,11 +908,8 @@ class ConversionService {
         }
         return;
       }
-      if (tag == 'p' || tag == 'h1' || tag == 'h2' || tag == 'h3' ||
-          tag == 'h4' || tag == 'h5' || tag == 'h6' ||
-          tag == 'pre' || tag == 'blockquote') {
-        final value = plainText(node, depth: depth).trim();
-        if (value.isNotEmpty) paragraphs.add(value);
+      if (tag == 'p' || tag == 'pre' || tag == 'blockquote') {
+        addParagraph(plainText(node, depth: depth).trim());
         return;
       }
       if (tag == 'tr') {
@@ -899,7 +917,7 @@ class ConversionService {
             .where((child) => child.localName == 'th' || child.localName == 'td')
             .map((cell) => plainText(cell, depth: depth + 1).trim())
             .toList(growable: false);
-        if (cells.any((cell) => cell.isNotEmpty)) paragraphs.add(cells.join(' | '));
+        if (cells.any((cell) => cell.isNotEmpty)) addParagraph(cells.join(' | '));
         return;
       }
       for (final child in node.nodes) {
@@ -909,11 +927,13 @@ class ConversionService {
 
     final root = document.body ?? document.documentElement;
     if (root != null) collect(root);
+    flushSection();
     return BookContent(
       title: title,
       author: author,
       paragraphs: paragraphs,
       language: language.isEmpty ? 'und' : language,
+      sections: sections,
     );
   }
 
