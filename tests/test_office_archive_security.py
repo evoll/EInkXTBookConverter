@@ -63,7 +63,7 @@ def test_office_relationship_can_reference_package_root_from_word_part():
 
 def test_rtf_import_reads_plain_text_without_calibre(tmp_path: Path):
     source = tmp_path / "simple.rtf"
-    source.write_text(r"{\\rtf1\\ansi\\deff0 Hello\\par world}", encoding="latin-1")
+    source.write_text(r"{\rtf1\ansi\deff0 Hello\par world}", encoding="latin-1")
 
     book = office.import_rtf(source)
     extracted = " ".join(node.text or "" for node in book.walk())
