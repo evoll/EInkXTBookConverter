@@ -14,6 +14,12 @@ on:
       - "pyproject.toml"
       - ".github/workflows/android.yml"
   workflow_dispatch:
+    inputs:
+      build_aab:
+        description: "Also build a Play Store App Bundle (normally disabled during active development)."
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -102,8 +108,13 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Build universal Android APKs only
+      - name: Build universal Android APKs
         run: gradle --no-daemon :app:assembleDebug :app:assembleRelease
+        working-directory: android
+
+      - name: Build optional Play Store App Bundle
+        if: github.event_name == 'workflow_dispatch' && inputs.build_aab == true
+        run: gradle --no-daemon :app:bundleRelease
         working-directory: android
 
       - name: Verify Android artifacts and embedded web engine
@@ -133,6 +144,22 @@ jobs:
           if unzip -l "$APK" | grep -E "lib/(armeabi-v7a|arm64-v8a)/.*\\.so$"; then
             echo "Unexpected native libraries: the Android client must remain ABI-independent."
             exit 1
+          fi
+
+      - name: Verify optional App Bundle
+        if: github.event_name == 'workflow_dispatch' && inputs.build_aab == true
+        shell: bash
+        env:
+          SIGNING_CONFIGURED: ${{ steps.android-signing.outputs.configured }}
+        run: |
+          set -euo pipefail
+          AAB=android/app/build/outputs/bundle/release/app-release.aab
+          test -s "$AAB"
+          if [[ "$SIGNING_CONFIGURED" == "true" ]]; then
+            jarsigner -verify -verbose -certs "$AAB"
+            echo "Verified signed Android App Bundle."
+          else
+            echo "App Bundle built unsigned; configure the production release keystore before Play Store distribution."
           fi
 
       - name: Enable KVM for Android emulator
@@ -170,6 +197,15 @@ jobs:
           else
             echo "Android release APK is missing." >&2
             exit 1
+          fi
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.build_aab }}" == "true" ]]; then
+            AAB=android/app/build/outputs/bundle/release/app-release.aab
+            test -s "$AAB"
+            if [[ "${{ steps.android-signing.outputs.configured }}" == "true" ]]; then
+              cp "$AAB" dist/android-artifacts/EInkXTBookConverter-android-release.aab
+            else
+              cp "$AAB" dist/android-artifacts/EInkXTBookConverter-android-release-unsigned.aab
+            fi
           fi
           find dist/android-artifacts -maxdepth 1 -type f -printf '%f %s bytes\\n' | sort
 
