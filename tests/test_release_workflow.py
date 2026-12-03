@@ -14,3 +14,24 @@ def test_release_workflow_embedded_python_scripts_compile():
     assert len(scripts) == 2
     for index, script in enumerate(scripts):
         compile(textwrap.dedent(script), f"release-workflow-script-{index}", "exec")
+
+
+def test_android_release_artifacts_are_flat_and_included_in_release_manifest():
+    root = Path(__file__).resolve().parents[1]
+    android_workflow = (root / ".github" / "workflows" / "android.yml").read_text(encoding="utf-8")
+    release_workflow = (root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+
+    expected_assets = (
+        "EInkXTBookConverter-android-debug.apk",
+        "EInkXTBookConverter-android-release-unsigned.apk",
+        "EInkXTBookConverter-android-release-unsigned.aab",
+    )
+    assert "dist/android-artifacts/*" in android_workflow
+    assert "dist/android-artifacts/*" in release_workflow
+    for asset in expected_assets:
+        assert asset in android_workflow
+        assert asset in release_workflow
+
+    assert "pattern: EInkXTBookConverter-*" in release_workflow
+    assert "merge-multiple: true" in release_workflow
+    assert 'if item.is_file() and item.name != "SHA256SUMS.txt"' in release_workflow
