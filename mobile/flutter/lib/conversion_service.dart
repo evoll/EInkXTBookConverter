@@ -434,7 +434,7 @@ class ConversionService {
           return;
         }
         if (tag == 'li') {
-          final value = plainText(node, skipNestedLists: true).trim();
+          final value = plainText(node, skipNestedLists: true, depth: depth).trim();
           if (value.isNotEmpty) chapterParagraphs.add(value);
           for (final child in node.children) {
             if (child is XmlElement && (child.name.local == 'ul' || child.name.local == 'ol')) collect(child);
@@ -443,14 +443,14 @@ class ConversionService {
         }
         if (const {'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'pre', 'blockquote',
           'figcaption', 'dt', 'dd', 'caption'}.contains(tag)) {
-          final value = plainText(node).trim();
+          final value = plainText(node, depth: depth).trim();
           if (value.isNotEmpty) chapterParagraphs.add(value);
           return;
         }
         if (tag == 'tr') {
           final cells = node.childElements
               .where((child) => child.name.local == 'th' || child.name.local == 'td')
-              .map((cell) => plainText(cell).trim()).toList(growable: false);
+              .map((cell) => plainText(cell, depth: depth + 1).trim()).toList(growable: false);
           if (cells.any((cell) => cell.isNotEmpty)) chapterParagraphs.add(cells.join(' | '));
           return;
         }
@@ -764,7 +764,7 @@ class ConversionService {
         if (node.tag == 'br') return '\n';
         if (skipNestedLists && (node.tag == 'ul' || node.tag == 'ol')) return '';
         return (node.children ?? const <md.Node>[])
-            .map((child) => plainText(child, skipNestedLists: skipNestedLists))
+            .map((child) => plainText(child, skipNestedLists: skipNestedLists, depth: depth + 1))
             .join();
       }
       return node.textContent;
