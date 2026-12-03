@@ -420,6 +420,10 @@ def _odt_node(element: ET.Element, archive: zipfile.ZipFile,
             return None
 
     attributes: dict[str, str] = {}
+    if local == "list":
+        list_style = element.attrib.get("{urn:oasis:names:tc:opendocument:xmlns:text:1.0}style-name", "")
+        if "number" in list_style.lower() or list_style.lower().startswith("ordered"):
+            tag = "ol"
     if local == "h":
         level = element.attrib.get("{urn:oasis:names:tc:opendocument:xmlns:text:1.0}outline-level", "1")
         try:
