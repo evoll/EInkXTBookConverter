@@ -247,6 +247,40 @@ void main() {
     expect(roundTripXml, contains('<lang>ru</lang>'));
   });
 
+  test('rejects EPUB files with misplaced or invalid mimetype entries', () async {
+    final source = ZipDecoder().decodeBytes(_testEpub());
+    final originalMime = source.find('mimetype')!;
+    source.removeFile(originalMime);
+    final misplaced = Archive();
+    for (final entry in source.files) {
+      misplaced.add(ArchiveFile(entry.name, entry.size, entry.content));
+    }
+    misplaced.add(ArchiveFile.noCompress('mimetype', 20, utf8.encode('application/epub+zip')));
+    await expectLater(
+      service.convert(
+        fileName: 'misplaced.epub',
+        input: Uint8List.fromList(ZipEncoder().encodeBytes(misplaced)),
+        outputFormat: 'fb2',
+      ),
+      throwsFormatException,
+    );
+
+    final invalid = Archive();
+    final invalidMime = utf8.encode('application/x-zip');
+    invalid.add(ArchiveFile.noCompress('mimetype', invalidMime.length, invalidMime));
+    for (final entry in source.files) {
+      invalid.add(ArchiveFile(entry.name, entry.size, entry.content));
+    }
+    await expectLater(
+      service.convert(
+        fileName: 'invalid-mimetype.epub',
+        input: Uint8List.fromList(ZipEncoder().encodeBytes(invalid)),
+        outputFormat: 'fb2',
+      ),
+      throwsFormatException,
+    );
+  });
+
   test('preserves original EPUB bytes for EPUB-to-EPUB conversion', () async {
     final source = _testEpub();
     final result = await service.convert(fileName: 'source.epub', input: source, outputFormat: 'epub');
