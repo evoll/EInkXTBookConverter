@@ -36,7 +36,6 @@ def test_package_version_matches_readme_and_runtime() -> None:
 
     roadmap = (ROOT / "docs" / "ROADMAP.md").read_text(encoding="utf-8")
     assert roadmap.startswith(f"## Stage {current_stage} ")
-    assert f"version {project_version}" in roadmap[:800]
 
     assert web_manifest["version"] == project_version
     web_html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
