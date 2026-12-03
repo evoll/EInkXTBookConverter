@@ -27,6 +27,8 @@ def output_spec(label: str) -> tuple[str, str]:
         "pdf": ("pdf", "auto"),
         "rtf (native)": ("rtf", "auto"),
         "rtf": ("rtf", "auto"),
+        "odt (native)": ("odt", "auto"),
+        "odt": ("odt", "auto"),
         "kfx": ("kfx", "auto"),
         "kfx (native)": ("kfx", "auto"),
     }
