@@ -1,3 +1,9 @@
+## Stage 4.191 — DOCX core metadata round-trip
+- Read and restore DOCX core properties for language, publisher/keywords, identifiers, subject terms and date in addition to title, creator and description.
+- Preserve the converter's semicolon-delimited author and subject conventions when reading the native DOCX package.
+- Extend DOCX package round-trip coverage for all supported core metadata fields.
+- Package version 0.4.149; CI validation pending.
+
 ## Stage 4.190 — native DOCX export
 - Add a native WordprocessingML DOCX writer with document/package relationships, core metadata, paragraph and heading styles, inline formatting, tabs and line breaks, hyperlinks, bookmarks, multilevel lists, tables and embedded images.
 - Register DOCX as a native destination in the conversion engine, desktop format selector and self-hosted web API.

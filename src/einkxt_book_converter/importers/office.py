@@ -123,9 +123,15 @@ def _docx_core_metadata(archive: zipfile.ZipFile, fallback: str) -> BookMetadata
     metadata.title = _xml_text(root, "title") or fallback
     creator = _xml_text(root, "creator")
     if creator:
-        metadata.authors = [creator]
-    metadata.subjects = [_xml_text(root, "subject")] if _xml_text(root, "subject") else []
+        metadata.authors = [part.strip() for part in creator.split(";") if part.strip()] or [creator]
+    subject = _xml_text(root, "subject")
+    metadata.subjects = [part.strip() for part in subject.split(";") if part.strip()] if subject else []
     metadata.description = _xml_text(root, "description")
+    metadata.publisher = _xml_text(root, "keywords")
+    metadata.language = _xml_text(root, "language")
+    identifier = _xml_text(root, "identifier")
+    if identifier:
+        metadata.identifiers = [identifier]
     metadata.date = _xml_text(root, "created") or _xml_text(root, "modified")
     return metadata
 

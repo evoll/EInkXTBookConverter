@@ -1,3 +1,10 @@
+## Stage 4.191 — DOCX core metadata round-trip
+
+- Complete native DOCX core-property import for language, publisher, identifiers, subject terms and timestamps.
+- Retain compatibility with the native writer's multi-author and multi-subject serialization convention.
+- Add round-trip assertions for the full supported metadata set.
+- Package version 0.4.149; CI validation pending.
+
 ## Stage 4.190 — native DOCX export
 
 - Implement native Office Open XML Word output without requiring Calibre or python-docx, including package parts, metadata, headings, inline styles, links, bookmarks, lists, tables and embedded images.
