@@ -1,3 +1,10 @@
+## Stage 4.181 — Native ODT export
+- Add native ODT output with metadata, semantic paragraphs/headings, inline styles, hyperlinks, bookmarks, lists, tables and embedded images.
+- Register ODT output in native conversion routing, desktop and self-hosted web API.
+- Re-import generated ODT and verify text retention.
+- Add exporter, package and API regression coverage.
+- Package version 0.4.141; CI validation pending.
+
 ## Stage 4.180 — Native RTF export
 - Add native RTF output with Unicode-safe text, metadata, semantic inline formatting and hyperlink fields.
 - Register RTF output in native conversion routing, desktop and self-hosted web API.
