@@ -1,3 +1,12 @@
+## Stage 4.202 — center engine status and restore conversion controls
+
+- Fix the remaining engine-status alignment: the live status paragraph also inherited .hero p max-width:480px, leaving its centered flex content inside a narrow left-anchored box. Remove the inherited width cap and center it across the full conversion panel.
+- Restore the original three-column control layout: automatic label column, flexible format selector column, and automatic action-button column. A later duplicate .convert-panel declaration had replaced the original first two tracks with equal flexible tracks, shifting the selector and button to the right.
+- Keep helper and status rows full-width and centered without changing the controls' established positions.
+- Add regression assertions for both the restored grid tracks and full-width status/helper rows.
+- Synchronize package, runtime, web and Flutter versions at 0.4.160; Flutter build number 4202.
+- CI validation pending.
+
 ## Stage 4.201 — center conversion guidance against the full panel width
 
 - Root cause: the global .hero p rule imposed max-width:480px on the conversion helper paragraph because the conversion panel is nested inside .hero.
