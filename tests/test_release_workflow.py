@@ -38,12 +38,21 @@ def test_android_release_artifacts_are_flat_and_included_in_release_manifest():
     assert 'if item.is_file() and item.name != "SHA256SUMS.txt"' in release_workflow
 
 
-def test_android_workflows_build_and_publish_apk_only():
+def test_android_workflow_keeps_app_bundle_as_manual_opt_in():
     root = Path(__file__).resolve().parents[1]
-    for workflow_name in ("android.yml", "release.yml"):
-        workflow = (root / ".github" / "workflows" / workflow_name).read_text(encoding="utf-8")
-        assert ":app:assembleRelease" in workflow
-        assert ":app:bundleRelease" not in workflow
-        assert ".aab" not in workflow
-        assert "App Bundle" not in workflow
-        assert "EInkXTBookConverter-android-release-unsigned.apk" in workflow
+    android_workflow = (root / ".github" / "workflows" / "android.yml").read_text(encoding="utf-8")
+    release_workflow = (root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+
+    assert ":app:assembleRelease" in android_workflow
+    assert "build_aab:" in android_workflow
+    assert "default: false" in android_workflow
+    assert "inputs.build_aab == true" in android_workflow
+    assert ":app:bundleRelease" in android_workflow
+    assert "EInkXTBookConverter-android-release-unsigned.aab" in android_workflow
+
+    # Tagged releases stay APK-only until the project is ready for Play Store delivery.
+    assert ":app:assembleRelease" in release_workflow
+    assert ":app:bundleRelease" not in release_workflow
+    assert ".aab" not in release_workflow
+    assert "App Bundle" not in release_workflow
+    assert "EInkXTBookConverter-android-release-unsigned.apk" in release_workflow
