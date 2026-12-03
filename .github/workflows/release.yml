@@ -227,13 +227,28 @@ jobs:
           unzip -l "$APK" | grep -F "assets/www/wasm/format_core.wasm.b64"
           unzip -l "$APK" | grep -F "assets/www/vendor/pdfjs/build/pdf.mjs"
 
+      - name: Stage Android APK and App Bundle with explicit signing labels
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist/android-artifacts
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/android-artifacts/EInkXTBookConverter-android-debug.apk
+          if [[ -s android/app/build/outputs/apk/release/app-release.apk ]]; then
+            cp android/app/build/outputs/apk/release/app-release.apk dist/android-artifacts/EInkXTBookConverter-android-release.apk
+            cp android/app/build/outputs/bundle/release/app-release.aab dist/android-artifacts/EInkXTBookConverter-android-release.aab
+          elif [[ -s android/app/build/outputs/apk/release/app-release-unsigned.apk ]]; then
+            cp android/app/build/outputs/apk/release/app-release-unsigned.apk dist/android-artifacts/EInkXTBookConverter-android-release-unsigned.apk
+            cp android/app/build/outputs/bundle/release/app-release.aab dist/android-artifacts/EInkXTBookConverter-android-release-unsigned.aab
+          else
+            echo "Android release APK is missing." >&2
+            exit 1
+          fi
+          find dist/android-artifacts -maxdepth 1 -type f -printf '%f %s bytes\\n' | sort
+
       - uses: actions/upload-artifact@v7
         with:
           name: EInkXTBookConverter-release-android-universal
-          path: |
-            android/app/build/outputs/apk/debug/app-debug.apk
-            android/app/build/outputs/apk/release/*.apk
-            android/app/build/outputs/bundle/release/app-release.aab
+          path: dist/android-artifacts/*
           if-no-files-found: error
           retention-days: 7
 
