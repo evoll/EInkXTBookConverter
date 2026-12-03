@@ -1,3 +1,10 @@
+## Stage 4.180 — Native RTF export
+- Add native RTF output with Unicode-safe text, metadata, semantic inline formatting and hyperlink fields.
+- Register RTF output in native conversion routing, desktop and self-hosted web API.
+- Re-import and verify native RTF output to detect text loss.
+- Add exporter, dispatcher and API regression coverage.
+- Package version 0.4.140; CI validation pending.
+
 ## Stage 4.179 — ODT bookmark and internal-link preservation
 - Preserve ODF text:bookmark-start markers as semantic anchors in native and browser importers.
 - Retain fragment links to ODT bookmarks.
