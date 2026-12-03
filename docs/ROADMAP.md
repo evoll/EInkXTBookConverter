@@ -1,3 +1,10 @@
+## Stage 4.203 — harden Flutter TXT decoding and paragraph import
+- Add BOM-aware UTF-8, UTF-16 LE/BE and UTF-32 LE/BE decoding to the native Flutter engine.
+- Use strict UTF-8 decoding with deterministic Windows-1251 fallback for legacy Cyrillic TXT files rather than lossy malformed-byte replacement.
+- Normalize line endings and reflow wrapped lines within paragraphs while retaining blank-line paragraph boundaries.
+- Add regression tests for encoding variants and paragraph reconstruction.
+- Synchronize package/web/Flutter version metadata to 0.4.161 and Flutter build number 4203.
+
 ## Stage 4.202 — fix engine status alignment and conversion control positions
 - Remove the inherited .hero paragraph max-width from the live engine status as well as the conversion helper; center both rows against the full conversion panel width.
 - Restore the conversion panel's original grid: auto label, flexible format selector and auto-sized convert button.
