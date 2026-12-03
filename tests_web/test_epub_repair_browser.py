@@ -412,7 +412,14 @@ A **bold** and *italic* [link](https://example.com).
         '<html><head><title>Browser RTF — Привет</title><meta name="author" content="Browser Author"/></head><body>'
         '<h1>RTF heading</h1><p><strong>Bold text</strong> and <em>italic text</em>. '
         '<a href="https://example.com/reader?q=1">External link</a> '
-        '<a href="javascript:alert(1)">Unsafe link</a>.</p>'
+        '<a href="mailto:reader@example.com">Email link</a> '
+        '<a href="#local-target">Internal link</a> '
+        '<a href="javascript:alert(1)">Unsafe link</a> '
+        '<a href="ftp://example.com/book">FTP link</a> '
+        '<a href="file:///etc/passwd">File link</a> '
+        '<a href="//evil.example/path">Protocol-relative link</a> '
+        '<a href="https://user:pass@example.com/private">Credential URL</a> '
+        '<a href="https://example.com/%ZZ">Malformed URL</a>.</p>'
         '<ol start="3"><li>Third item</li><li>Fourth item</li></ol>'
         '<p><img src="missing.png" alt="Cover placeholder"/></p>'
         '</body></html>',
@@ -909,7 +916,12 @@ A **bold** and *italic* [link](https://example.com).
                 assert b"Browser RTF" in browser_rtf
                 assert b"Browser Author" in browser_rtf
                 assert b"\\b " in browser_rtf and b"\\i " in browser_rtf
-                assert b"HYPERLINK" in browser_rtf and b"example.com" in browser_rtf
+                assert b'HYPERLINK "https://example.com/reader?q=1"' in browser_rtf
+                assert b'HYPERLINK "mailto:reader@example.com"' in browser_rtf
+                assert b'HYPERLINK \\l "local-target"' in browser_rtf
+                assert b"ftp://" not in browser_rtf and b"file:///" not in browser_rtf
+                assert b"//evil.example" not in browser_rtf and b"user:pass@" not in browser_rtf
+                assert b"%ZZ" not in browser_rtf
                 assert b"javascript:" not in browser_rtf and b"alert(1)" not in browser_rtf
                 assert b"\\u" in browser_rtf
                 assert b"3.\\tab " in browser_rtf and b"4.\\tab " in browser_rtf
