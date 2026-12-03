@@ -650,11 +650,44 @@ class ConversionService {
     ].where((part) => part.isNotEmpty).join(' ');
     final body = mainBody ?? fallbackBody;
     final paragraphs = <String>[];
+    final sections = <BookSection>[];
     if (body != null) {
-      for (final element in body.descendants.whereType<XmlElement>()) {
-        if (const {'p', 'subtitle', 'text-author', 'v'}.contains(element.name.local)) {
-          final value = element.innerText.trim();
-          if (value.isNotEmpty) paragraphs.add(value);
+      final topLevelSections = body.childElements
+          .where((element) => element.name.local == 'section')
+          .toList(growable: false);
+      if (topLevelSections.isNotEmpty) {
+        for (final section in topLevelSections) {
+          var sectionTitle = '';
+          final sectionParagraphs = <String>[];
+          for (final child in section.childElements) {
+            if (child.name.local == 'title') {
+              if (sectionTitle.isEmpty) sectionTitle = child.innerText.trim();
+              continue;
+            }
+            void collectSectionText(XmlElement element) {
+              if (element.name.local == 'section') return;
+              if (const {'p', 'subtitle', 'text-author', 'v'}.contains(element.name.local)) {
+                final value = element.innerText.trim();
+                if (value.isNotEmpty) sectionParagraphs.add(value);
+                return;
+              }
+              for (final nested in element.childElements) {
+                collectSectionText(nested);
+              }
+            }
+            collectSectionText(child);
+          }
+          paragraphs.addAll(sectionParagraphs);
+          if (sectionParagraphs.isNotEmpty || sectionTitle.isNotEmpty) {
+            sections.add(BookSection(title: sectionTitle, paragraphs: sectionParagraphs));
+          }
+        }
+      } else {
+        for (final element in body.descendants.whereType<XmlElement>()) {
+          if (const {'p', 'subtitle', 'text-author', 'v'}.contains(element.name.local)) {
+            final value = element.innerText.trim();
+            if (value.isNotEmpty) paragraphs.add(value);
+          }
         }
       }
       if (paragraphs.isEmpty && body.innerText.trim().isNotEmpty) {
@@ -662,8 +695,13 @@ class ConversionService {
       }
     }
     final language = childText(titleInfo, 'lang');
-    return BookContent(title: title, author: author, paragraphs: paragraphs,
-        language: language.isEmpty ? 'ru' : language);
+    return BookContent(
+      title: title,
+      author: author,
+      paragraphs: paragraphs,
+      language: language.isEmpty ? 'ru' : language,
+      sections: sections,
+    );
   }
 
   String _writeText(BookContent book, {bool markdown = false}) {
