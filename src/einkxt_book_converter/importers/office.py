@@ -172,7 +172,12 @@ def _docx_inline(node: ET.Element, archive: zipfile.ZipFile, relationships: dict
     output: list[ContentNode] = []
     for item in node:
         local = _local(item.tag)
-        if local == "rPr" or local in {"proofErr", "bookmarkStart", "bookmarkEnd"}:
+        if local == "rPr" or local in {"proofErr", "bookmarkEnd"}:
+            continue
+        if local == "bookmarkStart":
+            name = item.attrib.get(f"{_W}name", "")
+            if name:
+                output.append(ContentNode("span", attributes={"id": name}))
             continue
         if local == "r":
             children: list[ContentNode] = []
@@ -240,7 +245,10 @@ def _docx_inline(node: ET.Element, archive: zipfile.ZipFile, relationships: dict
             rid = item.attrib.get(f"{_R}id", "")
             target = relationships.get(rid, ("", ""))[0]
             children = _docx_inline(item, archive, relationships, resources)
-            if target.startswith("http://") or target.startswith("https://") or target.startswith("mailto:"):
+            anchor = item.attrib.get(f"{_W}anchor", "")
+            if anchor:
+                output.append(ContentNode("a", attributes={"href": "#" + anchor}, children=children))
+            elif target.startswith(("http://", "https://", "mailto:")):
                 output.append(ContentNode("a", attributes={"href": target}, children=children))
             else:
                 output.extend(children)
