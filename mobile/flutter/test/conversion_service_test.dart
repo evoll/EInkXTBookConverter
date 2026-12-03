@@ -42,6 +42,8 @@ Uint8List _testDocx({String extraName = ''}) {
       '<w:p><w:r><w:t>Текст подраздела.</w:t></w:r></w:p>'
       '<w:p><w:pPr><w:pStyle w:val="Heading3"/></w:pPr><w:r><w:t>Подраздел 1.1.1</w:t></w:r></w:p>'
       '<w:p><w:r><w:t>Текст вложенного подраздела.</w:t></w:r></w:p>'
+      '<w:p><w:pPr><w:pStyle w:val="Heading9"/></w:pPr><w:r><w:t>Глубокий раздел</w:t></w:r></w:p>'
+      '<w:p><w:r><w:t>Текст глубокого раздела.</w:t></w:r></w:p>'
       '<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>Пункт списка</w:t></w:r></w:p>'
       '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Вторая глава</w:t></w:r></w:p>'
       '<w:p><w:r><w:t>Второй абзац.</w:t></w:r></w:p>'
@@ -103,6 +105,8 @@ void main() {
       'Текст подраздела.',
       'Подраздел 1.1.1',
       'Текст вложенного подраздела.',
+      'Глубокий раздел',
+      'Текст глубокого раздела.',
       'Пункт списка',
       '## Вторая глава',
     ];
