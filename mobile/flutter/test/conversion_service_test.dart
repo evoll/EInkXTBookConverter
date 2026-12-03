@@ -231,8 +231,10 @@ void main() {
     expect(markdownText, contains('## Глава B'));
     expect(markdownText.indexOf('Первая глава.'), lessThan(markdownText.indexOf('## Глава B')));
 
+    final fb2 = await service.convert(
+      fileName: 'source.epub', input: source, outputFormat: 'fb2');
     final generated = await service.convert(
-      fileName: 'source.epub', input: source, outputFormat: 'epub');
+      fileName: 'roundtrip.fb2', input: fb2.bytes, outputFormat: 'epub');
     final archive = ZipDecoder().decodeBytes(generated.bytes, verify: true, throwOnError: true);
     final opf = utf8.decode(archive.find('EPUB/package.opf')!.content);
     expect(opf, contains('idref="chapter-001"'));
@@ -246,6 +248,25 @@ void main() {
     expect(second, contains('Вторая глава.'));
     expect(first, contains('Глава A'));
     expect(second, contains('Глава B'));
+  });
+
+  test('retains top-level FB2 section titles when exporting EPUB', () async {
+    const fb2 = '<?xml version="1.0"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">'
+        '<description><title-info><book-title>Разделы</book-title></title-info></description>'
+        '<body><section><title><p>Первая глава</p></title><p>Первый текст.</p></section>'
+        '<section><title><p>Вторая глава</p></title><p>Второй текст.</p></section></body></FictionBook>';
+    final result = await service.convert(
+      fileName: 'sections.fb2', input: Uint8List.fromList(utf8.encode(fb2)), outputFormat: 'epub');
+    final archive = ZipDecoder().decodeBytes(result.bytes, verify: true, throwOnError: true);
+    final opf = utf8.decode(archive.find('EPUB/package.opf')!.content);
+    expect(opf, contains('idref="chapter-001"'));
+    expect(opf, contains('idref="chapter-002"'));
+    final first = utf8.decode(archive.find('EPUB/text/chapter-001.xhtml')!.content);
+    final second = utf8.decode(archive.find('EPUB/text/chapter-002.xhtml')!.content);
+    expect(first, contains('Первая глава'));
+    expect(first, contains('Первый текст.'));
+    expect(second, contains('Вторая глава'));
+    expect(second, contains('Второй текст.'));
   });
 
   test('exports a valid EPUB 3 package and keeps mimetype as the first entry', () async {
