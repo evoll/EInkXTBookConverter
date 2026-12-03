@@ -1,5 +1,25 @@
 import {convertBook,auditEpub,repairEpub,verifyEpub} from './local-converter.js';
 'use strict';
+
+// Narrow, query-gated hook used only by the Android instrumentation suite.
+// It exercises the same module import path and conversion function as the UI.
+if (new URLSearchParams(location.search).has('android-smoke-test')) {
+  window.__einkxtAndroidSmokeConvert = async () => {
+    const file = new File(
+      ['EInkXT Android conversion works.'],
+      'android-runtime-smoke.txt',
+      { type: 'text/plain' }
+    );
+    const { blob, filename } = await convertBook(file, 'fb2');
+    const xml = await blob.text();
+    return {
+      filename,
+      bytes: blob.size,
+      hasTitle: xml.includes('android-runtime-smoke'),
+      hasBody: xml.includes('EInkXT Android conversion works.')
+    };
+  };
+}
 const $=selector=>document.querySelector(selector);
 const input=$('#files'),dropzone=$('#dropzone'),list=$('#filelist');
 const languageButton=$('#language-button'),languageMenu=$('#language-menu');
