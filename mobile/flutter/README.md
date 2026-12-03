@@ -14,6 +14,9 @@ The device profiles are currently descriptive UI presets. Image resizing, dither
 
 ## Build
 
+CI currently validates Flutter 3.50.1 with JDK 17, Android Gradle Plugin 9.1.1, Gradle 9.3.1 and Kotlin Gradle Plugin 2.4.10. Keep these versions aligned with the Flutter stable toolchain requirements.
+
+
     flutter pub get
     flutter analyze
     flutter test
