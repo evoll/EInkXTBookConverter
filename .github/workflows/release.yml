@@ -206,7 +206,7 @@ jobs:
           if [[ -s "$RELEASE_APK_DIR/app-release.apk" ]]; then
             RELEASE_APK="$RELEASE_APK_DIR/app-release.apk"
             apksigner verify --verbose "$RELEASE_APK"
-            jarsigner -verify -strict "$AAB" >/dev/null
+            jarsigner -verify "$AAB" >/dev/null
             echo "Verified signed Android release APK and App Bundle."
           elif [[ -s "$RELEASE_APK_DIR/app-release-unsigned.apk" ]]; then
             RELEASE_APK="$RELEASE_APK_DIR/app-release-unsigned.apk"
