@@ -159,9 +159,17 @@ def make_odt(path: Path) -> None:
     content = '''<?xml version="1.0" encoding="UTF-8"?>
     <office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
       xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+      xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+      xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
       xmlns:xlink="http://www.w3.org/1999/xlink" office:version="1.2">
+      <office:automatic-styles>
+       <style:style style:name="ODTBold" style:family="text"><style:text-properties fo:font-weight="bold"/></style:style>
+       <style:style style:name="ODTBoldItalic" style:family="text" style:parent-style-name="ODTBold"><style:text-properties fo:font-style="italic"/></style:style>
+       <style:style style:name="ODTStrikeSuper" style:family="text"><style:text-properties style:text-line-through-style="solid" style:text-position="super 58%"/></style:style>
+      </office:automatic-styles>
       <office:body><office:text><text:h text:outline-level="1">ODT fixture</text:h>
       <text:p>ODT local conversion paragraph.</text:p>
+      <text:p>ODT rich <text:span text:style-name="ODTBoldItalic">bold italic inline</text:span> and <text:span text:style-name="ODTStrikeSuper">strike superscript</text:span>.</text:p>
       <text:p><text:a xlink:href="#odt_target">Jump to ODT bookmark</text:a></text:p>
       <text:p><text:bookmark-start text:name="odt_target"/>ODT bookmark target<text:bookmark-end text:name="odt_target"/></text:p>
       </office:text></office:body></office:document-content>'''
@@ -897,6 +905,8 @@ A **bold** and *italic* [link](https://example.com).
                 odt_html = capture_local_download(page).decode("utf-8")
                 assert 'href="#odt_target"' in odt_html
                 assert 'id="odt_target"' in odt_html
+                assert "<strong>" in odt_html and "<em>" in odt_html
+                assert "<del>" in odt_html and "<sup>" in odt_html
 
                 page.locator("#files").set_input_files(str(odt_file))
                 page.locator("#output-format").select_option("odt")
@@ -907,6 +917,10 @@ A **bold** and *italic* [link](https://example.com).
                     odt_xml = archive.read("content.xml").decode("utf-8")
                     assert 'xlink:href="#odt_target"' in odt_xml
                     assert 'text:name="odt_target"' in odt_xml
+                    assert 'text:style-name="Strong"' in odt_xml
+                    assert 'text:style-name="Emphasis"' in odt_xml
+                    assert 'text:style-name="Strike"' in odt_xml
+                    assert 'text:style-name="Superscript"' in odt_xml
 
                 page.locator("#files").set_input_files(str(rtf_html))
                 page.locator("#output-format").select_option("rtf")

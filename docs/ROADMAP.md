@@ -1,3 +1,9 @@
+## Stage 4.188 — browser ODT inline-style parity
+- Parse text-style definitions from both `content.xml` automatic styles and `styles.xml`, resolving inherited parent styles.
+- Preserve bold, italic, strike-through, superscript and subscript in browser ODT import and export.
+- Extend Chromium integration coverage for inherited combined styles and native ODT round trips.
+- Package version 0.4.146; CI validation pending.
+
 ## Stage 4.187 — preserve ODT inline text formatting on import
 - Resolve named ODF text styles from content automatic styles and package styles, including inherited parent styles.
 - Map bold, italic/oblique, strike-through, superscript and subscript properties to semantic inline nodes.
