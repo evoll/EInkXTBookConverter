@@ -101,18 +101,6 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Smoke-test signed Android outputs with a temporary CI key
-        if: steps.android-signing.outputs.configured == 'false'
-        shell: bash
-        run: |
-          set -euo pipefail
-          keystore="$RUNNER_TEMP/einkxt-ci-smoke.p12"
-          password="einkxt-ci-smoke-only"
-          keytool -genkeypair -noprompt -keystore "$keystore" -storetype PKCS12 -storepass "$password" -keypass "$password" -keyalg RSA -keysize 2048 -validity 2 -alias einkxt-ci-smoke -dname "CN=EInkXT CI Smoke"
-          env EINKXT_ANDROID_KEYSTORE_PATH="$keystore" EINKXT_ANDROID_KEYSTORE_PASSWORD="$password" EINKXT_ANDROID_KEY_ALIAS="einkxt-ci-smoke" EINKXT_ANDROID_KEY_PASSWORD="$password" gradle --no-daemon :app:assembleRelease :app:bundleRelease
-          apksigner verify --verbose android/app/build/outputs/apk/release/app-release.apk
-          jarsigner -verify android/app/build/outputs/bundle/release/app-release.aab >/dev/null
-
       - name: Upload Windows installer artifact
         if: runner.os == 'Windows'
         uses: actions/upload-artifact@v7
@@ -248,6 +236,19 @@ jobs:
             android/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 7
+
+      - name: Smoke-test signed Android outputs with a temporary CI key
+        if: steps.android-signing.outputs.configured == 'false'
+        shell: bash
+        run: |
+          set -euo pipefail
+          keystore="$RUNNER_TEMP/einkxt-ci-smoke.p12"
+          password="einkxt-ci-smoke-only"
+          keytool -genkeypair -noprompt -keystore "$keystore" -storetype PKCS12 -storepass "$password" -keypass "$password" -keyalg RSA -keysize 2048 -validity 2 -alias einkxt-ci-smoke -dname "CN=EInkXT CI Smoke"
+          env EINKXT_ANDROID_KEYSTORE_PATH="$keystore" EINKXT_ANDROID_KEYSTORE_PASSWORD="$password" EINKXT_ANDROID_KEY_ALIAS="einkxt-ci-smoke" EINKXT_ANDROID_KEY_PASSWORD="$password" gradle --no-daemon :app:assembleRelease :app:bundleRelease
+          apksigner verify --verbose android/app/build/outputs/apk/release/app-release.apk
+          jarsigner -verify android/app/build/outputs/bundle/release/app-release.aab >/dev/null
+
 
   publish:
     needs: [build, android]
