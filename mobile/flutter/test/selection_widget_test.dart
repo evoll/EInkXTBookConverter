@@ -1,0 +1,33 @@
+import 'dart:typed_data';
+
+import 'package:einkxt_book_converter/main.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  testWidgets('selected books can be removed individually and cleared', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: ConverterHome(initialBooks: [
+        SelectedBook('first.txt', Uint8List.fromList([1, 2, 3])),
+        SelectedBook('second.epub', Uint8List.fromList([4, 5, 6, 7])),
+      ]),
+    ));
+
+    expect(find.text('Выбрано книг: 2'), findsOneWidget);
+    expect(find.text('first.txt'), findsOneWidget);
+    expect(find.text('second.epub'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Удалить first.txt'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Выбрано книг: 1'), findsOneWidget);
+    expect(find.text('first.txt'), findsNothing);
+    expect(find.text('second.epub'), findsOneWidget);
+
+    await tester.tap(find.text('Очистить'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Выбрано книг:'), findsNothing);
+    expect(find.text('Файлы ещё не выбраны. Поддерживаются TXT, Markdown, FB2, EPUB, DOCX и ODT.'), findsOneWidget);
+  });
+}
