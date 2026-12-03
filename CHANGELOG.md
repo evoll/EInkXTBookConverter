@@ -1,3 +1,11 @@
+## Stage 4.181 — Native ODT export
+
+- Add a native OpenDocument Text writer with ODT package structure, metadata, semantic headings and paragraphs, inline emphasis, hyperlinks, bookmarks, lists, tables and embedded image resources.
+- Register ODT as a native destination in conversion routing, desktop format selection and the self-hosted web API.
+- Re-import every native ODT output and validate extracted text retention.
+- Add ODT package, metadata, resource, bookmark, list, table and native round-trip tests.
+- Package version 0.4.141; CI validation pending.
+
 ## Stage 4.180 — Native RTF export
 
 - Add a native RTF writer with ASCII-safe Unicode escapes, document metadata, paragraph and heading styles, bold/italic/strike/super/subscript, code spans and hyperlink fields.
