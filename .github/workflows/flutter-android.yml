@@ -49,9 +49,11 @@ jobs:
         run: flutter test --reporter expanded
       - name: Build native Android release APK
         run: flutter build apk --release
+      - name: Rename APK to the product name
+        run: mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/EInkXTBookConverter.apk
       - uses: actions/upload-artifact@v7
         with:
-          name: EInkXTBookConverter-flutter-android
-          path: mobile/flutter/build/app/outputs/flutter-apk/app-release.apk
+          name: EInkXTBookConverter-android
+          path: mobile/flutter/build/app/outputs/flutter-apk/EInkXTBookConverter.apk
           if-no-files-found: error
           retention-days: 90
