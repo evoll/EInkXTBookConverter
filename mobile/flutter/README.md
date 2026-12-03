@@ -8,9 +8,9 @@ This is the repository's sole native Flutter Android client; the former root-lev
 - Offline import/export through Android's document picker.
 - Implemented conversion subset: BOM-aware UTF-8/UTF-16/UTF-32 TXT, deterministic Windows-1251 fallback for legacy Cyrillic text, CommonMark/GFM-aware Markdown, basic FB2 and a bounded EPUB 3 adapter that follows OPF spine reading order.
 - Explicit errors for formats not implemented by this mobile engine.
-- Unit tests cover Windows-1251 Cyrillic, UTF-8/UTF-16/UTF-32 BOM decoding, wrapped-line reflow, Markdown structure, FB2 body isolation, EPUB metadata/spine order, EPUB 3 export, ZIP path validation and unsupported-format rejection.
+- Unit tests cover Windows-1251 Cyrillic, UTF-8/UTF-16/UTF-32 BOM decoding, wrapped-line reflow, Markdown structure, FB2 body isolation, EPUB metadata/spine order and chapter-boundary preservation across FB2/Markdown/EPUB exports, EPUB 3 multi-chapter output, ZIP path validation and unsupported-format rejection.
 
-The EPUB adapter validates the first uncompressed `mimetype` entry and its exact `application/epub+zip` declaration, reads metadata and XHTML documents in OPF spine order, and writes a minimal EPUB 3 package with a navigation document. It currently flattens chapter semantics to readable paragraphs; ZIP entry CRCs are verified before parsing. CSS, images, footnotes, navigation hierarchy, DRM and full metadata/resource preservation are not implemented. Device profiles remain informational UI presets; image resizing, dithering and grayscale conversion are not yet implemented.
+The EPUB adapter validates the first uncompressed `mimetype` entry and its exact `application/epub+zip` declaration, reads metadata and XHTML documents in OPF spine order, retains each spine document as a separate top-level chapter, and writes separate XHTML resources with OPF spine and navigation entries. FB2 and Markdown/TXT exports retain those chapter boundaries and available chapter titles. The adapter still does not preserve nested navigation hierarchy, CSS, images, footnotes, DRM or full metadata/resource relationships. Every ZIP entry CRC is verified during import. Device profiles remain informational UI presets; image resizing, dithering and grayscale conversion are not yet implemented.
 
 ## Build
 
