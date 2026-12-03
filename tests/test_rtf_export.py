@@ -32,6 +32,13 @@ def test_rtf_export_preserves_unicode_metadata_formatting_and_hyperlinks(tmp_pat
                 ContentNode("em", text="italic", tail=" "),
                 ContentNode("span", text="Привет"),
                 ContentNode("a", text="Link", attributes={"href": "https://example.com/path?q=1"}),
+                ContentNode("a", text="Email", attributes={"href": "mailto:reader@example.com"}),
+                ContentNode("a", text="Anchor", attributes={"href": "#local-target"}),
+                ContentNode("a", text="FTP", attributes={"href": "ftp://example.com/book"}),
+                ContentNode("a", text="File", attributes={"href": "file:///etc/passwd"}),
+                ContentNode("a", text="Network path", attributes={"href": "//evil.example/path"}),
+                ContentNode("a", text="Credentials", attributes={"href": "https://user:pass@example.com/private"}),
+                ContentNode("a", text="Malformed", attributes={"href": "https://example.com/%ZZ"}),
             ]),
             ContentNode("ol", attributes={"start": "3"}, children=[
                 ContentNode("li", text="Third item"),
@@ -58,6 +65,12 @@ def test_rtf_export_preserves_unicode_metadata_formatting_and_hyperlinks(tmp_pat
     assert "RTF heading" in text
     assert "Bold" in text and "italic" in text
     assert "Привет" in text and "Link" in text
+    assert 'HYPERLINK "https://example.com/path?q=1"' in serialized
+    assert 'HYPERLINK "mailto:reader@example.com"' in serialized
+    assert 'HYPERLINK \\l "local-target"' in serialized
+    assert "ftp://" not in serialized and "file:///" not in serialized
+    assert "//evil.example" not in serialized and "user:pass@" not in serialized
+    assert "%ZZ" not in serialized
     assert "Third item" in text and "Fourth item" in text
     assert r"3.\tab " in serialized and r"4.\tab " in serialized
 
