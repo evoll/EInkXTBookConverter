@@ -239,6 +239,12 @@ void main() {
     final chapter = utf8.decode(archive.find('EPUB/text/chapter-1.xhtml')!.content);
     expect(chapter, contains('Первый абзац.'));
     expect(chapter, contains('Второй абзац.'));
+    final roundTrip = await service.convert(
+      fileName: 'generated.epub', input: result.bytes, outputFormat: 'fb2');
+    final roundTripXml = utf8.decode(roundTrip.bytes);
+    expect(roundTripXml, contains('Первый абзац.'));
+    expect(roundTripXml, contains('Второй абзац.'));
+    expect(roundTripXml, contains('<lang>ru</lang>'));
   });
 
   test('preserves original EPUB bytes for EPUB-to-EPUB conversion', () async {
