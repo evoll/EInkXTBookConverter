@@ -22,7 +22,7 @@ def test_web_api_health_and_native_format_catalog():
         data={"output_format": "rtf", "backend": "native", "options": "{}"},
     )
     assert rtf_output.status_code == 200
-    assert rtf_output.content.startswith(b"{\\\\rtf1")
+    assert rtf_output.content.startswith(b"{\\rtf1")
 
     calibre_output = client.post(
         "/api/convert",
