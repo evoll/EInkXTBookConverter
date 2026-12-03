@@ -843,16 +843,19 @@ class ConversionService {
     var title = document.querySelector('title')?.text.trim() ?? '';
     if (title.isEmpty) title = document.querySelector('h1')?.text.trim() ?? '';
     if (title.isEmpty) title = _stem(fileName);
-    final author = document
-            .querySelector('meta[name="author" i]')
-            ?.attributes['content']
-            ?.trim() ??
-        '';
+    String metaContent(String attribute, String expected) {
+      for (final element in document.querySelectorAll('meta')) {
+        if ((element.attributes[attribute] ?? '').toLowerCase() == expected) {
+          return element.attributes['content']?.trim() ?? '';
+        }
+      }
+      return '';
+    }
+
+    final author = metaContent('name', 'author');
     final language = document.documentElement?.attributes['lang']?.trim() ??
-        document.querySelector('meta[http-equiv="content-language" i]')
-            ?.attributes['content']
-            ?.trim() ??
-        'und';
+        metaContent('http-equiv', 'content-language');
+
     final paragraphs = <String>[];
 
     void collect(html_dom.Node node) {
