@@ -38,6 +38,10 @@ Uint8List _testDocx({String extraName = ''}) {
       '<w:body>'
       '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Первая глава</w:t></w:r></w:p>'
       '<w:p><w:r><w:t>Первый </w:t></w:r><w:hyperlink><w:r><w:t>абзац</w:t></w:r></w:hyperlink><w:r><w:br/><w:t>Продолжение.</w:t></w:r></w:p>'
+      '<w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr><w:r><w:t>Подраздел 1.1</w:t></w:r></w:p>'
+      '<w:p><w:r><w:t>Текст подраздела.</w:t></w:r></w:p>'
+      '<w:p><w:pPr><w:pStyle w:val="Heading3"/></w:pPr><w:r><w:t>Подраздел 1.1.1</w:t></w:r></w:p>'
+      '<w:p><w:r><w:t>Текст вложенного подраздела.</w:t></w:r></w:p>'
       '<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>Пункт списка</w:t></w:r></w:p>'
       '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Вторая глава</w:t></w:r></w:p>'
       '<w:p><w:r><w:t>Второй абзац.</w:t></w:r></w:p>'
@@ -87,6 +91,27 @@ void main() {
     expect(xml, contains('• Пункт списка'));
     expect(xml, contains('<title><p>Первая глава</p></title>'));
     expect(xml, contains('<title><p>Вторая глава</p></title>'));
+  });
+
+  test('preserves DOCX Heading 2–3 boundaries in reading order', () async {
+    final result = await service.convert(
+      fileName: 'hierarchy.docx', input: _testDocx(), outputFormat: 'md');
+    final markdown = utf8.decode(result.bytes);
+    final expected = [
+      '## Первая глава',
+      'Подраздел 1.1',
+      'Текст подраздела.',
+      'Подраздел 1.1.1',
+      'Текст вложенного подраздела.',
+      'Пункт списка',
+      '## Вторая глава',
+    ];
+    var previous = -1;
+    for (final fragment in expected) {
+      final current = markdown.indexOf(fragment);
+      expect(current, greaterThan(previous), reason: 'Missing or out-of-order DOCX fragment: $fragment');
+      previous = current;
+    }
   });
 
   test('imports ODT text, metadata, headings and repeated spaces', () async {
