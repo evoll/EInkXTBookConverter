@@ -152,6 +152,7 @@ def _render_node(node: ContentNode, parent: ET.Element, images: dict[str, str],
                 _render_list_item(child, list_element, images, diagnostics)
             else:
                 _render_node(child, list_element, images, diagnostics)
+            _append_text(list_element, child.tail)
         return
     if tag == "li":
         _render_list_item(node, parent, images, diagnostics)
@@ -176,6 +177,7 @@ def _render_node(node: ContentNode, parent: ET.Element, images: dict[str, str],
         _append_text(table, node.text)
         for child in node.children:
             _render_node(child, table, images, diagnostics)
+            _append_text(table, child.tail)
         return
     if tag == "tr":
         row = ET.SubElement(parent, _q(TABLE_NS, "table-row"))
