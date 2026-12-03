@@ -459,8 +459,6 @@ def import_odt(path: Path) -> BookDocument:
 
 def import_rtf(path: Path) -> BookDocument:
     """Import RTF text, including escaped Unicode and Windows legacy code pages."""
-    from striprtf.striprtf import rtf_to_text
-
     source = Path(path)
     try:
         if source.stat().st_size > MAX_RTF_FILE_SIZE:
@@ -472,6 +470,8 @@ def import_rtf(path: Path) -> BookDocument:
         raw = raw_bytes.decode("latin-1")
     except OSError as exc:
         raise ValueError(f"Cannot read RTF document: {exc}") from exc
+    from striprtf.striprtf import rtf_to_text
+
     code_page = re.search(r"\\ansicpg(\d+)", raw[:4096], re.IGNORECASE)
     encoding = "cp1252"
     if code_page:
