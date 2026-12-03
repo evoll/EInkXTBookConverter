@@ -15,6 +15,7 @@ class EPUBImportError(ValueError):
 MAX_TOTAL_UNCOMPRESSED = 512 * 1024 * 1024
 MAX_MEMBER = 128 * 1024 * 1024
 MAX_MEMBERS = 100_000
+MAX_EXPANSION_RATIO = 1000
 
 def _safe_member(base: str, href: str) -> str:
     href = unquote(href.split('#', 1)[0].split('?', 1)[0])
@@ -108,6 +109,14 @@ def import_epub(path: Path) -> BookDocument:
                 raise EPUBImportError("EPUB exceeds the 512 MiB uncompressed safety limit.")
             if any(i.file_size > MAX_MEMBER for i in infos):
                 raise EPUBImportError("EPUB contains a member larger than 128 MiB.")
+            if any(
+                info.file_size
+                and (not info.compress_size or info.file_size / info.compress_size > MAX_EXPANSION_RATIO)
+                for info in infos
+            ):
+                raise EPUBImportError(
+                    f"EPUB ZIP member exceeds the {MAX_EXPANSION_RATIO}:1 expansion-ratio limit."
+                )
             names = set(i.filename for i in infos)
             mimetype_issue = None
             if not infos or infos[0].filename != 'mimetype':
