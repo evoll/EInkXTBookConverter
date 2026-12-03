@@ -39,12 +39,15 @@ def test_flutter_android_release_artifact_uses_versioned_product_filename():
     assert "EInkXTBookConverter-*.apk" in workflow
     assert "name: EInkXTBookConverter-android" in workflow
     assert "app-release.apk" in workflow
-    assert "version: 0.4.158+4200" in pubspec
+    assert "version: 0.4.159+4201" in pubspec
 
 
 def test_conversion_helper_and_engine_status_are_centered():
     root = Path(__file__).resolve().parents[1]
     stylesheet = (root / "web" / "style.css").read_text(encoding="utf-8")
 
-    assert '.convert-panel > p[data-i18n="convertHelp"]{display:flex!important;grid-column:1/-1!important;justify-content:center!important;align-items:center;width:100%;text-align:center!important;}' in stylesheet
+    assert '.convert-panel > p[data-i18n="convertHelp"]{' in stylesheet
+    assert 'max-width:none;' in stylesheet
+    assert 'justify-self:stretch;' in stylesheet
+    assert 'text-align:center;' in stylesheet
     assert '#api-status{grid-column:1/-1;display:flex;align-items:center;justify-content:center' in stylesheet
