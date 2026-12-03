@@ -3,7 +3,7 @@
 - Register RTF output in native conversion routing, desktop and self-hosted web API.
 - Re-import and verify native RTF output to detect text loss.
 - Add exporter, dispatcher and API regression coverage.
-- Package version 0.4.140; CI validation pending.
+- Package version 0.4.140; Python/browser and all Linux, macOS and Windows desktop CI jobs passed in run 47093356133. Pages and Android checks passed on the Stage 4.180 release commit.
 
 ## Stage 4.179 — ODT bookmark and internal-link preservation
 - Preserve ODF text:bookmark-start markers as semantic anchors in native and browser importers.
