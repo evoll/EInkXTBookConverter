@@ -1,3 +1,9 @@
+## Stage 4.184 — preserve intentional empty RTF paragraphs
+- Retain empty paragraphs between consecutive RTF \\par controls, preserving intentional scene spacing.
+- Keep \\line soft breaks within paragraphs and ignore only leading/trailing empty document boundaries.
+- Add a native RTF import regression test for empty interior paragraphs.
+- Package version remains 0.4.142; CI validation pending.
+
 ## Stage 4.183 — strict native and browser RTF hyperlink target validation
 - Permit only absolute HTTP(S), valid mailto targets and non-empty local fragment references in native and browser RTF hyperlink fields.
 - Reject protocol-relative URLs, file/FTP/other schemes, URLs containing credentials, malformed percent escapes, control characters and backslashes.
