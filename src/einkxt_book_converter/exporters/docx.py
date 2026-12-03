@@ -229,7 +229,14 @@ def _render_inline(node: ContentNode, parent: ET.Element, formatting: dict[str, 
             link_attrs: dict[str, str] = {}
             if href.startswith("#") and len(href) > 1:
                 link_attrs[_q(W_NS, "anchor")] = bookmark_names.get(href[1:], _bookmark_name(href[1:]))
-            elif parsed.scheme.lower() in {"http", "https", "mailto"} and not parsed.username and not parsed.password:
+            elif (
+                parsed.scheme.lower() in {"http", "https", "mailto"}
+                and not parsed.username and not parsed.password
+                and (parsed.scheme.lower() == "mailto" or bool(parsed.hostname))
+                and not any(ord(character) < 32 or ord(character) == 127 for character in href)
+                and "\\" not in href
+                and not re.search(r"%(?![0-9A-Fa-f]{2})", href)
+            ):
                 key = ("hyperlink", href)
                 rid = relationship_ids.get(key)
                 if rid is None:
@@ -562,6 +569,9 @@ def export_docx(book: BookDocument, path: Path) -> None:
         "diagnostics": diagnostics,
         "image_counter": image_counter,
     }
+    if book.cover_bytes:
+        cover_node = ContentNode("p", children=[ContentNode("img", attributes={"src": "cover", "alt": "Cover"})])
+        _render_block(cover_node, body, context)
     if book.cover_bytes:
         cover_node = ContentNode("p", children=[ContentNode("img", attributes={"src": "cover", "alt": "Cover"})])
         _render_block(cover_node, body, context)
