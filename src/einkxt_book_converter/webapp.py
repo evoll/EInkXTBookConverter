@@ -42,6 +42,7 @@ _NATIVE_FORMATS = {
     "azw8": ("azw8", "AZW8 (native KF8)"),
     "pdf": ("pdf", "PDF (native reflow)"),
     "rtf": ("rtf", "Rich Text Format (native)"),
+    "odt": ("odt", "OpenDocument Text (native)"),
     "kfx": ("kfx", "KFX (native)"),
 }
 _INPUT_EXTENSIONS = {
