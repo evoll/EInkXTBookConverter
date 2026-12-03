@@ -156,6 +156,19 @@ def _render_node(node: ContentNode, parent: ET.Element, images: dict[str, str],
     if tag == "li":
         _render_list_item(node, parent, images, diagnostics)
         return
+    if tag in {"thead", "tbody"}:
+        _render_children(node, parent, images, diagnostics)
+        return
+    if tag == "tr":
+        row = ET.SubElement(parent, _q(TABLE_NS, "table-row"))
+        _append_text(row, node.text)
+        for child in node.children:
+            if child.tag.rsplit("}", 1)[-1].lower() in {"td", "th"}:
+                _render_table_cell(child, row, images, diagnostics)
+            else:
+                _render_node(child, row, images, diagnostics)
+            _append_text(row, child.tail)
+        return
     if tag == "table":
         table = ET.SubElement(parent, _q(TABLE_NS, "table"), {
             _q(TABLE_NS, "name"): f"Table{len(parent) + 1}",
