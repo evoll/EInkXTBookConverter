@@ -505,7 +505,7 @@ A **bold** and *italic* [link](https://example.com).
                 page.locator("#files").set_input_files(str(text_file))
                 assert page.locator("#filelist .file-item").count() == 1
                 page.locator("#files").set_input_files(str(other_text_file))
-                assert page.locator("#filelist").inner_text() == "replacement.txt"
+                assert page.locator("#filelist .file-item span").all_inner_texts() == ["replacement.txt"]
                 assert page.locator("#files").evaluate("(e) => e.files.length") == 1
                 page.locator("#files").set_input_files([str(text_file), str(other_text_file)])
                 assert page.locator("#filelist .file-item").count() == 2
@@ -513,7 +513,7 @@ A **bold** and *italic* [link](https://example.com).
                 assert page.locator("#filelist").inner_text() == "replacement.txt"
                 assert page.locator("#files").evaluate("(e) => e.files.length") == 1
                 page.locator("#files").set_input_files(str(text_file))
-                assert page.locator("#filelist").inner_text() == "ordinary.txt"
+                assert page.locator("#filelist .file-item span").all_inner_texts() == ["ordinary.txt"]
                 assert page.locator("#files").evaluate("(e) => e.files.length") == 1
                 page.locator("#files").set_input_files(str(malformed_extra_fixture))
                 page.locator("#audit-epub").click()
