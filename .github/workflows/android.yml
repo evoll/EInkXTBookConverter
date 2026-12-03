@@ -90,6 +90,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           echo "no" | avdmanager create avd --force --name einkxt-api35 --package "system-images;android-35;google_apis;x86_64"
           emulator -list-avds
           emulator -avd einkxt-api35 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -accel auto -no-snapshot -wipe-data > "$RUNNER_TEMP/einkxt-emulator.log" 2>&1 &
