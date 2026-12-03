@@ -45,16 +45,16 @@ class ConverterHome extends StatefulWidget {
 class _ConverterHomeState extends State<ConverterHome> {
   final _service = const ConversionService();
   final List<SelectedBook> _books = [];
+  final List<String> _messages = [];
+  String _output = 'fb2';
+  String _profile = 'x4';
+  bool _busy = false;
 
   @override
   void initState() {
     super.initState();
     _books.addAll(widget.initialBooks);
   }
-  final List<String> _messages = [];
-  String _output = 'fb2';
-  String _profile = 'x4';
-  bool _busy = false;
 
   static const _profiles = <_ReaderProfile>[
     _ReaderProfile('x4', 'Xteink X4/X4C/X4 Pro', '800 × 480'),
