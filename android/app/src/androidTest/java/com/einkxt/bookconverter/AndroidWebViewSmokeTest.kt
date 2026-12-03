@@ -96,6 +96,16 @@ class AndroidWebViewSmokeTest {
                 assertFalse("Aborted export must remove its temporary file", leftovers.isNotEmpty())
             }
 
+            var conversionHookReady = false
+            for (attempt in 0 until 30) {
+                conversionHookReady = evaluateJavascript(webView, instrumentation, """
+                    typeof window.__einkxtAndroidSmokeConvert === 'function'
+                """.trimIndent()) == "true"
+                if (conversionHookReady) break
+                Thread.sleep(250)
+            }
+            assertTrue("Android conversion module did not initialize", conversionHookReady)
+
             evaluateJavascript(webView, instrumentation, """
                 window.__einkxtAndroidSmokeConvert()
                     .then(result => {
