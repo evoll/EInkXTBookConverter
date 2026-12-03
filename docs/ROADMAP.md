@@ -1,3 +1,11 @@
+## Stage 4.213 — removable selected books in the native Flutter app
+- Add an accessible per-book remove action to the Android/Flutter selection list; removing a book immediately updates the batch available for conversion.
+- Add a clear-selection action and visible selected-book count; disable both removal paths while conversion is running.
+- Expose an injectable initial selection for deterministic widget testing and add regression coverage for individual removal, count updates and clearing the list.
+- Keep conversion local and leave the existing format support and conversion engine unchanged.
+- Synchronize package, website and Flutter versions to 0.4.171; Flutter build number 4213.
+- CI validation pending.
+
 ## Stage 4.212 — add removable book rows and replace-on-select file picking
 - Add an accessible trash-icon action to every selected book row; removing a row updates the actual FileList used by conversion and EPUB tools.
 - Keep the selected File objects in a single UI state and synchronize the native input FileList after removals, including the empty-selection state.
