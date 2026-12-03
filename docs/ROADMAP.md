@@ -1,3 +1,9 @@
+## Stage 4.174 — machine-readable web release metadata
+- Expose application version and development stage in dedicated HTML meta tags.
+- Validate HTML metadata against the package version and web manifest during Pages builds.
+- Add tests proving version and stage mismatches fail the audit.
+- Package version 0.4.134; CI validation pending.
+
 ## Stage 4.173 — restore optional Android App Bundle path
 - Keep AAB generation available through a manual workflow dispatch input, disabled by default.
 - Keep routine CI and tagged release publishing APK-only until Play Store release readiness.
