@@ -102,8 +102,8 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Build universal Android APK and App Bundle
-        run: gradle --no-daemon :app:assembleDebug :app:assembleRelease :app:bundleRelease
+      - name: Build universal Android APKs only
+        run: gradle --no-daemon :app:assembleDebug :app:assembleRelease
         working-directory: android
 
       - name: Verify Android artifacts and embedded web engine
@@ -111,17 +111,14 @@ jobs:
         run: |
           APK=android/app/build/outputs/apk/debug/app-debug.apk
           RELEASE_APK_DIR=android/app/build/outputs/apk/release
-          AAB=android/app/build/outputs/bundle/release/app-release.aab
           test -s "$APK"
-          test -s "$AAB"
           if [[ -s "$RELEASE_APK_DIR/app-release.apk" ]]; then
             RELEASE_APK="$RELEASE_APK_DIR/app-release.apk"
             apksigner verify --verbose "$RELEASE_APK"
-            jarsigner -verify "$AAB" >/dev/null
-            echo "Verified signed Android release APK and App Bundle."
+            echo "Verified signed Android release APK."
           elif [[ -s "$RELEASE_APK_DIR/app-release-unsigned.apk" ]]; then
             RELEASE_APK="$RELEASE_APK_DIR/app-release-unsigned.apk"
-            echo "Verified unsigned Android release APK and App Bundle; configure the release keystore secrets for signing."
+            echo "Verified unsigned Android release APK; configure the release keystore secrets for signing."
           else
             echo "Android release APK output is missing." >&2
             exit 1
@@ -160,7 +157,7 @@ jobs:
           working-directory: android
           script: timeout 5m gradle --no-daemon :app:connectedDebugAndroidTest
 
-      - name: Stage Android APK and App Bundle with explicit signing labels
+      - name: Stage Android APKs with explicit signing labels
         shell: bash
         run: |
           set -euo pipefail
@@ -168,10 +165,8 @@ jobs:
           cp android/app/build/outputs/apk/debug/app-debug.apk dist/android-artifacts/EInkXTBookConverter-android-debug.apk
           if [[ -s android/app/build/outputs/apk/release/app-release.apk ]]; then
             cp android/app/build/outputs/apk/release/app-release.apk dist/android-artifacts/EInkXTBookConverter-android-release.apk
-            cp android/app/build/outputs/bundle/release/app-release.aab dist/android-artifacts/EInkXTBookConverter-android-release.aab
           elif [[ -s android/app/build/outputs/apk/release/app-release-unsigned.apk ]]; then
             cp android/app/build/outputs/apk/release/app-release-unsigned.apk dist/android-artifacts/EInkXTBookConverter-android-release-unsigned.apk
-            cp android/app/build/outputs/bundle/release/app-release.aab dist/android-artifacts/EInkXTBookConverter-android-release-unsigned.aab
           else
             echo "Android release APK is missing." >&2
             exit 1
@@ -200,7 +195,6 @@ jobs:
             echo "Android Gradle project root was not found." >&2
             exit 1
           fi
-          env EINKXT_ANDROID_KEYSTORE_PATH="$keystore" EINKXT_ANDROID_KEYSTORE_PASSWORD="$password" EINKXT_ANDROID_KEY_ALIAS="einkxt-ci-smoke" EINKXT_ANDROID_KEY_PASSWORD="$password" gradle --no-daemon :app:assembleRelease :app:bundleRelease
+          env EINKXT_ANDROID_KEYSTORE_PATH="$keystore" EINKXT_ANDROID_KEYSTORE_PASSWORD="$password" EINKXT_ANDROID_KEY_ALIAS="einkxt-ci-smoke" EINKXT_ANDROID_KEY_PASSWORD="$password" gradle --no-daemon :app:assembleRelease
           apksigner verify --verbose app/build/outputs/apk/release/app-release.apk
-          jarsigner -verify app/build/outputs/bundle/release/app-release.aab >/dev/null
 
