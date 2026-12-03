@@ -467,7 +467,8 @@ void main() {
     );
     final xml = utf8.decode(result.bytes);
     expect(xml, contains('<book-title>HTML книга</book-title>'));
-    expect(xml, contains('<first-name>Автор HTML</first-name>'));
+    expect(xml, contains('<first-name>Автор</first-name>'));
+    expect(xml, contains('<last-name>HTML</last-name>'));
     expect(xml, contains('Главный заголовок'));
     expect(xml, contains('Обычный абзац с опасной ссылкой.'));
     expect(xml, contains('Первый пункт'));
@@ -489,10 +490,10 @@ void main() {
       final result = await service.convert(
         fileName: name,
         input: Uint8List.fromList(utf8.encode(source)),
-        outputFormat: 'txt',
+        outputFormat: 'md',
       );
       final text = utf8.decode(result.bytes);
-      expect(text, contains('Alternate HTML'));
+      expect(text, contains('# Alternate HTML'));
       expect(text, contains('Section'));
       expect(text, contains('Text survives.'));
     }
