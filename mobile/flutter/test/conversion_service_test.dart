@@ -470,7 +470,7 @@ void main() {
     expect(xml, contains('<lang>ru</lang>'));
     expect(xml, contains('<first-name>Автор</first-name>'));
     expect(xml, contains('<last-name>HTML</last-name>'));
-    expect(xml, contains('Главный заголовок'));
+    expect(xml, contains('<title><p>Главный заголовок</p></title>'));
     expect(xml, contains('Обычный абзац с опасной ссылкой.'));
     expect(xml, contains('Первый пункт'));
     expect(xml, contains('Второй пункт'));
@@ -482,6 +482,39 @@ void main() {
     expect(xml, isNot(contains('display: none')));
     expect(xml, isNot(contains('Скрытый SVG текст')));
     expect(xml, isNot(contains('javascript:')));
+  });
+
+  test('maps HTML heading boundaries to Markdown sections and EPUB spine chapters', () async {
+    const html = '<html lang="ru"><head><title>Структурированная книга</title></head><body>'
+        '<p>Вступление до первой главы.</p>'
+        '<h1>Первая глава</h1><p>Текст первой главы.</p>'
+        '<h2>Вторая глава</h2><p>Текст второй главы.</p>'
+        '</body></html>';
+    final input = Uint8List.fromList(utf8.encode(html));
+
+    final markdownResult = await service.convert(
+      fileName: 'structured.html', input: input, outputFormat: 'md');
+    final markdown = utf8.decode(markdownResult.bytes);
+    expect(markdown, contains('Вступление до первой главы.'));
+    expect(markdown, contains('## Первая глава'));
+    expect(markdown, contains('## Вторая глава'));
+
+    final epubResult = await service.convert(
+      fileName: 'structured.html', input: input, outputFormat: 'epub');
+    final archive = ZipDecoder().decodeBytes(epubResult.bytes);
+    final package = utf8.decode(archive.find('EPUB/package.opf')!.content);
+    final navigation = utf8.decode(archive.find('EPUB/nav.xhtml')!.content);
+    expect(package, contains('chapter-001'));
+    expect(package, contains('chapter-002'));
+    expect(package, contains('chapter-003'));
+    expect(navigation, contains('Первая глава'));
+    expect(navigation, contains('Вторая глава'));
+    expect(utf8.decode(archive.find('EPUB/text/chapter-001.xhtml')!.content),
+        contains('Вступление до первой главы.'));
+    expect(utf8.decode(archive.find('EPUB/text/chapter-002.xhtml')!.content),
+        contains('<h1>Первая глава</h1>'));
+    expect(utf8.decode(archive.find('EPUB/text/chapter-003.xhtml')!.content),
+        contains('<h1>Вторая глава</h1>'));
   });
 
   test('rejects excessively nested HTML before recursive extraction overflows', () async {
@@ -507,7 +540,7 @@ void main() {
       );
       final text = utf8.decode(result.bytes);
       expect(text, contains('# Alternate HTML'));
-      expect(text, contains('Section'));
+      expect(text, contains('## Section'));
       expect(text, contains('Text survives.'));
     }
   });
