@@ -1,7 +1,7 @@
 name: einkxt_book_converter
 description: Native offline ebook conversion for e-ink readers.
 publish_to: none
-version: 0.4.172+4214
+version: 0.4.173+4215
 environment:
   sdk: ">=3.6.0 <4.0.0"
 dependencies:
