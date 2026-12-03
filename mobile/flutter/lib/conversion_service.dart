@@ -56,6 +56,9 @@ class ConversionService {
     final isOffice = sourceExtension == 'docx' || sourceExtension == 'odt';
     final isMarkdown = sourceExtension == 'md' || sourceExtension == 'markdown';
     final isHtml = sourceExtension == 'html' || sourceExtension == 'htm' || sourceExtension == 'xhtml';
+    if (isHtml && input.length > 32 * 1024 * 1024) {
+      throw const FormatException('HTML/XHTML document exceeds the 32 MiB import limit.');
+    }
     final source = isEpub || isOffice ? null : _decode(input);
     final book = isEpub
         ? _parseEpub(input, fileName)
@@ -400,7 +403,7 @@ class ConversionService {
       if (tag == 'img') return node.getAttribute('alt') ?? '';
       if (tag == 'br') return '\n';
       if (skipNestedLists && (tag == 'ul' || tag == 'ol')) return '';
-      return node.children.map((child) => plainText(child, skipNestedLists: skipNestedLists)).join();
+      return node.children.map((child) => plainText(child, skipNestedLists: skipNestedLists, depth: depth + 1)).join();
     }
 
     for (final chapterPath in readingOrder) {
@@ -825,7 +828,8 @@ class ConversionService {
       'object', 'embed', 'svg', 'math', 'canvas',
     };
 
-    String plainText(html_dom.Node node, {bool skipNestedLists = false}) {
+    String plainText(html_dom.Node node, {bool skipNestedLists = false, int depth = 0}) {
+      if (depth > 256) throw const FormatException('HTML/XHTML nesting exceeds the 256-level safety limit.');
       if (node is html_dom.Element) {
         final tag = node.localName?.toLowerCase() ?? '';
         if (forbidden.contains(tag)) return '';
@@ -857,7 +861,8 @@ class ConversionService {
     if (language.isEmpty) language = metaContent('http-equiv', 'content-language');
     final paragraphs = <String>[];
 
-    void collect(html_dom.Node node) {
+    void collect(html_dom.Node node, [int depth = 0]) {
+      if (depth > 256) throw const FormatException('HTML/XHTML nesting exceeds the 256-level safety limit.');
       if (node is html_dom.Text) {
         final value = node.data.trim();
         if (value.isNotEmpty) paragraphs.add(value);
@@ -877,7 +882,7 @@ class ConversionService {
         for (final child in node.nodes) {
           if (child is html_dom.Element) {
             final childTag = child.localName?.toLowerCase();
-            if (childTag == 'ul' || childTag == 'ol') collect(child);
+            if (childTag == 'ul' || childTag == 'ol') collect(child, depth + 1);
           }
         }
         return;
@@ -898,7 +903,7 @@ class ConversionService {
         return;
       }
       for (final child in node.nodes) {
-        collect(child);
+        collect(child, depth + 1);
       }
     }
 
