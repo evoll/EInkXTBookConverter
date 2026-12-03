@@ -38,7 +38,7 @@ def _fixture_book() -> BookDocument:
                 ContentNode("code", text="code", tail="."),
             ]),
             ContentNode("p", text="Before tab", children=[
-                ContentNode("span", text="\\t", tail="after tab"),
+                ContentNode("span", text="\t", tail="after tab"),
                 ContentNode("br", tail="next line"),
             ]),
             ContentNode("p", children=[
@@ -110,7 +110,7 @@ def test_native_docx_export_preserves_metadata_semantics_links_lists_tables_and_
     assert any(node.tag == "sup" for node in imported.walk())
     assert any(node.tag == "sub" for node in imported.walk())
     assert any(node.tag == "br" for node in imported.walk())
-    assert any(node.text == "\\t" for node in imported.walk())
+    assert any(node.text == "\t" for node in imported.walk())
     assert any(node.tag == "a" and node.attributes.get("href") == "https://example.com" for node in imported.walk())
     assert any(node.tag == "a" and node.attributes.get("href") == "#docx_target" for node in imported.walk())
     assert any(node.attributes.get("id") == "docx_target" for node in imported.walk())
