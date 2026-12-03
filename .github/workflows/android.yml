@@ -62,6 +62,7 @@ jobs:
           test -s android/app/src/main/assets/www/vendor/pdfjs/build/pdf.mjs
 
       - name: Configure optional Android release signing
+        id: android-signing
         shell: bash
         env:
           EINKXT_ANDROID_KEYSTORE_BASE64: ${{ secrets.EINKXT_ANDROID_KEYSTORE_BASE64 }}
@@ -78,6 +79,7 @@ jobs:
             fi
           done
           if [[ "$configured" -eq 0 ]]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
             echo "No Android release keystore configured; release APK and AAB will remain unsigned."
             exit 0
           fi
@@ -88,6 +90,7 @@ jobs:
           keystore="$RUNNER_TEMP/einkxt-android-release.jks"
           printf '%s' "$EINKXT_ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
           chmod 600 "$keystore"
+          echo "configured=true" >> "$GITHUB_OUTPUT"
           {
             printf 'EINKXT_ANDROID_KEYSTORE_PATH=%s\n' "$keystore"
             printf 'EINKXT_ANDROID_KEYSTORE_PASSWORD=%s\n' "$EINKXT_ANDROID_KEYSTORE_PASSWORD"
@@ -156,6 +159,18 @@ jobs:
           disable-animations: true
           working-directory: android
           script: timeout 5m gradle --no-daemon :app:connectedDebugAndroidTest
+
+      - name: Smoke-test signed Android outputs with a temporary CI key
+        if: steps.android-signing.outputs.configured == 'false'
+        shell: bash
+        run: |
+          set -euo pipefail
+          keystore="$RUNNER_TEMP/einkxt-ci-smoke.p12"
+          password="einkxt-ci-smoke-only"
+          keytool -genkeypair -noprompt -keystore "$keystore" -storetype PKCS12 -storepass "$password" -keypass "$password" -keyalg RSA -keysize 2048 -validity 2 -alias einkxt-ci-smoke -dname "CN=EInkXT CI Smoke"
+          env EINKXT_ANDROID_KEYSTORE_PATH="$keystore" EINKXT_ANDROID_KEYSTORE_PASSWORD="$password" EINKXT_ANDROID_KEY_ALIAS="einkxt-ci-smoke" EINKXT_ANDROID_KEY_PASSWORD="$password" gradle --no-daemon :app:assembleRelease :app:bundleRelease
+          apksigner verify --verbose android/app/build/outputs/apk/release/app-release.apk
+          jarsigner -verify android/app/build/outputs/bundle/release/app-release.aab >/dev/null
 
       - uses: actions/upload-artifact@v7
         with:
