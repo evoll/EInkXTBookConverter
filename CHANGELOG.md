@@ -8,7 +8,7 @@
 - Prevent recursive chooser activation when the visible drop zone programmatically clicks its nested file input; cover the real file chooser in Chromium integration.
 - Preserve keyboard focus after removing a book and refresh localized remove-button labels without discarding audit state on language changes.
 - Synchronize package, website and Flutter versions to 0.4.170; Flutter build number 4212.
-- CI validation running.
+- CI validation pending after the final browser regression fixes.
 
 ## Stage 4.211 — add bounded native DOCX and ODT import to Flutter
 - Add offline DOCX import using WordprocessingML body paragraphs, heading styles, hyperlinks, explicit line breaks, list markers, image alternative descriptions and core title/creator/language metadata.
