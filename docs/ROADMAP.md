@@ -1,3 +1,9 @@
+## Stage 4.192 — DOCX cover-image preservation
+- Validate DOCX image export using a structurally valid PNG fixture instead of opaque placeholder bytes.
+- Add a dedicated cover-image package and import round-trip test, including relationship targets and byte-for-byte media retention.
+- Verify both inline document images and the dedicated book-cover resource survive native DOCX export/import.
+- Package version 0.4.150; CI validation pending.
+
 ## Stage 4.191 — preserve DOCX metadata collections
 - Serialize multiple authors, subjects and identifiers using a semicolon-delimited core-property convention compatible with common Word metadata fields.
 - Preserve publisher, series and series index in DOCX custom document properties and restore them during import.

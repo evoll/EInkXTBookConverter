@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import zipfile
 from pathlib import Path
 
@@ -75,7 +76,7 @@ def _fixture_book() -> BookDocument:
                 ContentNode("img", attributes={"src": "media/pixel.png", "alt": "Tiny image"}),
             ]),
         ])],
-        resources={"media/pixel.png": ("image/png", b"\\x89PNG\\r\\n\\x1a\\nDOCX-image-fixture")},
+        resources={"media/pixel.png": ("image/png", base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNgYAAAAAMAASsJTYQAAAAASUVORK5CYII="))},
     )
 
 
@@ -131,6 +132,34 @@ def test_native_docx_export_preserves_metadata_semantics_links_lists_tables_and_
     assert "Nested bullet" in text and "Number two" in text
     assert "Cell one" in text and "Cell two" in text
     assert any(media == "image/png" for media, _ in imported.resources.values())
+
+
+def test_native_docx_export_embeds_and_restores_cover_image(tmp_path: Path):
+    cover = base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNgYAAAAAMAASsJTYQAAAAASUVORK5CYII="
+    )
+    book = BookDocument(
+        metadata=BookMetadata(title="Cover fixture"),
+        bodies=[ContentNode("body", children=[ContentNode("p", text="Chapter text.")])],
+        cover_bytes=cover,
+        cover_media_type="image/png",
+    )
+    destination = tmp_path / "cover.docx"
+
+    export_docx(book, destination)
+
+    with zipfile.ZipFile(destination) as archive:
+        media = [name for name in archive.namelist() if name.startswith("word/media/")]
+        assert len(media) == 1
+        assert archive.read(media[0]) == cover
+        relationships = archive.read("word/_rels/document.xml.rels").decode("utf-8")
+        document = archive.read("word/document.xml").decode("utf-8")
+        assert 'Target="media/image-1.png"' in relationships
+        assert "drawing" in document
+
+    restored = import_docx(destination)
+    assert any(node.tag == "img" for node in restored.walk())
+    assert any(payload == cover for _media, payload in restored.resources.values())
 
 
 def test_native_dispatcher_converts_txt_to_docx_and_back(tmp_path: Path):

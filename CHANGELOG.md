@@ -1,3 +1,9 @@
+## Stage 4.192 — DOCX cover-image preservation
+
+- Replace the invalid PNG placeholder in DOCX image tests with a valid image payload and assert exact binary preservation.
+- Cover the separate `BookDocument.cover_bytes` path, including OPC media part, relationship, drawing markup and import resource restoration.
+- Package version 0.4.150; CI validation pending.
+
 ## Stage 4.191 — preserve DOCX metadata collections
 
 - Retain multiple DOCX creators, subjects and identifiers using a semicolon-delimited core-property convention and restore their source order on import.
