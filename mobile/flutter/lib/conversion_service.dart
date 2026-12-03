@@ -545,10 +545,10 @@ class ConversionService {
     var totalUncompressed = 0;
     for (final entry in archive.files) {
       _validateArchiveEntryName(entry.name);
-      if (!names.add(entry.name)) throw FormatException('$format: повторяющаяся ZIP-запись ' + entry.name + '.');
+      if (!names.add(entry.name)) throw FormatException('$format: повторяющаяся ZIP-запись ${entry.name}.');
       if (entry.isSymbolicLink) throw FormatException('$format: символические ссылки запрещены.');
       if (entry.size < 0 || entry.size > _maxEpubEntryBytes) {
-        throw FormatException('$format: недопустимый размер ZIP-записи ' + entry.name + '.');
+        throw FormatException('$format: недопустимый размер ZIP-записи ${entry.name}.');
       }
       totalUncompressed += entry.size;
       if (totalUncompressed > _maxEpubTotalBytes) {
