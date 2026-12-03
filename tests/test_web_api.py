@@ -12,9 +12,17 @@ client = TestClient(app)
 def test_web_api_health_and_native_format_catalog():
     assert client.get("/api/health").json()["status"] == "ok"
     formats = client.get("/api/formats").json()["formats"]
-    assert {item["id"] for item in formats} >= {"fb2", "epub2", "epub3", "kepub", "txt", "md", "mobi", "azw", "azw3", "azw8", "pdf", "kfx"}
+    assert {item["id"] for item in formats} >= {"fb2", "epub2", "epub3", "kepub", "txt", "md", "mobi", "azw", "azw3", "azw8", "pdf", "kfx", "rtf"}
     assert all(item["backend"] == "native" for item in formats)
     assert not any("calibre" in item["id"].lower() for item in formats)
+
+    rtf_output = client.post(
+        "/api/convert",
+        files={"file": ("source.txt", "Native RTF output.".encode("utf-8"), "text/plain")},
+        data={"output_format": "rtf", "backend": "native", "options": "{}"},
+    )
+    assert rtf_output.status_code == 200
+    assert rtf_output.content.startswith(b"{\\\\rtf1")
 
     calibre_output = client.post(
         "/api/convert",
