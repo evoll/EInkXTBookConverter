@@ -4,12 +4,25 @@ import 'package:archive/archive.dart';
 import 'package:xml/xml.dart';
 import 'package:markdown/markdown.dart' as md;
 
+class BookSection {
+  const BookSection({required this.title, required this.paragraphs});
+  final String title;
+  final List<String> paragraphs;
+}
+
 class BookContent {
-  const BookContent({required this.title, required this.author, required this.paragraphs, this.language = 'ru'});
+  const BookContent({
+    required this.title,
+    required this.author,
+    required this.paragraphs,
+    this.language = 'ru',
+    this.sections = const <BookSection>[],
+  });
   final String title;
   final String author;
   final List<String> paragraphs;
   final String language;
+  final List<BookSection> sections;
 }
 
 class ConvertedBook {
