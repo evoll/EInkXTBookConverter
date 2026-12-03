@@ -1,3 +1,12 @@
+## Stage 4.210 — preserve EPUB chapter boundaries in native Flutter conversion
+- Retain each XHTML document in EPUB spine order as an independent top-level book section, including its first chapter heading.
+- Preserve chapter titles and section boundaries when exporting EPUB to FB2 and Markdown/TXT.
+- Generate separate XHTML chapter resources, OPF spine references and navigation entries when exporting multi-chapter EPUB content.
+- Add native Flutter regression coverage for chapter order, chapter titles and multi-section EPUB output.
+- Correct the web frontend source test to accept the cache-busted JavaScript entry point.
+- Synchronize package, website and Flutter versions to 0.4.168; Flutter build number 4210.
+- CI validation pending.
+
 ## Stage 4.209 — fix live language switching and mobile conversion layout
 - Refresh runtime-generated engine status text immediately when the language preference changes; retain the selected files and existing EPUB audit/repair results instead of reinitializing the file list.
 - Refresh the locally saved-settings confirmation in the active language.
