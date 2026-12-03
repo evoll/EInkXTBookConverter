@@ -314,6 +314,8 @@ def _metadata_xml(book: BookDocument) -> bytes:
         ET.SubElement(meta, _q(DC_NS, "language")).text = book.metadata.language
     if book.metadata.date:
         ET.SubElement(meta, _q(DC_NS, "date")).text = book.metadata.date
+    for identifier in book.metadata.identifiers:
+        ET.SubElement(meta, _q(DC_NS, "identifier")).text = identifier
     for subject in book.metadata.subjects:
         ET.SubElement(meta, _q(DC_NS, "subject")).text = subject
         ET.SubElement(meta, _q(META_NS, "keyword")).text = subject
