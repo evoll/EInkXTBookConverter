@@ -1001,7 +1001,7 @@ class ConversionService {
           final value = element.innerText.trim();
           if (value.isNotEmpty) {
             destination.add(value);
-            paragraphs.add(value);
+            if (!identical(destination, paragraphs)) paragraphs.add(value);
           }
           return;
         }
