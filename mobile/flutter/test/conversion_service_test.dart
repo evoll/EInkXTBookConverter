@@ -485,7 +485,7 @@ void main() {
   });
 
   test('rejects excessively nested HTML before recursive extraction overflows', () async {
-    final nested = '<div>' * 300 + 'Nested text' + '</div>' * 300;
+    final nested = '${List<String>.filled(300, "<div>").join()}Nested text${List<String>.filled(300, "</div>").join()}';
     await expectLater(
       service.convert(
         fileName: 'deep.html',
