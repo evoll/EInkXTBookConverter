@@ -137,7 +137,17 @@ function htmlToRtf(html){
 function toRtf(book){
  const title=rtfEscape(book.title||'');
  const author=rtfEscape(book.author||'');
- const body=(book.chapters||[]).map(ch=>htmlToRtf(ch.html||'')).join('');
+ const body=(book.chapters||[]).map(ch=>{
+  const chapterTitle=String(ch.title||'').trim();
+  let html=ch.html||'';
+  if(chapterTitle){
+   const doc=new DOMParser().parseFromString('<html><body>'+sanitize(html)+'</body></html>','text/html');
+   const first=doc.body.firstElementChild;
+   const alreadyHeading=first&&/^h[1-6]$/.test(first.localName)&&first.textContent.replace(/\s+/g,' ').trim()===chapterTitle.replace(/\s+/g,' ');
+   if(!alreadyHeading)html='<h2>'+esc(chapterTitle)+'</h2>'+html;
+  }
+  return htmlToRtf(html);
+ }).join('');
  const info='{\\info'+(title?'{\\title '+title+'}':'')+(author?'{\\author '+author+'}':'')+'}';
  return '{\\rtf1\\ansi\\ansicpg1252\\deff0\\uc1{\\fonttbl{\\f0\\fnil Arial;}{\\f1\\fmodern Courier New;}}'+info+'\\viewkind4\\pard\\f0\\fs24 '+body+'}';
 }
