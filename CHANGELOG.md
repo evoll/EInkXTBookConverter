@@ -4,6 +4,7 @@
 - Give signed and unsigned APK/AAB outputs explicit, distinct filenames; keep the debug APK separately identifiable.
 - Ensure tagged-release artifact merging places Android packages at the release-assets root so the release publisher and SHA-256 manifest include them.
 - Apply the same flat artifact layout to regular Android CI downloads and tagged releases.
+- Add regression coverage that flat Android packages are included in the release root and checksum manifest.
 - Package version 0.4.130; flat Android APK/AAB staging and emulator/signing smoke passed in CI run 47008825433; website build/deploy passed in run 47008825408; full cross-platform CI pending.
 
 ## Stage 4.169 — optional Android release signing
