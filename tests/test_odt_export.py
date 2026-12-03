@@ -23,7 +23,7 @@ def _fixture_book() -> BookDocument:
     return BookDocument(
         metadata=BookMetadata(
             title="ODT fixture — Привет",
-            authors=["Author One"],
+            authors=["Author One", "Author Two"],
             subjects=["Conversion", "Unicode"],
             description="Native ODT export fixture.",
             language="en",
@@ -84,7 +84,7 @@ def test_native_odt_export_preserves_metadata_structure_links_bookmarks_and_imag
     imported = import_odt(destination)
     text = _all_text(imported)
     assert imported.metadata.title == "ODT fixture — Привет"
-    assert imported.metadata.authors == ["Author One"]
+    assert imported.metadata.authors == ["Author One", "Author Two"]
     assert imported.metadata.subjects == ["Conversion", "Unicode"]
     assert imported.metadata.publisher == "EInkXT"
     assert imported.metadata.language == "en"
