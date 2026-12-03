@@ -80,7 +80,7 @@ jobs:
           done
           if [[ "$configured" -eq 0 ]]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "No Android release keystore configured; release APK and AAB will remain unsigned."
+            echo "No Android release keystore configured; the release APK will remain unsigned."
             exit 0
           fi
           if [[ "$configured" -ne 4 ]]; then
