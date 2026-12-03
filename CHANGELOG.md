@@ -1,3 +1,10 @@
+## Stage 4.193 — DOCX cover round-trip semantics
+
+- Fix duplicate DOCX cover rendering so a single cover resource produces exactly one drawing.
+- Detect the explicit `Cover` drawing description on import and restore it to the document cover fields; preserve ordinary inline image descriptions.
+- Extend native DOCX image round-trip tests to distinguish cover assets from body images.
+- Package version 0.4.151; CI validation pending.
+
 ## Stage 4.192 — DOCX cover-image preservation
 
 - Replace the invalid PNG placeholder in DOCX image tests with a valid image payload and assert exact binary preservation.

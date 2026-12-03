@@ -1,3 +1,9 @@
+## Stage 4.193 — DOCX cover round-trip semantics
+- Remove duplicate cover-page drawing generation from native DOCX export.
+- Read DrawingML alternative text and restore explicitly marked cover images into `BookDocument.cover_bytes` and `cover_media_type` rather than treating them as inline chapter images.
+- Add regression assertions for a single cover drawing, byte-for-byte cover restoration, and preservation of inline image alt text.
+- Package version 0.4.151; CI validation pending.
+
 ## Stage 4.192 — DOCX cover-image preservation
 - Validate DOCX image export using a structurally valid PNG fixture instead of opaque placeholder bytes.
 - Add a dedicated cover-image package and import round-trip test, including relationship targets and byte-for-byte media retention.
