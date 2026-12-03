@@ -1,3 +1,10 @@
+## Stage 4.201 — fix the actual conversion helper width constraint
+- Root cause identified: .hero p { max-width: 480px } also applied to the conversion helper because .convert-panel is nested inside .hero.
+- Remove that inherited cap specifically for the helper paragraph, stretch it across the full conversion panel row, and center the text in the full available width.
+- Use block layout rather than flex layout for predictable text wrapping.
+- Add regression assertions for max-width:none, full-row stretching and centered text.
+- Synchronize package/web/Flutter version metadata to 0.4.159 and Flutter build number 4201.
+
 ## Stage 4.200 — fix conversion helper alignment
 - Render the browser conversion helper as a full-width flex row spanning the complete conversion panel.
 - Center the text content independently of the conversion grid's column sizing and keep mobile wrapping intact.
