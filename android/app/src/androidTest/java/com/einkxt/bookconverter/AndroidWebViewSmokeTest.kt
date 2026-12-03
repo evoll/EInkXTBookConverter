@@ -100,12 +100,15 @@ class AndroidWebViewSmokeTest {
                 (() => {
                     if (!window.__einkxtConversionStarted) {
                         window.__einkxtConversionStarted = true;
-                        import('./local-converter.js')
-                            .then(({convertBook}) => convertBook(
-                                new File(['EInkXT Android conversion works.'], 'android-runtime-smoke.txt', {type: 'text/plain'}),
-                                'fb2'
-                            ))
-                            .then(async ({blob, filename}) => {
+                        const moduleScript = document.createElement('script');
+                        moduleScript.type = 'module';
+                        moduleScript.textContent = `
+                            import {convertBook} from './local-converter.js';
+                            (async () => {
+                                const {blob, filename} = await convertBook(
+                                    new File(['EInkXT Android conversion works.'], 'android-runtime-smoke.txt', {type: 'text/plain'}),
+                                    'fb2'
+                                );
                                 const xml = await blob.text();
                                 window.__einkxtConversionResult = JSON.stringify({
                                     filename,
@@ -113,10 +116,11 @@ class AndroidWebViewSmokeTest {
                                     hasTitle: xml.includes('android-runtime-smoke'),
                                     hasBody: xml.includes('EInkXT Android conversion works.')
                                 });
-                            })
-                            .catch(error => {
+                            })().catch(error => {
                                 window.__einkxtConversionError = String(error);
                             });
+                        `;
+                        document.head.appendChild(moduleScript);
                     }
                     return true;
                 })()
