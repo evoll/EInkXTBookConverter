@@ -28,8 +28,98 @@ Uint8List _testEpub({String chapterOne = 'Первая глава.', String chap
   return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
 }
 
+Uint8List _testDocx({String extraName = ''}) {
+  final archive = Archive();
+  archive.add(ArchiveFile.string('[Content_Types].xml',
+      '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+      '<Default Extension="xml" ContentType="application/xml"/></Types>'));
+  archive.add(ArchiveFile.string('word/document.xml',
+      '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+      '<w:body>'
+      '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Первая глава</w:t></w:r></w:p>'
+      '<w:p><w:r><w:t>Первый </w:t></w:r><w:hyperlink><w:r><w:t>абзац</w:t></w:r></w:hyperlink><w:r><w:br/><w:t>Продолжение.</w:t></w:r></w:p>'
+      '<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>Пункт списка</w:t></w:r></w:p>'
+      '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Вторая глава</w:t></w:r></w:p>'
+      '<w:p><w:r><w:t>Второй абзац.</w:t></w:r></w:p>'
+      '<w:sectPr/></w:body></w:document>'));
+  archive.add(ArchiveFile.string('docProps/core.xml',
+      '<?xml version="1.0"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
+      'xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>DOCX книга</dc:title>'
+      '<dc:creator>Автор DOCX</dc:creator><dc:language>ru-RU</dc:language></cp:coreProperties>'));
+  if (extraName.isNotEmpty) archive.add(ArchiveFile.string(extraName, 'bad'));
+  return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
+}
+
+Uint8List _testOdt() {
+  final archive = Archive();
+  archive.add(ArchiveFile.noCompress('mimetype', 39, utf8.encode('application/vnd.oasis.opendocument.text')));
+  archive.add(ArchiveFile.string('content.xml',
+      '<?xml version="1.0"?><office:document-content '
+      'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+      'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">'
+      '<office:body><office:text>'
+      '<text:h text:outline-level="1">Глава ODT</text:h>'
+      '<text:p>Абзац <text:span>с форматированием</text:span><text:s text:c="2"/>и пробелами.</text:p>'
+      '<text:p>Второй абзац.</text:p>'
+      '</office:text></office:body></office:document-content>'));
+  archive.add(ArchiveFile.string('meta.xml',
+      '<?xml version="1.0"?><office:document-meta '
+      'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+      'xmlns:dc="http://purl.org/dc/elements/1.1/" '
+      'xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0">'
+      '<office:meta><dc:title>ODT книга</dc:title><meta:initial-creator>Автор ODT</meta:initial-creator>'
+      '<dc:language>ru</dc:language></office:meta></office:document-meta>'));
+  return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
+}
+
 void main() {
   const service = ConversionService();
+
+  test('imports DOCX paragraphs, metadata, headings, lists and line breaks', () async {
+    final result = await service.convert(
+      fileName: 'source.docx', input: _testDocx(), outputFormat: 'fb2');
+    final xml = utf8.decode(result.bytes);
+    expect(xml, contains('<book-title>DOCX книга</book-title>'));
+    expect(xml, contains('<first-name>Автор</first-name>'));
+    expect(xml, contains('<lang>ru-RU</lang>'));
+    expect(xml, contains('Первый абзац'));
+    expect(xml, contains('Продолжение.'));
+    expect(xml, contains('• Пункт списка'));
+    expect(xml, contains('<title><p>Первая глава</p></title>'));
+    expect(xml, contains('<title><p>Вторая глава</p></title>'));
+  });
+
+  test('imports ODT text, metadata, headings and repeated spaces', () async {
+    final result = await service.convert(
+      fileName: 'source.odt', input: _testOdt(), outputFormat: 'md');
+    final markdown = utf8.decode(result.bytes);
+    expect(markdown, contains('# ODT книга'));
+    expect(markdown, contains('Автор: Автор ODT'));
+    expect(markdown, contains('## Глава ODT'));
+    expect(markdown, contains('Абзац с форматированием  и пробелами.'));
+    expect(markdown, contains('Второй абзац.'));
+  });
+
+  test('rejects unsafe and malformed Office ZIP packages', () async {
+    await expectLater(
+      service.convert(fileName: 'unsafe.docx', input: _testDocx(extraName: '../outside.xml'), outputFormat: 'fb2'),
+      throwsFormatException,
+    );
+    final incomplete = Archive();
+    incomplete.add(ArchiveFile.string('word/styles.xml', '<styles/>'));
+    await expectLater(
+      service.convert(
+        fileName: 'incomplete.docx',
+        input: Uint8List.fromList(ZipEncoder().encodeBytes(incomplete)),
+        outputFormat: 'fb2',
+      ),
+      throwsFormatException,
+    );
+    await expectLater(
+      service.convert(fileName: 'incomplete.odt', input: Uint8List.fromList([1, 2, 3]), outputFormat: 'fb2'),
+      throwsFormatException,
+    );
+  });
 
   test('converts UTF-8 text paragraphs to FB2 and preserves Cyrillic', () async {
     final source = Uint8List.fromList(utf8.encode('Первая глава.\n\nВторая глава.'));
