@@ -1,3 +1,10 @@
+## Stage 4.189 — preserve DOCX tabs and explicit line breaks
+
+- Preserve WordprocessingML explicit line-break controls (`w:br` and `w:cr`) as semantic break nodes in the native DOCX importer.
+- Keep tab controls as literal tab characters and retain text on either side of every control in source order.
+- Add a DOCX package regression fixture covering tabs, hard line breaks and following text runs.
+- Package version 0.4.147; CI validation pending.
+
 ## Stage 4.188 — browser ODT inline-style parity
 
 - Resolve browser ODT text styles from content automatic styles and package styles, including parent-style inheritance.

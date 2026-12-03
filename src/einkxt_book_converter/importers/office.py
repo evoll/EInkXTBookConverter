@@ -192,7 +192,7 @@ def _docx_inline(node: ET.Element, archive: zipfile.ZipFile, relationships: dict
                 elif part == "tab":
                     children.append(ContentNode("span", text="\t"))
                 elif part in {"br", "cr"}:
-                    children.append(ContentNode("span", text="\n"))
+                    children.append(ContentNode("br"))
                 elif part == "drawing":
                     for blip in child.iter():
                         if _local(blip.tag) != "blip":

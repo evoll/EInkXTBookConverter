@@ -89,6 +89,26 @@ def test_rtf_import_preserves_paragraphs_and_unicode_control_words(tmp_path: Pat
     (".docx", _docx_fixture),
     (".odt", _odt_fixture),
 ])
+
+def test_docx_import_preserves_tab_and_line_break_controls(tmp_path: Path):
+    source = tmp_path / "spacing.docx"
+    document = f'''<?xml version="1.0" encoding="UTF-8"?>
+<w:document xmlns:w="{W}"><w:body><w:p><w:r>
+ <w:t>Before</w:t><w:tab/><w:t>After</w:t><w:br/><w:t>Next line</w:t><w:cr/><w:t>Last line</w:t>
+</w:r></w:p></w:body></w:document>'''
+    with zipfile.ZipFile(source, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("word/document.xml", document)
+
+    book = import_docx(source)
+    paragraph = next(node for node in book.walk() if node.tag == "p")
+    assert [child.tag for child in paragraph.children] == [
+        "span", "span", "span", "br", "span", "br", "span",
+    ]
+    assert [child.text for child in paragraph.children] == [
+        "Before", "\t", "After", None, "Next line", None, "Last line",
+    ]
+
+
 def test_office_documents_convert_natively_to_fb2(tmp_path: Path, extension, create_fixture):
     source = tmp_path / ("source" + extension)
     destination = tmp_path / "converted.fb2"
