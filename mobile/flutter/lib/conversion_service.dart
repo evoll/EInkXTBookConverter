@@ -368,6 +368,7 @@ class ConversionService {
     var title = metadataTitle.isEmpty ? _stem(fileName) : metadataTitle;
     var titleFound = metadataTitle.isNotEmpty;
     final paragraphs = <String>[];
+    final sections = <BookSection>[];
     String plainText(XmlNode node, {bool skipNestedLists = false}) {
       if (node is XmlText) return node.value;
       if (node is! XmlElement) return '';
@@ -378,43 +379,6 @@ class ConversionService {
       if (skipNestedLists && (tag == 'ul' || tag == 'ol')) return '';
       return node.children.map((child) => plainText(child, skipNestedLists: skipNestedLists)).join();
     }
-    void collect(XmlNode node) {
-      if (node is! XmlElement) return;
-      final tag = node.name.local.toLowerCase();
-      if (tag == 'script' || tag == 'style' || tag == 'noscript' || tag == 'nav') return;
-      if (tag == 'h1' && !titleFound) {
-        final heading = plainText(node).trim();
-        if (heading.isNotEmpty) { title = heading; titleFound = true; }
-        return;
-      }
-      if (tag == 'li') {
-        final value = plainText(node, skipNestedLists: true).trim();
-        if (value.isNotEmpty) paragraphs.add(value);
-        for (final child in node.children) {
-          if (child is XmlElement && (child.name.local == 'ul' || child.name.local == 'ol')) collect(child);
-        }
-        return;
-      }
-      if (const {'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'pre', 'blockquote',
-        'figcaption', 'dt', 'dd', 'caption'}.contains(tag)) {
-        final value = plainText(node).trim();
-        if (value.isNotEmpty) paragraphs.add(value);
-        return;
-      }
-      if (tag == 'tr') {
-        final cells = node.childElements
-            .where((child) => child.name.local == 'th' || child.name.local == 'td')
-            .map((cell) => plainText(cell).trim()).toList(growable: false);
-        if (cells.any((cell) => cell.isNotEmpty)) paragraphs.add(cells.join(' | '));
-        return;
-      }
-      if (tag == 'img') {
-        final alt = node.getAttribute('alt')?.trim() ?? '';
-        if (alt.isNotEmpty) paragraphs.add(alt);
-        return;
-      }
-      for (final child in node.children) { collect(child); }
-    }
 
     for (final chapterPath in readingOrder) {
       final chapter = XmlDocument.parse(_epubText(archive, chapterPath));
@@ -423,7 +387,59 @@ class ConversionService {
         if (element.name.local.toLowerCase() == 'body') { body = element; break; }
       }
       if (body == null) throw FormatException('XHTML-документ EPUB не содержит body: $chapterPath');
+      final chapterParagraphs = <String>[];
+      var sectionTitle = '';
+      var firstHeading = true;
+      void collect(XmlNode node) {
+        if (node is! XmlElement) return;
+        final tag = node.name.local.toLowerCase();
+        if (tag == 'script' || tag == 'style' || tag == 'noscript' || tag == 'nav') return;
+        if (const {'h1', 'h2'}.contains(tag) && firstHeading) {
+          firstHeading = false;
+          final heading = plainText(node).trim();
+          if (heading.isNotEmpty) {
+            if (!titleFound && tag == 'h1') {
+              title = heading;
+              titleFound = true;
+            } else {
+              sectionTitle = heading;
+            }
+          }
+          return;
+        }
+        if (tag == 'li') {
+          final value = plainText(node, skipNestedLists: true).trim();
+          if (value.isNotEmpty) chapterParagraphs.add(value);
+          for (final child in node.children) {
+            if (child is XmlElement && (child.name.local == 'ul' || child.name.local == 'ol')) collect(child);
+          }
+          return;
+        }
+        if (const {'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'pre', 'blockquote',
+          'figcaption', 'dt', 'dd', 'caption'}.contains(tag)) {
+          final value = plainText(node).trim();
+          if (value.isNotEmpty) chapterParagraphs.add(value);
+          return;
+        }
+        if (tag == 'tr') {
+          final cells = node.childElements
+              .where((child) => child.name.local == 'th' || child.name.local == 'td')
+              .map((cell) => plainText(cell).trim()).toList(growable: false);
+          if (cells.any((cell) => cell.isNotEmpty)) chapterParagraphs.add(cells.join(' | '));
+          return;
+        }
+        if (tag == 'img') {
+          final alt = node.getAttribute('alt')?.trim() ?? '';
+          if (alt.isNotEmpty) chapterParagraphs.add(alt);
+          return;
+        }
+        for (final child in node.children) { collect(child); }
+      }
       collect(body);
+      paragraphs.addAll(chapterParagraphs);
+      if (chapterParagraphs.isNotEmpty || sectionTitle.isNotEmpty) {
+        sections.add(BookSection(title: sectionTitle, paragraphs: chapterParagraphs));
+      }
     }
     if (paragraphs.isEmpty) throw const FormatException('В EPUB не найден читаемый текст в документах spine.');
     final parsedPaths = <String>{'mimetype', 'META-INF/container.xml', opfPath, ...readingOrder};
@@ -437,7 +453,7 @@ class ConversionService {
       entry.clear();
     }
     return BookContent(title: title, author: author, paragraphs: paragraphs,
-        language: language.isEmpty ? 'und' : language);
+        language: language.isEmpty ? 'und' : language, sections: sections);
   }
 
   Uint8List _writeEpub(BookContent book) {
@@ -452,6 +468,31 @@ class ConversionService {
     final identifier = 'urn:einkxt:${DateTime.now().toUtc().microsecondsSinceEpoch}';
     final modified = DateTime.now().toUtc().toIso8601String();
     final creator = book.author.isEmpty ? '' : '<dc:creator>${_escapeXml(book.author)}</dc:creator>';
+    final sections = book.sections.isEmpty
+        ? <BookSection>[BookSection(title: '', paragraphs: book.paragraphs)]
+        : book.sections;
+    final chapterItems = <String>[];
+    final spineItems = <String>[];
+    final navigationItems = <String>[];
+    for (var index = 0; index < sections.length; index++) {
+      final section = sections[index];
+      final number = (index + 1).toString().padLeft(3, '0');
+      final id = 'chapter-$number';
+      final href = 'text/$id.xhtml';
+      final heading = section.title.isEmpty ? 'Chapter ${index + 1}' : section.title;
+      chapterItems.add('<item id="$id" href="$href" media-type="application/xhtml+xml"/>');
+      spineItems.add('<itemref idref="$id"/>');
+      navigationItems.add('<li><a href="$href">${_escapeXml(heading)}</a></li>');
+      final blocks = section.paragraphs.map((value) =>
+          '<p>${_escapeXml(value).replaceAll('\n', '<br />')}</p>').join();
+      final chapterHeading = section.title.isEmpty ? '' : '<h1>${_escapeXml(section.title)}</h1>';
+      archive.add(ArchiveFile.string('EPUB/$href',
+          '<?xml version="1.0" encoding="UTF-8"?>'
+          '<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="${_escapeXml(book.language)}" lang="${_escapeXml(book.language)}">'
+          '<head><title>${_escapeXml(heading)}</title><link rel="stylesheet" type="text/css" href="../style.css"/></head>'
+          '<body><section epub:type="bodymatter" xmlns:epub="http://www.idpf.org/2007/ops">'
+          '$chapterHeading$blocks</section></body></html>'));
+    }
     archive.add(ArchiveFile.string('EPUB/package.opf',
         '<?xml version="1.0" encoding="UTF-8"?>'
         '<package xmlns="http://www.idpf.org/2007/opf" xmlns:dc="http://purl.org/dc/elements/1.1/" '
@@ -461,23 +502,14 @@ class ConversionService {
         '<dc:language>${_escapeXml(book.language.isEmpty ? 'und' : book.language)}</dc:language>'
         '<meta property="dcterms:modified">$modified</meta></metadata>'
         '<manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>'
-        '<item id="chapter" href="text/chapter-1.xhtml" media-type="application/xhtml+xml"/>'
-        '<item id="style" href="style.css" media-type="text/css"/></manifest>'
-        '<spine><itemref idref="chapter"/></spine></package>'));
+        '${chapterItems.join()}<item id="style" href="style.css" media-type="text/css"/></manifest>'
+        '<spine>${spineItems.join()}</spine></package>'));
     archive.add(ArchiveFile.string('EPUB/nav.xhtml',
         '<?xml version="1.0" encoding="UTF-8"?>'
         '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">'
         '<head><title>Contents</title></head><body><nav epub:type="toc" id="toc">'
-        '<h1>Contents</h1><ol><li><a href="text/chapter-1.xhtml">${_escapeXml(book.title)}</a></li>'
+        '<h1>Contents</h1><ol>${navigationItems.join()}'
         '</ol></nav></body></html>'));
-    final blocks = book.paragraphs.map((value) =>
-        '<p>${_escapeXml(value).replaceAll('\n', '<br />')}</p>').join();
-    archive.add(ArchiveFile.string('EPUB/text/chapter-1.xhtml',
-        '<?xml version="1.0" encoding="UTF-8"?>'
-        '<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="${_escapeXml(book.language)}" lang="${_escapeXml(book.language)}">'
-        '<head><title>${_escapeXml(book.title)}</title><link rel="stylesheet" type="text/css" href="../style.css"/></head>'
-        '<body><section epub:type="bodymatter" xmlns:epub="http://www.idpf.org/2007/ops">'
-        '<h1>${_escapeXml(book.title)}</h1>$blocks</section></body></html>'));
     archive.add(ArchiveFile.string('EPUB/style.css',
         'body { line-height: 1.5; margin: 5%; } p { text-indent: 1.2em; } h1 { text-align: center; }'));
     return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
@@ -626,7 +658,14 @@ class ConversionService {
     final author = book.author.isEmpty
         ? ''
         : '${markdown ? '*Автор: ' : 'Автор: '}${book.author}${markdown ? '*' : ''}\n\n';
-    return '$title$author${book.paragraphs.join('\n\n')}\n';
+    if (book.sections.isEmpty) {
+      return '$title$author${book.paragraphs.join('\n\n')}\n';
+    }
+    final content = book.sections.map((section) {
+      final heading = section.title.isEmpty ? '' : '${markdown ? '## ' : ''}${section.title}\n\n';
+      return '$heading${section.paragraphs.join('\n\n')}';
+    }).where((value) => value.isNotEmpty).join('\n\n');
+    return '$title$author$content\n';
   }
 
   String _escapeXml(String value) => value
@@ -634,7 +673,13 @@ class ConversionService {
       .replaceAll('"', '&quot;').replaceAll("'", '&apos;');
 
   String _writeFb2(BookContent book) {
-    final paragraphs = book.paragraphs.map((value) => '<p>${_escapeXml(value)}</p>').join();
+    final sections = book.sections.isEmpty
+        ? '<section>${book.paragraphs.map((value) => '<p>${_escapeXml(value)}</p>').join()}</section>'
+        : book.sections.map((section) {
+            final heading = section.title.isEmpty ? '' : '<title><p>${_escapeXml(section.title)}</p></title>';
+            final paragraphs = section.paragraphs.map((value) => '<p>${_escapeXml(value)}</p>').join();
+            return '<section>$heading$paragraphs</section>';
+          }).join();
     final authorParts = book.author.trim().split(RegExp(r'\s+'));
     final author = book.author.isEmpty ? '' :
         '<author><first-name>${_escapeXml(authorParts.first)}</first-name>'
@@ -644,6 +689,6 @@ class ConversionService {
         '<description><title-info><genre>other</genre>$author'
         '<book-title>${_escapeXml(book.title)}</book-title><lang>${_escapeXml(book.language)}</lang></title-info>'
         '<document-info><program-used>EInkXT Flutter</program-used></document-info></description>'
-        '<body><section>$paragraphs</section></body></FictionBook>';
+        '<body>$sections</body></FictionBook>';
   }
 }
