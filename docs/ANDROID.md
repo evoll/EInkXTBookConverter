@@ -23,11 +23,30 @@ This is deliberately different from a PySide6 Android port. The current PySide6 
 
 The Android Actions workflow produces:
 
-- app-release-unsigned.apk — release-variant APK for direct distribution after signing with the project release key. Android Gradle Plugin emits an `-unsigned.apk` suffix because no release keystore is committed or assumed by CI.
-- app-release.aab — release App Bundle for Google Play; it is unsigned in CI and must be signed with the same project release key before publication.
+- app-release.apk — signed release-variant APK when all four Android signing secrets are configured; otherwise CI emits `app-release-unsigned.apk`.
+- app-release.aab — signed release App Bundle when signing is configured; otherwise it remains unsigned and must be signed with the same project release key before Play Store publication.
 - app-debug.apk — debug-signed APK for local development and device testing.
 
-The workflow vendors the same pinned PDF.js version used by browser integration tests. Android release signing, Play Store publication, device farm testing, and optional 32-bit device compatibility certification remain separate release-readiness tasks. A successful emulator smoke test validates the WebView startup and bundled asset bridge on the emulator architecture; it is not a substitute for physical ARMv7/ARM64 device validation.
+The workflow vendors the same pinned PDF.js version used by browser integration tests. Release signing is enabled only when all four secrets are present: `EINKXT_ANDROID_KEYSTORE_BASE64`, `EINKXT_ANDROID_KEYSTORE_PASSWORD`, `EINKXT_ANDROID_KEY_ALIAS` and `EINKXT_ANDROID_KEY_PASSWORD`. If none are set, CI intentionally produces unsigned release outputs; if only some are set, the build fails rather than silently publishing an unsigned package. Never commit the keystore to Git or use the debug certificate for production. Device-farm testing and optional 32-bit device compatibility certification remain separate release-readiness tasks. A successful emulator smoke test validates the WebView conversion path on the emulator architecture; it is not a substitute for physical ARMv7/ARM64 device validation.
+
+## Configure release signing
+
+Generate and back up a dedicated release keystore outside the repository:
+
+```bash
+keytool -genkeypair -v -keystore einkxt-release.p12 -storetype PKCS12 \
+  -keyalg RSA -keysize 4096 -validity 10000 -alias einkxt-release
+base64 -w0 einkxt-release.p12
+```
+
+Add the Base64 output and the three corresponding passwords/aliases as GitHub Actions repository secrets named:
+
+- `EINKXT_ANDROID_KEYSTORE_BASE64`
+- `EINKXT_ANDROID_KEYSTORE_PASSWORD`
+- `EINKXT_ANDROID_KEY_ALIAS`
+- `EINKXT_ANDROID_KEY_PASSWORD`
+
+The regular Android workflow and tagged release workflow use the same signing configuration. Keep a secure offline backup of the keystore and passwords: losing the signing key prevents publishing compatible updates to an existing Android installation. If the secrets are absent, CI deliberately leaves release outputs unsigned.
 
 ## Local build
 
