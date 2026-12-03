@@ -1,3 +1,9 @@
+## Stage 4.200 — fix conversion helper alignment
+- Render the browser conversion helper as a full-width flex row spanning the complete conversion panel.
+- Center the text content independently of the conversion grid's column sizing and keep mobile wrapping intact.
+- Add regression coverage for the full-width flex centering rule.
+- Synchronize package/web/Flutter version metadata to 0.4.158 and Flutter build number 4200.
+
 ## Stage 4.199 — version the Android APK filename
 - Derive the release APK filename from the Flutter package version.
 - Publish as `EInkXTBookConverter-<version>.apk`, e.g. `EInkXTBookConverter-0.4.157.apk`.
