@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 from pathlib import Path
-from urllib.parse import quote
+import re
+from urllib.parse import quote, urlsplit
 
 from ..book_model import BookDocument, ContentNode
 
@@ -40,11 +41,34 @@ def _rtf_escape(value: str | None) -> str:
 
 
 def _field_target(href: str) -> str:
-    """Build a safe ASCII RTF HYPERLINK instruction."""
-    target = quote(href, safe=":/?#[]@!$&'()*+,;=%")
-    if target.startswith("#"):
-        return r'HYPERLINK \l "' + target[1:].replace('"', r'\"') + '"'
-    return 'HYPERLINK "' + target.replace('"', r'\"') + '"'
+    """Build a conservative ASCII RTF HYPERLINK instruction."""
+    value = str(href or "").strip()
+    if not value or re.search(r"[\\x00-\\x1f\\x7f\\\\]", value):
+        return ""
+    if re.search(r"%(?![0-9a-fA-F]{2})", value):
+        return ""
+    if value.startswith("#"):
+        if len(value) == 1:
+            return ""
+        target = quote(value[1:], safe="-._~!$&'()*+,;=:@/?%")
+        return r'HYPERLINK \\l "' + target + '"'
+    try:
+        parsed = urlsplit(value)
+        if parsed.scheme.lower() in {"http", "https"}:
+            if not re.match(r"^https?://", value, re.IGNORECASE):
+                return ""
+            if not parsed.hostname or parsed.username or parsed.password:
+                return ""
+            _ = parsed.port
+        elif parsed.scheme.lower() == "mailto":
+            if not parsed.path or "@" not in parsed.path or re.search(r"[\\s<>]", parsed.path):
+                return ""
+        else:
+            return ""
+    except ValueError:
+        return ""
+    target = quote(value, safe=":/?#[]@!$&'()*+,;=%")
+    return 'HYPERLINK "' + target.replace('"', r'\\"') + '"'
 
 
 def _children(node: ContentNode, diagnostics: list[str]) -> str:
