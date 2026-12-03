@@ -389,6 +389,8 @@ def test_github_pages_local_conversion_and_epub_repair(tmp_path: Path):
     make_trailing_data_epub(trailing_data_fixture, fixture)
     text_file = tmp_path / "ordinary.txt"
     text_file.write_text("A regular text file.\n\nSecond paragraph.", encoding="utf-8")
+    other_text_file = tmp_path / "replacement.txt"
+    other_text_file.write_text("Replacement selection.", encoding="utf-8")
     mobi_fixture = tmp_path / "synthetic.mobi"
     make_mobi(mobi_fixture)
     azw_fixture = tmp_path / "synthetic.azw"
@@ -498,6 +500,21 @@ A **bold** and *italic* [link](https://example.com).
                 )
                 page.goto(base_url, wait_until="networkidle")
                 page.wait_for_function("document.querySelector('#api-status').textContent.includes('ready')")
+                # A new picker selection replaces the previous batch; rows can be
+                # removed individually and the FileList used for conversion stays in sync.
+                page.locator("#files").set_input_files(str(text_file))
+                assert page.locator("#filelist .file-item").count() == 1
+                page.locator("#files").set_input_files(str(other_text_file))
+                assert page.locator("#filelist").inner_text() == "replacement.txt"
+                assert page.locator("#files").evaluate("(e) => e.files.length") == 1
+                page.locator("#files").set_input_files([str(text_file), str(other_text_file)])
+                assert page.locator("#filelist .file-item").count() == 2
+                page.locator("#filelist .file-remove").first.click()
+                assert page.locator("#filelist").inner_text() == "replacement.txt"
+                assert page.locator("#files").evaluate("(e) => e.files.length") == 1
+                page.locator("#files").set_input_files(str(text_file))
+                assert page.locator("#filelist").inner_text() == "ordinary.txt"
+                assert page.locator("#files").evaluate("(e) => e.files.length") == 1
                 page.locator("#files").set_input_files(str(malformed_extra_fixture))
                 page.locator("#audit-epub").click()
                 page.wait_for_function("document.querySelector('#audit-report').textContent.includes('EPUB audit failed')")
