@@ -402,6 +402,9 @@ def _odt_node(element: ET.Element, archive: zipfile.ZipFile,
     }
     if local in {"document-content", "body", "text"}:
         tag = "body" if local == "text" else "div"
+    elif local == "tab":
+        # ODF represents tabs with an empty element rather than text content.
+        return ContentNode("span", text="\\t")
     elif local == "image":
         target = element.attrib.get("{http://www.w3.org/1999/xlink}href", "")
         if target and not target.startswith(("http:", "https:", "data:")):
