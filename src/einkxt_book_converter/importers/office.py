@@ -360,13 +360,22 @@ def _odt_metadata(archive: zipfile.ZipFile, fallback: str) -> BookMetadata:
     except (KeyError, ET.ParseError):
         return metadata
     metadata.title = _xml_text(root, "title") or fallback
-    creator = _xml_text(root, "creator")
-    if creator:
-        metadata.authors = [creator]
-    subject = _xml_text(root, "subject")
-    metadata.subjects = [subject] if subject else []
+    metadata.authors = [
+        value for node in root.iter() if _local(node.tag) == "creator"
+        if (value := "".join(node.itertext()).strip())
+    ]
+    metadata.subjects = [
+        value for node in root.iter() if _local(node.tag) == "subject"
+        if (value := "".join(node.itertext()).strip())
+    ]
     metadata.description = _xml_text(root, "description")
+    metadata.publisher = _xml_text(root, "publisher")
+    metadata.language = _xml_text(root, "language")
     metadata.date = _xml_text(root, "date")
+    metadata.identifiers = [
+        value for node in root.iter() if _local(node.tag) == "identifier"
+        if (value := "".join(node.itertext()).strip())
+    ]
     return metadata
 
 
