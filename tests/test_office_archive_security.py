@@ -42,7 +42,7 @@ def test_rtf_import_enforces_input_size_limit(tmp_path: Path, monkeypatch):
         office.import_rtf(source)
 
 
-@pytest.mark.parametrize("target", ["../outside.png", "%2e%2e/outside.png", "//remote.invalid/image.png", "https://remote.invalid/image.png"])
+@pytest.mark.parametrize("target", ["../../outside.png", "%2e%2e/%2e%2e/outside.png", "//remote.invalid/image.png", "https://remote.invalid/image.png"])
 def test_office_resource_resolution_rejects_package_escape(target: str):
     with pytest.raises(ValueError, match="Unsafe Office package resource target|escapes its root"):
         office._safe_package_resource("word", target)
@@ -55,3 +55,7 @@ def test_office_import_rejects_duplicate_normalized_members(tmp_path: Path):
         archive.writestr("word/document.xml", b"<document/>")
     with pytest.raises(ValueError, match="Duplicate Office package member"):
         office.import_docx(source)
+
+
+def test_office_relationship_can_reference_package_root_from_word_part():
+    assert office._safe_package_resource("word", "../media/image.png") == "media/image.png"
