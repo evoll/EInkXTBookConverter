@@ -1,3 +1,14 @@
+## Stage 4.177 — Office package archive hardening
+
+- Validate DOCX and ODT ZIP metadata before reading document XML or embedded resources.
+- Reject path traversal, absolute paths, duplicate members, symbolic links, encrypted entries and unsupported compression methods.
+- Enforce archive/member counts, archive and expanded-size bounds, and a 1000:1 per-member expansion-ratio limit.
+- Bound actual decompressed output while reading XML and embedded resources, including malformed ZIPs with dishonest size metadata.
+- Resolve embedded image relationships within the package root; reject unsafe or escaping resource targets.
+- Enforce a 128 MiB input limit for RTF before loading it into memory.
+- Add regression coverage for DOCX/ODT ZIP traversal, expansion bombs, unsafe relationships, duplicate members and oversized RTF.
+- Package version 0.4.137; CI validation pending.
+
 ## Stage 4.176 — resilient PDF.js runtime loading
 
 - Prefer the pinned same-origin PDF.js assets used by GitHub Pages and Android, preserving offline PDF parsing in those packaged deployments.
