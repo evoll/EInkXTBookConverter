@@ -75,6 +75,45 @@ void main() {
     expect(xml, isNot(contains('**жирный**')));
   });
 
+  test('preserves fenced code and image alternative text on Markdown import', () async {
+    final fence = String.fromCharCode(96) * 3;
+    final markdown = '# Иллюстрация и код\n\n'
+        '![Схема устройства](https://example.com/device.png)\n\n'
+        '$fence dart\n'
+        'void main() {\n'
+        '  print("Привет");\n'
+        '}\n'
+        '$fence';
+    final result = await service.convert(
+      fileName: 'details.md',
+      input: Uint8List.fromList(utf8.encode(markdown)),
+      outputFormat: 'fb2',
+    );
+    final xml = utf8.decode(result.bytes);
+    expect(xml, contains('Схема устройства'));
+    expect(xml, contains('void main() {'));
+    expect(xml, contains('print("Привет");'));
+    expect(xml, isNot(contains('https://example.com/device.png')));
+  });
+
+  test('keeps nested Markdown list items as separate paragraphs', () async {
+    const markdown = '- Родительский пункт\n'
+        '  - Вложенный первый\n'
+        '  - Вложенный второй\n'
+        '- Следующий пункт';
+    final result = await service.convert(
+      fileName: 'lists.md',
+      input: Uint8List.fromList(utf8.encode(markdown)),
+      outputFormat: 'fb2',
+    );
+    final xml = utf8.decode(result.bytes);
+    expect(xml, contains('Родительский пункт'));
+    expect(xml, contains('Вложенный первый'));
+    expect(xml, contains('Вложенный второй'));
+    expect(xml, contains('Следующий пункт'));
+    expect(xml, isNot(contains('Родительский пункт Вложенный первый')));
+  });
+
   test('preserves Markdown source markup when converting Markdown to Markdown', () async {
     const markdown = '# Заголовок\n\nТекст с **выделением** и кодом.\n';
     final result = await service.convert(

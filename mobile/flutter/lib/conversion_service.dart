@@ -166,11 +166,14 @@ class ConversionService {
   BookContent _parseMarkdown(String text, String fileName) {
     final document = md.Document(extensionSet: md.ExtensionSet.gitHubFlavored);
     final nodes = document.parse(text);
-    String plainText(md.Node node) {
+    String plainText(md.Node node, {bool skipNestedLists = false}) {
       if (node is md.Element) {
         if (node.tag == 'img') return node.attributes['alt'] ?? '';
         if (node.tag == 'br') return '\n';
-        return (node.children ?? const <md.Node>[]).map(plainText).join();
+        if (skipNestedLists && (node.tag == 'ul' || node.tag == 'ol')) return '';
+        return (node.children ?? const <md.Node>[])
+            .map((child) => plainText(child, skipNestedLists: skipNestedLists))
+            .join();
       }
       return node.textContent;
     }
@@ -189,8 +192,18 @@ class ConversionService {
         }
         return;
       }
+      if (tag == 'li') {
+        final value = plainText(node, skipNestedLists: true).trim();
+        if (value.isNotEmpty) paragraphs.add(value);
+        for (final child in node.children ?? const <md.Node>[]) {
+          if (child is md.Element && (child.tag == 'ul' || child.tag == 'ol')) {
+            collect(child);
+          }
+        }
+        return;
+      }
       if (tag == 'p' || tag == 'h1' || tag == 'h2' || tag == 'h3' ||
-          tag == 'h4' || tag == 'h5' || tag == 'h6' || tag == 'pre' || tag == 'li') {
+          tag == 'h4' || tag == 'h5' || tag == 'h6' || tag == 'pre') {
         final value = plainText(node).trim();
         if (value.isNotEmpty) paragraphs.add(value);
         return;

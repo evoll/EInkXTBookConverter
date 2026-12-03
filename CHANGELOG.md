@@ -1,3 +1,11 @@
+## Stage 4.206 — preserve nested Markdown structure and non-text block content
+- Keep nested ordered and unordered list items as independent book paragraphs instead of flattening child-list text into the parent item.
+- Preserve fenced code block line breaks during Markdown import.
+- Import image alternative text as readable content without fetching or embedding remote image resources.
+- Add Flutter regression tests for nested lists, fenced code and image alt text.
+- Synchronize package, web and Flutter versions to 0.4.164; Flutter build number 4206.
+- CI validation pending.
+
 ## Stage 4.205 — native Markdown parsing with CommonMark/GFM structure
 
 - Add the maintained Dart Markdown parser to the Flutter engine using its GitHub Flavored Markdown extension set.
