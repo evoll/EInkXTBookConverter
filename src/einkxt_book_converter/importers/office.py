@@ -227,7 +227,12 @@ def _docx_inline(node: ET.Element, archive: zipfile.ZipFile, relationships: dict
                             continue
                         media = mimetypes.guess_type(member)[0] or "application/octet-stream"
                         resources[member] = (media, data)
-                        children.append(ContentNode("img", attributes={"src": member, "alt": ""}))
+                        alt = next(
+                            (element.attrib.get("descr", "") for element in child.iter()
+                             if _local(element.tag) in {"docPr", "cNvPr"} and element.attrib.get("descr")),
+                            "",
+                        )
+                        children.append(ContentNode("img", attributes={"src": member, "alt": alt}))
                 elif part == "pict":
                     # Legacy VML images use the same relationship part as DrawingML.
                     for image in child.iter():
@@ -320,6 +325,38 @@ def _docx_table(node: ET.Element, archive: zipfile.ZipFile,
     return table
 
 
+
+def _extract_docx_cover(node: ContentNode, resources: dict[str, tuple[str, bytes]]) -> tuple[bytes, str] | None:
+    """Restore the explicitly labelled cover drawing to BookDocument cover fields."""
+    cover: tuple[bytes, str] | None = None
+
+    def visit(parent: ContentNode) -> None:
+        nonlocal cover
+        index = 0
+        while index < len(parent.children):
+            child = parent.children[index]
+            if child.tag == "img" and child.attributes.get("alt", "").strip().casefold() == "cover":
+                source = child.attributes.get("src", "")
+                resource = resources.get(source)
+                if cover is None and resource is not None:
+                    media_type, payload = resource
+                    cover = (payload, media_type)
+                tail = child.tail or ""
+                parent.children.pop(index)
+                if tail:
+                    if index:
+                        previous = parent.children[index - 1]
+                        previous.tail = (previous.tail or "") + tail
+                    else:
+                        parent.text = (parent.text or "") + tail
+                continue
+            visit(child)
+            index += 1
+
+    visit(node)
+    return cover
+
+
 def import_docx(path: Path) -> BookDocument:
     """Import DOCX paragraphs, basic run formatting, tables and embedded images."""
     source = Path(path)
@@ -366,8 +403,16 @@ def import_docx(path: Path) -> BookDocument:
                 active_num_id = None
                 blocks.append(_docx_table(item, archive, relationships, resources))
         metadata = _docx_core_metadata(archive, source.stem)
-    book = BookDocument(metadata=metadata, bodies=[ContentNode("body", children=blocks)] if blocks else [],
-                        resources=resources, source_format="docx")
+    body_node = ContentNode("body", children=blocks) if blocks else None
+    cover = _extract_docx_cover(body_node, resources) if body_node is not None else None
+    book = BookDocument(
+        metadata=metadata,
+        bodies=[body_node] if body_node is not None and body_node.children else [],
+        cover_bytes=cover[0] if cover else None,
+        cover_media_type=cover[1] if cover else None,
+        resources=resources,
+        source_format="docx",
+    )
     return book
 
 

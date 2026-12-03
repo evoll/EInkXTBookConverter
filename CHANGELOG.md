@@ -1,9 +1,23 @@
-## Stage 4.193 — responsive web UI, reader profiles and native Flutter Android foundation
+## Stage 4.195 — responsive reader profiles and native Flutter Android foundation
 
 - Fix conversion panel text wrapping, center the local conversion engine status and translate the TXT/Markdown Auto encoding label.
 - Expand e-ink reader profiles and apply profile-specific image optimization defaults; manual option edits switch to Custom.
 - Add Android launcher/adaptive icon resources.
 - Introduce a separate Flutter application with a native UI and an offline Dart conversion bootstrap for TXT, Markdown and basic FB2. This is the first migration increment, not yet full format parity with desktop/web.
+- Package version 0.4.153; CI validation pending.
+
+## Stage 4.194 — DOCX image relationship de-duplication
+
+- Reuse the same DOCX media part and relationship when the cover payload is also present in imported resources.
+- Restore the cover image to the dedicated cover fields, not the chapter body; preserve alt descriptions for inline images.
+- Verify repeated DOCX export/import cycles do not accumulate duplicate embedded cover media.
+- Package version 0.4.152; CI validation pending.
+
+## Stage 4.193 — DOCX cover round-trip semantics
+
+- Fix duplicate DOCX cover rendering so a single cover resource produces exactly one drawing.
+- Detect the explicit `Cover` drawing description on import and restore it to the document cover fields; preserve ordinary inline image descriptions.
+- Extend native DOCX image round-trip tests to distinguish cover assets from body images.
 - Package version 0.4.151; CI validation pending.
 
 ## Stage 4.192 — DOCX cover-image preservation

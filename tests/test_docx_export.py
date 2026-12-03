@@ -132,6 +132,7 @@ def test_native_docx_export_preserves_metadata_semantics_links_lists_tables_and_
     assert "Nested bullet" in text and "Number two" in text
     assert "Cell one" in text and "Cell two" in text
     assert any(media == "image/png" for media, _ in imported.resources.values())
+    assert any(node.tag == "img" and node.attributes.get("alt") == "Tiny image" for node in imported.walk())
 
 
 def test_native_docx_export_embeds_and_restores_cover_image(tmp_path: Path):
@@ -155,11 +156,22 @@ def test_native_docx_export_embeds_and_restores_cover_image(tmp_path: Path):
         relationships = archive.read("word/_rels/document.xml.rels").decode("utf-8")
         document = archive.read("word/document.xml").decode("utf-8")
         assert 'Target="media/image-1.png"' in relationships
-        assert "drawing" in document
+        assert document.count("<w:drawing>") == 1
 
     restored = import_docx(destination)
-    assert any(node.tag == "img" for node in restored.walk())
-    assert any(payload == cover for _media, payload in restored.resources.values())
+    assert restored.cover_bytes == cover
+    assert restored.cover_media_type == "image/png"
+    assert not any(node.tag == "img" and node.attributes.get("alt") == "Cover" for node in restored.walk())
+
+    # Re-exporting the imported book must not duplicate the cover media part.
+    second = tmp_path / "cover-roundtrip.docx"
+    export_docx(restored, second)
+    with zipfile.ZipFile(second) as archive:
+        media = [name for name in archive.namelist() if name.startswith("word/media/")]
+        document = archive.read("word/document.xml").decode("utf-8")
+        assert len(media) == 1
+        assert archive.read(media[0]) == cover
+        assert document.count("<w:drawing>") == 1
 
 
 def test_native_dispatcher_converts_txt_to_docx_and_back(tmp_path: Path):

@@ -1,8 +1,20 @@
-## Stage 4.193 — responsive web UI, reader profiles and native Flutter Android foundation
-- Normalize conversion helper text wrapping, center the local-engine readiness status, and localize the TXT/Markdown Auto encoding option in Russian.
+## Stage 4.195 — responsive reader profiles and native Flutter Android foundation
+- Fix conversion helper text wrapping, center the local-engine readiness status, and localize the TXT/Markdown Auto encoding option in Russian.
 - Rename the combined Xteink profile to Xteink X4/X4C/X4 Pro and add Kobo Clara BW, PocketBook Era and Kindle Paperwhite presets with explicit image and preservation defaults; manual edits switch the profile to Custom.
 - Add Android adaptive and legacy launcher icon resources and wire them into the transitional Android manifest.
 - Begin a separate Flutter Android application with native Flutter UI and an offline Dart conversion service; the initial supported subset is TXT, Markdown and basic FB2, with explicit unsupported-format reporting. The legacy WebView target remains transitional until format parity is proven.
+- Package version 0.4.153; CI validation pending.
+
+## Stage 4.194 — DOCX image relationship de-duplication
+- De-duplicate identical image payloads and media types into one OPC media part and one relationship while retaining all source aliases.
+- Restore explicitly labelled cover drawings into dedicated document cover fields, eliminate duplicate cover drawings, and preserve inline image alt text.
+- Extend cover round-trip tests to export an imported cover a second time and verify there is still one media part and one drawing.
+- Package version 0.4.152; CI validation pending.
+
+## Stage 4.193 — DOCX cover round-trip semantics
+- Remove duplicate cover-page drawing generation from native DOCX export.
+- Read DrawingML alternative text and restore explicitly marked cover images into `BookDocument.cover_bytes` and `cover_media_type` rather than treating them as inline chapter images.
+- Add regression assertions for a single cover drawing, byte-for-byte cover restoration, and preservation of inline image alt text.
 - Package version 0.4.151; CI validation pending.
 
 ## Stage 4.192 — DOCX cover-image preservation
