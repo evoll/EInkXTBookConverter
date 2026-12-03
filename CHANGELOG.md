@@ -1,3 +1,12 @@
+## Stage 4.180 — Native RTF export
+
+- Add a native RTF writer with ASCII-safe Unicode escapes, document metadata, paragraph and heading styles, bold/italic/strike/super/subscript, code spans and hyperlink fields.
+- Preserve lists, table text, soft line breaks and paragraph boundaries; replace embedded images with explicit alt-text placeholders and diagnostics when RTF cannot represent the image resource.
+- Register RTF as a native destination in the conversion engine, desktop format selector and self-hosted web API format catalog.
+- Verify every native RTF export by re-importing it and checking extracted text retention.
+- Add native exporter, dispatcher, desktop mapping and web API regression tests.
+- Package version 0.4.140; CI validation pending.
+
 ## Stage 4.179 — ODT bookmark and internal-link preservation
 
 - Import ODF `text:bookmark-start` markers as semantic anchor elements and retain their names.
