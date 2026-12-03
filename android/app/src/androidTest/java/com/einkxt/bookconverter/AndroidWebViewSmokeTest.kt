@@ -78,7 +78,7 @@ class AndroidWebViewSmokeTest {
             """.trimIndent())
 
             var pageResult: String? = null
-            repeat(30) {
+            for (attempt in 0 until 30) {
                 val value = evaluateJavascript(webView, instrumentation, """
                     (() => {
                         if (window.__einkxtSmokeError) throw new Error(window.__einkxtSmokeError);
@@ -87,7 +87,7 @@ class AndroidWebViewSmokeTest {
                 """.trimIndent())
                 if (value != "null") {
                     pageResult = value
-                    return@repeat
+                    break
                 }
                 Thread.sleep(500)
             }
