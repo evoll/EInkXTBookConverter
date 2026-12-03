@@ -6,6 +6,7 @@ import posixpath
 import re
 import zipfile
 import xml.etree.ElementTree as ET
+from urllib.parse import unquote, urlsplit
 from pathlib import Path
 
 from ..book_model import BookDocument, BookMetadata, ContentNode
@@ -15,6 +16,85 @@ _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _R = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
 _A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
 _REL = "{http://schemas.openxmlformats.org/package/2006/relationships}"
+
+MAX_OFFICE_ARCHIVE_SIZE = 512 * 1024 * 1024
+MAX_OFFICE_MEMBER_SIZE = 128 * 1024 * 1024
+MAX_OFFICE_TOTAL_SIZE = 512 * 1024 * 1024
+MAX_OFFICE_MEMBERS = 100_000
+MAX_OFFICE_EXPANSION_RATIO = 1000
+MAX_RTF_FILE_SIZE = 128 * 1024 * 1024
+
+
+def _validate_office_archive(archive: zipfile.ZipFile, source: Path) -> None:
+    """Reject unsafe ZIP metadata before parsing DOCX/ODT members."""
+    try:
+        if source.stat().st_size > MAX_OFFICE_ARCHIVE_SIZE:
+            raise ValueError("Office package exceeds the 512 MiB archive-size limit.")
+    except OSError as exc:
+        raise ValueError(f"Cannot inspect Office package: {exc}") from exc
+    infos = archive.infolist()
+    if len(infos) > MAX_OFFICE_MEMBERS:
+        raise ValueError("Office package exceeds the 100,000-member limit.")
+    total = 0
+    seen: set[str] = set()
+    for info in infos:
+        name = info.filename
+        if not name or chr(92) in name or chr(0) in name or name.startswith("/") or re.match(r"^[a-z]:", name, re.I):
+            raise ValueError(f"Unsafe Office package member path: {name!r}.")
+        parts = name.rstrip("/").split("/")
+        if any(part in {"", ".."} for part in parts) or posixpath.normpath(name) != name.rstrip("/"):
+            raise ValueError(f"Unsafe Office package member path: {name!r}.")
+        normalized = name.rstrip("/")
+        if normalized in seen:
+            raise ValueError(f"Duplicate Office package member: {normalized!r}.")
+        seen.add(normalized)
+        if info.flag_bits & 0x1:
+            raise ValueError(f"Encrypted Office package member is not supported: {name!r}.")
+        if info.compress_type not in {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED}:
+            raise ValueError(f"Unsupported Office package compression method: {name!r}.")
+        if (info.external_attr >> 16) & 0o170000 == 0o120000:
+            raise ValueError(f"Symbolic links are not allowed in Office packages: {name!r}.")
+        if info.file_size > MAX_OFFICE_MEMBER_SIZE:
+            raise ValueError(f"Office package member exceeds the 128 MiB limit: {name!r}.")
+        total += info.file_size
+        if total > MAX_OFFICE_TOTAL_SIZE:
+            raise ValueError("Office package exceeds the 512 MiB expanded-size limit.")
+        if info.file_size and (not info.compress_size or info.file_size / info.compress_size > MAX_OFFICE_EXPANSION_RATIO):
+            raise ValueError(f"Office package member exceeds the 1000:1 expansion-ratio limit: {name!r}.")
+
+
+def _read_office_member(archive: zipfile.ZipFile, name: str) -> bytes:
+    """Read package members with actual-output limits, not only ZIP header limits."""
+    chunks: list[bytes] = []
+    member_total = 0
+    archive_total = getattr(archive, "_einkxt_actual_expanded", 0)
+    with archive.open(name, "r") as stream:
+        while chunk := stream.read(1024 * 1024):
+            member_total += len(chunk)
+            archive_total += len(chunk)
+            if member_total > MAX_OFFICE_MEMBER_SIZE:
+                raise ValueError(f"Office package member exceeds the 128 MiB actual expansion limit: {name!r}.")
+            if archive_total > MAX_OFFICE_TOTAL_SIZE:
+                raise ValueError("Office package exceeds the 512 MiB actual expanded-size limit.")
+            chunks.append(chunk)
+    archive._einkxt_actual_expanded = archive_total
+    return b"".join(chunks)
+
+
+def _safe_package_resource(base: str, target: str) -> str:
+    """Resolve an internal relationship without allowing package-root escape."""
+    target = unquote(target)
+    parsed = urlsplit(target)
+    if not target or chr(92) in target or chr(0) in target or parsed.scheme or parsed.netloc:
+        raise ValueError(f"Unsafe Office package resource target: {target!r}.")
+    path = target.split("#", 1)[0].split("?", 1)[0]
+    if path.startswith("/"):
+        resolved = posixpath.normpath(path.lstrip("/"))
+    else:
+        resolved = posixpath.normpath(posixpath.join(base, path))
+    if resolved in {"", ".", ".."} or resolved.startswith("../") or resolved.startswith("/"):
+        raise ValueError(f"Office package resource escapes its root: {target!r}.")
+    return resolved
 
 
 def _local(tag: str) -> str:
@@ -31,7 +111,7 @@ def _xml_text(root: ET.Element, local: str) -> str:
 def _docx_core_metadata(archive: zipfile.ZipFile, fallback: str) -> BookMetadata:
     metadata = BookMetadata(title=fallback)
     try:
-        root = ET.fromstring(archive.read("docProps/core.xml"))
+        root = ET.fromstring(_read_office_member(archive, "docProps/core.xml"))
     except (KeyError, ET.ParseError):
         return metadata
     metadata.title = _xml_text(root, "title") or fallback
@@ -46,7 +126,7 @@ def _docx_core_metadata(archive: zipfile.ZipFile, fallback: str) -> BookMetadata
 
 def _docx_relationships(archive: zipfile.ZipFile) -> dict[str, tuple[str, str]]:
     try:
-        root = ET.fromstring(archive.read("word/_rels/document.xml.rels"))
+        root = ET.fromstring(_read_office_member(archive, "word/_rels/document.xml.rels"))
     except (KeyError, ET.ParseError):
         return {}
     result: dict[str, tuple[str, str]] = {}
@@ -62,7 +142,7 @@ def _docx_relationships(archive: zipfile.ZipFile) -> dict[str, tuple[str, str]]:
 
 def _docx_numbering(archive: zipfile.ZipFile) -> dict[str, str]:
     try:
-        root = ET.fromstring(archive.read("word/numbering.xml"))
+        root = ET.fromstring(_read_office_member(archive, "word/numbering.xml"))
     except (KeyError, ET.ParseError):
         return {}
     abstract_formats: dict[str, str] = {}
@@ -111,12 +191,9 @@ def _docx_inline(node: ET.Element, archive: zipfile.ZipFile, relationships: dict
                         if not target_data or target_data[1] != "image":
                             continue
                         target, _kind = target_data
-                        if target.startswith("/"):
-                            member = target.lstrip("/")
-                        else:
-                            member = posixpath.normpath(posixpath.join("word", target))
                         try:
-                            data = archive.read(member)
+                            member = _safe_package_resource("word", target)
+                            data = _read_office_member(archive, member)
                         except (KeyError, ValueError):
                             continue
                         media = mimetypes.guess_type(member)[0] or "application/octet-stream"
@@ -132,9 +209,9 @@ def _docx_inline(node: ET.Element, archive: zipfile.ZipFile, relationships: dict
                         if not target_data or target_data[1] != "image":
                             continue
                         target = target_data[0]
-                        member = target.lstrip("/") if target.startswith("/") else posixpath.normpath(posixpath.join("word", target))
                         try:
-                            data = archive.read(member)
+                            member = _safe_package_resource("word", target)
+                            data = _read_office_member(archive, member)
                         except (KeyError, ValueError):
                             continue
                         media = mimetypes.guess_type(member)[0] or "application/octet-stream"
@@ -219,8 +296,9 @@ def import_docx(path: Path) -> BookDocument:
     except (OSError, zipfile.BadZipFile) as exc:
         raise ValueError(f"Invalid DOCX package: {exc}") from exc
     with archive:
+        _validate_office_archive(archive, source)
         try:
-            document = ET.fromstring(archive.read("word/document.xml"))
+            document = ET.fromstring(_read_office_member(archive, "word/document.xml"))
         except (KeyError, ET.ParseError) as exc:
             raise ValueError(f"DOCX document.xml is missing or invalid: {exc}") from exc
         relationships = _docx_relationships(archive)
@@ -263,7 +341,7 @@ def import_docx(path: Path) -> BookDocument:
 def _odt_metadata(archive: zipfile.ZipFile, fallback: str) -> BookMetadata:
     metadata = BookMetadata(title=fallback)
     try:
-        root = ET.fromstring(archive.read("meta.xml"))
+        root = ET.fromstring(_read_office_member(archive, "meta.xml"))
     except (KeyError, ET.ParseError):
         return metadata
     metadata.title = _xml_text(root, "title") or fallback
@@ -293,9 +371,9 @@ def _odt_node(element: ET.Element, archive: zipfile.ZipFile,
     elif local == "image":
         target = element.attrib.get("{http://www.w3.org/1999/xlink}href", "")
         if target and not target.startswith(("http:", "https:", "data:")):
-            member = posixpath.normpath(target)
             try:
-                data = archive.read(member)
+                member = _safe_package_resource("", target)
+                data = _read_office_member(archive, member)
                 media = mimetypes.guess_type(member)[0] or "application/octet-stream"
                 resources[member] = (media, data)
                 return ContentNode("img", attributes={"src": member, "alt": ""})
@@ -351,8 +429,9 @@ def import_odt(path: Path) -> BookDocument:
     except (OSError, zipfile.BadZipFile) as exc:
         raise ValueError(f"Invalid ODT package: {exc}") from exc
     with archive:
+        _validate_office_archive(archive, source)
         try:
-            root = ET.fromstring(archive.read("content.xml"))
+            root = ET.fromstring(_read_office_member(archive, "content.xml"))
         except (KeyError, ET.ParseError) as exc:
             raise ValueError(f"ODT content.xml is missing or invalid: {exc}") from exc
         metadata = _odt_metadata(archive, source.stem)
@@ -375,7 +454,16 @@ def import_rtf(path: Path) -> BookDocument:
     from striprtf.striprtf import rtf_to_text
 
     source = Path(path)
-    raw = source.read_bytes().decode("latin-1")
+    try:
+        if source.stat().st_size > MAX_RTF_FILE_SIZE:
+            raise ValueError("RTF file exceeds the 128 MiB input safety limit.")
+        with source.open("rb") as stream:
+            raw_bytes = stream.read(MAX_RTF_FILE_SIZE + 1)
+        if len(raw_bytes) > MAX_RTF_FILE_SIZE:
+            raise ValueError("RTF file exceeds the 128 MiB input safety limit.")
+        raw = raw_bytes.decode("latin-1")
+    except OSError as exc:
+        raise ValueError(f"Cannot read RTF document: {exc}") from exc
     code_page = re.search(r"\\ansicpg(\d+)", raw[:4096], re.IGNORECASE)
     encoding = "cp1252"
     if code_page:
