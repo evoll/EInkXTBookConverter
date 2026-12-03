@@ -1,3 +1,11 @@
+## Stage 4.205 — native CommonMark/GFM Markdown import
+- Use the Dart Markdown parser with GitHub Flavored Markdown syntax in the native Flutter converter.
+- Parse AST blocks into plain book structure without flattening list items, blockquotes, fenced code or table rows into a single paragraph.
+- Extract the first H1 as book title, retain later headings, inline text, link labels and image alt text.
+- Preserve original Markdown markup on Markdown-to-Markdown conversion.
+- Add tests for headings, emphasis, links, lists, quotes, tables and no-loss Markdown passthrough.
+- Synchronize package/web/Flutter version metadata to 0.4.163 and Flutter build number 4205.
+
 ## Stage 4.204 — FB2 body isolation and resilient mobile batch processing
 - Limit FB2 title and author lookup to the title-info metadata block.
 - Read text from the main body only, excluding annotation text and named notes bodies from the conversion stream.

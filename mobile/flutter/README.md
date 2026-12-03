@@ -6,7 +6,7 @@ This is the repository's sole native Flutter Android client; the former root-lev
 
 - Native Flutter UI; no WebView and no hosted website.
 - Offline import/export through Android's document picker.
-- Implemented conversion subset: BOM-aware UTF-8/UTF-16/UTF-32 TXT, deterministic Windows-1251 fallback for legacy Cyrillic text, Markdown and basic FB2.
+- Implemented conversion subset: BOM-aware UTF-8/UTF-16/UTF-32 TXT, deterministic Windows-1251 fallback for legacy Cyrillic text, CommonMark/GFM-aware Markdown and basic FB2.
 - Explicit errors for formats not implemented by this mobile engine.
 - Unit tests cover Windows-1251 Cyrillic, UTF-8/UTF-16/UTF-32 BOM decoding, wrapped-line reflow, paragraph retention, FB2 parsing and unsupported-format rejection.
 

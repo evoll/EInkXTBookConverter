@@ -6,11 +6,11 @@ The repository has one Android application: the native Flutter client in `mobile
 
 - Native Flutter interface; no embedded WebView and no hosted website dependency.
 - Offline file import/export using Android's document picker.
-- Implemented conversion subset: BOM-aware UTF-8/UTF-16/UTF-32 TXT, Windows-1251 fallback for legacy Cyrillic text, Markdown and basic FB2.
+- Implemented conversion subset: BOM-aware UTF-8/UTF-16/UTF-32 TXT, Windows-1251 fallback for legacy Cyrillic text, CommonMark/GFM-aware Markdown and basic FB2.
 - Unsupported formats are rejected explicitly rather than silently converted with data loss.
 - Flutter Android CI runs static analysis, Dart unit tests and a release-variant APK build.
 
-The TXT importer detects Unicode BOMs, uses strict UTF-8 decoding and falls back to Windows-1251 only when a BOM-less byte stream is invalid UTF-8. Wrapped text lines are joined within blank-line-delimited paragraphs. FB2 import reads title/author from title-info and extracts content from the main body, excluding annotations and named notes bodies. Batch conversion reports per-file failures and continues with subsequent books. The Flutter converter is an incremental mobile port, not yet feature-equivalent to the Python desktop and browser engines. EPUB/KEPUB, MOBI/AZW/KFX, PDF, DOCX/ODT/RTF, image processing, advanced layout, complete metadata, navigation, links and footnote preservation remain outstanding mobile work.
+The TXT importer detects Unicode BOMs, uses strict UTF-8 decoding and falls back to Windows-1251 only when a BOM-less byte stream is invalid UTF-8. Wrapped text lines are joined within blank-line-delimited paragraphs. Markdown import parses headings, paragraphs, lists, blockquotes, code blocks and tables into book text; Markdown-to-Markdown preserves source markup. FB2 import reads title/author from title-info and extracts content from the main body, excluding annotations and named notes bodies. Batch conversion reports per-file failures and continues with subsequent books. The Flutter converter is an incremental mobile port, not yet feature-equivalent to the Python desktop and browser engines. EPUB/KEPUB, MOBI/AZW/KFX, PDF, DOCX/ODT/RTF, image processing, advanced layout, complete metadata, navigation, links and footnote preservation remain outstanding mobile work.
 
 ## Build
 
