@@ -503,11 +503,11 @@ def import_rtf(path: Path) -> BookDocument:
     if not paragraphs:
         paragraphs = [line.strip() for line in text.split("\n") if line.strip()]
     def info_value(field: str) -> str:
-        match = re.search(r"{\\\\" + re.escape(field) + r"\\s((?:\\\\.|[^{}])*)}", raw, re.IGNORECASE)
+        match = re.search(r"{\\" + re.escape(field) + r"\s((?:\\.|[^{}])*)}", raw, re.IGNORECASE)
         if not match:
             return ""
-        value = rtf_to_text(r"{\\rtf1\\ansi " + match.group(1) + "}", encoding=encoding, errors="replace")
-        return re.sub(r"\\s+", " ", value).strip()
+        value = rtf_to_text(r"{\rtf1\ansi " + match.group(1) + "}", encoding=encoding, errors="replace")
+        return re.sub(r"\s+", " ", value).strip()
 
     title = info_value("title") or source.stem
     authors = [value.strip() for value in info_value("author").split(";") if value.strip()]
