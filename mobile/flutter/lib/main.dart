@@ -86,26 +86,30 @@ class _ConverterHomeState extends State<ConverterHome> {
     setState(() { _busy = true; _messages.clear(); });
     try {
       for (final book in _books) {
-        final converted = await _service.convert(
-          fileName: book.name,
-          input: book.bytes,
-          outputFormat: _output,
-        );
-        final savedPath = await FilePicker.platform.saveFile(
-          fileName: converted.fileName,
-          bytes: converted.bytes,
-          type: FileType.custom,
-          allowedExtensions: [_output],
-        );
-        _messages.add(savedPath == null
-            ? '${book.name}: сохранение отменено.'
-            : '${book.name} → ${converted.fileName}: готово.');
+        String message;
+        try {
+          final converted = await _service.convert(
+            fileName: book.name,
+            input: book.bytes,
+            outputFormat: _output,
+          );
+          final savedPath = await FilePicker.platform.saveFile(
+            fileName: converted.fileName,
+            bytes: converted.bytes,
+            type: FileType.custom,
+            allowedExtensions: [_output],
+          );
+          message = savedPath == null
+              ? '${book.name}: сохранение отменено.'
+              : '${book.name} → ${converted.fileName}: готово.';
+        } on FormatException catch (error) {
+          message = '${book.name}: ${error.message}';
+        } catch (error) {
+          message = '${book.name}: ошибка конвертации или сохранения: $error';
+        }
+        _messages.add(message);
         if (mounted) setState(() {});
       }
-    } on FormatException catch (error) {
-      _showMessage(error.message);
-    } catch (error) {
-      _showMessage('Ошибка локальной конвертации: $error');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -169,6 +173,9 @@ class _ConverterHomeState extends State<ConverterHome> {
                 ),
                 const SizedBox(height: 6),
                 Text('Экран: ${selectedProfile.screen}', style: Theme.of(context).textTheme.bodySmall),
+                const SizedBox(height: 4),
+                Text('Профиль пока справочный: параметры изображения и разметки ещё не применяются.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white60)),
                 const SizedBox(height: 18),
                 Text('Формат результата', style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 8),

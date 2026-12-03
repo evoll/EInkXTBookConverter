@@ -57,6 +57,56 @@ void main() {
     expect(utf8.decode(utf32Result.bytes), contains('Тест'));
   });
 
+  test('extracts FB2 content only from the main body and reads title-info author', () async {
+    const fb2 = '<?xml version="1.0"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">'
+        '<description><title-info><book-title>Основная книга</book-title>'
+        '<author><first-name>Иван</first-name><last-name>Петров</last-name></author>'
+        '<annotation><p>Текст аннотации не должен попасть в книгу.</p></annotation>'
+        '</title-info></description>'
+        '<body><section><title><p>Глава первая</p></title><p>Основной текст.</p></section></body>'
+        '<body name="notes"><section><p>Сноска не должна дублироваться.</p></section></body>'
+        '</FictionBook>';
+    final result = await service.convert(
+      fileName: 'source.fb2', input: Uint8List.fromList(utf8.encode(fb2)), outputFormat: 'md');
+    final markdown = utf8.decode(result.bytes);
+    expect(markdown, contains('# Основная книга'));
+    expect(markdown, contains('Автор: Иван Петров'));
+    expect(markdown, contains('Глава первая'));
+    expect(markdown, contains('Основной текст.'));
+    expect(markdown, isNot(contains('Текст аннотации')));
+    expect(markdown, isNot(contains('Сноска не должна')));
+  });
+
+  test('decodes UTF-16 big-endian and UTF-32 little-endian BOMs', () async {
+    final utf16 = <int>[0xFE, 0xFF];
+    for (final unit in 'BE текст'.codeUnits) {
+      utf16..add((unit >> 8) & 0xFF)..add(unit & 0xFF);
+    }
+    final utf16Result = await service.convert(
+      fileName: 'utf16be.txt', input: Uint8List.fromList(utf16), outputFormat: 'fb2');
+    expect(utf8.decode(utf16Result.bytes), contains('BE текст'));
+
+    final utf32 = <int>[0xFF, 0xFE, 0x00, 0x00];
+    for (final point in 'LE тест'.runes) {
+      utf32
+        ..add(point & 0xFF)
+        ..add((point >> 8) & 0xFF)
+        ..add((point >> 16) & 0xFF)
+        ..add((point >> 24) & 0xFF);
+    }
+    final utf32Result = await service.convert(
+      fileName: 'utf32le.txt', input: Uint8List.fromList(utf32), outputFormat: 'fb2');
+    expect(utf8.decode(utf32Result.bytes), contains('LE тест'));
+  });
+
+  test('rejects malformed UTF-16 surrogate pairs', () async {
+    final invalid = Uint8List.fromList([0xFF, 0xFE, 0x00, 0xD8, 0x41, 0x00]);
+    await expectLater(
+      service.convert(fileName: 'invalid.txt', input: invalid, outputFormat: 'fb2'),
+      throwsFormatException,
+    );
+  });
+
   test('imports FB2 paragraphs and exports Markdown', () async {
     const fb2 = '<?xml version="1.0"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">'
         '<description><title-info><book-title>Тест</book-title></title-info></description>'

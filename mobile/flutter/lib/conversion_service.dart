@@ -171,31 +171,55 @@ class ConversionService {
 
   BookContent _parseFb2(String text, String fileName) {
     final document = XmlDocument.parse(text);
-    String firstText(String localName) {
-      for (final element in document.descendants.whereType<XmlElement>()) {
-        if (element.name.local == localName && element.innerText.trim().isNotEmpty) {
-          return element.innerText.trim();
+    XmlElement? titleInfo;
+    XmlElement? mainBody;
+    XmlElement? fallbackBody;
+    for (final element in document.descendants.whereType<XmlElement>()) {
+      if (element.name.local == 'title-info' && titleInfo == null) {
+        titleInfo = element;
+      } else if (element.name.local == 'body') {
+        fallbackBody ??= element;
+        final name = element.getAttribute('name');
+        if (name == null || name == 'main') {
+          mainBody = element;
+          break;
+        }
+      }
+    }
+    String childText(XmlElement? parent, String localName) {
+      if (parent == null) return '';
+      for (final child in parent.childElements) {
+        if (child.name.local == localName && child.innerText.trim().isNotEmpty) {
+          return child.innerText.trim();
         }
       }
       return '';
     }
-    final foundTitle = firstText('book-title');
+    final foundTitle = childText(titleInfo, 'book-title');
     final title = foundTitle.isEmpty ? _stem(fileName) : foundTitle;
-    final author = <String>[firstText('first-name'), firstText('middle-name'), firstText('last-name')]
-        .where((part) => part.isNotEmpty).join(' ');
-    final paragraphs = <String>[];
-    for (final element in document.descendants.whereType<XmlElement>()) {
-      if (const {'p', 'subtitle', 'text-author', 'v'}.contains(element.name.local)) {
-        final value = element.innerText.trim();
-        if (value.isNotEmpty) paragraphs.add(value);
+    XmlElement? firstAuthor;
+    for (final child in titleInfo?.childElements ?? const <XmlElement>[]) {
+      if (child.name.local == 'author') {
+        firstAuthor = child;
+        break;
       }
     }
-    if (paragraphs.isEmpty) {
-      for (final element in document.descendants.whereType<XmlElement>()) {
-        if (element.name.local == 'body' && element.innerText.trim().isNotEmpty) {
-          paragraphs.add(element.innerText.trim());
-          break;
+    final author = <String>[
+      childText(firstAuthor, 'first-name'),
+      childText(firstAuthor, 'middle-name'),
+      childText(firstAuthor, 'last-name'),
+    ].where((part) => part.isNotEmpty).join(' ');
+    final body = mainBody ?? fallbackBody;
+    final paragraphs = <String>[];
+    if (body != null) {
+      for (final element in body.descendants.whereType<XmlElement>()) {
+        if (const {'p', 'subtitle', 'text-author', 'v'}.contains(element.name.local)) {
+          final value = element.innerText.trim();
+          if (value.isNotEmpty) paragraphs.add(value);
         }
+      }
+      if (paragraphs.isEmpty && body.innerText.trim().isNotEmpty) {
+        paragraphs.add(body.innerText.trim());
       }
     }
     return BookContent(title: title, author: author, paragraphs: paragraphs);
