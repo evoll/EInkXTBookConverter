@@ -904,12 +904,12 @@ A **bold** and *italic* [link](https://example.com).
                 page.locator("#output-format").select_option("rtf")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
                 browser_rtf = capture_local_download(page)
-                assert browser_rtf.startswith(b"{\\\\rtf1")
+                assert browser_rtf.startswith(b"{\\rtf1")
                 assert b"Browser RTF" in browser_rtf
-                assert b"\\\\b " in browser_rtf and b"\\\\i " in browser_rtf
+                assert b"\\b " in browser_rtf and b"\\i " in browser_rtf
                 assert b"HYPERLINK" in browser_rtf and b"example.com" in browser_rtf
-                assert b"\\\\u" in browser_rtf
-                assert b"3.\\\\tab " in browser_rtf and b"4.\\\\tab " in browser_rtf
+                assert b"\\u" in browser_rtf
+                assert b"3.\\tab " in browser_rtf and b"4.\\tab " in browser_rtf
                 assert b"Cover placeholder" in browser_rtf
 
                 browser_rtf_path = tmp_path / "browser-export.rtf"
