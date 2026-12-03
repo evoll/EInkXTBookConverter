@@ -1,3 +1,11 @@
+## Stage 4.197 — retire the legacy Android wrapper and fix web conversion panel alignment
+
+- Remove the obsolete root Android WebView/Gradle project, Android-specific smoke tests and duplicate APK workflow. The Flutter app in `mobile/flutter/` is now the sole Android application source.
+- Remove legacy Android packaging/signing/emulator steps from tagged release automation and update architecture, CI and release regression tests.
+- Keep Flutter Android CI builds and tests active; describe its implemented format subset and remaining parity work accurately.
+- Prevent the Russian conversion helper from wrapping on desktop widths, preserve responsive wrapping on mobile, and center the local conversion engine status over the full panel width.
+- Package version 0.4.155; CI validation pending.
+
 ## Stage 4.196 — synchronized app versions and resilient browser image optimization
 
 - Synchronize package, runtime, website, legacy Android and native Flutter application versions at 0.4.154; the website manifest and Flutter build metadata both identify Stage 4.196.

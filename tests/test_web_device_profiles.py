@@ -31,11 +31,14 @@ def test_web_conversion_status_layout_and_encoding_are_correct():
     assert '<option value="auto" data-i18n="paragraphAuto">Auto</option>' in html
     assert '.convert-panel #api-status' in css
     assert 'text-align:center' in css
-    assert 'white-space:normal' in css
+    assert '.convert-panel p[data-i18n="convertHelp"]{white-space:nowrap' in css
+    assert '@media(max-width:650px){.convert-panel p[data-i18n="convertHelp"]{white-space:normal' in css
+    assert 'display:flex;align-items:center;justify-content:center;justify-self:stretch' in css
 
 
-def test_android_manifest_declares_launcher_icon_resources():
-    manifest = (ROOT / "android" / "app" / "src" / "main" / "AndroidManifest.xml").read_text(encoding="utf-8")
-    assert 'android:icon="@mipmap/ic_launcher"' in manifest
-    assert (ROOT / "android/app/src/main/res/mipmap-anydpi/ic_launcher.xml").is_file()
-    assert (ROOT / "android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml").is_file()
+def test_flutter_android_is_the_only_android_application():
+    root = Path(__file__).resolve().parents[1]
+    assert not (root / "android").exists()
+    assert (root / "mobile" / "flutter" / "android" / "app" / "src" / "main" / "AndroidManifest.xml").is_file()
+    assert (root / ".github" / "workflows" / "flutter-android.yml").is_file()
+    assert not (root / ".github" / "workflows" / "android.yml").exists()

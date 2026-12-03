@@ -57,19 +57,10 @@ def test_package_version_matches_readme_and_runtime() -> None:
     assert "loadWebVersion();" in web_script
     assert "compareWebAndServerVersion(health.version)" in web_script
     desktop_build = (ROOT / "tools" / "build_desktop.py").read_text(encoding="utf-8")
-    android_build = (ROOT / "android" / "app" / "build.gradle.kts").read_text(encoding="utf-8")
-    for variable in (
-        "EINKXT_ANDROID_KEYSTORE_PATH",
-        "EINKXT_ANDROID_KEYSTORE_PASSWORD",
-        "EINKXT_ANDROID_KEY_ALIAS",
-        "EINKXT_ANDROID_KEY_PASSWORD",
-    ):
-        assert f'System.getenv("{variable}")' in android_build
-    assert "androidReleaseSigningEnabled" in android_build
-    for workflow_name in ("android.yml", "release.yml"):
-        workflow = (ROOT / ".github" / "workflows" / workflow_name).read_text(encoding="utf-8")
-        assert "Configure optional Android release signing" in workflow
-        assert "Smoke-test signed Android outputs with a temporary CI key" in workflow
+    assert not (ROOT / "android").exists()
+    assert not (ROOT / ".github" / "workflows" / "android.yml").exists()
+    flutter_workflow = (ROOT / ".github" / "workflows" / "flutter-android.yml").read_text(encoding="utf-8")
+    assert "flutter build apk --release" in flutter_workflow
     installer_build = (ROOT / "tools" / "package_installers.py").read_text(encoding="utf-8")
     assert "tools/audit_web_version.py" in desktop_build
     assert "tools/audit_web_version.py" in installer_build

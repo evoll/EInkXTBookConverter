@@ -70,5 +70,7 @@
 .repair-choice select{width:100%;min-width:0;padding:.6rem;border:1px solid #3a4555;border-radius:8px;background:#0e131b;color:inherit;font:inherit}
 
 /* Stage 4.193: readable conversion copy and centered engine status. */
-.convert-panel p[data-i18n="convertHelp"]{white-space:normal;overflow-wrap:normal;word-break:normal;hyphens:auto;line-height:1.55}
-.convert-panel #api-status{grid-column:1/-1;width:100%;text-align:center;white-space:normal;overflow-wrap:normal;word-break:normal}
+.convert-panel p[data-i18n="convertHelp"]{white-space:nowrap;overflow-wrap:normal;word-break:normal;hyphens:none;line-height:1.55}
+.convert-panel #api-status{grid-column:1/-1;display:flex;align-items:center;justify-content:center;justify-self:stretch;width:100%;min-width:0;margin-inline:0;text-align:center;white-space:normal;overflow-wrap:normal;word-break:normal}
+
+@media(max-width:650px){.convert-panel p[data-i18n="convertHelp"]{white-space:normal;overflow-wrap:normal;hyphens:auto}}

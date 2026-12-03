@@ -1,19 +1,30 @@
 # Android application
 
-The Android target is transitioning from the original WebView wrapper to a standalone Flutter application with a native Flutter interface and an on-device conversion service. The existing `android/` WebView shell is retained temporarily for backwards-compatible builds while the independent Flutter implementation is developed and validated under `mobile/flutter/`.
+The repository has one Android application: the native Flutter client in `mobile/flutter/`. The former root-level `android/` WebView wrapper and its Gradle project, instrumentation tests and packaging workflow have been removed. There is no parallel legacy Android implementation.
 
-## Flutter application
+## Current Flutter client
 
-- Native Flutter screens and navigation; no hosted website or embedded WebView.
-- Offline file selection and local conversion.
-- Current bootstrap milestone supports UTF-8 TXT, Markdown and basic FB2 input/output. Unsupported formats are rejected explicitly; EPUB, MOBI/AZW/KFX, PDF, DOCX/ODT/RTF, images, rich layout and full metadata preservation remain migration work.
-- Device presets are represented in the Flutter UI. Screen-specific image transformations are enabled only when the corresponding image pipeline is implemented; text conversion does not claim to resize images.
-- Android CI builds a standalone Flutter APK and runs Dart unit tests.
+- Native Flutter interface; no embedded WebView and no hosted website dependency.
+- Offline file import/export using Android's document picker.
+- Implemented conversion subset: UTF-8 TXT, Markdown and basic FB2.
+- Unsupported formats are rejected explicitly rather than silently converted with data loss.
+- Flutter Android CI runs static analysis, Dart unit tests and a release-variant APK build.
 
-## Legacy WebView shell
+The Flutter converter is an incremental mobile port, not yet feature-equivalent to the Python desktop and browser engines. EPUB/KEPUB, MOBI/AZW/KFX, PDF, DOCX/ODT/RTF, image processing, advanced layout, complete metadata, navigation, links and footnote preservation remain outstanding mobile work.
 
-The existing `android/` target is a transitional build and still packages the browser application. It must not be described as the final native Android client. Its WebView uses `WebViewAssetLoader`, local bundled assets, SAF file selection and chunked local export. No book contents are sent to a conversion server.
+## Build
 
-## Release requirements
+From `mobile/flutter/`:
 
-Before replacing the transitional APK, the Flutter engine must reach feature parity for the documented native format matrix, pass cross-format round-trip and security tests, provide image/metadata/TOC/link/footnote preservation, and pass physical-device tests on both ARMv7 and ARM64. The final package needs a production signing key, launcher icon, offline dependency audit and reproducible release workflow.
+```bash
+flutter pub get
+flutter analyze
+flutter test
+flutter build apk --release
+```
+
+The version and build number are synchronized with the Python package and website manifest by `tools/audit_web_version.py`. The current CI APK is a validation artifact; configure and verify a production signing key before distributing a store release.
+
+## Release criteria
+
+Before claiming mobile feature parity, the Flutter engine must implement the documented format matrix and pass cross-format round-trip, security and physical-device tests. The release process must include production signing, offline dependency auditing, ARM device coverage and reproducible artifact checks.

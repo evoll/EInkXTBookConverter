@@ -1,3 +1,11 @@
+## Stage 4.197 — remove the retired Android WebView application and correct conversion status layout
+- Remove the obsolete root `android/` Gradle/WebView application, its launcher resources and instrumentation test; keep the Flutter implementation under `mobile/flutter/` as the sole Android app.
+- Delete the legacy Android Actions workflow and remove its APK assembly, signing, emulator and artifact dependencies from tagged release automation.
+- Update regression tests, Android documentation and project status references so they no longer depend on the retired application.
+- Keep Flutter Android analysis, unit tests and release APK CI intact.
+- Keep the Russian conversion helper on one line on desktop-width layouts while allowing natural wrapping on narrow screens; center the local-engine readiness status across the full conversion panel.
+- Package version 0.4.155; CI validation pending.
+
 ## Stage 4.196 — synchronized release versions and safe image fallback
 - Align the native package, website, Kotlin Android shell and Flutter Android app on version 0.4.154. Flutter pubspec build metadata is Stage 4.196 (+4196), and the Android Gradle plugin derives versionName/versionCode from that single source.
 - Add version-consistency enforcement to the audit tool, Python tests and Flutter Android CI so future website/mobile version drift fails before publishing.
