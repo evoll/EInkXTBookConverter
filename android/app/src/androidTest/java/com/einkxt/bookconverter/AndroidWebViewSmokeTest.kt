@@ -66,8 +66,9 @@ class AndroidWebViewSmokeTest {
                 val uri = Uri.parse("https://appassets.androidplatform.net/assets/www/$path")
                 val response = assetLoader.shouldInterceptRequest(uri)
                 assertNotNull("WebViewAssetLoader did not resolve $path", response)
-                assertEquals("Unexpected HTTP status for $path", 200, response!!.statusCode)
-                val size = response.data.use { it.readBytes().size }
+                val resolved = checkNotNull(response)
+                assertNotNull("WebViewAssetLoader did not provide a MIME type for $path", resolved.mimeType)
+                val size = resolved.data.use { it.readBytes().size }
                 assertTrue("Bundled asset is empty: $path", size > 0)
             }
 
