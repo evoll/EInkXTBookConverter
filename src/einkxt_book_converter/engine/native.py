@@ -16,6 +16,7 @@ from ..exporters.epub import export_epub
 from ..exporters.pdf import export_pdf
 from ..exporters.text import export_txt, export_markdown, render_text
 from ..exporters.rtf import export_rtf
+from ..exporters.odt import export_odt
 from ..exporters.kf8 import export_kf8
 from ..exporters.mobi import export_mobi
 from ..exporters.kfx import export_kfx
@@ -89,7 +90,7 @@ def can_convert_native(source: Path, destination: Path) -> bool:
         or source.name.lower().endswith(".kepub.epub")
     )
     destination_supported = (
-        dst in {"fb2", "fb3", "mobi", "azw", "txt", "md", "markdown", "pdf", "rtf"}
+        dst in {"fb2", "fb3", "mobi", "azw", "txt", "md", "markdown", "pdf", "rtf", "odt"}
         or destination_fb2zip or destination_fb3zip
         or dst in {"azw3", "azw8", "kfx"}
         or dst in {"epub", "epub2", "epub3", "kepub"}
@@ -219,6 +220,9 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
     elif dst == ".rtf":
         export_rtf(book, destination)
         verified = import_rtf(destination)
+    elif dst == ".odt":
+        export_odt(book, destination)
+        verified = import_odt(destination)
     elif dst == ".txt":
         export_txt(book, destination)
         verified = import_txt(destination)
@@ -268,3 +272,7 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
         if not verified.bodies or not _text_tokens_preserved(book, verified):
             destination.unlink(missing_ok=True)
             raise RuntimeError("Native RTF export failed text validation: extracted text changed.")
+    if dst == ".odt" and book.bodies:
+        if not verified.bodies or not _text_tokens_preserved(book, verified):
+            destination.unlink(missing_ok=True)
+            raise RuntimeError("Native ODT export failed text validation: extracted text changed.")
