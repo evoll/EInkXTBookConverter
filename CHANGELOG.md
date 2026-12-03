@@ -1,10 +1,18 @@
-## Stage 4.197 — retire the legacy Android wrapper and fix web conversion panel alignment
+## Stage 4.198 — center browser conversion guidance and name Android APK after the product
+
+- Center the conversion helper text across the full conversion panel, matching the centered local-engine readiness status on desktop and mobile.
+- Rename the Flutter release APK from the Gradle default `app-release.apk` to `EInkXTBookConverter.apk` before publishing the GitHub Actions artifact; use a product-branded artifact name.
+- Add regression tests for conversion-panel text alignment and the exact Android APK output/artifact paths.
+- Synchronize package, runtime, website and Flutter versions at 0.4.156; Flutter build number 4198.
+- CI validation pending.
+
+## Stage 4.198 — retire the legacy Android wrapper and fix web conversion panel alignment
 
 - Remove the obsolete root Android WebView/Gradle project, Android-specific smoke tests and duplicate APK workflow. The Flutter app in `mobile/flutter/` is now the sole Android application source.
 - Remove legacy Android packaging/signing/emulator steps from tagged release automation and update architecture, CI and release regression tests.
 - Keep Flutter Android CI builds and tests active; describe its implemented format subset and remaining parity work accurately.
 - Prevent the Russian conversion helper from wrapping on desktop widths, preserve responsive wrapping on mobile, and center the local conversion engine status over the full panel width.
-- Package version 0.4.155; CI validation pending.
+- Package version 0.4.156; CI validation pending.
 
 ## Stage 4.196 — synchronized app versions and resilient browser image optimization
 
