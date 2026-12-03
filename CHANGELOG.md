@@ -1,3 +1,13 @@
+## Stage 4.204 — isolate FB2 main content and make mobile batch conversion resilient
+
+- Read FB2 title and first author from `description/title-info` only.
+- Extract paragraphs from the main body (unnamed or `name="main"`), not annotations or secondary note bodies.
+- Add regression coverage for title, author, main-body boundaries, UTF-16BE, UTF-32LE and malformed UTF-16 surrogate pairs.
+- Continue processing later selected books when one mobile file fails conversion or saving; report each file's result independently.
+- Explicitly label Flutter device profiles as informational until profile-based image/layout transformations are implemented.
+- Synchronize package, web and Flutter versions to 0.4.162; Flutter build number 4204.
+- CI validation pending.
+
 ## Stage 4.203 — robust TXT encoding detection in the native Flutter engine
 
 - Detect and decode UTF-8 BOM, UTF-16 little-/big-endian BOM and UTF-32 little-/big-endian BOM.

@@ -1,6 +1,6 @@
 # EInkXT Book Converter — Flutter client
 
-This is the native Flutter Android client, separate from the legacy WebView application in the android directory. Its `pubspec.yaml` version is kept identical to the Python package and website; the `+build` suffix is derived from the current development stage. The release audit and CI fail if these values drift.
+This is the repository's sole native Flutter Android client; the former root-level WebView Android application has been retired. Its `pubspec.yaml` version is kept identical to the Python package and website; the `+build` suffix is derived from the current development stage. The release audit and CI fail if these values drift.
 
 ## Current bootstrap scope
 
@@ -10,7 +10,7 @@ This is the native Flutter Android client, separate from the legacy WebView appl
 - Explicit errors for formats not implemented by this mobile engine.
 - Unit tests cover Windows-1251 Cyrillic, UTF-8/UTF-16/UTF-32 BOM decoding, wrapped-line reflow, paragraph retention, FB2 parsing and unsupported-format rejection.
 
-The device profiles are currently descriptive UI presets. Image resizing, dithering, grayscale conversion, EPUB navigation/CSS, footnotes, embedded assets and full metadata preservation are not yet implemented in this Flutter bootstrap.
+The device profiles are currently descriptive UI presets, clearly marked as informational in the app. Image resizing, dithering, grayscale conversion, EPUB navigation/CSS, footnotes, embedded assets and full metadata preservation are not yet implemented in this Flutter bootstrap.
 
 ## Build
 

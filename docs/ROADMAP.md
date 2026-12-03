@@ -1,3 +1,11 @@
+## Stage 4.204 — FB2 body isolation and resilient mobile batch processing
+- Limit FB2 title and author lookup to the title-info metadata block.
+- Read text from the main body only, excluding annotation text and named notes bodies from the conversion stream.
+- Add tests for FB2 content boundaries and UTF-16BE/UTF-32LE decoding plus malformed UTF-16.
+- Isolate conversion/save errors per selected mobile book so a single invalid input no longer aborts the remaining batch.
+- Mark mobile device profiles as descriptive only until their transformations are implemented.
+- Synchronize package/web/Flutter version metadata to 0.4.162 and Flutter build number 4204.
+
 ## Stage 4.203 — harden Flutter TXT decoding and paragraph import
 - Add BOM-aware UTF-8, UTF-16 LE/BE and UTF-32 LE/BE decoding to the native Flutter engine.
 - Use strict UTF-8 decoding with deterministic Windows-1251 fallback for legacy Cyrillic TXT files rather than lossy malformed-byte replacement.
