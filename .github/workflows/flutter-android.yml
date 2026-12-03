@@ -1,6 +1,6 @@
 name: Flutter Android
 
-# Stage 4.209: validate browser UI fixes and synchronized package versions.
+# Stage 4.210: validate EPUB chapter preservation and synchronized package versions.
 
 on:
   push:
