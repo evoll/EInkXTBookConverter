@@ -2,6 +2,7 @@
 - Stage Android APK and AAB outputs in a flat artifact directory before upload.
 - Use explicit filenames that distinguish signed release packages, unsigned release packages and debug APKs.
 - Ensure tagged release merging places Android files at the root consumed by release publishing and SHA-256 generation.
+- Add regression coverage that flat Android packages are included in the release root and checksum manifest.
 - Package version 0.4.130; flat Android APK/AAB staging and emulator/signing smoke passed in CI run 47008825433; website build/deploy passed in run 47008825408; full cross-platform CI pending.
 
 ## Stage 4.169 — optional Android release signing
