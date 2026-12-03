@@ -275,6 +275,15 @@ class ConversionService {
         throw const FormatException('Распакованный EPUB превышает лимит 256 МиБ.');
       }
     }
+    // Read every entry so ZIP CRC failures cannot hide in images or other
+    // resources that the text-only adapter does not otherwise consume.
+    for (final entry in archive.files.where((file) => file.isFile)) {
+      final decoded = entry.content;
+      if (decoded.length != entry.size) {
+        throw FormatException('Размер распакованной ZIP-записи не совпадает с заголовком: ${entry.name}');
+      }
+      entry.clear();
+    }
 
     final container = XmlDocument.parse(_epubText(archive, 'META-INF/container.xml'));
     XmlElement? rootfile;
