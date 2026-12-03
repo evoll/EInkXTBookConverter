@@ -27,6 +27,8 @@ def make_project(root: Path, version: str = "0.4.108", stage: str = "4.147") -> 
         json.dumps({"version": version, "stage": stage}), encoding="utf-8"
     )
     (root / "web" / "index.html").write_text(
+        f'<meta name="application-version" content="{version}" />'
+        f'<meta name="application-stage" content="{stage}" />'
         f'<span id="web-version">Web v{version}</span>', encoding="utf-8"
     )
     (root / "web" / "app.js").write_text(
