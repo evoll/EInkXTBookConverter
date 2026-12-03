@@ -173,7 +173,7 @@ def make_odt(path: Path) -> None:
 
 
 def make_docx(path: Path) -> None:
-    document = '''<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>DOCX fixture</w:t></w:r></w:p><w:p><w:r><w:t>DOCX local conversion paragraph.</w:t></w:r></w:p></w:body></w:document>'''
+    document = '''<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>DOCX fixture</w:t></w:r></w:p><w:p><w:r><w:t>DOCX local conversion paragraph.</w:t></w:r></w:p><w:p><w:hyperlink w:anchor="docx-target"><w:r><w:t>Jump to bookmark</w:t></w:r></w:hyperlink></w:p><w:p><w:bookmarkStart w:id="0" w:name="docx-target"/><w:r><w:t>DOCX bookmark target.</w:t></w:r><w:bookmarkEnd w:id="0"/></w:p></w:body></w:document>'''
     styles = '''<?xml version="1.0"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/></w:style></w:styles>'''
     rels = '''<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>'''
     core = '''<?xml version="1.0"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>DOCX fixture</dc:title></cp:coreProperties>'''
@@ -874,6 +874,16 @@ A **bold** and *italic* [link](https://example.com).
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
                 docx_fb2_text = capture_local_download(page).decode("utf-8")
                 assert "DOCX local conversion paragraph." in docx_fb2_text
+
+                page.locator("#files").set_input_files(str(docx_file))
+                page.locator("#output-format").select_option("docx")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                docx_roundtrip = tmp_path / "docx-bookmark-roundtrip.docx"
+                docx_roundtrip.write_bytes(capture_local_download(page))
+                with zipfile.ZipFile(docx_roundtrip) as archive:
+                    roundtrip_xml = archive.read("word/document.xml").decode("utf-8")
+                    assert 'w:anchor="docx-target"' in roundtrip_xml
+                    assert 'w:name="docx-target"' in roundtrip_xml
 
                 page.locator("#files").set_input_files(str(text_file))
                 page.locator("#output-format").select_option("docx")
