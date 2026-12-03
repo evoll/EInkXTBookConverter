@@ -103,7 +103,7 @@ einkxt-book-converter input.azw3 output.epub --backend calibre
 
 An offline Android WebView edition is included for Android 9+ on both 32-bit ARM (armeabi-v7a) and ARM64 (arm64-v8a). It reuses the JavaScript/WebAssembly browser conversion engine, uses the Android document picker for book imports and saves exports through the system file picker. No Calibre, Python runtime, or conversion server is required. The same universal APK supports both ARM variants because the app contains no architecture-specific native libraries.
 
-The Android Actions workflow builds a release-variant APK (`app-release-unsigned.apk`), a release App Bundle (`app-release.aab`) and a debug APK. The release APK is emitted separately from the Play Store bundle; it requires the project's release keystore signature before installation or distribution. The release APK and AAB are unsigned until the project's release keystore is configured; sign them with the same stable key before distribution or Play Store upload. See [Android application architecture and build instructions](docs/ANDROID.md). Physical-device validation and release signing are still required before a production release.
+The Android Actions workflow builds a release-variant APK, a release App Bundle and a debug APK. When all four project-owned Android signing secrets are configured, CI signs the release APK and AAB; otherwise it emits an explicitly unsigned release APK and App Bundle. Never use the debug key for production distribution. See [Android application architecture, signing and build instructions](docs/ANDROID.md). Physical-device validation is still required before a production release.
 
 ## Desktop release builds
 
