@@ -1,3 +1,10 @@
+## Stage 4.174 — machine-readable web release metadata
+
+- Publish the package version and development stage as dedicated HTML metadata alongside the visible footer badge and JSON manifest.
+- Extend the web build audit to reject missing or stale HTML version/stage metadata.
+- Add regression tests for independent version and stage drift in generated web metadata.
+- Package version 0.4.134; CI validation pending.
+
 ## Stage 4.173 — restore optional Android App Bundle path
 
 - Restore the Play Store App Bundle build as an explicit manual opt-in (build_aab=true) while keeping normal push, pull-request and tagged-release builds APK-only.
