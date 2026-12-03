@@ -34,4 +34,6 @@ def test_android_release_artifacts_are_flat_and_included_in_release_manifest():
 
     assert "pattern: EInkXTBookConverter-*" in release_workflow
     assert "merge-multiple: true" in release_workflow
+    assert "reactivecircus/android-emulator-runner@v2" in release_workflow
+    assert "connectedDebugAndroidTest" in release_workflow
     assert 'if item.is_file() and item.name != "SHA256SUMS.txt"' in release_workflow
