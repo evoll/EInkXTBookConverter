@@ -47,9 +47,11 @@ def test_web_frontend_uses_local_engine_and_optional_same_origin_api():
     assert "export async function auditEpub" in engine
     assert "export async function repairEpub" in engine
     assert "export async function verifyEpub" in engine
-    assert "./vendor/pdfjs/build/pdf.mjs" in engine
-    assert "./vendor/pdfjs/build/pdf.worker.mjs" in engine
-    assert "https://cdn.jsdelivr.net/npm/pdfjs-dist" not in engine
+    assert "new URL('./vendor/pdfjs/',import.meta.url)" in engine
+    assert "https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/" in engine
+    assert "new URL('build/pdf.mjs',localBase)" in engine
+    assert "new URL('build/pdf.mjs',assetBase)" in engine
+    assert "new URL('build/pdf.worker.mjs',assetBase).href" in engine
     assert "cMapUrl" in engine
     pages_workflow = (root / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
     assert "pdfjs-dist@6.5.438" in pages_workflow
