@@ -578,16 +578,16 @@ class ConversionService {
     }
   }
 
-  String _officeMetadata(Archive archive, String path, String localName) {
+  Map<String, String> _officeMetadataMap(Archive archive, String path) {
     final xml = _officeXml(archive, path, required: false);
-    if (xml.isEmpty) return '';
+    if (xml.isEmpty) return const <String, String>{};
     final document = XmlDocument.parse(xml);
+    final values = <String, String>{};
     for (final element in document.descendants.whereType<XmlElement>()) {
-      if (element.name.local == localName && element.innerText.trim().isNotEmpty) {
-        return element.innerText.trim();
-      }
+      final value = element.innerText.trim();
+      if (value.isNotEmpty) values.putIfAbsent(element.name.local, () => value);
     }
-    return '';
+    return values;
   }
 
   String _officeLanguage(Archive archive, String path) {
@@ -632,10 +632,11 @@ class ConversionService {
       if (element.name.local == 'body') { body = element; break; }
     }
     if (body == null) throw const FormatException('DOCX не содержит w:body.');
-    final title = _officeMetadata(archive, 'docProps/core.xml', 'title');
-    final author = _officeMetadata(archive, 'docProps/core.xml', 'creator');
-    final language = _officeMetadata(archive, 'docProps/core.xml', 'language').isNotEmpty
-        ? _officeMetadata(archive, 'docProps/core.xml', 'language')
+    final coreMetadata = _officeMetadataMap(archive, 'docProps/core.xml');
+    final title = coreMetadata['title'] ?? '';
+    final author = coreMetadata['creator'] ?? '';
+    final language = coreMetadata['language']?.isNotEmpty == true
+        ? coreMetadata['language']!
         : _officeLanguage(archive, 'word/styles.xml');
     final paragraphs = <String>[];
     final sections = <BookSection>[];
@@ -942,9 +943,10 @@ class ConversionService {
     }
     flushSection();
     if (paragraphs.isEmpty) throw const FormatException('ODT не содержит читаемых абзацев.');
-    final title = _officeMetadata(archive, 'meta.xml', 'title');
-    final author = _officeMetadata(archive, 'meta.xml', 'initial-creator');
-    final language = _officeMetadata(archive, 'meta.xml', 'language');
+    final metadata = _officeMetadataMap(archive, 'meta.xml');
+    final title = metadata['title'] ?? '';
+    final author = metadata['initial-creator'] ?? '';
+    final language = metadata['language'] ?? '';
     return BookContent(
       title: title.isEmpty ? _stem(fileName) : title,
       author: author,
