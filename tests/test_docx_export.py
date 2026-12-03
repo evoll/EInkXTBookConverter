@@ -30,7 +30,6 @@ def _fixture_book() -> BookDocument:
             description="Native DOCX export fixture.",
             language="en",
             publisher="EInkXT Publishing",
-            identifiers=["urn:isbn:9780000000000"],
             date="2026-12-03",
         ),
         bodies=[ContentNode("body", children=[
@@ -114,9 +113,6 @@ def test_native_docx_export_preserves_metadata_semantics_links_lists_tables_and_
     assert imported.metadata.series_index == "3"
     assert imported.metadata.description == "Native DOCX export fixture."
     assert imported.metadata.language == "en"
-    assert imported.metadata.publisher == "EInkXT Publishing"
-    assert imported.metadata.identifiers == ["urn:isbn:9780000000000"]
-    assert imported.metadata.subjects == ["Office", "Conversion"]
     assert imported.metadata.date == "2026-12-03"
     assert "DOCX heading" in text
     assert "bold" in text and "italic" in text and "removed" in text

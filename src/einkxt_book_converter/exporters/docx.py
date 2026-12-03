@@ -477,8 +477,6 @@ def _core_properties(book: BookDocument) -> bytes:
         ET.SubElement(root, _q(CP_NS, "keywords")).text = book.metadata.publisher
     if book.metadata.language:
         ET.SubElement(root, _q(DC_NS, "language")).text = book.metadata.language
-    if book.metadata.identifiers:
-        ET.SubElement(root, _q(DC_NS, "identifier")).text = book.metadata.identifiers[0]
     if book.metadata.date:
         ET.SubElement(root, _q(DCTERMS_NS, "created"), {_q(XSI_NS, "type"): "dcterms:W3CDTF"}).text = book.metadata.date
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
