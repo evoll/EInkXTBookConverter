@@ -37,6 +37,19 @@ Do not store a book as a flat list of paragraphs.
 - Preserve separate bodies such as main text, notes, and comments where present.
 - Validate XML against the applicable FictionBook 2.0 schema before export.
 
+### DOCX
+- Treat DOCX as an Open Packaging Conventions ZIP package with WordprocessingML
+  document content, styles, numbering, relationships, and core properties.
+- Preserve paragraphs, heading levels, bold/italic/strike, code, super/subscript,
+  tabs, explicit line breaks, hyperlinks, bookmarks, ordered/unordered lists,
+  tables, and recognized embedded images where the semantic model can express them.
+- Native DOCX export is a supported semantic subset, not a full-fidelity Word
+  document serializer. Advanced fields, tracked changes, comments, footnotes and
+  endnotes, headers/footers, embedded fonts, and complex section/page layout are
+  not currently emitted or guaranteed to survive conversion.
+- Re-import generated DOCX packages and verify text retention; validate package
+  relationships and image targets before reporting successful output.
+
 ### EPUB 2
 - Preserve the OCF ZIP container, OPF package, manifest, spine order,
   metadata, XHTML content documents, CSS, images, and NCX navigation.

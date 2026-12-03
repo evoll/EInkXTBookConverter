@@ -49,12 +49,18 @@ Target formats: FB2, EPUB 2/3, KEPUB, AZW3, AZW8/KFX, PDF, TXT, Markdown, native
 ## Architecture
 
 - `book_model.py` — format-neutral metadata, semantic content nodes, resources and diagnostics.
-- `importers/` and `exporters/` — native format adapters.
+- `importers/` and `exporters/` — native format adapters, including semantic DOCX, ODT and RTF writers.
 - `engine/` — native transformations and conversion orchestration.
 - `conversion/calibre.py` — optional Calibre backend only; it is not the primary engine.
 - `conversion/dispatcher.py` — selects native conversion first and permits explicit Calibre fallback.
 - `src/einkxt_book_converter/ui/` — cross-platform PySide6 desktop application.
 - `web/` — static GitHub Pages browser converter. Inputs include EPUB/KEPUB, FB2, unencrypted MOBI6 and compatible AZW, standalone KF8/AZW3/AZW8, TXT, Markdown, HTML/XHTML, DOCX, ODT, RTF and selectable-text PDF. Outputs include EPUB 2/3, KEPUB, FB2, TXT, Markdown, MOBI6, compatible AZW, basic standalone KF8/AZW3/AZW8, HTML, DOCX, ODT, RTF and image-page PDF. EPUB audit, deterministic resource repair and CRC verification run locally; books are not uploaded and no conversion API is required. Browser KFX routes remain disabled; native KFX support is an optional backend for supported DRM-free containers. Browser PDF import does not perform OCR; browser PDF export is rasterized, not searchable or reflowable.
+
+Native DOCX output writes an Office Open XML package with core metadata,
+headings, inline formatting, tabs and line breaks, validated hyperlinks and
+bookmarks, nested lists, tables and embedded images. It is a semantic DOCX
+subset; tracked changes, comments, footnotes/endnotes, fields, headers/footers,
+embedded fonts and advanced section/page layout are not guaranteed to survive.
 
 ## Native support in Stage 2.1
 

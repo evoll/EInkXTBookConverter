@@ -16,6 +16,15 @@ The local EPUB reader validates central-directory entries and CRCs, handles stor
 
 The browser engine preserves core text, chapter structure, recognized embedded images, EPUB/FB2 cover metadata and basic formatting for the supported local formats. PDF import extracts selectable text only; it does not perform OCR. PDF export renders book content to image pages, so it is not searchable or reflowable. Advanced native desktop features such as full image processing, detailed metadata fidelity, complex XHTML semantics, KF8/AZW3/AZW8 import reconstructs XHTML skeletons/fragments and embedded images. Native AZW3 output generates PalmDB/KF8 skeleton, fragment and heading-derived TOC records. HUFF/CDIC is supported for import; DRM, KFX and referenced non-image resources remain unsupported. Browser MOBI6 supports unencrypted uncompressed/PalmDOC/HUFF-CDIC text, common EXTH metadata and recognized image records; DRM remains unsupported.
 
+## Self-hosted conversion API
+
+The optional FastAPI service is separate from the static GitHub Pages edition.
+It processes uploaded files server-side in temporary storage and exposes the
+native output catalog through `GET /api/formats`. Native outputs include DOCX,
+ODT and RTF in addition to the ebook formats; DOCX export is a semantic
+WordprocessingML subset and does not claim complete Word feature fidelity.
+The service removes temporary work files after the response.
+
 ## WebAssembly build
 
 `web/wasm/format_core.wat` is compiled by WABT during the Pages build. CI updates the static base64 payload and validates the exported input/output route policy. The conversion and EPUB package logic is currently implemented in the browser JavaScript module `web/local-converter.js`; the WASM module validates which browser routes are exposed.
