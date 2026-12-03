@@ -484,6 +484,18 @@ void main() {
     expect(xml, isNot(contains('javascript:')));
   });
 
+  test('rejects excessively nested HTML before recursive extraction overflows', () async {
+    final nested = '<div>' * 300 + 'Nested text' + '</div>' * 300;
+    await expectLater(
+      service.convert(
+        fileName: 'deep.html',
+        input: Uint8List.fromList(utf8.encode(nested)),
+        outputFormat: 'fb2',
+      ),
+      throwsFormatException,
+    );
+  });
+
   test('accepts HTM and XHTML extensions through the HTML5 importer', () async {
     const source = '<html lang="en"><head><title>Alternate HTML</title></head>'
         '<body><h2>Section</h2><p>Text survives.</p></body></html>';
