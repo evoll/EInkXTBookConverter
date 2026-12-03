@@ -59,3 +59,13 @@ def test_office_import_rejects_duplicate_normalized_members(tmp_path: Path):
 
 def test_office_relationship_can_reference_package_root_from_word_part():
     assert office._safe_package_resource("word", "../media/image.png") == "media/image.png"
+
+
+def test_rtf_import_reads_plain_text_without_calibre(tmp_path: Path):
+    source = tmp_path / "simple.rtf"
+    source.write_text(r"{\\rtf1\\ansi\\deff0 Hello\\par world}", encoding="latin-1")
+
+    book = office.import_rtf(source)
+    extracted = " ".join(node.text or "" for node in book.walk())
+    assert "Hello" in extracted
+    assert "world" in extracted
