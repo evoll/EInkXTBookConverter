@@ -1,9 +1,9 @@
-## Stage 4.183 — strict browser RTF hyperlink target validation
+## Stage 4.183 — strict native and browser RTF hyperlink target validation
 
-- Restrict generated RTF hyperlink fields to absolute HTTP(S), valid mailto targets and local fragment references.
+- Restrict generated native and browser RTF hyperlink fields to absolute HTTP(S), valid mailto targets and local fragment references.
 - Reject protocol-relative and file/FTP/other schemes, credential-bearing web URLs, malformed percent escapes, control characters and backslashes.
 - Keep rejected links as readable text rather than emitting executable or ambiguous RTF field instructions.
-- Extend Chromium integration coverage for accepted and rejected target classes.
+- Extend Python exporter tests and Chromium integration coverage for accepted and rejected target classes.
 
 ## Stage 4.182 — Semantic browser RTF export
 
