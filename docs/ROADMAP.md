@@ -1,3 +1,9 @@
+## Stage 4.173 — restore optional Android App Bundle path
+- Keep AAB generation available through a manual workflow dispatch input, disabled by default.
+- Keep routine CI and tagged release publishing APK-only until Play Store release readiness.
+- Verify signed and unsigned AAB artifacts when the optional path is selected.
+- Package version 0.4.133; Android emulator and cross-platform CI validation pending.
+
 ## Stage 4.172 — APK-only Android packaging
 - Build, verify and publish APK files only; do not generate or stage Android App Bundles.
 - Preserve signed/unsigned release APK and debug APK outputs.
