@@ -8,7 +8,7 @@ version = "0.4.137"
 description = "Ebook conversion and conservative markup cleanup"
 readme = "README.md"
 requires-python = ">=3.15.2"
-dependencies = ["markdown-it-py>=3.0", "pypdf>=5.0", "reportlab>=4.0"]
+dependencies = ["markdown-it-py>=3.0", "pypdf>=5.0", "reportlab>=4.0", "striprtf>=0.0.27"]
 
 [project.optional-dependencies]
 desktop = ["PySide6>=6.7", "ebook-rs>=0.20.0,<0.21"]
