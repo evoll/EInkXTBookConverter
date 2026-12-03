@@ -292,7 +292,8 @@ def test_browser_uses_local_wasm_routes_and_zip_engine():
     assert "function zip(entries" in engine
     assert "function toDocx" in engine
     assert "function toOdt" in engine
-    assert "function textToRtf" in engine
+    assert "function htmlToRtf" in engine
+    assert "function toRtf" in engine
     assert "function toHtml" in engine
     html = (root / "web" / "index.html").read_text(encoding="utf-8")
     assert 'id="api-base"' not in html
