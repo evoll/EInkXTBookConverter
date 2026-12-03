@@ -1,6 +1,14 @@
+## Stage 4.168 — Android release APK packaging
+
+- Build the Android release variant APK with `assembleRelease` in addition to the debug APK and Play Store App Bundle.
+- Verify that the release APK contains the offline web application and Android application classes.
+- Upload the release APK in regular Android CI artifacts and tagged GitHub releases alongside the AAB and debug APK.
+- Keep the release APK unsigned unless a project-owned release keystore is configured; do not silently substitute the debug certificate for a production signing key.
+- Package version 0.4.128; CI validation pending.
+
 ## Stage 4.167 — Android WebView conversion smoke test
 
-- Extend Android instrumentation beyond package and asset checks by dynamically importing the local browser converter inside the real WebView.
+- Extend Android instrumentation beyond package and asset checks by using a query-gated hook to exercise the local browser converter imported by the real WebView app module.
 - Convert a small TXT fixture to FB2 entirely on the emulator, without network access or a conversion server.
 - Verify the output filename, non-empty FB2 payload, book title and source text.
 - Retain the API 35 emulator checks for packaged assets, the JavaScript download bridge and temporary-file cancellation cleanup.
