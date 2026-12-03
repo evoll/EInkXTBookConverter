@@ -1,6 +1,6 @@
 ## Stage 4.191 — preserve DOCX metadata collections
 
-- Retain multiple DOCX creators, subjects and identifiers as separate core properties and import all entries in source order.
+- Retain multiple DOCX creators, subjects and identifiers using a semicolon-delimited core-property convention and restore their source order on import.
 - Preserve publisher, series and series index through typed custom document properties in the generated DOCX package.
 - Add regression coverage for all supported metadata collections and their DOCX round trip.
 - Package version 0.4.149; CI validation pending.

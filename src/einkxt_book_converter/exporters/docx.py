@@ -465,17 +465,16 @@ def _core_properties(book: BookDocument) -> bytes:
     root = ET.Element(_q(CP_NS, "coreProperties"))
     if book.metadata.title:
         ET.SubElement(root, _q(DC_NS, "title")).text = book.metadata.title
-    for author in book.metadata.authors:
-        if author:
-            ET.SubElement(root, _q(DC_NS, "creator")).text = author
-    for subject in book.metadata.subjects:
-        if subject:
-            ET.SubElement(root, _q(DC_NS, "subject")).text = subject
-    for identifier in book.metadata.identifiers:
-        if identifier:
-            ET.SubElement(root, _q(DC_NS, "identifier")).text = identifier
+    if book.metadata.authors:
+        ET.SubElement(root, _q(DC_NS, "creator")).text = "; ".join(book.metadata.authors)
+    if book.metadata.subjects:
+        ET.SubElement(root, _q(DC_NS, "subject")).text = "; ".join(book.metadata.subjects)
+    if book.metadata.identifiers:
+        ET.SubElement(root, _q(DC_NS, "identifier")).text = "; ".join(book.metadata.identifiers)
     if book.metadata.description:
         ET.SubElement(root, _q(DC_NS, "description")).text = book.metadata.description
+    if book.metadata.publisher:
+        ET.SubElement(root, _q(CP_NS, "keywords")).text = book.metadata.publisher
     if book.metadata.language:
         ET.SubElement(root, _q(DC_NS, "language")).text = book.metadata.language
     if book.metadata.identifiers:

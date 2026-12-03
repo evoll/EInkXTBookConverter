@@ -121,23 +121,15 @@ def _docx_core_metadata(archive: zipfile.ZipFile, fallback: str) -> BookMetadata
     except (KeyError, ET.ParseError):
         return metadata
     metadata.title = _xml_text(root, "title") or fallback
-    creators = [
-        part.strip() for item in root if _local(item.tag) == "creator"
-        for part in (item.text or "").split(";") if part.strip()
-    ]
-    subjects = [
-        part.strip() for item in root if _local(item.tag) == "subject"
-        for part in (item.text or "").split(";") if part.strip()
-    ]
-    metadata.authors = creators
-    metadata.subjects = subjects
+    creator = _xml_text(root, "creator")
+    subject = _xml_text(root, "subject")
+    identifier = _xml_text(root, "identifier")
+    metadata.authors = [part.strip() for part in creator.split(";") if part.strip()] if creator else []
+    metadata.subjects = [part.strip() for part in subject.split(";") if part.strip()] if subject else []
     metadata.description = _xml_text(root, "description")
     metadata.publisher = _xml_text(root, "keywords")
     metadata.language = _xml_text(root, "language")
-    metadata.identifiers = [
-        (item.text or "").strip() for item in root
-        if _local(item.tag) == "identifier" and (item.text or "").strip()
-    ]
+    metadata.identifiers = [part.strip() for part in identifier.split(";") if part.strip()] if identifier else []
     metadata.date = _xml_text(root, "created") or _xml_text(root, "modified")
     try:
         custom = ET.fromstring(_read_office_member(archive, "docProps/custom.xml"))

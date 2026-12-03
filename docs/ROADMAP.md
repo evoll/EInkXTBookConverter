@@ -1,5 +1,5 @@
 ## Stage 4.191 — preserve DOCX metadata collections
-- Serialize authors, subjects and identifiers as separate standard core-property entries instead of joining multiple values into one string.
+- Serialize multiple authors, subjects and identifiers using a semicolon-delimited core-property convention compatible with common Word metadata fields.
 - Preserve publisher, series and series index in DOCX custom document properties and restore them during import.
 - Add multi-value metadata round-trip coverage for native DOCX export/import.
 - Package version 0.4.149; CI validation pending.
