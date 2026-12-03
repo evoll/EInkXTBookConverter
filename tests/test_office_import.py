@@ -102,6 +102,23 @@ def test_office_documents_convert_natively_to_fb2(tmp_path: Path, extension, cre
     assert "heading" in _book_text(converted)
 
 
+def test_rtf_import_preserves_intentional_empty_paragraphs(tmp_path: Path):
+    source = tmp_path / "spaced.rtf"
+    source.write_text(
+        r"{\\rtf1\\ansi First paragraph.\\par\\par Third paragraph.\\par}",
+        encoding="latin-1",
+    )
+
+    book = import_rtf(source)
+    paragraphs = [node for node in book.walk() if node.tag == "p"]
+
+    assert [node.text for node in paragraphs] == [
+        "First paragraph.",
+        "",
+        "Third paragraph.",
+    ]
+
+
 def test_rtf_converts_natively_to_fb2_without_calibre(tmp_path: Path):
     source = tmp_path / "source.rtf"
     destination = tmp_path / "converted.fb2"
