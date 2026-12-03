@@ -20,10 +20,10 @@ Uint8List _testEpub({String chapterOne = 'Первая глава.', String chap
       '<spine><itemref idref="one"/><itemref idref="two"/></spine></package>'));
   archive.add(ArchiveFile.string('OEBPS/text/one.xhtml',
       '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Глава A</h1>'
-      '<p>${chapterOne}</p><ul><li>Пункт A<ul><li>Вложенный A</li></ul></li></ul></body></html>'));
+      '<p>$chapterOne</p><ul><li>Пункт A<ul><li>Вложенный A</li></ul></li></ul></body></html>'));
   archive.add(ArchiveFile.string('OEBPS/text/two.xhtml',
       '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><h2>Глава B</h2>'
-      '<p>${chapterTwo}</p></body></html>'));
+      '<p>$chapterTwo</p></body></html>'));
   if (extraName != null) archive.add(ArchiveFile.string(extraName, 'bad'));
   return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
 }
