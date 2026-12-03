@@ -61,19 +61,28 @@ class AndroidWebViewSmokeTest {
         val script = """
             (() => {
                 if (location.host !== 'appassets.androidplatform.net' || document.readyState !== 'complete') return null;
-                return Promise.all([
-                    './local-converter.js',
-                    './wasm/format_core.wasm.b64',
-                    './vendor/pdfjs/build/pdf.mjs',
-                    './vendor/pdfjs/build/pdf.worker.mjs'
-                ].map(async path => {
-                    const response = await fetch(path);
-                    return {path, status: response.status, bytes: (await response.arrayBuffer()).byteLength};
-                })).then(assets => ({
-                    title: document.title,
-                    downloadBridge: typeof AndroidDownload,
-                    assets
-                }));
+                if (!window.__einkxtSmokeStarted) {
+                    window.__einkxtSmokeStarted = true;
+                    Promise.all([
+                        './local-converter.js',
+                        './wasm/format_core.wasm.b64',
+                        './vendor/pdfjs/build/pdf.mjs',
+                        './vendor/pdfjs/build/pdf.worker.mjs'
+                    ].map(async path => {
+                        const response = await fetch(path);
+                        return {path, status: response.status, bytes: (await response.arrayBuffer()).byteLength};
+                    })).then(assets => {
+                        window.__einkxtSmokeResult = JSON.stringify({
+                            title: document.title,
+                            downloadBridge: typeof AndroidDownload,
+                            assets
+                        });
+                    }).catch(error => {
+                        window.__einkxtSmokeError = String(error);
+                    });
+                }
+                if (window.__einkxtSmokeError) throw new Error(window.__einkxtSmokeError);
+                return window.__einkxtSmokeResult ? JSON.parse(window.__einkxtSmokeResult) : null;
             })()
         """.trimIndent()
         repeat(60) {
