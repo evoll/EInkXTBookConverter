@@ -1,3 +1,10 @@
+## Stage 4.183 — strict browser RTF hyperlink target validation
+- Permit only absolute HTTP(S), valid mailto targets and non-empty local fragment references in generated RTF hyperlink fields.
+- Reject protocol-relative URLs, file/FTP/other schemes, URLs containing credentials, malformed percent escapes, control characters and backslashes.
+- Preserve rejected link labels as ordinary text.
+- Add browser integration regression coverage for valid and invalid URL classes.
+- Package version remains 0.4.142; CI validation pending.
+
 ## Stage 4.182 — Semantic browser RTF export
 - Preserve book metadata (including HTML meta-author), chapter titles and semantic HTML formatting in browser-generated RTF instead of flattening content to plain text.
 - Support Unicode, headings, inline emphasis, validated links (rejecting active or unsupported URI schemes), ordered/unordered lists, table text, line breaks and image alt-text placeholders.
