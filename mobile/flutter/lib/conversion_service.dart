@@ -590,13 +590,20 @@ class ConversionService {
     return values;
   }
 
+  String _officeAttribute(XmlElement element, String localName) {
+    for (final attribute in element.attributes) {
+      if (attribute.name.local == localName) return attribute.value;
+    }
+    return '';
+  }
+
   String _officeLanguage(Archive archive, String path) {
     final xml = _officeXml(archive, path, required: false);
     if (xml.isEmpty) return '';
     final document = XmlDocument.parse(xml);
     for (final element in document.descendants.whereType<XmlElement>()) {
       if (element.name.local == 'lang') {
-        final value = element.getAttribute('val') ?? '';
+        final value = _officeAttribute(element, 'val');
         if (value.isNotEmpty) return value;
       }
     }
@@ -613,7 +620,8 @@ class ConversionService {
     if (tag == 'drawing' || tag == 'pict') {
       for (final element in node.descendants.whereType<XmlElement>()) {
         if (element.name.local == 'docPr') {
-          final alt = element.getAttribute('descr') ?? element.getAttribute('title') ?? '';
+          final alt = _officeAttribute(element, 'descr').isNotEmpty
+              ? _officeAttribute(element, 'descr') : _officeAttribute(element, 'title');
           if (alt.isNotEmpty) return '[Изображение: $alt]';
         }
       }
@@ -650,7 +658,7 @@ class ConversionService {
     for (final paragraph in body.descendants.whereType<XmlElement>().where((e) => e.name.local == 'p')) {
       final styleElements = paragraph.descendants.whereType<XmlElement>()
           .where((e) => e.name.local == 'pStyle').toList(growable: false);
-      final style = styleElements.isEmpty ? '' : styleElements.first.getAttribute('val') ?? '';
+      final style = styleElements.isEmpty ? '' : _officeAttribute(styleElements.first, 'val');
       final heading = RegExp(r'^(?:Title|Heading\s*1)
     final document = md.Document(extensionSet: md.ExtensionSet.gitHubFlavored);
     final nodes = document.parse(text);
@@ -896,7 +904,7 @@ class ConversionService {
     if (node is! XmlElement) return '';
     switch (node.name.local) {
       case 's':
-        final count = int.tryParse(node.getAttribute('c') ?? '1') ?? 1;
+        final count = int.tryParse(_officeAttribute(node, 'c')) ?? 1;
         return List<String>.filled(count.clamp(1, 1000).toInt(), ' ').join();
       case 'tab':
         return '\t';
