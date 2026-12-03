@@ -57,6 +57,7 @@ function applyLanguage(){
  refreshBackend();
  if(selectedFiles.length){
   list.setAttribute('aria-label',dict.selected(selectedFiles.length));
+  list.querySelectorAll('button.file-remove').forEach(button=>{const file=selectedFiles[Number(button.dataset.fileIndex)];if(file){button.setAttribute('aria-label',dict.removeFile+': '+file.name);button.title=dict.removeFile;}});
   refreshConvertButton(selectedFiles);
  }
 }
@@ -92,7 +93,7 @@ function syncInputFiles(){const transfer=new DataTransfer();selectedFiles.forEac
 function showFiles(files){selectedFiles=Array.from(files||[]);syncInputFiles();const fileArray=selectedFiles;selectedEpubs=fileArray.filter(file=>/\.(?:epub|kepub)(?:\.epub)?$/i.test(file.name));epubTools.hidden=selectedEpubs.length===0;lastAudit=[];lastRepaired=[];repairButton.disabled=true;verifyButton.disabled=true;auditReport.hidden=true;repairChoices.replaceChildren();repairChoices.hidden=true;
  list.replaceChildren();fileArray.forEach((file,index)=>{const row=document.createElement('div');row.className='file-item';const name=document.createElement('span');name.textContent=file.name;const size=document.createElement('small');size.textContent=(file.size/1048576).toFixed(2)+' MB';const remove=document.createElement('button');remove.type='button';remove.className='file-remove';remove.dataset.fileIndex=String(index);remove.setAttribute('aria-label',t().removeFile+': '+file.name);remove.title=t().removeFile;remove.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 3v7m4-7v7"/></svg>';row.append(name,size,remove);list.append(row);});
  list.setAttribute('aria-label',t().selected(fileArray.length));refreshConvertButton(fileArray);}
-list.addEventListener('click',event=>{const button=event.target.closest('button.file-remove');if(!button)return;const index=Number(button.dataset.fileIndex);if(!Number.isInteger(index)||index<0||index>=selectedFiles.length)return;selectedFiles.splice(index,1);showFiles(selectedFiles);});
+list.addEventListener('click',event=>{const button=event.target.closest('button.file-remove');if(!button)return;const index=Number(button.dataset.fileIndex);if(!Number.isInteger(index)||index<0||index>=selectedFiles.length)return;selectedFiles.splice(index,1);showFiles(selectedFiles);const nextButton=list.querySelectorAll('button.file-remove')[Math.min(index,selectedFiles.length-1)];if(nextButton)nextButton.focus();else dropzone.focus();});
 dropzone.addEventListener('click',()=>{input.value='';input.click();});
 dropzone.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();input.value='';input.click();}});
 input.addEventListener('change',()=>showFiles(input.files));
