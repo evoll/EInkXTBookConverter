@@ -5,7 +5,7 @@
 - Keep drag-and-drop as a replace operation and reset stale EPUB audit/repair state whenever the selected batch changes.
 - Add browser integration coverage for replacement selection, multi-file removal, and FileList synchronization.
 - Synchronize package, website and Flutter versions to 0.4.170; Flutter build number 4212.
-- CI validation pending.
+- CI validation running.
 
 ## Stage 4.211 — add bounded native DOCX and ODT import to Flutter
 - Add offline DOCX import using WordprocessingML body paragraphs, heading styles, hyperlinks, explicit line breaks, list markers, image alternative descriptions and core title/creator/language metadata.
