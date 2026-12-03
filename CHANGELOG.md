@@ -2,6 +2,7 @@
 
 - Preserve WordprocessingML bookmark start markers as semantic anchor elements in the native book model.
 - Preserve DOCX internal hyperlinks that use `w:anchor` as fragment links instead of dropping their targets.
+- Preserve RTF `\\par` paragraph boundaries while retaining `\\line` soft breaks inside paragraphs.
 - Add DOCX/ODT/RTF import fixtures covering metadata, headings, paragraphs, Unicode control words and native FB2 conversion.
 - Add regression coverage for bookmark and internal-link preservation.
 - Package version 0.4.138; CI validation pending.
