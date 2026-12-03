@@ -37,7 +37,7 @@ jobs:
       - uses: android-actions/setup-android@v4
 
       - name: Install Android SDK packages
-        run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "emulator" "system-images;android-35;google_apis;x86_64"
+        run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - uses: actions/setup-node@v5
         with:
@@ -86,51 +86,17 @@ jobs:
             exit 1
           fi
 
-      - name: Boot Android API 35 emulator
-        shell: bash
-        run: |
-          set -euo pipefail
-          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
-          echo "no" | avdmanager create avd --force --name einkxt-api35 --package "system-images;android-35;google_apis;x86_64"
-          emulator -list-avds
-          emulator -avd einkxt-api35 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -accel auto -no-snapshot -wipe-data > "$RUNNER_TEMP/einkxt-emulator.log" 2>&1 &
-          echo $! > "$RUNNER_TEMP/einkxt-emulator.pid"
-          sleep 10
-          if ! kill -0 "$(cat "$RUNNER_TEMP/einkxt-emulator.pid")" 2>/dev/null; then
-            cat "$RUNNER_TEMP/einkxt-emulator.log"
-            exit 1
-          fi
-          adb devices -l
-          if ! timeout 180s adb wait-for-device; then
-            tail -n 150 "$RUNNER_TEMP/einkxt-emulator.log" || true
-            exit 1
-          fi
-          booted=false
-          for attempt in $(seq 1 90); do
-            if [ "$(timeout 10s adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = "1" ]; then
-              booted=true
-              break
-            fi
-            sleep 2
-          done
-          if [ "$booted" != true ]; then
-            tail -n 150 "$RUNNER_TEMP/einkxt-emulator.log" || true
-            exit 1
-          fi
-          adb shell input keyevent 82
-
       - name: Run Android WebView instrumentation smoke test
-        run: gradle --no-daemon :app:connectedDebugAndroidTest
-        working-directory: android
-
-      - name: Stop Android emulator
-        if: always()
-        shell: bash
-        run: |
-          adb emu kill || true
-          if [ -f "$RUNNER_TEMP/einkxt-emulator.pid" ]; then
-            kill "$(cat "$RUNNER_TEMP/einkxt-emulator.pid")" 2>/dev/null || true
-          fi
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot
+          disable-animations: true
+          working-directory: android
+          script: gradle --no-daemon :app:connectedDebugAndroidTest
 
       - uses: actions/upload-artifact@v7
         with:
