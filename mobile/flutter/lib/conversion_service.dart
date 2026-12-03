@@ -830,7 +830,7 @@ class ConversionService {
         final tag = node.localName?.toLowerCase() ?? '';
         if (forbidden.contains(tag)) return '';
         if (tag == 'img') return node.attributes['alt'] ?? '';
-        if (tag == 'br') return '\\n';
+        if (tag == 'br') return '\n';
         if (skipNestedLists && (tag == 'ul' || tag == 'ol')) return '';
         return node.nodes
             .map((child) => plainText(child, skipNestedLists: skipNestedLists))
