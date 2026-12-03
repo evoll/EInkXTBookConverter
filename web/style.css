@@ -76,16 +76,22 @@
 @media(max-width:650px){.convert-panel p[data-i18n="convertHelp"]{white-space:normal;overflow-wrap:normal;hyphens:auto}}
 
 
-/* Stage 4.201: override the inherited .hero p max-width so the helper's
-   text is centered against the whole conversion panel, not a 480px box. */
-.convert-panel > p[data-i18n="convertHelp"]{
+/* Stage 4.202: restore the original label / format / action control columns.
+   A later duplicate .convert-panel rule had changed the first two columns
+   from auto + flexible to two equal flexible tracks, shifting both controls. */
+.convert-panel{
+  grid-template-columns:auto minmax(160px,1fr) auto;
+}
+
+/* The helper and live engine status inherit .hero p's 480px cap because
+   .convert-panel is nested inside .hero. Remove that cap from both rows. */
+.convert-panel > p[data-i18n="convertHelp"],
+.convert-panel > #api-status{
   grid-column:1/-1;
   display:block;
   justify-self:stretch;
   width:100%;
   max-width:none;
-  margin:0;
+  margin:.2rem 0;
   text-align:center;
 }
-
-/* Stage 4.201 stylesheet deployment trigger; alignment fix documented above. */
