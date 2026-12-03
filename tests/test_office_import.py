@@ -111,3 +111,22 @@ def test_rtf_converts_natively_to_fb2_without_calibre(tmp_path: Path):
 
     assert "First paragraph." in _book_text(converted)
     assert "Second paragraph." in _book_text(converted)
+
+
+def test_docx_import_preserves_bookmarks_and_internal_hyperlinks(tmp_path: Path):
+    source = tmp_path / "linked.docx"
+    document = f'''<?xml version="1.0" encoding="UTF-8"?>
+<w:document xmlns:w="{W}"><w:body>
+ <w:p><w:hyperlink w:anchor="target-bookmark"><w:r><w:t>Jump to target</w:t></w:r></w:hyperlink></w:p>
+ <w:p><w:bookmarkStart w:id="0" w:name="target-bookmark"/>
+  <w:r><w:t>Bookmarked target content</w:t></w:r><w:bookmarkEnd w:id="0"/></w:p>
+</w:body></w:document>'''
+    with zipfile.ZipFile(source, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("word/document.xml", document)
+
+    book = import_docx(source)
+    links = [node for node in book.walk() if node.tag == "a"]
+    bookmarks = [node for node in book.walk() if node.attributes.get("id") == "target-bookmark"]
+
+    assert any(node.attributes.get("href") == "#target-bookmark" for node in links)
+    assert bookmarks
