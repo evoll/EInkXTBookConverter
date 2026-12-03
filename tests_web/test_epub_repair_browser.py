@@ -158,9 +158,13 @@ def make_malformed_extra_epub(path: Path, source: Path) -> None:
 def make_odt(path: Path) -> None:
     content = '''<?xml version="1.0" encoding="UTF-8"?>
     <office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
-      xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.2">
+      xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+      xmlns:xlink="http://www.w3.org/1999/xlink" office:version="1.2">
       <office:body><office:text><text:h text:outline-level="1">ODT fixture</text:h>
-      <text:p>ODT local conversion paragraph.</text:p></office:text></office:body></office:document-content>'''
+      <text:p>ODT local conversion paragraph.</text:p>
+      <text:p><text:a xlink:href="#odt_target">Jump to ODT bookmark</text:a></text:p>
+      <text:p><text:bookmark-start text:name="odt_target"/>ODT bookmark target<text:bookmark-end text:name="odt_target"/></text:p>
+      </office:text></office:body></office:document-content>'''
     styles = '''<?xml version="1.0"?><office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" office:version="1.2"><office:styles/></office:document-styles>'''
     meta = '''<?xml version="1.0"?><office:document-meta xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" office:version="1.2"><office:meta><dc:title>ODT fixture</dc:title><dc:language>en</dc:language></office:meta></office:document-meta>'''
     manifest = '''<?xml version="1.0"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2"><manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/></manifest:manifest>'''
@@ -868,6 +872,23 @@ A **bold** and *italic* [link](https://example.com).
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
                 odt_fb2_text = capture_local_download(page).decode("utf-8")
                 assert "ODT local conversion paragraph." in odt_fb2_text
+
+                page.locator("#files").set_input_files(str(odt_file))
+                page.locator("#output-format").select_option("html")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                odt_html = capture_local_download(page).decode("utf-8")
+                assert 'href="#odt_target"' in odt_html
+                assert 'id="odt_target"' in odt_html
+
+                page.locator("#files").set_input_files(str(odt_file))
+                page.locator("#output-format").select_option("odt")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                odt_roundtrip = tmp_path / "odt-bookmark-roundtrip.odt"
+                odt_roundtrip.write_bytes(capture_local_download(page))
+                with zipfile.ZipFile(odt_roundtrip) as archive:
+                    odt_xml = archive.read("content.xml").decode("utf-8")
+                    assert 'xlink:href="#odt_target"' in odt_xml
+                    assert 'text:name="odt_target"' in odt_xml
 
                 page.locator("#files").set_input_files(str(docx_file))
                 page.locator("#output-format").select_option("fb2")
