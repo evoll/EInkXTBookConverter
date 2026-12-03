@@ -1,6 +1,6 @@
 name: Flutter Android
 
-# Stage 4.207: validate bounded EPUB 3 import/export on native Flutter.
+# Stage 4.208: validate EPUB mimetype conformance and native import/export.
 
 on:
   push:
