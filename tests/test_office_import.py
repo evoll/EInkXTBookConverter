@@ -73,12 +73,13 @@ def test_office_import_preserves_title_author_headings_and_body(
 
 def test_rtf_import_preserves_paragraphs_and_unicode_control_words(tmp_path: Path):
     source = tmp_path / "source.rtf"
-    source.write_text(r"{\rtf1\ansi\deff0 First paragraph.\par Second \u1055?aragraph.}", encoding="latin-1")
+    source.write_text(r"{\rtf1\ansi\deff0 First paragraph.\line continued on same paragraph.\par Second \u1055?aragraph.}", encoding="latin-1")
 
     book = import_rtf(source)
     text = _book_text(book)
 
     assert "First paragraph." in text
+    assert "continued on same paragraph." in text
     assert "Second" in text
     assert "П" in text
     assert len([node for node in book.walk() if node.tag == "p"]) == 2
