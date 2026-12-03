@@ -1,3 +1,12 @@
+## Stage 4.212 — add removable book rows and replace-on-select file picking
+- Add an accessible trash-icon action to every selected book row; removing a row updates the actual FileList used by conversion and EPUB tools.
+- Keep the selected File objects in a single UI state and synchronize the native input FileList after removals, including the empty-selection state.
+- Make every new file-picker selection replace the previous batch instead of accumulating earlier books; clear the native input before opening the picker so selecting the same file again still fires a change event.
+- Keep drag-and-drop as a replace operation and reset stale EPUB audit/repair state whenever the selected batch changes.
+- Add browser integration coverage for replacement selection, multi-file removal, and FileList synchronization.
+- Synchronize package, website and Flutter versions to 0.4.170; Flutter build number 4212.
+- CI validation pending.
+
 ## Stage 4.211 — add bounded native DOCX and ODT import to Flutter
 - Add offline DOCX import using WordprocessingML body paragraphs, heading styles, hyperlinks, explicit line breaks, list markers, image alternative descriptions and core title/creator/language metadata.
 - Add offline ODT import using content.xml and meta.xml, preserving headings, paragraphs, tabs, explicit line breaks and repeated spaces.
