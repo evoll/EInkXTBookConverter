@@ -15,7 +15,7 @@ The Android edition packages the existing static browser converter in a native A
 
 ## CPU architecture coverage
 
-The application contains no JNI libraries or architecture-specific native binaries. Therefore one universal APK/AAB is installable on both armeabi-v7a and arm64-v8a devices. The Android CI job verifies that the package embeds the full offline web engine and does not accidentally acquire ABI-specific native libraries. WebAssembly execution is provided by Android System WebView.
+The application contains no JNI libraries or architecture-specific native binaries. Therefore one universal APK/AAB is installable on both armeabi-v7a and arm64-v8a devices. The Android CI job verifies that the package embeds the full offline web engine and does not accidentally acquire ABI-specific native libraries. It also launches the app in an API 35 x86_64 emulator and checks the local WebView assets and chunked JavaScript download bridge at runtime. WebAssembly execution is provided by Android System WebView.
 
 This is deliberately different from a PySide6 Android port. The current PySide6 deployment toolchain and its Android Python runtime have a separate Python/Qt compatibility matrix; directly embedding the desktop PySide6 application would also require validating every native dependency and the ebook-rs extension for Android. The WebView shell reuses the already-tested browser conversion path instead.
 
@@ -26,7 +26,7 @@ The Android Actions workflow produces:
 - app-debug.apk — debug-signed APK for direct installation and device testing.
 - app-release.aab — unsigned release bundle; production distribution requires signing with the project release key.
 
-The workflow vendors the same pinned PDF.js version used by browser integration tests. Android release signing, Play Store publication, device farm testing, and optional 32-bit device compatibility certification remain separate release-readiness tasks. A successful CI package build is not by itself a claim of physical-device validation.
+The workflow vendors the same pinned PDF.js version used by browser integration tests. Android release signing, Play Store publication, device farm testing, and optional 32-bit device compatibility certification remain separate release-readiness tasks. A successful emulator smoke test validates the WebView startup and bundled asset bridge on the emulator architecture; it is not a substitute for physical ARMv7/ARM64 device validation.
 
 ## Local build
 
@@ -43,7 +43,7 @@ tar -xzf /tmp/pdfjs-dist-6.5.438.tgz \
   package/build/pdf.mjs package/build/pdf.worker.mjs \
   package/cmaps package/standard_fonts package/wasm package/LICENSE
 cd android
-gradle :app:assembleDebug :app:bundleRelease
+gradle :app:assembleDebug :app:bundleRelease :app:assembleDebugAndroidTest
 ```
 
 The Android app version is read directly from pyproject.toml to prevent release version drift.
