@@ -1,3 +1,10 @@
+## Stage 4.202 — fix engine status alignment and conversion control positions
+- Remove the inherited .hero paragraph max-width from the live engine status as well as the conversion helper; center both rows against the full conversion panel width.
+- Restore the conversion panel's original grid: auto label, flexible format selector and auto-sized convert button.
+- Prevent duplicate CSS declarations from shifting the selector and action button to the right.
+- Add regression coverage for the expected grid tracks and full-width centered status/helper rows.
+- Synchronize package/web/Flutter version metadata to 0.4.160 and Flutter build number 4202.
+
 ## Stage 4.201 — fix the actual conversion helper width constraint
 - Root cause identified: .hero p { max-width: 480px } also applied to the conversion helper because .convert-panel is nested inside .hero.
 - Remove that inherited cap specifically for the helper paragraph, stretch it across the full conversion panel row, and center the text in the full available width.
