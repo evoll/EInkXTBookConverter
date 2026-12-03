@@ -1,3 +1,13 @@
+## Stage 4.201 — center conversion guidance against the full panel width
+
+- Root cause: the global .hero p rule imposed max-width:480px on the conversion helper paragraph because the conversion panel is nested inside .hero.
+- The helper paragraph's centered text was therefore centered only inside a narrow, left-anchored 480px box.
+- Explicitly remove the inherited maximum width, stretch the paragraph across the complete grid row, and center its text within that full-width box.
+- Keep the helper as a normal block element; no flex anonymous text item is needed.
+- Strengthen regression coverage to assert the max-width override and full-row stretch.
+- Synchronize package, runtime, web and Flutter versions at 0.4.159; Flutter build number 4201.
+- CI validation pending.
+
 ## Stage 4.200 — center conversion helper text across the full browser panel
 
 - Correct the helper paragraph layout by making it a full-width flex row with centered content, rather than relying only on text alignment inside the conversion grid.
