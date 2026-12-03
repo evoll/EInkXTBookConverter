@@ -93,7 +93,7 @@ function rtfFieldTarget(href){
  const value=String(href||'').trim();
  if(!value||/^(?:javascript|data|vbscript):/i.test(value))return'';
  const encoded=encodeURI(value).replace(/"/g,'%22');
- return encoded.startsWith('#')?'HYPERLINK \\\\l "'+encoded.slice(1)+'"':'HYPERLINK "'+encoded+'"';
+ return encoded.startsWith('#')?'HYPERLINK \\l "'+encoded.slice(1)+'"':'HYPERLINK "'+encoded+'"';
 }
 function htmlToRtf(html){
  const d=new DOMParser().parseFromString('<html><body>'+sanitize(html)+'</body></html>','text/html');
@@ -101,35 +101,35 @@ function htmlToRtf(html){
   if(node.nodeType===3)return rtfEscape(node.nodeValue||'');
   if(node.nodeType!==1)return'';
   const tag=node.localName,children=[...node.childNodes].map(render).join('');
-  if(tag==='p')return'{\\\\pard\\\\sa120 '+children+'\\\\par}';
-  if(/^h[1-6]$/.test(tag)){const size=Math.max(24,40-(Number(tag.slice(1))-1)*3);return'{\\\\pard\\\\sb240\\\\sa120\\\\b\\\\fs'+size+' '+children+'\\\\b0\\\\fs24\\\\par}';}
-  if(tag==='blockquote')return'{\\\\pard\\\\li720\\\\ri360 '+children+'\\\\par}';
-  if(tag==='strong'||tag==='b')return'{\\\\b '+children+'}';
-  if(tag==='em'||tag==='i')return'{\\\\i '+children+'}';
-  if(tag==='del'||tag==='s'||tag==='strike')return'{\\\\strike '+children+'}';
-  if(tag==='sup')return'{\\\\super '+children+'}';
-  if(tag==='sub')return'{\\\\sub '+children+'}';
-  if(tag==='code'||tag==='pre')return'{\\\\f1 '+children+'}';
-  if(tag==='br')return'\\\\line ';
-  if(tag==='hr')return'\\\\par\\\\brdrb\\\\brdrs\\\\brdrw10\\\\par ';
+  if(tag==='p')return'{\\pard\\sa120 '+children+'\\par}';
+  if(/^h[1-6]$/.test(tag)){const size=Math.max(24,40-(Number(tag.slice(1))-1)*3);return'{\\pard\\sb240\\sa120\\b\\fs'+size+' '+children+'\\b0\\fs24\\par}';}
+  if(tag==='blockquote')return'{\\pard\\li720\\ri360 '+children+'\\par}';
+  if(tag==='strong'||tag==='b')return'{\\b '+children+'}';
+  if(tag==='em'||tag==='i')return'{\\i '+children+'}';
+  if(tag==='del'||tag==='s'||tag==='strike')return'{\\strike '+children+'}';
+  if(tag==='sup')return'{\\super '+children+'}';
+  if(tag==='sub')return'{\\sub '+children+'}';
+  if(tag==='code'||tag==='pre')return'{\\f1 '+children+'}';
+  if(tag==='br')return'\\line ';
+  if(tag==='hr')return'\\par\\brdrb\\brdrs\\brdrw10\\par ';
   if(tag==='a'){
    const target=rtfFieldTarget(node.getAttribute('href'));
-   return target?'{\\\\field{\\\\*\\\\fldinst '+target+'}{\\\\fldrslt '+children+'}}':children;
+   return target?'{\\field{\\*\\fldinst '+target+'}{\\fldrslt '+children+'}}':children;
   }
   if(tag==='ul'||tag==='ol'){
    let number=Math.max(1,Number.parseInt(node.getAttribute('start')||'1',10)||1);
    return [...node.children].map(child=>{
     if(child.localName!=='li')return render(child);
-    const marker=tag==='ol'?rtfEscape(number++)+'.\\\\tab ':'\\\\u8226?\\\\tab ';
-    return'{\\\\pard\\\\fi-360\\\\li720 '+marker+[...child.childNodes].map(render).join('')+'\\\\par}';
+    const marker=tag==='ol'?rtfEscape(number++)+'.\\tab ':'\\u8226?\\tab ';
+    return'{\\pard\\fi-360\\li720 '+marker+[...child.childNodes].map(render).join('')+'\\par}';
    }).join('');
   }
-  if(tag==='li')return'{\\\\pard\\\\fi-360\\\\li720 \\\\u8226?\\\\tab '+children+'\\\\par}';
+  if(tag==='li')return'{\\pard\\fi-360\\li720 \\u8226?\\tab '+children+'\\par}';
   if(tag==='table'||tag==='thead'||tag==='tbody')return children;
-  if(tag==='tr')return'{\\\\pard '+[...node.children].map(render).join('\\\\tab ')+'\\\\par}';
+  if(tag==='tr')return'{\\pard '+[...node.children].map(render).join('\\tab ')+'\\par}';
   if(tag==='td'||tag==='th')return children;
   if(tag==='img'){const alt=(node.getAttribute('alt')||'').trim();return rtfEscape(alt?'[Image: '+alt+']':'[Image]');}
-  if(tag==='aside'||tag==='footnote')return'{\\\\pard\\\\li360\\\\fs20\\\\i '+children+'\\\\i0\\\\fs24\\\\par}';
+  if(tag==='aside'||tag==='footnote')return'{\\pard\\li360\\fs20\\i '+children+'\\i0\\fs24\\par}';
   return children;
  };
  return [...d.body.childNodes].map(render).join('');
@@ -138,8 +138,8 @@ function toRtf(book){
  const title=rtfEscape(book.title||'');
  const author=rtfEscape(book.author||'');
  const body=(book.chapters||[]).map(ch=>htmlToRtf(ch.html||'')).join('');
- const info='{\\\\info'+(title?'{\\\\title '+title+'}':'')+(author?'{\\\\author '+author+'}':'')+'}';
- return '{\\\\rtf1\\\\ansi\\\\ansicpg1252\\\\deff0\\\\uc1{\\\\fonttbl{\\\\f0\\\\fnil Arial;}{\\\\f1\\\\fmodern Courier New;}}'+info+'\\\\viewkind4\\\\pard\\\\f0\\\\fs24 '+body+'}';
+ const info='{\\info'+(title?'{\\title '+title+'}':'')+(author?'{\\author '+author+'}':'')+'}';
+ return '{\\rtf1\\ansi\\ansicpg1252\\deff0\\uc1{\\fonttbl{\\f0\\fnil Arial;}{\\f1\\fmodern Courier New;}}'+info+'\\viewkind4\\pard\\f0\\fs24 '+body+'}';
 }
 function mdInline(s){
  const tokens=[];const keep=x=>{const id=tokens.length;tokens.push(x);return '\uE000'+id+'\uE001';};
