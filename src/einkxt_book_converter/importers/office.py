@@ -520,11 +520,21 @@ def import_rtf(path: Path) -> BookDocument:
         except LookupError:
             pass
     text = rtf_to_text(raw, encoding=encoding, errors="replace")
-    text = text.replace(paragraph_marker, "\n\n")
     text = text.replace("\r\n", "\n").replace("\r", "\n")
-    paragraphs = [part.strip() for part in re.split(r"\n(?:[ \t]*\n)+", text) if part.strip()]
-    if not paragraphs:
-        paragraphs = [line.strip() for line in text.split("\n") if line.strip()]
+    if paragraph_marker in text:
+        # Split on the protected RTF paragraph control word itself.  Keeping
+        # empty interior segments preserves intentional blank paragraphs
+        # (often used as scene spacing); trimming only the document edges
+        # avoids manufacturing empty blocks for a trailing \\par.
+        paragraphs = [part.strip() for part in text.split(paragraph_marker)]
+        while paragraphs and not paragraphs[0]:
+            paragraphs.pop(0)
+        while paragraphs and not paragraphs[-1]:
+            paragraphs.pop()
+    else:
+        # Documents containing only soft line breaks remain a single
+        # paragraph; legacy plain-text fallback is retained for unusual RTF.
+        paragraphs = [text.strip()] if text.strip() else []
     def info_value(field: str) -> str:
         match = re.search(r"{\\" + re.escape(field) + r"\s((?:\\.|[^{}])*)}", raw, re.IGNORECASE)
         if not match:
