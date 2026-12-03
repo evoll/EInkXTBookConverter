@@ -16,6 +16,47 @@ void main() {
     expect(xml, contains('Книга'));
   });
 
+  test('decodes Windows-1251 Russian TXT without replacement characters', () async {
+    final source = Uint8List.fromList([0xCF, 0xF0, 0xE8, 0xE2, 0xE5, 0xF2]);
+    final result = await service.convert(fileName: 'legacy.txt', input: source, outputFormat: 'fb2');
+    final xml = utf8.decode(result.bytes);
+    expect(xml, contains('Привет'));
+    expect(xml, isNot(contains('�')));
+  });
+
+  test('decodes UTF-16 little-endian BOM and joins wrapped lines inside paragraphs', () async {
+    final units = 'Первая строка\nпродолжение.\n\nВторой абзац.'.codeUnits;
+    final bytes = <int>[0xFF, 0xFE];
+    for (final unit in units) {
+      bytes..add(unit & 0xFF)..add((unit >> 8) & 0xFF);
+    }
+    final result = await service.convert(
+      fileName: 'utf16.txt', input: Uint8List.fromList(bytes), outputFormat: 'fb2');
+    final xml = utf8.decode(result.bytes);
+    expect(xml, contains('Первая строка продолжение.'));
+    expect(xml, contains('Второй абзац.'));
+    expect(xml, isNot(contains('Первая строка\nпродолжение.')));
+  });
+
+  test('decodes UTF-8 BOM and UTF-32 big-endian BOM', () async {
+    final utf8Bytes = Uint8List.fromList([0xEF, 0xBB, 0xBF, ...utf8.encode('Книга')]);
+    final utf8Result = await service.convert(
+      fileName: 'bom.txt', input: utf8Bytes, outputFormat: 'fb2');
+    expect(utf8.decode(utf8Result.bytes), contains('Книга'));
+
+    final utf32Bytes = <int>[0x00, 0x00, 0xFE, 0xFF];
+    for (final point in 'Тест'.runes) {
+      utf32Bytes
+        ..add((point >> 24) & 0xFF)
+        ..add((point >> 16) & 0xFF)
+        ..add((point >> 8) & 0xFF)
+        ..add(point & 0xFF);
+    }
+    final utf32Result = await service.convert(
+      fileName: 'utf32.txt', input: Uint8List.fromList(utf32Bytes), outputFormat: 'fb2');
+    expect(utf8.decode(utf32Result.bytes), contains('Тест'));
+  });
+
   test('imports FB2 paragraphs and exports Markdown', () async {
     const fb2 = '<?xml version="1.0"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">'
         '<description><title-info><book-title>Тест</book-title></title-info></description>'
