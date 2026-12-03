@@ -85,7 +85,7 @@ def _render_list_item(node: ContentNode, parent: ET.Element, images: dict[str, s
 def _render_table_cell(node: ContentNode, parent: ET.Element, images: dict[str, str],
                        diagnostics: list[str]) -> None:
     cell = ET.SubElement(parent, _q(TABLE_NS, "table-cell"))
-    has_paragraph = any(child.tag.rsplit("}", 1)[-1].lower() in {"p", "h1", "h2", "h3", "h4", "h5", "h6"} for child in node.children)
+    has_paragraph = any(child.tag.rsplit("}", 1)[-1].lower() in {"p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "table"} for child in node.children)
     if has_paragraph:
         _render_children(node, cell, images, diagnostics)
     else:
