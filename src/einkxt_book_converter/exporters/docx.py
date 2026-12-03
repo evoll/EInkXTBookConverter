@@ -73,6 +73,8 @@ def _text_run(parent: ET.Element, text: str, formatting: dict[str, object]) -> N
         return
     run = ET.SubElement(parent, _q(W_NS, "r"))
     properties: list[tuple[str, dict[str, str] | None]] = []
+    if formatting.get("code"):
+        properties.append(("rStyle", {"val": "Code"}))
     if formatting.get("bold"):
         properties.append(("b", None))
     if formatting.get("italic"):
@@ -81,8 +83,6 @@ def _text_run(parent: ET.Element, text: str, formatting: dict[str, object]) -> N
         properties.append(("strike", None))
     if formatting.get("underline"):
         properties.append(("u", {"val": "single"}))
-    if formatting.get("code"):
-        properties.append(("rStyle", {"val": "Code"}))
     vertical = formatting.get("vertical")
     if vertical in {"superscript", "subscript"}:
         properties.append(("vertAlign", {"val": str(vertical)}))
@@ -354,10 +354,16 @@ def _render_block(node: ContentNode, parent: ET.Element, context: dict[str, obje
                     level = int(child.attributes.get("data-list-level", "0"))
                 except ValueError:
                     level = 0
-                _paragraph(parent, child, num_id=num_id, level=level, **context)
-                for nested in child.children:
-                    if nested.tag.rsplit("}", 1)[-1].lower() in {"ul", "ol"}:
-                        _render_block(nested, parent, context, num_id, level + 1)
+                nested_lists = [nested for nested in child.children
+                                if nested.tag.rsplit("}", 1)[-1].lower() in {"ul", "ol"}]
+                inline_item = ContentNode(
+                    "li", text=child.text, attributes=dict(child.attributes),
+                    children=[nested for nested in child.children
+                              if nested.tag.rsplit("}", 1)[-1].lower() not in {"ul", "ol"}],
+                )
+                _paragraph(parent, inline_item, num_id=num_id, level=level, **context)
+                for nested in nested_lists:
+                    _render_block(nested, parent, context, num_id, level + 1)
             else:
                 _render_block(child, parent, context)
         return
@@ -422,18 +428,24 @@ def _styles_xml() -> bytes:
 
 def _numbering_xml() -> bytes:
     root = ET.Element(_q(W_NS, "numbering"))
-    for abstract_id, fmt, text in ((0, "bullet", "•"), (1, "decimal", "%1.")):
+    bullet_chars = ("•", "◦", "▪", "▫", "●", "○", "■", "□", "‣")
+    for abstract_id, fmt in ((0, "bullet"), (1, "decimal")):
         abstract = ET.SubElement(root, _q(W_NS, "abstractNum"), {_q(W_NS, "abstractNumId"): str(abstract_id)})
-        ET.SubElement(abstract, _q(W_NS, "multiLevelType"), {_q(W_NS, "val"): "singleLevel"})
-        level = ET.SubElement(abstract, _q(W_NS, "lvl"), {_q(W_NS, "ilvl"): "0"})
-        ET.SubElement(level, _q(W_NS, "start"), {_q(W_NS, "val"): "1"})
-        ET.SubElement(level, _q(W_NS, "numFmt"), {_q(W_NS, "val"): fmt})
-        ET.SubElement(level, _q(W_NS, "lvlText"), {_q(W_NS, "val"): text})
-        ET.SubElement(level, _q(W_NS, "lvlJc"), {_q(W_NS, "val"): "left"})
-        ppr = ET.SubElement(level, _q(W_NS, "pPr"))
-        tabs = ET.SubElement(ppr, _q(W_NS, "tabs"))
-        ET.SubElement(tabs, _q(W_NS, "tab"), {_q(W_NS, "val"): "num", _q(W_NS, "pos"): "720"})
-        ET.SubElement(ppr, _q(W_NS, "ind"), {_q(W_NS, "left"): "720", _q(W_NS, "hanging"): "360"})
+        ET.SubElement(abstract, _q(W_NS, "multiLevelType"), {_q(W_NS, "val"): "multilevel"})
+        for level_index in range(9):
+            level = ET.SubElement(abstract, _q(W_NS, "lvl"), {_q(W_NS, "ilvl"): str(level_index)})
+            ET.SubElement(level, _q(W_NS, "start"), {_q(W_NS, "val"): "1"})
+            ET.SubElement(level, _q(W_NS, "numFmt"), {_q(W_NS, "val"): fmt})
+            level_text = bullet_chars[level_index] if fmt == "bullet" else f"%{level_index + 1}."
+            ET.SubElement(level, _q(W_NS, "lvlText"), {_q(W_NS, "val"): level_text})
+            ET.SubElement(level, _q(W_NS, "lvlJc"), {_q(W_NS, "val"): "left"})
+            ppr = ET.SubElement(level, _q(W_NS, "pPr"))
+            tabs = ET.SubElement(ppr, _q(W_NS, "tabs"))
+            position = 720 * (level_index + 1)
+            ET.SubElement(tabs, _q(W_NS, "tab"), {_q(W_NS, "val"): "num", _q(W_NS, "pos"): str(position)})
+            ET.SubElement(ppr, _q(W_NS, "ind"), {
+                _q(W_NS, "left"): str(position), _q(W_NS, "hanging"): "360",
+            })
     for num_id, abstract_id in ((1, 0), (2, 1)):
         num = ET.SubElement(root, _q(W_NS, "num"), {_q(W_NS, "numId"): str(num_id)})
         ET.SubElement(num, _q(W_NS, "abstractNumId"), {_q(W_NS, "val"): str(abstract_id)})
@@ -512,7 +524,10 @@ def export_docx(book: BookDocument, path: Path) -> None:
     ]
     relationship_ids: dict[tuple[str, str], str] = {}
     next_rid = 3
-    for index, (key, (media, payload)) in enumerate(book.resources.items(), 1):
+    image_sources = list(book.resources.items())
+    if book.cover_bytes:
+        image_sources.append(("cover", (book.cover_media_type or "image/jpeg", book.cover_bytes)))
+    for index, (key, (media, payload)) in enumerate(image_sources, 1):
         if not media.startswith("image/"):
             continue
         extension = _safe_extension(media, key)
@@ -547,6 +562,9 @@ def export_docx(book: BookDocument, path: Path) -> None:
         "diagnostics": diagnostics,
         "image_counter": image_counter,
     }
+    if book.cover_bytes:
+        cover_node = ContentNode("p", children=[ContentNode("img", attributes={"src": "cover", "alt": "Cover"})])
+        _render_block(cover_node, body, context)
     for source_body in book.bodies:
         _render_block(source_body, body, context)
     sect = ET.SubElement(body, _q(W_NS, "sectPr"))
