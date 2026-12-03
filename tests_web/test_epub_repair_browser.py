@@ -879,8 +879,8 @@ A **bold** and *italic* [link](https://example.com).
                 page.locator("#output-format").select_option("html")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
                 docx_html = capture_local_download(page).decode("utf-8")
-                assert 'href="#docx-target"' in docx_html
-                assert 'id="docx-target"' in docx_html
+                assert 'href="#docx_target"' in docx_html
+                assert 'id="docx_target"' in docx_html
 
                 page.locator("#files").set_input_files(str(docx_file))
                 page.locator("#output-format").select_option("docx")
