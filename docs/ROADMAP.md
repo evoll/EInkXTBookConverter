@@ -1,3 +1,9 @@
+## Stage 4.175 — EPUB archive expansion-ratio guard
+- Enforce a 1000:1 maximum expansion ratio for each EPUB ZIP member.
+- Apply the check before reading archive resources, alongside existing size and member-count bounds.
+- Add a generated high-expansion-ratio regression test.
+- Package version 0.4.135; CI validation pending.
+
 ## Stage 4.174 — machine-readable web release metadata
 - Expose application version and development stage in dedicated HTML meta tags.
 - Validate HTML metadata against the package version and web manifest during Pages builds.

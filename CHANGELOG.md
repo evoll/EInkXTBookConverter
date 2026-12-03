@@ -1,3 +1,10 @@
+## Stage 4.175 — EPUB archive expansion-ratio guard
+
+- Reject EPUB ZIP members whose declared uncompressed-to-compressed size ratio exceeds 1000:1, before reading package resources.
+- Keep existing per-member, aggregate uncompressed-size, member-count, encryption and compression-method limits.
+- Add a regression fixture with a highly compressible archive member to prove the rejection path.
+- Package version 0.4.135; CI validation pending.
+
 ## Stage 4.174 — machine-readable web release metadata
 
 - Publish the package version and development stage as dedicated HTML metadata alongside the visible footer badge and JSON manifest.
