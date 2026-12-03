@@ -34,7 +34,7 @@ class ConvertedBook {
 
 class ConversionService {
   const ConversionService();
-  static const supportedInputs = <String>{'txt', 'md', 'markdown', 'fb2', 'epub'};
+  static const supportedInputs = <String>{'txt', 'md', 'markdown', 'fb2', 'epub', 'docx', 'odt'};
   static const supportedOutputs = <String>{'txt', 'md', 'fb2', 'epub'};
 
   Future<ConvertedBook> convert({
@@ -51,15 +51,20 @@ class ConversionService {
       throw FormatException('Формат .$target пока не поддерживается Flutter-движком.');
     }
     final isEpub = sourceExtension == 'epub';
+    final isOffice = sourceExtension == 'docx' || sourceExtension == 'odt';
     final isMarkdown = sourceExtension == 'md' || sourceExtension == 'markdown';
-    final source = isEpub ? null : _decode(input);
+    final source = isEpub || isOffice ? null : _decode(input);
     final book = isEpub
         ? _parseEpub(input, fileName)
-        : sourceExtension == 'fb2'
-            ? _parseFb2(source!, fileName)
-            : isMarkdown
-                ? _parseMarkdown(source!, fileName)
-                : _parseText(source!, fileName);
+        : sourceExtension == 'docx'
+            ? _parseDocx(input, fileName)
+            : sourceExtension == 'odt'
+                ? _parseOdt(input, fileName)
+                : sourceExtension == 'fb2'
+                    ? _parseFb2(source!, fileName)
+                    : isMarkdown
+                        ? _parseMarkdown(source!, fileName)
+                        : _parseText(source!, fileName);
     final bytes = (isMarkdown && target == 'md') || (isEpub && target == 'epub')
         ? Uint8List.fromList(input)
         : switch (target) {
@@ -526,6 +531,403 @@ class ConversionService {
     archive.add(ArchiveFile.string('EPUB/style.css',
         'body { line-height: 1.5; margin: 5%; } p { text-indent: 1.2em; } h1 { text-align: center; }'));
     return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
+  }
+
+  Archive _decodeOfficeArchive(Uint8List bytes, String format) {
+    if (bytes.isEmpty || bytes.length > _maxEpubInputBytes) {
+      throw FormatException('$format: размер файла пуст или превышает лимит 128 МиБ.');
+    }
+    final archive = ZipDecoder().decodeBytes(bytes, verify: true, throwOnError: true);
+    if (archive.isEmpty || archive.length > _maxEpubEntries) {
+      throw FormatException('$format: недопустимое количество ZIP-записей.');
+    }
+    final names = <String>{};
+    var totalUncompressed = 0;
+    for (final entry in archive.files) {
+      _validateArchiveEntryName(entry.name);
+      if (!names.add(entry.name)) throw FormatException('$format: повторяющаяся ZIP-запись ' + entry.name + '.');
+      if (entry.isSymbolicLink) throw FormatException('$format: символические ссылки запрещены.');
+      if (entry.size < 0 || entry.size > _maxEpubEntryBytes) {
+        throw FormatException('$format: недопустимый размер ZIP-записи ' + entry.name + '.');
+      }
+      totalUncompressed += entry.size;
+      if (totalUncompressed > _maxEpubTotalBytes) {
+        throw FormatException('$format: распакованный архив превышает лимит 256 МиБ.');
+      }
+    }
+    return archive;
+  }
+
+  String _officeXml(Archive archive, String path, {bool required = true}) {
+    final file = archive.find(path);
+    if (file == null || !file.isFile) {
+      if (!required) return '';
+      throw FormatException('Office-пакет не содержит обязательный файл $path.');
+    }
+    if (file.size > _maxEpubEntryBytes) {
+      throw FormatException('Office XML превышает допустимый размер: $path');
+    }
+    try {
+      final bytes = file.content;
+      if (bytes.length != file.size) {
+        throw FormatException('Размер ZIP-записи не совпадает с заголовком: $path');
+      }
+      return utf8.decode(bytes, allowMalformed: false);
+    } finally {
+      file.clear();
+    }
+  }
+
+  String _officeMetadata(Archive archive, String path, String localName) {
+    final xml = _officeXml(archive, path, required: false);
+    if (xml.isEmpty) return '';
+    final document = XmlDocument.parse(xml);
+    for (final element in document.descendants.whereType<XmlElement>()) {
+      if (element.name.local == localName && element.innerText.trim().isNotEmpty) {
+        return element.innerText.trim();
+      }
+    }
+    return '';
+  }
+
+  String _wordParagraphText(XmlNode node) {
+    if (node is! XmlElement) return '';
+    final tag = node.name.local;
+    if (tag == 'del' || tag == 'instrText' || tag == 'fldChar') return '';
+    if (tag == 't' || tag == 'delText') return node.innerText;
+    if (tag == 'tab') return '\t';
+    if (tag == 'br' || tag == 'cr') return '\n';
+    if (tag == 'drawing' || tag == 'pict') {
+      for (final element in node.descendants.whereType<XmlElement>()) {
+        if (element.name.local == 'docPr') {
+          final alt = element.getAttribute('descr') ?? element.getAttribute('title') ?? '';
+          if (alt.isNotEmpty) return '[Изображение: $alt]';
+        }
+      }
+      return '';
+    }
+    return node.children.map(_wordParagraphText).join();
+  }
+
+  BookContent _parseDocx(Uint8List bytes, String fileName) {
+    final archive = _decodeOfficeArchive(bytes, 'DOCX');
+    final documentXml = _officeXml(archive, 'word/document.xml');
+    final document = XmlDocument.parse(documentXml);
+    XmlElement? body;
+    for (final element in document.descendants.whereType<XmlElement>()) {
+      if (element.name.local == 'body') { body = element; break; }
+    }
+    if (body == null) throw const FormatException('DOCX не содержит w:body.');
+    final title = _officeMetadata(archive, 'docProps/core.xml', 'title');
+    final author = _officeMetadata(archive, 'docProps/core.xml', 'creator');
+    final language = _officeMetadata(archive, 'word/styles.xml', 'lang');
+    final paragraphs = <String>[];
+    final sections = <BookSection>[];
+    var sectionTitle = '';
+    var sectionParagraphs = <String>[];
+    void flushSection() {
+      if (sectionTitle.isNotEmpty || sectionParagraphs.isNotEmpty) {
+        sections.add(BookSection(title: sectionTitle, paragraphs: List.unmodifiable(sectionParagraphs)));
+      }
+    }
+    for (final paragraph in body.descendants.whereType<XmlElement>().where((e) => e.name.local == 'p')) {
+      final style = paragraph.descendants.whereType<XmlElement>()
+          .where((e) => e.name.local == 'pStyle')
+          .map((e) => e.getAttribute('val') ?? '').firstOrNull ?? '';
+      final heading = RegExp(r'^(?:Title|Heading\s*1)
+    final document = md.Document(extensionSet: md.ExtensionSet.gitHubFlavored);
+    final nodes = document.parse(text);
+    String plainText(md.Node node, {bool skipNestedLists = false}) {
+      if (node is md.Element) {
+        if (node.tag == 'img') return node.attributes['alt'] ?? '';
+        if (node.tag == 'br') return '\n';
+        if (skipNestedLists && (node.tag == 'ul' || node.tag == 'ol')) return '';
+        return (node.children ?? const <md.Node>[])
+            .map((child) => plainText(child, skipNestedLists: skipNestedLists))
+            .join();
+      }
+      return node.textContent;
+    }
+
+    var title = _stem(fileName);
+    var titleFound = false;
+    final paragraphs = <String>[];
+    void collect(md.Node node) {
+      if (node is! md.Element) return;
+      final tag = node.tag;
+      if (tag == 'h1' && !titleFound) {
+        final heading = plainText(node).trim();
+        if (heading.isNotEmpty) {
+          title = heading;
+          titleFound = true;
+        }
+        return;
+      }
+      if (tag == 'li') {
+        final value = plainText(node, skipNestedLists: true).trim();
+        if (value.isNotEmpty) paragraphs.add(value);
+        for (final child in node.children ?? const <md.Node>[]) {
+          if (child is md.Element && (child.tag == 'ul' || child.tag == 'ol')) {
+            collect(child);
+          }
+        }
+        return;
+      }
+      if (tag == 'p' || tag == 'h1' || tag == 'h2' || tag == 'h3' ||
+          tag == 'h4' || tag == 'h5' || tag == 'h6' || tag == 'pre') {
+        final blockText = plainText(node);
+        final value = (tag == 'pre' ? _decodeMarkdownEntities(blockText) : blockText).trim();
+        if (value.isNotEmpty) paragraphs.add(value);
+        return;
+      }
+      if (tag == 'tr') {
+        final cells = (node.children ?? const <md.Node>[])
+            .whereType<md.Element>()
+            .where((child) => child.tag == 'th' || child.tag == 'td')
+            .map((cell) => plainText(cell).trim())
+            .toList(growable: false);
+        if (cells.any((cell) => cell.isNotEmpty)) paragraphs.add(cells.join(' | '));
+        return;
+      }
+      for (final child in node.children ?? const <md.Node>[]) {
+        collect(child);
+      }
+    }
+
+    for (final node in nodes) {
+      collect(node);
+    }
+    return BookContent(title: title, author: '', paragraphs: paragraphs);
+  }
+
+  BookContent _parseText(String text, String fileName) {
+    final normalized = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+    final paragraphs = normalized
+        .split(RegExp(r'\n[ \t]*\n+'))
+        .map((block) => block
+            .split('\n')
+            .map((line) => line.trim())
+            .where((line) => line.isNotEmpty)
+            .join(' '))
+        .where((value) => value.isNotEmpty)
+        .toList(growable: false);
+    return BookContent(title: _stem(fileName), author: '', paragraphs: paragraphs);
+  }
+
+  BookContent _parseFb2(String text, String fileName) {
+    final document = XmlDocument.parse(text);
+    XmlElement? titleInfo;
+    XmlElement? mainBody;
+    XmlElement? fallbackBody;
+    for (final element in document.descendants.whereType<XmlElement>()) {
+      if (element.name.local == 'title-info' && titleInfo == null) {
+        titleInfo = element;
+      } else if (element.name.local == 'body') {
+        fallbackBody ??= element;
+        final name = element.getAttribute('name');
+        if (name == null || name == 'main') {
+          mainBody = element;
+          break;
+        }
+      }
+    }
+    String childText(XmlElement? parent, String localName) {
+      if (parent == null) return '';
+      for (final child in parent.childElements) {
+        if (child.name.local == localName && child.innerText.trim().isNotEmpty) {
+          return child.innerText.trim();
+        }
+      }
+      return '';
+    }
+    final foundTitle = childText(titleInfo, 'book-title');
+    final title = foundTitle.isEmpty ? _stem(fileName) : foundTitle;
+    XmlElement? firstAuthor;
+    for (final child in titleInfo?.childElements ?? const <XmlElement>[]) {
+      if (child.name.local == 'author') {
+        firstAuthor = child;
+        break;
+      }
+    }
+    final author = <String>[
+      childText(firstAuthor, 'first-name'),
+      childText(firstAuthor, 'middle-name'),
+      childText(firstAuthor, 'last-name'),
+    ].where((part) => part.isNotEmpty).join(' ');
+    final body = mainBody ?? fallbackBody;
+    final paragraphs = <String>[];
+    final sections = <BookSection>[];
+    if (body != null) {
+      final topLevelSections = body.childElements
+          .where((element) => element.name.local == 'section')
+          .toList(growable: false);
+      if (topLevelSections.isNotEmpty) {
+        for (final section in topLevelSections) {
+          var sectionTitle = '';
+          final sectionParagraphs = <String>[];
+          for (final child in section.childElements) {
+            if (child.name.local == 'title') {
+              if (sectionTitle.isEmpty) sectionTitle = child.innerText.trim();
+              continue;
+            }
+            void collectSectionText(XmlElement element) {
+              if (element.name.local == 'section') return;
+              if (const {'p', 'subtitle', 'text-author', 'v'}.contains(element.name.local)) {
+                final value = element.innerText.trim();
+                if (value.isNotEmpty) sectionParagraphs.add(value);
+                return;
+              }
+              for (final nested in element.childElements) {
+                collectSectionText(nested);
+              }
+            }
+            collectSectionText(child);
+          }
+          paragraphs.addAll(sectionParagraphs);
+          if (sectionParagraphs.isNotEmpty || sectionTitle.isNotEmpty) {
+            sections.add(BookSection(title: sectionTitle, paragraphs: sectionParagraphs));
+          }
+        }
+      } else {
+        for (final element in body.descendants.whereType<XmlElement>()) {
+          if (const {'p', 'subtitle', 'text-author', 'v'}.contains(element.name.local)) {
+            final value = element.innerText.trim();
+            if (value.isNotEmpty) paragraphs.add(value);
+          }
+        }
+      }
+      if (paragraphs.isEmpty && body.innerText.trim().isNotEmpty) {
+        paragraphs.add(body.innerText.trim());
+      }
+    }
+    final language = childText(titleInfo, 'lang');
+    return BookContent(
+      title: title,
+      author: author,
+      paragraphs: paragraphs,
+      language: language.isEmpty ? 'ru' : language,
+      sections: sections,
+    );
+  }
+
+  String _writeText(BookContent book, {bool markdown = false}) {
+    final title = markdown ? '# ${book.title}\n\n' : '';
+    final author = book.author.isEmpty
+        ? ''
+        : '${markdown ? '*Автор: ' : 'Автор: '}${book.author}${markdown ? '*' : ''}\n\n';
+    if (book.sections.isEmpty) {
+      return '$title$author${book.paragraphs.join('\n\n')}\n';
+    }
+    final content = book.sections.map((section) {
+      final heading = section.title.isEmpty ? '' : '${markdown ? '## ' : ''}${section.title}\n\n';
+      return '$heading${section.paragraphs.join('\n\n')}';
+    }).where((value) => value.isNotEmpty).join('\n\n');
+    return '$title$author$content\n';
+  }
+
+  String _escapeXml(String value) => value
+      .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;').replaceAll("'", '&apos;');
+
+  String _writeFb2(BookContent book) {
+    final sections = book.sections.isEmpty
+        ? '<section>${book.paragraphs.map((value) => '<p>${_escapeXml(value)}</p>').join()}</section>'
+        : book.sections.map((section) {
+            final heading = section.title.isEmpty ? '' : '<title><p>${_escapeXml(section.title)}</p></title>';
+            final paragraphs = section.paragraphs.map((value) => '<p>${_escapeXml(value)}</p>').join();
+            return '<section>$heading$paragraphs</section>';
+          }).join();
+    final authorParts = book.author.trim().split(RegExp(r'\s+'));
+    final author = book.author.isEmpty ? '' :
+        '<author><first-name>${_escapeXml(authorParts.first)}</first-name>'
+        '<last-name>${_escapeXml(authorParts.length < 2 ? '' : authorParts.skip(1).join(' '))}</last-name></author>';
+    return '<?xml version="1.0" encoding="UTF-8"?>'
+        '<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">'
+        '<description><title-info><genre>other</genre>$author'
+        '<book-title>${_escapeXml(book.title)}</book-title><lang>${_escapeXml(book.language)}</lang></title-info>'
+        '<document-info><program-used>EInkXT Flutter</program-used></document-info></description>'
+        '<body>$sections</body></FictionBook>';
+  }
+}
+, caseSensitive: false).hasMatch(style);
+      final text = _wordParagraphText(paragraph).replaceAll('\u00a0', ' ').trim();
+      if (heading) {
+        flushSection();
+        sectionTitle = text;
+        sectionParagraphs = <String>[];
+        continue;
+      }
+      if (text.isEmpty) continue;
+      final hasNumbering = paragraph.descendants.whereType<XmlElement>().any((e) => e.name.local == 'numPr');
+      final value = hasNumbering ? '• $text' : text;
+      paragraphs.add(value);
+      sectionParagraphs.add(value);
+    }
+    flushSection();
+    if (paragraphs.isEmpty) throw const FormatException('DOCX не содержит читаемых абзацев.');
+    return BookContent(
+      title: title.isEmpty ? _stem(fileName) : title,
+      author: author,
+      paragraphs: paragraphs,
+      language: language.isEmpty ? 'und' : language,
+      sections: sections,
+    );
+  }
+
+  String _odtParagraphText(XmlNode node) {
+    if (node is XmlText) return node.value;
+    if (node is! XmlElement) return '';
+    switch (node.name.local) {
+      case 's':
+        final count = int.tryParse(node.getAttribute('c') ?? '1') ?? 1;
+        return ' ' * count.clamp(1, 1000);
+      case 'tab':
+        return '\t';
+      case 'line-break':
+        return '\n';
+      default:
+        return node.children.map(_odtParagraphText).join();
+    }
+  }
+
+  BookContent _parseOdt(Uint8List bytes, String fileName) {
+    final archive = _decodeOfficeArchive(bytes, 'ODT');
+    final contentXml = _officeXml(archive, 'content.xml');
+    final document = XmlDocument.parse(contentXml);
+    final paragraphs = <String>[];
+    final sections = <BookSection>[];
+    var sectionTitle = '';
+    var sectionParagraphs = <String>[];
+    void flushSection() {
+      if (sectionTitle.isNotEmpty || sectionParagraphs.isNotEmpty) {
+        sections.add(BookSection(title: sectionTitle, paragraphs: List.unmodifiable(sectionParagraphs)));
+      }
+    }
+    for (final element in document.descendants.whereType<XmlElement>()) {
+      if (element.name.local != 'h' && element.name.local != 'p') continue;
+      final text = _odtParagraphText(element).replaceAll('\u00a0', ' ').trim();
+      if (text.isEmpty) continue;
+      if (element.name.local == 'h') {
+        flushSection();
+        sectionTitle = text;
+        sectionParagraphs = <String>[];
+      } else {
+        paragraphs.add(text);
+        sectionParagraphs.add(text);
+      }
+    }
+    flushSection();
+    if (paragraphs.isEmpty) throw const FormatException('ODT не содержит читаемых абзацев.');
+    final title = _officeMetadata(archive, 'meta.xml', 'title');
+    final author = _officeMetadata(archive, 'meta.xml', 'initial-creator');
+    final language = _officeMetadata(archive, 'meta.xml', 'language');
+    return BookContent(
+      title: title.isEmpty ? _stem(fileName) : title,
+      author: author,
+      paragraphs: paragraphs,
+      language: language.isEmpty ? 'und' : language,
+      sections: sections,
+    );
   }
 
   BookContent _parseMarkdown(String text, String fileName) {
