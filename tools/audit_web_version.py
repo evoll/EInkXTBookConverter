@@ -44,6 +44,11 @@ def audit_web_build(root: Path = ROOT) -> list[str]:
         if f"Web v{package_version}" not in html or 'id="web-version"' not in html:
             errors.append("web footer badge does not match package version")
 
+        if '<meta name="application-version" content="' + package_version + '" />' not in html:
+            errors.append("web HTML application-version metadata does not match package version")
+        if '<meta name="application-stage" content="' + stage + '" />' not in html:
+            errors.append("web HTML application-stage metadata does not match web manifest")
+
         script = (root / "web" / "app.js").read_text(encoding="utf-8")
         if "loadWebVersion();" not in script or "compareWebAndServerVersion(health.version)" not in script:
             errors.append("web client does not load manifest and compare the API version")
