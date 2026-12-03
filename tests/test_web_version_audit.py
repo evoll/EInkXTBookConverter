@@ -22,10 +22,10 @@ def make_project(root: Path, version: str = "0.4.108", stage: str = "4.147") -> 
         encoding="utf-8",
     )
     (root / "mobile" / "flutter" / "pubspec.yaml").write_text(
-        f"name: einkxt_book_converter\\nversion: {version}+{stage.replace(".", "")}\\n", encoding="utf-8"
+        f"name: einkxt_book_converter\nversion: {version}+{stage.replace(".", "")}\n", encoding="utf-8"
     )
     (root / "mobile" / "flutter" / "android" / "app" / "build.gradle").write_text(
-        "android { defaultConfig { } }\\n", encoding="utf-8"
+        "android { defaultConfig { } }\n", encoding="utf-8"
     )
     (root / "src" / "einkxt_book_converter" / "__init__.py").write_text(
         f'__version__ = "{version}"\n', encoding="utf-8"
@@ -88,12 +88,12 @@ def test_web_build_version_audit_rejects_stage_drift(tmp_path):
 def test_web_build_version_audit_rejects_flutter_version_drift(tmp_path):
     make_project(tmp_path)
     pubspec = tmp_path / "mobile" / "flutter" / "pubspec.yaml"
-    pubspec.write_text("name: einkxt_book_converter\\nversion: 0.4.107+4147\\n", encoding="utf-8")
+    pubspec.write_text("name: einkxt_book_converter\nversion: 0.4.107+4147\n", encoding="utf-8")
     assert any("Flutter version" in error for error in audit_web_build(tmp_path))
 
 
 def test_web_build_version_audit_rejects_flutter_stage_build_drift(tmp_path):
     make_project(tmp_path)
     pubspec = tmp_path / "mobile" / "flutter" / "pubspec.yaml"
-    pubspec.write_text("name: einkxt_book_converter\\nversion: 0.4.108+4146\\n", encoding="utf-8")
+    pubspec.write_text("name: einkxt_book_converter\nversion: 0.4.108+4146\n", encoding="utf-8")
     assert any("Flutter build number" in error for error in audit_web_build(tmp_path))
