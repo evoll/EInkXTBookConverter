@@ -1,0 +1,1136 @@
+"""Browser integration for GitHub Pages' local-only conversion workflow."""
+from __future__ import annotations
+
+import base64
+import os
+import socket
+import struct
+import subprocess
+import time
+import zipfile
+import zlib
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import pytest
+
+try:
+    from playwright.sync_api import sync_playwright
+except ImportError:
+    sync_playwright = None
+
+ROOT = Path(__file__).resolve().parents[1]
+WEB = ROOT / "web"
+
+
+def capture_local_download(
+    page, *, timeout=30000, button_selector="#convert-books",
+    report_selector="#convert-report", wait_for=None,
+) -> bytes:
+    page.evaluate("""() => {
+        window.__lastLocalDownloadBlob = null;
+        if (!window.__captureLocalDownload) {
+            const original = URL.createObjectURL.bind(URL);
+            URL.createObjectURL = (blob) => {
+                window.__lastLocalDownloadBlob = blob;
+                return original(blob);
+            };
+            window.__captureLocalDownload = true;
+        }
+    }""")
+    page.locator(report_selector).evaluate("(e) => { e.textContent = ''; }")
+    page.locator(button_selector).click()
+    if wait_for:
+        page.wait_for_function(wait_for, timeout=timeout)
+        report = page.locator(report_selector).inner_text()
+    else:
+        page.wait_for_function(
+            "document.querySelector('#convert-report').textContent.includes('Conversion finished') "
+            "|| document.querySelector('#convert-report').textContent.includes('Conversion failed') "
+            "|| document.querySelector('#convert-report').textContent.includes('Конвертация завершена') "
+            "|| document.querySelector('#convert-report').textContent.includes('Ошибка конвертации')",
+            timeout=timeout,
+        )
+        report = page.locator("#convert-report").inner_text()
+        success = "Conversion finished" in report or "Конвертация завершена" in report
+        if not success:
+            stack = page.evaluate("window.__lastConversionErrorStack || ''")
+            assert success, report + ("\\n" + stack if stack else "")
+    encoded = page.evaluate("""async () => {
+        const blob = window.__lastLocalDownloadBlob;
+        if (!blob) return null;
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        let binary = '';
+        for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+            binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+        }
+        return btoa(binary);
+    }""")
+    assert encoded is not None, report
+    return base64.b64decode(encoded)
+
+
+
+
+def png_rgb(width: int, height: int, color: tuple[int, int, int] = (120, 160, 200)) -> bytes:
+    raw = b"".join(b"\x00" + bytes(color) * width for _ in range(height))
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+
+
+def make_epub(path: Path) -> None:
+    opf = '''<?xml version="1.0" encoding="UTF-8"?>
+    <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid">
+      <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">test-book</dc:identifier><dc:title>Integration fixture</dc:title><dc:language>en</dc:language></metadata>
+      <manifest>
+        <item id="chapter" href="text/chapter.xhtml" media-type="application/xhtml+xml"/>
+        <item id="chapter2" href="text/chapter2.xhtml" media-type="application/xhtml+xml"/>
+        <item id="wide" href="text/wide.png" media-type="image/png"/>
+        <item id="style" href="styles/book.css" media-type="text/css"/>
+        <item id="theme" href="assets/theme.css" media-type="text/css"/>
+        <item id="good" href="assets/missing.png" media-type="image/png"/>
+        <item id="amb1" href="assets/one/ambiguous.png" media-type="image/png"/>
+        <item id="amb2" href="assets/two/ambiguous.png" media-type="image/png"/>
+        <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+        <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
+      </manifest><spine toc="ncx"><itemref idref="chapter"/><itemref idref="chapter2"/></spine>
+    </package>'''
+    chapter = '''<?xml version="1.0" encoding="UTF-8"?>
+    <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body><h1>Chapter</h1><p style="background-image: url('../images/missing.png')">Local EPUB repair fixture. Literal path: ../images/missing.png</p><link rel="stylesheet" href="../styles/book.css"/><p><a href="chapter2.xhtml#section-target">Jump to section</a></p><a id="noteref-1" epub:type="noteref" href="#fn-1">1</a><aside id="fn-1" epub:type="footnote"><a href="#noteref-1" epub:type="backlink">↩</a></aside><a id="noteref-2" epub:type="noteref" href="#fn-2">2</a><aside id="fn-2" epub:type="footnote"><a href="#wrong-ref" epub:type="backlink">↩</a></aside><aside id="orphan" epub:type="footnote">Orphan note</aside><img src="wide.png" alt="wide"/><img src=" ../images/missing.png " alt="spaced"/><img src="../images/missing.png" srcset="data:image/png;base64,AAAA 1x, ../images/missing.png 2x"/><img src="../images/ambiguous.png"/></body></html>'''
+    entries = [
+        ("mimetype", "application/epub+zip"),
+        ("META-INF/container.xml", '''<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'''),
+        ("OEBPS/content.opf", opf),
+        ("OEBPS/text/chapter.xhtml", chapter),
+        ("OEBPS/text/chapter2.xhtml", '''<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Second chapter</h1><h2 id="section-target">Section target</h2><p>Second chapter body.</p><img src="wide.png" alt="wide2"/></body></html>'''),
+        ("OEBPS/text/wide.png", png_rgb(800, 400)),
+        ("OEBPS/styles/book.css", b'@import "../missing/theme.css";\nbody { background: url("../images/missing.png"); }'),
+        ("OEBPS/assets/theme.css", b"body { color: black; }"),
+        ("OEBPS/nav.xhtml", '''<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="landmarks"><ol><li><a href="text/chapter.xhtml">Start of book</a></li></ol></nav><nav epub:type="page-list"><ol><li><a href="text/chapter.xhtml#page1">Page 1</a></li></ol></nav></body></html>'''),
+        ("OEBPS/toc.ncx", '''<?xml version="1.0"?><ncx xmlns="http://www.daisy.org/z3986/2005/ncx/"><navMap><navPoint id="chapter" playOrder="1"><navLabel><text>NCX editorial label</text></navLabel><content src="text/chapter.xhtml"/><navPoint id="chapter2" playOrder="2"><navLabel><text>NCX second chapter</text></navLabel><content src="text/chapter2.xhtml#section-target"/></navPoint></navPoint></navMap></ncx>'''),
+        ("OEBPS/assets/missing.png", bytes([137, 80, 78, 71, 13, 10, 26, 10])),
+        ("OEBPS/assets/one/ambiguous.png", bytes([1, 2, 3])),
+        ("OEBPS/assets/two/ambiguous.png", bytes([4, 5, 6])),
+    ]
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("mimetype", "application/epub+zip", compress_type=zipfile.ZIP_STORED)
+        for name, value in entries[1:]:
+            archive.writestr(name, value, compress_type=zipfile.ZIP_STORED)
+
+
+
+
+def make_eocd_comment_epub(path: Path, source: Path) -> None:
+    """Place an EOCD signature-shaped record inside a valid ZIP comment."""
+    fake_eocd = struct.pack("<IHHHHIIH", 0x06054B50, 0, 0, 0, 0, 0, 0, 0)
+    data = bytearray(source.read_bytes())
+    eocd = data.rfind(b"PK\x05\x06")
+    if eocd < 0:
+        raise ValueError("Source ZIP has no end-of-central-directory record")
+    comment = b"embedded signature:" + fake_eocd + b"tail"
+    data[eocd + 20:eocd + 22] = struct.pack("<H", len(comment))
+    data.extend(comment)
+    path.write_bytes(data)
+
+
+def make_trailing_data_epub(path: Path, source: Path) -> None:
+    """Append bytes after a valid ZIP end-of-central-directory record."""
+    path.write_bytes(source.read_bytes() + b"\x00trailing-data")
+
+
+
+def make_malformed_extra_epub(path: Path, source: Path) -> None:
+    """Create an EPUB whose central and local ZIP extra fields are truncated."""
+    with zipfile.ZipFile(source) as original, zipfile.ZipFile(path, "w") as output:
+        for member in original.infolist():
+            info = zipfile.ZipInfo(member.filename)
+            info.compress_type = member.compress_type
+            if member.filename == "OEBPS/content.opf":
+                # Header declares five data bytes but contains only one.
+                info.extra = b"\x34\x12\x05\x00\xff"
+            output.writestr(info, original.read(member.filename))
+
+
+
+def make_odt(path: Path) -> None:
+    content = '''<?xml version="1.0" encoding="UTF-8"?>
+    <office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+      xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.2">
+      <office:body><office:text><text:h text:outline-level="1">ODT fixture</text:h>
+      <text:p>ODT local conversion paragraph.</text:p></office:text></office:body></office:document-content>'''
+    styles = '''<?xml version="1.0"?><office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" office:version="1.2"><office:styles/></office:document-styles>'''
+    meta = '''<?xml version="1.0"?><office:document-meta xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" office:version="1.2"><office:meta><dc:title>ODT fixture</dc:title><dc:language>en</dc:language></office:meta></office:document-meta>'''
+    manifest = '''<?xml version="1.0"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2"><manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/></manifest:manifest>'''
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("mimetype", "application/vnd.oasis.opendocument.text", compress_type=zipfile.ZIP_STORED)
+        archive.writestr("content.xml", content)
+        archive.writestr("styles.xml", styles)
+        archive.writestr("meta.xml", meta)
+        archive.writestr("META-INF/manifest.xml", manifest)
+
+
+def make_docx(path: Path) -> None:
+    document = '''<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>DOCX fixture</w:t></w:r></w:p><w:p><w:r><w:t>DOCX local conversion paragraph.</w:t></w:r></w:p></w:body></w:document>'''
+    styles = '''<?xml version="1.0"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/></w:style></w:styles>'''
+    rels = '''<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>'''
+    core = '''<?xml version="1.0"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>DOCX fixture</dc:title></cp:coreProperties>'''
+    types = '''<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'''
+    root_rels = '''<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'''
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("[Content_Types].xml", types)
+        archive.writestr("_rels/.rels", root_rels)
+        archive.writestr("word/document.xml", document)
+        archive.writestr("word/styles.xml", styles)
+        archive.writestr("word/_rels/document.xml.rels", rels)
+        archive.writestr("docProps/core.xml", core)
+
+
+def make_mobi(path: Path) -> None:
+    """Build an independent minimal uncompressed MOBI6 fixture."""
+    import struct
+
+    title = b"Synthetic MOBI6 fixture"
+    markup = b'<html><head><meta charset="utf-8"/></head><body><h1>MOBI fixture</h1><p>Synthetic MOBI6 import fixture.</p></body></html>'
+    palm = bytearray(16)
+    struct.pack_into(">H", palm, 0, 1)
+    struct.pack_into(">I", palm, 4, len(markup))
+    struct.pack_into(">H", palm, 8, 1)
+    struct.pack_into(">H", palm, 10, 4096)
+    mobi = bytearray(232)
+    mobi[:4] = b"MOBI"
+    struct.pack_into(">I", mobi, 4, len(mobi))
+    struct.pack_into(">I", mobi, 8, 2)
+    struct.pack_into(">I", mobi, 12, 65001)
+    struct.pack_into(">I", mobi, 20, 6)
+    struct.pack_into(">I", mobi, 0x44, 16 + len(mobi))
+    struct.pack_into(">I", mobi, 0x48, len(title))
+    struct.pack_into(">I", mobi, 0x5C, 0xFFFFFFFF)
+    records = [bytes(palm + mobi + title), markup]
+    header = bytearray(78)
+    header[:len(title)] = title
+    header[60:68] = b"BOOKMOBI"
+    struct.pack_into(">I", header, 68, 1)
+    struct.pack_into(">H", header, 76, len(records))
+    table = bytearray(len(records) * 8)
+    offset = 78 + len(table)
+    for index, record in enumerate(records):
+        struct.pack_into(">I", table, index * 8, offset)
+        table[index * 8 + 5:index * 8 + 8] = index.to_bytes(3, "big")
+        offset += len(record)
+    path.write_bytes(bytes(header + table) + b"".join(records))
+
+
+def kf8_varlen(value: int) -> bytes:
+    parts = [value & 0x7F]
+    value >>= 7
+    while value:
+        parts.append(value & 0x7F)
+        value >>= 7
+    parts.reverse()
+    parts[-1] |= 0x80
+    return bytes(parts)
+
+
+def kf8_index(tag_rows, entry_name, control, values):
+    tagx = b"TAGX" + struct.pack(">II", 12 + 4 * len(tag_rows), 1) + b"".join(bytes(row) for row in tag_rows)
+    first = bytearray(56)
+    first[:4] = b"INDX"
+    struct.pack_into(">I", first, 4, 56)
+    struct.pack_into(">I", first, 24, 1)
+    entry = bytes([len(entry_name)]) + entry_name.encode("ascii") + bytes([control]) + b"".join(kf8_varlen(v) for v in values)
+    entry_record = bytearray(56 + len(entry) + 6)
+    entry_record[:4] = b"INDX"
+    struct.pack_into(">I", entry_record, 20, 56 + len(entry))
+    struct.pack_into(">I", entry_record, 24, 1)
+    entry_record[56:56 + len(entry)] = entry
+    idxt = 56 + len(entry)
+    entry_record[idxt:idxt + 4] = b"IDXT"
+    struct.pack_into(">H", entry_record, idxt + 4, 56)
+    return bytes(first) + tagx, bytes(entry_record)
+
+
+def make_huff_mobi(path: Path) -> None:
+    """Create a minimal HUFF/CDIC-compressed MOBI6 fixture."""
+    huff = bytearray(1304)
+    huff[:4] = b"HUFF"
+    struct.pack_into(">I", huff, 8, 24)
+    struct.pack_into(">I", huff, 12, 1048)
+    for first in range(256):
+        struct.pack_into(">I", huff, 24 + first * 4, (first << 8) | 0x80 | 8)
+    cdic = bytearray(21)
+    cdic[:4] = b"CDIC"
+    struct.pack_into(">I", cdic, 4, len(cdic))
+    struct.pack_into(">I", cdic, 8, 1)
+    struct.pack_into(">I", cdic, 12, 0)
+    struct.pack_into(">H", cdic, 16, 2)
+    struct.pack_into(">H", cdic, 18, 0x8001)
+    cdic[20] = ord("A")
+    palm = bytearray(16)
+    struct.pack_into(">H", palm, 0, 17480)
+    struct.pack_into(">I", palm, 4, 1)
+    struct.pack_into(">H", palm, 8, 1)
+    struct.pack_into(">H", palm, 10, 4096)
+    mobi = bytearray(232)
+    mobi[:4] = b"MOBI"
+    struct.pack_into(">I", mobi, 4, len(mobi))
+    struct.pack_into(">I", mobi, 8, 2)
+    struct.pack_into(">I", mobi, 12, 65001)
+    struct.pack_into(">I", mobi, 20, 6)
+    struct.pack_into(">I", mobi, 0x5C, 0xFFFFFFFF)
+    struct.pack_into(">I", mobi, 96, 2)
+    struct.pack_into(">I", mobi, 100, 2)
+    records = [bytes(palm + mobi), b"\x00", bytes(huff), bytes(cdic)]
+    header = bytearray(78)
+    header[60:68] = b"BOOKMOBI"
+    struct.pack_into(">H", header, 76, len(records))
+    table = bytearray()
+    offset = 78 + len(records) * 8
+    for index, record in enumerate(records):
+        table.extend(struct.pack(">I", offset) + bytes(3) + bytes([index]))
+        offset += len(record)
+    path.write_bytes(bytes(header) + bytes(table) + b"".join(records))
+
+
+def make_kf8(path: Path) -> None:
+    """Create a small independent KF8 skeleton/fragment/image fixture."""
+    import struct
+    skeleton = b'<html><body><p></p><img src="kindle:embed:0001"/></body></html>'
+    fragment = b"KF8 native"
+    insert_at = skeleton.index(b"</p>")
+    raw_flow = skeleton + fragment
+    fdst = bytearray(20)
+    fdst[:4] = b"FDST"
+    struct.pack_into(">I", fdst, 4, len(fdst))
+    struct.pack_into(">I", fdst, 8, 1)
+    struct.pack_into(">II", fdst, 12, 0, len(raw_flow))
+    skel_tags = [(1, 1, 1, 0), (6, 2, 2, 0), (0, 0, 0, 1)]
+    skel_first, skel_entry = kf8_index(skel_tags, "0", 0x03, [1, 0, len(skeleton)])
+    frag_tags = [(2, 1, 1, 0), (3, 1, 2, 0), (4, 1, 4, 0), (6, 2, 8, 0), (0, 0, 0, 1)]
+    frag_first, frag_entry = kf8_index(frag_tags, str(insert_at), 0x0F, [0, 0, 0, 0, len(fragment)])
+    palm = bytearray(16)
+    struct.pack_into(">H", palm, 0, 1)
+    struct.pack_into(">I", palm, 4, len(raw_flow))
+    struct.pack_into(">H", palm, 8, 1)
+    struct.pack_into(">H", palm, 10, 4096)
+    mobi = bytearray(248)
+    mobi[:4] = b"MOBI"
+    struct.pack_into(">I", mobi, 4, 248)
+    struct.pack_into(">I", mobi, 8, 248)
+    struct.pack_into(">I", mobi, 12, 65001)
+    struct.pack_into(">I", mobi, 20, 8)
+    struct.pack_into(">I", mobi, 176, 2)
+    struct.pack_into(">I", mobi, 228, 8)
+    struct.pack_into(">I", mobi, 232, 5)
+    struct.pack_into(">I", mobi, 236, 3)
+    struct.pack_into(">I", mobi, 92, 7)
+    rec0 = bytes(palm + mobi)
+    image = bytes([0x89]) + b"PNG\r\n\x1a\n" + b"KF8_IMAGE"
+    ncx_tags = [(3, 1, 1, 0), (4, 1, 2, 0), (6, 2, 4, 0), (0, 0, 0, 1)]
+    ncx_first, ncx_entry = kf8_index(ncx_tags, "0", 0x07, [0, 0, 0, 0])
+    records = [rec0, raw_flow, bytes(fdst), skel_first, skel_entry, frag_first, frag_entry, image, ncx_first, ncx_entry, kf8_varlen(11) + b"Chapter One"]
+    header = bytearray(78)
+    header[60:68] = b"BOOKMOBI"
+    struct.pack_into(">H", header, 76, len(records))
+    table = bytearray()
+    offset = 78 + len(records) * 8
+    for index, record in enumerate(records):
+        table.extend(struct.pack(">I", offset) + bytes(3) + bytes([index]))
+        offset += len(record)
+    path.write_bytes(bytes(header) + bytes(table) + b"".join(records))
+
+
+def make_cover_epub(path: Path) -> None:
+    """Build a minimal EPUB3 package with a manifest-declared cover image."""
+    container = b'<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'
+    opf = b'<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">urn:uuid:cover-fixture</dc:identifier><dc:title>Cover metadata fixture</dc:title><dc:language>en</dc:language></metadata><manifest><item id="cover" href="images/cover.png" media-type="image/png" properties="cover-image"/><item id="chapter" href="text/chapter.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="chapter"/></spine></package>'
+    chapter = b'<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><p>Cover metadata extraction.</p></body></html>'
+    image = base64.b64decode("iVBORw0KGgo=")
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("mimetype", "application/epub+zip", compress_type=zipfile.ZIP_STORED)
+        archive.writestr("META-INF/container.xml", container)
+        archive.writestr("OEBPS/content.opf", opf)
+        archive.writestr("OEBPS/text/chapter.xhtml", chapter)
+        archive.writestr("OEBPS/images/cover.png", image)
+
+
+def test_github_pages_local_conversion_and_epub_repair(tmp_path: Path):
+    """Prove conversion/audit/repair run in the browser without an API server."""
+    import urllib.request
+    from reportlab.pdfgen import canvas as pdf_canvas
+
+    if sync_playwright is None:
+        pytest.skip("Install the optional browser-test extra to run Playwright integration tests")
+    chromium_path = os.environ.get("CHROMIUM_PATH")
+    if chromium_path is None and Path("/usr/bin/chromium").exists():
+        chromium_path = "/usr/bin/chromium"
+
+    fixture = tmp_path / "integration.epub"
+    make_epub(fixture)
+    malformed_extra_fixture = tmp_path / "malformed-extra.epub"
+    make_malformed_extra_epub(malformed_extra_fixture, fixture)
+    eocd_comment_fixture = tmp_path / "eocd-comment.epub"
+    make_eocd_comment_epub(eocd_comment_fixture, fixture)
+    trailing_data_fixture = tmp_path / "trailing-data.epub"
+    make_trailing_data_epub(trailing_data_fixture, fixture)
+    text_file = tmp_path / "ordinary.txt"
+    text_file.write_text("A regular text file.\n\nSecond paragraph.", encoding="utf-8")
+    mobi_fixture = tmp_path / "synthetic.mobi"
+    make_mobi(mobi_fixture)
+    azw_fixture = tmp_path / "synthetic.azw"
+    make_mobi(azw_fixture)
+    azw3_fixture = tmp_path / "synthetic.azw3"
+    make_kf8(azw3_fixture)
+    azw8_fixture = tmp_path / "synthetic.azw8"
+    make_kf8(azw8_fixture)
+    huff_mobi_fixture = tmp_path / "huff.mobi"
+    make_huff_mobi(huff_mobi_fixture)
+    pdf_file = tmp_path / "selectable-text.pdf"
+    pdf_canvas_file = pdf_canvas.Canvas(str(pdf_file))
+    pdf_canvas_file.drawString(72, 720, "PDF selectable text fixture.")
+    pdf_canvas_file.save()
+    markdown_file = tmp_path / "formatting.md"
+    markdown_file.write_text("""# Markdown title
+
+A **bold** and *italic* [link](https://example.com).
+
+- first
+- second
+""", encoding="utf-8")
+    nested_inline_html = tmp_path / "nested-inline.html"
+    nested_inline_html.write_text('<html><body><p><strong>bold <em>nested italic</em> and <del>nested strike</del></strong></p></body></html>', encoding="utf-8")
+    options_html = tmp_path / "preservation-options.html"
+    options_html.write_text('<h1>Options</h1><p style="color:red">Styled text.</p><p><a href="#target">Internal</a> <a href="https://example.com">External</a></p><p id="target">Target.</p>', encoding="utf-8")
+    table_structure_html = tmp_path / "table-structure.html"
+    table_structure_html.write_text('<html><body><table><tr><th><p>Header cell</p></th><td><p>First paragraph</p><p>Second paragraph</p></td></tr></table></body></html>', encoding="utf-8")
+    docx_file = tmp_path / "docx-fixture.docx"
+    make_docx(docx_file)
+    odt_file = tmp_path / "odt-fixture.odt"
+    make_odt(odt_file)
+    fb2_image = tmp_path / "image-book.fb2"
+    fb2_image.write_text('<?xml version="1.0"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink"><description><title-info><coverpage><image l:href="#cover"/></coverpage><book-title>Image fixture</book-title><lang>en</lang></title-info></description><body><section><title><p>Chapter</p></title><p>Image follows <image l:href="#cover"/></p></section></body><binary id="cover" content-type="image/png">iVBORw0KGgo=</binary></FictionBook>', encoding="utf-8")
+    cover_epub_fixture = tmp_path / "cover-meta.epub"
+    make_cover_epub(cover_epub_fixture)
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        port = listener.getsockname()[1]
+    base_url = f"http://127.0.0.1:{port}"
+    server = subprocess.Popen(
+        [os.environ.get("PYTHON", "python"), "-m", "http.server", str(port), "--bind", "127.0.0.1", "--directory", str(WEB)],
+        cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    try:
+        for _ in range(100):
+            if server.poll() is not None:
+                raise RuntimeError("Static test server exited before becoming ready.")
+            try:
+                with urllib.request.urlopen(base_url, timeout=1) as response:
+                    if response.status == 200:
+                        break
+            except OSError:
+                time.sleep(0.1)
+        else:
+            raise RuntimeError("Static test server did not become ready.")
+
+        with sync_playwright() as playwright:
+            options = {"headless": True, "args": ["--no-sandbox", "--disable-dev-shm-usage"]}
+            if chromium_path:
+                options["executable_path"] = chromium_path
+            browser = playwright.chromium.launch(**options)
+            try:
+                page = browser.new_page(accept_downloads=True)
+                page.set_viewport_size({"width": 375, "height": 812})
+                errors: list[str] = []
+                api_requests: list[str] = []
+                external_requests: list[str] = []
+                page.on("request", lambda request: api_requests.append(request.url) if "/api/" in request.url else None)
+                page.on(
+                    "request",
+                    lambda request: external_requests.append(request.url)
+                    if request.url.startswith(("http://", "https://"))
+                    and request.url != base_url
+                    and not request.url.startswith(base_url + "/")
+                    else None,
+                )
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                page.on("console", lambda message: errors.append(message.text) if message.type == "error" else None)
+                # GitHub Pages has no API route. Return an explicit unavailable status
+                # for capability detection so the browser does not log an expected 404.
+                page.route(
+                    "**/api/health",
+                    lambda route: route.fulfill(
+                        status=200,
+                        content_type="application/json",
+                        body='{"status":"unavailable"}',
+                    ),
+                )
+                page.goto(base_url, wait_until="networkidle")
+                page.wait_for_function("document.querySelector('#api-status').textContent.includes('ready')")
+                page.locator("#files").set_input_files(str(malformed_extra_fixture))
+                page.locator("#audit-epub").click()
+                page.wait_for_function("document.querySelector('#audit-report').textContent.includes('EPUB audit failed')")
+                assert "Malformed ZIP extra field" in page.locator("#audit-report").inner_text()
+                page.locator("#files").set_input_files(str(eocd_comment_fixture))
+                page.locator("#audit-epub").click()
+                page.wait_for_function("""() => {
+                    const report = document.querySelector('#audit-report').textContent;
+                    return report.includes('EPUB resource audit completed') || report.includes('EPUB audit failed');
+                }""")
+                comment_report = page.locator("#audit-report").inner_text()
+                assert "EPUB resource audit completed" in comment_report, comment_report
+                page.locator("#files").set_input_files(str(trailing_data_fixture))
+                page.locator("#audit-epub").click()
+                page.wait_for_function("document.querySelector('#audit-report').textContent.includes('EPUB audit failed')")
+                assert "end directory not found" in page.locator("#audit-report").inner_text()
+                for width in (320, 414, 375):
+                    page.set_viewport_size({"width": width, "height": 812})
+                    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+                assert not page.locator("details.settings").evaluate("(e) => e.open")
+                page.locator("details.settings").evaluate("(e) => { e.open = true; }")
+                page.locator("#language-button").click()
+                page.locator('[data-language="ru"]').click()
+                assert page.locator('#profile option[value="generic"]').count() == 1
+                assert page.locator('#profile option[value="generic"]').evaluate("e => e.textContent") == "Универсальный"
+                assert page.locator('#profile option[value="x4"]').evaluate("e => e.textContent") == "Xteink X4-X4 Pro"
+                assert page.locator('#profile option[value="xteink_x3"]').evaluate("e => e.textContent") == "Xteink X3"
+                page.locator("#language-button").click()
+                page.locator('[data-language="en"]').click()
+
+                page.locator("#pdf-page-size").select_option("A5")
+                assert page.evaluate("JSON.parse(localStorage.getItem('einkxt-conversion-settings'))['pdf-page-size']") == "A5"
+                page.locator("#files").set_input_files(str(text_file))
+                page.locator("#output-format").select_option("pdf")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                browser_pdf = capture_local_download(page)
+                assert b"/MediaBox [0 0 420 595]" in browser_pdf
+                long_text = tmp_path / "long-chapter.txt"
+                long_text.write_text(" ".join(["word"] * 125), encoding="utf-8")
+                page.locator("#files").set_input_files(str(long_text))
+                page.locator("#long-section-threshold").fill("100")
+                page.locator("#suggest-chapter-splits").check()
+                page.locator("#output-format").select_option("txt")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                capture_local_download(page)
+                page.wait_for_function("document.querySelector('#convert-report').textContent.includes('Long chapters')")
+                assert "Long chapters" in page.locator("#convert-report").text_content()
+                assert "125 words" in page.locator("#convert-report").text_content()
+                page.locator("#language-button").click()
+                page.locator('[data-language="ru"]').click()
+                long_russian = tmp_path / "long-chapter-russian.txt"
+                long_russian.write_text(" ".join(["книга"] * 125), encoding="utf-8")
+                page.locator("#files").set_input_files(str(long_russian))
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                capture_local_download(page)
+                page.wait_for_function("document.querySelector('#convert-report').textContent.includes('Длинные главы')")
+                assert "125 слов" in page.locator("#convert-report").text_content()
+                page.locator("#language-button").click()
+                page.locator('[data-language="en"]').click()
+                long_markdown = tmp_path / "long-with-boundary.md"
+                long_markdown.write_text("# Main chapter\n\n" + " ".join(["word"] * 110) + "\n\n## Suggested boundary\n\nText.", encoding="utf-8")
+                page.locator("#files").set_input_files(str(long_markdown))
+                page.locator("#output-format").select_option("txt")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                capture_local_download(page)
+                page.wait_for_function("document.querySelector('#convert-report').textContent.includes('Suggested boundary')")
+                assert "Suggested boundary" in page.locator("#convert-report").text_content()
+
+                markdown_split = tmp_path / "chapter-split.md"
+                markdown_split.write_text("# Book\n\n" + ("Preface " * 180) + "\n\n## First chapter\n\n" + ("First body " * 180) + "\n\n## Second chapter\n\nSecond body.", encoding="utf-8")
+                page.locator("#files").set_input_files(str(markdown_split))
+                page.locator("#split-enabled").check()
+                page.locator("#split").fill("1")
+                page.locator("#output-format").select_option("epub3")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                split_epub = tmp_path / "chapter-split.epub"
+                split_epub.write_bytes(capture_local_download(page))
+                with zipfile.ZipFile(split_epub) as archive:
+                    chapter_files = [name for name in archive.namelist() if name.startswith("OEBPS/text/chapter") and name.endswith(".xhtml")]
+                assert len(chapter_files) == 3
+                page.locator("#split-enabled").uncheck()
+                page.locator("#rebuild-toc").uncheck()
+                page.locator("#files").set_input_files(str(fixture))
+                page.locator("#output-format").select_option("epub3")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                preserved_toc_epub = tmp_path / "preserved-toc.epub"
+                preserved_toc_epub.write_bytes(capture_local_download(page))
+                with zipfile.ZipFile(preserved_toc_epub) as archive:
+                    preserved_nav = archive.read("OEBPS/nav.xhtml")
+                    assert archive.namelist()[0] == "mimetype"
+                    assert archive.getinfo("mimetype").compress_type == zipfile.ZIP_STORED
+                    assert archive.getinfo("OEBPS/nav.xhtml").compress_type == zipfile.ZIP_DEFLATED
+                assert b"NCX editorial label" in preserved_nav
+                assert b"Start of book" not in preserved_nav
+                assert b"Page 1" not in preserved_nav
+                page.evaluate("""() => {
+                    window.__savedCompressionStreamDescriptor = Object.getOwnPropertyDescriptor(window, "CompressionStream");
+                    Object.defineProperty(window, "CompressionStream", {configurable: true, writable: true, value: undefined});
+                }""")
+                page.locator("#files").set_input_files(str(fixture))
+                page.locator("#output-format").select_option("epub3")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                stored_fallback_epub = tmp_path / "stored-fallback.epub"
+                stored_fallback_epub.write_bytes(capture_local_download(page))
+                with zipfile.ZipFile(stored_fallback_epub) as archive:
+                    assert archive.testzip() is None
+                    assert archive.namelist()[0] == "mimetype"
+                    assert archive.getinfo("mimetype").compress_type == zipfile.ZIP_STORED
+                    assert archive.getinfo("OEBPS/nav.xhtml").compress_type == zipfile.ZIP_STORED
+                page.evaluate("""() => {
+                    const descriptor = window.__savedCompressionStreamDescriptor;
+                    if (descriptor) Object.defineProperty(window, "CompressionStream", descriptor);
+                    else delete window.CompressionStream;
+                    delete window.__savedCompressionStreamDescriptor;
+                }""")
+                page.locator("#rebuild-toc").check()
+                page.locator("#files").set_input_files(str(fixture))
+                page.locator("#output-format").select_option("epub3")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                rebuilt_toc_epub = tmp_path / "rebuilt-toc.epub"
+                rebuilt_toc_epub.write_bytes(capture_local_download(page))
+                with zipfile.ZipFile(rebuilt_toc_epub) as archive:
+                    rebuilt_nav = archive.read("OEBPS/nav.xhtml")
+                assert b">Chapter<" in rebuilt_nav
+                page.locator("#preserve-metadata").uncheck()
+                page.locator("#preserve-cover").uncheck()
+                page.locator("#files").set_input_files(str(fb2_image))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                stripped_metadata_fb2 = capture_local_download(page)
+                assert b"<author>" not in stripped_metadata_fb2
+                assert b"<coverpage>" not in stripped_metadata_fb2
+                page.locator("#preserve-metadata").check()
+                page.locator("#preserve-cover").check()
+                page.locator("#files").set_input_files(str(cover_epub_fixture))
+                page.locator("#output-format").select_option("epub3")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                cover_preserved_epub = tmp_path / "cover-preserved.epub"
+                cover_preserved_epub.write_bytes(capture_local_download(page))
+                with zipfile.ZipFile(cover_preserved_epub) as archive:
+                    assert b'properties="cover-image"' in archive.read("OEBPS/content.opf")
+                page.locator("#preserve-cover").uncheck()
+                page.locator("#files").set_input_files(str(cover_epub_fixture))
+                page.locator("#output-format").select_option("epub3")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                cover_removed_epub = tmp_path / "cover-removed.epub"
+                cover_removed_epub.write_bytes(capture_local_download(page))
+                with zipfile.ZipFile(cover_removed_epub) as archive:
+                    assert b"cover-image" not in archive.read("OEBPS/content.opf")
+                page.locator("#preserve-cover").check()
+
+                assert page.locator('#profile option[value="x4"]').count() == 1
+                assert page.locator('#profile option[value="xteink_x3"]').count() == 1
+                assert page.locator('#profile option[value="crosspoint"]').count() == 0
+                page.locator("#profile").select_option("xteink_x3")
+                assert page.evaluate("JSON.parse(localStorage.getItem('einkxt-conversion-settings')).profile") == "xteink_x3"
+                page.locator("#preserve-styles").uncheck()
+                page.locator("#preserve-links").uncheck()
+                page.locator("#files").set_input_files(str(options_html))
+                page.locator("#output-format").select_option("epub3")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                preserved_options_epub = tmp_path / "preservation-options.epub"
+                preserved_options_epub.write_bytes(capture_local_download(page))
+                with zipfile.ZipFile(preserved_options_epub) as archive:
+                    option_chapter = archive.read("OEBPS/text/chapter0.xhtml")
+                assert b"style=" not in option_chapter
+                assert b'href="#target"' not in option_chapter
+                assert b'href="https://example.com"' in option_chapter
+                page.locator("#preserve-styles").check()
+                page.locator("#preserve-links").check()
+                page.locator("#files").set_input_files(str(options_html))
+                page.locator("#output-format").select_option("docx")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                linked_docx = tmp_path / "linked-options.docx"
+                linked_docx.write_bytes(capture_local_download(page))
+                with zipfile.ZipFile(linked_docx) as archive:
+                    linked_document = archive.read("word/document.xml")
+                    linked_rels = archive.read("word/_rels/document.xml.rels")
+                    assert b'Target="https://example.com"' in linked_rels
+                    assert b'<w:hyperlink r:id=' in linked_document
+                    assert b'w:anchor="target"' in linked_document
+                    assert b'w:name="target"' in linked_document
+                    assert b"<w:p><w:bookmarkStart" in linked_document
+                page.locator("#files").set_input_files(str(fixture))
+                page.locator("#output-format").select_option("docx")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                cross_chapter_docx = tmp_path / "cross-chapter.docx"
+                cross_chapter_docx.write_bytes(capture_local_download(page))
+                with zipfile.ZipFile(cross_chapter_docx) as archive:
+                    cross_document = archive.read("word/document.xml")
+                    assert b"Jump to section" in cross_document
+                    assert b'w:anchor="section_target"' in cross_document
+                    assert b'w:name="section_target"' in cross_document
+                    root = ET.fromstring(cross_document)
+                    namespaces = {
+                        "wp": "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing",
+                        "a": "http://schemas.openxmlformats.org/drawingml/2006/main",
+                        "pic": "http://schemas.openxmlformats.org/drawingml/2006/picture",
+                    }
+                    extent = root.find(".//wp:extent", namespaces)
+                    assert extent is not None
+                    assert int(extent.get("cx")) == 2 * int(extent.get("cy"))
+                    drawing_ids = [node.get("id") for node in root.findall(".//wp:docPr", namespaces)]
+                    picture_ids = [node.get("id") for node in root.findall(".//pic:cNvPr", namespaces)]
+                    assert len(drawing_ids) == 2 and len(set(drawing_ids)) == 2
+                    assert len(picture_ids) == 2 and len(set(picture_ids)) == 2
+
+                page.locator("#files").set_input_files(str(table_structure_html))
+                page.locator("#output-format").select_option("docx")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                table_docx = tmp_path / "table-structure.docx"
+                table_docx.write_bytes(capture_local_download(page))
+                with zipfile.ZipFile(table_docx) as archive:
+                    root = ET.fromstring(archive.read("word/document.xml"))
+                    ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+                    cells = root.findall(".//w:tc", ns)
+                    assert len(cells) == 2
+                    assert len(cells[0].findall("w:p", ns)) == 1
+                    assert len(cells[1].findall("w:p", ns)) == 2
+                    assert not root.findall(".//w:p/w:p", ns)
+                    header_run = cells[0].find(".//w:r", ns)
+                    assert header_run is not None and header_run.find("w:rPr/w:b", ns) is not None
+                page.locator("#profile").select_option("generic")
+
+                page.locator("#repair-resources").check()
+                page.locator("#files").set_input_files(str(fixture))
+                page.locator("#output-format").select_option("epub3")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                repaired_conversion = tmp_path / "repaired-during-conversion.epub"
+                repaired_conversion.write_bytes(capture_local_download(page))
+                with zipfile.ZipFile(repaired_conversion) as archive:
+                    repaired_chapter = archive.read("OEBPS/text/chapter0.xhtml")
+                assert b"../assets/missing.png" in repaired_chapter
+                assert b"../images/ambiguous.png" in repaired_chapter
+                page.locator("#repair-resources").uncheck()
+
+                page.locator("#files").set_input_files(str(text_file))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                fb2_path = tmp_path / "ordinary.fb2"
+                fb2_path.write_bytes(capture_local_download(page))
+                fb2_text = fb2_path.read_text(encoding="utf-8")
+                assert fb2_path.suffix == ".fb2"
+                assert "A regular text file." in fb2_text and "Second paragraph." in fb2_text
+
+                page.locator("#output-format").select_option("mobi")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                mobi_bytes = capture_local_download(page)
+                assert mobi_bytes[60:68] == b"BOOKMOBI"
+                mobi_path = tmp_path / "ordinary.mobi"
+                mobi_path.write_bytes(mobi_bytes)
+                page.locator("#files").set_input_files(str(mobi_path))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                mobi_to_fb2 = capture_local_download(page).decode("utf-8")
+                assert "A regular text file." in mobi_to_fb2 and "Second paragraph." in mobi_to_fb2
+
+                page.locator("#files").set_input_files(str(mobi_fixture))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                synthetic_mobi_to_fb2 = capture_local_download(page).decode("utf-8")
+                assert "Synthetic MOBI6 import fixture." in synthetic_mobi_to_fb2
+
+                page.locator("#files").set_input_files(str(huff_mobi_fixture))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                huff_mobi_to_fb2 = capture_local_download(page).decode("utf-8")
+                assert ">A<" in huff_mobi_to_fb2
+
+                page.locator("#files").set_input_files(str(mobi_fixture))
+                page.locator("#output-format").select_option("azw")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                azw_bytes = capture_local_download(page)
+                assert azw_bytes[60:68] == b"BOOKMOBI"
+                azw_path = tmp_path / "compatible.azw"
+                azw_path.write_bytes(azw_bytes)
+                page.locator("#files").set_input_files(str(azw_path))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                azw_to_fb2 = capture_local_download(page).decode("utf-8")
+                assert "Synthetic MOBI6 import fixture." in azw_to_fb2
+
+                page.locator("#files").set_input_files(str(azw_fixture))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                synthetic_azw_to_fb2 = capture_local_download(page).decode("utf-8")
+                assert "Synthetic MOBI6 import fixture." in synthetic_azw_to_fb2
+
+                page.locator("#files").set_input_files(str(text_file))
+                page.locator("#output-format").select_option("azw3")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                azw3_bytes = capture_local_download(page)
+                first_record = struct.unpack_from(">I", azw3_bytes, 78)[0]
+                assert struct.unpack_from(">I", azw3_bytes, first_record + 36)[0] == 8
+                azw3_path = tmp_path / "ordinary.azw3"
+                azw3_path.write_bytes(azw3_bytes)
+                page.locator("#files").set_input_files(str(azw3_path))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                azw3_roundtrip = capture_local_download(page).decode("utf-8")
+                assert "A regular text file." in azw3_roundtrip and "Second paragraph." in azw3_roundtrip
+
+                page.locator("#files").set_input_files(str(text_file))
+                page.locator("#output-format").select_option("azw8")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                azw8_bytes = capture_local_download(page)
+                assert azw8_bytes[60:68] == b"BOOKMOBI"
+                azw8_path = tmp_path / "ordinary.azw8"
+                azw8_path.write_bytes(azw8_bytes)
+                page.locator("#files").set_input_files(str(azw8_path))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                azw8_roundtrip = capture_local_download(page).decode("utf-8")
+                assert "A regular text file." in azw8_roundtrip and "Second paragraph." in azw8_roundtrip
+
+
+                page.locator("#files").set_input_files(str(azw3_fixture))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                azw3_to_fb2 = capture_local_download(page).decode("utf-8")
+                assert "KF8 native" in azw3_to_fb2
+                assert '<binary id="img1" content-type="image/png">' in azw3_to_fb2
+                assert 'l:href="#img1"' in azw3_to_fb2
+
+                page.locator("#files").set_input_files(str(azw8_fixture))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                azw8_to_fb2 = capture_local_download(page).decode("utf-8")
+                assert "KF8 native" in azw8_to_fb2
+
+                page.locator("#files").set_input_files(str(pdf_file))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                page.evaluate("""() => {
+                    window.__pdfFileArrayBufferCalls = 0;
+                    const original = File.prototype.arrayBuffer;
+                    File.prototype.arrayBuffer = function () {
+                        window.__pdfFileArrayBufferCalls += 1;
+                        return original.call(this);
+                    };
+                }""")
+                pdf_to_fb2 = capture_local_download(page).decode("utf-8")
+                assert "PDF selectable text fixture." in pdf_to_fb2
+                assert page.evaluate("window.__pdfFileArrayBufferCalls") == 1
+
+                page.locator("#files").set_input_files(str(text_file))
+                page.locator("#output-format").select_option("pdf")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                pdf_bytes = capture_local_download(page)
+                assert pdf_bytes.startswith(b"%PDF-1.4")
+                assert b"/Subtype /Image" in pdf_bytes
+                assert pdf_bytes.rstrip().endswith(b"%%EOF")
+
+                page.locator("#files").set_input_files(str(markdown_file))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                markdown_fb2_text = capture_local_download(page).decode("utf-8")
+                assert "<strong>bold</strong>" in markdown_fb2_text
+                assert "<emphasis>italic</emphasis>" in markdown_fb2_text
+
+                page.locator("#files").set_input_files(str(markdown_file))
+                page.locator("#output-format").select_option("md")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                markdown_text = capture_local_download(page).decode("utf-8")
+                assert "**bold**" in markdown_text and "*italic*" in markdown_text
+                assert "[link](https://example.com)" in markdown_text
+
+                page.locator("#files").set_input_files(str(markdown_file))
+                page.locator("#output-format").select_option("html")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                html_path = tmp_path / "formatting.html"
+                html_path.write_bytes(capture_local_download(page))
+                html_text = html_path.read_text(encoding="utf-8")
+                assert "<strong>bold</strong>" in html_text
+                assert '<a href="https://example.com">link</a>' in html_text
+
+                page.locator("#files").set_input_files(str(html_path))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                html_fb2_text = capture_local_download(page).decode("utf-8")
+                assert "bold" in html_fb2_text
+
+                page.locator("#files").set_input_files(str(text_file))
+                page.locator("#output-format").select_option("rtf")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                rtf_text = capture_local_download(page).decode("utf-8")
+                assert rtf_text.startswith("{\\rtf1")
+                rtf_path = tmp_path / "ordinary.rtf"
+                rtf_path.write_text(rtf_text, encoding="utf-8")
+                page.locator("#files").set_input_files(str(rtf_path))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                rtf_fb2_text = capture_local_download(page).decode("utf-8")
+                assert "A regular text file." in rtf_fb2_text and "Second paragraph." in rtf_fb2_text
+
+                page.locator("#files").set_input_files(str(odt_file))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                odt_fb2_text = capture_local_download(page).decode("utf-8")
+                assert "ODT local conversion paragraph." in odt_fb2_text
+
+                page.locator("#files").set_input_files(str(docx_file))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                docx_fb2_text = capture_local_download(page).decode("utf-8")
+                assert "DOCX local conversion paragraph." in docx_fb2_text
+
+                page.locator("#files").set_input_files(str(text_file))
+                page.locator("#output-format").select_option("docx")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                docx_path = tmp_path / "created.docx"
+                docx_path.write_bytes(capture_local_download(page))
+                with zipfile.ZipFile(docx_path) as archive:
+                    assert archive.testzip() is None
+                    assert archive.getinfo("word/document.xml").compress_type == zipfile.ZIP_DEFLATED
+                    assert "A regular text file." in archive.read("word/document.xml").decode("utf-8")
+
+                page.locator("#files").set_input_files(str(docx_path))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                docx_roundtrip_text = capture_local_download(page).decode("utf-8")
+                assert "A regular text file." in docx_roundtrip_text and "Second paragraph." in docx_roundtrip_text
+
+                page.locator("#files").set_input_files(str(nested_inline_html))
+                page.locator("#output-format").select_option("docx")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                nested_docx = tmp_path / "nested-inline.docx"
+                nested_docx.write_bytes(capture_local_download(page))
+                with zipfile.ZipFile(nested_docx) as archive:
+                    xml_text = archive.read("word/document.xml").decode("utf-8")
+                    root = ET.fromstring(xml_text)
+                    ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+                    styles_by_text = {}
+                    for run in root.findall(".//w:r", ns):
+                        text = "".join(node.text or "" for node in run.findall(".//w:t", ns))
+                        if text not in {"nested italic", "nested strike"}:
+                            continue
+                        props = run.find("w:rPr", ns)
+                        styles_by_text[text] = {
+                            "bold": props is not None and props.find("w:b", ns) is not None,
+                            "italic": props is not None and props.find("w:i", ns) is not None,
+                            "strike": props is not None and props.find("w:strike", ns) is not None,
+                        }
+                    assert styles_by_text["nested italic"] == {"bold": True, "italic": True, "strike": False}
+                    assert styles_by_text["nested strike"] == {"bold": True, "italic": False, "strike": True}
+
+                page.locator("#files").set_input_files(str(odt_file))
+                page.locator("#output-format").select_option("odt")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                odt_roundtrip_path = tmp_path / "odt-roundtrip.odt"
+                odt_roundtrip_path.write_bytes(capture_local_download(page))
+                with zipfile.ZipFile(odt_roundtrip_path) as archive:
+                    assert archive.testzip() is None
+                    assert archive.namelist()[0] == "mimetype"
+                    assert archive.getinfo("mimetype").compress_type == zipfile.ZIP_STORED
+                    assert archive.getinfo("content.xml").compress_type == zipfile.ZIP_DEFLATED
+                    assert archive.read("mimetype") == b"application/vnd.oasis.opendocument.text"
+                    assert "ODT local conversion paragraph." in archive.read("content.xml").decode("utf-8")
+
+                page.locator("#files").set_input_files(str(text_file))
+                page.locator("#output-format").select_option("epub3")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                epub_created_path = tmp_path / "created.epub"
+                epub_created_path.write_bytes(capture_local_download(page))
+                with zipfile.ZipFile(epub_created_path) as archive:
+                    assert archive.testzip() is None
+                    assert archive.namelist()[0] == "mimetype"
+                    assert "OEBPS/nav.xhtml" in archive.namelist()
+
+                page.locator("#files").set_input_files(str(epub_created_path))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                epub_fb2_text = capture_local_download(page).decode("utf-8")
+                assert "A regular text file." in epub_fb2_text
+
+                # Compound FB2 ZIP and native FB3/FB3.zip browser paths.
+                fb2_zip_path = tmp_path / "image-book.fb2.zip"
+                with zipfile.ZipFile(fb2_zip_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                    archive.write(fb2_image, "nested/image-book.fb2")
+                page.locator("#files").set_input_files(str(fb2_zip_path))
+                page.locator("#output-format").select_option("fb2zip")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                fb2_zip_bytes = capture_local_download(page)
+                with zipfile.ZipFile(__import__("io").BytesIO(fb2_zip_bytes)) as archive:
+                    assert archive.namelist() == ["book.fb2"]
+                    assert b"Image fixture" in archive.read("book.fb2")
+
+                page.locator("#files").set_input_files(str(fb2_zip_path))
+                page.locator("#output-format").select_option("fb3")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                fb3_bytes = capture_local_download(page)
+                fb3_path = tmp_path / "image-book.fb3"
+                fb3_path.write_bytes(fb3_bytes)
+                with zipfile.ZipFile(fb3_path) as archive:
+                    assert archive.testzip() is None
+                    assert "fb3/body.xml" in archive.namelist()
+                    assert "fb3/description.xml" in archive.namelist()
+                    assert "fb3/_rels/body.xml.rels" in archive.namelist()
+                    assert b"Image fixture" in archive.read("fb3/description.xml")
+                    assert b"image_1" in archive.read("fb3/body.xml")
+
+                page.locator("#files").set_input_files(str(fb3_path))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                fb3_fb2_text = capture_local_download(page).decode("utf-8")
+                assert "Image fixture" in fb3_fb2_text
+                assert "Image follows" in fb3_fb2_text
+                assert '<binary id="img1" content-type="image/png">' in fb3_fb2_text
+
+                page.locator("#files").set_input_files(str(fb3_path))
+                page.locator("#output-format").select_option("fb3zip")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                fb3_zip_bytes = capture_local_download(page)
+                with zipfile.ZipFile(__import__("io").BytesIO(fb3_zip_bytes)) as archive:
+                    nested_fb3 = archive.read("book.fb3")
+                with zipfile.ZipFile(__import__("io").BytesIO(nested_fb3)) as archive:
+                    assert archive.testzip() is None
+                    assert "fb3/body.xml" in archive.namelist()
+
+                page.locator("#files").set_input_files(str(fb2_image))
+                page.locator("#output-format").select_option("mobi")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                image_mobi_path = tmp_path / "image-book.mobi"
+                image_mobi_path.write_bytes(capture_local_download(page))
+                page.locator("#files").set_input_files(str(image_mobi_path))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                mobi_image_fb2 = capture_local_download(page).decode("utf-8")
+                assert '<binary id="img1" content-type="image/png">' in mobi_image_fb2
+                assert '<coverpage><image l:href="#img1"/></coverpage>' in mobi_image_fb2
+                assert 'l:href="#img1"' in mobi_image_fb2
+
+                page.locator("#files").set_input_files(str(fb2_image))
+                page.locator("#output-format").select_option("azw3")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                azw3_image_path = tmp_path / "image-book.azw3"
+                azw3_image_path.write_bytes(capture_local_download(page))
+                page.locator("#files").set_input_files(str(azw3_image_path))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                azw3_image_fb2 = capture_local_download(page).decode("utf-8")
+                assert '<binary id="img1" content-type="image/png">' in azw3_image_fb2
+                assert '<coverpage><image l:href="#img1"/></coverpage>' in azw3_image_fb2
+                assert 'l:href="#img1"' in azw3_image_fb2
+
+                page.locator("#files").set_input_files(str(cover_epub_fixture))
+                page.locator("#output-format").select_option("azw3")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                cover_azw3_path = tmp_path / "cover-meta.azw3"
+                cover_azw3_path.write_bytes(capture_local_download(page))
+                page.locator("#files").set_input_files(str(cover_azw3_path))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                cover_fb2 = capture_local_download(page).decode("utf-8")
+                assert '<coverpage><image l:href="#img1"/></coverpage>' in cover_fb2
+                assert '<binary id="img1" content-type="image/png">' in cover_fb2
+
+                page.locator("#files").set_input_files(str(cover_epub_fixture))
+                page.locator("#output-format").select_option("azw8")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                cover_azw8_path = tmp_path / "cover-meta.azw8"
+                cover_azw8_path.write_bytes(capture_local_download(page))
+                assert cover_azw8_path.read_bytes()[60:68] == b"BOOKMOBI"
+                page.locator("#files").set_input_files(str(cover_azw8_path))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                cover_azw8_fb2 = capture_local_download(page).decode("utf-8")
+                assert '<coverpage><image l:href="#img1"/></coverpage>' in cover_azw8_fb2
+                assert '<binary id="img1" content-type="image/png">' in cover_azw8_fb2
+
+
+                page.locator("#files").set_input_files(str(fb2_image))
+                page.locator("#output-format").select_option("epub3")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                fb2_epub_path = tmp_path / "image-book.epub"
+                fb2_epub_path.write_bytes(capture_local_download(page))
+                with zipfile.ZipFile(fb2_epub_path) as archive:
+                    assert archive.read("OEBPS/images/cover.png") == bytes([137, 80, 78, 71, 13, 10, 26, 10])
+                    assert "../images/cover.png" in archive.read("OEBPS/text/chapter0.xhtml").decode("utf-8")
+                page.locator("#files").set_input_files(str(fb2_epub_path))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                image_fb2_text = capture_local_download(page).decode("utf-8")
+                assert '<binary id="img1" content-type="image/png">' in image_fb2_text
+                assert 'l:href="#img1"' in image_fb2_text
+
+                page.locator("#files").set_input_files(str(fixture))
+                assert page.locator("#epub-tools").is_visible()
+                page.locator("#audit-epub").click()
+                page.wait_for_function("document.querySelector('#audit-report').textContent.includes('Unique repair suggestions')")
+                report = page.locator("#audit-report").inner_text()
+                assert "EPUB resource audit completed" in report
+                assert "Missing: 6" in report
+                assert "Unique repair suggestions: 5" in report
+                assert "Ambiguous repair suggestions: 1" in report
+                assert "Footnotes: 3" in report
+                assert "Orphan footnotes: 1" in report
+                assert "Missing backlinks: 1" in report
+                assert "Broken backlinks: 1" in report
+                assert "orphan-footnote" in report
+                assert "missing-backlink" in report
+                assert "broken-backlink" in report
+                ambiguous_choice = page.locator("#repair-choices select")
+                assert ambiguous_choice.count() == 1
+                ambiguous_choice.select_option("OEBPS/assets/one/ambiguous.png")
+                assert not page.locator("#repair-epub").is_disabled()
+                epub_path = tmp_path / "repaired.epub"
+                epub_path.write_bytes(capture_local_download(
+                    page, button_selector="#repair-epub", report_selector="#audit-report",
+                    wait_for="window.__lastLocalDownloadBlob !== null",
+                ))
+                assert epub_path.is_file() and epub_path.stat().st_size > 0
+                page.locator("#verify-epub").click()
+                page.wait_for_function("document.querySelector('#audit-report').textContent.includes('ZIP CRC: OK')")
+                assert "ZIP CRC: OK" in page.locator("#audit-report").inner_text()
+                unexpected_api_requests = [
+                    url for url in api_requests
+                    if not url.endswith(("/api/health", "/api/formats"))
+                ]
+                assert not unexpected_api_requests, (
+                    "Browser conversion must not call conversion API endpoints; "
+                    f"unexpected requests: {unexpected_api_requests}"
+                )
+                assert not external_requests, (
+                    "GitHub Pages conversion must not contact external servers: "
+                    f"{external_requests}"
+                )
+                assert errors == [], f"Browser console errors: {errors}"
+                with zipfile.ZipFile(epub_path) as archive:
+                    assert archive.testzip() is None
+                    assert archive.namelist()[0] == "mimetype"
+                    assert archive.getinfo("mimetype").compress_type == zipfile.ZIP_STORED
+                    assert archive.read("mimetype") == b"application/epub+zip"
+                    repaired_xhtml = archive.read("OEBPS/text/chapter.xhtml").decode("utf-8")
+                    assert "../assets/missing.png" in repaired_xhtml
+                    repaired_document = ET.fromstring(repaired_xhtml)
+                    image_sources = [element.attrib.get("src") for element in repaired_document.iter() if element.tag.rsplit("}", 1)[-1] == "img"]
+                    assert " ../assets/missing.png " in image_sources
+                    assert "../assets/one/ambiguous.png" in repaired_xhtml
+                    assert "Literal path: ../images/missing.png" in repaired_xhtml
+                    assert "data:image/png;base64,AAAA 1x" in repaired_xhtml
+                    assert "../assets/missing.png 2x" in repaired_xhtml
+                    assert "background-image: url('../assets/missing.png')" in repaired_xhtml
+                    repaired_css = archive.read("OEBPS/styles/book.css").decode("utf-8")
+                    assert '@import "../assets/theme.css";' in repaired_css
+                    assert 'url("../assets/missing.png")' in repaired_css
+
+                # Round-trip the repaired EPUB locally and verify its image package resources.
+                page.locator("#files").set_input_files(str(epub_path))
+                page.locator("#output-format").select_option("epub3")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                roundtrip_path = tmp_path / "repaired-roundtrip.epub"
+                roundtrip_path.write_bytes(capture_local_download(page))
+                with zipfile.ZipFile(roundtrip_path) as archive:
+                    assert archive.testzip() is None
+                    assert archive.read("OEBPS/assets/missing.png") == bytes([137, 80, 78, 71, 13, 10, 26, 10])
+                    assert "../assets/missing.png" in archive.read("OEBPS/text/chapter0.xhtml").decode("utf-8")
+            finally:
+                browser.close()
+    finally:
+        server.terminate()
+        try:
+            server.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            server.kill()
+            server.wait(timeout=5)

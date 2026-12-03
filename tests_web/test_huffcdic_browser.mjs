@@ -1,0 +1,30 @@
+import assert from "node:assert/strict";
+import {createHuffDecoder, HuffCdic, HuffCdicError} from "../web/huffcdic-browser.js";
+
+const put16=(b,o,v)=>{b[o]=v>>>8;b[o+1]=v;};
+const put32=(b,o,v)=>{b[o]=v>>>24;b[o+1]=v>>>16;b[o+2]=v>>>8;b[o+3]=v;};
+const huff=new Uint8Array(24+1024+256);
+huff.set(new TextEncoder().encode("HUFF"));
+put32(huff,8,24);
+put32(huff,12,1048);
+for(let first=0;first<256;first++)put32(huff,24+first*4,(first<<8)|0x80|8);
+for(let len=1;len<=32;len++){put32(huff,1048+(len-1)*8,0);put32(huff,1048+(len-1)*8+4,0);}
+const cdic=new Uint8Array(21);
+cdic.set(new TextEncoder().encode("CDIC"));
+put32(cdic,4,cdic.length);
+put32(cdic,8,1);
+put32(cdic,12,0);
+put16(cdic,16,2);
+put16(cdic,18,0x8001);
+cdic[20]=65;
+const decoder=new HuffCdic(huff,[cdic]);
+assert.equal(new TextDecoder().decode(decoder.decode(Uint8Array.of(0),1)),"A");
+const rec0=new Uint8Array(120);
+rec0.set(new TextEncoder().encode("MOBI"),16);
+put32(rec0,20,0x68);
+put32(rec0,112,0);
+put32(rec0,116,2);
+const fromRecords=createHuffDecoder([huff,cdic],rec0);
+assert.equal(new TextDecoder().decode(fromRecords.decode(Uint8Array.of(0),1)),"A");
+assert.throws(()=>new HuffCdic(new Uint8Array(20),[cdic]),HuffCdicError);
+console.log("Browser HUFF/CDIC decoder tests passed.");

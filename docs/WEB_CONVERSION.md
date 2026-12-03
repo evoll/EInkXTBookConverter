@@ -1,0 +1,40 @@
+# GitHub Pages browser conversion
+
+The GitHub Pages edition is a static application. It downloads HTML, JavaScript and the WebAssembly format-policy module; book processing runs locally in the user's browser.
+
+## Local conversion
+
+No conversion API, external server address, CORS configuration or upload service is required. Source files are read with the browser File API and remain on the device. Output files are generated as browser Blobs and downloaded directly.
+
+Current browser routes:
+
+- Inputs: EPUB, KEPUB, FB2, DRM-free MOBI6 and compatible AZW plus AZW3/AZW8 (KF8 skeleton/fragment import), TXT, Markdown, HTML/XHTML, DOCX, ODT, RTF, and text-based PDF (selectable text; scanned PDFs require OCR and are not supported).
+- Outputs: EPUB 2, EPUB 3, KEPUB, FB2, native unencrypted MOBI6 and compatible AZW, native AZW3/KF8 and AZW8/KF8, TXT, Markdown, HTML, DOCX, ODT, RTF, and image-based PDF.
+- EPUB tools: package/resource audit, unique filename-match repair, ZIP CRC verification.
+
+The local EPUB reader validates central-directory entries and CRCs, handles stored and DEFLATE ZIP members, and rejects encrypted and ZIP64 archives. Repair changes only references with one unambiguous filename candidate. The original source is not overwritten. The repaired EPUB is rebuilt with the required uncompressed `mimetype` entry first.
+
+The browser engine preserves core text, chapter structure, recognized embedded images, EPUB/FB2 cover metadata and basic formatting for the supported local formats. PDF import extracts selectable text only; it does not perform OCR. PDF export renders book content to image pages, so it is not searchable or reflowable. Advanced native desktop features such as full image processing, detailed metadata fidelity, complex XHTML semantics, KF8/AZW3/AZW8 import reconstructs XHTML skeletons/fragments and embedded images. Native AZW3 output generates PalmDB/KF8 skeleton, fragment and heading-derived TOC records. HUFF/CDIC is supported for import; DRM, KFX and referenced non-image resources remain unsupported. Browser MOBI6 supports unencrypted uncompressed/PalmDOC/HUFF-CDIC text, common EXTH metadata and recognized image records; DRM remains unsupported.
+
+## WebAssembly build
+
+`web/wasm/format_core.wat` is compiled by WABT during the Pages build. CI updates the static base64 payload and validates the exported input/output route policy. The conversion and EPUB package logic is currently implemented in the browser JavaScript module `web/local-converter.js`; the WASM module validates which browser routes are exposed.
+
+## Build and test
+
+```bash
+sudo apt-get install wabt
+python tools/build_wasm_core.py
+node tests_web/test_wasm_core.mjs web/wasm/format_core.wasm
+node --check web/app.js
+```
+
+The browser integration test serves the `web/` directory as static files, uses Chromium to convert TXT to FB2, audits and repairs a test EPUB, verifies ZIP CRCs, and asserts that no `/api/` requests occur.
+
+```bash
+python -m pip install -e ".[test,browser-test]"
+python -m playwright install --with-deps chromium
+python -m pytest -q tests_web/test_epub_repair_browser.py
+```
+
+The Pages workflow compiles the WAT source, validates the local route table, vendors PDF.js into the static artifact, assembles the site and deploys it to GitHub Pages. Browser integration also asserts that conversion and EPUB tools do not issue requests to external hosts; only same-origin static assets are fetched.

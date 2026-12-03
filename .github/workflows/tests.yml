@@ -1,0 +1,334 @@
+name: Python tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python-version-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Audit the shared Python version
+        run: python tools/audit_python_version.py
+      - name: Install WebAssembly text tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y wabt
+      - name: Decode and validate WebAssembly core
+        run: python tools/build_wasm_core.py
+      - name: Compile WAT source and test both WebAssembly artifacts
+        run: |
+          wat2wasm web/wasm/format_core.wat -o /tmp/format_core_from_wat.wasm
+          node tests_web/test_wasm_core.mjs /tmp/format_core_from_wat.wasm
+          node tests_web/test_wasm_core.mjs
+          node --check web/app.js
+          node --check web/local-converter.js
+          node --check web/mobi-browser.js
+          node --check web/kf8-browser.js
+          node --check web/huffcdic-browser.js
+          node tests_web/test_huffcdic_browser.mjs
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+      - name: Audit web, package and API version alignment
+        run: python tools/audit_web_version.py
+      - run: python -m pip install -e ".[test,web]"
+      - run: python -m pytest
+
+  browser-integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+      - run: python -m pip install -e ".[test,browser-test,web]"
+      - name: Vendor pinned PDF.js for browser integration
+        run: |
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP" pdfjs-dist@6.5.438
+          mkdir -p web/vendor/pdfjs
+          tar -xzf "$RUNNER_TEMP/pdfjs-dist-6.5.438.tgz" -C web/vendor/pdfjs --strip-components=1 package/build/pdf.mjs package/build/pdf.worker.mjs package/cmaps package/standard_fonts package/wasm package/LICENSE
+          test -s web/vendor/pdfjs/build/pdf.mjs
+          test -s web/vendor/pdfjs/build/pdf.worker.mjs
+      - name: Build current local WebAssembly format policy
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y wabt
+          python tools/build_wasm_core.py
+      - run: python -m playwright install --with-deps chromium
+      - run: python -m pytest -q tests_web/test_epub_repair_browser.py
+
+  markdown-conformance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+      - run: python -m pip install -e "."
+      - name: Fetch and extract pinned CommonMark 0.31.2 fixtures
+        run: |
+          git clone --quiet --branch 0.31.2 --depth 1 https://github.com/commonmark/commonmark-spec.git /tmp/commonmark-spec
+          python /tmp/commonmark-spec/test/spec_tests.py --dump-tests --spec /tmp/commonmark-spec/spec.txt > /tmp/commonmark.json
+      - name: Fetch and extract pinned GFM 0.29-gfm fixtures
+        run: |
+          git clone --quiet --branch 0.29.0.gfm.13 --depth 1 https://github.com/github/cmark-gfm.git /tmp/cmark-gfm
+          python /tmp/cmark-gfm/test/spec_tests.py --dump-tests --spec /tmp/cmark-gfm/test/spec.txt > /tmp/gfm-core.json
+          python /tmp/cmark-gfm/test/spec_tests.py --dump-tests --spec /tmp/cmark-gfm/test/extensions.txt > /tmp/gfm-extensions.json
+      - name: Run upstream conformance suites
+        run: |
+          python tools/run_markdown_conformance.py \
+            --commonmark-json /tmp/commonmark.json \
+            --gfm-json /tmp/gfm-core.json \
+            --gfm-json /tmp/gfm-extensions.json \
+            --normalizer /tmp/commonmark-spec/test/normalize.py \
+            --source-revision commonmark-spec=$(git -C /tmp/commonmark-spec rev-parse HEAD) \
+            --source-revision cmark-gfm=$(git -C /tmp/cmark-gfm rev-parse HEAD) \
+            --json-report markdown-conformance-report.json
+      - name: Audit Markdown conformance report provenance
+        if: always()
+        run: |
+          if [ -f markdown-conformance-report.json ]; then
+            python tools/audit_markdown_conformance_report.py \
+              markdown-conformance-report.json \
+              --json-output markdown-conformance-audit.json
+          else
+            echo "Conformance report was not produced; provenance audit cannot run."
+            exit 1
+          fi
+      - name: Upload Markdown conformance report and audit
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: markdown-conformance-report
+          path: |
+            markdown-conformance-report.json
+            markdown-conformance-audit.json
+          if-no-files-found: warn
+
+  desktop-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+      - name: Install Qt runtime libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1
+      - run: python -m pip install -e ".[desktop]"
+      - name: Launch Qt UI offscreen and verify main window
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          python - <<'PY'
+          from PySide6.QtWidgets import QApplication
+          from einkxt_book_converter.ui.app import MainWindow
+          app = QApplication([])
+          window = MainWindow()
+          assert window.windowTitle() == "EInkXT Book Converter"
+          assert window.convert_button is not None
+          assert not window.windowIcon().isNull()
+          assert window.advanced_panel.isHidden()
+          window.advanced_toggle.click()
+          assert not window.advanced_panel.isHidden()
+          window.close()
+          app.quit()
+          PY
+
+  web-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Check web client syntax
+        run: |
+          node --check web/app.js
+          node --check web/local-converter.js
+          node --check web/mobi-browser.js
+      - uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+      - run: python -m pip install -e ".[web]"
+      - name: Verify web API and packaged static assets
+        env:
+          EINKXT_WEB_DIR: ${{ github.workspace }}/web
+        run: |
+          python - <<'PY'
+          from einkxt_book_converter.webapp import app
+          paths = {route.path for route in app.routes}
+          assert "/api/health" in paths
+          assert "/api/convert" in paths
+          assert any(getattr(route, "name", "") == "web" for route in app.routes)
+          PY
+
+  package-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+      - name: Build wheel and source distribution
+        run: |
+          python -m pip install build
+          python -m build
+          python tools/audit_distribution.py dist
+      - name: Install wheel with web extra in an isolated environment
+        run: |
+          python -m venv /tmp/einkxt-wheel-env
+          wheel=$(ls dist/*.whl)
+          /tmp/einkxt-wheel-env/bin/python -m pip install "${wheel}[web,test]"
+          /tmp/einkxt-wheel-env/bin/einkxt-book-converter --help
+          /tmp/einkxt-wheel-env/bin/python - <<'PY'
+          from fastapi.testclient import TestClient
+          from einkxt_book_converter.webapp import app
+          client = TestClient(app)
+          assert client.get("/api/health").status_code == 200
+          page = client.get("/")
+          assert page.status_code == 200 and "EInkXT Book Converter" in page.text
+          PY
+
+  desktop-bundle:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            artifact: linux-x64
+            executable: dist/EInkXTBookConverter/EInkXTBookConverter
+          - os: ubuntu-24.04-arm
+            artifact: linux-arm64
+            executable: dist/EInkXTBookConverter/EInkXTBookConverter
+          - os: windows-latest
+            artifact: windows-x64
+            executable: dist/EInkXTBookConverter/EInkXTBookConverter.exe
+          - os: macos-latest
+            artifact: macos-arm64
+            executable: dist/EInkXTBookConverter.app/Contents/MacOS/EInkXTBookConverter
+          - os: macos-15-intel
+            artifact: macos-x64
+            executable: dist/EInkXTBookConverter.app/Contents/MacOS/EInkXTBookConverter
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+      - name: Install Linux Qt runtime libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libglib2.0-0 libxcb-cursor0 libxkbcommon-x11-0
+      - name: Install Inno Setup
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install innosetup --yes --no-progress
+      - name: Install desktop and packaging dependencies
+        run: python -m pip install -e ".[desktop,build]"
+      - name: Build standalone desktop application
+        run: python tools/build_desktop.py
+      - name: Launch packaged executable in smoke-test mode
+        shell: bash
+        env:
+          EINKXT_SMOKE_TEST: "1"
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          test -f "${{ matrix.executable }}"
+          "${{ matrix.executable }}"
+      - name: Build native installer and portable archive
+        run: python tools/package_installers.py
+      - name: Verify Debian package metadata
+        if: runner.os == 'Linux'
+        shell: bash
+        run: dpkg-deb --info dist/release-assets/*.deb
+      - name: Verify macOS disk image
+        if: runner.os == 'macOS'
+        run: hdiutil verify dist/release-assets/*.dmg
+      - name: Verify Windows installer
+        if: runner.os == 'Windows'
+        shell: bash
+        run: test -f dist/release-assets/EInkXTBookConverter-release-windows-x64.exe
+      - name: Verify Windows portable archive
+        if: runner.os == 'Windows'
+        shell: bash
+        run: test -f dist/release-assets/EInkXTBookConverter-portable-windows-x64.zip
+      - name: Upload installable platform artifacts
+        if: runner.os != 'Windows'
+        uses: actions/upload-artifact@v7
+        with:
+          name: EInkXTBookConverter-release-${{ matrix.artifact }}
+          path: dist/release-assets/*
+          if-no-files-found: error
+          retention-days: 90
+      - name: Upload Windows installer artifact
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v7
+        with:
+          name: EInkXTBookConverter-release-windows-x64
+          path: dist/release-assets/EInkXTBookConverter-release-windows-x64.exe
+          if-no-files-found: error
+          retention-days: 90
+      - name: Upload Windows portable artifact
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v7
+        with:
+          name: EInkXTBookConverter-portable-windows-x64
+          path: dist/release-assets/EInkXTBookConverter-portable-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 90
+
+  release-archive-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+      - name: Create and audit the exact source archive layout used by releases
+        run: |
+          python - <<'PY'
+          import subprocess
+          import sys
+          import tomllib
+          from pathlib import Path
+          version = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+          archive = Path("/tmp/EInkXTBookConverter-release-source.zip")
+          with archive.open("wb") as stream:
+              subprocess.run(
+                  ["git", "archive", "--format=zip", "--prefix=EInkXTBookConverter/", "HEAD"],
+                  stdout=stream, check=True,
+              )
+          subprocess.run(
+              [sys.executable, "tools/audit_release_zip.py", str(archive), "--expected-version", version],
+              check=True,
+          )
+          PY
+
+  source-checkpoint:
+    needs: [test, browser-integration, markdown-conformance, desktop-smoke, web-smoke, package-smoke, desktop-bundle, release-archive-smoke]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Create source checkpoint archive
+        run: git archive --format=zip --output="EInkXTBookConverter-${GITHUB_SHA}.zip" HEAD
+      - name: Upload source checkpoint
+        uses: actions/upload-artifact@v7
+        with:
+          name: EInkXTBookConverter-source-${{ github.sha }}
+          path: EInkXTBookConverter-${{ github.sha }}.zip
+          if-no-files-found: error
+          retention-days: 90
