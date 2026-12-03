@@ -163,6 +163,34 @@ class ConversionService {
     return output.toString();
   }
 
+  String _decodeMarkdownEntities(String value) {
+    const named = <String, String>{
+      'amp': '&',
+      'quot': '"',
+      'apos': "'",
+      'lt': '<',
+      'gt': '>',
+    };
+    return value.replaceAllMapped(
+      RegExp(r'&(#x[0-9a-fA-F]+|#\d+|amp|quot|apos|lt|gt);'),
+      (match) {
+        final entity = match[1]!;
+        final namedValue = named[entity];
+        if (namedValue != null) return namedValue;
+        final codePoint = entity.startsWith('#x')
+            ? int.tryParse(entity.substring(2), radix: 16)
+            : int.tryParse(entity.substring(1));
+        if (codePoint == null ||
+            codePoint < 0 ||
+            codePoint > 0x10FFFF ||
+            (codePoint >= 0xD800 && codePoint <= 0xDFFF)) {
+          return match[0]!;
+        }
+        return String.fromCharCode(codePoint);
+      },
+    );
+  }
+
   BookContent _parseMarkdown(String text, String fileName) {
     final document = md.Document(extensionSet: md.ExtensionSet.gitHubFlavored);
     final nodes = document.parse(text);
@@ -204,7 +232,8 @@ class ConversionService {
       }
       if (tag == 'p' || tag == 'h1' || tag == 'h2' || tag == 'h3' ||
           tag == 'h4' || tag == 'h5' || tag == 'h6' || tag == 'pre') {
-        final value = plainText(node).trim();
+        final blockText = plainText(node);
+        final value = (tag == 'pre' ? _decodeMarkdownEntities(blockText) : blockText).trim();
         if (value.isNotEmpty) paragraphs.add(value);
         return;
       }
