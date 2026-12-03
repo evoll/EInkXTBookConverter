@@ -91,12 +91,19 @@ function rtfEscape(value){
 }
 function rtfFieldTarget(href){
  const value=String(href||'').trim();
- if(!value)return'';
- const scheme=value.match(/^([a-z][a-z0-9+.-]*):/i);
- if(scheme&&!/^(?:https?|mailto)$/i.test(scheme[1]))return'';
+ if(!value||/[\\u0000-\\u001f\\u007f\\\\]/.test(value)||/%(?![0-9a-f]{2})/i.test(value))return'';
  let encoded;
  try{encoded=encodeURI(value).replace(/"/g,'%22');}catch{return'';}
- return encoded.startsWith('#')?'HYPERLINK \\l "'+encoded.slice(1)+'"':'HYPERLINK "'+encoded+'"';
+ if(value.startsWith('#'))return value.length>1?'HYPERLINK \\l "'+encoded.slice(1)+'"':'';
+ let parsed;
+ try{parsed=new URL(value);}catch{return'';}
+ if(parsed.protocol==='http:'||parsed.protocol==='https:'){
+  if(!/^https?:\\/\\//i.test(value)||!parsed.hostname||parsed.username||parsed.password)return'';
+ }else if(parsed.protocol==='mailto:'){
+  const address=parsed.pathname;
+  if(!address||!address.includes('@')||/[\\s<>]/.test(address))return'';
+ }else return'';
+ return'HYPERLINK "'+encoded+'"';
 }
 function htmlToRtf(html){
  const d=new DOMParser().parseFromString('<html><body>'+sanitize(html)+'</body></html>','text/html');
