@@ -23,6 +23,8 @@ XSI_NS = "http://www.w3.org/2001/XMLSchema-instance"
 WP_NS = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
 A_NS = "http://schemas.openxmlformats.org/drawingml/2006/main"
 PIC_NS = "http://schemas.openxmlformats.org/drawingml/2006/picture"
+CUSTOM_NS = "http://schemas.openxmlformats.org/officeDocument/2006/custom-properties"
+VT_NS = "http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"
 
 for prefix, namespace in (
     ("w", W_NS), ("r", R_NS), ("rel", REL_NS), ("ct", CT_NS),
@@ -463,20 +465,44 @@ def _core_properties(book: BookDocument) -> bytes:
     root = ET.Element(_q(CP_NS, "coreProperties"))
     if book.metadata.title:
         ET.SubElement(root, _q(DC_NS, "title")).text = book.metadata.title
-    if book.metadata.authors:
-        ET.SubElement(root, _q(DC_NS, "creator")).text = "; ".join(book.metadata.authors)
-    if book.metadata.subjects:
-        ET.SubElement(root, _q(DC_NS, "subject")).text = "; ".join(book.metadata.subjects)
+    for author in book.metadata.authors:
+        if author:
+            ET.SubElement(root, _q(DC_NS, "creator")).text = author
+    for subject in book.metadata.subjects:
+        if subject:
+            ET.SubElement(root, _q(DC_NS, "subject")).text = subject
+    for identifier in book.metadata.identifiers:
+        if identifier:
+            ET.SubElement(root, _q(DC_NS, "identifier")).text = identifier
     if book.metadata.description:
         ET.SubElement(root, _q(DC_NS, "description")).text = book.metadata.description
-    if book.metadata.publisher:
-        ET.SubElement(root, _q(CP_NS, "keywords")).text = book.metadata.publisher
     if book.metadata.language:
         ET.SubElement(root, _q(DC_NS, "language")).text = book.metadata.language
     if book.metadata.identifiers:
         ET.SubElement(root, _q(DC_NS, "identifier")).text = book.metadata.identifiers[0]
     if book.metadata.date:
         ET.SubElement(root, _q(DCTERMS_NS, "created"), {_q(XSI_NS, "type"): "dcterms:W3CDTF"}).text = book.metadata.date
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True)
+
+
+def _custom_properties(book: BookDocument) -> bytes:
+    root = ET.Element(_q(CUSTOM_NS, "Properties"))
+    values = (
+        ("Publisher", book.metadata.publisher),
+        ("Series", book.metadata.series),
+        ("SeriesIndex", book.metadata.series_index),
+    )
+    property_id = 2
+    for name, value in values:
+        if not value:
+            continue
+        prop = ET.SubElement(root, _q(CUSTOM_NS, "property"), {
+            "fmtid": "{D5CDD505-2E9C-101B-9397-08002B2CF9AE}",
+            "pid": str(property_id),
+            "name": f"EInkXT.{name}",
+        })
+        ET.SubElement(prop, _q(VT_NS, "lpwstr")).text = value
+        property_id += 1
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
 
@@ -495,6 +521,7 @@ def _content_types(image_payloads: dict[str, tuple[str, bytes]]) -> bytes:
         ("word/numbering.xml", "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"),
         ("docProps/core.xml", "application/vnd.openxmlformats-package.core-properties+xml"),
         ("docProps/app.xml", "application/vnd.openxmlformats-officedocument.extended-properties+xml"),
+        ("docProps/custom.xml", "application/vnd.openxmlformats-officedocument.custom-properties+xml"),
     ):
         ET.SubElement(root, _q(CT_NS, "Override"), {"PartName": "/" + path, "ContentType": media})
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
@@ -506,6 +533,7 @@ def _root_relationships() -> bytes:
         ("rId1", "word/document.xml", "officeDocument"),
         ("rId2", "docProps/core.xml", "core-properties"),
         ("rId3", "docProps/app.xml", "extended-properties"),
+        ("rId4", "docProps/custom.xml", "custom-properties"),
     ):
         ET.SubElement(root, _q(REL_NS, "Relationship"), {
             "Id": rid,
@@ -596,6 +624,7 @@ def export_docx(book: BookDocument, path: Path) -> None:
         archive.writestr("word/_rels/document.xml.rels", _docx_relationships_xml(relationships))
         archive.writestr("docProps/core.xml", _core_properties(book))
         archive.writestr("docProps/app.xml", _app_properties())
+        archive.writestr("docProps/custom.xml", _custom_properties(book))
         for package_path, (_media, payload) in image_payloads.items():
             archive.writestr(package_path, payload)
     book.diagnostics.extend(diagnostics)

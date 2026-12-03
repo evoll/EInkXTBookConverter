@@ -1,8 +1,8 @@
-## Stage 4.191 — DOCX core metadata round-trip
+## Stage 4.191 — preserve DOCX metadata collections
 
-- Complete native DOCX core-property import for language, publisher, identifiers, subject terms and timestamps.
-- Retain compatibility with the native writer's multi-author and multi-subject serialization convention.
-- Add round-trip assertions for the full supported metadata set.
+- Retain multiple DOCX creators, subjects and identifiers as separate core properties and import all entries in source order.
+- Preserve publisher, series and series index through typed custom document properties in the generated DOCX package.
+- Add regression coverage for all supported metadata collections and their DOCX round trip.
 - Package version 0.4.149; CI validation pending.
 
 ## Stage 4.190 — native DOCX export

@@ -1,7 +1,7 @@
-## Stage 4.191 — DOCX core metadata round-trip
-- Read and restore DOCX core properties for language, publisher/keywords, identifiers, subject terms and date in addition to title, creator and description.
-- Preserve the converter's semicolon-delimited author and subject conventions when reading the native DOCX package.
-- Extend DOCX package round-trip coverage for all supported core metadata fields.
+## Stage 4.191 — preserve DOCX metadata collections
+- Serialize authors, subjects and identifiers as separate standard core-property entries instead of joining multiple values into one string.
+- Preserve publisher, series and series index in DOCX custom document properties and restore them during import.
+- Add multi-value metadata round-trip coverage for native DOCX export/import.
 - Package version 0.4.149; CI validation pending.
 
 ## Stage 4.190 — native DOCX export

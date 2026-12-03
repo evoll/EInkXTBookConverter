@@ -22,8 +22,11 @@ def _fixture_book() -> BookDocument:
     return BookDocument(
         metadata=BookMetadata(
             title="DOCX fixture — Привет",
-            authors=["DOCX Author"],
+            authors=["DOCX Author", "Second DOCX Author"],
             subjects=["Office", "Conversion"],
+            identifiers=["urn:isbn:9780000000000", "urn:uuid:docx-fixture"],
+            series="DOCX Series",
+            series_index="3",
             description="Native DOCX export fixture.",
             language="en",
             publisher="EInkXT Publishing",
@@ -89,7 +92,7 @@ def test_native_docx_export_preserves_metadata_semantics_links_lists_tables_and_
         assert {
             "[Content_Types].xml", "_rels/.rels", "word/document.xml",
             "word/styles.xml", "word/numbering.xml", "word/_rels/document.xml.rels",
-            "docProps/core.xml", "word/media/image-1.png",
+            "docProps/core.xml", "docProps/custom.xml", "word/media/image-1.png",
         } <= names
         document = archive.read("word/document.xml").decode("utf-8")
         relationships = archive.read("word/_rels/document.xml.rels").decode("utf-8")
@@ -103,7 +106,12 @@ def test_native_docx_export_preserves_metadata_semantics_links_lists_tables_and_
     imported = import_docx(destination)
     text = _all_text(imported)
     assert imported.metadata.title == "DOCX fixture — Привет"
-    assert imported.metadata.authors == ["DOCX Author"]
+    assert imported.metadata.authors == ["DOCX Author", "Second DOCX Author"]
+    assert imported.metadata.subjects == ["Office", "Conversion"]
+    assert imported.metadata.identifiers == ["urn:isbn:9780000000000", "urn:uuid:docx-fixture"]
+    assert imported.metadata.publisher == "EInkXT Publishing"
+    assert imported.metadata.series == "DOCX Series"
+    assert imported.metadata.series_index == "3"
     assert imported.metadata.description == "Native DOCX export fixture."
     assert imported.metadata.language == "en"
     assert imported.metadata.publisher == "EInkXT Publishing"

@@ -121,18 +121,38 @@ def _docx_core_metadata(archive: zipfile.ZipFile, fallback: str) -> BookMetadata
     except (KeyError, ET.ParseError):
         return metadata
     metadata.title = _xml_text(root, "title") or fallback
-    creator = _xml_text(root, "creator")
-    if creator:
-        metadata.authors = [part.strip() for part in creator.split(";") if part.strip()] or [creator]
-    subject = _xml_text(root, "subject")
-    metadata.subjects = [part.strip() for part in subject.split(";") if part.strip()] if subject else []
+    creators = [
+        part.strip() for item in root if _local(item.tag) == "creator"
+        for part in (item.text or "").split(";") if part.strip()
+    ]
+    subjects = [
+        part.strip() for item in root if _local(item.tag) == "subject"
+        for part in (item.text or "").split(";") if part.strip()
+    ]
+    metadata.authors = creators
+    metadata.subjects = subjects
     metadata.description = _xml_text(root, "description")
     metadata.publisher = _xml_text(root, "keywords")
     metadata.language = _xml_text(root, "language")
-    identifier = _xml_text(root, "identifier")
-    if identifier:
-        metadata.identifiers = [identifier]
+    metadata.identifiers = [
+        (item.text or "").strip() for item in root
+        if _local(item.tag) == "identifier" and (item.text or "").strip()
+    ]
     metadata.date = _xml_text(root, "created") or _xml_text(root, "modified")
+    try:
+        custom = ET.fromstring(_read_office_member(archive, "docProps/custom.xml"))
+    except (KeyError, ET.ParseError):
+        custom = None
+    if custom is not None:
+        for prop in custom:
+            name = prop.attrib.get("name", "")
+            value = next((child.text or "" for child in prop if child.text), "")
+            if name == "EInkXT.Publisher":
+                metadata.publisher = value
+            elif name == "EInkXT.Series":
+                metadata.series = value
+            elif name == "EInkXT.SeriesIndex":
+                metadata.series_index = value
     return metadata
 
 
