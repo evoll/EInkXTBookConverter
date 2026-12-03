@@ -647,9 +647,9 @@ class ConversionService {
       }
     }
     for (final paragraph in body.descendants.whereType<XmlElement>().where((e) => e.name.local == 'p')) {
-      final style = paragraph.descendants.whereType<XmlElement>()
-          .where((e) => e.name.local == 'pStyle')
-          .map((e) => e.getAttribute('val') ?? '').firstOrNull ?? '';
+      final styleElements = paragraph.descendants.whereType<XmlElement>()
+          .where((e) => e.name.local == 'pStyle').toList(growable: false);
+      final style = styleElements.isEmpty ? '' : styleElements.first.getAttribute('val') ?? '';
       final heading = RegExp(r'^(?:Title|Heading\s*1)
     final document = md.Document(extensionSet: md.ExtensionSet.gitHubFlavored);
     final nodes = document.parse(text);
@@ -908,7 +908,10 @@ class ConversionService {
 
   BookContent _parseOdt(Uint8List bytes, String fileName) {
     final archive = _decodeOfficeArchive(bytes, 'ODT');
-    final firstFile = archive.files.where((entry) => entry.isFile).firstOrNull;
+    ArchiveFile? firstFile;
+    for (final entry in archive.files) {
+      if (entry.isFile) { firstFile = entry; break; }
+    }
     if (firstFile == null || firstFile.name != 'mimetype' || firstFile.isCompressed ||
         _officeXml(archive, 'mimetype') != 'application/vnd.oasis.opendocument.text') {
       throw const FormatException('ODT должен начинаться с несжатой записи mimetype с точным типом документа.');
