@@ -1,7 +1,7 @@
 ## Stage 4.207 — add bounded EPUB 3 import/export to the native Flutter engine
 - Add EPUB input/output using ZIP and XML adapters without a server or WebView.
 - Read container.xml, OPF metadata, manifest and spine order; extract readable XHTML blocks in reading order.
-- Enforce ZIP path, duplicate-entry, file-count, input-size and expanded-size limits; reject symbolic links and invalid package references.
+- Enforce ZIP path, duplicate-entry, file-count, input-size and expanded-size limits; verify every entry CRC; reject symbolic links and invalid package references.
 - Export a minimal EPUB 3 package with stored-first mimetype, OPF metadata, navigation document, XHTML spine content and CSS.
 - Preserve source EPUB bytes on EPUB-to-EPUB conversion and add import/export/security regression tests.
 - Synchronize package, web and Flutter versions to 0.4.165; Flutter build number 4207.
