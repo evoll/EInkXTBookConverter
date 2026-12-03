@@ -742,7 +742,9 @@ class ConversionService {
         paragraphs.add(body.innerText.trim());
       }
     }
-    return BookContent(title: title, author: author, paragraphs: paragraphs);
+    final language = childText(titleInfo, 'lang');
+    return BookContent(title: title, author: author, paragraphs: paragraphs,
+        language: language.isEmpty ? 'ru' : language);
   }
 
   String _writeText(BookContent book, {bool markdown = false}) {
