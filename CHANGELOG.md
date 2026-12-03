@@ -5,17 +5,17 @@
 - Keep HTML active-content filtering, the 32 MiB input cap and 256-level DOM traversal bound unchanged.
 - Add regression coverage for introductory content, heading-to-section mapping, Markdown output and EPUB chapter/navigation order.
 - Synchronize package, website and Flutter versions to 0.4.173; Flutter build number 4215.
-- CI validation passed: Flutter analysis, native conversion tests, Android release APK, Python tests, browser integration, web smoke tests, and Linux/macOS/Windows desktop bundle jobs.
+- CI validation pending.
 
 ## Stage 4.214 — safe HTML and XHTML import in the native Flutter engine
 - Add offline HTML5 parsing for `.html`, `.htm` and `.xhtml` inputs using the maintained Dart `html` package.
-- Extract document title, author and language metadata; preserve headings, paragraphs, blockquotes, preformatted text, nested list items, table rows and image alternative text.
+- Extract document title, author and language metadata; map heading boundaries to book sections/chapters for Markdown and EPUB output, and extract paragraphs, blockquotes, preformatted text, nested list items, table rows and image alternative text.
 - Drop script/style/template, embedded objects, frames, SVG, MathML and canvas subtrees; never execute scripts, fetch remote resources or preserve active link targets.
 - Bound HTML/XHTML input to 32 MiB and recursive DOM traversal to 256 levels to reject oversized or pathologically nested documents.
 - Expose HTML/XHTML in the Android document picker and update the mobile supported-format documentation.
 - Add regression coverage for structure, metadata and active-content filtering.
 - Synchronize package, website and Flutter versions to 0.4.172; Flutter build number 4214.
-- CI validation pending.
+- CI validation passed: Flutter analysis, native conversion tests, Android release APK, Python tests, browser integration, web smoke tests, and Linux/macOS/Windows desktop bundle jobs.
 
 ## Stage 4.213 — removable selected books in the native Flutter app
 - Add an accessible per-book remove action to the Android/Flutter selection list; removing a book immediately updates the batch available for conversion.
