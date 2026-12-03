@@ -57,8 +57,25 @@ def _children(node: ContentNode, diagnostics: list[str]) -> str:
 
 def _render_node(node: ContentNode, diagnostics: list[str]) -> str:
     tag = node.tag.rsplit("}", 1)[-1].lower()
-    content = "" if tag in {"ul", "ol"} else _children(node, diagnostics)
+    if tag in {"ul", "ol"}:
+        ordered = tag == "ol"
+        try:
+            first_number = max(1, int(node.attributes.get("start", "1")))
+        except (TypeError, ValueError):
+            first_number = 1
+        parts: list[str] = []
+        item_number = first_number
+        for child in node.children:
+            if child.tag.rsplit("}", 1)[-1].lower() == "li":
+                marker = f"{item_number}.\tab " if ordered else r"\u8226?\tab "
+                parts.append(r"{\pard\fi-360\li720 " + marker + _children(child, diagnostics) + r"\par}")
+                item_number += 1
+            else:
+                parts.append(_render_node(child, diagnostics))
+            parts.append(_rtf_escape(child.tail))
+        return "".join(parts)
 
+    content = _children(node, diagnostics)
     if tag in {"body", "section", "div", "html", "article"}:
         return content
     if tag in {"p", "title", "subtitle", "blockquote"}:
@@ -91,23 +108,6 @@ def _render_node(node: ContentNode, diagnostics: list[str]) -> str:
             instruction = _field_target(href)
             return r"{\field{\*\fldinst " + instruction + r"}{\fldrslt " + content + r"}}"
         return content
-    if tag in {"ul", "ol"}:
-        ordered = tag == "ol"
-        try:
-            first_number = max(1, int(node.attributes.get("start", "1")))
-        except (TypeError, ValueError):
-            first_number = 1
-        parts: list[str] = []
-        item_number = first_number
-        for child in node.children:
-            if child.tag.rsplit("}", 1)[-1].lower() == "li":
-                marker = f"{item_number}.\tab " if ordered else r"\u8226?\tab "
-                parts.append(r"{\pard\fi-360\li720 " + marker + _children(child, diagnostics) + r"\par}")
-                item_number += 1
-            else:
-                parts.append(_render_node(child, diagnostics))
-            parts.append(_rtf_escape(child.tail))
-        return "".join(parts)
     if tag == "li":
         return r"{\pard\fi-360\li720 \u8226?\tab " + content + r"\par}"
     if tag in {"table", "thead", "tbody"}:
@@ -127,7 +127,6 @@ def _render_node(node: ContentNode, diagnostics: list[str]) -> str:
         checked = node.attributes.get("checked", "").lower() in {"1", "true", "checked"}
         return _rtf_escape("[x] " if checked else "[ ] ")
     return content
-
 
 def export_rtf(book: BookDocument, path: Path) -> None:
     """Write a Unicode-capable RTF document and preserve supported inline semantics."""
