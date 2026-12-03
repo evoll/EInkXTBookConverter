@@ -52,6 +52,26 @@ def test_web_build_version_audit_rejects_manifest_drift(tmp_path):
     assert any("web manifest version" in error for error in audit_web_build(tmp_path))
 
 
+def test_web_build_version_audit_rejects_html_version_drift(tmp_path):
+    make_project(tmp_path)
+    html_path = tmp_path / "web" / "index.html"
+    html_path.write_text(
+        html_path.read_text(encoding="utf-8").replace("0.4.108", "0.4.107"),
+        encoding="utf-8",
+    )
+    assert any("application-version metadata" in error for error in audit_web_build(tmp_path))
+
+
+def test_web_build_version_audit_rejects_html_stage_drift(tmp_path):
+    make_project(tmp_path)
+    html_path = tmp_path / "web" / "index.html"
+    html_path.write_text(
+        html_path.read_text(encoding="utf-8").replace("4.147", "4.146"),
+        encoding="utf-8",
+    )
+    assert any("application-stage metadata" in error for error in audit_web_build(tmp_path))
+
+
 def test_web_build_version_audit_rejects_stage_drift(tmp_path):
     make_project(tmp_path, stage="4.147")
     (tmp_path / "docs" / "ROADMAP.md").write_text("## Stage 4.146 — stale\n", encoding="utf-8")
