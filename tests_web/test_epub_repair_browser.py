@@ -912,6 +912,17 @@ A **bold** and *italic* [link](https://example.com).
                 assert b"3.\\\\tab " in browser_rtf and b"4.\\\\tab " in browser_rtf
                 assert b"Cover placeholder" in browser_rtf
 
+                browser_rtf_path = tmp_path / "browser-export.rtf"
+                browser_rtf_path.write_bytes(browser_rtf)
+                page.locator("#files").set_input_files(str(browser_rtf_path))
+                page.locator("#output-format").select_option("txt")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                browser_rtf_text = capture_local_download(page).decode("utf-8")
+                assert "Browser RTF" in browser_rtf_text
+                assert "Bold text" in browser_rtf_text
+                assert "Third item" in browser_rtf_text
+                assert "Cover placeholder" in browser_rtf_text
+
                 page.locator("#files").set_input_files(str(docx_file))
                 page.locator("#output-format").select_option("fb2")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
