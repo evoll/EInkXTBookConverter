@@ -27,18 +27,18 @@ def test_package_version_matches_readme_and_runtime() -> None:
     assert status.group(1) == project_version
 
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    assert changelog.startswith("## Stage 4.168 — ")
+    assert changelog.startswith("## Stage 4.169 — ")
     assert f"Package version {project_version}" in changelog[:1200]
 
     roadmap = (ROOT / "docs" / "ROADMAP.md").read_text(encoding="utf-8")
-    assert roadmap.startswith("## Stage 4.168 ")
+    assert roadmap.startswith("## Stage 4.169 ")
     assert f"version {project_version}" in roadmap[:800]
 
     import json
 
     web_manifest = json.loads((ROOT / "web" / "version.json").read_text(encoding="utf-8"))
     assert web_manifest["version"] == project_version
-    assert web_manifest["stage"] == "4.168"
+    assert web_manifest["stage"] == "4.169"
     web_html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     assert f"Web v{project_version}" in web_html
     assert 'id="web-version"' in web_html
@@ -47,6 +47,15 @@ def test_package_version_matches_readme_and_runtime() -> None:
     assert "loadWebVersion();" in web_script
     assert "compareWebAndServerVersion(health.version)" in web_script
     desktop_build = (ROOT / "tools" / "build_desktop.py").read_text(encoding="utf-8")
+    android_build = (ROOT / "android" / "app" / "build.gradle.kts").read_text(encoding="utf-8")
+    for variable in (
+        "EINKXT_ANDROID_KEYSTORE_PATH",
+        "EINKXT_ANDROID_KEYSTORE_PASSWORD",
+        "EINKXT_ANDROID_KEY_ALIAS",
+        "EINKXT_ANDROID_KEY_PASSWORD",
+    ):
+        assert f'System.getenv("{variable}")' in android_build
+    assert "androidReleaseSigningEnabled" in android_build
     installer_build = (ROOT / "tools" / "package_installers.py").read_text(encoding="utf-8")
     assert "tools/audit_web_version.py" in desktop_build
     assert "tools/audit_web_version.py" in installer_build
