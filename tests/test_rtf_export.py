@@ -33,6 +33,10 @@ def test_rtf_export_preserves_unicode_metadata_formatting_and_hyperlinks(tmp_pat
                 ContentNode("span", text="Привет"),
                 ContentNode("a", text="Link", attributes={"href": "https://example.com/path?q=1"}),
             ]),
+            ContentNode("ol", attributes={"start": "3"}, children=[
+                ContentNode("li", text="Third item"),
+                ContentNode("li", text="Fourth item"),
+            ]),
         ])],
     )
     destination = tmp_path / "book.rtf"
@@ -54,6 +58,8 @@ def test_rtf_export_preserves_unicode_metadata_formatting_and_hyperlinks(tmp_pat
     assert "RTF heading" in text
     assert "Bold" in text and "italic" in text
     assert "Привет" in text and "Link" in text
+    assert "Third item" in text and "Fourth item" in text
+    assert r"3.\tab " in serialized and r"4.\tab " in serialized
 
 
 def test_native_dispatcher_converts_txt_to_rtf_and_back(tmp_path: Path):
