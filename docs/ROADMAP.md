@@ -1,3 +1,9 @@
+## Stage 4.198 — center conversion guidance and brand the Android APK
+- Center the browser conversion helper paragraph across the conversion panel; keep the engine readiness status centered and retain responsive mobile layout.
+- Publish the Flutter Android release as `EInkXTBookConverter.apk`, not the generic `app-release.apk`; use the product name for the downloadable artifact.
+- Add regression coverage for CSS alignment and workflow artifact naming.
+- Synchronize package/web/Flutter version metadata to 0.4.156 and Flutter build number 4198.
+
 ## Stage 4.197 — remove the retired Android WebView application and correct conversion status layout
 - Remove the obsolete root `android/` Gradle/WebView application, its launcher resources and instrumentation test; keep the Flutter implementation under `mobile/flutter/` as the sole Android app.
 - Delete the legacy Android Actions workflow and remove its APK assembly, signing, emulator and artifact dependencies from tagged release automation.
