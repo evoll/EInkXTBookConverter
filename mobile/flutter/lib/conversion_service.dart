@@ -3,6 +3,8 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:xml/xml.dart';
 import 'package:markdown/markdown.dart' as md;
+import 'package:html/dom.dart' as html_dom;
+import 'package:html/parser.dart' as html_parser;
 
 class BookSection {
   const BookSection({required this.title, required this.paragraphs});
@@ -34,7 +36,7 @@ class ConvertedBook {
 
 class ConversionService {
   const ConversionService();
-  static const supportedInputs = <String>{'txt', 'md', 'markdown', 'fb2', 'epub', 'docx', 'odt'};
+  static const supportedInputs = <String>{'txt', 'md', 'markdown', 'fb2', 'epub', 'docx', 'odt', 'html', 'htm', 'xhtml'};
   static const supportedOutputs = <String>{'txt', 'md', 'fb2', 'epub'};
 
   Future<ConvertedBook> convert({
@@ -53,6 +55,7 @@ class ConversionService {
     final isEpub = sourceExtension == 'epub';
     final isOffice = sourceExtension == 'docx' || sourceExtension == 'odt';
     final isMarkdown = sourceExtension == 'md' || sourceExtension == 'markdown';
+    final isHtml = sourceExtension == 'html' || sourceExtension == 'htm' || sourceExtension == 'xhtml';
     final source = isEpub || isOffice ? null : _decode(input);
     final book = isEpub
         ? _parseEpub(input, fileName)
@@ -62,9 +65,11 @@ class ConversionService {
                 ? _parseOdt(input, fileName)
                 : sourceExtension == 'fb2'
                     ? _parseFb2(source!, fileName)
-                    : isMarkdown
-                        ? _parseMarkdown(source!, fileName)
-                        : _parseText(source!, fileName);
+                    : isHtml
+                        ? _parseHtml(source!, fileName)
+                        : isMarkdown
+                            ? _parseMarkdown(source!, fileName)
+                            : _parseText(source!, fileName);
     final bytes = (isMarkdown && target == 'md') || (isEpub && target == 'epub')
         ? Uint8List.fromList(input)
         : switch (target) {
@@ -811,6 +816,88 @@ class ConversionService {
       collect(node);
     }
     return BookContent(title: title, author: '', paragraphs: paragraphs);
+  }
+
+  BookContent _parseHtml(String text, String fileName) {
+    final document = html_parser.parse(text);
+    final forbidden = <String>{
+      'script', 'style', 'noscript', 'template', 'iframe', 'frame',
+      'object', 'embed', 'svg', 'math', 'canvas',
+    };
+
+    String plainText(html_dom.Node node, {bool skipNestedLists = false}) {
+      if (node is html_dom.Element) {
+        final tag = node.localName?.toLowerCase() ?? '';
+        if (forbidden.contains(tag)) return '';
+        if (tag == 'img') return node.attributes['alt'] ?? '';
+        if (tag == 'br') return '\\n';
+        if (skipNestedLists && (tag == 'ul' || tag == 'ol')) return '';
+        return node.nodes
+            .map((child) => plainText(child, skipNestedLists: skipNestedLists))
+            .join();
+      }
+      if (node is html_dom.Text) return node.data;
+      return '';
+    }
+
+    var title = document.querySelector('title')?.text.trim() ?? '';
+    if (title.isEmpty) title = document.querySelector('h1')?.text.trim() ?? '';
+    if (title.isEmpty) title = _stem(fileName);
+    final author = document
+            .querySelector('meta[name="author" i]')
+            ?.attributes['content']
+            ?.trim() ??
+        '';
+    final language = document.documentElement?.attributes['lang']?.trim() ??
+        document.querySelector('meta[http-equiv="content-language" i]')
+            ?.attributes['content']
+            ?.trim() ??
+        'und';
+    final paragraphs = <String>[];
+
+    void collect(html_dom.Node node) {
+      if (node is! html_dom.Element) return;
+      final tag = node.localName?.toLowerCase() ?? '';
+      if (forbidden.contains(tag)) return;
+      if (tag == 'li') {
+        final value = plainText(node, skipNestedLists: true).trim();
+        if (value.isNotEmpty) paragraphs.add(value);
+        for (final child in node.nodes) {
+          if (child is html_dom.Element) {
+            final childTag = child.localName?.toLowerCase();
+            if (childTag == 'ul' || childTag == 'ol') collect(child);
+          }
+        }
+        return;
+      }
+      if (tag == 'p' || tag == 'h1' || tag == 'h2' || tag == 'h3' ||
+          tag == 'h4' || tag == 'h5' || tag == 'h6' ||
+          tag == 'pre' || tag == 'blockquote') {
+        final value = plainText(node).trim();
+        if (value.isNotEmpty) paragraphs.add(value);
+        return;
+      }
+      if (tag == 'tr') {
+        final cells = node.children
+            .where((child) => child.localName == 'th' || child.localName == 'td')
+            .map((cell) => plainText(cell).trim())
+            .toList(growable: false);
+        if (cells.any((cell) => cell.isNotEmpty)) paragraphs.add(cells.join(' | '));
+        return;
+      }
+      for (final child in node.nodes) {
+        collect(child);
+      }
+    }
+
+    final root = document.body ?? document.documentElement;
+    if (root != null) collect(root);
+    return BookContent(
+      title: title,
+      author: author,
+      paragraphs: paragraphs,
+      language: language.isEmpty ? 'und' : language,
+    );
   }
 
   BookContent _parseText(String text, String fileName) {
