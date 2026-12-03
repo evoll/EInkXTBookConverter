@@ -482,6 +482,22 @@ void main() {
     expect(xml, isNot(contains('javascript:')));
   });
 
+  test('accepts HTM and XHTML extensions through the HTML5 importer', () async {
+    const source = '<html lang="en"><head><title>Alternate HTML</title></head>'
+        '<body><h2>Section</h2><p>Text survives.</p></body></html>';
+    for (final name in ['book.htm', 'book.xhtml']) {
+      final result = await service.convert(
+        fileName: name,
+        input: Uint8List.fromList(utf8.encode(source)),
+        outputFormat: 'txt',
+      );
+      final text = utf8.decode(result.bytes);
+      expect(text, contains('Alternate HTML'));
+      expect(text, contains('Section'));
+      expect(text, contains('Text survives.'));
+    }
+  });
+
   test('rejects formats that are not implemented instead of faking conversion', () async {
     expect(
       () => service.convert(fileName: 'book.azw3', input: Uint8List(0), outputFormat: 'fb2'),
