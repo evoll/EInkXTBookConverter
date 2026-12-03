@@ -68,7 +68,7 @@ class _ConverterHomeState extends State<ConverterHome> {
   Future<void> _pickBooks() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: const ['txt', 'md', 'markdown', 'fb2', 'epub', 'docx', 'odt'],
+      allowedExtensions: const ['txt', 'md', 'markdown', 'fb2', 'epub', 'docx', 'odt', 'html', 'htm', 'xhtml'],
       allowMultiple: true,
       withData: true,
     );
@@ -156,7 +156,7 @@ class _ConverterHomeState extends State<ConverterHome> {
             if (_books.isEmpty)
               const Card(child: Padding(
                 padding: EdgeInsets.all(22),
-                child: Text('Файлы ещё не выбраны. Поддерживаются TXT, Markdown, FB2, EPUB, DOCX и ODT.'),
+                child: Text('Файлы ещё не выбраны. Поддерживаются TXT, Markdown, FB2, EPUB, DOCX, ODT, HTML и XHTML.'),
               ))
             else ...[
               Row(
@@ -245,7 +245,7 @@ class _ConverterHomeState extends State<ConverterHome> {
             ],
             const SizedBox(height: 18),
             const Text(
-              'Мобильный движок поддерживает TXT, Markdown, FB2 и базовый EPUB 3. Сложные стили, изображения, сноски, DRM, MOBI/AZW/KFX, PDF и офисные форматы пока не входят в мобильную реализацию.',
+              'Мобильный движок поддерживает TXT, Markdown, HTML/XHTML, FB2, EPUB 3, DOCX и ODT. HTML импорт сохраняет текстовую структуру, заголовки, списки, таблицы и альтернативные описания изображений; активное содержимое и встроенные объекты отбрасываются. Сложные стили, изображения, сноски, DRM, MOBI/AZW/KFX и PDF пока не входят в мобильную реализацию.',
               style: TextStyle(color: Colors.white60, fontSize: 12),
             ),
           ],
