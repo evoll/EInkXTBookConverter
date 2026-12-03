@@ -45,12 +45,12 @@ class AndroidWebViewSmokeTest {
                         request.url.host != "appassets.androidplatform.net"
 
                     override fun onPageFinished(view: WebView, url: String) {
-                        if (url == "https://appassets.androidplatform.net/assets/www/index.html") {
+                        if (url.startsWith("https://appassets.androidplatform.net/assets/www/index.html?android-smoke-test=1")) {
                             pageLoaded.countDown()
                         }
                     }
                 }
-                webView.reload()
+                webView.loadUrl("https://appassets.androidplatform.net/assets/www/index.html?android-smoke-test=1")
             }
             assertTrue("Offline app page did not finish loading", pageLoaded.await(30, TimeUnit.SECONDS))
             val webView = webViewRef.get()
@@ -97,33 +97,14 @@ class AndroidWebViewSmokeTest {
             }
 
             evaluateJavascript(webView, instrumentation, """
-                (() => {
-                    if (!window.__einkxtConversionStarted) {
-                        window.__einkxtConversionStarted = true;
-                        const moduleScript = document.createElement('script');
-                        moduleScript.type = 'module';
-                        moduleScript.textContent = `
-                            import {convertBook} from './local-converter.js';
-                            (async () => {
-                                const {blob, filename} = await convertBook(
-                                    new File(['EInkXT Android conversion works.'], 'android-runtime-smoke.txt', {type: 'text/plain'}),
-                                    'fb2'
-                                );
-                                const xml = await blob.text();
-                                window.__einkxtConversionResult = JSON.stringify({
-                                    filename,
-                                    bytes: blob.size,
-                                    hasTitle: xml.includes('android-runtime-smoke'),
-                                    hasBody: xml.includes('EInkXT Android conversion works.')
-                                });
-                            })().catch(error => {
-                                window.__einkxtConversionError = String(error);
-                            });
-                        `;
-                        document.head.appendChild(moduleScript);
-                    }
-                    return true;
-                })()
+                window.__einkxtAndroidSmokeConvert()
+                    .then(result => {
+                        window.__einkxtConversionResult = JSON.stringify(result);
+                    })
+                    .catch(error => {
+                        window.__einkxtConversionError = String(error);
+                    });
+                true
             """.trimIndent())
 
             var conversionPayload: String? = null
