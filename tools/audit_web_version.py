@@ -27,6 +27,24 @@ def audit_web_build(root: Path = ROOT) -> list[str]:
         manifest = json.loads((root / "web" / "version.json").read_text(encoding="utf-8"))
         if manifest.get("version") != package_version:
             errors.append(f"web manifest version {manifest.get('version')!r} != package version {package_version}")
+
+        stage = manifest.get("stage")
+        flutter_pubspec = (root / "mobile" / "flutter" / "pubspec.yaml").read_text(encoding="utf-8")
+        flutter_version = re.search(
+            r"^version:\s*([0-9]+\.[0-9]+\.[0-9]+)\+([0-9]+)$",
+            flutter_pubspec,
+            re.MULTILINE,
+        )
+        if not flutter_version:
+            errors.append("Flutter pubspec version/build number is missing or malformed")
+        else:
+            if flutter_version.group(1) != package_version:
+                errors.append(f"Flutter version {flutter_version.group(1)} != package version {package_version}")
+            if flutter_version.group(2) != str(stage).replace(".", ""):
+                errors.append("Flutter build number does not match the current stage")
+        flutter_gradle = (root / "mobile" / "flutter" / "android" / "app" / "build.gradle").read_text(encoding="utf-8")
+        if re.search(r"^\s*version(?:Code|Name)\s+", flutter_gradle, re.MULTILINE):
+            errors.append("Flutter Android Gradle must derive versionCode/versionName from pubspec.yaml")
         stage = manifest.get("stage")
         if not isinstance(stage, str) or not re.fullmatch(r"4\.\d+", stage):
             errors.append(f"web manifest stage is invalid: {stage!r}")

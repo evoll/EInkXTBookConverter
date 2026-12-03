@@ -38,6 +38,14 @@ def test_package_version_matches_readme_and_runtime() -> None:
     assert roadmap.startswith(f"## Stage {current_stage} ")
 
     assert web_manifest["version"] == project_version
+
+    flutter_pubspec = (ROOT / "mobile" / "flutter" / "pubspec.yaml").read_text(encoding="utf-8")
+    flutter_version = re.search(r"^version:\s*([0-9]+\.[0-9]+\.[0-9]+)\+([0-9]+)$", flutter_pubspec, re.MULTILINE)
+    assert flutter_version is not None
+    assert flutter_version.group(1) == project_version
+    assert flutter_version.group(2) == current_stage.replace(".", "")
+    flutter_gradle = (ROOT / "mobile" / "flutter" / "android" / "app" / "build.gradle").read_text(encoding="utf-8")
+    assert not re.search(r"^\s*version(?:Code|Name)\s+", flutter_gradle, re.MULTILINE)
     web_html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     assert f"Web v{project_version}" in web_html
     assert 'id="web-version"' in web_html

@@ -17,8 +17,6 @@ android {
         applicationId "com.einkxt.flutter"
         minSdk flutter.minSdkVersion
         targetSdk flutter.targetSdkVersion
-        versionCode 1
-        versionName "0.1.0"
     }
 }
 flutter { source "../.." }

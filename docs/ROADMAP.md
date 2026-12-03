@@ -1,3 +1,10 @@
+## Stage 4.196 — synchronized release versions and safe image fallback
+- Align the native package, website, Kotlin Android shell and Flutter Android app on version 0.4.154. Flutter pubspec build metadata is Stage 4.196 (+4196), and the Android Gradle plugin derives versionName/versionCode from that single source.
+- Add version-consistency enforcement to the audit tool, Python tests and Flutter Android CI so future website/mobile version drift fails before publishing.
+- Preserve source image bytes when optional browser optimization cannot decode an image; a non-critical optimization failure must not block an otherwise valid EPUB/DOCX conversion.
+- Keep Flutter's currently implemented TXT/Markdown/basic-FB2 conversion scope explicit; version synchronization does not imply format parity.
+- Package version 0.4.154; CI validation pending.
+
 ## Stage 4.195 — responsive reader profiles and native Flutter Android foundation
 - Fix conversion helper text wrapping, center the local-engine readiness status, and localize the TXT/Markdown Auto encoding option in Russian.
 - Rename the combined Xteink profile to Xteink X4/X4C/X4 Pro and add Kobo Clara BW, PocketBook Era and Kindle Paperwhite presets with explicit image and preservation defaults; manual edits switch the profile to Custom.

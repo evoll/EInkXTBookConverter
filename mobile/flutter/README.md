@@ -1,6 +1,6 @@
 # EInkXT Book Converter — Flutter client
 
-This is the native Flutter Android client, separate from the legacy WebView application in the android directory.
+This is the native Flutter Android client, separate from the legacy WebView application in the android directory. Its `pubspec.yaml` version is kept identical to the Python package and website; the `+build` suffix is derived from the current development stage. The release audit and CI fail if these values drift.
 
 ## Current bootstrap scope
 

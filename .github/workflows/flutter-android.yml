@@ -39,6 +39,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "9.3.1"
+      - name: Audit synchronized package, web and Android versions
+        run: python ../../tools/audit_web_version.py
       - name: Resolve Flutter dependencies
         run: flutter pub get
       - name: Analyze Dart sources

@@ -409,7 +409,7 @@ async function toEpub(b,version,kepub=false,opts={}){
 async function optimizeBrowserImage(data,media,opts){
  if(!['image/png','image/jpeg'].includes((media||'').toLowerCase().split(';')[0].trim()))return{data,media};
  if(typeof createImageBitmap!=='function')return{data,media};
- const bitmap=await createImageBitmap(new Blob([data],{type:media}));
+ let bitmap;try{bitmap=await createImageBitmap(new Blob([data],{type:media}));}catch{return{data,media};}
  const max=Math.max(64,Math.min(10000,Number(opts.image_max_side)||1200));
  const scale=Math.min(1,max/Math.max(bitmap.width,bitmap.height));
  const width=Math.max(1,Math.round(bitmap.width*scale)),height=Math.max(1,Math.round(bitmap.height*scale));

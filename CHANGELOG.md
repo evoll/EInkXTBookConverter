@@ -1,3 +1,11 @@
+## Stage 4.196 — synchronized app versions and resilient browser image optimization
+
+- Synchronize package, runtime, website, legacy Android and native Flutter application versions at 0.4.154; the website manifest and Flutter build metadata both identify Stage 4.196.
+- Derive the Flutter Android versionName from the pubspec package version and versionCode from the stage build number; remove the stale hard-coded 0.1.0/1 Android values.
+- Extend the release version audit and tests to reject version drift between pyproject, website metadata and Flutter Android outputs; run the audit in the Flutter Android workflow.
+- Make optional browser image optimization non-fatal when a source image cannot be decoded: retain the original bytes and media type instead of aborting the entire book conversion.
+- Package version 0.4.154; CI validation pending.
+
 ## Stage 4.195 — responsive reader profiles and native Flutter Android foundation
 
 - Fix conversion panel text wrapping, center the local conversion engine status and translate the TXT/Markdown Auto encoding label.
