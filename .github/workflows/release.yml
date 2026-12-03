@@ -246,7 +246,7 @@ jobs:
           keystore="$RUNNER_TEMP/einkxt-ci-smoke.p12"
           password="einkxt-ci-smoke-only"
           keytool -genkeypair -noprompt -keystore "$keystore" -storetype PKCS12 -storepass "$password" -keypass "$password" -keyalg RSA -keysize 2048 -validity 2 -alias einkxt-ci-smoke -dname "CN=EInkXT CI Smoke"
-          env EINKXT_ANDROID_KEYSTORE_PATH="$keystore" EINKXT_ANDROID_KEYSTORE_PASSWORD="$password" EINKXT_ANDROID_KEY_ALIAS="einkxt-ci-smoke" EINKXT_ANDROID_KEY_PASSWORD="$password" gradle --project-dir android --no-daemon :app:assembleRelease :app:bundleRelease
+          env EINKXT_ANDROID_KEYSTORE_PATH="$keystore" EINKXT_ANDROID_KEYSTORE_PASSWORD="$password" EINKXT_ANDROID_KEY_ALIAS="einkxt-ci-smoke" EINKXT_ANDROID_KEY_PASSWORD="$password" gradle --no-daemon :app:assembleRelease :app:bundleRelease
           apksigner verify --verbose app/build/outputs/apk/release/app-release.apk
           jarsigner -verify app/build/outputs/bundle/release/app-release.aab >/dev/null
         working-directory: android
