@@ -1,0 +1,113 @@
+from __future__ import annotations
+
+import zipfile
+from pathlib import Path
+
+import pytest
+
+from einkxt_book_converter.conversion.dispatcher import convert_file
+from einkxt_book_converter.importers.fb2 import import_fb2
+from einkxt_book_converter.importers.office import import_docx, import_odt, import_rtf
+
+
+W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+DC = "http://purl.org/dc/elements/1.1/"
+OFFICE = "urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+TEXT = "urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+
+
+def _docx_fixture(path: Path) -> None:
+    document = f'''<?xml version="1.0" encoding="UTF-8"?>
+<w:document xmlns:w="{W}"><w:body>
+<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>DOCX heading</w:t></w:r></w:p>
+<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>DOCX body content</w:t></w:r></w:p>
+</w:body></w:document>'''
+    core = f'''<?xml version="1.0" encoding="UTF-8"?>
+<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties"
+ xmlns:dc="{DC}"><dc:title>DOCX fixture title</dc:title><dc:creator>Test Author</dc:creator></cp:coreProperties>'''
+    with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("word/document.xml", document)
+        archive.writestr("docProps/core.xml", core)
+
+
+def _odt_fixture(path: Path) -> None:
+    content = f'''<?xml version="1.0" encoding="UTF-8"?>
+<office:document-content xmlns:office="{OFFICE}" xmlns:text="{TEXT}" office:version="1.2">
+ <office:body><office:text><text:h text:outline-level="1">ODT heading</text:h>
+ <text:p>ODT body content</text:p></office:text></office:body></office:document-content>'''
+    metadata = f'''<?xml version="1.0" encoding="UTF-8"?>
+<office:document-meta xmlns:office="{OFFICE}" xmlns:dc="{DC}" office:version="1.2">
+ <office:meta><dc:title>ODT fixture title</dc:title><dc:creator>Test Author</dc:creator></office:meta>
+</office:document-meta>'''
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("mimetype", "application/vnd.oasis.opendocument.text", compress_type=zipfile.ZIP_STORED)
+        archive.writestr("content.xml", content)
+        archive.writestr("meta.xml", metadata)
+
+
+def _book_text(book) -> str:
+    return " ".join(node.text or "" for node in book.walk())
+
+
+@pytest.mark.parametrize(
+    ("extension", "create_fixture", "importer", "expected_title", "expected_heading", "expected_body"),
+    [
+        (".docx", _docx_fixture, import_docx, "DOCX fixture title", "DOCX heading", "DOCX body content"),
+        (".odt", _odt_fixture, import_odt, "ODT fixture title", "ODT heading", "ODT body content"),
+    ],
+)
+def test_office_import_preserves_title_author_headings_and_body(
+    tmp_path: Path, extension, create_fixture, importer, expected_title, expected_heading, expected_body
+):
+    source = tmp_path / ("office-source" + extension)
+    create_fixture(source)
+
+    book = importer(source)
+
+    assert book.metadata.title == expected_title
+    assert book.metadata.authors == ["Test Author"]
+    assert expected_heading in _book_text(book)
+    assert expected_body in _book_text(book)
+    assert any(node.tag == "h1" for node in book.walk())
+
+
+def test_rtf_import_preserves_paragraphs_and_unicode_control_words(tmp_path: Path):
+    source = tmp_path / "source.rtf"
+    source.write_text(r"{\rtf1\ansi\deff0 First paragraph.\par Second \u1055?aragraph.}", encoding="latin-1")
+
+    book = import_rtf(source)
+    text = _book_text(book)
+
+    assert "First paragraph." in text
+    assert "Second" in text
+    assert "П" in text
+    assert len([node for node in book.walk() if node.tag == "p"]) == 2
+
+
+@pytest.mark.parametrize(("extension", "create_fixture"), [
+    (".docx", _docx_fixture),
+    (".odt", _odt_fixture),
+])
+def test_office_documents_convert_natively_to_fb2(tmp_path: Path, extension, create_fixture):
+    source = tmp_path / ("source" + extension)
+    destination = tmp_path / "converted.fb2"
+    create_fixture(source)
+
+    convert_file(source, destination, clean=False, backend="native")
+    converted = import_fb2(destination)
+
+    assert destination.is_file()
+    assert "body content" in _book_text(converted)
+    assert "heading" in _book_text(converted)
+
+
+def test_rtf_converts_natively_to_fb2_without_calibre(tmp_path: Path):
+    source = tmp_path / "source.rtf"
+    destination = tmp_path / "converted.fb2"
+    source.write_text(r"{\rtf1\ansi First paragraph.\par Second paragraph.}", encoding="latin-1")
+
+    convert_file(source, destination, clean=False, backend="native")
+    converted = import_fb2(destination)
+
+    assert "First paragraph." in _book_text(converted)
+    assert "Second paragraph." in _book_text(converted)
