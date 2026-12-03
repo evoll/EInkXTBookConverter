@@ -1,3 +1,9 @@
+## Stage 4.194 — DOCX image relationship de-duplication
+- De-duplicate identical image payloads and media types into one OPC media part and one relationship while retaining all source aliases.
+- Restore explicitly labelled cover drawings into dedicated document cover fields, eliminate duplicate cover drawings, and preserve inline image alt text.
+- Extend cover round-trip tests to export an imported cover a second time and verify there is still one media part and one drawing.
+- Package version 0.4.152; CI validation pending.
+
 ## Stage 4.193 — DOCX cover round-trip semantics
 - Remove duplicate cover-page drawing generation from native DOCX export.
 - Read DrawingML alternative text and restore explicitly marked cover images into `BookDocument.cover_bytes` and `cover_media_type` rather than treating them as inline chapter images.

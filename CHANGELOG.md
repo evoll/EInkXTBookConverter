@@ -1,3 +1,10 @@
+## Stage 4.194 — DOCX image relationship de-duplication
+
+- Reuse the same DOCX media part and relationship when the cover payload is also present in imported resources.
+- Restore the cover image to the dedicated cover fields, not the chapter body; preserve alt descriptions for inline images.
+- Verify repeated DOCX export/import cycles do not accumulate duplicate embedded cover media.
+- Package version 0.4.152; CI validation pending.
+
 ## Stage 4.193 — DOCX cover round-trip semantics
 
 - Fix duplicate DOCX cover rendering so a single cover resource produces exactly one drawing.

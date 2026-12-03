@@ -561,24 +561,29 @@ def export_docx(book: BookDocument, path: Path) -> None:
     image_sources = list(book.resources.items())
     if book.cover_bytes:
         image_sources.append(("cover", (book.cover_media_type or "image/jpeg", book.cover_bytes)))
-    for index, (key, (media, payload)) in enumerate(image_sources, 1):
+    image_records: dict[tuple[str, bytes], tuple[str, bytes, str]] = {}
+    for key, (media, payload) in image_sources:
         if not media.startswith("image/"):
             continue
-        extension = _safe_extension(media, key)
-        package_path = f"word/media/image-{index}{extension}"
-        image_payloads[package_path] = (media, payload)
-        record = (media, payload, package_path)
+        signature = (media, payload)
+        record = image_records.get(signature)
+        if record is None:
+            extension = _safe_extension(media, key)
+            package_path = f"word/media/image-{len(image_payloads) + 1}{extension}"
+            image_payloads[package_path] = (media, payload)
+            record = (media, payload, package_path)
+            image_records[signature] = record
+            rid = f"rId{next_rid}"
+            next_rid += 1
+            image_relationships[package_path] = rid
+            relationships.append({
+                "id": rid,
+                "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image",
+                "target": package_path.removeprefix("word/"),
+            })
         images[key] = record
         images[unquote(urlsplit(key).path)] = record
         images[posixpath.basename(key)] = record
-        rid = f"rId{next_rid}"
-        next_rid += 1
-        image_relationships[package_path] = rid
-        relationships.append({
-            "id": rid,
-            "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image",
-            "target": package_path.removeprefix("word/"),
-        })
 
     document = ET.Element(_q(W_NS, "document"))
     body = ET.SubElement(document, _q(W_NS, "body"))
@@ -596,9 +601,6 @@ def export_docx(book: BookDocument, path: Path) -> None:
         "diagnostics": diagnostics,
         "image_counter": image_counter,
     }
-    if book.cover_bytes:
-        cover_node = ContentNode("p", children=[ContentNode("img", attributes={"src": "cover", "alt": "Cover"})])
-        _render_block(cover_node, body, context)
     if book.cover_bytes:
         cover_node = ContentNode("p", children=[ContentNode("img", attributes={"src": "cover", "alt": "Cover"})])
         _render_block(cover_node, body, context)
