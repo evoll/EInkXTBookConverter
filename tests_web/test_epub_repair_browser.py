@@ -409,7 +409,7 @@ A **bold** and *italic* [link](https://example.com).
     options_html.write_text('<h1>Options</h1><p style="color:red">Styled text.</p><p><a href="#target">Internal</a> <a href="https://example.com">External</a></p><p id="target">Target.</p>', encoding="utf-8")
     rtf_html = tmp_path / "browser-rtf.html"
     rtf_html.write_text(
-        '<html><head><title>Browser RTF — Привет</title></head><body>'
+        '<html><head><title>Browser RTF — Привет</title><meta name="author" content="Browser Author"/></head><body>'
         '<h1>RTF heading</h1><p><strong>Bold text</strong> and <em>italic text</em>. '
         '<a href="https://example.com/reader?q=1">External link</a>.</p>'
         '<ol start="3"><li>Third item</li><li>Fourth item</li></ol>'
@@ -906,6 +906,7 @@ A **bold** and *italic* [link](https://example.com).
                 browser_rtf = capture_local_download(page)
                 assert browser_rtf.startswith(b"{\\rtf1")
                 assert b"Browser RTF" in browser_rtf
+                assert b"Browser Author" in browser_rtf
                 assert b"\\b " in browser_rtf and b"\\i " in browser_rtf
                 assert b"HYPERLINK" in browser_rtf and b"example.com" in browser_rtf
                 assert b"\\u" in browser_rtf
