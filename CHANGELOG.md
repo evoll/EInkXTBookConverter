@@ -1,10 +1,18 @@
+## Stage 4.169 — optional Android release signing
+
+- Add conditional release signing through a project-owned PKCS#12/Java keystore supplied only through GitHub Actions secrets.
+- Require all four signing values together; partial configuration fails closed, while an entirely absent configuration produces explicitly unsigned APK/AAB outputs.
+- Apply the same signing behavior to normal Android CI artifacts and tagged GitHub releases.
+- Verify signed APK and App Bundle signatures before publishing; never commit a keystore or use the debug key for production.
+- Package version 0.4.129; CI validation pending.
+
 ## Stage 4.168 — Android release APK packaging
 
 - Build the Android release variant APK with `assembleRelease` in addition to the debug APK and Play Store App Bundle.
 - Verify that the release APK contains the offline web application and Android application classes.
 - Upload the release APK in regular Android CI artifacts and tagged GitHub releases alongside the AAB and debug APK.
 - Keep the release APK unsigned unless a project-owned release keystore is configured; do not silently substitute the debug certificate for a production signing key.
-- Package version 0.4.128; CI validation pending.
+- Package version 0.4.128; Android build and emulator conversion smoke test passed in CI run 47005849095.
 
 ## Stage 4.167 — Android WebView conversion smoke test
 
@@ -12,7 +20,7 @@
 - Convert a small TXT fixture to FB2 entirely on the emulator, without network access or a conversion server.
 - Verify the output filename, non-empty FB2 payload, book title and source text.
 - Retain the API 35 emulator checks for packaged assets, the JavaScript download bridge and temporary-file cancellation cleanup.
-- Package version 0.4.127; CI validation pending.
+- Package version 0.4.127; Android emulator TXT-to-FB2 conversion smoke test passed in CI run 47005849095.
 
 ## Stage 4.166 — Android WebView runtime verification
 
