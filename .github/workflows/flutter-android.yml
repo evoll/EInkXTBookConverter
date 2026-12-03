@@ -51,11 +51,17 @@ jobs:
         run: flutter test --reporter expanded
       - name: Build native Android release APK
         run: flutter build apk --release
-      - name: Rename APK to the product name
-        run: mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/EInkXTBookConverter.apk
+      - name: Rename APK to product name and package version
+        shell: bash
+        run: |
+          VERSION="$(sed -nE 's/^version: ([0-9]+\\.[0-9]+\\.[0-9]+)\\+[0-9]+$/\\1/p' pubspec.yaml)"
+          test -n "$VERSION"
+          APK="build/app/outputs/flutter-apk/EInkXTBookConverter-${VERSION}.apk"
+          mv build/app/outputs/flutter-apk/app-release.apk "$APK"
+          echo "APK_NAME=$(basename "$APK")" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v7
         with:
           name: EInkXTBookConverter-android
-          path: mobile/flutter/build/app/outputs/flutter-apk/EInkXTBookConverter.apk
+          path: mobile/flutter/build/app/outputs/flutter-apk/EInkXTBookConverter-*.apk
           if-no-files-found: error
           retention-days: 90
