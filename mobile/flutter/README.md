@@ -6,11 +6,11 @@ This is the repository's sole native Flutter Android client; the former root-lev
 
 - Native Flutter UI; no WebView and no hosted website.
 - Offline import/export through Android's document picker.
-- Implemented conversion subset: BOM-aware UTF-8/UTF-16/UTF-32 TXT, deterministic Windows-1251 fallback for legacy Cyrillic text, CommonMark/GFM-aware Markdown and basic FB2.
+- Implemented conversion subset: BOM-aware UTF-8/UTF-16/UTF-32 TXT, deterministic Windows-1251 fallback for legacy Cyrillic text, CommonMark/GFM-aware Markdown, basic FB2 and a bounded EPUB 3 adapter that follows OPF spine reading order.
 - Explicit errors for formats not implemented by this mobile engine.
-- Unit tests cover Windows-1251 Cyrillic, UTF-8/UTF-16/UTF-32 BOM decoding, wrapped-line reflow, Markdown headings/inline markup/nested lists/fenced code/image alt text, paragraph retention, FB2 parsing and unsupported-format rejection.
+- Unit tests cover Windows-1251 Cyrillic, UTF-8/UTF-16/UTF-32 BOM decoding, wrapped-line reflow, Markdown structure, FB2 body isolation, EPUB metadata/spine order, EPUB 3 export, ZIP path validation and unsupported-format rejection.
 
-The device profiles are currently descriptive UI presets, clearly marked as informational in the app. Image resizing, dithering, grayscale conversion, EPUB navigation/CSS, footnotes, embedded assets and full metadata preservation are not yet implemented in this Flutter bootstrap.
+The EPUB adapter reads metadata and XHTML documents in OPF spine order, and writes a minimal EPUB 3 package with a navigation document. It currently flattens chapter semantics to readable paragraphs; CSS, images, footnotes, navigation hierarchy, DRM and full metadata/resource preservation are not implemented. Device profiles remain informational UI presets; image resizing, dithering and grayscale conversion are not yet implemented.
 
 ## Build
 
