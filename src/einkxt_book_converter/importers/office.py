@@ -502,6 +502,20 @@ def import_rtf(path: Path) -> BookDocument:
     paragraphs = [part.strip() for part in re.split(r"\n(?:[ \t]*\n)+", text) if part.strip()]
     if not paragraphs:
         paragraphs = [line.strip() for line in text.split("\n") if line.strip()]
-    book = BookDocument(metadata=BookMetadata(title=source.stem), source_format="rtf")
+    def info_value(field: str) -> str:
+        match = re.search(r"{\\\\" + re.escape(field) + r"\\s((?:\\\\.|[^{}])*)}", raw, re.IGNORECASE)
+        if not match:
+            return ""
+        value = rtf_to_text(r"{\\rtf1\\ansi " + match.group(1) + "}", encoding=encoding, errors="replace")
+        return re.sub(r"\\s+", " ", value).strip()
+
+    title = info_value("title") or source.stem
+    authors = [value.strip() for value in info_value("author").split(";") if value.strip()]
+    subjects = [value.strip() for value in info_value("keywords").split(";") if value.strip()]
+    description = info_value("comment") or info_value("subject")
+    book = BookDocument(
+        metadata=BookMetadata(title=title, authors=authors, subjects=subjects, description=description),
+        source_format="rtf",
+    )
     book.bodies = [ContentNode("body", children=[ContentNode("p", text=item) for item in paragraphs])] if paragraphs else []
     return book
