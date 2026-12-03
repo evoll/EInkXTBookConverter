@@ -1,3 +1,11 @@
+## Stage 4.216 — preserve nested FB2 section hierarchy and reading order
+- Recursively import nested FB2 sections instead of stopping at the first nested section and silently dropping its text.
+- Preserve the source reading order when parent-section paragraphs occur before and after nested sections by splitting the flattened section stream at nested-section boundaries.
+- Keep parent and child section titles and all paragraph content when exporting to Markdown, FB2 and EPUB.
+- Add a regression fixture with a parent section, nested chapter, nested subchapter and trailing parent paragraphs; assert every fragment appears in source order.
+- Synchronize package, website and Flutter versions to 0.4.174; Flutter build number 4216.
+- CI validation pending.
+
 ## Stage 4.215 — preserve HTML heading boundaries in native Flutter conversions
 - Convert HTML/XHTML heading boundaries (`h1`–`h6`) into explicit book sections instead of flattening headings into ordinary paragraphs.
 - Keep text before the first heading as an unheaded introductory section and retain subsequent section content in source order.
