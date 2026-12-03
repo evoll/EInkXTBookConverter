@@ -21,13 +21,15 @@ This is deliberately different from a PySide6 Android port. The current PySide6 
 
 ## Build outputs
 
-The Android Actions workflow produces APK files only:
+The Android Actions workflow builds APKs by default. A Play Store App Bundle (AAB) remains available as an explicit manual opt-in: run the **Android application** workflow with `build_aab=true`. Push and pull-request builds, as well as tagged releases, remain APK-only while the project is in active development. This keeps the Play Store package path available without spending CI time or publishing AAB files before release readiness.
+
+Default APK outputs:
 
 - `EInkXTBookConverter-android-release.apk` — signed release APK when all four Android signing secrets are configured.
 - `EInkXTBookConverter-android-release-unsigned.apk` — release APK when no production signing secrets are configured; it must be signed with the project release key before distribution.
 - `EInkXTBookConverter-android-debug.apk` — debug-signed APK for development and device testing.
 
-Android CI stages these files at the artifact root. The tagged release workflow downloads the flat artifact layout so both APK variants are included in GitHub Releases and the SHA-256 checksum manifest.
+Android CI stages APKs at the artifact root. When the manual `build_aab` option is enabled, it also stages either `EInkXTBookConverter-android-release.aab` or `EInkXTBookConverter-android-release-unsigned.aab`. The tagged release workflow intentionally remains APK-only for now; AAB publishing can be enabled when Play Store delivery becomes part of the release plan.
 
 The workflow vendors the same pinned PDF.js version used by browser integration tests. Release signing is enabled only when all four secrets are present: `EINKXT_ANDROID_KEYSTORE_BASE64`, `EINKXT_ANDROID_KEYSTORE_PASSWORD`, `EINKXT_ANDROID_KEY_ALIAS` and `EINKXT_ANDROID_KEY_PASSWORD`. If none are set, CI intentionally produces unsigned release outputs; if only some are set, the build fails rather than silently publishing an unsigned package. Never commit the keystore to Git or use the debug certificate for production. Device-farm testing and optional 32-bit device compatibility certification remain separate release-readiness tasks. A successful emulator smoke test validates the WebView conversion path on the emulator architecture; it is not a substitute for physical ARMv7/ARM64 device validation.
 
@@ -66,6 +68,8 @@ tar -xzf /tmp/pdfjs-dist-6.5.438.tgz \
   package/cmaps package/standard_fonts package/wasm package/LICENSE
 cd android
 gradle :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest
+# Optional Play Store package, when needed:
+gradle :app:bundleRelease
 ```
 
 The Android app version is read directly from pyproject.toml to prevent release version drift.
