@@ -1,3 +1,9 @@
+## Stage 4.168 — Android release APK packaging
+- Build and verify the release APK separately from the Play Store App Bundle.
+- Include the release APK in Android CI artifacts and tagged release assets.
+- Preserve explicit unsigned status until a project-owned Android release keystore is configured; never sign production builds with the debug key.
+- Package version 0.4.128; CI validation pending.
+
 ## Stage 4.167 — Android WebView conversion smoke test
 - Exercise the actual browser conversion module from the Android WebView using a local TXT fixture.
 - Convert TXT to FB2 entirely offline and assert the result filename, payload size, title and source text.
