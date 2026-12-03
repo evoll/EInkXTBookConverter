@@ -2,6 +2,31 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:einkxt_book_converter/conversion_service.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:archive/archive.dart';
+
+Uint8List _testEpub({String chapterOne = 'Первая глава.', String chapterTwo = 'Вторая глава.', String? extraName}) {
+  final archive = Archive();
+  final mime = utf8.encode('application/epub+zip');
+  archive.add(ArchiveFile.noCompress('mimetype', mime.length, mime));
+  archive.add(ArchiveFile.string('META-INF/container.xml',
+      '<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
+      '<rootfiles><rootfile full-path="OEBPS/package.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'));
+  archive.add(ArchiveFile.string('OEBPS/package.opf',
+      '<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" '
+      'xmlns:dc="http://purl.org/dc/elements/1.1/" version="3.0">'
+      '<metadata><dc:title>Книга EPUB</dc:title><dc:creator>Автор EPUB</dc:creator><dc:language>ru</dc:language></metadata>'
+      '<manifest><item id="one" href="text/one.xhtml" media-type="application/xhtml+xml"/>'
+      '<item id="two" href="text/two.xhtml" media-type="application/xhtml+xml"/></manifest>'
+      '<spine><itemref idref="one"/><itemref idref="two"/></spine></package>'));
+  archive.add(ArchiveFile.string('OEBPS/text/one.xhtml',
+      '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Глава A</h1>'
+      '<p>${chapterOne}</p><ul><li>Пункт A<ul><li>Вложенный A</li></ul></li></ul></body></html>'));
+  archive.add(ArchiveFile.string('OEBPS/text/two.xhtml',
+      '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><h2>Глава B</h2>'
+      '<p>${chapterTwo}</p></body></html>'));
+  if (extraName != null) archive.add(ArchiveFile.string(extraName, 'bad'));
+  return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
+}
 
 void main() {
   const service = ConversionService();
@@ -185,9 +210,63 @@ void main() {
     expect(markdown, contains('Второй абзац'));
   });
 
+  test('imports EPUB metadata and XHTML in OPF spine reading order', () async {
+    final result = await service.convert(
+      fileName: 'source.epub', input: _testEpub(), outputFormat: 'fb2');
+    final xml = utf8.decode(result.bytes);
+    expect(xml, contains('<book-title>Книга EPUB</book-title>'));
+    expect(xml, contains('<first-name>Автор</first-name>'));
+    expect(xml.indexOf('Первая глава.'), lessThan(xml.indexOf('Вторая глава.')));
+    expect(xml, contains('Вложенный A'));
+  });
+
+  test('exports a valid EPUB 3 package and keeps mimetype as the first entry', () async {
+    final result = await service.convert(
+      fileName: 'book.txt',
+      input: Uint8List.fromList(utf8.encode('Первый абзац.\\n\\nВторой абзац.')),
+      outputFormat: 'epub',
+    );
+    expect(result.fileName, 'book.epub');
+    expect(result.mimeType, 'application/epub+zip');
+    final archive = ZipDecoder().decodeBytes(result.bytes, verify: true, throwOnError: true);
+    expect(archive.files.first.name, 'mimetype');
+    expect(utf8.decode(archive.files.first.content), 'application/epub+zip');
+    final opf = utf8.decode(archive.find('EPUB/package.opf')!.content);
+    expect(opf, contains('version="3.0"'));
+    expect(opf, contains('idref="chapter"'));
+    final nav = utf8.decode(archive.find('EPUB/nav.xhtml')!.content);
+    expect(nav, contains('epub:type="toc"'));
+    final chapter = utf8.decode(archive.find('EPUB/text/chapter-1.xhtml')!.content);
+    expect(chapter, contains('Первый абзац.'));
+    expect(chapter, contains('Второй абзац.'));
+  });
+
+  test('preserves original EPUB bytes for EPUB-to-EPUB conversion', () async {
+    final source = _testEpub();
+    final result = await service.convert(fileName: 'source.epub', input: source, outputFormat: 'epub');
+    expect(result.bytes, orderedEquals(source));
+  });
+
+  test('rejects unsafe ZIP entry paths and package references', () async {
+    await expectLater(
+      service.convert(fileName: 'unsafe.epub', input: _testEpub(extraName: '../outside.txt'), outputFormat: 'fb2'),
+      throwsFormatException,
+    );
+    final archive = ZipDecoder().decodeBytes(_testEpub());
+    final opf = utf8.decode(archive.find('OEBPS/package.opf')!.content)
+        .replaceFirst('href="text/one.xhtml"', 'href="../../outside.xhtml"');
+    archive.removeFile(archive.find('OEBPS/package.opf')!);
+    archive.add(ArchiveFile.string('OEBPS/package.opf', opf));
+    final malicious = Uint8List.fromList(ZipEncoder().encodeBytes(archive));
+    await expectLater(
+      service.convert(fileName: 'unsafe-reference.epub', input: malicious, outputFormat: 'fb2'),
+      throwsFormatException,
+    );
+  });
+
   test('rejects formats that are not implemented instead of faking conversion', () async {
     expect(
-      () => service.convert(fileName: 'book.epub', input: Uint8List(0), outputFormat: 'fb2'),
+      () => service.convert(fileName: 'book.azw3', input: Uint8List(0), outputFormat: 'fb2'),
       throwsFormatException,
     );
   });
