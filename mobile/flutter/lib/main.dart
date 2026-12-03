@@ -61,7 +61,7 @@ class _ConverterHomeState extends State<ConverterHome> {
   Future<void> _pickBooks() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: const ['txt', 'md', 'markdown', 'fb2'],
+      allowedExtensions: const ['txt', 'md', 'markdown', 'fb2', 'epub'],
       allowMultiple: true,
       withData: true,
     );
@@ -149,7 +149,7 @@ class _ConverterHomeState extends State<ConverterHome> {
             if (_books.isEmpty)
               const Card(child: Padding(
                 padding: EdgeInsets.all(22),
-                child: Text('Файлы ещё не выбраны. Поддерживаются TXT, Markdown и FB2.'),
+                child: Text('Файлы ещё не выбраны. Поддерживаются TXT, Markdown, FB2 и EPUB.'),
               ))
             else
               ..._books.map((book) => Card(child: ListTile(
@@ -183,6 +183,7 @@ class _ConverterHomeState extends State<ConverterHome> {
                   initialValue: _output,
                   items: const [
                     DropdownMenuItem(value: 'fb2', child: Text('FB2')),
+                    DropdownMenuItem(value: 'epub', child: Text('EPUB')),
                     DropdownMenuItem(value: 'txt', child: Text('TXT')),
                     DropdownMenuItem(value: 'md', child: Text('Markdown')),
                   ],
@@ -210,7 +211,7 @@ class _ConverterHomeState extends State<ConverterHome> {
             ],
             const SizedBox(height: 18),
             const Text(
-              'Текущий Flutter-движок — начальная реализация. EPUB, MOBI/AZW/KFX, PDF, DOCX/ODT/RTF, изображения и расширенное форматирование пока не входят в этот мобильный bootstrap.',
+              'Мобильный движок поддерживает TXT, Markdown, FB2 и базовый EPUB 3. Сложные стили, изображения, сноски, DRM, MOBI/AZW/KFX, PDF и офисные форматы пока не входят в мобильную реализацию.',
               style: TextStyle(color: Colors.white60, fontSize: 12),
             ),
           ],
