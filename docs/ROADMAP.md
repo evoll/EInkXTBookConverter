@@ -3,7 +3,7 @@
 - Add version-consistency enforcement to the audit tool, Python tests and Flutter Android CI so future website/mobile version drift fails before publishing.
 - Preserve source image bytes when optional browser optimization cannot decode an image; a non-critical optimization failure must not block an otherwise valid EPUB/DOCX conversion.
 - Keep Flutter's currently implemented TXT/Markdown/basic-FB2 conversion scope explicit; version synchronization does not imply format parity.
-- Package version 0.4.154; CI validation pending.
+- Package version 0.4.154; verified on `main`: Python, browser integration, Pages deployment, legacy Android WebView smoke and Flutter Android release APK workflows all passed (runs 47181677000, 47181677120, 47181677204 and 47181677101).
 
 ## Stage 4.195 — responsive reader profiles and native Flutter Android foundation
 - Fix conversion helper text wrapping, center the local-engine readiness status, and localize the TXT/Markdown Auto encoding option in Russian.

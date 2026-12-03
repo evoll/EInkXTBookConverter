@@ -4,7 +4,7 @@
 - Derive the Flutter Android versionName from the pubspec package version and versionCode from the stage build number; remove the stale hard-coded 0.1.0/1 Android values.
 - Extend the release version audit and tests to reject version drift between pyproject, website metadata and Flutter Android outputs; run the audit in the Flutter Android workflow.
 - Make optional browser image optimization non-fatal when a source image cannot be decoded: retain the original bytes and media type instead of aborting the entire book conversion.
-- Package version 0.4.154; CI validation pending.
+- Package version 0.4.154; validated on `main`: Python 527 passed/1 skipped, browser integration passed, GitHub Pages deployment passed, and both legacy Android and Flutter Android release APK builds passed (CI runs 47181677000, 47181677120, 47181677204 and 47181677101).
 
 ## Stage 4.195 — responsive reader profiles and native Flutter Android foundation
 
