@@ -995,42 +995,53 @@ class ConversionService {
     final paragraphs = <String>[];
     final sections = <BookSection>[];
     if (body != null) {
-      final topLevelSections = body.childElements
-          .where((element) => element.name.local == 'section')
-          .toList(growable: false);
-      if (topLevelSections.isNotEmpty) {
-        for (final section in topLevelSections) {
-          var sectionTitle = '';
-          final sectionParagraphs = <String>[];
-          for (final child in section.childElements) {
-            if (child.name.local == 'title') {
-              if (sectionTitle.isEmpty) sectionTitle = child.innerText.trim();
-              continue;
-            }
-            void collectSectionText(XmlElement element) {
-              if (element.name.local == 'section') return;
-              if (const {'p', 'subtitle', 'text-author', 'v'}.contains(element.name.local)) {
-                final value = element.innerText.trim();
-                if (value.isNotEmpty) sectionParagraphs.add(value);
-                return;
-              }
-              for (final nested in element.childElements) {
-                collectSectionText(nested);
-              }
-            }
-            collectSectionText(child);
+      void collectFb2Block(XmlElement element, List<String> destination) {
+        if (element.name.local == 'section') return;
+        if (const {'p', 'subtitle', 'text-author', 'v'}.contains(element.name.local)) {
+          final value = element.innerText.trim();
+          if (value.isNotEmpty) {
+            destination.add(value);
+            paragraphs.add(value);
           }
-          paragraphs.addAll(sectionParagraphs);
-          if (sectionParagraphs.isNotEmpty || sectionTitle.isNotEmpty) {
-            sections.add(BookSection(title: sectionTitle, paragraphs: sectionParagraphs));
+          return;
+        }
+        for (final child in element.childElements) {
+          collectFb2Block(child, destination);
+        }
+      }
+
+      void collectFb2Section(XmlElement section) {
+        var sectionTitle = '';
+        for (final child in section.childElements) {
+          if (child.name.local == 'title' && sectionTitle.isEmpty) {
+            sectionTitle = child.innerText.trim();
+            break;
           }
         }
-      } else {
-        for (final element in body.descendants.whereType<XmlElement>()) {
-          if (const {'p', 'subtitle', 'text-author', 'v'}.contains(element.name.local)) {
-            final value = element.innerText.trim();
-            if (value.isNotEmpty) paragraphs.add(value);
+        final sectionParagraphs = <String>[];
+        final sectionIndex = sections.length;
+        // Add the parent before visiting nested sections to preserve document order.
+        sections.add(BookSection(title: sectionTitle, paragraphs: sectionParagraphs));
+        for (final child in section.childElements) {
+          if (child.name.local == 'title') continue;
+          if (child.name.local == 'section') {
+            collectFb2Section(child);
+          } else {
+            collectFb2Block(child, sectionParagraphs);
           }
+        }
+        if (sectionTitle.isEmpty && sectionParagraphs.isEmpty) {
+          sections.removeAt(sectionIndex);
+        }
+      }
+
+      var hasSections = false;
+      for (final child in body.childElements) {
+        if (child.name.local == 'section') {
+          hasSections = true;
+          collectFb2Section(child);
+        } else {
+          collectFb2Block(child, paragraphs);
         }
       }
       if (paragraphs.isEmpty && body.innerText.trim().isNotEmpty) {
