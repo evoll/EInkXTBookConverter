@@ -15,20 +15,19 @@ The Android edition packages the existing static browser converter in a native A
 
 ## CPU architecture coverage
 
-The application contains no JNI libraries or architecture-specific native binaries. Therefore one universal APK/AAB is installable on both armeabi-v7a and arm64-v8a devices. The Android CI job verifies that the package embeds the full offline web engine and does not accidentally acquire ABI-specific native libraries. It also launches the app in an API 35 x86_64 emulator, verifies the local WebView assets and chunked JavaScript download bridge, and performs a real offline TXT-to-FB2 conversion inside WebView. WebAssembly execution is provided by Android System WebView.
+The application contains no JNI libraries or architecture-specific native binaries. Therefore one universal APK is installable on both armeabi-v7a and arm64-v8a devices. The Android CI job verifies that the package embeds the full offline web engine and does not accidentally acquire ABI-specific native libraries. It also launches the app in an API 35 x86_64 emulator, verifies the local WebView assets and chunked JavaScript download bridge, and performs a real offline TXT-to-FB2 conversion inside WebView. WebAssembly execution is provided by Android System WebView.
 
 This is deliberately different from a PySide6 Android port. The current PySide6 deployment toolchain and its Android Python runtime have a separate Python/Qt compatibility matrix; directly embedding the desktop PySide6 application would also require validating every native dependency and the ebook-rs extension for Android. The WebView shell reuses the already-tested browser conversion path instead.
 
 ## Build outputs
 
-The Android Actions workflow produces:
+The Android Actions workflow produces APK files only:
 
 - `EInkXTBookConverter-android-release.apk` — signed release APK when all four Android signing secrets are configured.
 - `EInkXTBookConverter-android-release-unsigned.apk` — release APK when no production signing secrets are configured; it must be signed with the project release key before distribution.
-- `EInkXTBookConverter-android-release.aab` or `EInkXTBookConverter-android-release-unsigned.aab` — Play Store App Bundle, named according to signing state.
 - `EInkXTBookConverter-android-debug.apk` — debug-signed APK for development and device testing.
 
-Android CI stages these files at the artifact root. The tagged release workflow downloads the flat artifact layout so APK/AAB files are included in GitHub Releases and the SHA-256 checksum manifest.
+Android CI stages these files at the artifact root. The tagged release workflow downloads the flat artifact layout so both APK variants are included in GitHub Releases and the SHA-256 checksum manifest.
 
 The workflow vendors the same pinned PDF.js version used by browser integration tests. Release signing is enabled only when all four secrets are present: `EINKXT_ANDROID_KEYSTORE_BASE64`, `EINKXT_ANDROID_KEYSTORE_PASSWORD`, `EINKXT_ANDROID_KEY_ALIAS` and `EINKXT_ANDROID_KEY_PASSWORD`. If none are set, CI intentionally produces unsigned release outputs; if only some are set, the build fails rather than silently publishing an unsigned package. Never commit the keystore to Git or use the debug certificate for production. Device-farm testing and optional 32-bit device compatibility certification remain separate release-readiness tasks. A successful emulator smoke test validates the WebView conversion path on the emulator architecture; it is not a substitute for physical ARMv7/ARM64 device validation.
 
@@ -49,7 +48,7 @@ Add the Base64 output and the three corresponding passwords/aliases as GitHub Ac
 - `EINKXT_ANDROID_KEY_ALIAS`
 - `EINKXT_ANDROID_KEY_PASSWORD`
 
-The regular Android workflow and tagged release workflow both run the API 35 WebView instrumentation smoke test before artifact publication and use the same signing configuration. When no project key is configured, CI creates a short-lived test keystore after uploading the unsigned artifacts and verifies signed APK/AAB generation; the test-signed outputs are not distributed. Keep a secure offline backup of the production keystore and passwords: losing the signing key prevents publishing compatible updates to an existing Android installation. If the secrets are absent, CI deliberately leaves release outputs unsigned.
+The regular Android workflow and tagged release workflow both run the API 35 WebView instrumentation smoke test before artifact publication and use the same signing configuration. When no project key is configured, CI creates a short-lived test keystore after uploading the unsigned artifacts and verifies signed APK generation; the test-signed outputs are not distributed. Keep a secure offline backup of the production keystore and passwords: losing the signing key prevents publishing compatible updates to an existing Android installation. If the secrets are absent, CI deliberately leaves release outputs unsigned.
 
 ## Local build
 
@@ -66,7 +65,7 @@ tar -xzf /tmp/pdfjs-dist-6.5.438.tgz \
   package/build/pdf.mjs package/build/pdf.worker.mjs \
   package/cmaps package/standard_fonts package/wasm package/LICENSE
 cd android
-gradle :app:assembleDebug :app:assembleRelease :app:bundleRelease :app:assembleDebugAndroidTest
+gradle :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest
 ```
 
 The Android app version is read directly from pyproject.toml to prevent release version drift.
