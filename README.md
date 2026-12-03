@@ -184,11 +184,11 @@ The GitHub Pages web edition is a static application: conversion, EPUB audit, re
 
 The GitHub Pages edition audits EPUBs locally. For selected EPUBs it can apply **unique filename-match repairs** and download repaired copies. The source file is never overwritten; ambiguous matches are never auto-selected.
 
-The browser repair rebuilds the package as an uncompressed ZIP and places the required `mimetype` member first. The ZIP reader supports stored and DEFLATE members, verifies member sizes and CRC-32, and rejects encrypted, ZIP64, unsafe-path, overlapping and excessive-expansion archives. EPUB-to-EPUB round trips preserve manifest resources such as images and stylesheets where the package structure maps cleanly. Complete metadata and native desktop format parity remain in development.
+The browser repair rebuilds the package as an uncompressed ZIP and places the required `mimetype` member first. The ZIP reader supports stored and DEFLATE members, verifies member sizes and CRC-32, and rejects encrypted, ZIP64, unsafe-path, overlapping and excessive-expansion archives. EPUB-to-EPUB round trips preserve manifest resources such as images and stylesheets where the package structure maps cleanly. Browser conversion preserves the core supported semantics and resources, but does not claim complete metadata fidelity or feature parity with the native desktop engine.
 
 ### Browser EPUB repair safety
 
-The local ZIP reader rejects encrypted and ZIP64 archives, duplicate normalized member names, path traversal outside the archive root, unsupported compression methods, truncated entries and CRC/size mismatches. Further archive resource limits and local-engine conformance tests are being added as the browser implementation expands.
+The local ZIP reader rejects encrypted and ZIP64 archives, duplicate normalized member names, path traversal outside the archive root, unsupported compression methods, truncated entries, CRC/size mismatches, overlapping records and excessive archive expansion. Browser regression and Chromium integration tests exercise the local conversion and repair paths.
 
 ## Web privacy and upload handling
 
