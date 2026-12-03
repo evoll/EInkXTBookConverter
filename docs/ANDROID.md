@@ -23,8 +23,9 @@ This is deliberately different from a PySide6 Android port. The current PySide6 
 
 The Android Actions workflow produces:
 
-- app-debug.apk — debug-signed APK for direct installation and device testing.
-- app-release.aab — unsigned release bundle; production distribution requires signing with the project release key.
+- app-release-unsigned.apk — release-variant APK for direct distribution after signing with the project release key. Android Gradle Plugin emits an `-unsigned.apk` suffix because no release keystore is committed or assumed by CI.
+- app-release.aab — release App Bundle for Google Play; it is unsigned in CI and must be signed with the same project release key before publication.
+- app-debug.apk — debug-signed APK for local development and device testing.
 
 The workflow vendors the same pinned PDF.js version used by browser integration tests. Android release signing, Play Store publication, device farm testing, and optional 32-bit device compatibility certification remain separate release-readiness tasks. A successful emulator smoke test validates the WebView startup and bundled asset bridge on the emulator architecture; it is not a substitute for physical ARMv7/ARM64 device validation.
 
@@ -43,7 +44,7 @@ tar -xzf /tmp/pdfjs-dist-6.5.438.tgz \
   package/build/pdf.mjs package/build/pdf.worker.mjs \
   package/cmaps package/standard_fonts package/wasm package/LICENSE
 cd android
-gradle :app:assembleDebug :app:bundleRelease :app:assembleDebugAndroidTest
+gradle :app:assembleDebug :app:assembleRelease :app:bundleRelease :app:assembleDebugAndroidTest
 ```
 
 The Android app version is read directly from pyproject.toml to prevent release version drift.
