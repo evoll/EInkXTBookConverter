@@ -1,3 +1,10 @@
+## Stage 4.176 — resilient PDF.js runtime loading
+- Prefer same-origin pinned PDF.js assets for offline Pages/Android operation.
+- Add a pinned jsDelivr fallback for wheel-installed self-hosted web deployments that do not package generated vendor files; PDF bytes remain browser-side.
+- Resolve worker, CMaps, standard fonts and WASM resources against the selected asset base.
+- Add local-first/fallback regression coverage.
+- Package version 0.4.136; CI validation pending.
+
 ## Stage 4.175 — EPUB archive expansion-ratio guard
 - Enforce a 1000:1 maximum expansion ratio for each EPUB ZIP member.
 - Apply the check before reading archive resources, alongside existing size and member-count bounds.

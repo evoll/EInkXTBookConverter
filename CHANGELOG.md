@@ -1,3 +1,12 @@
+## Stage 4.176 — resilient PDF.js runtime loading
+
+- Prefer the pinned same-origin PDF.js assets used by GitHub Pages and Android, preserving offline PDF parsing in those packaged deployments.
+- Fall back to the exact pinned PDF.js 6.5.438 jsDelivr distribution when a Python wheel installation does not include generated vendor assets.
+- Keep PDF document bytes in the browser; the CDN fallback supplies the parser runtime only and does not upload documents.
+- Configure the worker, character maps, standard fonts and WASM assets from the same selected asset base.
+- Add regression coverage for local-first resolution and the pinned fallback.
+- Package version 0.4.136; CI validation pending.
+
 ## Stage 4.175 — EPUB archive expansion-ratio guard
 
 - Reject EPUB ZIP members whose declared uncompressed-to-compressed size ratio exceeds 1000:1, before reading package resources.
