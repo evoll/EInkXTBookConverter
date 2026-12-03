@@ -1,3 +1,10 @@
+## Stage 4.171 — Android release runtime gate
+- Run Android WebView instrumentation in the tagged release workflow before APK/AAB staging.
+- Reuse the API 35 emulator test that exercises the offline TXT-to-FB2 conversion path and download bridge.
+- Prevent publishing Android artifacts when the release runtime smoke test fails.
+- Add static regression coverage for the release workflow's emulator gate.
+- Package version 0.4.131; CI validation pending.
+
 ## Stage 4.170 — flat Android release assets
 - Stage Android APK and AAB outputs in a flat artifact directory before upload.
 - Use explicit filenames that distinguish signed release packages, unsigned release packages and debug APKs.
