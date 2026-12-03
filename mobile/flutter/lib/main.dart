@@ -61,7 +61,7 @@ class _ConverterHomeState extends State<ConverterHome> {
   Future<void> _pickBooks() async {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
-      allowedExtensions: const ['txt', 'md', 'markdown', 'fb2', 'epub'],
+      allowedExtensions: const ['txt', 'md', 'markdown', 'fb2', 'epub', 'docx', 'odt'],
       allowMultiple: true,
       withData: true,
     );
@@ -149,7 +149,7 @@ class _ConverterHomeState extends State<ConverterHome> {
             if (_books.isEmpty)
               const Card(child: Padding(
                 padding: EdgeInsets.all(22),
-                child: Text('Файлы ещё не выбраны. Поддерживаются TXT, Markdown, FB2 и EPUB.'),
+                child: Text('Файлы ещё не выбраны. Поддерживаются TXT, Markdown, FB2, EPUB, DOCX и ODT.'),
               ))
             else
               ..._books.map((book) => Card(child: ListTile(
