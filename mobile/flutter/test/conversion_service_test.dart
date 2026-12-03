@@ -218,6 +218,34 @@ void main() {
     expect(xml, contains('<first-name>Автор</first-name>'));
     expect(xml.indexOf('Первая глава.'), lessThan(xml.indexOf('Вторая глава.')));
     expect(xml, contains('Вложенный A'));
+    expect(xml, contains('<title><p>Глава A</p></title>'));
+    expect(xml, contains('<title><p>Глава B</p></title>'));
+  });
+
+  test('preserves EPUB chapter boundaries in Markdown and EPUB output', () async {
+    final source = _testEpub();
+    final markdown = await service.convert(
+      fileName: 'source.epub', input: source, outputFormat: 'md');
+    final markdownText = utf8.decode(markdown.bytes);
+    expect(markdownText, contains('## Глава A'));
+    expect(markdownText, contains('## Глава B'));
+    expect(markdownText.indexOf('Первая глава.'), lessThan(markdownText.indexOf('## Глава B')));
+
+    final generated = await service.convert(
+      fileName: 'source.epub', input: source, outputFormat: 'epub');
+    final archive = ZipDecoder().decodeBytes(generated.bytes, verify: true, throwOnError: true);
+    final opf = utf8.decode(archive.find('EPUB/package.opf')!.content);
+    expect(opf, contains('idref="chapter-001"'));
+    expect(opf, contains('idref="chapter-002"'));
+    final nav = utf8.decode(archive.find('EPUB/nav.xhtml')!.content);
+    expect(nav, contains('Глава A'));
+    expect(nav, contains('Глава B'));
+    final first = utf8.decode(archive.find('EPUB/text/chapter-001.xhtml')!.content);
+    final second = utf8.decode(archive.find('EPUB/text/chapter-002.xhtml')!.content);
+    expect(first, contains('Первая глава.'));
+    expect(second, contains('Вторая глава.'));
+    expect(first, contains('Глава A'));
+    expect(second, contains('Глава B'));
   });
 
   test('exports a valid EPUB 3 package and keeps mimetype as the first entry', () async {
