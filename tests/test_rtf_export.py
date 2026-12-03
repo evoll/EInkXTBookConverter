@@ -50,6 +50,7 @@ def test_rtf_export_preserves_unicode_metadata_formatting_and_hyperlinks(tmp_pat
     text = _all_text(imported)
     assert imported.metadata.title == "RTF fixture — Привет"
     assert imported.metadata.authors == ["Author One", "Author Two"]
+    assert imported.metadata.subjects == ["Conversion", "Unicode"]
     assert "RTF heading" in text
     assert "Bold" in text and "italic" in text
     assert "Привет" in text and "Link" in text
