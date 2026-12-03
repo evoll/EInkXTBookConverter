@@ -1,6 +1,6 @@
 ## Stage 4.182 — Semantic browser RTF export
 - Preserve book metadata (including HTML meta-author), chapter titles and semantic HTML formatting in browser-generated RTF instead of flattening content to plain text.
-- Support Unicode, headings, inline emphasis, links, ordered/unordered lists, table text, line breaks and image alt-text placeholders.
+- Support Unicode, headings, inline emphasis, validated links (rejecting active or unsupported URI schemes), ordered/unordered lists, table text, line breaks and image alt-text placeholders.
 - Validate browser-only offline RTF output and RTF-to-TXT round trips.
 - Package version 0.4.142; CI validation pending.
 
