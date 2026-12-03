@@ -1,3 +1,11 @@
+## Stage 4.166 — Android WebView runtime verification
+
+- Add Android instrumentation coverage that launches the packaged WebView application on an API 35 emulator.
+- Verify the local app origin, JavaScript download bridge, converter module, WebAssembly policy asset and pinned PDF.js module/worker are all available offline.
+- Exercise chunked temporary-file creation and abort cleanup through the real JavaScript interface.
+- Run the emulator smoke test in Android CI after APK/AAB packaging and artifact verification.
+- Package version 0.4.126; CI validation pending.
+
 ## Stage 4.165 — Android interrupted-export cleanup
 
 - Remove stale temporary export files left in the app cache after an Android process interruption.
