@@ -1,3 +1,10 @@
+## Stage 4.172 — APK-only Android packaging
+- Build, verify and publish APK files only; do not generate or stage Android App Bundles.
+- Preserve signed/unsigned release APK and debug APK outputs.
+- Keep emulator runtime conversion coverage and optional keystore signing validation for release APK.
+- Enforce the APK-only contract in workflow regression tests and documentation.
+- Package version 0.4.132; CI validation pending.
+
 ## Stage 4.171 — Android release runtime gate
 - Run Android WebView instrumentation in the tagged release workflow before APK/AAB staging.
 - Reuse the API 35 emulator test that exercises the offline TXT-to-FB2 conversion path and download bridge.
