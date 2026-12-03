@@ -5,7 +5,7 @@
 - Expose DOCX and ODT in the native Android file picker while retaining the existing FB2, EPUB, TXT and Markdown output formats.
 - Add regression tests for Office content extraction, metadata, chapter boundaries, malformed packages and unsafe ZIP paths.
 - Synchronize package, website and Flutter versions to 0.4.169; Flutter build number 4211.
-- CI validation pending.
+- CI validation passed: Flutter analysis, native conversion tests, Android release APK, Python tests, browser integration and Linux/macOS/Windows desktop bundles.
 
 ## Stage 4.210 — preserve EPUB chapter boundaries in native Flutter conversion
 - Retain each XHTML document in EPUB spine order as an independent top-level book section, including its first chapter heading.
