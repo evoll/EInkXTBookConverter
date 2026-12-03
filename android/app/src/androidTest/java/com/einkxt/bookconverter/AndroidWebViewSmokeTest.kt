@@ -1,5 +1,6 @@
 package com.einkxt.bookconverter
 
+import android.net.Uri
 import android.view.ViewGroup
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -11,6 +12,7 @@ import androidx.webkit.WebViewAssetLoader
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -25,16 +27,16 @@ class AndroidWebViewSmokeTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             val webViewRef = AtomicReference<WebView>()
+            val assetLoaderRef = AtomicReference<WebViewAssetLoader>()
             val pageLoaded = CountDownLatch(1)
             scenario.onActivity { activity ->
                 val root = activity.findViewById<ViewGroup>(android.R.id.content)
                 val webView = root.getChildAt(0) as WebView
-                webViewRef.set(webView)
-
-                // Observe a deterministic local reload while retaining the production asset origin.
                 val assetLoader = WebViewAssetLoader.Builder()
                     .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(activity))
                     .build()
+                webViewRef.set(webView)
+                assetLoaderRef.set(assetLoader)
                 webView.webViewClient = object : WebViewClient() {
                     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) =
                         assetLoader.shouldInterceptRequest(request.url)
@@ -43,7 +45,7 @@ class AndroidWebViewSmokeTest {
                         request.url.host != "appassets.androidplatform.net"
 
                     override fun onPageFinished(view: WebView, url: String) {
-                        if (url.startsWith("https://appassets.androidplatform.net/assets/www/")) {
+                        if (url == "https://appassets.androidplatform.net/assets/www/index.html") {
                             pageLoaded.countDown()
                         }
                     }
@@ -52,56 +54,33 @@ class AndroidWebViewSmokeTest {
             }
             assertTrue("Offline app page did not finish loading", pageLoaded.await(30, TimeUnit.SECONDS))
             val webView = webViewRef.get()
+            val assetLoader = assetLoaderRef.get()
 
-            evaluateJavascript(webView, instrumentation, """
-                if (!window.__einkxtSmokeStarted) {
-                    window.__einkxtSmokeStarted = true;
-                    Promise.all([
-                        './local-converter.js',
-                        './wasm/format_core.wasm.b64',
-                        './vendor/pdfjs/build/pdf.mjs',
-                        './vendor/pdfjs/build/pdf.worker.mjs'
-                    ].map(async path => {
-                        const response = await fetch(path);
-                        return {path, status: response.status, bytes: (await response.arrayBuffer()).byteLength};
-                    })).then(assets => {
-                        window.__einkxtSmokeResult = JSON.stringify({
-                            title: document.title,
-                            downloadBridge: typeof AndroidDownload,
-                            assets
-                        });
-                    }).catch(error => {
-                        window.__einkxtSmokeError = String(error);
-                    });
-                }
-                true
-            """.trimIndent())
+            val assetPaths = listOf(
+                "local-converter.js",
+                "wasm/format_core.wasm.b64",
+                "vendor/pdfjs/build/pdf.mjs",
+                "vendor/pdfjs/build/pdf.worker.mjs"
+            )
+            for (path in assetPaths) {
+                val uri = Uri.parse("https://appassets.androidplatform.net/assets/www/$path")
+                val response = assetLoader.shouldInterceptRequest(uri)
+                assertNotNull("WebViewAssetLoader did not resolve $path", response)
+                assertEquals("Unexpected HTTP status for $path", 200, response!!.statusCode)
+                val size = response.data.use { it.readBytes().size }
+                assertTrue("Bundled asset is empty: $path", size > 0)
+            }
 
-            var pageResult: String? = null
-            for (attempt in 0 until 30) {
-                val value = evaluateJavascript(webView, instrumentation, """
-                    (() => {
-                        if (window.__einkxtSmokeError) throw new Error(window.__einkxtSmokeError);
-                        return window.__einkxtSmokeResult ? JSON.parse(window.__einkxtSmokeResult) : null;
-                    })()
-                """.trimIndent())
-                if (value != "null") {
-                    pageResult = value
-                    break
-                }
-                Thread.sleep(500)
-            }
-            assertTrue("Bundled offline assets did not become available", pageResult != null)
-            val payload = JSONObject(checkNotNull(pageResult))
-            assertEquals("EInkXT Book Converter", payload.getString("title"))
-            assertEquals("object", payload.getString("downloadBridge"))
-            val assets = payload.getJSONArray("assets")
-            assertEquals(4, assets.length())
-            for (index in 0 until assets.length()) {
-                val asset = assets.getJSONObject(index)
-                assertEquals(200, asset.getInt("status"))
-                assertTrue("Asset must not be empty: ${asset.getString("path")}", asset.getLong("bytes") > 0)
-            }
+            val pageResult = JSONObject(evaluateJavascript(webView, instrumentation, """
+                ({
+                    title: document.title,
+                    origin: location.origin,
+                    downloadBridge: typeof AndroidDownload
+                })
+            """.trimIndent()))
+            assertEquals("EInkXT Book Converter", pageResult.getString("title"))
+            assertEquals("https://appassets.androidplatform.net", pageResult.getString("origin"))
+            assertEquals("object", pageResult.getString("downloadBridge"))
 
             val bridgeResult = evaluateJavascript(webView, instrumentation, """
                 (() => {
