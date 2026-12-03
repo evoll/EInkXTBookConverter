@@ -186,8 +186,8 @@ def test_odt_import_preserves_tab_and_line_break_controls(tmp_path: Path):
 
     book = import_odt(source)
     paragraph = next(node for node in book.walk() if node.tag == "p")
-    inline_text = paragraph.text or ""
-    for child in paragraph.children:
-        inline_text += child.text or ""
-    assert "\t" in inline_text
-    assert any(node.tag == "br" for node in book.walk())
+    assert paragraph.text == "Before"
+    assert [child.tag for child in paragraph.children] == ["span", "br"]
+    assert paragraph.children[0].text == "\t"
+    assert paragraph.children[0].tail == "After"
+    assert paragraph.children[1].tail == "Next line"
