@@ -10,6 +10,7 @@ on:
       - "web/version.json"
       - "pyproject.toml"
       - "src/einkxt_book_converter/__init__.py"
+      - "tests/test_release_workflow.py"
       - ".github/workflows/flutter-android.yml"
   pull_request:
     paths:
