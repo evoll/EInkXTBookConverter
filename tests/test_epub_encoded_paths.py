@@ -201,3 +201,19 @@ def test_epub_import_rejects_nonstandard_zip_compression(tmp_path: Path):
         archive.writestr("META-INF/container.xml", "fixture")
     with pytest.raises(EPUBImportError, match="unsupported ZIP compression"):
         import_epub(source)
+
+
+def test_epub_import_rejects_extreme_zip_expansion_ratio(tmp_path: Path):
+    import pytest
+    from einkxt_book_converter.importers.epub import EPUBImportError
+
+    source = tmp_path / "high-expansion-ratio.epub"
+    with zipfile.ZipFile(source, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+        archive.writestr("payload.bin", b"0" * (8 * 1024 * 1024))
+
+    with zipfile.ZipFile(source) as archive:
+        info = archive.getinfo("payload.bin")
+        assert info.file_size / info.compress_size > 1000
+
+    with pytest.raises(EPUBImportError, match="expansion-ratio limit"):
+        import_epub(source)
