@@ -261,10 +261,10 @@ void main() {
     expect(utf8.decode(archive.files.first.content), 'application/epub+zip');
     final opf = utf8.decode(archive.find('EPUB/package.opf')!.content);
     expect(opf, contains('version="3.0"'));
-    expect(opf, contains('idref="chapter"'));
+    expect(opf, contains('idref="chapter-001"'));
     final nav = utf8.decode(archive.find('EPUB/nav.xhtml')!.content);
     expect(nav, contains('epub:type="toc"'));
-    final chapter = utf8.decode(archive.find('EPUB/text/chapter-1.xhtml')!.content);
+    final chapter = utf8.decode(archive.find('EPUB/text/chapter-001.xhtml')!.content);
     expect(chapter, contains('Первый абзац.'));
     expect(chapter, contains('Второй абзац.'));
     final roundTrip = await service.convert(
