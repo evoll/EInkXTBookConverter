@@ -1,3 +1,12 @@
+## Stage 4.215 — preserve HTML heading boundaries in native Flutter conversions
+- Convert HTML/XHTML heading boundaries (`h1`–`h6`) into explicit book sections instead of flattening headings into ordinary paragraphs.
+- Keep text before the first heading as an unheaded introductory section and retain subsequent section content in source order.
+- Export imported section boundaries as Markdown headings and separate EPUB spine chapters with matching navigation entries; retain FB2 section titles.
+- Keep HTML active-content filtering, the 32 MiB input cap and 256-level DOM traversal bound unchanged.
+- Add regression coverage for introductory content, heading-to-section mapping, Markdown output and EPUB chapter/navigation order.
+- Synchronize package, website and Flutter versions to 0.4.173; Flutter build number 4215.
+- CI validation passed: Flutter analysis, native conversion tests, Android release APK, Python tests, browser integration, web smoke tests, and Linux/macOS/Windows desktop bundle jobs.
+
 ## Stage 4.214 — safe HTML and XHTML import in the native Flutter engine
 - Add offline HTML5 parsing for `.html`, `.htm` and `.xhtml` inputs using the maintained Dart `html` package.
 - Extract document title, author and language metadata; preserve headings, paragraphs, blockquotes, preformatted text, nested list items, table rows and image alternative text.
