@@ -56,6 +56,10 @@ def test_package_version_matches_readme_and_runtime() -> None:
     ):
         assert f'System.getenv("{variable}")' in android_build
     assert "androidReleaseSigningEnabled" in android_build
+    for workflow_name in ("android.yml", "release.yml"):
+        workflow = (ROOT / ".github" / "workflows" / workflow_name).read_text(encoding="utf-8")
+        assert "Configure optional Android release signing" in workflow
+        assert "Smoke-test signed Android outputs with a temporary CI key" in workflow
     installer_build = (ROOT / "tools" / "package_installers.py").read_text(encoding="utf-8")
     assert "tools/audit_web_version.py" in desktop_build
     assert "tools/audit_web_version.py" in installer_build
