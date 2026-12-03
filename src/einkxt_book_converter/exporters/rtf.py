@@ -67,7 +67,7 @@ def _render_node(node: ContentNode, diagnostics: list[str]) -> str:
         item_number = first_number
         for child in node.children:
             if child.tag.rsplit("}", 1)[-1].lower() == "li":
-                marker = f"{item_number}.\tab " if ordered else r"\u8226?\tab "
+                marker = f"{item_number}.\\tab " if ordered else r"\u8226?\tab "
                 parts.append(r"{\pard\fi-360\li720 " + marker + _children(child, diagnostics) + r"\par}")
                 item_number += 1
             else:
