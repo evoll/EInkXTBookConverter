@@ -590,6 +590,19 @@ class ConversionService {
     return '';
   }
 
+  String _officeLanguage(Archive archive, String path) {
+    final xml = _officeXml(archive, path, required: false);
+    if (xml.isEmpty) return '';
+    final document = XmlDocument.parse(xml);
+    for (final element in document.descendants.whereType<XmlElement>()) {
+      if (element.name.local == 'lang') {
+        final value = element.getAttribute('val') ?? '';
+        if (value.isNotEmpty) return value;
+      }
+    }
+    return '';
+  }
+
   String _wordParagraphText(XmlNode node) {
     if (node is! XmlElement) return '';
     final tag = node.name.local;
@@ -620,7 +633,9 @@ class ConversionService {
     if (body == null) throw const FormatException('DOCX не содержит w:body.');
     final title = _officeMetadata(archive, 'docProps/core.xml', 'title');
     final author = _officeMetadata(archive, 'docProps/core.xml', 'creator');
-    final language = _officeMetadata(archive, 'word/styles.xml', 'lang');
+    final language = _officeMetadata(archive, 'docProps/core.xml', 'language').isNotEmpty
+        ? _officeMetadata(archive, 'docProps/core.xml', 'language')
+        : _officeLanguage(archive, 'word/styles.xml');
     final paragraphs = <String>[];
     final sections = <BookSection>[];
     var sectionTitle = '';
@@ -880,7 +895,7 @@ class ConversionService {
     switch (node.name.local) {
       case 's':
         final count = int.tryParse(node.getAttribute('c') ?? '1') ?? 1;
-        return ' ' * count.clamp(1, 1000);
+        return List<String>.filled(count.clamp(1, 1000).toInt(), ' ').join();
       case 'tab':
         return '\t';
       case 'line-break':
