@@ -28,15 +28,18 @@ def test_tagged_release_does_not_package_the_removed_webview_android_shell():
     assert "mobile/flutter/" in flutter_workflow
 
 
-def test_flutter_android_release_artifact_uses_product_filename():
+def test_flutter_android_release_artifact_uses_versioned_product_filename():
     root = Path(__file__).resolve().parents[1]
     workflow = (root / ".github" / "workflows" / "flutter-android.yml").read_text(encoding="utf-8")
+    pubspec = (root / "mobile" / "flutter" / "pubspec.yaml").read_text(encoding="utf-8")
 
     assert "flutter build apk --release" in workflow
-    assert "mv build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/EInkXTBookConverter.apk" in workflow
+    assert "VERSION=" in workflow
+    assert "EInkXTBookConverter-${VERSION}.apk" in workflow
+    assert "EInkXTBookConverter-*.apk" in workflow
     assert "name: EInkXTBookConverter-android" in workflow
-    assert "path: mobile/flutter/build/app/outputs/flutter-apk/EInkXTBookConverter.apk" in workflow
-    assert "path: mobile/flutter/build/app/outputs/flutter-apk/app-release.apk" not in workflow
+    assert "app-release.apk" in workflow
+    assert "version: 0.4.157+4199" in pubspec
 
 
 def test_conversion_helper_and_engine_status_are_centered():
