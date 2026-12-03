@@ -376,6 +376,16 @@ def _odt_metadata(archive: zipfile.ZipFile, fallback: str) -> BookMetadata:
         value for node in root.iter() if _local(node.tag) == "identifier"
         if (value := "".join(node.itertext()).strip())
     ]
+    meta_name = "{urn:oasis:names:tc:opendocument:xmlns:meta:1.0}name"
+    for node in root.iter():
+        if _local(node.tag) != "user-defined":
+            continue
+        name = node.attrib.get(meta_name, "")
+        value = "".join(node.itertext()).strip()
+        if name == "series":
+            metadata.series = value
+        elif name == "series-index":
+            metadata.series_index = value
     return metadata
 
 
