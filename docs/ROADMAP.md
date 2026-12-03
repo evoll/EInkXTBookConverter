@@ -10,7 +10,7 @@
 - Apply the same conditional signing and verification to Android CI and tagged release workflows.
 - When no production key is configured, use a short-lived CI-only key to test signed APK/AAB generation without replacing the uploaded unsigned artifacts.
 - Document key generation, secret setup and long-term key custody; never store the private keystore in Git.
-- Package version 0.4.129; CI validation pending.
+- Package version 0.4.129; Android emulator, unsigned artifact packaging and ephemeral signed-build smoke passed in CI run 47008253334; cross-platform CI pending.
 
 ## Stage 4.168 — Android release APK packaging
 - Build and verify the release APK separately from the Play Store App Bundle.
