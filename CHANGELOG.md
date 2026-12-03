@@ -13,7 +13,7 @@
 - Apply the same signing behavior to normal Android CI artifacts and tagged GitHub releases.
 - Verify signed APK and App Bundle signatures before publishing; when no production key is configured, exercise the signing path with an ephemeral CI key after the unsigned artifacts are uploaded.
 - Never commit a keystore or use the debug key for production.
-- Package version 0.4.129; CI validation pending.
+- Package version 0.4.129; Android emulator, unsigned artifact packaging and ephemeral signed-build smoke passed in CI run 47008253334; cross-platform CI pending.
 
 ## Stage 4.168 — Android release APK packaging
 
