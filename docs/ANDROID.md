@@ -15,7 +15,7 @@ The Android edition packages the existing static browser converter in a native A
 
 ## CPU architecture coverage
 
-The application contains no JNI libraries or architecture-specific native binaries. Therefore one universal APK/AAB is installable on both armeabi-v7a and arm64-v8a devices. The Android CI job verifies that the package embeds the full offline web engine and does not accidentally acquire ABI-specific native libraries. It also launches the app in an API 35 x86_64 emulator and checks the local WebView assets and chunked JavaScript download bridge at runtime. WebAssembly execution is provided by Android System WebView.
+The application contains no JNI libraries or architecture-specific native binaries. Therefore one universal APK/AAB is installable on both armeabi-v7a and arm64-v8a devices. The Android CI job verifies that the package embeds the full offline web engine and does not accidentally acquire ABI-specific native libraries. It also launches the app in an API 35 x86_64 emulator, verifies the local WebView assets and chunked JavaScript download bridge, and performs a real offline TXT-to-FB2 conversion inside WebView. WebAssembly execution is provided by Android System WebView.
 
 This is deliberately different from a PySide6 Android port. The current PySide6 deployment toolchain and its Android Python runtime have a separate Python/Qt compatibility matrix; directly embedding the desktop PySide6 application would also require validating every native dependency and the ebook-rs extension for Android. The WebView shell reuses the already-tested browser conversion path instead.
 
