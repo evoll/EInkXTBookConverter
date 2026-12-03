@@ -449,9 +449,9 @@ void main() {
       <html lang="ru"><head>
         <title>HTML книга</title>
         <meta name="author" content="Автор HTML">
+      </head><body>
         <script>document.cookie = "unsafe";</script>
         <style>body { display: none; }</style>
-      </head><body>
         <h1>Главный заголовок</h1>
         <p>Обычный <strong>абзац</strong> с <a href="javascript:alert(1)">опасной ссылкой</a>.</p>
         <ul><li>Первый пункт</li><li>Второй пункт<ul><li>Вложенный пункт</li></ul></li></ul>
@@ -467,6 +467,7 @@ void main() {
     );
     final xml = utf8.decode(result.bytes);
     expect(xml, contains('<book-title>HTML книга</book-title>'));
+    expect(xml, contains('<lang>ru</lang>'));
     expect(xml, contains('<first-name>Автор</first-name>'));
     expect(xml, contains('<last-name>HTML</last-name>'));
     expect(xml, contains('Главный заголовок'));
