@@ -43,6 +43,7 @@ _NATIVE_FORMATS = {
     "pdf": ("pdf", "PDF (native reflow)"),
     "rtf": ("rtf", "Rich Text Format (native)"),
     "odt": ("odt", "OpenDocument Text (native)"),
+    "docx": ("docx", "Microsoft Word DOCX (native)"),
     "kfx": ("kfx", "KFX (native)"),
 }
 _INPUT_EXTENSIONS = {

@@ -1,3 +1,9 @@
+## Stage 4.190 — native DOCX export
+- Add a native WordprocessingML DOCX writer with document/package relationships, core metadata, paragraph and heading styles, inline formatting, tabs and line breaks, hyperlinks, bookmarks, multilevel lists, tables and embedded images.
+- Register DOCX as a native destination in the conversion engine, desktop format selector and self-hosted web API.
+- Re-import generated DOCX files and enforce text-retention validation; add package, semantic round-trip, desktop mapping and API coverage.
+- Package version 0.4.148; CI validation pending.
+
 ## Stage 4.189 — preserve DOCX tabs and explicit line breaks
 - Map WordprocessingML `w:br` and `w:cr` controls to semantic break nodes instead of embedding raw newline characters in text spans.
 - Retain `w:tab` as a literal tab character in its own inline span.

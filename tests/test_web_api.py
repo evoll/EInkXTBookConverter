@@ -14,7 +14,7 @@ client = TestClient(app)
 def test_web_api_health_and_native_format_catalog():
     assert client.get("/api/health").json()["status"] == "ok"
     formats = client.get("/api/formats").json()["formats"]
-    assert {item["id"] for item in formats} >= {"fb2", "epub2", "epub3", "kepub", "txt", "md", "mobi", "azw", "azw3", "azw8", "pdf", "kfx", "rtf", "odt"}
+    assert {item["id"] for item in formats} >= {"fb2", "epub2", "epub3", "kepub", "txt", "md", "mobi", "azw", "azw3", "azw8", "pdf", "kfx", "rtf", "odt", "docx"}
     assert all(item["backend"] == "native" for item in formats)
     assert not any("calibre" in item["id"].lower() for item in formats)
 
@@ -34,6 +34,15 @@ def test_web_api_health_and_native_format_catalog():
     assert odt_output.status_code == 200
     with zipfile.ZipFile(io.BytesIO(odt_output.content)) as archive:
         assert "content.xml" in archive.namelist()
+
+    docx_output = client.post(
+        "/api/convert",
+        files={"file": ("source.txt", "Native DOCX output.".encode("utf-8"), "text/plain")},
+        data={"output_format": "docx", "backend": "native", "options": "{}"},
+    )
+    assert docx_output.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(docx_output.content)) as archive:
+        assert "word/document.xml" in archive.namelist()
 
     calibre_output = client.post(
         "/api/convert",

@@ -1,3 +1,10 @@
+## Stage 4.190 — native DOCX export
+
+- Implement native Office Open XML Word output without requiring Calibre or python-docx, including package parts, metadata, headings, inline styles, links, bookmarks, lists, tables and embedded images.
+- Preserve tab and explicit line-break controls and re-import every generated DOCX for text-retention validation.
+- Expose DOCX output in the desktop format selector and self-hosted web API; add native package, round-trip and endpoint regression tests.
+- Package version 0.4.148; CI validation pending.
+
 ## Stage 4.189 — preserve DOCX tabs and explicit line breaks
 
 - Preserve WordprocessingML explicit line-break controls (`w:br` and `w:cr`) as semantic break nodes in the native DOCX importer.
