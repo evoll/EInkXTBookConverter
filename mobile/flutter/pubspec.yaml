@@ -11,7 +11,7 @@ dependencies:
   xml: ^6.6.1
   archive: ^4.7.1
   markdown: ^7.3.0
-  html: ^0.15.6
+  html: ^0.15.7
 dev_dependencies:
   flutter_test:
     sdk: flutter
