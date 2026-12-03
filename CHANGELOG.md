@@ -1,3 +1,11 @@
+## Stage 4.179 — ODT bookmark and internal-link preservation
+
+- Import ODF `text:bookmark-start` markers as semantic anchor elements and retain their names.
+- Preserve ODT fragment hyperlinks that point to bookmark names.
+- Export browser-converted ODT files with paired bookmark-start/bookmark-end markers inside their containing text blocks.
+- Add native and browser regression coverage for ODT bookmark import, HTML preservation and ODT round trips.
+- Package version 0.4.139; CI validation pending.
+
 ## Stage 4.178 — DOCX bookmark and internal-link preservation
 
 - Preserve WordprocessingML bookmark start markers as semantic anchor elements in the native book model.
