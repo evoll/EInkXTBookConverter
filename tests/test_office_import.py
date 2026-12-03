@@ -105,7 +105,7 @@ def test_office_documents_convert_natively_to_fb2(tmp_path: Path, extension, cre
 def test_rtf_import_preserves_intentional_empty_paragraphs(tmp_path: Path):
     source = tmp_path / "spaced.rtf"
     source.write_text(
-        r"{\\rtf1\\ansi First paragraph.\\par\\par Third paragraph.\\par}",
+        r"{\rtf1\ansi First paragraph.\par\par Third paragraph.\par}",
         encoding="latin-1",
     )
 
