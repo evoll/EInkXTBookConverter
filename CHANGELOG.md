@@ -1,3 +1,10 @@
+## Stage 4.185 — preserve ODT tab characters
+
+- Convert OpenDocument `text:tab` elements into literal tab characters instead of empty spans that silently discard spacing.
+- Retain `text:line-break` as a semantic line-break node within its paragraph.
+- Add a native ODT regression fixture covering tabs and explicit line breaks.
+- Package version 0.4.143; CI validation pending.
+
 ## Stage 4.184 — preserve intentional empty RTF paragraphs
 
 - Preserve consecutive RTF paragraph controls as empty semantic paragraphs instead of collapsing scene spacing during native import.
