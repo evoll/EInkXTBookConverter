@@ -104,13 +104,30 @@ class ConversionService {
     if (bytes.length.isOdd) {
       throw const FormatException('Некорректный UTF-16: нечётное число байтов.');
     }
-    final units = <int>[];
+    final codePoints = <int>[];
     for (var i = 0; i < bytes.length; i += 2) {
-      units.add(littleEndian
+      final unit = littleEndian
           ? bytes[i] | (bytes[i + 1] << 8)
-          : (bytes[i] << 8) | bytes[i + 1]);
+          : (bytes[i] << 8) | bytes[i + 1];
+      if (unit >= 0xD800 && unit <= 0xDBFF) {
+        if (i + 3 >= bytes.length) {
+          throw const FormatException('Некорректный UTF-16: отсутствует младший суррогат.');
+        }
+        final low = littleEndian
+            ? bytes[i + 2] | (bytes[i + 3] << 8)
+            : (bytes[i + 2] << 8) | bytes[i + 3];
+        if (low < 0xDC00 || low > 0xDFFF) {
+          throw const FormatException('Некорректный UTF-16: неверная суррогатная пара.');
+        }
+        codePoints.add(0x10000 + ((unit - 0xD800) << 10) + (low - 0xDC00));
+        i += 2;
+      } else if (unit >= 0xDC00 && unit <= 0xDFFF) {
+        throw const FormatException('Некорректный UTF-16: младший суррогат без старшего.');
+      } else {
+        codePoints.add(unit);
+      }
     }
-    return String.fromCharCodes(units);
+    return String.fromCharCodes(codePoints);
   }
 
   String _decodeUtf32(Uint8List bytes, {required bool littleEndian}) {

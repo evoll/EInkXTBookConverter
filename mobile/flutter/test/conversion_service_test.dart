@@ -25,7 +25,7 @@ void main() {
   });
 
   test('decodes UTF-16 little-endian BOM and joins wrapped lines inside paragraphs', () async {
-    final units = 'Первая строка\nпродолжение.\n\nВторой абзац.'.codeUnits;
+    final units = 'Первая строка\nпродолжение. 🙂\n\nВторой абзац.'.codeUnits;
     final bytes = <int>[0xFF, 0xFE];
     for (final unit in units) {
       bytes..add(unit & 0xFF)..add((unit >> 8) & 0xFF);
@@ -33,7 +33,7 @@ void main() {
     final result = await service.convert(
       fileName: 'utf16.txt', input: Uint8List.fromList(bytes), outputFormat: 'fb2');
     final xml = utf8.decode(result.bytes);
-    expect(xml, contains('Первая строка продолжение.'));
+    expect(xml, contains('Первая строка продолжение. 🙂'));
     expect(xml, contains('Второй абзац.'));
     expect(xml, isNot(contains('Первая строка\nпродолжение.')));
   });
