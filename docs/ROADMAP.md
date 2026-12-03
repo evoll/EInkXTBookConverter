@@ -1,3 +1,9 @@
+## Stage 4.167 — Android WebView conversion smoke test
+- Exercise the actual browser conversion module from the Android WebView using a local TXT fixture.
+- Convert TXT to FB2 entirely offline and assert the result filename, payload size, title and source text.
+- Keep package asset, WebView origin, JavaScript bridge and temporary export cleanup checks in the emulator suite.
+- Package version 0.4.127; CI validation pending.
+
 ## Stage 4.166 — Android WebView runtime verification
 - Launch the Android application in an API 35 x86_64 emulator during CI.
 - Verify the offline converter, WebAssembly policy, PDF.js assets and injected download bridge at runtime.
