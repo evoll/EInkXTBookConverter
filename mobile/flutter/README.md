@@ -10,7 +10,7 @@ This is the repository's sole native Flutter Android client; the former root-lev
 - Explicit errors for formats not implemented by this mobile engine.
 - Unit tests cover Windows-1251 Cyrillic, UTF-8/UTF-16/UTF-32 BOM decoding, wrapped-line reflow, Markdown structure, FB2 body isolation, EPUB metadata/spine order, EPUB 3 export, ZIP path validation and unsupported-format rejection.
 
-The EPUB adapter reads metadata and XHTML documents in OPF spine order, and writes a minimal EPUB 3 package with a navigation document. It currently flattens chapter semantics to readable paragraphs; ZIP entry CRCs are verified before parsing. CSS, images, footnotes, navigation hierarchy, DRM and full metadata/resource preservation are not implemented. Device profiles remain informational UI presets; image resizing, dithering and grayscale conversion are not yet implemented.
+The EPUB adapter validates the first uncompressed `mimetype` entry and its exact `application/epub+zip` declaration, reads metadata and XHTML documents in OPF spine order, and writes a minimal EPUB 3 package with a navigation document. It currently flattens chapter semantics to readable paragraphs; ZIP entry CRCs are verified before parsing. CSS, images, footnotes, navigation hierarchy, DRM and full metadata/resource preservation are not implemented. Device profiles remain informational UI presets; image resizing, dithering and grayscale conversion are not yet implemented.
 
 ## Build
 
