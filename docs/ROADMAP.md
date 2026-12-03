@@ -2,6 +2,7 @@
 - Add offline HTML5 parsing for `.html`, `.htm` and `.xhtml` inputs using the maintained Dart `html` package.
 - Extract document title, author and language metadata; preserve headings, paragraphs, blockquotes, preformatted text, nested list items, table rows and image alternative text.
 - Drop script/style/template, embedded objects, frames, SVG, MathML and canvas subtrees; never execute scripts, fetch remote resources or preserve active link targets.
+- Bound HTML/XHTML input to 32 MiB and recursive DOM traversal to 256 levels to reject oversized or pathologically nested documents.
 - Expose HTML/XHTML in the Android document picker and update the mobile supported-format documentation.
 - Add regression coverage for structure, metadata and active-content filtering.
 - Synchronize package, website and Flutter versions to 0.4.172; Flutter build number 4214.
