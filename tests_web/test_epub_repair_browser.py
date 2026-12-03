@@ -519,7 +519,10 @@ A **bold** and *italic* [link](https://example.com).
                 page.locator("#files").set_input_files(str(text_file))
                 assert page.locator("#filelist .file-item span").all_inner_texts() == ["ordinary.txt"]
                 assert page.locator("#files").evaluate("(e) => e.files.length") == 1
+                assert page.locator("#epub-tools").is_hidden()
                 page.locator("#files").set_input_files(str(malformed_extra_fixture))
+                assert page.locator("#epub-tools").is_visible()
+                assert page.locator("#audit-epub").is_enabled()
                 page.locator("#audit-epub").click()
                 page.wait_for_function("document.querySelector('#audit-report').textContent.includes('EPUB audit failed')")
                 assert "Malformed ZIP extra field" in page.locator("#audit-report").inner_text()
