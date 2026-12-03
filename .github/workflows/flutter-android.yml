@@ -54,7 +54,7 @@ jobs:
       - name: Rename APK to product name and package version
         shell: bash
         run: |
-          VERSION="$(awk '/^version: / { split($2, parts, "+"); print parts[1]; exit }' pubspec.yaml)"
+          VERSION="$(awk '/^version: / { print $2; exit }' pubspec.yaml | cut -d+ -f1)"
           test -n "$VERSION"
           APK="build/app/outputs/flutter-apk/EInkXTBookConverter-${VERSION}.apk"
           mv build/app/outputs/flutter-apk/app-release.apk "$APK"
