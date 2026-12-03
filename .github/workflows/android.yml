@@ -101,10 +101,12 @@ jobs:
           arch: x86_64
           profile: pixel_7_pro
           force-avd-creation: true
+          emulator-boot-timeout: 300
+          disable-linux-hw-accel: false
           emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot
           disable-animations: true
           working-directory: android
-          script: gradle --no-daemon :app:connectedDebugAndroidTest
+          script: timeout 5m gradle --no-daemon :app:connectedDebugAndroidTest
 
       - uses: actions/upload-artifact@v7
         with:
