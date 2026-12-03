@@ -1,3 +1,11 @@
+## Stage 4.173 — restore optional Android App Bundle path
+
+- Restore the Play Store App Bundle build as an explicit manual opt-in (build_aab=true) while keeping normal push, pull-request and tagged-release builds APK-only.
+- Retain AAB signature verification and clearly named signed/unsigned artifacts without adding AAB publishing to tagged releases.
+- Add workflow regression coverage and document the deferred Play Store packaging path.
+- Correct project status/version metadata after restoring the optional capability.
+- Package version 0.4.133; Android emulator and cross-platform CI validation pending.
+
 ## Stage 4.172 — APK-only Android packaging
 
 - Remove the Android App Bundle build task and all AAB staging, verification, upload and release-publishing steps.
