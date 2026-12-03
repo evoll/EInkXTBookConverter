@@ -60,7 +60,7 @@ def test_web_frontend_uses_local_engine_and_optional_same_origin_api():
     assert 'id="api-base"' not in html
     assert 'id="save-api-base"' not in html
     assert 'id="api-status"' in html
-    assert '<script type="module" src="app.js"></script>' in html
+    assert any(line.strip().startswith('<script type="module" src="app.js') and line.strip().endswith('></script>') for line in html.splitlines())
     assert "from './local-converter.js'" in script
     assert "convertBook(file,outputSelect.value" in script
     assert "auditEpub(file)" in script
