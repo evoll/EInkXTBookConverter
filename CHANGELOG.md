@@ -1,3 +1,11 @@
+## Stage 4.178 — DOCX bookmark and internal-link preservation
+
+- Preserve WordprocessingML bookmark start markers as semantic anchor elements in the native book model.
+- Preserve DOCX internal hyperlinks that use `w:anchor` as fragment links instead of dropping their targets.
+- Add DOCX/ODT/RTF import fixtures covering metadata, headings, paragraphs, Unicode control words and native FB2 conversion.
+- Add regression coverage for bookmark and internal-link preservation.
+- Package version 0.4.138; CI validation pending.
+
 ## Stage 4.177 — Office package archive hardening
 
 - Validate DOCX and ODT ZIP metadata before reading document XML or embedded resources.
@@ -7,7 +15,7 @@
 - Resolve embedded image relationships within the package root; reject unsafe or escaping resource targets.
 - Enforce a 128 MiB input limit for RTF before loading it into memory.
 - Add regression coverage for DOCX/ODT ZIP traversal, expansion bombs, unsafe relationships, duplicate members and oversized RTF.
-- Package version 0.4.137; CI validation pending.
+- Package version 0.4.137; full Python, browser, web, desktop and Android CI run 47083771831 passed all jobs.
 
 ## Stage 4.176 — resilient PDF.js runtime loading
 
