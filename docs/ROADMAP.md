@@ -2,7 +2,7 @@
 - Preserve book metadata (including HTML meta-author), chapter titles and semantic HTML formatting in browser-generated RTF instead of flattening content to plain text.
 - Support Unicode, headings, inline emphasis, validated links (rejecting active or unsupported URI schemes), ordered/unordered lists, table text, line breaks and image alt-text placeholders.
 - Validate browser-only offline RTF output and RTF-to-TXT round trips.
-- Package version 0.4.142; CI validation pending.
+- Package version 0.4.142; full Python workflow run 47098402537 passed all 14 jobs (including Python tests, browser integration, web/Desktop smoke, Windows/Linux/macOS bundles, release/package audits and Python-version audit); Pages deployment run 47098402531 and Android emulator/build run 47098402666 also passed.
 
 ## Stage 4.181 — Native ODT export
 - Add native ODT output with metadata, semantic paragraphs/headings, inline styles, hyperlinks, bookmarks, lists, tables and embedded images.
