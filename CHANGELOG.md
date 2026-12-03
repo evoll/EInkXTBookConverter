@@ -1,3 +1,10 @@
+## Stage 4.186 — preserve tabs on native ODT export
+
+- Serialize imported tab characters as valid OpenDocument `text:tab` controls instead of raw tab characters in XML text.
+- Retain anchor bookmarks when a tab span carries an ID.
+- Add a native ODT round-trip test covering tab characters, explicit line breaks and adjacent text tails.
+- Package version 0.4.144; CI validation pending.
+
 ## Stage 4.185 — preserve ODT tab characters
 
 - Convert OpenDocument `text:tab` elements into literal tab characters instead of empty spans that silently discard spacing.

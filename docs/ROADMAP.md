@@ -1,3 +1,9 @@
+## Stage 4.186 — preserve tabs on native ODT export
+- Serialize semantic tab spans as ODF `text:tab` elements rather than literal XML text characters.
+- Preserve bookmark anchors around tab spans and retain explicit line-break elements.
+- Add ODT package and import/export round-trip regression coverage for tab and line-break controls.
+- Package version 0.4.144; CI validation pending.
+
 ## Stage 4.185 — preserve ODT tab characters
 - Map ODF `text:tab` elements to literal tab characters so tabular alignment and intentional inline spacing are not lost on import.
 - Keep ODF `text:line-break` as a semantic break node inside its paragraph.

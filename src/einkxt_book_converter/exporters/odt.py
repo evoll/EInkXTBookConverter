@@ -210,6 +210,13 @@ def _render_node(node: ContentNode, parent: ET.Element, images: dict[str, str],
             _append_text(parent, f"[Image: {alt}]" if alt else "[Image]")
             diagnostics.append("ODT export could not resolve an embedded image; inserted an alt-text placeholder.")
         return
+    if tag == "span" and node.text == "\t" and not node.children:
+        if anchor_id:
+            _bookmark(parent, anchor_id, True)
+        ET.SubElement(parent, _q(TEXT_NS, "tab"))
+        if anchor_id:
+            _bookmark(parent, anchor_id, False)
+        return
     if tag in {"strong", "b", "em", "i", "emphasis", "del", "s", "code", "sup", "sub"}:
         style = {
             "strong": "Strong", "b": "Strong", "em": "Emphasis", "i": "Emphasis",

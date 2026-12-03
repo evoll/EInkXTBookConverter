@@ -118,3 +118,33 @@ def test_native_dispatcher_converts_txt_to_odt_and_back(tmp_path: Path):
 
     convert_file(odt, fb2, clean=False, backend="native")
     assert import_fb2(fb2).bodies
+
+
+
+def test_native_odt_export_preserves_tab_and_line_break_controls(tmp_path: Path):
+    destination = tmp_path / "controls.odt"
+    book = BookDocument(bodies=[ContentNode("body", children=[
+        ContentNode("p", text="Before", children=[
+            ContentNode("span", text="\t", tail="After"),
+            ContentNode("br", tail="Next line"),
+        ]),
+    ])])
+
+    export_odt(book, destination)
+
+    with zipfile.ZipFile(destination) as archive:
+        content = archive.read("content.xml")
+    root = __import__("xml.etree.ElementTree", fromlist=["ElementTree"]).fromstring(content)
+    ns = {"text": "urn:oasis:names:tc:opendocument:xmlns:text:1.0"}
+    paragraph = root.find(".//text:p", ns)
+    assert paragraph is not None
+    assert paragraph.find("text:tab", ns) is not None
+    assert paragraph.find("text:line-break", ns) is not None
+
+    imported = import_odt(destination)
+    paragraph = next(node for node in imported.walk() if node.tag == "p")
+    assert paragraph.text == "Before"
+    assert [child.tag for child in paragraph.children] == ["span", "br"]
+    assert paragraph.children[0].text == "\t"
+    assert paragraph.children[0].tail == "After"
+    assert paragraph.children[1].tail == "Next line"
