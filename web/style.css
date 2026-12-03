@@ -97,3 +97,37 @@
 }
 
 /* Stage 4.202 final stylesheet revision for Pages cache invalidation. */
+
+
+/* Stage 4.209: keep the notice aligned with the conversion panel and
+   make the mobile panel a true single-column layout after desktop overrides. */
+.notice{text-align:center}
+@media(max-width:760px){
+ .convert-panel{
+  grid-template-columns:minmax(0,1fr)!important;
+  justify-items:stretch;
+  width:100%;
+ }
+ .convert-panel>*{
+  grid-column:1!important;
+  width:100%!important;
+  min-width:0;
+  max-width:none;
+ }
+ .convert-panel p[data-i18n="convertHelp"]{
+  white-space:normal;
+  overflow-wrap:break-word;
+  word-break:normal;
+  hyphens:auto;
+  text-align:center;
+ }
+ .convert-panel #api-status{
+  white-space:normal;
+  overflow-wrap:anywhere;
+  text-align:center;
+ }
+ .convert-panel button{
+  white-space:normal;
+  overflow-wrap:anywhere;
+ }
+}
