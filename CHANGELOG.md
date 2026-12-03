@@ -3,7 +3,8 @@
 - Add conditional release signing through a project-owned PKCS#12/Java keystore supplied only through GitHub Actions secrets.
 - Require all four signing values together; partial configuration fails closed, while an entirely absent configuration produces explicitly unsigned APK/AAB outputs.
 - Apply the same signing behavior to normal Android CI artifacts and tagged GitHub releases.
-- Verify signed APK and App Bundle signatures before publishing; never commit a keystore or use the debug key for production.
+- Verify signed APK and App Bundle signatures before publishing; when no production key is configured, exercise the signing path with an ephemeral CI key after the unsigned artifacts are uploaded.
+- Never commit a keystore or use the debug key for production.
 - Package version 0.4.129; CI validation pending.
 
 ## Stage 4.168 — Android release APK packaging
