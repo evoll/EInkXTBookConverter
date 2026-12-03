@@ -160,6 +160,7 @@ def _render_node(node: ContentNode, parent: ET.Element, images: dict[str, str],
         table = ET.SubElement(parent, _q(TABLE_NS, "table"), {
             _q(TABLE_NS, "name"): f"Table{len(parent) + 1}",
         })
+        _append_text(table, node.text)
         for child in node.children:
             _render_node(child, table, images, diagnostics)
         return
@@ -193,7 +194,6 @@ def _render_node(node: ContentNode, parent: ET.Element, images: dict[str, str],
             alt = attributes.get("alt", "").strip()
             _append_text(parent, f"[Image: {alt}]" if alt else "[Image]")
             diagnostics.append("ODT export could not resolve an embedded image; inserted an alt-text placeholder.")
-        _append_text(parent, node.tail)
         return
     if tag in {"strong", "b", "em", "i", "emphasis", "del", "s", "code", "sup", "sub"}:
         style = {
@@ -219,7 +219,6 @@ def _render_node(node: ContentNode, parent: ET.Element, images: dict[str, str],
         return
     if tag == "br":
         ET.SubElement(parent, _q(TEXT_NS, "line-break"))
-        _append_text(parent, node.tail)
         return
     if tag == "hr":
         paragraph = ET.SubElement(parent, _q(TEXT_NS, "p"))
@@ -261,6 +260,17 @@ def _automatic_styles(root: ET.Element) -> None:
         })
         ET.SubElement(style, _q(STYLE_NS, "paragraph-properties"), {})
         ET.SubElement(style, _q(STYLE_NS, "text-properties"), properties)
+    for level in range(1, 7):
+        heading = ET.SubElement(automatic, _q(STYLE_NS, "style"), {
+            _q(STYLE_NS, "name"): f"Heading{level}", _q(STYLE_NS, "family"): "paragraph",
+        })
+        ET.SubElement(heading, _q(STYLE_NS, "paragraph-properties"), {
+            _q(FO_NS, "keep-with-next"): "always",
+        })
+        ET.SubElement(heading, _q(STYLE_NS, "text-properties"), {
+            _q(FO_NS, "font-weight"): "bold",
+            _q(FO_NS, "font-size"): f"{max(12, 20 - level)}pt",
+        })
     for name, bullet in (("BulletList", True), ("NumberedList", False)):
         list_style = ET.SubElement(automatic, _q(TEXT_NS, "list-style"), {_q(STYLE_NS, "name"): name})
         if bullet:
