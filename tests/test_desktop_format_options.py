@@ -20,6 +20,7 @@ from einkxt_book_converter.ui.format_options import output_spec
         ("MOBI (Native)", ("mobi", "auto")),
         ("AZW (Native MOBI6-compatible)", ("azw", "auto")),
         ("KFX (Native)", ("kfx", "auto")),
+        ("RTF (Native)", ("rtf", "auto"))
     ],
 )
 def test_desktop_output_spec(label, expected):
