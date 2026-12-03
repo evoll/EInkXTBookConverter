@@ -2,6 +2,7 @@
 - Support release APK and AAB signing when a project-owned keystore and all required secrets are configured.
 - Fail on partial signing configuration; retain clearly named unsigned outputs when no signing secrets are supplied.
 - Apply the same conditional signing and verification to Android CI and tagged release workflows.
+- When no production key is configured, use a short-lived CI-only key to test signed APK/AAB generation without replacing the uploaded unsigned artifacts.
 - Document key generation, secret setup and long-term key custody; never store the private keystore in Git.
 - Package version 0.4.129; CI validation pending.
 
