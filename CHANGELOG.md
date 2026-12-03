@@ -1,6 +1,7 @@
 ## Stage 4.210 — preserve EPUB chapter boundaries in native Flutter conversion
 - Retain each XHTML document in EPUB spine order as an independent top-level book section, including its first chapter heading.
 - Preserve chapter titles and section boundaries when exporting EPUB to FB2 and Markdown/TXT.
+- Retain top-level FB2 section titles on import so FB2-to-EPUB round trips keep chapter boundaries.
 - Generate separate XHTML chapter resources, OPF spine references and navigation entries when exporting multi-chapter EPUB content.
 - Add native Flutter regression coverage for chapter order, chapter titles and multi-section EPUB output.
 - Correct the web frontend source test to accept the cache-busted JavaScript entry point.
