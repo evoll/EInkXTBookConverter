@@ -41,7 +41,7 @@ def test_flutter_android_release_artifact_uses_versioned_product_filename():
     assert "EInkXTBookConverter-*.apk" in workflow
     assert "name: EInkXTBookConverter-android" in workflow
     assert "app-release.apk" in workflow
-    assert "version: 0.4.161+4203" in pubspec
+    assert "version: 0.4.162+4204" in pubspec
 
 
 def test_conversion_helper_and_engine_status_are_centered():
