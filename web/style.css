@@ -131,3 +131,11 @@
   overflow-wrap:anywhere;
  }
 }
+
+/* Stage 4.212: removable, accessible file-list actions. */
+.file-item{align-items:center}
+.file-item small{margin-left:auto;white-space:nowrap}
+.file-remove{display:grid;place-items:center;flex:none;width:32px;height:32px;padding:6px;border:1px solid #465366;border-radius:8px;background:#202a38;color:#c5cfdb;cursor:pointer}
+.file-remove:hover,.file-remove:focus-visible{border-color:#e87979;color:#ff9999;outline:none}
+.file-remove svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.file-remove:focus-visible{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--accent)}
