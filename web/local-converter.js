@@ -91,17 +91,17 @@ function rtfEscape(value){
 }
 function rtfFieldTarget(href){
  const value=String(href||'').trim();
- if(!value||/[\\u0000-\\u001f\\u007f\\\\]/.test(value)||/%(?![0-9a-f]{2})/i.test(value))return'';
+ if(!value||/[\x00-\x1f\x7f\\]/.test(value)||/%(?![0-9a-f]{2})/i.test(value))return'';
  let encoded;
  try{encoded=encodeURI(value).replace(/"/g,'%22');}catch{return'';}
  if(value.startsWith('#'))return value.length>1?'HYPERLINK \\l "'+encoded.slice(1)+'"':'';
  let parsed;
  try{parsed=new URL(value);}catch{return'';}
  if(parsed.protocol==='http:'||parsed.protocol==='https:'){
-  if(!/^https?:\\/\\//i.test(value)||!parsed.hostname||parsed.username||parsed.password)return'';
+  if(!/^https?:\/\//i.test(value)||!parsed.hostname||parsed.username||parsed.password)return'';
  }else if(parsed.protocol==='mailto:'){
   const address=parsed.pathname;
-  if(!address||!address.includes('@')||/[\\s<>]/.test(address))return'';
+  if(!address||!address.includes('@')||/[\s<>]/.test(address))return'';
  }else return'';
  return'HYPERLINK "'+encoded+'"';
 }
