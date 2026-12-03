@@ -528,8 +528,23 @@ A **bold** and *italic* [link](https://example.com).
                 assert page.locator('#profile option[value="kobo_clara_bw"]').evaluate("e => e.textContent") == "Kobo Clara BW"
                 assert page.locator('#profile option[value="pocketbook_era"]').evaluate("e => e.textContent") == "PocketBook Era"
                 assert page.locator('#profile option[value="kindle_paperwhite"]').evaluate("e => e.textContent") == "Kindle Paperwhite"
+                # Runtime status and layout must update immediately, without a reload.
+                page.locator("#files").set_input_files(str(text_file))
+                assert "ordinary.txt" in page.locator("#filelist").inner_text()
+                assert "Локальный движок конвертации готов" in page.locator("#api-status").inner_text()
+                assert page.locator(".notice").evaluate("(e) => getComputedStyle(e).textAlign") == "center"
+                panel = page.locator(".convert-panel")
+                assert panel.evaluate("(e) => getComputedStyle(e).gridTemplateColumns.split(' ').length") == 1
+                select_width = page.locator("#output-format").evaluate("(e) => e.getBoundingClientRect().width")
+                button_width = page.locator("#convert-books").evaluate("(e) => e.getBoundingClientRect().width")
+                panel_width = panel.evaluate("(e) => e.getBoundingClientRect().width")
+                assert select_width > panel_width * 0.75
+                assert abs(select_width - button_width) < 2
+                assert "ordinary.txt" in page.locator("#filelist").inner_text()
                 page.locator("#language-button").click()
                 page.locator('[data-language="en"]').click()
+                assert "Local conversion engine is ready" in page.locator("#api-status").inner_text()
+                assert "ordinary.txt" in page.locator("#filelist").inner_text()
 
                 page.locator("#pdf-page-size").select_option("A5")
                 assert page.evaluate("JSON.parse(localStorage.getItem('einkxt-conversion-settings'))['pdf-page-size']") == "A5"
