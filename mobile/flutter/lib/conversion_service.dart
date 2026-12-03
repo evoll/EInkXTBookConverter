@@ -250,8 +250,18 @@ class ConversionService {
     return file;
   }
 
-  String _epubText(Archive archive, String path) =>
-      utf8.decode(_requiredEpubFile(archive, path).content, allowMalformed: false);
+  String _epubText(Archive archive, String path) {
+    final file = _requiredEpubFile(archive, path);
+    try {
+      final bytes = file.content;
+      if (bytes.length != file.size) {
+        throw FormatException('Размер распакованной ZIP-записи не совпадает с заголовком: ${file.name}');
+      }
+      return utf8.decode(bytes, allowMalformed: false);
+    } finally {
+      file.clear();
+    }
+  }
 
   BookContent _parseEpub(Uint8List bytes, String fileName) {
     if (bytes.isEmpty || bytes.length > _maxEpubInputBytes) {
@@ -275,16 +285,6 @@ class ConversionService {
         throw const FormatException('Распакованный EPUB превышает лимит 256 МиБ.');
       }
     }
-    // Read every entry so ZIP CRC failures cannot hide in images or other
-    // resources that the text-only adapter does not otherwise consume.
-    for (final entry in archive.files.where((file) => file.isFile)) {
-      final decoded = entry.content;
-      if (decoded.length != entry.size) {
-        throw FormatException('Размер распакованной ZIP-записи не совпадает с заголовком: ${entry.name}');
-      }
-      entry.clear();
-    }
-
     final container = XmlDocument.parse(_epubText(archive, 'META-INF/container.xml'));
     XmlElement? rootfile;
     for (final candidate in container.descendants.whereType<XmlElement>()) {
@@ -411,6 +411,16 @@ class ConversionService {
       collect(body);
     }
     if (paragraphs.isEmpty) throw const FormatException('В EPUB не найден читаемый текст в документах spine.');
+    final parsedPaths = <String>{'META-INF/container.xml', opfPath, ...readingOrder};
+    // Verify CRCs for resources not needed by the text-only adapter too.
+    // Each entry is released immediately to keep peak memory bounded.
+    for (final entry in archive.files.where((file) => file.isFile && !parsedPaths.contains(file.name))) {
+      final decoded = entry.content;
+      if (decoded.length != entry.size) {
+        throw FormatException('Размер распакованной ZIP-записи не совпадает с заголовком: ${entry.name}');
+      }
+      entry.clear();
+    }
     return BookContent(title: title, author: author, paragraphs: paragraphs,
         language: language.isEmpty ? 'und' : language);
   }
