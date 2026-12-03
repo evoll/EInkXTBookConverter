@@ -28,6 +28,9 @@ def _fixture_book() -> BookDocument:
             description="Native ODT export fixture.",
             language="en",
             publisher="EInkXT",
+            identifiers=["urn:isbn:9780000000000"],
+            series="Test series",
+            series_index="2",
         ),
         bodies=[ContentNode("body", children=[
             ContentNode("h1", text="ODT heading"),
@@ -88,6 +91,9 @@ def test_native_odt_export_preserves_metadata_structure_links_bookmarks_and_imag
     assert imported.metadata.subjects == ["Conversion", "Unicode"]
     assert imported.metadata.publisher == "EInkXT"
     assert imported.metadata.language == "en"
+    assert imported.metadata.identifiers == ["urn:isbn:9780000000000"]
+    assert imported.metadata.series == "Test series"
+    assert imported.metadata.series_index == "2"
     assert "ODT heading" in text
     assert "Bold" in text and "italic" in text
     assert "Third item" in text and "Fourth item" in text
