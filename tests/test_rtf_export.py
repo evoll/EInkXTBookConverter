@@ -79,7 +79,7 @@ def test_rtf_blank_paragraphs_survive_native_export_roundtrip(tmp_path: Path):
     source = tmp_path / "spaced.rtf"
     exported = tmp_path / "spaced-roundtrip.rtf"
     source.write_text(
-        r"{\\rtf1\\ansi First paragraph.\\par\\par Third paragraph.}",
+        r"{\rtf1\ansi First paragraph.\par\par Third paragraph.}",
         encoding="latin-1",
     )
 
