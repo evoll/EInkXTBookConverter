@@ -1,3 +1,10 @@
+## Stage 4.166 — Android WebView runtime verification
+- Launch the Android application in an API 35 x86_64 emulator during CI.
+- Verify the offline converter, WebAssembly policy, PDF.js assets and injected download bridge at runtime.
+- Exercise chunked export creation and cancellation cleanup.
+- Keep physical ARMv7/ARM64 device certification and release signing as separate release-readiness tasks.
+- Package version 0.4.126; CI validation pending.
+
 ## Stage 4.165 — Android interrupted-export cleanup
 - Purge stale converted-file cache entries on app startup after process death.
 - Clean active temporary exports and pending save copies when the Activity is destroyed.
