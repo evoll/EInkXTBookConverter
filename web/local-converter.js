@@ -91,8 +91,11 @@ function rtfEscape(value){
 }
 function rtfFieldTarget(href){
  const value=String(href||'').trim();
- if(!value||/^(?:javascript|data|vbscript):/i.test(value))return'';
- const encoded=encodeURI(value).replace(/"/g,'%22');
+ if(!value)return'';
+ const scheme=value.match(/^([a-z][a-z0-9+.-]*):/i);
+ if(scheme&&!/^(?:https?|mailto)$/i.test(scheme[1]))return'';
+ let encoded;
+ try{encoded=encodeURI(value).replace(/"/g,'%22');}catch{return'';}
  return encoded.startsWith('#')?'HYPERLINK \\l "'+encoded.slice(1)+'"':'HYPERLINK "'+encoded+'"';
 }
 function htmlToRtf(html){
