@@ -170,3 +170,24 @@ def test_odt_import_preserves_bookmark_start_and_internal_link(tmp_path: Path):
 
     assert any(node.attributes.get("href") == "#odt-target" for node in links)
     assert bookmarks
+
+
+
+def test_odt_import_preserves_tab_and_line_break_controls(tmp_path: Path):
+    source = tmp_path / "spacing.odt"
+    content = f'''<?xml version="1.0" encoding="UTF-8"?>
+<office:document-content xmlns:office="{OFFICE}" xmlns:text="{TEXT}" office:version="1.2">
+ <office:body><office:text>
+  <text:p>Before<text:tab/>After<text:line-break/>Next line</text:p>
+ </office:text></office:body></office:document-content>'''
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr("mimetype", "application/vnd.oasis.opendocument.text", compress_type=zipfile.ZIP_STORED)
+        archive.writestr("content.xml", content)
+
+    book = import_odt(source)
+    paragraph = next(node for node in book.walk() if node.tag == "p")
+    inline_text = paragraph.text or ""
+    for child in paragraph.children:
+        inline_text += child.text or ""
+    assert "\t" in inline_text
+    assert any(node.tag == "br" for node in book.walk())
