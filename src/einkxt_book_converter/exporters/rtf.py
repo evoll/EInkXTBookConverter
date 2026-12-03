@@ -119,13 +119,13 @@ def export_rtf(book: BookDocument, path: Path) -> None:
     """Write a Unicode-capable RTF document and preserve supported inline semantics."""
     title = _rtf_escape(book.metadata.title or Path(path).stem)
     author = _rtf_escape("; ".join(book.metadata.authors))
-    subject = _rtf_escape(", ".join(book.metadata.subjects))
+    keywords = _rtf_escape("; ".join(book.metadata.subjects))
     description = _rtf_escape(book.metadata.description)
     info = (
         r"{\info"
         + (r"{\title " + title + "}" if title else "")
         + (r"{\author " + author + "}" if author else "")
-        + (r"{\subject " + subject + "}" if subject else "")
+        + (r"{\keywords " + keywords + "}" if keywords else "")
         + (r"{\comment " + description + "}" if description else "")
         + "}"
     )
