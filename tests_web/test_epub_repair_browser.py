@@ -407,6 +407,16 @@ A **bold** and *italic* [link](https://example.com).
     nested_inline_html.write_text('<html><body><p><strong>bold <em>nested italic</em> and <del>nested strike</del></strong></p></body></html>', encoding="utf-8")
     options_html = tmp_path / "preservation-options.html"
     options_html.write_text('<h1>Options</h1><p style="color:red">Styled text.</p><p><a href="#target">Internal</a> <a href="https://example.com">External</a></p><p id="target">Target.</p>', encoding="utf-8")
+    rtf_html = tmp_path / "browser-rtf.html"
+    rtf_html.write_text(
+        '<html><head><title>Browser RTF — Привет</title></head><body>'
+        '<h1>RTF heading</h1><p><strong>Bold text</strong> and <em>italic text</em>. '
+        '<a href="https://example.com/reader?q=1">External link</a>.</p>'
+        '<ol start="3"><li>Third item</li><li>Fourth item</li></ol>'
+        '<p><img src="missing.png" alt="Cover placeholder"/></p>'
+        '</body></html>',
+        encoding="utf-8",
+    )
     table_structure_html = tmp_path / "table-structure.html"
     table_structure_html.write_text('<html><body><table><tr><th><p>Header cell</p></th><td><p>First paragraph</p><p>Second paragraph</p></td></tr></table></body></html>', encoding="utf-8")
     docx_file = tmp_path / "docx-fixture.docx"
@@ -889,6 +899,18 @@ A **bold** and *italic* [link](https://example.com).
                     odt_xml = archive.read("content.xml").decode("utf-8")
                     assert 'xlink:href="#odt_target"' in odt_xml
                     assert 'text:name="odt_target"' in odt_xml
+
+                page.locator("#files").set_input_files(str(rtf_html))
+                page.locator("#output-format").select_option("rtf")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                browser_rtf = capture_local_download(page)
+                assert browser_rtf.startswith(b"{\\\\rtf1")
+                assert b"Browser RTF" in browser_rtf
+                assert b"\\\\b " in browser_rtf and b"\\\\i " in browser_rtf
+                assert b"HYPERLINK" in browser_rtf and b"example.com" in browser_rtf
+                assert b"\\\\u" in browser_rtf
+                assert b"3.\\\\tab " in browser_rtf and b"4.\\\\tab " in browser_rtf
+                assert b"Cover placeholder" in browser_rtf
 
                 page.locator("#files").set_input_files(str(docx_file))
                 page.locator("#output-format").select_option("fb2")
