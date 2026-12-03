@@ -1,3 +1,11 @@
+## Stage 4.172 — APK-only Android packaging
+
+- Remove the Android App Bundle build task and all AAB staging, verification, upload and release-publishing steps.
+- Keep the universal release APK (signed when the project keystore is configured, otherwise explicitly unsigned) and the debug APK.
+- Keep Android WebView emulator conversion tests and the temporary signing smoke test, now limited to APK output.
+- Update Android build instructions and release artifact regression tests to enforce APK-only delivery.
+- Package version 0.4.132; CI validation pending.
+
 ## Stage 4.171 — Android release runtime gate
 
 - Run the same API 35 Android WebView instrumentation suite in the tagged release workflow before staging or publishing Android packages.
