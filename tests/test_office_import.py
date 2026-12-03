@@ -131,3 +131,25 @@ def test_docx_import_preserves_bookmarks_and_internal_hyperlinks(tmp_path: Path)
 
     assert any(node.attributes.get("href") == "#target-bookmark" for node in links)
     assert bookmarks
+
+
+def test_odt_import_preserves_bookmark_start_and_internal_link(tmp_path: Path):
+    source = tmp_path / "linked.odt"
+    content = f'''<?xml version="1.0" encoding="UTF-8"?>
+<office:document-content xmlns:office="{OFFICE}" xmlns:text="{TEXT}"
+ xmlns:xlink="http://www.w3.org/1999/xlink" office:version="1.2">
+ <office:body><office:text>
+  <text:p><text:a xlink:href="#odt-target">Jump to ODT target</text:a></text:p>
+  <text:p><text:bookmark-start text:name="odt-target"/>ODT bookmarked content
+   <text:bookmark-end text:name="odt-target"/></text:p>
+ </office:text></office:body></office:document-content>'''
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr("mimetype", "application/vnd.oasis.opendocument.text", compress_type=zipfile.ZIP_STORED)
+        archive.writestr("content.xml", content)
+
+    book = import_odt(source)
+    links = [node for node in book.walk() if node.tag == "a"]
+    bookmarks = [node for node in book.walk() if node.attributes.get("id") == "odt-target"]
+
+    assert any(node.attributes.get("href") == "#odt-target" for node in links)
+    assert bookmarks
