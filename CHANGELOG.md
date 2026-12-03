@@ -1,3 +1,11 @@
+## Stage 4.182 — Semantic browser RTF export
+
+- Replace the browser's plain-text RTF export with a semantic HTML-to-RTF writer.
+- Preserve title and author metadata, Unicode including supplementary-plane characters, headings, paragraphs, bold/italic/strike, superscript/subscript, code, block quotes, hyperlinks, ordered and unordered lists, table text, line breaks and image alt-text placeholders.
+- Keep browser RTF conversion local and offline; no API or external service is required.
+- Add browser integration coverage for Unicode metadata, rich formatting, hyperlink fields, ordered lists, image placeholders and RTF-to-TXT round trips.
+- Package version 0.4.142; CI validation pending.
+
 ## Stage 4.181 — Native ODT export
 
 - Add a native OpenDocument Text writer with ODT package structure, metadata, semantic headings and paragraphs, inline emphasis, hyperlinks, bookmarks, lists, tables and embedded image resources.
