@@ -90,9 +90,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo "no" | avdmanager create avd --force --name einkxt-api35 --package "system-images;android-35;google_apis;x86_64" --device "pixel_2"
-          emulator -avd einkxt-api35 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -accel auto -camera-back none -no-snapshot -wipe-data > "$RUNNER_TEMP/einkxt-emulator.log" 2>&1 &
+          echo "no" | avdmanager create avd --force --name einkxt-api35 --package "system-images;android-35;google_apis;x86_64"
+          emulator -list-avds
+          emulator -avd einkxt-api35 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -accel auto -no-snapshot -wipe-data > "$RUNNER_TEMP/einkxt-emulator.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/einkxt-emulator.pid"
+          sleep 10
+          if ! kill -0 "$(cat "$RUNNER_TEMP/einkxt-emulator.pid")" 2>/dev/null; then
+            cat "$RUNNER_TEMP/einkxt-emulator.log"
+            exit 1
+          fi
+          adb devices -l
           if ! timeout 180s adb wait-for-device; then
             tail -n 150 "$RUNNER_TEMP/einkxt-emulator.log" || true
             exit 1
