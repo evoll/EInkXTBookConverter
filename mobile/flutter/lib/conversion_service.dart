@@ -265,10 +265,10 @@ class ConversionService {
     var totalUncompressed = 0;
     for (final entry in archive.files) {
       _validateArchiveEntryName(entry.name);
-      if (!names.add(entry.name)) throw FormatException('EPUB содержит повторяющуюся ZIP-запись: \${entry.name}');
+      if (!names.add(entry.name)) throw FormatException('EPUB содержит повторяющуюся ZIP-запись: ${entry.name}');
       if (entry.isSymbolicLink) throw const FormatException('EPUB не должен содержать символические ссылки.');
       if (entry.size < 0 || entry.size > _maxEpubEntryBytes) {
-        throw FormatException('Недопустимый размер ZIP-записи EPUB: \${entry.name}');
+        throw FormatException('Недопустимый размер ZIP-записи EPUB: ${entry.name}');
       }
       totalUncompressed += entry.size;
       if (totalUncompressed > _maxEpubTotalBytes) {
@@ -412,7 +412,7 @@ class ConversionService {
         '<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
         '<rootfiles><rootfile full-path="EPUB/package.opf" media-type="application/oebps-package+xml"/>'
         '</rootfiles></container>'));
-    final identifier = 'urn:einkxt:\${DateTime.now().toUtc().microsecondsSinceEpoch}';
+    final identifier = 'urn:einkxt:${DateTime.now().toUtc().microsecondsSinceEpoch}';
     final modified = DateTime.now().toUtc().toIso8601String().replaceFirst(RegExp(r'\.\d{3}Z
     final document = md.Document(extensionSet: md.ExtensionSet.gitHubFlavored);
     final nodes = document.parse(text);
@@ -577,14 +577,14 @@ class ConversionService {
   }
 }
 ), 'Z');
-    final creator = book.author.isEmpty ? '' : '<dc:creator>\${_escapeXml(book.author)}</dc:creator>';
+    final creator = book.author.isEmpty ? '' : '<dc:creator>${_escapeXml(book.author)}</dc:creator>';
     archive.add(ArchiveFile.string('EPUB/package.opf',
         '<?xml version="1.0" encoding="UTF-8"?>'
         '<package xmlns="http://www.idpf.org/2007/opf" xmlns:dc="http://purl.org/dc/elements/1.1/" '
         'xmlns:dcterms="http://purl.org/dc/terms/" version="3.0" unique-identifier="pub-id">'
-        '<metadata><dc:identifier id="pub-id">\${_escapeXml(identifier)}</dc:identifier>'
-        '<dc:title>\${_escapeXml(book.title)}</dc:title>$creator'
-        '<dc:language>\${_escapeXml(book.language.isEmpty ? 'und' : book.language)}</dc:language>'
+        '<metadata><dc:identifier id="pub-id">${_escapeXml(identifier)}</dc:identifier>'
+        '<dc:title>${_escapeXml(book.title)}</dc:title>$creator'
+        '<dc:language>${_escapeXml(book.language.isEmpty ? 'und' : book.language)}</dc:language>'
         '<meta property="dcterms:modified">$modified</meta></metadata>'
         '<manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>'
         '<item id="chapter" href="text/chapter-1.xhtml" media-type="application/xhtml+xml"/>'
@@ -594,16 +594,16 @@ class ConversionService {
         '<?xml version="1.0" encoding="UTF-8"?>'
         '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">'
         '<head><title>Contents</title></head><body><nav epub:type="toc" id="toc">'
-        '<h1>Contents</h1><ol><li><a href="text/chapter-1.xhtml">\${_escapeXml(book.title)}</a></li>'
+        '<h1>Contents</h1><ol><li><a href="text/chapter-1.xhtml">${_escapeXml(book.title)}</a></li>'
         '</ol></nav></body></html>'));
     final blocks = book.paragraphs.map((value) =>
-        '<p>\${_escapeXml(value).replaceAll('\n', '<br />')}</p>').join();
+        '<p>${_escapeXml(value).replaceAll('\n', '<br />')}</p>').join();
     archive.add(ArchiveFile.string('EPUB/text/chapter-1.xhtml',
         '<?xml version="1.0" encoding="UTF-8"?>'
-        '<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="\${_escapeXml(book.language)}" lang="\${_escapeXml(book.language)}">'
-        '<head><title>\${_escapeXml(book.title)}</title><link rel="stylesheet" type="text/css" href="../style.css"/></head>'
+        '<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="${_escapeXml(book.language)}" lang="${_escapeXml(book.language)}">'
+        '<head><title>${_escapeXml(book.title)}</title><link rel="stylesheet" type="text/css" href="../style.css"/></head>'
         '<body><section epub:type="bodymatter" xmlns:epub="http://www.idpf.org/2007/ops">'
-        '<h1>\${_escapeXml(book.title)}</h1>$blocks</section></body></html>'));
+        '<h1>${_escapeXml(book.title)}</h1>$blocks</section></body></html>'));
     archive.add(ArchiveFile.string('EPUB/style.css',
         'body { line-height: 1.5; margin: 5%; } p { text-indent: 1.2em; } h1 { text-align: center; }'));
     return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
@@ -766,7 +766,7 @@ class ConversionService {
     return '<?xml version="1.0" encoding="UTF-8"?>'
         '<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">'
         '<description><title-info><genre>other</genre>$author'
-        '<book-title>${_escapeXml(book.title)}</book-title><lang>ru</lang></title-info>'
+        '<book-title>${_escapeXml(book.title)}</book-title><lang>${_escapeXml(book.language)}</lang></title-info>'
         '<document-info><program-used>EInkXT Flutter</program-used></document-info></description>'
         '<body><section>$paragraphs</section></body></FictionBook>';
   }
