@@ -43,7 +43,7 @@ def _rtf_escape(value: str | None) -> str:
 def _field_target(href: str) -> str:
     """Build a conservative ASCII RTF HYPERLINK instruction."""
     value = str(href or "").strip()
-    if not value or re.search(r"[\\x00-\\x1f\\x7f\\\\]", value):
+    if not value or re.search(r"[\x00-\x1f\x7f\\\\]", value):
         return ""
     if re.search(r"%(?![0-9a-fA-F]{2})", value):
         return ""
@@ -51,7 +51,7 @@ def _field_target(href: str) -> str:
         if len(value) == 1:
             return ""
         target = quote(value[1:], safe="-._~!$&'()*+,;=:@/?%")
-        return r'HYPERLINK \\l "' + target + '"'
+        return r'HYPERLINK \l "' + target + '"'
     try:
         parsed = urlsplit(value)
         if parsed.scheme.lower() in {"http", "https"}:
@@ -61,14 +61,14 @@ def _field_target(href: str) -> str:
                 return ""
             _ = parsed.port
         elif parsed.scheme.lower() == "mailto":
-            if not parsed.path or "@" not in parsed.path or re.search(r"[\\s<>]", parsed.path):
+            if not parsed.path or "@" not in parsed.path or re.search(r"[\s<>]", parsed.path):
                 return ""
         else:
             return ""
     except ValueError:
         return ""
     target = quote(value, safe=":/?#[]@!$&'()*+,;=%")
-    return 'HYPERLINK "' + target.replace('"', r'\\"') + '"'
+    return 'HYPERLINK "' + target + '"'
 
 
 def _children(node: ContentNode, diagnostics: list[str]) -> str:
