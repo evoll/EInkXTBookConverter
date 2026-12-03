@@ -1018,21 +1018,31 @@ class ConversionService {
             break;
           }
         }
-        final sectionParagraphs = <String>[];
-        final sectionIndex = sections.length;
-        // Add the parent before visiting nested sections to preserve document order.
-        sections.add(BookSection(title: sectionTitle, paragraphs: sectionParagraphs));
+        var sectionParagraphs = <String>[];
+        var firstSegment = true;
+        void flushSectionSegment() {
+          if (sectionTitle.isNotEmpty || sectionParagraphs.isNotEmpty) {
+            sections.add(BookSection(
+              title: firstSegment ? sectionTitle : '',
+              paragraphs: List<String>.unmodifiable(sectionParagraphs),
+            ));
+            firstSegment = false;
+            sectionParagraphs = <String>[];
+          }
+        }
+
         for (final child in section.childElements) {
           if (child.name.local == 'title') continue;
           if (child.name.local == 'section') {
+            // Split the parent around nested sections so flattened exports retain
+            // the exact source reading order.
+            flushSectionSegment();
             collectFb2Section(child);
           } else {
             collectFb2Block(child, sectionParagraphs);
           }
         }
-        if (sectionTitle.isEmpty && sectionParagraphs.isEmpty) {
-          sections.removeAt(sectionIndex);
-        }
+        flushSectionSegment();
       }
 
       for (final child in body.childElements) {
