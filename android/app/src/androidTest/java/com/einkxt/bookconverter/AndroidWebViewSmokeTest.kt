@@ -95,6 +95,56 @@ class AndroidWebViewSmokeTest {
                 val leftovers = activity.cacheDir.listFiles()?.filter { it.name.startsWith("converted-") }.orEmpty()
                 assertFalse("Aborted export must remove its temporary file", leftovers.isNotEmpty())
             }
+
+            evaluateJavascript(webView, instrumentation, """
+                (() => {
+                    if (!window.__einkxtConversionStarted) {
+                        window.__einkxtConversionStarted = true;
+                        import('./local-converter.js')
+                            .then(({convertBook}) => convertBook(
+                                new File(['EInkXT Android conversion works.'], 'android-runtime-smoke.txt', {type: 'text/plain'}),
+                                'fb2'
+                            ))
+                            .then(async ({blob, filename}) => {
+                                const xml = await blob.text();
+                                window.__einkxtConversionResult = JSON.stringify({
+                                    filename,
+                                    bytes: blob.size,
+                                    hasTitle: xml.includes('android-runtime-smoke'),
+                                    hasBody: xml.includes('EInkXT Android conversion works.')
+                                });
+                            })
+                            .catch(error => {
+                                window.__einkxtConversionError = String(error);
+                            });
+                    }
+                    return true;
+                })()
+            """.trimIndent())
+
+            var conversionPayload: String? = null
+            for (attempt in 0 until 30) {
+                val value = evaluateJavascript(webView, instrumentation, """
+                    (() => {
+                        if (window.__einkxtConversionError) return {error: window.__einkxtConversionError};
+                        return window.__einkxtConversionResult
+                            ? JSON.parse(window.__einkxtConversionResult)
+                            : null;
+                    })()
+                """.trimIndent())
+                if (value != "null") {
+                    conversionPayload = value
+                    break
+                }
+                Thread.sleep(500)
+            }
+            assertTrue("Android WebView conversion did not finish", conversionPayload != null)
+            val conversion = JSONObject(checkNotNull(conversionPayload))
+            assertFalse("Android WebView conversion failed: ${conversion.optString("error")}", conversion.has("error"))
+            assertEquals("android-runtime-smoke.fb2", conversion.getString("filename"))
+            assertTrue("Converted FB2 is empty", conversion.getLong("bytes") > 0)
+            assertTrue("Converted FB2 lost its book title", conversion.getBoolean("hasTitle"))
+            assertTrue("Converted FB2 lost its source text", conversion.getBoolean("hasBody"))
         }
     }
 
