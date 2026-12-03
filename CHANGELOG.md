@@ -1,3 +1,10 @@
+## Stage 4.187 — preserve ODT inline text formatting on import
+
+- Read ODF named text styles from `content.xml` and `styles.xml`, resolving parent-style inheritance before converting inline spans.
+- Restore semantic bold, italic, strike-through, superscript and subscript nodes from ODF text properties instead of flattening all styled spans.
+- Cover inherited combined styles and native ODT export/import formatting round trips.
+- Package version 0.4.145; CI validation pending.
+
 ## Stage 4.186 — preserve tabs on native ODT export
 
 - Serialize imported tab characters as valid OpenDocument `text:tab` controls instead of raw tab characters in XML text.

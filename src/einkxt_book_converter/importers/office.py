@@ -389,8 +389,59 @@ def _odt_metadata(archive: zipfile.ZipFile, fallback: str) -> BookMetadata:
     return metadata
 
 
+def _odt_text_style_semantics(roots: list[ET.Element]) -> dict[str, tuple[str, ...]]:
+    """Resolve named ODF text styles to the semantic inline tags they express."""
+    style_ns = "urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+    fo_ns = "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
+    definitions: dict[str, tuple[str, dict[str, str]]] = {}
+    for root in roots:
+        for style in root.iter():
+            if _local(style.tag) != "style" or style.attrib.get(f"{{{style_ns}}}family") != "text":
+                continue
+            name = style.attrib.get(f"{{{style_ns}}}name", "")
+            if not name:
+                continue
+            parent = style.attrib.get(f"{{{style_ns}}}parent-style-name", "")
+            properties = next((child for child in style if _local(child.tag) == "text-properties"), None)
+            definitions[name] = (parent, dict(properties.attrib) if properties is not None else {})
+
+    resolved: dict[str, tuple[str, ...]] = {}
+    visiting: set[str] = set()
+
+    def resolve(name: str) -> tuple[str, ...]:
+        if name in resolved:
+            return resolved[name]
+        if name in visiting or name not in definitions:
+            return ()
+        visiting.add(name)
+        parent, properties = definitions[name]
+        semantics = list(resolve(parent)) if parent else []
+        weight = properties.get(f"{{{fo_ns}}}font-weight", "").lower()
+        font_style = properties.get(f"{{{fo_ns}}}font-style", "").lower()
+        strike = properties.get(f"{{{style_ns}}}text-line-through-style", "").lower()
+        position = properties.get(f"{{{style_ns}}}text-position", "").lower()
+        if weight in {"bold", "700", "800", "900"} and "strong" not in semantics:
+            semantics.append("strong")
+        if font_style in {"italic", "oblique"} and "em" not in semantics:
+            semantics.append("em")
+        if strike not in {"", "none"} and "del" not in semantics:
+            semantics.append("del")
+        if position.startswith("super") and "sup" not in semantics:
+            semantics.append("sup")
+        elif position.startswith("sub") and "sub" not in semantics:
+            semantics.append("sub")
+        visiting.remove(name)
+        resolved[name] = tuple(semantics)
+        return resolved[name]
+
+    for style_name in definitions:
+        resolve(style_name)
+    return resolved
+
+
 def _odt_node(element: ET.Element, archive: zipfile.ZipFile,
-              resources: dict[str, tuple[str, bytes]]) -> ContentNode | None:
+              resources: dict[str, tuple[str, bytes]],
+              text_styles: dict[str, tuple[str, ...]] | None = None) -> ContentNode | None:
     local = _local(element.tag)
     mapping = {
         "p": "p", "h": "h1", "list": "ul", "list-item": "li",
@@ -450,7 +501,7 @@ def _odt_node(element: ET.Element, archive: zipfile.ZipFile,
             attributes["id"] = name
     node = ContentNode(tag, text=element.text, attributes=attributes)
     for child in element:
-        converted = _odt_node(child, archive, resources)
+        converted = _odt_node(child, archive, resources, text_styles)
         if converted is not None:
             converted.tail = child.tail
             node.children.append(converted)
@@ -459,6 +510,10 @@ def _odt_node(element: ET.Element, archive: zipfile.ZipFile,
                 node.children[-1].tail = (node.children[-1].tail or "") + child.tail
             else:
                 node.text = (node.text or "") + child.tail
+    if local == "span" and text_styles:
+        style_name = element.attrib.get("{urn:oasis:names:tc:opendocument:xmlns:text:1.0}style-name", "")
+        for semantic_tag in reversed(text_styles.get(style_name, ())):
+            node = ContentNode(semantic_tag, children=[node])
     return node
 
 
@@ -477,13 +532,19 @@ def import_odt(path: Path) -> BookDocument:
         except (KeyError, ET.ParseError) as exc:
             raise ValueError(f"ODT content.xml is missing or invalid: {exc}") from exc
         metadata = _odt_metadata(archive, source.stem)
+        style_roots = [root]
+        try:
+            style_roots.append(ET.fromstring(_read_office_member(archive, "styles.xml")))
+        except (KeyError, ET.ParseError):
+            pass
+        text_styles = _odt_text_style_semantics(style_roots)
         resources: dict[str, tuple[str, bytes]] = {}
         text_body = next((node for node in root.iter() if _local(node.tag) == "text"), None)
         if text_body is None:
             raise ValueError("ODT document has no office:text body.")
         body = ContentNode("body")
         for child in text_body:
-            parsed = _odt_node(child, archive, resources)
+            parsed = _odt_node(child, archive, resources, text_styles)
             if parsed is not None:
                 body.children.append(parsed)
         book = BookDocument(metadata=metadata, bodies=[body] if body.children else [],

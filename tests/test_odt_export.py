@@ -96,6 +96,8 @@ def test_native_odt_export_preserves_metadata_structure_links_bookmarks_and_imag
     assert imported.metadata.series_index == "2"
     assert "ODT heading" in text
     assert "Bold" in text and "italic" in text
+    assert any(node.tag == "strong" for node in imported.walk())
+    assert any(node.tag == "em" for node in imported.walk())
     assert "Third item" in text and "Fourth item" in text
     assert any(node.tag == "ol" for node in imported.walk())
     assert "Cell one" in text and "Cell two" in text

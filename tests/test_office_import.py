@@ -173,6 +173,36 @@ def test_odt_import_preserves_bookmark_start_and_internal_link(tmp_path: Path):
 
 
 
+
+def test_odt_import_maps_named_inline_styles_to_semantic_nodes(tmp_path: Path):
+    source = tmp_path / "styled.odt"
+    style_ns = "urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+    fo_ns = "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"
+    content = f'''<?xml version="1.0" encoding="UTF-8"?>
+<office:document-content xmlns:office="{OFFICE}" xmlns:text="{TEXT}"
+ xmlns:style="{style_ns}" xmlns:fo="{fo_ns}" office:version="1.2">
+ <office:automatic-styles>
+  <style:style style:name="BaseStrong" style:family="text">
+   <style:text-properties fo:font-weight="bold"/>
+  </style:style>
+  <style:style style:name="StrongItalic" style:family="text" style:parent-style-name="BaseStrong">
+   <style:text-properties fo:font-style="italic"/>
+  </style:style>
+ </office:automatic-styles>
+ <office:body><office:text><text:p>Before <text:span text:style-name="StrongItalic">styled text</text:span> after.</text:p></office:text></office:body>
+</office:document-content>'''
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr("mimetype", "application/vnd.oasis.opendocument.text", compress_type=zipfile.ZIP_STORED)
+        archive.writestr("content.xml", content)
+
+    book = import_odt(source)
+    styled = next(node for node in book.walk() if node.text == "styled text")
+    assert styled.tag == "span"
+    assert any(node.tag == "strong" for node in book.walk())
+    assert any(node.tag == "em" for node in book.walk())
+    assert "styled text" in _book_text(book)
+
+
 def test_odt_import_preserves_tab_and_line_break_controls(tmp_path: Path):
     source = tmp_path / "spacing.odt"
     content = f'''<?xml version="1.0" encoding="UTF-8"?>
