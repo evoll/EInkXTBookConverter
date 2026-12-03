@@ -1,3 +1,13 @@
+## Stage 4.203 — robust TXT encoding detection in the native Flutter engine
+
+- Detect and decode UTF-8 BOM, UTF-16 little-/big-endian BOM and UTF-32 little-/big-endian BOM.
+- Decode valid UTF-8 strictly; when no Unicode BOM is present and UTF-8 is invalid, use a deterministic Windows-1251 fallback instead of silently replacing malformed bytes.
+- Validate UTF-16/UTF-32 byte alignment and reject invalid UTF-32 code points.
+- Normalize CRLF/CR line endings and join wrapped source lines within blank-line-delimited paragraphs, avoiding unintended hard line breaks in converted books.
+- Add Flutter unit coverage for Windows-1251 Cyrillic, UTF-8 BOM, UTF-16LE BOM, UTF-32BE BOM and paragraph reflow.
+- Synchronize package, runtime, web and Flutter versions at 0.4.161; Flutter build number 4203.
+- CI validation pending.
+
 ## Stage 4.202 — center engine status and restore conversion controls
 
 - Fix the remaining engine-status alignment: the live status paragraph also inherited .hero p max-width:480px, leaving its centered flex content inside a narrow left-anchored box. Remove the inherited width cap and center it across the full conversion panel.
