@@ -1,3 +1,11 @@
+## Stage 4.200 — center conversion helper text across the full browser panel
+
+- Correct the helper paragraph layout by making it a full-width flex row with centered content, rather than relying only on text alignment inside the conversion grid.
+- Keep the helper text centered at desktop and mobile breakpoints while preserving responsive wrapping on narrow screens.
+- Add a regression assertion for the full-width centering layout.
+- Synchronize package, runtime, website and Flutter versions at 0.4.158; Flutter build number 4200.
+- CI validation pending.
+
 ## Stage 4.199 — include the application version in the Android APK filename
 
 - Derive the APK filename from the Flutter package version in `mobile/flutter/pubspec.yaml`.
