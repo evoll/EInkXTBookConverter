@@ -6,11 +6,11 @@ The repository has one Android application: the native Flutter client in `mobile
 
 - Native Flutter interface; no embedded WebView and no hosted website dependency.
 - Offline file import/export using Android's document picker.
-- Implemented conversion subset: UTF-8 TXT, Markdown and basic FB2.
+- Implemented conversion subset: BOM-aware UTF-8/UTF-16/UTF-32 TXT, Windows-1251 fallback for legacy Cyrillic text, Markdown and basic FB2.
 - Unsupported formats are rejected explicitly rather than silently converted with data loss.
 - Flutter Android CI runs static analysis, Dart unit tests and a release-variant APK build.
 
-The Flutter converter is an incremental mobile port, not yet feature-equivalent to the Python desktop and browser engines. EPUB/KEPUB, MOBI/AZW/KFX, PDF, DOCX/ODT/RTF, image processing, advanced layout, complete metadata, navigation, links and footnote preservation remain outstanding mobile work.
+The TXT importer detects Unicode BOMs, uses strict UTF-8 decoding and falls back to Windows-1251 only when a BOM-less byte stream is invalid UTF-8. Wrapped text lines are joined within blank-line-delimited paragraphs. The Flutter converter is an incremental mobile port, not yet feature-equivalent to the Python desktop and browser engines. EPUB/KEPUB, MOBI/AZW/KFX, PDF, DOCX/ODT/RTF, image processing, advanced layout, complete metadata, navigation, links and footnote preservation remain outstanding mobile work.
 
 ## Build
 
