@@ -5,7 +5,7 @@
 - Keep HTML active-content filtering, the 32 MiB input cap and 256-level DOM traversal bound unchanged.
 - Add regression coverage for introductory content, heading-to-section mapping, Markdown output and EPUB chapter/navigation order.
 - Synchronize package, website and Flutter versions to 0.4.173; Flutter build number 4215.
-- CI validation pending.
+- CI validation passed: Flutter analysis, native conversion tests, Android release APK, Python tests, Markdown conformance, browser integration, web smoke tests, website deployment, and Linux/macOS/Windows desktop bundle jobs.
 
 ## Stage 4.214 — safe HTML and XHTML import in the native Flutter engine
 - Add offline HTML5 parsing for `.html`, `.htm` and `.xhtml` inputs using the maintained Dart `html` package.
