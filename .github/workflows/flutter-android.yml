@@ -1,6 +1,6 @@
 name: Flutter Android
 
-# Stage 4.206: validate nested Markdown list and block-content import semantics.
+# Stage 4.207: validate bounded EPUB 3 import/export on native Flutter.
 
 on:
   push:
