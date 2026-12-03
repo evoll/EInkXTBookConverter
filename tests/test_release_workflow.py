@@ -24,7 +24,6 @@ def test_android_release_artifacts_are_flat_and_included_in_release_manifest():
     expected_assets = (
         "EInkXTBookConverter-android-debug.apk",
         "EInkXTBookConverter-android-release-unsigned.apk",
-        "EInkXTBookConverter-android-release-unsigned.aab",
     )
     assert "dist/android-artifacts/*" in android_workflow
     assert "dist/android-artifacts/*" in release_workflow
@@ -37,3 +36,14 @@ def test_android_release_artifacts_are_flat_and_included_in_release_manifest():
     assert "reactivecircus/android-emulator-runner@v2" in release_workflow
     assert "connectedDebugAndroidTest" in release_workflow
     assert 'if item.is_file() and item.name != "SHA256SUMS.txt"' in release_workflow
+
+
+def test_android_workflows_build_and_publish_apk_only():
+    root = Path(__file__).resolve().parents[1]
+    for workflow_name in ("android.yml", "release.yml"):
+        workflow = (root / ".github" / "workflows" / workflow_name).read_text(encoding="utf-8")
+        assert ":app:assembleRelease" in workflow
+        assert ":app:bundleRelease" not in workflow
+        assert ".aab" not in workflow
+        assert "App Bundle" not in workflow
+        assert "EInkXTBookConverter-android-release-unsigned.apk" in workflow
