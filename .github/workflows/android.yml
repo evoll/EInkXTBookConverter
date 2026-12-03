@@ -160,6 +160,16 @@ jobs:
           working-directory: android
           script: timeout 5m gradle --no-daemon :app:connectedDebugAndroidTest
 
+      - uses: actions/upload-artifact@v7
+        with:
+          name: EInkXTBookConverter-android-universal
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/apk/release/*.apk
+            android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 90
+
       - name: Smoke-test signed Android outputs with a temporary CI key
         if: steps.android-signing.outputs.configured == 'false'
         shell: bash
@@ -172,12 +182,3 @@ jobs:
           apksigner verify --verbose android/app/build/outputs/apk/release/app-release.apk
           jarsigner -verify android/app/build/outputs/bundle/release/app-release.aab >/dev/null
 
-      - uses: actions/upload-artifact@v7
-        with:
-          name: EInkXTBookConverter-android-universal
-          path: |
-            android/app/build/outputs/apk/debug/app-debug.apk
-            android/app/build/outputs/apk/release/*.apk
-            android/app/build/outputs/bundle/release/app-release.aab
-          if-no-files-found: error
-          retention-days: 90
