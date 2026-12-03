@@ -1,3 +1,10 @@
+## Stage 4.184 — preserve intentional empty RTF paragraphs
+
+- Preserve consecutive RTF paragraph controls as empty semantic paragraphs instead of collapsing scene spacing during native import.
+- Keep soft line breaks inside their paragraph and avoid manufacturing empty blocks from leading/trailing paragraph controls.
+- Add regression coverage for interior empty paragraphs and retain existing paragraph/soft-break tests.
+- Package version 0.4.142; full Python, browser, web, release archive, package and cross-platform desktop CI validation pending.
+
 ## Stage 4.183 — strict native and browser RTF hyperlink target validation
 
 - Restrict generated native and browser RTF hyperlink fields to absolute HTTP(S), valid mailto targets and local fragment references.
