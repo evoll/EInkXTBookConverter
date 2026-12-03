@@ -4,6 +4,9 @@
 - Make every new file-picker selection replace the previous batch instead of accumulating earlier books; clear the native input before opening the picker so selecting the same file again still fires a change event.
 - Keep drag-and-drop as a replace operation and reset stale EPUB audit/repair state whenever the selected batch changes.
 - Add browser integration coverage for replacement selection, multi-file removal, and FileList synchronization.
+- Correct the EPUB filename filter so `.epub`, `.kepub` and `.kepub.epub` selections expose the EPUB audit tools reliably.
+- Prevent recursive chooser activation when the visible drop zone programmatically clicks its nested file input; cover the real file chooser in Chromium integration.
+- Preserve keyboard focus after removing a book and refresh localized remove-button labels without discarding audit state on language changes.
 - Synchronize package, website and Flutter versions to 0.4.170; Flutter build number 4212.
 - CI validation running.
 
