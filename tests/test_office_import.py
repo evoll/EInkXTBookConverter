@@ -85,11 +85,6 @@ def test_rtf_import_preserves_paragraphs_and_unicode_control_words(tmp_path: Pat
     assert len([node for node in book.walk() if node.tag == "p"]) == 2
 
 
-@pytest.mark.parametrize(("extension", "create_fixture"), [
-    (".docx", _docx_fixture),
-    (".odt", _odt_fixture),
-])
-
 def test_docx_import_preserves_tab_and_line_break_controls(tmp_path: Path):
     source = tmp_path / "spacing.docx"
     document = f'''<?xml version="1.0" encoding="UTF-8"?>
@@ -108,6 +103,11 @@ def test_docx_import_preserves_tab_and_line_break_controls(tmp_path: Path):
         "Before", "\t", "After", None, "Next line", None, "Last line",
     ]
 
+
+@pytest.mark.parametrize(("extension", "create_fixture"), [
+    (".docx", _docx_fixture),
+    (".odt", _odt_fixture),
+])
 
 def test_office_documents_convert_natively_to_fb2(tmp_path: Path, extension, create_fixture):
     source = tmp_path / ("source" + extension)
