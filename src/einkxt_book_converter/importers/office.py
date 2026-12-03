@@ -431,6 +431,7 @@ def _odt_node(element: ET.Element, archive: zipfile.ZipFile,
 def import_odt(path: Path) -> BookDocument:
     """Import ODT body blocks, headings, lists, tables, links and Pictures resources."""
     source = Path(path)
+    _check_office_archive_file(source)
     try:
         archive = zipfile.ZipFile(source)
     except (OSError, zipfile.BadZipFile) as exc:
