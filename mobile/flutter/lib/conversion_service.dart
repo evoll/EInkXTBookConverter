@@ -403,7 +403,7 @@ class ConversionService {
       if (tag == 'img') return node.getAttribute('alt') ?? '';
       if (tag == 'br') return '\n';
       if (skipNestedLists && (tag == 'ul' || tag == 'ol')) return '';
-      return node.children.map((child) => plainText(child, skipNestedLists: skipNestedLists, depth: depth + 1)).join();
+      return node.children.map((child) => plainText(child, skipNestedLists: skipNestedLists)).join();
     }
 
     for (final chapterPath in readingOrder) {
@@ -434,7 +434,7 @@ class ConversionService {
           return;
         }
         if (tag == 'li') {
-          final value = plainText(node, skipNestedLists: true, depth: depth).trim();
+          final value = plainText(node, skipNestedLists: true).trim();
           if (value.isNotEmpty) chapterParagraphs.add(value);
           for (final child in node.children) {
             if (child is XmlElement && (child.name.local == 'ul' || child.name.local == 'ol')) collect(child);
@@ -443,14 +443,14 @@ class ConversionService {
         }
         if (const {'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'pre', 'blockquote',
           'figcaption', 'dt', 'dd', 'caption'}.contains(tag)) {
-          final value = plainText(node, depth: depth).trim();
+          final value = plainText(node).trim();
           if (value.isNotEmpty) chapterParagraphs.add(value);
           return;
         }
         if (tag == 'tr') {
           final cells = node.childElements
               .where((child) => child.name.local == 'th' || child.name.local == 'td')
-              .map((cell) => plainText(cell, depth: depth + 1).trim()).toList(growable: false);
+              .map((cell) => plainText(cell).trim()).toList(growable: false);
           if (cells.any((cell) => cell.isNotEmpty)) chapterParagraphs.add(cells.join(' | '));
           return;
         }
@@ -764,7 +764,7 @@ class ConversionService {
         if (node.tag == 'br') return '\n';
         if (skipNestedLists && (node.tag == 'ul' || node.tag == 'ol')) return '';
         return (node.children ?? const <md.Node>[])
-            .map((child) => plainText(child, skipNestedLists: skipNestedLists, depth: depth + 1))
+            .map((child) => plainText(child, skipNestedLists: skipNestedLists))
             .join();
       }
       return node.textContent;
@@ -898,6 +898,102 @@ class ConversionService {
         final cells = node.children
             .where((child) => child.localName == 'th' || child.localName == 'td')
             .map((cell) => plainText(cell).trim())
+            .toList(growable: false);
+        if (cells.any((cell) => cell.isNotEmpty)) paragraphs.add(cells.join(' | '));
+        return;
+      }
+      for (final child in node.nodes) {
+        collect(child, depth + 1);
+      }
+    }
+
+    final root = document.body ?? document.documentElement;
+    if (root != null) collect(root);
+    return BookContent(
+      title: title,
+      author: author,
+      paragraphs: paragraphs,
+      language: language.isEmpty ? 'und' : language,
+    );
+  }
+
+  BookContent _parseHtml(String text, String fileName) {
+    final document = html_parser.parse(text);
+    final forbidden = <String>{
+      'script', 'style', 'noscript', 'template', 'iframe', 'frame',
+      'object', 'embed', 'svg', 'math', 'canvas',
+    };
+
+    String plainText(html_dom.Node node, {bool skipNestedLists = false, int depth = 0}) {
+      if (depth > 256) throw const FormatException('HTML/XHTML nesting exceeds the 256-level safety limit.');
+      if (node is html_dom.Element) {
+        final tag = node.localName?.toLowerCase() ?? '';
+        if (forbidden.contains(tag)) return '';
+        if (tag == 'img') return node.attributes['alt'] ?? '';
+        if (tag == 'br') return '\n';
+        if (skipNestedLists && (tag == 'ul' || tag == 'ol')) return '';
+        return node.nodes
+            .map((child) => plainText(child, skipNestedLists: skipNestedLists, depth: depth + 1))
+            .join();
+      }
+      if (node is html_dom.Text) return node.data;
+      return '';
+    }
+
+    var title = document.querySelector('title')?.text.trim() ?? '';
+    if (title.isEmpty) title = document.querySelector('h1')?.text.trim() ?? '';
+    if (title.isEmpty) title = _stem(fileName);
+    String metaContent(String attribute, String expected) {
+      for (final element in document.querySelectorAll('meta')) {
+        if ((element.attributes[attribute] ?? '').toLowerCase() == expected) {
+          return element.attributes['content']?.trim() ?? '';
+        }
+      }
+      return '';
+    }
+
+    final author = metaContent('name', 'author');
+    var language = document.documentElement?.attributes['lang']?.trim() ?? '';
+    if (language.isEmpty) language = metaContent('http-equiv', 'content-language');
+    final paragraphs = <String>[];
+
+    void collect(html_dom.Node node, [int depth = 0]) {
+      if (depth > 256) throw const FormatException('HTML/XHTML nesting exceeds the 256-level safety limit.');
+      if (node is html_dom.Text) {
+        final value = node.data.trim();
+        if (value.isNotEmpty) paragraphs.add(value);
+        return;
+      }
+      if (node is! html_dom.Element) return;
+      final tag = node.localName?.toLowerCase() ?? '';
+      if (forbidden.contains(tag)) return;
+      if (tag == 'img') {
+        final alternative = (node.attributes['alt'] ?? '').trim();
+        if (alternative.isNotEmpty) paragraphs.add(alternative);
+        return;
+      }
+      if (tag == 'li') {
+        final value = plainText(node, skipNestedLists: true, depth: depth).trim();
+        if (value.isNotEmpty) paragraphs.add(value);
+        for (final child in node.nodes) {
+          if (child is html_dom.Element) {
+            final childTag = child.localName?.toLowerCase();
+            if (childTag == 'ul' || childTag == 'ol') collect(child, depth + 1);
+          }
+        }
+        return;
+      }
+      if (tag == 'p' || tag == 'h1' || tag == 'h2' || tag == 'h3' ||
+          tag == 'h4' || tag == 'h5' || tag == 'h6' ||
+          tag == 'pre' || tag == 'blockquote') {
+        final value = plainText(node, depth: depth).trim();
+        if (value.isNotEmpty) paragraphs.add(value);
+        return;
+      }
+      if (tag == 'tr') {
+        final cells = node.children
+            .where((child) => child.localName == 'th' || child.localName == 'td')
+            .map((cell) => plainText(cell, depth: depth + 1).trim())
             .toList(growable: false);
         if (cells.any((cell) => cell.isNotEmpty)) paragraphs.add(cells.join(' | '));
         return;
