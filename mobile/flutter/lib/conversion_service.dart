@@ -853,15 +853,24 @@ class ConversionService {
     }
 
     final author = metaContent('name', 'author');
-    final language = document.documentElement?.attributes['lang']?.trim() ??
-        metaContent('http-equiv', 'content-language');
-
+    var language = document.documentElement?.attributes['lang']?.trim() ?? '';
+    if (language.isEmpty) language = metaContent('http-equiv', 'content-language');
     final paragraphs = <String>[];
 
     void collect(html_dom.Node node) {
+      if (node is html_dom.Text) {
+        final value = node.data.trim();
+        if (value.isNotEmpty) paragraphs.add(value);
+        return;
+      }
       if (node is! html_dom.Element) return;
       final tag = node.localName?.toLowerCase() ?? '';
       if (forbidden.contains(tag)) return;
+      if (tag == 'img') {
+        final alternative = (node.attributes['alt'] ?? '').trim();
+        if (alternative.isNotEmpty) paragraphs.add(alternative);
+        return;
+      }
       if (tag == 'li') {
         final value = plainText(node, skipNestedLists: true).trim();
         if (value.isNotEmpty) paragraphs.add(value);
