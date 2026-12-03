@@ -1035,10 +1035,8 @@ class ConversionService {
         }
       }
 
-      var hasSections = false;
       for (final child in body.childElements) {
         if (child.name.local == 'section') {
-          hasSections = true;
           collectFb2Section(child);
         } else {
           collectFb2Block(child, paragraphs);
