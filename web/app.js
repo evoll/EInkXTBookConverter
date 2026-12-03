@@ -50,7 +50,15 @@ function applyLanguage(){
   if(el.id==='headline'){const parts=value.split('\n');el.replaceChildren(document.createTextNode(parts[0]||''),document.createElement('br'));const em=document.createElement('em');em.textContent=parts.slice(1).join('\n');el.append(em);}else el.textContent=value;});
  $('#language-flag').textContent=languagePreference()==='ru'?'🇷🇺':languagePreference()==='en'?'🇬🇧':'🌐';
  languageButton.setAttribute('aria-label',dict.languageLabel);
- if(input.files.length)showFiles(input.files);
+ // Refresh runtime-owned copy as well as static labels. Do not call showFiles()
+ // here: that resets EPUB audit/repair state when the user only changes language.
+ const savedIndicator=$('#settings-saved');
+ if(savedIndicator.textContent.trim())savedIndicator.textContent=dict.saved;
+ refreshBackend();
+ if(input.files.length){
+  list.setAttribute('aria-label',dict.selected(input.files.length));
+  refreshConvertButton(input.files);
+ }
 }
 languageButton.addEventListener('click',()=>{languageMenu.hidden=!languageMenu.hidden;languageButton.setAttribute('aria-expanded',String(!languageMenu.hidden));});
 languageChoices.forEach(button=>button.addEventListener('click',()=>{localStorage.setItem('einkxt-language',button.dataset.language);languageMenu.hidden=true;languageButton.setAttribute('aria-expanded','false');applyLanguage();}));
