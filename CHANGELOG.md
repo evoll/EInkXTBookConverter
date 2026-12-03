@@ -1,7 +1,7 @@
 ## Stage 4.182 — Semantic browser RTF export
 
 - Replace the browser's plain-text RTF export with a semantic HTML-to-RTF writer.
-- Preserve title, author (including HTML meta-author metadata) and chapter titles without duplicating existing headings; encode Unicode including supplementary-plane characters; retain headings, paragraphs, bold/italic/strike, superscript/subscript, code, block quotes, hyperlinks, ordered and unordered lists, table text, line breaks and image alt-text placeholders.
+- Preserve title, author (including HTML meta-author metadata) and chapter titles without duplicating existing headings; encode Unicode including supplementary-plane characters; retain headings, paragraphs, bold/italic/strike, superscript/subscript, code, block quotes, hyperlinks with active or unsupported URI schemes rejected, ordered and unordered lists, table text, line breaks and image alt-text placeholders.
 - Keep browser RTF conversion local and offline; no API or external service is required.
 - Add browser integration coverage for Unicode metadata, rich formatting, hyperlink fields, ordered lists, image placeholders and RTF-to-TXT round trips.
 - Package version 0.4.142; CI validation pending.
