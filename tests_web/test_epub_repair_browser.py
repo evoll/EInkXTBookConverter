@@ -918,7 +918,7 @@ A **bold** and *italic* [link](https://example.com).
                 page.locator("#output-format").select_option("txt")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
                 browser_rtf_text = capture_local_download(page).decode("utf-8")
-                assert "Browser RTF" in browser_rtf_text
+                assert "RTF heading" in browser_rtf_text
                 assert "Bold text" in browser_rtf_text
                 assert "Third item" in browser_rtf_text
                 assert "Cover placeholder" in browser_rtf_text
