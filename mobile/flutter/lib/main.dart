@@ -22,8 +22,8 @@ class EInkXtApp extends StatelessWidget {
   );
 }
 
-class _SelectedBook {
-  const _SelectedBook(this.name, this.bytes);
+class SelectedBook {
+  const SelectedBook(this.name, this.bytes);
   final String name;
   final Uint8List bytes;
 }
@@ -36,14 +36,21 @@ class _ReaderProfile {
 }
 
 class ConverterHome extends StatefulWidget {
-  const ConverterHome({super.key});
+  const ConverterHome({super.key, this.initialBooks = const <SelectedBook>[]});
+  final List<SelectedBook> initialBooks;
   @override
   State<ConverterHome> createState() => _ConverterHomeState();
 }
 
 class _ConverterHomeState extends State<ConverterHome> {
   final _service = const ConversionService();
-  final List<_SelectedBook> _books = [];
+  final List<SelectedBook> _books = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _books.addAll(widget.initialBooks);
+  }
   final List<String> _messages = [];
   String _output = 'fb2';
   String _profile = 'x4';
@@ -66,13 +73,13 @@ class _ConverterHomeState extends State<ConverterHome> {
       withData: true,
     );
     if (result == null) return;
-    final picked = <_SelectedBook>[];
+    final picked = <SelectedBook>[];
     for (final file in result.files) {
       final bytes = file.bytes;
       if (bytes == null) {
         _showMessage('Не удалось прочитать файл ${file.name}.');
       } else {
-        picked.add(_SelectedBook(file.name, bytes));
+        picked.add(SelectedBook(file.name, bytes));
       }
     }
     setState(() {
@@ -151,12 +158,39 @@ class _ConverterHomeState extends State<ConverterHome> {
                 padding: EdgeInsets.all(22),
                 child: Text('Файлы ещё не выбраны. Поддерживаются TXT, Markdown, FB2, EPUB, DOCX и ODT.'),
               ))
-            else
-              ..._books.map((book) => Card(child: ListTile(
-                leading: const Icon(Icons.menu_book_outlined),
-                title: Text(book.name, maxLines: 2, overflow: TextOverflow.ellipsis),
-                subtitle: Text('${(book.bytes.length / 1024).toStringAsFixed(1)} КБ'),
-              ))),
+            else ...[
+              Row(
+                children: [
+                  Expanded(child: Text('Выбрано книг: ${_books.length}',
+                    style: Theme.of(context).textTheme.titleSmall)),
+                  TextButton.icon(
+                    onPressed: _busy ? null : () => setState(() {
+                      _books.clear();
+                      _messages.clear();
+                    }),
+                    icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+                    label: const Text('Очистить'),
+                  ),
+                ],
+              ),
+              ..._books.asMap().entries.map((entry) {
+                final index = entry.key;
+                final book = entry.value;
+                return Card(child: ListTile(
+                  leading: const Icon(Icons.menu_book_outlined),
+                  title: Text(book.name, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  subtitle: Text('${(book.bytes.length / 1024).toStringAsFixed(1)} КБ'),
+                  trailing: IconButton(
+                    tooltip: 'Удалить ${book.name}',
+                    onPressed: _busy ? null : () => setState(() {
+                      _books.removeAt(index);
+                      _messages.clear();
+                    }),
+                    icon: const Icon(Icons.delete_outline),
+                  ),
+                ));
+              }),
+            ],
             const SizedBox(height: 18),
             Card(child: Padding(
               padding: const EdgeInsets.all(16),
