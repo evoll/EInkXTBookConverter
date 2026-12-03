@@ -75,6 +75,24 @@ def test_rtf_export_preserves_unicode_metadata_formatting_and_hyperlinks(tmp_pat
     assert r"3.\tab " in serialized and r"4.\tab " in serialized
 
 
+def test_rtf_blank_paragraphs_survive_native_export_roundtrip(tmp_path: Path):
+    source = tmp_path / "spaced.rtf"
+    exported = tmp_path / "spaced-roundtrip.rtf"
+    source.write_text(
+        r"{\\rtf1\\ansi First paragraph.\\par\\par Third paragraph.}",
+        encoding="latin-1",
+    )
+
+    imported = import_rtf(source)
+    source_paragraphs = [node.text for node in imported.walk() if node.tag == "p"]
+    export_rtf(imported, exported)
+    restored = import_rtf(exported)
+    restored_paragraphs = [node.text for node in restored.walk() if node.tag == "p"]
+
+    assert source_paragraphs == ["First paragraph.", "", "Third paragraph."]
+    assert restored_paragraphs == source_paragraphs
+
+
 def test_native_dispatcher_converts_txt_to_rtf_and_back(tmp_path: Path):
     source = tmp_path / "source.txt"
     rtf = tmp_path / "converted.rtf"
