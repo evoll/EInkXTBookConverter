@@ -1,3 +1,12 @@
+## Stage 4.209 — fix live language switching and mobile conversion layout
+- Refresh runtime-generated engine status text immediately when the language preference changes; retain the selected files and existing EPUB audit/repair results instead of reinitializing the file list.
+- Refresh the locally saved-settings confirmation in the active language.
+- Center the green local-conversion notice text consistently with the conversion panel.
+- Correct the mobile CSS cascade so the conversion panel uses one full-width column after the desktop grid override; prevent narrow controls and excessive word wrapping.
+- Add cache-busting version parameters for the browser JavaScript and stylesheet.
+- Synchronize package, website and Flutter versions to 0.4.167; Flutter build number 4209.
+- CI validation pending.
+
 ## Stage 4.208 — enforce EPUB mimetype conformance in the native Flutter engine
 - Require the first ZIP file entry to be the EPUB mimetype declaration.
 - Reject compressed mimetype entries and require the exact application/epub+zip media type.
