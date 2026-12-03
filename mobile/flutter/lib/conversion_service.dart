@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:xml/xml.dart';
+import 'package:markdown/markdown.dart' as md;
 
 class BookContent {
   const BookContent({required this.title, required this.author, required this.paragraphs});
@@ -35,12 +36,19 @@ class ConversionService {
       throw FormatException('Формат .$target пока не поддерживается Flutter-движком.');
     }
     final source = _decode(input);
-    final book = sourceExtension == 'fb2' ? _parseFb2(source, fileName) : _parseText(source, fileName);
-    final bytes = switch (target) {
-      'fb2' => Uint8List.fromList(utf8.encode(_writeFb2(book))),
-      'md' => Uint8List.fromList(utf8.encode(_writeText(book, markdown: true))),
-      _ => Uint8List.fromList(utf8.encode(_writeText(book))),
-    };
+    final isMarkdown = sourceExtension == 'md' || sourceExtension == 'markdown';
+    final book = sourceExtension == 'fb2'
+        ? _parseFb2(source, fileName)
+        : isMarkdown
+            ? _parseMarkdown(source, fileName)
+            : _parseText(source, fileName);
+    final bytes = isMarkdown && target == 'md'
+        ? Uint8List.fromList(utf8.encode(source))
+        : switch (target) {
+            'fb2' => Uint8List.fromList(utf8.encode(_writeFb2(book))),
+            'md' => Uint8List.fromList(utf8.encode(_writeText(book, markdown: true))),
+            _ => Uint8List.fromList(utf8.encode(_writeText(book))),
+          };
     return ConvertedBook(
       fileName: '${_stem(fileName)}.$target',
       bytes: bytes,
@@ -153,6 +161,58 @@ class ConversionService {
       output.write(byte < 0x80 ? String.fromCharCode(byte) : _windows1251High[byte - 0x80]);
     }
     return output.toString();
+  }
+
+  BookContent _parseMarkdown(String text, String fileName) {
+    final document = md.Document(extensionSet: md.ExtensionSet.gitHubFlavored);
+    final nodes = document.parse(text);
+    String plainText(md.Node node) {
+      if (node is md.Element) {
+        if (node.tag == 'img') return node.attributes['alt'] ?? '';
+        if (node.tag == 'br') return '\n';
+        return (node.children ?? const <md.Node>[]).map(plainText).join();
+      }
+      return node.textContent;
+    }
+
+    var title = _stem(fileName);
+    var titleFound = false;
+    final paragraphs = <String>[];
+    void collect(md.Node node) {
+      if (node is! md.Element) return;
+      final tag = node.tag;
+      if (tag == 'h1' && !titleFound) {
+        final heading = plainText(node).trim();
+        if (heading.isNotEmpty) {
+          title = heading;
+          titleFound = true;
+        }
+        return;
+      }
+      if (tag == 'p' || tag == 'h1' || tag == 'h2' || tag == 'h3' ||
+          tag == 'h4' || tag == 'h5' || tag == 'h6' || tag == 'pre' || tag == 'li') {
+        final value = plainText(node).trim();
+        if (value.isNotEmpty) paragraphs.add(value);
+        return;
+      }
+      if (tag == 'tr') {
+        final cells = (node.children ?? const <md.Node>[])
+            .whereType<md.Element>()
+            .where((child) => child.tag == 'th' || child.tag == 'td')
+            .map((cell) => plainText(cell).trim())
+            .toList(growable: false);
+        if (cells.any((cell) => cell.isNotEmpty)) paragraphs.add(cells.join(' | '));
+        return;
+      }
+      for (final child in node.children ?? const <md.Node>[]) {
+        collect(child);
+      }
+    }
+
+    for (final node in nodes) {
+      collect(node);
+    }
+    return BookContent(title: title, author: '', paragraphs: paragraphs);
   }
 
   BookContent _parseText(String text, String fileName) {

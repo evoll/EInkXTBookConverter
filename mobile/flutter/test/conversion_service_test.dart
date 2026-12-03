@@ -57,6 +57,32 @@ void main() {
     expect(utf8.decode(utf32Result.bytes), contains('Тест'));
   });
 
+  test('parses Markdown headings, inline formatting, links, lists, quotes and tables', () async {
+    const markdown = '# Пример книги\n\n'
+        'Вводный **жирный** текст и [ссылка](https://example.com).\n\n'
+        '- Первый пункт\n- Второй пункт\n\n'
+        '> Цитата\n\n'
+        '| A | B |\n|---|---|\n| X | Y |';
+    final result = await service.convert(
+      fileName: 'source.md', input: Uint8List.fromList(utf8.encode(markdown)), outputFormat: 'fb2');
+    final xml = utf8.decode(result.bytes);
+    expect(xml, contains('<book-title>Пример книги</book-title>'));
+    expect(xml, contains('Вводный жирный текст и ссылка.'));
+    expect(xml, contains('Первый пункт'));
+    expect(xml, contains('Второй пункт'));
+    expect(xml, contains('Цитата'));
+    expect(xml, contains('X | Y'));
+    expect(xml, isNot(contains('**жирный**')));
+  });
+
+  test('preserves Markdown source markup when converting Markdown to Markdown', () async {
+    const markdown = '# Заголовок\n\nТекст с **выделением** и кодом.\n';
+    final result = await service.convert(
+      fileName: 'source.markdown', input: Uint8List.fromList(utf8.encode(markdown)), outputFormat: 'md');
+    expect(utf8.decode(result.bytes), markdown);
+    expect(result.fileName, 'source.md');
+  });
+
   test('extracts FB2 content only from the main body and reads title-info author', () async {
     const fb2 = '<?xml version="1.0"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">'
         '<description><title-info><book-title>Основная книга</book-title>'
