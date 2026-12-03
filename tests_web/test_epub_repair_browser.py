@@ -512,9 +512,11 @@ A **bold** and *italic* [link](https://example.com).
                 page.locator("#filelist .file-remove").first.click()
                 assert page.locator("#filelist .file-item span").all_inner_texts() == ["replacement.txt"]
                 assert page.locator("#files").evaluate("(e) => e.files.length") == 1
+                assert page.locator("#filelist .file-remove").evaluate("(e) => document.activeElement === e")
                 page.locator("#filelist .file-remove").click()
                 assert page.locator("#filelist .file-item").count() == 0
                 assert page.locator("#files").evaluate("(e) => e.files.length") == 0
+                assert page.locator("#dropzone").evaluate("(e) => document.activeElement === e")
                 assert page.locator("#convert-books").is_disabled()
                 page.locator("#files").set_input_files(str(text_file))
                 assert page.locator("#filelist .file-item span").all_inner_texts() == ["ordinary.txt"]
