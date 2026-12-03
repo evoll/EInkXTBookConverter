@@ -1,3 +1,11 @@
+## Stage 4.171 — Android release runtime gate
+
+- Run the same API 35 Android WebView instrumentation suite in the tagged release workflow before staging or publishing Android packages.
+- Gate tagged releases on offline TXT-to-FB2 conversion, packaged browser assets, the JavaScript download bridge and temporary export cleanup.
+- Apply the same KVM-accelerated emulator configuration and bounded boot/test timeouts used by regular Android CI.
+- Add release-workflow regression coverage for the emulator test gate.
+- Package version 0.4.131; CI validation pending.
+
 ## Stage 4.170 — flat Android release assets
 
 - Stage Android release APK and App Bundle outputs in a flat directory before artifact upload.
