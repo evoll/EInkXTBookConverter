@@ -443,6 +443,45 @@ void main() {
     );
   });
 
+  test('imports HTML structure and metadata while discarding active content', () async {
+    const html = '''
+      <!doctype html>
+      <html lang="ru"><head>
+        <title>HTML книга</title>
+        <meta name="author" content="Автор HTML">
+        <script>document.cookie = "unsafe";</script>
+        <style>body { display: none; }</style>
+      </head><body>
+        <h1>Главный заголовок</h1>
+        <p>Обычный <strong>абзац</strong> с <a href="javascript:alert(1)">опасной ссылкой</a>.</p>
+        <ul><li>Первый пункт</li><li>Второй пункт<ul><li>Вложенный пункт</li></ul></li></ul>
+        <p><img src="https://example.invalid/cover.png" alt="Описание обложки"></p>
+        <table><tr><th>Колонка A</th><th>Колонка B</th></tr><tr><td>Значение A</td><td>Значение B</td></tr></table>
+        <svg><text>Скрытый SVG текст</text></svg>
+      </body></html>
+    ''';
+    final result = await service.convert(
+      fileName: 'source.html',
+      input: Uint8List.fromList(utf8.encode(html)),
+      outputFormat: 'fb2',
+    );
+    final xml = utf8.decode(result.bytes);
+    expect(xml, contains('<book-title>HTML книга</book-title>'));
+    expect(xml, contains('<first-name>Автор HTML</first-name>'));
+    expect(xml, contains('Главный заголовок'));
+    expect(xml, contains('Обычный абзац с опасной ссылкой.'));
+    expect(xml, contains('Первый пункт'));
+    expect(xml, contains('Второй пункт'));
+    expect(xml, contains('Вложенный пункт'));
+    expect(xml, contains('Описание обложки'));
+    expect(xml, contains('Колонка A | Колонка B'));
+    expect(xml, contains('Значение A | Значение B'));
+    expect(xml, isNot(contains('document.cookie')));
+    expect(xml, isNot(contains('display: none')));
+    expect(xml, isNot(contains('Скрытый SVG текст')));
+    expect(xml, isNot(contains('javascript:')));
+  });
+
   test('rejects formats that are not implemented instead of faking conversion', () async {
     expect(
       () => service.convert(fileName: 'book.azw3', input: Uint8List(0), outputFormat: 'fb2'),
