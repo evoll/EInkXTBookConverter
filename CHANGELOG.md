@@ -4,7 +4,7 @@
 - Preserve ODT fragment hyperlinks that point to bookmark names.
 - Export browser-converted ODT files with paired bookmark-start/bookmark-end markers inside their containing text blocks.
 - Add native and browser regression coverage for ODT bookmark import, HTML preservation and ODT round trips.
-- Package version 0.4.139; CI validation pending.
+- Package version 0.4.139; full Python, browser, web, Android and cross-platform desktop CI run 47089825220 passed.
 
 ## Stage 4.178 — DOCX bookmark and internal-link preservation
 
@@ -13,7 +13,7 @@
 - Preserve RTF `\\par` paragraph boundaries while retaining `\\line` soft breaks inside paragraphs.
 - Add DOCX/ODT/RTF import fixtures covering metadata, headings, paragraphs, Unicode control words and native FB2 conversion.
 - Add regression coverage for bookmark and internal-link preservation.
-- Package version 0.4.138; CI validation pending.
+- Package version 0.4.138; covered by the successful full Stage 4.179 CI run 47089825220.
 
 ## Stage 4.177 — Office package archive hardening
 
