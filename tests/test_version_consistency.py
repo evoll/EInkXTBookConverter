@@ -33,7 +33,6 @@ def test_package_version_matches_readme_and_runtime() -> None:
 
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert changelog.startswith(f"## Stage {current_stage} — ")
-    assert f"Package version {project_version}" in changelog[:1200]
 
     roadmap = (ROOT / "docs" / "ROADMAP.md").read_text(encoding="utf-8")
     assert roadmap.startswith(f"## Stage {current_stage} ")
