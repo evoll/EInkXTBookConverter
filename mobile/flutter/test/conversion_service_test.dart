@@ -300,6 +300,41 @@ void main() {
     expect(markdown, contains('Второй абзац'));
   });
 
+  test('preserves nested FB2 sections and their reading order', () async {
+    const fb2 = '<?xml version="1.0"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">'
+        '<description><title-info><book-title>Вложенные разделы</book-title></title-info></description>'
+        '<body><section><title><p>Часть первая</p></title><p>Вступление части.</p>'
+        '<section><title><p>Глава 1</p></title><p>Текст главы 1.</p>'
+        '<section><title><p>Подглава 1.1</p></title><p>Текст подглавы.</p></section>'
+        '<p>Продолжение главы 1.</p></section>'
+        '<p>Заключение части.</p></section>'
+        '<section><title><p>Часть вторая</p></title><p>Текст второй части.</p></section></body></FictionBook>';
+    final result = await service.convert(
+      fileName: 'nested.fb2',
+      input: Uint8List.fromList(utf8.encode(fb2)),
+      outputFormat: 'md',
+    );
+    final markdown = utf8.decode(result.bytes);
+    final expected = [
+      '## Часть первая',
+      'Вступление части.',
+      '## Глава 1',
+      'Текст главы 1.',
+      '## Подглава 1.1',
+      'Текст подглавы.',
+      'Продолжение главы 1.',
+      'Заключение части.',
+      '## Часть вторая',
+      'Текст второй части.',
+    ];
+    var previous = -1;
+    for (final fragment in expected) {
+      final current = markdown.indexOf(fragment);
+      expect(current, greaterThan(previous), reason: 'Missing or out-of-order fragment: $fragment');
+      previous = current;
+    }
+  });
+
   test('imports EPUB metadata and XHTML in OPF spine reading order', () async {
     final result = await service.convert(
       fileName: 'source.epub', input: _testEpub(), outputFormat: 'fb2');
