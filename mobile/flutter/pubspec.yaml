@@ -1,0 +1,17 @@
+name: einkxt_book_converter
+description: Native offline ebook conversion for e-ink readers.
+publish_to: none
+version: 0.1.0+1
+environment:
+  sdk: ">=3.6.0 <4.0.0"
+dependencies:
+  flutter:
+    sdk: flutter
+  file_picker: ^10.3.7
+  xml: ^6.6.1
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+flutter:
+  uses-material-design: true

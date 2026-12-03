@@ -1,3 +1,10 @@
+## Stage 4.193 — responsive web UI, reader profiles and native Flutter Android foundation
+- Normalize conversion helper text wrapping, center the local-engine readiness status, and localize the TXT/Markdown Auto encoding option in Russian.
+- Rename the combined Xteink profile to Xteink X4/X4C/X4 Pro and add Kobo Clara BW, PocketBook Era and Kindle Paperwhite presets with explicit image and preservation defaults; manual edits switch the profile to Custom.
+- Add Android adaptive and legacy launcher icon resources and wire them into the transitional Android manifest.
+- Begin a separate Flutter Android application with native Flutter UI and an offline Dart conversion service; the initial supported subset is TXT, Markdown and basic FB2, with explicit unsupported-format reporting. The legacy WebView target remains transitional until format parity is proven.
+- Package version 0.4.151; CI validation pending.
+
 ## Stage 4.192 — DOCX cover-image preservation
 - Validate DOCX image export using a structurally valid PNG fixture instead of opaque placeholder bytes.
 - Add a dedicated cover-image package and import round-trip test, including relationship targets and byte-for-byte media retention.

@@ -1,0 +1,213 @@
+import 'dart:typed_data';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'conversion_service.dart';
+
+void main() => runApp(const EInkXtApp());
+
+class EInkXtApp extends StatelessWidget {
+  const EInkXtApp({super.key});
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'EInkXT Book Converter',
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(
+      brightness: Brightness.dark,
+      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFA8E063), brightness: Brightness.dark),
+      scaffoldBackgroundColor: const Color(0xFF10141C),
+      useMaterial3: true,
+    ),
+    home: const ConverterHome(),
+  );
+}
+
+class _SelectedBook {
+  const _SelectedBook(this.name, this.bytes);
+  final String name;
+  final Uint8List bytes;
+}
+
+class _ReaderProfile {
+  const _ReaderProfile(this.id, this.name, this.screen);
+  final String id;
+  final String name;
+  final String screen;
+}
+
+class ConverterHome extends StatefulWidget {
+  const ConverterHome({super.key});
+  @override
+  State<ConverterHome> createState() => _ConverterHomeState();
+}
+
+class _ConverterHomeState extends State<ConverterHome> {
+  final _service = const ConversionService();
+  final List<_SelectedBook> _books = [];
+  final List<String> _messages = [];
+  String _output = 'fb2';
+  String _profile = 'x4';
+  bool _busy = false;
+
+  static const _profiles = <_ReaderProfile>[
+    _ReaderProfile('x4', 'Xteink X4/X4C/X4 Pro', '800 × 480'),
+    _ReaderProfile('x3', 'Xteink X3', '792 px class'),
+    _ReaderProfile('kobo', 'Kobo Clara BW', '1072 × 1448'),
+    _ReaderProfile('pocketbook', 'PocketBook Era', '1264 × 1680'),
+    _ReaderProfile('kindle', 'Kindle Paperwhite', '1236 × 1648'),
+    _ReaderProfile('generic', 'Универсальный', 'Без ограничений профиля'),
+  ];
+
+  Future<void> _pickBooks() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['txt', 'md', 'markdown', 'fb2'],
+      allowMultiple: true,
+      withData: true,
+    );
+    if (result == null) return;
+    final picked = <_SelectedBook>[];
+    for (final file in result.files) {
+      final bytes = file.bytes;
+      if (bytes == null) {
+        _showMessage('Не удалось прочитать файл ${file.name}.');
+      } else {
+        picked.add(_SelectedBook(file.name, bytes));
+      }
+    }
+    setState(() {
+      _books..clear()..addAll(picked);
+      _messages.clear();
+    });
+  }
+
+  Future<void> _convert() async {
+    if (_books.isEmpty || _busy) return;
+    setState(() { _busy = true; _messages.clear(); });
+    try {
+      for (final book in _books) {
+        final converted = await _service.convert(
+          fileName: book.name,
+          input: book.bytes,
+          outputFormat: _output,
+        );
+        final savedPath = await FilePicker.platform.saveFile(
+          fileName: converted.fileName,
+          bytes: converted.bytes,
+          type: FileType.custom,
+          allowedExtensions: [_output],
+        );
+        _messages.add(savedPath == null
+            ? '${book.name}: сохранение отменено.'
+            : '${book.name} → ${converted.fileName}: готово.');
+        if (mounted) setState(() {});
+      }
+    } on FormatException catch (error) {
+      _showMessage(error.message);
+    } catch (error) {
+      _showMessage('Ошибка локальной конвертации: $error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _showMessage(String message) {
+    if (mounted) setState(() => _messages.add(message));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final selectedProfile = _profiles.firstWhere((profile) => profile.id == _profile);
+    return Scaffold(
+      appBar: AppBar(
+        title: const Row(children: [
+          Icon(Icons.menu_book_rounded, color: Color(0xFFA8E063)),
+          SizedBox(width: 10),
+          Text('EInkXT Book Converter'),
+        ]),
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
+          children: [
+            Text('Конвертация книг прямо на устройстве',
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            Text('Нативный интерфейс Flutter. Выбранные файлы обрабатываются локально; сетевое подключение не требуется.',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white70)),
+            const SizedBox(height: 22),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : _pickBooks,
+              icon: const Icon(Icons.add_to_drive_outlined),
+              label: const Padding(padding: EdgeInsets.symmetric(vertical: 15), child: Text('Выбрать книги')),
+            ),
+            const SizedBox(height: 12),
+            if (_books.isEmpty)
+              const Card(child: Padding(
+                padding: EdgeInsets.all(22),
+                child: Text('Файлы ещё не выбраны. Поддерживаются TXT, Markdown и FB2.'),
+              ))
+            else
+              ..._books.map((book) => Card(child: ListTile(
+                leading: const Icon(Icons.menu_book_outlined),
+                title: Text(book.name, maxLines: 2, overflow: TextOverflow.ellipsis),
+                subtitle: Text('${(book.bytes.length / 1024).toStringAsFixed(1)} КБ'),
+              ))),
+            const SizedBox(height: 18),
+            Card(child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Профиль устройства', style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  initialValue: _profile,
+                  isExpanded: true,
+                  items: _profiles.map((profile) => DropdownMenuItem(
+                    value: profile.id, child: Text(profile.name),
+                  )).toList(),
+                  onChanged: _busy ? null : (value) => setState(() => _profile = value ?? 'generic'),
+                ),
+                const SizedBox(height: 6),
+                Text('Экран: ${selectedProfile.screen}', style: Theme.of(context).textTheme.bodySmall),
+                const SizedBox(height: 18),
+                Text('Формат результата', style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  initialValue: _output,
+                  items: const [
+                    DropdownMenuItem(value: 'fb2', child: Text('FB2')),
+                    DropdownMenuItem(value: 'txt', child: Text('TXT')),
+                    DropdownMenuItem(value: 'md', child: Text('Markdown')),
+                  ],
+                  onChanged: _busy ? null : (value) => setState(() => _output = value ?? 'fb2'),
+                ),
+                const SizedBox(height: 18),
+                SizedBox(width: double.infinity, child: FilledButton.icon(
+                  onPressed: _books.isEmpty || _busy ? null : _convert,
+                  icon: _busy
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.transform),
+                  label: Text(_busy ? 'Конвертация…' : 'Конвертировать локально'),
+                )),
+              ]),
+            )),
+            if (_messages.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              Card(child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+                  children: _messages.map((message) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4), child: Text(message),
+                  )).toList()),
+              )),
+            ],
+            const SizedBox(height: 18),
+            const Text(
+              'Текущий Flutter-движок — начальная реализация. EPUB, MOBI/AZW/KFX, PDF, DOCX/ODT/RTF, изображения и расширенное форматирование пока не входят в этот мобильный bootstrap.',
+              style: TextStyle(color: Colors.white60, fontSize: 12),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -1,3 +1,11 @@
+## Stage 4.193 — responsive web UI, reader profiles and native Flutter Android foundation
+
+- Fix conversion panel text wrapping, center the local conversion engine status and translate the TXT/Markdown Auto encoding label.
+- Expand e-ink reader profiles and apply profile-specific image optimization defaults; manual option edits switch to Custom.
+- Add Android launcher/adaptive icon resources.
+- Introduce a separate Flutter application with a native UI and an offline Dart conversion bootstrap for TXT, Markdown and basic FB2. This is the first migration increment, not yet full format parity with desktop/web.
+- Package version 0.4.151; CI validation pending.
+
 ## Stage 4.192 — DOCX cover-image preservation
 
 - Replace the invalid PNG placeholder in DOCX image tests with a valid image payload and assert exact binary preservation.

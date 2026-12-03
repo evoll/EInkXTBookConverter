@@ -68,3 +68,7 @@
 .repair-choices{display:grid;gap:.65rem;margin-top:.75rem}
 .repair-choice{display:grid;gap:.35rem;padding:.7rem;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow-wrap:anywhere}
 .repair-choice select{width:100%;min-width:0;padding:.6rem;border:1px solid #3a4555;border-radius:8px;background:#0e131b;color:inherit;font:inherit}
+
+/* Stage 4.193: readable conversion copy and centered engine status. */
+.convert-panel p[data-i18n="convertHelp"]{white-space:normal;overflow-wrap:normal;word-break:normal;hyphens:auto;line-height:1.55}
+.convert-panel #api-status{grid-column:1/-1;width:100%;text-align:center;white-space:normal;overflow-wrap:normal;word-break:normal}
