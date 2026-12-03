@@ -62,23 +62,94 @@ class ConversionService {
     return index < 0 ? name : name.substring(0, index);
   }
 
+  static const _windows1251High =
+      'ЂЃ‚ѓ„…†‡€‰Љ‹ЊЌЋЏ'
+      'ђ‘’“”•–—�™љ›њќћџ'
+      ' ЎўЈ¤Ґ¦§Ё©Є«¬\u00ad®Ї'
+      '°±Ііґµ¶·ё№є»јЅѕї'
+      'АБВГДЕЖЗИЙКЛМНОП'
+      'РСТУФХЦЧШЩЪЫЬЭЮЯ'
+      'абвгдежзийклмноп'
+      'рстуфхцчшщъыьэюя';
+
   String _decode(Uint8List bytes) {
-    try {
-      return utf8.decode(bytes);
-    } on FormatException {
-      return utf8.decode(bytes, allowMalformed: true);
+    if (bytes.length >= 4 &&
+        bytes[0] == 0xFF && bytes[1] == 0xFE &&
+        bytes[2] == 0x00 && bytes[3] == 0x00) {
+      return _decodeUtf32(bytes.sublist(4), littleEndian: true);
     }
+    if (bytes.length >= 4 &&
+        bytes[0] == 0x00 && bytes[1] == 0x00 &&
+        bytes[2] == 0xFE && bytes[3] == 0xFF) {
+      return _decodeUtf32(bytes.sublist(4), littleEndian: false);
+    }
+    if (bytes.length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE) {
+      return _decodeUtf16(bytes.sublist(2), littleEndian: true);
+    }
+    if (bytes.length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF) {
+      return _decodeUtf16(bytes.sublist(2), littleEndian: false);
+    }
+    final payload = bytes.length >= 3 &&
+            bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF
+        ? bytes.sublist(3)
+        : bytes;
+    try {
+      return utf8.decode(payload);
+    } on FormatException {
+      return _decodeWindows1251(payload);
+    }
+  }
+
+  String _decodeUtf16(Uint8List bytes, {required bool littleEndian}) {
+    if (bytes.length.isOdd) {
+      throw const FormatException('Некорректный UTF-16: нечётное число байтов.');
+    }
+    final units = <int>[];
+    for (var i = 0; i < bytes.length; i += 2) {
+      units.add(littleEndian
+          ? bytes[i] | (bytes[i + 1] << 8)
+          : (bytes[i] << 8) | bytes[i + 1]);
+    }
+    return String.fromCharCodes(units);
+  }
+
+  String _decodeUtf32(Uint8List bytes, {required bool littleEndian}) {
+    if (bytes.length % 4 != 0) {
+      throw const FormatException('Некорректный UTF-32: длина не кратна четырём байтам.');
+    }
+    final codePoints = <int>[];
+    for (var i = 0; i < bytes.length; i += 4) {
+      final value = littleEndian
+          ? bytes[i] | (bytes[i + 1] << 8) | (bytes[i + 2] << 16) | (bytes[i + 3] << 24)
+          : (bytes[i] << 24) | (bytes[i + 1] << 16) | (bytes[i + 2] << 8) | bytes[i + 3];
+      if (value > 0x10FFFF || (value >= 0xD800 && value <= 0xDFFF)) {
+        throw const FormatException('Некорректная кодовая точка в UTF-32.');
+      }
+      codePoints.add(value);
+    }
+    return String.fromCharCodes(codePoints);
+  }
+
+  String _decodeWindows1251(Uint8List bytes) {
+    final output = StringBuffer();
+    for (final byte in bytes) {
+      output.write(byte < 0x80 ? String.fromCharCode(byte) : _windows1251High[byte - 0x80]);
+    }
+    return output.toString();
   }
 
   BookContent _parseText(String text, String fileName) {
     final normalized = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
-    final paragraphs = normalized.split(RegExp(r'\n[ \t]*\n+'))
-        .map((value) => value.trim()).where((value) => value.isNotEmpty).toList(growable: false);
-    return BookContent(
-      title: _stem(fileName),
-      author: '',
-      paragraphs: paragraphs.isEmpty ? <String>[normalized.trim()] : paragraphs,
-    );
+    final paragraphs = normalized
+        .split(RegExp(r'\n[ \t]*\n+'))
+        .map((block) => block
+            .split('\n')
+            .map((line) => line.trim())
+            .where((line) => line.isNotEmpty)
+            .join(' '))
+        .where((value) => value.isNotEmpty)
+        .toList(growable: false);
+    return BookContent(title: _stem(fileName), author: '', paragraphs: paragraphs);
   }
 
   BookContent _parseFb2(String text, String fileName) {
