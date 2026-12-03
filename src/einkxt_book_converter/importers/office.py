@@ -378,7 +378,7 @@ def _odt_node(element: ET.Element, archive: zipfile.ZipFile,
         "table": "table", "table-row": "tr", "table-cell": "td",
         "span": "span", "a": "a", "section": "section",
         "line-break": "br", "tab": "span", "s": "span",
-        "note": "aside", "note-body": "div", "bookmark": "span",
+        "note": "aside", "note-body": "div", "bookmark": "span", "bookmark-start": "span",
         "frame": "div",
     }
     if local in {"document-content", "body", "text"}:
@@ -418,7 +418,7 @@ def _odt_node(element: ET.Element, archive: zipfile.ZipFile,
         except ValueError:
             attributes_text = " "
         return ContentNode("span", text=attributes_text)
-    elif local == "bookmark":
+    elif local in {"bookmark", "bookmark-start"}:
         name = element.attrib.get("{urn:oasis:names:tc:opendocument:xmlns:text:1.0}name")
         if name:
             attributes["id"] = name
