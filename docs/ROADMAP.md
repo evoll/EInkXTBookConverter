@@ -1,3 +1,9 @@
+## Stage 4.182 — Semantic browser RTF export
+- Preserve book metadata and semantic HTML formatting in browser-generated RTF instead of flattening content to plain text.
+- Support Unicode, headings, inline emphasis, links, ordered/unordered lists, table text, line breaks and image alt-text placeholders.
+- Validate browser-only offline RTF output and RTF-to-TXT round trips.
+- Package version 0.4.142; CI validation pending.
+
 ## Stage 4.181 — Native ODT export
 - Add native ODT output with metadata, semantic paragraphs/headings, inline styles, hyperlinks, bookmarks, lists, tables and embedded images.
 - Register ODT output in native conversion routing, desktop and self-hosted web API.
