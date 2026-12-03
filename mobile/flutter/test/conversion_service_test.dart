@@ -223,7 +223,7 @@ void main() {
   test('exports a valid EPUB 3 package and keeps mimetype as the first entry', () async {
     final result = await service.convert(
       fileName: 'book.txt',
-      input: Uint8List.fromList(utf8.encode('Первый абзац.\\n\\nВторой абзац.')),
+      input: Uint8List.fromList(utf8.encode('Первый абзац.\n\nВторой абзац.')),
       outputFormat: 'epub',
     );
     expect(result.fileName, 'book.epub');
