@@ -1,3 +1,9 @@
+## Stage 4.185 — preserve ODT tab characters
+- Map ODF `text:tab` elements to literal tab characters so tabular alignment and intentional inline spacing are not lost on import.
+- Keep ODF `text:line-break` as a semantic break node inside its paragraph.
+- Add regression coverage for both controls in a minimal ODT package.
+- Package version 0.4.143; CI validation pending.
+
 ## Stage 4.184 — preserve intentional empty RTF paragraphs
 - Retain empty paragraphs between consecutive RTF \\par controls, preserving intentional scene spacing.
 - Keep \\line soft breaks within paragraphs and ignore only leading/trailing empty document boundaries.
