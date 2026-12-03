@@ -25,13 +25,19 @@ MAX_OFFICE_EXPANSION_RATIO = 1000
 MAX_RTF_FILE_SIZE = 128 * 1024 * 1024
 
 
-def _validate_office_archive(archive: zipfile.ZipFile, source: Path) -> None:
-    """Reject unsafe ZIP metadata before parsing DOCX/ODT members."""
+def _check_office_archive_file(source: Path) -> None:
+    """Reject oversized source files before ZipFile parses their central directory."""
     try:
-        if source.stat().st_size > MAX_OFFICE_ARCHIVE_SIZE:
-            raise ValueError("Office package exceeds the 512 MiB archive-size limit.")
+        size = source.stat().st_size
     except OSError as exc:
         raise ValueError(f"Cannot inspect Office package: {exc}") from exc
+    if size > MAX_OFFICE_ARCHIVE_SIZE:
+        raise ValueError("Office package exceeds the 512 MiB archive-size limit.")
+
+
+def _validate_office_archive(archive: zipfile.ZipFile, source: Path) -> None:
+    """Reject unsafe ZIP metadata before parsing DOCX/ODT members."""
+    _check_office_archive_file(source)
     infos = archive.infolist()
     if len(infos) > MAX_OFFICE_MEMBERS:
         raise ValueError("Office package exceeds the 100,000-member limit.")
@@ -42,7 +48,7 @@ def _validate_office_archive(archive: zipfile.ZipFile, source: Path) -> None:
         if not name or chr(92) in name or chr(0) in name or name.startswith("/") or re.match(r"^[a-z]:", name, re.I):
             raise ValueError(f"Unsafe Office package member path: {name!r}.")
         parts = name.rstrip("/").split("/")
-        if any(part in {"", ".."} for part in parts) or posixpath.normpath(name) != name.rstrip("/"):
+        if any(part in {"", ".", ".."} for part in parts) or posixpath.normpath(name) != name.rstrip("/") or name.rstrip("/") in {"", "."}:
             raise ValueError(f"Unsafe Office package member path: {name!r}.")
         normalized = name.rstrip("/")
         if normalized in seen:
@@ -291,6 +297,7 @@ def _docx_table(node: ET.Element, archive: zipfile.ZipFile,
 def import_docx(path: Path) -> BookDocument:
     """Import DOCX paragraphs, basic run formatting, tables and embedded images."""
     source = Path(path)
+    _check_office_archive_file(source)
     try:
         archive = zipfile.ZipFile(source)
     except (OSError, zipfile.BadZipFile) as exc:
