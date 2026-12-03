@@ -506,7 +506,9 @@ A **bold** and *italic* [link](https://example.com).
                     page.locator("#dropzone").click()
                 chooser_info.value.set_files(str(text_file))
                 assert page.locator("#filelist .file-item").count() == 1
-                page.locator("#files").set_input_files(str(other_text_file))
+                with page.expect_file_chooser() as replacement_chooser:
+                    page.locator("#dropzone").click()
+                replacement_chooser.value.set_files(str(other_text_file))
                 assert page.locator("#filelist .file-item span").all_inner_texts() == ["replacement.txt"]
                 assert page.locator("#files").evaluate("(e) => e.files.length") == 1
                 page.locator("#files").set_input_files([str(text_file), str(other_text_file)])
