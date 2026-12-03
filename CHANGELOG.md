@@ -1,3 +1,11 @@
+## Stage 4.199 — include the application version in the Android APK filename
+
+- Derive the APK filename from the Flutter package version in `mobile/flutter/pubspec.yaml`.
+- Publish Android release files as `EInkXTBookConverter-<version>.apk` (for example, `EInkXTBookConverter-0.4.157.apk`) instead of a fixed product-only name or Gradle's `app-release.apk`.
+- Update the artifact glob and add a regression test for the versioned filename.
+- Synchronize package, runtime, website and Flutter versions at 0.4.157; Flutter build number 4199.
+- CI validation pending.
+
 ## Stage 4.198 — center browser conversion guidance and name Android APK after the product
 
 - Center the conversion helper text across the full conversion panel, matching the centered local-engine readiness status on desktop and mobile.
