@@ -33,31 +33,11 @@ def test_flutter_android_release_artifact_uses_versioned_product_filename():
     root = Path(__file__).resolve().parents[1]
     workflow = (root / ".github" / "workflows" / "flutter-android.yml").read_text(encoding="utf-8")
     pubspec = (root / "mobile" / "flutter" / "pubspec.yaml").read_text(encoding="utf-8")
-    package_version = re.search(
-        r'^version = "([^"]+)"
-    assert "VERSION=" in workflow
-    assert "awk" in workflow
-    assert "cut -d+ -f1" in workflow
-    assert "EInkXTBookConverter-${VERSION}.apk" in workflow
-    assert "EInkXTBookConverter-*.apk" in workflow
-    assert "name: EInkXTBookConverter-android" in workflow
-    assert "app-release.apk" in workflow
-    assert f"version: {package_version}+{expected_build}" in pubspec
-
-
-def test_conversion_helper_and_engine_status_are_centered():
-    root = Path(__file__).resolve().parents[1]
-    stylesheet = (root / "web" / "style.css").read_text(encoding="utf-8")
-
-    assert '.convert-panel{\n  grid-template-columns:auto minmax(160px,1fr) auto;\n}' in stylesheet
-    assert '.convert-panel > p[data-i18n="convertHelp"],\n.convert-panel > #api-status{' in stylesheet
-    assert 'max-width:none;' in stylesheet
-    assert 'justify-self:stretch;' in stylesheet
-    assert 'text-align:center;' in stylesheet
-,
-        (root / "pyproject.toml").read_text(encoding="utf-8"),
-        flags=re.MULTILINE,
-    ).group(1)
+    package_version = next(
+        line.split('"')[1]
+        for line in (root / "pyproject.toml").read_text(encoding="utf-8").splitlines()
+        if line.startswith("version = ")
+    )
     web_version = json.loads((root / "web" / "version.json").read_text(encoding="utf-8"))
     expected_build = web_version["stage"].replace(".", "")
 
