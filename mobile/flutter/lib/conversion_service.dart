@@ -1237,6 +1237,99 @@ class ConversionService {
     }
   }
 
+  List<int>? _officeRasterDimensions(BookAsset asset) {
+    final bytes = asset.bytes;
+    int u16be(int offset) => (bytes[offset] << 8) | bytes[offset + 1];
+    int u24le(int offset) =>
+        bytes[offset] | (bytes[offset + 1] << 8) | (bytes[offset + 2] << 16);
+    int u32be(int offset) =>
+        (bytes[offset] << 24) | (bytes[offset + 1] << 16) |
+        (bytes[offset + 2] << 8) | bytes[offset + 3];
+
+    var width = 0;
+    var height = 0;
+    switch (asset.mediaType) {
+      case 'image/png':
+        if (bytes.length >= 24 &&
+            String.fromCharCodes(bytes.sublist(12, 16)) == 'IHDR') {
+          width = u32be(16);
+          height = u32be(20);
+        }
+      case 'image/jpeg':
+        var offset = 2;
+        const frameMarkers = <int>{
+          0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7,
+          0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF,
+        };
+        while (offset + 3 < bytes.length) {
+          if (bytes[offset] != 0xFF) {
+            offset++;
+            continue;
+          }
+          while (offset < bytes.length && bytes[offset] == 0xFF) {
+            offset++;
+          }
+          if (offset >= bytes.length) break;
+          final marker = bytes[offset++];
+          if (marker == 0xD8 || marker == 0xD9 || marker == 0x01 ||
+              (marker >= 0xD0 && marker <= 0xD7)) {
+            continue;
+          }
+          if (offset + 2 > bytes.length) break;
+          final segmentLength = u16be(offset);
+          if (segmentLength < 2 || offset + segmentLength > bytes.length) break;
+          if (frameMarkers.contains(marker) && segmentLength >= 7) {
+            height = u16be(offset + 3);
+            width = u16be(offset + 5);
+            break;
+          }
+          offset += segmentLength;
+        }
+      case 'image/gif':
+        if (bytes.length >= 10) {
+          width = bytes[6] | (bytes[7] << 8);
+          height = bytes[8] | (bytes[9] << 8);
+        }
+      case 'image/webp':
+        if (bytes.length >= 30) {
+          final chunkType = String.fromCharCodes(bytes.sublist(12, 16));
+          if (chunkType == 'VP8X') {
+            width = u24le(24) + 1;
+            height = u24le(27) + 1;
+          } else if (chunkType == 'VP8L' && bytes[20] == 0x2F) {
+            final packed = bytes[21] |
+                (bytes[22] << 8) |
+                (bytes[23] << 16) |
+                (bytes[24] << 24);
+            width = (packed & 0x3FFF) + 1;
+            height = ((packed >> 14) & 0x3FFF) + 1;
+          } else if (chunkType == 'VP8 ' &&
+              bytes[23] == 0x9D && bytes[24] == 0x01 && bytes[25] == 0x2A) {
+            width = (bytes[26] | (bytes[27] << 8)) & 0x3FFF;
+            height = (bytes[28] | (bytes[29] << 8)) & 0x3FFF;
+          }
+        }
+    }
+    if (width <= 0 || height <= 0) return null;
+    return <int>[width, height];
+  }
+
+  List<int> _officeImageExtent(BookAsset asset) {
+    const maxWidth = 1440000; // 4 cm in EMUs.
+    const maxHeight = 1080000; // 3 cm in EMUs.
+    final dimensions = _officeRasterDimensions(asset);
+    if (dimensions == null) return <int>[maxWidth, maxHeight];
+    final width = dimensions[0];
+    final height = dimensions[1];
+    final scaleByWidth = maxWidth / width;
+    final scaleByHeight = maxHeight / height;
+    final scale = scaleByWidth < scaleByHeight ? scaleByWidth : scaleByHeight;
+    return <int>[
+      (width * scale).round().clamp(1, maxWidth).toInt(),
+      (height * scale).round().clamp(1, maxHeight).toInt(),
+    ];
+  }
+
   BookAsset? _readOfficeImageAsset(
     Archive archive,
     String path, {
@@ -2303,8 +2396,9 @@ class ConversionService {
       final asset = imagesByMarker[marker]!;
       final imageIndex = int.tryParse(relationshipId.replaceFirst('rIdImage', '')) ?? 1;
       final fileName = 'image-${imageIndex.toString().padLeft(3, '0')}';
-      const width = 1440000;
-      const height = 1080000;
+      final extent = _officeImageExtent(asset);
+      final width = extent[0];
+      final height = extent[1];
       return '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">'
           '<wp:extent cx="$width" cy="$height"/>'
           '<wp:effectExtent l="0" t="0" r="0" b="0"/>'
@@ -2552,8 +2646,11 @@ class ConversionService {
         output.write(_odtTextContent(value.substring(cursor, nextIndex)));
         final asset = book.assets.firstWhere((candidate) => candidate.marker == nextMarker);
         final href = imagePaths[nextMarker]!;
+        final extent = _officeImageExtent(asset);
+        final widthCm = (extent[0] / 360000).toStringAsFixed(2);
+        final heightCm = (extent[1] / 360000).toStringAsFixed(2);
         output.write('<draw:frame text:anchor-type="as-char" '
-            'svg:width="4cm" svg:height="3cm">'
+            'svg:width="${widthCm}cm" svg:height="${heightCm}cm">'
             '<svg:title>${_escapeXml(asset.altText)}</svg:title>'
             '<draw:image xlink:href="$href" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/>'
             '</draw:frame>');
