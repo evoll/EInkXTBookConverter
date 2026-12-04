@@ -24,7 +24,7 @@ flutter build apk --release --target-platform android-arm64
 flutter build apk --release --target-platform android-arm
 ```
 
-The version and build number are synchronized with the Python package and website manifest by `tools/audit_web_version.py`. CI and tagged release artifacts are named `EInkXTBookConverter-<version>-android-arm64.apk` and `EInkXTBookConverter-<version>-android-arm.apk`. The current CI APKs are validation artifacts; configure and verify a production signing key before distributing a store release.
+The version and build number are synchronized with the Python package and website manifest by `tools/audit_web_version.py`. CI and tagged release artifacts are named `EInkXTBookConverter-<version>-android-arm64.apk` and `EInkXTBookConverter-<version>-android-arm.apk`. The release workflow always signs APKs. If all four GitHub Actions secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) are configured, it uses the production PKCS#12 signing key; otherwise it uses the Gradle debug key for installable CI validation builds. Tagged releases include a universal APK as well as ARM64 and ARMv7 APKs. The universal APK is checked with `apksigner`, its application ID and ABI payloads are inspected, and CI installs and launches it in an Android emulator. Production distribution must use the private release keystore consistently; do not switch signing keys after distributing an APK.
 
 ## Release criteria
 
