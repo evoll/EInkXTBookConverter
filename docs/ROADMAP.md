@@ -4,14 +4,14 @@
 - [x] Restore baseline preservation toggles so Universal does not retain reader-specific values.
 - [x] Add regression coverage for Universal profile settings.
 - [x] Fix release publisher shell continuations and guard the release command with a regression test.
-- [ ] Run Python, browser, desktop, Flutter and packaging CI.
+- [x] Run Python, browser, desktop, Flutter and packaging CI; publish the complete versioned `v0.4.188` release asset set.
 
 ## Stage 4.229 — restore complete Universal image profile defaults
 - [x] Define explicit Generic, X4 and X3 image-profile defaults for maximum dimension, JPEG quality and grayscale mode.
 - [x] Restore all profile-controlled values on selection so Generic cannot inherit device-specific grayscale or quality settings.
 - [x] Preserve Custom as a manual mode; restore the optimization toggle as part of each built-in profile.
 - [x] Add regression coverage for built-in defaults and Custom behavior.
-- [ ] Run Python, desktop, browser, Flutter and platform packaging CI.
+- [x] Run Python, desktop, browser, Flutter and platform packaging CI; verify the complete `v0.4.188` platform release.
 
 ## Stage 4.228 — versioned native release installers for every supported platform
 - [x] Standardize versioned Windows installer and portable archive filenames.
@@ -26,14 +26,14 @@
 - [x] Import DOCX core properties, including repeated subject/keyword values.
 - [x] Import ODT metadata fields and repeated keywords.
 - [x] Add HTML, DOCX and ODT metadata regression coverage.
-- [ ] Run Flutter analysis, unit tests and Android release build in CI.
+- [x] Run Flutter analysis, unit tests and ARM64/ARM32 Android release builds in CI; run Python/browser/desktop and cross-platform packaging CI.
 
 ## Stage 4.226 — preserve core EPUB/FB2 bibliographic metadata
 - [x] Add description, publisher, subjects, identifier, date and rights to the mobile book model.
 - [x] Import core metadata from EPUB OPF and FB2 title/publish/document information.
 - [x] Export metadata into generated FB2 and EPUB packages without replacing an existing identifier.
 - [x] Add EPUB → FB2 → EPUB metadata regression coverage.
-- [ ] Run Flutter analysis, unit tests and Android release build in CI.
+- [x] Run Flutter analysis, unit tests and ARM64/ARM32 Android release builds in CI; run Python/browser/desktop and cross-platform packaging CI.
 
 ## Stage 4.225 — preserve EPUB raster assets through FB2 conversion
 - [x] Import manifest-declared PNG/JPEG/GIF/WebP assets referenced by local EPUB XHTML and retain inline positions.
@@ -41,21 +41,21 @@
 - [x] Import FB2 binary resources and embed them in generated EPUB output.
 - [x] Keep text exports readable by substituting image alt text and avoid fetching external or unsupported resources.
 - [x] Add EPUB → FB2 → EPUB asset and placement regression coverage.
-- [ ] Run Flutter analysis, unit tests and Android release build in CI.
+- [x] Run Flutter analysis, unit tests and ARM64/ARM32 Android release builds in CI; run Python/browser/desktop and cross-platform packaging CI.
 
 ## Stage 4.224 — validate ZIP local records before mobile archive inflation
 - [x] Match ZIP local headers against central-directory names, flags and compression methods.
 - [x] Validate CRC/size declarations and optional data descriptors.
 - [x] Bound local payloads before the central directory and reject overlapping local-record ranges.
 - [x] Add EPUB and DOCX regression coverage for local-header mismatch and invalid payload offsets.
-- [ ] Run Flutter analysis, unit tests and Android release build in CI.
+- [x] Run Flutter analysis, unit tests and ARM64/ARM32 Android release builds in CI; run Python/browser/desktop and cross-platform packaging CI.
 
 ## Stage 4.223 — preflight bounded Flutter ZIP imports before decompression
 - [x] Parse ZIP End of Central Directory and central-directory records before decompression.
 - [x] Reject malformed, multi-disk, ZIP64 and encrypted archive records in the bounded mobile import path.
 - [x] Enforce per-entry and aggregate declared expansion limits before EPUB and DOCX/ODT inflation.
 - [x] Add regression coverage for oversized EPUB and DOCX central-directory declarations.
-- [ ] Run Flutter analysis, unit tests and Android release build in CI.
+- [x] Run Flutter analysis, unit tests and ARM64/ARM32 Android release builds in CI; run Python/browser/desktop and cross-platform packaging CI.
 
 ## Stage 4.222 — handle external and fragment-only EPUB navigation destinations
 - Accept valid external HTTPS/mailto links in EPUB 3 Navigation Documents without attempting to resolve them as local archive paths; they remain navigation-only and are never fetched.
