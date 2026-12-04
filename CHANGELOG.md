@@ -1,3 +1,15 @@
+## Stage 4.235 — cross-platform reader profiles and installable Android packages
+
+- Synchronize the Generic, Xteink X4/X4C/X4 Pro, Xteink X3, Kobo Clara BW, PocketBook Era and Kindle Paperwhite profile identifiers and image defaults across the shared Python engine, Desktop, browser and Flutter Android client.
+- Keep Custom as a manual profile; generic is the default in all clients. Align image maximum dimensions, optimization defaults and JPEG quality with the browser presets; grayscale remains opt-in.
+- Replace the Android launcher placeholder with a branded native vector icon.
+- Configure Android release signing: use the configured production PKCS#12 keystore when CI secrets are present, otherwise sign with the Gradle debug key so generated APKs remain installable for validation.
+- Publish a universal Android APK in addition to ARM64 and ARMv7 APKs; verify its package ID, certificate, ABI payloads and installation/launch in an Android emulator.
+- Keep Linux DEB/RPM/RUN and macOS DMG/PKG verification in the cross-platform release workflow.
+- Package version 0.4.193; Flutter build number 4235.
+
+
+
 ## Stage 4.234 — stable maximized desktop layout and fully localized settings
 - Start the desktop application maximized by default.
 - Keep the queue/settings splitter and its initial proportions stable, with the conversion controls and status footer fixed at the bottom of the settings pane.

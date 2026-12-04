@@ -29,11 +29,13 @@ class SelectedBook {
 }
 
 class _ReaderProfile {
-  const _ReaderProfile(this.id, this.name, this.screen, this.maxImageSide);
+  const _ReaderProfile(this.id, this.name, this.screen, this.maxImageSide, this.jpegQuality, this.optimizeImages);
   final String id;
   final String name;
   final String screen;
   final int maxImageSide;
+  final int jpegQuality;
+  final bool optimizeImages;
 }
 
 class ConverterHome extends StatefulWidget {
@@ -48,9 +50,9 @@ class _ConverterHomeState extends State<ConverterHome> {
   final List<SelectedBook> _books = [];
   final List<String> _messages = [];
   String _output = 'fb2';
-  String _profile = 'x4';
+  String _profile = 'generic';
   bool _busy = false;
-  bool _optimizeImages = true;
+  bool _optimizeImages = false;
   bool _grayscaleImages = false;
   bool _atkinsonDither = true;
   double _jpegQuality = 84;
@@ -62,13 +64,16 @@ class _ConverterHomeState extends State<ConverterHome> {
   }
 
   static const _profiles = <_ReaderProfile>[
-    _ReaderProfile('x4', 'Xteink X4/X4C/X4 Pro', '800 × 480', 800),
-    _ReaderProfile('x3', 'Xteink X3', '792 × 528', 792),
-    _ReaderProfile('kobo', 'Kobo Clara BW', '1072 × 1448', 1448),
-    _ReaderProfile('pocketbook', 'PocketBook Era', '1264 × 1680', 1680),
-    _ReaderProfile('kindle', 'Kindle Paperwhite', '1236 × 1648', 1648),
-    _ReaderProfile('generic', 'Универсальный', 'Без ограничений профиля', 0),
+    _ReaderProfile('generic', 'Универсальный', 'Без ограничения профиля', 0, 84, false),
+    _ReaderProfile('x4', 'Xteink X4/X4C/X4 Pro', '800 × 480', 800, 88, true),
+    _ReaderProfile('xteink_x3', 'Xteink X3', '792 × 528', 792, 86, true),
+    _ReaderProfile('kobo_clara_bw', 'Kobo Clara BW', '1072 × 1448', 1448, 90, true),
+    _ReaderProfile('pocketbook_era', 'PocketBook Era', '1264 × 1680', 1680, 90, true),
+    _ReaderProfile('kindle_paperwhite', 'Kindle Paperwhite', '1236 × 1648', 1648, 88, true),
+    _ReaderProfile('custom', 'Пользовательский', 'Ручные параметры', 0, 84, false),
   ];
+
+  _ReaderProfile selectedProfileFor(String id) => _profiles.firstWhere((profile) => profile.id == id);
 
   Future<void> _pickBooks() async {
     final result = await FilePicker.platform.pickFiles(
@@ -216,8 +221,11 @@ class _ConverterHomeState extends State<ConverterHome> {
                   )).toList(),
                   onChanged: _busy ? null : (value) => setState(() {
                     _profile = value ?? 'generic';
-                    _optimizeImages = _profile != 'generic';
-                    _grayscaleImages = false;
+                    if (_profile != 'custom') {
+                      _optimizeImages = selectedProfileFor(_profile).optimizeImages;
+                      _jpegQuality = selectedProfileFor(_profile).jpegQuality.toDouble();
+                      _grayscaleImages = false;
+                    }
                   }),
                 ),
                 const SizedBox(height: 6),

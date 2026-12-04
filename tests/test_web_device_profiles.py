@@ -51,3 +51,21 @@ def test_generic_universal_profile_restores_all_default_image_and_preservation_s
     assert "'preserve-metadata':true,'preserve-styles':true,'preserve-links':true" in app
     assert "'preserve-footnotes':true,'preserve-cover':true,'embed-fonts':false,'rebuild-toc':true" in app
     assert "if(id==='profile')applyDeviceProfile($('#profile').value)" in app
+
+
+def test_all_web_profiles_are_accepted_by_shared_native_options():
+    source = (ROOT / "src" / "einkxt_book_converter" / "conversion_options.py").read_text(encoding="utf-8")
+    for profile in ("generic", "x4", "xteink_x3", "kobo_clara_bw", "pocketbook_era", "kindle_paperwhite", "custom"):
+        assert f'"{profile}"' in source
+
+
+def test_flutter_uses_the_same_reader_profile_ids_and_launcher_icon():
+    root = Path(__file__).resolve().parents[1]
+    mobile = (root / "mobile" / "flutter" / "lib" / "main.dart").read_text(encoding="utf-8")
+    manifest = (root / "mobile" / "flutter" / "android" / "app" / "src" / "main" / "AndroidManifest.xml").read_text(encoding="utf-8")
+    icon = root / "mobile" / "flutter" / "android" / "app" / "src" / "main" / "res" / "drawable" / "ic_launcher.xml"
+    for profile in ("generic", "x4", "xteink_x3", "kobo_clara_bw", "pocketbook_era", "kindle_paperwhite", "custom"):
+        assert f"_ReaderProfile('{profile}'" in mobile
+    assert "String _profile = 'generic'" in mobile
+    assert 'android:icon="@drawable/ic_launcher"' in manifest
+    assert icon.is_file()

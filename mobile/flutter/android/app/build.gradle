@@ -18,5 +18,25 @@ android {
         minSdk flutter.minSdkVersion
         targetSdk flutter.targetSdkVersion
     }
+    signingConfigs {
+        release {
+            def keystorePath = System.getenv("EINKXT_KEYSTORE_PATH")
+            if (keystorePath != null && !keystorePath.isBlank()) {
+                storeFile file(keystorePath)
+                storePassword System.getenv("EINKXT_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("EINKXT_KEY_ALIAS")
+                keyPassword System.getenv("EINKXT_KEY_PASSWORD")
+            } else {
+                // Keep CI and local release builds installable when no private
+                // production keystore has been configured.
+                initWith signingConfigs.debug
+            }
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+        }
+    }
 }
 flutter { source "../.." }
