@@ -225,6 +225,12 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
+      - name: Read synchronized release version
+        id: package-version
+        shell: bash
+        run: |
+          VERSION="$(python -c 'import tomllib; from pathlib import Path; print(tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"])')"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v7
         with:
           python-version-file: .python-version
@@ -232,7 +238,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libegl1 libgl1 libglib2.0-0 libxcb-cursor0 libxkbcommon-x11-0
+          sudo apt-get install -y libegl1 libgl1 libglib2.0-0 libxcb-cursor0 libxkbcommon-x11-0 makeself rpm
       - name: Install Inno Setup
         if: runner.os == 'Windows'
         shell: pwsh
@@ -251,26 +257,41 @@ jobs:
           "${{ matrix.executable }}"
       - name: Build native installer and portable archive
         run: python tools/package_installers.py
-      - name: Verify Debian package metadata
+      - name: Verify Linux installation packages
         if: runner.os == 'Linux'
         shell: bash
-        run: dpkg-deb --info dist/release-assets/*.deb
-      - name: Verify macOS disk image
+        env:
+          VERSION: ${{ steps.package-version.outputs.version }}
+          ARCH: ${{ matrix.artifact == 'linux-x64' && 'x64' || 'arm64' }}
+        run: |
+          DEB="dist/release-assets/EInkXTBookConverter-${VERSION}-linux-${ARCH}.deb"
+          RPM="dist/release-assets/EInkXTBookConverter-${VERSION}-linux-${ARCH}.rpm"
+          RUN="dist/release-assets/EInkXTBookConverter-${VERSION}-linux-${ARCH}.run"
+          dpkg-deb --info "$DEB"
+          rpm -qpi "$RPM"
+          test -x "$RUN"
+      - name: Verify macOS disk image and package installer
         if: runner.os == 'macOS'
-        run: hdiutil verify dist/release-assets/*.dmg
-      - name: Verify Windows installer
+        run: |
+          hdiutil verify dist/release-assets/*.dmg
+          pkgutil --payload-files dist/release-assets/*.pkg
+      - name: Verify versioned Windows installer
         if: runner.os == 'Windows'
         shell: bash
-        run: test -f dist/release-assets/EInkXTBookConverter-release-windows-x64.exe
-      - name: Verify Windows portable archive
+        env:
+          VERSION: ${{ steps.package-version.outputs.version }}
+        run: test -f "dist/release-assets/EInkXTBookConverter-${VERSION}-win-x64.exe"
+      - name: Verify versioned Windows portable archive
         if: runner.os == 'Windows'
         shell: bash
-        run: test -f dist/release-assets/EInkXTBookConverter-portable-windows-x64.zip
+        env:
+          VERSION: ${{ steps.package-version.outputs.version }}
+        run: test -f "dist/release-assets/EInkXTBookConverter-${VERSION}-win-x64-portable.zip"
       - name: Upload installable platform artifacts
         if: runner.os != 'Windows'
         uses: actions/upload-artifact@v7
         with:
-          name: EInkXTBookConverter-release-${{ matrix.artifact }}
+          name: EInkXTBookConverter-${{ steps.package-version.outputs.version }}-${{ matrix.artifact }}
           path: dist/release-assets/*
           if-no-files-found: error
           retention-days: 90
@@ -278,16 +299,16 @@ jobs:
         if: runner.os == 'Windows'
         uses: actions/upload-artifact@v7
         with:
-          name: EInkXTBookConverter-release-windows-x64
-          path: dist/release-assets/EInkXTBookConverter-release-windows-x64.exe
+          name: EInkXTBookConverter-${{ steps.package-version.outputs.version }}-win-x64-installer
+          path: dist/release-assets/EInkXTBookConverter-*-win-x64.exe
           if-no-files-found: error
           retention-days: 90
       - name: Upload Windows portable artifact
         if: runner.os == 'Windows'
         uses: actions/upload-artifact@v7
         with:
-          name: EInkXTBookConverter-portable-windows-x64
-          path: dist/release-assets/EInkXTBookConverter-portable-windows-x64.zip
+          name: EInkXTBookConverter-${{ steps.package-version.outputs.version }}-win-x64-portable
+          path: dist/release-assets/EInkXTBookConverter-*-win-x64-portable.zip
           if-no-files-found: error
           retention-days: 90
 
