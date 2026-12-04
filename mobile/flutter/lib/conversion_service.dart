@@ -1530,12 +1530,12 @@ class ConversionService {
 
         final heading = section.title.isEmpty
             ? ''
-            : '<title><p>${_escapeXml(section.title)}</p></title>';
+            : '<title><p>${_renderFb2Inline(section.title, book.assets)}</p></title>';
         final node = <String, dynamic>{
           'level': level,
           'items': <dynamic>[
             if (heading.isNotEmpty) heading,
-            ...section.paragraphs.map((value) => '<p>${_escapeXml(value)}</p>'),
+            ...section.paragraphs.map((value) => '<p>${_renderFb2Inline(value, book.assets)}</p>'),
           ],
         };
         while (stack.isNotEmpty && (stack.last['level'] as int) >= level) {
