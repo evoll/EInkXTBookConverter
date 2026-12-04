@@ -497,9 +497,11 @@ def test_markdown_export_uses_raw_html_for_tables_without_gfm_header(tmp_path):
         (
             "blockquotes-and-lists-inside-list-items",
             """- parent
+
   > quote intro
   >
   > - quoted child
+
   - nested sibling
 """,
             {
@@ -515,7 +517,7 @@ def test_mixed_nested_markdown_containers_keep_semantic_parentage_roundtrip(
     def container_path(root, phrase, parents=()):
         for node in root.children:
             path = parents + (node.tag.rsplit("}", 1)[-1].lower(),)
-            if phrase in (node.text or ""):
+            if node.tag.rsplit("}", 1)[-1].lower() == "span" and phrase in (node.text or ""):
                 return path
             found = container_path(node, phrase, path)
             if found:
