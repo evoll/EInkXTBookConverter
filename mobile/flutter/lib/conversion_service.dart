@@ -37,6 +37,12 @@ class BookContent {
     this.language = 'ru',
     this.sections = const <BookSection>[],
     this.assets = const <BookAsset>[],
+    this.description = '',
+    this.publisher = '',
+    this.subjects = const <String>[],
+    this.identifier = '',
+    this.date = '',
+    this.rights = '',
   });
   final String title;
   final String author;
@@ -44,6 +50,12 @@ class BookContent {
   final String language;
   final List<BookSection> sections;
   final List<BookAsset> assets;
+  final String description;
+  final String publisher;
+  final List<String> subjects;
+  final String identifier;
+  final String date;
+  final String rights;
 }
 
 class ConvertedBook {
