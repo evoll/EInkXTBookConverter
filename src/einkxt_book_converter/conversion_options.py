@@ -73,9 +73,9 @@ class ConversionOptions:
         previously selected e-ink device.
         """
         profiles = {
-            "generic": {"image_max_side": 1200, "jpeg_quality": 84, "image_grayscale": False},
-            "x4": {"image_max_side": 800, "jpeg_quality": 84, "image_grayscale": True},
-            "xteink_x3": {"image_max_side": 792, "jpeg_quality": 84, "image_grayscale": True},
+            "generic": {"optimize_images": False, "image_max_side": 1200, "jpeg_quality": 84, "image_grayscale": False},
+            "x4": {"optimize_images": True, "image_max_side": 800, "jpeg_quality": 84, "image_grayscale": True},
+            "xteink_x3": {"optimize_images": True, "image_max_side": 792, "jpeg_quality": 84, "image_grayscale": True},
         }
         if profile not in profiles:
             raise ValueError(f"No built-in defaults for image profile: {profile}")
