@@ -1,3 +1,10 @@
+## Stage 4.229 — restore complete Universal image profile defaults
+- [x] Define explicit Generic, X4 and X3 image-profile defaults for maximum dimension, JPEG quality and grayscale mode.
+- [x] Restore all profile-controlled values on selection so Generic cannot inherit device-specific grayscale or quality settings.
+- [x] Preserve Custom as a manual mode and keep image optimization as an independent toggle.
+- [x] Add regression coverage for built-in defaults and Custom behavior.
+- [ ] Run Python, desktop, browser, Flutter and platform packaging CI.
+
 ## Stage 4.228 — versioned native release installers for every supported platform
 - [x] Standardize versioned Windows installer and portable archive filenames.
 - [x] Produce macOS versioned DMG and PKG installers for Apple Silicon and Intel builds.
