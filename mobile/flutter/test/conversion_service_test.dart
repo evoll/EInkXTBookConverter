@@ -3,8 +3,9 @@ import 'dart:typed_data';
 import 'package:einkxt_book_converter/conversion_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:archive/archive.dart';
+import 'package:image/image.dart' as img;
 
-Uint8List _testEpub({String chapterOne = 'Первая глава.', String chapterTwo = 'Вторая глава.', String? extraName, bool withNavigation = false, bool withImage = false, bool withExternalImage = false}) {
+Uint8List _testEpub({String chapterOne = 'Первая глава.', String chapterTwo = 'Вторая глава.', String? extraName, bool withNavigation = false, bool withImage = false, bool withExternalImage = false, Uint8List? imageBytes}) {
   final archive = Archive();
   final mime = utf8.encode('application/epub+zip');
   archive.add(ArchiveFile.noCompress('mimetype', mime.length, mime));
@@ -34,7 +35,7 @@ Uint8List _testEpub({String chapterOne = 'Первая глава.', String chap
       '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><h2>Глава B</h2>'
       '<p>$chapterTwo</p></body></html>'));
   if (withImage) {
-    final pixel = base64.decode(
+    final pixel = imageBytes ?? base64.decode(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII=',
     );
     archive.add(ArchiveFile('OEBPS/images/pixel.png', pixel.length, pixel));
@@ -115,6 +116,37 @@ Uint8List _testOdt() {
 
 void main() {
   const service = ConversionService();
+
+  test('applies device image limits and Atkinson grayscale to EPUB assets', () async {
+    final sourceImage = img.Image(width: 8, height: 4);
+    for (final pixel in sourceImage) {
+      pixel
+        ..r = 210
+        ..g = 80
+        ..b = 30;
+    }
+    final sourcePng = img.encodePng(sourceImage);
+    final result = await service.convert(
+      fileName: 'illustrated.epub',
+      input: _testEpub(withImage: true, imageBytes: sourcePng),
+      outputFormat: 'fb2',
+      optimizeImages: true,
+      imageMaxSide: 4,
+      grayscaleImages: true,
+      atkinsonDither: true,
+      jpegQuality: 84,
+    );
+    final document = XmlDocument.parse(utf8.decode(result.bytes));
+    final binary = document.findAllElements('binary').single;
+    final converted = img.decodePng(base64.decode(binary.innerText));
+    expect(converted, isNotNull);
+    expect(converted!.width, 4);
+    expect(converted.height, 2);
+    for (final pixel in converted) {
+      expect(pixel.r, pixel.g);
+      expect(pixel.g, pixel.b);
+    }
+  });
 
   test('imports nested EPUB navigation and skips external destinations', () async {
     final result = await service.convert(
