@@ -1,3 +1,10 @@
+## Stage 4.237 — separate and verify Android debug signing
+
+- Build a versioned Android debug APK in CI independently of ARM64, ARMv7 and universal release APKs.
+- When the dedicated debug keystore secrets are configured, verify the debug APK SHA-256 signer fingerprint against the debug PKCS#12 certificate.
+- Keep debug and production release signing identities isolated; preserve the Gradle-generated debug fallback for local environments without debug secrets.
+- Package version 0.4.195; Flutter build number 4237.
+
 ## Stage 4.236 — verify Android production signing identity
 
 - Record whether all four production signing secrets are configured without exposing secret values.
