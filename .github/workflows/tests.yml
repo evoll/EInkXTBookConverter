@@ -149,7 +149,7 @@ jobs:
           assert window.advanced_scroll.widget() is window.advanced_panel
           assert window.advanced_scroll.widgetResizable()
           assert window.advanced_scroll.verticalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAsNeeded
-          assert window.advanced_panel.isHidden()
+          assert not window.advanced_scroll.isVisible()
           window.advanced_toggle.click()
           assert window.advanced_scroll.isVisible()
           assert not window.advanced_panel.isHidden()
