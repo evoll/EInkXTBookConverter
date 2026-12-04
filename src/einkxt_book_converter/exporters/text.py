@@ -343,7 +343,12 @@ def _blocks(node: ContentNode, markdown: bool, depth: int = 0) -> list[str]:
         return ['\t'.join(r) for r in rows]
     if tag == 'blockquote':
         lines=[]
-        for child in node.children: lines.extend(_blocks(child, markdown, depth))
+        # A blockquote establishes its own container indentation. Reset list
+        # depth while rendering its children; the quote prefix itself supplies
+        # the container marker. Carrying the enclosing list depth into nested
+        # lists adds redundant spaces after ">" and can detach the quote from
+        # its parent list item when Markdown is re-imported.
+        for child in node.children: lines.extend(_blocks(child, markdown, 0))
         if markdown:
             alert = node.attributes.get('data-gfm-alert', '').upper()
             source_lines = [line for block in lines for line in block.splitlines()]
