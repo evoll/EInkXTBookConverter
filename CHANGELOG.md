@@ -7,7 +7,7 @@
 - Build separate Flutter release APKs for `android-arm64` and 32-bit `android-arm`, include both in tagged GitHub releases and use versioned filenames.
 - Update CI packaging checks and uploaded artifact names to include the synchronized product version and platform architecture.
 - Synchronize package, runtime, web and Flutter metadata to 0.4.186 / Stage 4.228; Flutter build number 4228.
-- CI validation pending.
+- CI validation passed: Python tests, browser integration, Flutter ARM64/ARM32 APKs, Windows x64 installer/portable archive, macOS Apple Silicon/Intel DMG+PKG, and Linux x64/ARM64 DEB/RPM/RUN packages.
 
 ## Stage 4.227 — import bibliographic metadata from HTML and Office documents
 - Read description, publisher, keywords/subjects, identifier, date and rights from HTML meta tags.
