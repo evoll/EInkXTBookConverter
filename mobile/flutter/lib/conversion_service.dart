@@ -2524,7 +2524,7 @@ class ConversionService {
         output.write(_odtTextContent(value.substring(cursor, nextIndex)));
         final asset = book.assets.firstWhere((candidate) => candidate.marker == nextMarker);
         final href = imagePaths[nextMarker]!;
-        output.write('<draw:frame draw:style-name="Graphics" text:anchor-type="as-char" '
+        output.write('<draw:frame text:anchor-type="as-char" '
             'svg:width="4cm" svg:height="3cm">'
             '<svg:title>${_escapeXml(asset.altText)}</svg:title>'
             '<draw:image xlink:href="$href" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/>'
