@@ -60,6 +60,7 @@ Uint8List _testDocx({
   String extraName = '',
   bool withImage = false,
   bool withSecondImage = false,
+  bool duplicateRelationshipId = false,
   Uint8List? imageBytes,
   Uint8List? secondImageBytes,
 }) {
@@ -105,6 +106,7 @@ Uint8List _testDocx({
       '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
       '<Relationship Id="rIdImage1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/>'
       '${withSecondImage ? '<Relationship Id="rIdImage2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image2.png"/>' : ''}'
+      '${duplicateRelationshipId ? '<Relationship Id="rIdImage1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/>' : ''}'
       '</Relationships>',
     ));
     final bytes = imageBytes ?? Uint8List.fromList(img.encodePng(img.Image(width: 2, height: 2)));
@@ -1285,6 +1287,20 @@ void main() {
     final odtRoundTripXml = utf8.decode(odtRoundTrip.bytes);
     final odtBinary = XmlDocument.parse(odtRoundTripXml).findAllElements('binary').single;
     expect(base64.decode(odtBinary.innerText), orderedEquals(imageBytes));
+  });
+
+  test('rejects duplicate DOCX relationship identifiers', () async {
+    await expectLater(
+      service.convert(
+        fileName: 'duplicate-relationships.docx',
+        input: _testDocx(
+          withImage: true,
+          duplicateRelationshipId: true,
+        ),
+        outputFormat: 'fb2',
+      ),
+      throwsFormatException,
+    );
   });
 
   test('preserves multiple DOCX image relationships and unique DrawingML identifiers', () async {
