@@ -178,10 +178,15 @@ class ConversionService {
         throw FormatException('Не удалось декодировать изображение ' + asset.id + '.');
       }
       image = img.bakeOrientation(image);
-      if (maxSide > 0 && (image.width > maxSide || image.height > maxSide)) {
+      final shouldResize = maxSide > 0 &&
+          (image.width > maxSide || image.height > maxSide);
+      // Avoid rewriting PNG files when no visual transformation is requested;
+      // this retains ancillary chunks and source metadata.
+      if (isPng && !shouldResize && !grayscale) return asset;
+      if (shouldResize) {
         final scale = maxSide / (image.width > image.height ? image.width : image.height);
         final width = (image.width * scale).round().clamp(1, maxSide).toInt();
-        final height = (image.height * scale).round().clamp(1, maxSide);
+        final height = (image.height * scale).round().clamp(1, maxSide).toInt();
         image = img.copyResize(
           image,
           width: width,
