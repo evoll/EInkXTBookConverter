@@ -123,7 +123,6 @@ def test_android_workflow_checks_production_certificate_fingerprint_for_every_ap
     assert 'EINKXT_PRODUCTION_SIGNING_CONFIGURED=false' in workflow
     assert 'keytool -exportcert -rfc -storetype PKCS12' in workflow
     assert 'openssl x509 -noout -fingerprint -sha256' in workflow
-    assert 'openssl x509 -noout -fingerprint -sha256' in workflow
     assert 'verify --print-certs "$APK"' in workflow
     assert "certificate SHA-256 digest:" in workflow
     assert "ANDROID_DEBUG_KEYSTORE_BASE64" in workflow
@@ -131,6 +130,8 @@ def test_android_workflow_checks_production_certificate_fingerprint_for_every_ap
     assert "flutter build apk --debug" in workflow
     assert "Verify Android debug APK certificate" in workflow
     assert "EINKXT_DEBUG_SIGNING_CONFIGURED=true" in workflow
+    assert "EINKXT_DEBUG_SIGNING_CONFIGURED=false" in workflow
+    assert "EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android-debug.apk" in workflow
     assert "Dedicated Android debug signing certificate verified." in workflow
     assert 'signingConfigs.debug' in (root / "mobile" / "flutter" / "android" / "app" / "build.gradle").read_text(encoding="utf-8")
     assert 'EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android-arm64.apk' in workflow
