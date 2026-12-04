@@ -69,7 +69,7 @@ class ConvertedBook {
 class ConversionService {
   const ConversionService();
   static const supportedInputs = <String>{'txt', 'md', 'markdown', 'fb2', 'epub', 'docx', 'odt', 'html', 'htm', 'xhtml'};
-  static const supportedOutputs = <String>{'txt', 'md', 'fb2', 'epub'};
+  static const supportedOutputs = <String>{'txt', 'md', 'fb2', 'epub', 'docx', 'odt'};
 
   Future<ConvertedBook> convert({
     required String fileName,
@@ -125,6 +125,8 @@ class ConversionService {
             'fb2' => Uint8List.fromList(utf8.encode(_writeFb2(outputBook))),
             'md' => Uint8List.fromList(utf8.encode(_writeText(outputBook, markdown: true))),
             'epub' => _writeEpub(outputBook),
+            'docx' => _writeDocx(outputBook),
+            'odt' => _writeOdt(outputBook),
             _ => Uint8List.fromList(utf8.encode(_writeText(outputBook))),
           };
     return ConvertedBook(
@@ -133,6 +135,8 @@ class ConversionService {
       mimeType: switch (target) {
         'fb2' => 'application/x-fictionbook+xml',
         'epub' => 'application/epub+zip',
+        'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'odt' => 'application/vnd.oasis.opendocument.text',
         'md' => 'text/markdown',
         _ => 'text/plain',
       },
@@ -1986,4 +1990,211 @@ class ConversionService {
         '<lang>${_escapeXml(book.language)}</lang></title-info>$publishInfo'
         '<document-info><id>${_escapeXml(documentIdentifier)}</id><program-used>EInkXT Flutter</program-used></document-info></description>'
         '<body>$sections</body>$binaries</FictionBook>';
-  }}
+  }
+
+  String _docxTextRuns(String value) {
+    final lines = value.split('\n');
+    return lines.asMap().entries.map((line) {
+      final parts = line.value.split('\t');
+      final content = parts.map((part) =>
+          '<w:r><w:t xml:space="preserve">${_escapeXml(part)}</w:t></w:r>'
+      ).join('<w:r><w:tab/></w:r>');
+      return line.key == 0 ? content : '<w:r><w:br/></w:r>$content';
+    }).join();
+  }
+
+  Uint8List _writeDocx(BookContent book) {
+    final body = StringBuffer();
+    void addParagraph(String value, {String style = ''}) {
+      final properties = style.isEmpty
+          ? ''
+          : '<w:pPr><w:pStyle w:val="${_escapeXml(style)}"/></w:pPr>';
+      body.write('<w:p>$properties${_docxTextRuns(value)}</w:p>');
+    }
+
+    if (book.sections.isEmpty) {
+      for (final paragraph in book.paragraphs) {
+        addParagraph(paragraph);
+      }
+    } else {
+      for (final section in book.sections) {
+        if (section.title.isNotEmpty) {
+          addParagraph(section.title, style: 'Heading${section.level.clamp(1, 9)}');
+        }
+        for (final paragraph in section.paragraphs) {
+          addParagraph(paragraph);
+        }
+      }
+    }
+    body.write('<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>'
+        '<w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" '
+        'w:header="708" w:footer="708" w:gutter="0"/></w:sectPr>');
+
+    final subjects = book.subjects.join(', ');
+    final document = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+        '<w:body>${body.toString()}</w:body></w:document>';
+    final styles = StringBuffer(
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+      '<w:docDefaults><w:rPrDefault><w:rPr><w:lang w:val="${_escapeXml(book.language)}"/>'
+      '</w:rPr></w:rPrDefault></w:docDefaults>'
+      '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>',
+    );
+    for (var level = 1; level <= 9; level++) {
+      styles.write('<w:style w:type="paragraph" w:styleId="Heading$level">'
+          '<w:name w:val="heading $level"/><w:basedOn w:val="Normal"/>'
+          '<w:next w:val="Normal"/><w:qFormat/><w:pPr><w:outlineLvl w:val="${level - 1}"/></w:pPr>'
+          '</w:style>');
+    }
+    styles.write('</w:styles>');
+    final core = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
+        'xmlns:dc="http://purl.org/dc/elements/1.1/" '
+        'xmlns:dcterms="http://purl.org/dc/terms/" '
+        'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
+        '<dc:title>${_escapeXml(book.title)}</dc:title>'
+        '<dc:creator>${_escapeXml(book.author)}</dc:creator>'
+        '<dc:subject>${_escapeXml(subjects)}</dc:subject>'
+        '<cp:keywords>${_escapeXml(subjects)}</cp:keywords>'
+        '<dc:description>${_escapeXml(book.description)}</dc:description>'
+        '<dc:publisher>${_escapeXml(book.publisher)}</dc:publisher>'
+        '<dc:identifier>${_escapeXml(book.identifier)}</dc:identifier>'
+        '<dc:language>${_escapeXml(book.language)}</dc:language>'
+        '<dc:date>${_escapeXml(book.date)}</dc:date>'
+        '<dc:rights>${_escapeXml(book.rights)}</dc:rights>'
+        '</cp:coreProperties>';
+    final archive = Archive();
+    archive.add(ArchiveFile.string(
+      '[Content_Types].xml',
+      '<?xml version="1.0" encoding="UTF-8"?>'
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+      '<Default Extension="xml" ContentType="application/xml"/>'
+      '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+      '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
+      '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>'
+      '</Types>',
+    ));
+    archive.add(ArchiveFile.string(
+      '_rels/.rels',
+      '<?xml version="1.0" encoding="UTF-8"?>'
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+      '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>'
+      '</Relationships>',
+    ));
+    archive.add(ArchiveFile.string('word/document.xml', document));
+    archive.add(ArchiveFile.string(
+      'word/_rels/document.xml.rels',
+      '<?xml version="1.0" encoding="UTF-8"?>'
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+      '</Relationships>',
+    ));
+    archive.add(ArchiveFile.string('word/styles.xml', styles.toString()));
+    archive.add(ArchiveFile.string('docProps/core.xml', core));
+    return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
+  }
+
+  String _odtTextContent(String value) {
+    final runes = value.runes.toList(growable: false);
+    final output = StringBuffer();
+    for (var index = 0; index < runes.length;) {
+      final rune = runes[index];
+      if (rune == 10) {
+        output.write('<text:line-break/>');
+        index++;
+      } else if (rune == 9) {
+        output.write('<text:tab/>');
+        index++;
+      } else if (rune == 32) {
+        var end = index + 1;
+        while (end < runes.length && runes[end] == 32) {
+          end++;
+        }
+        final count = end - index;
+        output.write(count == 1 ? ' ' : '<text:s text:c="$count"/>');
+        index = end;
+      } else {
+        output.write(_escapeXml(String.fromCharCode(rune)));
+        index++;
+      }
+    }
+    return output.toString();
+  }
+
+  Uint8List _writeOdt(BookContent book) {
+    final content = StringBuffer();
+    void addParagraph(String value, {int? headingLevel}) {
+      final text = _odtTextContent(value);
+      if (headingLevel != null) {
+        content.write('<text:h text:outline-level="${headingLevel.clamp(1, 10)}">$text</text:h>');
+      } else {
+        content.write('<text:p>$text</text:p>');
+      }
+    }
+
+    if (book.sections.isEmpty) {
+      for (final paragraph in book.paragraphs) {
+        addParagraph(paragraph);
+      }
+    } else {
+      for (final section in book.sections) {
+        if (section.title.isNotEmpty) {
+          addParagraph(section.title, headingLevel: section.level);
+        }
+        for (final paragraph in section.paragraphs) {
+          addParagraph(paragraph);
+        }
+      }
+    }
+    final contentXml = '<?xml version="1.0" encoding="UTF-8"?>'
+        '<office:document-content '
+        'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+        'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" '
+        'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" '
+        'office:version="1.3">'
+        '<office:automatic-styles/>'
+        '<office:body><office:text>${content.toString()}</office:text></office:body>'
+        '</office:document-content>';
+    final meta = StringBuffer(
+      '<?xml version="1.0" encoding="UTF-8"?>'
+      '<office:document-meta '
+      'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+      'xmlns:dc="http://purl.org/dc/elements/1.1/" '
+      'xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" '
+      'office:version="1.3"><office:meta>'
+      '<dc:title>${_escapeXml(book.title)}</dc:title>'
+      '<meta:initial-creator>${_escapeXml(book.author)}</meta:initial-creator>'
+      '<dc:language>${_escapeXml(book.language)}</dc:language>'
+      '<dc:description>${_escapeXml(book.description)}</dc:description>'
+      '<dc:publisher>${_escapeXml(book.publisher)}</dc:publisher>'
+      '<dc:subject>${_escapeXml(book.subjects.join(', '))}</dc:subject>',
+    );
+    for (final subject in book.subjects) {
+      meta.write('<meta:keyword>${_escapeXml(subject)}</meta:keyword>');
+    }
+    meta.write('<dc:identifier>${_escapeXml(book.identifier)}</dc:identifier>'
+        '<dc:date>${_escapeXml(book.date)}</dc:date>'
+        '<dc:rights>${_escapeXml(book.rights)}</dc:rights>'
+        '</office:meta></office:document-meta>');
+    final manifest = '<?xml version="1.0" encoding="UTF-8"?>'
+        '<manifest:manifest '
+        'xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" '
+        'manifest:version="1.3">'
+        '<manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/>'
+        '<manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>'
+        '<manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/>'
+        '</manifest:manifest>';
+    final archive = Archive();
+    final mime = utf8.encode('application/vnd.oasis.opendocument.text');
+    archive.add(ArchiveFile.noCompress('mimetype', mime.length, mime));
+    archive.add(ArchiveFile.string('META-INF/manifest.xml', manifest));
+    archive.add(ArchiveFile.string('content.xml', contentXml));
+    archive.add(ArchiveFile.string('meta.xml', meta.toString()));
+    return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
+  }
+
+}
