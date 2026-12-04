@@ -13,6 +13,22 @@ class BookSection {
   final int level;
 }
 
+class BookAsset {
+  const BookAsset({
+    required this.id,
+    required this.marker,
+    required this.mediaType,
+    required this.bytes,
+    required this.altText,
+  });
+
+  final String id;
+  final String marker;
+  final String mediaType;
+  final Uint8List bytes;
+  final String altText;
+}
+
 class BookContent {
   const BookContent({
     required this.title,
@@ -20,12 +36,14 @@ class BookContent {
     required this.paragraphs,
     this.language = 'ru',
     this.sections = const <BookSection>[],
+    this.assets = const <BookAsset>[],
   });
   final String title;
   final String author;
   final List<String> paragraphs;
   final String language;
   final List<BookSection> sections;
+  final List<BookAsset> assets;
 }
 
 class ConvertedBook {
@@ -230,6 +248,13 @@ class ConversionService {
   static const _maxEpubTotalBytes = 256 * 1024 * 1024;
   static const _maxEpubEntries = 10000;
   static const _maxEpubSpineItems = 2000;
+  static const _maxEpubImageAssetsBytes = 64 * 1024 * 1024;
+  static const _supportedRasterImageMediaTypes = <String>{
+    'image/png',
+    'image/jpeg',
+    'image/gif',
+    'image/webp',
+  };
 
   String _validateArchiveEntryName(String name) {
     if (name.isEmpty || name.startsWith('/') || name.contains(r'\') ||
@@ -534,6 +559,20 @@ class ConversionService {
       }
       items[id] = item;
     }
+    final imageManifestPaths = <String, String>{};
+    for (final item in items.values) {
+      final mediaType = (item.getAttribute('media-type') ?? '').toLowerCase();
+      final href = item.getAttribute('href');
+      if (!_supportedRasterImageMediaTypes.contains(mediaType) ||
+          href == null || href.isEmpty) {
+        continue;
+      }
+      try {
+        imageManifestPaths[_resolveEpubPath(opfPath, href)] = mediaType;
+      } on FormatException {
+        // Unsafe or external image references are ignored; they are never fetched.
+      }
+    }
     String? navigationPath;
     for (final item in items.values) {
       final properties = (item.getAttribute('properties') ?? '').split(RegExp(r'\s+'));
@@ -606,15 +645,61 @@ class ConversionService {
     var titleFound = metadataTitle.isNotEmpty;
     final paragraphs = <String>[];
     final sections = <BookSection>[];
-    String plainText(XmlNode node, {bool skipNestedLists = false}) {
+    final assets = <BookAsset>[];
+    final assetsByPath = <String, BookAsset>{};
+    var totalImageAssetBytes = 0;
+    String plainText(
+      XmlNode node, {
+      bool skipNestedLists = false,
+      String? basePath,
+    }) {
       if (node is XmlText) return node.value;
       if (node is! XmlElement) return '';
       final tag = node.name.local.toLowerCase();
       if (tag == 'script' || tag == 'style' || tag == 'noscript' || tag == 'nav') return '';
-      if (tag == 'img') return node.getAttribute('alt') ?? '';
+      if (tag == 'img') {
+        final altText = node.getAttribute('alt')?.trim() ?? '';
+        final source = node.getAttribute('src')?.trim() ?? '';
+        if (source.isEmpty || basePath == null) return altText;
+        String imagePath;
+        try {
+          imagePath = _resolveEpubPath(basePath, source);
+        } on FormatException {
+          return altText;
+        }
+        final mediaType = imageManifestPaths[imagePath];
+        if (mediaType == null) return altText;
+        final existing = assetsByPath[imagePath];
+        if (existing != null) return existing.marker;
+        final imageFile = archive.find(imagePath);
+        if (imageFile == null || !imageFile.isFile || imageFile.isSymbolicLink ||
+            imageFile.size <= 0 || imageFile.size > _maxEpubEntryBytes ||
+            imageFile.size > _maxEpubImageAssetsBytes - totalImageAssetBytes) {
+          return altText;
+        }
+        final decoded = imageFile.content;
+        if (decoded.length != imageFile.size) {
+          throw FormatException('Размер изображения EPUB не совпадает с ZIP-записью: $imagePath');
+        }
+        final id = 'epub-image-${(assets.length + 1).toString().padLeft(3, '0')}';
+        final asset = BookAsset(
+          id: id,
+          marker: '\uE000EINKXT_ASSET:$id\uE001',
+          mediaType: mediaType,
+          bytes: Uint8List.fromList(decoded),
+          altText: altText,
+        );
+        assets.add(asset);
+        assetsByPath[imagePath] = asset;
+        totalImageAssetBytes += decoded.length;
+        imageFile.clear();
+        return asset.marker;
+      }
       if (tag == 'br') return '\n';
       if (skipNestedLists && (tag == 'ul' || tag == 'ol')) return '';
-      return node.children.map((child) => plainText(child, skipNestedLists: skipNestedLists)).join();
+      return node.children
+          .map((child) => plainText(child, skipNestedLists: skipNestedLists, basePath: basePath))
+          .join();
     }
 
     for (final chapterPath in readingOrder) {
@@ -634,7 +719,7 @@ class ConversionService {
         if (tag == 'script' || tag == 'style' || tag == 'noscript' || tag == 'nav') return;
         if (const {'h1', 'h2'}.contains(tag) && firstHeading) {
           firstHeading = false;
-          final heading = plainText(node).trim();
+          final heading = plainText(node, basePath: chapterPath).trim();
           if (heading.isNotEmpty) {
             if (!titleFound && tag == 'h1') {
               title = heading;
@@ -649,7 +734,7 @@ class ConversionService {
           return;
         }
         if (tag == 'li') {
-          final value = plainText(node, skipNestedLists: true).trim();
+          final value = plainText(node, skipNestedLists: true, basePath: chapterPath).trim();
           if (value.isNotEmpty) chapterParagraphs.add(value);
           for (final child in node.children) {
             if (child is XmlElement && (child.name.local == 'ul' || child.name.local == 'ol')) collect(child);
@@ -658,20 +743,20 @@ class ConversionService {
         }
         if (const {'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'pre', 'blockquote',
           'figcaption', 'dt', 'dd', 'caption'}.contains(tag)) {
-          final value = plainText(node).trim();
+          final value = plainText(node, basePath: chapterPath).trim();
           if (value.isNotEmpty) chapterParagraphs.add(value);
           return;
         }
         if (tag == 'tr') {
           final cells = node.childElements
               .where((child) => child.name.local == 'th' || child.name.local == 'td')
-              .map((cell) => plainText(cell).trim()).toList(growable: false);
+              .map((cell) => plainText(cell, basePath: chapterPath).trim()).toList(growable: false);
           if (cells.any((cell) => cell.isNotEmpty)) chapterParagraphs.add(cells.join(' | '));
           return;
         }
         if (tag == 'img') {
-          final alt = node.getAttribute('alt')?.trim() ?? '';
-          if (alt.isNotEmpty) chapterParagraphs.add(alt);
+          final image = plainText(node, basePath: chapterPath).trim();
+          if (image.isNotEmpty) chapterParagraphs.add(image);
           return;
         }
         for (final child in node.children) { collect(child); }
@@ -683,7 +768,13 @@ class ConversionService {
       }
     }
     if (paragraphs.isEmpty) throw const FormatException('В EPUB не найден читаемый текст в документах spine.');
-    final parsedPaths = <String>{'mimetype', 'META-INF/container.xml', opfPath, ...readingOrder};
+    final parsedPaths = <String>{
+      'mimetype',
+      'META-INF/container.xml',
+      opfPath,
+      ...readingOrder,
+      ...assetsByPath.keys,
+    };
     if (navigationPath != null) parsedPaths.add(navigationPath);
     // Verify CRCs for resources not needed by the text-only adapter too.
     // Each entry is released immediately to keep peak memory bounded.
@@ -694,8 +785,14 @@ class ConversionService {
       }
       entry.clear();
     }
-    return BookContent(title: title, author: author, paragraphs: paragraphs,
-        language: language.isEmpty ? 'und' : language, sections: sections);
+    return BookContent(
+      title: title,
+      author: author,
+      paragraphs: paragraphs,
+      language: language.isEmpty ? 'und' : language,
+      sections: sections,
+      assets: assets,
+    );
   }
 
   Uint8List _writeEpub(BookContent book) {
@@ -713,6 +810,48 @@ class ConversionService {
     final sections = book.sections.isEmpty
         ? <BookSection>[BookSection(title: '', paragraphs: book.paragraphs)]
         : book.sections;
+    const imageExtensions = <String, String>{
+      'image/png': 'png',
+      'image/jpeg': 'jpg',
+      'image/gif': 'gif',
+      'image/webp': 'webp',
+    };
+    final epubAssets = <BookAsset, String>{};
+    final assetManifestItems = <String>[];
+    for (final asset in book.assets) {
+      final extension = imageExtensions[asset.mediaType];
+      if (extension == null || asset.bytes.isEmpty) continue;
+      final href = 'images/${asset.id}.$extension';
+      epubAssets[asset] = href;
+      assetManifestItems.add(
+        '<item id="${_escapeXml(asset.id)}" href="$href" media-type="${_escapeXml(asset.mediaType)}"/>',
+      );
+      archive.add(ArchiveFile('EPUB/$href', asset.bytes.length, asset.bytes));
+    }
+    String renderEpubInline(String value) {
+      final output = StringBuffer();
+      var cursor = 0;
+      while (cursor < value.length) {
+        BookAsset? nextAsset;
+        var nextIndex = -1;
+        for (final asset in epubAssets.keys) {
+          final index = value.indexOf(asset.marker, cursor);
+          if (index >= 0 && (nextIndex < 0 || index < nextIndex)) {
+            nextIndex = index;
+            nextAsset = asset;
+          }
+        }
+        if (nextAsset == null || nextIndex < 0) {
+          output.write(_escapeXml(value.substring(cursor)));
+          break;
+        }
+        output.write(_escapeXml(value.substring(cursor, nextIndex)));
+        final href = epubAssets[nextAsset]!;
+        output.write('<img src="../$href" alt="${_escapeXml(nextAsset.altText)}" />');
+        cursor = nextIndex + nextAsset.marker.length;
+      }
+      return output.toString();
+    }
     final chapterItems = <String>[];
     final spineItems = <String>[];
     final navigationRoots = <Map<String, dynamic>>[];
@@ -744,7 +883,7 @@ class ConversionService {
         navigationStack.add(node);
       }
       final blocks = section.paragraphs.map((value) =>
-          '<p>${_escapeXml(value).replaceAll('\n', '<br />')}</p>').join();
+          '<p>${renderEpubInline(value).replaceAll('\n', '<br />')}</p>').join();
       final headingLevel = section.level.clamp(1, 6);
       final chapterHeading = section.title.isEmpty ? '' : '<h$headingLevel>${_escapeXml(section.title)}</h$headingLevel>';
       archive.add(ArchiveFile.string('EPUB/$href',
@@ -763,7 +902,7 @@ class ConversionService {
         '<dc:language>${_escapeXml(book.language.isEmpty ? 'und' : book.language)}</dc:language>'
         '<meta property="dcterms:modified">$modified</meta></metadata>'
         '<manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>'
-        '${chapterItems.join()}<item id="style" href="style.css" media-type="text/css"/></manifest>'
+        '${chapterItems.join()}${assetManifestItems.join()}<item id="style" href="style.css" media-type="text/css"/></manifest>'
         '<spine>${spineItems.join()}</spine></package>'));
     String renderNavigationNode(Map<String, dynamic> node) {
       final children = (node['children'] as List<Map<String, dynamic>>)
@@ -780,7 +919,7 @@ class ConversionService {
         '<h1>Contents</h1><ol>$navigationItems'
         '</ol></nav></body></html>'));
     archive.add(ArchiveFile.string('EPUB/style.css',
-        'body { line-height: 1.5; margin: 5%; } p { text-indent: 1.2em; } h1 { text-align: center; }'));
+        'body { line-height: 1.5; margin: 5%; } p { text-indent: 1.2em; } h1 { text-align: center; } img { max-width: 100%; height: auto; }'));
     return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
   }
 
@@ -1275,14 +1414,76 @@ class ConversionService {
       childText(firstAuthor, 'middle-name'),
       childText(firstAuthor, 'last-name'),
     ].where((part) => part.isNotEmpty).join(' ');
+    final assets = <BookAsset>[];
+    final assetsById = <String, BookAsset>{};
+    var totalImageAssetBytes = 0;
+    for (final binary in document.descendants.whereType<XmlElement>()) {
+      if (binary.name.local != 'binary') continue;
+      final id = binary.getAttribute('id') ?? '';
+      final mediaType = (binary.getAttribute('content-type') ?? '').toLowerCase();
+      if (id.length > 80 ||
+          !RegExp(r'^[A-Za-z_][A-Za-z0-9._-]*$').hasMatch(id) ||
+          assetsById.containsKey(id) ||
+          !_supportedRasterImageMediaTypes.contains(mediaType)) {
+        continue;
+      }
+      final encoded = binary.innerText.replaceAll(RegExp(r'\s+'), '');
+      if (encoded.isEmpty || encoded.length > ((_maxEpubEntryBytes * 4) ~/ 3) + 8) {
+        throw const FormatException('FB2 image binary exceeds the supported size limit.');
+      }
+      try {
+        final bytes = base64.decode(encoded);
+        if (bytes.isEmpty || bytes.length > _maxEpubEntryBytes ||
+            bytes.length > _maxEpubImageAssetsBytes - totalImageAssetBytes) {
+          continue;
+        }
+        final assetId = 'fb2-image-${(assets.length + 1).toString().padLeft(3, '0')}';
+        final asset = BookAsset(
+          id: assetId,
+          marker: '\uE000EINKXT_ASSET:$assetId\uE001',
+          mediaType: mediaType,
+          bytes: Uint8List.fromList(bytes),
+          altText: '',
+        );
+        assets.add(asset);
+        assetsById[id] = asset;
+        totalImageAssetBytes += bytes.length;
+      } on FormatException {
+        throw const FormatException('FB2 contains an invalid image binary.');
+      }
+    }
+    String fb2Inline(XmlNode node) {
+      if (node is XmlText) return node.value;
+      if (node is! XmlElement) return '';
+      if (node.name.local == 'image') {
+        String href = '';
+        for (final attribute in node.attributes) {
+          if (attribute.name.local == 'href') {
+            href = attribute.value;
+            break;
+          }
+        }
+        final id = href.startsWith('#') ? href.substring(1) : '';
+        return assetsById[id]?.marker ?? '';
+      }
+      return node.children.map(fb2Inline).join();
+    }
     final body = mainBody ?? fallbackBody;
     final paragraphs = <String>[];
     final sections = <BookSection>[];
     if (body != null) {
       void collectFb2Block(XmlElement element, List<String> destination) {
         if (element.name.local == 'section') return;
+        if (element.name.local == 'image') {
+          final image = fb2Inline(element);
+          if (image.isNotEmpty) {
+            destination.add(image);
+            if (!identical(destination, paragraphs)) paragraphs.add(image);
+          }
+          return;
+        }
         if (const {'p', 'subtitle', 'text-author', 'v'}.contains(element.name.local)) {
-          final value = element.innerText.trim();
+          final value = fb2Inline(element).trim();
           if (value.isNotEmpty) {
             destination.add(value);
             if (!identical(destination, paragraphs)) paragraphs.add(value);
@@ -1298,7 +1499,7 @@ class ConversionService {
         var sectionTitle = '';
         for (final child in section.childElements) {
           if (child.name.local == 'title' && sectionTitle.isEmpty) {
-            sectionTitle = child.innerText.trim();
+            sectionTitle = fb2Inline(child).trim();
             break;
           }
         }
@@ -1347,7 +1548,40 @@ class ConversionService {
       paragraphs: paragraphs,
       language: language.isEmpty ? 'ru' : language,
       sections: sections,
+      assets: assets,
     );
+  }
+
+  String _replaceAssetMarkersWithAlt(String value, List<BookAsset> assets) {
+    var result = value;
+    for (final asset in assets) {
+      result = result.replaceAll(asset.marker, asset.altText);
+    }
+    return result;
+  }
+
+  String _renderFb2Inline(String value, List<BookAsset> assets) {
+    final output = StringBuffer();
+    var cursor = 0;
+    while (cursor < value.length) {
+      BookAsset? nextAsset;
+      var nextIndex = -1;
+      for (final asset in assets) {
+        final index = value.indexOf(asset.marker, cursor);
+        if (index >= 0 && (nextIndex < 0 || index < nextIndex)) {
+          nextIndex = index;
+          nextAsset = asset;
+        }
+      }
+      if (nextAsset == null || nextIndex < 0) {
+        output.write(_escapeXml(value.substring(cursor)));
+        break;
+      }
+      output.write(_escapeXml(value.substring(cursor, nextIndex)));
+      output.write('<image l:href="#${_escapeXml(nextAsset.id)}"/>');
+      cursor = nextIndex + nextAsset.marker.length;
+    }
+    return output.toString();
   }
 
   String _writeText(BookContent book, {bool markdown = false}) {
@@ -1356,13 +1590,19 @@ class ConversionService {
         ? ''
         : '${markdown ? '*Автор: ' : 'Автор: '}${book.author}${markdown ? '*' : ''}\n\n';
     if (book.sections.isEmpty) {
-      return '$title$author${book.paragraphs.join('\n\n')}\n';
+      final paragraphs = book.paragraphs
+          .map((value) => _replaceAssetMarkersWithAlt(value, book.assets))
+          .join('\n\n');
+      return '$title$author$paragraphs\n';
     }
     final content = book.sections.map((section) {
       final heading = section.title.isEmpty
           ? ''
-          : '${markdown ? '${List<String>.filled(section.level.clamp(1, 5).toInt() + 1, '#').join()} ' : ''}${section.title}\n\n';
-      return '$heading${section.paragraphs.join('\n\n')}';
+          : '${markdown ? '${List<String>.filled(section.level.clamp(1, 5).toInt() + 1, '#').join()} ' : ''}${_replaceAssetMarkersWithAlt(section.title, book.assets)}\n\n';
+      final paragraphs = section.paragraphs
+          .map((value) => _replaceAssetMarkersWithAlt(value, book.assets))
+          .join('\n\n');
+      return '$heading$paragraphs';
     }).where((value) => value.isNotEmpty).join('\n\n');
     return '$title$author$content\n';
   }
@@ -1392,19 +1632,19 @@ class ConversionService {
         }
         if (continuation != null) {
           (continuation['items'] as List<dynamic>).addAll(
-            section.paragraphs.map((value) => '<p>${_escapeXml(value)}</p>'),
+            section.paragraphs.map((value) => '<p>${_renderFb2Inline(value, book.assets)}</p>'),
           );
           continue;
         }
 
         final heading = section.title.isEmpty
             ? ''
-            : '<title><p>${_escapeXml(section.title)}</p></title>';
+            : '<title><p>${_renderFb2Inline(section.title, book.assets)}</p></title>';
         final node = <String, dynamic>{
           'level': level,
           'items': <dynamic>[
             if (heading.isNotEmpty) heading,
-            ...section.paragraphs.map((value) => '<p>${_escapeXml(value)}</p>'),
+            ...section.paragraphs.map((value) => '<p>${_renderFb2Inline(value, book.assets)}</p>'),
           ],
         };
         while (stack.isNotEmpty && (stack.last['level'] as int) >= level) {
@@ -1429,8 +1669,11 @@ class ConversionService {
     }
 
     final sections = book.sections.isEmpty
-        ? '<section>${book.paragraphs.map((value) => '<p>${_escapeXml(value)}</p>').join()}</section>'
+        ? '<section>${book.paragraphs.map((value) => '<p>${_renderFb2Inline(value, book.assets)}</p>').join()}</section>'
         : renderHierarchy(book.sections);
+    final binaries = book.assets.map((asset) =>
+        '<binary id="${_escapeXml(asset.id)}" content-type="${_escapeXml(asset.mediaType)}">'
+        '${base64.encode(asset.bytes)}</binary>').join();
     final authorParts = book.author.trim().split(RegExp(r'\s+'));
     final author = book.author.isEmpty ? '' :
         '<author><first-name>${_escapeXml(authorParts.first)}</first-name>'
@@ -1440,5 +1683,5 @@ class ConversionService {
         '<description><title-info><genre>other</genre>$author'
         '<book-title>${_escapeXml(book.title)}</book-title><lang>${_escapeXml(book.language)}</lang></title-info>'
         '<document-info><program-used>EInkXT Flutter</program-used></document-info></description>'
-        '<body>$sections</body></FictionBook>';
+        '<body>$sections</body>$binaries</FictionBook>';
   }}

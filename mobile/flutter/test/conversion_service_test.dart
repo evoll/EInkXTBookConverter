@@ -4,7 +4,7 @@ import 'package:einkxt_book_converter/conversion_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:archive/archive.dart';
 
-Uint8List _testEpub({String chapterOne = 'Первая глава.', String chapterTwo = 'Вторая глава.', String? extraName, bool withNavigation = false}) {
+Uint8List _testEpub({String chapterOne = 'Первая глава.', String chapterTwo = 'Вторая глава.', String? extraName, bool withNavigation = false, bool withImage = false, bool withExternalImage = false}) {
   final archive = Archive();
   final mime = utf8.encode('application/epub+zip');
   archive.add(ArchiveFile.noCompress('mimetype', mime.length, mime));
@@ -17,14 +17,23 @@ Uint8List _testEpub({String chapterOne = 'Первая глава.', String chap
       '<metadata><dc:title>Книга EPUB</dc:title><dc:creator>Автор EPUB</dc:creator><dc:language>ru</dc:language></metadata>'
       '<manifest><item id="one" href="text/one.xhtml" media-type="application/xhtml+xml"/>'
       '<item id="two" href="text/two.xhtml" media-type="application/xhtml+xml"/>'
+      '${withImage ? '<item id="image" href="images/pixel.png" media-type="image/png"/>' : ''}'
       '${withNavigation ? '<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>' : ''}</manifest>'
       '<spine><itemref idref="one"/><itemref idref="two"/></spine></package>'));
   archive.add(ArchiveFile.string('OEBPS/text/one.xhtml',
       '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Глава A</h1>'
-      '<p>$chapterOne</p><ul><li>Пункт A<ul><li>Вложенный A</li></ul></li></ul></body></html>'));
+      '<p>$chapterOne${withImage ? '<img src="../images/pixel.png" alt="Иллюстрация"/> После изображения.' : ''}'
+      '${withExternalImage ? '<img src="https://example.org/pixel.png" alt="Внешняя иллюстрация"/>' : ''}</p>'
+      '<ul><li>Пункт A<ul><li>Вложенный A</li></ul></li></ul></body></html>'));
   archive.add(ArchiveFile.string('OEBPS/text/two.xhtml',
       '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><h2>Глава B</h2>'
       '<p>$chapterTwo</p></body></html>'));
+  if (withImage) {
+    final pixel = base64.decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII=',
+    );
+    archive.add(ArchiveFile('OEBPS/images/pixel.png', pixel.length, pixel));
+  }
   if (withNavigation) {
     archive.add(ArchiveFile.string('OEBPS/nav.xhtml',
         '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">'
@@ -886,6 +895,64 @@ void main() {
         throwsFormatException,
       );
     }
+  });
+
+  test('preserves EPUB raster images in FB2 and uses alt text in text exports', () async {
+    const pngBase64 =
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII=';
+    final fb2 = await service.convert(
+      fileName: 'illustrated.epub',
+      input: _testEpub(withImage: true),
+      outputFormat: 'fb2',
+    );
+    final fb2Xml = utf8.decode(fb2.bytes);
+    expect(fb2Xml, contains('<image l:href="#epub-image-001"/>'));
+    expect(
+      fb2Xml,
+      contains('<binary id="epub-image-001" content-type="image/png">$pngBase64</binary>'),
+    );
+    expect(fb2Xml, contains('После изображения.'));
+
+    final epubRoundTrip = await service.convert(
+      fileName: 'illustrated.fb2',
+      input: fb2.bytes,
+      outputFormat: 'epub',
+    );
+    final roundTripArchive = ZipDecoder().decodeBytes(
+      epubRoundTrip.bytes,
+      verify: true,
+      throwOnError: true,
+    );
+    final restoredImage = roundTripArchive.find('EPUB/images/fb2-image-001.png');
+    expect(restoredImage, isNotNull);
+    expect(restoredImage!.content, orderedEquals(base64.decode(pngBase64)));
+    final restoredChapter = roundTripArchive.find('EPUB/text/chapter-001.xhtml');
+    expect(restoredChapter, isNotNull);
+    final restoredChapterText = utf8.decode(restoredChapter!.content);
+    expect(
+      restoredChapterText,
+      contains('<img src="../images/fb2-image-001.png" alt="" />'),
+    );
+    expect(restoredChapterText, contains('После изображения.'));
+
+    final markdown = await service.convert(
+      fileName: 'illustrated.epub',
+      input: _testEpub(withImage: true),
+      outputFormat: 'md',
+    );
+    final markdownText = utf8.decode(markdown.bytes);
+    expect(markdownText, contains('Иллюстрация'));
+    expect(markdownText, contains('После изображения.'));
+    expect(markdownText, isNot(contains('EINKXT_ASSET')));
+
+    final externalImageText = await service.convert(
+      fileName: 'external-image.epub',
+      input: _testEpub(withExternalImage: true),
+      outputFormat: 'md',
+    );
+    final externalMarkdown = utf8.decode(externalImageText.bytes);
+    expect(externalMarkdown, contains('Внешняя иллюстрация'));
+    expect(externalMarkdown, isNot(contains('EINKXT_ASSET')));
   });
 
   test('rejects formats that are not implemented instead of faking conversion', () async {
