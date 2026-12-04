@@ -56,8 +56,11 @@ def test_pdf_page_size_option_validation():
     ("profile", "expected"),
     [
         ("generic", {"optimize_images": False, "image_max_side": 1200, "jpeg_quality": 84, "image_grayscale": False}),
-        ("x4", {"optimize_images": True, "image_max_side": 800, "jpeg_quality": 84, "image_grayscale": True}),
-        ("xteink_x3", {"optimize_images": True, "image_max_side": 792, "jpeg_quality": 84, "image_grayscale": True}),
+        ("x4", {"optimize_images": True, "image_max_side": 800, "jpeg_quality": 88, "image_grayscale": False}),
+        ("xteink_x3", {"optimize_images": True, "image_max_side": 792, "jpeg_quality": 86, "image_grayscale": False}),
+        ("kobo_clara_bw", {"optimize_images": True, "image_max_side": 1448, "jpeg_quality": 90, "image_grayscale": False}),
+        ("pocketbook_era", {"optimize_images": True, "image_max_side": 1680, "jpeg_quality": 90, "image_grayscale": False}),
+        ("kindle_paperwhite", {"optimize_images": True, "image_max_side": 1648, "jpeg_quality": 88, "image_grayscale": False}),
     ],
 )
 def test_image_profiles_define_complete_non_inheriting_defaults(profile, expected):
