@@ -1,3 +1,11 @@
+## Stage 4.228 — versioned native release installers for every supported platform
+- [x] Standardize versioned Windows installer and portable archive filenames.
+- [x] Produce macOS versioned DMG and PKG installers for Apple Silicon and Intel builds.
+- [x] Produce Linux versioned DEB, RPM and interactive self-installing RUN packages for x64 and ARM64.
+- [x] Add ARM64 and 32-bit ARM Flutter APK builds to the tagged GitHub release pipeline.
+- [x] Include OS, architecture and synchronized package version in release asset filenames and CI artifact labels.
+- [ ] Verify all package formats and architecture-specific APKs in GitHub Actions before release publication.
+
 ## Stage 4.227 — import bibliographic metadata from HTML and Office documents
 - [x] Import core metadata fields from HTML meta tags.
 - [x] Import DOCX core properties, including repeated subject/keyword values.
