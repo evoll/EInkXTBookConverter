@@ -12,6 +12,10 @@ autolink literals, and the GFM raw-HTML tag filter.
 
 ## Focused regression fixtures
 
+Nested-container semantics are tested separately from upstream HTML rendering conformance. The semantic round-trip suite verifies nested blockquotes, lists within blockquotes, blockquotes within list items, and mixed ordered/unordered list depth across Markdown export and re-import. This closes the earlier semantic-coverage gap for nested container grammar; the upstream CommonMark/GFM runner remains the independent renderer-conformance gate.
+
+## Focused regression fixtures
+
 `tests/test_markdown_conformance.py` provides semantic-model fixtures for:
 
 | Syntax / behavior | Current coverage |
