@@ -1,3 +1,11 @@
+## Stage 4.241 — reliable Android emulator verification
+
+- Move universal APK installation and launch smoke testing to a dedicated macOS Intel runner with hardware virtualization, avoiding unstable x86_64 TCG emulation on Linux hosted runners.
+- Publish the synchronized Flutter package version as a job output and consume the versioned universal APK from the build artifact.
+- Wait for Android boot completion and assert that the application process remains running after launch.
+- Keep Linux build, debug/release certificate verification, ABI checks and APK artifact generation in the build job.
+- Package version 0.4.199; Flutter build number 4241.
+
 ## Stage 4.240 — native Flutter DOCX and ODT export
 
 - Add DOCX export as an Office Open XML OPC package with document relationships, styles, Heading 1–9, paragraphs, tabs, line breaks, core metadata and image alternative text.
