@@ -476,3 +476,74 @@ def test_markdown_export_uses_raw_html_for_tables_without_gfm_header(tmp_path):
     assert '<td rowspan="2">Merged</td>' in rendered
     assert '<td>Second row</td>' in rendered
     assert '| Merged |' not in rendered
+
+
+@pytest.mark.parametrize(
+    ("name", "source", "expected_paths"),
+    [
+        (
+            "nested-blockquotes-and-lists",
+            """> outer
+>
+> > inner
+> >
+> > - quoted item
+> >   1. deeper item
+""",
+            {
+                "deeper item": ["blockquote", "blockquote", "ul", "li", "ol", "li"],
+            },
+        ),
+        (
+            "blockquotes-and-lists-inside-list-items",
+            """- parent
+  > quote intro
+  >
+  > - quoted child
+  - nested sibling
+""",
+            {
+                "quoted child": ["ul", "li", "blockquote", "ul", "li"],
+                "nested sibling": ["ul", "li", "ul", "li"],
+            },
+        ),
+    ],
+)
+def test_mixed_nested_markdown_containers_keep_semantic_parentage_roundtrip(
+    tmp_path, name, source, expected_paths
+):
+    def container_path(root, phrase, parents=()):
+        for node in root.children:
+            path = parents + (node.tag.rsplit("}", 1)[-1].lower(),)
+            if phrase in (node.text or ""):
+                return path
+            found = container_path(node, phrase, path)
+            if found:
+                return found
+            if node.tail and phrase in node.tail:
+                return path
+        return ()
+
+    first_path = tmp_path / f"{name}.md"
+    first_path.write_text(source, encoding="utf-8")
+    original = import_markdown(first_path)
+    rendered = render_text(original, markdown=True)
+
+    for phrase, expected in expected_paths.items():
+        actual = container_path(original.bodies[0], phrase)
+        actual_containers = tuple(
+            tag for tag in actual
+            if tag in {"blockquote", "ul", "ol", "li"}
+        )
+        assert actual_containers == tuple(expected), (phrase, actual, rendered)
+
+    second_path = tmp_path / f"{name}-roundtrip.md"
+    second_path.write_text(rendered, encoding="utf-8")
+    restored = import_markdown(second_path)
+    for phrase, expected in expected_paths.items():
+        actual = container_path(restored.bodies[0], phrase)
+        actual_containers = tuple(
+            tag for tag in actual
+            if tag in {"blockquote", "ul", "ol", "li"}
+        )
+        assert actual_containers == tuple(expected), (phrase, actual, rendered)
