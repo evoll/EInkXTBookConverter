@@ -1,16 +1,97 @@
 import 'dart:convert';
+import 'dart:isolate';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:xml/xml.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:html/dom.dart' as html_dom;
 import 'package:html/parser.dart' as html_parser;
+import 'package:image/image.dart' as img;
 
 class BookSection {
   const BookSection({required this.title, required this.paragraphs, this.level = 1});
   final String title;
   final List<String> paragraphs;
   final int level;
+}
+
+enum ImageDitherMode { none, atkinson, floydSteinberg }
+
+class ConversionOptions {
+  const ConversionOptions({
+    this.maxWidth,
+    this.maxHeight,
+    this.grayscale = false,
+    this.ditherMode = ImageDitherMode.none,
+  });
+
+  final int? maxWidth;
+  final int? maxHeight;
+  final bool grayscale;
+  final ImageDitherMode ditherMode;
+
+  bool get requiresImageProcessing =>
+      maxWidth != null || maxHeight != null || grayscale || ditherMode != ImageDitherMode.none;
+}
+
+const int _maxProcessedImagePixels = 16 * 1024 * 1024;
+
+List<BookAsset> _processBookAssets(List<BookAsset> assets, ConversionOptions options) {
+  img.Decoder.defaultMaxPixels = _maxProcessedImagePixels;
+  return assets.map((asset) {
+    final decoded = img.decodeImage(asset.bytes, frame: 0);
+    if (decoded == null) {
+      throw FormatException('Не удалось декодировать изображение книги: ${asset.id}');
+    }
+    var processed = decoded;
+    var scale = 1.0;
+    final maxWidth = options.maxWidth;
+    final maxHeight = options.maxHeight;
+    if ((maxWidth != null && maxWidth <= 0) || (maxHeight != null && maxHeight <= 0)) {
+      throw ArgumentError('Размеры профиля должны быть положительными.');
+    }
+    if (maxWidth != null && processed.width > maxWidth) {
+      scale = math.min(scale, maxWidth / processed.width);
+    }
+    if (maxHeight != null && processed.height > maxHeight) {
+      scale = math.min(scale, maxHeight / processed.height);
+    }
+    if (scale < 1) {
+      final width = math.max(1, (processed.width * scale).round());
+      final height = math.max(1, (processed.height * scale).round());
+      processed = img.copyResize(
+        processed,
+        width: width,
+        height: height,
+        interpolation: img.Interpolation.average,
+      );
+    }
+    if (options.grayscale || options.ditherMode != ImageDitherMode.none) {
+      processed = img.grayscale(processed);
+    }
+    if (options.ditherMode != ImageDitherMode.none) {
+      final kernel = switch (options.ditherMode) {
+        ImageDitherMode.atkinson => img.DitherKernel.atkinson,
+        ImageDitherMode.floydSteinberg => img.DitherKernel.floydSteinberg,
+        ImageDitherMode.none => img.DitherKernel.none,
+      };
+      processed = img.quantize(
+        processed,
+        numberOfColors: 2,
+        method: img.QuantizeMethod.binary,
+        dither: kernel,
+        ditherScanOrder: img.DitherScanOrder.serpentine,
+      );
+    }
+    return BookAsset(
+      id: asset.id,
+      marker: asset.marker,
+      mediaType: 'image/png',
+      bytes: Uint8List.fromList(img.encodePng(processed, singleFrame: true)),
+      altText: asset.altText,
+    );
+  }).toList(growable: false);
 }
 
 class BookAsset {
@@ -74,6 +155,7 @@ class ConversionService {
     required String fileName,
     required Uint8List input,
     required String outputFormat,
+    ConversionOptions options = const ConversionOptions(),
   }) async {
     final sourceExtension = _extension(fileName);
     final target = outputFormat.toLowerCase().replaceFirst('.', '');
@@ -91,7 +173,7 @@ class ConversionService {
       throw const FormatException('HTML/XHTML document exceeds the 32 MiB import limit.');
     }
     final source = isEpub || isOffice ? null : _decode(input);
-    final book = isEpub
+    var book = isEpub
         ? _parseEpub(input, fileName)
         : sourceExtension == 'docx'
             ? _parseDocx(input, fileName)
@@ -104,7 +186,9 @@ class ConversionService {
                         : isMarkdown
                             ? _parseMarkdown(source!, fileName)
                             : _parseText(source!, fileName);
-    final bytes = (isMarkdown && target == 'md') || (isEpub && target == 'epub')
+    final isPassthrough = (isMarkdown && target == 'md') || (isEpub && target == 'epub');
+    if (!isPassthrough) book = await _applyImageOptions(book, options);
+    final bytes = isPassthrough
         ? Uint8List.fromList(input)
         : switch (target) {
             'fb2' => Uint8List.fromList(utf8.encode(_writeFb2(book))),
@@ -1761,6 +1845,28 @@ class ConversionService {
       cursor = nextIndex + nextAsset.marker.length;
     }
     return output.toString();
+  }
+
+  Future<BookContent> _applyImageOptions(
+    BookContent book,
+    ConversionOptions options,
+  ) async {
+    if (book.assets.isEmpty || !options.requiresImageProcessing) return book;
+    final assets = await Isolate.run(() => _processBookAssets(book.assets, options));
+    return BookContent(
+      title: book.title,
+      author: book.author,
+      paragraphs: book.paragraphs,
+      language: book.language,
+      sections: book.sections,
+      assets: assets,
+      description: book.description,
+      publisher: book.publisher,
+      subjects: book.subjects,
+      identifier: book.identifier,
+      date: book.date,
+      rights: book.rights,
+    );
   }
 
   String _writeText(BookContent book, {bool markdown = false}) {
