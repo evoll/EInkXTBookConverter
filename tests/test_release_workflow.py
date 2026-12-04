@@ -137,3 +137,19 @@ def test_android_workflow_checks_production_certificate_fingerprint_for_every_ap
     assert 'EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android-arm.apk' in workflow
     assert 'EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android-universal.apk' in workflow
     assert 'Production signing certificate verified for ARM64, ARMv7 and universal APKs.' in workflow
+
+
+
+def test_tagged_android_release_requires_and_verifies_production_signing():
+    root = Path(__file__).resolve().parents[1]
+    workflow = (root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+
+    assert 'secrets.ANDROID_KEYSTORE_BASE64' in workflow
+    assert 'Production Android signing secrets are required for tagged releases.' in workflow
+    assert 'keytool -list -storetype PKCS12' in workflow
+    assert 'Verify all release APKs use the configured production certificate' in workflow
+    assert 'openssl x509 -noout -fingerprint -sha256' in workflow
+    assert 'android-arm64.apk' in workflow
+    assert 'android-arm.apk' in workflow
+    assert 'android-universal.apk' in workflow
+    assert 'All tagged-release APKs are signed by the configured production certificate.' in workflow
