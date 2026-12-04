@@ -1137,49 +1137,34 @@ class ConversionService {
     }
 
     String renderHierarchy(List<BookSection> source) {
-      final roots = <MapEntry<int, List<BookSection>>>[];
-      final stack = <int>[];
-      // A level jump without an explicit parent is normalized to the nearest
-      // existing ancestor, as required for well-formed FB2 section nesting.
+      final roots = <Map<String, dynamic>>[];
+      final stack = <Map<String, dynamic>>[];
       for (final section in source) {
         final level = section.level.clamp(1, 9).toInt();
-        while (stack.isNotEmpty && stack.last >= level) stack.removeLast();
+        final node = <String, dynamic>{
+          'level': level,
+          'content': renderSection(section).replaceFirst('<section>', '').replaceFirst('</section>', ''),
+          'children': <Map<String, dynamic>>[],
+        };
+        while (stack.isNotEmpty && (stack.last['level'] as int) >= level) {
+          stack.removeLast();
+        }
         if (stack.isEmpty) {
-          roots.add(MapEntry(level, <BookSection>[section]));
+          roots.add(node);
         } else {
-          roots.add(MapEntry(level, <BookSection>[section]));
+          (stack.last['children'] as List<Map<String, dynamic>>).add(node);
         }
-        stack.add(level);
+        stack.add(node);
       }
-      final output = <String>[];
-      final openLevels = <int>[];
-      final buffers = <StringBuffer>[];
-      for (final section in source) {
-        final level = section.level.clamp(1, 9).toInt();
-        while (openLevels.isNotEmpty && openLevels.last >= level) {
-          buffers.removeLast();
-          openLevels.removeLast();
-        }
-        if (openLevels.isEmpty || level > openLevels.last) {
-          final buffer = StringBuffer();
-          if (buffers.isEmpty) {
-            buffers.add(buffer);
-          } else {
-            buffers.last.write('<section>${buffer.toString()}</section>');
-            buffers.removeLast();
-            buffers.add(buffer);
-          }
-          openLevels.add(level);
-        }
-        buffers.last.write(renderSection(section).replaceFirst('<section>', '').replaceFirst('</section>', ''));
+
+      String renderNode(Map<String, dynamic> node) {
+        final children = (node['children'] as List<Map<String, dynamic>>)
+            .map(renderNode)
+            .join();
+        return '<section>${node['content']}$children</section>';
       }
-      while (buffers.isNotEmpty) {
-        final rendered = '<section>${buffers.removeLast()}</section>';
-        openLevels.removeLast();
-        if (buffers.isEmpty) output.add(rendered);
-        else buffers.last.write(rendered);
-      }
-      return output.join();
+
+      return roots.map(renderNode).join();
     }
 
     final sections = book.sections.isEmpty
