@@ -18,7 +18,7 @@ The mobile profile IDs match the shared Python and browser settings: `generic`, 
 
 ## Build
 
-CI currently validates Flutter 3.50.1 with JDK 17, Android Gradle Plugin 9.5.0, Gradle 9.9.3 and Kotlin Gradle Plugin 2.4.10. Keep these versions aligned with the Flutter stable toolchain requirements.
+CI currently validates Flutter 3.50.1 with JDK 17, Android Gradle Plugin 9.5.3, Gradle 9.9.3 and Kotlin Gradle Plugin 2.4.10. Keep these versions aligned with the Flutter stable toolchain requirements.
 
 
     flutter pub get
