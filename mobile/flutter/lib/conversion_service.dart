@@ -742,7 +742,7 @@ class ConversionService {
         flushSection();
         sectionTitle = value;
         final outlineLevel = int.tryParse(_officeAttribute(element, 'outline-level')) ?? 1;
-        sectionLevel = outlineLevel.clamp(1, 9);
+        sectionLevel = outlineLevel.clamp(1, 9).toInt();
         sectionParagraphs = <String>[];
       } else {
         paragraphs.add(value);
@@ -819,7 +819,7 @@ class ConversionService {
         }
         flushSection();
         sectionTitle = heading;
-        sectionLevel = (headingLevel - 1).clamp(1, 5);
+        sectionLevel = (headingLevel - 1).clamp(1, 5).toInt();
         return;
       }
       if (tag == 'li') {
@@ -1114,7 +1114,7 @@ class ConversionService {
       return '$title$author${book.paragraphs.join('\n\n')}\n';
     }
     final content = book.sections.map((section) {
-      final heading = section.title.isEmpty ? '' : '${markdown ? '${'#' * (section.level.clamp(1, 5) + 1)} ' : ''}${section.title}\n\n';
+      final heading = section.title.isEmpty ? '' : '${markdown ? '${List<String>.filled(section.level.clamp(1, 5).toInt() + 1, '#').join()} ' : ''}${section.title}\n\n';
       return '$heading${section.paragraphs.join('\n\n')}';
     }).where((value) => value.isNotEmpty).join('\n\n');
     return '$title$author$content\n';
