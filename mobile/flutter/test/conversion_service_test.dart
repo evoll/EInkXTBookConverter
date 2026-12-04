@@ -912,7 +912,7 @@ void main() {
     expect(fb2Xml, contains('<annotation><p>Описание книги</p></annotation>'));
     expect(fb2Xml, contains('<keywords>Фантастика, Приключения</keywords>'));
     expect(fb2Xml, contains('<date>2024-06-15</date>'));
-    expect(fb2Xml, contains('<copyright>All rights reserved</copyright>'));
+    expect(fb2Xml, contains('<custom-info info-type="rights">All rights reserved</custom-info>'));
     expect(fb2Xml, contains('<publisher>Издательство EPUB</publisher>'));
     expect(fb2Xml, contains('<id>urn:test:book-001</id>'));
 
