@@ -52,14 +52,14 @@ List<BookAsset> _processBookAssets(List<BookAsset> assets, ConversionOptions opt
       throw ArgumentError('Размеры профиля должны быть положительными.');
     }
     if (maxWidth != null && processed.width > maxWidth) {
-      scale = math.min(scale, maxWidth / processed.width);
+      scale = math.min(scale, maxWidth / processed.width).toDouble();
     }
     if (maxHeight != null && processed.height > maxHeight) {
-      scale = math.min(scale, maxHeight / processed.height);
+      scale = math.min(scale, maxHeight / processed.height).toDouble();
     }
     if (scale < 1) {
-      final width = math.max(1, (processed.width * scale).round());
-      final height = math.max(1, (processed.height * scale).round());
+      final width = math.max(1, (processed.width * scale).round()).toInt();
+      final height = math.max(1, (processed.height * scale).round()).toInt();
       processed = img.copyResize(
         processed,
         width: width,
