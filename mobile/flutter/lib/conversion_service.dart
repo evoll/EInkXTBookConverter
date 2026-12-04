@@ -325,11 +325,15 @@ class ConversionService {
 
     var cursor = centralOffset;
     var totalUncompressed = 0;
+    final localRanges = <List<int>>[];
+    final localOffsets = <int>{};
     for (var index = 0; index < entryCount; index++) {
       if (cursor + 46 > endOffset || u32(cursor) != centralSignature) {
         throw FormatException('$format: повреждённый ZIP central directory.');
       }
       final flags = u16(cursor + 8);
+      final method = u16(cursor + 10);
+      final crc32 = u32(cursor + 16);
       final compressedSize = u32(cursor + 20);
       final uncompressedSize = u32(cursor + 24);
       final nameLength = u16(cursor + 28);
@@ -340,7 +344,7 @@ class ConversionService {
       final recordEnd = cursor + 46 + nameLength + extraLength + commentLength;
       if (recordEnd > centralOffset + centralSize || recordEnd < cursor ||
           startDisk != 0 || localHeaderOffset >= centralOffset ||
-          (flags & 0x0001) != 0) {
+          (flags & (0x0001 | 0x0040 | 0x2000)) != 0) {
         throw FormatException('$format: некорректная или зашифрованная ZIP-запись.');
       }
       if (compressedSize == 0xFFFFFFFF || uncompressedSize == 0xFFFFFFFF ||
@@ -354,10 +358,72 @@ class ConversionService {
       if (totalUncompressed > _maxEpubTotalBytes) {
         throw FormatException('$format: заявленный распакованный размер превышает лимит 256 МиБ.');
       }
+
+      // Validate the corresponding local record too: otherwise a crafted
+      // central directory could point into another entry or make the decoder
+      // read a payload outside the archive's data area.
+      if (!localOffsets.add(localHeaderOffset) ||
+          localHeaderOffset + 30 > centralOffset ||
+          u32(localHeaderOffset) != 0x04034b50) {
+        throw FormatException('$format: повреждённый или повторяющийся ZIP local header.');
+      }
+      final localFlags = u16(localHeaderOffset + 6);
+      final localMethod = u16(localHeaderOffset + 8);
+      final localCrc = u32(localHeaderOffset + 14);
+      final localCompressedSize = u32(localHeaderOffset + 18);
+      final localUncompressedSize = u32(localHeaderOffset + 22);
+      final localNameLength = u16(localHeaderOffset + 26);
+      final localExtraLength = u16(localHeaderOffset + 28);
+      final localNameStart = localHeaderOffset + 30;
+      final dataStart = localNameStart + localNameLength + localExtraLength;
+      final dataEnd = dataStart + compressedSize;
+      if (localFlags != flags || localMethod != method ||
+          localNameLength != nameLength || dataStart > centralOffset ||
+          dataEnd > centralOffset || dataEnd < dataStart) {
+        throw FormatException('$format: ZIP local header не соответствует central directory.');
+      }
+      for (var nameIndex = 0; nameIndex < nameLength; nameIndex++) {
+        if (bytes[localNameStart + nameIndex] != bytes[cursor + 46 + nameIndex]) {
+          throw FormatException('$format: имя ZIP-записи не совпадает в local header и central directory.');
+        }
+      }
+      final usesDataDescriptor = (flags & 0x0008) != 0;
+      if (!usesDataDescriptor &&
+          (localCrc != crc32 || localCompressedSize != compressedSize ||
+              localUncompressedSize != uncompressedSize)) {
+        throw FormatException('$format: размеры или CRC ZIP local header не совпадают.');
+      }
+      if (usesDataDescriptor &&
+          ((localCrc != 0 && localCrc != crc32) ||
+              (localCompressedSize != 0 && localCompressedSize != compressedSize) ||
+              (localUncompressedSize != 0 && localUncompressedSize != uncompressedSize))) {
+        throw FormatException('$format: ZIP data descriptor конфликтует с local header.');
+      }
+
+      var rangeEnd = dataEnd;
+      if (usesDataDescriptor) {
+        final hasSignature = dataEnd + 4 <= centralOffset &&
+            u32(dataEnd) == 0x08074b50;
+        final descriptorStart = hasSignature ? dataEnd + 4 : dataEnd;
+        if (descriptorStart + 12 > centralOffset ||
+            u32(descriptorStart) != crc32 ||
+            u32(descriptorStart + 4) != compressedSize ||
+            u32(descriptorStart + 8) != uncompressedSize) {
+          throw FormatException('$format: повреждённый ZIP data descriptor.');
+        }
+        rangeEnd = descriptorStart + 12;
+      }
+      localRanges.add([localHeaderOffset, rangeEnd]);
       cursor = recordEnd;
     }
     if (cursor != centralOffset + centralSize) {
       throw FormatException('$format: размер ZIP central directory не совпадает с количеством записей.');
+    }
+    localRanges.sort((left, right) => left[0].compareTo(right[0]));
+    for (var index = 1; index < localRanges.length; index++) {
+      if (localRanges[index][0] < localRanges[index - 1][1]) {
+        throw FormatException('$format: ZIP-записи перекрываются.');
+      }
     }
   }
 
