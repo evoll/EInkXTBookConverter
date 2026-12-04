@@ -806,6 +806,48 @@ class ConversionService {
     final sections = book.sections.isEmpty
         ? <BookSection>[BookSection(title: '', paragraphs: book.paragraphs)]
         : book.sections;
+    const imageExtensions = <String, String>{
+      'image/png': 'png',
+      'image/jpeg': 'jpg',
+      'image/gif': 'gif',
+      'image/webp': 'webp',
+    };
+    final epubAssets = <BookAsset, String>{};
+    final assetManifestItems = <String>[];
+    for (final asset in book.assets) {
+      final extension = imageExtensions[asset.mediaType];
+      if (extension == null || asset.bytes.isEmpty) continue;
+      final href = 'images/${asset.id}.$extension';
+      epubAssets[asset] = href;
+      assetManifestItems.add(
+        '<item id="${_escapeXml(asset.id)}" href="$href" media-type="${_escapeXml(asset.mediaType)}"/>',
+      );
+      archive.add(ArchiveFile('EPUB/$href', asset.bytes.length, asset.bytes));
+    }
+    String renderEpubInline(String value) {
+      final output = StringBuffer();
+      var cursor = 0;
+      while (cursor < value.length) {
+        BookAsset? nextAsset;
+        var nextIndex = -1;
+        for (final asset in epubAssets.keys) {
+          final index = value.indexOf(asset.marker, cursor);
+          if (index >= 0 && (nextIndex < 0 || index < nextIndex)) {
+            nextIndex = index;
+            nextAsset = asset;
+          }
+        }
+        if (nextAsset == null || nextIndex < 0) {
+          output.write(_escapeXml(value.substring(cursor)));
+          break;
+        }
+        output.write(_escapeXml(value.substring(cursor, nextIndex)));
+        final href = epubAssets[nextAsset]!;
+        output.write('<img src="../$href" alt="${_escapeXml(nextAsset.altText)}" />');
+        cursor = nextIndex + nextAsset.marker.length;
+      }
+      return output.toString();
+    }
     final chapterItems = <String>[];
     final spineItems = <String>[];
     final navigationRoots = <Map<String, dynamic>>[];
@@ -837,7 +879,7 @@ class ConversionService {
         navigationStack.add(node);
       }
       final blocks = section.paragraphs.map((value) =>
-          '<p>${_escapeXml(value).replaceAll('\n', '<br />')}</p>').join();
+          '<p>${renderEpubInline(value).replaceAll('\n', '<br />')}</p>').join();
       final headingLevel = section.level.clamp(1, 6);
       final chapterHeading = section.title.isEmpty ? '' : '<h$headingLevel>${_escapeXml(section.title)}</h$headingLevel>';
       archive.add(ArchiveFile.string('EPUB/$href',
@@ -856,7 +898,7 @@ class ConversionService {
         '<dc:language>${_escapeXml(book.language.isEmpty ? 'und' : book.language)}</dc:language>'
         '<meta property="dcterms:modified">$modified</meta></metadata>'
         '<manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>'
-        '${chapterItems.join()}<item id="style" href="style.css" media-type="text/css"/></manifest>'
+        '${chapterItems.join()}${assetManifestItems.join()}<item id="style" href="style.css" media-type="text/css"/></manifest>'
         '<spine>${spineItems.join()}</spine></package>'));
     String renderNavigationNode(Map<String, dynamic> node) {
       final children = (node['children'] as List<Map<String, dynamic>>)
@@ -873,7 +915,7 @@ class ConversionService {
         '<h1>Contents</h1><ol>$navigationItems'
         '</ol></nav></body></html>'));
     archive.add(ArchiveFile.string('EPUB/style.css',
-        'body { line-height: 1.5; margin: 5%; } p { text-indent: 1.2em; } h1 { text-align: center; }'));
+        'body { line-height: 1.5; margin: 5%; } p { text-indent: 1.2em; } h1 { text-align: center; } img { max-width: 100%; height: auto; }'));
     return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
   }
 
