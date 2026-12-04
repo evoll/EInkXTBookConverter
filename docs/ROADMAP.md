@@ -1,3 +1,11 @@
+## Stage 4.239 — pin Android signing certificate identities
+
+- Pin the independently generated debug and release SHA-256 certificate fingerprints in CI.
+- Reject a configured PKCS#12 keystore if its certificate differs from the expected project identity, even when the keystore secrets are present and internally valid.
+- Apply the release-certificate pin to both routine Android CI and tagged-release publication.
+- Documented certificate fingerprints are now enforced rather than merely displayed.
+- Package version 0.4.197; Flutter build number 4239.
+
 ## Stage 4.238 — enforce production signing for tagged Android releases
 
 - Require all four production Android signing secrets before a tagged release can build or publish APK assets.
