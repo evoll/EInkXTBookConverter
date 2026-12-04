@@ -1,3 +1,10 @@
+## Stage 4.222 — handle external and fragment-only EPUB navigation destinations
+- Accept valid external HTTPS/mailto links in EPUB 3 Navigation Documents without attempting to resolve them as local archive paths; they remain navigation-only and are never fetched.
+- Resolve fragment-only and query-only references relative to the current document instead of incorrectly resolving them to its parent directory.
+- Add native Flutter EPUB regression coverage for external and fragment-only navigation entries alongside the nested internal TOC links.
+- Synchronize package, website and Flutter versions to 0.4.180; Flutter build number 4222.
+- CI validation pending.
+
 ## Stage 4.221 — verify nested EPUB navigation round trips
 - Add an end-to-end Flutter conversion regression that imports an EPUB 3 Navigation Document with a nested table of contents, exports it back to EPUB, and verifies the nested navigation tree and corresponding OPF spine entries remain intact.
 - Keep the existing desktop and browser conversion engines unchanged; this stage validates the native Android adapter's existing hierarchy support rather than claiming new cross-engine behavior.
