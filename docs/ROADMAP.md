@@ -1,3 +1,10 @@
+## Stage 4.227 — import bibliographic metadata from HTML and Office documents
+- [x] Import core metadata fields from HTML meta tags.
+- [x] Import DOCX core properties, including repeated subject/keyword values.
+- [x] Import ODT metadata fields and repeated keywords.
+- [x] Add HTML, DOCX and ODT metadata regression coverage.
+- [ ] Run Flutter analysis, unit tests and Android release build in CI.
+
 ## Stage 4.226 — preserve core EPUB/FB2 bibliographic metadata
 - [x] Add description, publisher, subjects, identifier, date and rights to the mobile book model.
 - [x] Import core metadata from EPUB OPF and FB2 title/publish/document information.
