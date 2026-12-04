@@ -95,6 +95,7 @@ class _ConverterHomeState extends State<ConverterHome> {
 
   Future<void> _convert() async {
     if (_books.isEmpty || _busy) return;
+    final selectedProfile = _profiles.firstWhere((profile) => profile.id == _profile);
     setState(() { _busy = true; _messages.clear(); });
     try {
       for (final book in _books) {
@@ -294,7 +295,7 @@ class _ConverterHomeState extends State<ConverterHome> {
             ],
             const SizedBox(height: 18),
             const Text(
-              'Мобильный движок поддерживает TXT, Markdown, HTML/XHTML, FB2, EPUB 3, DOCX и ODT. HTML импорт сохраняет текстовую структуру, заголовки, списки, таблицы и альтернативные описания изображений; активное содержимое и встроенные объекты отбрасываются. Сложные стили, изображения, сноски, DRM, MOBI/AZW/KFX и PDF пока не входят в мобильную реализацию.',
+              'Мобильный движок поддерживает TXT, Markdown, HTML/XHTML, FB2, EPUB 3, DOCX и ODT. HTML импорт сохраняет текстовую структуру, заголовки, списки, таблицы и альтернативные описания изображений; активное содержимое и встроенные объекты отбрасываются. Сложные стили, сноски, DRM, MOBI/AZW/KFX и PDF пока не входят в мобильную реализацию. Для статичных PNG/JPEG доступны ограничение размера, grayscale и Atkinson-дизеринг.',
               style: TextStyle(color: Colors.white60, fontSize: 12),
             ),
           ],
