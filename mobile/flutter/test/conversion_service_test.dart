@@ -823,6 +823,71 @@ void main() {
     );
   });
 
+  test('rejects ZIP local-header mismatches and payload pointers outside data area', () async {
+    Uint8List mutateLocalHeaderName(Uint8List source) {
+      final bytes = Uint8List.fromList(source);
+      final view = ByteData.sublistView(bytes);
+      const eocd = 0x06054b50;
+      var endOffset = -1;
+      for (var offset = bytes.length - 22; offset >= 0; offset--) {
+        if (view.getUint32(offset, Endian.little) == eocd &&
+            offset + 22 + view.getUint16(offset + 20, Endian.little) == bytes.length) {
+          endOffset = offset;
+          break;
+        }
+      }
+      expect(endOffset, greaterThanOrEqualTo(0));
+      final centralOffset = view.getUint32(endOffset + 16, Endian.little);
+      expect(view.getUint32(centralOffset, Endian.little), 0x02014b50);
+      final localOffset = view.getUint32(centralOffset + 42, Endian.little);
+      expect(view.getUint32(localOffset, Endian.little), 0x04034b50);
+      final localNameLength = view.getUint16(localOffset + 26, Endian.little);
+      expect(localNameLength, greaterThan(0));
+      bytes[localOffset + 30] ^= 0x01;
+      return bytes;
+    }
+
+    Uint8List pointCentralEntryIntoDirectory(Uint8List source) {
+      final bytes = Uint8List.fromList(source);
+      final view = ByteData.sublistView(bytes);
+      const eocd = 0x06054b50;
+      var endOffset = -1;
+      for (var offset = bytes.length - 22; offset >= 0; offset--) {
+        if (view.getUint32(offset, Endian.little) == eocd &&
+            offset + 22 + view.getUint16(offset + 20, Endian.little) == bytes.length) {
+          endOffset = offset;
+          break;
+        }
+      }
+      expect(endOffset, greaterThanOrEqualTo(0));
+      final centralOffset = view.getUint32(endOffset + 16, Endian.little);
+      view.setUint32(centralOffset + 42, centralOffset, Endian.little);
+      return bytes;
+    }
+
+    for (final input in <({String name, Uint8List bytes})>[
+      (name: 'mismatched.epub', bytes: _testEpub()),
+      (name: 'mismatched.docx', bytes: _testDocx()),
+    ]) {
+      await expectLater(
+        service.convert(
+          fileName: input.name,
+          input: mutateLocalHeaderName(input.bytes),
+          outputFormat: 'fb2',
+        ),
+        throwsFormatException,
+      );
+      await expectLater(
+        service.convert(
+          fileName: input.name,
+          input: pointCentralEntryIntoDirectory(input.bytes),
+          outputFormat: 'fb2',
+        ),
+        throwsFormatException,
+      );
+    }
+  });
+
   test('rejects formats that are not implemented instead of faking conversion', () async {
     expect(
       () => service.convert(fileName: 'book.azw3', input: Uint8List(0), outputFormat: 'fb2'),
