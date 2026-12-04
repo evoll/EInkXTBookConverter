@@ -127,7 +127,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libegl1 libgl1
-      - run: python -m pip install -e ".[desktop]"
+      - run: python -m pip install -e ".[desktop,test]"
       - name: Launch Qt UI offscreen and verify main window
         env:
           QT_QPA_PLATFORM: offscreen
@@ -164,6 +164,10 @@ jobs:
           window.close()
           app.quit()
           PY
+      - name: Run focused desktop layout regression tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m pytest -q tests/test_desktop_ui_layout.py
 
   web-smoke:
     runs-on: ubuntu-latest
