@@ -137,12 +137,30 @@ jobs:
           from einkxt_book_converter.ui.app import MainWindow
           app = QApplication([])
           window = MainWindow()
+          window.show()
+          app.processEvents()
           assert window.windowTitle() == "EInkXT Book Converter"
+          from PySide6.QtCore import Qt
+          from PySide6.QtWidgets import QScrollArea, QSplitter
           assert window.convert_button is not None
           assert not window.windowIcon().isNull()
-          assert window.advanced_panel.isHidden()
+          assert isinstance(window.main_splitter, QSplitter)
+          assert window.main_splitter.count() == 2
+          assert window.main_splitter.widget(0) is window.list
+          assert isinstance(window.advanced_scroll, QScrollArea)
+          assert window.advanced_scroll.widget() is window.advanced_panel
+          assert window.advanced_scroll.widgetResizable()
+          assert window.advanced_scroll.verticalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAsNeeded
+          assert not window.advanced_scroll.isVisible()
           window.advanced_toggle.click()
+          assert window.advanced_scroll.isVisible()
           assert not window.advanced_panel.isHidden()
+          window.language.setCurrentIndex(window.language.findData("ru"))
+          assert window.language_label.text() == "Язык:"
+          assert window.language.itemText(0) == "Авто"
+          window.language.setCurrentIndex(window.language.findData("en"))
+          assert window.language_label.text() == "Language:"
+          assert window.language.itemText(0) == "Auto"
           window.close()
           app.quit()
           PY

@@ -1,3 +1,12 @@
+## Stage 4.232 — resizable desktop layout and scrollable settings
+- Put the book queue and conversion controls into a vertical splitter so users can resize both areas interactively.
+- Keep the advanced settings form inside a resizable scroll area with vertical and horizontal scrollbars as needed; the footer and conversion controls remain accessible.
+- Keep the queue independently scrollable for large book batches and allow the splitter to adjust the space allocated to the queue.
+- Replace the bilingual duplicated language caption with a single localized label ("Язык:" / "Language:") and localize the automatic choice ("Авто" / "Auto").
+- Add offscreen Qt regression tests for splitter layout, advanced settings scrolling and localized language selector text.
+- Synchronize Python, web and Flutter metadata to 0.4.190 / Stage 4.232; Flutter build number 4232.
+- CI validation passed: Flutter analysis, conversion unit tests and ARM64/ARM32 APK builds succeeded; Python tests, Markdown conformance, browser integration, web/package/release-archive smoke, desktop smoke and all five platform bundle builds succeeded. Published `v0.4.189` with 20 release assets including Windows, macOS Intel/Apple Silicon, Linux x64/ARM64, Android ARM/ARM64, source ZIP and SHA256 checksums.
+
 ## Stage 4.231 — native Flutter device-aware image preparation
 - Replace the informational-only reader profile with working image preparation controls for Xteink X4/X4 Pro, Xteink X3, Kobo Clara BW, PocketBook Era, Kindle Paperwhite and Generic.
 - Apply per-profile maximum image dimensions while preserving aspect ratio; expose an explicit enable/disable control and JPEG quality slider.

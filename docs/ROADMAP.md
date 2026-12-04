@@ -1,10 +1,18 @@
+## Stage 4.232 — resizable desktop layout and scrollable settings
+- [x] Add a draggable splitter to resize the book queue and conversion/settings area.
+- [x] Put all advanced options in a scrollable, resizable viewport with scrollbars as needed.
+- [x] Keep the book queue independently scrollable and adjustable in height.
+- [x] Localize the language label and automatic option without duplicated bilingual captions.
+- [x] Add Qt regression tests for desktop layout and language selection.
+- [ ] Run Python tests, desktop smoke and cross-platform desktop release builds; publish v0.4.190.
+
 ## Stage 4.231 — native Flutter device-aware image preparation
 - [x] Apply reader-specific maximum image dimensions while preserving aspect ratio.
 - [x] Expose image preparation enable/disable, grayscale, Atkinson dithering and JPEG quality controls.
 - [x] Process static PNG/JPEG resources for FB2/EPUB output while preserving animated GIF/WebP/APNG resources unchanged.
 - [x] Bound image decoding to 16 megapixels and keep all processing offline.
 - [x] Add regression coverage for device image resizing and grayscale/dither output.
-- [ ] Run Flutter analysis, native conversion tests and ARM64/ARM32 Android release builds in CI.
+- [x] Run Flutter analysis, native conversion tests and ARM64/ARM32 Android release builds in CI; verify Python/browser/desktop matrix and publish the complete `v0.4.189` release asset set.
 
 ## Stage 4.230 — reset Universal profile in browser settings
 - [x] Add an explicit Universal browser profile preset.

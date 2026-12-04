@@ -1,0 +1,70 @@
+"""Regression tests for the desktop window's resizable and scrollable layout."""
+
+from __future__ import annotations
+
+import os
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+import pytest
+
+pytest.importorskip("PySide6", reason="Qt UI tests run in the desktop smoke job")
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QApplication, QScrollArea
+
+from einkxt_book_converter.ui.app import MainWindow
+
+
+@pytest.fixture
+def desktop_window():
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow()
+    window.settings.clear()
+    window.show()
+    app.processEvents()
+    yield window
+    window.close()
+    window.settings.clear()
+    app.processEvents()
+
+
+def test_desktop_book_queue_and_settings_are_resizable(desktop_window):
+    window = desktop_window
+
+    assert window.main_splitter.count() == 2
+    assert window.main_splitter.widget(0) is window.list
+    assert window.main_splitter.widget(1) is not None
+    assert window.list.verticalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAsNeeded
+    assert window.list.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAsNeeded
+
+
+def test_desktop_advanced_settings_have_vertical_scroll_area(desktop_window):
+    window = desktop_window
+
+    assert isinstance(window.advanced_scroll, QScrollArea)
+    assert window.advanced_scroll.widget() is window.advanced_panel
+    assert window.advanced_scroll.widgetResizable()
+    assert window.advanced_scroll.verticalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAsNeeded
+    assert not window.advanced_scroll.isVisible()
+
+    window.advanced_toggle.setChecked(True)
+    QApplication.processEvents()
+    assert window.advanced_scroll.isVisible()
+
+
+@pytest.mark.parametrize(
+    ("language", "label", "automatic"),
+    [("ru", "Язык:", "Авто"), ("en", "Language:", "Auto")],
+)
+def test_desktop_language_selector_uses_single_localized_label(
+    desktop_window, language, label, automatic
+):
+    window = desktop_window
+    window.language.setCurrentIndex(window.language.findData(language))
+    QApplication.processEvents()
+
+    assert window.language_label.text() == label
+    assert window.language.itemText(0) == automatic
+    assert "/" not in window.language_label.text()
+    assert "/" not in window.language.itemText(0)
