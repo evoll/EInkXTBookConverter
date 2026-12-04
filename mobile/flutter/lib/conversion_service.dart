@@ -1389,8 +1389,14 @@ class ConversionService {
     var language = document.documentElement?.attributes['lang']?.trim() ?? '';
     if (language.isEmpty) language = metaContent('http-equiv', 'content-language');
     if (language.isEmpty) language = metaContent('name', 'language');
-    final description = metaContent('name', 'description');
-    final publisher = metaContent('name', 'publisher');
+    final description = [
+      metaContent('name', 'description'),
+      metaContent('name', 'dc.description'),
+    ].firstWhere((value) => value.isNotEmpty, orElse: () => '');
+    final publisher = [
+      metaContent('name', 'publisher'),
+      metaContent('name', 'dc.publisher'),
+    ].firstWhere((value) => value.isNotEmpty, orElse: () => '');
     final subjects = _splitMetadataSubjects([
       metaContent('name', 'keywords'),
       metaContent('name', 'subject'),
