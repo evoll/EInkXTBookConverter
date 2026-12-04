@@ -104,7 +104,8 @@ jobs:
           test -s "$APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
           "$APKSIGNER" verify --verbose "$APK"
-          aapt dump badging "$APK" | grep -q "package: name='com.einkxt.flutter'"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)"
+          "$AAPT" dump badging "$APK" | grep -q "package: name='com.einkxt.flutter'"
           unzip -Z1 "$APK" | grep -q '^lib/arm64-v8a/'
           unzip -Z1 "$APK" | grep -q '^lib/armeabi-v7a/'
           mkdir -p build/release-assets
