@@ -65,6 +65,8 @@ Uint8List _testOdt() {
       'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">'
       '<office:body><office:text>'
       '<text:h text:outline-level="1">Глава ODT</text:h>'
+      '<text:p>Вводный абзац до подраздела.</text:p>'
+      '<text:h text:outline-level="2">Подраздел ODT</text:h>'
       '<text:p>Абзац <text:span>с форматированием</text:span><text:s text:c="2"/>и пробелами.</text:p>'
       '<text:p>Второй абзац.</text:p>'
       '</office:text></office:body></office:document-content>'));
@@ -128,6 +130,8 @@ void main() {
     expect(markdown, contains('# ODT книга'));
     expect(markdown, contains('Автор: Автор ODT'));
     expect(markdown, contains('## Глава ODT'));
+    expect(markdown, contains('### Подраздел ODT'));
+    expect(markdown, contains('Вводный абзац до подраздела.'));
     expect(markdown, contains('Абзац с форматированием  и пробелами.'));
     expect(markdown, contains('Второй абзац.'));
   });
@@ -220,6 +224,25 @@ void main() {
     expect(xml, contains('Цитата'));
     expect(xml, contains('X | Y'));
     expect(xml, isNot(contains('**жирный**')));
+    expect(xml, contains('<title><p>Раздел</p></title>'));
+    expect(xml, contains('<title><p>Подраздел</p></title>'));
+  });
+
+  test('preserves Markdown heading depth in EPUB output', () async {
+    const source = '# Книга\\n\\nВступление.\\n\\n## Раздел\\n\\nТекст раздела.\\n\\n### Подраздел\\n\\nТекст подраздела.';
+    final result = await service.convert(
+      fileName: 'headings.md',
+      input: Uint8List.fromList(utf8.encode(source)),
+      outputFormat: 'epub',
+    );
+    final archive = ZipDecoder().decodeBytes(result.bytes);
+    final chapters = archive.files
+        .where((file) => file.name.endsWith('.xhtml') && file.name.startsWith('EPUB/text/'))
+        .map((file) => utf8.decode(file.content as List<int>))
+        .toList();
+    expect(chapters.join('\\n'), contains('<h2>Раздел</h2>'));
+    expect(chapters.join('\\n'), contains('<h3>Подраздел</h3>'));
+    expect(chapters.join('\\n'), contains('Вступление.'));
   });
 
   test('preserves fenced code and image alternative text on Markdown import', () async {
