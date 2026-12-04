@@ -95,7 +95,7 @@ Uint8List _testOdt() {
 void main() {
   const service = ConversionService();
 
-  test('imports nested EPUB 3 navigation hierarchy and resolves fragment links', () async {
+  test('imports nested EPUB navigation and skips external destinations', () async {
     final result = await service.convert(
       fileName: 'navigation.epub',
       input: _testEpub(withNavigation: true),
@@ -106,6 +106,8 @@ void main() {
     expect(markdown, contains('### Глава B'));
     expect(markdown, contains('Первая глава.'));
     expect(markdown, contains('Вторая глава.'));
+    expect(markdown, isNot(contains('Внешнее приложение')));
+    expect(markdown, isNot(contains('Связаться с редактором')));
   });
 
   test('preserves nested EPUB navigation through FB2 and back to EPUB', () async {
