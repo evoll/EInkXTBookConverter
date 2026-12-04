@@ -1216,10 +1216,11 @@ class ConversionService {
     switch (mediaType) {
       case 'image/png':
         const signature = <int>[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
-        return bytes.length >= signature.length &&
-            List<int>.generate(signature.length, (index) => bytes[index])
-                .every((value) => value == signature[bytes.indexOf(value)] ||
-                    value == signature[0]);
+        if (bytes.length < signature.length) return false;
+        for (var index = 0; index < signature.length; index++) {
+          if (bytes[index] != signature[index]) return false;
+        }
+        return true;
       case 'image/jpeg':
         return bytes.length >= 3 &&
             bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF;
