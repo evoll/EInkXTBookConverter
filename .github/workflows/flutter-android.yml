@@ -190,19 +190,6 @@ jobs:
           else
             echo "Production certificate comparison skipped: debug-signing fallback is active."
           fi
-      - name: Verify universal APK installation on Android emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        env:
-          ANDROID_I_WANT_MY_TCG: "yes"
-        with:
-          api-level: 35
-          arch: x86_64
-          profile: pixel_2
-          script: |
-            adb install -r mobile/flutter/build/release-assets/EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android-universal.apk
-            adb shell monkey -p com.einkxt.flutter 1
-            sleep 5
-            adb shell pidof com.einkxt.flutter
       - uses: actions/upload-artifact@v7
         with:
           name: EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android
@@ -211,3 +198,45 @@ jobs:
             mobile/flutter/build/release-assets/EInkXTBookConverter-*-android-universal.apk
           if-no-files-found: error
           retention-days: 90
+
+
+  android-emulator-smoke:
+    needs: flutter
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - name: Download Android APK artifacts
+        uses: actions/download-artifact@v7
+        with:
+          name: EInkXTBookConverter-${{ needs.flutter.outputs.version }}-android
+          path: android-artifacts
+      - name: Verify universal APK installation and launch
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_2
+          emulator-boot-timeout: 600
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            APK="android-artifacts/release-assets/EInkXTBookConverter-${{ needs.flutter.outputs.version }}-android-universal.apk"
+            test -s "$APK"
+            adb wait-for-device
+            for attempt in $(seq 1 60); do
+              BOOT_COMPLETED="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\\r' || true)"
+              if [ "$BOOT_COMPLETED" = "1" ]; then
+                break
+              fi
+              sleep 5
+            done
+            test "$(adb shell getprop sys.boot_completed | tr -d '\\r')" = "1"
+            adb shell settings put global window_animation_scale 0
+            adb shell settings put global transition_animation_scale 0
+            adb shell settings put global animator_duration_scale 0
+            adb install -r "$APK"
+            adb shell monkey -p com.einkxt.flutter 1
+            sleep 5
+            PID="$(adb shell pidof com.einkxt.flutter | tr -d '\\r')"
+            test -n "$PID"
