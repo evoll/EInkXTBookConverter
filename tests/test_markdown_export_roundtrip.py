@@ -498,11 +498,11 @@ def test_markdown_export_uses_raw_html_for_tables_without_gfm_header(tmp_path):
             "blockquotes-and-lists-inside-list-items",
             """- parent
 
-  > quote intro
-  >
-  > - quoted child
+    > quote intro
+    >
+    > - quoted child
 
-  - nested sibling
+    - nested sibling
 """,
             {
                 "quoted child": ["ul", "li", "blockquote", "ul", "li"],
