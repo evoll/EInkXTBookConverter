@@ -62,7 +62,20 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+          DEBUG_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_DEBUG_KEYSTORE_PASSWORD }}
+          DEBUG_KEY_ALIAS: ${{ secrets.ANDROID_DEBUG_KEY_ALIAS }}
+          DEBUG_KEY_PASSWORD: ${{ secrets.ANDROID_DEBUG_KEY_PASSWORD }}
         run: |
+          if [ -n "$DEBUG_KEYSTORE_BASE64" ] && [ -n "$DEBUG_KEYSTORE_PASSWORD" ] && [ -n "$DEBUG_KEY_ALIAS" ] && [ -n "$DEBUG_KEY_PASSWORD" ]; then
+            echo "$DEBUG_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/einkxt-debug.p12"
+            echo "EINKXT_DEBUG_KEYSTORE_PATH=$RUNNER_TEMP/einkxt-debug.p12" >> "$GITHUB_ENV"
+            echo "EINKXT_DEBUG_KEYSTORE_PASSWORD=$DEBUG_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "EINKXT_DEBUG_KEY_ALIAS=$DEBUG_KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "EINKXT_DEBUG_KEY_PASSWORD=$DEBUG_KEY_PASSWORD" >> "$GITHUB_ENV"
+          else
+            echo "Debug signing secrets are absent; Gradle's local debug keystore will be used."
+          fi
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
             echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/einkxt-release.p12"
             echo "EINKXT_KEYSTORE_PATH=$RUNNER_TEMP/einkxt-release.p12" >> "$GITHUB_ENV"
@@ -125,7 +138,7 @@ jobs:
               "build/app/outputs/flutter-apk/EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android-arm64.apk" \
               "build/app/outputs/flutter-apk/EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android-arm.apk" \
               "build/release-assets/EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android-universal.apk"; do
-              ACTUAL_FINGERPRINT="$("$APKSIGNER" verify --print-certs "$APK" | awk -F': ' '/certificate SHA-256 digest:/{print tolower($2); exit}' | tr -d ':')"
+              ACTUAL_FINGERPRINT="$("$APKSIGNER" verify --print-certs "$APK" | sed -nE 's/^.*certificate SHA-256 digest:[[:space:]]*([[:xdigit:]:]+).*$/\1/ip' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
               echo "APK certificate SHA-256 ($(basename "$APK")): ${ACTUAL_FINGERPRINT:-missing}"
               if [[ -z "$ACTUAL_FINGERPRINT" || "$ACTUAL_FINGERPRINT" != "$EXPECTED_FINGERPRINT" ]]; then
                 echo "APK signing certificate does not match the configured production keystore: $(basename "$APK")" >&2
