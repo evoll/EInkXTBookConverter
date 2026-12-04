@@ -1,3 +1,11 @@
+## Stage 4.238 — enforce production signing for tagged Android releases
+
+- Require all four production Android signing secrets before a tagged release can build or publish APK assets.
+- Validate the configured PKCS#12 keystore and alias before building release artifacts.
+- Compare the SHA-256 certificate fingerprint of ARM64, ARMv7 and universal APKs against the configured production certificate; fail the release job on any mismatch.
+- Prevent tagged releases from silently falling back to the Gradle debug key.
+- Package version 0.4.196; Flutter build number 4238.
+
 ## Stage 4.237 — separate and verify Android debug signing
 
 - Build a versioned Android debug APK in CI independently of ARM64, ARMv7 and universal release APKs.
