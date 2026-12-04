@@ -1,7 +1,7 @@
 ## Stage 4.229 — restore complete Universal image profile defaults
 - Make the Generic/Universal image profile self-contained: selecting it now restores the standard 1200 px maximum side, JPEG quality 84 and color (non-grayscale) output instead of retaining X4/X3-specific values.
 - Apply complete defaults when switching between Generic, X4 and X3; Custom continues to preserve manual image settings.
-- Keep image optimization as an independent user-controlled option rather than silently toggling it when the target profile changes.
+- Restore the full built-in profile state, including whether image optimization is enabled: Generic disables profile-specific optimization; X4/X3 enable it. Custom leaves all manual values untouched.
 - Add regression coverage for all built-in image profile defaults and the Custom profile boundary.
 - Synchronize package, web and Flutter metadata to 0.4.187 / Stage 4.229; Flutter build number 4229.
 - CI and platform release artifacts are pending.
