@@ -247,6 +247,13 @@ class ConversionService {
     if (uri.hasScheme || uri.hasAuthority || uri.path.startsWith('/') || reference.contains(r'\')) {
       throw const FormatException('EPUB содержит внешнюю или абсолютную ссылку на ресурс.');
     }
+    // A fragment-only or query-only reference points to the current document.
+    if (uri.path.isEmpty) {
+      if (baseFile.isEmpty) {
+        throw const FormatException('Ссылка EPUB не содержит пути к документу.');
+      }
+      return baseFile;
+    }
     final parts = <String>[];
     if (baseFile.isNotEmpty) {
       final base = baseFile.split('/');
@@ -401,8 +408,13 @@ class ConversionService {
           for (final anchor in item.childElements.where((element) => element.name.local.toLowerCase() == 'a')) {
             final href = anchor.getAttribute('href');
             if (href != null && href.isNotEmpty) {
-              final path = _resolveEpubPath(navigationPath!, href);
-              navigationLevels.putIfAbsent(path, () => depth);
+              final uri = Uri.parse(href);
+              // External TOC destinations are valid EPUB navigation entries, but
+              // they do not map to a local spine document and must not abort import.
+              if (!uri.hasScheme && !uri.hasAuthority) {
+                final path = _resolveEpubPath(navigationPath!, href);
+                navigationLevels.putIfAbsent(path, () => depth);
+              }
             }
             break;
           }
