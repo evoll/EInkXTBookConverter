@@ -124,7 +124,7 @@ class MainWindow(QMainWindow):
         advanced_form.addRow(self.repair_resources)
         self.optimize_images = QCheckBox("Optimize images for E-Ink / Оптимизировать изображения")
         self.image_profile = QComboBox()
-        for label, key in [("Generic", "generic"), ("X4 Classic / X4 Pro", "x4"), ("Xteink X3", "xteink_x3"), ("Custom", "custom")]:
+        for label, key in [("Generic", "generic"), ("Xteink X4/X4C/X4 Pro", "x4"), ("Xteink X3", "xteink_x3"), ("Kobo Clara BW", "kobo_clara_bw"), ("PocketBook Era", "pocketbook_era"), ("Kindle Paperwhite", "kindle_paperwhite"), ("Custom", "custom")]:
             self.image_profile.addItem(label, key)
         self.image_profile.currentIndexChanged.connect(self.apply_image_profile)
         self.image_max_side = QSpinBox(); self.image_max_side.setRange(64, 10000); self.image_max_side.setValue(1200)
