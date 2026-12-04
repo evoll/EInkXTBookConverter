@@ -117,7 +117,7 @@ CI creates standalone Windows, Linux and macOS desktop bundles and smoke-tests e
 
 The CI workflow builds and smoke-launches standalone desktop bundles for Windows, Linux and macOS. Tagged releases use these versioned names: Windows `EInkXTBookConverter-<version>-win-x64.exe` and `...-win-x64-portable.zip`; macOS `...-osx-<arch>.dmg` and `...-osx-<arch>.pkg`; Linux `...-linux-<arch>.deb`, `.rpm` and `.run`. Android releases include `...-android-arm64.apk` and `...-android-arm.apk`. CI artifacts are similarly versioned and architecture-specific. Bundles include the Qt runtime; Calibre remains an optional external backend.
 
-A tagged release is published when a `vX.Y.Z` tag matches the package version in `pyproject.toml`. Each release includes platform bundles, a source ZIP and `SHA256SUMS.txt`.
+A tagged release is published when a `vX.Y.Z` tag matches the package version in `pyproject.toml`. Each release includes platform bundles, a source ZIP and `SHA256SUMS.txt`. The latest published release is [v0.4.188](https://github.com/evoll/EInkXTBookConverter/releases/tag/v0.4.188), with Windows x64, macOS Intel/Apple Silicon, Linux x64/ARM64 and Android ARM/ARM64 packages.
 
 See [Stage 4.53 packaging details](docs/STAGE_4_53.md) and [Stage 4.54 native PDF details](docs/STAGE_4_54.md). For KEPUB integrity validation, see [Stage 4.81](docs/STAGE_4_81.md); for atomic conversion output and round-trip text verification, see [Stage 4.82](docs/STAGE_4_82.md).
 
