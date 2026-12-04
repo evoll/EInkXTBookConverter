@@ -24,7 +24,7 @@ flutter build apk --release --target-platform android-arm64
 flutter build apk --release --target-platform android-arm
 ```
 
-The version and build number are synchronized with the Python package and website manifest by `tools/audit_web_version.py`. CI and tagged release artifacts are named `EInkXTBookConverter-<version>-android-arm64.apk` and `EInkXTBookConverter-<version>-android-arm.apk`. The current pipeline uses the repository's configured Flutter release signing behavior; configure and verify a production signing key before distributing a store release.
+The version and build number are synchronized with the Python package and website manifest by `tools/audit_web_version.py`. CI and tagged release artifacts are named `EInkXTBookConverter-<version>-android-arm64.apk` and `EInkXTBookConverter-<version>-android-arm.apk`. The current CI APKs are validation artifacts; configure and verify a production signing key before distributing a store release.
 
 ## Release criteria
 
