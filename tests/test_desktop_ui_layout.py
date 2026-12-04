@@ -46,11 +46,22 @@ def test_desktop_advanced_settings_have_vertical_scroll_area(desktop_window):
     assert window.advanced_scroll.widget() is window.advanced_panel
     assert window.advanced_scroll.widgetResizable()
     assert window.advanced_scroll.verticalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAsNeeded
-    assert not window.advanced_scroll.isVisible()
+    assert window.advanced_scroll.isVisible()
+    assert window.advanced_scroll.height() == 285
+    collapsed_height = window.advanced_scroll.height()
 
     window.advanced_toggle.setChecked(True)
     QApplication.processEvents()
     assert window.advanced_scroll.isVisible()
+    assert window.advanced_scroll.height() == collapsed_height
+
+
+def test_desktop_starts_maximized_and_keeps_footer_outside_scroll_area(desktop_window):
+    window = desktop_window
+    assert window.isMaximized()
+    assert window.advanced_scroll.parentWidget() is window.settings_container
+    assert window.status.parentWidget() is window.settings_container
+    assert window.convert_button.parentWidget() is window.settings_container
 
 
 @pytest.mark.parametrize(
@@ -68,3 +79,9 @@ def test_desktop_language_selector_uses_single_localized_label(
     assert window.language.itemText(0) == automatic
     assert "/" not in window.language_label.text()
     assert "/" not in window.language.itemText(0)
+    assert "/" not in window.preset_label.text()
+    assert "/" not in window.image_profile_label.text()
+    assert "/" not in window.image_max_side_label.text()
+    assert "/" not in window.jpeg_quality_label.text()
+    assert "/" not in window.optimize_images.text()
+    assert "/" not in window.grayscale.text()
