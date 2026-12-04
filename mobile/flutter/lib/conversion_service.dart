@@ -5,6 +5,7 @@ import 'package:xml/xml.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:html/dom.dart' as html_dom;
 import 'package:html/parser.dart' as html_parser;
+import 'package:image/image.dart' as img;
 
 class BookSection {
   const BookSection({required this.title, required this.paragraphs, this.level = 1});
@@ -74,6 +75,11 @@ class ConversionService {
     required String fileName,
     required Uint8List input,
     required String outputFormat,
+    bool optimizeImages = false,
+    int imageMaxSide = 0,
+    bool grayscaleImages = false,
+    bool atkinsonDither = true,
+    int jpegQuality = 84,
   }) async {
     final sourceExtension = _extension(fileName);
     final target = outputFormat.toLowerCase().replaceFirst('.', '');
@@ -104,13 +110,22 @@ class ConversionService {
                         : isMarkdown
                             ? _parseMarkdown(source!, fileName)
                             : _parseText(source!, fileName);
-    final bytes = (isMarkdown && target == 'md') || (isEpub && target == 'epub')
+    final outputBook = optimizeImages && (target == 'fb2' || target == 'epub')
+        ? _processBookImages(
+            book,
+            maxSide: imageMaxSide,
+            grayscale: grayscaleImages,
+            atkinsonDither: atkinsonDither,
+            jpegQuality: jpegQuality,
+          )
+        : book;
+    final bytes = (isMarkdown && target == 'md') || (isEpub && target == 'epub' && !optimizeImages)
         ? Uint8List.fromList(input)
         : switch (target) {
-            'fb2' => Uint8List.fromList(utf8.encode(_writeFb2(book))),
-            'md' => Uint8List.fromList(utf8.encode(_writeText(book, markdown: true))),
-            'epub' => _writeEpub(book),
-            _ => Uint8List.fromList(utf8.encode(_writeText(book))),
+            'fb2' => Uint8List.fromList(utf8.encode(_writeFb2(outputBook))),
+            'md' => Uint8List.fromList(utf8.encode(_writeText(outputBook, markdown: true))),
+            'epub' => _writeEpub(outputBook),
+            _ => Uint8List.fromList(utf8.encode(_writeText(outputBook))),
           };
     return ConvertedBook(
       fileName: '${_stem(fileName)}.$target',
@@ -124,6 +139,92 @@ class ConversionService {
     );
   }
 
+  static const int _maxImagePixels = 16 * 1024 * 1024;
+
+  bool _isAnimatedPng(Uint8List bytes) {
+    // APNG uses the acTL chunk. Keep animated assets byte-for-byte intact:
+    // decoding and re-encoding a single frame would silently destroy motion.
+    for (var i = 8; i + 8 <= bytes.length;) {
+      final length = (bytes[i] << 24) | (bytes[i + 1] << 16) |
+          (bytes[i + 2] << 8) | bytes[i + 3];
+      if (length < 0 || i + 12 + length > bytes.length) return false;
+      final type = String.fromCharCodes(bytes.sublist(i + 4, i + 8));
+      if (type == 'acTL') return true;
+      i += 12 + length;
+    }
+    return false;
+  }
+
+  BookContent _processBookImages(
+    BookContent book, {
+    required int maxSide,
+    required bool grayscale,
+    required bool atkinsonDither,
+    required int jpegQuality,
+  }) {
+    if (book.assets.isEmpty) return book;
+    final assets = book.assets.map((asset) {
+      final isPng = asset.mediaType == 'image/png';
+      final isJpeg = asset.mediaType == 'image/jpeg';
+      // Preserve animated GIF/WebP and APNG resources exactly as supplied.
+      if ((!isPng && !isJpeg) || (isPng && _isAnimatedPng(asset.bytes))) {
+        return asset;
+      }
+      final decoder = isPng
+          ? img.PngDecoder(maxPixels: _maxImagePixels)
+          : img.JpegDecoder(maxPixels: _maxImagePixels);
+      var image = decoder.decode(asset.bytes);
+      if (image == null) {
+        throw FormatException('Не удалось декодировать изображение ' + asset.id + '.');
+      }
+      image = img.bakeOrientation(image);
+      if (maxSide > 0 && (image.width > maxSide || image.height > maxSide)) {
+        final scale = maxSide / (image.width > image.height ? image.width : image.height);
+        final width = (image.width * scale).round().clamp(1, maxSide);
+        final height = (image.height * scale).round().clamp(1, maxSide);
+        image = img.copyResize(
+          image,
+          width: width,
+          height: height,
+          interpolation: img.Interpolation.average,
+        );
+      }
+      if (grayscale) {
+        image = img.grayscale(image);
+        if (atkinsonDither) {
+          image = img.quantize(
+            image,
+            numberOfColors: 16,
+            dither: img.DitherKernel.atkinson,
+          );
+        }
+      }
+      final processed = isJpeg
+          ? img.encodeJpg(image, quality: jpegQuality.clamp(1, 100))
+          : img.encodePng(image);
+      return BookAsset(
+        id: asset.id,
+        marker: asset.marker,
+        mediaType: asset.mediaType,
+        bytes: processed,
+        altText: asset.altText,
+      );
+    }).toList(growable: false);
+    return BookContent(
+      title: book.title,
+      author: book.author,
+      paragraphs: book.paragraphs,
+      language: book.language,
+      sections: book.sections,
+      assets: assets,
+      description: book.description,
+      publisher: book.publisher,
+      subjects: book.subjects,
+      identifier: book.identifier,
+      date: book.date,
+      rights: book.rights,
+    );
+  }
   String _extension(String name) {
     final index = name.lastIndexOf('.');
     return index < 0 ? '' : name.substring(index + 1).toLowerCase();
