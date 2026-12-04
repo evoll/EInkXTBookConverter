@@ -13,6 +13,7 @@ dependencies:
   archive: ^4.7.1
   markdown: ^7.3.0
   html: ^0.15.7
+  image: ^4.13.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
