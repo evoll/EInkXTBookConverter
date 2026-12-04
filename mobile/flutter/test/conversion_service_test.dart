@@ -397,6 +397,32 @@ void main() {
     ));
   });
 
+  test('writes nested EPUB navigation entries for hierarchical FB2 sections', () async {
+    const source = '<?xml version="1.0"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">'
+        '<description><title-info><book-title>Навигация</book-title></title-info></description>'
+        '<body><section><title><p>Часть</p></title><p>Вступление.</p>'
+        '<section><title><p>Глава</p></title><p>Текст главы.</p>'
+        '<section><title><p>Подглава</p></title><p>Текст подглавы.</p></section>'
+        '</section></section></body></FictionBook>';
+    final result = await service.convert(
+      fileName: 'hierarchy.fb2',
+      input: Uint8List.fromList(utf8.encode(source)),
+      outputFormat: 'epub',
+    );
+    final archive = ZipDecoder().decodeBytes(result.bytes, verify: true, throwOnError: true);
+    final navigation = utf8.decode(archive.find('EPUB/nav.xhtml')!.content);
+    expect(navigation, contains(
+      '<li><a href="text/chapter-001.xhtml">Часть</a><ol>'
+      '<li><a href="text/chapter-002.xhtml">Глава</a><ol>'
+      '<li><a href="text/chapter-003.xhtml">Подглава</a></li>'
+      '</ol></li></ol></li>',
+    ));
+    final opf = utf8.decode(archive.find('EPUB/package.opf')!.content);
+    expect(opf, contains('idref="chapter-001"'));
+    expect(opf, contains('idref="chapter-002"'));
+    expect(opf, contains('idref="chapter-003"'));
+  });
+
   test('preserves nested FB2 sections and their reading order', () async {
     const fb2 = '<?xml version="1.0"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">'
         '<description><title-info><book-title>Вложенные разделы</book-title></title-info></description>'
