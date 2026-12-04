@@ -156,3 +156,18 @@ def test_tagged_android_release_requires_and_verifies_production_signing():
     assert 'android-arm.apk' in workflow
     assert 'android-universal.apk' in workflow
     assert 'All tagged-release APKs are signed by the configured production certificate.' in workflow
+
+
+def test_android_emulator_smoke_uses_action_managed_boot_and_one_line_commands():
+    root = Path(__file__).resolve().parents[1]
+    workflow = (root / ".github" / "workflows" / "flutter-android.yml").read_text(encoding="utf-8")
+
+    smoke = workflow.split("name: Verify universal APK installation and launch", 1)[1]
+    assert "runs-on: macos-15-intel" in workflow
+    assert "ANDROID_I_WANT_MY_TCG: \"yes\"" in smoke
+    assert "emulator-boot-timeout: 900" in smoke
+    assert "adb install -r \"android-artifacts/release-assets/" in smoke
+    assert "adb shell monkey -p com.einkxt.flutter 1" in smoke
+    assert "adb shell pidof com.einkxt.flutter" in smoke
+    assert "for attempt in" not in smoke
+    assert "adb wait-for-device" not in smoke
