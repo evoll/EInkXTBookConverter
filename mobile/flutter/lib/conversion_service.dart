@@ -1212,6 +1212,30 @@ class ConversionService {
     _ => null,
   };
 
+  bool _officeImageSignatureMatches(Uint8List bytes, String mediaType) {
+    switch (mediaType) {
+      case 'image/png':
+        const signature = <int>[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+        return bytes.length >= signature.length &&
+            List<int>.generate(signature.length, (index) => bytes[index])
+                .every((value) => value == signature[bytes.indexOf(value)] ||
+                    value == signature[0]);
+      case 'image/jpeg':
+        return bytes.length >= 3 &&
+            bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF;
+      case 'image/gif':
+        if (bytes.length < 6) return false;
+        final header = String.fromCharCodes(bytes.sublist(0, 6));
+        return header == 'GIF87a' || header == 'GIF89a';
+      case 'image/webp':
+        if (bytes.length < 12) return false;
+        return String.fromCharCodes(bytes.sublist(0, 4)) == 'RIFF' &&
+            String.fromCharCodes(bytes.sublist(8, 12)) == 'WEBP';
+      default:
+        return false;
+    }
+  }
+
   BookAsset? _readOfficeImageAsset(
     Archive archive,
     String path, {
@@ -1238,6 +1262,9 @@ class ConversionService {
     final bytes = file.content;
     if (bytes.length != file.size) {
       throw FormatException('Office image size does not match its ZIP directory entry: $path');
+    }
+    if (!_officeImageSignatureMatches(bytes, mediaType)) {
+      throw FormatException('Office image bytes do not match the declared raster media type: $path');
     }
     file.clear();
     return BookAsset(
