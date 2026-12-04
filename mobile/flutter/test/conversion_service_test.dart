@@ -1396,6 +1396,24 @@ void main() {
     final odtXml = utf8.decode(odt.bytes);
     expect(odtXml, contains('Внешний рисунок ODT'));
     expect(XmlDocument.parse(odtXml).findAllElements('binary'), isEmpty);
+
+    final invalidPng = Uint8List.fromList(utf8.encode('not a PNG image'));
+    await expectLater(
+      service.convert(
+        fileName: 'mislabeled.docx',
+        input: _testDocx(withImage: true, imageBytes: invalidPng),
+        outputFormat: 'fb2',
+      ),
+      throwsFormatException,
+    );
+    await expectLater(
+      service.convert(
+        fileName: 'mislabeled.odt',
+        input: _testOdt(withImage: true, imageBytes: invalidPng),
+        outputFormat: 'fb2',
+      ),
+      throwsFormatException,
+    );
   });
 
   test('imports valid heading-only DOCX and ODT documents', () async {
