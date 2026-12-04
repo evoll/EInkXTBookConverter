@@ -1,3 +1,11 @@
+## Stage 4.232 — resizable desktop layout and scrollable settings
+- [x] Add a draggable splitter to resize the book queue and conversion/settings area.
+- [x] Put all advanced options in a scrollable, resizable viewport with scrollbars as needed.
+- [x] Keep the book queue independently scrollable and adjustable in height.
+- [x] Localize the language label and automatic option without duplicated bilingual captions.
+- [x] Add Qt regression tests for desktop layout and language selection.
+- [ ] Run Python tests, desktop smoke and cross-platform desktop release builds; publish v0.4.190.
+
 ## Stage 4.231 — native Flutter device-aware image preparation
 - [x] Apply reader-specific maximum image dimensions while preserving aspect ratio.
 - [x] Expose image preparation enable/disable, grayscale, Atkinson dithering and JPEG quality controls.
