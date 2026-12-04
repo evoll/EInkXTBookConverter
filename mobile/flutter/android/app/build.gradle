@@ -25,6 +25,7 @@ android {
             def debugKeystorePath = System.getenv("EINKXT_DEBUG_KEYSTORE_PATH")
             if (debugKeystorePath != null && !debugKeystorePath.isBlank()) {
                 storeFile file(debugKeystorePath)
+                storeType "PKCS12"
                 storePassword System.getenv("EINKXT_DEBUG_KEYSTORE_PASSWORD")
                 keyAlias System.getenv("EINKXT_DEBUG_KEY_ALIAS")
                 keyPassword System.getenv("EINKXT_DEBUG_KEY_PASSWORD")
@@ -34,6 +35,7 @@ android {
             def keystorePath = System.getenv("EINKXT_KEYSTORE_PATH")
             if (keystorePath != null && !keystorePath.isBlank()) {
                 storeFile file(keystorePath)
+                storeType "PKCS12"
                 storePassword System.getenv("EINKXT_KEYSTORE_PASSWORD")
                 keyAlias System.getenv("EINKXT_KEY_ALIAS")
                 keyPassword System.getenv("EINKXT_KEY_PASSWORD")
