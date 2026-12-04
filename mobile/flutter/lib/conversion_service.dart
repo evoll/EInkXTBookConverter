@@ -375,7 +375,7 @@ class ConversionService {
     }
     String? navigationPath;
     for (final item in items.values) {
-      final properties = (item.getAttribute('properties') ?? '').split(RegExp(r'\\s+'));
+      final properties = (item.getAttribute('properties') ?? '').split(RegExp(r'\s+'));
       final href = item.getAttribute('href');
       if (properties.contains('nav') && href != null && href.isNotEmpty) {
         navigationPath = _resolveEpubPath(opfPath, href);
@@ -390,7 +390,7 @@ class ConversionService {
         if (element.name.local.toLowerCase() == 'nav') {
           final type = element.attributes.where((attribute) => attribute.name.local == 'type')
               .map((attribute) => attribute.value).join(' ');
-          if (type.split(RegExp(r'\\s+')).contains('toc') || element.getAttribute('id') == 'toc') {
+          if (type.split(RegExp(r'\s+')).contains('toc') || element.getAttribute('id') == 'toc') {
             toc = element;
             break;
           }
@@ -1261,7 +1261,7 @@ class ConversionService {
     final sections = book.sections.isEmpty
         ? '<section>${book.paragraphs.map((value) => '<p>${_escapeXml(value)}</p>').join()}</section>'
         : renderHierarchy(book.sections);
-    final authorParts = book.author.trim().split(RegExp(r'\\s+'));
+    final authorParts = book.author.trim().split(RegExp(r'\s+'));
     final author = book.author.isEmpty ? '' :
         '<author><first-name>${_escapeXml(authorParts.first)}</first-name>'
         '<last-name>${_escapeXml(authorParts.length < 2 ? '' : authorParts.skip(1).join(' '))}</last-name></author>';
