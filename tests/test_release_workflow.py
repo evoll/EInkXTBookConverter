@@ -159,14 +159,14 @@ def test_tagged_android_release_requires_and_verifies_production_signing():
 
 
 
-def test_flutter_android_toolchain_versions_are_pinned_to_compatible_stable_releases():
+def test_flutter_android_toolchain_versions_are_pinned_to_current_compatible_stable_releases():
     root = Path(__file__).resolve().parents[1]
     workflow = (root / ".github" / "workflows" / "flutter-android.yml").read_text(encoding="utf-8")
     settings = (root / "mobile" / "flutter" / "android" / "settings.gradle").read_text(encoding="utf-8")
 
     assert 'flutter-version: "3.50.1"' in workflow
     assert 'gradle-version: "9.9.3"' in workflow
-    assert 'id "com.android.application" version "9.5.0" apply false' in settings
+    assert 'id "com.android.application" version "9.5.3" apply false' in settings
     assert 'id "org.jetbrains.kotlin.android" version "2.4.10" apply false' in settings
 
 
