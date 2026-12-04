@@ -287,6 +287,7 @@ class MainWindow(QMainWindow):
         if profile == "custom":
             return
         defaults = ConversionOptions.image_profile_defaults(profile)
+        self.optimize_images.setChecked(defaults["optimize_images"])
         self.image_max_side.setValue(defaults["image_max_side"])
         self.jpeg_quality.setValue(defaults["jpeg_quality"])
         self.grayscale.setChecked(defaults["image_grayscale"])
