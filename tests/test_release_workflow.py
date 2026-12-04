@@ -113,3 +113,17 @@ def test_release_workflow_serializes_build_and_publish_runs_per_ref():
     workflow = (root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
 
     assert "concurrency:\n  group: desktop-release-${{ github.ref }}\n  cancel-in-progress: false" in workflow
+
+
+def test_android_workflow_checks_production_certificate_fingerprint_for_every_apk():
+    root = Path(__file__).resolve().parents[1]
+    workflow = (root / ".github" / "workflows" / "flutter-android.yml").read_text(encoding="utf-8")
+
+    assert 'EINKXT_PRODUCTION_SIGNING_CONFIGURED=true' in workflow
+    assert 'EINKXT_PRODUCTION_SIGNING_CONFIGURED=false' in workflow
+    assert 'keytool -list -v -storetype PKCS12' in workflow
+    assert 'apksigner verify --print-certs' in workflow
+    assert 'EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android-arm64.apk' in workflow
+    assert 'EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android-arm.apk' in workflow
+    assert 'EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android-universal.apk' in workflow
+    assert 'Production signing certificate verified for ARM64, ARMv7 and universal APKs.' in workflow
