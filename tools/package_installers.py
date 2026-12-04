@@ -225,6 +225,7 @@ def build_linux_run(version: str, arch: str) -> Path:
         printf 'Make sure %s is in PATH to launch from a terminal.\\n' "$BIN_DIR"
         """).lstrip(), encoding="utf-8")
     installer.chmod(0o755)
+    subprocess.run(["sh", "-n", str(installer)], check=True)
     output = OUT / f"EInkXTBookConverter-{version}-linux-{arch}.run"
     output.unlink(missing_ok=True)
     subprocess.run([
