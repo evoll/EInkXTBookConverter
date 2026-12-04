@@ -971,7 +971,7 @@ class ConversionService {
     final document = XmlDocument.parse(xml);
     final values = <String, String>{};
     for (final element in document.descendants.whereType<XmlElement>()) {
-      final value = element.innerText.trim();
+      final value = fb2Inline(element).trim();
       if (value.isNotEmpty) values.putIfAbsent(element.name.local, () => value);
     }
     return values;
@@ -1410,6 +1410,263 @@ class ConversionService {
       childText(firstAuthor, 'middle-name'),
       childText(firstAuthor, 'last-name'),
     ].where((part) => part.isNotEmpty).join(' ');
+    final assets = <BookAsset>[];
+    final assetsById = <String, BookAsset>{};
+    for (final binary in document.descendants.whereType<XmlElement>()) {
+      if (binary.name.local != 'binary') continue;
+      final id = binary.getAttribute('id') ?? '';
+      final mediaType = (binary.getAttribute('content-type') ?? '').toLowerCase();
+      if (!RegExp(r'^[A-Za-z_][A-Za-z0-9._-]*
+    final paragraphs = <String>[];
+    final sections = <BookSection>[];
+    if (body != null) {
+      void collectFb2Block(XmlElement element, List<String> destination) {
+        if (element.name.local == 'section') return;
+        if (const {'p', 'subtitle', 'text-author', 'v'}.contains(element.name.local)) {
+          final value = element.innerText.trim();
+          if (value.isNotEmpty) {
+            destination.add(value);
+            if (!identical(destination, paragraphs)) paragraphs.add(value);
+          }
+          return;
+        }
+        for (final child in element.childElements) {
+          collectFb2Block(child, destination);
+        }
+      }
+
+      void collectFb2Section(XmlElement section, {int level = 1}) {
+        var sectionTitle = '';
+        for (final child in section.childElements) {
+          if (child.name.local == 'title' && sectionTitle.isEmpty) {
+            sectionTitle = fb2Inline(child).trim();
+            break;
+          }
+        }
+        var sectionParagraphs = <String>[];
+        var firstSegment = true;
+        void flushSectionSegment() {
+          if ((firstSegment && sectionTitle.isNotEmpty) || sectionParagraphs.isNotEmpty) {
+            sections.add(BookSection(
+              title: firstSegment ? sectionTitle : '',
+              paragraphs: List<String>.unmodifiable(sectionParagraphs),
+              level: level.clamp(1, 9).toInt(),
+            ));
+            firstSegment = false;
+            sectionParagraphs = <String>[];
+          }
+        }
+
+        for (final child in section.childElements) {
+          if (child.name.local == 'title') continue;
+          if (child.name.local == 'section') {
+            // Preserve source reading order while retaining nesting depth.
+            flushSectionSegment();
+            collectFb2Section(child, level: level + 1);
+          } else {
+            collectFb2Block(child, sectionParagraphs);
+          }
+        }
+        flushSectionSegment();
+      }
+
+      for (final child in body.childElements) {
+        if (child.name.local == 'section') {
+          collectFb2Section(child);
+        } else {
+          collectFb2Block(child, paragraphs);
+        }
+      }
+      if (paragraphs.isEmpty && body.innerText.trim().isNotEmpty) {
+        paragraphs.add(body.innerText.trim());
+      }
+    }
+    final language = childText(titleInfo, 'lang');
+    return BookContent(
+      title: title,
+      author: author,
+      paragraphs: paragraphs,
+      language: language.isEmpty ? 'ru' : language,
+      sections: sections,
+      assets: assets,
+    );
+  }
+
+  String _replaceAssetMarkersWithAlt(String value, List<BookAsset> assets) {
+    var result = value;
+    for (final asset in assets) {
+      result = result.replaceAll(asset.marker, asset.altText);
+    }
+    return result;
+  }
+
+  String _renderFb2Inline(String value, List<BookAsset> assets) {
+    final output = StringBuffer();
+    var cursor = 0;
+    while (cursor < value.length) {
+      BookAsset? nextAsset;
+      var nextIndex = -1;
+      for (final asset in assets) {
+        final index = value.indexOf(asset.marker, cursor);
+        if (index >= 0 && (nextIndex < 0 || index < nextIndex)) {
+          nextIndex = index;
+          nextAsset = asset;
+        }
+      }
+      if (nextAsset == null || nextIndex < 0) {
+        output.write(_escapeXml(value.substring(cursor)));
+        break;
+      }
+      output.write(_escapeXml(value.substring(cursor, nextIndex)));
+      output.write('<image l:href="#${_escapeXml(nextAsset.id)}"/>');
+      cursor = nextIndex + nextAsset.marker.length;
+    }
+    return output.toString();
+  }
+
+  String _writeText(BookContent book, {bool markdown = false}) {
+    final title = markdown ? '# ${book.title}\n\n' : '';
+    final author = book.author.isEmpty
+        ? ''
+        : '${markdown ? '*Автор: ' : 'Автор: '}${book.author}${markdown ? '*' : ''}\n\n';
+    if (book.sections.isEmpty) {
+      final paragraphs = book.paragraphs
+          .map((value) => _replaceAssetMarkersWithAlt(value, book.assets))
+          .join('\n\n');
+      return '$title$author$paragraphs\n';
+    }
+    final content = book.sections.map((section) {
+      final heading = section.title.isEmpty
+          ? ''
+          : '${markdown ? '${List<String>.filled(section.level.clamp(1, 5).toInt() + 1, '#').join()} ' : ''}${_replaceAssetMarkersWithAlt(section.title, book.assets)}\n\n';
+      final paragraphs = section.paragraphs
+          .map((value) => _replaceAssetMarkersWithAlt(value, book.assets))
+          .join('\n\n');
+      return '$heading$paragraphs';
+    }).where((value) => value.isNotEmpty).join('\n\n');
+    return '$title$author$content\n';
+  }
+
+  String _escapeXml(String value) => value
+      .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;').replaceAll("'", '&apos;');
+
+  String _writeFb2(BookContent book) {
+    String renderHierarchy(List<BookSection> source) {
+      final roots = <Map<String, dynamic>>[];
+      final stack = <Map<String, dynamic>>[];
+
+      for (final section in source) {
+        final level = section.level.clamp(1, 9).toInt();
+
+        // A titleless segment at an existing level is the continuation of
+        // that section after one or more nested sections, not a new section.
+        Map<String, dynamic>? continuation;
+        if (section.title.isEmpty) {
+          for (final candidate in stack.reversed) {
+            if (candidate['level'] == level) {
+              continuation = candidate;
+              break;
+            }
+          }
+        }
+        if (continuation != null) {
+          (continuation['items'] as List<dynamic>).addAll(
+            section.paragraphs.map((value) => '<p>${_renderFb2Inline(value, book.assets)}</p>'),
+          );
+          continue;
+        }
+
+        final heading = section.title.isEmpty
+            ? ''
+            : '<title><p>${_renderFb2Inline(section.title, book.assets)}</p></title>';
+        final node = <String, dynamic>{
+          'level': level,
+          'items': <dynamic>[
+            if (heading.isNotEmpty) heading,
+            ...section.paragraphs.map((value) => '<p>${_renderFb2Inline(value, book.assets)}</p>'),
+          ],
+        };
+        while (stack.isNotEmpty && (stack.last['level'] as int) >= level) {
+          stack.removeLast();
+        }
+        if (stack.isEmpty) {
+          roots.add(node);
+        } else {
+          (stack.last['items'] as List<dynamic>).add(node);
+        }
+        stack.add(node);
+      }
+
+      String renderNode(Map<String, dynamic> node) {
+        final content = (node['items'] as List<dynamic>).map((item) {
+          return item is Map<String, dynamic> ? renderNode(item) : item as String;
+        }).join();
+        return '<section>$content</section>';
+      }
+
+      return roots.map(renderNode).join();
+    }
+
+    final sections = book.sections.isEmpty
+        ? '<section>${book.paragraphs.map((value) => '<p>${_renderFb2Inline(value, book.assets)}</p>').join()}</section>'
+        : renderHierarchy(book.sections);
+    final binaries = book.assets.map((asset) =>
+        '<binary id="${_escapeXml(asset.id)}" content-type="${_escapeXml(asset.mediaType)}">'
+        '${base64.encode(asset.bytes)}</binary>').join();
+    final authorParts = book.author.trim().split(RegExp(r'\s+'));
+    final author = book.author.isEmpty ? '' :
+        '<author><first-name>${_escapeXml(authorParts.first)}</first-name>'
+        '<last-name>${_escapeXml(authorParts.length < 2 ? '' : authorParts.skip(1).join(' '))}</last-name></author>';
+    return '<?xml version="1.0" encoding="UTF-8"?>'
+        '<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">'
+        '<description><title-info><genre>other</genre>$author'
+        '<book-title>${_escapeXml(book.title)}</book-title><lang>${_escapeXml(book.language)}</lang></title-info>'
+        '<document-info><program-used>EInkXT Flutter</program-used></document-info></description>'
+        '<body>$sections</body>$binaries</FictionBook>';
+  }}).hasMatch(id) ||
+          assetsById.containsKey(id) ||
+          !_supportedRasterImageMediaTypes.contains(mediaType)) {
+        continue;
+      }
+      final encoded = binary.innerText.replaceAll(RegExp(r'\s+'), '');
+      if (encoded.isEmpty || encoded.length > ((_maxEpubEntryBytes * 4) ~/ 3) + 8) {
+        throw const FormatException('FB2 image binary exceeds the supported size limit.');
+      }
+      try {
+        final bytes = base64.decode(encoded);
+        if (bytes.isEmpty || bytes.length > _maxEpubEntryBytes) {
+          throw const FormatException('FB2 image binary exceeds the supported size limit.');
+        }
+        final asset = BookAsset(
+          id: id,
+          marker: '\uE000EINKXT_ASSET:$id\uE001',
+          mediaType: mediaType,
+          bytes: Uint8List.fromList(bytes),
+          altText: '',
+        );
+        assets.add(asset);
+        assetsById[id] = asset;
+      } on FormatException {
+        throw const FormatException('FB2 contains an invalid image binary.');
+      }
+    }
+    String fb2Inline(XmlNode node) {
+      if (node is XmlText) return node.value;
+      if (node is! XmlElement) return '';
+      if (node.name.local == 'image') {
+        String href = '';
+        for (final attribute in node.attributes) {
+          if (attribute.name.local == 'href') {
+            href = attribute.value;
+            break;
+          }
+        }
+        final id = href.startsWith('#') ? href.substring(1) : '';
+        return assetsById[id]?.marker ?? '';
+      }
+      return node.children.map(fb2Inline).join();
+    }
     final body = mainBody ?? fallbackBody;
     final paragraphs = <String>[];
     final sections = <BookSection>[];
