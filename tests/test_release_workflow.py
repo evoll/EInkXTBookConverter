@@ -94,7 +94,7 @@ def test_release_publish_command_uses_single_shell_line_continuations():
     command_lines = [
         line.rstrip()
         for line in publish.splitlines()
-        if "gh release create" in line or "--title" in line
+        if "gh release create" in line or line.strip().startswith("--title")
     ]
     assert len(command_lines) == 2
     assert all(line.endswith("\\\\") is False and line.endswith("\\") for line in command_lines)
