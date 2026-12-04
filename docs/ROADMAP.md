@@ -2,7 +2,7 @@
 - Add an end-to-end Flutter conversion regression that imports an EPUB 3 Navigation Document with a nested table of contents, exports it back to EPUB, and verifies the nested navigation tree and corresponding OPF spine entries remain intact.
 - Keep the existing desktop and browser conversion engines unchanged; this stage validates the native Android adapter's existing hierarchy support rather than claiming new cross-engine behavior.
 - Synchronize package, website and Flutter versions to 0.4.179; Flutter build number 4221.
-- CI validation pending.
+- CI validation passed: Flutter static analysis, native conversion tests and Android release APK build; Python version audit, package/release archive smoke tests, Python tests, Markdown conformance, desktop smoke, browser integration, web smoke, source checkpoint, and Linux x64/ARM64, Windows x64, macOS ARM64/x64 desktop bundles. All jobs completed successfully on commit 433934abf7d04536ea16f6d4f46f7cd8cdf8da6d.
 
 ## Stage 4.217 — retain all built-in DOCX heading boundaries
 - Recognize WordprocessingML paragraph styles Heading 1 through Heading 9 as structural section boundaries, rather than preserving only Heading 1 and flattening lower-level headings into body paragraphs.
