@@ -1265,6 +1265,7 @@ void main() {
     final odtContent = utf8.decode(odtArchive.find('content.xml')!.content);
     expect(odtContent, contains('xlink:href="Pictures/image-001.png"'));
     expect(odtContent, contains('<svg:title>Рисунок DOCX</svg:title>'));
+    expect(odtContent, isNot(contains('draw:style-name="Graphics"')));
     final odtRoundTrip = await service.convert(
       fileName: 'roundtrip.odt',
       input: odtResult.bytes,
