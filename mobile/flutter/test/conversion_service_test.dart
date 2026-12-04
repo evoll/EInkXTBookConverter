@@ -103,10 +103,15 @@ void main() {
     expect(markdown, contains('Вторая глава.'));
   });
 
-  test('round-trips nested EPUB 3 navigation hierarchy', () async {
-    final result = await service.convert(
+  test('preserves nested EPUB navigation through FB2 and back to EPUB', () async {
+    final fb2 = await service.convert(
       fileName: 'navigation.epub',
       input: _testEpub(withNavigation: true),
+      outputFormat: 'fb2',
+    );
+    final result = await service.convert(
+      fileName: 'navigation.fb2',
+      input: fb2.bytes,
       outputFormat: 'epub',
     );
     final archive = ZipDecoder().decodeBytes(result.bytes, verify: true, throwOnError: true);
