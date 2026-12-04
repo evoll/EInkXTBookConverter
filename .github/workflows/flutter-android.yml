@@ -48,25 +48,36 @@ jobs:
           gradle-version: "9.3.1"
       - name: Audit synchronized package, web and Android versions
         run: python ../../tools/audit_web_version.py
+      - name: Read synchronized Android package version
+        id: package-version
+        shell: bash
+        run: |
+          VERSION="$(awk '/^version: / { print $2; exit }' pubspec.yaml | cut -d+ -f1)"
+          test -n "$VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
       - name: Resolve Flutter dependencies
         run: flutter pub get
       - name: Analyze Dart sources
         run: flutter analyze
       - name: Run conversion unit tests
         run: flutter test --reporter expanded
-      - name: Build native Android release APK
-        run: flutter build apk --release
-      - name: Rename APK to product name and package version
+      - name: Build ARM64 Android release APK
         shell: bash
+        env:
+          VERSION: ${{ steps.package-version.outputs.version }}
         run: |
-          VERSION="$(awk '/^version: / { print $2; exit }' pubspec.yaml | cut -d+ -f1)"
-          test -n "$VERSION"
-          APK="build/app/outputs/flutter-apk/EInkXTBookConverter-${VERSION}.apk"
-          mv build/app/outputs/flutter-apk/app-release.apk "$APK"
-          echo "APK_NAME=$(basename "$APK")" >> "$GITHUB_ENV"
+          flutter build apk --release --target-platform android-arm64
+          mv build/app/outputs/flutter-apk/app-release.apk "build/app/outputs/flutter-apk/EInkXTBookConverter-${VERSION}-android-arm64.apk"
+      - name: Build 32-bit ARM Android release APK
+        shell: bash
+        env:
+          VERSION: ${{ steps.package-version.outputs.version }}
+        run: |
+          flutter build apk --release --target-platform android-arm
+          mv build/app/outputs/flutter-apk/app-release.apk "build/app/outputs/flutter-apk/EInkXTBookConverter-${VERSION}-android-arm.apk"
       - uses: actions/upload-artifact@v7
         with:
-          name: EInkXTBookConverter-android
-          path: mobile/flutter/build/app/outputs/flutter-apk/EInkXTBookConverter-*.apk
+          name: EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android
+          path: mobile/flutter/build/app/outputs/flutter-apk/EInkXTBookConverter-*-android-*.apk
           if-no-files-found: error
           retention-days: 90
