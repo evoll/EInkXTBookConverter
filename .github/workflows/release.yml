@@ -8,6 +8,10 @@ on:
       - "release/v*"
   workflow_dispatch:
 
+permissions:
+  contents: write
+  actions: read
+
 jobs:
   build:
     strategy:
