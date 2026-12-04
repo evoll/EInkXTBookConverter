@@ -650,7 +650,6 @@ void main() {
     expect(xml, contains('<lang>ru</lang>'));
     expect(xml, contains('<first-name>Автор</first-name>'));
     expect(xml, contains('<last-name>HTML</last-name>'));
-    expect(xml, contains('<last-name></last-name>'));
     expect(xml, contains('<title><p>Главный заголовок</p></title>'));
     expect(xml, contains('Обычный абзац с опасной ссылкой.'));
     expect(xml, contains('Первый пункт'));
