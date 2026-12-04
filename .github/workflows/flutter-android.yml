@@ -1,6 +1,6 @@
 name: Flutter Android
 
-# Stage 4.237: verify dedicated Android debug and production release signing identities.
+# Stage 4.238: build and verify independent Android debug and production release signing identities.
 
 on:
   push:
