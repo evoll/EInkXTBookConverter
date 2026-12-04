@@ -309,7 +309,7 @@ class _ConverterHomeState extends State<ConverterHome> {
             ],
             const SizedBox(height: 18),
             const Text(
-              'Мобильный движок импортирует TXT, Markdown, HTML/XHTML, FB2, EPUB 3, DOCX и ODT; экспортирует TXT, Markdown, FB2, EPUB 3, DOCX и ODT. DOCX/ODT экспорт сохраняет базовую структуру абзацев, заголовков и метаданные; сложное форматирование, таблицы, сноски, вложенные ресурсы, DRM, MOBI/AZW/KFX и PDF пока не входят в мобильную реализацию. Для статичных PNG/JPEG доступны ограничение размера, grayscale и Atkinson-дизеринг.',
+              'Мобильный движок импортирует TXT, Markdown, HTML/XHTML, FB2, EPUB 3, DOCX и ODT; экспортирует TXT, Markdown, FB2, EPUB 3, DOCX и ODT. DOCX/ODT экспорт сохраняет базовую структуру абзацев, заголовков и метаданные; изображения заменяются альтернативным текстом. Сложное форматирование, таблицы, сноски, вложенные ресурсы, DRM, MOBI/AZW/KFX и PDF пока не входят в мобильную реализацию. Для статичных PNG/JPEG доступны ограничение размера, grayscale и Atkinson-дизеринг.',
               style: TextStyle(color: Colors.white60, fontSize: 12),
             ),
           ],
