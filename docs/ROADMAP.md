@@ -1,7 +1,7 @@
 ## Stage 4.243 — refresh Android build tooling and stabilize emulator smoke checks
 
-- Upgrade the Android Gradle Plugin to 9.5.0 and the CI Gradle runtime to 9.9.3.
-- Retain Kotlin Gradle plugin 2.4.10, the compatible plugin level for the selected AGP 9.5.0 and Flutter 3.50.1 combination.
+- Upgrade the Android Gradle Plugin to 9.5.3 and the CI Gradle runtime to 9.9.3.
+- Retain Kotlin Gradle plugin 2.4.10, the compatible plugin level for the selected AGP 9.5.3 and Flutter 3.50.1 combination.
 - Let `android-emulator-runner` manage emulator readiness; remove shell loops that were split into individual `/bin/sh -c` invocations by the action runner.
 - Add regression checks for the pinned toolchain and action-managed emulator smoke commands.
 - Synchronize package version 0.4.202 and Flutter build 4243.
