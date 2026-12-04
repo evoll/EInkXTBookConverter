@@ -975,10 +975,11 @@ void main() {
 
   test('applies reader profile size, grayscale and Atkinson dithering to embedded images', () async {
     final source = img.Image(width: 4, height: 2);
-    for (var y = 0; y < source.height; y++) {
-      for (var x = 0; x < source.width; x++) {
-        source.setPixelRgb(x, y, 255, x * 50, y * 100);
-      }
+    for (final pixel in source) {
+      pixel
+        ..r = 255
+        ..g = pixel.x * 50
+        ..b = pixel.y * 100;
     }
     final sourceBytes = Uint8List.fromList(img.encodePng(source));
     final converted = await service.convert(
