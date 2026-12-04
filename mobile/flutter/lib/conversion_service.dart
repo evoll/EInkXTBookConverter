@@ -668,7 +668,7 @@ class ConversionService {
       final style = styleElements.isEmpty ? '' : _officeAttribute(styleElements.first, 'val');
       // Word's built-in Heading 1–9 styles all define structural boundaries.
       // Treat each as a section boundary instead of flattening lower-level headings.
-      final isHeading = RegExp(r'^(?:Title|Heading\\s*[1-9])
+      final isHeading = RegExp(r'^(?:Title|Heading\s*[1-9])$', caseSensitive: false).hasMatch(style);
       final value = _wordParagraphText(paragraph).replaceAll('\u00a0', ' ').trim();
       if (isHeading) {
         flushSection();
