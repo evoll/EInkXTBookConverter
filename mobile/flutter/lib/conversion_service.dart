@@ -1237,8 +1237,7 @@ class ConversionService {
     }
   }
 
-  List<int>? _officeRasterDimensions(BookAsset asset) {
-    final bytes = asset.bytes;
+  List<int>? _officeRasterDimensions(Uint8List bytes, String mediaType) {
     int u16be(int offset) => (bytes[offset] << 8) | bytes[offset + 1];
     int u24le(int offset) =>
         bytes[offset] | (bytes[offset + 1] << 8) | (bytes[offset + 2] << 16);
@@ -1248,7 +1247,7 @@ class ConversionService {
 
     var width = 0;
     var height = 0;
-    switch (asset.mediaType) {
+    switch (mediaType) {
       case 'image/png':
         if (bytes.length >= 24 &&
             String.fromCharCodes(bytes.sublist(12, 16)) == 'IHDR') {
@@ -1317,7 +1316,7 @@ class ConversionService {
   List<int> _officeImageExtent(BookAsset asset) {
     const maxWidth = 1440000; // 4 cm in EMUs.
     const maxHeight = 1080000; // 3 cm in EMUs.
-    final dimensions = _officeRasterDimensions(asset);
+    final dimensions = _officeRasterDimensions(asset.bytes, asset.mediaType);
     if (dimensions == null) return <int>[maxWidth, maxHeight];
     final width = dimensions[0];
     final height = dimensions[1];
@@ -1359,6 +1358,9 @@ class ConversionService {
     }
     if (!_officeImageSignatureMatches(bytes, mediaType)) {
       throw FormatException('Office image bytes do not match the declared raster media type: $path');
+    }
+    if (_officeRasterDimensions(bytes, mediaType) == null) {
+      throw FormatException('Office raster image has no valid dimensions: $path');
     }
     file.clear();
     return BookAsset(
