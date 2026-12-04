@@ -1,6 +1,6 @@
 name: Flutter Android
 
-# Stage 4.241: verify pinned Android signing identities and run hardware-accelerated APK installation smoke tests.
+# Stage 4.242: verify pinned Android signing identities, emulator launch and heading-only Office import regressions.
 
 on:
   push:
