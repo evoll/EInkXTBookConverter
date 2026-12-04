@@ -60,6 +60,13 @@ def test_web_frontend_uses_local_engine_and_optional_same_origin_api():
     assert 'id="api-base"' not in html
     assert 'id="save-api-base"' not in html
     assert 'id="api-status"' in html
+    assert 'class="github-link"' in html
+    assert 'aria-label="GitHub repository"' in html
+    assert 'target="_blank" rel="noopener noreferrer"' in html
+    assert '<svg viewBox="0 0 24 24"' in html
+    styles = (root / "web" / "style.css").read_text(encoding="utf-8")
+    assert ".github-link{width:38px;height:38px" in styles
+    assert ".github-link svg{display:block;width:19px;height:19px}" in styles
     assert any(line.strip().startswith('<script type="module" src="app.js') and line.strip().endswith('></script>') for line in html.splitlines())
     assert "from './local-converter.js'" in script
     assert "convertBook(file,outputSelect.value" in script
