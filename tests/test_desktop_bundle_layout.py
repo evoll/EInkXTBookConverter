@@ -81,7 +81,7 @@ def test_windows_packaging_keeps_portable_and_installer_separate(
     monkeypatch.setattr(package.sys, "platform", "win32")
     monkeypatch.setattr(package.sys, "argv", ["package_installers.py"])
 
-    installer = output / "EInkXTBookConverter-release-windows-x64.exe"
+    installer = output / f"EInkXTBookConverter-{package.package_version()}-win-x64.exe"
 
     def fake_build_installer(version: str, arch: str) -> Path:
         assert version == package.package_version()
@@ -92,7 +92,7 @@ def test_windows_packaging_keeps_portable_and_installer_separate(
     monkeypatch.setattr(package, "build_windows_installer", fake_build_installer)
 
     assert package.main() == 0
-    portable = output / "EInkXTBookConverter-portable-windows-x64.zip"
+    portable = output / f"EInkXTBookConverter-{package.package_version()}-win-x64-portable.zip"
     assert portable.is_file()
     assert installer.is_file()
     with zipfile.ZipFile(portable) as archive:
@@ -100,7 +100,7 @@ def test_windows_packaging_keeps_portable_and_installer_separate(
         assert "EInkXTBookConverter/EInkXTBookConverter.exe" in names
         assert "EInkXTBookConverter/data/runtime.dat" in names
         assert not any(name.lower().endswith(".exe") and "setup" in name.lower() for name in names)
-        assert not any(name.lower().endswith(".exe") and "release-windows" in name.lower() for name in names)
+        assert not any(name.lower().endswith("-win-x64.exe") for name in names)
 
 
 
