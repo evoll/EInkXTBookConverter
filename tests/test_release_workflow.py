@@ -112,4 +112,4 @@ def test_release_workflow_serializes_build_and_publish_runs_per_ref():
     root = Path(__file__).resolve().parents[1]
     workflow = (root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
 
-    assert "concurrency:\\n  group: desktop-release-${{ github.ref }}\\n  cancel-in-progress: false" in workflow
+    assert "concurrency:\n  group: desktop-release-${{ github.ref }}\n  cancel-in-progress: false" in workflow
