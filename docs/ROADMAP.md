@@ -1,3 +1,10 @@
+## Stage 4.226 — preserve core EPUB/FB2 bibliographic metadata
+- [x] Add description, publisher, subjects, identifier, date and rights to the mobile book model.
+- [x] Import core metadata from EPUB OPF and FB2 title/publish/document information.
+- [x] Export metadata into generated FB2 and EPUB packages without replacing an existing identifier.
+- [x] Add EPUB → FB2 → EPUB metadata regression coverage.
+- [ ] Run Flutter analysis, unit tests and Android release build in CI.
+
 ## Stage 4.225 — preserve EPUB raster assets through FB2 conversion
 - [x] Import manifest-declared PNG/JPEG/GIF/WebP assets referenced by local EPUB XHTML and retain inline positions.
 - [x] Export raster assets as FB2 image references and base64 binary resources.
