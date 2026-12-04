@@ -181,6 +181,12 @@ def _markdown_list(node: ContentNode, depth: int = 0) -> list[str]:
                 if inline_parts:
                     output.append(prefix + ''.join(inline_parts).strip())
                     inline_parts = []
+                    # A blank line makes the following blockquote an explicit
+                    # loose-list continuation instead of allowing the parser
+                    # to detach it as a top-level quote.
+                    nested_parts.append('')
+                elif nested_parts and nested_parts[-1] != '':
+                    nested_parts.append('')
                 nested_parts.extend(_blocks(child, True, depth + 1))
             elif child_tag in {'p', 'div'}:
                 value = _inline(child, True)
@@ -191,6 +197,8 @@ def _markdown_list(node: ContentNode, depth: int = 0) -> list[str]:
                     output.append(prefix + value.strip())
                     prefix = continuation
             elif child_tag in {'ul', 'ol'}:
+                if nested_parts and nested_parts[-1] != '':
+                    nested_parts.append('')
                 nested_parts.extend(_markdown_list(child, depth + 1))
             else:
                 value = _inline(child, True)
