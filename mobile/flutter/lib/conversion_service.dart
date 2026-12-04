@@ -1467,6 +1467,26 @@ class ConversionService {
       childText(firstAuthor, 'middle-name'),
       childText(firstAuthor, 'last-name'),
     ].where((part) => part.isNotEmpty).join(' ');
+    XmlElement? publishInfo;
+    XmlElement? documentInfo;
+    for (final element in document.descendants.whereType<XmlElement>()) {
+      if (element.name.local == 'publish-info') publishInfo ??= element;
+      if (element.name.local == 'document-info') documentInfo ??= element;
+    }
+    final description = childText(titleInfo, 'annotation');
+    final keywordText = childText(titleInfo, 'keywords');
+    final subjects = keywordText
+        .split(RegExp(r'[,;]'))
+        .map((value) => value.trim())
+        .where((value) => value.isNotEmpty)
+        .toSet()
+        .toList(growable: false);
+    final publisher = childText(publishInfo, 'publisher');
+    final identifier = childText(documentInfo, 'id').isNotEmpty
+        ? childText(documentInfo, 'id')
+        : childText(publishInfo, 'isbn');
+    final date = childText(titleInfo, 'date');
+    final rights = childText(titleInfo, 'copyright');
     final assets = <BookAsset>[];
     final assetsById = <String, BookAsset>{};
     var totalImageAssetBytes = 0;
@@ -1602,6 +1622,12 @@ class ConversionService {
       language: language.isEmpty ? 'ru' : language,
       sections: sections,
       assets: assets,
+      description: description,
+      publisher: publisher,
+      subjects: subjects,
+      identifier: identifier,
+      date: date,
+      rights: rights,
     );
   }
 
