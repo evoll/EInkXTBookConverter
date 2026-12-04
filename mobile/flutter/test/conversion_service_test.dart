@@ -1160,6 +1160,50 @@ void main() {
     expect(illustratedContent, isNot(contains('EINKXT_ASSET')));
   });
 
+  test('imports valid heading-only DOCX and ODT documents', () async {
+    final docxArchive = Archive()
+      ..add(ArchiveFile.string(
+        '[Content_Types].xml',
+        '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>',
+      ))
+      ..add(ArchiveFile.string(
+        'word/document.xml',
+        '<?xml version="1.0"?>'
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        '<w:body><w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr>'
+        '<w:r><w:t>Единственная глава DOCX</w:t></w:r></w:p></w:body></w:document>',
+      ));
+    final docx = await service.convert(
+      fileName: 'headings.docx',
+      input: Uint8List.fromList(ZipEncoder().encodeBytes(docxArchive)),
+      outputFormat: 'fb2',
+    );
+    expect(utf8.decode(docx.bytes), contains('<title><p>Единственная глава DOCX</p></title>'));
+
+    final odtArchive = Archive()
+      ..add(ArchiveFile.noCompress(
+        'mimetype',
+        39,
+        utf8.encode('application/vnd.oasis.opendocument.text'),
+      ))
+      ..add(ArchiveFile.string(
+        'content.xml',
+        '<?xml version="1.0"?>'
+        '<office:document-content '
+        'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+        'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">'
+        '<office:body><office:text>'
+        '<text:h text:outline-level="1">Единственная глава ODT</text:h>'
+        '</office:text></office:body></office:document-content>',
+      ));
+    final odt = await service.convert(
+      fileName: 'headings.odt',
+      input: Uint8List.fromList(ZipEncoder().encodeBytes(odtArchive)),
+      outputFormat: 'fb2',
+    );
+    expect(utf8.decode(odt.bytes), contains('<title><p>Единственная глава ODT</p></title>'));
+  });
+
   test('rejects formats that are not implemented instead of faking conversion', () async {
     expect(
       () => service.convert(fileName: 'book.azw3', input: Uint8List(0), outputFormat: 'fb2'),
