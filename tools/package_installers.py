@@ -1,4 +1,4 @@
-"""Package the PyInstaller desktop bundle as a native installer on each OS."""
+"""Build versioned, platform-specific desktop installers and portable archives."""
 from __future__ import annotations
 
 import argparse
@@ -8,6 +8,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import textwrap
 import time
 import tomllib
 import zipfile
@@ -55,7 +56,7 @@ def zip_bundle(source: Path, destination: Path, archive_root: str) -> None:
 
 def build_windows_installer(version: str, arch: str) -> Path:
     script = ROOT / "packaging" / "windows" / "EInkXTBookConverter.iss"
-    output = OUT / f"EInkXTBookConverter-release-windows-{arch}.exe"
+    output = OUT / f"EInkXTBookConverter-{version}-win-{arch}.exe"
     compiler = shutil.which("ISCC.exe") or shutil.which("iscc")
     if not compiler:
         candidates = [
@@ -73,23 +74,21 @@ def build_windows_installer(version: str, arch: str) -> Path:
     return output
 
 
-def build_linux_deb(version: str, arch: str) -> Path:
-    deb_arch = {"x64": "amd64", "arm64": "arm64"}[arch]
-    stage = ROOT / "build" / f"deb-{deb_arch}"
-    if stage.exists():
-        shutil.rmtree(stage)
-    app_dir = stage / "opt" / "einkxt-book-converter"
+def _linux_payload(root: Path) -> None:
+    """Stage a relocatable app tree and its desktop integration files."""
+    app_dir = root / "opt" / "einkxt-book-converter"
+    app_dir.parent.mkdir(parents=True, exist_ok=True)
     shutil.copytree(BUNDLE, app_dir, symlinks=True)
 
-    executable = stage / "usr" / "bin" / "einkxt-book-converter"
+    executable = root / "usr" / "bin" / "einkxt-book-converter"
     executable.parent.mkdir(parents=True, exist_ok=True)
     executable.write_text(
-        "#!/bin/sh\nexec /opt/einkxt-book-converter/EInkXTBookConverter \"$@\"\n",
+        '#!/bin/sh\nexec /opt/einkxt-book-converter/EInkXTBookConverter "$@"\n',
         encoding="utf-8",
     )
     executable.chmod(0o755)
 
-    desktop = stage / "usr" / "share" / "applications" / "einkxt-book-converter.desktop"
+    desktop = root / "usr" / "share" / "applications" / "einkxt-book-converter.desktop"
     desktop.parent.mkdir(parents=True, exist_ok=True)
     desktop.write_text(
         "[Desktop Entry]\n"
@@ -102,9 +101,17 @@ def build_linux_deb(version: str, arch: str) -> Path:
         "Categories=Office;Utility;\n",
         encoding="utf-8",
     )
-    icon = stage / "usr" / "share" / "icons" / "hicolor" / "512x512" / "apps" / "einkxt-book-converter.png"
+    icon = root / "usr" / "share" / "icons" / "hicolor" / "512x512" / "apps" / "einkxt-book-converter.png"
     icon.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(ROOT / "packaging" / "icon.png", icon)
+
+
+def build_linux_deb(version: str, arch: str) -> Path:
+    deb_arch = {"x64": "amd64", "arm64": "arm64"}[arch]
+    stage = ROOT / "build" / f"deb-{deb_arch}"
+    if stage.exists():
+        shutil.rmtree(stage)
+    _linux_payload(stage)
 
     control = stage / "DEBIAN" / "control"
     control.parent.mkdir(parents=True, exist_ok=True)
@@ -126,8 +133,114 @@ def build_linux_deb(version: str, arch: str) -> Path:
         encoding="utf-8",
     )
     output = OUT / f"EInkXTBookConverter-{version}-linux-{arch}.deb"
+    output.unlink(missing_ok=True)
     subprocess.run(["dpkg-deb", "--root-owner-group", "--build", str(stage), str(output)], check=True)
     subprocess.run(["dpkg-deb", "--info", str(output)], check=True, stdout=subprocess.DEVNULL)
+    return output
+
+
+def build_linux_rpm(version: str, arch: str) -> Path:
+    rpm_arch = {"x64": "x86_64", "arm64": "aarch64"}[arch]
+    top = ROOT / "build" / f"rpm-{rpm_arch}"
+    if top.exists():
+        shutil.rmtree(top)
+    payload = top / "SOURCES" / "payload"
+    _linux_payload(payload)
+    spec_dir = top / "SPECS"
+    spec_dir.mkdir(parents=True)
+    spec = spec_dir / "einkxt-book-converter.spec"
+    spec.write_text(textwrap.dedent(f"""\\
+        Name:           einkxt-book-converter
+        Version:        {version}
+        Release:        1
+        Summary:        EInkXT Book Converter desktop application
+        License:        MIT
+        BuildArch:      {rpm_arch}
+        Requires:       glibc, libstdc++, libgcc, glib2, libX11, libXext, libXrender
+        Requires:       libxcb, libxkbcommon, mesa-libEGL, mesa-libGL, fontconfig, dbus-libs
+
+        %description
+        Desktop application for converting and cleaning electronic books.
+
+        %prep
+
+        %build
+
+        %install
+        mkdir -p %{{buildroot}}
+        cp -a {payload}/. %{{buildroot}}/
+
+        %files
+        /opt/einkxt-book-converter
+        /usr/bin/einkxt-book-converter
+        /usr/share/applications/einkxt-book-converter.desktop
+        /usr/share/icons/hicolor/512x512/apps/einkxt-book-converter.png
+        """), encoding="utf-8")
+    subprocess.run(["rpmbuild", "-bb", str(spec), "--define", f"_topdir {top}"], cwd=ROOT, check=True)
+    built = top / "RPMS" / rpm_arch / f"einkxt-book-converter-{version}-1.{rpm_arch}.rpm"
+    if not built.is_file():
+        raise RuntimeError(f"rpmbuild did not produce the expected package: {built}")
+    output = OUT / f"EInkXTBookConverter-{version}-linux-{arch}.rpm"
+    shutil.copy2(built, output)
+    subprocess.run(["rpm", "-qpi", str(output)], check=True, stdout=subprocess.DEVNULL)
+    return output
+
+
+def build_linux_run(version: str, arch: str) -> Path:
+    makeself = shutil.which("makeself")
+    if not makeself:
+        raise RuntimeError("makeself is required to create the Linux self-installing .run package.")
+    staging = ROOT / "build" / f"linux-run-{arch}"
+    if staging.exists():
+        shutil.rmtree(staging)
+    staging.mkdir(parents=True)
+    payload = staging / "payload"
+    _linux_payload(payload)
+
+    installer = staging / "install.sh"
+    installer.write_text(textwrap.dedent("""\\
+        #!/bin/sh
+        set -eu
+        SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+        DEFAULT_DIR="$HOME/.local/opt/einkxt-book-converter"
+        printf '\\nEInkXT Book Converter installer\\n'
+        printf 'Installation directory [%s]: ' "$DEFAULT_DIR"
+        IFS= read -r INSTALL_DIR || true
+        INSTALL_DIR="${INSTALL_DIR:-$DEFAULT_DIR}"
+        case "$INSTALL_DIR" in
+          /*) ;;
+          *) INSTALL_DIR="$PWD/$INSTALL_DIR" ;;
+        esac
+        mkdir -p "$INSTALL_DIR"
+        cp -a "$SCRIPT_DIR/payload/opt/einkxt-book-converter/." "$INSTALL_DIR/"
+        BIN_DIR="$HOME/.local/bin"
+        mkdir -p "$BIN_DIR"
+        ln -sfn "$INSTALL_DIR/EInkXTBookConverter" "$BIN_DIR/einkxt-book-converter"
+        APP_DIR="$HOME/.local/share/applications"
+        ICON_DIR="$HOME/.local/share/icons/hicolor/512x512/apps"
+        mkdir -p "$APP_DIR" "$ICON_DIR"
+        cp "$SCRIPT_DIR/payload/usr/share/icons/hicolor/512x512/apps/einkxt-book-converter.png" "$ICON_DIR/"
+        cat > "$APP_DIR/einkxt-book-converter.desktop" <<'DESKTOP'
+        [Desktop Entry]
+        Name=EInkXT Book Converter
+        Comment=Convert and clean electronic books
+        Exec=einkxt-book-converter
+        Icon=einkxt-book-converter
+        Terminal=false
+        Type=Application
+        Categories=Office;Utility;
+        DESKTOP
+        printf '\\nInstalled to %s\\n' "$INSTALL_DIR"
+        printf 'Make sure %s is in PATH to launch from a terminal.\\n' "$BIN_DIR"
+        """), encoding="utf-8")
+    installer.chmod(0o755)
+    output = OUT / f"EInkXTBookConverter-{version}-linux-{arch}.run"
+    output.unlink(missing_ok=True)
+    subprocess.run([
+        makeself, "--nox11", str(staging), str(output),
+        f"EInkXT Book Converter {version} installer", "./install.sh",
+    ], cwd=ROOT, check=True)
+    output.chmod(0o755)
     return output
 
 
@@ -141,13 +254,11 @@ def build_macos_dmg(version: str, arch: str) -> Path:
     staging.mkdir(parents=True)
     shutil.copytree(app_bundle, staging / app_bundle.name, symlinks=True)
     (staging / "Applications").symlink_to("/Applications")
-    output = OUT / f"EInkXTBookConverter-{version}-macos-{arch}.dmg"
+    output = OUT / f"EInkXTBookConverter-{version}-osx-{arch}.dmg"
     command = [
         "hdiutil", "create", "-volname", "EInkXT Book Converter",
         "-srcfolder", str(staging), "-ov", "-format", "UDZO", str(output),
     ]
-    # Intel macOS runners occasionally report a transient "Resource busy"
-    # while the disk-image service releases a previous temporary mount.
     for attempt, delay in enumerate((0, 5, 12), start=1):
         if delay:
             time.sleep(delay)
@@ -166,6 +277,25 @@ def build_macos_dmg(version: str, arch: str) -> Path:
     return output
 
 
+def build_macos_pkg(version: str, arch: str) -> Path:
+    app_bundle = BUNDLE.with_suffix(".app")
+    if not app_bundle.is_dir():
+        raise RuntimeError(f"PyInstaller .app bundle is missing: {app_bundle}")
+    output = OUT / f"EInkXTBookConverter-{version}-osx-{arch}.pkg"
+    output.unlink(missing_ok=True)
+    subprocess.run([
+        "pkgbuild", "--component", str(app_bundle),
+        "--install-location", "/Applications",
+        "--identifier", "com.einkxt.book-converter",
+        "--version", version,
+        str(output),
+    ], cwd=ROOT, check=True)
+    if not output.is_file():
+        raise RuntimeError(f"pkgbuild did not produce the expected installer: {output}")
+    subprocess.run(["pkgutil", "--payload-files", str(output)], check=True, stdout=subprocess.DEVNULL)
+    return output
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--version", default=package_version())
@@ -181,18 +311,21 @@ def main() -> int:
     arch = architecture()
 
     if sys.platform == "win32":
-        portable = OUT / f"EInkXTBookConverter-portable-windows-{arch}.zip"
+        portable = OUT / f"EInkXTBookConverter-{args.version}-win-{arch}-portable.zip"
         zip_bundle(BUNDLE, portable, "EInkXTBookConverter")
         installer = build_windows_installer(args.version, arch)
     elif sys.platform == "darwin":
         app_bundle = BUNDLE.with_suffix(".app")
-        portable = OUT / f"EInkXTBookConverter-{args.version}-macos-{arch}-portable.zip"
+        portable = OUT / f"EInkXTBookConverter-{args.version}-osx-{arch}-portable.zip"
         zip_bundle(app_bundle, portable, app_bundle.name)
         installer = build_macos_dmg(args.version, arch)
+        build_macos_pkg(args.version, arch)
     elif sys.platform.startswith("linux"):
         portable = OUT / f"EInkXTBookConverter-{args.version}-linux-{arch}-portable.zip"
         zip_bundle(BUNDLE, portable, "EInkXTBookConverter")
         installer = build_linux_deb(args.version, arch)
+        build_linux_rpm(args.version, arch)
+        build_linux_run(args.version, arch)
     else:
         raise SystemExit(f"Unsupported operating system: {sys.platform}")
 
