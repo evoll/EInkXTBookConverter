@@ -2436,9 +2436,55 @@ class ConversionService {
   }
 
   Uint8List _writeOdt(BookContent book) {
+    final imagePaths = <String, String>{};
+    final imageParts = <String, BookAsset>{};
+    final imageContentTypes = <String, String>{};
+    for (final asset in book.assets) {
+      final extension = _officeImageExtension(asset.mediaType);
+      if (extension == null || asset.bytes.isEmpty) continue;
+      final fileName = 'image-${(imageParts.length + 1).toString().padLeft(3, '0')}.$extension';
+      final path = 'Pictures/$fileName';
+      imagePaths[asset.marker] = path;
+      imageParts[path] = asset;
+      imageContentTypes[path] = asset.mediaType;
+    }
+
+    String renderInline(String value) {
+      final output = StringBuffer();
+      var cursor = 0;
+      while (cursor < value.length) {
+        String? nextMarker;
+        var nextIndex = -1;
+        for (final marker in imagePaths.keys) {
+          final index = value.indexOf(marker, cursor);
+          if (index >= 0 && (nextIndex < 0 || index < nextIndex)) {
+            nextIndex = index;
+            nextMarker = marker;
+          }
+        }
+        if (nextMarker == null || nextIndex < 0) {
+          output.write(_odtTextContent(_replaceAssetMarkersWithAlt(
+            value.substring(cursor),
+            book.assets.where((asset) => !imagePaths.containsKey(asset.marker)).toList(growable: false),
+          )));
+          break;
+        }
+        output.write(_odtTextContent(value.substring(cursor, nextIndex)));
+        final asset = book.assets.firstWhere((candidate) => candidate.marker == nextMarker);
+        final href = imagePaths[nextMarker]!;
+        output.write('<draw:frame draw:style-name="Graphics" text:anchor-type="as-char" '
+            'svg:width="4cm" svg:height="3cm">'
+            '<svg:title>${_escapeXml(asset.altText)}</svg:title>'
+            '<draw:image xlink:href="$href" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/>'
+            '</draw:frame>');
+        cursor = nextIndex + nextMarker.length;
+      }
+      return output.toString();
+    }
+
     final content = StringBuffer();
     void addParagraph(String value, {int? headingLevel}) {
-      final text = _odtTextContent(_replaceAssetMarkersWithAlt(value, book.assets));
+      final text = renderInline(value);
       if (headingLevel != null) {
         content.write('<text:h text:outline-level="${headingLevel.clamp(1, 10)}">$text</text:h>');
       } else {
@@ -2465,6 +2511,9 @@ class ConversionService {
         'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
         'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" '
         'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" '
+        'xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" '
+        'xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" '
+        'xmlns:xlink="http://www.w3.org/1999/xlink" '
         'office:version="1.3">'
         '<office:automatic-styles/>'
         '<office:body><office:text>${content.toString()}</office:text></office:body>'
@@ -2490,20 +2539,29 @@ class ConversionService {
         '<dc:date>${_escapeXml(book.date)}</dc:date>'
         '<dc:rights>${_escapeXml(book.rights)}</dc:rights>'
         '</office:meta></office:document-meta>');
+    final manifestEntries = StringBuffer(
+      '<manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/>'
+      '<manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>'
+      '<manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/>',
+    );
+    for (final entry in imageContentTypes.entries) {
+      manifestEntries.write(
+        '<manifest:file-entry manifest:full-path="${entry.key}" manifest:media-type="${entry.value}"/>',
+      );
+    }
     final manifest = '<?xml version="1.0" encoding="UTF-8"?>'
         '<manifest:manifest '
         'xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" '
-        'manifest:version="1.3">'
-        '<manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/>'
-        '<manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>'
-        '<manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/>'
-        '</manifest:manifest>';
+        'manifest:version="1.3">${manifestEntries.toString()}</manifest:manifest>';
     final archive = Archive();
     final mime = utf8.encode('application/vnd.oasis.opendocument.text');
     archive.add(ArchiveFile.noCompress('mimetype', mime.length, mime));
     archive.add(ArchiveFile.string('META-INF/manifest.xml', manifest));
     archive.add(ArchiveFile.string('content.xml', contentXml));
     archive.add(ArchiveFile.string('meta.xml', meta.toString()));
+    for (final entry in imageParts.entries) {
+      archive.add(ArchiveFile(entry.key, entry.value.bytes.length, entry.value.bytes));
+    }
     return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
   }
 
