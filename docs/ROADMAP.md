@@ -1,6 +1,6 @@
 ## Stage 4.240 — native Flutter DOCX and ODT export
 
-- Add DOCX export as an Office Open XML OPC package with document relationships, styles, Heading 1–9, paragraphs, tabs, line breaks and core metadata.
+- Add DOCX export as an Office Open XML OPC package with document relationships, styles, Heading 1–9, paragraphs, tabs, line breaks, core metadata and image alternative text.
 - Add ODT export as an OpenDocument package with the required uncompressed first mimetype entry, manifest, content.xml, metadata and heading levels.
 - Expose DOCX and ODT in the native Flutter output selector and report the correct MIME types.
 - Add DOCX and ODT export/import round-trip tests for heading hierarchy and book metadata.
