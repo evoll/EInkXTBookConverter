@@ -108,7 +108,7 @@ void main() {
       fileName: 'source.docx', input: _testDocx(), outputFormat: 'fb2');
     final xml = utf8.decode(result.bytes);
     expect(xml, contains('<book-title>DOCX книга</book-title>'));
-    expect(xml, contains('<first-name>Автор</first-name>'));
+    expect(xml, contains('<first-name>Автор DOCX</first-name>'));
     expect(xml, contains('<lang>ru-RU</lang>'));
     expect(xml, contains('Первый абзац'));
     expect(xml, contains('Продолжение.'));
@@ -437,7 +437,7 @@ void main() {
       fileName: 'source.epub', input: _testEpub(), outputFormat: 'fb2');
     final xml = utf8.decode(result.bytes);
     expect(xml, contains('<book-title>Книга EPUB</book-title>'));
-    expect(xml, contains('<first-name>Автор</first-name>'));
+    expect(xml, contains('<first-name>Автор EPUB</first-name>'));
     expect(xml.indexOf('Первая глава.'), lessThan(xml.indexOf('Вторая глава.')));
     expect(xml, contains('Вложенный A'));
     expect(xml, contains('<title><p>Глава A</p></title>'));
@@ -600,7 +600,7 @@ void main() {
     final xml = utf8.decode(result.bytes);
     expect(xml, contains('<book-title>HTML книга</book-title>'));
     expect(xml, contains('<lang>ru</lang>'));
-    expect(xml, contains('<first-name>Автор</first-name>'));
+    expect(xml, contains('<first-name>Автор HTML</first-name>'));
     expect(xml, contains('<last-name>HTML</last-name>'));
     expect(xml, contains('<title><p>Главный заголовок</p></title>'));
     expect(xml, contains('Обычный абзац с опасной ссылкой.'));
