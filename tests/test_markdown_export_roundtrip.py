@@ -542,6 +542,8 @@ def test_mixed_nested_markdown_containers_keep_semantic_parentage_roundtrip(
     second_path = tmp_path / f"{name}-roundtrip.md"
     second_path.write_text(rendered, encoding="utf-8")
     restored = import_markdown(second_path)
+    from einkxt_book_converter.importers.text import build_markdown_parser
+    rendered_html = build_markdown_parser(gfm=True).render(rendered)
     for phrase, expected in expected_paths.items():
         actual = container_path(restored.bodies[0], phrase)
         actual_containers = tuple(
