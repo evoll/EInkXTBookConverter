@@ -1420,7 +1420,13 @@ class ConversionService {
       if (!contentType.startsWith('image/')) continue;
       if (entry.name.local == 'Default') {
         final extension = _officeAttribute(entry, 'Extension').toLowerCase();
-        if (extension.isNotEmpty) defaultImageTypes[extension] = contentType;
+        if (extension.isNotEmpty) {
+          final previous = defaultImageTypes[extension];
+          if (previous != null && previous != contentType) {
+            throw FormatException('DOCX declares conflicting content types for .$extension images.');
+          }
+          defaultImageTypes[extension] = contentType;
+        }
       } else if (entry.name.local == 'Override') {
         var partName = _officeAttribute(entry, 'PartName');
         if (partName.startsWith('/')) partName = partName.substring(1);
@@ -1429,7 +1435,13 @@ class ConversionService {
         } on FormatException {
           throw FormatException('DOCX declares an invalid image content-type part name: $partName');
         }
-        if (partName.isNotEmpty) overrideImageTypes[partName] = contentType;
+        if (partName.isNotEmpty) {
+          final previous = overrideImageTypes[partName];
+          if (previous != null && previous != contentType) {
+            throw FormatException('DOCX declares conflicting content types for $partName.');
+          }
+          overrideImageTypes[partName] = contentType;
+        }
       }
     }
     final document = XmlDocument.parse(_officeXml(archive, 'word/document.xml'));
