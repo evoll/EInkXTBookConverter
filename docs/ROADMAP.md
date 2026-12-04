@@ -1,3 +1,9 @@
+## Stage 4.233 — nested Markdown container semantics
+- [x] Add nested blockquote → blockquote → list → nested ordered-list semantic fixtures.
+- [x] Add list-item → blockquote → nested list and sibling nested-list fixtures.
+- [x] Verify Markdown export/re-import preserves exact nested container ancestry.
+- [ ] Run Python/browser/desktop/Flutter CI and publish v0.4.191.
+
 ## Stage 4.232 — resizable desktop layout and scrollable settings
 - [x] Add a draggable splitter to resize the book queue and conversion/settings area.
 - [x] Put all advanced options in a scrollable, resizable viewport with scrollbars as needed.
