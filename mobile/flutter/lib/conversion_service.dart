@@ -1757,10 +1757,27 @@ class ConversionService {
     final author = book.author.isEmpty ? '' :
         '<author><first-name>${_escapeXml(authorParts.first)}</first-name>'
         '<last-name>${_escapeXml(authorParts.length < 2 ? '' : authorParts.skip(1).join(' '))}</last-name></author>';
+    final annotation = book.description.isEmpty
+        ? ''
+        : '<annotation><p>${_escapeXml(book.description)}</p></annotation>';
+    final keywords = book.subjects.isEmpty
+        ? ''
+        : '<keywords>${_escapeXml(book.subjects.join(', '))}</keywords>';
+    final date = book.date.isEmpty ? '' : '<date>${_escapeXml(book.date)}</date>';
+    final copyright = book.rights.isEmpty
+        ? ''
+        : '<copyright>${_escapeXml(book.rights)}</copyright>';
+    final publishInfo = book.publisher.isEmpty
+        ? ''
+        : '<publish-info><publisher>${_escapeXml(book.publisher)}</publisher></publish-info>';
+    final documentIdentifier = book.identifier.isEmpty
+        ? 'urn:einkxt:${DateTime.now().toUtc().microsecondsSinceEpoch}'
+        : book.identifier;
     return '<?xml version="1.0" encoding="UTF-8"?>'
         '<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">'
         '<description><title-info><genre>other</genre>$author'
-        '<book-title>${_escapeXml(book.title)}</book-title><lang>${_escapeXml(book.language)}</lang></title-info>'
-        '<document-info><program-used>EInkXT Flutter</program-used></document-info></description>'
+        '<book-title>${_escapeXml(book.title)}</book-title>$annotation$keywords$date$copyright'
+        '<lang>${_escapeXml(book.language)}</lang></title-info>$publishInfo'
+        '<document-info><id>${_escapeXml(documentIdentifier)}</id><program-used>EInkXT Flutter</program-used></document-info></description>'
         '<body>$sections</body>$binaries</FictionBook>';
   }}
