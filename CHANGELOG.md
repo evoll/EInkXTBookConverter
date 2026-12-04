@@ -1,7 +1,7 @@
 ## Stage 4.228 — apply mobile reader profiles to embedded images
 - Replace the informational-only Flutter reader profile selector with real maximum image dimensions for Xteink X4/X4C/X4 Pro, Xteink X3, Kobo Clara BW, PocketBook Era and Kindle Paperwhite profiles.
 - Apply optional grayscale conversion and selectable Atkinson/Floyd–Steinberg 1-bit dithering to imported EPUB/FB2 raster assets; normalize processed output to PNG while preserving inline markers and alt text.
-- Enforce a 16-megapixel decode ceiling and perform image decoding/resizing/dithering in a background isolate to avoid blocking the UI.
+- Enforce a 16-megapixel decode ceiling and perform image decoding/resizing/dithering in a background isolate on native platforms; Flutter Web uses the synchronous fallback. Animated GIF/WebP assets are reduced to their first frame when processing is enabled.
 - Preserve same-format EPUB and Markdown passthrough behavior; generic profile has no dimension cap.
 - Add conversion and widget regression coverage for profile dimensions and actual pixel processing.
 - Synchronize package, runtime, web and Flutter metadata to 0.4.186; Flutter build number 4228.
