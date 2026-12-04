@@ -12,8 +12,8 @@ def test_invalid_options_rejected():
 def test_named_presets_are_valid_and_device_specific():
     x4 = ConversionOptions.preset('eink_x4')
     x3 = ConversionOptions.preset('xteink_x3')
-    assert x4.optimize_images and x4.image_profile == 'x4' and x4.image_max_side == 800
-    assert x3.optimize_images and x3.image_profile == 'xteink_x3' and x3.image_max_side == 792
+    assert x4.optimize_images and x4.image_profile == 'x4' and x4.image_max_side == 800 and x4.jpeg_quality == 88 and not x4.image_grayscale
+    assert x3.optimize_images and x3.image_profile == 'xteink_x3' and x3.image_max_side == 792 and x3.jpeg_quality == 86 and not x3.image_grayscale
     assert ConversionOptions.preset('eink_x4_classic').image_profile == 'x4'
     assert ConversionOptions.preset('eink_x4_pro').image_profile == 'x4'
     assert ConversionOptions(image_profile='crosspoint').validate().image_profile == 'x4'
