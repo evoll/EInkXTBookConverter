@@ -38,7 +38,7 @@ class ConversionOptions:
             "x4_pro": "x4",
             "crosspoint": "x4",
         }.get(self.image_profile, self.image_profile)
-        if self.image_profile not in {"generic", "x4", "xteink_x3", "custom"}:
+        if self.image_profile not in {"generic", "x4", "xteink_x3", "kobo_clara_bw", "pocketbook_era", "kindle_paperwhite", "custom"}:
             raise ValueError("Invalid image profile")
         if not 64 <= int(self.image_max_side) <= 10000:
             raise ValueError("Image maximum side must be between 64 and 10000 px")
@@ -74,8 +74,11 @@ class ConversionOptions:
         """
         profiles = {
             "generic": {"optimize_images": False, "image_max_side": 1200, "jpeg_quality": 84, "image_grayscale": False},
-            "x4": {"optimize_images": True, "image_max_side": 800, "jpeg_quality": 84, "image_grayscale": True},
-            "xteink_x3": {"optimize_images": True, "image_max_side": 792, "jpeg_quality": 84, "image_grayscale": True},
+            "x4": {"optimize_images": True, "image_max_side": 800, "jpeg_quality": 88, "image_grayscale": False},
+            "xteink_x3": {"optimize_images": True, "image_max_side": 792, "jpeg_quality": 86, "image_grayscale": False},
+            "kobo_clara_bw": {"optimize_images": True, "image_max_side": 1448, "jpeg_quality": 90, "image_grayscale": False},
+            "pocketbook_era": {"optimize_images": True, "image_max_side": 1680, "jpeg_quality": 90, "image_grayscale": False},
+            "kindle_paperwhite": {"optimize_images": True, "image_max_side": 1648, "jpeg_quality": 88, "image_grayscale": False},
         }
         if profile not in profiles:
             raise ValueError(f"No built-in defaults for image profile: {profile}")
