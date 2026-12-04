@@ -2071,7 +2071,7 @@ class ConversionService {
         '<dc:description>${_escapeXml(book.description)}</dc:description>'
         '<dc:identifier>${_escapeXml(book.identifier)}</dc:identifier>'
         '<dc:language>${_escapeXml(book.language)}</dc:language>'
-        '<dc:date>${_escapeXml(book.date)}</dc:date>'
+        '<dcterms:created xsi:type="dcterms:W3CDTF">${_escapeXml(book.date)}</dcterms:created>'
         '<dc:rights>${_escapeXml(book.rights)}</dc:rights>'
         '</cp:coreProperties>';
     final archive = Archive();
