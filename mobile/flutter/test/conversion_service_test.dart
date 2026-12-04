@@ -65,7 +65,7 @@ Uint8List _testDocx({String extraName = ''}) {
       '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
       '<w:body>'
       '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Первая глава</w:t></w:r></w:p>'
-      '<w:p><w:r><w:t>Первый </w:t></w:r><w:hyperlink><w:r><w:t>абзац</w:t></w:r></w:hyperlink><w:r><w:br/><w:t>Продолжение.</w:t></w:r></w:p>'
+      '<w:p><w:r><w:t>Первый </w:t></w:r><w:hyperlink><w:r><w:t>абзац</w:t></w:r></w:hyperlink><w:r><w:tab/><w:br/><w:t>Продолжение.</w:t></w:r></w:p>'
       '<w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr><w:r><w:t>Подраздел 1.1</w:t></w:r></w:p>'
       '<w:p><w:r><w:t>Текст подраздела.</w:t></w:r></w:p>'
       '<w:p><w:pPr><w:pStyle w:val="Heading3"/></w:pPr><w:r><w:t>Подраздел 1.1.1</w:t></w:r></w:p>'
@@ -99,7 +99,7 @@ Uint8List _testOdt() {
       '<text:h text:outline-level="1">Глава ODT</text:h>'
       '<text:p>Вводный абзац до подраздела.</text:p>'
       '<text:h text:outline-level="2">Подраздел ODT</text:h>'
-      '<text:p>Абзац <text:span>с форматированием</text:span><text:s text:c="2"/>и пробелами.</text:p>'
+      '<text:p>Абзац <text:span>с форматированием</text:span><text:s text:c="2"/>и<text:tab/>пробелами<text:line-break/>далее.</text:p>'
       '<text:p>Второй абзац.</text:p>'
       '</office:text></office:body></office:document-content>'));
   archive.add(ArchiveFile.string('meta.xml',
@@ -1084,6 +1084,9 @@ void main() {
     expect(document, contains('w:val="Heading2"'));
     expect(document, contains('w:val="Heading3"'));
     expect(document, contains('w:val="Heading9"'));
+    expect(document, contains('<w:tab/>'));
+    expect(document, contains('<w:br/>'));
+    expect(archive.find('docProps/custom.xml'), isNotNull);
     expect(document, contains('Подраздел 1.1'));
     final roundTrip = await service.convert(
       fileName: 'roundtrip.docx',
@@ -1119,6 +1122,9 @@ void main() {
     expect(content, contains('text:outline-level="2"'));
     expect(content, contains('Глава ODT'));
     expect(content, contains('Подраздел ODT'));
+    expect(content, contains('<text:tab/>'));
+    expect(content, contains('<text:line-break/>'));
+    expect(content, contains('<text:s text:c="2"/>'));
     final roundTrip = await service.convert(
       fileName: 'roundtrip.odt',
       input: exported.bytes,
