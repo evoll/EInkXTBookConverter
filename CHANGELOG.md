@@ -5,7 +5,8 @@
 - Add regression coverage for the Universal profile and its settings reset behavior.
 - Fix doubled shell line-continuation characters in the release publisher command, which prevented the tagged/branch release workflow from creating GitHub Releases after successful artifact builds; add a regression test.
 - Synchronize package, runtime, web and Flutter metadata to 0.4.188 / Stage 4.230; Flutter build number 4230.
-- CI and release artifacts pending.
+- CI validation passed on `main`: Python tests, browser integration, Markdown conformance/report audit, desktop smoke and cross-platform Windows/Linux/macOS bundles (run `47360721926`); Flutter analysis, native conversion tests and ARM64/ARM32 APK builds passed (run `47360722238`).
+- Published GitHub Release `v0.4.188`; Windows x64 installer/portable ZIP, macOS Intel/Apple Silicon DMG+PKG+portable ZIP, Linux x64/ARM64 DEB/RPM/RUN+portable ZIP, Android ARM/ARM64 APKs, source ZIP and `SHA256SUMS.txt` are attached.
 
 ## Stage 4.229 — restore complete Universal image profile defaults
 - Make the Generic/Universal image profile self-contained: selecting it now restores the standard 1200 px maximum side, JPEG quality 84 and color (non-grayscale) output instead of retaining X4/X3-specific values.
@@ -13,7 +14,7 @@
 - Restore the full built-in profile state, including whether image optimization is enabled: Generic disables profile-specific optimization; X4/X3 enable it. Custom leaves all manual values untouched.
 - Add regression coverage for all built-in image profile defaults and the Custom profile boundary.
 - Synchronize package, web and Flutter metadata to 0.4.187 / Stage 4.229; Flutter build number 4229.
-- CI and platform release artifacts are pending.
+- CI validation passed with the Stage 4.230 main-branch Python/browser/desktop matrix and Flutter ARM64/ARM32 analysis/build workflows; the complete versioned platform release set is published in `v0.4.188`.
 
 ## Stage 4.228 — versioned native release installers for every supported platform
 - Standardize desktop release filenames around the synchronized application version and explicit OS/architecture identifiers.
@@ -33,7 +34,7 @@
 - Aggregate repeated Office subject/keyword entries without discarding subsequent values.
 - Add regression coverage for HTML, DOCX and ODT metadata imports.
 - Synchronize package, runtime, web and Flutter metadata to 0.4.185; Flutter build number 4227.
-- CI validation pending.
+- CI validation passed on the current main validation matrix: Flutter analysis, native conversion tests and ARM64/ARM32 Android builds (run `47360722238`); Python tests, browser integration, Markdown conformance, desktop smoke and cross-platform bundles (run `47360721926`).
 
 ## Stage 4.226 — preserve core EPUB/FB2 bibliographic metadata
 - Extend the mobile book model with description, publisher, multiple subjects, identifier, date and rights.
@@ -42,7 +43,7 @@
 - Write preserved fields into generated FB2 and EPUB metadata, retaining source identifiers instead of always replacing them with generated IDs.
 - Add EPUB → FB2 → EPUB regression coverage for all supported core metadata fields.
 - Synchronize package, runtime, web and Flutter metadata to 0.4.184; Flutter build number 4226.
-- CI validation pending.
+- CI validation passed on the current main validation matrix: Flutter analysis, native conversion tests and ARM64/ARM32 Android builds (run `47360722238`); Python tests, browser integration, Markdown conformance, desktop smoke and cross-platform bundles (run `47360721926`).
 
 ## Stage 4.225 — preserve EPUB raster assets through FB2 conversion
 - Read only manifest-declared PNG, JPEG, GIF and WebP resources referenced by local EPUB XHTML; retain each resource once and insert an internal placement marker at the original inline position.
@@ -51,7 +52,7 @@
 - Text and Markdown exports replace internal markers with the image alt text; external, unsafe, missing and unsupported resources are not fetched.
 - Add regression coverage for EPUB → FB2 → EPUB image-byte and inline-placement preservation.
 - Synchronize package, runtime, web and Flutter metadata to 0.4.183; Flutter build number 4225.
-- CI validation pending.
+- CI validation passed on the current main validation matrix: Flutter analysis, native conversion tests and ARM64/ARM32 Android builds (run `47360722238`); Python tests, browser integration, Markdown conformance, desktop smoke and cross-platform bundles (run `47360721926`).
 
 ## Stage 4.224 — validate ZIP local records before mobile archive inflation
 - Match each ZIP local header to its central-directory record, including filename bytes, general-purpose flags and compression method.
@@ -59,14 +60,14 @@
 - Reject local-header pointers into the central directory, repeated local offsets, mismatched names and malformed payload descriptors.
 - Add EPUB and DOCX regression cases for local filename mismatches and central-directory pointers into the directory itself.
 - Synchronize package, runtime, web and Flutter metadata to 0.4.182; Flutter build number 4224.
-- CI validation pending.
+- CI validation passed on the current main validation matrix: Flutter analysis, native conversion tests and ARM64/ARM32 Android builds (run `47360722238`); Python tests, browser integration, Markdown conformance, desktop smoke and cross-platform bundles (run `47360721926`).
 
 ## Stage 4.223 — preflight bounded Flutter ZIP imports before decompression
 - Inspect ZIP End of Central Directory and central-directory records before invoking the archive decoder, rejecting malformed/multi-disk/ZIP64/encrypted archives and inconsistent record bounds.
 - Enforce the 10,000-entry, 64 MiB per-entry and 256 MiB aggregate declared expansion limits before any EPUB or DOCX/ODT member is inflated, preventing the previous post-decompression-only guard from being the first resource bound.
 - Add regression coverage that mutates EPUB and DOCX central-directory uncompressed-size declarations and verifies rejection.
 - Synchronize package, website and Flutter versions to 0.4.181; Flutter build number 4223.
-- CI validation pending.
+- CI validation passed on the current main validation matrix: Flutter analysis, native conversion tests and ARM64/ARM32 Android builds (run `47360722238`); Python tests, browser integration, Markdown conformance, desktop smoke and cross-platform bundles (run `47360721926`).
 
 ## Stage 4.222 — handle external and fragment-only EPUB navigation destinations
 - Accept valid external HTTPS/mailto links in EPUB 3 Navigation Documents without attempting to resolve them as local archive paths; they remain navigation-only and are never fetched.
