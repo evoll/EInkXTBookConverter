@@ -2019,7 +2019,7 @@ class ConversionService {
       final properties = style.isEmpty
           ? ''
           : '<w:pPr><w:pStyle w:val="${_escapeXml(style)}"/></w:pPr>';
-      body.write('<w:p>$properties${_docxTextRuns(value)}</w:p>');
+      body.write('<w:p>$properties${_docxTextRuns(_replaceAssetMarkersWithAlt(value, book.assets))}</w:p>');
     }
 
     if (book.sections.isEmpty) {
@@ -2148,7 +2148,7 @@ class ConversionService {
   Uint8List _writeOdt(BookContent book) {
     final content = StringBuffer();
     void addParagraph(String value, {int? headingLevel}) {
-      final text = _odtTextContent(value);
+      final text = _odtTextContent(_replaceAssetMarkersWithAlt(value, book.assets));
       if (headingLevel != null) {
         content.write('<text:h text:outline-level="${headingLevel.clamp(1, 10)}">$text</text:h>');
       } else {
