@@ -1,3 +1,10 @@
+## Stage 4.243 — refresh Android toolchain and repair emulator smoke execution
+
+- Upgrade Gradle to 9.9.3 and Android Gradle Plugin to 9.5.0; retain Kotlin Gradle plugin 2.4.10 for the supported pairing.
+- Remove manually scripted boot polling from the macOS Android emulator check; rely on the action's boot readiness and use one-line APK install, launch and process checks.
+- Add regression coverage for the toolchain versions and emulator command contract.
+- Package version 0.4.201; Flutter build number 4243.
+
 ## Stage 4.242 — accept heading-only Office documents
 
 - Treat DOCX and ODT documents containing valid heading structures as readable even when they have no body paragraphs.
