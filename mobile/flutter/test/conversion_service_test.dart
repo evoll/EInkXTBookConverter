@@ -1287,6 +1287,74 @@ void main() {
     expect(base64.decode(odtBinary.innerText), orderedEquals(imageBytes));
   });
 
+  test('preserves multiple DOCX image relationships and unique DrawingML identifiers', () async {
+    final firstImage = img.Image(width: 3, height: 2);
+    for (final pixel in firstImage) {
+      pixel
+        ..r = 190
+        ..g = 25
+        ..b = 50;
+    }
+    final secondImage = img.Image(width: 2, height: 3);
+    for (final pixel in secondImage) {
+      pixel
+        ..r = 20
+        ..g = 75
+        ..b = 210;
+    }
+    final firstBytes = Uint8List.fromList(img.encodePng(firstImage));
+    final secondBytes = Uint8List.fromList(img.encodePng(secondImage));
+    final input = _testDocx(
+      withImage: true,
+      withSecondImage: true,
+      imageBytes: firstBytes,
+      secondImageBytes: secondBytes,
+    );
+
+    final imported = await service.convert(
+      fileName: 'two-images.docx',
+      input: input,
+      outputFormat: 'fb2',
+    );
+    final importedXml = XmlDocument.parse(utf8.decode(imported.bytes));
+    final binaries = importedXml.findAllElements('binary').toList(growable: false);
+    expect(binaries, hasLength(2));
+    expect(binaries.map((node) => node.getAttribute('id')).toList(), [
+      'docx-image-001',
+      'docx-image-002',
+    ]);
+    expect(base64.decode(binaries[0].innerText), orderedEquals(firstBytes));
+    expect(base64.decode(binaries[1].innerText), orderedEquals(secondBytes));
+
+    final exported = await service.convert(
+      fileName: 'two-images.docx',
+      input: input,
+      outputFormat: 'docx',
+    );
+    final archive = ZipDecoder().decodeBytes(
+      exported.bytes,
+      verify: true,
+      throwOnError: true,
+    );
+    expect(
+      archive.find('word/media/image-001.png')!.content,
+      orderedEquals(firstBytes),
+    );
+    expect(
+      archive.find('word/media/image-002.png')!.content,
+      orderedEquals(secondBytes),
+    );
+    final document = utf8.decode(archive.find('word/document.xml')!.content);
+    expect(document, contains('r:embed="rIdImage1"'));
+    expect(document, contains('r:embed="rIdImage2"'));
+    expect(document, contains('wp:docPr id="1"'));
+    expect(document, contains('wp:docPr id="2"'));
+    expect(document, contains('<pic:cNvPr id="1"'));
+    expect(document, contains('<pic:cNvPr id="2"'));
+    expect(document, contains('cx="1440000" cy="960000"'));
+    expect(document, contains('cx="720000" cy="1080000"'));
+  });
+
   test('imports and round-trips embedded ODT images through native Office exports', () async {
     final source = img.Image(width: 2, height: 3);
     for (final pixel in source) {
