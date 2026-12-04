@@ -373,6 +373,50 @@ class ConversionService {
       }
       items[id] = item;
     }
+    String? navigationPath;
+    for (final item in items.values) {
+      final properties = (item.getAttribute('properties') ?? '').split(RegExp(r'\\s+'));
+      final href = item.getAttribute('href');
+      if (properties.contains('nav') && href != null && href.isNotEmpty) {
+        navigationPath = _resolveEpubPath(opfPath, href);
+        break;
+      }
+    }
+    final navigationLevels = <String, int>{};
+    if (navigationPath != null && archive.find(navigationPath) != null) {
+      final navigation = XmlDocument.parse(_epubText(archive, navigationPath));
+      XmlElement? toc;
+      for (final element in navigation.descendants.whereType<XmlElement>()) {
+        if (element.name.local.toLowerCase() == 'nav') {
+          final type = element.attributes.where((attribute) => attribute.name.local == 'type')
+              .map((attribute) => attribute.value).join(' ');
+          if (type.split(RegExp(r'\\s+')).contains('toc') || element.getAttribute('id') == 'toc') {
+            toc = element;
+            break;
+          }
+        }
+      }
+      void collectNavigation(XmlElement list, int depth) {
+        for (final item in list.childElements.where((element) => element.name.local.toLowerCase() == 'li')) {
+          for (final anchor in item.childElements.where((element) => element.name.local.toLowerCase() == 'a')) {
+            final href = anchor.getAttribute('href');
+            if (href != null && href.isNotEmpty) {
+              final path = _resolveEpubPath(navigationPath!, href);
+              navigationLevels.putIfAbsent(path, () => depth);
+            }
+            break;
+          }
+          for (final child in item.childElements.where((element) => element.name.local.toLowerCase() == 'ol')) {
+            collectNavigation(child, depth + 1);
+          }
+        }
+      }
+      if (toc != null) {
+        for (final list in toc!.childElements.where((element) => element.name.local.toLowerCase() == 'ol')) {
+          collectNavigation(list, 1);
+        }
+      }
+    }
     final readingOrder = <String>[];
     for (final itemref in spineElement.descendants.whereType<XmlElement>().where((element) => element.name.local == 'itemref')) {
       final idref = itemref.getAttribute('idref');
@@ -416,7 +460,7 @@ class ConversionService {
       if (body == null) throw FormatException('XHTML-документ EPUB не содержит body: $chapterPath');
       final chapterParagraphs = <String>[];
       var sectionTitle = '';
-      var sectionLevel = 1;
+      var sectionLevel = navigationLevels[chapterPath] ?? 1;
       var firstHeading = true;
       void collect(XmlNode node) {
         if (node is! XmlElement) return;
@@ -431,7 +475,9 @@ class ConversionService {
               titleFound = true;
             } else {
               sectionTitle = heading;
-              sectionLevel = int.parse(tag.substring(1));
+              if (!navigationLevels.containsKey(chapterPath)) {
+                sectionLevel = int.parse(tag.substring(1));
+              }
             }
           }
           return;
