@@ -1,3 +1,10 @@
+## Stage 4.223 — preflight bounded Flutter ZIP imports before decompression
+- Inspect ZIP End of Central Directory and central-directory records before invoking the archive decoder, rejecting malformed/multi-disk/ZIP64/encrypted archives and inconsistent record bounds.
+- Enforce the 10,000-entry, 64 MiB per-entry and 256 MiB aggregate declared expansion limits before any EPUB or DOCX/ODT member is inflated, preventing the previous post-decompression-only guard from being the first resource bound.
+- Add regression coverage that mutates EPUB and DOCX central-directory uncompressed-size declarations and verifies rejection.
+- Synchronize package, website and Flutter versions to 0.4.181; Flutter build number 4223.
+- CI validation pending.
+
 ## Stage 4.222 — handle external and fragment-only EPUB navigation destinations
 - Accept valid external HTTPS/mailto links in EPUB 3 Navigation Documents without attempting to resolve them as local archive paths; they remain navigation-only and are never fetched.
 - Resolve fragment-only and query-only references relative to the current document instead of incorrectly resolving them to its parent directory.

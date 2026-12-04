@@ -783,6 +783,46 @@ void main() {
     }
   });
 
+  test('preflights EPUB and Office ZIP expansion limits before inflation', () async {
+    Uint8List withOversizedCentralDirectoryEntry(Uint8List source) {
+      final bytes = Uint8List.fromList(source);
+      final view = ByteData.sublistView(bytes);
+      const eocd = 0x06054b50;
+      var endOffset = -1;
+      for (var offset = bytes.length - 22; offset >= 0; offset--) {
+        if (view.getUint32(offset, Endian.little) == eocd &&
+            offset + 22 + view.getUint16(offset + 20, Endian.little) == bytes.length) {
+          endOffset = offset;
+          break;
+        }
+      }
+      expect(endOffset, greaterThanOrEqualTo(0));
+      final centralOffset = view.getUint32(endOffset + 16, Endian.little);
+      expect(view.getUint32(centralOffset, Endian.little), 0x02014b50);
+      // The central-directory uncompressed-size field must be rejected
+      // before ZipDecoder attempts to allocate or inflate the entry.
+      view.setUint32(centralOffset + 24, 64 * 1024 * 1024 + 1, Endian.little);
+      return bytes;
+    }
+
+    await expectLater(
+      service.convert(
+        fileName: 'oversized.epub',
+        input: withOversizedCentralDirectoryEntry(_testEpub()),
+        outputFormat: 'fb2',
+      ),
+      throwsFormatException,
+    );
+    await expectLater(
+      service.convert(
+        fileName: 'oversized.docx',
+        input: withOversizedCentralDirectoryEntry(_testDocx()),
+        outputFormat: 'fb2',
+      ),
+      throwsFormatException,
+    );
+  });
+
   test('rejects formats that are not implemented instead of faking conversion', () async {
     expect(
       () => service.convert(fileName: 'book.azw3', input: Uint8List(0), outputFormat: 'fb2'),

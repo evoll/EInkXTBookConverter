@@ -277,6 +277,90 @@ class ConversionService {
     return parts.join('/');
   }
 
+  /// Inspect ZIP central-directory declarations before the archive library
+  /// inflates any member. Post-decode size checks alone are too late to stop
+  /// a decompression bomb from exhausting the mobile process.
+  void _preflightZipArchive(Uint8List bytes, String format) {
+    const eocdSignature = 0x06054b50;
+    const centralSignature = 0x02014b50;
+    const maxCommentLength = 65535;
+    if (bytes.length < 22) {
+      throw FormatException('$format: ZIP-контейнер слишком короткий.');
+    }
+    final view = ByteData.sublistView(bytes);
+    int u16(int offset) => view.getUint16(offset, Endian.little);
+    int u32(int offset) => view.getUint32(offset, Endian.little);
+    final firstCandidate = bytes.length > 22 + maxCommentLength
+        ? bytes.length - 22 - maxCommentLength
+        : 0;
+    var endOffset = -1;
+    for (var offset = bytes.length - 22; offset >= firstCandidate; offset--) {
+      if (u32(offset) == eocdSignature &&
+          offset + 22 + u16(offset + 20) == bytes.length) {
+        endOffset = offset;
+        break;
+      }
+    }
+    if (endOffset < 0) {
+      throw FormatException('$format: не найдена корректная ZIP End of Central Directory запись.');
+    }
+    final diskNumber = u16(endOffset + 4);
+    final centralDisk = u16(endOffset + 6);
+    final diskEntries = u16(endOffset + 8);
+    final entryCount = u16(endOffset + 10);
+    final centralSize = u32(endOffset + 12);
+    final centralOffset = u32(endOffset + 16);
+    if (diskNumber != 0 || centralDisk != 0 || diskEntries != entryCount) {
+      throw FormatException('$format: многотомные ZIP-архивы не поддерживаются.');
+    }
+    if (entryCount == 0xFFFF || centralSize == 0xFFFFFFFF ||
+        centralOffset == 0xFFFFFFFF) {
+      throw FormatException('$format: ZIP64 не поддерживается ограниченным мобильным импортёром.');
+    }
+    if (entryCount == 0 || entryCount > _maxEpubEntries ||
+        centralOffset + centralSize > endOffset ||
+        centralOffset + centralSize < centralOffset) {
+      throw FormatException('$format: некорректный размер или количество ZIP-записей.');
+    }
+
+    var cursor = centralOffset;
+    var totalUncompressed = 0;
+    for (var index = 0; index < entryCount; index++) {
+      if (cursor + 46 > endOffset || u32(cursor) != centralSignature) {
+        throw FormatException('$format: повреждённый ZIP central directory.');
+      }
+      final flags = u16(cursor + 8);
+      final compressedSize = u32(cursor + 20);
+      final uncompressedSize = u32(cursor + 24);
+      final nameLength = u16(cursor + 28);
+      final extraLength = u16(cursor + 30);
+      final commentLength = u16(cursor + 32);
+      final startDisk = u16(cursor + 34);
+      final localHeaderOffset = u32(cursor + 42);
+      final recordEnd = cursor + 46 + nameLength + extraLength + commentLength;
+      if (recordEnd > centralOffset + centralSize || recordEnd < cursor ||
+          startDisk != 0 || localHeaderOffset >= centralOffset ||
+          (flags & 0x0001) != 0) {
+        throw FormatException('$format: некорректная или зашифрованная ZIP-запись.');
+      }
+      if (compressedSize == 0xFFFFFFFF || uncompressedSize == 0xFFFFFFFF ||
+          localHeaderOffset == 0xFFFFFFFF) {
+        throw FormatException('$format: ZIP64-записи не поддерживаются.');
+      }
+      if (uncompressedSize > _maxEpubEntryBytes) {
+        throw FormatException('$format: ZIP-запись превышает лимит распаковки 64 МиБ.');
+      }
+      totalUncompressed += uncompressedSize;
+      if (totalUncompressed > _maxEpubTotalBytes) {
+        throw FormatException('$format: заявленный распакованный размер превышает лимит 256 МиБ.');
+      }
+      cursor = recordEnd;
+    }
+    if (cursor != centralOffset + centralSize) {
+      throw FormatException('$format: размер ZIP central directory не совпадает с количеством записей.');
+    }
+  }
+
   ArchiveFile _requiredEpubFile(Archive archive, String path) {
     final file = archive.find(path);
     if (file == null || !file.isFile) throw FormatException('В EPUB отсутствует обязательный файл: $path');
@@ -301,6 +385,7 @@ class ConversionService {
     if (bytes.isEmpty || bytes.length > _maxEpubInputBytes) {
       throw const FormatException('Размер EPUB пуст или превышает лимит 128 МиБ.');
     }
+    _preflightZipArchive(bytes, 'EPUB');
     final archive = ZipDecoder().decodeBytes(bytes, verify: true, throwOnError: true);
     if (archive.isEmpty || archive.length > _maxEpubEntries) {
       throw const FormatException('EPUB содержит недопустимое количество ZIP-записей.');
@@ -634,6 +719,7 @@ class ConversionService {
     if (bytes.isEmpty || bytes.length > _maxEpubInputBytes) {
       throw FormatException('$format: размер файла пуст или превышает лимит 128 МиБ.');
     }
+    _preflightZipArchive(bytes, format);
     final archive = ZipDecoder().decodeBytes(bytes, verify: true, throwOnError: true);
     if (archive.isEmpty || archive.length > _maxEpubEntries) {
       throw FormatException('$format: недопустимое количество ZIP-записей.');
