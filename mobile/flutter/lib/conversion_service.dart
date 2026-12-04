@@ -1275,7 +1275,9 @@ class ConversionService {
       sectionParagraphs.add(text);
     }
     flushSection();
-    if (paragraphs.isEmpty) throw const FormatException('DOCX не содержит читаемых абзацев.');
+    if (paragraphs.isEmpty && sections.isEmpty) {
+      throw const FormatException('DOCX не содержит читаемых абзацев или заголовков.');
+    }
     return BookContent(
       title: title.isEmpty ? _stem(fileName) : title,
       author: author,
@@ -1348,7 +1350,9 @@ class ConversionService {
       }
     }
     flushSection();
-    if (paragraphs.isEmpty) throw const FormatException('ODT не содержит читаемых абзацев.');
+    if (paragraphs.isEmpty && sections.isEmpty) {
+      throw const FormatException('ODT не содержит читаемых абзацев или заголовков.');
+    }
     final metadata = _officeMetadataMap(archive, 'meta.xml');
     final title = metadata['title'] ?? '';
     final author = metadata['initial-creator'] ?? '';
