@@ -51,7 +51,7 @@ Obtain the two passwords from the separately supplied credentials file. Do not p
 - When the debug secrets are present, CI checks that the debug APK signer fingerprint matches the debug certificate. If they are absent, local Gradle debug signing remains available for contributor builds.
 - When production secrets are present, CI checks the ARM64, ARMv7 and universal release APK fingerprints against the release certificate.
 - Tagged release publishing is stricter: `.github/workflows/release.yml` requires all four production secrets and fails before publishing if the keystore is missing, invalid, or any APK has a different signer.
-- The private signing files are created in the runner's temporary directory and are not included in build artifacts.
+- The private signing files are created in the runner's temporary directory and are not included in build artifacts. Both certificate fingerprints above are pinned in CI; a different but otherwise valid keystore is rejected until the documented fingerprint and workflow pin are intentionally rotated together.
 
 ## Key rotation and app updates
 
