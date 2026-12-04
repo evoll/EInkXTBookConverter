@@ -56,16 +56,27 @@ Uint8List _testEpub({String chapterOne = 'Первая глава.', String chap
   return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
 }
 
-Uint8List _testDocx({String extraName = ''}) {
+Uint8List _testDocx({
+  String extraName = '',
+  bool withImage = false,
+  Uint8List? imageBytes,
+}) {
   final archive = Archive();
   archive.add(ArchiveFile.string('[Content_Types].xml',
       '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
-      '<Default Extension="xml" ContentType="application/xml"/></Types>'));
+      '<Default Extension="xml" ContentType="application/xml"/>'
+      '${withImage ? '<Default Extension="png" ContentType="image/png"/>' : ''}'
+      '</Types>'));
   archive.add(ArchiveFile.string('word/document.xml',
-      '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+      '<?xml version="1.0"?>'
+      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+      'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
+      'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" '
+      'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
       '<w:body>'
       '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Первая глава</w:t></w:r></w:p>'
       '<w:p><w:r><w:t>Первый </w:t></w:r><w:hyperlink><w:r><w:t>абзац</w:t></w:r></w:hyperlink><w:r><w:tab/><w:br/><w:t>Продолжение.</w:t></w:r></w:p>'
+      '${withImage ? '<w:p><w:r><w:drawing><wp:inline><wp:docPr id="1" name="test-image" descr="Рисунок DOCX"/><a:graphic><a:graphicData><a:blip r:embed="rIdImage1"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>' : ''}'
       '<w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr><w:r><w:t>Подраздел 1.1</w:t></w:r></w:p>'
       '<w:p><w:r><w:t>Текст подраздела.</w:t></w:r></w:p>'
       '<w:p><w:pPr><w:pStyle w:val="Heading3"/></w:pPr><w:r><w:t>Подраздел 1.1.1</w:t></w:r></w:p>'
@@ -84,22 +95,37 @@ Uint8List _testDocx({String extraName = ''}) {
       '<dc:subject>Фантастика, Приключения</dc:subject><cp:keywords>Роман</cp:keywords>'
       '<dc:identifier>urn:docx:001</dc:identifier><dcterms:created>2021-11-12</dcterms:created>'
       '<dc:rights>Rights DOCX</dc:rights></cp:coreProperties>'));
+  if (withImage) {
+    archive.add(ArchiveFile.string(
+      'word/_rels/document.xml.rels',
+      '<?xml version="1.0"?>'
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      '<Relationship Id="rIdImage1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/>'
+      '</Relationships>',
+    ));
+    final bytes = imageBytes ?? Uint8List.fromList(img.encodePng(img.Image(width: 2, height: 2)));
+    archive.add(ArchiveFile('word/media/image1.png', bytes.length, bytes));
+  }
   if (extraName.isNotEmpty) archive.add(ArchiveFile.string(extraName, 'bad'));
   return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
 }
 
-Uint8List _testOdt() {
+Uint8List _testOdt({bool withImage = false, Uint8List? imageBytes}) {
   final archive = Archive();
   archive.add(ArchiveFile.noCompress('mimetype', 39, utf8.encode('application/vnd.oasis.opendocument.text')));
   archive.add(ArchiveFile.string('content.xml',
       '<?xml version="1.0"?><office:document-content '
       'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
-      'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">'
+      'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" '
+      'xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" '
+      'xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" '
+      'xmlns:xlink="http://www.w3.org/1999/xlink">'
       '<office:body><office:text>'
       '<text:h text:outline-level="1">Глава ODT</text:h>'
       '<text:p>Вводный абзац до подраздела.</text:p>'
       '<text:h text:outline-level="2">Подраздел ODT</text:h>'
       '<text:p>Абзац <text:span>с форматированием</text:span><text:s text:c="2"/>и<text:tab/>пробелами<text:line-break/>далее.</text:p>'
+      '${withImage ? '<text:p>До рисунка <draw:frame text:anchor-type="as-char"><svg:title>Рисунок ODT</svg:title><draw:image xlink:href="Pictures/image1.png"/></draw:frame> после рисунка.</text:p>' : ''}'
       '<text:p>Второй абзац.</text:p>'
       '</office:text></office:body></office:document-content>'));
   archive.add(ArchiveFile.string('meta.xml',
@@ -112,6 +138,19 @@ Uint8List _testOdt() {
       '<dc:publisher>Издательство ODT</dc:publisher><dc:subject>Фантастика</dc:subject>'
       '<meta:keyword>Приключения</meta:keyword><dc:identifier>urn:odt:001</dc:identifier>'
       '<dc:date>2020-03-04</dc:date><dc:rights>Rights ODT</dc:rights></office:meta></office:document-meta>'));
+  if (withImage) {
+    final bytes = imageBytes ?? Uint8List.fromList(img.encodePng(img.Image(width: 2, height: 2)));
+    archive.add(ArchiveFile('Pictures/image1.png', bytes.length, bytes));
+    archive.add(ArchiveFile.string(
+      'META-INF/manifest.xml',
+      '<?xml version="1.0"?>'
+      '<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0">'
+      '<manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/>'
+      '<manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>'
+      '<manifest:file-entry manifest:full-path="Pictures/image1.png" manifest:media-type="image/png"/>'
+      '</manifest:manifest>',
+    ));
+  }
   return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
 }
 
