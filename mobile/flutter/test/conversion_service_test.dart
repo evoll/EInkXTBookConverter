@@ -376,6 +376,27 @@ void main() {
     expect(markdown, contains('Второй абзац'));
   });
 
+  test('round-trips parent FB2 paragraphs after nested sections', () async {
+    const source = '<?xml version="1.0"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">'
+        '<description><title-info><book-title>Продолжение раздела</book-title></title-info></description>'
+        '<body><section><title><p>Часть</p></title><p>Вступление.</p>'
+        '<section><title><p>Глава</p></title><p>Текст главы.</p></section>'
+        '<p>Продолжение части.</p></section>'
+        '<section><title><p>Следующая часть</p></title><p>Другой текст.</p></section></body></FictionBook>';
+    final result = await service.convert(
+      fileName: 'continuation.fb2',
+      input: Uint8List.fromList(utf8.encode(source)),
+      outputFormat: 'fb2',
+    );
+    final xml = utf8.decode(result.bytes);
+    expect(xml, contains(
+      '<section><title><p>Часть</p></title><p>Вступление.</p>'
+      '<section><title><p>Глава</p></title><p>Текст главы.</p></section>'
+      '<p>Продолжение части.</p></section>'
+      '<section><title><p>Следующая часть</p></title><p>Другой текст.</p></section>',
+    ));
+  });
+
   test('preserves nested FB2 sections and their reading order', () async {
     const fb2 = '<?xml version="1.0"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">'
         '<description><title-info><book-title>Вложенные разделы</book-title></title-info></description>'
