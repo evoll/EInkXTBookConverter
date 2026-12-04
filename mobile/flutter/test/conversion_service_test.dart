@@ -265,7 +265,7 @@ void main() {
     expect(markdown, contains('## Глава ODT'));
     expect(markdown, contains('### Подраздел ODT'));
     expect(markdown, contains('Вводный абзац до подраздела.'));
-    expect(markdown, contains('Абзац с форматированием  и пробелами.'));
+    expect(markdown, contains('Абзац с форматированием  и\\tпробелами\\nдалее.'));
     expect(markdown, contains('Второй абзац.'));
 
     final fb2 = await service.convert(
