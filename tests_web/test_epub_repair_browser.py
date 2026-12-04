@@ -500,6 +500,7 @@ A **bold** and *italic* [link](https://example.com).
                 )
                 page.goto(base_url, wait_until="networkidle")
                 page.wait_for_function("document.querySelector('#api-status').textContent.includes('ready')")
+                page.locator("details.settings > summary").click()
                 # Switching from a reader profile back to Universal must restore
                 # every generic image default rather than retaining reader values.
                 page.locator("#profile").select_option("x4")
