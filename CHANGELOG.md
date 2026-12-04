@@ -1,3 +1,13 @@
+## Stage 4.234 — stable maximized desktop layout and fully localized settings
+- Start the desktop application maximized by default.
+- Keep the queue/settings splitter and its initial proportions stable, with the conversion controls and status footer fixed at the bottom of the settings pane.
+- Reserve a fixed-height advanced-settings viewport even when collapsed; expanding it reveals the same scrollable content without moving the status label or Convert button.
+- Keep the queue independently scrollable and resizable; the advanced settings form scrolls vertically when its content exceeds the viewport.
+- Replace bilingual duplicate captions and checkbox labels with one language-specific string; localize preset names, image profiles, encoding labels and compression choices.
+- Add Qt regression coverage for maximized startup, stable footer/scroll viewport geometry and duplicate-free Russian/English labels.
+- Synchronize Python, web and Flutter metadata to 0.4.192 / Stage 4.234; Flutter build number 4234.
+- CI validation pending.
+
 ## Stage 4.233 — nested Markdown container semantics
 - Add semantic parentage regression coverage for nested blockquotes containing nested unordered/ordered lists.
 - Add mixed list-item cases with blockquotes, nested lists and sibling list items.
