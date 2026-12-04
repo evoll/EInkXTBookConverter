@@ -4,7 +4,7 @@
 - [x] Keep the book queue independently scrollable and adjustable in height.
 - [x] Localize the language label and automatic option without duplicated bilingual captions.
 - [x] Add Qt regression tests for desktop layout and language selection.
-- [ ] Run Python tests, desktop smoke and cross-platform desktop release builds; publish v0.4.190.
+- [x] Run Python tests, desktop smoke and cross-platform desktop release builds; verify Flutter ARM64/ARM32 APKs and publish the complete `v0.4.190` release asset set (20 assets including SHA256 checksums).
 
 ## Stage 4.231 — native Flutter device-aware image preparation
 - [x] Apply reader-specific maximum image dimensions while preserving aspect ratio.

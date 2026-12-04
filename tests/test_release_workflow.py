@@ -106,3 +106,10 @@ def test_release_publish_command_uses_single_shell_line_continuations():
     assert 'gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes"' in publish
     assert '--notes-file release-notes.md' in publish
     assert "permissions:\n  contents: write\n  actions: read" in workflow
+
+
+def test_release_workflow_serializes_build_and_publish_runs_per_ref():
+    root = Path(__file__).resolve().parents[1]
+    workflow = (root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+
+    assert "concurrency:\n  group: desktop-release-${{ github.ref }}\n  cancel-in-progress: false" in workflow

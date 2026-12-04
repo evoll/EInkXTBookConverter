@@ -8,6 +8,13 @@ on:
       - "release/v*"
   workflow_dispatch:
 
+# Serialize release builds and publishers per ref. Branch creation and the
+# release-notes commit can both trigger this workflow; concurrent publishers
+# would race while uploading identically named assets.
+concurrency:
+  group: desktop-release-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
   actions: read
