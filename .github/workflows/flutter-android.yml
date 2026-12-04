@@ -1,6 +1,6 @@
 name: Flutter Android
 
-# Stage 4.242: verify pinned Android signing identities, emulator launch and heading-only Office import regressions.
+# Stage 4.243: refresh Android build tooling and keep emulator launch smoke checks deterministic.
 
 on:
   push:
