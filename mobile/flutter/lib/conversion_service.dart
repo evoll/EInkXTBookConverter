@@ -2405,7 +2405,7 @@ class ConversionService {
           '<wp:docPr id="$imageIndex" name="$fileName" descr="${_escapeXml(asset.altText)}"/>'
           '<wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>'
           '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
-          '<pic:pic><pic:nvPicPr><pic:cNvPr id="0" name="$fileName" descr="${_escapeXml(asset.altText)}"/>'
+          '<pic:pic><pic:nvPicPr><pic:cNvPr id="$imageIndex" name="$fileName" descr="${_escapeXml(asset.altText)}"/>'
           '<pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="$relationshipId"/>'
           '<a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
           '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="$width" cy="$height"/></a:xfrm>'
