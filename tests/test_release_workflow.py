@@ -102,3 +102,4 @@ def test_release_publish_command_uses_single_shell_line_continuations():
     assert 'gh release view "$RELEASE_TAG"' in publish
     assert 'git push --force origin "$GITHUB_SHA:refs/tags/$RELEASE_TAG"' in publish
     assert 'gh release upload "$RELEASE_TAG" release-assets/* --clobber' in publish
+    assert "permissions:\n  contents: write\n  actions: read" in workflow
