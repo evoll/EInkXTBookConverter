@@ -1,4 +1,3 @@
-
 ## Stage 4.235 — cross-platform reader profiles and installable Android packages
 
 - Synchronize the Generic, Xteink X4/X4C/X4 Pro, Xteink X3, Kobo Clara BW, PocketBook Era and Kindle Paperwhite profile identifiers and image defaults across the shared Python engine, Desktop, browser and Flutter Android client.
@@ -8,6 +7,8 @@
 - Publish a universal Android APK in addition to ARM64 and ARMv7 APKs; verify its package ID, certificate, ABI payloads and installation/launch in an Android emulator.
 - Keep Linux DEB/RPM/RUN and macOS DMG/PKG verification in the cross-platform release workflow.
 - Package version 0.4.193; Flutter build number 4235.
+
+
 
 ## Stage 4.234 — stable maximized desktop layout and fully localized settings
 - Start the desktop application maximized by default.
