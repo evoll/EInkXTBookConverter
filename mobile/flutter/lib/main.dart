@@ -64,7 +64,7 @@ class _ConverterHomeState extends State<ConverterHome> {
   }
 
   static const _profiles = <_ReaderProfile>[
-    _ReaderProfile('generic', 'Универсальный', 'Без ограничения профиля', 0, 84, false),
+    _ReaderProfile('generic', 'Универсальный', 'Максимальная сторона 1200 px', 1200, 84, false),
     _ReaderProfile('x4', 'Xteink X4/X4C/X4 Pro', '800 × 480', 800, 88, true),
     _ReaderProfile('xteink_x3', 'Xteink X3', '792 × 528', 792, 86, true),
     _ReaderProfile('kobo_clara_bw', 'Kobo Clara BW', '1072 × 1448', 1448, 90, true),
