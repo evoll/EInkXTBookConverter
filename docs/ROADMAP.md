@@ -1,3 +1,10 @@
+## Stage 4.228 — apply mobile reader profiles to embedded images
+- [x] Give device profiles explicit maximum image dimensions.
+- [x] Apply profile resizing, optional grayscale and selectable Atkinson/Floyd–Steinberg dithering to embedded EPUB/FB2 images.
+- [x] Bound decoding to 16 megapixels and run processing in a background isolate.
+- [x] Add unit and widget tests for actual image processing and profile selection.
+- [ ] Run Flutter analysis, unit tests and Android release build in CI.
+
 ## Stage 4.227 — import bibliographic metadata from HTML and Office documents
 - [x] Import core metadata fields from HTML meta tags.
 - [x] Import DOCX core properties, including repeated subject/keyword values.
