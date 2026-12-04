@@ -684,7 +684,7 @@ class ConversionService {
         final id = 'epub-image-${(assets.length + 1).toString().padLeft(3, '0')}';
         final asset = BookAsset(
           id: id,
-          marker: '\uE000EINKXT_ASSET:$assetId\uE001',
+          marker: '\uE000EINKXT_ASSET:$id\uE001',
           mediaType: mediaType,
           bytes: Uint8List.fromList(decoded),
           altText: altText,
