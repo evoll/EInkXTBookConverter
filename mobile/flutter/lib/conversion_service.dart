@@ -412,7 +412,7 @@ class ConversionService {
         }
       }
       if (toc != null) {
-        for (final list in toc!.childElements.where((element) => element.name.local.toLowerCase() == 'ol')) {
+        for (final list in toc.childElements.where((element) => element.name.local.toLowerCase() == 'ol')) {
           collectNavigation(list, 1);
         }
       }
