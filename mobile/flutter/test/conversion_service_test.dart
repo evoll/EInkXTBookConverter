@@ -28,8 +28,13 @@ Uint8List _testEpub({String chapterOne = 'Первая глава.', String chap
   if (withNavigation) {
     archive.add(ArchiveFile.string('OEBPS/nav.xhtml',
         '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">'
-        '<body><nav epub:type="toc" id="toc"><ol><li><a href="text/one.xhtml#start">Глава A</a>'
-        '<ol><li><a href="text/two.xhtml#part">Глава B</a></li></ol></li></ol></nav></body></html>'));
+        '<body><nav epub:type="toc" id="toc"><ol>'
+        '<li><a href="https://example.org/appendix">Внешнее приложение</a></li>'
+        '<li><a href="#frontmatter">Вступление</a></li>'
+        '<li><a href="text/one.xhtml#start">Глава A</a>'
+        '<ol><li><a href="text/two.xhtml#part">Глава B</a></li></ol></li>'
+        '<li><a href="mailto:editor@example.org">Связаться с редактором</a></li>'
+        '</ol></nav></body></html>'));
   }
   if (extraName != null) archive.add(ArchiveFile.string(extraName, 'bad'));
   return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
