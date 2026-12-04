@@ -1,3 +1,13 @@
+## Stage 4.231 — native Flutter device-aware image preparation
+- Replace the informational-only reader profile with working image preparation controls for Xteink X4/X4 Pro, Xteink X3, Kobo Clara BW, PocketBook Era, Kindle Paperwhite and Generic.
+- Apply per-profile maximum image dimensions while preserving aspect ratio; expose an explicit enable/disable control and JPEG quality slider.
+- Add optional grayscale conversion and 16-level Atkinson dithering for static PNG/JPEG assets.
+- Preserve animated GIF, WebP and APNG resources byte-for-byte instead of silently flattening animations.
+- Bound image decoding to 16 megapixels and keep image transformations local and offline.
+- Add regression coverage for image resizing, grayscale output and Atkinson dithering.
+- Synchronize Python, web and Flutter metadata to 0.4.189 / Stage 4.231; Flutter build number 4231.
+- CI validation pending.
+
 ## Stage 4.230 — reset Universal profile in browser settings
 - Add an explicit Generic/Universal browser device profile instead of leaving it without a preset handler.
 - When selected, restore the standard 1200 px image side, JPEG quality 84, image optimization off and grayscale off, plus baseline metadata/style/link/footnote/cover/font/TOC preservation settings.
