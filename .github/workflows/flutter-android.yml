@@ -244,5 +244,4 @@ jobs:
             adb install -r "android-artifacts/release-assets/EInkXTBookConverter-${{ needs.flutter.outputs.version }}-android-universal.apk"
             adb shell monkey -p com.einkxt.flutter 1
             sleep 5
-            PID="$(adb shell pidof com.einkxt.flutter | tr -d '\r')"
-            test -n "$PID"
+            adb shell pidof com.einkxt.flutter | tr -d '\r' | grep -Eq '[0-9]+'
