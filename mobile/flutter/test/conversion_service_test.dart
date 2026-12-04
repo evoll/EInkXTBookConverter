@@ -116,6 +116,9 @@ void main() {
       expect(current, greaterThan(previous), reason: 'Missing or out-of-order DOCX fragment: $fragment');
       previous = current;
     }
+    expect(markdown, contains('### Подраздел 1.1'));
+    expect(markdown, contains('#### Подраздел 1.1.1'));
+    expect(markdown, contains('###### Глубокий раздел'));
   });
 
   test('imports ODT text, metadata, headings and repeated spaces', () async {
