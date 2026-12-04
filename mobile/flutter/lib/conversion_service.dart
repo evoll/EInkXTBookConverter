@@ -1486,7 +1486,16 @@ class ConversionService {
         ? childText(documentInfo, 'id')
         : childText(publishInfo, 'isbn');
     final date = childText(titleInfo, 'date');
-    final rights = childText(titleInfo, 'copyright');
+    var rights = childText(titleInfo, 'copyright');
+    if (rights.isEmpty) {
+      for (final customInfo in titleInfo?.childElements ?? const <XmlElement>[]) {
+        if (customInfo.name.local == 'custom-info' &&
+            customInfo.getAttribute('info-type') == 'rights') {
+          rights = customInfo.innerText.trim();
+          break;
+        }
+      }
+    }
     final assets = <BookAsset>[];
     final assetsById = <String, BookAsset>{};
     var totalImageAssetBytes = 0;
@@ -1766,7 +1775,7 @@ class ConversionService {
     final date = book.date.isEmpty ? '' : '<date>${_escapeXml(book.date)}</date>';
     final copyright = book.rights.isEmpty
         ? ''
-        : '<copyright>${_escapeXml(book.rights)}</copyright>';
+        : '<custom-info info-type="rights">${_escapeXml(book.rights)}</custom-info>';
     final publishInfo = book.publisher.isEmpty
         ? ''
         : '<publish-info><publisher>${_escapeXml(book.publisher)}</publisher></publish-info>';
