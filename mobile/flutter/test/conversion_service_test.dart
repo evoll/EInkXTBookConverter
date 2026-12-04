@@ -83,6 +83,26 @@ Uint8List _testOdt() {
 void main() {
   const service = ConversionService();
 
+  test('preserves nested FB2 section hierarchy through import and export', () async {
+    const source = '<?xml version="1.0" encoding="UTF-8"?>'
+        '<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">'
+        '<description><title-info><book-title>Вложенная книга</book-title><lang>ru</lang></title-info></description>'
+        '<body><section><title><p>Глава</p></title><p>Текст главы.</p>'
+        '<section><title><p>Подраздел</p></title><p>Текст подраздела.</p>'
+        '<section><title><p>Вложенный подраздел</p></title><p>Глубокий текст.</p></section>'
+        '</section></section></body></FictionBook>';
+    final result = await service.convert(
+      fileName: 'nested.fb2',
+      input: Uint8List.fromList(utf8.encode(source)),
+      outputFormat: 'fb2',
+    );
+    final xml = utf8.decode(result.bytes);
+    expect(xml, contains('<section><title><p>Глава</p></title><p>Текст главы.</p>'
+        '<section><title><p>Подраздел</p></title><p>Текст подраздела.</p>'
+        '<section><title><p>Вложенный подраздел</p></title><p>Глубокий текст.</p></section>'
+        '</section></section>'));
+  });
+
   test('imports DOCX paragraphs, metadata, headings, lists and line breaks', () async {
     final result = await service.convert(
       fileName: 'source.docx', input: _testDocx(), outputFormat: 'fb2');
