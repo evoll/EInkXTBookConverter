@@ -6,6 +6,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('reader profile controls are active and update target dimensions', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: ConverterHome()));
+
+    expect(find.text('Экран: 800 × 480'), findsOneWidget);
+    expect(find.text('Оттенки серого'), findsOneWidget);
+    expect(find.text('Atkinson'), findsOneWidget);
+    expect(find.textContaining('Профиль ограничивает размеры встроенных изображений'), findsOneWidget);
+
+    await tester.tap(find.byType(DropdownButtonFormField<String>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('PocketBook Era').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Экран: 1264 × 1680'), findsOneWidget);
+  });
+
   testWidgets('selected books can be removed individually and cleared', (tester) async {
     await tester.pumpWidget(MaterialApp(
       home: ConverterHome(initialBooks: [
