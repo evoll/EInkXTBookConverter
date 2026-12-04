@@ -13,8 +13,13 @@ Uint8List _testEpub({String chapterOne = 'Первая глава.', String chap
       '<rootfiles><rootfile full-path="OEBPS/package.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'));
   archive.add(ArchiveFile.string('OEBPS/package.opf',
       '<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" '
-      'xmlns:dc="http://purl.org/dc/elements/1.1/" version="3.0">'
-      '<metadata><dc:title>Книга EPUB</dc:title><dc:creator>Автор EPUB</dc:creator><dc:language>ru</dc:language></metadata>'
+      'xmlns:dc="http://purl.org/dc/elements/1.1/" version="3.0" unique-identifier="pub-id">'
+      '<metadata><dc:identifier id="pub-id">urn:test:book-001</dc:identifier>'
+      '<dc:title>Книга EPUB</dc:title><dc:creator>Автор EPUB</dc:creator>'
+      '<dc:description>Описание книги</dc:description><dc:publisher>Издательство EPUB</dc:publisher>'
+      '<dc:subject>Фантастика</dc:subject><dc:subject>Приключения</dc:subject>'
+      '<dc:date>2024-06-15</dc:date><dc:rights>All rights reserved</dc:rights>'
+      '<dc:language>ru</dc:language></metadata>'
       '<manifest><item id="one" href="text/one.xhtml" media-type="application/xhtml+xml"/>'
       '<item id="two" href="text/two.xhtml" media-type="application/xhtml+xml"/>'
       '${withImage ? '<item id="image" href="images/pixel.png" media-type="image/png"/>' : ''}'
@@ -895,6 +900,38 @@ void main() {
         throwsFormatException,
       );
     }
+  });
+
+  test('preserves core EPUB metadata through FB2 and back', () async {
+    final fb2 = await service.convert(
+      fileName: 'metadata.epub',
+      input: _testEpub(),
+      outputFormat: 'fb2',
+    );
+    final fb2Xml = utf8.decode(fb2.bytes);
+    expect(fb2Xml, contains('<annotation><p>Описание книги</p></annotation>'));
+    expect(fb2Xml, contains('<keywords>Фантастика, Приключения</keywords>'));
+    expect(fb2Xml, contains('<date>2024-06-15</date>'));
+    expect(fb2Xml, contains('<copyright>All rights reserved</copyright>'));
+    expect(fb2Xml, contains('<publisher>Издательство EPUB</publisher>'));
+    expect(fb2Xml, contains('<id>urn:test:book-001</id>'));
+
+    final epub = await service.convert(
+      fileName: 'metadata.fb2',
+      input: fb2.bytes,
+      outputFormat: 'epub',
+    );
+    final archive = ZipDecoder().decodeBytes(epub.bytes, verify: true, throwOnError: true);
+    final package = archive.find('EPUB/package.opf');
+    expect(package, isNotNull);
+    final packageXml = utf8.decode(package!.content);
+    expect(packageXml, contains('<dc:identifier id="pub-id">urn:test:book-001</dc:identifier>'));
+    expect(packageXml, contains('<dc:description>Описание книги</dc:description>'));
+    expect(packageXml, contains('<dc:publisher>Издательство EPUB</dc:publisher>'));
+    expect(packageXml, contains('<dc:subject>Фантастика</dc:subject>'));
+    expect(packageXml, contains('<dc:subject>Приключения</dc:subject>'));
+    expect(packageXml, contains('<dc:date>2024-06-15</dc:date>'));
+    expect(packageXml, contains('<dc:rights>All rights reserved</dc:rights>'));
   });
 
   test('preserves EPUB raster images in FB2 and uses alt text in text exports', () async {
