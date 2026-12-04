@@ -2203,24 +2203,97 @@ class ConversionService {
         '<body>$sections</body>$binaries</FictionBook>';
   }
 
-  String _docxTextRuns(String value) {
-    final lines = value.split('\n');
-    return lines.asMap().entries.map((line) {
-      final parts = line.value.split('\t');
-      final content = parts.map((part) =>
-          '<w:r><w:t xml:space="preserve">${_escapeXml(part)}</w:t></w:r>'
-      ).join('<w:r><w:tab/></w:r>');
-      return line.key == 0 ? content : '<w:r><w:br/></w:r>$content';
-    }).join();
+  String _docxTextRuns(
+    String value,
+    Map<String, String> imageRelationshipIds,
+    Map<String, BookAsset> imagesByMarker,
+  ) {
+    String renderPlainText(String text) {
+      final lines = text.split('\\n');
+      return lines.asMap().entries.map((line) {
+        final parts = line.value.split('\\t');
+        final content = parts.map((part) =>
+            '<w:r><w:t xml:space="preserve">${_escapeXml(part)}</w:t></w:r>'
+        ).join('<w:r><w:tab/></w:r>');
+        return line.key == 0 ? content : '<w:r><w:br/></w:r>$content';
+      }).join();
+    }
+
+    String renderImage(String marker, String relationshipId) {
+      final asset = imagesByMarker[marker]!;
+      final imageIndex = int.tryParse(relationshipId.replaceFirst('rIdImage', '')) ?? 1;
+      final fileName = 'image-${imageIndex.toString().padLeft(3, '0')}';
+      const width = 1440000;
+      const height = 1080000;
+      return '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">'
+          '<wp:extent cx="$width" cy="$height"/>'
+          '<wp:effectExtent l="0" t="0" r="0" b="0"/>'
+          '<wp:docPr id="$imageIndex" name="$fileName" descr="${_escapeXml(asset.altText)}"/>'
+          '<wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>'
+          '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+          '<pic:pic><pic:nvPicPr><pic:cNvPr id="0" name="$fileName" descr="${_escapeXml(asset.altText)}"/>'
+          '<pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="$relationshipId"/>'
+          '<a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+          '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="$width" cy="$height"/></a:xfrm>'
+          '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>'
+          '</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
+    }
+
+    final output = StringBuffer();
+    var cursor = 0;
+    while (cursor < value.length) {
+      String? nextMarker;
+      var nextIndex = -1;
+      for (final marker in imageRelationshipIds.keys) {
+        final index = value.indexOf(marker, cursor);
+        if (index >= 0 && (nextIndex < 0 || index < nextIndex)) {
+          nextIndex = index;
+          nextMarker = marker;
+        }
+      }
+      if (nextMarker == null || nextIndex < 0) {
+        output.write(renderPlainText(value.substring(cursor)));
+        break;
+      }
+      output.write(renderPlainText(value.substring(cursor, nextIndex)));
+      output.write(renderImage(nextMarker, imageRelationshipIds[nextMarker]!));
+      cursor = nextIndex + nextMarker.length;
+    }
+    return output.toString();
   }
 
   Uint8List _writeDocx(BookContent book) {
+    final imageRelationshipIds = <String, String>{};
+    final imagesByMarker = <String, BookAsset>{};
+    final imageParts = <String, BookAsset>{};
+    final imageContentTypes = <String, String>{};
+    for (final asset in book.assets) {
+      final extension = _officeImageExtension(asset.mediaType);
+      if (extension == null || asset.bytes.isEmpty) continue;
+      final index = imageParts.length + 1;
+      final fileName = 'image-${index.toString().padLeft(3, '0')}.$extension';
+      final relationshipId = 'rIdImage$index';
+      imageRelationshipIds[asset.marker] = relationshipId;
+      imagesByMarker[asset.marker] = asset;
+      imageParts[fileName] = asset;
+      imageContentTypes[extension] = asset.mediaType;
+    }
+    String normalizeImageMarkers(String value) {
+      var result = value;
+      for (final asset in book.assets) {
+        if (!imageRelationshipIds.containsKey(asset.marker)) {
+          result = result.replaceAll(asset.marker, asset.altText);
+        }
+      }
+      return result;
+    }
+
     final body = StringBuffer();
     void addParagraph(String value, {String style = ''}) {
       final properties = style.isEmpty
           ? ''
           : '<w:pPr><w:pStyle w:val="${_escapeXml(style)}"/></w:pPr>';
-      body.write('<w:p>$properties${_docxTextRuns(_replaceAssetMarkersWithAlt(value, book.assets))}</w:p>');
+      body.write('<w:p>$properties${_docxTextRuns(normalizeImageMarkers(value), imageRelationshipIds, imagesByMarker)}</w:p>');
     }
 
     if (book.sections.isEmpty) {
@@ -2244,7 +2317,10 @@ class ConversionService {
     final subjects = book.subjects.join(', ');
     final document = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
-        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
+        'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" '
+        'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+        'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">'
         '<w:body>${body.toString()}</w:body></w:document>';
     final styles = StringBuffer(
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -2275,6 +2351,8 @@ class ConversionService {
         '<dcterms:created xsi:type="dcterms:W3CDTF">${_escapeXml(book.date)}</dcterms:created>'
         '<dc:rights>${_escapeXml(book.rights)}</dc:rights>'
         '</cp:coreProperties>';
+    final contentTypeDefaults = imageContentTypes.entries.map((entry) =>
+        '<Default Extension="${entry.key}" ContentType="${entry.value}"/>').join();
     final archive = Archive();
     archive.add(ArchiveFile.string(
       '[Content_Types].xml',
@@ -2282,6 +2360,7 @@ class ConversionService {
       '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
       '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
       '<Default Extension="xml" ContentType="application/xml"/>'
+      '$contentTypeDefaults'
       '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
       '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
       '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>'
@@ -2298,11 +2377,18 @@ class ConversionService {
       '</Relationships>',
     ));
     archive.add(ArchiveFile.string('word/document.xml', document));
+    final imageRelationships = imageParts.keys.toList(growable: false).asMap().entries.map((entry) {
+      final relationshipId = 'rIdImage${entry.key + 1}';
+      return '<Relationship Id="$relationshipId" '
+          'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" '
+          'Target="media/${entry.value}"/>';
+    }).join();
     archive.add(ArchiveFile.string(
       'word/_rels/document.xml.rels',
       '<?xml version="1.0" encoding="UTF-8"?>'
       '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
       '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+      '$imageRelationships'
       '</Relationships>',
     ));
     archive.add(ArchiveFile.string('word/styles.xml', styles.toString()));
@@ -2316,6 +2402,9 @@ class ConversionService {
       '<vt:lpwstr>${_escapeXml(book.publisher)}</vt:lpwstr></property>'
       '</Properties>',
     ));
+    for (final entry in imageParts.entries) {
+      archive.add(ArchiveFile('word/media/${entry.key}', entry.value.bytes.length, entry.value.bytes));
+    }
     return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
   }
 
