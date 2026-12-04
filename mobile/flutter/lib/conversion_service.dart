@@ -13,6 +13,22 @@ class BookSection {
   final int level;
 }
 
+class BookAsset {
+  const BookAsset({
+    required this.id,
+    required this.marker,
+    required this.mediaType,
+    required this.bytes,
+    required this.altText,
+  });
+
+  final String id;
+  final String marker;
+  final String mediaType;
+  final Uint8List bytes;
+  final String altText;
+}
+
 class BookContent {
   const BookContent({
     required this.title,
@@ -20,12 +36,14 @@ class BookContent {
     required this.paragraphs,
     this.language = 'ru',
     this.sections = const <BookSection>[],
+    this.assets = const <BookAsset>[],
   });
   final String title;
   final String author;
   final List<String> paragraphs;
   final String language;
   final List<BookSection> sections;
+  final List<BookAsset> assets;
 }
 
 class ConvertedBook {
@@ -230,6 +248,12 @@ class ConversionService {
   static const _maxEpubTotalBytes = 256 * 1024 * 1024;
   static const _maxEpubEntries = 10000;
   static const _maxEpubSpineItems = 2000;
+  static const _supportedRasterImageMediaTypes = <String>{
+    'image/png',
+    'image/jpeg',
+    'image/gif',
+    'image/webp',
+  };
 
   String _validateArchiveEntryName(String name) {
     if (name.isEmpty || name.startsWith('/') || name.contains(r'\') ||
@@ -534,6 +558,20 @@ class ConversionService {
       }
       items[id] = item;
     }
+    final imageManifestPaths = <String, String>{};
+    for (final item in items.values) {
+      final mediaType = (item.getAttribute('media-type') ?? '').toLowerCase();
+      final href = item.getAttribute('href');
+      if (!_supportedRasterImageMediaTypes.contains(mediaType) ||
+          href == null || href.isEmpty) {
+        continue;
+      }
+      try {
+        imageManifestPaths[_resolveEpubPath(opfPath, href)] = mediaType;
+      } on FormatException {
+        // Unsafe or external image references are ignored; they are never fetched.
+      }
+    }
     String? navigationPath;
     for (final item in items.values) {
       final properties = (item.getAttribute('properties') ?? '').split(RegExp(r'\s+'));
@@ -606,15 +644,58 @@ class ConversionService {
     var titleFound = metadataTitle.isNotEmpty;
     final paragraphs = <String>[];
     final sections = <BookSection>[];
-    String plainText(XmlNode node, {bool skipNestedLists = false}) {
+    final assets = <BookAsset>[];
+    final assetsByPath = <String, BookAsset>{};
+    String plainText(
+      XmlNode node, {
+      bool skipNestedLists = false,
+      String? basePath,
+    }) {
       if (node is XmlText) return node.value;
       if (node is! XmlElement) return '';
       final tag = node.name.local.toLowerCase();
       if (tag == 'script' || tag == 'style' || tag == 'noscript' || tag == 'nav') return '';
-      if (tag == 'img') return node.getAttribute('alt') ?? '';
+      if (tag == 'img') {
+        final altText = node.getAttribute('alt')?.trim() ?? '';
+        final source = node.getAttribute('src')?.trim() ?? '';
+        if (source.isEmpty || basePath == null) return altText;
+        String imagePath;
+        try {
+          imagePath = _resolveEpubPath(basePath, source);
+        } on FormatException {
+          return altText;
+        }
+        final mediaType = imageManifestPaths[imagePath];
+        if (mediaType == null) return altText;
+        final existing = assetsByPath[imagePath];
+        if (existing != null) return existing.marker;
+        final imageFile = archive.find(imagePath);
+        if (imageFile == null || !imageFile.isFile || imageFile.isSymbolicLink ||
+            imageFile.size <= 0 || imageFile.size > _maxEpubEntryBytes) {
+          return altText;
+        }
+        final decoded = imageFile.content;
+        if (decoded.length != imageFile.size) {
+          throw FormatException('Размер изображения EPUB не совпадает с ZIP-записью: $imagePath');
+        }
+        final id = 'epub-image-${(assets.length + 1).toString().padLeft(3, '0')}';
+        final asset = BookAsset(
+          id: id,
+          marker: '\uE000EINKXT_ASSET:$id\uE001',
+          mediaType: mediaType,
+          bytes: Uint8List.fromList(decoded),
+          altText: altText,
+        );
+        assets.add(asset);
+        assetsByPath[imagePath] = asset;
+        imageFile.clear();
+        return asset.marker;
+      }
       if (tag == 'br') return '\n';
       if (skipNestedLists && (tag == 'ul' || tag == 'ol')) return '';
-      return node.children.map((child) => plainText(child, skipNestedLists: skipNestedLists)).join();
+      return node.children
+          .map((child) => plainText(child, skipNestedLists: skipNestedLists, basePath: basePath))
+          .join();
     }
 
     for (final chapterPath in readingOrder) {
@@ -634,7 +715,7 @@ class ConversionService {
         if (tag == 'script' || tag == 'style' || tag == 'noscript' || tag == 'nav') return;
         if (const {'h1', 'h2'}.contains(tag) && firstHeading) {
           firstHeading = false;
-          final heading = plainText(node).trim();
+          final heading = plainText(node, basePath: chapterPath).trim();
           if (heading.isNotEmpty) {
             if (!titleFound && tag == 'h1') {
               title = heading;
@@ -649,7 +730,7 @@ class ConversionService {
           return;
         }
         if (tag == 'li') {
-          final value = plainText(node, skipNestedLists: true).trim();
+          final value = plainText(node, skipNestedLists: true, basePath: chapterPath).trim();
           if (value.isNotEmpty) chapterParagraphs.add(value);
           for (final child in node.children) {
             if (child is XmlElement && (child.name.local == 'ul' || child.name.local == 'ol')) collect(child);
@@ -658,20 +739,20 @@ class ConversionService {
         }
         if (const {'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'pre', 'blockquote',
           'figcaption', 'dt', 'dd', 'caption'}.contains(tag)) {
-          final value = plainText(node).trim();
+          final value = plainText(node, basePath: chapterPath).trim();
           if (value.isNotEmpty) chapterParagraphs.add(value);
           return;
         }
         if (tag == 'tr') {
           final cells = node.childElements
               .where((child) => child.name.local == 'th' || child.name.local == 'td')
-              .map((cell) => plainText(cell).trim()).toList(growable: false);
+              .map((cell) => plainText(cell, basePath: chapterPath).trim()).toList(growable: false);
           if (cells.any((cell) => cell.isNotEmpty)) chapterParagraphs.add(cells.join(' | '));
           return;
         }
         if (tag == 'img') {
-          final alt = node.getAttribute('alt')?.trim() ?? '';
-          if (alt.isNotEmpty) chapterParagraphs.add(alt);
+          final image = plainText(node, basePath: chapterPath).trim();
+          if (image.isNotEmpty) chapterParagraphs.add(image);
           return;
         }
         for (final child in node.children) { collect(child); }
@@ -683,7 +764,13 @@ class ConversionService {
       }
     }
     if (paragraphs.isEmpty) throw const FormatException('В EPUB не найден читаемый текст в документах spine.');
-    final parsedPaths = <String>{'mimetype', 'META-INF/container.xml', opfPath, ...readingOrder};
+    final parsedPaths = <String>{
+      'mimetype',
+      'META-INF/container.xml',
+      opfPath,
+      ...readingOrder,
+      ...assetsByPath.keys,
+    };
     if (navigationPath != null) parsedPaths.add(navigationPath);
     // Verify CRCs for resources not needed by the text-only adapter too.
     // Each entry is released immediately to keep peak memory bounded.
@@ -694,8 +781,14 @@ class ConversionService {
       }
       entry.clear();
     }
-    return BookContent(title: title, author: author, paragraphs: paragraphs,
-        language: language.isEmpty ? 'und' : language, sections: sections);
+    return BookContent(
+      title: title,
+      author: author,
+      paragraphs: paragraphs,
+      language: language.isEmpty ? 'und' : language,
+      sections: sections,
+      assets: assets,
+    );
   }
 
   Uint8List _writeEpub(BookContent book) {
