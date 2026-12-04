@@ -1,3 +1,10 @@
+## Stage 4.230 — reset Universal profile in browser settings
+- [x] Add an explicit Universal browser profile preset.
+- [x] Restore generic image dimensions, quality, optimization and grayscale defaults on profile selection.
+- [x] Restore baseline preservation toggles so Universal does not retain reader-specific values.
+- [x] Add regression coverage for Universal profile settings.
+- [ ] Run Python, browser, desktop, Flutter and packaging CI.
+
 ## Stage 4.229 — restore complete Universal image profile defaults
 - [x] Define explicit Generic, X4 and X3 image-profile defaults for maximum dimension, JPEG quality and grayscale mode.
 - [x] Restore all profile-controlled values on selection so Generic cannot inherit device-specific grayscale or quality settings.
