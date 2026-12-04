@@ -922,7 +922,7 @@ void main() {
       verify: true,
       throwOnError: true,
     );
-    final restoredImage = roundTripArchive.find('EPUB/images/epub-image-001.png');
+    final restoredImage = roundTripArchive.find('EPUB/images/fb2-image-001.png');
     expect(restoredImage, isNotNull);
     expect(restoredImage!.content, orderedEquals(base64.decode(pngBase64)));
     final restoredChapter = roundTripArchive.find('EPUB/text/chapter-001.xhtml');
@@ -930,7 +930,7 @@ void main() {
     final restoredChapterText = utf8.decode(restoredChapter!.content);
     expect(
       restoredChapterText,
-      contains('<img src="../images/epub-image-001.png" alt="" />'),
+      contains('<img src="../images/fb2-image-001.png" alt="" />'),
     );
     expect(restoredChapterText, contains('После изображения.'));
 
