@@ -1443,19 +1443,57 @@ class ConversionService {
     );
   }
 
+  String _replaceAssetMarkersWithAlt(String value, List<BookAsset> assets) {
+    var result = value;
+    for (final asset in assets) {
+      result = result.replaceAll(asset.marker, asset.altText);
+    }
+    return result;
+  }
+
+  String _renderFb2Inline(String value, List<BookAsset> assets) {
+    final output = StringBuffer();
+    var cursor = 0;
+    while (cursor < value.length) {
+      BookAsset? nextAsset;
+      var nextIndex = -1;
+      for (final asset in assets) {
+        final index = value.indexOf(asset.marker, cursor);
+        if (index >= 0 && (nextIndex < 0 || index < nextIndex)) {
+          nextIndex = index;
+          nextAsset = asset;
+        }
+      }
+      if (nextAsset == null || nextIndex < 0) {
+        output.write(_escapeXml(value.substring(cursor)));
+        break;
+      }
+      output.write(_escapeXml(value.substring(cursor, nextIndex)));
+      output.write('<image l:href="#${_escapeXml(nextAsset.id)}"/>');
+      cursor = nextIndex + nextAsset.marker.length;
+    }
+    return output.toString();
+  }
+
   String _writeText(BookContent book, {bool markdown = false}) {
     final title = markdown ? '# ${book.title}\n\n' : '';
     final author = book.author.isEmpty
         ? ''
         : '${markdown ? '*Автор: ' : 'Автор: '}${book.author}${markdown ? '*' : ''}\n\n';
     if (book.sections.isEmpty) {
-      return '$title$author${book.paragraphs.join('\n\n')}\n';
+      final paragraphs = book.paragraphs
+          .map((value) => _replaceAssetMarkersWithAlt(value, book.assets))
+          .join('\n\n');
+      return '$title$author$paragraphs\n';
     }
     final content = book.sections.map((section) {
       final heading = section.title.isEmpty
           ? ''
-          : '${markdown ? '${List<String>.filled(section.level.clamp(1, 5).toInt() + 1, '#').join()} ' : ''}${section.title}\n\n';
-      return '$heading${section.paragraphs.join('\n\n')}';
+          : '${markdown ? '${List<String>.filled(section.level.clamp(1, 5).toInt() + 1, '#').join()} ' : ''}${_replaceAssetMarkersWithAlt(section.title, book.assets)}\n\n';
+      final paragraphs = section.paragraphs
+          .map((value) => _replaceAssetMarkersWithAlt(value, book.assets))
+          .join('\n\n');
+      return '$heading$paragraphs';
     }).where((value) => value.isNotEmpty).join('\n\n');
     return '$title$author$content\n';
   }
@@ -1485,7 +1523,7 @@ class ConversionService {
         }
         if (continuation != null) {
           (continuation['items'] as List<dynamic>).addAll(
-            section.paragraphs.map((value) => '<p>${_escapeXml(value)}</p>'),
+            section.paragraphs.map((value) => '<p>${_renderFb2Inline(value, book.assets)}</p>'),
           );
           continue;
         }
@@ -1522,8 +1560,11 @@ class ConversionService {
     }
 
     final sections = book.sections.isEmpty
-        ? '<section>${book.paragraphs.map((value) => '<p>${_escapeXml(value)}</p>').join()}</section>'
+        ? '<section>${book.paragraphs.map((value) => '<p>${_renderFb2Inline(value, book.assets)}</p>').join()}</section>'
         : renderHierarchy(book.sections);
+    final binaries = book.assets.map((asset) =>
+        '<binary id="${_escapeXml(asset.id)}" content-type="${_escapeXml(asset.mediaType)}">'
+        '${base64.encode(asset.bytes)}</binary>').join();
     final authorParts = book.author.trim().split(RegExp(r'\s+'));
     final author = book.author.isEmpty ? '' :
         '<author><first-name>${_escapeXml(authorParts.first)}</first-name>'
@@ -1533,5 +1574,5 @@ class ConversionService {
         '<description><title-info><genre>other</genre>$author'
         '<book-title>${_escapeXml(book.title)}</book-title><lang>${_escapeXml(book.language)}</lang></title-info>'
         '<document-info><program-used>EInkXT Flutter</program-used></document-info></description>'
-        '<body>$sections</body></FictionBook>';
+        '<body>$sections</body>$binaries</FictionBook>';
   }}
