@@ -664,6 +664,32 @@ void main() {
     expect(xml, isNot(contains('javascript:')));
   });
 
+  test('preserves section titles when exporting structured books to TXT', () async {
+    const html = '<html><body><p>Вступление.</p>'
+        '<h1>Первая глава</h1><p>Первый текст.</p>'
+        '<h2>Вложенная глава</h2><p>Вложенный текст.</p>'
+        '</body></html>';
+    final result = await service.convert(
+      fileName: 'structured.html',
+      input: Uint8List.fromList(utf8.encode(html)),
+      outputFormat: 'txt',
+    );
+    final text = utf8.decode(result.bytes);
+    final expected = [
+      'Вступление.',
+      'Первая глава',
+      'Первый текст.',
+      'Вложенная глава',
+      'Вложенный текст.',
+    ];
+    var previous = -1;
+    for (final fragment in expected) {
+      final current = text.indexOf(fragment);
+      expect(current, greaterThan(previous), reason: 'Missing or out-of-order fragment: $fragment');
+      previous = current;
+    }
+  });
+
   test('maps HTML heading boundaries to Markdown sections and EPUB spine chapters', () async {
     const html = '<html lang="ru"><head><title>Структурированная книга</title></head><body>'
         '<p>Вступление до первой главы.</p>'
