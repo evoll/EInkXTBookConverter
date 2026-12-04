@@ -1235,6 +1235,8 @@ void main() {
     final documentXml = utf8.decode(docxArchive.find('word/document.xml')!.content);
     expect(documentXml, contains('r:embed="rIdImage1"'));
     expect(documentXml, contains('descr="Рисунок DOCX"'));
+    expect(documentXml, contains('<wp:extent cx="1440000" cy="960000"/>'));
+    expect(documentXml, contains('<a:ext cx="1440000" cy="960000"/>'));
     final relationshipsXml = utf8.decode(
       docxArchive.find('word/_rels/document.xml.rels')!.content,
     );
@@ -1265,6 +1267,7 @@ void main() {
     final odtContent = utf8.decode(odtArchive.find('content.xml')!.content);
     expect(odtContent, contains('xlink:href="Pictures/image-001.png"'));
     expect(odtContent, contains('<svg:title>Рисунок DOCX</svg:title>'));
+    expect(odtContent, contains('svg:width="4.00cm" svg:height="2.67cm"'));
     expect(odtContent, isNot(contains('draw:style-name="Graphics"')));
     final odtRoundTrip = await service.convert(
       fileName: 'roundtrip.odt',
@@ -1315,6 +1318,7 @@ void main() {
     final odtContent = utf8.decode(odtArchive.find('content.xml')!.content);
     expect(odtContent, contains('xlink:href="Pictures/image-001.png"'));
     expect(odtContent, contains('<svg:title>Рисунок ODT</svg:title>'));
+    expect(odtContent, contains('svg:width="2.00cm" svg:height="3.00cm"'));
 
     final docxResult = await service.convert(
       fileName: 'illustrated.odt',
