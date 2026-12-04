@@ -67,7 +67,7 @@ def test_conversion_helper_and_engine_status_are_centered():
     stylesheet = (root / "web" / "style.css").read_text(encoding="utf-8")
 
     assert ".convert-panel{display:grid;" in stylesheet
-    assert '.convert-panel > p[data-i18n="convertHelp"],\\n.convert-panel > #api-status{' in stylesheet
+    assert '.convert-panel > p[data-i18n="convertHelp"],\n.convert-panel > #api-status{' in stylesheet
     assert 'max-width:none;' in stylesheet
     assert 'justify-self:stretch;' in stylesheet
     assert 'text-align:center;' in stylesheet
