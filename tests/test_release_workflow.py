@@ -156,3 +156,18 @@ def test_tagged_android_release_requires_and_verifies_production_signing():
     assert 'android-arm.apk' in workflow
     assert 'android-universal.apk' in workflow
     assert 'All tagged-release APKs are signed by the configured production certificate.' in workflow
+
+
+def test_android_emulator_smoke_test_waits_for_boot_and_app_process():
+    root = Path(__file__).resolve().parents[1]
+    workflow = (root / ".github" / "workflows" / "flutter-android.yml").read_text(encoding="utf-8")
+
+    assert "emulator-boot-timeout: 900" in workflow
+    assert "emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none" in workflow
+    assert "disable-animations: true" in workflow
+    assert "adb wait-for-device" in workflow
+    assert 'getprop sys.boot_completed' in workflow
+    assert 'seq 1 180' in workflow
+    assert 'seq 1 60' in workflow
+    assert 'pidof com.einkxt.flutter' in workflow
+    assert 'adb logcat -d -t 500' in workflow
