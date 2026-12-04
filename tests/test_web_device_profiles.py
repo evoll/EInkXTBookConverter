@@ -67,5 +67,6 @@ def test_flutter_uses_the_same_reader_profile_ids_and_launcher_icon():
     for profile in ("generic", "x4", "xteink_x3", "kobo_clara_bw", "pocketbook_era", "kindle_paperwhite", "custom"):
         assert f"_ReaderProfile('{profile}'" in mobile
     assert "String _profile = 'generic'" in mobile
+    assert "_ReaderProfile('generic', 'Универсальный', 'Максимальная сторона 1200 px', 1200, 84, false)" in mobile
     assert 'android:icon="@drawable/ic_launcher"' in manifest
     assert icon.is_file()
