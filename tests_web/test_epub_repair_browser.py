@@ -519,6 +519,7 @@ A **bold** and *italic* [link](https://example.com).
                 assert page.locator("#preserve-cover").is_checked()
                 assert not page.locator("#embed-fonts").is_checked()
                 assert page.locator("#rebuild-toc").is_checked()
+                page.locator("details.settings > summary").click()
                 # A new picker selection replaces the previous batch; rows can be
                 # removed individually and the FileList used for conversion stays in sync.
                 with page.expect_file_chooser() as chooser_info:
