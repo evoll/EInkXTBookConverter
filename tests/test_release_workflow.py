@@ -103,4 +103,6 @@ def test_release_publish_command_uses_single_shell_line_continuations():
     assert 'git push --force origin "$GITHUB_SHA:refs/tags/$RELEASE_TAG"' in publish
     assert publish.index('git push --force origin "$GITHUB_SHA:refs/tags/$RELEASE_TAG"') < publish.index('if gh release view "$RELEASE_TAG"')
     assert 'gh release upload "$RELEASE_TAG" release-assets/* --clobber' in publish
+    assert 'gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes"' in publish
+    assert '--notes-file release-notes.md' in publish
     assert "permissions:\n  contents: write\n  actions: read" in workflow
