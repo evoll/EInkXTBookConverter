@@ -17,6 +17,19 @@ def test_release_workflow_embedded_python_scripts_compile():
         compile(textwrap.dedent(script), f"release-workflow-script-{index}", "exec")
 
 
+def test_tagged_release_uses_the_native_flutter_android_client():
+    root = Path(__file__).resolve().parents[1]
+    release_workflow = (root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+    flutter_workflow = (root / ".github" / "workflows" / "flutter-android.yml").read_text(encoding="utf-8")
+
+    assert "needs: [build, android]" in release_workflow
+    assert "android/" not in release_workflow
+    assert "EInkXTBookConverter-android-" not in release_workflow
+    assert "mobile/flutter" in release_workflow
+    assert "flutter build apk --release --target-platform android-arm64" in flutter_workflow
+    assert "flutter build apk --release --target-platform android-arm" in flutter_workflow
+
+
 def test_release_workflow_publishes_all_versioned_platform_installers():
     root = Path(__file__).resolve().parents[1]
     workflow = (root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
