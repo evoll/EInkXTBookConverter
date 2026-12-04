@@ -253,6 +253,6 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           RELEASE_TAG="${RELEASE_TAG##*/}"
-          gh release create "$RELEASE_TAG" release-assets/* \\
-            --title "EInkXT Book Converter $RELEASE_TAG" \\
+          gh release create "$RELEASE_TAG" release-assets/* \
+            --title "EInkXT Book Converter $RELEASE_TAG" \
             --generate-notes
