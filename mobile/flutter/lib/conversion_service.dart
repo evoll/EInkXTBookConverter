@@ -845,9 +845,21 @@ class ConversionService {
         '<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
         '<rootfiles><rootfile full-path="EPUB/package.opf" media-type="application/oebps-package+xml"/>'
         '</rootfiles></container>'));
-    final identifier = 'urn:einkxt:${DateTime.now().toUtc().microsecondsSinceEpoch}';
+    final identifier = book.identifier.isEmpty
+        ? 'urn:einkxt:${DateTime.now().toUtc().microsecondsSinceEpoch}'
+        : book.identifier;
     final modified = DateTime.now().toUtc().toIso8601String();
     final creator = book.author.isEmpty ? '' : '<dc:creator>${_escapeXml(book.author)}</dc:creator>';
+    final description = book.description.isEmpty
+        ? ''
+        : '<dc:description>${_escapeXml(book.description)}</dc:description>';
+    final publisher = book.publisher.isEmpty
+        ? ''
+        : '<dc:publisher>${_escapeXml(book.publisher)}</dc:publisher>';
+    final subjects = book.subjects.map((subject) =>
+        '<dc:subject>${_escapeXml(subject)}</dc:subject>').join();
+    final date = book.date.isEmpty ? '' : '<dc:date>${_escapeXml(book.date)}</dc:date>';
+    final rights = book.rights.isEmpty ? '' : '<dc:rights>${_escapeXml(book.rights)}</dc:rights>';
     final sections = book.sections.isEmpty
         ? <BookSection>[BookSection(title: '', paragraphs: book.paragraphs)]
         : book.sections;
@@ -939,7 +951,7 @@ class ConversionService {
         '<package xmlns="http://www.idpf.org/2007/opf" xmlns:dc="http://purl.org/dc/elements/1.1/" '
         'xmlns:dcterms="http://purl.org/dc/terms/" version="3.0" unique-identifier="pub-id">'
         '<metadata><dc:identifier id="pub-id">${_escapeXml(identifier)}</dc:identifier>'
-        '<dc:title>${_escapeXml(book.title)}</dc:title>$creator'
+        '<dc:title>${_escapeXml(book.title)}</dc:title>$creator$description$publisher$subjects$date$rights'
         '<dc:language>${_escapeXml(book.language.isEmpty ? 'und' : book.language)}</dc:language>'
         '<meta property="dcterms:modified">$modified</meta></metadata>'
         '<manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>'
