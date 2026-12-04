@@ -1421,7 +1421,8 @@ class ConversionService {
       if (binary.name.local != 'binary') continue;
       final id = binary.getAttribute('id') ?? '';
       final mediaType = (binary.getAttribute('content-type') ?? '').toLowerCase();
-      if (id.length > 80 || !RegExp(r'^[A-Za-z_][A-Za-z0-9._-]*
+      if (id.length > 80 ||
+          !RegExp(r'^[A-Za-z_][A-Za-z0-9._-]*$').hasMatch(id) ||
           assetsById.containsKey(id) ||
           !_supportedRasterImageMediaTypes.contains(mediaType)) {
         continue;
@@ -1439,7 +1440,7 @@ class ConversionService {
         final assetId = 'fb2-image-${(assets.length + 1).toString().padLeft(3, '0')}';
         final asset = BookAsset(
           id: assetId,
-          marker: '\uE000EINKXT_ASSET:$id\uE001',
+          marker: '\uE000EINKXT_ASSET:$assetId\uE001',
           mediaType: mediaType,
           bytes: Uint8List.fromList(bytes),
           altText: '',
