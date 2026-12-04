@@ -1,6 +1,6 @@
 name: Flutter Android
 
-# Stage 4.236: verify every Android APK uses the configured production signing certificate.
+# Stage 4.237: verify dedicated Android debug and production release signing identities.
 
 on:
   push:
@@ -73,7 +73,9 @@ jobs:
             echo "EINKXT_DEBUG_KEYSTORE_PASSWORD=$DEBUG_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
             echo "EINKXT_DEBUG_KEY_ALIAS=$DEBUG_KEY_ALIAS" >> "$GITHUB_ENV"
             echo "EINKXT_DEBUG_KEY_PASSWORD=$DEBUG_KEY_PASSWORD" >> "$GITHUB_ENV"
+            echo "EINKXT_DEBUG_SIGNING_CONFIGURED=true" >> "$GITHUB_ENV"
           else
+            echo "EINKXT_DEBUG_SIGNING_CONFIGURED=false" >> "$GITHUB_ENV"
             echo "Debug signing secrets are absent; Gradle's local debug keystore will be used."
           fi
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
@@ -93,6 +95,35 @@ jobs:
         run: flutter analyze
       - name: Run conversion unit tests
         run: flutter test --reporter expanded
+      - name: Build dedicated Android debug APK
+        shell: bash
+        env:
+          VERSION: ${{ steps.package-version.outputs.version }}
+        run: |
+          flutter build apk --debug
+          APK="build/app/outputs/flutter-apk/app-debug.apk"
+          test -s "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          "$APKSIGNER" verify --verbose "$APK"
+          mv "$APK" "build/app/outputs/flutter-apk/EInkXTBookConverter-${VERSION}-android-debug.apk"
+      - name: Verify Android debug APK certificate
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${EINKXT_DEBUG_SIGNING_CONFIGURED:-false}" == "true" ]]; then
+            APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+            EXPECTED_FINGERPRINT="$(keytool -exportcert -rfc -storetype PKCS12 -keystore "$EINKXT_DEBUG_KEYSTORE_PATH" -storepass "$EINKXT_DEBUG_KEYSTORE_PASSWORD" -alias "$EINKXT_DEBUG_KEY_ALIAS" | openssl x509 -noout -fingerprint -sha256 | sed 's/.*=//;s/://g' | tr '[:upper:]' '[:lower:]')"
+            ACTUAL_FINGERPRINT="$("$APKSIGNER" verify --print-certs "build/app/outputs/flutter-apk/EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android-debug.apk" | sed -nE 's/^.*certificate SHA-256 digest:[[:space:]]*([[:xdigit:]:]+).*$/\1/ip' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+            test -n "$EXPECTED_FINGERPRINT"
+            test -n "$ACTUAL_FINGERPRINT"
+            if [[ "$ACTUAL_FINGERPRINT" != "$EXPECTED_FINGERPRINT" ]]; then
+              echo "Android debug APK certificate does not match the configured debug keystore." >&2
+              exit 1
+            fi
+            echo "Dedicated Android debug signing certificate verified."
+          else
+            echo "Dedicated debug certificate check skipped: Gradle local debug-key fallback is active."
+          fi
       - name: Build ARM64 Android release APK
         shell: bash
         env:
