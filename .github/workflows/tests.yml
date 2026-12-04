@@ -137,6 +137,8 @@ jobs:
           from einkxt_book_converter.ui.app import MainWindow
           app = QApplication([])
           window = MainWindow()
+          window.show()
+          app.processEvents()
           assert window.windowTitle() == "EInkXT Book Converter"
           from PySide6.QtCore import Qt
           from PySide6.QtWidgets import QScrollArea, QSplitter
