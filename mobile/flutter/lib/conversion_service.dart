@@ -1054,7 +1054,7 @@ class ConversionService {
         }
       }
 
-      void collectFb2Section(XmlElement section) {
+      void collectFb2Section(XmlElement section, {int level = 1}) {
         var sectionTitle = '';
         for (final child in section.childElements) {
           if (child.name.local == 'title' && sectionTitle.isEmpty) {
@@ -1069,6 +1069,7 @@ class ConversionService {
             sections.add(BookSection(
               title: firstSegment ? sectionTitle : '',
               paragraphs: List<String>.unmodifiable(sectionParagraphs),
+              level: level.clamp(1, 9).toInt(),
             ));
             firstSegment = false;
             sectionParagraphs = <String>[];
@@ -1078,10 +1079,9 @@ class ConversionService {
         for (final child in section.childElements) {
           if (child.name.local == 'title') continue;
           if (child.name.local == 'section') {
-            // Split the parent around nested sections so flattened exports retain
-            // the exact source reading order.
+            // Preserve source reading order while retaining nesting depth.
             flushSectionSegment();
-            collectFb2Section(child);
+            collectFb2Section(child, level: level + 1);
           } else {
             collectFb2Block(child, sectionParagraphs);
           }
@@ -1130,13 +1130,61 @@ class ConversionService {
       .replaceAll('"', '&quot;').replaceAll("'", '&apos;');
 
   String _writeFb2(BookContent book) {
+    String renderSection(BookSection section) {
+      final heading = section.title.isEmpty ? '' : '<title><p>${_escapeXml(section.title)}</p></title>';
+      final paragraphs = section.paragraphs.map((value) => '<p>${_escapeXml(value)}</p>').join();
+      return '<section>$heading$paragraphs</section>';
+    }
+
+    String renderHierarchy(List<BookSection> source) {
+      final roots = <MapEntry<int, List<BookSection>>>[];
+      final stack = <int>[];
+      // A level jump without an explicit parent is normalized to the nearest
+      // existing ancestor, as required for well-formed FB2 section nesting.
+      for (final section in source) {
+        final level = section.level.clamp(1, 9).toInt();
+        while (stack.isNotEmpty && stack.last >= level) stack.removeLast();
+        if (stack.isEmpty) {
+          roots.add(MapEntry(level, <BookSection>[section]));
+        } else {
+          roots.add(MapEntry(level, <BookSection>[section]));
+        }
+        stack.add(level);
+      }
+      final output = <String>[];
+      final openLevels = <int>[];
+      final buffers = <StringBuffer>[];
+      for (final section in source) {
+        final level = section.level.clamp(1, 9).toInt();
+        while (openLevels.isNotEmpty && openLevels.last >= level) {
+          buffers.removeLast();
+          openLevels.removeLast();
+        }
+        if (openLevels.isEmpty || level > openLevels.last) {
+          final buffer = StringBuffer();
+          if (buffers.isEmpty) {
+            buffers.add(buffer);
+          } else {
+            buffers.last.write('<section>${buffer.toString()}</section>');
+            buffers.removeLast();
+            buffers.add(buffer);
+          }
+          openLevels.add(level);
+        }
+        buffers.last.write(renderSection(section).replaceFirst('<section>', '').replaceFirst('</section>', ''));
+      }
+      while (buffers.isNotEmpty) {
+        final rendered = '<section>${buffers.removeLast()}</section>';
+        openLevels.removeLast();
+        if (buffers.isEmpty) output.add(rendered);
+        else buffers.last.write(rendered);
+      }
+      return output.join();
+    }
+
     final sections = book.sections.isEmpty
         ? '<section>${book.paragraphs.map((value) => '<p>${_escapeXml(value)}</p>').join()}</section>'
-        : book.sections.map((section) {
-            final heading = section.title.isEmpty ? '' : '<title><p>${_escapeXml(section.title)}</p></title>';
-            final paragraphs = section.paragraphs.map((value) => '<p>${_escapeXml(value)}</p>').join();
-            return '<section>$heading$paragraphs</section>';
-          }).join();
+        : renderHierarchy(book.sections);
     final authorParts = book.author.trim().split(RegExp(r'\s+'));
     final author = book.author.isEmpty ? '' :
         '<author><first-name>${_escapeXml(authorParts.first)}</first-name>'
