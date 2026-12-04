@@ -1,3 +1,12 @@
+## Stage 4.225 — preserve EPUB raster assets through FB2 conversion
+- Read only manifest-declared PNG, JPEG, GIF and WebP resources referenced by local EPUB XHTML; retain each resource once and insert an internal placement marker at the original inline position.
+- Export referenced assets as FB2 `<image>` references plus base64 `<binary>` payloads; import FB2 binary assets and restore inline references in the book model.
+- Re-embed retained FB2 image resources in generated EPUB packages with OPF manifest entries, relative XHTML image links and responsive image CSS.
+- Text and Markdown exports replace internal markers with the image alt text; external, unsafe, missing and unsupported resources are not fetched.
+- Add regression coverage for EPUB → FB2 → EPUB image-byte and inline-placement preservation.
+- Synchronize package, runtime, web and Flutter metadata to 0.4.183; Flutter build number 4225.
+- CI validation pending.
+
 ## Stage 4.224 — validate ZIP local records before mobile archive inflation
 - Match each ZIP local header to its central-directory record, including filename bytes, general-purpose flags and compression method.
 - Validate local CRC/size fields, optional data descriptors, compressed-data bounds and unique/non-overlapping local record ranges before calling the archive decoder.
