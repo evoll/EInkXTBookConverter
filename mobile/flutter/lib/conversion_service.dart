@@ -1065,7 +1065,7 @@ class ConversionService {
         var sectionParagraphs = <String>[];
         var firstSegment = true;
         void flushSectionSegment() {
-          if (sectionTitle.isNotEmpty || sectionParagraphs.isNotEmpty) {
+          if ((firstSegment && sectionTitle.isNotEmpty) || sectionParagraphs.isNotEmpty) {
             sections.add(BookSection(
               title: firstSegment ? sectionTitle : '',
               paragraphs: List<String>.unmodifiable(sectionParagraphs),
