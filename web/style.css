@@ -13,6 +13,10 @@
 .header-actions{display:flex;align-items:center;gap:18px}
 .language-picker{position:relative}
 #language-button{width:38px;height:38px;border:1px solid var(--line);border-radius:11px;background:var(--panel);color:var(--text);font-size:19px;cursor:pointer}
+.github-link{width:38px;height:38px;display:inline-flex;align-items:center;justify-content:center;flex:none;border:1px solid var(--line);border-radius:11px;background:var(--panel);color:var(--text);text-decoration:none;transition:border-color .15s ease,background-color .15s ease}
+.github-link svg{display:block;width:19px;height:19px}
+.github-link:hover,.github-link:focus-visible{border-color:var(--accent);background:var(--panel);outline:none}
+.github-link:focus-visible{box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent)}
 .language-menu{position:absolute;z-index:20;right:0;top:calc(100% + 8px);min-width:160px;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:0 12px 32px #0008;text-align:left}
 .language-menu[hidden]{display:none}
 .language-menu button{width:100%;display:flex;gap:9px;align-items:center;padding:9px 11px;border:0;border-radius:8px;background:transparent;color:var(--text);font:inherit;text-align:left;white-space:nowrap;cursor:pointer}
