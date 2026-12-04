@@ -8,6 +8,10 @@ on:
       - "release/v*"
   workflow_dispatch:
 
+permissions:
+  contents: write
+  actions: read
+
 jobs:
   build:
     strategy:
@@ -253,7 +257,13 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           RELEASE_TAG="${RELEASE_TAG##*/}"
-          gh release create "$RELEASE_TAG" release-assets/* \
-            --title "EInkXT Book Converter $RELEASE_TAG" \
-            --target "$GITHUB_SHA" \
-            --generate-notes
+          git push --force origin "$GITHUB_SHA:refs/tags/$RELEASE_TAG"
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" release-assets/* --clobber
+            gh release edit "$RELEASE_TAG" --title "EInkXT Book Converter $RELEASE_TAG" --generate-notes
+          else
+            gh release create "$RELEASE_TAG" release-assets/* \
+              --title "EInkXT Book Converter $RELEASE_TAG" \
+              --target "$GITHUB_SHA" \
+              --generate-notes
+          fi

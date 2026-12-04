@@ -94,8 +94,13 @@ def test_release_publish_command_uses_single_shell_line_continuations():
     command_lines = [
         line.rstrip()
         for line in publish.splitlines()
-        if "gh release create" in line or "--title" in line
+        if "gh release create" in line or line.strip().startswith("--title")
     ]
     assert len(command_lines) == 2
     assert all(line.endswith("\\\\") is False and line.endswith("\\") for line in command_lines)
     assert '--target "$GITHUB_SHA"' in publish
+    assert 'gh release view "$RELEASE_TAG"' in publish
+    assert 'git push --force origin "$GITHUB_SHA:refs/tags/$RELEASE_TAG"' in publish
+    assert publish.index('git push --force origin "$GITHUB_SHA:refs/tags/$RELEASE_TAG"') < publish.index('if gh release view "$RELEASE_TAG"')
+    assert 'gh release upload "$RELEASE_TAG" release-assets/* --clobber' in publish
+    assert "permissions:\n  contents: write\n  actions: read" in workflow
