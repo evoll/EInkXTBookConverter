@@ -556,13 +556,36 @@ class ConversionService {
     }
     String metadataValue(String localName) {
       for (final element in metadataElement.descendants.whereType<XmlElement>()) {
-        if (element.name.local == localName && element.innerText.trim().isNotEmpty) return element.innerText.trim();
+        if (element.name.local == localName && element.innerText.trim().isNotEmpty) {
+          return element.innerText.trim();
+        }
       }
       return '';
     }
+    List<String> metadataValues(String localName) => metadataElement.descendants
+        .whereType<XmlElement>()
+        .where((element) => element.name.local == localName && element.innerText.trim().isNotEmpty)
+        .map((element) => element.innerText.trim())
+        .toList(growable: false);
     final metadataTitle = metadataValue('title');
     final author = metadataValue('creator');
     final language = metadataValue('language');
+    final description = metadataValue('description');
+    final publisher = metadataValue('publisher');
+    final subjects = metadataValues('subject').toSet().toList(growable: false);
+    final date = metadataValue('date');
+    final rights = metadataValue('rights');
+    final uniqueIdentifierId = opf.rootElement.getAttribute('unique-identifier') ?? '';
+    var identifier = '';
+    for (final element in metadataElement.descendants.whereType<XmlElement>()) {
+      if (element.name.local == 'identifier' &&
+          (uniqueIdentifierId.isEmpty || element.getAttribute('id') == uniqueIdentifierId) &&
+          element.innerText.trim().isNotEmpty) {
+        identifier = element.innerText.trim();
+        break;
+      }
+    }
+    if (identifier.isEmpty) identifier = metadataValue('identifier');
     final items = <String, XmlElement>{};
     for (final item in manifestElement.childElements.where((element) => element.name.local == 'item')) {
       final id = item.getAttribute('id');
@@ -804,6 +827,12 @@ class ConversionService {
       language: language.isEmpty ? 'und' : language,
       sections: sections,
       assets: assets,
+      description: description,
+      publisher: publisher,
+      subjects: subjects,
+      identifier: identifier,
+      date: date,
+      rights: rights,
     );
   }
 
