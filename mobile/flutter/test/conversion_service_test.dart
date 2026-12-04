@@ -61,6 +61,7 @@ Uint8List _testDocx({
   bool withImage = false,
   bool withSecondImage = false,
   bool duplicateRelationshipId = false,
+  String imageContentType = 'image/png',
   Uint8List? imageBytes,
   Uint8List? secondImageBytes,
 }) {
@@ -68,7 +69,7 @@ Uint8List _testDocx({
   archive.add(ArchiveFile.string('[Content_Types].xml',
       '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
       '<Default Extension="xml" ContentType="application/xml"/>'
-      '${withImage ? '<Default Extension="png" ContentType="image/png"/>' : ''}'
+      '${withImage ? '<Default Extension="png" ContentType="$imageContentType"/>' : ''}'
       '</Types>'));
   archive.add(ArchiveFile.string('word/document.xml',
       '<?xml version="1.0"?>'
@@ -1293,6 +1294,20 @@ void main() {
     final odtRoundTripXml = utf8.decode(odtRoundTrip.bytes);
     final odtBinary = XmlDocument.parse(odtRoundTripXml).findAllElements('binary').single;
     expect(base64.decode(odtBinary.innerText), orderedEquals(imageBytes));
+  });
+
+  test('rejects DOCX image parts with mismatched OPC content types', () async {
+    await expectLater(
+      service.convert(
+        fileName: 'mismatched-content-type.docx',
+        input: _testDocx(
+          withImage: true,
+          imageContentType: 'image/jpeg',
+        ),
+        outputFormat: 'fb2',
+      ),
+      throwsFormatException,
+    );
   });
 
   test('rejects duplicate DOCX relationship identifiers', () async {
