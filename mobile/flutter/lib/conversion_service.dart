@@ -76,12 +76,11 @@ List<BookAsset> _processBookAssets(List<BookAsset> assets, ConversionOptions opt
         ImageDitherMode.floydSteinberg => img.DitherKernel.floydSteinberg,
         ImageDitherMode.none => img.DitherKernel.none,
       };
-      processed = img.quantize(
+      processed = img.ditherImage(
         processed,
-        numberOfColors: 2,
-        method: img.QuantizeMethod.binary,
-        dither: kernel,
-        ditherScanOrder: img.DitherScanOrder.serpentine,
+        quantizer: img.BinaryQuantizer(),
+        kernel: kernel,
+        scanOrder: img.DitherScanOrder.serpentine,
       );
     }
     return BookAsset(
