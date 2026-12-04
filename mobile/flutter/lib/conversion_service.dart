@@ -1082,7 +1082,7 @@ class ConversionService {
       return '$title$author${book.paragraphs.join('\n\n')}\n';
     }
     final content = book.sections.map((section) {
-      final heading = section.title.isEmpty ? '' : '${markdown ? '${'#' * (section.level.clamp(1, 6) + 1)} ' : ''}${section.title}\n\n';
+      final heading = section.title.isEmpty ? '' : '${markdown ? '${'#' * (section.level.clamp(1, 5) + 1)} ' : ''}${section.title}\n\n';
       return '$heading${section.paragraphs.join('\n\n')}';
     }).where((value) => value.isNotEmpty).join('\n\n');
     return '$title$author$content\n';
