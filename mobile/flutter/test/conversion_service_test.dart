@@ -240,8 +240,8 @@ void main() {
         .where((file) => file.name.endsWith('.xhtml') && file.name.startsWith('EPUB/text/'))
         .map((file) => utf8.decode(file.content as List<int>))
         .toList();
-    expect(chapters.join('\\n'), contains('<h2>Раздел</h2>'));
-    expect(chapters.join('\\n'), contains('<h3>Подраздел</h3>'));
+    expect(chapters.join('\\n'), contains('<h1>Раздел</h1>'));
+    expect(chapters.join('\\n'), contains('<h2>Подраздел</h2>'));
     expect(chapters.join('\\n'), contains('Вступление.'));
   });
 
@@ -587,7 +587,7 @@ void main() {
     final markdown = utf8.decode(markdownResult.bytes);
     expect(markdown, contains('Вступление до первой главы.'));
     expect(markdown, contains('## Первая глава'));
-    expect(markdown, contains('## Вторая глава'));
+    expect(markdown, contains('### Вторая глава'));
 
     final epubResult = await service.convert(
       fileName: 'structured.html', input: input, outputFormat: 'epub');
