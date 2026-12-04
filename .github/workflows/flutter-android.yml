@@ -27,6 +27,8 @@ concurrency:
 
 jobs:
   flutter:
+    outputs:
+      version: ${{ steps.package-version.outputs.version }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     defaults:
