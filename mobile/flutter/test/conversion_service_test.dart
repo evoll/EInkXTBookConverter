@@ -103,6 +103,26 @@ void main() {
     expect(markdown, contains('Вторая глава.'));
   });
 
+  test('round-trips nested EPUB 3 navigation hierarchy', () async {
+    final result = await service.convert(
+      fileName: 'navigation.epub',
+      input: _testEpub(withNavigation: true),
+      outputFormat: 'epub',
+    );
+    final archive = ZipDecoder().decodeBytes(result.bytes, verify: true, throwOnError: true);
+    final navigation = utf8.decode(archive.find('EPUB/nav.xhtml')!.content);
+    expect(
+      navigation,
+      contains(
+        '<li><a href="text/chapter-001.xhtml">Глава A</a><ol>'
+        '<li><a href="text/chapter-002.xhtml">Глава B</a></li></ol></li>',
+      ),
+    );
+    final package = utf8.decode(archive.find('EPUB/package.opf')!.content);
+    expect(package, contains('idref="chapter-001"'));
+    expect(package, contains('idref="chapter-002"'));
+  });
+
   test('preserves nested FB2 section hierarchy through import and export', () async {
     const source = '<?xml version="1.0" encoding="UTF-8"?>'
         '<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">'
