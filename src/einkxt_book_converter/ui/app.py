@@ -9,6 +9,7 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication, QFileDialog, QHBoxLayout, QLabel, QListWidget, QMainWindow,
     QMessageBox, QInputDialog, QPushButton, QComboBox, QCheckBox, QVBoxLayout, QWidget, QSpinBox, QFormLayout, QToolButton,
+    QScrollArea, QSplitter,
 )
 
 from ..conversion.dispatcher import convert_file
@@ -40,9 +41,10 @@ class MainWindow(QMainWindow):
         layout.addWidget(header)
 
         language_bar = QHBoxLayout()
-        language_bar.addWidget(QLabel("Language / Язык:"))
+        self.language_label = QLabel("Language:")
+        language_bar.addWidget(self.language_label)
         self.language = QComboBox()
-        self.language.addItem("Auto / Авто", "auto")
+        self.language.addItem("Auto", "auto")
         self.language.addItem("Русский", "ru")
         self.language.addItem("English", "en")
         saved_language = self.settings.value("language", "auto")
@@ -68,7 +70,15 @@ class MainWindow(QMainWindow):
 
         self.list = QListWidget()
         self.list.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
-        layout.addWidget(self.list, 1)
+        self.list.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.main_splitter = QSplitter(Qt.Orientation.Vertical)
+        self.main_splitter.setChildrenCollapsible(False)
+        self.main_splitter.addWidget(self.list)
+        layout.addWidget(self.main_splitter, 1)
+        settings_container = QWidget()
+        settings_layout = QVBoxLayout(settings_container)
+        settings_layout.setContentsMargins(0, 0, 0, 0)
 
         options = QHBoxLayout()
         self.output_label = QLabel("Output format:")
@@ -88,7 +98,7 @@ class MainWindow(QMainWindow):
         self.engine.addItem("Auto (native first)", "auto")
         options.addWidget(self.engine)
         options.addStretch(1)
-        layout.addLayout(options)
+        settings_layout.addLayout(options)
 
         self.advanced_toggle = QToolButton()
         self.advanced_toggle.setText("Advanced settings / Дополнительные настройки")
@@ -173,8 +183,17 @@ class MainWindow(QMainWindow):
         self.suggest_chapter_splits = QCheckBox("Suggest chapter splits / Предлагать разделение глав"); self.suggest_chapter_splits.setChecked(True)
         advanced_form.addRow("Long section threshold (words) / Порог длинной главы (слов)", self.long_section_threshold_words)
         advanced_form.addRow(self.suggest_chapter_splits)
-        layout.addWidget(self.advanced_toggle)
-        layout.addWidget(self.advanced_panel)
+        settings_layout.addWidget(self.advanced_toggle)
+        self.advanced_scroll = QScrollArea()
+        self.advanced_scroll.setObjectName("advancedSettingsScrollArea")
+        self.advanced_scroll.setWidgetResizable(True)
+        self.advanced_scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        self.advanced_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.advanced_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.advanced_scroll.setWidget(self.advanced_panel)
+        self.advanced_scroll.setVisible(False)
+        self.advanced_toggle.toggled.connect(self.advanced_scroll.setVisible)
+        settings_layout.addWidget(self.advanced_scroll, 1)
         for widget, key in [(self.clean,"cleanup"),(self.engine,"backend"),(self.repair_resources,"repair_resources"),(self.optimize_images,"optimize_images"),(self.image_profile,"image_profile"),(self.image_max_side,"image_max_side"),(self.grayscale,"image_grayscale"),(self.jpeg_quality,"jpeg_quality"),(self.split_chapters,"split_chapters"),(self.split_target_kb,"split_target_kb"),(self.txt_encoding,"txt_encoding"),(self.txt_line_mode,"txt_line_mode"),(self.paragraph_detection,"paragraph_detection"),(self.pdf_page_size,"pdf_page_size"),(self.preserve_metadata,"preserve_metadata"),(self.preserve_styles,"preserve_styles"),(self.preserve_internal_links,"preserve_internal_links"),(self.preserve_footnotes,"preserve_footnotes"),(self.preserve_cover,"preserve_cover"),(self.embed_fonts,"embed_fonts"),(self.rebuild_toc,"rebuild_toc"),(self.output_compression,"output_compression"),(self.long_section_threshold_words,"long_section_threshold_words"),(self.suggest_chapter_splits,"suggest_chapter_splits")]:
             value = self.settings.value("conversion/"+key)
             if key == "image_profile" and value in {"x4_classic", "x4_pro", "crosspoint"}:
@@ -196,7 +215,11 @@ class MainWindow(QMainWindow):
         self.convert_button.setMinimumWidth(140)
         footer.addWidget(self.status, 1)
         footer.addWidget(self.convert_button)
-        layout.addLayout(footer)
+        settings_layout.addLayout(footer)
+        self.main_splitter.addWidget(settings_container)
+        self.main_splitter.setStretchFactor(0, 3)
+        self.main_splitter.setStretchFactor(1, 2)
+        self.main_splitter.setSizes([360, 240])
         self.setCentralWidget(root)
 
         add_files.clicked.connect(self.add_files)
@@ -217,7 +240,9 @@ class MainWindow(QMainWindow):
         self.settings.setValue("language", self.language.currentData())
         ru = lang == "ru"
         self.current_language = lang
-        self.setWindowTitle("EInkXT Book Converter" if not ru else "EInkXT Book Converter")
+        self.setWindowTitle("EInkXT Book Converter")
+        self.language_label.setText("Язык:" if ru else "Language:")
+        self.language.setItemText(0, "Авто" if ru else "Auto")
         self.add_files_button.setText("Добавить книги…" if ru else "Add books…")
         self.add_folder_button.setText("Добавить папку…" if ru else "Add folder…")
         self.remove_button.setText("Удалить выбранное" if ru else "Remove selected")
