@@ -249,6 +249,11 @@ jobs:
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
           EXPECTED_FINGERPRINT="$(keytool -exportcert -rfc -storetype PKCS12 -keystore "$EINKXT_KEYSTORE_PATH" -storepass "$EINKXT_KEYSTORE_PASSWORD" -alias "$EINKXT_KEY_ALIAS" | openssl x509 -noout -fingerprint -sha256 | sed 's/.*=//;s/://g' | tr '[:upper:]' '[:lower:]')"
           test -n "$EXPECTED_FINGERPRINT"
+          PINNED_RELEASE_FINGERPRINT="683a8857b7d6f72a5bd4b1bec5feb104ddffbc463d0631d0f9426526b4511307"
+          if [[ "$EXPECTED_FINGERPRINT" != "$PINNED_RELEASE_FINGERPRINT" ]]; then
+            echo "Configured release keystore is not the pinned EInkXT production identity." >&2
+            exit 1
+          fi
           for APK in \
             "../../dist/release-assets/EInkXTBookConverter-${VERSION}-android-arm64.apk" \
             "../../dist/release-assets/EInkXTBookConverter-${VERSION}-android-arm.apk" \
