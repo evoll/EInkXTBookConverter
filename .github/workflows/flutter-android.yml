@@ -1,6 +1,6 @@
 name: Flutter Android
 
-# Stage 4.214: validate HTML/XHTML import, Flutter UI and synchronized package versions.
+# Stage 4.235: validate synchronized reader profiles, signed universal APK install and package versions.
 
 on:
   push:
