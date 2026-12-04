@@ -912,6 +912,28 @@ void main() {
     );
     expect(fb2Xml, contains('После изображения.'));
 
+    final epubRoundTrip = await service.convert(
+      fileName: 'illustrated.fb2',
+      input: fb2.bytes,
+      outputFormat: 'epub',
+    );
+    final roundTripArchive = ZipDecoder().decodeBytes(
+      epubRoundTrip.bytes,
+      verify: true,
+      throwOnError: true,
+    );
+    final restoredImage = roundTripArchive.find('EPUB/images/epub-image-001.png');
+    expect(restoredImage, isNotNull);
+    expect(restoredImage!.content, orderedEquals(base64.decode(pngBase64)));
+    final restoredChapter = roundTripArchive.find('EPUB/text/chapter-001.xhtml');
+    expect(restoredChapter, isNotNull);
+    final restoredChapterText = utf8.decode(restoredChapter!.content);
+    expect(
+      restoredChapterText,
+      contains('<img src="../images/epub-image-001.png" alt="" />'),
+    );
+    expect(restoredChapterText, contains('После изображения.'));
+
     final markdown = await service.convert(
       fileName: 'illustrated.epub',
       input: _testEpub(withImage: true),
