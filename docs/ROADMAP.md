@@ -4,7 +4,7 @@
 - Retain Kotlin Gradle plugin 2.4.10, the compatible plugin level for the selected AGP 9.5.0 and Flutter 3.50.1 combination.
 - Let `android-emulator-runner` manage emulator readiness; remove shell loops that were split into individual `/bin/sh -c` invocations by the action runner.
 - Add regression checks for the pinned toolchain and action-managed emulator smoke commands.
-- Synchronize package version 0.4.201 and Flutter build 4243.
+- Synchronize package version 0.4.202 and Flutter build 4243.
 
 ## Stage 4.242 — accept heading-only Office documents
 
