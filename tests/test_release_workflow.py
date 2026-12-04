@@ -84,3 +84,17 @@ def test_conversion_helper_and_engine_status_are_centered():
     assert 'max-width:none;' in stylesheet
     assert 'justify-self:stretch;' in stylesheet
     assert 'text-align:center;' in stylesheet
+
+
+
+def test_release_publish_command_uses_single_shell_line_continuations():
+    root = Path(__file__).resolve().parents[1]
+    workflow = (root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+    publish = workflow.split("name: Publish GitHub release", 1)[1]
+    command_lines = [
+        line.rstrip()
+        for line in publish.splitlines()
+        if "gh release create" in line or "--title" in line
+    ]
+    assert len(command_lines) == 2
+    assert all(line.endswith("\\\\") is False and line.endswith("\\") for line in command_lines)

@@ -500,6 +500,26 @@ A **bold** and *italic* [link](https://example.com).
                 )
                 page.goto(base_url, wait_until="networkidle")
                 page.wait_for_function("document.querySelector('#api-status').textContent.includes('ready')")
+                page.locator("details.settings > summary").click()
+                # Switching from a reader profile back to Universal must restore
+                # every generic image default rather than retaining reader values.
+                page.locator("#profile").select_option("x4")
+                assert page.locator("#max-side").input_value() == "800"
+                assert page.locator("#quality").input_value() == "88"
+                assert page.locator("#optimize").is_checked()
+                page.locator("#profile").select_option("generic")
+                assert page.locator("#max-side").input_value() == "1200"
+                assert page.locator("#quality").input_value() == "84"
+                assert not page.locator("#optimize").is_checked()
+                assert not page.locator("#gray").is_checked()
+                assert page.locator("#preserve-metadata").is_checked()
+                assert page.locator("#preserve-styles").is_checked()
+                assert page.locator("#preserve-links").is_checked()
+                assert page.locator("#preserve-footnotes").is_checked()
+                assert page.locator("#preserve-cover").is_checked()
+                assert not page.locator("#embed-fonts").is_checked()
+                assert page.locator("#rebuild-toc").is_checked()
+                page.locator("details.settings > summary").click()
                 # A new picker selection replaces the previous batch; rows can be
                 # removed individually and the FileList used for conversion stays in sync.
                 with page.expect_file_chooser() as chooser_info:

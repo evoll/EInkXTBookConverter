@@ -42,3 +42,12 @@ def test_flutter_android_is_the_only_android_application():
     assert (root / "mobile" / "flutter" / "android" / "app" / "src" / "main" / "AndroidManifest.xml").is_file()
     assert (root / ".github" / "workflows" / "flutter-android.yml").is_file()
     assert not (root / ".github" / "workflows" / "android.yml").exists()
+
+
+
+def test_generic_universal_profile_restores_all_default_image_and_preservation_settings():
+    app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
+    assert "generic:{'max-side':1200,quality:84,optimize:false,gray:false" in app
+    assert "'preserve-metadata':true,'preserve-styles':true,'preserve-links':true" in app
+    assert "'preserve-footnotes':true,'preserve-cover':true,'embed-fonts':false,'rebuild-toc':true" in app
+    assert "if(id==='profile')applyDeviceProfile($('#profile').value)" in app

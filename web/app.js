@@ -67,6 +67,7 @@ document.addEventListener('click',event=>{if(!event.target.closest('.language-pi
 function loadSettings(){let saved={};try{saved=JSON.parse(localStorage.getItem('einkxt-conversion-settings')||'{}');}catch{}if(['x4_classic','x4_pro','crosspoint'].includes(saved.profile))saved.profile='x4';settingsIds.forEach(id=>{const el=$('#'+id),value=saved[id]??defaults[id];if(el.type==='checkbox')el.checked=Boolean(value);else el.value=value;});}
 function saveSettings(){const values={};settingsIds.forEach(id=>{const el=$('#'+id);values[id]=el.type==='checkbox'?el.checked:el.value;});localStorage.setItem('einkxt-conversion-settings',JSON.stringify(values));$('#settings-saved').textContent=t().saved;}
 const deviceProfiles={
+ generic:{'max-side':1200,quality:84,optimize:false,gray:false,'preserve-metadata':true,'preserve-styles':true,'preserve-links':true,'preserve-footnotes':true,'preserve-cover':true,'embed-fonts':false,'rebuild-toc':true},
  x4:{'max-side':800,quality:88,optimize:true,gray:false,'preserve-metadata':true,'preserve-cover':true,'preserve-links':true,'rebuild-toc':true},
  xteink_x3:{'max-side':792,quality:86,optimize:true,gray:false,'preserve-metadata':true,'preserve-cover':true,'preserve-links':true,'rebuild-toc':true},
  kobo_clara_bw:{'max-side':1448,quality:90,optimize:true,gray:false,'preserve-metadata':true,'preserve-cover':true,'preserve-links':true,'rebuild-toc':true},
