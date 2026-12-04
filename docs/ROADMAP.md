@@ -3,6 +3,7 @@
 - [x] Restore generic image dimensions, quality, optimization and grayscale defaults on profile selection.
 - [x] Restore baseline preservation toggles so Universal does not retain reader-specific values.
 - [x] Add regression coverage for Universal profile settings.
+- [x] Fix release publisher shell continuations and guard the release command with a regression test.
 - [ ] Run Python, browser, desktop, Flutter and packaging CI.
 
 ## Stage 4.229 — restore complete Universal image profile defaults
