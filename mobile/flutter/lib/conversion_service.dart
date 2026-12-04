@@ -386,7 +386,6 @@ class ConversionService {
       throw const FormatException('Размер EPUB пуст или превышает лимит 128 МиБ.');
     }
     _preflightZipArchive(bytes, 'EPUB');
-    _preflightZipArchive(bytes, format);
     final archive = ZipDecoder().decodeBytes(bytes, verify: true, throwOnError: true);
     if (archive.isEmpty || archive.length > _maxEpubEntries) {
       throw const FormatException('EPUB содержит недопустимое количество ZIP-записей.');
@@ -720,6 +719,7 @@ class ConversionService {
     if (bytes.isEmpty || bytes.length > _maxEpubInputBytes) {
       throw FormatException('$format: размер файла пуст или превышает лимит 128 МиБ.');
     }
+    _preflightZipArchive(bytes, format);
     final archive = ZipDecoder().decodeBytes(bytes, verify: true, throwOnError: true);
     if (archive.isEmpty || archive.length > _maxEpubEntries) {
       throw FormatException('$format: недопустимое количество ZIP-записей.');
