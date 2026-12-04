@@ -162,7 +162,9 @@ def test_android_emulator_smoke_test_waits_for_boot_and_app_process():
     root = Path(__file__).resolve().parents[1]
     workflow = (root / ".github" / "workflows" / "flutter-android.yml").read_text(encoding="utf-8")
 
-    assert "emulator-boot-timeout: 900" in workflow
+    assert "api-level: 33" in workflow
+    assert "emulator-boot-timeout: 1200" in workflow
+    assert "emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim -camera-back none -memory 2048 -cores 2" in workflow
     assert "emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none" in workflow
     assert "disable-animations: true" in workflow
     assert "adb wait-for-device" in workflow
