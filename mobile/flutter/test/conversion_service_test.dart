@@ -211,6 +211,7 @@ void main() {
   test('parses Markdown headings, inline formatting, links, lists, quotes and tables', () async {
     const markdown = '# Пример книги\n\n'
         'Вводный **жирный** текст и [ссылка](https://example.com).\n\n'
+        '## Раздел\n\nТекст раздела.\n\n### Подраздел\n\nТекст подраздела.\n\n'
         '- Первый пункт\n- Второй пункт\n\n'
         '> Цитата\n\n'
         '| A | B |\n|---|---|\n| X | Y |';
@@ -229,7 +230,7 @@ void main() {
   });
 
   test('preserves Markdown heading depth in EPUB output', () async {
-    const source = '# Книга\\n\\nВступление.\\n\\n## Раздел\\n\\nТекст раздела.\\n\\n### Подраздел\\n\\nТекст подраздела.';
+    const source = '# Книга\n\nВступление.\n\n## Раздел\n\nТекст раздела.\n\n### Подраздел\n\nТекст подраздела.';
     final result = await service.convert(
       fileName: 'headings.md',
       input: Uint8List.fromList(utf8.encode(source)),
@@ -604,7 +605,7 @@ void main() {
     expect(utf8.decode(archive.find('EPUB/text/chapter-002.xhtml')!.content),
         contains('<h1>Первая глава</h1>'));
     expect(utf8.decode(archive.find('EPUB/text/chapter-003.xhtml')!.content),
-        contains('<h1>Вторая глава</h1>'));
+        contains('<h2>Вторая глава</h2>'));
   });
 
   test('rejects excessively nested HTML before recursive extraction overflows', () async {
