@@ -1412,7 +1412,26 @@ class ConversionService {
 
   BookContent _parseDocx(Uint8List bytes, String fileName) {
     final archive = _decodeOfficeArchive(bytes, 'DOCX');
-    _officeXml(archive, '[Content_Types].xml');
+    final contentTypesDocument = XmlDocument.parse(_officeXml(archive, '[Content_Types].xml'));
+    final defaultImageTypes = <String, String>{};
+    final overrideImageTypes = <String, String>{};
+    for (final entry in contentTypesDocument.descendants.whereType<XmlElement>()) {
+      final contentType = _officeAttribute(entry, 'ContentType');
+      if (!contentType.startsWith('image/')) continue;
+      if (entry.name.local == 'Default') {
+        final extension = _officeAttribute(entry, 'Extension').toLowerCase();
+        if (extension.isNotEmpty) defaultImageTypes[extension] = contentType;
+      } else if (entry.name.local == 'Override') {
+        var partName = _officeAttribute(entry, 'PartName');
+        if (partName.startsWith('/')) partName = partName.substring(1);
+        try {
+          partName = Uri.decodeComponent(partName);
+        } on FormatException {
+          throw FormatException('DOCX declares an invalid image content-type part name: $partName');
+        }
+        if (partName.isNotEmpty) overrideImageTypes[partName] = contentType;
+      }
+    }
     final document = XmlDocument.parse(_officeXml(archive, 'word/document.xml'));
     XmlElement? body;
     for (final element in document.descendants.whereType<XmlElement>()) {
@@ -1473,6 +1492,13 @@ class ConversionService {
           continue;
         }
         final imagePath = _resolveEpubPath('word/document.xml', target);
+        final inferredMediaType = _officeImageMediaType(imagePath);
+        if (inferredMediaType == null) continue;
+        final extension = imagePath.substring(imagePath.lastIndexOf('.') + 1).toLowerCase();
+        final declaredMediaType = overrideImageTypes[imagePath] ?? defaultImageTypes[extension];
+        if (declaredMediaType == null || declaredMediaType != inferredMediaType) {
+          throw FormatException('DOCX content type does not match its embedded image part: $imagePath');
+        }
         final asset = imageAssetsByPath[imagePath] ?? _readOfficeImageAsset(
           archive,
           imagePath,
