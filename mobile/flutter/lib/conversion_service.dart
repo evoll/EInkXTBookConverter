@@ -1104,8 +1104,7 @@ class ConversionService {
         '<document-info><program-used>EInkXT Flutter</program-used></document-info></description>'
         '<body>$sections</body></FictionBook>';
   }
-}
-, caseSensitive: false).hasMatch(style);
+}, caseSensitive: false).hasMatch(style);
       final value = _wordParagraphText(paragraph).replaceAll('\u00a0', ' ').trim();
       if (isHeading) {
         flushSection();
