@@ -180,15 +180,18 @@ jobs:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
-            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/einkxt-release.p12"
-            echo "EINKXT_KEYSTORE_PATH=$RUNNER_TEMP/einkxt-release.p12" >> "$GITHUB_ENV"
-            echo "EINKXT_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
-            echo "EINKXT_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
-            echo "EINKXT_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
-          else
-            echo "Production keystore secrets are not configured; Gradle will use its installable debug certificate."
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "Production Android signing secrets are required for tagged releases." >&2
+            exit 1
           fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/einkxt-release.p12"
+          test -s "$RUNNER_TEMP/einkxt-release.p12"
+          keytool -list -storetype PKCS12 -keystore "$RUNNER_TEMP/einkxt-release.p12" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
+          echo "EINKXT_KEYSTORE_PATH=$RUNNER_TEMP/einkxt-release.p12" >> "$GITHUB_ENV"
+          echo "EINKXT_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "EINKXT_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "EINKXT_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+          echo "EINKXT_PRODUCTION_SIGNING_CONFIGURED=true" >> "$GITHUB_ENV"
       - name: Resolve Flutter dependencies
         run: flutter pub get
       - name: Analyze Dart sources
@@ -237,6 +240,31 @@ jobs:
           unzip -Z1 "$UNIVERSAL_APK" | grep -q '^lib/armeabi-v7a/'
           unzip -Z1 "$ARM64_APK" | grep -q '^lib/arm64-v8a/'
           unzip -Z1 "$ARM_APK" | grep -q '^lib/armeabi-v7a/'
+      - name: Verify all release APKs use the configured production certificate
+        shell: bash
+        env:
+          VERSION: ${{ steps.package-version.outputs.version }}
+        run: |
+          set -euo pipefail
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          EXPECTED_FINGERPRINT="$(keytool -exportcert -rfc -storetype PKCS12 -keystore "$EINKXT_KEYSTORE_PATH" -storepass "$EINKXT_KEYSTORE_PASSWORD" -alias "$EINKXT_KEY_ALIAS" | openssl x509 -noout -fingerprint -sha256 | sed 's/.*=//;s/://g' | tr '[:upper:]' '[:lower:]')"
+          test -n "$EXPECTED_FINGERPRINT"
+          PINNED_RELEASE_FINGERPRINT="683a8857b7d6f72a5bd4b1bec5feb104ddffbc463d0631d0f9426526b4511307"
+          if [[ "$EXPECTED_FINGERPRINT" != "$PINNED_RELEASE_FINGERPRINT" ]]; then
+            echo "Configured release keystore is not the pinned EInkXT production identity." >&2
+            exit 1
+          fi
+          for APK in \
+            "../../dist/release-assets/EInkXTBookConverter-${VERSION}-android-arm64.apk" \
+            "../../dist/release-assets/EInkXTBookConverter-${VERSION}-android-arm.apk" \
+            "../../dist/release-assets/EInkXTBookConverter-${VERSION}-android-universal.apk"; do
+            ACTUAL_FINGERPRINT="$("$APKSIGNER" verify --print-certs "$APK" | sed -nE 's/^.*certificate SHA-256 digest:[[:space:]]*([[:xdigit:]:]+).*$/\1/ip' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+            if [[ -z "$ACTUAL_FINGERPRINT" || "$ACTUAL_FINGERPRINT" != "$EXPECTED_FINGERPRINT" ]]; then
+              echo "Release APK does not match the configured production signing certificate: $(basename "$APK")" >&2
+              exit 1
+            fi
+          done
+          echo "All tagged-release APKs are signed by the configured production certificate."
       - uses: actions/upload-artifact@v7
         with:
           name: EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android

@@ -1,6 +1,6 @@
 name: Flutter Android
 
-# Stage 4.235: validate synchronized reader profiles, signed universal APK install and package versions.
+# Stage 4.239: pin and verify the dedicated Android debug and production release certificates.
 
 on:
   push:
@@ -62,14 +62,31 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
+          DEBUG_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_DEBUG_KEYSTORE_PASSWORD }}
+          DEBUG_KEY_ALIAS: ${{ secrets.ANDROID_DEBUG_KEY_ALIAS }}
+          DEBUG_KEY_PASSWORD: ${{ secrets.ANDROID_DEBUG_KEY_PASSWORD }}
         run: |
+          if [ -n "$DEBUG_KEYSTORE_BASE64" ] && [ -n "$DEBUG_KEYSTORE_PASSWORD" ] && [ -n "$DEBUG_KEY_ALIAS" ] && [ -n "$DEBUG_KEY_PASSWORD" ]; then
+            echo "$DEBUG_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/einkxt-debug.p12"
+            echo "EINKXT_DEBUG_KEYSTORE_PATH=$RUNNER_TEMP/einkxt-debug.p12" >> "$GITHUB_ENV"
+            echo "EINKXT_DEBUG_KEYSTORE_PASSWORD=$DEBUG_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "EINKXT_DEBUG_KEY_ALIAS=$DEBUG_KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "EINKXT_DEBUG_KEY_PASSWORD=$DEBUG_KEY_PASSWORD" >> "$GITHUB_ENV"
+            echo "EINKXT_DEBUG_SIGNING_CONFIGURED=true" >> "$GITHUB_ENV"
+          else
+            echo "EINKXT_DEBUG_SIGNING_CONFIGURED=false" >> "$GITHUB_ENV"
+            echo "Debug signing secrets are absent; Gradle's local debug keystore will be used."
+          fi
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
             echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/einkxt-release.p12"
             echo "EINKXT_KEYSTORE_PATH=$RUNNER_TEMP/einkxt-release.p12" >> "$GITHUB_ENV"
             echo "EINKXT_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
             echo "EINKXT_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
             echo "EINKXT_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+            echo "EINKXT_PRODUCTION_SIGNING_CONFIGURED=true" >> "$GITHUB_ENV"
           else
+            echo "EINKXT_PRODUCTION_SIGNING_CONFIGURED=false" >> "$GITHUB_ENV"
             echo "Production keystore secrets are not configured; Gradle will use its installable debug certificate."
           fi
       - name: Resolve Flutter dependencies
@@ -78,6 +95,40 @@ jobs:
         run: flutter analyze
       - name: Run conversion unit tests
         run: flutter test --reporter expanded
+      - name: Build dedicated Android debug APK
+        shell: bash
+        env:
+          VERSION: ${{ steps.package-version.outputs.version }}
+        run: |
+          flutter build apk --debug
+          APK="build/app/outputs/flutter-apk/app-debug.apk"
+          test -s "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          "$APKSIGNER" verify --verbose "$APK"
+          mv "$APK" "build/app/outputs/flutter-apk/EInkXTBookConverter-${VERSION}-android-debug.apk"
+      - name: Verify Android debug APK certificate
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${EINKXT_DEBUG_SIGNING_CONFIGURED:-false}" == "true" ]]; then
+            APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+            EXPECTED_FINGERPRINT="$(keytool -exportcert -rfc -storetype PKCS12 -keystore "$EINKXT_DEBUG_KEYSTORE_PATH" -storepass "$EINKXT_DEBUG_KEYSTORE_PASSWORD" -alias "$EINKXT_DEBUG_KEY_ALIAS" | openssl x509 -noout -fingerprint -sha256 | sed 's/.*=//;s/://g' | tr '[:upper:]' '[:lower:]')"
+            ACTUAL_FINGERPRINT="$("$APKSIGNER" verify --print-certs "build/app/outputs/flutter-apk/EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android-debug.apk" | sed -nE 's/^.*certificate SHA-256 digest:[[:space:]]*([[:xdigit:]:]+).*$/\1/ip' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+            test -n "$EXPECTED_FINGERPRINT"
+            test -n "$ACTUAL_FINGERPRINT"
+            PINNED_DEBUG_FINGERPRINT="fdfdf542a13fd646805ec63b2aec22c98ce0fad9636a366722ba72517c2f94ad"
+            if [[ "$EXPECTED_FINGERPRINT" != "$PINNED_DEBUG_FINGERPRINT" ]]; then
+              echo "Configured debug keystore is not the pinned EInkXT debug identity." >&2
+              exit 1
+            fi
+            if [[ "$ACTUAL_FINGERPRINT" != "$EXPECTED_FINGERPRINT" ]]; then
+              echo "Android debug APK certificate does not match the configured debug keystore." >&2
+              exit 1
+            fi
+            echo "Dedicated Android debug signing certificate verified."
+          else
+            echo "Dedicated debug certificate check skipped: Gradle local debug-key fallback is active."
+          fi
       - name: Build ARM64 Android release APK
         shell: bash
         env:
@@ -110,8 +161,39 @@ jobs:
           unzip -Z1 "$APK" | grep -q '^lib/armeabi-v7a/'
           mkdir -p build/release-assets
           cp "$APK" "build/release-assets/EInkXTBookConverter-${VERSION}-android-universal.apk"
+      - name: Verify APK certificates match the configured production keystore
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${EINKXT_PRODUCTION_SIGNING_CONFIGURED:-false}" == "true" ]]; then
+            APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+            EXPECTED_FINGERPRINT="$(keytool -exportcert -rfc -storetype PKCS12 -keystore "$EINKXT_KEYSTORE_PATH" -storepass "$EINKXT_KEYSTORE_PASSWORD" -alias "$EINKXT_KEY_ALIAS" | openssl x509 -noout -fingerprint -sha256 | sed 's/.*=//;s/://g' | tr '[:upper:]' '[:lower:]')"
+            test -n "$EXPECTED_FINGERPRINT"
+            PINNED_RELEASE_FINGERPRINT="683a8857b7d6f72a5bd4b1bec5feb104ddffbc463d0631d0f9426526b4511307"
+            if [[ "$EXPECTED_FINGERPRINT" != "$PINNED_RELEASE_FINGERPRINT" ]]; then
+              echo "Configured release keystore is not the pinned EInkXT production identity." >&2
+              exit 1
+            fi
+            echo "Configured production certificate SHA-256: $EXPECTED_FINGERPRINT"
+            for APK in \
+              "build/app/outputs/flutter-apk/EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android-arm64.apk" \
+              "build/app/outputs/flutter-apk/EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android-arm.apk" \
+              "build/release-assets/EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android-universal.apk"; do
+              ACTUAL_FINGERPRINT="$("$APKSIGNER" verify --print-certs "$APK" | sed -nE 's/^.*certificate SHA-256 digest:[[:space:]]*([[:xdigit:]:]+).*$/\1/ip' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+              echo "APK certificate SHA-256 ($(basename "$APK")): ${ACTUAL_FINGERPRINT:-missing}"
+              if [[ -z "$ACTUAL_FINGERPRINT" || "$ACTUAL_FINGERPRINT" != "$EXPECTED_FINGERPRINT" ]]; then
+                echo "APK signing certificate does not match the configured production keystore: $(basename "$APK")" >&2
+                exit 1
+              fi
+            done
+            echo "Production signing certificate verified for ARM64, ARMv7 and universal APKs."
+          else
+            echo "Production certificate comparison skipped: debug-signing fallback is active."
+          fi
       - name: Verify universal APK installation on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           arch: x86_64

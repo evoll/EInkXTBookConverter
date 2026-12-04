@@ -1,3 +1,34 @@
+## Stage 4.239 — pin Android signing certificate identities
+
+- Pin the independently generated debug and release SHA-256 certificate fingerprints in CI.
+- Reject a configured PKCS#12 keystore if its certificate differs from the expected project identity, even when the keystore secrets are present and internally valid.
+- Apply the release-certificate pin to both routine Android CI and tagged-release publication.
+- Documented certificate fingerprints are now enforced rather than merely displayed.
+- Package version 0.4.197; Flutter build number 4239.
+
+## Stage 4.238 — enforce production signing for tagged Android releases
+
+- Require all four production Android signing secrets before a tagged release can build or publish APK assets.
+- Validate the configured PKCS#12 keystore and alias before building release artifacts.
+- Compare the SHA-256 certificate fingerprint of ARM64, ARMv7 and universal APKs against the configured production certificate; fail the release job on any mismatch.
+- Prevent tagged releases from silently falling back to the Gradle debug key.
+- Package version 0.4.196; Flutter build number 4238.
+
+## Stage 4.237 — separate and verify Android debug signing
+
+- Build a versioned Android debug APK in CI independently of ARM64, ARMv7 and universal release APKs.
+- When the dedicated debug keystore secrets are configured, verify the debug APK SHA-256 signer fingerprint against the debug PKCS#12 certificate.
+- Keep debug and production release signing identities isolated; preserve the Gradle-generated debug fallback for local environments without debug secrets.
+- Package version 0.4.195; Flutter build number 4237.
+
+## Stage 4.236 — verify Android production signing identity
+
+- Record whether all four production signing secrets are configured without exposing secret values.
+- Derive the expected SHA-256 certificate fingerprint from the configured PKCS#12 keystore.
+- Verify the signer fingerprint of ARM64, ARMv7 and universal APKs against the expected production certificate.
+- Fail the Android release validation if any APK is signed with a different certificate; retain an explicit debug-signing fallback only when production secrets are absent.
+- Package version 0.4.194; Flutter build number 4236.
+
 ## Stage 4.235 — cross-platform reader profiles and installable Android packages
 
 - Synchronize the Generic, Xteink X4/X4C/X4 Pro, Xteink X3, Kobo Clara BW, PocketBook Era and Kindle Paperwhite profile identifiers and image defaults across the shared Python engine, Desktop, browser and Flutter Android client.

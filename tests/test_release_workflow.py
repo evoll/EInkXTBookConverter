@@ -113,3 +113,46 @@ def test_release_workflow_serializes_build_and_publish_runs_per_ref():
     workflow = (root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
 
     assert "concurrency:\n  group: desktop-release-${{ github.ref }}\n  cancel-in-progress: false" in workflow
+
+
+def test_android_workflow_checks_production_certificate_fingerprint_for_every_apk():
+    root = Path(__file__).resolve().parents[1]
+    workflow = (root / ".github" / "workflows" / "flutter-android.yml").read_text(encoding="utf-8")
+
+    assert 'EINKXT_PRODUCTION_SIGNING_CONFIGURED=true' in workflow
+    assert 'EINKXT_PRODUCTION_SIGNING_CONFIGURED=false' in workflow
+    assert 'keytool -exportcert -rfc -storetype PKCS12' in workflow
+    assert 'openssl x509 -noout -fingerprint -sha256' in workflow
+    assert 'verify --print-certs "$APK"' in workflow
+    assert "certificate SHA-256 digest:" in workflow
+    assert "ANDROID_DEBUG_KEYSTORE_BASE64" in workflow
+    assert 'EINKXT_DEBUG_KEYSTORE_PATH' in workflow
+    assert "flutter build apk --debug" in workflow
+    assert "Verify Android debug APK certificate" in workflow
+    assert "EINKXT_DEBUG_SIGNING_CONFIGURED=true" in workflow
+    assert "EINKXT_DEBUG_SIGNING_CONFIGURED=false" in workflow
+    assert "EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android-debug.apk" in workflow
+    assert "Dedicated Android debug signing certificate verified." in workflow
+    assert "fdfdf542a13fd646805ec63b2aec22c98ce0fad9636a366722ba72517c2f94ad" in workflow
+    assert "683a8857b7d6f72a5bd4b1bec5feb104ddffbc463d0631d0f9426526b4511307" in workflow
+    assert 'signingConfigs.debug' in (root / "mobile" / "flutter" / "android" / "app" / "build.gradle").read_text(encoding="utf-8")
+    assert 'EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android-arm64.apk' in workflow
+    assert 'EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android-arm.apk' in workflow
+    assert 'EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android-universal.apk' in workflow
+    assert 'Production signing certificate verified for ARM64, ARMv7 and universal APKs.' in workflow
+
+
+
+def test_tagged_android_release_requires_and_verifies_production_signing():
+    root = Path(__file__).resolve().parents[1]
+    workflow = (root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+
+    assert 'secrets.ANDROID_KEYSTORE_BASE64' in workflow
+    assert 'Production Android signing secrets are required for tagged releases.' in workflow
+    assert 'keytool -list -storetype PKCS12' in workflow
+    assert 'Verify all release APKs use the configured production certificate' in workflow
+    assert 'openssl x509 -noout -fingerprint -sha256' in workflow
+    assert 'android-arm64.apk' in workflow
+    assert 'android-arm.apk' in workflow
+    assert 'android-universal.apk' in workflow
+    assert 'All tagged-release APKs are signed by the configured production certificate.' in workflow
