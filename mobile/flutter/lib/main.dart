@@ -29,10 +29,11 @@ class SelectedBook {
 }
 
 class _ReaderProfile {
-  const _ReaderProfile(this.id, this.name, this.screen);
+  const _ReaderProfile(this.id, this.name, this.screen, this.maxImageSide);
   final String id;
   final String name;
   final String screen;
+  final int maxImageSide;
 }
 
 class ConverterHome extends StatefulWidget {
@@ -49,6 +50,10 @@ class _ConverterHomeState extends State<ConverterHome> {
   String _output = 'fb2';
   String _profile = 'x4';
   bool _busy = false;
+  bool _optimizeImages = true;
+  bool _grayscaleImages = false;
+  bool _atkinsonDither = true;
+  double _jpegQuality = 84;
 
   @override
   void initState() {
@@ -57,12 +62,12 @@ class _ConverterHomeState extends State<ConverterHome> {
   }
 
   static const _profiles = <_ReaderProfile>[
-    _ReaderProfile('x4', 'Xteink X4/X4C/X4 Pro', '800 × 480'),
-    _ReaderProfile('x3', 'Xteink X3', '792 px class'),
-    _ReaderProfile('kobo', 'Kobo Clara BW', '1072 × 1448'),
-    _ReaderProfile('pocketbook', 'PocketBook Era', '1264 × 1680'),
-    _ReaderProfile('kindle', 'Kindle Paperwhite', '1236 × 1648'),
-    _ReaderProfile('generic', 'Универсальный', 'Без ограничений профиля'),
+    _ReaderProfile('x4', 'Xteink X4/X4C/X4 Pro', '800 × 480', 800),
+    _ReaderProfile('x3', 'Xteink X3', '792 × 528', 792),
+    _ReaderProfile('kobo', 'Kobo Clara BW', '1072 × 1448', 1448),
+    _ReaderProfile('pocketbook', 'PocketBook Era', '1264 × 1680', 1680),
+    _ReaderProfile('kindle', 'Kindle Paperwhite', '1236 × 1648', 1648),
+    _ReaderProfile('generic', 'Универсальный', 'Без ограничений профиля', 0),
   ];
 
   Future<void> _pickBooks() async {
@@ -99,6 +104,11 @@ class _ConverterHomeState extends State<ConverterHome> {
             fileName: book.name,
             input: book.bytes,
             outputFormat: _output,
+            optimizeImages: _optimizeImages,
+            imageMaxSide: selectedProfile.maxImageSide,
+            grayscaleImages: _grayscaleImages,
+            atkinsonDither: _atkinsonDither,
+            jpegQuality: _jpegQuality.round(),
           );
           final savedPath = await FilePicker.platform.saveFile(
             fileName: converted.fileName,
@@ -203,13 +213,52 @@ class _ConverterHomeState extends State<ConverterHome> {
                   items: _profiles.map((profile) => DropdownMenuItem(
                     value: profile.id, child: Text(profile.name),
                   )).toList(),
-                  onChanged: _busy ? null : (value) => setState(() => _profile = value ?? 'generic'),
+                  onChanged: _busy ? null : (value) => setState(() {
+                    _profile = value ?? 'generic';
+                    _optimizeImages = _profile != 'generic';
+                    _grayscaleImages = false;
+                  }),
                 ),
                 const SizedBox(height: 6),
                 Text('Экран: ${selectedProfile.screen}', style: Theme.of(context).textTheme.bodySmall),
                 const SizedBox(height: 4),
-                Text('Профиль пока справочный: параметры изображения и разметки ещё не применяются.',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white60)),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Подготавливать изображения для устройства'),
+                  subtitle: Text(selectedProfile.maxImageSide > 0
+                      ? 'Ограничение максимальной стороны: ${selectedProfile.maxImageSide} px'
+                      : 'Без ограничения размера; можно сжать JPEG'),
+                  value: _optimizeImages,
+                  onChanged: _busy ? null : (value) => setState(() => _optimizeImages = value),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Преобразовать изображения в оттенки серого'),
+                  subtitle: const Text('Для статичных PNG/JPEG; GIF, WebP и APNG сохраняются без изменений.'),
+                  value: _grayscaleImages,
+                  onChanged: _busy || !_optimizeImages
+                      ? null
+                      : (value) => setState(() => _grayscaleImages = value),
+                ),
+                if (_grayscaleImages && _optimizeImages)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Дизеринг Atkinson (16 уровней)'),
+                    value: _atkinsonDither,
+                    onChanged: _busy ? null : (value) => setState(() => _atkinsonDither = value),
+                  ),
+                if (_optimizeImages)
+                  Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Качество JPEG: ${_jpegQuality.round()}'),
+                    Slider(
+                      value: _jpegQuality,
+                      min: 60,
+                      max: 100,
+                      divisions: 40,
+                      label: _jpegQuality.round().toString(),
+                      onChanged: _busy ? null : (value) => setState(() => _jpegQuality = value),
+                    ),
+                  ]),
                 const SizedBox(height: 18),
                 Text('Формат результата', style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 8),
