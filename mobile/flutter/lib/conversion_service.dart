@@ -1324,6 +1324,7 @@ class ConversionService {
 
     final assets = <BookAsset>[];
     final imageRelationships = <String, BookAsset>{};
+    final imageAssetsByPath = <String, BookAsset>{};
     var totalImageBytes = 0;
     final relationshipXml = _officeXml(
       archive,
@@ -1348,7 +1349,7 @@ class ConversionService {
           continue;
         }
         final imagePath = _resolveEpubPath('word/document.xml', target);
-        final asset = _readOfficeImageAsset(
+        final asset = imageAssetsByPath[imagePath] ?? _readOfficeImageAsset(
           archive,
           imagePath,
           assetId: 'docx-image-${(assets.length + 1).toString().padLeft(3, '0')}',
@@ -1356,9 +1357,12 @@ class ConversionService {
           alreadyImportedBytes: totalImageBytes,
         );
         if (asset != null) {
-          assets.add(asset);
+          imageAssetsByPath[imagePath] = asset;
           imageRelationships[id] = asset;
-          totalImageBytes += asset.bytes.length;
+          if (!assets.contains(asset)) {
+            assets.add(asset);
+            totalImageBytes += asset.bytes.length;
+          }
         }
       }
     }
