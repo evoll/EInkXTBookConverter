@@ -3,8 +3,9 @@ import 'dart:typed_data';
 import 'package:einkxt_book_converter/conversion_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:archive/archive.dart';
+import 'package:image/image.dart' as img;
 
-Uint8List _testEpub({String chapterOne = 'Первая глава.', String chapterTwo = 'Вторая глава.', String? extraName, bool withNavigation = false, bool withImage = false, bool withExternalImage = false}) {
+Uint8List _testEpub({String chapterOne = 'Первая глава.', String chapterTwo = 'Вторая глава.', String? extraName, bool withNavigation = false, bool withImage = false, bool withExternalImage = false, Uint8List? imageBytes}) {
   final archive = Archive();
   final mime = utf8.encode('application/epub+zip');
   archive.add(ArchiveFile.noCompress('mimetype', mime.length, mime));
@@ -34,7 +35,7 @@ Uint8List _testEpub({String chapterOne = 'Первая глава.', String chap
       '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><h2>Глава B</h2>'
       '<p>$chapterTwo</p></body></html>'));
   if (withImage) {
-    final pixel = base64.decode(
+    final pixel = imageBytes ?? base64.decode(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII=',
     );
     archive.add(ArchiveFile('OEBPS/images/pixel.png', pixel.length, pixel));
@@ -970,6 +971,42 @@ void main() {
     expect(packageXml, contains('<dc:subject>Приключения</dc:subject>'));
     expect(packageXml, contains('<dc:date>2024-06-15</dc:date>'));
     expect(packageXml, contains('<dc:rights>All rights reserved</dc:rights>'));
+  });
+
+  test('applies reader profile size, grayscale and Atkinson dithering to embedded images', () async {
+    final source = img.Image(width: 4, height: 2);
+    for (var y = 0; y < source.height; y++) {
+      for (var x = 0; x < source.width; x++) {
+        source.setPixelRgb(x, y, 255, x * 50, y * 100);
+      }
+    }
+    final sourceBytes = Uint8List.fromList(img.encodePng(source));
+    final converted = await service.convert(
+      fileName: 'profile.epub',
+      input: _testEpub(withImage: true, imageBytes: sourceBytes),
+      outputFormat: 'fb2',
+      options: const ConversionOptions(
+        maxWidth: 2,
+        maxHeight: 1,
+        grayscale: true,
+        ditherMode: ImageDitherMode.atkinson,
+      ),
+    );
+    final xml = utf8.decode(converted.bytes);
+    expect(xml, contains('content-type="image/png"'));
+    final binary = RegExp(
+      r'<binary[^>]*content-type="image/png"[^>]*>([^<]+)</binary>',
+    ).firstMatch(xml);
+    expect(binary, isNotNull);
+    final processedBytes = base64.decode(binary!.group(1)!);
+    final processed = img.decodeImage(processedBytes, frame: 0);
+    expect(processed, isNotNull);
+    expect(processed!.width, lessThanOrEqualTo(2));
+    expect(processed.height, lessThanOrEqualTo(1));
+    for (final pixel in processed) {
+      expect(pixel.r, pixel.g);
+      expect(pixel.g, pixel.b);
+    }
   });
 
   test('preserves EPUB raster images in FB2 and uses alt text in text exports', () async {
