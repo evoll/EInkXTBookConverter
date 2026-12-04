@@ -2,7 +2,7 @@ name: einkxt_book_converter
 description: Native offline ebook conversion for e-ink readers.
 publish_to: none
  # Stage 4.240 release metadata is synchronized with pyproject.toml and web/version.json.
-version: 0.4.198+4240
+version: 0.4.199+4241
 environment:
   sdk: ">=3.6.0 <4.0.0"
 dependencies:
