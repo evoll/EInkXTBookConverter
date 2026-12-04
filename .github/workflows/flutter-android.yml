@@ -23,7 +23,7 @@ permissions:
 
 concurrency:
   group: flutter-android-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   flutter:
