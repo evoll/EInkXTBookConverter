@@ -537,7 +537,7 @@ def test_mixed_nested_markdown_containers_keep_semantic_parentage_roundtrip(
             tag for tag in actual
             if tag in {"blockquote", "ul", "ol", "li"}
         )
-        assert actual_containers == tuple(expected), (phrase, actual, rendered, rendered_html)
+        assert actual_containers == tuple(expected), (phrase, actual, rendered)
 
     second_path = tmp_path / f"{name}-roundtrip.md"
     second_path.write_text(rendered, encoding="utf-8")
