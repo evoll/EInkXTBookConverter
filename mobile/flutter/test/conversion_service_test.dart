@@ -4,7 +4,7 @@ import 'package:einkxt_book_converter/conversion_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:archive/archive.dart';
 
-Uint8List _testEpub({String chapterOne = 'Первая глава.', String chapterTwo = 'Вторая глава.', String? extraName}) {
+Uint8List _testEpub({String chapterOne = 'Первая глава.', String chapterTwo = 'Вторая глава.', String? extraName, bool withNavigation = false}) {
   final archive = Archive();
   final mime = utf8.encode('application/epub+zip');
   archive.add(ArchiveFile.noCompress('mimetype', mime.length, mime));
@@ -16,7 +16,8 @@ Uint8List _testEpub({String chapterOne = 'Первая глава.', String chap
       'xmlns:dc="http://purl.org/dc/elements/1.1/" version="3.0">'
       '<metadata><dc:title>Книга EPUB</dc:title><dc:creator>Автор EPUB</dc:creator><dc:language>ru</dc:language></metadata>'
       '<manifest><item id="one" href="text/one.xhtml" media-type="application/xhtml+xml"/>'
-      '<item id="two" href="text/two.xhtml" media-type="application/xhtml+xml"/></manifest>'
+      '<item id="two" href="text/two.xhtml" media-type="application/xhtml+xml"/>'
+      '${withNavigation ? '<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>' : ''}</manifest>'
       '<spine><itemref idref="one"/><itemref idref="two"/></spine></package>'));
   archive.add(ArchiveFile.string('OEBPS/text/one.xhtml',
       '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Глава A</h1>'
@@ -24,6 +25,12 @@ Uint8List _testEpub({String chapterOne = 'Первая глава.', String chap
   archive.add(ArchiveFile.string('OEBPS/text/two.xhtml',
       '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><h2>Глава B</h2>'
       '<p>$chapterTwo</p></body></html>'));
+  if (withNavigation) {
+    archive.add(ArchiveFile.string('OEBPS/nav.xhtml',
+        '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">'
+        '<body><nav epub:type="toc" id="toc"><ol><li><a href="text/one.xhtml#start">Глава A</a>'
+        '<ol><li><a href="text/two.xhtml#part">Глава B</a></li></ol></li></ol></nav></body></html>'));
+  }
   if (extraName != null) archive.add(ArchiveFile.string(extraName, 'bad'));
   return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
 }
