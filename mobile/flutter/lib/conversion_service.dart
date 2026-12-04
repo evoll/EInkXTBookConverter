@@ -1130,21 +1130,40 @@ class ConversionService {
       .replaceAll('"', '&quot;').replaceAll("'", '&apos;');
 
   String _writeFb2(BookContent book) {
-    String renderSection(BookSection section) {
-      final heading = section.title.isEmpty ? '' : '<title><p>${_escapeXml(section.title)}</p></title>';
-      final paragraphs = section.paragraphs.map((value) => '<p>${_escapeXml(value)}</p>').join();
-      return '<section>$heading$paragraphs</section>';
-    }
-
     String renderHierarchy(List<BookSection> source) {
       final roots = <Map<String, dynamic>>[];
       final stack = <Map<String, dynamic>>[];
+
       for (final section in source) {
         final level = section.level.clamp(1, 9).toInt();
+
+        // A titleless segment at an existing level is the continuation of
+        // that section after one or more nested sections, not a new section.
+        Map<String, dynamic>? continuation;
+        if (section.title.isEmpty) {
+          for (final candidate in stack.reversed) {
+            if (candidate['level'] == level) {
+              continuation = candidate;
+              break;
+            }
+          }
+        }
+        if (continuation != null) {
+          (continuation['items'] as List<dynamic>).addAll(
+            section.paragraphs.map((value) => '<p>${_escapeXml(value)}</p>'),
+          );
+          continue;
+        }
+
+        final heading = section.title.isEmpty
+            ? ''
+            : '<title><p>${_escapeXml(section.title)}</p></title>';
         final node = <String, dynamic>{
           'level': level,
-          'content': renderSection(section).replaceFirst('<section>', '').replaceFirst('</section>', ''),
-          'children': <Map<String, dynamic>>[],
+          'items': <dynamic>[
+            if (heading.isNotEmpty) heading,
+            ...section.paragraphs.map((value) => '<p>${_escapeXml(value)}</p>'),
+          ],
         };
         while (stack.isNotEmpty && (stack.last['level'] as int) >= level) {
           stack.removeLast();
@@ -1152,16 +1171,16 @@ class ConversionService {
         if (stack.isEmpty) {
           roots.add(node);
         } else {
-          (stack.last['children'] as List<Map<String, dynamic>>).add(node);
+          (stack.last['items'] as List<dynamic>).add(node);
         }
         stack.add(node);
       }
 
       String renderNode(Map<String, dynamic> node) {
-        final children = (node['children'] as List<Map<String, dynamic>>)
-            .map(renderNode)
-            .join();
-        return '<section>${node['content']}$children</section>';
+        final content = (node['items'] as List<dynamic>).map((item) {
+          return item is Map<String, dynamic> ? renderNode(item) : item as String;
+        }).join();
+        return '<section>$content</section>';
       }
 
       return roots.map(renderNode).join();
@@ -1170,7 +1189,7 @@ class ConversionService {
     final sections = book.sections.isEmpty
         ? '<section>${book.paragraphs.map((value) => '<p>${_escapeXml(value)}</p>').join()}</section>'
         : renderHierarchy(book.sections);
-    final authorParts = book.author.trim().split(RegExp(r'\s+'));
+    final authorParts = book.author.trim().split(RegExp(r'\\s+'));
     final author = book.author.isEmpty ? '' :
         '<author><first-name>${_escapeXml(authorParts.first)}</first-name>'
         '<last-name>${_escapeXml(authorParts.length < 2 ? '' : authorParts.skip(1).join(' '))}</last-name></author>';
@@ -1180,5 +1199,4 @@ class ConversionService {
         '<book-title>${_escapeXml(book.title)}</book-title><lang>${_escapeXml(book.language)}</lang></title-info>'
         '<document-info><program-used>EInkXT Flutter</program-used></document-info></description>'
         '<body>$sections</body></FictionBook>';
-  }
-}
+  }}
