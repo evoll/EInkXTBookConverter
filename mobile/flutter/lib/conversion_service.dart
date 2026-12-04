@@ -37,6 +37,12 @@ class BookContent {
     this.language = 'ru',
     this.sections = const <BookSection>[],
     this.assets = const <BookAsset>[],
+    this.description = '',
+    this.publisher = '',
+    this.subjects = const <String>[],
+    this.identifier = '',
+    this.date = '',
+    this.rights = '',
   });
   final String title;
   final String author;
@@ -44,6 +50,12 @@ class BookContent {
   final String language;
   final List<BookSection> sections;
   final List<BookAsset> assets;
+  final String description;
+  final String publisher;
+  final List<String> subjects;
+  final String identifier;
+  final String date;
+  final String rights;
 }
 
 class ConvertedBook {
@@ -544,13 +556,36 @@ class ConversionService {
     }
     String metadataValue(String localName) {
       for (final element in metadataElement.descendants.whereType<XmlElement>()) {
-        if (element.name.local == localName && element.innerText.trim().isNotEmpty) return element.innerText.trim();
+        if (element.name.local == localName && element.innerText.trim().isNotEmpty) {
+          return element.innerText.trim();
+        }
       }
       return '';
     }
+    List<String> metadataValues(String localName) => metadataElement.descendants
+        .whereType<XmlElement>()
+        .where((element) => element.name.local == localName && element.innerText.trim().isNotEmpty)
+        .map((element) => element.innerText.trim())
+        .toList(growable: false);
     final metadataTitle = metadataValue('title');
     final author = metadataValue('creator');
     final language = metadataValue('language');
+    final description = metadataValue('description');
+    final publisher = metadataValue('publisher');
+    final subjects = metadataValues('subject').toSet().toList(growable: false);
+    final date = metadataValue('date');
+    final rights = metadataValue('rights');
+    final uniqueIdentifierId = opf.rootElement.getAttribute('unique-identifier') ?? '';
+    var identifier = '';
+    for (final element in metadataElement.descendants.whereType<XmlElement>()) {
+      if (element.name.local == 'identifier' &&
+          (uniqueIdentifierId.isEmpty || element.getAttribute('id') == uniqueIdentifierId) &&
+          element.innerText.trim().isNotEmpty) {
+        identifier = element.innerText.trim();
+        break;
+      }
+    }
+    if (identifier.isEmpty) identifier = metadataValue('identifier');
     final items = <String, XmlElement>{};
     for (final item in manifestElement.childElements.where((element) => element.name.local == 'item')) {
       final id = item.getAttribute('id');
@@ -792,6 +827,12 @@ class ConversionService {
       language: language.isEmpty ? 'und' : language,
       sections: sections,
       assets: assets,
+      description: description,
+      publisher: publisher,
+      subjects: subjects,
+      identifier: identifier,
+      date: date,
+      rights: rights,
     );
   }
 
@@ -804,9 +845,21 @@ class ConversionService {
         '<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
         '<rootfiles><rootfile full-path="EPUB/package.opf" media-type="application/oebps-package+xml"/>'
         '</rootfiles></container>'));
-    final identifier = 'urn:einkxt:${DateTime.now().toUtc().microsecondsSinceEpoch}';
+    final identifier = book.identifier.isEmpty
+        ? 'urn:einkxt:${DateTime.now().toUtc().microsecondsSinceEpoch}'
+        : book.identifier;
     final modified = DateTime.now().toUtc().toIso8601String();
     final creator = book.author.isEmpty ? '' : '<dc:creator>${_escapeXml(book.author)}</dc:creator>';
+    final description = book.description.isEmpty
+        ? ''
+        : '<dc:description>${_escapeXml(book.description)}</dc:description>';
+    final publisher = book.publisher.isEmpty
+        ? ''
+        : '<dc:publisher>${_escapeXml(book.publisher)}</dc:publisher>';
+    final subjects = book.subjects.map((subject) =>
+        '<dc:subject>${_escapeXml(subject)}</dc:subject>').join();
+    final date = book.date.isEmpty ? '' : '<dc:date>${_escapeXml(book.date)}</dc:date>';
+    final rights = book.rights.isEmpty ? '' : '<dc:rights>${_escapeXml(book.rights)}</dc:rights>';
     final sections = book.sections.isEmpty
         ? <BookSection>[BookSection(title: '', paragraphs: book.paragraphs)]
         : book.sections;
@@ -898,7 +951,7 @@ class ConversionService {
         '<package xmlns="http://www.idpf.org/2007/opf" xmlns:dc="http://purl.org/dc/elements/1.1/" '
         'xmlns:dcterms="http://purl.org/dc/terms/" version="3.0" unique-identifier="pub-id">'
         '<metadata><dc:identifier id="pub-id">${_escapeXml(identifier)}</dc:identifier>'
-        '<dc:title>${_escapeXml(book.title)}</dc:title>$creator'
+        '<dc:title>${_escapeXml(book.title)}</dc:title>$creator$description$publisher$subjects$date$rights'
         '<dc:language>${_escapeXml(book.language.isEmpty ? 'und' : book.language)}</dc:language>'
         '<meta property="dcterms:modified">$modified</meta></metadata>'
         '<manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>'
@@ -1414,6 +1467,35 @@ class ConversionService {
       childText(firstAuthor, 'middle-name'),
       childText(firstAuthor, 'last-name'),
     ].where((part) => part.isNotEmpty).join(' ');
+    XmlElement? publishInfo;
+    XmlElement? documentInfo;
+    for (final element in document.descendants.whereType<XmlElement>()) {
+      if (element.name.local == 'publish-info') publishInfo ??= element;
+      if (element.name.local == 'document-info') documentInfo ??= element;
+    }
+    final description = childText(titleInfo, 'annotation');
+    final keywordText = childText(titleInfo, 'keywords');
+    final subjects = keywordText
+        .split(RegExp(r'[,;]'))
+        .map((value) => value.trim())
+        .where((value) => value.isNotEmpty)
+        .toSet()
+        .toList(growable: false);
+    final publisher = childText(publishInfo, 'publisher');
+    final identifier = childText(documentInfo, 'id').isNotEmpty
+        ? childText(documentInfo, 'id')
+        : childText(publishInfo, 'isbn');
+    final date = childText(titleInfo, 'date');
+    var rights = childText(titleInfo, 'copyright');
+    if (rights.isEmpty) {
+      for (final customInfo in titleInfo?.childElements ?? const <XmlElement>[]) {
+        if (customInfo.name.local == 'custom-info' &&
+            customInfo.getAttribute('info-type') == 'rights') {
+          rights = customInfo.innerText.trim();
+          break;
+        }
+      }
+    }
     final assets = <BookAsset>[];
     final assetsById = <String, BookAsset>{};
     var totalImageAssetBytes = 0;
@@ -1549,6 +1631,12 @@ class ConversionService {
       language: language.isEmpty ? 'ru' : language,
       sections: sections,
       assets: assets,
+      description: description,
+      publisher: publisher,
+      subjects: subjects,
+      identifier: identifier,
+      date: date,
+      rights: rights,
     );
   }
 
@@ -1678,10 +1766,27 @@ class ConversionService {
     final author = book.author.isEmpty ? '' :
         '<author><first-name>${_escapeXml(authorParts.first)}</first-name>'
         '<last-name>${_escapeXml(authorParts.length < 2 ? '' : authorParts.skip(1).join(' '))}</last-name></author>';
+    final annotation = book.description.isEmpty
+        ? ''
+        : '<annotation><p>${_escapeXml(book.description)}</p></annotation>';
+    final keywords = book.subjects.isEmpty
+        ? ''
+        : '<keywords>${_escapeXml(book.subjects.join(', '))}</keywords>';
+    final date = book.date.isEmpty ? '' : '<date>${_escapeXml(book.date)}</date>';
+    final copyright = book.rights.isEmpty
+        ? ''
+        : '<custom-info info-type="rights">${_escapeXml(book.rights)}</custom-info>';
+    final publishInfo = book.publisher.isEmpty
+        ? ''
+        : '<publish-info><publisher>${_escapeXml(book.publisher)}</publisher></publish-info>';
+    final documentIdentifier = book.identifier.isEmpty
+        ? 'urn:einkxt:${DateTime.now().toUtc().microsecondsSinceEpoch}'
+        : book.identifier;
     return '<?xml version="1.0" encoding="UTF-8"?>'
         '<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">'
         '<description><title-info><genre>other</genre>$author'
-        '<book-title>${_escapeXml(book.title)}</book-title><lang>${_escapeXml(book.language)}</lang></title-info>'
-        '<document-info><program-used>EInkXT Flutter</program-used></document-info></description>'
+        '<book-title>${_escapeXml(book.title)}</book-title>$annotation$keywords$date$copyright'
+        '<lang>${_escapeXml(book.language)}</lang></title-info>$publishInfo'
+        '<document-info><id>${_escapeXml(documentIdentifier)}</id><program-used>EInkXT Flutter</program-used></document-info></description>'
         '<body>$sections</body>$binaries</FictionBook>';
   }}
