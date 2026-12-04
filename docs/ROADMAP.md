@@ -1,3 +1,10 @@
+## Stage 4.242 — accept heading-only Office documents
+
+- Treat DOCX and ODT documents containing valid heading structures as readable even when they have no body paragraphs.
+- Preserve heading-only sections through conversion instead of incorrectly rejecting these structurally valid documents as empty.
+- Add DOCX and ODT regression fixtures that verify heading-only import into FB2.
+- Package version 0.4.200; Flutter build number 4242.
+
 ## Stage 4.241 — reliable Android emulator verification
 
 - Move universal APK installation and launch smoke testing to a dedicated macOS Intel runner with hardware virtualization, avoiding unstable x86_64 TCG emulation on Linux hosted runners.
