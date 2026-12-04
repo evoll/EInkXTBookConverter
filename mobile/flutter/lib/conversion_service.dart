@@ -175,7 +175,7 @@ class ConversionService {
           : img.JpegDecoder(maxPixels: _maxImagePixels);
       var image = decoder.decode(asset.bytes);
       if (image == null) {
-        throw FormatException('Не удалось декодировать изображение ' + asset.id + '.');
+        throw FormatException('Не удалось декодировать изображение ${asset.id}.');
       }
       image = img.bakeOrientation(image);
       final shouldResize = maxSide > 0 &&
