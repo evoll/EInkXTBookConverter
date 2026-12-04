@@ -796,7 +796,7 @@ void main() {
           break;
         }
       }
-      expect(endOffset, isNonNegative);
+      expect(endOffset, greaterThanOrEqualTo(0));
       final centralOffset = view.getUint32(endOffset + 16, Endian.little);
       expect(view.getUint32(centralOffset, Endian.little), 0x02014b50);
       // The central-directory uncompressed-size field must be rejected
