@@ -99,3 +99,6 @@ def test_release_publish_command_uses_single_shell_line_continuations():
     assert len(command_lines) == 2
     assert all(line.endswith("\\\\") is False and line.endswith("\\") for line in command_lines)
     assert '--target "$GITHUB_SHA"' in publish
+    assert 'gh release view "$RELEASE_TAG"' in publish
+    assert 'git push --force origin "$GITHUB_SHA:refs/tags/$RELEASE_TAG"' in publish
+    assert 'gh release upload "$RELEASE_TAG" release-assets/* --clobber' in publish
