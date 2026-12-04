@@ -232,7 +232,6 @@ jobs:
             adb install -r "android-artifacts/release-assets/EInkXTBookConverter-${{ needs.flutter.outputs.version }}-android-universal.apk"
             adb shell monkey -p com.einkxt.flutter 1
             adb shell pidof com.einkxt.flutter
-# Stage 4.242: verify pinned Android signing identities, emulator launch and heading-only Office import regressions.
 
 on:
   push:
