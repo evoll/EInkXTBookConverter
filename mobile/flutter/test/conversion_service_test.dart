@@ -4,7 +4,7 @@ import 'package:einkxt_book_converter/conversion_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:archive/archive.dart';
 
-Uint8List _testEpub({String chapterOne = 'Первая глава.', String chapterTwo = 'Вторая глава.', String? extraName, bool withNavigation = false, bool withImage = false}) {
+Uint8List _testEpub({String chapterOne = 'Первая глава.', String chapterTwo = 'Вторая глава.', String? extraName, bool withNavigation = false, bool withImage = false, bool withExternalImage = false}) {
   final archive = Archive();
   final mime = utf8.encode('application/epub+zip');
   archive.add(ArchiveFile.noCompress('mimetype', mime.length, mime));
@@ -22,7 +22,8 @@ Uint8List _testEpub({String chapterOne = 'Первая глава.', String chap
       '<spine><itemref idref="one"/><itemref idref="two"/></spine></package>'));
   archive.add(ArchiveFile.string('OEBPS/text/one.xhtml',
       '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Глава A</h1>'
-      '<p>$chapterOne${withImage ? '<img src="../images/pixel.png" alt="Иллюстрация"/> После изображения.' : ''}</p>'
+      '<p>$chapterOne${withImage ? '<img src="../images/pixel.png" alt="Иллюстрация"/> После изображения.' : ''}'
+      '${withExternalImage ? '<img src="https://example.org/pixel.png" alt="Внешняя иллюстрация"/>' : ''}</p>'
       '<ul><li>Пункт A<ul><li>Вложенный A</li></ul></li></ul></body></html>'));
   archive.add(ArchiveFile.string('OEBPS/text/two.xhtml',
       '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><h2>Глава B</h2>'
@@ -943,6 +944,15 @@ void main() {
     expect(markdownText, contains('Иллюстрация'));
     expect(markdownText, contains('После изображения.'));
     expect(markdownText, isNot(contains('EINKXT_ASSET')));
+
+    final externalImageText = await service.convert(
+      fileName: 'external-image.epub',
+      input: _testEpub(withExternalImage: true),
+      outputFormat: 'md',
+    );
+    final externalMarkdown = utf8.decode(externalImageText.bytes);
+    expect(externalMarkdown, contains('Внешняя иллюстрация'));
+    expect(externalMarkdown, isNot(contains('EINKXT_ASSET')));
   });
 
   test('rejects formats that are not implemented instead of faking conversion', () async {
