@@ -12,7 +12,7 @@
 - [x] Process static PNG/JPEG resources for FB2/EPUB output while preserving animated GIF/WebP/APNG resources unchanged.
 - [x] Bound image decoding to 16 megapixels and keep all processing offline.
 - [x] Add regression coverage for device image resizing and grayscale/dither output.
-- [ ] Run Flutter analysis, native conversion tests and ARM64/ARM32 Android release builds in CI.
+- [x] Run Flutter analysis, native conversion tests and ARM64/ARM32 Android release builds in CI; verify Python/browser/desktop matrix and publish the complete `v0.4.189` release asset set.
 
 ## Stage 4.230 — reset Universal profile in browser settings
 - [x] Add an explicit Universal browser profile preset.
