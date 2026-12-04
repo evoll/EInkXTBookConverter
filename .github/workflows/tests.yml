@@ -127,7 +127,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libegl1 libgl1
-      - run: python -m pip install -e ".[desktop]"
+      - run: python -m pip install -e ".[desktop,test]"
       - name: Launch Qt UI offscreen and verify main window
         env:
           QT_QPA_PLATFORM: offscreen
