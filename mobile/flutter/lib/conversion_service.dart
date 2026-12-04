@@ -1456,17 +1456,18 @@ class ConversionService {
     );
     if (relationshipXml.isNotEmpty) {
       final relationships = XmlDocument.parse(relationshipXml);
+      final seenRelationshipIds = <String>{};
       for (final relationship in relationships.descendants.whereType<XmlElement>()
           .where((element) => element.name.local == 'Relationship')) {
+        final id = _officeAttribute(relationship, 'Id');
+        if (id.isNotEmpty && !seenRelationshipIds.add(id)) {
+          throw FormatException('DOCX contains duplicate relationship identifier: $id');
+        }
         final type = _officeAttribute(relationship, 'Type');
         if (!type.endsWith('/image')) continue;
-        final id = _officeAttribute(relationship, 'Id');
         final target = _officeAttribute(relationship, 'Target');
         final targetMode = _officeAttribute(relationship, 'TargetMode').toLowerCase();
         if (id.isEmpty || target.isEmpty || targetMode == 'external') continue;
-        if (imageRelationships.containsKey(id)) {
-          throw FormatException('DOCX contains duplicate image relationship identifier: $id');
-        }
         final uri = Uri.tryParse(target);
         if (uri != null && (uri.hasScheme || uri.hasAuthority || uri.path.startsWith('/'))) {
           continue;
