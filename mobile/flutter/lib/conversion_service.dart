@@ -180,7 +180,7 @@ class ConversionService {
       image = img.bakeOrientation(image);
       if (maxSide > 0 && (image.width > maxSide || image.height > maxSide)) {
         final scale = maxSide / (image.width > image.height ? image.width : image.height);
-        final width = (image.width * scale).round().clamp(1, maxSide);
+        final width = (image.width * scale).round().clamp(1, maxSide).toInt();
         final height = (image.height * scale).round().clamp(1, maxSide);
         image = img.copyResize(
           image,
@@ -200,7 +200,7 @@ class ConversionService {
         }
       }
       final processed = isJpeg
-          ? img.encodeJpg(image, quality: jpegQuality.clamp(1, 100))
+          ? img.encodeJpg(image, quality: jpegQuality.clamp(1, 100).toInt())
           : img.encodePng(image);
       return BookAsset(
         id: asset.id,
