@@ -1,3 +1,11 @@
+## Stage 4.236 — verify Android production signing identity
+
+- Record whether all four production signing secrets are configured without exposing secret values.
+- Derive the expected SHA-256 certificate fingerprint from the configured PKCS#12 keystore.
+- Verify the signer fingerprint of ARM64, ARMv7 and universal APKs against the expected production certificate.
+- Fail the Android release validation if any APK is signed with a different certificate; retain an explicit debug-signing fallback only when production secrets are absent.
+- Package version 0.4.194; Flutter build number 4236.
+
 ## Stage 4.235 — cross-platform reader profiles and installable Android packages
 
 - Synchronize the Generic, Xteink X4/X4C/X4 Pro, Xteink X3, Kobo Clara BW, PocketBook Era and Kindle Paperwhite profile identifiers and image defaults across the shared Python engine, Desktop, browser and Flutter Android client.
