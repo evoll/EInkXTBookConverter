@@ -59,7 +59,9 @@ Uint8List _testEpub({String chapterOne = 'Первая глава.', String chap
 Uint8List _testDocx({
   String extraName = '',
   bool withImage = false,
+  bool withSecondImage = false,
   Uint8List? imageBytes,
+  Uint8List? secondImageBytes,
 }) {
   final archive = Archive();
   archive.add(ArchiveFile.string('[Content_Types].xml',
@@ -77,6 +79,7 @@ Uint8List _testDocx({
       '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Первая глава</w:t></w:r></w:p>'
       '<w:p><w:r><w:t>Первый </w:t></w:r><w:hyperlink><w:r><w:t>абзац</w:t></w:r></w:hyperlink><w:r><w:tab/><w:br/><w:t>Продолжение.</w:t></w:r></w:p>'
       '${withImage ? '<w:p><w:r><w:drawing><wp:inline><wp:docPr id="1" name="test-image" descr="Рисунок DOCX"/><a:graphic><a:graphicData><a:blip r:embed="rIdImage1"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>' : ''}'
+      '${withSecondImage ? '<w:p><w:r><w:drawing><wp:inline><wp:docPr id="2" name="second-image" descr="Второй рисунок DOCX"/><a:graphic><a:graphicData><a:blip r:embed="rIdImage2"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>' : ''}'
       '<w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr><w:r><w:t>Подраздел 1.1</w:t></w:r></w:p>'
       '<w:p><w:r><w:t>Текст подраздела.</w:t></w:r></w:p>'
       '<w:p><w:pPr><w:pStyle w:val="Heading3"/></w:pPr><w:r><w:t>Подраздел 1.1.1</w:t></w:r></w:p>'
@@ -101,10 +104,15 @@ Uint8List _testDocx({
       '<?xml version="1.0"?>'
       '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
       '<Relationship Id="rIdImage1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/>'
+      '${withSecondImage ? '<Relationship Id="rIdImage2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image2.png"/>' : ''}'
       '</Relationships>',
     ));
     final bytes = imageBytes ?? Uint8List.fromList(img.encodePng(img.Image(width: 2, height: 2)));
     archive.add(ArchiveFile('word/media/image1.png', bytes.length, bytes));
+    if (withSecondImage) {
+      final second = secondImageBytes ?? Uint8List.fromList(img.encodePng(img.Image(width: 2, height: 2)));
+      archive.add(ArchiveFile('word/media/image2.png', second.length, second));
+    }
   }
   if (extraName.isNotEmpty) archive.add(ArchiveFile.string(extraName, 'bad'));
   return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
