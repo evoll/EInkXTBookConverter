@@ -1190,7 +1190,69 @@ class ConversionService {
     return '';
   }
 
-  String _wordParagraphText(XmlNode node) {
+  static const _officeImageTypes = <String, String>{
+    'png': 'image/png',
+    'jpg': 'image/jpeg',
+    'jpeg': 'image/jpeg',
+    'gif': 'image/gif',
+    'webp': 'image/webp',
+  };
+
+  String? _officeImageMediaType(String path) {
+    final dot = path.lastIndexOf('.');
+    if (dot < 0 || dot == path.length - 1) return null;
+    return _officeImageTypes[path.substring(dot + 1).toLowerCase()];
+  }
+
+  String? _officeImageExtension(String mediaType) => switch (mediaType) {
+    'image/png' => 'png',
+    'image/jpeg' => 'jpg',
+    'image/gif' => 'gif',
+    'image/webp' => 'webp',
+    _ => null,
+  };
+
+  BookAsset? _readOfficeImageAsset(
+    Archive archive,
+    String path, {
+    required String assetId,
+    required String altText,
+    int alreadyImportedBytes = 0,
+    String? expectedMediaType,
+  }) {
+    final mediaType = _officeImageMediaType(path);
+    if (mediaType == null) return null;
+    if (expectedMediaType != null && expectedMediaType.isNotEmpty &&
+        expectedMediaType != mediaType) {
+      throw FormatException('Office image media type does not match its file extension: $path');
+    }
+    final file = archive.find(path);
+    if (file == null || !file.isFile) return null;
+    if (file.isSymbolicLink) {
+      throw FormatException('Office image references a symbolic link: $path');
+    }
+    if (file.size <= 0 || file.size > _maxEpubEntryBytes ||
+        file.size > _maxEpubImageAssetsBytes - alreadyImportedBytes) {
+      throw FormatException('Office image exceeds the supported image-resource limit: $path');
+    }
+    final bytes = file.content;
+    if (bytes.length != file.size) {
+      throw FormatException('Office image size does not match its ZIP directory entry: $path');
+    }
+    file.clear();
+    return BookAsset(
+      id: assetId,
+      marker: '\uE000EINKXT_ASSET:$assetId\uE001',
+      mediaType: mediaType,
+      bytes: Uint8List.fromList(bytes),
+      altText: altText,
+    );
+  }
+
+  String _wordParagraphText(
+    XmlNode node, {
+    Map<String, BookAsset> imageRelationships = const <String, BookAsset>{},
+  }) {
     if (node is! XmlElement) return '';
     final tag = node.name.local;
     if (tag == 'del' || tag == 'instrText' || tag == 'fldChar') return '';
@@ -1198,16 +1260,31 @@ class ConversionService {
     if (tag == 'tab') return '\t';
     if (tag == 'br' || tag == 'cr') return '\n';
     if (tag == 'drawing' || tag == 'pict') {
+      String alt = '';
       for (final element in node.descendants.whereType<XmlElement>()) {
-        if (element.name.local == 'docPr') {
+        if (element.name.local == 'docPr' || element.name.local == 'cNvPr') {
           final description = _officeAttribute(element, 'descr');
-          final alt = description.isNotEmpty ? description : _officeAttribute(element, 'title');
-          if (alt.isNotEmpty) return '[Изображение: $alt]';
+          final title = _officeAttribute(element, 'title');
+          if (description.isNotEmpty) {
+            alt = description;
+            break;
+          }
+          if (alt.isEmpty && title.isNotEmpty) alt = title;
         }
       }
-      return '';
+      for (final element in node.descendants.whereType<XmlElement>()) {
+        if (element.name.local != 'blip' && element.name.local != 'imagedata') continue;
+        final relationshipId = _officeAttribute(element, 'embed').isNotEmpty
+            ? _officeAttribute(element, 'embed')
+            : _officeAttribute(element, 'id');
+        final asset = imageRelationships[relationshipId];
+        if (asset != null) return asset.marker;
+      }
+      return alt.isEmpty ? '' : '[Изображение: $alt]';
     }
-    return node.children.map(_wordParagraphText).join();
+    return node.children
+        .map((child) => _wordParagraphText(child, imageRelationships: imageRelationships))
+        .join();
   }
 
   BookContent _parseDocx(Uint8List bytes, String fileName) {
@@ -1219,6 +1296,48 @@ class ConversionService {
       if (element.name.local == 'body') { body = element; break; }
     }
     if (body == null) throw const FormatException('DOCX не содержит w:body.');
+
+    final assets = <BookAsset>[];
+    final imageRelationships = <String, BookAsset>{};
+    var totalImageBytes = 0;
+    final relationshipXml = _officeXml(
+      archive,
+      'word/_rels/document.xml.rels',
+      required: false,
+    );
+    if (relationshipXml.isNotEmpty) {
+      final relationships = XmlDocument.parse(relationshipXml);
+      for (final relationship in relationships.descendants.whereType<XmlElement>()
+          .where((element) => element.name.local == 'Relationship')) {
+        final type = _officeAttribute(relationship, 'Type');
+        if (!type.endsWith('/image')) continue;
+        final id = _officeAttribute(relationship, 'Id');
+        final target = _officeAttribute(relationship, 'Target');
+        final targetMode = _officeAttribute(relationship, 'TargetMode').toLowerCase();
+        if (id.isEmpty || target.isEmpty || targetMode == 'external') continue;
+        if (imageRelationships.containsKey(id)) {
+          throw FormatException('DOCX contains duplicate image relationship identifier: $id');
+        }
+        final uri = Uri.tryParse(target);
+        if (uri != null && (uri.hasScheme || uri.hasAuthority || uri.path.startsWith('/'))) {
+          continue;
+        }
+        final imagePath = _resolveEpubPath('word/document.xml', target);
+        final asset = _readOfficeImageAsset(
+          archive,
+          imagePath,
+          assetId: 'docx-image-${(assets.length + 1).toString().padLeft(3, '0')}',
+          altText: '',
+          alreadyImportedBytes: totalImageBytes,
+        );
+        if (asset != null) {
+          assets.add(asset);
+          imageRelationships[id] = asset;
+          totalImageBytes += asset.bytes.length;
+        }
+      }
+    }
+
     final metadata = _officeMetadataMap(archive, 'docProps/core.xml');
     final customProperties = _officeXml(archive, 'docProps/custom.xml', required: false);
     if (customProperties.isNotEmpty) {
@@ -1251,16 +1370,23 @@ class ConversionService {
     var sectionParagraphs = <String>[];
     void flushSection() {
       if (sectionTitle.isNotEmpty || sectionParagraphs.isNotEmpty) {
-        sections.add(BookSection(title: sectionTitle, paragraphs: List.unmodifiable(sectionParagraphs), level: sectionLevel));
+        sections.add(BookSection(
+          title: sectionTitle,
+          paragraphs: List.unmodifiable(sectionParagraphs),
+          level: sectionLevel,
+        ));
       }
     }
     for (final paragraph in body.descendants.whereType<XmlElement>().where((e) => e.name.local == 'p')) {
       final styleElements = paragraph.descendants.whereType<XmlElement>()
           .where((e) => e.name.local == 'pStyle').toList(growable: false);
       final style = styleElements.isEmpty ? '' : _officeAttribute(styleElements.first, 'val');
-      final headingMatch = RegExp(r'^Heading\s*([1-9])$', caseSensitive: false).firstMatch(style);
+      final headingMatch = RegExp(r'^Heading\\s*([1-9])$', caseSensitive: false).firstMatch(style);
       final isHeading = style.toLowerCase() == 'title' || headingMatch != null;
-      final value = _wordParagraphText(paragraph).replaceAll('\u00a0', ' ').trim();
+      final value = _wordParagraphText(
+        paragraph,
+        imageRelationships: imageRelationships,
+      ).replaceAll('\\u00a0', ' ').trim();
       if (isHeading) {
         flushSection();
         sectionTitle = value;
@@ -1284,6 +1410,7 @@ class ConversionService {
       paragraphs: paragraphs,
       language: language.isEmpty ? 'und' : language,
       sections: sections,
+      assets: assets,
       description: description,
       publisher: publisher,
       subjects: subjects,
@@ -1293,7 +1420,10 @@ class ConversionService {
     );
   }
 
-  String _odtParagraphText(XmlNode node) {
+  String _odtParagraphText(
+    XmlNode node, {
+    Map<String, BookAsset> imageAssetsByHref = const <String, BookAsset>{},
+  }) {
     if (node is XmlText) return node.value;
     if (node is! XmlElement) return '';
     switch (node.name.local) {
@@ -1304,8 +1434,27 @@ class ConversionService {
         return '\t';
       case 'line-break':
         return '\n';
+      case 'image':
+        final href = _officeAttribute(node, 'href');
+        return imageAssetsByHref[href]?.marker ?? '';
+      case 'frame':
+        for (final image in node.descendants.whereType<XmlElement>()
+            .where((element) => element.name.local == 'image')) {
+          final href = _officeAttribute(image, 'href');
+          final asset = imageAssetsByHref[href];
+          if (asset != null) return asset.marker;
+          for (final child in node.descendants.whereType<XmlElement>()) {
+            if (child.name.local == 'title' || child.name.local == 'desc') {
+              final alt = child.innerText.trim();
+              if (alt.isNotEmpty) return '[Изображение: $alt]';
+            }
+          }
+        }
+        return '';
       default:
-        return node.children.map(_odtParagraphText).join();
+        return node.children
+            .map((child) => _odtParagraphText(child, imageAssetsByHref: imageAssetsByHref))
+            .join();
     }
   }
 
@@ -1319,7 +1468,51 @@ class ConversionService {
         _officeXml(archive, 'mimetype') != 'application/vnd.oasis.opendocument.text') {
       throw const FormatException('ODT должен начинаться с несжатой записи mimetype с точным типом документа.');
     }
+    final manifestXml = _officeXml(archive, 'META-INF/manifest.xml', required: false);
+    final manifestMediaTypes = <String, String>{};
+    if (manifestXml.isNotEmpty) {
+      final manifestDocument = XmlDocument.parse(manifestXml);
+      for (final entry in manifestDocument.descendants.whereType<XmlElement>()
+          .where((element) => element.name.local == 'file-entry')) {
+        final fullPath = _officeAttribute(entry, 'full-path');
+        final mediaType = _officeAttribute(entry, 'media-type');
+        if (fullPath.isNotEmpty && mediaType.isNotEmpty) {
+          manifestMediaTypes[fullPath] = mediaType;
+        }
+      }
+    }
     final document = XmlDocument.parse(_officeXml(archive, 'content.xml'));
+    final assets = <BookAsset>[];
+    final imageAssetsByHref = <String, BookAsset>{};
+    final pathAssets = <String, BookAsset>{};
+    var totalImageBytes = 0;
+    for (final image in document.descendants.whereType<XmlElement>()
+        .where((element) => element.name.local == 'image')) {
+      final href = _officeAttribute(image, 'href');
+      if (href.isEmpty || imageAssetsByHref.containsKey(href)) continue;
+      final uri = Uri.tryParse(href);
+      if (uri != null && (uri.hasScheme || uri.hasAuthority || uri.path.startsWith('/'))) {
+        continue;
+      }
+      final imagePath = _resolveEpubPath('content.xml', href);
+      final expectedMediaType = manifestMediaTypes[imagePath];
+      final asset = pathAssets[imagePath] ?? _readOfficeImageAsset(
+        archive,
+        imagePath,
+        assetId: 'odt-image-${(assets.length + 1).toString().padLeft(3, '0')}',
+        altText: '',
+        alreadyImportedBytes: totalImageBytes,
+        expectedMediaType: expectedMediaType,
+      );
+      if (asset != null) {
+        pathAssets[imagePath] = asset;
+        imageAssetsByHref[href] = asset;
+        if (!assets.contains(asset)) {
+          assets.add(asset);
+          totalImageBytes += asset.bytes.length;
+        }
+      }
+    }
     final paragraphs = <String>[];
     final sections = <BookSection>[];
     var sectionTitle = '';
@@ -1336,7 +1529,10 @@ class ConversionService {
     }
     for (final element in document.descendants.whereType<XmlElement>()) {
       if (element.name.local != 'h' && element.name.local != 'p') continue;
-      final value = _odtParagraphText(element).replaceAll('\u00a0', ' ').trim();
+      final value = _odtParagraphText(
+        element,
+        imageAssetsByHref: imageAssetsByHref,
+      ).replaceAll('\\u00a0', ' ').trim();
       if (value.isEmpty) continue;
       if (element.name.local == 'h') {
         flushSection();
@@ -1372,6 +1568,7 @@ class ConversionService {
       paragraphs: paragraphs,
       language: language.isEmpty ? 'und' : language,
       sections: sections,
+      assets: assets,
       description: description,
       publisher: publisher,
       subjects: subjects,
