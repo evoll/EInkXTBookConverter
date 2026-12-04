@@ -1101,6 +1101,16 @@ void main() {
     expect(fb2, contains('Rights DOCX'));
     expect(fb2, contains('<title><p>Подраздел 1.1</p></title>'));
     expect(fb2, contains('<title><p>Глубокий раздел</p></title>'));
+
+    final illustrated = await service.convert(
+      fileName: 'illustrated.epub',
+      input: _testEpub(withImage: true),
+      outputFormat: 'docx',
+    );
+    final illustratedArchive = ZipDecoder().decodeBytes(illustrated.bytes, verify: true, throwOnError: true);
+    final illustratedDocument = utf8.decode(illustratedArchive.find('word/document.xml')!.content);
+    expect(illustratedDocument, contains('Иллюстрация'));
+    expect(illustratedDocument, isNot(contains('EINKXT_ASSET')));
   });
 
   test('exports native ODT with heading hierarchy and round-trips metadata', () async {
@@ -1138,6 +1148,16 @@ void main() {
     expect(fb2, contains('Rights ODT'));
     expect(fb2, contains('<title><p>Глава ODT</p></title>'));
     expect(fb2, contains('<title><p>Подраздел ODT</p></title>'));
+
+    final illustrated = await service.convert(
+      fileName: 'illustrated.epub',
+      input: _testEpub(withImage: true),
+      outputFormat: 'odt',
+    );
+    final illustratedArchive = ZipDecoder().decodeBytes(illustrated.bytes, verify: true, throwOnError: true);
+    final illustratedContent = utf8.decode(illustratedArchive.find('content.xml')!.content);
+    expect(illustratedContent, contains('Иллюстрация'));
+    expect(illustratedContent, isNot(contains('EINKXT_ASSET')));
   });
 
   test('rejects formats that are not implemented instead of faking conversion', () async {
