@@ -1,6 +1,6 @@
 name: Flutter Android
 
-# Stage 4.235: validate synchronized reader profiles, signed universal APK install and package versions.
+# Stage 4.236: verify every Android APK uses the configured production signing certificate.
 
 on:
   push:
@@ -69,7 +69,9 @@ jobs:
             echo "EINKXT_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
             echo "EINKXT_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
             echo "EINKXT_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+            echo "EINKXT_PRODUCTION_SIGNING_CONFIGURED=true" >> "$GITHUB_ENV"
           else
+            echo "EINKXT_PRODUCTION_SIGNING_CONFIGURED=false" >> "$GITHUB_ENV"
             echo "Production keystore secrets are not configured; Gradle will use its installable debug certificate."
           fi
       - name: Resolve Flutter dependencies
@@ -110,6 +112,28 @@ jobs:
           unzip -Z1 "$APK" | grep -q '^lib/armeabi-v7a/'
           mkdir -p build/release-assets
           cp "$APK" "build/release-assets/EInkXTBookConverter-${VERSION}-android-universal.apk"
+      - name: Verify APK certificates match the configured production keystore
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${EINKXT_PRODUCTION_SIGNING_CONFIGURED:-false}" == "true" ]]; then
+            APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+            EXPECTED_FINGERPRINT="$(keytool -list -v -storetype PKCS12 -keystore "$EINKXT_KEYSTORE_PATH" -storepass "$EINKXT_KEYSTORE_PASSWORD" -alias "$EINKXT_KEY_ALIAS" | awk -F': ' '/SHA256:/{gsub(":", "", $2); print tolower($2); exit}')"
+            test -n "$EXPECTED_FINGERPRINT"
+            for APK in \
+              "build/app/outputs/flutter-apk/EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android-arm64.apk" \
+              "build/app/outputs/flutter-apk/EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android-arm.apk" \
+              "build/release-assets/EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android-universal.apk"; do
+              ACTUAL_FINGERPRINT="$("$APKSIGNER" verify --print-certs "$APK" | awk -F': ' '/certificate SHA-256 digest:/{print tolower($2); exit}' | tr -d ':')"
+              if [[ -z "$ACTUAL_FINGERPRINT" || "$ACTUAL_FINGERPRINT" != "$EXPECTED_FINGERPRINT" ]]; then
+                echo "APK signing certificate does not match the configured production keystore: $(basename "$APK")" >&2
+                exit 1
+              fi
+            done
+            echo "Production signing certificate verified for ARM64, ARMv7 and universal APKs."
+          else
+            echo "Production certificate comparison skipped: debug-signing fallback is active."
+          fi
       - name: Verify universal APK installation on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
