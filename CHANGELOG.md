@@ -3,7 +3,7 @@
 - Keep the heading text and following paragraph content in source reading order when exporting DOCX to Markdown, FB2 and EPUB.
 - Add a DOCX regression fixture containing Heading 2 and Heading 3 styles between existing chapter headings; verify all heading/content fragments survive in order.
 - Synchronize package, website and Flutter versions to 0.4.175; Flutter build number 4217.
-- CI validation pending.
+- CI validation passed: Flutter analysis, native conversion unit tests, Android release APK build and artifact upload; Python test suite, pinned CommonMark/GFM conformance and report audit, browser integration, web and desktop smoke tests, Python-version audit, release archive audit, and Linux x64/ARM64, Windows x64, macOS ARM64/x64 desktop bundles. All jobs completed successfully on commit d89514cf41b1879fc51efc606a3a6081d5bdc7cf.
 
 ## Stage 4.216 — preserve nested FB2 section hierarchy and reading order
 - Recursively import nested FB2 sections instead of stopping at the first nested section and silently dropping its text.
