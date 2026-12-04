@@ -1063,6 +1063,77 @@ void main() {
     expect(externalMarkdown, isNot(contains('EINKXT_ASSET')));
   });
 
+
+  test('exports native DOCX with heading hierarchy and round-trips metadata', () async {
+    final exported = await service.convert(
+      fileName: 'source.docx',
+      input: _testDocx(),
+      outputFormat: 'docx',
+    );
+    expect(
+      exported.mimeType,
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    );
+    final archive = ZipDecoder().decodeBytes(
+      exported.bytes,
+      verify: true,
+      throwOnError: true,
+    );
+    final document = utf8.decode(archive.find('word/document.xml')!.content);
+    expect(document, contains('w:val="Heading1"'));
+    expect(document, contains('w:val="Heading2"'));
+    expect(document, contains('w:val="Heading3"'));
+    expect(document, contains('w:val="Heading9"'));
+    expect(document, contains('Подраздел 1.1'));
+    final roundTrip = await service.convert(
+      fileName: 'roundtrip.docx',
+      input: exported.bytes,
+      outputFormat: 'fb2',
+    );
+    final fb2 = utf8.decode(roundTrip.bytes);
+    expect(fb2, contains('<book-title>DOCX книга</book-title>'));
+    expect(fb2, contains('<publisher>Издательство DOCX</publisher>'));
+    expect(fb2, contains('<id>urn:docx:001</id>'));
+    expect(fb2, contains('<date>2021-11-12</date>'));
+    expect(fb2, contains('Rights DOCX'));
+    expect(fb2, contains('<title><p>Подраздел 1.1</p></title>'));
+    expect(fb2, contains('<title><p>Глубокий раздел</p></title>'));
+  });
+
+  test('exports native ODT with heading hierarchy and round-trips metadata', () async {
+    final exported = await service.convert(
+      fileName: 'source.odt',
+      input: _testOdt(),
+      outputFormat: 'odt',
+    );
+    expect(exported.mimeType, 'application/vnd.oasis.opendocument.text');
+    final archive = ZipDecoder().decodeBytes(
+      exported.bytes,
+      verify: true,
+      throwOnError: true,
+    );
+    expect(archive.files.first.name, 'mimetype');
+    expect(archive.files.first.isCompressed, isFalse);
+    final content = utf8.decode(archive.find('content.xml')!.content);
+    expect(content, contains('text:outline-level="1"'));
+    expect(content, contains('text:outline-level="2"'));
+    expect(content, contains('Глава ODT'));
+    expect(content, contains('Подраздел ODT'));
+    final roundTrip = await service.convert(
+      fileName: 'roundtrip.odt',
+      input: exported.bytes,
+      outputFormat: 'fb2',
+    );
+    final fb2 = utf8.decode(roundTrip.bytes);
+    expect(fb2, contains('<book-title>ODT книга</book-title>'));
+    expect(fb2, contains('<publisher>Издательство ODT</publisher>'));
+    expect(fb2, contains('<id>urn:odt:001</id>'));
+    expect(fb2, contains('<date>2020-03-04</date>'));
+    expect(fb2, contains('Rights ODT'));
+    expect(fb2, contains('<title><p>Глава ODT</p></title>'));
+    expect(fb2, contains('<title><p>Подраздел ODT</p></title>'));
+  });
+
   test('rejects formats that are not implemented instead of faking conversion', () async {
     expect(
       () => service.convert(fileName: 'book.azw3', input: Uint8List(0), outputFormat: 'fb2'),
