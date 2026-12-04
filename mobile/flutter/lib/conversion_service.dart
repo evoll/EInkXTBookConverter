@@ -741,6 +741,8 @@ class ConversionService {
       if (element.name.local == 'h') {
         flushSection();
         sectionTitle = value;
+        final outlineLevel = int.tryParse(_officeAttribute(element, 'outline-level')) ?? 1;
+        sectionLevel = outlineLevel.clamp(1, 9);
         sectionParagraphs = <String>[];
       } else {
         paragraphs.add(value);
@@ -896,6 +898,7 @@ class ConversionService {
     final paragraphs = <String>[];
     final sections = <BookSection>[];
     var sectionTitle = '';
+    var sectionLevel = 1;
     var sectionParagraphs = <String>[];
 
     void flushSection() {
@@ -903,6 +906,7 @@ class ConversionService {
         sections.add(BookSection(
           title: sectionTitle,
           paragraphs: List<String>.unmodifiable(sectionParagraphs),
+          level: sectionLevel,
         ));
       }
     }
@@ -925,6 +929,7 @@ class ConversionService {
       if (RegExp(r'^h[1-6]$').hasMatch(tag)) {
         flushSection();
         sectionTitle = plainText(node, depth: depth).trim();
+        sectionLevel = int.parse(tag.substring(1));
         sectionParagraphs = <String>[];
         return;
       }
