@@ -1,3 +1,11 @@
+## Stage 4.224 — validate ZIP local records before mobile archive inflation
+- Match each ZIP local header to its central-directory record, including filename bytes, general-purpose flags and compression method.
+- Validate local CRC/size fields, optional data descriptors, compressed-data bounds and unique/non-overlapping local record ranges before calling the archive decoder.
+- Reject local-header pointers into the central directory, repeated local offsets, mismatched names and malformed payload descriptors.
+- Add EPUB and DOCX regression cases for local filename mismatches and central-directory pointers into the directory itself.
+- Synchronize package, runtime, web and Flutter metadata to 0.4.182; Flutter build number 4224.
+- CI validation pending.
+
 ## Stage 4.223 — preflight bounded Flutter ZIP imports before decompression
 - Inspect ZIP End of Central Directory and central-directory records before invoking the archive decoder, rejecting malformed/multi-disk/ZIP64/encrypted archives and inconsistent record bounds.
 - Enforce the 10,000-entry, 64 MiB per-entry and 256 MiB aggregate declared expansion limits before any EPUB or DOCX/ODT member is inflated, preventing the previous post-decompression-only guard from being the first resource bound.
