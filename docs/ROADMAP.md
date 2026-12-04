@@ -1367,13 +1367,13 @@ This prevents these specific lossy GFM conversions; it does not claim complete s
 ### Stage 4.9 — GFM autolink literal boundaries (implemented)
 - Case-insensitive recognition for URL schemes, `www.` literals, and email literals.
 - Regression checks for punctuation, balanced parentheses, existing Markdown links, and inline code.
-- This is a focused edge-case suite; the complete upstream CommonMark/GFM conformance suite remains outstanding.
+- This is a focused edge-case suite. The pinned upstream CommonMark 0.31.2 and GFM 0.29-gfm.13 fixture suites were completed and audited in Stage 4.94 (1,351 passed, zero failed, one crash-only sentinel skipped); broader converter semantic fidelity remains a separate task.
 
 ### Stage 4.10 — text encoding diagnostics
 - [x] Add an inspectable encoding decision with method and confidence label.
 - [x] Warn that legacy-codepage selection is heuristic rather than certain.
 - [x] Extend `--analyze` to TXT/Markdown with encoding and paragraph statistics.
-- [ ] Complete upstream CommonMark/GFM conformance run before claiming full compatibility.
+- [x] Complete and audit the pinned upstream CommonMark 0.31.2 and GFM 0.29-gfm.13 fixture run (Stage 4.94: 1,351 passed, zero failed, one crash-only sentinel skipped). This fixture result does not establish lossless converter round trips.
 
 
 ### Stage 4.11 — Markdown semantic fixture audit (implemented)
@@ -1386,20 +1386,20 @@ This prevents these specific lossy GFM conversions; it does not claim complete s
 
 - Shared parser factory and upstream JSON fixture runner added.
 - CI fetches pinned CommonMark 0.31.2 and GFM 0.29-gfm.13 fixtures and runs them.
-- Local full-suite result is pending the network-enabled CI run; full compatibility is not yet declared.
+- Pinned upstream CommonMark/GFM fixtures were run and audited in Stage 4.94; broader compatibility is not inferred from parser conformance alone.
 
 
 ### Stage 4.13 — upstream conformance report reliability (implemented)
 - Runner now scans all test examples while limiting stored failure detail separately.
 - JSON report records total/scanned/passed/failed counts, per-suite sections, and whether detailed failures were capped.
 - CI uploads the report on success or failure for inspection.
-- The full upstream result is still pending a network-enabled CI run.
+- The pinned upstream result was retrieved and audited in Stage 4.94: 1,351 passed, zero failed, one crash-only sentinel skipped.
 
 
 ### Stage 4.15 — TXT decoder selection consistency (implemented)
 - Refactored automatic encoding selection into one shared routine used by both import and diagnostics, preventing the reported encoding from diverging from the decoder actually used.
 - Added tests for UTF-8/UTF-16/UTF-32 BOM variants, empty input, and legacy fallback metadata.
-- Remaining Stage 4 gates: obtain and inspect a network-enabled upstream CommonMark/GFM report; review failures; complete broader TXT fixtures and semantic round-trip audit.
+- The pinned upstream CommonMark/GFM report was retrieved and audited in Stage 4.94 with zero fixture failures; broader TXT fixtures and converter semantic round-trip audit remain open.
 
 
 ### Stage 4.18 — FB2 chapter titles in Markdown export
