@@ -975,7 +975,7 @@ class ConversionService {
     final document = XmlDocument.parse(xml);
     final values = <String, String>{};
     for (final element in document.descendants.whereType<XmlElement>()) {
-      final value = fb2Inline(element).trim();
+      final value = element.innerText.trim();
       if (value.isNotEmpty) values.putIfAbsent(element.name.local, () => value);
     }
     return values;
