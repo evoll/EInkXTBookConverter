@@ -1,3 +1,10 @@
+## Stage 4.233 — nested Markdown container semantics
+- Add semantic parentage regression coverage for nested blockquotes containing nested unordered/ordered lists.
+- Add mixed list-item cases with blockquotes, nested lists and sibling list items.
+- Verify that Markdown export and re-import retain the exact container ancestry of nested content instead of merely retaining visible text.
+- Synchronize Python, web and Flutter metadata to 0.4.191 / Stage 4.233; Flutter build number 4233.
+- CI validation pending.
+
 ## Stage 4.232 — resizable desktop layout and scrollable settings
 - Put the book queue and conversion controls into a vertical splitter so users can resize both areas interactively.
 - Keep the advanced settings form inside a resizable scroll area with vertical and horizontal scrollbars as needed; the footer and conversion controls remain accessible.
