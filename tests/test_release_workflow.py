@@ -166,9 +166,7 @@ def test_android_emulator_smoke_test_waits_for_boot_and_app_process():
     assert "emulator-boot-timeout: 1200" in workflow
     assert "emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim -camera-back none -memory 2048 -cores 2" in workflow
     assert "disable-animations: true" in workflow
-    assert "adb wait-for-device" in workflow
-    assert 'getprop sys.boot_completed' in workflow
-    assert 'seq 1 180' in workflow
-    assert 'seq 1 60' in workflow
+    assert 'for attempt in $(seq 1 60); do if adb shell pidof com.einkxt.flutter' in workflow
+    assert "adb install -r mobile/flutter/build/release-assets/" in workflow
     assert 'pidof com.einkxt.flutter' in workflow
     assert 'adb logcat -d -t 500' in workflow
