@@ -121,7 +121,8 @@ def test_android_workflow_checks_production_certificate_fingerprint_for_every_ap
 
     assert 'EINKXT_PRODUCTION_SIGNING_CONFIGURED=true' in workflow
     assert 'EINKXT_PRODUCTION_SIGNING_CONFIGURED=false' in workflow
-    assert 'keytool -list -v -storetype PKCS12' in workflow
+    assert 'keytool -exportcert -rfc -storetype PKCS12' in workflow
+    assert 'openssl x509 -noout -fingerprint -sha256' in workflow
     assert 'verify --print-certs "$APK"' in workflow
     assert 'EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android-arm64.apk' in workflow
     assert 'EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android-arm.apk' in workflow
