@@ -149,7 +149,7 @@ def build_linux_rpm(version: str, arch: str) -> Path:
     spec_dir = top / "SPECS"
     spec_dir.mkdir(parents=True)
     spec = spec_dir / "einkxt-book-converter.spec"
-    spec.write_text(textwrap.dedent(f"""\
+    spec.write_text(textwrap.dedent(f"""
         Name:           einkxt-book-converter
         Version:        {version}
         Release:        1
@@ -198,7 +198,7 @@ def build_linux_run(version: str, arch: str) -> Path:
     _linux_payload(payload)
 
     installer = staging / "install.sh"
-    installer.write_text(textwrap.dedent("""\
+    installer.write_text(textwrap.dedent("""
         #!/bin/sh
         set -eu
         SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
