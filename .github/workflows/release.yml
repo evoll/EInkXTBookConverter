@@ -154,6 +154,13 @@ jobs:
           gradle-version: "9.3.1"
       - name: Audit synchronized package and Android versions
         run: python ../../tools/audit_web_version.py
+      - name: Read synchronized Android package version
+        id: package-version
+        shell: bash
+        run: |
+          VERSION="$(awk '/^version: / { print $2; exit }' pubspec.yaml | cut -d+ -f1)"
+          test -n "$VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
       - name: Resolve Flutter dependencies
         run: flutter pub get
       - name: Analyze Dart sources
@@ -162,22 +169,24 @@ jobs:
         run: flutter test --reporter expanded
       - name: Build ARM64 Android APK
         shell: bash
+        env:
+          VERSION: ${{ steps.package-version.outputs.version }}
         run: |
-          VERSION="$(awk '/^version: / { print $2; exit }' pubspec.yaml | cut -d+ -f1)"
-          test -n "$VERSION"
           flutter build apk --release --target-platform android-arm64
           mkdir -p ../../dist/release-assets
           cp build/app/outputs/flutter-apk/app-release.apk "../../dist/release-assets/EInkXTBookConverter-${VERSION}-android-arm64.apk"
       - name: Build 32-bit ARM Android APK
         shell: bash
+        env:
+          VERSION: ${{ steps.package-version.outputs.version }}
         run: |
-          VERSION="$(awk '/^version: / { print $2; exit }' pubspec.yaml | cut -d+ -f1)"
           flutter build apk --release --target-platform android-arm
           cp build/app/outputs/flutter-apk/app-release.apk "../../dist/release-assets/EInkXTBookConverter-${VERSION}-android-arm.apk"
       - name: Verify Android APK architectures
         shell: bash
+        env:
+          VERSION: ${{ steps.package-version.outputs.version }}
         run: |
-          VERSION="$(awk '/^version: / { print $2; exit }' pubspec.yaml | cut -d+ -f1)"
           ARM64_APK="../../dist/release-assets/EInkXTBookConverter-${VERSION}-android-arm64.apk"
           ARM_APK="../../dist/release-assets/EInkXTBookConverter-${VERSION}-android-arm.apk"
           test -s "$ARM64_APK"
@@ -186,7 +195,7 @@ jobs:
           unzip -Z1 "$ARM_APK" | grep -q '^lib/armeabi-v7a/'
       - uses: actions/upload-artifact@v7
         with:
-          name: EInkXTBookConverter-release-android
+          name: EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android
           path: dist/release-assets/EInkXTBookConverter-*-android-*.apk
           if-no-files-found: error
           retention-days: 7
