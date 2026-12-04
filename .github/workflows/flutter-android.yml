@@ -228,9 +228,7 @@ jobs:
           disable-animations: true
           script: |
             set -euo pipefail
-            APK="$(find android-artifacts -type f -name "EInkXTBookConverter-${{ needs.flutter.outputs.version }}-android-universal.apk" -print -quit)"
-            test -n "$APK"
-            test -s "$APK"
+            test -s "android-artifacts/release-assets/EInkXTBookConverter-${{ needs.flutter.outputs.version }}-android-universal.apk"
             adb wait-for-device
             for attempt in $(seq 1 60); do
               BOOT_COMPLETED="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
@@ -243,7 +241,7 @@ jobs:
             adb shell settings put global window_animation_scale 0
             adb shell settings put global transition_animation_scale 0
             adb shell settings put global animator_duration_scale 0
-            adb install -r "$APK"
+            adb install -r "android-artifacts/release-assets/EInkXTBookConverter-${{ needs.flutter.outputs.version }}-android-universal.apk"
             adb shell monkey -p com.einkxt.flutter 1
             sleep 5
             PID="$(adb shell pidof com.einkxt.flutter | tr -d '\r')"
