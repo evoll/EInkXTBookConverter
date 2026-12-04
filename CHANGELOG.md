@@ -3,6 +3,7 @@
 - When selected, restore the standard 1200 px image side, JPEG quality 84, image optimization off and grayscale off, plus baseline metadata/style/link/footnote/cover/font/TOC preservation settings.
 - Prevent the Universal profile from inheriting the previously selected reader profile values.
 - Add regression coverage for the Universal profile and its settings reset behavior.
+- Fix doubled shell line-continuation characters in the release publisher command, which prevented the tagged/branch release workflow from creating GitHub Releases after successful artifact builds; add a regression test.
 - Synchronize package, runtime, web and Flutter metadata to 0.4.188 / Stage 4.230; Flutter build number 4230.
 - CI and release artifacts pending.
 
