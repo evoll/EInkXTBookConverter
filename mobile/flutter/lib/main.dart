@@ -278,6 +278,8 @@ class _ConverterHomeState extends State<ConverterHome> {
                     DropdownMenuItem(value: 'epub', child: Text('EPUB')),
                     DropdownMenuItem(value: 'txt', child: Text('TXT')),
                     DropdownMenuItem(value: 'md', child: Text('Markdown')),
+                    DropdownMenuItem(value: 'docx', child: Text('DOCX')),
+                    DropdownMenuItem(value: 'odt', child: Text('ODT')),
                   ],
                   onChanged: _busy ? null : (value) => setState(() => _output = value ?? 'fb2'),
                 ),
@@ -303,7 +305,7 @@ class _ConverterHomeState extends State<ConverterHome> {
             ],
             const SizedBox(height: 18),
             const Text(
-              'Мобильный движок поддерживает TXT, Markdown, HTML/XHTML, FB2, EPUB 3, DOCX и ODT. HTML импорт сохраняет текстовую структуру, заголовки, списки, таблицы и альтернативные описания изображений; активное содержимое и встроенные объекты отбрасываются. Сложные стили, сноски, DRM, MOBI/AZW/KFX и PDF пока не входят в мобильную реализацию. Для статичных PNG/JPEG доступны ограничение размера, grayscale и Atkinson-дизеринг.',
+              'Мобильный движок импортирует TXT, Markdown, HTML/XHTML, FB2, EPUB 3, DOCX и ODT; экспортирует TXT, Markdown, FB2, EPUB 3, DOCX и ODT. DOCX/ODT экспорт сохраняет базовую структуру абзацев, заголовков и метаданные; сложное форматирование, таблицы, сноски, вложенные ресурсы, DRM, MOBI/AZW/KFX и PDF пока не входят в мобильную реализацию. Для статичных PNG/JPEG доступны ограничение размера, grayscale и Atkinson-дизеринг.',
               style: TextStyle(color: Colors.white60, fontSize: 12),
             ),
           ],
