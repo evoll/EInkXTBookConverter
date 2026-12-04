@@ -231,6 +231,7 @@ class _ConverterHomeState extends State<ConverterHome> {
                 const SizedBox(height: 6),
                 Text('Экран: ${selectedProfile.screen}', style: Theme.of(context).textTheme.bodySmall),
                 const SizedBox(height: 4),
+                if (_output == 'fb2' || _output == 'epub') ...[
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Подготавливать изображения для устройства'),
@@ -268,6 +269,9 @@ class _ConverterHomeState extends State<ConverterHome> {
                       onChanged: _busy ? null : (value) => setState(() => _jpegQuality = value),
                     ),
                   ]),
+                ],
+                if (_output != 'fb2' && _output != 'epub')
+                  const Text('Профиль и оптимизация изображений применяются только при экспорте FB2 и EPUB.', style: TextStyle(color: Colors.white60, fontSize: 12)),
                 const SizedBox(height: 18),
                 Text('Формат результата', style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 8),
