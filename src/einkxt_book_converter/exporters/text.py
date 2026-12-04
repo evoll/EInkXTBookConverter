@@ -177,7 +177,12 @@ def _markdown_list(node: ContentNode, depth: int = 0) -> list[str]:
                 if inline_parts:
                     output.append(prefix + ''.join(inline_parts).strip())
                     inline_parts = []
-                nested_parts.extend(_markdown_list(child, depth + 1))
+                if has_raw_blockquote:
+                    if nested_parts and nested_parts[-1] != '':
+                        nested_parts.append('')
+                    nested_parts.append(continuation + _raw_html(child))
+                else:
+                    nested_parts.extend(_markdown_list(child, depth + 1))
             elif child_tag == 'blockquote':
                 if inline_parts:
                     output.append(prefix + ''.join(inline_parts).strip())
@@ -198,13 +203,6 @@ def _markdown_list(node: ContentNode, depth: int = 0) -> list[str]:
                         inline_parts = []
                     output.append(prefix + value.strip())
                     prefix = continuation
-            elif child_tag in {'ul', 'ol'}:
-                if nested_parts and nested_parts[-1] != '':
-                    nested_parts.append('')
-                if has_raw_blockquote:
-                    nested_parts.append(continuation + _raw_html(child))
-                else:
-                    nested_parts.extend(_markdown_list(child, depth + 1))
             else:
                 value = _inline(child, True)
                 if value.strip():
