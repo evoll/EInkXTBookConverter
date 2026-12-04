@@ -1,3 +1,11 @@
+## Stage 4.225 — preserve EPUB raster assets through FB2 conversion
+- [x] Import manifest-declared PNG/JPEG/GIF/WebP assets referenced by local EPUB XHTML and retain inline positions.
+- [x] Export raster assets as FB2 image references and base64 binary resources.
+- [x] Import FB2 binary resources and embed them in generated EPUB output.
+- [x] Keep text exports readable by substituting image alt text and avoid fetching external or unsupported resources.
+- [x] Add EPUB → FB2 → EPUB asset and placement regression coverage.
+- [ ] Run Flutter analysis, unit tests and Android release build in CI.
+
 ## Stage 4.224 — validate ZIP local records before mobile archive inflation
 - [x] Match ZIP local headers against central-directory names, flags and compression methods.
 - [x] Validate CRC/size declarations and optional data descriptors.
