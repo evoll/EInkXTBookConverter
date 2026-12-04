@@ -38,6 +38,10 @@ python -m pip install -e ".[desktop,test]"
 python -m pytest
 ```
 
+## Android signing
+
+Debug and production APK signing use separate PKCS#12 keystores. See [docs/ANDROID_SIGNING.md](docs/ANDROID_SIGNING.md) for the GitHub Actions secret names, certificate fingerprints, CI checks and key-rotation guidance.
+
 # EInkXT Book Converter
 
 Own ebook conversion engine with format-aware import/export, conservative markup cleanup, and book-structure repair.
