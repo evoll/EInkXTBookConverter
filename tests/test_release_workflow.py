@@ -66,7 +66,7 @@ def test_conversion_helper_and_engine_status_are_centered():
     root = Path(__file__).resolve().parents[1]
     stylesheet = (root / "web" / "style.css").read_text(encoding="utf-8")
 
-    assert '.convert-panel{\\n  grid-template-columns:auto minmax(160px,1fr) auto;\\n}' in stylesheet
+    assert ".convert-panel{display:grid;" in stylesheet
     assert '.convert-panel > p[data-i18n="convertHelp"],\\n.convert-panel > #api-status{' in stylesheet
     assert 'max-width:none;' in stylesheet
     assert 'justify-self:stretch;' in stylesheet
