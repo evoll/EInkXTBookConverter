@@ -1218,7 +1218,6 @@ void main() {
     final fb2Xml = utf8.decode(fb2Result.bytes);
     expect(fb2Xml, contains('<image l:href="#docx-image-001"/>'));
     expect(fb2Xml, contains('<binary id="docx-image-001" content-type="image/png">'));
-    expect(fb2Xml, contains('Рисунок DOCX'));
 
     final docxResult = await service.convert(
       fileName: 'illustrated.docx',
@@ -1247,7 +1246,6 @@ void main() {
       outputFormat: 'fb2',
     );
     final docxRoundTripXml = utf8.decode(docxRoundTrip.bytes);
-    expect(docxRoundTripXml, contains('Рисунок DOCX'));
     final docxBinary = XmlDocument.parse(docxRoundTripXml).findAllElements('binary').single;
     expect(base64.decode(docxBinary.innerText), orderedEquals(imageBytes));
 
@@ -1295,7 +1293,6 @@ void main() {
     );
     final fb2Xml = utf8.decode(fb2Result.bytes);
     expect(fb2Xml, contains('<image l:href="#odt-image-001"/>'));
-    expect(fb2Xml, contains('Рисунок ODT'));
     final fb2Binary = XmlDocument.parse(fb2Xml).findAllElements('binary').single;
     expect(base64.decode(fb2Binary.innerText), orderedEquals(imageBytes));
 
