@@ -502,7 +502,8 @@ class ConversionService {
         : book.sections;
     final chapterItems = <String>[];
     final spineItems = <String>[];
-    final navigationItems = <String>[];
+    final navigationRoots = <Map<String, dynamic>>[];
+    final navigationStack = <Map<String, dynamic>>[];
     for (var index = 0; index < sections.length; index++) {
       final section = sections[index];
       final number = (index + 1).toString().padLeft(3, '0');
@@ -511,7 +512,24 @@ class ConversionService {
       final heading = section.title.isEmpty ? 'Chapter ${index + 1}' : section.title;
       chapterItems.add('<item id="$id" href="$href" media-type="application/xhtml+xml"/>');
       spineItems.add('<itemref idref="$id"/>');
-      navigationItems.add('<li><a href="$href">${_escapeXml(heading)}</a></li>');
+      if (section.title.isNotEmpty) {
+        final node = <String, dynamic>{
+          'level': section.level.clamp(1, 9).toInt(),
+          'href': href,
+          'title': heading,
+          'children': <Map<String, dynamic>>[],
+        };
+        while (navigationStack.isNotEmpty &&
+            (navigationStack.last['level'] as int) >= (node['level'] as int)) {
+          navigationStack.removeLast();
+        }
+        if (navigationStack.isEmpty) {
+          navigationRoots.add(node);
+        } else {
+          (navigationStack.last['children'] as List<Map<String, dynamic>>).add(node);
+        }
+        navigationStack.add(node);
+      }
       final blocks = section.paragraphs.map((value) =>
           '<p>${_escapeXml(value).replaceAll('\n', '<br />')}</p>').join();
       final headingLevel = section.level.clamp(1, 6);
@@ -534,11 +552,19 @@ class ConversionService {
         '<manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>'
         '${chapterItems.join()}<item id="style" href="style.css" media-type="text/css"/></manifest>'
         '<spine>${spineItems.join()}</spine></package>'));
+    String renderNavigationNode(Map<String, dynamic> node) {
+      final children = (node['children'] as List<Map<String, dynamic>>)
+          .map(renderNavigationNode)
+          .join();
+      final nested = children.isEmpty ? '' : '<ol>$children</ol>';
+      return '<li><a href="${node['href']}">${_escapeXml(node['title'] as String)}</a>$nested</li>';
+    }
+    final navigationItems = navigationRoots.map(renderNavigationNode).join();
     archive.add(ArchiveFile.string('EPUB/nav.xhtml',
         '<?xml version="1.0" encoding="UTF-8"?>'
         '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">'
         '<head><title>Contents</title></head><body><nav epub:type="toc" id="toc">'
-        '<h1>Contents</h1><ol>${navigationItems.join()}'
+        '<h1>Contents</h1><ol>$navigationItems'
         '</ol></nav></body></html>'));
     archive.add(ArchiveFile.string('EPUB/style.css',
         'body { line-height: 1.5; margin: 5%; } p { text-indent: 1.2em; } h1 { text-align: center; }'));
