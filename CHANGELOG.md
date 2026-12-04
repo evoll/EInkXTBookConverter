@@ -15,7 +15,7 @@
 - Bound image decoding to 16 megapixels and keep image transformations local and offline.
 - Add regression coverage for image resizing, grayscale output and Atkinson dithering.
 - Synchronize Python, web and Flutter metadata to 0.4.189 / Stage 4.231; Flutter build number 4231.
-- CI validation pending.
+- CI validation passed: Python tests, web/package/release-archive smoke, Markdown conformance, browser integration, desktop smoke and Windows/Linux x64/Linux ARM64/macOS Intel/macOS Apple Silicon bundle builds passed. Flutter analysis, conversion tests and ARM64/ARM32 Android APK builds passed. Published GitHub Release `v0.4.190` with 20 versioned assets and SHA256 checksums.
 
 ## Stage 4.230 — reset Universal profile in browser settings
 - Add an explicit Generic/Universal browser device profile instead of leaving it without a preset handler.
