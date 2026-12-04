@@ -4,6 +4,7 @@ import 'package:einkxt_book_converter/conversion_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:archive/archive.dart';
 import 'package:image/image.dart' as img;
+import 'package:xml/xml.dart';
 
 Uint8List _testEpub({String chapterOne = 'Первая глава.', String chapterTwo = 'Вторая глава.', String? extraName, bool withNavigation = false, bool withImage = false, bool withExternalImage = false, Uint8List? imageBytes}) {
   final archive = Archive();
