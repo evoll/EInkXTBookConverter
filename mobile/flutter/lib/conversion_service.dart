@@ -518,6 +518,7 @@ class ConversionService {
     }
     if (paragraphs.isEmpty) throw const FormatException('В EPUB не найден читаемый текст в документах spine.');
     final parsedPaths = <String>{'mimetype', 'META-INF/container.xml', opfPath, ...readingOrder};
+    if (navigationPath != null) parsedPaths.add(navigationPath);
     // Verify CRCs for resources not needed by the text-only adapter too.
     // Each entry is released immediately to keep peak memory bounded.
     for (final entry in archive.files.where((file) => file.isFile && !parsedPaths.contains(file.name))) {
