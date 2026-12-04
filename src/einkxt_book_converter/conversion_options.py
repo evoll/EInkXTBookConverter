@@ -64,6 +64,23 @@ class ConversionOptions:
             raise ValueError("Invalid output compression mode")
         return self
 
+    @staticmethod
+    def image_profile_defaults(profile: str) -> dict[str, int | bool]:
+        """Return the complete built-in image defaults for a named device profile.
+
+        The generic profile deliberately restores every profile-controlled
+        setting instead of inheriting grayscale/quality values from the
+        previously selected e-ink device.
+        """
+        profiles = {
+            "generic": {"optimize_images": False, "image_max_side": 1200, "jpeg_quality": 84, "image_grayscale": False},
+            "x4": {"optimize_images": True, "image_max_side": 800, "jpeg_quality": 84, "image_grayscale": True},
+            "xteink_x3": {"optimize_images": True, "image_max_side": 792, "jpeg_quality": 84, "image_grayscale": True},
+        }
+        if profile not in profiles:
+            raise ValueError(f"No built-in defaults for image profile: {profile}")
+        return dict(profiles[profile])
+
     def to_dict(self) -> dict:
         return asdict(self)
 

@@ -284,9 +284,13 @@ class MainWindow(QMainWindow):
 
     def apply_image_profile(self) -> None:
         profile = self.image_profile.currentData()
-        bounds = {"generic": 1200, "x4": 800, "xteink_x3": 792}
-        if profile in bounds:
-            self.image_max_side.setValue(bounds[profile])
+        if profile == "custom":
+            return
+        defaults = ConversionOptions.image_profile_defaults(profile)
+        self.optimize_images.setChecked(defaults["optimize_images"])
+        self.image_max_side.setValue(defaults["image_max_side"])
+        self.jpeg_quality.setValue(defaults["jpeg_quality"])
+        self.grayscale.setChecked(defaults["image_grayscale"])
 
     def add_files(self) -> None:
         names, _ = QFileDialog.getOpenFileNames(self, "Add ebooks")

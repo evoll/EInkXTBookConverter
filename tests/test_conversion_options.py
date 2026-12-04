@@ -50,3 +50,20 @@ def test_pdf_page_size_option_validation():
     assert ConversionOptions(pdf_page_size="A5").validate().pdf_page_size == "A5"
     with pytest.raises(ValueError):
         ConversionOptions(pdf_page_size="POSTER").validate()
+
+
+@pytest.mark.parametrize(
+    ("profile", "expected"),
+    [
+        ("generic", {"optimize_images": False, "image_max_side": 1200, "jpeg_quality": 84, "image_grayscale": False}),
+        ("x4", {"optimize_images": True, "image_max_side": 800, "jpeg_quality": 84, "image_grayscale": True}),
+        ("xteink_x3", {"optimize_images": True, "image_max_side": 792, "jpeg_quality": 84, "image_grayscale": True}),
+    ],
+)
+def test_image_profiles_define_complete_non_inheriting_defaults(profile, expected):
+    assert ConversionOptions.image_profile_defaults(profile) == expected
+
+
+def test_custom_image_profile_does_not_override_manual_values():
+    with pytest.raises(ValueError, match="No built-in defaults"):
+        ConversionOptions.image_profile_defaults("custom")
