@@ -231,8 +231,10 @@ jobs:
           test -s "$UNIVERSAL_APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
           "$APKSIGNER" verify --verbose "$UNIVERSAL_APK"
-          aapt dump badging "$UNIVERSAL_APK" | grep -q "package: name='com.einkxt.flutter'"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)"
+          "$AAPT" dump badging "$UNIVERSAL_APK" | grep -q "package: name='com.einkxt.flutter'"
           unzip -Z1 "$UNIVERSAL_APK" | grep -q '^lib/arm64-v8a/'
+          unzip -Z1 "$UNIVERSAL_APK" | grep -q '^lib/armeabi-v7a/'
           unzip -Z1 "$ARM64_APK" | grep -q '^lib/arm64-v8a/'
           unzip -Z1 "$ARM_APK" | grep -q '^lib/armeabi-v7a/'
       - uses: actions/upload-artifact@v7
