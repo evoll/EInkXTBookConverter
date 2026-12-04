@@ -29,10 +29,19 @@ class SelectedBook {
 }
 
 class _ReaderProfile {
-  const _ReaderProfile(this.id, this.name, this.screen);
+  const _ReaderProfile(
+    this.id,
+    this.name,
+    this.screen, {
+    this.maxWidth,
+    this.maxHeight,
+  });
+
   final String id;
   final String name;
   final String screen;
+  final int? maxWidth;
+  final int? maxHeight;
 }
 
 class ConverterHome extends StatefulWidget {
@@ -48,6 +57,8 @@ class _ConverterHomeState extends State<ConverterHome> {
   final List<String> _messages = [];
   String _output = 'fb2';
   String _profile = 'x4';
+  bool _grayscale = true;
+  ImageDitherMode _ditherMode = ImageDitherMode.atkinson;
   bool _busy = false;
 
   @override
@@ -57,11 +68,11 @@ class _ConverterHomeState extends State<ConverterHome> {
   }
 
   static const _profiles = <_ReaderProfile>[
-    _ReaderProfile('x4', 'Xteink X4/X4C/X4 Pro', '800 × 480'),
-    _ReaderProfile('x3', 'Xteink X3', '792 px class'),
-    _ReaderProfile('kobo', 'Kobo Clara BW', '1072 × 1448'),
-    _ReaderProfile('pocketbook', 'PocketBook Era', '1264 × 1680'),
-    _ReaderProfile('kindle', 'Kindle Paperwhite', '1236 × 1648'),
+    _ReaderProfile('x4', 'Xteink X4/X4C/X4 Pro', '800 × 480', maxWidth: 800, maxHeight: 480),
+    _ReaderProfile('x3', 'Xteink X3', '792 px class', maxWidth: 792),
+    _ReaderProfile('kobo', 'Kobo Clara BW', '1072 × 1448', maxWidth: 1072, maxHeight: 1448),
+    _ReaderProfile('pocketbook', 'PocketBook Era', '1264 × 1680', maxWidth: 1264, maxHeight: 1680),
+    _ReaderProfile('kindle', 'Kindle Paperwhite', '1236 × 1648', maxWidth: 1236, maxHeight: 1648),
     _ReaderProfile('generic', 'Универсальный', 'Без ограничений профиля'),
   ];
 
@@ -90,6 +101,13 @@ class _ConverterHomeState extends State<ConverterHome> {
 
   Future<void> _convert() async {
     if (_books.isEmpty || _busy) return;
+    final profile = _profiles.firstWhere((item) => item.id == _profile);
+    final options = ConversionOptions(
+      maxWidth: profile.maxWidth,
+      maxHeight: profile.maxHeight,
+      grayscale: _grayscale,
+      ditherMode: _ditherMode,
+    );
     setState(() { _busy = true; _messages.clear(); });
     try {
       for (final book in _books) {
@@ -99,6 +117,7 @@ class _ConverterHomeState extends State<ConverterHome> {
             fileName: book.name,
             input: book.bytes,
             outputFormat: _output,
+            options: options,
           );
           final savedPath = await FilePicker.platform.saveFile(
             fileName: converted.fileName,
@@ -208,8 +227,29 @@ class _ConverterHomeState extends State<ConverterHome> {
                 const SizedBox(height: 6),
                 Text('Экран: ${selectedProfile.screen}', style: Theme.of(context).textTheme.bodySmall),
                 const SizedBox(height: 4),
-                Text('Профиль пока справочный: параметры изображения и разметки ещё не применяются.',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white60)),
+                Text(
+                  'Профиль ограничивает размеры встроенных изображений. Настройки применяются при конвертации; EPUB → EPUB сохраняет исходный контейнер без изменений.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white60),
+                ),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Оттенки серого'),
+                  subtitle: const Text('Преобразовывать изображения в grayscale'),
+                  value: _grayscale,
+                  onChanged: _busy ? null : (value) => setState(() => _grayscale = value),
+                ),
+                const SizedBox(height: 4),
+                Text('Дизеринг', style: Theme.of(context).textTheme.titleSmall),
+                const SizedBox(height: 6),
+                DropdownButtonFormField<ImageDitherMode>(
+                  initialValue: _ditherMode,
+                  items: const [
+                    DropdownMenuItem(value: ImageDitherMode.atkinson, child: Text('Atkinson')),
+                    DropdownMenuItem(value: ImageDitherMode.floydSteinberg, child: Text('Floyd–Steinberg')),
+                    DropdownMenuItem(value: ImageDitherMode.none, child: Text('Без дизеринга')),
+                  ],
+                  onChanged: _busy ? null : (value) => setState(() => _ditherMode = value ?? ImageDitherMode.none),
+                ),
                 const SizedBox(height: 18),
                 Text('Формат результата', style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 8),
