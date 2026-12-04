@@ -220,16 +220,7 @@ def build_linux_run(version: str, arch: str) -> Path:
         ICON_DIR="$HOME/.local/share/icons/hicolor/512x512/apps"
         mkdir -p "$APP_DIR" "$ICON_DIR"
         cp "$SCRIPT_DIR/payload/usr/share/icons/hicolor/512x512/apps/einkxt-book-converter.png" "$ICON_DIR/"
-        cat > "$APP_DIR/einkxt-book-converter.desktop" <<'DESKTOP'
-        [Desktop Entry]
-        Name=EInkXT Book Converter
-        Comment=Convert and clean electronic books
-        Exec=einkxt-book-converter
-        Icon=einkxt-book-converter
-        Terminal=false
-        Type=Application
-        Categories=Office;Utility;
-        DESKTOP
+        printf '[Desktop Entry]\\nName=EInkXT Book Converter\\nComment=Convert and clean electronic books\\nExec="%s/EInkXTBookConverter"\\nIcon=einkxt-book-converter\\nTerminal=false\\nType=Application\\nCategories=Office;Utility;\\n' "$INSTALL_DIR" > "$APP_DIR/einkxt-book-converter.desktop"
         printf '\\nInstalled to %s\\n' "$INSTALL_DIR"
         printf 'Make sure %s is in PATH to launch from a terminal.\\n' "$BIN_DIR"
         """), encoding="utf-8")
