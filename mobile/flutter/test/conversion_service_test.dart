@@ -76,8 +76,12 @@ Uint8List _testDocx({String extraName = ''}) {
       '<w:sectPr/></w:body></w:document>'));
   archive.add(ArchiveFile.string('docProps/core.xml',
       '<?xml version="1.0"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
-      'xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>DOCX книга</dc:title>'
-      '<dc:creator>Автор DOCX</dc:creator><dc:language>ru-RU</dc:language></cp:coreProperties>'));
+      'xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/">'
+      '<dc:title>DOCX книга</dc:title><dc:creator>Автор DOCX</dc:creator><dc:language>ru-RU</dc:language>'
+      '<dc:description>Описание DOCX</dc:description><dc:publisher>Издательство DOCX</dc:publisher>'
+      '<dc:subject>Фантастика, Приключения</dc:subject><cp:keywords>Роман</cp:keywords>'
+      '<dc:identifier>urn:docx:001</dc:identifier><dcterms:created>2021-11-12</dcterms:created>'
+      '<dc:rights>Rights DOCX</dc:rights></cp:coreProperties>'));
   if (extraName.isNotEmpty) archive.add(ArchiveFile.string(extraName, 'bad'));
   return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
 }
@@ -102,7 +106,10 @@ Uint8List _testOdt() {
       'xmlns:dc="http://purl.org/dc/elements/1.1/" '
       'xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0">'
       '<office:meta><dc:title>ODT книга</dc:title><meta:initial-creator>Автор ODT</meta:initial-creator>'
-      '<dc:language>ru</dc:language></office:meta></office:document-meta>'));
+      '<dc:language>ru</dc:language><dc:description>Описание ODT</dc:description>'
+      '<dc:publisher>Издательство ODT</dc:publisher><dc:subject>Фантастика</dc:subject>'
+      '<meta:keyword>Приключения</meta:keyword><dc:identifier>urn:odt:001</dc:identifier>'
+      '<dc:date>2020-03-04</dc:date><dc:rights>Rights ODT</dc:rights></office:meta></office:document-meta>'));
   return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
 }
 
@@ -177,6 +184,12 @@ void main() {
     expect(xml, contains('<first-name>Автор</first-name>'));
     expect(xml, contains('<last-name>DOCX</last-name>'));
     expect(xml, contains('<lang>ru-RU</lang>'));
+    expect(xml, contains('<annotation><p>Описание DOCX</p></annotation>'));
+    expect(xml, contains('<publisher>Издательство DOCX</publisher>'));
+    expect(xml, contains('<keywords>Фантастика, Приключения, Роман</keywords>'));
+    expect(xml, contains('<id>urn:docx:001</id>'));
+    expect(xml, contains('<date>2021-11-12</date>'));
+    expect(xml, contains('<custom-info info-type="rights">Rights DOCX</custom-info>'));
     expect(xml, contains('Первый абзац'));
     expect(xml, contains('Продолжение.'));
     expect(xml, contains('• Пункт списка'));
@@ -221,6 +234,19 @@ void main() {
     expect(markdown, contains('Вводный абзац до подраздела.'));
     expect(markdown, contains('Абзац с форматированием  и пробелами.'));
     expect(markdown, contains('Второй абзац.'));
+
+    final fb2 = await service.convert(
+      fileName: 'metadata.odt',
+      input: _testOdt(),
+      outputFormat: 'fb2',
+    );
+    final xml = utf8.decode(fb2.bytes);
+    expect(xml, contains('<annotation><p>Описание ODT</p></annotation>'));
+    expect(xml, contains('<publisher>Издательство ODT</publisher>'));
+    expect(xml, contains('<keywords>Фантастика, Приключения</keywords>'));
+    expect(xml, contains('<id>urn:odt:001</id>'));
+    expect(xml, contains('<date>2020-03-04</date>'));
+    expect(xml, contains('<custom-info info-type="rights">Rights ODT</custom-info>'));
   });
 
   test('rejects unsafe and malformed Office ZIP packages', () async {
@@ -675,6 +701,12 @@ void main() {
       <html lang="ru"><head>
         <title>HTML книга</title>
         <meta name="author" content="Автор HTML">
+        <meta name="description" content="Описание HTML">
+        <meta name="publisher" content="Издательство HTML">
+        <meta name="keywords" content="Фантастика, Приключения">
+        <meta name="identifier" content="urn:html:001">
+        <meta name="date" content="2019-08-09">
+        <meta name="rights" content="Rights HTML">
       </head><body>
         <script>document.cookie = "unsafe";</script>
         <style>body { display: none; }</style>
@@ -694,6 +726,12 @@ void main() {
     final xml = utf8.decode(result.bytes);
     expect(xml, contains('<book-title>HTML книга</book-title>'));
     expect(xml, contains('<lang>ru</lang>'));
+    expect(xml, contains('<annotation><p>Описание HTML</p></annotation>'));
+    expect(xml, contains('<publisher>Издательство HTML</publisher>'));
+    expect(xml, contains('<keywords>Фантастика, Приключения</keywords>'));
+    expect(xml, contains('<id>urn:html:001</id>'));
+    expect(xml, contains('<date>2019-08-09</date>'));
+    expect(xml, contains('<custom-info info-type="rights">Rights HTML</custom-info>'));
     expect(xml, contains('<first-name>Автор</first-name>'));
     expect(xml, contains('<last-name>HTML</last-name>'));
     expect(xml, contains('<title><p>Главный заголовок</p></title>'));

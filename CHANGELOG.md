@@ -1,3 +1,12 @@
+## Stage 4.227 — import bibliographic metadata from HTML and Office documents
+- Read description, publisher, keywords/subjects, identifier, date and rights from HTML meta tags.
+- Read core properties from DOCX, including description, publisher, subject, keywords, identifier, created/modified date and rights.
+- Read OpenDocument metadata from ODT, including description, publisher, subjects/keywords, identifier, date and rights.
+- Aggregate repeated Office subject/keyword entries without discarding subsequent values.
+- Add regression coverage for HTML, DOCX and ODT metadata imports.
+- Synchronize package, runtime, web and Flutter metadata to 0.4.185; Flutter build number 4227.
+- CI validation pending.
+
 ## Stage 4.226 — preserve core EPUB/FB2 bibliographic metadata
 - Extend the mobile book model with description, publisher, multiple subjects, identifier, date and rights.
 - Read EPUB `dc:identifier` using the package `unique-identifier` reference and preserve description, publisher, all subjects, date and rights.
