@@ -1022,6 +1022,21 @@ class ConversionService {
     }
   }
 
+  List<String> _splitMetadataSubjects(Iterable<String> values) => values
+      .expand((value) => value.split(RegExp(r'[,;]')))
+      .map((value) => value.trim())
+      .where((value) => value.isNotEmpty)
+      .toSet()
+      .toList(growable: false);
+
+  String _firstMetadataValue(Map<String, String> values, List<String> keys) {
+    for (final key in keys) {
+      final value = values[key]?.trim() ?? '';
+      if (value.isNotEmpty) return value;
+    }
+    return '';
+  }
+
   Map<String, String> _officeMetadataMap(Archive archive, String path) {
     final xml = _officeXml(archive, path, required: false);
     if (xml.isEmpty) return const <String, String>{};
@@ -1029,7 +1044,18 @@ class ConversionService {
     final values = <String, String>{};
     for (final element in document.descendants.whereType<XmlElement>()) {
       final value = element.innerText.trim();
-      if (value.isNotEmpty) values.putIfAbsent(element.name.local, () => value);
+      if (value.isEmpty) continue;
+      final key = element.name.local;
+      if (key == 'subject' || key == 'keyword') {
+        final normalizedKey = key == 'keyword' ? 'keywords' : key;
+        values.update(
+          normalizedKey,
+          (existing) => '$existing, $value',
+          ifAbsent: () => value,
+        );
+      } else {
+        values.putIfAbsent(key, () => value);
+      }
     }
     return values;
   }
@@ -1089,6 +1115,15 @@ class ConversionService {
     final language = metadata['language']?.isNotEmpty == true
         ? metadata['language']!
         : _officeLanguage(archive, 'word/styles.xml');
+    final description = metadata['description'] ?? '';
+    final publisher = metadata['publisher'] ?? '';
+    final subjects = _splitMetadataSubjects([
+      metadata['subject'] ?? '',
+      metadata['keywords'] ?? '',
+    ]);
+    final identifier = metadata['identifier'] ?? '';
+    final date = _firstMetadataValue(metadata, ['created', 'date', 'modified']);
+    final rights = metadata['rights'] ?? '';
     final paragraphs = <String>[];
     final sections = <BookSection>[];
     var sectionTitle = '';
@@ -1127,6 +1162,12 @@ class ConversionService {
       paragraphs: paragraphs,
       language: language.isEmpty ? 'und' : language,
       sections: sections,
+      description: description,
+      publisher: publisher,
+      subjects: subjects,
+      identifier: identifier,
+      date: date,
+      rights: rights,
     );
   }
 
@@ -1192,12 +1233,27 @@ class ConversionService {
     final title = metadata['title'] ?? '';
     final author = metadata['initial-creator'] ?? '';
     final language = metadata['language'] ?? '';
+    final description = metadata['description'] ?? '';
+    final publisher = metadata['publisher'] ?? '';
+    final subjects = _splitMetadataSubjects([
+      metadata['subject'] ?? '',
+      metadata['keywords'] ?? '',
+    ]);
+    final identifier = metadata['identifier'] ?? '';
+    final date = _firstMetadataValue(metadata, ['date', 'creation-date', 'created']);
+    final rights = metadata['rights'] ?? '';
     return BookContent(
       title: title.isEmpty ? _stem(fileName) : title,
       author: author,
       paragraphs: paragraphs,
       language: language.isEmpty ? 'und' : language,
       sections: sections,
+      description: description,
+      publisher: publisher,
+      subjects: subjects,
+      identifier: identifier,
+      date: date,
+      rights: rights,
     );
   }
 
@@ -1332,6 +1388,29 @@ class ConversionService {
     final author = metaContent('name', 'author');
     var language = document.documentElement?.attributes['lang']?.trim() ?? '';
     if (language.isEmpty) language = metaContent('http-equiv', 'content-language');
+    if (language.isEmpty) language = metaContent('name', 'language');
+    final description = metaContent('name', 'description');
+    final publisher = metaContent('name', 'publisher');
+    final subjects = _splitMetadataSubjects([
+      metaContent('name', 'keywords'),
+      metaContent('name', 'subject'),
+      metaContent('name', 'dc.subject'),
+    ]);
+    final identifier = [
+      metaContent('name', 'identifier'),
+      metaContent('name', 'dc.identifier'),
+      metaContent('property', 'dc:identifier'),
+    ].firstWhere((value) => value.isNotEmpty, orElse: () => '');
+    final date = [
+      metaContent('name', 'date'),
+      metaContent('name', 'dc.date'),
+      metaContent('name', 'dcterms.date'),
+      metaContent('property', 'article:published_time'),
+    ].firstWhere((value) => value.isNotEmpty, orElse: () => '');
+    final rights = [
+      metaContent('name', 'rights'),
+      metaContent('name', 'dc.rights'),
+    ].firstWhere((value) => value.isNotEmpty, orElse: () => '');
     final paragraphs = <String>[];
     final sections = <BookSection>[];
     var sectionTitle = '';
@@ -1410,6 +1489,12 @@ class ConversionService {
       paragraphs: paragraphs,
       language: language.isEmpty ? 'und' : language,
       sections: sections,
+      description: description,
+      publisher: publisher,
+      subjects: subjects,
+      identifier: identifier,
+      date: date,
+      rights: rights,
     );
   }
 
