@@ -98,3 +98,4 @@ def test_release_publish_command_uses_single_shell_line_continuations():
     ]
     assert len(command_lines) == 2
     assert all(line.endswith("\\\\") is False and line.endswith("\\") for line in command_lines)
+    assert '--target "$GITHUB_SHA"' in publish
