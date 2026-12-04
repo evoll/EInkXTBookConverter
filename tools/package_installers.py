@@ -149,7 +149,7 @@ def build_linux_rpm(version: str, arch: str) -> Path:
     spec_dir = top / "SPECS"
     spec_dir.mkdir(parents=True)
     spec = spec_dir / "einkxt-book-converter.spec"
-    spec.write_text(textwrap.dedent(f"""\\
+    spec.write_text(textwrap.dedent(f"""\
         Name:           einkxt-book-converter
         Version:        {version}
         Release:        1
@@ -175,7 +175,7 @@ def build_linux_rpm(version: str, arch: str) -> Path:
         /usr/bin/einkxt-book-converter
         /usr/share/applications/einkxt-book-converter.desktop
         /usr/share/icons/hicolor/512x512/apps/einkxt-book-converter.png
-        """), encoding="utf-8")
+        """).lstrip(), encoding="utf-8")
     subprocess.run(["rpmbuild", "-bb", str(spec), "--define", f"_topdir {top}"], cwd=ROOT, check=True)
     built = top / "RPMS" / rpm_arch / f"einkxt-book-converter-{version}-1.{rpm_arch}.rpm"
     if not built.is_file():
@@ -198,7 +198,7 @@ def build_linux_run(version: str, arch: str) -> Path:
     _linux_payload(payload)
 
     installer = staging / "install.sh"
-    installer.write_text(textwrap.dedent("""\\
+    installer.write_text(textwrap.dedent("""\
         #!/bin/sh
         set -eu
         SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
@@ -223,7 +223,7 @@ def build_linux_run(version: str, arch: str) -> Path:
         printf '[Desktop Entry]\\nName=EInkXT Book Converter\\nComment=Convert and clean electronic books\\nExec="%s/EInkXTBookConverter"\\nIcon=einkxt-book-converter\\nTerminal=false\\nType=Application\\nCategories=Office;Utility;\\n' "$INSTALL_DIR" > "$APP_DIR/einkxt-book-converter.desktop"
         printf '\\nInstalled to %s\\n' "$INSTALL_DIR"
         printf 'Make sure %s is in PATH to launch from a terminal.\\n' "$BIN_DIR"
-        """), encoding="utf-8")
+        """).lstrip(), encoding="utf-8")
     installer.chmod(0o755)
     output = OUT / f"EInkXTBookConverter-{version}-linux-{arch}.run"
     output.unlink(missing_ok=True)
