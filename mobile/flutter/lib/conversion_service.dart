@@ -7,6 +7,7 @@ import 'package:xml/xml.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:html/dom.dart' as html_dom;
 import 'package:html/parser.dart' as html_parser;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:image/image.dart' as img;
 
 class BookSection {
@@ -1851,7 +1852,9 @@ class ConversionService {
     ConversionOptions options,
   ) async {
     if (book.assets.isEmpty || !options.requiresImageProcessing) return book;
-    final assets = await Isolate.run(() => _processBookAssets(book.assets, options));
+    final assets = kIsWeb
+        ? _processBookAssets(book.assets, options)
+        : await Isolate.run(() => _processBookAssets(book.assets, options));
     return BookContent(
       title: book.title,
       author: book.author,
