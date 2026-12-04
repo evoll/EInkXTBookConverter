@@ -61,6 +61,7 @@ Uint8List _testDocx({
   bool withImage = false,
   bool withSecondImage = false,
   bool duplicateRelationshipId = false,
+  bool conflictingImageContentType = false,
   String imageContentType = 'image/png',
   Uint8List? imageBytes,
   Uint8List? secondImageBytes,
@@ -69,7 +70,7 @@ Uint8List _testDocx({
   archive.add(ArchiveFile.string('[Content_Types].xml',
       '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
       '<Default Extension="xml" ContentType="application/xml"/>'
-      '${withImage ? '<Default Extension="png" ContentType="$imageContentType"/>' : ''}'
+      '${withImage ? '<Default Extension="png" ContentType="$imageContentType"/>${conflictingImageContentType ? '<Default Extension="png" ContentType="image/jpeg"/>' : ''}' : ''}'
       '</Types>'));
   archive.add(ArchiveFile.string('word/document.xml',
       '<?xml version="1.0"?>'
@@ -1303,6 +1304,20 @@ void main() {
         input: _testDocx(
           withImage: true,
           imageContentType: 'image/jpeg',
+        ),
+        outputFormat: 'fb2',
+      ),
+      throwsFormatException,
+    );
+  });
+
+  test('rejects conflicting DOCX image content-type defaults', () async {
+    await expectLater(
+      service.convert(
+        fileName: 'conflicting-content-types.docx',
+        input: _testDocx(
+          withImage: true,
+          conflictingImageContentType: true,
         ),
         outputFormat: 'fb2',
       ),
