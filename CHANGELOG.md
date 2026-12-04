@@ -1,3 +1,14 @@
+## Stage 4.228 — versioned native release installers for every supported platform
+- Standardize desktop release filenames around the synchronized application version and explicit OS/architecture identifiers.
+- Windows: publish the versioned Inno Setup installer `EInkXTBookConverter-<version>-win-x64.exe` and portable `...-win-x64-portable.zip`.
+- macOS: publish architecture-specific `...-osx-arm64|x64.dmg` drag-and-drop images and matching `.pkg` installers.
+- Linux: publish versioned `.deb`, `.rpm` and self-extracting `.run` installation packages for x64 and ARM64, alongside the portable archive.
+- Add an interactive per-user Linux `.run` installation flow that installs the app, command launcher and desktop entry without requiring root privileges.
+- Build separate Flutter release APKs for `android-arm64` and 32-bit `android-arm`, include both in tagged GitHub releases and use versioned filenames.
+- Update CI packaging checks and uploaded artifact names to include the synchronized product version and platform architecture.
+- Synchronize package, runtime, web and Flutter metadata to 0.4.186 / Stage 4.228; Flutter build number 4228.
+- CI validation passed: Python tests, browser integration, Flutter ARM64/ARM32 APKs, Windows x64 installer/portable archive, macOS Apple Silicon/Intel DMG+PKG, and Linux x64/ARM64 DEB/RPM/RUN packages.
+
 ## Stage 4.227 — import bibliographic metadata from HTML and Office documents
 - Read description, publisher, keywords/subjects, identifier, date and rights from HTML meta tags.
 - Read core properties from DOCX, including description, publisher, subject, keywords, identifier, created/modified date and rights.

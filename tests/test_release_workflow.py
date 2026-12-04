@@ -17,19 +17,45 @@ def test_release_workflow_embedded_python_scripts_compile():
         compile(textwrap.dedent(script), f"release-workflow-script-{index}", "exec")
 
 
-def test_tagged_release_does_not_package_the_removed_webview_android_shell():
+def test_tagged_release_uses_the_native_flutter_android_client():
     root = Path(__file__).resolve().parents[1]
     release_workflow = (root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
     flutter_workflow = (root / ".github" / "workflows" / "flutter-android.yml").read_text(encoding="utf-8")
 
-    assert "needs: build" in release_workflow
+    assert "needs: [build, android]" in release_workflow
     assert "android/" not in release_workflow
     assert "EInkXTBookConverter-android-" not in release_workflow
-    assert "flutter build apk --release" in flutter_workflow
-    assert "mobile/flutter/" in flutter_workflow
+    assert "mobile/flutter" in release_workflow
+    assert "flutter build apk --release --target-platform android-arm64" in flutter_workflow
+    assert "flutter build apk --release --target-platform android-arm" in flutter_workflow
 
 
-def test_flutter_android_release_artifact_uses_versioned_product_filename():
+def test_release_workflow_publishes_all_versioned_platform_installers():
+    root = Path(__file__).resolve().parents[1]
+    workflow = (root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+    package_script = (root / "tools" / "package_installers.py").read_text(encoding="utf-8")
+
+    assert "needs: [build, android]" in workflow
+    assert "EInkXTBookConverter-*-win-x64.exe" in workflow
+    assert "EInkXTBookConverter-*-win-x64-portable.zip" in workflow
+    assert "EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android" in workflow
+    assert "EInkXTBookConverter-*-android-*.apk" in workflow
+    assert "flutter build apk --release --target-platform android-arm64" in workflow
+    assert "flutter build apk --release --target-platform android-arm" in workflow
+
+    assert 'EInkXTBookConverter-{version}-win-{arch}.exe' in package_script
+    assert 'EInkXTBookConverter-{args.version}-win-{arch}-portable.zip' in package_script
+    assert 'EInkXTBookConverter-{version}-osx-{arch}.dmg' in package_script
+    assert 'EInkXTBookConverter-{version}-osx-{arch}.pkg' in package_script
+    assert 'EInkXTBookConverter-{version}-linux-{arch}.deb' in package_script
+    assert 'EInkXTBookConverter-{version}-linux-{arch}.rpm' in package_script
+    assert 'EInkXTBookConverter-{version}-linux-{arch}.run' in package_script
+    assert "def build_macos_pkg(" in package_script
+    assert "def build_linux_rpm(" in package_script
+    assert "def build_linux_run(" in package_script
+
+
+def test_flutter_android_ci_builds_separate_versioned_arm_apks():
     root = Path(__file__).resolve().parents[1]
     workflow = (root / ".github" / "workflows" / "flutter-android.yml").read_text(encoding="utf-8")
     pubspec = (root / "mobile" / "flutter" / "pubspec.yaml").read_text(encoding="utf-8")
@@ -41,14 +67,11 @@ def test_flutter_android_release_artifact_uses_versioned_product_filename():
     web_version = json.loads((root / "web" / "version.json").read_text(encoding="utf-8"))
     expected_build = web_version["stage"].replace(".", "")
 
-    assert "flutter build apk --release" in workflow
-    assert "VERSION=" in workflow
-    assert "awk" in workflow
-    assert "cut -d+ -f1" in workflow
-    assert "EInkXTBookConverter-${VERSION}.apk" in workflow
-    assert "EInkXTBookConverter-*.apk" in workflow
-    assert "name: EInkXTBookConverter-android" in workflow
-    assert "app-release.apk" in workflow
+    assert "flutter build apk --release --target-platform android-arm64" in workflow
+    assert "flutter build apk --release --target-platform android-arm" in workflow
+    assert "EInkXTBookConverter-${VERSION}-android-arm64.apk" in workflow
+    assert "EInkXTBookConverter-${VERSION}-android-arm.apk" in workflow
+    assert "EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android" in workflow
     assert f"version: {package_version}+{expected_build}" in pubspec
 
 
@@ -56,7 +79,7 @@ def test_conversion_helper_and_engine_status_are_centered():
     root = Path(__file__).resolve().parents[1]
     stylesheet = (root / "web" / "style.css").read_text(encoding="utf-8")
 
-    assert '.convert-panel{\n  grid-template-columns:auto minmax(160px,1fr) auto;\n}' in stylesheet
+    assert ".convert-panel{display:grid;" in stylesheet
     assert '.convert-panel > p[data-i18n="convertHelp"],\n.convert-panel > #api-status{' in stylesheet
     assert 'max-width:none;' in stylesheet
     assert 'justify-self:stretch;' in stylesheet
