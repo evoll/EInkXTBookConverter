@@ -1,3 +1,11 @@
+## Stage 4.231 — native Flutter device-aware image preparation
+- [x] Apply reader-specific maximum image dimensions while preserving aspect ratio.
+- [x] Expose image preparation enable/disable, grayscale, Atkinson dithering and JPEG quality controls.
+- [x] Process static PNG/JPEG resources for FB2/EPUB output while preserving animated GIF/WebP/APNG resources unchanged.
+- [x] Bound image decoding to 16 megapixels and keep all processing offline.
+- [x] Add regression coverage for device image resizing and grayscale/dither output.
+- [ ] Run Flutter analysis, native conversion tests and ARM64/ARM32 Android release builds in CI.
+
 ## Stage 4.230 — reset Universal profile in browser settings
 - [x] Add an explicit Universal browser profile preset.
 - [x] Restore generic image dimensions, quality, optimization and grayscale defaults on profile selection.
