@@ -120,7 +120,12 @@ Uint8List _testDocx({
   return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
 }
 
-Uint8List _testOdt({bool withImage = false, Uint8List? imageBytes}) {
+Uint8List _testOdt({
+  bool withImage = false,
+  bool conflictingImageManifestEntry = false,
+  String imageManifestMediaType = 'image/png',
+  Uint8List? imageBytes,
+}) {
   final archive = Archive();
   archive.add(ArchiveFile.noCompress('mimetype', 39, utf8.encode('application/vnd.oasis.opendocument.text')));
   archive.add(ArchiveFile.string('content.xml',
@@ -157,7 +162,8 @@ Uint8List _testOdt({bool withImage = false, Uint8List? imageBytes}) {
       '<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0">'
       '<manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/>'
       '<manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>'
-      '<manifest:file-entry manifest:full-path="Pictures/image1.png" manifest:media-type="image/png"/>'
+      '<manifest:file-entry manifest:full-path="Pictures/image1.png" manifest:media-type="$imageManifestMediaType"/>'
+      '${conflictingImageManifestEntry ? '<manifest:file-entry manifest:full-path="Pictures/image1.png" manifest:media-type="image/jpeg"/>' : ''}'
       '</manifest:manifest>',
     ));
   }
@@ -1428,6 +1434,31 @@ void main() {
     final docxXml = utf8.decode(docxArchive.find('word/document.xml')!.content);
     expect(docxXml, contains('r:embed="rIdImage1"'));
     expect(docxXml, contains('descr="Рисунок ODT"'));
+  });
+
+  test('rejects conflicting ODT image manifest media types', () async {
+    await expectLater(
+      service.convert(
+        fileName: 'conflicting-manifest.odt',
+        input: _testOdt(
+          withImage: true,
+          conflictingImageManifestEntry: true,
+        ),
+        outputFormat: 'fb2',
+      ),
+      throwsFormatException,
+    );
+    await expectLater(
+      service.convert(
+        fileName: 'mismatched-manifest.odt',
+        input: _testOdt(
+          withImage: true,
+          imageManifestMediaType: 'image/jpeg',
+        ),
+        outputFormat: 'fb2',
+      ),
+      throwsFormatException,
+    );
   });
 
   test('never fetches or embeds external Office image references', () async {
