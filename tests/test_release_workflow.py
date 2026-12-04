@@ -25,7 +25,7 @@ def test_release_workflow_publishes_all_versioned_platform_installers():
     assert "needs: [build, android]" in workflow
     assert "EInkXTBookConverter-*-win-x64.exe" in workflow
     assert "EInkXTBookConverter-*-win-x64-portable.zip" in workflow
-    assert "EInkXTBookConverter-release-android" in workflow
+    assert "EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android" in workflow
     assert "EInkXTBookConverter-*-android-*.apk" in workflow
     assert "flutter build apk --release --target-platform android-arm64" in workflow
     assert "flutter build apk --release --target-platform android-arm" in workflow
