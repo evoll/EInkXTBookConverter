@@ -1630,6 +1630,10 @@ class ConversionService {
         final fullPath = _officeAttribute(entry, 'full-path');
         final mediaType = _officeAttribute(entry, 'media-type');
         if (fullPath.isNotEmpty && mediaType.isNotEmpty) {
+          final previous = manifestMediaTypes[fullPath];
+          if (previous != null && previous != mediaType) {
+            throw FormatException('ODT manifest assigns conflicting media types to $fullPath.');
+          }
           manifestMediaTypes[fullPath] = mediaType;
         }
       }
