@@ -58,7 +58,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libegl1 libgl1 libglib2.0-0 libxcb-cursor0 libxkbcommon-x11-0
+          sudo apt-get install -y libegl1 libgl1 libglib2.0-0 libxcb-cursor0 libxkbcommon-x11-0 makeself rpm
       - name: Install Inno Setup
         if: runner.os == 'Windows'
         shell: pwsh
@@ -77,21 +77,31 @@ jobs:
           "${{ matrix.executable }}"
       - name: Build native installer and portable archive
         run: python tools/package_installers.py
-      - name: Verify Debian package metadata
+      - name: Verify Linux installation packages
         if: runner.os == 'Linux'
         shell: bash
-        run: dpkg-deb --info dist/release-assets/*.deb
-      - name: Verify macOS disk image
+        run: |
+          VERSION="$(python -c 'import tomllib; from pathlib import Path; print(tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"])')"
+          dpkg-deb --info "dist/release-assets/EInkXTBookConverter-${VERSION}-linux-*.deb"
+          rpm -qpi "dist/release-assets/EInkXTBookConverter-${VERSION}-linux-*.rpm"
+          test -x "dist/release-assets/EInkXTBookConverter-${VERSION}-linux-$(uname -m | sed -e 's/x86_64/x64/' -e 's/aarch64/arm64/').run"
+      - name: Verify macOS disk image and installer package
         if: runner.os == 'macOS'
-        run: hdiutil verify dist/release-assets/*.dmg
-      - name: Verify Windows installer
+        run: |
+          hdiutil verify dist/release-assets/*.dmg
+          pkgutil --payload-files dist/release-assets/*.pkg
+      - name: Verify versioned Windows installer
         if: runner.os == 'Windows'
         shell: bash
-        run: test -f dist/release-assets/EInkXTBookConverter-release-windows-x64.exe
-      - name: Verify Windows portable archive
+        run: |
+          VERSION="$(python -c 'import tomllib; from pathlib import Path; print(tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"])')"
+          test -f "dist/release-assets/EInkXTBookConverter-${VERSION}-win-x64.exe"
+      - name: Verify versioned Windows portable archive
         if: runner.os == 'Windows'
         shell: bash
-        run: test -f dist/release-assets/EInkXTBookConverter-portable-windows-x64.zip
+        run: |
+          VERSION="$(python -c 'import tomllib; from pathlib import Path; print(tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"])')"
+          test -f "dist/release-assets/EInkXTBookConverter-${VERSION}-win-x64-portable.zip"
       - name: Upload installable platform artifacts
         if: runner.os != 'Windows'
         uses: actions/upload-artifact@v7
@@ -106,7 +116,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: EInkXTBookConverter-release-windows-x64
-          path: dist/release-assets/EInkXTBookConverter-release-windows-x64.exe
+          path: dist/release-assets/EInkXTBookConverter-*-win-x64.exe
           if-no-files-found: error
           retention-days: 7
       - name: Upload Windows portable artifact
@@ -114,12 +124,67 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: EInkXTBookConverter-portable-windows-x64
-          path: dist/release-assets/EInkXTBookConverter-portable-windows-x64.zip
+          path: dist/release-assets/EInkXTBookConverter-*-win-x64-portable.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile/flutter
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.50.1"
+          cache: true
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "9.3.1"
+      - name: Audit synchronized package and Android versions
+        run: python ../../tools/audit_web_version.py
+      - name: Resolve Flutter dependencies
+        run: flutter pub get
+      - name: Analyze Dart sources
+        run: flutter analyze
+      - name: Run conversion unit tests
+        run: flutter test --reporter expanded
+      - name: Build ARM64 Android APK
+        shell: bash
+        run: |
+          VERSION="$(awk '/^version: / { print $2; exit }' pubspec.yaml | cut -d+ -f1)"
+          test -n "$VERSION"
+          flutter build apk --release --target-platform android-arm64
+          mkdir -p ../../dist/release-assets
+          cp build/app/outputs/flutter-apk/app-release.apk "../../dist/release-assets/EInkXTBookConverter-${VERSION}-android-arm64.apk"
+      - name: Build 32-bit ARM Android APK
+        shell: bash
+        run: |
+          VERSION="$(awk '/^version: / { print $2; exit }' pubspec.yaml | cut -d+ -f1)"
+          flutter build apk --release --target-platform android-arm
+          cp build/app/outputs/flutter-apk/app-release.apk "../../dist/release-assets/EInkXTBookConverter-${VERSION}-android-arm.apk"
+      - name: Verify Android APK architectures
+        shell: bash
+        run: |
+          VERSION="$(awk '/^version: / { print $2; exit }' pubspec.yaml | cut -d+ -f1)"
+          test -s "../../dist/release-assets/EInkXTBookConverter-${VERSION}-android-arm64.apk"
+          test -s "../../dist/release-assets/EInkXTBookConverter-${VERSION}-android-arm.apk"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: EInkXTBookConverter-release-android
+          path: dist/release-assets/EInkXTBookConverter-*-android-*.apk
           if-no-files-found: error
           retention-days: 7
 
   publish:
-    needs: build
+    needs: [build, android]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
