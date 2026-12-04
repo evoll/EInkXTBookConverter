@@ -7,9 +7,10 @@ import 'package:html/dom.dart' as html_dom;
 import 'package:html/parser.dart' as html_parser;
 
 class BookSection {
-  const BookSection({required this.title, required this.paragraphs});
+  const BookSection({required this.title, required this.paragraphs, this.level = 1});
   final String title;
   final List<String> paragraphs;
+  final int level;
 }
 
 class BookContent {
@@ -415,6 +416,7 @@ class ConversionService {
       if (body == null) throw FormatException('XHTML-документ EPUB не содержит body: $chapterPath');
       final chapterParagraphs = <String>[];
       var sectionTitle = '';
+      var sectionLevel = 1;
       var firstHeading = true;
       void collect(XmlNode node) {
         if (node is! XmlElement) return;
@@ -429,6 +431,7 @@ class ConversionService {
               titleFound = true;
             } else {
               sectionTitle = heading;
+              sectionLevel = int.parse(tag.substring(1));
             }
           }
           return;
@@ -464,7 +467,7 @@ class ConversionService {
       collect(body);
       paragraphs.addAll(chapterParagraphs);
       if (chapterParagraphs.isNotEmpty || sectionTitle.isNotEmpty) {
-        sections.add(BookSection(title: sectionTitle, paragraphs: chapterParagraphs));
+        sections.add(BookSection(title: sectionTitle, paragraphs: chapterParagraphs, level: sectionLevel));
       }
     }
     if (paragraphs.isEmpty) throw const FormatException('В EPUB не найден читаемый текст в документах spine.');
@@ -511,7 +514,8 @@ class ConversionService {
       navigationItems.add('<li><a href="$href">${_escapeXml(heading)}</a></li>');
       final blocks = section.paragraphs.map((value) =>
           '<p>${_escapeXml(value).replaceAll('\n', '<br />')}</p>').join();
-      final chapterHeading = section.title.isEmpty ? '' : '<h1>${_escapeXml(section.title)}</h1>';
+      final headingLevel = section.level.clamp(1, 6);
+      final chapterHeading = section.title.isEmpty ? '' : '<h$headingLevel>${_escapeXml(section.title)}</h$headingLevel>';
       archive.add(ArchiveFile.string('EPUB/$href',
           '<?xml version="1.0" encoding="UTF-8"?>'
           '<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="${_escapeXml(book.language)}" lang="${_escapeXml(book.language)}">'
@@ -656,21 +660,24 @@ class ConversionService {
     final paragraphs = <String>[];
     final sections = <BookSection>[];
     var sectionTitle = '';
+    var sectionLevel = 1;
     var sectionParagraphs = <String>[];
     void flushSection() {
       if (sectionTitle.isNotEmpty || sectionParagraphs.isNotEmpty) {
-        sections.add(BookSection(title: sectionTitle, paragraphs: List.unmodifiable(sectionParagraphs)));
+        sections.add(BookSection(title: sectionTitle, paragraphs: List.unmodifiable(sectionParagraphs), level: sectionLevel));
       }
     }
     for (final paragraph in body.descendants.whereType<XmlElement>().where((e) => e.name.local == 'p')) {
       final styleElements = paragraph.descendants.whereType<XmlElement>()
           .where((e) => e.name.local == 'pStyle').toList(growable: false);
       final style = styleElements.isEmpty ? '' : _officeAttribute(styleElements.first, 'val');
-      final isHeading = RegExp(r'^(?:Title|Heading\s*[1-9])$', caseSensitive: false).hasMatch(style);
+      final headingMatch = RegExp(r'^Heading\s*([1-9])$', caseSensitive: false).firstMatch(style);
+      final isHeading = style.toLowerCase() == 'title' || headingMatch != null;
       final value = _wordParagraphText(paragraph).replaceAll('\u00a0', ' ').trim();
       if (isHeading) {
         flushSection();
         sectionTitle = value;
+        sectionLevel = headingMatch == null ? 1 : int.parse(headingMatch.group(1)!);
         sectionParagraphs = <String>[];
         continue;
       }
@@ -1075,7 +1082,7 @@ class ConversionService {
       return '$title$author${book.paragraphs.join('\n\n')}\n';
     }
     final content = book.sections.map((section) {
-      final heading = section.title.isEmpty ? '' : '${markdown ? '## ' : ''}${section.title}\n\n';
+      final heading = section.title.isEmpty ? '' : '${markdown ? '${'#' * (section.level.clamp(1, 6) + 1)} ' : ''}${section.title}\n\n';
       return '$heading${section.paragraphs.join('\n\n')}';
     }).where((value) => value.isNotEmpty).join('\n\n');
     return '$title$author$content\n';
