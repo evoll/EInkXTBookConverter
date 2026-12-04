@@ -1,3 +1,12 @@
+## Stage 4.226 — preserve core EPUB/FB2 bibliographic metadata
+- Extend the mobile book model with description, publisher, multiple subjects, identifier, date and rights.
+- Read EPUB `dc:identifier` using the package `unique-identifier` reference and preserve description, publisher, all subjects, date and rights.
+- Map FB2 annotation, keywords, publisher, document-info ID, date and copyright into the same model.
+- Write preserved fields into generated FB2 and EPUB metadata, retaining source identifiers instead of always replacing them with generated IDs.
+- Add EPUB → FB2 → EPUB regression coverage for all supported core metadata fields.
+- Synchronize package, runtime, web and Flutter metadata to 0.4.184; Flutter build number 4226.
+- CI validation pending.
+
 ## Stage 4.225 — preserve EPUB raster assets through FB2 conversion
 - Read only manifest-declared PNG, JPEG, GIF and WebP resources referenced by local EPUB XHTML; retain each resource once and insert an internal placement marker at the original inline position.
 - Export referenced assets as FB2 `<image>` references plus base64 `<binary>` payloads; import FB2 binary assets and restore inline references in the book model.
