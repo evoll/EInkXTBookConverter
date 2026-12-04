@@ -82,9 +82,13 @@ jobs:
         shell: bash
         run: |
           VERSION="$(python -c 'import tomllib; from pathlib import Path; print(tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"])')"
-          dpkg-deb --info "dist/release-assets/EInkXTBookConverter-${VERSION}-linux-*.deb"
-          rpm -qpi "dist/release-assets/EInkXTBookConverter-${VERSION}-linux-*.rpm"
-          test -x "dist/release-assets/EInkXTBookConverter-${VERSION}-linux-$(uname -m | sed -e 's/x86_64/x64/' -e 's/aarch64/arm64/').run"
+          ARCH="$(uname -m | sed -e 's/x86_64/x64/' -e 's/aarch64/arm64/')"
+          DEB="$(find dist/release-assets -maxdepth 1 -name "EInkXTBookConverter-${VERSION}-linux-${ARCH}.deb" -print -quit)"
+          RPM="$(find dist/release-assets -maxdepth 1 -name "EInkXTBookConverter-${VERSION}-linux-${ARCH}.rpm" -print -quit)"
+          RUN="$(find dist/release-assets -maxdepth 1 -name "EInkXTBookConverter-${VERSION}-linux-${ARCH}.run" -print -quit)"
+          test -n "$DEB" && dpkg-deb --info "$DEB"
+          test -n "$RPM" && rpm -qpi "$RPM"
+          test -n "$RUN" && test -x "$RUN"
       - name: Verify macOS disk image and installer package
         if: runner.os == 'macOS'
         run: |
