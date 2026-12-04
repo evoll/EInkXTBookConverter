@@ -202,32 +202,12 @@ jobs:
           emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim -camera-back none -memory 2048 -cores 2
           disable-animations: true
           script: |
-            set -euo pipefail
-            adb wait-for-device
-            for attempt in $(seq 1 180); do
-              if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
-                break
-              fi
-              if [ "$attempt" -eq 180 ]; then
-                echo "Android emulator did not finish booting within 180 seconds." >&2
-                adb devices -l || true
-                adb logcat -d -t 300 || true
-                exit 1
-              fi
-              sleep 1
-            done
             adb shell settings put global window_animation_scale 0
             adb shell settings put global transition_animation_scale 0
             adb shell settings put global animator_duration_scale 0
             adb install -r mobile/flutter/build/release-assets/EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android-universal.apk
             adb shell monkey -p com.einkxt.flutter 1
-            for attempt in $(seq 1 60); do
-              if adb shell pidof com.einkxt.flutter >/dev/null 2>&1; then
-                echo "Universal APK installed and launched successfully."
-                exit 0
-              fi
-              sleep 1
-            done
+            for attempt in $(seq 1 60); do if adb shell pidof com.einkxt.flutter >/dev/null 2>&1; then echo "Universal APK installed and launched successfully."; exit 0; fi; sleep 1; done
             echo "EInkXT app process did not start after installation." >&2
             adb shell dumpsys activity activities || true
             adb logcat -d -t 500 || true
