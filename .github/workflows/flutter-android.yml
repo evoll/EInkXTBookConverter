@@ -223,7 +223,8 @@ jobs:
           disable-animations: true
           script: |
             set -euo pipefail
-            APK="android-artifacts/release-assets/EInkXTBookConverter-${{ needs.flutter.outputs.version }}-android-universal.apk"
+            APK="$(find android-artifacts -type f -name "EInkXTBookConverter-${{ needs.flutter.outputs.version }}-android-universal.apk" -print -quit)"
+            test -n "$APK"
             test -s "$APK"
             adb wait-for-device
             for attempt in $(seq 1 60); do
