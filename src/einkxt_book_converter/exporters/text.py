@@ -181,13 +181,13 @@ def _markdown_list(node: ContentNode, depth: int = 0) -> list[str]:
                 if inline_parts:
                     output.append(prefix + ''.join(inline_parts).strip())
                     inline_parts = []
-                    # A blank line makes the following blockquote an explicit
-                    # loose-list continuation instead of allowing the parser
-                    # to detach it as a top-level quote.
+                # A blockquote nested inside a list item is emitted as a
+                # compact raw-HTML block. This avoids ambiguous indentation
+                # at the list/blockquote boundary while preserving the full
+                # nested block tree for Markdown re-import.
+                if nested_parts and nested_parts[-1] != '':
                     nested_parts.append('')
-                elif nested_parts and nested_parts[-1] != '':
-                    nested_parts.append('')
-                nested_parts.extend(_blocks(child, True, depth + 1))
+                nested_parts.append(continuation + _raw_html(child))
             elif child_tag in {'p', 'div'}:
                 value = _inline(child, True)
                 if value.strip():
