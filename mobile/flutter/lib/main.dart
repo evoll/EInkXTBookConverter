@@ -228,7 +228,7 @@ class _ConverterHomeState extends State<ConverterHome> {
                 Text('Экран: ${selectedProfile.screen}', style: Theme.of(context).textTheme.bodySmall),
                 const SizedBox(height: 4),
                 Text(
-                  'Профиль ограничивает размеры встроенных изображений. Настройки применяются при конвертации; EPUB → EPUB сохраняет исходный контейнер без изменений.',
+                  'Профиль ограничивает размеры встроенных изображений. Настройки применяются при конвертации; EPUB → EPUB и Markdown → Markdown сохраняют исходные файлы без изменений.',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white60),
                 ),
                 SwitchListTile.adaptive(
