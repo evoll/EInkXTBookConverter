@@ -90,6 +90,19 @@ Uint8List _testOdt() {
 void main() {
   const service = ConversionService();
 
+  test('imports nested EPUB 3 navigation hierarchy and resolves fragment links', () async {
+    final result = await service.convert(
+      fileName: 'navigation.epub',
+      input: _testEpub(withNavigation: true),
+      outputFormat: 'md',
+    );
+    final markdown = utf8.decode(result.bytes);
+    expect(markdown, contains('## Глава A'));
+    expect(markdown, contains('### Глава B'));
+    expect(markdown, contains('Первая глава.'));
+    expect(markdown, contains('Вторая глава.'));
+  });
+
   test('preserves nested FB2 section hierarchy through import and export', () async {
     const source = '<?xml version="1.0" encoding="UTF-8"?>'
         '<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">'
