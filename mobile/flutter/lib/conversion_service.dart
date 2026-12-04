@@ -728,10 +728,15 @@ class ConversionService {
     final paragraphs = <String>[];
     final sections = <BookSection>[];
     var sectionTitle = '';
+    var sectionLevel = 1;
     var sectionParagraphs = <String>[];
     void flushSection() {
       if (sectionTitle.isNotEmpty || sectionParagraphs.isNotEmpty) {
-        sections.add(BookSection(title: sectionTitle, paragraphs: List.unmodifiable(sectionParagraphs)));
+        sections.add(BookSection(
+          title: sectionTitle,
+          paragraphs: List.unmodifiable(sectionParagraphs),
+          level: sectionLevel,
+        ));
       }
     }
     for (final element in document.descendants.whereType<XmlElement>()) {
