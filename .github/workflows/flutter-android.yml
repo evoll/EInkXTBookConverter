@@ -118,13 +118,15 @@ jobs:
           set -euo pipefail
           if [[ "${EINKXT_PRODUCTION_SIGNING_CONFIGURED:-false}" == "true" ]]; then
             APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
-            EXPECTED_FINGERPRINT="$(keytool -list -v -storetype PKCS12 -keystore "$EINKXT_KEYSTORE_PATH" -storepass "$EINKXT_KEYSTORE_PASSWORD" -alias "$EINKXT_KEY_ALIAS" | awk -F': ' '/SHA256:/{gsub(":", "", $2); print tolower($2); exit}')"
+            EXPECTED_FINGERPRINT="$(keytool -exportcert -rfc -storetype PKCS12 -keystore "$EINKXT_KEYSTORE_PATH" -storepass "$EINKXT_KEYSTORE_PASSWORD" -alias "$EINKXT_KEY_ALIAS" | openssl x509 -noout -fingerprint -sha256 | sed 's/.*=//;s/://g' | tr '[:upper:]' '[:lower:]')"
             test -n "$EXPECTED_FINGERPRINT"
+            echo "Configured production certificate SHA-256: $EXPECTED_FINGERPRINT"
             for APK in \
               "build/app/outputs/flutter-apk/EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android-arm64.apk" \
               "build/app/outputs/flutter-apk/EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android-arm.apk" \
               "build/release-assets/EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android-universal.apk"; do
               ACTUAL_FINGERPRINT="$("$APKSIGNER" verify --print-certs "$APK" | awk -F': ' '/certificate SHA-256 digest:/{print tolower($2); exit}' | tr -d ':')"
+              echo "APK certificate SHA-256 ($(basename "$APK")): ${ACTUAL_FINGERPRINT:-missing}"
               if [[ -z "$ACTUAL_FINGERPRINT" || "$ACTUAL_FINGERPRINT" != "$EXPECTED_FINGERPRINT" ]]; then
                 echo "APK signing certificate does not match the configured production keystore: $(basename "$APK")" >&2
                 exit 1
