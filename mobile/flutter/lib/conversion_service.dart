@@ -768,7 +768,7 @@ class ConversionService {
     String plainText(md.Node node, {bool skipNestedLists = false}) {
       if (node is md.Element) {
         if (node.tag == 'img') return node.attributes['alt'] ?? '';
-        if (node.tag == 'br') return '\n';
+        if (node.tag == 'br') return '\\n';
         if (skipNestedLists && (node.tag == 'ul' || node.tag == 'ol')) return '';
         return (node.children ?? const <md.Node>[])
             .map((child) => plainText(child, skipNestedLists: skipNestedLists))
@@ -780,20 +780,48 @@ class ConversionService {
     var title = _stem(fileName);
     var titleFound = false;
     final paragraphs = <String>[];
+    final sections = <BookSection>[];
+    var sectionTitle = '';
+    var sectionLevel = 1;
+    var sectionParagraphs = <String>[];
+    void addParagraph(String value) {
+      if (value.isEmpty) return;
+      paragraphs.add(value);
+      sectionParagraphs.add(value);
+    }
+    void flushSection() {
+      if (sectionTitle.isNotEmpty || sectionParagraphs.isNotEmpty) {
+        sections.add(BookSection(
+          title: sectionTitle,
+          paragraphs: List<String>.unmodifiable(sectionParagraphs),
+          level: sectionLevel,
+        ));
+      }
+      sectionTitle = '';
+      sectionLevel = 1;
+      sectionParagraphs = <String>[];
+    }
     void collect(md.Node node) {
       if (node is! md.Element) return;
       final tag = node.tag;
-      if (tag == 'h1' && !titleFound) {
+      final headingMatch = RegExp(r'^h([1-6])$').firstMatch(tag);
+      if (headingMatch != null) {
+        final headingLevel = int.parse(headingMatch.group(1)!);
         final heading = plainText(node).trim();
-        if (heading.isNotEmpty) {
-          title = heading;
-          titleFound = true;
+        if (tag == 'h1' && !titleFound) {
+          if (heading.isNotEmpty) {
+            title = heading;
+            titleFound = true;
+          }
+          return;
         }
+        flushSection();
+        sectionTitle = heading;
+        sectionLevel = (headingLevel - 1).clamp(1, 5);
         return;
       }
       if (tag == 'li') {
-        final value = plainText(node, skipNestedLists: true).trim();
-        if (value.isNotEmpty) paragraphs.add(value);
+        addParagraph(plainText(node, skipNestedLists: true).trim());
         for (final child in node.children ?? const <md.Node>[]) {
           if (child is md.Element && (child.tag == 'ul' || child.tag == 'ol')) {
             collect(child);
@@ -801,11 +829,9 @@ class ConversionService {
         }
         return;
       }
-      if (tag == 'p' || tag == 'h1' || tag == 'h2' || tag == 'h3' ||
-          tag == 'h4' || tag == 'h5' || tag == 'h6' || tag == 'pre') {
+      if (tag == 'p' || tag == 'pre') {
         final blockText = plainText(node);
-        final value = (tag == 'pre' ? _decodeMarkdownEntities(blockText) : blockText).trim();
-        if (value.isNotEmpty) paragraphs.add(value);
+        addParagraph((tag == 'pre' ? _decodeMarkdownEntities(blockText) : blockText).trim());
         return;
       }
       if (tag == 'tr') {
@@ -814,7 +840,7 @@ class ConversionService {
             .where((child) => child.tag == 'th' || child.tag == 'td')
             .map((cell) => plainText(cell).trim())
             .toList(growable: false);
-        if (cells.any((cell) => cell.isNotEmpty)) paragraphs.add(cells.join(' | '));
+        if (cells.any((cell) => cell.isNotEmpty)) addParagraph(cells.join(' | '));
         return;
       }
       for (final child in node.children ?? const <md.Node>[]) {
@@ -825,7 +851,8 @@ class ConversionService {
     for (final node in nodes) {
       collect(node);
     }
-    return BookContent(title: title, author: '', paragraphs: paragraphs);
+    flushSection();
+    return BookContent(title: title, author: '', paragraphs: paragraphs, sections: sections);
   }
 
   BookContent _parseHtml(String text, String fileName) {
