@@ -402,8 +402,11 @@ class ConversionService {
 
       var rangeEnd = dataEnd;
       if (usesDataDescriptor) {
-        final hasSignature = dataEnd + 4 <= centralOffset &&
-            u32(dataEnd) == 0x08074b50;
+        final hasSignature = dataEnd + 16 <= centralOffset &&
+            u32(dataEnd) == 0x08074b50 &&
+            u32(dataEnd + 4) == crc32 &&
+            u32(dataEnd + 8) == compressedSize &&
+            u32(dataEnd + 12) == uncompressedSize;
         final descriptorStart = hasSignature ? dataEnd + 4 : dataEnd;
         if (descriptorStart + 12 > centralOffset ||
             u32(descriptorStart) != crc32 ||
