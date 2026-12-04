@@ -1,3 +1,11 @@
+## Stage 4.240 — native Flutter DOCX and ODT export
+
+- Add DOCX export as an Office Open XML OPC package with document relationships, styles, Heading 1–9, paragraphs, tabs, line breaks and core metadata.
+- Add ODT export as an OpenDocument package with the required uncompressed first mimetype entry, manifest, content.xml, metadata and heading levels.
+- Expose DOCX and ODT in the native Flutter output selector and report the correct MIME types.
+- Add DOCX and ODT export/import round-trip tests for heading hierarchy and book metadata.
+- Package version 0.4.198; Flutter build number 4240.
+
 ## Stage 4.239 — pin Android signing certificate identities
 
 - Pin the independently generated debug and release SHA-256 certificate fingerprints in CI.
