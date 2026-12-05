@@ -1,3 +1,11 @@
+## Stage 4.245 — deterministic Flutter dependency resolution
+
+- Commit the exact Flutter 3.50.1 / Dart 3.14 `pubspec.lock` solver output with hosted package SHA-256 checksums.
+- Make both Android CI and tagged release builds use `flutter pub get --enforce-lockfile` to prevent unreviewed transitive dependency changes.
+- Align the tagged release Gradle distribution with Android CI at 9.9.3; keep Android Gradle Plugin 9.5.3 and Kotlin Gradle Plugin 2.4.10.
+- Add regression checks for direct dependency versions, Dart/Flutter SDK constraints and workflow parity.
+- Synchronize package, runtime, browser and Flutter versions to 0.4.204 / Stage 4.245 (Android build 4245).
+
 ## Stage 4.244 — modern Flutter packages and embedded Office image fidelity
 - Improve Android launch smoke reliability with a bounded 30-second process-start wait and collect activity/logcat diagnostics if the installed app exits before becoming ready.
 - Cancel superseded Android workflow runs when a newer commit is pushed to the same branch, preventing stale emulator jobs from blocking validation of the current pull-request head.
