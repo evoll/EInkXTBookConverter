@@ -224,7 +224,7 @@ class ConversionService {
         : '';
   }
 
-  String _codeLanguageFromAttributes(Map<String, String?> attributes) {
+  String _codeLanguageFromAttributes(Map<Object?, String?> attributes) {
     final classes = (attributes['class'] ?? '').split(RegExp(r'\s+'));
     for (final token in classes) {
       final lower = token.toLowerCase();
