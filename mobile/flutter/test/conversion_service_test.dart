@@ -897,6 +897,88 @@ void main() {
         contains('<h2>Вторая глава</h2>'));
   });
 
+  test('preserves bounded inline HTML data images through EPUB and FB2 export', () async {
+    final image = img.Image(width: 3, height: 2);
+    for (final pixel in image) {
+      pixel
+        ..r = 35
+        ..g = 120
+        ..b = 210
+        ..a = 255;
+    }
+    final imageBytes = Uint8List.fromList(img.encodePng(image));
+    final dataUri = 'data:image/png;base64,${base64.encode(imageBytes)}';
+    final html = '<html><body><h1>Книга с изображениями</h1>'
+        '<p>Первое <img src="$dataUri" alt="Встроенный рисунок"/> и второе '
+        '<img src="$dataUri" alt="Повторный рисунок"/>.</p></body></html>';
+    final input = Uint8List.fromList(utf8.encode(html));
+
+    final epub = await service.convert(
+      fileName: 'inline-images.html',
+      input: input,
+      outputFormat: 'epub',
+    );
+    final archive = ZipDecoder().decodeBytes(
+      epub.bytes,
+      verify: true,
+      throwOnError: true,
+    );
+    final exportedImage = archive.find('EPUB/images/html-image-001.png');
+    expect(exportedImage, isNotNull);
+    expect(exportedImage!.content, orderedEquals(imageBytes));
+    final chapter = utf8.decode(archive.find('EPUB/text/chapter-001.xhtml')!.content);
+    expect(chapter, contains('alt="Встроенный рисунок"'));
+    expect(chapter, contains('alt="Повторный рисунок"'));
+    expect(chapter, contains('src="../images/html-image-001.png"'));
+    expect(chapter, isNot(contains('data:image/png;base64')));
+
+    final fb2 = await service.convert(
+      fileName: 'inline-images.html',
+      input: input,
+      outputFormat: 'fb2',
+    );
+    final fb2Xml = XmlDocument.parse(utf8.decode(fb2.bytes));
+    final binaries = fb2Xml.findAllElements('binary').toList(growable: false);
+    expect(binaries, hasLength(1));
+    expect(binaries.single.getAttribute('id'), 'html-image-001');
+    expect(base64.decode(binaries.single.innerText), orderedEquals(imageBytes));
+    expect(fb2Xml.findAllElements('image').length, 2);
+
+    final markdown = await service.convert(
+      fileName: 'inline-images.html',
+      input: input,
+      outputFormat: 'md',
+    );
+    final markdownText = utf8.decode(markdown.bytes);
+    expect(markdownText, contains('Встроенный рисунок'));
+    expect(markdownText, contains('Повторный рисунок'));
+    expect(markdownText, isNot(contains('EINKXT_ASSET')));
+  });
+
+  test('ignores malformed and remote HTML image sources without fetching them', () async {
+    final malformed = 'data:image/png;base64,${base64.encode(<int>[1, 2, 3])}';
+    final html = '<html><body><p>'
+        '<img src="$malformed" alt="Повреждённое изображение"/> '
+        '<img src="https://example.invalid/remote.png" alt="Внешнее изображение"/>'
+        '</p></body></html>';
+    final result = await service.convert(
+      fileName: 'untrusted-images.html',
+      input: Uint8List.fromList(utf8.encode(html)),
+      outputFormat: 'epub',
+    );
+    final archive = ZipDecoder().decodeBytes(
+      result.bytes,
+      verify: true,
+      throwOnError: true,
+    );
+    expect(archive.files.where((file) => file.name.startsWith('EPUB/images/')), isEmpty);
+    final chapter = utf8.decode(archive.find('EPUB/text/chapter-001.xhtml')!.content);
+    expect(chapter, contains('Повреждённое изображение'));
+    expect(chapter, contains('Внешнее изображение'));
+    expect(chapter, isNot(contains('example.invalid')));
+    expect(chapter, isNot(contains('data:image/png;base64')));
+  });
+
   test('rejects excessively nested HTML before recursive extraction overflows', () async {
     final nested = '${List<String>.filled(300, "<div>").join()}Nested text${List<String>.filled(300, "</div>").join()}';
     await expectLater(
