@@ -978,8 +978,17 @@ void main() {
 
   test('ignores malformed and remote HTML image sources without fetching them', () async {
     final malformed = 'data:image/png;base64,${base64.encode(<int>[1, 2, 3])}';
+    final png = img.Image(width: 3, height: 2);
+    final oversizedHeader = Uint8List.fromList(img.encodePng(png));
+    final header = ByteData.sublistView(oversizedHeader);
+    header.setUint32(16, 5000, Endian.big);
+    header.setUint32(20, 5000, Endian.big);
+    final oversized = 'data:image/png;base64,${base64.encode(oversizedHeader)}';
+    final mismatched = 'data:image/jpeg;base64,${base64.encode(img.encodePng(png))}';
     final html = '<html><body><p>'
         '<img src="$malformed" alt="Повреждённое изображение"/> '
+        '<img src="$oversized" alt="Слишком большое изображение"/> '
+        '<img src="$mismatched" alt="Несовпадающий формат"/> '
         '<img src="https://example.invalid/remote.png" alt="Внешнее изображение"/>'
         '</p></body></html>';
     final result = await service.convert(
@@ -995,6 +1004,8 @@ void main() {
     expect(archive.files.where((file) => file.name.startsWith('EPUB/images/')), isEmpty);
     final chapter = utf8.decode(archive.find('EPUB/text/chapter-001.xhtml')!.content);
     expect(chapter, contains('Повреждённое изображение'));
+    expect(chapter, contains('Слишком большое изображение'));
+    expect(chapter, contains('Несовпадающий формат'));
     expect(chapter, contains('Внешнее изображение'));
     expect(chapter, isNot(contains('example.invalid')));
     expect(chapter, isNot(contains('data:image/png;base64')));
