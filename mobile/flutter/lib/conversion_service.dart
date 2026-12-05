@@ -1126,7 +1126,7 @@ class ConversionService {
     }
 
     for (final paragraph in paragraphs) {
-      final match = RegExp(r'^( *)([-*+]|[0-9]+|[A-Za-z]+)\.').firstMatch(paragraph);
+      final match = RegExp(r'^( *)([-*+]|[0-9]+|[A-Za-z]+)(?:\.\s+|\s+)').firstMatch(paragraph);
       if (match == null) {
         flushLists();
         output.write('<p>${renderInline(paragraph).replaceAll('\n', '<br />')}</p>');
