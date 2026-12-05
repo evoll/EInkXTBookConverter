@@ -1,5 +1,6 @@
 ## Stage 4.244 — modern Flutter packages and embedded Office image fidelity
 - Improve Android launch smoke reliability with a bounded 30-second process-start wait and collect activity/logcat diagnostics if the installed app exits before becoming ready.
+- Cancel superseded Android workflow runs when a newer commit is pushed to the same branch, preventing stale emulator jobs from blocking validation of the current pull-request head.
 
 - Upgrade file_picker to 13.4.1, xml to 7.1.0, markdown to 7.3.1 and flutter_lints to 6.0.0; retain archive 4.7.1, html 0.15.7 and image 4.13.1.
 - Raise the declared minimum Dart SDK to 3.13.0 and move the native UI to file_picker's static pick/save APIs plus asynchronous PlatformFile.readAsBytes().
