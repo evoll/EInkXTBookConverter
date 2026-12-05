@@ -2009,15 +2009,15 @@ void main() {
   });
 
   test('preserves preformatted HTML and Markdown code blocks across exports', () async {
-    const code = '  final answer = 42;\n  print(answer);\n';
-    const html = '<html><body><pre><code>  final answer = 42;\n  print(answer);\n</code></pre></body></html>';
+    const code = '  final snippet = ```value```;\n  print(snippet);\n';
+    const html = '<html><body><pre><code>  final snippet = ```value```;\n  print(snippet);\n</code></pre></body></html>';
     final htmlInput = Uint8List.fromList(utf8.encode(html));
 
     final markdown = await service.convert(
       fileName: 'code.html', input: htmlInput, outputFormat: 'md');
     final markdownText = utf8.decode(markdown.bytes);
-    expect(markdownText, contains('''```
-$code```'''));
+    expect(markdownText, contains('''````
+$code````'''));
 
     final plainText = await service.convert(
       fileName: 'code.html', input: htmlInput, outputFormat: 'txt');
@@ -2044,13 +2044,15 @@ $code```'''));
     expect(docxXml, contains('w:pStyle w:val="CodeBlock"'));
     expect(docxXml, contains('w:br'));
     expect(docxStyles, contains('Courier New'));
+    expect(docxXml, isNot(contains('EINKXT_PREFORMATTED')));
 
     final odt = await service.convert(
       fileName: 'code.html', input: htmlInput, outputFormat: 'odt');
     final odtArchive = ZipDecoder().decodeBytes(odt.bytes, verify: true, throwOnError: true);
     final odtXml = utf8.decode(odtArchive.find('content.xml')!.content);
     expect(odtXml, contains('<text:line-break/>'));
-    expect(odtXml, contains('final answer = 42;'));
+    expect(odtXml, contains('final snippet = ```value```;'));
+    expect(odtXml, isNot(contains('EINKXT_PREFORMATTED')));
 
     const markdownSource = '```\n  final answer = 42;\n  print(answer);\n```\n';
     final markdownEpub = await service.convert(
