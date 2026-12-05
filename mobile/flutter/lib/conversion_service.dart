@@ -2355,6 +2355,48 @@ class ConversionService {
     return result;
   }
 
+  String _replaceLinkMarkersWithText(
+    String value,
+    List<BookLink> links,
+    List<BookAsset> assets, {
+    required bool markdown,
+  }) {
+    var result = value;
+    for (final link in links) {
+      final label = _replaceAssetMarkersWithAlt(link.label, assets);
+      final replacement = markdown
+          ? '[$label](${link.href.replaceAll(' ', '%20')})'
+          : '$label (${link.href})';
+      result = result.replaceAll(link.marker, replacement);
+    }
+    return result;
+  }
+
+  BookContent _flattenLinksForOffice(BookContent book) {
+    if (book.links.isEmpty) return book;
+    String flatten(String value) => _replaceLinkMarkersWithText(
+      value, book.links, book.assets, markdown: false,
+    );
+    return BookContent(
+      title: book.title,
+      author: book.author,
+      paragraphs: book.paragraphs.map(flatten).toList(growable: false),
+      language: book.language,
+      sections: book.sections.map((section) => BookSection(
+        title: flatten(section.title),
+        paragraphs: section.paragraphs.map(flatten).toList(growable: false),
+        level: section.level,
+      )).toList(growable: false),
+      assets: book.assets,
+      description: book.description,
+      publisher: book.publisher,
+      subjects: book.subjects,
+      identifier: book.identifier,
+      date: book.date,
+      rights: book.rights,
+    );
+  }
+
   String _renderFb2Inline(String value, List<BookAsset> assets) {
     final output = StringBuffer();
     var cursor = 0;
