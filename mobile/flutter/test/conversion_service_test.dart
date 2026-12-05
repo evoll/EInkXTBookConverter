@@ -2008,6 +2008,33 @@ void main() {
     expect(odtXml, isNot(contains('javascript:')));
   });
 
+  test('preserves HTML and Markdown horizontal rules through EPUB and text exports', () async {
+    const html = '<html><body><p>До разделителя</p><hr/><p>После разделителя</p></body></html>';
+    final htmlInput = Uint8List.fromList(utf8.encode(html));
+
+    final markdown = await service.convert(
+      fileName: 'horizontal-rule.html', input: htmlInput, outputFormat: 'md');
+    final markdownText = utf8.decode(markdown.bytes);
+    expect(markdownText, contains('До разделителя\n\n---\n\nПосле разделителя'));
+
+    final epub = await service.convert(
+      fileName: 'horizontal-rule.html', input: htmlInput, outputFormat: 'epub');
+    final archive = ZipDecoder().decodeBytes(epub.bytes, verify: true, throwOnError: true);
+    final chapter = utf8.decode(archive.find('EPUB/text/chapter-001.xhtml')!.content);
+    expect(chapter, contains('<hr />'));
+    expect(chapter, isNot(contains('EINKXT_HORIZONTAL_RULE')));
+
+    final markdownInput = Uint8List.fromList(utf8.encode(
+      '# Разделы\n\nДо разделителя\n\n---\n\nПосле разделителя\n'));
+    final markdownEpub = await service.convert(
+      fileName: 'horizontal-rule.md', input: markdownInput, outputFormat: 'epub');
+    final markdownArchive = ZipDecoder().decodeBytes(
+      markdownEpub.bytes, verify: true, throwOnError: true);
+    final markdownChapter = utf8.decode(
+      markdownArchive.find('EPUB/text/chapter-001.xhtml')!.content);
+    expect(markdownChapter, contains('<hr />'));
+  });
+
   test('keeps inline HTML text together inside generic containers', () async {
     const html = '<html><body><div>Перед <strong>жирным</strong> и '
         '<span>выделенным <em>курсивом</em></span> после.<br>Новая строка.'
