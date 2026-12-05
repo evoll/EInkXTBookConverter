@@ -2329,7 +2329,7 @@ class ConversionService {
     }
     String? safeFb2Href(String rawHref) {
       final href = rawHref.trim();
-      if (href.isEmpty || href.length > 2048 || RegExp(r'[\\x00-\\x20\\x7f]').hasMatch(href)) return null;
+      if (href.isEmpty || href.length > 2048 || RegExp(r'[\x00-\x20\x7f]').hasMatch(href)) return null;
       final uri = Uri.tryParse(href);
       if (uri == null || !uri.hasScheme) return null;
       final scheme = uri.scheme.toLowerCase();
