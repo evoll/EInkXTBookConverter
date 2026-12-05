@@ -2024,7 +2024,7 @@ void main() {
     expect(markdown, contains('Перед жирным и выделенным курсивом после.${lineBreak}Новая строка.'));
     expect(markdown, contains('Цитата выделена.'));
     expect(markdown, contains('Следующий абзац.'));
-    expect(markdown, contains('Новая строка.\\n\\nЦитата выделена.'));
+    expect(markdown, contains('Новая строка.${paragraphBreak}Цитата выделена.'));
     expect(markdown, isNot(contains('Перед${paragraphBreak}жирным')));
     expect(markdown, isNot(contains('выделенным${paragraphBreak}курсивом')));
   });
