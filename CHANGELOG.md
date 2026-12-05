@@ -1,3 +1,12 @@
+## Stage 4.244 — modern Flutter packages and embedded Office image fidelity
+
+- Upgrade file_picker to 13.4.1, xml to 7.1.0, markdown to 7.3.1 and flutter_lints to 6.0.0; retain archive 4.7.1, html 0.15.7 and image 4.13.1.
+- Raise the declared minimum Dart SDK to 3.13.0 and move the native UI to file_picker's static pick/save APIs plus asynchronous PlatformFile.readAsBytes().
+- Import embedded local PNG/JPEG/GIF/WebP resources from DOCX and ODT, validate content-type/manifest declarations, relationship IDs, signatures, dimensions and bounded archive sizes, and ignore remote image targets.
+- Export embedded assets in DOCX/ODT packages with matching OPC/ODF media references, alt text and preserved image aspect ratios.
+- Add multi-image, malformed-payload, conflicting-metadata and remote-target regression cases.
+- Package version 0.4.203; Flutter build number 4244.
+
 ## Stage 4.243 — refresh Android toolchain and repair emulator smoke execution
 
 - Upgrade Gradle to 9.9.3 and Android Gradle Plugin to 9.5.0; retain Kotlin Gradle plugin 2.4.10 for the supported pairing.
