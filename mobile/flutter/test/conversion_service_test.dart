@@ -1775,10 +1775,10 @@ void main() {
     final markdown = await service.convert(
       fileName: 'links.html', input: input, outputFormat: 'md');
     final markdownText = utf8.decode(markdown.bytes);
-    expect(markdownText, contains('[Example](https://example.com/a?x=1&y=2)'));
+    expect(markdownText, contains('[Example](<https://example.com/a?x=1&y=2>)'));
     expect(markdownText, contains('вторую главу'));
     expect(markdownText, isNot(contains('#chapter-2')));
-    expect(markdownText, contains('[почту](mailto:reader@example.com)'));
+    expect(markdownText, contains('[почту](<mailto:reader@example.com>)'));
     expect(markdownText, isNot(contains('javascript:')));
 
     final plainText = await service.convert(
