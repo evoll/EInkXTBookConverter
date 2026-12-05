@@ -1,3 +1,11 @@
+## Stage 4.256 — semantic DOCX and ODT list export (implemented)
+
+- [x] Write Word numbering definitions and `w:numPr` paragraph properties for ordered and bullet list items.
+- [x] Write OpenDocument `text:list` / `text:list-item` structures and corresponding list styles.
+- [x] Preserve nested list levels, decimal/alphabetic/Roman styles and explicit item numbering values.
+- [x] Add generated-package XML regression tests for DOCX and ODT.
+- [x] Synchronize package, browser and Flutter metadata to 0.4.215; Android build 4256.
+
 ## Stage 4.255 — preserve inline text in HTML container imports
 
 - Accumulate adjacent inline text and formatting nodes inside generic HTML containers into a single paragraph instead of splitting words and phrases at element boundaries.
