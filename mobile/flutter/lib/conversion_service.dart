@@ -239,14 +239,22 @@ class ConversionService {
   }
 
   String _htmlCodeLanguage(html_dom.Element pre) {
-    final ownLanguage = _codeLanguageFromAttributes(pre.attributes);
+    final ownLanguage = _codeLanguageFromAttributes({
+      'class': pre.attributes['class'],
+      'data-language': pre.attributes['data-language'],
+      'data-lang': pre.attributes['data-lang'],
+    });
     if (ownLanguage.isNotEmpty) return ownLanguage;
     final code = pre.querySelector('code');
     return code == null ? '' : _codeLanguageFromAttributes(code.attributes);
   }
 
   String _markdownCodeLanguage(md.Element pre) {
-    final ownLanguage = _codeLanguageFromAttributes(pre.attributes);
+    final ownLanguage = _codeLanguageFromAttributes({
+      'class': pre.attributes['class'],
+      'data-language': pre.attributes['data-language'],
+      'data-lang': pre.attributes['data-lang'],
+    });
     if (ownLanguage.isNotEmpty) return ownLanguage;
     for (final child in pre.children ?? const <md.Node>[]) {
       if (child is md.Element && child.tag == 'code') {
@@ -262,7 +270,6 @@ class ConversionService {
       'class': pre.getAttribute('class'),
       'data-language': pre.getAttribute('data-language'),
       'data-lang': pre.getAttribute('data-lang'),
-      'lang': pre.getAttribute('lang'),
     });
     if (ownLanguage.isNotEmpty) return ownLanguage;
     for (final code in pre.descendants.whereType<XmlElement>()) {
