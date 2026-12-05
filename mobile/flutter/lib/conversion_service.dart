@@ -944,6 +944,7 @@ class ConversionService {
         XmlNode node, {
         int listDepth = 0,
         bool orderedList = false,
+        String orderedListType = '1',
         int itemIndex = 1,
       }) {
         if (node is! XmlElement) return;
@@ -970,6 +971,7 @@ class ConversionService {
               .where((element) => element.name.local == 'li')
               .toList(growable: false);
           final reversed = tag == 'ol' && node.getAttribute('reversed') != null;
+          final listType = tag == 'ol' ? node.getAttribute('type') ?? '1' : '1';
           var index = int.tryParse(node.getAttribute('start') ?? '') ??
               (reversed ? items.length : 1);
           for (final child in items) {
@@ -981,6 +983,7 @@ class ConversionService {
               child,
               listDepth: listDepth + 1,
               orderedList: tag == 'ol',
+              orderedListType: listType,
               itemIndex: itemNumber,
             );
             index = itemNumber + (reversed ? -1 : 1);
@@ -991,7 +994,7 @@ class ConversionService {
           final value = plainText(node, skipNestedLists: true, basePath: chapterPath).trim();
           if (value.isNotEmpty) {
             final indent = List<String>.filled(listDepth - 1, '    ').join();
-            final marker = orderedList ? '$itemIndex. ' : '- ';
+            final marker = orderedList ? _orderedListMarker(itemIndex, orderedListType) : '- ';
             chapterParagraphs.add('$indent$marker$value');
           }
           for (final child in node.childElements.where(
@@ -2216,6 +2219,7 @@ class ConversionService {
       int depth = 0,
       int listDepth = 0,
       bool orderedList = false,
+      String orderedListType = '1',
       int itemIndex = 1,
     }) {
       if (depth > 256) throw const FormatException('HTML/XHTML nesting exceeds the 256-level safety limit.');
@@ -2242,6 +2246,7 @@ class ConversionService {
             .where((element) => element.localName == 'li')
             .toList(growable: false);
         final reversed = tag == 'ol' && node.attributes.containsKey('reversed');
+        final listType = tag == 'ol' ? node.attributes['type'] ?? '1' : '1';
         var index = int.tryParse(node.attributes['start'] ?? '') ??
             (reversed ? items.length : 1);
         for (final child in items) {
@@ -2254,6 +2259,7 @@ class ConversionService {
             depth: depth + 1,
             listDepth: listDepth + 1,
             orderedList: tag == 'ol',
+            orderedListType: listType,
             itemIndex: itemNumber,
           );
           index = itemNumber + (reversed ? -1 : 1);
@@ -2264,7 +2270,7 @@ class ConversionService {
         final value = plainText(node, skipNestedLists: true, depth: depth).trim();
         if (value.isNotEmpty) {
           final indent = List<String>.filled(listDepth - 1, '    ').join();
-          final marker = orderedList ? '$itemIndex. ' : '- ';
+          final marker = orderedList ? _orderedListMarker(itemIndex, orderedListType) : '- ';
           addParagraph('$indent$marker$value');
         }
         for (final child in node.children.where(
