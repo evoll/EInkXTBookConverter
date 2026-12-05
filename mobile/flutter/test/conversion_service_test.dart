@@ -1769,10 +1769,8 @@ void main() {
     final archive = ZipDecoder().decodeBytes(result.bytes, verify: true);
     final chapter = archive.files.firstWhere((file) => file.name.endsWith('chapter-001.xhtml'));
     final xhtml = utf8.decode(chapter.content as List<int>);
-    expect(xhtml, contains('<ol type="a">'));
-    expect(xhtml, contains('<ul>'));
-    expect(xhtml, contains('<ol type="I" start="4">'));
-    expect(xhtml, contains('<li>Вложенный</li>'));
+    expect(xhtml, contains('<ol type="a"><li>Первый<ul><li>Вложенный</li></ul></li><li>Второй</li></ol>'));
+    expect(xhtml, contains('<ol type="I" start="4"><li>Четвёртый</li><li>Пятый</li></ol>'));
   });
 
   test('preserves HTML alphabetic and Roman ordered list types', () async {
