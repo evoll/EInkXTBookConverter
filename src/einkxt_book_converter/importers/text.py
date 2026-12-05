@@ -641,8 +641,8 @@ def import_markdown(path: Path, *, encoding: str = "auto") -> BookDocument:
     text, heading_attribute_markers = _extract_heading_attributes(text)
     from .markdown_footnotes import prepare_footnotes, append_footnote_html
     from .markdown_security import is_unsafe_link_target
-    footnotes = prepare_footnotes(text)
     parser = build_markdown_parser(gfm=True)
+    footnotes = prepare_footnotes(text, parser=parser)
     rejected_link_targets: set[str] = set()
     original_validate_link = parser.validateLink
     original_normalize_link = parser.normalizeLink
