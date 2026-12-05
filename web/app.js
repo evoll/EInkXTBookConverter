@@ -81,12 +81,13 @@ function applyDeviceProfile(profile){
  if(!preset)return;
  Object.entries(preset).forEach(([id,value])=>{const el=$('#'+id);if(el.type==='checkbox')el.checked=Boolean(value);else el.value=String(value);});
 }
+const balancedPreset={profile:'generic',cleanup:true,optimize:false,'max-side':1200,quality:84,gray:false,'preserve-metadata':true,'preserve-styles':true,'preserve-links':true,'preserve-footnotes':true,'preserve-cover':true,'embed-fonts':false,'rebuild-toc':true,'output-compression':'standard'};
 const conversionPresets={
- balanced:{profile:'generic',cleanup:true,optimize:false,'max-side':1200,quality:84,gray:false,'preserve-metadata':true,'preserve-styles':true,'preserve-links':true,'preserve-footnotes':true,'preserve-cover':true,'embed-fonts':false,'rebuild-toc':true,'output-compression':'standard'},
- eink_x4:{profile:'x4',cleanup:true,optimize:true,'max-side':800,quality:88,gray:false},
- xteink_x3:{profile:'xteink_x3',cleanup:true,optimize:true,'max-side':792,quality:86,gray:false},
- archive:{profile:'generic',cleanup:false,optimize:false,'preserve-metadata':true,'preserve-styles':true,'preserve-links':true,'preserve-footnotes':true,'preserve-cover':true,'embed-fonts':true,'rebuild-toc':true},
- compact:{profile:'generic',cleanup:true,optimize:true,'max-side':1000,quality:75,gray:false}
+ balanced:{...balancedPreset},
+ eink_x4:{...balancedPreset,profile:'x4',optimize:true,'max-side':800,quality:88},
+ xteink_x3:{...balancedPreset,profile:'xteink_x3',optimize:true,'max-side':792,quality:86},
+ archive:{...balancedPreset,cleanup:false,embed-fonts:true},
+ compact:{...balancedPreset,optimize:true,'max-side':1000,quality:75}
 };
 function applyConversionPreset(name){const values=conversionPresets[name];if(!values)return;Object.entries(values).forEach(([id,value])=>{const el=$('#'+id);if(!el)return;if(el.type==='checkbox')el.checked=Boolean(value);else el.value=String(value);});}
 settingsIds.forEach(id=>$('#'+id).addEventListener('change',()=>{
