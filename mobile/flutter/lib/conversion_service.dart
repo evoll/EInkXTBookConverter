@@ -88,8 +88,9 @@ int _officeListValue(String label, String type) {
 }
 
 class _OfficeListItem {
-  _OfficeListItem(this.content);
+  _OfficeListItem(this.content, this.value);
   final String content;
+  final int value;
   final children = <_OfficeListGroup>[];
 }
 
@@ -3440,7 +3441,7 @@ class ConversionService {
     String renderListGroup(_OfficeListGroup group) {
       final styleName = listStyleNames[group.type]!;
       final items = group.items.map((item) =>
-        '<text:list-item><text:p>${renderInline(item.content)}</text:p>'
+        '<text:list-item text:start-value="${item.value}"><text:p>${renderInline(item.content)}</text:p>'
         '${item.children.map(renderListGroup).join()}</text:list-item>').join();
       return '<text:list text:style-name="$styleName">$items</text:list>';
     }
@@ -3464,7 +3465,7 @@ class ConversionService {
           if (stack.length > depth) stack.removeRange(depth, stack.length);
           stack.add(group);
         }
-        stack[depth].items.add(_OfficeListItem(record.content));
+        stack[depth].items.add(_OfficeListItem(record.content, record.value));
         if (stack.length > depth + 1) stack.removeRange(depth + 1, stack.length);
       }
       return roots.map(renderListGroup).join();
