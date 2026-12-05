@@ -2067,6 +2067,49 @@ $code````'''));
     expect(markdownChapter, contains('final answer = 42;'));
   });
 
+  test('preserves EPUB preformatted code indentation and line breaks across exports', () async {
+    const code = '  const marker = ```value```;\n\tprint(marker);\n';
+    const html = '<html><body><pre><code>  const marker = ```value```;\n\tprint(marker);\n</code></pre></body></html>';
+    final htmlInput = Uint8List.fromList(utf8.encode(html));
+    final epub = await service.convert(
+      fileName: 'code.html', input: htmlInput, outputFormat: 'epub');
+
+    final markdown = await service.convert(
+      fileName: 'code.epub', input: epub.bytes, outputFormat: 'md');
+    expect(utf8.decode(markdown.bytes), contains('''````
+$code````'''));
+
+    final plainText = await service.convert(
+      fileName: 'code.epub', input: epub.bytes, outputFormat: 'txt');
+    expect(utf8.decode(plainText.bytes), contains(code));
+
+    final fb2 = await service.convert(
+      fileName: 'code.epub', input: epub.bytes, outputFormat: 'fb2');
+    final fb2Text = utf8.decode(fb2.bytes);
+    expect(fb2Text, contains('<code>$code</code>'));
+    expect(fb2Text, isNot(contains('EINKXT_PREFORMATTED')));
+
+    final docx = await service.convert(
+      fileName: 'code.epub', input: epub.bytes, outputFormat: 'docx');
+    final docxArchive = ZipDecoder().decodeBytes(
+      docx.bytes, verify: true, throwOnError: true);
+    final docxXml = utf8.decode(docxArchive.find('word/document.xml')!.content);
+    expect(docxXml, contains('w:pStyle w:val="CodeBlock"'));
+    expect(docxXml, contains('w:br'));
+    expect(docxXml, contains('w:tab'));
+    expect(docxXml, isNot(contains('EINKXT_PREFORMATTED')));
+
+    final odt = await service.convert(
+      fileName: 'code.epub', input: epub.bytes, outputFormat: 'odt');
+    final odtArchive = ZipDecoder().decodeBytes(
+      odt.bytes, verify: true, throwOnError: true);
+    final odtXml = utf8.decode(odtArchive.find('content.xml')!.content);
+    expect(odtXml, contains('<text:line-break/>'));
+    expect(odtXml, contains('<text:tab/>'));
+    expect(odtXml, contains('<text:s text:c="2"/>'));
+    expect(odtXml, isNot(contains('EINKXT_PREFORMATTED')));
+  });
+
   test('preserves HTML and Markdown horizontal rules through EPUB and text exports', () async {
     const html = '<html><body><p>До разделителя</p><hr/><p>После разделителя</p></body></html>';
     final htmlInput = Uint8List.fromList(utf8.encode(html));
