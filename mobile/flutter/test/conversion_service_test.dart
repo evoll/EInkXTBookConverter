@@ -942,7 +942,11 @@ void main() {
     expect(binaries, hasLength(1));
     expect(binaries.single.getAttribute('id'), 'html-image-001');
     expect(base64.decode(binaries.single.innerText), orderedEquals(imageBytes));
-    expect(fb2Xml.findAllElements('image').length, 2);
+    final fb2Text = utf8.decode(fb2.bytes);
+    expect(
+      RegExp(r'<image l:href="#html-image-001"/>').allMatches(fb2Text),
+      hasLength(2),
+    );
 
     final markdown = await service.convert(
       fileName: 'inline-images.html',
