@@ -56,7 +56,7 @@
 - Add mixed list-item cases with blockquotes, nested lists and sibling list items.
 - Verify that Markdown export and re-import retain the exact container ancestry of nested content instead of merely retaining visible text.
 - Synchronize Python, web and Flutter metadata to 0.4.191 / Stage 4.233; Flutter build number 4233.
-- CI validation pending.
+- CI passed: Python suite, browser integration, upstream CommonMark/GFM conformance, desktop smoke and all five desktop platform builds; Flutter analysis, conversion tests and ARM64/ARM32 APK builds passed. Published `v0.4.191` with 20 release assets and `SHA256SUMS.txt`.
 
 ## Stage 4.232 — resizable desktop layout and scrollable settings
 - Put the book queue and conversion controls into a vertical splitter so users can resize both areas interactively.
