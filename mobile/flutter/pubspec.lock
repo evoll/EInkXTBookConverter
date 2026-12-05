@@ -298,9 +298,8 @@ packages:
     version: "6.5.4"
   sky_engine:
     dependency: transitive
-    description:
-      name: sky_engine
-    source: flutter
+    description: flutter
+    source: sdk
     version: "0.0.0"
   source_span:
     dependency: transitive
