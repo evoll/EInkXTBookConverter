@@ -2017,6 +2017,31 @@ void main() {
     final markdownText = utf8.decode(markdown.bytes);
     expect(markdownText, contains('До разделителя\n\n---\n\nПосле разделителя'));
 
+    final plainText = await service.convert(
+      fileName: 'horizontal-rule.html', input: htmlInput, outputFormat: 'txt');
+    expect(utf8.decode(plainText.bytes), contains('────────'));
+    expect(utf8.decode(plainText.bytes), isNot(contains('EINKXT_HORIZONTAL_RULE')));
+
+    final fb2 = await service.convert(
+      fileName: 'horizontal-rule.html', input: htmlInput, outputFormat: 'fb2');
+    final fb2Text = utf8.decode(fb2.bytes);
+    expect(fb2Text, contains('────────'));
+    expect(fb2Text, isNot(contains('EINKXT_HORIZONTAL_RULE')));
+
+    final docx = await service.convert(
+      fileName: 'horizontal-rule.html', input: htmlInput, outputFormat: 'docx');
+    final docxArchive = ZipDecoder().decodeBytes(docx.bytes, verify: true, throwOnError: true);
+    final docxXml = utf8.decode(docxArchive.find('word/document.xml')!.content);
+    expect(docxXml, contains('────────'));
+    expect(docxXml, isNot(contains('EINKXT_HORIZONTAL_RULE')));
+
+    final odt = await service.convert(
+      fileName: 'horizontal-rule.html', input: htmlInput, outputFormat: 'odt');
+    final odtArchive = ZipDecoder().decodeBytes(odt.bytes, verify: true, throwOnError: true);
+    final odtXml = utf8.decode(odtArchive.find('content.xml')!.content);
+    expect(odtXml, contains('────────'));
+    expect(odtXml, isNot(contains('EINKXT_HORIZONTAL_RULE')));
+
     final epub = await service.convert(
       fileName: 'horizontal-rule.html', input: htmlInput, outputFormat: 'epub');
     final archive = ZipDecoder().decodeBytes(epub.bytes, verify: true, throwOnError: true);
