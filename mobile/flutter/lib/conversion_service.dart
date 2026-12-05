@@ -2397,26 +2397,45 @@ class ConversionService {
     );
   }
 
-  String _renderFb2Inline(String value, List<BookAsset> assets) {
+  String _renderFb2Inline(
+    String value,
+    List<BookAsset> assets, [
+    List<BookLink> links = const <BookLink>[],
+  ]) {
     final output = StringBuffer();
     var cursor = 0;
     while (cursor < value.length) {
       BookAsset? nextAsset;
+      BookLink? nextLink;
       var nextIndex = -1;
       for (final asset in assets) {
         final index = value.indexOf(asset.marker, cursor);
         if (index >= 0 && (nextIndex < 0 || index < nextIndex)) {
           nextIndex = index;
           nextAsset = asset;
+          nextLink = null;
         }
       }
-      if (nextAsset == null || nextIndex < 0) {
+      for (final link in links) {
+        final index = value.indexOf(link.marker, cursor);
+        if (index >= 0 && (nextIndex < 0 || index < nextIndex)) {
+          nextIndex = index;
+          nextAsset = null;
+          nextLink = link;
+        }
+      }
+      if (nextIndex < 0) {
         output.write(_escapeXml(value.substring(cursor)));
         break;
       }
       output.write(_escapeXml(value.substring(cursor, nextIndex)));
-      output.write('<image l:href="#${_escapeXml(nextAsset.id)}"/>');
-      cursor = nextIndex + nextAsset.marker.length;
+      if (nextAsset != null) {
+        output.write('<image l:href="#${_escapeXml(nextAsset.id)}"/>');
+        cursor = nextIndex + nextAsset.marker.length;
+      } else if (nextLink != null) {
+        output.write('<a l:href="${_escapeXml(nextLink.href)}">${_renderFb2Inline(nextLink.label, assets)}</a>');
+        cursor = nextIndex + nextLink.marker.length;
+      }
     }
     return output.toString();
   }
@@ -2471,19 +2490,19 @@ class ConversionService {
         }
         if (continuation != null) {
           (continuation['items'] as List<dynamic>).addAll(
-            section.paragraphs.map((value) => '<p>${_renderFb2Inline(value, book.assets)}</p>'),
+            section.paragraphs.map((value) => '<p>${_renderFb2Inline(value, book.assets, book.links)}</p>'),
           );
           continue;
         }
 
         final heading = section.title.isEmpty
             ? ''
-            : '<title><p>${_renderFb2Inline(section.title, book.assets)}</p></title>';
+            : '<title><p>${_renderFb2Inline(section.title, book.assets, book.links)}</p></title>';
         final node = <String, dynamic>{
           'level': level,
           'items': <dynamic>[
             if (heading.isNotEmpty) heading,
-            ...section.paragraphs.map((value) => '<p>${_renderFb2Inline(value, book.assets)}</p>'),
+            ...section.paragraphs.map((value) => '<p>${_renderFb2Inline(value, book.assets, book.links)}</p>'),
           ],
         };
         while (stack.isNotEmpty && (stack.last['level'] as int) >= level) {
@@ -2508,7 +2527,7 @@ class ConversionService {
     }
 
     final sections = book.sections.isEmpty
-        ? '<section>${book.paragraphs.map((value) => '<p>${_renderFb2Inline(value, book.assets)}</p>').join()}</section>'
+        ? '<section>${book.paragraphs.map((value) => '<p>${_renderFb2Inline(value, book.assets, book.links)}</p>').join()}</section>'
         : renderHierarchy(book.sections);
     final binaries = book.assets.map((asset) =>
         '<binary id="${_escapeXml(asset.id)}" content-type="${_escapeXml(asset.mediaType)}">'
