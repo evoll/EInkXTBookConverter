@@ -1735,6 +1735,56 @@ void main() {
     expect(utf8.decode(odt.bytes), contains('<title><p>Единственная глава ODT</p></title>'));
   });
 
+  test('preserves safe external hyperlinks imported from EPUB and FB2', () async {
+    final epubInput = _testEpub(
+      chapterOne: 'Перед <a href="https://example.org/epub?x=1&amp;y=2">EPUB-ссылка</a> '
+          'и <a href="mailto:reader@example.org">почта</a> '
+          'и <a href="javascript:alert(1)">опасная ссылка</a>.',
+    );
+    final epubToFb2 = await service.convert(
+      fileName: 'linked.epub', input: epubInput, outputFormat: 'fb2');
+    final epubToFb2Xml = utf8.decode(epubToFb2.bytes);
+    expect(epubToFb2Xml, contains('<a l:href="https://example.org/epub?x=1&amp;y=2">EPUB-ссылка</a>'));
+    expect(epubToFb2Xml, contains('<a l:href="mailto:reader@example.org">почта</a>'));
+    expect(epubToFb2Xml, contains('опасная ссылка'));
+    expect(epubToFb2Xml, isNot(contains('javascript:')));
+
+    final epubToMarkdown = await service.convert(
+      fileName: 'linked.epub', input: epubInput, outputFormat: 'md');
+    final epubMarkdown = utf8.decode(epubToMarkdown.bytes);
+    expect(epubMarkdown, contains('[EPUB-ссылка](<https://example.org/epub?x=1&y=2>)'));
+    expect(epubMarkdown, contains('[почта](<mailto:reader@example.org>)'));
+    expect(epubMarkdown, isNot(contains('javascript:')));
+
+    const fb2Input = '<?xml version="1.0" encoding="UTF-8"?>'
+        '<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" '
+        'xmlns:l="http://www.w3.org/1999/xlink">'
+        '<description><title-info><book-title>FB2 со ссылками</book-title><lang>ru</lang></title-info></description>'
+        '<body><section><title><p>Глава</p></title>'
+        '<p>Перед <a l:href="https://example.org/fb2">FB2-ссылка</a> после. '
+        '<a l:href="mailto:reader@example.org">почта</a> '
+        '<a l:href="javascript:alert(1)">опасная ссылка</a>.</p>'
+        '</section></body></FictionBook>';
+    final fb2Bytes = Uint8List.fromList(utf8.encode(fb2Input));
+    final fb2ToEpub = await service.convert(
+      fileName: 'linked.fb2', input: fb2Bytes, outputFormat: 'epub');
+    final fb2EpubArchive = ZipDecoder().decodeBytes(
+      fb2ToEpub.bytes, verify: true, throwOnError: true);
+    final fb2Chapter = utf8.decode(
+      fb2EpubArchive.find('EPUB/text/chapter-001.xhtml')!.content);
+    expect(fb2Chapter, contains('<a href="https://example.org/fb2">FB2-ссылка</a>'));
+    expect(fb2Chapter, contains('<a href="mailto:reader@example.org">почта</a>'));
+    expect(fb2Chapter, contains('опасная ссылка'));
+    expect(fb2Chapter, isNot(contains('javascript:')));
+
+    final fb2ToMarkdown = await service.convert(
+      fileName: 'linked.fb2', input: fb2Bytes, outputFormat: 'md');
+    final fb2Markdown = utf8.decode(fb2ToMarkdown.bytes);
+    expect(fb2Markdown, contains('[FB2-ссылка](<https://example.org/fb2>)'));
+    expect(fb2Markdown, contains('[почта](<mailto:reader@example.org>)'));
+    expect(fb2Markdown, isNot(contains('javascript:')));
+  });
+
   test('preserves safe HTML hyperlinks through EPUB, FB2, Markdown and Office exports', () async {
     const html = '<html><body><h1>Книга со ссылками</h1>'
         '<p>Посетите <a href="https://example.com/a?x=1&amp;y=2">Example</a>, '
