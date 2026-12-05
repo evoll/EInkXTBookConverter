@@ -1757,10 +1757,15 @@ void main() {
   });
 
   test('preserves HTML alphabetic and Roman ordered list types', () async {
-    const source = '<html><body><h1>Типы списков</h1>'
-        '<ol type="a"><li>Буква a</li><li>Буква b</li></ol>'
+    final extendedAlphabeticItems = List.generate(
+      27,
+      (index) => '<li>Элемент ${index + 1}</li>',
+    ).join();
+    final source = '<html><body><h1>Типы списков</h1>'
+        '<ol type="a">$extendedAlphabeticItems</ol>'
         '<ol type="A"><li>Буква A</li></ol>'
-        '<ol type="i"><li>Римская i</li><li>Римская ii</li></ol>'
+        '<ol type="i"><li>Римская i</li><li>Римская ii</li>'
+        '<li>Римская iii</li><li>Римская iv</li></ol>'
         '<ol type="I"><li>Римская I</li></ol>'
         '</body></html>';
     final result = await service.convert(
@@ -1769,11 +1774,14 @@ void main() {
       outputFormat: 'md',
     );
     final markdown = utf8.decode(result.bytes);
-    expect(markdown, contains('a. Буква a'));
-    expect(markdown, contains('b. Буква b'));
+    expect(markdown, contains('a. Элемент 1'));
+    expect(markdown, contains('z. Элемент 26'));
+    expect(markdown, contains('aa. Элемент 27'));
     expect(markdown, contains('A. Буква A'));
     expect(markdown, contains('i. Римская i'));
     expect(markdown, contains('ii. Римская ii'));
+    expect(markdown, contains('iii. Римская iii'));
+    expect(markdown, contains('iv. Римская iv'));
     expect(markdown, contains('I. Римская I'));
   });
 
