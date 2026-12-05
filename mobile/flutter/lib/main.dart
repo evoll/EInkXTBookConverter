@@ -76,20 +76,19 @@ class _ConverterHomeState extends State<ConverterHome> {
   _ReaderProfile selectedProfileFor(String id) => _profiles.firstWhere((profile) => profile.id == id);
 
   Future<void> _pickBooks() async {
-    final result = await FilePicker.platform.pickFiles(
+    final files = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: const ['txt', 'md', 'markdown', 'fb2', 'epub', 'docx', 'odt', 'html', 'htm', 'xhtml'],
       allowMultiple: true,
-      withData: true,
     );
-    if (result == null) return;
+    if (files.isEmpty) return;
     final picked = <SelectedBook>[];
-    for (final file in result.files) {
-      final bytes = file.bytes;
-      if (bytes == null) {
-        _showMessage('Не удалось прочитать файл ${file.name}.');
-      } else {
+    for (final file in files) {
+      try {
+        final bytes = await file.readAsBytes();
         picked.add(SelectedBook(file.name, bytes));
+      } catch (error) {
+        _showMessage('Не удалось прочитать файл ${file.name}: $error');
       }
     }
     setState(() {
@@ -116,11 +115,10 @@ class _ConverterHomeState extends State<ConverterHome> {
             atkinsonDither: _atkinsonDither,
             jpegQuality: _jpegQuality.round(),
           );
-          final savedPath = await FilePicker.platform.saveFile(
+          final savedPath = await FilePicker.saveFile(
             fileName: converted.fileName,
             bytes: converted.bytes,
-            type: FileType.custom,
-            allowedExtensions: [_output],
+            mimeType: converted.mimeType,
           );
           message = savedPath == null
               ? '${book.name}: сохранение отменено.'
