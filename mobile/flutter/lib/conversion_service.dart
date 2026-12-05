@@ -1066,6 +1066,7 @@ class ConversionService {
   }
 
 
+
   String _renderEpubBlocks(List<String> paragraphs, String Function(String) renderInline) {
     final output = StringBuffer();
     final listStack = <Map<String, dynamic>>[];
@@ -1082,12 +1083,11 @@ class ConversionService {
         }
         return value;
       }
-      final remaining = marker.toUpperCase();
+      var rest = marker.toUpperCase();
       const values = <String, int>{
         'M': 1000, 'CM': 900, 'D': 500, 'CD': 400, 'C': 100,
         'XC': 90, 'L': 50, 'XL': 40, 'X': 10, 'IX': 9, 'V': 5, 'IV': 4, 'I': 1,
       };
-      var rest = remaining;
       var total = 0;
       while (rest.isNotEmpty) {
         final key = values.keys.firstWhere((candidate) => rest.startsWith(candidate), orElse: () => '');
@@ -1099,7 +1099,89 @@ class ConversionService {
     }
 
     String markerType(String marker) {
-      if (RegExp(r'^\\d+
+      if (RegExp(r'^\\d+').hasMatch(marker) && int.tryParse(marker) != null) return '1';
+      if (RegExp(r'^[ivxlcdm]+').hasMatch(marker) && marker == marker.toLowerCase()) return 'i';
+      if (RegExp(r'^[IVXLCDM]+').hasMatch(marker) && marker == marker.toUpperCase()) return 'I';
+      return marker == marker.toLowerCase() ? 'a' : 'A';
+    }
+
+    String renderList(Map<String, dynamic> node) {
+      final type = node['type'] as String;
+      final ordered = type != '-';
+      final tag = ordered ? 'ol' : 'ul';
+      final typeAttribute = ordered && type != '1' ? ' type="' + type + '"' : '';
+      final start = node['start'] as int;
+      final startAttribute = ordered && start != 1 ? ' start="' + start.toString() + '"' : '';
+      final items = (node['items'] as List<Map<String, dynamic>>).map((item) {
+        final value = item['value'] as int;
+        final expected = item['expected'] as int;
+        final valueAttribute = ordered && value != expected ? ' value="' + value.toString() + '"' : '';
+        final children = item['children'] as List<Map<String, dynamic>>;
+        final nested = children.map(renderList).join();
+        return '<li' + valueAttribute + '>' + renderInline(item['text'] as String) + nested + '</li>';
+      }).join();
+      return '<' + tag + typeAttribute + startAttribute + '>' + items + '</' + tag + '>';
+    }
+
+    void flushLists() {
+      if (listStack.isNotEmpty) output.write(renderList(listStack.first));
+      listStack.clear();
+      itemStack.clear();
+    }
+
+    for (final paragraph in paragraphs) {
+      final match = RegExp(r'^( *)([-*+]|[0-9]+|[A-Za-z]+)\\.').firstMatch(paragraph);
+      if (match == null) {
+        flushLists();
+        output.write('<p>' + renderInline(paragraph).replaceAll('\\n', '<br />') + '</p>');
+        continue;
+      }
+      final depth = (match.group(1)!.length / 4).floor();
+      final marker = match.group(2)!;
+      final remainder = paragraph.substring(match.end).trimLeft();
+      final type = marker == '-' || marker == '*' || marker == '+' ? '-' : markerType(marker);
+      final value = type == '-' ? 1 : markerValue(marker, type);
+
+      if (depth == 0 && listStack.isNotEmpty && listStack.first['type'] != type) flushLists();
+      if (listStack.isEmpty) {
+        listStack.add(<String, dynamic>{'type': type, 'start': value, 'items': <Map<String, dynamic>>[]});
+      }
+      while (listStack.length > depth + 1) {
+        listStack.removeLast();
+        if (itemStack.isNotEmpty) itemStack.removeLast();
+      }
+      while (listStack.length < depth + 1) {
+        if (itemStack.isEmpty) break;
+        final child = <String, dynamic>{'type': type, 'start': value, 'items': <Map<String, dynamic>>[]};
+        (itemStack.last['children'] as List<Map<String, dynamic>>).add(child);
+        listStack.add(child);
+      }
+      if (listStack.isEmpty) {
+        listStack.add(<String, dynamic>{'type': type, 'start': value, 'items': <Map<String, dynamic>>[]});
+      }
+      if (listStack.last['type'] != type) {
+        flushLists();
+        listStack.add(<String, dynamic>{'type': type, 'start': value, 'items': <Map<String, dynamic>>[]});
+      }
+      final items = listStack.last['items'] as List<Map<String, dynamic>>;
+      final expected = items.isEmpty ? listStack.last['start'] as int : (items.last['expected'] as int) + 1;
+      final item = <String, dynamic>{
+        'text': remainder, 'value': value, 'expected': expected,
+        'children': <Map<String, dynamic>>[],
+      };
+      items.add(item);
+      if (itemStack.length > depth) itemStack.removeRange(depth, itemStack.length);
+      if (itemStack.length == depth) {
+        itemStack.add(item);
+      } else {
+        itemStack[depth] = item;
+      }
+    }
+    flushLists();
+    return output.toString();
+  }
+
+  Uint8List _writeEpub(BookContent book) {
     final archive = Archive();
     final mime = utf8.encode('application/epub+zip');
     archive.add(ArchiveFile.noCompress('mimetype', mime.length, mime));
@@ -3311,8 +3393,7 @@ class ConversionService {
         }
         navigationStack.add(node);
       }
-      final blocks = section.paragraphs.map((value) =>
-          '<p>${renderEpubInline(value).replaceAll('\n', '<br />')}</p>').join();
+      final blocks = _renderEpubBlocks(section.paragraphs, renderEpubInline);
       final headingLevel = section.level.clamp(1, 6);
       final chapterHeading = section.title.isEmpty ? '' : '<h$headingLevel>${renderEpubInline(section.title)}</h$headingLevel>';
       archive.add(ArchiveFile.string('EPUB/$href',
