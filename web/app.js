@@ -86,7 +86,7 @@ const conversionPresets={
  balanced:{...balancedPreset},
  eink_x4:{...balancedPreset,profile:'x4',optimize:true,'max-side':800,quality:88},
  xteink_x3:{...balancedPreset,profile:'xteink_x3',optimize:true,'max-side':792,quality:86},
- archive:{...balancedPreset,cleanup:false,embed-fonts:true},
+ archive:{...balancedPreset,cleanup:false,'embed-fonts':true},
  compact:{...balancedPreset,optimize:true,'max-side':1000,quality:75}
 };
 function applyConversionPreset(name){const values=conversionPresets[name];if(!values)return;Object.entries(values).forEach(([id,value])=>{const el=$('#'+id);if(!el)return;if(el.type==='checkbox')el.checked=Boolean(value);else el.value=String(value);});}
