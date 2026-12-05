@@ -193,7 +193,7 @@ def test_flutter_android_workflow_cancels_superseded_commit_runs():
     root = Path(__file__).resolve().parents[1]
     workflow = (root / ".github" / "workflows" / "flutter-android.yml").read_text(encoding="utf-8")
 
-    assert "group: flutter-android-\u0024{{ github.ref }}" in workflow
+    assert "group: flutter-android-${{ github.ref }}" in workflow
     assert "cancel-in-progress: true" in workflow
 
 
