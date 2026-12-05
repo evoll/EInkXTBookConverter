@@ -1,7 +1,7 @@
 ## Stage 4.247 — bounded inline HTML image preservation in Flutter
 
 - Import inline base64 data URI images for PNG, JPEG, GIF and WebP from HTML/XHTML into the shared mobile book asset model.
-- Preserve embedded image markers and bytes through native EPUB and FB2 export, including repeated references to the same data URI without duplicating package assets.
+- Preserve embedded image markers and bytes through native EPUB and FB2 export, including repeated references to the same data URI without duplicating package assets when the source URI and alternative text match, while retaining distinct per-instance alternative text.
 - Validate media type, magic signature, raster dimensions and the 16-megapixel ceiling; enforce per-resource and aggregate asset byte limits before retaining payloads.
 - Treat malformed, unsupported, relative and remote image sources as alt-text-only content; never fetch network resources.
 - Add regression coverage for repeated inline images, EPUB/FB2 round trips, malformed payload fallback and external URL non-fetching.
