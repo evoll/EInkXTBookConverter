@@ -1,3 +1,10 @@
+## Stage 4.260 — preserve preformatted code blocks from EPUB imports (implemented)
+
+- [x] Import EPUB XHTML `<pre>` blocks as preformatted content without trimming source whitespace.
+- [x] Preserve indentation, tabs and line breaks when exporting EPUB code blocks to Markdown, TXT, FB2, DOCX and ODT.
+- [x] Add regression coverage for EPUB round trips and ensure internal markers never leak into output.
+- [x] Synchronize package, browser and Flutter metadata to 0.4.219; Android build 4260.
+
 ## Stage 4.259 — preserve preformatted code blocks in Flutter conversion (implemented)
 
 - [x] Import HTML/XHTML `<pre>` blocks and Markdown fenced code blocks without trimming source indentation or line breaks.
