@@ -1900,7 +1900,7 @@ class ConversionService {
     var totalImageAssetBytes = 0;
 
     BookAsset? inlineDataImage(String source, String altText) {
-      final cacheKey = '$source\\u0000$altText';
+      final cacheKey = '$source|$altText';
       final existing = assetsByDataUri[cacheKey];
       if (existing != null) return existing;
       final match = RegExp(
