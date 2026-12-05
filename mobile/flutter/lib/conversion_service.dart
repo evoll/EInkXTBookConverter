@@ -1007,25 +1007,41 @@ class ConversionService {
       var cursor = 0;
       while (cursor < value.length) {
         BookAsset? nextAsset;
+        BookLink? nextLink;
         var nextIndex = -1;
         for (final asset in epubAssets.keys) {
           final index = value.indexOf(asset.marker, cursor);
           if (index >= 0 && (nextIndex < 0 || index < nextIndex)) {
             nextIndex = index;
             nextAsset = asset;
+            nextLink = null;
           }
         }
-        if (nextAsset == null || nextIndex < 0) {
+        for (final link in book.links) {
+          final index = value.indexOf(link.marker, cursor);
+          if (index >= 0 && (nextIndex < 0 || index < nextIndex)) {
+            nextIndex = index;
+            nextAsset = null;
+            nextLink = link;
+          }
+        }
+        if (nextIndex < 0) {
           output.write(_escapeXml(value.substring(cursor)));
           break;
         }
         output.write(_escapeXml(value.substring(cursor, nextIndex)));
-        final href = epubAssets[nextAsset]!;
-        output.write('<img src="../$href" alt="${_escapeXml(nextAsset.altText)}" />');
-        cursor = nextIndex + nextAsset.marker.length;
+        if (nextAsset != null) {
+          final href = epubAssets[nextAsset]!;
+          output.write('<img src="../$href" alt="${_escapeXml(nextAsset.altText)}" />');
+          cursor = nextIndex + nextAsset.marker.length;
+        } else if (nextLink != null) {
+          output.write('<a href="${_escapeXml(nextLink.href)}">${renderEpubInline(nextLink.label)}</a>');
+          cursor = nextIndex + nextLink.marker.length;
+        }
       }
       return output.toString();
     }
+
     final chapterItems = <String>[];
     final spineItems = <String>[];
     final navigationRoots = <Map<String, dynamic>>[];
