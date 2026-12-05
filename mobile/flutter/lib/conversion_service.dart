@@ -1992,7 +1992,7 @@ class ConversionService {
           .where((element) => element.name.local == 'numId').firstOrNull;
       if (numberElement == null) return null;
       final numberId = _officeAttribute(numberElement, 'val');
-      if (numberId.isEmpty) return null;
+      if (numberId.isEmpty || numberId == '0') return null;
       final levelElement = numbering.descendants.whereType<XmlElement>()
           .where((element) => element.name.local == 'ilvl').firstOrNull;
       final levelIndex = levelElement == null ? 0 : (int.tryParse(_officeAttribute(levelElement, 'val')) ?? 0).clamp(0, 8).toInt();
@@ -2032,9 +2032,6 @@ class ConversionService {
       if (type != '1' && type != 'a' && type != 'A' && type != 'i' && type != 'I') {
         return '${List<String>.filled(levelIndex, '    ').join()}• ';
       }
-      if (sectionParagraphs.isNotEmpty && sectionListTypes.isEmpty) {
-        // Keep numbering state scoped to each concrete list sequence.
-      }
       return '${List<String>.filled(levelIndex, '    ').join()}$label$suffix ';
     }
 
@@ -2042,12 +2039,12 @@ class ConversionService {
       final styleElements = paragraph.descendants.whereType<XmlElement>()
           .where((element) => element.name.local == 'pStyle').toList(growable: false);
       final style = styleElements.isEmpty ? '' : _officeAttribute(styleElements.first, 'val');
-      final headingMatch = RegExp(r'^Heading\\s*([1-9])$', caseSensitive: false).firstMatch(style);
+      final headingMatch = RegExp(r'^Heading\s*([1-9])$', caseSensitive: false).firstMatch(style);
       final isHeading = style.toLowerCase() == 'title' || headingMatch != null;
       final value = _wordParagraphText(
         paragraph,
         imageRelationships: imageRelationships,
-      ).replaceAll('\\u00a0', ' ').trim();
+      ).replaceAll('\u00a0', ' ').trim();
       if (isHeading) {
         flushSection();
         sectionTitle = value;
@@ -2067,7 +2064,7 @@ class ConversionService {
         final levelElement = numbering?.descendants.whereType<XmlElement>()
             .where((element) => element.name.local == 'ilvl').firstOrNull;
         final numberId = numberElement == null ? '' : _officeAttribute(numberElement, 'val');
-        final levelIndex = levelElement == null ? 0 : (int.tryParse(_officeAttribute(levelElement, 'val')) ?? 0);
+        final levelIndex = levelElement == null ? 0 : (int.tryParse(_officeAttribute(levelElement, 'val')) ?? 0).clamp(0, 8).toInt();
         final abstractId = numberToAbstract[numberId];
         final level = abstractId == null ? null : abstractNumbering[abstractId]?[levelIndex];
         final type = _officeListTypeForFormat(level?.format ?? 'bullet');
