@@ -97,7 +97,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: flutter-pubspec-lock-${{ github.sha }}
-          path: pubspec.lock
+          path: mobile/flutter/pubspec.lock
           if-no-files-found: error
           retention-days: 7
       - name: Analyze Dart sources
