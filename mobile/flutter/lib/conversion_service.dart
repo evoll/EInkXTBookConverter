@@ -223,13 +223,17 @@ class ConversionService {
   }
 
   String _codeLanguageFromAttributes(Map<String, String?> attributes) {
-    for (final token in (attributes['class'] ?? '').split(RegExp(r'\\s+'))) {
-      if (token.toLowerCase().startsWith('language-') || token.toLowerCase().startsWith('lang-')) {
+    final classes = (attributes['class'] ?? '').split(RegExp(r'\s+'));
+    for (final token in classes) {
+      final lower = token.toLowerCase();
+      if (lower.startsWith('language-') || lower.startsWith('lang-')) {
         final language = _normalizeCodeLanguage(token);
         if (language.isNotEmpty) return language;
       }
     }
-    return _normalizeCodeLanguage(attributes['data-language'] ?? attributes['data-lang'] ?? attributes['lang']);
+    return _normalizeCodeLanguage(
+      attributes['data-language'] ?? attributes['data-lang'] ?? attributes['lang'],
+    );
   }
 
   String _htmlCodeLanguage(html_dom.Element pre) {
@@ -252,26 +256,47 @@ class ConversionService {
   }
 
   String _xmlCodeLanguage(XmlElement pre) {
-    final ownLanguage = _codeLanguageFromAttributes({'class': pre.getAttribute('class'), 'data-language': pre.getAttribute('data-language'), 'data-lang': pre.getAttribute('data-lang'), 'lang': pre.getAttribute('lang')});
+    final ownLanguage = _codeLanguageFromAttributes({
+      'class': pre.getAttribute('class'),
+      'data-language': pre.getAttribute('data-language'),
+      'data-lang': pre.getAttribute('data-lang'),
+      'lang': pre.getAttribute('lang'),
+    });
     if (ownLanguage.isNotEmpty) return ownLanguage;
     for (final code in pre.descendants.whereType<XmlElement>()) {
       if (code.name.local.toLowerCase() != 'code') continue;
-      final language = _codeLanguageFromAttributes({'class': code.getAttribute('class'), 'data-language': code.getAttribute('data-language'), 'data-lang': code.getAttribute('data-lang'), 'lang': code.getAttribute('lang')});
+      final language = _codeLanguageFromAttributes({
+        'class': code.getAttribute('class'),
+        'data-language': code.getAttribute('data-language'),
+        'data-lang': code.getAttribute('data-lang'),
+        'lang': code.getAttribute('lang'),
+      });
       if (language.isNotEmpty) return language;
     }
     return '';
   }
 
-  String _makePreformattedBlock(String code, {String language = ''}) => '$_preformattedMarker$language$_preformattedLanguageSeparator$code';
+  String _makePreformattedBlock(String code, {String language = ''}) =>
+      '$_preformattedMarker$language$_preformattedLanguageSeparator$code';
 
   String _preformattedCode(String value) {
-    final separator = value.indexOf(_preformattedLanguageSeparator, _preformattedMarker.length);
-    return separator < 0 ? value.substring(_preformattedMarker.length) : value.substring(separator + _preformattedLanguageSeparator.length);
+    final separator = value.indexOf(
+      _preformattedLanguageSeparator,
+      _preformattedMarker.length,
+    );
+    return separator < 0
+        ? value.substring(_preformattedMarker.length)
+        : value.substring(separator + _preformattedLanguageSeparator.length);
   }
 
   String _preformattedLanguage(String value) {
-    final separator = value.indexOf(_preformattedLanguageSeparator, _preformattedMarker.length);
-    return separator < 0 ? '' : _normalizeCodeLanguage(value.substring(_preformattedMarker.length, separator));
+    final separator = value.indexOf(
+      _preformattedLanguageSeparator,
+      _preformattedMarker.length,
+    );
+    return separator < 0
+        ? ''
+        : _normalizeCodeLanguage(value.substring(_preformattedMarker.length, separator));
   }
   static const supportedInputs = <String>{'txt', 'md', 'markdown', 'fb2', 'epub', 'docx', 'odt', 'html', 'htm', 'xhtml'};
   static const supportedOutputs = <String>{'txt', 'md', 'fb2', 'epub', 'docx', 'odt'};
