@@ -2043,6 +2043,7 @@ $code````'''));
     final docxStyles = utf8.decode(docxArchive.find('word/styles.xml')!.content);
     expect(docxXml, contains('w:pStyle w:val="CodeBlock"'));
     expect(docxXml, contains('w:br'));
+    expect(docxXml, contains('w:tab'));
     expect(docxStyles, contains('Courier New'));
     expect(docxXml, isNot(contains('EINKXT_PREFORMATTED')));
 
@@ -2056,6 +2057,7 @@ $code````'''));
     final odtArchive = ZipDecoder().decodeBytes(odt.bytes, verify: true, throwOnError: true);
     final odtXml = utf8.decode(odtArchive.find('content.xml')!.content);
     expect(odtXml, contains('<text:line-break/>'));
+    expect(odtXml, contains('<text:tab/>'));
     expect(odtXml, contains('final snippet = ```value```;'));
     expect(odtXml, isNot(contains('EINKXT_PREFORMATTED')));
 
