@@ -1,7 +1,7 @@
 ## Stage 4.248 — safe HTML hyperlink preservation in Flutter
 
 - Preserve validated HTML/XHTML hyperlinks through the native mobile conversion model and EPUB, FB2 and Markdown exports.
-- Allow only HTTP, HTTPS, mailto and fragment-only destinations; reject active schemes, credential-bearing web URLs, control characters and unresolved relative targets.
+- Allow only HTTP, HTTPS and mailto destinations; reject active schemes, credential-bearing web URLs, control characters, fragment-only links without a resolved target and unsupported relative targets.
 - Preserve link labels and destinations as visible text in TXT, DOCX and ODT exports without creating active Office relationships.
 - Add regression coverage for URI validation, XML escaping and all supported output routes.
 - Synchronize package, runtime, browser and Flutter metadata to 0.4.207; Android build number 4248.
