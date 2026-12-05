@@ -1098,7 +1098,13 @@ class ConversionService {
           }
           return;
         }
-        if (const {'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'pre', 'blockquote',
+        if (tag == 'pre') {
+          // A preformatted block is a semantic block, not a prose paragraph:
+          // trimming here destroys leading indentation and terminal newlines.
+          chapterParagraphs.add('$_preformattedMarker${plainText(node, basePath: chapterPath)}');
+          return;
+        }
+        if (const {'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote',
           'figcaption', 'dt', 'dd', 'caption'}.contains(tag)) {
           final value = plainText(node, basePath: chapterPath).trim();
           if (value.isNotEmpty) chapterParagraphs.add(value);
