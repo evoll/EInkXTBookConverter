@@ -1075,7 +1075,7 @@ class ConversionService {
       final blocks = section.paragraphs.map((value) =>
           '<p>${renderEpubInline(value).replaceAll('\n', '<br />')}</p>').join();
       final headingLevel = section.level.clamp(1, 6);
-      final chapterHeading = section.title.isEmpty ? '' : '<h$headingLevel>${_escapeXml(section.title)}</h$headingLevel>';
+      final chapterHeading = section.title.isEmpty ? '' : '<h$headingLevel>${renderEpubInline(section.title)}</h$headingLevel>';
       archive.add(ArchiveFile.string('EPUB/$href',
           '<?xml version="1.0" encoding="UTF-8"?>'
           '<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="${_escapeXml(book.language)}" lang="${_escapeXml(book.language)}">'
@@ -1985,7 +1985,7 @@ class ConversionService {
 
     String? safeHtmlHref(String rawHref) {
       final href = rawHref.trim();
-      if (href.isEmpty || href.length > 2048 || RegExp(r'[\\x00-\\x20\\x7f]').hasMatch(href)) {
+      if (href.isEmpty || href.length > 2048 || RegExp(r'[\x00-\x20\x7f]').hasMatch(href)) {
         return null;
       }
       final uri = Uri.tryParse(href);
