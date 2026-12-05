@@ -2418,7 +2418,7 @@ class ConversionService {
     for (final link in links) {
       final label = _replaceAssetMarkersWithAlt(link.label, assets);
       final replacement = markdown
-          ? '[$label](${link.href.replaceAll(' ', '%20')})'
+          ? '[$label](<${link.href}>)'
           : '$label (${link.href})';
       result = result.replaceAll(link.marker, replacement);
     }
