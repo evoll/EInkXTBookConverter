@@ -1105,18 +1105,18 @@ class ConversionService {
       final type = node['type'] as String;
       final ordered = type != '-';
       final tag = ordered ? 'ol' : 'ul';
-      final typeAttribute = ordered && type != '1' ? ' type="' + type + '"' : '';
+      final typeAttribute = ordered && type != '1' ? ' type="${type}"' : '';
       final start = node['start'] as int;
-      final startAttribute = ordered && start != 1 ? ' start="' + start.toString() + '"' : '';
+      final startAttribute = ordered && start != 1 ? ' start="${start}"' : '';
       final items = (node['items'] as List<Map<String, dynamic>>).map((item) {
         final value = item['value'] as int;
         final expected = item['expected'] as int;
-        final valueAttribute = ordered && value != expected ? ' value="' + value.toString() + '"' : '';
+        final valueAttribute = ordered && value != expected ? ' value="${value}"' : '';
         final children = item['children'] as List<Map<String, dynamic>>;
         final nested = children.map(renderList).join();
-        return '<li' + valueAttribute + '>' + renderInline(item['text'] as String) + nested + '</li>';
+        return '<li${valueAttribute}>${renderInline(item['text'] as String)}${nested}</li>';
       }).join();
-      return '<' + tag + typeAttribute + startAttribute + '>' + items + '</' + tag + '>';
+      return '<${tag}${typeAttribute}${startAttribute}>${items}</${tag}>';
     }
 
     void flushLists() {
@@ -1129,7 +1129,7 @@ class ConversionService {
       final match = RegExp(r'^( *)([-*+]|[0-9]+|[A-Za-z]+)\.').firstMatch(paragraph);
       if (match == null) {
         flushLists();
-        output.write('<p>' + renderInline(paragraph).replaceAll('\n', '<br />') + '</p>');
+        output.write('<p>${renderInline(paragraph).replaceAll('\n', '<br />')}</p>');
         continue;
       }
       final depth = (match.group(1)!.length / 4).floor();
