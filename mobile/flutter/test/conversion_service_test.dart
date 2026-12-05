@@ -6,7 +6,7 @@ import 'package:archive/archive.dart';
 import 'package:image/image.dart' as img;
 import 'package:xml/xml.dart';
 
-Uint8List _testEpub({String chapterOne = 'Первая глава.', String chapterTwo = 'Вторая глава.', String? extraName, bool withNavigation = false, bool withImage = false, bool withExternalImage = false, Uint8List? imageBytes}) {
+Uint8List _testEpub({String chapterOne = 'Первая глава.', String chapterTwo = 'Вторая глава.', String? extraName, bool withNavigation = false, bool withImage = false, bool withExternalImage = false, String? listMarkup, Uint8List? imageBytes}) {
   final archive = Archive();
   final mime = utf8.encode('application/epub+zip');
   archive.add(ArchiveFile.noCompress('mimetype', mime.length, mime));
@@ -31,7 +31,8 @@ Uint8List _testEpub({String chapterOne = 'Первая глава.', String chap
       '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Глава A</h1>'
       '<p>$chapterOne${withImage ? '<img src="../images/pixel.png" alt="Иллюстрация"/> После изображения.' : ''}'
       '${withExternalImage ? '<img src="https://example.org/pixel.png" alt="Внешняя иллюстрация"/>' : ''}</p>'
-      '<ul><li>Пункт A<ul><li>Вложенный A</li></ul></li></ul></body></html>'));
+      '<ul><li>Пункт A<ul><li>Вложенный A</li></ul></li></ul>'
+      '${listMarkup ?? ''}</body></html>'));
   archive.add(ArchiveFile.string('OEBPS/text/two.xhtml',
       '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><h2>Глава B</h2>'
       '<p>$chapterTwo</p></body></html>'));
@@ -1733,6 +1734,43 @@ void main() {
       outputFormat: 'fb2',
     );
     expect(utf8.decode(odt.bytes), contains('<title><p>Единственная глава ODT</p></title>'));
+  });
+
+  test('honors EPUB ordered list start, item value and reversed numbering', () async {
+    final result = await service.convert(
+      fileName: 'numbered-lists.epub',
+      input: _testEpub(
+        listMarkup: '<ol start="4"><li>Четвёртый</li><li value="9">Девятый</li>'
+            '<li>Десятый</li></ol><ol reversed="reversed">'
+            '<li>Второй в обратном списке</li><li>Первый в обратном списке</li></ol>',
+      ),
+      outputFormat: 'md',
+    );
+    final markdown = utf8.decode(result.bytes);
+    expect(markdown, contains('4. Четвёртый'));
+    expect(markdown, contains('9. Девятый'));
+    expect(markdown, contains('10. Десятый'));
+    expect(markdown, contains('2. Второй в обратном списке'));
+    expect(markdown, contains('1. Первый в обратном списке'));
+  });
+
+  test('honors HTML ordered list start, item value and reversed numbering', () async {
+    const source = '<html><body><h1>Нумерация</h1>'
+        '<ol start="3"><li>Третий пункт</li><li value="8">Восьмой пункт</li>'
+        '<li>Девятый пункт</li></ol>'
+        '<ol reversed><li>Два</li><li>Один</li></ol>'
+        '</body></html>';
+    final result = await service.convert(
+      fileName: 'numbered-lists.html',
+      input: Uint8List.fromList(utf8.encode(source)),
+      outputFormat: 'md',
+    );
+    final markdown = utf8.decode(result.bytes);
+    expect(markdown, contains('3. Третий пункт'));
+    expect(markdown, contains('8. Восьмой пункт'));
+    expect(markdown, contains('9. Девятый пункт'));
+    expect(markdown, contains('2. Два'));
+    expect(markdown, contains('1. Один'));
   });
 
   test('preserves nested EPUB list structure in Markdown output', () async {
