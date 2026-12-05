@@ -1735,6 +1735,79 @@ void main() {
     expect(utf8.decode(odt.bytes), contains('<title><p>Единственная глава ODT</p></title>'));
   });
 
+  test('preserves safe HTML hyperlinks through EPUB, FB2, Markdown and Office exports', () async {
+    const html = '<html><body><h1>Книга со ссылками</h1>'
+        '<p>Посетите <a href="https://example.com/a?x=1&amp;y=2">Example</a>, '
+        '<a href="#chapter-2">вторую главу</a> и '
+        '<a href="mailto:reader@example.com">почту</a>. '
+        '<a href="javascript:alert(1)">опасная ссылка</a> '
+        '<a href="../outside">относительный адрес</a> '
+        '<a href="https://user:pass@example.com/private">ссылка с учётными данными</a>.</p>'
+        '</body></html>';
+    final input = Uint8List.fromList(utf8.encode(html));
+
+    final epub = await service.convert(
+      fileName: 'links.html', input: input, outputFormat: 'epub');
+    final epubArchive = ZipDecoder().decodeBytes(
+      epub.bytes, verify: true, throwOnError: true);
+    final chapter = utf8.decode(
+      epubArchive.find('EPUB/text/chapter-001.xhtml')!.content);
+    expect(chapter, contains('<a href="https://example.com/a?x=1&amp;y=2">Example</a>'));
+    expect(chapter, contains('вторую главу'));
+    expect(chapter, isNot(contains('#chapter-2')));
+    expect(chapter, contains('<a href="mailto:reader@example.com">почту</a>'));
+    expect(chapter, contains('опасная ссылка'));
+    expect(chapter, contains('относительный адрес'));
+    expect(chapter, contains('ссылка с учётными данными'));
+    expect(chapter, isNot(contains('javascript:')));
+    expect(chapter, isNot(contains('user:pass')));
+
+    final fb2 = await service.convert(
+      fileName: 'links.html', input: input, outputFormat: 'fb2');
+    final fb2Xml = utf8.decode(fb2.bytes);
+    expect(fb2Xml, contains('<a l:href="https://example.com/a?x=1&amp;y=2">Example</a>'));
+    expect(fb2Xml, contains('вторую главу'));
+    expect(fb2Xml, isNot(contains('#chapter-2')));
+    expect(fb2Xml, contains('<a l:href="mailto:reader@example.com">почту</a>'));
+    expect(fb2Xml, isNot(contains('javascript:')));
+    expect(fb2Xml, isNot(contains('user:pass')));
+
+    final markdown = await service.convert(
+      fileName: 'links.html', input: input, outputFormat: 'md');
+    final markdownText = utf8.decode(markdown.bytes);
+    expect(markdownText, contains('[Example](<https://example.com/a?x=1&y=2>)'));
+    expect(markdownText, contains('вторую главу'));
+    expect(markdownText, isNot(contains('#chapter-2')));
+    expect(markdownText, contains('[почту](<mailto:reader@example.com>)'));
+    expect(markdownText, isNot(contains('javascript:')));
+
+    final plainText = await service.convert(
+      fileName: 'links.html', input: input, outputFormat: 'txt');
+    final plainTextBody = utf8.decode(plainText.bytes);
+    expect(plainTextBody, contains('Example (https://example.com/a?x=1&y=2)'));
+    expect(plainTextBody, contains('вторую главу'));
+    expect(plainTextBody, isNot(contains('#chapter-2')));
+    expect(plainTextBody, contains('почту (mailto:reader@example.com)'));
+
+    final docx = await service.convert(
+      fileName: 'links.html', input: input, outputFormat: 'docx');
+    final docxArchive = ZipDecoder().decodeBytes(
+      docx.bytes, verify: true, throwOnError: true);
+    final docxXml = utf8.decode(docxArchive.find('word/document.xml')!.content);
+    expect(docxXml, contains('https://example.com/a?x=1&amp;y=2'));
+    expect(docxXml, contains('mailto:reader@example.com'));
+    expect(docxXml, isNot(contains('javascript:')));
+
+    final odt = await service.convert(
+      fileName: 'links.html', input: input, outputFormat: 'odt');
+    final odtArchive = ZipDecoder().decodeBytes(
+      odt.bytes, verify: true, throwOnError: true);
+    final odtXml = utf8.decode(odtArchive.find('content.xml')!.content);
+    expect(odtXml, contains('https://example.com/a?x=1&amp;y=2'));
+    expect(odtXml, contains('mailto:reader@example.com'));
+    expect(odtXml, isNot(contains('javascript:')));
+  });
+
   test('rejects formats that are not implemented instead of faking conversion', () async {
     expect(
       () => service.convert(fileName: 'book.azw3', input: Uint8List(0), outputFormat: 'fb2'),

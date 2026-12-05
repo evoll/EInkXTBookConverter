@@ -30,6 +30,14 @@ class BookAsset {
   final String altText;
 }
 
+class BookLink {
+  const BookLink({required this.id, required this.marker, required this.href, required this.label});
+  final String id;
+  final String marker;
+  final String href;
+  final String label;
+}
+
 class BookContent {
   const BookContent({
     required this.title,
@@ -38,6 +46,7 @@ class BookContent {
     this.language = 'ru',
     this.sections = const <BookSection>[],
     this.assets = const <BookAsset>[],
+    this.links = const <BookLink>[],
     this.description = '',
     this.publisher = '',
     this.subjects = const <String>[],
@@ -51,6 +60,7 @@ class BookContent {
   final String language;
   final List<BookSection> sections;
   final List<BookAsset> assets;
+  final List<BookLink> links;
   final String description;
   final String publisher;
   final List<String> subjects;
@@ -125,8 +135,8 @@ class ConversionService {
             'fb2' => Uint8List.fromList(utf8.encode(_writeFb2(outputBook))),
             'md' => Uint8List.fromList(utf8.encode(_writeText(outputBook, markdown: true))),
             'epub' => _writeEpub(outputBook),
-            'docx' => _writeDocx(outputBook),
-            'odt' => _writeOdt(outputBook),
+            'docx' => _writeDocx(_flattenLinksForOffice(outputBook)),
+            'odt' => _writeOdt(_flattenLinksForOffice(outputBook)),
             _ => Uint8List.fromList(utf8.encode(_writeText(outputBook))),
           };
     return ConvertedBook(
@@ -226,6 +236,7 @@ class ConversionService {
       language: book.language,
       sections: book.sections,
       assets: assets,
+      links: book.links,
       description: book.description,
       publisher: book.publisher,
       subjects: book.subjects,
@@ -996,25 +1007,41 @@ class ConversionService {
       var cursor = 0;
       while (cursor < value.length) {
         BookAsset? nextAsset;
+        BookLink? nextLink;
         var nextIndex = -1;
         for (final asset in epubAssets.keys) {
           final index = value.indexOf(asset.marker, cursor);
           if (index >= 0 && (nextIndex < 0 || index < nextIndex)) {
             nextIndex = index;
             nextAsset = asset;
+            nextLink = null;
           }
         }
-        if (nextAsset == null || nextIndex < 0) {
+        for (final link in book.links) {
+          final index = value.indexOf(link.marker, cursor);
+          if (index >= 0 && (nextIndex < 0 || index < nextIndex)) {
+            nextIndex = index;
+            nextAsset = null;
+            nextLink = link;
+          }
+        }
+        if (nextIndex < 0) {
           output.write(_escapeXml(value.substring(cursor)));
           break;
         }
         output.write(_escapeXml(value.substring(cursor, nextIndex)));
-        final href = epubAssets[nextAsset]!;
-        output.write('<img src="../$href" alt="${_escapeXml(nextAsset.altText)}" />');
-        cursor = nextIndex + nextAsset.marker.length;
+        if (nextAsset != null) {
+          final href = epubAssets[nextAsset]!;
+          output.write('<img src="../$href" alt="${_escapeXml(nextAsset.altText)}" />');
+          cursor = nextIndex + nextAsset.marker.length;
+        } else if (nextLink != null) {
+          output.write('<a href="${_escapeXml(nextLink.href)}">${renderEpubInline(nextLink.label)}</a>');
+          cursor = nextIndex + nextLink.marker.length;
+        }
       }
       return output.toString();
     }
+
     final chapterItems = <String>[];
     final spineItems = <String>[];
     final navigationRoots = <Map<String, dynamic>>[];
@@ -1048,7 +1075,7 @@ class ConversionService {
       final blocks = section.paragraphs.map((value) =>
           '<p>${renderEpubInline(value).replaceAll('\n', '<br />')}</p>').join();
       final headingLevel = section.level.clamp(1, 6);
-      final chapterHeading = section.title.isEmpty ? '' : '<h$headingLevel>${_escapeXml(section.title)}</h$headingLevel>';
+      final chapterHeading = section.title.isEmpty ? '' : '<h$headingLevel>${renderEpubInline(section.title)}</h$headingLevel>';
       archive.add(ArchiveFile.string('EPUB/$href',
           '<?xml version="1.0" encoding="UTF-8"?>'
           '<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="${_escapeXml(book.language)}" lang="${_escapeXml(book.language)}">'
@@ -1896,6 +1923,7 @@ class ConversionService {
       'object', 'embed', 'svg', 'math', 'canvas',
     };
     final assets = <BookAsset>[];
+    final links = <BookLink>[];
     final assetsByDataUri = <String, BookAsset>{};
     var totalImageAssetBytes = 0;
 
@@ -1955,6 +1983,25 @@ class ConversionService {
       return asset;
     }
 
+    String? safeHtmlHref(String rawHref) {
+      final href = rawHref.trim();
+      if (href.isEmpty || href.length > 2048 || RegExp(r'[\x00-\x20\x7f]').hasMatch(href)) {
+        return null;
+      }
+      final uri = Uri.tryParse(href);
+      if (uri == null) return null;
+      if (uri.hasScheme) {
+        final scheme = uri.scheme.toLowerCase();
+        if (scheme == 'http' || scheme == 'https') {
+          if (uri.host.isEmpty || uri.userInfo.isNotEmpty) return null;
+          return uri.toString();
+        }
+        if (scheme == 'mailto' && uri.path.isNotEmpty) return uri.toString();
+        return null;
+      }
+      return null;
+    }
+
     String plainText(html_dom.Node node, {bool skipNestedLists = false, int depth = 0}) {
       if (depth > 256) {
         throw const FormatException('HTML/XHTML nesting exceeds the 256-level safety limit.');
@@ -1966,6 +2013,22 @@ class ConversionService {
           final altText = node.attributes['alt']?.trim() ?? '';
           final source = node.attributes['src']?.trim() ?? '';
           return inlineDataImage(source, altText)?.marker ?? altText;
+        }
+        if (tag == 'a') {
+          final label = node.nodes
+              .map((child) => plainText(child, skipNestedLists: skipNestedLists, depth: depth + 1))
+              .join();
+          final href = safeHtmlHref(node.attributes['href'] ?? '');
+          if (href == null || label.trim().isEmpty) return label;
+          final id = 'html-link-${(links.length + 1).toString().padLeft(3, '0')}';
+          final link = BookLink(
+            id: id,
+            marker: '\\uE000EINKXT_LINK:$id\\uE001',
+            href: href,
+            label: label,
+          );
+          links.add(link);
+          return link.marker;
         }
         if (tag == 'br') return '\\n';
         if (skipNestedLists && (tag == 'ul' || tag == 'ol')) return '';
@@ -2100,6 +2163,7 @@ class ConversionService {
       language: language.isEmpty ? 'und' : language,
       sections: sections,
       assets: assets,
+      links: links,
       description: description,
       publisher: publisher,
       subjects: subjects,
@@ -2344,26 +2408,87 @@ class ConversionService {
     return result;
   }
 
-  String _renderFb2Inline(String value, List<BookAsset> assets) {
+  String _replaceLinkMarkersWithText(
+    String value,
+    List<BookLink> links,
+    List<BookAsset> assets, {
+    required bool markdown,
+  }) {
+    var result = value;
+    for (final link in links) {
+      final label = _replaceAssetMarkersWithAlt(link.label, assets);
+      final replacement = markdown
+          ? '[$label](<${link.href}>)'
+          : '$label (${link.href})';
+      result = result.replaceAll(link.marker, replacement);
+    }
+    return result;
+  }
+
+  BookContent _flattenLinksForOffice(BookContent book) {
+    if (book.links.isEmpty) return book;
+    String flatten(String value) => _replaceLinkMarkersWithText(
+      value, book.links, book.assets, markdown: false,
+    );
+    return BookContent(
+      title: book.title,
+      author: book.author,
+      paragraphs: book.paragraphs.map(flatten).toList(growable: false),
+      language: book.language,
+      sections: book.sections.map((section) => BookSection(
+        title: flatten(section.title),
+        paragraphs: section.paragraphs.map(flatten).toList(growable: false),
+        level: section.level,
+      )).toList(growable: false),
+      assets: book.assets,
+      description: book.description,
+      publisher: book.publisher,
+      subjects: book.subjects,
+      identifier: book.identifier,
+      date: book.date,
+      rights: book.rights,
+    );
+  }
+
+  String _renderFb2Inline(
+    String value,
+    List<BookAsset> assets, [
+    List<BookLink> links = const <BookLink>[],
+  ]) {
     final output = StringBuffer();
     var cursor = 0;
     while (cursor < value.length) {
       BookAsset? nextAsset;
+      BookLink? nextLink;
       var nextIndex = -1;
       for (final asset in assets) {
         final index = value.indexOf(asset.marker, cursor);
         if (index >= 0 && (nextIndex < 0 || index < nextIndex)) {
           nextIndex = index;
           nextAsset = asset;
+          nextLink = null;
         }
       }
-      if (nextAsset == null || nextIndex < 0) {
+      for (final link in links) {
+        final index = value.indexOf(link.marker, cursor);
+        if (index >= 0 && (nextIndex < 0 || index < nextIndex)) {
+          nextIndex = index;
+          nextAsset = null;
+          nextLink = link;
+        }
+      }
+      if (nextIndex < 0) {
         output.write(_escapeXml(value.substring(cursor)));
         break;
       }
       output.write(_escapeXml(value.substring(cursor, nextIndex)));
-      output.write('<image l:href="#${_escapeXml(nextAsset.id)}"/>');
-      cursor = nextIndex + nextAsset.marker.length;
+      if (nextAsset != null) {
+        output.write('<image l:href="#${_escapeXml(nextAsset.id)}"/>');
+        cursor = nextIndex + nextAsset.marker.length;
+      } else if (nextLink != null) {
+        output.write('<a l:href="${_escapeXml(nextLink.href)}">${_renderFb2Inline(nextLink.label, assets)}</a>');
+        cursor = nextIndex + nextLink.marker.length;
+      }
     }
     return output.toString();
   }
@@ -2373,19 +2498,21 @@ class ConversionService {
     final author = book.author.isEmpty
         ? ''
         : '${markdown ? '*Автор: ' : 'Автор: '}${book.author}${markdown ? '*' : ''}\n\n';
+    String render(String value) => _replaceLinkMarkersWithText(
+      _replaceAssetMarkersWithAlt(value, book.assets),
+      book.links,
+      book.assets,
+      markdown: markdown,
+    );
     if (book.sections.isEmpty) {
-      final paragraphs = book.paragraphs
-          .map((value) => _replaceAssetMarkersWithAlt(value, book.assets))
-          .join('\n\n');
+      final paragraphs = book.paragraphs.map(render).join('\n\n');
       return '$title$author$paragraphs\n';
     }
     final content = book.sections.map((section) {
       final heading = section.title.isEmpty
           ? ''
-          : '${markdown ? '${List<String>.filled(section.level.clamp(1, 5).toInt() + 1, '#').join()} ' : ''}${_replaceAssetMarkersWithAlt(section.title, book.assets)}\n\n';
-      final paragraphs = section.paragraphs
-          .map((value) => _replaceAssetMarkersWithAlt(value, book.assets))
-          .join('\n\n');
+          : '${markdown ? '${List<String>.filled(section.level.clamp(1, 5).toInt() + 1, '#').join()} ' : ''}${render(section.title)}\n\n';
+      final paragraphs = section.paragraphs.map(render).join('\n\n');
       return '$heading$paragraphs';
     }).where((value) => value.isNotEmpty).join('\n\n');
     return '$title$author$content\n';
@@ -2416,19 +2543,19 @@ class ConversionService {
         }
         if (continuation != null) {
           (continuation['items'] as List<dynamic>).addAll(
-            section.paragraphs.map((value) => '<p>${_renderFb2Inline(value, book.assets)}</p>'),
+            section.paragraphs.map((value) => '<p>${_renderFb2Inline(value, book.assets, book.links)}</p>'),
           );
           continue;
         }
 
         final heading = section.title.isEmpty
             ? ''
-            : '<title><p>${_renderFb2Inline(section.title, book.assets)}</p></title>';
+            : '<title><p>${_renderFb2Inline(section.title, book.assets, book.links)}</p></title>';
         final node = <String, dynamic>{
           'level': level,
           'items': <dynamic>[
             if (heading.isNotEmpty) heading,
-            ...section.paragraphs.map((value) => '<p>${_renderFb2Inline(value, book.assets)}</p>'),
+            ...section.paragraphs.map((value) => '<p>${_renderFb2Inline(value, book.assets, book.links)}</p>'),
           ],
         };
         while (stack.isNotEmpty && (stack.last['level'] as int) >= level) {
@@ -2453,7 +2580,7 @@ class ConversionService {
     }
 
     final sections = book.sections.isEmpty
-        ? '<section>${book.paragraphs.map((value) => '<p>${_renderFb2Inline(value, book.assets)}</p>').join()}</section>'
+        ? '<section>${book.paragraphs.map((value) => '<p>${_renderFb2Inline(value, book.assets, book.links)}</p>').join()}</section>'
         : renderHierarchy(book.sections);
     final binaries = book.assets.map((asset) =>
         '<binary id="${_escapeXml(asset.id)}" content-type="${_escapeXml(asset.mediaType)}">'
