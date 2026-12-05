@@ -1895,6 +1895,948 @@ class ConversionService {
       'script', 'style', 'noscript', 'template', 'iframe', 'frame',
       'object', 'embed', 'svg', 'math', 'canvas',
     };
+    final assets = <BookAsset>[];
+    final assetsByDataUri = <String, BookAsset>{};
+    var totalImageAssetBytes = 0;
+
+    BookAsset? inlineDataImage(String source, String altText) {
+      final existing = assetsByDataUri[source];
+      if (existing != null) return existing;
+      final match = RegExp(
+        r'^data:(image/(?:png|jpeg|gif|webp));base64,([A-Za-z0-9+/]*={0,2})      if (depth > 256) throw const FormatException('HTML/XHTML nesting exceeds the 256-level safety limit.');
+      if (node is html_dom.Element) {
+        final tag = node.localName?.toLowerCase() ?? '';
+        if (forbidden.contains(tag)) return '';
+        if (tag == 'img') {
+          final altText = node.attributes['alt']?.trim() ?? '';
+          final source = node.attributes['src']?.trim() ?? '';
+          return inlineDataImage(source, altText)?.marker ?? altText;
+        }
+        if (tag == 'br') return '\\n';
+        if (skipNestedLists && (tag == 'ul' || tag == 'ol')) return '';
+        return node.nodes
+            .map((child) => plainText(child, skipNestedLists: skipNestedLists, depth: depth + 1))
+            .join();
+      }
+      if (node is html_dom.Text) return node.data;
+      return '';
+    }
+
+    var title = document.querySelector('title')?.text.trim() ?? '';
+    if (title.isEmpty) title = document.querySelector('h1')?.text.trim() ?? '';
+    if (title.isEmpty) title = _stem(fileName);
+    String metaContent(String attribute, String expected) {
+      for (final element in document.querySelectorAll('meta')) {
+        if ((element.attributes[attribute] ?? '').toLowerCase() == expected) {
+          return element.attributes['content']?.trim() ?? '';
+        }
+      }
+      return '';
+    }
+
+    final author = metaContent('name', 'author');
+    var language = document.documentElement?.attributes['lang']?.trim() ?? '';
+    if (language.isEmpty) language = metaContent('http-equiv', 'content-language');
+    if (language.isEmpty) language = metaContent('name', 'language');
+    final description = [
+      metaContent('name', 'description'),
+      metaContent('name', 'dc.description'),
+    ].firstWhere((value) => value.isNotEmpty, orElse: () => '');
+    final publisher = [
+      metaContent('name', 'publisher'),
+      metaContent('name', 'dc.publisher'),
+    ].firstWhere((value) => value.isNotEmpty, orElse: () => '');
+    final subjects = _splitMetadataSubjects([
+      metaContent('name', 'keywords'),
+      metaContent('name', 'subject'),
+      metaContent('name', 'dc.subject'),
+    ]);
+    final identifier = [
+      metaContent('name', 'identifier'),
+      metaContent('name', 'dc.identifier'),
+      metaContent('property', 'dc:identifier'),
+    ].firstWhere((value) => value.isNotEmpty, orElse: () => '');
+    final date = [
+      metaContent('name', 'date'),
+      metaContent('name', 'dc.date'),
+      metaContent('name', 'dcterms.date'),
+      metaContent('property', 'article:published_time'),
+    ].firstWhere((value) => value.isNotEmpty, orElse: () => '');
+    final rights = [
+      metaContent('name', 'rights'),
+      metaContent('name', 'dc.rights'),
+    ].firstWhere((value) => value.isNotEmpty, orElse: () => '');
+    final paragraphs = <String>[];
+    final sections = <BookSection>[];
+    var sectionTitle = '';
+    var sectionLevel = 1;
+    var sectionParagraphs = <String>[];
+
+    void flushSection() {
+      if (sectionTitle.isNotEmpty || sectionParagraphs.isNotEmpty) {
+        sections.add(BookSection(
+          title: sectionTitle,
+          paragraphs: List<String>.unmodifiable(sectionParagraphs),
+          level: sectionLevel,
+        ));
+      }
+    }
+
+    void addParagraph(String value) {
+      if (value.isEmpty) return;
+      paragraphs.add(value);
+      sectionParagraphs.add(value);
+    }
+
+    void collect(html_dom.Node node, [int depth = 0]) {
+      if (depth > 256) throw const FormatException('HTML/XHTML nesting exceeds the 256-level safety limit.');
+      if (node is html_dom.Text) {
+        addParagraph(node.data.trim());
+        return;
+      }
+      if (node is! html_dom.Element) return;
+      final tag = node.localName?.toLowerCase() ?? '';
+      if (forbidden.contains(tag)) return;
+      if (RegExp(r'^h[1-6]$').hasMatch(tag)) {
+        flushSection();
+        sectionTitle = plainText(node, depth: depth).trim();
+        sectionLevel = int.parse(tag.substring(1));
+        sectionParagraphs = <String>[];
+        return;
+      }
+      if (tag == 'img') {
+        addParagraph(plainText(node, depth: depth).trim());
+        return;
+      }
+      if (tag == 'li') {
+        addParagraph(plainText(node, skipNestedLists: true, depth: depth).trim());
+        for (final child in node.nodes) {
+          if (child is html_dom.Element) {
+            final childTag = child.localName?.toLowerCase();
+            if (childTag == 'ul' || childTag == 'ol') collect(child, depth + 1);
+          }
+        }
+        return;
+      }
+      if (tag == 'p' || tag == 'pre' || tag == 'blockquote') {
+        addParagraph(plainText(node, depth: depth).trim());
+        return;
+      }
+      if (tag == 'tr') {
+        final cells = node.children
+            .where((child) => child.localName == 'th' || child.localName == 'td')
+            .map((cell) => plainText(cell, depth: depth + 1).trim())
+            .toList(growable: false);
+        if (cells.any((cell) => cell.isNotEmpty)) addParagraph(cells.join(' | '));
+        return;
+      }
+      for (final child in node.nodes) {
+        collect(child, depth + 1);
+      }
+    }
+
+    final root = document.body ?? document.documentElement;
+    if (root != null) collect(root);
+    flushSection();
+    return BookContent(
+      title: title,
+      author: author,
+      paragraphs: paragraphs,
+      language: language.isEmpty ? 'und' : language,
+      sections: sections,
+      assets: assets,
+      description: description,
+      publisher: publisher,
+      subjects: subjects,
+      identifier: identifier,
+      date: date,
+      rights: rights,
+    );
+  }
+
+  BookContent _parseText(String text, String fileName) {
+    final normalized = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+    final paragraphs = normalized
+        .split(RegExp(r'\n[ \t]*\n+'))
+        .map((block) => block
+            .split('\n')
+            .map((line) => line.trim())
+            .where((line) => line.isNotEmpty)
+            .join(' '))
+        .where((value) => value.isNotEmpty)
+        .toList(growable: false);
+    return BookContent(title: _stem(fileName), author: '', paragraphs: paragraphs);
+  }
+
+  BookContent _parseFb2(String text, String fileName) {
+    final document = XmlDocument.parse(text);
+    XmlElement? titleInfo;
+    XmlElement? mainBody;
+    XmlElement? fallbackBody;
+    for (final element in document.descendants.whereType<XmlElement>()) {
+      if (element.name.local == 'title-info' && titleInfo == null) {
+        titleInfo = element;
+      } else if (element.name.local == 'body') {
+        fallbackBody ??= element;
+        final name = element.getAttribute('name');
+        if (name == null || name == 'main') {
+          mainBody = element;
+          break;
+        }
+      }
+    }
+    String childText(XmlElement? parent, String localName) {
+      if (parent == null) return '';
+      for (final child in parent.childElements) {
+        if (child.name.local == localName && child.innerText.trim().isNotEmpty) {
+          return child.innerText.trim();
+        }
+      }
+      return '';
+    }
+    final foundTitle = childText(titleInfo, 'book-title');
+    final title = foundTitle.isEmpty ? _stem(fileName) : foundTitle;
+    XmlElement? firstAuthor;
+    for (final child in titleInfo?.childElements ?? const <XmlElement>[]) {
+      if (child.name.local == 'author') {
+        firstAuthor = child;
+        break;
+      }
+    }
+    final author = <String>[
+      childText(firstAuthor, 'first-name'),
+      childText(firstAuthor, 'middle-name'),
+      childText(firstAuthor, 'last-name'),
+    ].where((part) => part.isNotEmpty).join(' ');
+    XmlElement? publishInfo;
+    XmlElement? documentInfo;
+    for (final element in document.descendants.whereType<XmlElement>()) {
+      if (element.name.local == 'publish-info') publishInfo ??= element;
+      if (element.name.local == 'document-info') documentInfo ??= element;
+    }
+    final description = childText(titleInfo, 'annotation');
+    final keywordText = childText(titleInfo, 'keywords');
+    final subjects = keywordText
+        .split(RegExp(r'[,;]'))
+        .map((value) => value.trim())
+        .where((value) => value.isNotEmpty)
+        .toSet()
+        .toList(growable: false);
+    final publisher = childText(publishInfo, 'publisher');
+    final identifier = childText(documentInfo, 'id').isNotEmpty
+        ? childText(documentInfo, 'id')
+        : childText(publishInfo, 'isbn');
+    final date = childText(titleInfo, 'date');
+    var rights = childText(titleInfo, 'copyright');
+    if (rights.isEmpty) {
+      for (final customInfo in titleInfo?.childElements ?? const <XmlElement>[]) {
+        if (customInfo.name.local == 'custom-info' &&
+            customInfo.getAttribute('info-type') == 'rights') {
+          rights = customInfo.innerText.trim();
+          break;
+        }
+      }
+    }
+    final assets = <BookAsset>[];
+    final assetsById = <String, BookAsset>{};
+    var totalImageAssetBytes = 0;
+    for (final binary in document.descendants.whereType<XmlElement>()) {
+      if (binary.name.local != 'binary') continue;
+      final id = binary.getAttribute('id') ?? '';
+      final mediaType = (binary.getAttribute('content-type') ?? '').toLowerCase();
+      if (id.length > 80 ||
+          !RegExp(r'^[A-Za-z_][A-Za-z0-9._-]*$').hasMatch(id) ||
+          assetsById.containsKey(id) ||
+          !_supportedRasterImageMediaTypes.contains(mediaType)) {
+        continue;
+      }
+      final encoded = binary.innerText.replaceAll(RegExp(r'\s+'), '');
+      if (encoded.isEmpty || encoded.length > ((_maxEpubEntryBytes * 4) ~/ 3) + 8) {
+        throw const FormatException('FB2 image binary exceeds the supported size limit.');
+      }
+      try {
+        final bytes = base64.decode(encoded);
+        if (bytes.isEmpty || bytes.length > _maxEpubEntryBytes ||
+            bytes.length > _maxEpubImageAssetsBytes - totalImageAssetBytes) {
+          continue;
+        }
+        final assetId = 'fb2-image-${(assets.length + 1).toString().padLeft(3, '0')}';
+        final asset = BookAsset(
+          id: assetId,
+          marker: '\uE000EINKXT_ASSET:$assetId\uE001',
+          mediaType: mediaType,
+          bytes: Uint8List.fromList(bytes),
+          altText: '',
+        );
+        assets.add(asset);
+        assetsById[id] = asset;
+        totalImageAssetBytes += bytes.length;
+      } on FormatException {
+        throw const FormatException('FB2 contains an invalid image binary.');
+      }
+    }
+    String fb2Inline(XmlNode node) {
+      if (node is XmlText) return node.value;
+      if (node is! XmlElement) return '';
+      if (node.name.local == 'image') {
+        String href = '';
+        for (final attribute in node.attributes) {
+          if (attribute.name.local == 'href') {
+            href = attribute.value;
+            break;
+          }
+        }
+        final id = href.startsWith('#') ? href.substring(1) : '';
+        return assetsById[id]?.marker ?? '';
+      }
+      return node.children.map(fb2Inline).join();
+    }
+    final body = mainBody ?? fallbackBody;
+    final paragraphs = <String>[];
+    final sections = <BookSection>[];
+    if (body != null) {
+      void collectFb2Block(XmlElement element, List<String> destination) {
+        if (element.name.local == 'section') return;
+        if (element.name.local == 'image') {
+          final image = fb2Inline(element);
+          if (image.isNotEmpty) {
+            destination.add(image);
+            if (!identical(destination, paragraphs)) paragraphs.add(image);
+          }
+          return;
+        }
+        if (const {'p', 'subtitle', 'text-author', 'v'}.contains(element.name.local)) {
+          final value = fb2Inline(element).trim();
+          if (value.isNotEmpty) {
+            destination.add(value);
+            if (!identical(destination, paragraphs)) paragraphs.add(value);
+          }
+          return;
+        }
+        for (final child in element.childElements) {
+          collectFb2Block(child, destination);
+        }
+      }
+
+      void collectFb2Section(XmlElement section, {int level = 1}) {
+        var sectionTitle = '';
+        for (final child in section.childElements) {
+          if (child.name.local == 'title' && sectionTitle.isEmpty) {
+            sectionTitle = fb2Inline(child).trim();
+            break;
+          }
+        }
+        var sectionParagraphs = <String>[];
+        var firstSegment = true;
+        void flushSectionSegment() {
+          if ((firstSegment && sectionTitle.isNotEmpty) || sectionParagraphs.isNotEmpty) {
+            sections.add(BookSection(
+              title: firstSegment ? sectionTitle : '',
+              paragraphs: List<String>.unmodifiable(sectionParagraphs),
+              level: level.clamp(1, 9).toInt(),
+            ));
+            firstSegment = false;
+            sectionParagraphs = <String>[];
+          }
+        }
+
+        for (final child in section.childElements) {
+          if (child.name.local == 'title') continue;
+          if (child.name.local == 'section') {
+            // Preserve source reading order while retaining nesting depth.
+            flushSectionSegment();
+            collectFb2Section(child, level: level + 1);
+          } else {
+            collectFb2Block(child, sectionParagraphs);
+          }
+        }
+        flushSectionSegment();
+      }
+
+      for (final child in body.childElements) {
+        if (child.name.local == 'section') {
+          collectFb2Section(child);
+        } else {
+          collectFb2Block(child, paragraphs);
+        }
+      }
+      if (paragraphs.isEmpty && body.innerText.trim().isNotEmpty) {
+        paragraphs.add(body.innerText.trim());
+      }
+    }
+    final language = childText(titleInfo, 'lang');
+    return BookContent(
+      title: title,
+      author: author,
+      paragraphs: paragraphs,
+      language: language.isEmpty ? 'ru' : language,
+      sections: sections,
+      assets: assets,
+      description: description,
+      publisher: publisher,
+      subjects: subjects,
+      identifier: identifier,
+      date: date,
+      rights: rights,
+    );
+  }
+
+  String _replaceAssetMarkersWithAlt(String value, List<BookAsset> assets) {
+    var result = value;
+    for (final asset in assets) {
+      result = result.replaceAll(asset.marker, asset.altText);
+    }
+    return result;
+  }
+
+  String _renderFb2Inline(String value, List<BookAsset> assets) {
+    final output = StringBuffer();
+    var cursor = 0;
+    while (cursor < value.length) {
+      BookAsset? nextAsset;
+      var nextIndex = -1;
+      for (final asset in assets) {
+        final index = value.indexOf(asset.marker, cursor);
+        if (index >= 0 && (nextIndex < 0 || index < nextIndex)) {
+          nextIndex = index;
+          nextAsset = asset;
+        }
+      }
+      if (nextAsset == null || nextIndex < 0) {
+        output.write(_escapeXml(value.substring(cursor)));
+        break;
+      }
+      output.write(_escapeXml(value.substring(cursor, nextIndex)));
+      output.write('<image l:href="#${_escapeXml(nextAsset.id)}"/>');
+      cursor = nextIndex + nextAsset.marker.length;
+    }
+    return output.toString();
+  }
+
+  String _writeText(BookContent book, {bool markdown = false}) {
+    final title = markdown ? '# ${book.title}\n\n' : '';
+    final author = book.author.isEmpty
+        ? ''
+        : '${markdown ? '*Автор: ' : 'Автор: '}${book.author}${markdown ? '*' : ''}\n\n';
+    if (book.sections.isEmpty) {
+      final paragraphs = book.paragraphs
+          .map((value) => _replaceAssetMarkersWithAlt(value, book.assets))
+          .join('\n\n');
+      return '$title$author$paragraphs\n';
+    }
+    final content = book.sections.map((section) {
+      final heading = section.title.isEmpty
+          ? ''
+          : '${markdown ? '${List<String>.filled(section.level.clamp(1, 5).toInt() + 1, '#').join()} ' : ''}${_replaceAssetMarkersWithAlt(section.title, book.assets)}\n\n';
+      final paragraphs = section.paragraphs
+          .map((value) => _replaceAssetMarkersWithAlt(value, book.assets))
+          .join('\n\n');
+      return '$heading$paragraphs';
+    }).where((value) => value.isNotEmpty).join('\n\n');
+    return '$title$author$content\n';
+  }
+
+  String _escapeXml(String value) => value
+      .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;').replaceAll("'", '&apos;');
+
+  String _writeFb2(BookContent book) {
+    String renderHierarchy(List<BookSection> source) {
+      final roots = <Map<String, dynamic>>[];
+      final stack = <Map<String, dynamic>>[];
+
+      for (final section in source) {
+        final level = section.level.clamp(1, 9).toInt();
+
+        // A titleless segment at an existing level is the continuation of
+        // that section after one or more nested sections, not a new section.
+        Map<String, dynamic>? continuation;
+        if (section.title.isEmpty) {
+          for (final candidate in stack.reversed) {
+            if (candidate['level'] == level) {
+              continuation = candidate;
+              break;
+            }
+          }
+        }
+        if (continuation != null) {
+          (continuation['items'] as List<dynamic>).addAll(
+            section.paragraphs.map((value) => '<p>${_renderFb2Inline(value, book.assets)}</p>'),
+          );
+          continue;
+        }
+
+        final heading = section.title.isEmpty
+            ? ''
+            : '<title><p>${_renderFb2Inline(section.title, book.assets)}</p></title>';
+        final node = <String, dynamic>{
+          'level': level,
+          'items': <dynamic>[
+            if (heading.isNotEmpty) heading,
+            ...section.paragraphs.map((value) => '<p>${_renderFb2Inline(value, book.assets)}</p>'),
+          ],
+        };
+        while (stack.isNotEmpty && (stack.last['level'] as int) >= level) {
+          stack.removeLast();
+        }
+        if (stack.isEmpty) {
+          roots.add(node);
+        } else {
+          (stack.last['items'] as List<dynamic>).add(node);
+        }
+        stack.add(node);
+      }
+
+      String renderNode(Map<String, dynamic> node) {
+        final content = (node['items'] as List<dynamic>).map((item) {
+          return item is Map<String, dynamic> ? renderNode(item) : item as String;
+        }).join();
+        return '<section>$content</section>';
+      }
+
+      return roots.map(renderNode).join();
+    }
+
+    final sections = book.sections.isEmpty
+        ? '<section>${book.paragraphs.map((value) => '<p>${_renderFb2Inline(value, book.assets)}</p>').join()}</section>'
+        : renderHierarchy(book.sections);
+    final binaries = book.assets.map((asset) =>
+        '<binary id="${_escapeXml(asset.id)}" content-type="${_escapeXml(asset.mediaType)}">'
+        '${base64.encode(asset.bytes)}</binary>').join();
+    final authorParts = book.author.trim().split(RegExp(r'\s+'));
+    final author = book.author.isEmpty ? '' :
+        '<author><first-name>${_escapeXml(authorParts.first)}</first-name>'
+        '<last-name>${_escapeXml(authorParts.length < 2 ? '' : authorParts.skip(1).join(' '))}</last-name></author>';
+    final annotation = book.description.isEmpty
+        ? ''
+        : '<annotation><p>${_escapeXml(book.description)}</p></annotation>';
+    final keywords = book.subjects.isEmpty
+        ? ''
+        : '<keywords>${_escapeXml(book.subjects.join(', '))}</keywords>';
+    final date = book.date.isEmpty ? '' : '<date>${_escapeXml(book.date)}</date>';
+    final copyright = book.rights.isEmpty
+        ? ''
+        : '<custom-info info-type="rights">${_escapeXml(book.rights)}</custom-info>';
+    final publishInfo = book.publisher.isEmpty
+        ? ''
+        : '<publish-info><publisher>${_escapeXml(book.publisher)}</publisher></publish-info>';
+    final documentIdentifier = book.identifier.isEmpty
+        ? 'urn:einkxt:${DateTime.now().toUtc().microsecondsSinceEpoch}'
+        : book.identifier;
+    return '<?xml version="1.0" encoding="UTF-8"?>'
+        '<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">'
+        '<description><title-info><genre>other</genre>$author'
+        '<book-title>${_escapeXml(book.title)}</book-title>$annotation$keywords$date$copyright'
+        '<lang>${_escapeXml(book.language)}</lang></title-info>$publishInfo'
+        '<document-info><id>${_escapeXml(documentIdentifier)}</id><program-used>EInkXT Flutter</program-used></document-info></description>'
+        '<body>$sections</body>$binaries</FictionBook>';
+  }
+
+  String _docxTextRuns(
+    String value,
+    Map<String, String> imageRelationshipIds,
+    Map<String, BookAsset> imagesByMarker,
+  ) {
+    String renderPlainText(String text) {
+      final lines = text.split('\n');
+      return lines.asMap().entries.map((line) {
+        final parts = line.value.split('\t');
+        final content = parts.map((part) =>
+            '<w:r><w:t xml:space="preserve">${_escapeXml(part)}</w:t></w:r>'
+        ).join('<w:r><w:tab/></w:r>');
+        return line.key == 0 ? content : '<w:r><w:br/></w:r>$content';
+      }).join();
+    }
+
+    String renderImage(String marker, String relationshipId) {
+      final asset = imagesByMarker[marker]!;
+      final imageIndex = int.tryParse(relationshipId.replaceFirst('rIdImage', '')) ?? 1;
+      final fileName = 'image-${imageIndex.toString().padLeft(3, '0')}';
+      final extent = _officeImageExtent(asset);
+      final width = extent[0];
+      final height = extent[1];
+      return '<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">'
+          '<wp:extent cx="$width" cy="$height"/>'
+          '<wp:effectExtent l="0" t="0" r="0" b="0"/>'
+          '<wp:docPr id="$imageIndex" name="$fileName" descr="${_escapeXml(asset.altText)}"/>'
+          '<wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr>'
+          '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+          '<pic:pic><pic:nvPicPr><pic:cNvPr id="$imageIndex" name="$fileName" descr="${_escapeXml(asset.altText)}"/>'
+          '<pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="$relationshipId"/>'
+          '<a:stretch><a:fillRect/></a:stretch></pic:blipFill>'
+          '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="$width" cy="$height"/></a:xfrm>'
+          '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>'
+          '</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
+    }
+
+    final output = StringBuffer();
+    var cursor = 0;
+    while (cursor < value.length) {
+      String? nextMarker;
+      var nextIndex = -1;
+      for (final marker in imageRelationshipIds.keys) {
+        final index = value.indexOf(marker, cursor);
+        if (index >= 0 && (nextIndex < 0 || index < nextIndex)) {
+          nextIndex = index;
+          nextMarker = marker;
+        }
+      }
+      if (nextMarker == null || nextIndex < 0) {
+        output.write(renderPlainText(value.substring(cursor)));
+        break;
+      }
+      output.write(renderPlainText(value.substring(cursor, nextIndex)));
+      output.write(renderImage(nextMarker, imageRelationshipIds[nextMarker]!));
+      cursor = nextIndex + nextMarker.length;
+    }
+    return output.toString();
+  }
+
+  Uint8List _writeDocx(BookContent book) {
+    final imageRelationshipIds = <String, String>{};
+    final imagesByMarker = <String, BookAsset>{};
+    final imageParts = <String, BookAsset>{};
+    final imageContentTypes = <String, String>{};
+    for (final asset in book.assets) {
+      final extension = _officeImageExtension(asset.mediaType);
+      if (extension == null || asset.bytes.isEmpty) continue;
+      final index = imageParts.length + 1;
+      final fileName = 'image-${index.toString().padLeft(3, '0')}.$extension';
+      final relationshipId = 'rIdImage$index';
+      imageRelationshipIds[asset.marker] = relationshipId;
+      imagesByMarker[asset.marker] = asset;
+      imageParts[fileName] = asset;
+      imageContentTypes[extension] = asset.mediaType;
+    }
+    String normalizeImageMarkers(String value) {
+      var result = value;
+      for (final asset in book.assets) {
+        if (!imageRelationshipIds.containsKey(asset.marker)) {
+          result = result.replaceAll(asset.marker, asset.altText);
+        }
+      }
+      return result;
+    }
+
+    final body = StringBuffer();
+    void addParagraph(String value, {String style = ''}) {
+      final properties = style.isEmpty
+          ? ''
+          : '<w:pPr><w:pStyle w:val="${_escapeXml(style)}"/></w:pPr>';
+      body.write('<w:p>$properties${_docxTextRuns(normalizeImageMarkers(value), imageRelationshipIds, imagesByMarker)}</w:p>');
+    }
+
+    if (book.sections.isEmpty) {
+      for (final paragraph in book.paragraphs) {
+        addParagraph(paragraph);
+      }
+    } else {
+      for (final section in book.sections) {
+        if (section.title.isNotEmpty) {
+          addParagraph(section.title, style: 'Heading${section.level.clamp(1, 9)}');
+        }
+        for (final paragraph in section.paragraphs) {
+          addParagraph(paragraph);
+        }
+      }
+    }
+    body.write('<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>'
+        '<w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" '
+        'w:header="708" w:footer="708" w:gutter="0"/></w:sectPr>');
+
+    final subjects = book.subjects.join(', ');
+    final document = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
+        'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" '
+        'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+        'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+        '<w:body>${body.toString()}</w:body></w:document>';
+    final styles = StringBuffer(
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+      '<w:docDefaults><w:rPrDefault><w:rPr><w:lang w:val="${_escapeXml(book.language)}"/>'
+      '</w:rPr></w:rPrDefault></w:docDefaults>'
+      '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>',
+    );
+    for (var level = 1; level <= 9; level++) {
+      styles.write('<w:style w:type="paragraph" w:styleId="Heading$level">'
+          '<w:name w:val="heading $level"/><w:basedOn w:val="Normal"/>'
+          '<w:next w:val="Normal"/><w:qFormat/><w:pPr><w:outlineLvl w:val="${level - 1}"/></w:pPr>'
+          '</w:style>');
+    }
+    styles.write('</w:styles>');
+    final core = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
+        'xmlns:dc="http://purl.org/dc/elements/1.1/" '
+        'xmlns:dcterms="http://purl.org/dc/terms/" '
+        'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
+        '<dc:title>${_escapeXml(book.title)}</dc:title>'
+        '<dc:creator>${_escapeXml(book.author)}</dc:creator>'
+        '<dc:subject>${_escapeXml(subjects)}</dc:subject>'
+        '<cp:keywords>${_escapeXml(subjects)}</cp:keywords>'
+        '<dc:description>${_escapeXml(book.description)}</dc:description>'
+        '<dc:identifier>${_escapeXml(book.identifier)}</dc:identifier>'
+        '<dc:language>${_escapeXml(book.language)}</dc:language>'
+        '<dcterms:created xsi:type="dcterms:W3CDTF">${_escapeXml(book.date)}</dcterms:created>'
+        '<dc:rights>${_escapeXml(book.rights)}</dc:rights>'
+        '</cp:coreProperties>';
+    final contentTypeDefaults = imageContentTypes.entries.map((entry) =>
+        '<Default Extension="${entry.key}" ContentType="${entry.value}"/>').join();
+    final archive = Archive();
+    archive.add(ArchiveFile.string(
+      '[Content_Types].xml',
+      '<?xml version="1.0" encoding="UTF-8"?>'
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+      '<Default Extension="xml" ContentType="application/xml"/>'
+      '$contentTypeDefaults'
+      '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+      '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
+      '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>'
+      '<Override PartName="/docProps/custom.xml" ContentType="application/vnd.openxmlformats-officedocument.custom-properties+xml"/>'
+      '</Types>',
+    ));
+    archive.add(ArchiveFile.string(
+      '_rels/.rels',
+      '<?xml version="1.0" encoding="UTF-8"?>'
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+      '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>'
+      '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/custom-properties" Target="docProps/custom.xml"/>'
+      '</Relationships>',
+    ));
+    archive.add(ArchiveFile.string('word/document.xml', document));
+    final imageRelationships = imageParts.keys.toList(growable: false).asMap().entries.map((entry) {
+      final relationshipId = 'rIdImage${entry.key + 1}';
+      return '<Relationship Id="$relationshipId" '
+          'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" '
+          'Target="media/${entry.value}"/>';
+    }).join();
+    archive.add(ArchiveFile.string(
+      'word/_rels/document.xml.rels',
+      '<?xml version="1.0" encoding="UTF-8"?>'
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+      '$imageRelationships'
+      '</Relationships>',
+    ));
+    archive.add(ArchiveFile.string('word/styles.xml', styles.toString()));
+    archive.add(ArchiveFile.string('docProps/core.xml', core));
+    archive.add(ArchiveFile.string(
+      'docProps/custom.xml',
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/custom-properties" '
+      'xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">'
+      '<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="2" name="Publisher">'
+      '<vt:lpwstr>${_escapeXml(book.publisher)}</vt:lpwstr></property>'
+      '</Properties>',
+    ));
+    for (final entry in imageParts.entries) {
+      archive.add(ArchiveFile('word/media/${entry.key}', entry.value.bytes.length, entry.value.bytes));
+    }
+    return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
+  }
+
+  String _odtTextContent(String value) {
+    final runes = value.runes.toList(growable: false);
+    final output = StringBuffer();
+    for (var index = 0; index < runes.length;) {
+      final rune = runes[index];
+      if (rune == 10) {
+        output.write('<text:line-break/>');
+        index++;
+      } else if (rune == 9) {
+        output.write('<text:tab/>');
+        index++;
+      } else if (rune == 32) {
+        var end = index + 1;
+        while (end < runes.length && runes[end] == 32) {
+          end++;
+        }
+        final count = end - index;
+        output.write(count == 1 ? ' ' : '<text:s text:c="$count"/>');
+        index = end;
+      } else {
+        output.write(_escapeXml(String.fromCharCode(rune)));
+        index++;
+      }
+    }
+    return output.toString();
+  }
+
+  Uint8List _writeOdt(BookContent book) {
+    final imagePaths = <String, String>{};
+    final imageParts = <String, BookAsset>{};
+    final imageContentTypes = <String, String>{};
+    for (final asset in book.assets) {
+      final extension = _officeImageExtension(asset.mediaType);
+      if (extension == null || asset.bytes.isEmpty) continue;
+      final fileName = 'image-${(imageParts.length + 1).toString().padLeft(3, '0')}.$extension';
+      final path = 'Pictures/$fileName';
+      imagePaths[asset.marker] = path;
+      imageParts[path] = asset;
+      imageContentTypes[path] = asset.mediaType;
+    }
+
+    String renderInline(String value) {
+      final output = StringBuffer();
+      var cursor = 0;
+      while (cursor < value.length) {
+        String? nextMarker;
+        var nextIndex = -1;
+        for (final marker in imagePaths.keys) {
+          final index = value.indexOf(marker, cursor);
+          if (index >= 0 && (nextIndex < 0 || index < nextIndex)) {
+            nextIndex = index;
+            nextMarker = marker;
+          }
+        }
+        if (nextMarker == null || nextIndex < 0) {
+          output.write(_odtTextContent(_replaceAssetMarkersWithAlt(
+            value.substring(cursor),
+            book.assets.where((asset) => !imagePaths.containsKey(asset.marker)).toList(growable: false),
+          )));
+          break;
+        }
+        output.write(_odtTextContent(value.substring(cursor, nextIndex)));
+        final asset = book.assets.firstWhere((candidate) => candidate.marker == nextMarker);
+        final href = imagePaths[nextMarker]!;
+        final extent = _officeImageExtent(asset);
+        final widthCm = (extent[0] / 360000).toStringAsFixed(2);
+        final heightCm = (extent[1] / 360000).toStringAsFixed(2);
+        output.write('<draw:frame text:anchor-type="as-char" '
+            'svg:width="${widthCm}cm" svg:height="${heightCm}cm">'
+            '<svg:title>${_escapeXml(asset.altText)}</svg:title>'
+            '<draw:image xlink:href="$href" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/>'
+            '</draw:frame>');
+        cursor = nextIndex + nextMarker.length;
+      }
+      return output.toString();
+    }
+
+    final content = StringBuffer();
+    void addParagraph(String value, {int? headingLevel}) {
+      final text = renderInline(value);
+      if (headingLevel != null) {
+        content.write('<text:h text:outline-level="${headingLevel.clamp(1, 10)}">$text</text:h>');
+      } else {
+        content.write('<text:p>$text</text:p>');
+      }
+    }
+
+    if (book.sections.isEmpty) {
+      for (final paragraph in book.paragraphs) {
+        addParagraph(paragraph);
+      }
+    } else {
+      for (final section in book.sections) {
+        if (section.title.isNotEmpty) {
+          addParagraph(section.title, headingLevel: section.level);
+        }
+        for (final paragraph in section.paragraphs) {
+          addParagraph(paragraph);
+        }
+      }
+    }
+    final contentXml = '<?xml version="1.0" encoding="UTF-8"?>'
+        '<office:document-content '
+        'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+        'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" '
+        'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" '
+        'xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" '
+        'xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" '
+        'xmlns:xlink="http://www.w3.org/1999/xlink" '
+        'office:version="1.3">'
+        '<office:automatic-styles/>'
+        '<office:body><office:text>${content.toString()}</office:text></office:body>'
+        '</office:document-content>';
+    final meta = StringBuffer(
+      '<?xml version="1.0" encoding="UTF-8"?>'
+      '<office:document-meta '
+      'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+      'xmlns:dc="http://purl.org/dc/elements/1.1/" '
+      'xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" '
+      'office:version="1.3"><office:meta>'
+      '<dc:title>${_escapeXml(book.title)}</dc:title>'
+      '<meta:initial-creator>${_escapeXml(book.author)}</meta:initial-creator>'
+      '<dc:language>${_escapeXml(book.language)}</dc:language>'
+      '<dc:description>${_escapeXml(book.description)}</dc:description>'
+      '<dc:publisher>${_escapeXml(book.publisher)}</dc:publisher>'
+      '<dc:subject>${_escapeXml(book.subjects.join(', '))}</dc:subject>',
+    );
+    for (final subject in book.subjects) {
+      meta.write('<meta:keyword>${_escapeXml(subject)}</meta:keyword>');
+    }
+    meta.write('<dc:identifier>${_escapeXml(book.identifier)}</dc:identifier>'
+        '<dc:date>${_escapeXml(book.date)}</dc:date>'
+        '<dc:rights>${_escapeXml(book.rights)}</dc:rights>'
+        '</office:meta></office:document-meta>');
+    final manifestEntries = StringBuffer(
+      '<manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/>'
+      '<manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>'
+      '<manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/>',
+    );
+    for (final entry in imageContentTypes.entries) {
+      manifestEntries.write(
+        '<manifest:file-entry manifest:full-path="${entry.key}" manifest:media-type="${entry.value}"/>',
+      );
+    }
+    final manifest = '<?xml version="1.0" encoding="UTF-8"?>'
+        '<manifest:manifest '
+        'xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" '
+        'manifest:version="1.3">${manifestEntries.toString()}</manifest:manifest>';
+    final archive = Archive();
+    final mime = utf8.encode('application/vnd.oasis.opendocument.text');
+    archive.add(ArchiveFile.noCompress('mimetype', mime.length, mime));
+    archive.add(ArchiveFile.string('META-INF/manifest.xml', manifest));
+    archive.add(ArchiveFile.string('content.xml', contentXml));
+    archive.add(ArchiveFile.string('meta.xml', meta.toString()));
+    for (final entry in imageParts.entries) {
+      archive.add(ArchiveFile(entry.key, entry.value.bytes.length, entry.value.bytes));
+    }
+    return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
+  }
+
+}
+,
+        caseSensitive: false,
+      ).firstMatch(source);
+      if (match == null) return null;
+      final mediaType = match.group(1)!.toLowerCase();
+      final encoded = match.group(2)!;
+      if (encoded.isEmpty || encoded.length > ((_maxEpubEntryBytes * 4) ~/ 3) + 8) {
+        return null;
+      }
+      late final Uint8List bytes;
+      try {
+        bytes = Uint8List.fromList(base64.decode(encoded));
+      } on FormatException {
+        return null;
+      }
+      if (bytes.isEmpty ||
+          bytes.length > _maxEpubEntryBytes ||
+          bytes.length > _maxEpubImageAssetsBytes - totalImageAssetBytes ||
+          !_officeImageSignatureMatches(bytes, mediaType)) {
+        return null;
+      }
+      final dimensions = _officeRasterDimensions(bytes, mediaType);
+      if (dimensions == null || dimensions[0] * dimensions[1] > _maxImagePixels) {
+        return null;
+      }
+      final id = 'html-image-${(assets.length + 1).toString().padLeft(3, '0')}';
+      final asset = BookAsset(
+        id: id,
+        marker: '\uE000EINKXT_ASSET:$id\uE001',
+        mediaType: mediaType,
+        bytes: bytes,
+        altText: altText,
+      );
+      assets.add(asset);
+      assetsByDataUri[source] = asset;
+      totalImageAssetBytes += bytes.length;
+      return asset;
+    }
 
     String plainText(html_dom.Node node, {bool skipNestedLists = false, int depth = 0}) {
       if (depth > 256) throw const FormatException('HTML/XHTML nesting exceeds the 256-level safety limit.');
