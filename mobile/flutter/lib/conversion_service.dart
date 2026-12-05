@@ -7,6 +7,46 @@ import 'package:html/dom.dart' as html_dom;
 import 'package:html/parser.dart' as html_parser;
 import 'package:image/image.dart' as img;
 
+String _alphaListNumber(int value, int firstCodePoint) {
+  if (value <= 0) return '$value';
+  var current = value;
+  final output = <int>[];
+  while (current > 0) {
+    current--;
+    output.add(firstCodePoint + current % 26);
+    current ~/= 26;
+  }
+  return String.fromCharCodes(output.reversed);
+}
+
+String _romanListNumber(int value) {
+  if (value <= 0 || value > 3999) return '$value';
+  const values = <int>[1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1];
+  const numerals = <String>[
+    'M', 'CM', 'D', 'CD', 'C', 'XC', 'L', 'XL', 'X', 'IX', 'V', 'IV', 'I',
+  ];
+  var remaining = value;
+  final output = StringBuffer();
+  for (var index = 0; index < values.length; index++) {
+    while (remaining >= values[index]) {
+      output.write(numerals[index]);
+      remaining -= values[index];
+    }
+  }
+  return output.toString();
+}
+
+String _orderedListMarker(int value, String type) {
+  final label = switch (type) {
+    'a' => _alphaListNumber(value, 0x61),
+    'A' => _alphaListNumber(value, 0x41),
+    'i' => _romanListNumber(value).toLowerCase(),
+    'I' => _romanListNumber(value),
+    _ => '$value',
+  };
+  return '$label. ';
+}
+
 class BookSection {
   const BookSection({required this.title, required this.paragraphs, this.level = 1});
   final String title;
