@@ -2308,7 +2308,7 @@ class ConversionService {
         listCounters[counterKey] = current;
         final level = odtListStyles[styleName]?[depth] ?? odtListStyles[styleName]?[0];
         final type = _officeListTypeForFormat(level?.format ?? 'bullet');
-        final prefix = '${List<String>.filled(depth.clamp(0, 8), '    ').join()}${listMarker(styleName, depth, current)}';
+        final prefix = '${List<String>.filled(depth.clamp(0, 8).toInt(), '    ').join()}${listMarker(styleName, depth, current)}';
         var firstParagraph = true;
         for (final child in item.childElements) {
           if (child.name.local == 'p' || child.name.local == 'h') {
@@ -2317,7 +2317,7 @@ class ConversionService {
               imageAssetsByHref: imageAssetsByHref,
             ).replaceAll('\\u00a0', ' ').trim();
             if (value.isNotEmpty) {
-              addParagraph(firstParagraph ? '$prefix$value' : '${List<String>.filled((depth + 1).clamp(0, 9), '    ').join()}$value',
+              addParagraph(firstParagraph ? '$prefix$value' : '${List<String>.filled((depth + 1).clamp(0, 9).toInt(), '    ').join()}$value',
                   listType: firstParagraph ? type : null);
               firstParagraph = false;
             }
