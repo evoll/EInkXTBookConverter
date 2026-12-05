@@ -2275,7 +2275,7 @@ class ConversionService {
           links.add(link);
           return link.marker;
         }
-        if (tag == 'br') return '\\n';
+        if (tag == 'br') return '\n';
         if (skipNestedLists && (tag == 'ul' || tag == 'ol')) return '';
         return node.nodes
             .map((child) => plainText(child, skipNestedLists: skipNestedLists, depth: depth + 1))
@@ -2444,7 +2444,7 @@ class ConversionService {
         'address', 'article', 'aside', 'blockquote', 'caption', 'dd', 'details', 'dialog', 'div',
         'dl', 'dt', 'fieldset', 'figcaption', 'figure', 'footer', 'form',
         'header', 'hr', 'main', 'menu', 'nav', 'ol', 'p', 'pre', 'section', 'summary',
-        'table', 'ul',
+        'table', 'tbody', 'tfoot', 'thead', 'ul',
       };
       var inlineText = StringBuffer();
       void flushInlineText() {
