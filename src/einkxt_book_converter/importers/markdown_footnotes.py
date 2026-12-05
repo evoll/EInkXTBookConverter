@@ -27,32 +27,137 @@ def _normalize(label: str) -> str:
     return " ".join(label.split()).casefold()
 
 
+def _parse_container_prefix(line: str, *, allow_indented: bool = False) -> dict:
+    """Parse repeated CommonMark blockquote/list prefixes in their source order."""
+    position = 0
+    quote_depth = 0
+    list_widths: list[int] = []
+    parts: list[tuple[str, int]] = []
+    first = True
+
+    while position < len(line):
+        start = position
+        spaces = 0
+        while position < len(line) and line[position] == " ":
+            spaces += 1
+            position += 1
+
+        limit = None if first and allow_indented else 3
+        if limit is not None and spaces > limit:
+            position = start
+            break
+
+        if position < len(line) and line[position] == ">":
+            position += 1
+            if position < len(line) and line[position] in " \t":
+                position += 1
+            quote_depth += 1
+            parts.append(("quote", spaces))
+            first = False
+            continue
+
+        marker = re.match(r"(?:[-+*]|\d{1,9}[.)])[ \t]+", line[position:])
+        if marker:
+            width = spaces + len(marker.group(0).expandtabs(4))
+            list_widths.append(width)
+            parts.append(("list", width))
+            position += marker.end()
+            first = False
+            continue
+
+        position = start
+        break
+
+    continuation_prefix = "".join(
+        (" " * value) if kind == "list" else (" " * value + "> ")
+        for kind, value in parts
+    )
+    return {
+        "prefix_len": position,
+        "prefix": continuation_prefix,
+        "remainder": line[position:],
+        "quote_depth": quote_depth,
+        "list_widths": list_widths,
+        "parts": parts,
+        "required_indent": max(0, 4 - sum(list_widths)),
+    }
+
+
+def _strip_footnote_continuation(line: str, container: dict) -> str | None:
+    """Remove a definition's container path and its required continuation indent."""
+    position = 0
+    parts = container["parts"]
+    required_indent = container["required_indent"]
+
+    if not line.strip() and not parts:
+        return ""
+
+    for index, (kind, value) in enumerate(parts):
+        if kind == "quote":
+            if index > 0 and parts[index - 1][0] == "list" and required_indent:
+                extra = 0
+                while (position < len(line) and line[position] == " "
+                       and extra < required_indent):
+                    position += 1
+                    extra += 1
+            if position < len(line) and line[position] == " ":
+                if value:
+                    if line[position:position + value] != " " * value:
+                        return None
+                    position += value
+            if position >= len(line) or line[position] != ">":
+                return None
+            position += 1
+            if position < len(line) and line[position] in " \t":
+                position += 1
+        else:
+            if line[position:position + value] != " " * value:
+                return None
+            position += value
+
+    body = line[position:]
+    if not body:
+        return ""
+
+    last_kind = parts[-1][0] if parts else None
+    if last_kind == "quote" or last_kind is None:
+        if body.startswith("    "):
+            return body[4:]
+        if body.startswith("\t"):
+            return body[1:]
+        return None
+
+    if required_indent:
+        if not body.startswith(" " * required_indent):
+            return None
+        return body[required_indent:]
+    if body.startswith("    "):
+        return body[4:]
+    if body.startswith("\t"):
+        return body[1:]
+    return body
+
+
 def _blockquote_depth(line: str) -> int:
-    """Return the blockquote nesting depth represented by a source line."""
-    match = re.match(r"^ {0,3}(?P<quotes>(?:> ?)+)", line)
-    return match.group("quotes").count(">") if match else 0
+    """Return blockquote depth across mixed list/blockquote container prefixes."""
+    return _parse_container_prefix(line)["quote_depth"]
 
 
 def _list_content_indent(line: str) -> int | None:
-    """Return the indentation of content after a list marker, if present."""
-    line = re.sub(r"^ {0,3}(?:> ?)+", "", line)
-    marker = re.match(r"^(?: {0,3})(?:[-+*]|\d{1,9}[.)])[ \t]+", line)
-    return len(marker.group(0).expandtabs(4)) if marker else None
+    """Return the cumulative content indentation of list markers on a line."""
+    widths = _parse_container_prefix(line)["list_widths"]
+    return sum(widths) if widths else None
 
 
 def _container_line_indent(line: str) -> int:
-    """Measure indentation after removing blockquote prefixes."""
-    line = re.sub(r"^ {0,3}(?:> ?)+", "", line)
-    return len(line) - len(line.lstrip(" "))
+    """Measure indentation after removing all explicit quote/list containers."""
+    remainder = _parse_container_prefix(line)["remainder"]
+    return len(remainder) - len(remainder.lstrip(" "))
 
 
 def _strip_code_container_prefix(line: str) -> str:
-    """Remove blockquote/list prefixes for recognizing nested code fences."""
-    line = re.sub(r"^ {0,3}(?:> ?)+", "", line)
-    list_marker = re.match(r"^ {0,3}(?:[-+*]|\d{1,9}[.)])[ \t]+", line)
-    if list_marker:
-        line = line[list_marker.end():]
-    return line
+    """Remove repeated blockquote/list prefixes for nested code-fence detection."""
+    return _parse_container_prefix(line)["remainder"]
 
 
 def _id(label: str) -> str:
@@ -60,14 +165,26 @@ def _id(label: str) -> str:
     return "md-footnote-" + digest
 
 
-def _extract(source: str) -> FootnoteSource:
-    """Extract GFM footnote definitions at document and common container levels.
+def _extract(source: str, parser=None) -> FootnoteSource:
+    """Extract GFM footnotes through arbitrarily nested list/blockquote paths.
 
-    Definitions may be prefixed by blockquote markers or a list-item marker.
-    Container prefixes are stripped from continuation lines before the note
-    body is parsed, while the definition itself is removed from the source
-    flow. Fenced and indented code remain opaque.
+    Parser source maps distinguish nested list items from indented code blocks.
+    Continuation matching retains the complete container path so sibling items
+    are never absorbed into a note.
     """
+    if parser is None:
+        from markdown_it import MarkdownIt
+        parser = MarkdownIt("commonmark", {"html": True})
+
+    tokens = parser.parse(source)
+    list_item_starts: set[int] = set()
+    code_lines: set[int] = set()
+    for token in tokens:
+        if token.type == "list_item_open" and token.map:
+            list_item_starts.add(token.map[0])
+        elif token.type == "code_block" and token.map:
+            code_lines.update(range(token.map[0], token.map[1]))
+
     lines = source.splitlines()
     kept: list[str] = []
     definitions: dict[str, tuple[str, str]] = {}
@@ -78,33 +195,40 @@ def _extract(source: str) -> FootnoteSource:
     fence_quote_depth = 0
     fence_list_indent: int | None = None
 
-    # quote prefix, optional list marker, label, initial note text
-    definition_pattern = re.compile(
-        r"^(?P<indent> {0,3})(?P<quote>(?:>\s*)*)"
-        r"(?:(?P<list>(?:[-+*]|\d{1,9}[.)])\s+)?)"
-        r"\[\^([^\]]+)\]:[ \t]*(.*)$"
-    )
-
     while index < len(lines):
         line = lines[index]
-        # A fenced block belongs to the blockquote container in which it was
-        # opened. Once that container ends, an unclosed fence must not swallow
-        # following top-level definitions or references.
-        quote_depth = _blockquote_depth(line)
+        container = _parse_container_prefix(
+            line, allow_indented=index in list_item_starts
+        )
+        quote_depth = container["quote_depth"]
+        container_indent = len(container["remainder"]) - len(
+            container["remainder"].lstrip(" ")
+        )
+
+        # A fence is scoped to the quote/list path in which it was opened.
+        # An unclosed fence must not hide content after its container ends.
         if fence_char and (
             quote_depth < fence_quote_depth
-            or (fence_list_indent is not None and line.strip()
-                and _container_line_indent(line) < fence_list_indent)
+            or (
+                fence_list_indent is not None
+                and line.strip()
+                and container_indent < fence_list_indent
+            )
         ):
             fence_char, fence_len, fence_quote_depth, fence_list_indent = "", 0, 0, None
-        stripped = _strip_code_container_prefix(line)
-        fence = re.match(r"^ {0,3}(`{3,}|~{3,})", stripped)
+
+        if index in code_lines and not fence_char:
+            kept.append(line)
+            index += 1
+            continue
+
+        stripped = container["remainder"]
+        fence = re.match(r"^ {0,3}(\x60{3,}|~{3,})", stripped)
         if fence_char:
             kept.append(line)
-            closing_text = _strip_code_container_prefix(line)
             close = re.match(
                 r"^ {0,3}" + re.escape(fence_char) + r"{" + str(fence_len) + r",}[ \t]*$",
-                closing_text,
+                stripped,
             )
             if close and quote_depth == fence_quote_depth:
                 fence_char, fence_len, fence_quote_depth, fence_list_indent = "", 0, 0, None
@@ -115,80 +239,40 @@ def _extract(source: str) -> FootnoteSource:
             fence_char, fence_len, fence_quote_depth = marker[0], len(marker), quote_depth
             fence_list_indent = _list_content_indent(line)
             if fence_list_indent is None:
-                # A fence may be indented within an already-open list item;
-                # in that case its own content indentation marks the boundary.
-                fence_list_indent = _container_line_indent(line)
-            kept.append(line)
-            index += 1
-            continue
-        if line.startswith("    ") or line.startswith("\t"):
+                fence_list_indent = container_indent
             kept.append(line)
             index += 1
             continue
 
-        match = definition_pattern.match(line)
+        match = _DEFINITION.match(stripped)
         if not match:
             kept.append(line)
             index += 1
             continue
 
-        label = " ".join(match.group(4).split())
+        label = " ".join(match.group(1).split())
         normalized = _normalize(label)
-        quote_prefix = match.group("quote") or ""
-        list_marker = match.group("list") or ""
-        content = [match.group(5)]
+        content = [match.group(2)]
         index += 1
+
         while index < len(lines):
-            continuation = lines[index]
-            if not continuation.strip():
-                # Blank line belongs to a note only when a following indented
-                # or same-container continuation makes that explicit.
-                if index + 1 < len(lines):
-                    next_line = lines[index + 1]
-                    # Four-space/tab indentation is relative footnote content.
-                    # Check it before stripping up to three spaces as a quote
-                    # prefix; otherwise a four-space continuation is mistaken
-                    # for top-level code and the note is terminated.
-                    if next_line.startswith("    ") or next_line.startswith("\t"):
-                        content.append("")
-                        index += 1
-                        continue
-                    quote_next = re.match(r"^ {0,3}(?:>\s*)*", next_line).group(0)
-                    remainder_next = next_line[len(quote_next):]
-                    if (remainder_next.startswith("    ") or remainder_next.startswith("\t")
-                            or (quote_prefix and quote_next.startswith(quote_prefix) and remainder_next.startswith("    "))):
-                        content.append("")
-                        index += 1
-                        continue
+            continuation = _strip_footnote_continuation(lines[index], container)
+            if continuation is None:
                 break
-
-            # Require the same blockquote container, if any.
-            if quote_prefix:
-                quote_match = re.match(r"^ {0,3}(?:>\s*)*", continuation)
-                actual_quote = quote_match.group(0) if quote_match else ""
-                if not actual_quote.startswith(quote_prefix):
-                    break
-                continuation_body = continuation[len(quote_prefix):]
-            else:
-                continuation_body = continuation
-
-            if continuation_body.startswith("    ") or continuation_body.startswith("\t"):
-                content.append(continuation_body[4:] if continuation_body.startswith("    ") else continuation_body[1:])
-                index += 1
-                continue
-            # A list definition's continuation is indented relative to the
-            # marker; account for the marker's width plus its indentation.
-            if list_marker and continuation_body.startswith(" " * len(list_marker)):
-                content.append(continuation_body[len(list_marker):])
-                index += 1
-                continue
-            break
+            if continuation == "":
+                if (index + 1 < len(lines)
+                        and _strip_footnote_continuation(lines[index + 1], container) not in (None, "")):
+                    content.append("")
+                    index += 1
+                    continue
+                break
+            content.append(continuation)
+            index += 1
 
         if normalized in definitions:
             warnings.append(f"Duplicate Markdown footnote definition: {label}")
         else:
             definitions[normalized] = (label, "\n".join(content).rstrip())
-        # Keep a blank line to avoid joining surrounding Markdown blocks.
         kept.append("")
 
     return FootnoteSource("\n".join(kept), list(definitions.values()), warnings)
@@ -247,14 +331,14 @@ def _mask_code(source: str) -> tuple[str, dict[str, str]]:
     return "".join(chars), protected
 
 
-def prepare_footnotes(source: str) -> FootnoteSource:
+def prepare_footnotes(source: str, parser=None) -> FootnoteSource:
     """Resolve footnote references in the document and inside note bodies.
 
     References nested in note definitions are promoted too. The dependency
     walk is cycle-safe: mutually-referencing notes are emitted once each and
     their reference anchors remain navigable without recursive expansion.
     """
-    extracted = _extract(source)
+    extracted = _extract(source, parser=parser)
     masked, _ = _mask_code(extracted.body)
     known = {_normalize(label): (label, content)
              for label, content in extracted.definitions}
