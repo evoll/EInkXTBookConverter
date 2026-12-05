@@ -1735,6 +1735,35 @@ void main() {
     expect(utf8.decode(odt.bytes), contains('<title><p>Единственная глава ODT</p></title>'));
   });
 
+  test('preserves nested EPUB list structure in Markdown output', () async {
+    final result = await service.convert(
+      fileName: 'lists.epub',
+      input: _testEpub(),
+      outputFormat: 'md',
+    );
+    final markdown = utf8.decode(result.bytes);
+    expect(markdown, contains('- Пункт A'));
+    expect(markdown, contains('    - Вложенный A'));
+  });
+
+  test('preserves ordered and nested HTML lists in Markdown output', () async {
+    const source = '<html><body><h1>Списки</h1>'
+        '<ol><li>Первый пункт<ol><li>Вложенный нумерованный</li></ol></li>'
+        '<li>Второй пункт</li></ol>'
+        '<ul><li>Маркированный пункт</li></ul>'
+        '</body></html>';
+    final result = await service.convert(
+      fileName: 'lists.html',
+      input: Uint8List.fromList(utf8.encode(source)),
+      outputFormat: 'md',
+    );
+    final markdown = utf8.decode(result.bytes);
+    expect(markdown, contains('1. Первый пункт'));
+    expect(markdown, contains('    1. Вложенный нумерованный'));
+    expect(markdown, contains('2. Второй пункт'));
+    expect(markdown, contains('- Маркированный пункт'));
+  });
+
   test('preserves safe external hyperlinks imported from EPUB and FB2', () async {
     final epubInput = _testEpub(
       chapterOne: 'Перед <a href="https://example.org/epub?x=1&amp;y=2">EPUB-ссылка</a> '
