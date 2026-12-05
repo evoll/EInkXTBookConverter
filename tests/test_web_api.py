@@ -74,6 +74,8 @@ def test_web_frontend_uses_local_engine_and_optional_same_origin_api():
     assert "fetch('/api/health'" in script
     assert "fetch('/api/formats'" in script
     assert "fetch('/api/convert'" in script
+    assert "'.kfx'" in script
+    assert '.kfx' in html and 'value="kfx"' in html
     assert "https://converter.example.com" not in script
     assert "apiUrl" not in script
     assert "einkxt-api-base" not in script
@@ -140,6 +142,27 @@ def test_web_api_enforces_upload_limit_and_rejects_unsupported_input(tmp_path, m
         data={"output_format": "fb2", "backend": "native"},
     )
     assert unsupported.status_code == 415
+
+
+def test_web_api_accepts_kfx_input_extension(tmp_path, monkeypatch):
+    import einkxt_book_converter.webapp as webapp
+
+    monkeypatch.setenv("EINKXT_TEMP_DIR", str(tmp_path))
+
+    def fake_convert(source, destination, **kwargs):
+        assert source.suffix.lower() == ".kfx"
+        assert source.read_bytes() == b"CONT test fixture"
+        destination.write_bytes(b"converted KFX source")
+
+    monkeypatch.setattr(webapp, "convert_file", fake_convert)
+    response = client.post(
+        "/api/convert",
+        files={"file": ("source.kfx", b"CONT test fixture", "application/octet-stream")},
+        data={"output_format": "fb2", "backend": "native", "options": "{}"},
+    )
+    assert response.status_code == 200, response.text
+    assert response.content == b"converted KFX source"
+    assert not any(path.name.startswith("einkxt-convert-") for path in tmp_path.iterdir())
 
 
 def test_web_api_accepts_azw8_input_extension(tmp_path, monkeypatch):
