@@ -111,6 +111,15 @@ String _orderedListMarker(int value, String type) {
   return '$label. ';
 }
 
+String _officeFormattedNumber(int value, String format) => switch (format) {
+  'lowerLetter' || 'a' => _alphaListNumber(value, 0x61),
+  'upperLetter' || 'A' => _alphaListNumber(value, 0x41),
+  'lowerRoman' || 'i' => _romanListNumber(value).toLowerCase(),
+  'upperRoman' || 'I' => _romanListNumber(value),
+  'decimalZero' => value.toString().padLeft(2, '0'),
+  _ => value.toString(),
+};
+
 String _officeListTypeForFormat(String format) => switch (format) {
   'decimal' || 'decimalZero' || '1' => '1',
   'lowerLetter' || 'a' => 'a',
@@ -2019,20 +2028,27 @@ class ConversionService {
         final glyph = marker.contains('%') ? '•' : marker;
         return '${List<String>.filled(levelIndex, '    ').join()}$glyph ';
       }
-      final label = switch (type) {
-        'a' => _alphaListNumber(current, 0x61),
-        'A' => _alphaListNumber(current, 0x41),
-        'i' => _romanListNumber(current).toLowerCase(),
-        'I' => _romanListNumber(current),
-        _ => '$current',
-      };
       final rawMarker = level?.marker ?? '%${levelIndex + 1}.';
-      final placeholders = RegExp(r'%[1-9]').allMatches(rawMarker).toList(growable: false);
-      final suffix = placeholders.isEmpty ? '.' : rawMarker.substring(placeholders.last.end);
-      if (type != '1' && type != 'a' && type != 'A' && type != 'i' && type != 'I') {
-        return '${List<String>.filled(levelIndex, '    ').join()}• ';
+      final placeholders = RegExp(r'%([1-9])').allMatches(rawMarker).toList(growable: false);
+      if (placeholders.isEmpty) {
+        return '${List<String>.filled(levelIndex, '    ').join()}$rawMarker ';
       }
-      return '${List<String>.filled(levelIndex, '    ').join()}$label$suffix ';
+      var renderedMarker = rawMarker;
+      for (final placeholder in placeholders.reversed) {
+        final referencedLevel = int.parse(placeholder.group(1)!) - 1;
+        final referencedValue = referencedLevel == levelIndex
+            ? current
+            : listCounters['$numberId:$referencedLevel'] ??
+                abstractNumbering[abstractId]?[referencedLevel]?.start ?? 1;
+        final referencedFormat = abstractNumbering[abstractId]?[referencedLevel]?.format ??
+            (referencedLevel == levelIndex ? format : 'decimal');
+        renderedMarker = renderedMarker.replaceAll(
+          placeholder.group(0)!,
+          _officeFormattedNumber(referencedValue, referencedFormat),
+        );
+      }
+      return '${List<String>.filled(levelIndex, '    ').join()}$renderedMarker ';
+
     }
 
     for (final paragraph in body.descendants.whereType<XmlElement>().where((element) => element.name.local == 'p')) {
