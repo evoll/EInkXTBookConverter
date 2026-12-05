@@ -1155,8 +1155,21 @@ class ConversionService {
         listStack.add(<String, dynamic>{'type': type, 'start': value, 'items': <Map<String, dynamic>>[]});
       }
       if (listStack.last['type'] != type) {
-        flushLists();
-        listStack.add(<String, dynamic>{'type': type, 'start': value, 'items': <Map<String, dynamic>>[]});
+        if (depth == 0) {
+          flushLists();
+          listStack.add(<String, dynamic>{'type': type, 'start': value, 'items': <Map<String, dynamic>>[]});
+        } else {
+          listStack.removeLast();
+          final parent = itemStack[depth - 1];
+          final sibling = <String, dynamic>{
+            'type': type,
+            'start': value,
+            'items': <Map<String, dynamic>>[],
+          };
+          (parent['children'] as List<Map<String, dynamic>>).add(sibling);
+          listStack.add(sibling);
+          if (itemStack.length > depth) itemStack.removeRange(depth, itemStack.length);
+        }
       }
       final items = listStack.last['items'] as List<Map<String, dynamic>>;
       final expected = items.isEmpty ? listStack.last['start'] as int : (items.last['value'] as int) + 1;
