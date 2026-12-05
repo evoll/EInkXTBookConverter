@@ -1,3 +1,11 @@
+## Stage 4.258 — preserve horizontal rules in Flutter conversion
+
+- Import HTML/XHTML and Markdown thematic breaks into a dedicated internal block marker instead of silently discarding them.
+- Export the marker as a semantic XHTML `<hr />` in EPUB and as a Markdown thematic break.
+- Use a readable divider fallback in TXT, FB2, DOCX and ODT, without leaking the internal marker.
+- Add HTML/Markdown-to-EPUB and text-export regression coverage.
+- Synchronize package metadata to 0.4.217 / Stage 4.258 / Android build 4258.
+
 ## Stage 4.257 — semantic DOCX and ODT list import
 
 - Parse Word numbering definitions, list instances, level formats and per-list start overrides into Flutter book list metadata.

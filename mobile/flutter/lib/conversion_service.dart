@@ -210,6 +210,7 @@ class ConvertedBook {
 
 class ConversionService {
   const ConversionService();
+  static const String _horizontalRuleMarker = '\uE000EINKXT_HORIZONTAL_RULE\uE001';
   static const supportedInputs = <String>{'txt', 'md', 'markdown', 'fb2', 'epub', 'docx', 'odt', 'html', 'htm', 'xhtml'};
   static const supportedOutputs = <String>{'txt', 'md', 'fb2', 'epub', 'docx', 'odt'};
 
@@ -1223,6 +1224,11 @@ class ConversionService {
 
     for (var paragraphIndex = 0; paragraphIndex < paragraphs.length; paragraphIndex++) {
       final paragraph = paragraphs[paragraphIndex];
+      if (paragraph == _horizontalRuleMarker) {
+        flushLists();
+        output.write('<hr />');
+        continue;
+      }
       final match = RegExp(r'^( *)([-*+]|[0-9]+|[A-Za-z]+)(?:\.\s+|\s+)').firstMatch(paragraph);
       if (match == null) {
         flushLists();
@@ -2439,6 +2445,10 @@ class ConversionService {
     void collect(md.Node node) {
       if (node is! md.Element) return;
       final tag = node.tag;
+      if (tag == 'hr') {
+        addParagraph(_horizontalRuleMarker);
+        return;
+      }
       final headingMatch = RegExp(r'^h([1-6])$').firstMatch(tag);
       if (headingMatch != null) {
         final headingLevel = int.parse(headingMatch.group(1)!);
@@ -2755,6 +2765,10 @@ class ConversionService {
       }
       if (tag == 'p' || tag == 'pre' || tag == 'blockquote') {
         addParagraph(plainText(node, depth: depth).trim());
+        return;
+      }
+      if (tag == 'hr') {
+        addParagraph(_horizontalRuleMarker);
         return;
       }
       if (tag == 'tr') {
@@ -3179,12 +3193,15 @@ class ConversionService {
     final author = book.author.isEmpty
         ? ''
         : '${markdown ? '*Автор: ' : 'Автор: '}${book.author}${markdown ? '*' : ''}\n\n';
-    String render(String value) => _replaceLinkMarkersWithText(
-      _replaceAssetMarkersWithAlt(value, book.assets),
-      book.links,
-      book.assets,
-      markdown: markdown,
-    );
+    String render(String value) {
+      if (value == _horizontalRuleMarker) return markdown ? '---' : '────────';
+      return _replaceLinkMarkersWithText(
+        _replaceAssetMarkersWithAlt(value, book.assets),
+        book.links,
+        book.assets,
+        markdown: markdown,
+      );
+    }
     if (book.sections.isEmpty) {
       final paragraphs = book.paragraphs.map(render).join('\n\n');
       return '$title$author$paragraphs\n';
@@ -3204,6 +3221,10 @@ class ConversionService {
       .replaceAll('"', '&quot;').replaceAll("'", '&apos;');
 
   String _writeFb2(BookContent book) {
+    String renderFb2Paragraph(String value) => value == _horizontalRuleMarker
+        ? '<p>────────</p>'
+        : '<p>${_renderFb2Inline(value, book.assets, book.links)}</p>';
+
     String renderHierarchy(List<BookSection> source) {
       final roots = <Map<String, dynamic>>[];
       final stack = <Map<String, dynamic>>[];
@@ -3224,7 +3245,7 @@ class ConversionService {
         }
         if (continuation != null) {
           (continuation['items'] as List<dynamic>).addAll(
-            section.paragraphs.map((value) => '<p>${_renderFb2Inline(value, book.assets, book.links)}</p>'),
+            section.paragraphs.map(renderFb2Paragraph),
           );
           continue;
         }
@@ -3236,7 +3257,7 @@ class ConversionService {
           'level': level,
           'items': <dynamic>[
             if (heading.isNotEmpty) heading,
-            ...section.paragraphs.map((value) => '<p>${_renderFb2Inline(value, book.assets, book.links)}</p>'),
+            ...section.paragraphs.map(renderFb2Paragraph),
           ],
         };
         while (stack.isNotEmpty && (stack.last['level'] as int) >= level) {
@@ -3261,7 +3282,7 @@ class ConversionService {
     }
 
     final sections = book.sections.isEmpty
-        ? '<section>${book.paragraphs.map((value) => '<p>${_renderFb2Inline(value, book.assets, book.links)}</p>').join()}</section>'
+        ? '<section>${book.paragraphs.map(renderFb2Paragraph).join()}</section>'
         : renderHierarchy(book.sections);
     final binaries = book.assets.map((asset) =>
         '<binary id="${_escapeXml(asset.id)}" content-type="${_escapeXml(asset.mediaType)}">'
@@ -3435,7 +3456,8 @@ class ConversionService {
       final properties = style.isEmpty && listProperties.isEmpty
           ? ''
           : '<w:pPr>${style.isEmpty ? '' : '<w:pStyle w:val="${_escapeXml(style)}"/>'}$listProperties</w:pPr>';
-      body.write('<w:p>$properties${_docxTextRuns(normalizeImageMarkers(value), imageRelationshipIds, imagesByMarker)}</w:p>');
+      final paragraphText = value == _horizontalRuleMarker ? '────────' : normalizeImageMarkers(value);
+      body.write('<w:p>$properties${_docxTextRuns(paragraphText, imageRelationshipIds, imagesByMarker)}</w:p>');
     }
 
     void writeParagraphs(List<String> paragraphs, Map<int, String> listTypes) {
@@ -3695,7 +3717,7 @@ class ConversionService {
     }
 
     void addParagraph(String value, {int? headingLevel}) {
-      final text = renderInline(value);
+      final text = renderInline(value == _horizontalRuleMarker ? '────────' : value);
       if (headingLevel != null) {
         content.write('<text:h text:outline-level="${headingLevel.clamp(1, 10)}">$text</text:h>');
       } else {

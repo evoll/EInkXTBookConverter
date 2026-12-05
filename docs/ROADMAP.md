@@ -1,3 +1,11 @@
+## Stage 4.258 — preserve horizontal rules in Flutter conversion (implemented)
+
+- [x] Import HTML/XHTML `<hr>` and Markdown thematic breaks into a dedicated internal marker.
+- [x] Emit semantic XHTML `<hr />` in EPUB output and Markdown `---` in Markdown output.
+- [x] Render a readable divider in TXT, FB2, DOCX and ODT rather than exposing the internal marker.
+- [x] Add regression coverage for HTML and Markdown source conversion to EPUB and text formats.
+- [x] Synchronize package, browser and Flutter metadata to 0.4.217; Android build 4258.
+
 ## Stage 4.257 — semantic DOCX and ODT list import (implemented)
 
 - [x] Read Word `numbering.xml`, `numId`, `abstractNum`, `ilvl`, `numFmt` and `startOverride` values.

@@ -2008,6 +2008,58 @@ void main() {
     expect(odtXml, isNot(contains('javascript:')));
   });
 
+  test('preserves HTML and Markdown horizontal rules through EPUB and text exports', () async {
+    const html = '<html><body><p>До разделителя</p><hr/><p>После разделителя</p></body></html>';
+    final htmlInput = Uint8List.fromList(utf8.encode(html));
+
+    final markdown = await service.convert(
+      fileName: 'horizontal-rule.html', input: htmlInput, outputFormat: 'md');
+    final markdownText = utf8.decode(markdown.bytes);
+    expect(markdownText, contains('До разделителя\n\n---\n\nПосле разделителя'));
+
+    final plainText = await service.convert(
+      fileName: 'horizontal-rule.html', input: htmlInput, outputFormat: 'txt');
+    expect(utf8.decode(plainText.bytes), contains('────────'));
+    expect(utf8.decode(plainText.bytes), isNot(contains('EINKXT_HORIZONTAL_RULE')));
+
+    final fb2 = await service.convert(
+      fileName: 'horizontal-rule.html', input: htmlInput, outputFormat: 'fb2');
+    final fb2Text = utf8.decode(fb2.bytes);
+    expect(fb2Text, contains('────────'));
+    expect(fb2Text, isNot(contains('EINKXT_HORIZONTAL_RULE')));
+
+    final docx = await service.convert(
+      fileName: 'horizontal-rule.html', input: htmlInput, outputFormat: 'docx');
+    final docxArchive = ZipDecoder().decodeBytes(docx.bytes, verify: true, throwOnError: true);
+    final docxXml = utf8.decode(docxArchive.find('word/document.xml')!.content);
+    expect(docxXml, contains('────────'));
+    expect(docxXml, isNot(contains('EINKXT_HORIZONTAL_RULE')));
+
+    final odt = await service.convert(
+      fileName: 'horizontal-rule.html', input: htmlInput, outputFormat: 'odt');
+    final odtArchive = ZipDecoder().decodeBytes(odt.bytes, verify: true, throwOnError: true);
+    final odtXml = utf8.decode(odtArchive.find('content.xml')!.content);
+    expect(odtXml, contains('────────'));
+    expect(odtXml, isNot(contains('EINKXT_HORIZONTAL_RULE')));
+
+    final epub = await service.convert(
+      fileName: 'horizontal-rule.html', input: htmlInput, outputFormat: 'epub');
+    final archive = ZipDecoder().decodeBytes(epub.bytes, verify: true, throwOnError: true);
+    final chapter = utf8.decode(archive.find('EPUB/text/chapter-001.xhtml')!.content);
+    expect(chapter, contains('<hr />'));
+    expect(chapter, isNot(contains('EINKXT_HORIZONTAL_RULE')));
+
+    final markdownInput = Uint8List.fromList(utf8.encode(
+      '# Разделы\n\nДо разделителя\n\n---\n\nПосле разделителя\n'));
+    final markdownEpub = await service.convert(
+      fileName: 'horizontal-rule.md', input: markdownInput, outputFormat: 'epub');
+    final markdownArchive = ZipDecoder().decodeBytes(
+      markdownEpub.bytes, verify: true, throwOnError: true);
+    final markdownChapter = utf8.decode(
+      markdownArchive.find('EPUB/text/chapter-001.xhtml')!.content);
+    expect(markdownChapter, contains('<hr />'));
+  });
+
   test('keeps inline HTML text together inside generic containers', () async {
     const html = '<html><body><div>Перед <strong>жирным</strong> и '
         '<span>выделенным <em>курсивом</em></span> после.<br>Новая строка.'
