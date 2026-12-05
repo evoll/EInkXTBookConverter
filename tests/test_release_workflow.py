@@ -189,6 +189,14 @@ def test_flutter_android_toolchain_versions_are_pinned_to_current_compatible_sta
     assert 'id "org.jetbrains.kotlin.android" version "2.4.10" apply false' in settings
 
 
+def test_flutter_android_workflow_cancels_superseded_commit_runs():
+    root = Path(__file__).resolve().parents[1]
+    workflow = (root / ".github" / "workflows" / "flutter-android.yml").read_text(encoding="utf-8")
+
+    assert "group: flutter-android-\u0024{{ github.ref }}" in workflow
+    assert "cancel-in-progress: true" in workflow
+
+
 def test_android_emulator_smoke_uses_action_managed_boot_and_one_line_commands():
     root = Path(__file__).resolve().parents[1]
     workflow = (root / ".github" / "workflows" / "flutter-android.yml").read_text(encoding="utf-8")
