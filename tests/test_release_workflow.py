@@ -200,5 +200,7 @@ def test_android_emulator_smoke_uses_action_managed_boot_and_one_line_commands()
     assert "adb install -r \"android-artifacts/release-assets/" in smoke
     assert "adb shell monkey -p com.einkxt.flutter 1" in smoke
     assert "adb shell pidof com.einkxt.flutter" in smoke
-    assert "for attempt in" not in smoke
+    assert "for attempt in $(seq 1 30)" in smoke
+    assert "adb shell dumpsys activity activities || true" in smoke
+    assert "adb logcat -d -t 500 || true" in smoke
     assert "adb wait-for-device" not in smoke
