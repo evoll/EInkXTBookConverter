@@ -115,6 +115,32 @@ def test_web_api_converts_uploaded_txt_to_fb2_and_cleans_temporary_files(tmp_pat
     assert not any(path.name.startswith("einkxt-convert-") for path in tmp_path.iterdir())
 
 
+def test_web_api_forwards_desktop_cleanup_and_compression_options(tmp_path, monkeypatch):
+    import einkxt_book_converter.webapp as webapp
+
+    monkeypatch.setenv("EINKXT_TEMP_DIR", str(tmp_path))
+    observed = {}
+
+    def fake_convert(source, destination, **kwargs):
+        options = kwargs["options"]
+        observed["cleanup"] = kwargs["clean"]
+        observed["compression"] = options.output_compression
+        destination.write_bytes(b"compressed epub placeholder")
+
+    monkeypatch.setattr(webapp, "convert_file", fake_convert)
+    response = client.post(
+        "/api/convert",
+        files={"file": ("source.txt", b"Desktop option parity", "text/plain")},
+        data={
+            "output_format": "epub3",
+            "backend": "native",
+            "options": json.dumps({"cleanup": False, "output_compression": "maximum"}),
+        },
+    )
+    assert response.status_code == 200, response.text
+    assert observed == {"cleanup": False, "compression": "maximum"}
+
+
 def test_web_api_rejects_unknown_output_and_invalid_options():
     unsupported = client.post(
         "/api/convert",
