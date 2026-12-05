@@ -18,10 +18,10 @@ The mobile profile IDs match the shared Python and browser settings: `generic`, 
 
 ## Build
 
-CI currently validates Flutter 3.50.1 (Dart 3.14) with a minimum Dart SDK constraint of 3.13.0, JDK 17, Android Gradle Plugin 9.5.3, Gradle 9.9.3 and Kotlin Gradle Plugin 2.4.10. The mobile app uses file_picker 13.4.1, xml 7.1.0, markdown 7.3.1 and flutter_lints 6.0.0; archive 4.7.1, html 0.15.7 and image 4.13.1 remain current.
+CI and tagged release builds use the committed `pubspec.lock` with `flutter pub get --enforce-lockfile`. They validate Flutter 3.50.1 (Dart 3.14), minimum Dart SDK constraint 3.13.0, JDK 17, Android Gradle Plugin 9.5.3, Gradle 9.9.3 and Kotlin Gradle Plugin 2.4.10. The mobile app uses file_picker 13.4.1, xml 7.1.0, markdown 7.3.1 and flutter_lints 6.0.0; archive 4.7.1, html 0.15.7 and image 4.13.1 remain current.
 
 
-    flutter pub get
+    flutter pub get --enforce-lockfile
     flutter analyze
     flutter test
     flutter build apk --release
