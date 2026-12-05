@@ -30,6 +30,14 @@ class BookAsset {
   final String altText;
 }
 
+class BookLink {
+  const BookLink({required this.id, required this.marker, required this.href, required this.label});
+  final String id;
+  final String marker;
+  final String href;
+  final String label;
+}
+
 class BookContent {
   const BookContent({
     required this.title,
@@ -38,6 +46,7 @@ class BookContent {
     this.language = 'ru',
     this.sections = const <BookSection>[],
     this.assets = const <BookAsset>[],
+    this.links = const <BookLink>[],
     this.description = '',
     this.publisher = '',
     this.subjects = const <String>[],
@@ -51,6 +60,7 @@ class BookContent {
   final String language;
   final List<BookSection> sections;
   final List<BookAsset> assets;
+  final List<BookLink> links;
   final String description;
   final String publisher;
   final List<String> subjects;
@@ -226,6 +236,7 @@ class ConversionService {
       language: book.language,
       sections: book.sections,
       assets: assets,
+      links: book.links,
       description: book.description,
       publisher: book.publisher,
       subjects: book.subjects,
