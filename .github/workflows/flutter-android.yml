@@ -1,6 +1,6 @@
 name: Flutter Android
 
-# Stage 4.244: validate current Flutter package APIs and Office image import/export round trips.
+# Stage 4.245: commit and enforce the resolved Flutter application dependency lockfile.
 
 on:
   push:
@@ -92,7 +92,7 @@ jobs:
             echo "Production keystore secrets are not configured; Gradle will use its installable debug certificate."
           fi
       - name: Resolve Flutter dependencies
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
       - name: Analyze Dart sources
         run: flutter analyze
       - name: Run conversion unit tests
