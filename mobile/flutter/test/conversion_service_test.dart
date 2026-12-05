@@ -2074,6 +2074,8 @@ void main() {
     expect(contentXml, contains('Вложенный маркированный'));
     expect(contentXml, contains('Обычный маркированный'));
     expect(contentXml, contains('style:num-format="A"'));
+    expect(contentXml, contains('text:start-value="3"'));
+    expect(contentXml, contains('text:start-value="8"'));
     expect(contentXml, contains('text:level="2"'));
   });
 
