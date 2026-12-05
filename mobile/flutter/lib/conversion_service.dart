@@ -2317,6 +2317,7 @@ class ConversionService {
     var sectionTitle = '';
     var sectionLevel = 1;
     var sectionParagraphs = <String>[];
+    var sectionListTypes = <int, String>{};
 
     void flushSection() {
       if (sectionTitle.isNotEmpty || sectionParagraphs.isNotEmpty) {
@@ -2324,12 +2325,14 @@ class ConversionService {
           title: sectionTitle,
           paragraphs: List<String>.unmodifiable(sectionParagraphs),
           level: sectionLevel,
+          listTypes: Map<int, String>.unmodifiable(sectionListTypes),
         ));
       }
     }
 
-    void addParagraph(String value) {
+    void addParagraph(String value, {String? listType}) {
       if (value.isEmpty) return;
+      if (listType != null) sectionListTypes[sectionParagraphs.length] = listType;
       paragraphs.add(value);
       sectionParagraphs.add(value);
     }
@@ -2355,6 +2358,7 @@ class ConversionService {
         sectionTitle = plainText(node, depth: depth).trim();
         sectionLevel = int.parse(tag.substring(1));
         sectionParagraphs = <String>[];
+        sectionListTypes = <int, String>{};
         return;
       }
       if (tag == 'img') {
@@ -2391,7 +2395,7 @@ class ConversionService {
         if (value.isNotEmpty) {
           final indent = List<String>.filled(listDepth - 1, '    ').join();
           final marker = orderedList ? _orderedListMarker(itemIndex, orderedListType) : '- ';
-          addParagraph('$indent$marker$value');
+          addParagraph('$indent$marker$value', listType: orderedList ? orderedListType : null);
         }
         for (final child in node.children.where(
           (element) => element.localName == 'ul' || element.localName == 'ol',
