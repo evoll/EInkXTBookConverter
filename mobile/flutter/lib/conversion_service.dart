@@ -1159,7 +1159,7 @@ class ConversionService {
         listStack.add(<String, dynamic>{'type': type, 'start': value, 'items': <Map<String, dynamic>>[]});
       }
       final items = listStack.last['items'] as List<Map<String, dynamic>>;
-      final expected = items.isEmpty ? listStack.last['start'] as int : (items.last['expected'] as int) + 1;
+      final expected = items.isEmpty ? listStack.last['start'] as int : (items.last['value'] as int) + 1;
       final item = <String, dynamic>{'text':remainder,'value':value,'expected':expected,'children':<Map<String, dynamic>>[]};
       items.add(item);
       if (itemStack.length > depth) itemStack.removeRange(depth, itemStack.length);
