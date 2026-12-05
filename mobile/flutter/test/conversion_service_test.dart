@@ -2057,6 +2057,7 @@ $code````'''));
     final odtArchive = ZipDecoder().decodeBytes(odt.bytes, verify: true, throwOnError: true);
     final odtXml = utf8.decode(odtArchive.find('content.xml')!.content);
     expect(odtXml, contains('<text:line-break/>'));
+    expect(odtXml, contains('text:style-name="CodeBlock"'));
     expect(odtXml, contains('<text:tab/>'));
     expect(odtXml, contains('final snippet = ```value```;'));
     expect(odtXml, isNot(contains('EINKXT_PREFORMATTED')));
