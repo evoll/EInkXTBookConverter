@@ -1895,13 +1895,78 @@ class ConversionService {
       'script', 'style', 'noscript', 'template', 'iframe', 'frame',
       'object', 'embed', 'svg', 'math', 'canvas',
     };
+    final assets = <BookAsset>[];
+    final assetsByDataUri = <String, BookAsset>{};
+    var totalImageAssetBytes = 0;
+
+    BookAsset? inlineDataImage(String source, String altText) {
+      final cacheKey = '$source|$altText';
+      final existing = assetsByDataUri[cacheKey];
+      if (existing != null) return existing;
+      final match = RegExp(
+        r'^data:(image/(?:png|jpeg|gif|webp));base64,([A-Za-z0-9+/]*={0,2})$',
+        caseSensitive: false,
+      ).firstMatch(source);
+      if (match == null) return null;
+      final mediaType = match.group(1)!.toLowerCase();
+      final encoded = match.group(2)!;
+      if (encoded.isEmpty || encoded.length > ((_maxEpubEntryBytes * 4) ~/ 3) + 8) {
+        return null;
+      }
+      late final Uint8List bytes;
+      try {
+        bytes = Uint8List.fromList(base64.decode(encoded));
+      } on FormatException {
+        return null;
+      }
+      if (bytes.isEmpty ||
+          bytes.length > _maxEpubEntryBytes ||
+          bytes.length > _maxEpubImageAssetsBytes - totalImageAssetBytes ||
+          !_officeImageSignatureMatches(bytes, mediaType)) {
+        return null;
+      }
+      final dimensions = _officeRasterDimensions(bytes, mediaType);
+      if (dimensions == null || dimensions[0] * dimensions[1] > _maxImagePixels) {
+        return null;
+      }
+      // A matching signature and plausible header are not sufficient: reject
+      // truncated or otherwise undecodable payloads before retaining them.
+      try {
+        final decoded = img.decodeImage(bytes);
+        if (decoded == null ||
+            decoded.width != dimensions[0] ||
+            decoded.height != dimensions[1]) {
+          return null;
+        }
+      } on Object {
+        return null;
+      }
+      final id = 'html-image-${(assets.length + 1).toString().padLeft(3, '0')}';
+      final asset = BookAsset(
+        id: id,
+        marker: '\uE000EINKXT_ASSET:$id\uE001',
+        mediaType: mediaType,
+        bytes: bytes,
+        altText: altText,
+      );
+      assets.add(asset);
+      assetsByDataUri[cacheKey] = asset;
+      totalImageAssetBytes += bytes.length;
+      return asset;
+    }
 
     String plainText(html_dom.Node node, {bool skipNestedLists = false, int depth = 0}) {
-      if (depth > 256) throw const FormatException('HTML/XHTML nesting exceeds the 256-level safety limit.');
+      if (depth > 256) {
+        throw const FormatException('HTML/XHTML nesting exceeds the 256-level safety limit.');
+      }
       if (node is html_dom.Element) {
         final tag = node.localName?.toLowerCase() ?? '';
         if (forbidden.contains(tag)) return '';
-        if (tag == 'img') return node.attributes['alt'] ?? '';
+        if (tag == 'img') {
+          final altText = node.attributes['alt']?.trim() ?? '';
+          final source = node.attributes['src']?.trim() ?? '';
+          return inlineDataImage(source, altText)?.marker ?? altText;
+        }
         if (tag == 'br') return '\\n';
         if (skipNestedLists && (tag == 'ul' || tag == 'ol')) return '';
         return node.nodes
@@ -1995,7 +2060,7 @@ class ConversionService {
         return;
       }
       if (tag == 'img') {
-        addParagraph((node.attributes['alt'] ?? '').trim());
+        addParagraph(plainText(node, depth: depth).trim());
         return;
       }
       if (tag == 'li') {
@@ -2034,6 +2099,7 @@ class ConversionService {
       paragraphs: paragraphs,
       language: language.isEmpty ? 'und' : language,
       sections: sections,
+      assets: assets,
       description: description,
       publisher: publisher,
       subjects: subjects,
