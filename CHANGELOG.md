@@ -1,3 +1,11 @@
+## Stage 4.251 — honor ordered list numbering attributes in Flutter imports
+
+- Respect ordered-list `start` values and per-item `value` overrides in EPUB XHTML and HTML/XHTML.
+- Preserve reversed ordered lists, including their implicit initial number based on the list item count.
+- Keep numbering consistent through nested lists and Markdown-compatible output.
+- Add EPUB and HTML regression coverage for start, value and reversed numbering.
+- Synchronize package, runtime, browser and Flutter metadata to 0.4.210; Android build number 4251.
+
 ## Stage 4.250 — preserve ordered and nested list structure in Flutter imports
 
 - Retain ordered and unordered list markers when importing EPUB XHTML and HTML/XHTML into the native Flutter book model.
