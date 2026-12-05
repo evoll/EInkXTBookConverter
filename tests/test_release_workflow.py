@@ -173,6 +173,7 @@ def test_flutter_dependencies_target_current_dart_and_plugin_apis():
     assert 'FilePicker.pickFiles(' in main
     assert 'FilePicker.saveFile(' in main
     assert 'file.readAsBytes()' in main
+    assert 'allowMultiple:' not in main
     assert 'FilePicker.platform.pickFiles(' not in main
     assert 'FilePicker.platform.saveFile(' not in main
     assert 'withData: true' not in main
