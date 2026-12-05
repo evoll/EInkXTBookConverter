@@ -1,3 +1,11 @@
+## Stage 4.257 — semantic DOCX and ODT list import (implemented)
+
+- [x] Read Word `numbering.xml`, `numId`, `abstractNum`, `ilvl`, `numFmt` and `startOverride` values.
+- [x] Read ODT list styles and recursively import nested `text:list` / `text:list-item` structures.
+- [x] Retain ordered marker types, per-list starts, nested indentation and bullet glyphs in the Flutter book model.
+- [x] Add DOCX/ODT-to-Markdown round-trip regression tests.
+- [x] Synchronize package, browser and Flutter metadata to 0.4.216; Android build 4257.
+
 ## Stage 4.256 — semantic DOCX and ODT list export (implemented)
 
 - [x] Write Word numbering definitions and `w:numPr` paragraph properties for ordered and bullet list items.
