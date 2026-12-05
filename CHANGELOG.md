@@ -90,7 +90,7 @@
 - Replace bilingual duplicate captions and checkbox labels with one language-specific string; localize preset names, image profiles, encoding labels and compression choices.
 - Add Qt regression coverage for maximized startup, stable footer/scroll viewport geometry and duplicate-free Russian/English labels.
 - Synchronize Python, web and Flutter metadata to 0.4.192 / Stage 4.234; Flutter build number 4234.
-- CI validation pending.
+- CI passed: Python tests, browser integration, Markdown conformance, desktop smoke, and Windows x64, Linux x64/ARM64, macOS x64/ARM64 desktop bundles. The initially cancelled macOS ARM64 job was rerun successfully. The `v0.4.192` release contains 20 assets, including both Android APK ABIs, five desktop target families and `SHA256SUMS.txt`.
 
 ## Stage 4.233 — nested Markdown container semantics
 - Add semantic parentage regression coverage for nested blockquotes containing nested unordered/ordered lists.
