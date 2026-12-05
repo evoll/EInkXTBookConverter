@@ -21,7 +21,8 @@ def test_reader_profiles_apply_device_presets_and_manual_changes_become_custom()
     assert "kobo_clara_bw:{'max-side':1448,quality:90,optimize:true" in app
     assert "pocketbook_era:{'max-side':1680,quality:90,optimize:true" in app
     assert "kindle_paperwhite:{'max-side':1648,quality:88,optimize:true" in app
-    assert "if(id==='profile')applyDeviceProfile($('#profile').value)" in app
+    assert "else if(id==='profile'){applyDeviceProfile($('#profile').value);$('#preset').value='custom';}" in app
+    assert "conversionPresets" in app and "archive:{...balancedPreset,cleanup:false,'embed-fonts':true}" in app
     assert "$('#profile').value='custom'" in app
 
 
