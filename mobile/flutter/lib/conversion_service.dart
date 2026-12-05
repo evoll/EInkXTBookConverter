@@ -1929,6 +1929,18 @@ class ConversionService {
       if (dimensions == null || dimensions[0] * dimensions[1] > _maxImagePixels) {
         return null;
       }
+      // A matching signature and plausible header are not sufficient: reject
+      // truncated or otherwise undecodable payloads before retaining them.
+      try {
+        final decoded = img.decodeImage(bytes);
+        if (decoded == null ||
+            decoded.width != dimensions[0] ||
+            decoded.height != dimensions[1]) {
+          return null;
+        }
+      } on Object {
+        return null;
+      }
       final id = 'html-image-${(assets.length + 1).toString().padLeft(3, '0')}';
       final asset = BookAsset(
         id: id,
