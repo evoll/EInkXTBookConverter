@@ -1,3 +1,11 @@
+## Stage 4.256 — semantic DOCX and ODT list export
+
+- Serialize Flutter book lists as native DOCX numbering definitions and paragraph numbering properties instead of leaving visible marker prefixes as ordinary text.
+- Serialize ODT ordered and bullet lists as nested `text:list` / `text:list-item` structures with matching list styles.
+- Preserve decimal, alphabetic and Roman marker styles, explicit starting values, nested levels and transitions between ordered and unordered lists.
+- Add ZIP/XML regression tests for semantic Word and OpenDocument list structures.
+- Synchronize package metadata to 0.4.215 / Stage 4.256 / Android build 4256.
+
 ## Stage 4.255 — preserve inline text in HTML container imports
 
 - Accumulate adjacent inline text and formatting nodes inside generic HTML containers into a single paragraph instead of splitting words and phrases at element boundaries.
