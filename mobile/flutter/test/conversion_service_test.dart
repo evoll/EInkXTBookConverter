@@ -2034,7 +2034,9 @@ void main() {
         '<ol type="A" start="3"><li>Третий пункт</li>'
         '<li value="8">Восьмой пункт</li><li>Девятый пункт'
         '<ul><li>Вложенный маркированный</li></ul></li></ol>'
-        '<ul><li>Обычный маркированный</li></ul></body></html>';
+        '<ul><li>Обычный маркированный</li></ul>'
+        '<ol type="i"><li>Римский первый</li><li>Римский второй</li></ol>'
+        '<ol start="4"><li>Четвёртый пункт</li></ol></body></html>';
     final input = Uint8List.fromList(utf8.encode(source));
 
     final docx = await service.convert(
@@ -2053,6 +2055,8 @@ void main() {
     expect(documentXml, contains('<w:ilvl w:val="1"/>'));
     expect(numberingXml, contains('<w:numFmt w:val="upperLetter"/>'));
     expect(numberingXml, contains('<w:numFmt w:val="bullet"/>'));
+    expect(numberingXml, contains('<w:numFmt w:val="lowerRoman"/>'));
+    expect(numberingXml, contains('<w:numFmt w:val="decimal"/>'));
     expect(numberingXml, contains('<w:startOverride w:val="3"/>'));
     expect(numberingXml, contains('<w:startOverride w:val="8"/>'));
     expect(numberingXml, contains('<w:lvlText w:val="%2."/>'));
@@ -2074,6 +2078,8 @@ void main() {
     expect(contentXml, contains('Вложенный маркированный'));
     expect(contentXml, contains('Обычный маркированный'));
     expect(contentXml, contains('style:num-format="A"'));
+    expect(contentXml, contains('style:num-format="i"'));
+    expect(contentXml, contains('style:num-format="1"'));
     expect(contentXml, contains('text:start-value="3"'));
     expect(contentXml, contains('text:start-value="8"'));
     expect(contentXml, contains('text:level="2"'));
