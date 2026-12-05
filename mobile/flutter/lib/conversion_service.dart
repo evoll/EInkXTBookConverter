@@ -900,7 +900,12 @@ class ConversionService {
       var sectionTitle = '';
       var sectionLevel = navigationLevels[chapterPath] ?? 1;
       var firstHeading = true;
-      void collect(XmlNode node) {
+      void collect(
+        XmlNode node, {
+        int listDepth = 0,
+        bool orderedList = false,
+        int itemIndex = 1,
+      }) {
         if (node is! XmlElement) return;
         final tag = node.name.local.toLowerCase();
         if (tag == 'script' || tag == 'style' || tag == 'noscript' || tag == 'nav') return;
@@ -920,11 +925,30 @@ class ConversionService {
           }
           return;
         }
+        if (tag == 'ul' || tag == 'ol') {
+          var index = 0;
+          for (final child in node.childElements.where((element) => element.name.local == 'li')) {
+            index++;
+            collect(
+              child,
+              listDepth: listDepth + 1,
+              orderedList: tag == 'ol',
+              itemIndex: index,
+            );
+          }
+          return;
+        }
         if (tag == 'li') {
           final value = plainText(node, skipNestedLists: true, basePath: chapterPath).trim();
-          if (value.isNotEmpty) chapterParagraphs.add(value);
-          for (final child in node.children) {
-            if (child is XmlElement && (child.name.local == 'ul' || child.name.local == 'ol')) collect(child);
+          if (value.isNotEmpty) {
+            final indent = List<String>.filled(listDepth - 1, '    ').join();
+            final marker = orderedList ? '$itemIndex. ' : '- ';
+            chapterParagraphs.add('$indent$marker$value');
+          }
+          for (final child in node.childElements.where(
+            (element) => element.name.local == 'ul' || element.name.local == 'ol',
+          )) {
+            collect(child, listDepth: listDepth);
           }
           return;
         }
@@ -946,7 +970,7 @@ class ConversionService {
           if (image.isNotEmpty) chapterParagraphs.add(image);
           return;
         }
-        for (final child in node.children) { collect(child); }
+        for (final child in node.children) { collect(child, listDepth: listDepth); }
       }
       collect(body);
       paragraphs.addAll(chapterParagraphs);
