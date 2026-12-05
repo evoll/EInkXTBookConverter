@@ -219,7 +219,9 @@ class ConversionService {
       RegExp(r'^(?:language|lang)-', caseSensitive: false),
       '',
     );
-    return RegExp(r'^[A-Za-z0-9_+#.-]{1,32}$').hasMatch(candidate) ? candidate : '';
+    return RegExp(r'^[A-Za-z0-9_+#.-]{1,32}$').hasMatch(candidate)
+        ? candidate
+        : '';
   }
 
   String _codeLanguageFromAttributes(Map<String, String?> attributes) {
@@ -1187,7 +1189,12 @@ class ConversionService {
         if (tag == 'pre') {
           // A preformatted block is a semantic block, not a prose paragraph:
           // trimming here destroys leading indentation and terminal newlines.
-          chapterParagraphs.add(_makePreformattedBlock(plainText(node, basePath: chapterPath), language: _xmlCodeLanguage(node)));
+          chapterParagraphs.add(
+            _makePreformattedBlock(
+              plainText(node, basePath: chapterPath),
+              language: _xmlCodeLanguage(node),
+            ),
+          );
           return;
         }
         if (const {'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote',
@@ -1321,7 +1328,9 @@ class ConversionService {
         flushLists();
         final code = _preformattedCode(paragraph);
         final language = _preformattedLanguage(paragraph);
-        final classAttribute = language.isEmpty ? '' : ' class="language-${_escapeXml(language)}"';
+        final classAttribute = language.isEmpty
+            ? ''
+            : ' class="language-${_escapeXml(language)}"';
         output.write('<pre><code$classAttribute>${_escapeXml(code)}</code></pre>');
         continue;
       }
@@ -2577,7 +2586,12 @@ class ConversionService {
       }
       if (tag == 'pre') {
         final blockText = _decodeMarkdownEntities(plainText(node));
-        addParagraph(_makePreformattedBlock(blockText, language: _markdownCodeLanguage(node)));
+        addParagraph(
+          _makePreformattedBlock(
+            blockText,
+            language: _markdownCodeLanguage(node),
+          ),
+        );
         return;
       }
       if (tag == 'p') {
@@ -2869,7 +2883,12 @@ class ConversionService {
         return;
       }
       if (tag == 'pre') {
-        addParagraph(_makePreformattedBlock(plainText(node, depth: depth), language: _htmlCodeLanguage(node)));
+        addParagraph(
+          _makePreformattedBlock(
+            plainText(node, depth: depth),
+            language: _htmlCodeLanguage(node),
+          ),
+        );
         return;
       }
       if (tag == 'p' || tag == 'blockquote') {
