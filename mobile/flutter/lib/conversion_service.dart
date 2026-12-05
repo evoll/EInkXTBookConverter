@@ -48,10 +48,12 @@ String _orderedListMarker(int value, String type) {
 }
 
 class BookSection {
-  const BookSection({required this.title, required this.paragraphs, this.level = 1});
+  const BookSection({required this.title, required this.paragraphs, this.level = 1, this.listTypes = const <int, String>{}});
   final String title;
   final List<String> paragraphs;
   final int level;
+  /// Explicit ordered-list types keyed by paragraph index (for ambiguous markers such as "i").
+  final Map<int, String> listTypes;
 }
 
 class BookAsset {
@@ -1066,7 +1068,7 @@ class ConversionService {
   }
 
 
-  String _renderEpubBlocks(List<String> paragraphs, String Function(String) renderInline) {
+  String _renderEpubBlocks(List<String> paragraphs, String Function(String) renderInline, {Map<int, String> listTypes = const <int, String>{}}) {
     final output = StringBuffer();
     final listStack = <Map<String, dynamic>>[];
     final itemStack = <Map<String, dynamic>>[];
@@ -1125,7 +1127,8 @@ class ConversionService {
       itemStack.clear();
     }
 
-    for (final paragraph in paragraphs) {
+    for (var paragraphIndex = 0; paragraphIndex < paragraphs.length; paragraphIndex++) {
+      final paragraph = paragraphs[paragraphIndex];
       final match = RegExp(r'^( *)([-*+]|[0-9]+|[A-Za-z]+)(?:\.\s+|\s+)').firstMatch(paragraph);
       if (match == null) {
         flushLists();
@@ -1135,7 +1138,7 @@ class ConversionService {
       final depth = (match.group(1)!.length / 4).floor();
       final marker = match.group(2)!;
       final remainder = paragraph.substring(match.end).trimLeft();
-      final type = marker == '-' || marker == '*' || marker == '+' ? '-' : markerType(marker);
+      final type = listTypes[paragraphIndex] ?? (marker == '-' || marker == '*' || marker == '+' ? '-' : markerType(marker));
       final value = type == '-' ? 1 : markerValue(marker, type);
       if (depth == 0 && listStack.isNotEmpty && listStack.first['type'] != type) flushLists();
       if (listStack.isEmpty) {
@@ -1301,7 +1304,7 @@ class ConversionService {
         }
         navigationStack.add(node);
       }
-      final blocks = _renderEpubBlocks(section.paragraphs, renderEpubInline);
+      final blocks = _renderEpubBlocks(section.paragraphs, renderEpubInline, listTypes: section.listTypes);
       final headingLevel = section.level.clamp(1, 6);
       final chapterHeading = section.title.isEmpty ? '' : '<h$headingLevel>${renderEpubInline(section.title)}</h$headingLevel>';
       archive.add(ArchiveFile.string('EPUB/$href',
@@ -2744,6 +2747,7 @@ class ConversionService {
         title: flatten(section.title),
         paragraphs: section.paragraphs.map(flatten).toList(growable: false),
         level: section.level,
+        listTypes: section.listTypes,
       )).toList(growable: false),
       assets: book.assets,
       description: book.description,
