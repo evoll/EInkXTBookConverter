@@ -1,3 +1,13 @@
+## Stage 4.244 — current Flutter dependencies and Office image round-trip fidelity
+
+- Upgrade the mobile Dart dependencies to file_picker 13.4.1, xml 7.1.0, markdown 7.3.1 and flutter_lints 6.0.0; keep archive 4.7.1, html 0.15.7 and image 4.13.1 at their current compatible releases.
+- Set the minimum Dart SDK to 3.13.0; the CI-pinned Flutter 3.50.1 toolchain provides Dart 3.14.
+- Migrate file selection/saving to the current static FilePicker API and load selected data through PlatformFile.readAsBytes(), removing the deleted withData and allowMultiple arguments.
+- Import embedded package-local PNG/JPEG/GIF/WebP assets from DOCX relationship parts and ODT manifest/content references. Validate OPC content-type declarations, ODF manifest media types, relationship identifiers, image signatures and image dimensions before retaining bytes; respect per-entry and aggregate image limits and never fetch remote targets.
+- Export supported raster assets as real DOCX media parts and ODT Pictures entries with valid relationships/manifests, alt text and aspect-ratio-preserving inline extents. Unsupported assets degrade to their alternative text.
+- Add native regression coverage for one and multiple images, import/export cross-format round trips, content-type conflicts, duplicate relationships, malformed image bytes, aspect ratios and external-resource non-fetching.
+- Package version 0.4.203; Flutter build number 4244.
+
 ## Stage 4.243 — refresh Android build tooling and stabilize emulator smoke checks
 
 - Upgrade the Android Gradle Plugin to 9.5.3 and the CI Gradle runtime to 9.9.3.
