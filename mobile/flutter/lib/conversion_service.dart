@@ -112,11 +112,11 @@ String _orderedListMarker(int value, String type) {
 }
 
 String _officeListTypeForFormat(String format) => switch (format) {
-  'decimal' || 'decimalZero' => '1',
-  'lowerLetter' => 'a',
-  'upperLetter' => 'A',
-  'lowerRoman' => 'i',
-  'upperRoman' => 'I',
+  'decimal' || 'decimalZero' || '1' => '1',
+  'lowerLetter' || 'a' => 'a',
+  'upperLetter' || 'A' => 'A',
+  'lowerRoman' || 'i' => 'i',
+  'upperRoman' || 'I' => 'I',
   'bullet' => 'bullet',
   _ => '1',
 };
@@ -2213,36 +2213,155 @@ class ConversionService {
         }
       }
     }
+    final listStyleDocuments = <XmlDocument>[document];
+    final stylesXml = _officeXml(archive, 'styles.xml', required: false);
+    if (stylesXml.isNotEmpty) listStyleDocuments.add(XmlDocument.parse(stylesXml));
+    final odtListStyles = <String, Map<int, _OfficeNumberingLevel>>{};
+    for (final styleDocument in listStyleDocuments) {
+      for (final listStyle in styleDocument.descendants.whereType<XmlElement>()
+          .where((element) => element.name.local == 'list-style')) {
+        final styleName = _officeAttribute(listStyle, 'name');
+        if (styleName.isEmpty) continue;
+        final levels = odtListStyles.putIfAbsent(styleName, () => <int, _OfficeNumberingLevel>{});
+        for (final level in listStyle.childElements) {
+          final levelNumber = int.tryParse(_officeAttribute(level, 'level')) ?? 1;
+          final levelIndex = (levelNumber - 1).clamp(0, 8).toInt();
+          if (level.name.local == 'list-level-style-number') {
+            levels[levelIndex] = _OfficeNumberingLevel(
+              format: _officeAttribute(level, 'num-format').isEmpty
+                  ? '1'
+                  : _officeAttribute(level, 'num-format'),
+              start: int.tryParse(_officeAttribute(level, 'start-value')) ?? 1,
+              marker: _officeAttribute(level, 'num-suffix').isEmpty
+                  ? '.'
+                  : _officeAttribute(level, 'num-suffix'),
+            );
+          } else if (level.name.local == 'list-level-style-bullet') {
+            levels[levelIndex] = _OfficeNumberingLevel(
+              format: 'bullet',
+              start: 1,
+              marker: _officeAttribute(level, 'bullet-char').isEmpty
+                  ? '•'
+                  : _officeAttribute(level, 'bullet-char'),
+            );
+          }
+        }
+      }
+    }
+
     final paragraphs = <String>[];
     final sections = <BookSection>[];
     var sectionTitle = '';
     var sectionLevel = 1;
     var sectionParagraphs = <String>[];
+    var sectionListTypes = <int, String>{};
+    final listCounters = <String, int>{};
+
     void flushSection() {
       if (sectionTitle.isNotEmpty || sectionParagraphs.isNotEmpty) {
         sections.add(BookSection(
           title: sectionTitle,
           paragraphs: List.unmodifiable(sectionParagraphs),
           level: sectionLevel,
+          listTypes: Map.unmodifiable(sectionListTypes),
         ));
       }
+      sectionTitle = '';
+      sectionLevel = 1;
+      sectionParagraphs = <String>[];
+      sectionListTypes = <int, String>{};
     }
-    for (final element in document.descendants.whereType<XmlElement>()) {
-      if (element.name.local != 'h' && element.name.local != 'p') continue;
-      final value = _odtParagraphText(
-        element,
-        imageAssetsByHref: imageAssetsByHref,
-      ).replaceAll('\u00a0', ' ').trim();
-      if (value.isEmpty) continue;
+
+    void addParagraph(String value, {String? listType}) {
+      final text = value.replaceAll('\\u00a0', ' ').trim();
+      if (text.isEmpty) return;
+      if (listType != null && listType != 'bullet') {
+        sectionListTypes[sectionParagraphs.length] = listType;
+      }
+      paragraphs.add(text);
+      sectionParagraphs.add(text);
+    }
+
+    String listMarker(String styleName, int depth, int value) {
+      final level = odtListStyles[styleName]?[depth] ??
+          odtListStyles[styleName]?[0];
+      final type = _officeListTypeForFormat(level?.format ?? 'bullet');
+      if (type == 'bullet') {
+        return '${level?.marker.isNotEmpty == true ? level!.marker : '•'} ';
+      }
+      final label = switch (type) {
+        'a' => _alphaListNumber(value, 0x61),
+        'A' => _alphaListNumber(value, 0x41),
+        'i' => _romanListNumber(value).toLowerCase(),
+        'I' => _romanListNumber(value),
+        _ => '$value',
+      };
+      return '$label${level?.marker.isNotEmpty == true ? level!.marker : '.'} ';
+    }
+
+    void processList(XmlElement list, int depth) {
+      final styleName = _officeAttribute(list, 'style-name');
+      final counterKey = '$styleName:$depth';
+      for (final item in list.childElements.where((element) => element.name.local == 'list-item')) {
+        final explicitStart = int.tryParse(_officeAttribute(item, 'start-value'));
+        final current = explicitStart ?? (listCounters[counterKey] ?? 0) + 1;
+        listCounters[counterKey] = current;
+        final level = odtListStyles[styleName]?[depth] ?? odtListStyles[styleName]?[0];
+        final type = _officeListTypeForFormat(level?.format ?? 'bullet');
+        final prefix = '${List<String>.filled(depth.clamp(0, 8), '    ').join()}${listMarker(styleName, depth, current)}';
+        var firstParagraph = true;
+        for (final child in item.childElements) {
+          if (child.name.local == 'p' || child.name.local == 'h') {
+            final value = _odtParagraphText(
+              child,
+              imageAssetsByHref: imageAssetsByHref,
+            ).replaceAll('\\u00a0', ' ').trim();
+            if (value.isNotEmpty) {
+              addParagraph(firstParagraph ? '$prefix$value' : '${List<String>.filled((depth + 1).clamp(0, 9), '    ').join()}$value',
+                  listType: firstParagraph ? type : null);
+              firstParagraph = false;
+            }
+          } else if (child.name.local == 'list') {
+            processList(child, depth + 1);
+          }
+        }
+      }
+    }
+
+    void processBlock(XmlElement element) {
       if (element.name.local == 'h') {
+        final value = _odtParagraphText(
+          element,
+          imageAssetsByHref: imageAssetsByHref,
+        ).replaceAll('\\u00a0', ' ').trim();
+        if (value.isEmpty) return;
         flushSection();
         sectionTitle = value;
         final outlineLevel = int.tryParse(_officeAttribute(element, 'outline-level')) ?? 1;
         sectionLevel = outlineLevel.clamp(1, 9).toInt();
-        sectionParagraphs = <String>[];
-      } else {
-        paragraphs.add(value);
-        sectionParagraphs.add(value);
+        return;
+      }
+      if (element.name.local == 'p') {
+        addParagraph(_odtParagraphText(
+          element,
+          imageAssetsByHref: imageAssetsByHref,
+        ));
+        return;
+      }
+      if (element.name.local == 'list') {
+        processList(element, 0);
+        return;
+      }
+      for (final child in element.childElements) {
+        processBlock(child);
+      }
+    }
+
+    final officeText = document.descendants.whereType<XmlElement>()
+        .where((element) => element.name.local == 'text').firstOrNull;
+    if (officeText != null) {
+      for (final child in officeText.childElements) {
+        processBlock(child);
       }
     }
     flushSection();
