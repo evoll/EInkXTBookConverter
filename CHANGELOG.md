@@ -1,3 +1,11 @@
+## Stage 4.252 — preserve alphabetic and Roman ordered list styles in Flutter imports
+
+- Retain HTML/XHTML and EPUB ordered-list `type` markers: decimal, lowercase/uppercase alphabetic, and lowercase/uppercase Roman numerals.
+- Format alphabetic numbering beyond `z` using spreadsheet-style sequences (`aa`, `ab`, etc.).
+- Preserve list style together with `start`, per-item `value`, reversed numbering and nested-list depth.
+- Add EPUB and HTML regression coverage for all alphabetic and Roman marker styles.
+- Synchronize package, runtime, browser and Flutter metadata to 0.4.211; Android build number 4252.
+
 ## Stage 4.251 — honor ordered list numbering attributes in Flutter imports
 
 - Respect ordered-list `start` values and per-item `value` overrides in EPUB XHTML and HTML/XHTML.

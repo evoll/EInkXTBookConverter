@@ -1736,6 +1736,55 @@ void main() {
     expect(utf8.decode(odt.bytes), contains('<title><p>Единственная глава ODT</p></title>'));
   });
 
+  test('preserves EPUB alphabetic and Roman ordered list types', () async {
+    final result = await service.convert(
+      fileName: 'typed-lists.epub',
+      input: _testEpub(
+        listMarkup: '<ol type="a"><li>Буква a</li><li>Буква b</li></ol>'
+            '<ol type="A"><li>Буква A</li></ol>'
+            '<ol type="i"><li>Римская i</li><li>Римская ii</li></ol>'
+            '<ol type="I"><li>Римская I</li></ol>',
+      ),
+      outputFormat: 'md',
+    );
+    final markdown = utf8.decode(result.bytes);
+    expect(markdown, contains('a. Буква a'));
+    expect(markdown, contains('b. Буква b'));
+    expect(markdown, contains('A. Буква A'));
+    expect(markdown, contains('i. Римская i'));
+    expect(markdown, contains('ii. Римская ii'));
+    expect(markdown, contains('I. Римская I'));
+  });
+
+  test('preserves HTML alphabetic and Roman ordered list types', () async {
+    final extendedAlphabeticItems = List.generate(
+      27,
+      (index) => '<li>Элемент ${index + 1}</li>',
+    ).join();
+    final source = '<html><body><h1>Типы списков</h1>'
+        '<ol type="a">$extendedAlphabeticItems</ol>'
+        '<ol type="A"><li>Буква A</li></ol>'
+        '<ol type="i"><li>Римская i</li><li>Римская ii</li>'
+        '<li>Римская iii</li><li>Римская iv</li></ol>'
+        '<ol type="I"><li>Римская I</li></ol>'
+        '</body></html>';
+    final result = await service.convert(
+      fileName: 'typed-lists.html',
+      input: Uint8List.fromList(utf8.encode(source)),
+      outputFormat: 'md',
+    );
+    final markdown = utf8.decode(result.bytes);
+    expect(markdown, contains('a. Элемент 1'));
+    expect(markdown, contains('z. Элемент 26'));
+    expect(markdown, contains('aa. Элемент 27'));
+    expect(markdown, contains('A. Буква A'));
+    expect(markdown, contains('i. Римская i'));
+    expect(markdown, contains('ii. Римская ii'));
+    expect(markdown, contains('iii. Римская iii'));
+    expect(markdown, contains('iv. Римская iv'));
+    expect(markdown, contains('I. Римская I'));
+  });
+
   test('honors EPUB ordered list start, item value and reversed numbering', () async {
     final result = await service.convert(
       fileName: 'numbered-lists.epub',
