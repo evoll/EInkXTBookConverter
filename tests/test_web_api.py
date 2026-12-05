@@ -79,6 +79,8 @@ def test_web_frontend_uses_local_engine_and_optional_same_origin_api():
     assert "conversionPresets" in script and "balancedPreset" in script
     assert "server-options-help" in script and "saved.preset='custom'" in script
     assert "kfx-server-help" in script and "kfxServerRequired" in script
+    assert "previewChapterSplit" in script and 'id="preview-split"' in html
+    assert "export async function previewChapterSplit" in engine
     assert 'id="preset"' in html and 'id="cleanup"' in html and 'id="output-compression"' in html
     assert '.kfx' in html and 'value="kfx"' in html
     assert "https://converter.example.com" not in script
