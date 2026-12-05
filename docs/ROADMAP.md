@@ -1,3 +1,11 @@
+## Stage 4.259 — preserve preformatted code blocks in Flutter conversion (implemented)
+
+- [x] Import HTML/XHTML `<pre>` blocks and Markdown fenced code blocks without trimming source indentation or line breaks.
+- [x] Emit semantic EPUB XHTML `<pre><code>` blocks and Markdown fenced blocks with a fence longer than any backtick run in the code.
+- [x] Preserve readable code in TXT/FB2, use a monospace paragraph style in DOCX, and retain line breaks in ODT.
+- [x] Add regression coverage for HTML and Markdown source conversion to all supported mobile outputs.
+- [x] Synchronize package, browser and Flutter metadata to 0.4.218; Android build 4259.
+
 ## Stage 4.258 — preserve horizontal rules in Flutter conversion (implemented)
 
 - [x] Import HTML/XHTML `<hr>` and Markdown thematic breaks into a dedicated internal marker.

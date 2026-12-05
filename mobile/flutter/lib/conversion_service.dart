@@ -211,6 +211,7 @@ class ConvertedBook {
 class ConversionService {
   const ConversionService();
   static const String _horizontalRuleMarker = '\uE000EINKXT_HORIZONTAL_RULE\uE001';
+  static const String _preformattedMarker = '\uE000EINKXT_PREFORMATTED\uE001';
   static const supportedInputs = <String>{'txt', 'md', 'markdown', 'fb2', 'epub', 'docx', 'odt', 'html', 'htm', 'xhtml'};
   static const supportedOutputs = <String>{'txt', 'md', 'fb2', 'epub', 'docx', 'odt'};
 
@@ -1224,6 +1225,12 @@ class ConversionService {
 
     for (var paragraphIndex = 0; paragraphIndex < paragraphs.length; paragraphIndex++) {
       final paragraph = paragraphs[paragraphIndex];
+      if (paragraph.startsWith(_preformattedMarker)) {
+        flushLists();
+        final code = paragraph.substring(_preformattedMarker.length);
+        output.write('<pre><code>${_escapeXml(code)}</code></pre>');
+        continue;
+      }
       if (paragraph == _horizontalRuleMarker) {
         flushLists();
         output.write('<hr />');
@@ -2474,9 +2481,13 @@ class ConversionService {
         }
         return;
       }
-      if (tag == 'p' || tag == 'pre') {
-        final blockText = plainText(node);
-        addParagraph((tag == 'pre' ? _decodeMarkdownEntities(blockText) : blockText).trim());
+      if (tag == 'pre') {
+        final blockText = _decodeMarkdownEntities(plainText(node));
+        addParagraph('$_preformattedMarker$blockText');
+        return;
+      }
+      if (tag == 'p') {
+        addParagraph(plainText(node).trim());
         return;
       }
       if (tag == 'tr') {
@@ -2763,7 +2774,11 @@ class ConversionService {
         }
         return;
       }
-      if (tag == 'p' || tag == 'pre' || tag == 'blockquote') {
+      if (tag == 'pre') {
+        addParagraph('$_preformattedMarker${plainText(node, depth: depth)}');
+        return;
+      }
+      if (tag == 'p' || tag == 'blockquote') {
         addParagraph(plainText(node, depth: depth).trim());
         return;
       }
@@ -3194,6 +3209,16 @@ class ConversionService {
         ? ''
         : '${markdown ? '*Автор: ' : 'Автор: '}${book.author}${markdown ? '*' : ''}\n\n';
     String render(String value) {
+      if (value.startsWith(_preformattedMarker)) {
+        final code = value.substring(_preformattedMarker.length);
+        if (!markdown) return code;
+        var fenceLength = 3;
+        for (final match in RegExp(r'`+').allMatches(code)) {
+          if (match.group(0)!.length >= fenceLength) fenceLength = match.group(0)!.length + 1;
+        }
+        final fence = List<String>.filled(fenceLength, '`').join();
+        return '$fence\n$code${code.endsWith('\n') ? '' : '\n'}$fence';
+      }
       if (value == _horizontalRuleMarker) return markdown ? '---' : '────────';
       return _replaceLinkMarkersWithText(
         _replaceAssetMarkersWithAlt(value, book.assets),
@@ -3221,9 +3246,13 @@ class ConversionService {
       .replaceAll('"', '&quot;').replaceAll("'", '&apos;');
 
   String _writeFb2(BookContent book) {
-    String renderFb2Paragraph(String value) => value == _horizontalRuleMarker
-        ? '<p>────────</p>'
-        : '<p>${_renderFb2Inline(value, book.assets, book.links)}</p>';
+    String renderFb2Paragraph(String value) {
+      if (value.startsWith(_preformattedMarker)) {
+        return '<p><code>${_escapeXml(value.substring(_preformattedMarker.length))}</code></p>';
+      }
+      if (value == _horizontalRuleMarker) return '<p>────────</p>';
+      return '<p>${_renderFb2Inline(value, book.assets, book.links)}</p>';
+    }
 
     String renderHierarchy(List<BookSection> source) {
       final roots = <Map<String, dynamic>>[];
@@ -3463,6 +3492,11 @@ class ConversionService {
     void writeParagraphs(List<String> paragraphs, Map<int, String> listTypes) {
       for (var index = 0; index < paragraphs.length; index++) {
         final paragraph = paragraphs[index];
+        if (paragraph.startsWith(_preformattedMarker)) {
+          resetNumberingSequence();
+          addParagraph(paragraph.substring(_preformattedMarker.length), style: 'CodeBlock');
+          continue;
+        }
         final item = _parseOfficeListParagraph(paragraph, listTypes[index]);
         if (item == null) {
           resetNumberingSequence();
@@ -3529,6 +3563,9 @@ class ConversionService {
       '</w:rPr></w:rPrDefault></w:docDefaults>'
       '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>',
     );
+    styles.write('<w:style w:type="paragraph" w:styleId="CodeBlock"><w:name w:val="Code Block"/>'
+        '<w:basedOn w:val="Normal"/><w:pPr><w:spacing w:before="120" w:after="120"/></w:pPr>'
+        '<w:rPr><w:rFonts w:ascii="Courier New" w:hAnsi="Courier New"/></w:rPr></w:style>');
     for (var level = 1; level <= 9; level++) {
       styles.write('<w:style w:type="paragraph" w:styleId="Heading$level">'
           '<w:name w:val="heading $level"/><w:basedOn w:val="Normal"/>'
@@ -3761,6 +3798,11 @@ class ConversionService {
     void writeParagraphs(List<String> paragraphs, Map<int, String> listTypes) {
       var index = 0;
       while (index < paragraphs.length) {
+        if (paragraphs[index].startsWith(_preformattedMarker)) {
+          addParagraph(paragraphs[index].substring(_preformattedMarker.length));
+          index++;
+          continue;
+        }
         final first = _parseOfficeListParagraph(paragraphs[index], listTypes[index]);
         if (first == null) {
           addParagraph(paragraphs[index]);
