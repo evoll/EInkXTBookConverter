@@ -507,6 +507,11 @@ A **bold** and *italic* [link](https://example.com).
                 assert page.locator("#kfx-server-help").is_hidden()
                 assert not page.locator("#convert-books").is_disabled()
                 page.locator("details.settings > summary").click()
+                page.locator("#files").set_input_files(str(markdown_file))
+                page.locator("#preview-split").click()
+                page.wait_for_function("document.querySelector('#convert-report').textContent.includes('Chapter split preview')")
+                assert "Chapters:" in page.locator("#convert-report").inner_text()
+                page.locator("#files").set_input_files(str(text_file))
                 # Switching from a reader profile back to Universal must restore
                 # every generic image default rather than retaining reader values.
                 page.locator("#profile").select_option("x4")
