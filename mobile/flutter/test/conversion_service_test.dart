@@ -2021,12 +2021,12 @@ void main() {
     final markdown = utf8.decode(result.bytes);
     final lineBreak = String.fromCharCode(10);
     final paragraphBreak = lineBreak * 2;
-    expect(markdown, contains('Перед жирным и выделенным курсивом после.$lineBreakНовая строка.'));
+    expect(markdown, contains('Перед жирным и выделенным курсивом после.' + lineBreak + 'Новая строка.'));
     expect(markdown, contains('Цитата выделена.'));
     expect(markdown, contains('Следующий абзац.'));
-    expect(markdown, contains('Новая строка.$paragraphBreakЦитата выделена.'));
-    expect(markdown, isNot(contains('Перед$paragraphBreakжирным')));
-    expect(markdown, isNot(contains('выделенным$paragraphBreakкурсивом')));
+    expect(markdown, contains('Новая строка.' + paragraphBreak + 'Цитата выделена.'));
+    expect(markdown, isNot(contains('Перед' + paragraphBreak + 'жирным')));
+    expect(markdown, isNot(contains('выделенным' + paragraphBreak + 'курсивом')));
   });
 
   test('rejects formats that are not implemented instead of faking conversion', () async {
