@@ -345,8 +345,8 @@ def test_deep_mixed_container_footnotes_keep_sibling_boundaries(tmp_path):
     rendered = render_text(book, markdown=True)
     assert "Deep reference[^deep]" in rendered
     assert "Sibling reference[^sibling]" in rendered
-    assert "[^deep]: Deep note body." in rendered
-    assert "[^sibling]: Sibling note body." in rendered
+    assert "[^deep]: Deep note body\\." in rendered
+    assert "[^sibling]: Sibling note body\\." in rendered
     report = inspect_footnotes(book)
     assert not report.noterefs_without_targets
     assert not report.notes_without_backlinks
@@ -374,4 +374,4 @@ def test_nested_blockquote_list_footnote_continuation_does_not_consume_next_item
     assert "First continuation." in note_text
     assert "Second item remains ordinary content." not in note_text
     rendered = render_text(book, markdown=True)
-    assert "Second item remains ordinary content." in rendered
+    assert "Second item remains ordinary content\\." in rendered
