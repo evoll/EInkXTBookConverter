@@ -2036,11 +2036,13 @@ class ConversionService {
       var renderedMarker = rawMarker;
       for (final placeholder in placeholders.reversed) {
         final referencedLevel = int.parse(placeholder.group(1)!) - 1;
+        final referencedLevelInfo = abstractId == null
+            ? null
+            : abstractNumbering[abstractId]?[referencedLevel];
         final referencedValue = referencedLevel == levelIndex
             ? current
-            : listCounters['$numberId:$referencedLevel'] ??
-                abstractNumbering[abstractId]?[referencedLevel]?.start ?? 1;
-        final referencedFormat = abstractNumbering[abstractId]?[referencedLevel]?.format ??
+            : listCounters['$numberId:$referencedLevel'] ?? referencedLevelInfo?.start ?? 1;
+        final referencedFormat = referencedLevelInfo?.format ??
             (referencedLevel == levelIndex ? format : 'decimal');
         renderedMarker = renderedMarker.replaceAll(
           placeholder.group(0)!,
