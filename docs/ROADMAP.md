@@ -1,3 +1,11 @@
+## Stage 4.245 — reproducible Flutter application dependency graph
+
+- Generate `mobile/flutter/pubspec.lock` with the exact Flutter 3.50.1 / Dart 3.14 package solver result and commit every resolved hosted package version plus SHA-256 checksum.
+- Enforce the committed lockfile with `flutter pub get --enforce-lockfile` in both Android CI and tagged Android release builds; dependency drift now fails instead of silently rewriting the dependency graph.
+- Align tagged-release Gradle provisioning with Android CI at Gradle 9.9.3; retain Android Gradle Plugin 9.5.3 and Kotlin Gradle Plugin 2.4.10.
+- Add regression checks for the committed lockfile, resolved direct dependency versions, SDK constraints and matching CI/release toolchain configuration.
+- Synchronize package, runtime, browser and Flutter metadata to 0.4.204 / Stage 4.245; Flutter build number 4245.
+
 ## Stage 4.244 — current Flutter dependencies and Office image round-trip fidelity
 
 - Upgrade the mobile Dart dependencies to file_picker 13.4.1, xml 7.1.0, markdown 7.3.1 and flutter_lints 6.0.0; keep archive 4.7.1, html 0.15.7 and image 4.13.1 at their current compatible releases.
