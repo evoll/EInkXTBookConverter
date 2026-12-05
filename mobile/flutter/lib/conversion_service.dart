@@ -2273,7 +2273,7 @@ class ConversionService {
     }
 
     void addParagraph(String value, {String? listType}) {
-      final text = value.replaceAll('\\u00a0', ' ').trim();
+      final text = value.replaceAll('\u00a0', ' ').trim();
       if (text.isEmpty) return;
       if (listType != null && listType != 'bullet') {
         sectionListTypes[sectionParagraphs.length] = listType;
@@ -2315,7 +2315,7 @@ class ConversionService {
             final value = _odtParagraphText(
               child,
               imageAssetsByHref: imageAssetsByHref,
-            ).replaceAll('\\u00a0', ' ').trim();
+            ).replaceAll('\u00a0', ' ').trim();
             if (value.isNotEmpty) {
               addParagraph(firstParagraph ? '$prefix$value' : '${List<String>.filled((depth + 1).clamp(0, 9).toInt(), '    ').join()}$value',
                   listType: firstParagraph ? type : null);
@@ -2333,7 +2333,7 @@ class ConversionService {
         final value = _odtParagraphText(
           element,
           imageAssetsByHref: imageAssetsByHref,
-        ).replaceAll('\\u00a0', ' ').trim();
+        ).replaceAll('\u00a0', ' ').trim();
         if (value.isEmpty) return;
         flushSection();
         sectionTitle = value;
