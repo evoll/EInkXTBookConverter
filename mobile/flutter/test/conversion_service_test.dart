@@ -2074,7 +2074,7 @@ void main() {
     final contentXml = utf8.decode(odtArchive.find('content.xml')!.content);
     expect(contentXml, contains('text:style-name="ListUpperAlpha"'));
     expect(contentXml, contains('text:style-name="ListBullet"'));
-    expect(contentXml, contains('<text:list-item>'));
+    expect(contentXml, contains('<text:list-item text:start-value='));
     expect(contentXml, contains('Вложенный маркированный'));
     expect(contentXml, contains('Обычный маркированный'));
     expect(contentXml, contains('style:num-format="A"'));
