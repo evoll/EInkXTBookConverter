@@ -1,3 +1,11 @@
+## Stage 4.250 — preserve ordered and nested list structure in Flutter imports
+
+- Retain ordered and unordered list markers when importing EPUB XHTML and HTML/XHTML into the native Flutter book model.
+- Preserve nested list depth with Markdown-compatible indentation and preserve ordered item numbering.
+- Keep list content readable in FB2/EPUB/TXT exports and structurally recognizable in Markdown output.
+- Add regression coverage for nested EPUB lists, nested ordered HTML lists and unordered HTML lists.
+- Synchronize package, runtime, browser and Flutter metadata to 0.4.209; Android build number 4250.
+
 ## Stage 4.249 — preserve safe EPUB and FB2 body hyperlinks in Flutter
 
 - Import safe HTTP, HTTPS and mailto hyperlinks from EPUB XHTML spine content and FB2 inline anchors into the shared mobile book model.
