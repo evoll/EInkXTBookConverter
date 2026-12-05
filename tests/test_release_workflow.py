@@ -181,10 +181,14 @@ def test_flutter_dependencies_target_current_dart_and_plugin_apis():
 def test_flutter_android_toolchain_versions_are_pinned_to_current_compatible_stable_releases():
     root = Path(__file__).resolve().parents[1]
     workflow = (root / ".github" / "workflows" / "flutter-android.yml").read_text(encoding="utf-8")
+    release_workflow = (root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
     settings = (root / "mobile" / "flutter" / "android" / "settings.gradle").read_text(encoding="utf-8")
 
     assert 'flutter-version: "3.50.1"' in workflow
     assert 'gradle-version: "9.9.3"' in workflow
+    assert 'gradle-version: "9.9.3"' in release_workflow
+    assert "run: flutter pub get --enforce-lockfile" in workflow
+    assert "run: flutter pub get --enforce-lockfile" in release_workflow
     assert 'id "com.android.application" version "9.5.3" apply false' in settings
     assert 'id "org.jetbrains.kotlin.android" version "2.4.10" apply false' in settings
 
@@ -214,15 +218,37 @@ def test_android_emulator_smoke_uses_action_managed_boot_and_one_line_commands()
     assert "adb wait-for-device" not in smoke
 
 
-def test_flutter_android_ci_preserves_the_resolved_application_lockfile():
+def test_flutter_android_ci_enforces_the_committed_application_lockfile():
     root = Path(__file__).resolve().parents[1]
     workflow = (root / ".github" / "workflows" / "flutter-android.yml").read_text(encoding="utf-8")
+    release_workflow = (root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
     gitignore = (root / ".gitignore").read_text(encoding="utf-8")
     pubspec = root / "mobile" / "flutter" / "pubspec.yaml"
+    lockfile = root / "mobile" / "flutter" / "pubspec.lock"
 
     assert pubspec.is_file()
-    assert "run: flutter pub get" in workflow
-    assert "name: flutter-pubspec-lock-${{ github.sha }}" in workflow
-    assert "path: mobile/flutter/pubspec.lock" in workflow
-    assert "if-no-files-found: error" in workflow
+    assert lockfile.is_file()
+    assert "run: flutter pub get --enforce-lockfile" in workflow
+    assert "run: flutter pub get --enforce-lockfile" in release_workflow
+    assert "flutter-pubspec-lock-" not in workflow
     assert "pubspec.lock" not in gitignore
+
+    locked = lockfile.read_text(encoding="utf-8")
+    expected = {
+        "archive": "4.7.1",
+        "file_picker": "13.4.1",
+        "flutter_lints": "6.0.0",
+        "html": "0.15.7",
+        "image": "4.13.1",
+        "markdown": "7.3.1",
+        "xml": "7.2.0",
+    }
+    for package, version in expected.items():
+        match = re.search(
+            rf"(?ms)^  {re.escape(package)}:\n.*?^    version: \"([^\"]+)\"",
+            locked,
+        )
+        assert match is not None, package
+        assert match.group(1) == version, package
+    assert 'dart: ">=3.14.0 <4.0.0"' in locked
+    assert 'flutter: ">=3.41.0"' in locked
