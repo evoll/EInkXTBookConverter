@@ -2,6 +2,7 @@
 
 - Accept `.kfx` files in the self-hosted web UI and route them to the same-origin native API; GitHub Pages continues to reject KFX when no API is configured.
 - Expose KFX as a web output option and use the existing native `ebook-rs` KFX adapter for DRM-free monolithic CONT containers.
+- Bring native web settings closer to Desktop: add conversion presets, markup-cleanup control and EPUB compression selection; server-only settings are disabled in GitHub Pages mode and passed to the native API when self-hosted.
 - Add API input-extension and frontend routing regression coverage; synchronize package, web and Flutter metadata to 0.4.222 / Android build 4263.
 
 ## Stage 4.262 — import preformatted DOCX and ODT code blocks
