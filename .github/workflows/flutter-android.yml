@@ -231,4 +231,4 @@ jobs:
           script: |
             adb install -r "android-artifacts/release-assets/EInkXTBookConverter-${{ needs.flutter.outputs.version }}-android-universal.apk"
             adb shell monkey -p com.einkxt.flutter 1
-            adb shell pidof com.einkxt.flutter
+            for attempt in $(seq 1 30); do if adb shell pidof com.einkxt.flutter >/dev/null 2>&1; then echo "Universal APK installed and application process is running."; exit 0; fi; sleep 1; done; echo "Application process did not remain running after launch." >&2; adb shell dumpsys activity activities || true; adb logcat -d -t 500 || true; exit 1
