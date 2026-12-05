@@ -1,3 +1,10 @@
+## Stage 4.262 — import preformatted DOCX and ODT code blocks
+
+- Recognize CodeBlock, SourceCode and common preformatted paragraph styles during DOCX and ODT import.
+- Preserve code text verbatim, including leading indentation, repeated spaces, tabs, line breaks and empty styled code paragraphs; bypass normal paragraph trimming.
+- Add DOCX → Markdown and ODT → Markdown round-trip coverage, including tabs and trailing line breaks.
+- Synchronize package, browser and Flutter metadata to 0.4.221; Android build 4262.
+
 ## Stage 4.261 — preserve code block language metadata
 
 - Retain validated language identifiers from HTML/XHTML `<pre>` and `<code>` classes, EPUB XHTML code blocks and Markdown fenced-code info strings.
