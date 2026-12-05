@@ -1,3 +1,11 @@
+## Stage 4.247 — Flutter HTML embedded image preservation
+
+- Preserve inline base64 PNG/JPEG/GIF/WebP data URI images when importing HTML/XHTML into the native Flutter book asset model.
+- Export retained image assets into EPUB and FB2 with per-instance alternative text and repeated-source deduplication when both URI and alternative text match.
+- Enforce media signatures, dimensions, 16-megapixel, per-image and aggregate resource limits; ignore malformed/unsupported/remote image references without network fetches.
+- Add regression tests for image bytes, repeated references, EPUB/FB2 output, malformed payloads and external URL fallback.
+- Package version 0.4.206; Flutter build number 4247.
+
 ## Stage 4.246 — nested Markdown footnote container grammar
 
 - Extend GitHub-style Markdown footnote extraction to nested blockquotes, nested lists and mixed container paths.
