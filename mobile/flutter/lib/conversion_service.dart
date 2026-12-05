@@ -36,6 +36,69 @@ String _romanListNumber(int value) {
   return output.toString();
 }
 
+int _officeListValue(String label, String type) {
+  if (type == '1') return int.tryParse(label) ?? 1;
+  if (type == 'a' || type == 'A') {
+    var value = 0;
+    for (final rune in label.toLowerCase().runes) {
+      if (rune < 0x61 || rune > 0x7a) return 1;
+      value = value * 26 + rune - 0x60;
+    }
+    return value < 1 ? 1 : value;
+  }
+  if (type == 'i' || type == 'I') {
+    const values = <String, int>{
+      'i': 1, 'v': 5, 'x': 10, 'l': 50, 'c': 100, 'd': 500, 'm': 1000,
+    };
+    final normalized = label.toLowerCase();
+    var total = 0;
+    for (var index = 0; index < normalized.length; index++) {
+      final current = values[normalized[index]];
+      if (current == null) return 1;
+      final next = index + 1 < normalized.length ? values[normalized[index + 1]] ?? 0 : 0;
+      total += current < next ? -current : current;
+    }
+    return total < 1 ? 1 : total;
+  }
+  return 1;
+}
+
+({int depth, String type, String content, int value})? _parseOfficeListParagraph(
+  String paragraph,
+  String? explicitType,
+) {
+  final match = RegExp(r'^((?: {4})*)(- |([0-9]+|[A-Za-z]+)\\. )(.*)$', dotAll: true)
+      .firstMatch(paragraph);
+  if (match == null) return null;
+  final depth = (match.group(1)!.length ~/ 4).clamp(0, 8);
+  final marker = match.group(2)!;
+  if (marker == '- ') {
+    return (depth: depth, type: 'bullet', content: match.group(4)!, value: 1);
+  }
+  final label = match.group(3)!;
+  final type = const {'1', 'a', 'A', 'i', 'I'}.contains(explicitType)
+      ? explicitType!
+      : RegExp(r'^[0-9]+$').hasMatch(label) ? '1' : 'a';
+  return (
+    depth: depth,
+    type: type,
+    content: match.group(4)!,
+    value: _officeListValue(label, type),
+  );
+}
+
+class _OfficeListItem {
+  _OfficeListItem(this.content);
+  final String content;
+  final children = <_OfficeListGroup>[];
+}
+
+class _OfficeListGroup {
+  _OfficeListGroup(this.type);
+  final String type;
+  final items = <_OfficeListItem>[];
+}
+
 String _orderedListMarker(int value, String type) {
   final label = switch (type) {
     'a' => _alphaListNumber(value, 0x61),
@@ -3053,25 +3116,84 @@ class ConversionService {
     }
 
     final body = StringBuffer();
-    void addParagraph(String value, {String style = ''}) {
-      final properties = style.isEmpty
+    const listStyleIds = <String, int>{
+      'bullet': 0, '1': 1, 'a': 2, 'A': 3, 'i': 4, 'I': 5,
+    };
+    final activeNumbering = <String, int>{};
+    final expectedNumber = <String, int>{};
+    final numberingInstances = StringBuffer();
+    var nextNumberingId = 1;
+    var previousListDepth = -1;
+    String? previousListType;
+
+    String numberingProperties(({int depth, String type, String content, int value}) item) {
+      if (previousListDepth > item.depth) {
+        activeNumbering.removeWhere((key, _) => int.parse(key.split(':').last) > item.depth);
+        expectedNumber.removeWhere((key, _) => int.parse(key.split(':').last) > item.depth);
+      }
+      if (previousListDepth < item.depth ||
+          (previousListDepth == item.depth && previousListType != item.type)) {
+        activeNumbering.removeWhere((key, _) => int.parse(key.split(':').last) >= item.depth);
+        expectedNumber.removeWhere((key, _) => int.parse(key.split(':').last) >= item.depth);
+      }
+      final key = '${item.type}:${item.depth}';
+      var numberId = activeNumbering[key];
+      if (numberId == null || expectedNumber[key] != item.value) {
+        numberId = nextNumberingId++;
+        activeNumbering[key] = numberId;
+        numberingInstances.write('<w:num w:numId="$numberId">'
+            '<w:abstractNumId w:val="${listStyleIds[item.type]}"/>'
+            '<w:lvlOverride w:ilvl="${item.depth}">'
+            '<w:startOverride w:val="${item.value}"/>'
+            '</w:lvlOverride></w:num>');
+      }
+      expectedNumber[key] = item.value + 1;
+      previousListDepth = item.depth;
+      previousListType = item.type;
+      return '<w:numPr><w:ilvl w:val="${item.depth}"/>'
+          '<w:numId w:val="$numberId"/></w:numPr>';
+    }
+
+    void resetNumberingSequence() {
+      activeNumbering.clear();
+      expectedNumber.clear();
+      previousListDepth = -1;
+      previousListType = null;
+    }
+
+    void addParagraph(
+      String value, {
+      String style = '',
+      String listProperties = '',
+    }) {
+      final properties = style.isEmpty && listProperties.isEmpty
           ? ''
-          : '<w:pPr><w:pStyle w:val="${_escapeXml(style)}"/></w:pPr>';
+          : '<w:pPr>${style.isEmpty ? '' : '<w:pStyle w:val="${_escapeXml(style)}"/>'}$listProperties</w:pPr>';
       body.write('<w:p>$properties${_docxTextRuns(normalizeImageMarkers(value), imageRelationshipIds, imagesByMarker)}</w:p>');
     }
 
-    if (book.sections.isEmpty) {
-      for (final paragraph in book.paragraphs) {
-        addParagraph(paragraph);
+    void writeParagraphs(List<String> paragraphs, Map<int, String> listTypes) {
+      for (var index = 0; index < paragraphs.length; index++) {
+        final paragraph = paragraphs[index];
+        final item = _parseOfficeListParagraph(paragraph, listTypes[index]);
+        if (item == null) {
+          resetNumberingSequence();
+          addParagraph(paragraph);
+        } else {
+          addParagraph(item.content, listProperties: numberingProperties(item));
+        }
       }
+    }
+
+    if (book.sections.isEmpty) {
+      writeParagraphs(book.paragraphs, const <int, String>{});
     } else {
       for (final section in book.sections) {
         if (section.title.isNotEmpty) {
+          resetNumberingSequence();
           addParagraph(section.title, style: 'Heading${section.level.clamp(1, 9)}');
         }
-        for (final paragraph in section.paragraphs) {
-          addParagraph(paragraph);
-        }
+        writeParagraphs(section.paragraphs, section.listTypes);
       }
     }
     body.write('<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>'
@@ -3079,6 +3201,32 @@ class ConversionService {
         'w:header="708" w:footer="708" w:gutter="0"/></w:sectPr>');
 
     final subjects = book.subjects.join(', ');
+    const numberingFormats = <String, String>{
+      'bullet': 'bullet', '1': 'decimal', 'a': 'lowerLetter',
+      'A': 'upperLetter', 'i': 'lowerRoman', 'I': 'upperRoman',
+    };
+    const bulletGlyphs = <String>['•', '◦', '▪', '–', '·', '○', '■', '□', '◆'];
+    final abstractNumbering = StringBuffer();
+    for (final entry in listStyleIds.entries) {
+      abstractNumbering.write('<w:abstractNum w:abstractNumId="${entry.value}">'
+          '<w:multiLevelType w:val="multilevel"/>');
+      for (var level = 0; level < 9; level++) {
+        final glyph = bulletGlyphs[level];
+        final marker = entry.key == 'bullet' ? glyph : '%${level + 1}.';
+        abstractNumbering.write('<w:lvl w:ilvl="$level"><w:start w:val="1"/>'
+            '<w:numFmt w:val="${numberingFormats[entry.key]}"/>'
+            '<w:lvlText w:val="${_escapeXml(marker)}"/>'
+            '<w:lvlJc w:val="left"/><w:pPr><w:tabs><w:tab w:val="num" '
+            'w:pos="${720 * (level + 1)}"/></w:tabs>'
+            '<w:ind w:left="${720 * (level + 1)}" w:hanging="360"/></w:pPr>'
+            '</w:lvl>');
+      }
+      abstractNumbering.write('</w:abstractNum>');
+    }
+    final numbering = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        '${abstractNumbering.toString()}${numberingInstances.toString()}</w:numbering>';
+
     final document = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
         'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
@@ -3127,6 +3275,7 @@ class ConversionService {
       '$contentTypeDefaults'
       '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
       '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
+      '<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>'
       '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>'
       '<Override PartName="/docProps/custom.xml" ContentType="application/vnd.openxmlformats-officedocument.custom-properties+xml"/>'
       '</Types>',
@@ -3152,10 +3301,12 @@ class ConversionService {
       '<?xml version="1.0" encoding="UTF-8"?>'
       '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
       '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+      '<Relationship Id="rIdNumbering" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>'
       '$imageRelationships'
       '</Relationships>',
     ));
     archive.add(ArchiveFile.string('word/styles.xml', styles.toString()));
+    archive.add(ArchiveFile.string('word/numbering.xml', numbering));
     archive.add(ArchiveFile.string('docProps/core.xml', core));
     archive.add(ArchiveFile.string(
       'docProps/custom.xml',
@@ -3250,6 +3401,33 @@ class ConversionService {
     }
 
     final content = StringBuffer();
+    const listStyleNames = <String, String>{
+      'bullet': 'ListBullet', '1': 'ListDecimal', 'a': 'ListLowerAlpha',
+      'A': 'ListUpperAlpha', 'i': 'ListLowerRoman', 'I': 'ListUpperRoman',
+    };
+    const listNumberFormats = <String, String>{
+      '1': '1', 'a': 'a', 'A': 'A', 'i': 'i', 'I': 'I',
+    };
+    const bulletGlyphs = <String>['•', '◦', '▪', '–', '·', '○', '■', '□', '◆'];
+    final listStyles = StringBuffer();
+    for (final entry in listStyleNames.entries) {
+      listStyles.write('<text:list-style style:name="${entry.value}">');
+      for (var level = 0; level < 9; level++) {
+        if (entry.key == 'bullet') {
+          listStyles.write('<text:list-level-style-bullet text:level="${level + 1}" '
+              'text:bullet-char="${bulletGlyphs[level]}">'
+              '<style:list-level-properties text:space-before="${0.5 * (level + 1)}cm" '
+              'text:min-label-width="0.5cm"/></text:list-level-style-bullet>');
+        } else {
+          listStyles.write('<text:list-level-style-number text:level="${level + 1}" '
+              'style:num-format="${listNumberFormats[entry.key]}" style:num-suffix=".">'
+              '<style:list-level-properties text:space-before="${0.5 * (level + 1)}cm" '
+              'text:min-label-width="0.5cm"/></text:list-level-style-number>');
+        }
+      }
+      listStyles.write('</text:list-style>');
+    }
+
     void addParagraph(String value, {int? headingLevel}) {
       final text = renderInline(value);
       if (headingLevel != null) {
@@ -3259,18 +3437,66 @@ class ConversionService {
       }
     }
 
-    if (book.sections.isEmpty) {
-      for (final paragraph in book.paragraphs) {
-        addParagraph(paragraph);
+    String renderListGroup(_OfficeListGroup group) {
+      final styleName = listStyleNames[group.type]!;
+      final items = group.items.map((item) =>
+        '<text:list-item><text:p>${renderInline(item.content)}</text:p>'
+        '${item.children.map(renderListGroup).join()}</text:list-item>').join();
+      return '<text:list text:style-name="$styleName">$items</text:list>';
+    }
+
+    String renderListRun(List<({int depth, String type, String content, int value})> records) {
+      final roots = <_OfficeListGroup>[];
+      final stack = <_OfficeListGroup>[];
+      for (final record in records) {
+        var depth = record.depth;
+        if (depth > stack.length) depth = stack.length;
+        while (stack.length > depth + 1) {
+          stack.removeLast();
+        }
+        if (stack.length == depth + 1 && stack[depth].type != record.type) {
+          stack.removeLast();
+        }
+        if (stack.length <= depth) {
+          final siblings = depth == 0 ? roots : stack[depth - 1].items.last.children;
+          final group = _OfficeListGroup(record.type);
+          siblings.add(group);
+          if (stack.length > depth) stack.removeRange(depth, stack.length);
+          stack.add(group);
+        }
+        stack[depth].items.add(_OfficeListItem(record.content));
+        if (stack.length > depth + 1) stack.removeRange(depth + 1, stack.length);
       }
+      return roots.map(renderListGroup).join();
+    }
+
+    void writeParagraphs(List<String> paragraphs, Map<int, String> listTypes) {
+      var index = 0;
+      while (index < paragraphs.length) {
+        final first = _parseOfficeListParagraph(paragraphs[index], listTypes[index]);
+        if (first == null) {
+          addParagraph(paragraphs[index]);
+          index++;
+          continue;
+        }
+        final records = <({int depth, String type, String content, int value})>[first];
+        index++;
+        while (index < paragraphs.length) {
+          final item = _parseOfficeListParagraph(paragraphs[index], listTypes[index]);
+          if (item == null) break;
+          records.add(item);
+          index++;
+        }
+        content.write(renderListRun(records));
+      }
+    }
+
+    if (book.sections.isEmpty) {
+      writeParagraphs(book.paragraphs, const <int, String>{});
     } else {
       for (final section in book.sections) {
-        if (section.title.isNotEmpty) {
-          addParagraph(section.title, headingLevel: section.level);
-        }
-        for (final paragraph in section.paragraphs) {
-          addParagraph(paragraph);
-        }
+        if (section.title.isNotEmpty) addParagraph(section.title, headingLevel: section.level);
+        writeParagraphs(section.paragraphs, section.listTypes);
       }
     }
     final contentXml = '<?xml version="1.0" encoding="UTF-8"?>'
@@ -3282,7 +3508,7 @@ class ConversionService {
         'xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" '
         'xmlns:xlink="http://www.w3.org/1999/xlink" '
         'office:version="1.3">'
-        '<office:automatic-styles/>'
+        '<office:automatic-styles>${listStyles.toString()}</office:automatic-styles>'
         '<office:body><office:text>${content.toString()}</office:text></office:body>'
         '</office:document-content>';
     final meta = StringBuffer(
