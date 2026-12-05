@@ -500,6 +500,12 @@ A **bold** and *italic* [link](https://example.com).
                 )
                 page.goto(base_url, wait_until="networkidle")
                 page.wait_for_function("document.querySelector('#api-status').textContent.includes('ready')")
+                page.locator("#files").set_input_files({"name": "unsupported.kfx", "mimeType": "application/octet-stream", "buffer": b"not a KFX fixture"})
+                assert page.locator("#convert-books").is_disabled()
+                assert page.locator("#kfx-server-help").is_visible()
+                page.locator("#files").set_input_files(str(text_file))
+                assert page.locator("#kfx-server-help").is_hidden()
+                assert not page.locator("#convert-books").is_disabled()
                 page.locator("details.settings > summary").click()
                 # Switching from a reader profile back to Universal must restore
                 # every generic image default rather than retaining reader values.
