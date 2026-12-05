@@ -910,7 +910,8 @@ void main() {
     final dataUri = 'data:image/png;base64,${base64.encode(imageBytes)}';
     final html = '<html><body><h1>Книга с изображениями</h1>'
         '<p>Первое <img src="$dataUri" alt="Встроенный рисунок"/> и второе '
-        '<img src="$dataUri" alt="Повторный рисунок"/>.</p></body></html>';
+        '<img src="$dataUri" alt="Повторный рисунок"/> и третье '
+        '<img src="$dataUri" alt="Встроенный рисунок"/>.</p></body></html>';
     final input = Uint8List.fromList(utf8.encode(html));
 
     final epub = await service.convert(
@@ -924,12 +925,19 @@ void main() {
       throwOnError: true,
     );
     final exportedImage = archive.find('EPUB/images/html-image-001.png');
+    final exportedImageWithDistinctAlt = archive.find('EPUB/images/html-image-002.png');
     expect(exportedImage, isNotNull);
+    expect(exportedImageWithDistinctAlt, isNotNull);
     expect(exportedImage!.content, orderedEquals(imageBytes));
+    expect(exportedImageWithDistinctAlt!.content, orderedEquals(imageBytes));
     final chapter = utf8.decode(archive.find('EPUB/text/chapter-001.xhtml')!.content);
     expect(chapter, contains('alt="Встроенный рисунок"'));
     expect(chapter, contains('alt="Повторный рисунок"'));
-    expect(chapter, contains('src="../images/html-image-001.png"'));
+    expect(
+      RegExp(r'src="../images/html-image-001.png"').allMatches(chapter),
+      hasLength(2),
+    );
+    expect(chapter, contains('src="../images/html-image-002.png"'));
     expect(chapter, isNot(contains('data:image/png;base64')));
 
     final fb2 = await service.convert(
@@ -939,13 +947,22 @@ void main() {
     );
     final fb2Xml = XmlDocument.parse(utf8.decode(fb2.bytes));
     final binaries = fb2Xml.findAllElements('binary').toList(growable: false);
-    expect(binaries, hasLength(1));
-    expect(binaries.single.getAttribute('id'), 'html-image-001');
-    expect(base64.decode(binaries.single.innerText), orderedEquals(imageBytes));
+    expect(binaries, hasLength(2));
+    expect(binaries.map((node) => node.getAttribute('id')).toList(), [
+      'html-image-001',
+      'html-image-002',
+    ]);
+    for (final binary in binaries) {
+      expect(base64.decode(binary.innerText), orderedEquals(imageBytes));
+    }
     final fb2Text = utf8.decode(fb2.bytes);
     expect(
       RegExp(r'<image l:href="#html-image-001"/>').allMatches(fb2Text),
       hasLength(2),
+    );
+    expect(
+      RegExp(r'<image l:href="#html-image-002"/>').allMatches(fb2Text),
+      hasLength(1),
     );
 
     final markdown = await service.convert(
