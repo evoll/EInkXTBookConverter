@@ -1,3 +1,9 @@
+## Stage 4.263 — native KFX support in self-hosted web (implemented)
+
+- [x] Add KFX to the web file picker and route `.kfx` uploads through the same-origin FastAPI conversion API.
+- [x] Expose KFX output in the web format selector and use the existing native DRM-free KFX adapter; do not advertise browser-only KFX support on GitHub Pages.
+- [x] Add frontend and API regression coverage and synchronize package, web and Flutter metadata to 0.4.222 / Android build 4263.
+
 ## Stage 4.262 — import preformatted DOCX and ODT code blocks (implemented)
 
 - [x] Detect recognized preformatted paragraph styles in DOCX and ODT imports.
