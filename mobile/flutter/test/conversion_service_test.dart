@@ -2029,6 +2029,54 @@ void main() {
     expect(markdown, isNot(contains('выделенным$paragraphBreak' 'курсивом')));
   });
 
+  test('exports HTML ordered and nested lists as semantic DOCX and ODT lists', () async {
+    const source = '<html><body><h1>Списки</h1>'
+        '<ol type="A" start="3"><li>Третий пункт</li>'
+        '<li value="8">Восьмой пункт</li><li>Девятый пункт'
+        '<ul><li>Вложенный маркированный</li></ul></li></ol>'
+        '<ul><li>Обычный маркированный</li></ul></body></html>';
+    final input = Uint8List.fromList(utf8.encode(source));
+
+    final docx = await service.convert(
+      fileName: 'semantic-lists.html',
+      input: input,
+      outputFormat: 'docx',
+    );
+    final docxArchive = ZipDecoder().decodeBytes(
+      docx.bytes,
+      verify: true,
+      throwOnError: true,
+    );
+    final documentXml = utf8.decode(docxArchive.find('word/document.xml')!.content);
+    final numberingXml = utf8.decode(docxArchive.find('word/numbering.xml')!.content);
+    expect(documentXml, contains('<w:numPr>'));
+    expect(documentXml, contains('<w:ilvl w:val="1"/>'));
+    expect(numberingXml, contains('<w:numFmt w:val="upperLetter"/>'));
+    expect(numberingXml, contains('<w:numFmt w:val="bullet"/>'));
+    expect(numberingXml, contains('<w:startOverride w:val="3"/>'));
+    expect(numberingXml, contains('<w:startOverride w:val="8"/>'));
+    expect(numberingXml, contains('<w:lvlText w:val="%2."/>'));
+
+    final odt = await service.convert(
+      fileName: 'semantic-lists.html',
+      input: input,
+      outputFormat: 'odt',
+    );
+    final odtArchive = ZipDecoder().decodeBytes(
+      odt.bytes,
+      verify: true,
+      throwOnError: true,
+    );
+    final contentXml = utf8.decode(odtArchive.find('content.xml')!.content);
+    expect(contentXml, contains('text:style-name="ListUpperAlpha"'));
+    expect(contentXml, contains('text:style-name="ListBullet"'));
+    expect(contentXml, contains('<text:list-item>'));
+    expect(contentXml, contains('Вложенный маркированный'));
+    expect(contentXml, contains('Обычный маркированный'));
+    expect(contentXml, contains('style:num-format="A"'));
+    expect(contentXml, contains('text:level="2"'));
+  });
+
   test('rejects formats that are not implemented instead of faking conversion', () async {
     expect(
       () => service.convert(fileName: 'book.azw3', input: Uint8List(0), outputFormat: 'fb2'),
