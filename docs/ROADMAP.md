@@ -1,3 +1,9 @@
+## Stage 4.262 — import preformatted DOCX and ODT code blocks (implemented)
+
+- [x] Detect recognized preformatted paragraph styles in DOCX and ODT imports.
+- [x] Preserve source whitespace, tabs and line breaks without applying normal paragraph trimming.
+- [x] Add DOCX/ODT → Markdown regression round trips and update release metadata to 0.4.221 / Android build 4262.
+
 ## Stage 4.261 — preserve code block language metadata (implemented)
 
 - [x] Import validated language identifiers from HTML/XHTML `<pre>` / `<code>` classes, EPUB XHTML and Markdown fenced-code info strings.

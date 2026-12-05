@@ -307,6 +307,25 @@ class ConversionService {
         ? ''
         : _normalizeCodeLanguage(value.substring(_preformattedMarker.length, separator));
   }
+  bool _isPreformattedOfficeStyle(String? value) {
+    final style = (value ?? '').toLowerCase().replaceAll(
+      RegExp(r'[^a-z0-9]'),
+      '',
+    );
+    return const {
+      'code',
+      'codeblock',
+      'sourcecode',
+      'sourcecodeblock',
+      'preformatted',
+      'preformattedtext',
+      'htmlpreformatted',
+      'verbatim',
+      'plaintext',
+      'computertext',
+    }.contains(style);
+  }
+
   static const supportedInputs = <String>{'txt', 'md', 'markdown', 'fb2', 'epub', 'docx', 'odt', 'html', 'htm', 'xhtml'};
   static const supportedOutputs = <String>{'txt', 'md', 'fb2', 'epub', 'docx', 'odt'};
 
@@ -2162,6 +2181,17 @@ class ConversionService {
       final styleElements = paragraph.descendants.whereType<XmlElement>()
           .where((element) => element.name.local == 'pStyle').toList(growable: false);
       final style = styleElements.isEmpty ? '' : _officeAttribute(styleElements.first, 'val');
+      if (_isPreformattedOfficeStyle(style)) {
+        final code = _wordParagraphText(
+          paragraph,
+          imageRelationships: imageRelationships,
+        );
+        final block = _makePreformattedBlock(code);
+        paragraphs.add(block);
+        sectionParagraphs.add(block);
+        previousListLevels.clear();
+        continue;
+      }
       final headingMatch = RegExp(r'^Heading\s*([1-9])$', caseSensitive: false).firstMatch(style);
       final isHeading = style.toLowerCase() == 'title' || headingMatch != null;
       final value = _wordParagraphText(
@@ -2465,6 +2495,16 @@ class ConversionService {
         return;
       }
       if (element.name.local == 'p') {
+        if (_isPreformattedOfficeStyle(_officeAttribute(element, 'style-name'))) {
+          final code = _odtParagraphText(
+            element,
+            imageAssetsByHref: imageAssetsByHref,
+          );
+          final block = _makePreformattedBlock(code);
+          paragraphs.add(block);
+          sectionParagraphs.add(block);
+          return;
+        }
         addParagraph(_odtParagraphText(
           element,
           imageAssetsByHref: imageAssetsByHref,
@@ -3874,12 +3914,22 @@ class ConversionService {
       listStyles.write('</text:list-style>');
     }
 
-    void addParagraph(String value, {int? headingLevel}) {
-      final text = renderInline(value == _horizontalRuleMarker ? '────────' : value);
+    void addParagraph(
+      String value, {
+      int? headingLevel,
+      String? paragraphStyle,
+      bool preformatted = false,
+    }) {
+      final text = preformatted
+          ? _odtTextContent(value)
+          : renderInline(value == _horizontalRuleMarker ? '────────' : value);
       if (headingLevel != null) {
         content.write('<text:h text:outline-level="${headingLevel.clamp(1, 10)}">$text</text:h>');
       } else {
-        content.write('<text:p>$text</text:p>');
+        final styleAttribute = paragraphStyle == null
+            ? ''
+            : ' text:style-name="$paragraphStyle"';
+        content.write('<text:p$styleAttribute>$text</text:p>');
       }
     }
 
@@ -3920,7 +3970,11 @@ class ConversionService {
       var index = 0;
       while (index < paragraphs.length) {
         if (paragraphs[index].startsWith(_preformattedMarker)) {
-          addParagraph(_preformattedCode(paragraphs[index]));
+          addParagraph(
+            _preformattedCode(paragraphs[index]),
+            paragraphStyle: 'CodeBlock',
+            preformatted: true,
+          );
           index++;
           continue;
         }
@@ -3954,12 +4008,17 @@ class ConversionService {
         '<office:document-content '
         'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
         'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" '
+        'xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" '
         'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" '
         'xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" '
         'xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" '
         'xmlns:xlink="http://www.w3.org/1999/xlink" '
         'office:version="1.3">'
-        '<office:automatic-styles>${listStyles.toString()}</office:automatic-styles>'
+        '<office:automatic-styles>${listStyles.toString()}'
+        '<style:style style:name="CodeBlock" style:family="paragraph">'
+        '<style:paragraph-properties fo:margin-left="0cm" fo:margin-right="0cm"/>'
+        '<style:text-properties fo:font-family="monospace"/>'
+        '</style:style></office:automatic-styles>'
         '<office:body><office:text>${content.toString()}</office:text></office:body>'
         '</office:document-content>';
     final meta = StringBuffer(
