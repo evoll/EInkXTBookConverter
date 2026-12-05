@@ -2,6 +2,7 @@
 
 - [x] Add KFX to the web file picker and route `.kfx` uploads through the same-origin FastAPI conversion API.
 - [x] Expose KFX output in the web format selector and use the existing native DRM-free KFX adapter; do not advertise browser-only KFX support on GitHub Pages.
+- [x] Add Desktop-aligned conversion presets, cleanup and EPUB compression controls; keep server-only options disabled in static Pages mode.
 - [x] Add frontend and API regression coverage and synchronize package, web and Flutter metadata to 0.4.222 / Android build 4263.
 
 ## Stage 4.262 — import preformatted DOCX and ODT code blocks (implemented)
