@@ -135,8 +135,8 @@ class ConversionService {
             'fb2' => Uint8List.fromList(utf8.encode(_writeFb2(outputBook))),
             'md' => Uint8List.fromList(utf8.encode(_writeText(outputBook, markdown: true))),
             'epub' => _writeEpub(outputBook),
-            'docx' => _writeDocx(outputBook),
-            'odt' => _writeOdt(outputBook),
+            'docx' => _writeDocx(_flattenLinksForOffice(outputBook)),
+            'odt' => _writeOdt(_flattenLinksForOffice(outputBook)),
             _ => Uint8List.fromList(utf8.encode(_writeText(outputBook))),
           };
     return ConvertedBook(
