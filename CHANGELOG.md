@@ -1,3 +1,10 @@
+## Stage 4.253 — semantic EPUB list export
+
+- Reconstruct imported ordered and unordered list paragraphs as semantic nested XHTML `ol`/`ul` structures during EPUB export.
+- Preserve nested list depth, decimal/alphabetic/Roman marker styles, non-default start values and per-item numbering overrides.
+- Add HTML-to-EPUB regression coverage for nested unordered and alphabetic/Roman ordered lists.
+- Synchronize package metadata to 0.4.212 / Stage 4.253 / Android build 4253.
+
 ## Stage 4.252 — preserve alphabetic and Roman ordered list styles in Flutter imports
 
 - Retain HTML/XHTML and EPUB ordered-list `type` markers: decimal, lowercase/uppercase alphabetic, and lowercase/uppercase Roman numerals.
