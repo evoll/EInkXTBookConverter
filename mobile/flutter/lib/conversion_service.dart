@@ -1900,7 +1900,8 @@ class ConversionService {
     var totalImageAssetBytes = 0;
 
     BookAsset? inlineDataImage(String source, String altText) {
-      final existing = assetsByDataUri[source];
+      final cacheKey = '$source\\u0000$altText';
+      final existing = assetsByDataUri[cacheKey];
       if (existing != null) return existing;
       final match = RegExp(
         r'^data:(image/(?:png|jpeg|gif|webp));base64,([A-Za-z0-9+/]*={0,2})$',
@@ -1937,7 +1938,7 @@ class ConversionService {
         altText: altText,
       );
       assets.add(asset);
-      assetsByDataUri[source] = asset;
+      assetsByDataUri[cacheKey] = asset;
       totalImageAssetBytes += bytes.length;
       return asset;
     }
