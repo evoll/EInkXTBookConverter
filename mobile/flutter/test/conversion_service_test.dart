@@ -2008,6 +2008,63 @@ void main() {
     expect(odtXml, isNot(contains('javascript:')));
   });
 
+  test('preserves preformatted HTML and Markdown code blocks across exports', () async {
+    const code = '  final answer = 42;\n  print(answer);\n';
+    const html = '<html><body><pre><code>  final answer = 42;\n  print(answer);\n</code></pre></body></html>';
+    final htmlInput = Uint8List.fromList(utf8.encode(html));
+
+    final markdown = await service.convert(
+      fileName: 'code.html', input: htmlInput, outputFormat: 'md');
+    final markdownText = utf8.decode(markdown.bytes);
+    expect(markdownText, contains('''```
+$code```'''));
+
+    final plainText = await service.convert(
+      fileName: 'code.html', input: htmlInput, outputFormat: 'txt');
+    expect(utf8.decode(plainText.bytes), contains(code));
+
+    final epub = await service.convert(
+      fileName: 'code.html', input: htmlInput, outputFormat: 'epub');
+    final epubArchive = ZipDecoder().decodeBytes(epub.bytes, verify: true, throwOnError: true);
+    final epubChapter = utf8.decode(epubArchive.find('EPUB/text/chapter-001.xhtml')!.content);
+    expect(epubChapter, contains('<pre><code>$code</code></pre>'));
+    expect(epubChapter, isNot(contains('EINKXT_PREFORMATTED')));
+
+    final fb2 = await service.convert(
+      fileName: 'code.html', input: htmlInput, outputFormat: 'fb2');
+    final fb2Text = utf8.decode(fb2.bytes);
+    expect(fb2Text, contains('<code>$code</code>'));
+    expect(fb2Text, isNot(contains('EINKXT_PREFORMATTED')));
+
+    final docx = await service.convert(
+      fileName: 'code.html', input: htmlInput, outputFormat: 'docx');
+    final docxArchive = ZipDecoder().decodeBytes(docx.bytes, verify: true, throwOnError: true);
+    final docxXml = utf8.decode(docxArchive.find('word/document.xml')!.content);
+    final docxStyles = utf8.decode(docxArchive.find('word/styles.xml')!.content);
+    expect(docxXml, contains('w:pStyle w:val="CodeBlock"'));
+    expect(docxXml, contains('w:br'));
+    expect(docxStyles, contains('Courier New'));
+
+    final odt = await service.convert(
+      fileName: 'code.html', input: htmlInput, outputFormat: 'odt');
+    final odtArchive = ZipDecoder().decodeBytes(odt.bytes, verify: true, throwOnError: true);
+    final odtXml = utf8.decode(odtArchive.find('content.xml')!.content);
+    expect(odtXml, contains('<text:line-break/>'));
+    expect(odtXml, contains('final answer = 42;'));
+
+    const markdownSource = '```\n  final answer = 42;\n  print(answer);\n```\n';
+    final markdownEpub = await service.convert(
+      fileName: 'code.md',
+      input: Uint8List.fromList(utf8.encode(markdownSource)),
+      outputFormat: 'epub');
+    final markdownArchive = ZipDecoder().decodeBytes(
+      markdownEpub.bytes, verify: true, throwOnError: true);
+    final markdownChapter = utf8.decode(
+      markdownArchive.find('EPUB/text/chapter-001.xhtml')!.content);
+    expect(markdownChapter, contains('<pre><code>'));
+    expect(markdownChapter, contains('final answer = 42;'));
+  });
+
   test('preserves HTML and Markdown horizontal rules through EPUB and text exports', () async {
     const html = '<html><body><p>До разделителя</p><hr/><p>После разделителя</p></body></html>';
     final htmlInput = Uint8List.fromList(utf8.encode(html));
