@@ -1,6 +1,6 @@
 name: Flutter Android
 
-# Stage 4.243: refresh Android build tooling and keep emulator launch smoke checks deterministic.
+# Stage 4.244: validate current Flutter package APIs and Office image import/export round trips.
 
 on:
   push:
