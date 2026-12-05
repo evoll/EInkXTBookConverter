@@ -2441,9 +2441,9 @@ class ConversionService {
       // every text node as a separate paragraph (which split text around <em>,
       // <strong>, <span> and other inline elements).
       const blockTags = <String>{
-        'address', 'article', 'aside', 'dd', 'details', 'dialog', 'div',
+        'address', 'article', 'aside', 'blockquote', 'caption', 'dd', 'details', 'dialog', 'div',
         'dl', 'dt', 'fieldset', 'figcaption', 'figure', 'footer', 'form',
-        'header', 'hr', 'main', 'nav', 'ol', 'p', 'pre', 'section',
+        'header', 'hr', 'main', 'menu', 'nav', 'ol', 'p', 'pre', 'section', 'summary',
         'table', 'ul',
       };
       var inlineText = StringBuffer();
