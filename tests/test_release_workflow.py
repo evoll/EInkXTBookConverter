@@ -223,6 +223,6 @@ def test_flutter_android_ci_preserves_the_resolved_application_lockfile():
     assert pubspec.is_file()
     assert "run: flutter pub get" in workflow
     assert "name: flutter-pubspec-lock-${{ github.sha }}" in workflow
-    assert "path: pubspec.lock" in workflow
+    assert "path: mobile/flutter/pubspec.lock" in workflow
     assert "if-no-files-found: error" in workflow
     assert "pubspec.lock" not in gitignore
