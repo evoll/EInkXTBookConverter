@@ -1,6 +1,6 @@
 name: Flutter Android
 
-# Stage 4.244: validate current Flutter package APIs and Office image import/export round trips.
+# Stage 4.245: commit and enforce the resolved Flutter application dependency lockfile.
 
 on:
   push:
@@ -93,6 +93,13 @@ jobs:
           fi
       - name: Resolve Flutter dependencies
         run: flutter pub get
+      - name: Preserve the resolved Flutter dependency lockfile
+        uses: actions/upload-artifact@v7
+        with:
+          name: flutter-pubspec-lock-${{ github.sha }}
+          path: pubspec.lock
+          if-no-files-found: error
+          retention-days: 7
       - name: Analyze Dart sources
         run: flutter analyze
       - name: Run conversion unit tests
