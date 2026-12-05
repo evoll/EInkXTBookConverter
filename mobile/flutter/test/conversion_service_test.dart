@@ -2008,6 +2008,27 @@ void main() {
     expect(odtXml, isNot(contains('javascript:')));
   });
 
+  test('keeps inline HTML text together inside generic containers', () async {
+    const html = '<html><body><div>Перед <strong>жирным</strong> и '
+        '<span>выделенным <em>курсивом</em></span> после.<br>Новая строка.'
+        '</div><blockquote>Цитата <em>выделена</em>.</blockquote>'
+        '<div>Следующий <b>абзац</b>.</div></body></html>';
+    final result = await service.convert(
+      fileName: 'inline-containers.html',
+      input: Uint8List.fromList(utf8.encode(html)),
+      outputFormat: 'md',
+    );
+    final markdown = utf8.decode(result.bytes);
+    final lineBreak = String.fromCharCode(10);
+    final paragraphBreak = lineBreak * 2;
+    expect(markdown, contains('Перед жирным и выделенным курсивом после.$lineBreak' 'Новая строка.'));
+    expect(markdown, contains('Цитата выделена.'));
+    expect(markdown, contains('Следующий абзац.'));
+    expect(markdown, contains('Новая строка.$paragraphBreak' 'Цитата выделена.'));
+    expect(markdown, isNot(contains('Перед$paragraphBreak' 'жирным')));
+    expect(markdown, isNot(contains('выделенным$paragraphBreak' 'курсивом')));
+  });
+
   test('rejects formats that are not implemented instead of faking conversion', () async {
     expect(
       () => service.convert(fileName: 'book.azw3', input: Uint8List(0), outputFormat: 'fb2'),

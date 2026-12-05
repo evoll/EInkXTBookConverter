@@ -1,3 +1,10 @@
+## Stage 4.255 — preserve inline text in HTML container imports
+
+- Accumulate adjacent inline text and formatting nodes inside generic HTML containers into a single paragraph instead of splitting words and phrases at element boundaries.
+- Flush inline runs only at semantic block boundaries, while retaining heading, list, table and paragraph handling.
+- Add regression coverage for mixed text, nested inline formatting, line breaks and adjacent block containers.
+- Synchronize package metadata to 0.4.214 / Stage 4.255 / Android build 4255.
+
 ## Stage 4.254 — explicit ordered-list type metadata
 
 - Preserve source ol type metadata separately from visible list markers in the Flutter book-section model.

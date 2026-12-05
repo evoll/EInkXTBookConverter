@@ -2275,7 +2275,7 @@ class ConversionService {
           links.add(link);
           return link.marker;
         }
-        if (tag == 'br') return '\\n';
+        if (tag == 'br') return '\n';
         if (skipNestedLists && (tag == 'ul' || tag == 'ol')) return '';
         return node.nodes
             .map((child) => plainText(child, skipNestedLists: skipNestedLists, depth: depth + 1))
@@ -2436,9 +2436,35 @@ class ConversionService {
         if (cells.any((cell) => cell.isNotEmpty)) addParagraph(cells.join(' | '));
         return;
       }
-      for (final child in node.nodes) {
-        collect(child, depth: depth + 1, listDepth: listDepth);
+      // Generic HTML containers can mix inline text with block descendants.
+      // Accumulate adjacent inline nodes into one paragraph instead of treating
+      // every text node as a separate paragraph (which split text around <em>,
+      // <strong>, <span> and other inline elements).
+      const blockTags = <String>{
+        'address', 'article', 'aside', 'blockquote', 'caption', 'dd', 'details', 'dialog', 'div',
+        'dl', 'dt', 'fieldset', 'figcaption', 'figure', 'footer', 'form',
+        'header', 'hr', 'main', 'menu', 'nav', 'ol', 'p', 'pre', 'section', 'summary',
+        'table', 'tbody', 'tfoot', 'thead', 'ul',
+      };
+      var inlineText = StringBuffer();
+      void flushInlineText() {
+        final value = inlineText.toString().trim();
+        if (value.isNotEmpty) addParagraph(value);
+        inlineText = StringBuffer();
       }
+      for (final child in node.nodes) {
+        if (child is html_dom.Element) {
+          final childTag = child.localName?.toLowerCase() ?? '';
+          final isHeading = RegExp(r'^h[1-6]$').hasMatch(childTag);
+          if (blockTags.contains(childTag) || isHeading || childTag == 'tr') {
+            flushInlineText();
+            collect(child, depth: depth + 1, listDepth: listDepth);
+            continue;
+          }
+        }
+        inlineText.write(plainText(child, depth: depth + 1));
+      }
+      flushInlineText();
     }
 
     final root = document.body ?? document.documentElement;
