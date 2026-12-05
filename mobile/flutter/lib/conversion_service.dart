@@ -926,19 +926,29 @@ class ConversionService {
           return;
         }
         if (tag == 'ul' || tag == 'ol') {
-          var index = 0;
-          for (final child in node.childElements.where((element) => element.name.local == 'li')) {
-            index++;
-            collect(
-              child,
-              listDepth: listDepth + 1,
-              orderedList: tag == 'ol',
-              itemIndex: index,
-            );
-          }
-          return;
+        final items = node.children
+            .where((element) => element.localName == 'li')
+            .toList(growable: false);
+        final reversed = tag == 'ol' && node.attributes.containsKey('reversed');
+        var index = int.tryParse(node.attributes['start'] ?? '') ??
+            (reversed ? items.length : 1);
+        for (final child in items) {
+          final explicitValue = tag == 'ol'
+              ? int.tryParse(child.attributes['value'] ?? '')
+              : null;
+          final itemNumber = explicitValue ?? index;
+          collect(
+            child,
+            depth: depth + 1,
+            listDepth: listDepth + 1,
+            orderedList: tag == 'ol',
+            itemIndex: itemNumber,
+          );
+          index = itemNumber + (reversed ? -1 : 1);
         }
-        if (tag == 'li') {
+        return;
+      }
+      if (tag == 'li') {
           final value = plainText(node, skipNestedLists: true, basePath: chapterPath).trim();
           if (value.isNotEmpty) {
             final indent = List<String>.filled(listDepth - 1, '    ').join();
