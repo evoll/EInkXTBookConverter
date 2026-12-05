@@ -92,14 +92,7 @@ jobs:
             echo "Production keystore secrets are not configured; Gradle will use its installable debug certificate."
           fi
       - name: Resolve Flutter dependencies
-        run: flutter pub get
-      - name: Preserve the resolved Flutter dependency lockfile
-        uses: actions/upload-artifact@v7
-        with:
-          name: flutter-pubspec-lock-${{ github.sha }}
-          path: mobile/flutter/pubspec.lock
-          if-no-files-found: error
-          retention-days: 7
+        run: flutter pub get --enforce-lockfile
       - name: Analyze Dart sources
         run: flutter analyze
       - name: Run conversion unit tests
