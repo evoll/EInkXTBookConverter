@@ -2128,6 +2128,31 @@ $code````'''));
       contains('```python\nprint("ok")\n```'),
     );
 
+    const naturalLanguageHtml = '<html><body><pre lang="en">plain text</pre></body></html>';
+    final naturalLanguageEpub = await service.convert(
+      fileName: 'natural-language.html',
+      input: Uint8List.fromList(utf8.encode(naturalLanguageHtml)),
+      outputFormat: 'epub',
+    );
+    final naturalLanguageArchive = ZipDecoder().decodeBytes(
+      naturalLanguageEpub.bytes, verify: true, throwOnError: true);
+    final naturalLanguageChapter = utf8.decode(
+      naturalLanguageArchive.find('EPUB/text/chapter-001.xhtml')!.content);
+    expect(naturalLanguageChapter, isNot(contains('class="language-en"')));
+
+    const unsafeLanguageHtml =
+        '<html><body><pre><code class="language-python&quot; onclick=&quot;alert(1)">print(1)</code></pre></body></html>';
+    final unsafeLanguageEpub = await service.convert(
+      fileName: 'unsafe-language.html',
+      input: Uint8List.fromList(utf8.encode(unsafeLanguageHtml)),
+      outputFormat: 'epub',
+    );
+    final unsafeLanguageArchive = ZipDecoder().decodeBytes(
+      unsafeLanguageEpub.bytes, verify: true, throwOnError: true);
+    final unsafeLanguageChapter = utf8.decode(
+      unsafeLanguageArchive.find('EPUB/text/chapter-001.xhtml')!.content);
+    expect(unsafeLanguageChapter, isNot(contains('onclick=')));
+    expect(unsafeLanguageChapter, isNot(contains('class="language-python"')));
     const markdown = '```rust\nfn main() {}\n```';
     final markdownInput = Uint8List.fromList(utf8.encode(markdown));
     final epubFromMarkdown = await service.convert(
