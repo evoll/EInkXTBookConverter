@@ -3253,7 +3253,7 @@ class ConversionService {
           'level': level,
           'items': <dynamic>[
             if (heading.isNotEmpty) heading,
-            ...section.paragraphs.map((value) => '<p>${_renderFb2Inline(value, book.assets, book.links)}</p>'),
+            ...section.paragraphs.map(renderFb2Paragraph),
           ],
         };
         while (stack.isNotEmpty && (stack.last['level'] as int) >= level) {
