@@ -1,4 +1,5 @@
 ## Stage 4.244 — modern Flutter packages and embedded Office image fidelity
+- Improve Android launch smoke reliability with a bounded 30-second process-start wait and collect activity/logcat diagnostics if the installed app exits before becoming ready.
 
 - Upgrade file_picker to 13.4.1, xml to 7.1.0, markdown to 7.3.1 and flutter_lints to 6.0.0; retain archive 4.7.1, html 0.15.7 and image 4.13.1.
 - Raise the declared minimum Dart SDK to 3.13.0 and move the native UI to file_picker's static pick/save APIs plus asynchronous PlatformFile.readAsBytes().
@@ -9,7 +10,7 @@
 
 ## Stage 4.243 — refresh Android toolchain and repair emulator smoke execution
 
-- Upgrade Gradle to 9.9.3 and Android Gradle Plugin to 9.5.0; retain Kotlin Gradle plugin 2.4.10 for the supported pairing.
+- Upgrade Gradle to 9.9.3 and Android Gradle Plugin to 9.5.3; retain Kotlin Gradle plugin 2.4.10 for the supported pairing.
 - Remove manually scripted boot polling from the macOS Android emulator check; rely on the action's boot readiness and use one-line APK install, launch and process checks.
 - Add regression coverage for the toolchain versions and emulator command contract.
 - Package version 0.4.202; Flutter build number 4243.
