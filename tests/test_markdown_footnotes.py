@@ -313,3 +313,65 @@ def test_footnote_definition_inside_list_nested_in_blockquote(tmp_path):
     assert "Quoted list reference[^nested]" in rendered
     assert "Nested container note\\." in rendered
     assert "Continuation of nested note\\." in rendered
+
+
+def test_deep_mixed_container_footnotes_keep_sibling_boundaries(tmp_path):
+    source = _write(tmp_path, """\\
+> - Outer item.
+>   - Deep reference[^deep].
+>   - [^deep]: Deep note body.
+>     Continued deep note.
+>   - Sibling reference[^sibling].
+>   - [^sibling]: Sibling note body.
+>     Continued sibling note.
+""")
+    book = import_markdown(source)
+    notes, refs = _footnote_nodes(book)
+    assert len(notes) == 2
+    assert len(refs) == 2
+    by_label = {n.attributes["data-markdown-footnote-label"]: n for n in notes}
+
+    def text_content(node):
+        return (node.text or "") + "".join(
+            text_content(child) for child in node.children
+        )
+
+    assert "Deep note body." in text_content(by_label["deep"])
+    assert "Continued deep note." in text_content(by_label["deep"])
+    assert "Sibling reference" not in text_content(by_label["deep"])
+    assert "Sibling note body." in text_content(by_label["sibling"])
+    assert "Continued sibling note." in text_content(by_label["sibling"])
+
+    rendered = render_text(book, markdown=True)
+    assert "Deep reference[^deep]" in rendered
+    assert "Sibling reference[^sibling]" in rendered
+    assert "[^deep]: Deep note body\\." in rendered
+    assert "[^sibling]: Sibling note body\\." in rendered
+    report = inspect_footnotes(book)
+    assert not report.noterefs_without_targets
+    assert not report.notes_without_backlinks
+
+
+def test_nested_blockquote_list_footnote_continuation_does_not_consume_next_item(tmp_path):
+    source = _write(tmp_path, """\\
+> - First item with reference[^first].
+>   - [^first]: First note.
+>     First continuation.
+>   - Second item remains ordinary content.
+""")
+    book = import_markdown(source)
+    notes, refs = _footnote_nodes(book)
+    assert len(notes) == 1
+    assert len(refs) == 1
+
+    def text_content(node):
+        return (node.text or "") + "".join(
+            text_content(child) for child in node.children
+        )
+
+    note_text = text_content(notes[0])
+    assert "First note." in note_text
+    assert "First continuation." in note_text
+    assert "Second item remains ordinary content." not in note_text
+    rendered = render_text(book, markdown=True)
+    assert "Second item remains ordinary content\\." in rendered
