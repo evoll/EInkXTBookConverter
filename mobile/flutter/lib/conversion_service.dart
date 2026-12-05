@@ -1903,7 +1903,49 @@ class ConversionService {
       final existing = assetsByDataUri[source];
       if (existing != null) return existing;
       final match = RegExp(
-        r'^data:(image/(?:png|jpeg|gif|webp));base64,([A-Za-z0-9+/]*={0,2})      if (depth > 256) throw const FormatException('HTML/XHTML nesting exceeds the 256-level safety limit.');
+        r'^data:(image/(?:png|jpeg|gif|webp));base64,([A-Za-z0-9+/]*={0,2})$',
+        caseSensitive: false,
+      ).firstMatch(source);
+      if (match == null) return null;
+      final mediaType = match.group(1)!.toLowerCase();
+      final encoded = match.group(2)!;
+      if (encoded.isEmpty || encoded.length > ((_maxEpubEntryBytes * 4) ~/ 3) + 8) {
+        return null;
+      }
+      late final Uint8List bytes;
+      try {
+        bytes = Uint8List.fromList(base64.decode(encoded));
+      } on FormatException {
+        return null;
+      }
+      if (bytes.isEmpty ||
+          bytes.length > _maxEpubEntryBytes ||
+          bytes.length > _maxEpubImageAssetsBytes - totalImageAssetBytes ||
+          !_officeImageSignatureMatches(bytes, mediaType)) {
+        return null;
+      }
+      final dimensions = _officeRasterDimensions(bytes, mediaType);
+      if (dimensions == null || dimensions[0] * dimensions[1] > _maxImagePixels) {
+        return null;
+      }
+      final id = 'html-image-${(assets.length + 1).toString().padLeft(3, '0')}';
+      final asset = BookAsset(
+        id: id,
+        marker: '\uE000EINKXT_ASSET:$id\uE001',
+        mediaType: mediaType,
+        bytes: bytes,
+        altText: altText,
+      );
+      assets.add(asset);
+      assetsByDataUri[source] = asset;
+      totalImageAssetBytes += bytes.length;
+      return asset;
+    }
+
+    String plainText(html_dom.Node node, {bool skipNestedLists = false, int depth = 0}) {
+      if (depth > 256) {
+        throw const FormatException('HTML/XHTML nesting exceeds the 256-level safety limit.');
+      }
       if (node is html_dom.Element) {
         final tag = node.localName?.toLowerCase() ?? '';
         if (forbidden.contains(tag)) return '';
