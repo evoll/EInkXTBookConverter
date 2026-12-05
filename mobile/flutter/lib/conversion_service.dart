@@ -307,6 +307,24 @@ class ConversionService {
         ? ''
         : _normalizeCodeLanguage(value.substring(_preformattedMarker.length, separator));
   }
+  bool _isPreformattedOfficeStyle(String? value) {
+    final style = (value ?? '').toLowerCase().replaceAll(
+      RegExp(r'[^a-z0-9]'),
+      '',
+    );
+    return const {
+      'code',
+      'codeblock',
+      'sourcecode',
+      'sourcecodeblock',
+      'preformatted',
+      'preformattedtext',
+      'htmlpreformatted',
+      'verbatim',
+      'plaintext',
+      'computertext',
+    }.contains(style);
+  }
   static const supportedInputs = <String>{'txt', 'md', 'markdown', 'fb2', 'epub', 'docx', 'odt', 'html', 'htm', 'xhtml'};
   static const supportedOutputs = <String>{'txt', 'md', 'fb2', 'epub', 'docx', 'odt'};
 
@@ -2162,6 +2180,17 @@ class ConversionService {
       final styleElements = paragraph.descendants.whereType<XmlElement>()
           .where((element) => element.name.local == 'pStyle').toList(growable: false);
       final style = styleElements.isEmpty ? '' : _officeAttribute(styleElements.first, 'val');
+      if (_isPreformattedOfficeStyle(style)) {
+        final code = _wordParagraphText(
+          paragraph,
+          imageRelationships: imageRelationships,
+        );
+        final block = _makePreformattedBlock(code);
+        paragraphs.add(block);
+        sectionParagraphs.add(block);
+        previousListLevels.clear();
+        continue;
+      }
       final headingMatch = RegExp(r'^Heading\s*([1-9])$', caseSensitive: false).firstMatch(style);
       final isHeading = style.toLowerCase() == 'title' || headingMatch != null;
       final value = _wordParagraphText(
@@ -2465,6 +2494,16 @@ class ConversionService {
         return;
       }
       if (element.name.local == 'p') {
+        if (_isPreformattedOfficeStyle(_officeAttribute(element, 'style-name'))) {
+          final code = _odtParagraphText(
+            element,
+            imageAssetsByHref: imageAssetsByHref,
+          );
+          final block = _makePreformattedBlock(code);
+          paragraphs.add(block);
+          sectionParagraphs.add(block);
+          return;
+        }
         addParagraph(_odtParagraphText(
           element,
           imageAssetsByHref: imageAssetsByHref,
