@@ -1126,10 +1126,10 @@ class ConversionService {
     }
 
     for (final paragraph in paragraphs) {
-      final match = RegExp(r'^( *)([-*+]|[0-9]+|[A-Za-z]+)\\.').firstMatch(paragraph);
+      final match = RegExp(r'^( *)([-*+]|[0-9]+|[A-Za-z]+)\.').firstMatch(paragraph);
       if (match == null) {
         flushLists();
-        output.write('<p>' + renderInline(paragraph).replaceAll('\\n', '<br />') + '</p>');
+        output.write('<p>' + renderInline(paragraph).replaceAll('\n', '<br />') + '</p>');
         continue;
       }
       final depth = (match.group(1)!.length / 4).floor();
