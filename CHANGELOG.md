@@ -1,3 +1,11 @@
+## Stage 4.246 — nested Markdown footnote container grammar
+
+- Extend GitHub-style Markdown footnote extraction to nested blockquotes, nested lists and mixed container paths.
+- Preserve continuation indentation and list-item boundaries; prevent unclosed nested code fences from swallowing top-level content.
+- Mask code spans and fenced/indented code while rewriting references; resolve nested note dependencies without recursive expansion.
+- Keep normalized labels, duplicate/undefined diagnostics, multiple backlinks and EPUB/FB2 semantic round-trip coverage.
+- Package version 0.4.205; Flutter build number 4246.
+
 ## Stage 4.245 — deterministic Flutter dependency resolution
 
 - Commit the exact Flutter 3.50.1 / Dart 3.14 `pubspec.lock` solver output with hosted package SHA-256 checksums.
