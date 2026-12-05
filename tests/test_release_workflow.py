@@ -159,6 +159,24 @@ def test_tagged_android_release_requires_and_verifies_production_signing():
 
 
 
+
+def test_flutter_dependencies_target_current_dart_and_plugin_apis():
+    root = Path(__file__).resolve().parents[1]
+    pubspec = (root / "mobile" / "flutter" / "pubspec.yaml").read_text(encoding="utf-8")
+    main = (root / "mobile" / "flutter" / "lib" / "main.dart").read_text(encoding="utf-8")
+
+    assert 'sdk: \">=3.13.0 <4.0.0\"' in pubspec
+    assert 'file_picker: ^13.4.1' in pubspec
+    assert 'xml: ^7.1.0' in pubspec
+    assert 'markdown: ^7.3.1' in pubspec
+    assert 'flutter_lints: ^6.0.0' in pubspec
+    assert 'FilePicker.pickFiles(' in main
+    assert 'FilePicker.saveFile(' in main
+    assert 'file.readAsBytes()' in main
+    assert 'FilePicker.platform.pickFiles(' not in main
+    assert 'FilePicker.platform.saveFile(' not in main
+    assert 'withData: true' not in main
+
 def test_flutter_android_toolchain_versions_are_pinned_to_current_compatible_stable_releases():
     root = Path(__file__).resolve().parents[1]
     workflow = (root / ".github" / "workflows" / "flutter-android.yml").read_text(encoding="utf-8")
