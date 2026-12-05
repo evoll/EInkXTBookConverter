@@ -503,6 +503,21 @@ async function applyBrowserOptions(book,opts){
  }
  return book;
 }
+export async function previewChapterSplit(file,opts={}){
+ const book=await parse(file,opts),targetBytes=Math.max(1,Math.min(5000,Number(opts.split_target_kb)||30))*1024,proposed_splits=[];
+ for(const [chapterIndex,chapter] of (book.chapters||[]).entries()){
+  const doc=new DOMParser().parseFromString('<html><body>'+sanitize(chapter.html)+'</body></html>','text/html');
+  let currentBytes=0,currentCount=0;
+  for(const child of [...doc.body.children]){
+   if(/^H[1-6]$/.test(child.tagName)&&currentCount>0&&currentBytes>=targetBytes){
+    proposed_splits.push({chapter:chapter.title||('Chapter '+(chapterIndex+1)),before:(child.textContent||'').trim(),bytes_before:currentBytes});
+    currentBytes=0;currentCount=0;
+   }
+   currentBytes+=enc.encode(child.outerHTML).length;currentCount++;
+  }
+ }
+ return {...analyzeBrowserStructure(book,opts),proposed_splits};
+}
 function analyzeBrowserStructure(book,opts){
  const threshold=Math.max(100,Number(opts.long_section_threshold_words)||8000),long_sections=[];
  for(const chapter of book.chapters||[]){
