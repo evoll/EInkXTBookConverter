@@ -900,7 +900,12 @@ class ConversionService {
       var sectionTitle = '';
       var sectionLevel = navigationLevels[chapterPath] ?? 1;
       var firstHeading = true;
-      void collect(XmlNode node) {
+      void collect(
+        XmlNode node, {
+        int listDepth = 0,
+        bool orderedList = false,
+        int itemIndex = 1,
+      }) {
         if (node is! XmlElement) return;
         final tag = node.name.local.toLowerCase();
         if (tag == 'script' || tag == 'style' || tag == 'noscript' || tag == 'nav') return;
@@ -920,11 +925,30 @@ class ConversionService {
           }
           return;
         }
+        if (tag == 'ul' || tag == 'ol') {
+          var index = 0;
+          for (final child in node.childElements.where((element) => element.name.local == 'li')) {
+            index++;
+            collect(
+              child,
+              listDepth: listDepth + 1,
+              orderedList: tag == 'ol',
+              itemIndex: index,
+            );
+          }
+          return;
+        }
         if (tag == 'li') {
           final value = plainText(node, skipNestedLists: true, basePath: chapterPath).trim();
-          if (value.isNotEmpty) chapterParagraphs.add(value);
-          for (final child in node.children) {
-            if (child is XmlElement && (child.name.local == 'ul' || child.name.local == 'ol')) collect(child);
+          if (value.isNotEmpty) {
+            final indent = List<String>.filled(listDepth - 1, '    ').join();
+            final marker = orderedList ? '$itemIndex. ' : '- ';
+            chapterParagraphs.add('$indent$marker$value');
+          }
+          for (final child in node.childElements.where(
+            (element) => element.name.local == 'ul' || element.name.local == 'ol',
+          )) {
+            collect(child, listDepth: listDepth);
           }
           return;
         }
@@ -946,7 +970,7 @@ class ConversionService {
           if (image.isNotEmpty) chapterParagraphs.add(image);
           return;
         }
-        for (final child in node.children) { collect(child); }
+        for (final child in node.children) { collect(child, listDepth: listDepth); }
       }
       collect(body);
       paragraphs.addAll(chapterParagraphs);
@@ -2138,7 +2162,13 @@ class ConversionService {
       sectionParagraphs.add(value);
     }
 
-    void collect(html_dom.Node node, [int depth = 0]) {
+    void collect(
+      html_dom.Node node, {
+      int depth = 0,
+      int listDepth = 0,
+      bool orderedList = false,
+      int itemIndex = 1,
+    }) {
       if (depth > 256) throw const FormatException('HTML/XHTML nesting exceeds the 256-level safety limit.');
       if (node is html_dom.Text) {
         addParagraph(node.data.trim());
@@ -2158,13 +2188,31 @@ class ConversionService {
         addParagraph(plainText(node, depth: depth).trim());
         return;
       }
+      if (tag == 'ul' || tag == 'ol') {
+        var index = 0;
+        for (final child in node.children.where((element) => element.localName == 'li')) {
+          index++;
+          collect(
+            child,
+            depth: depth + 1,
+            listDepth: listDepth + 1,
+            orderedList: tag == 'ol',
+            itemIndex: index,
+          );
+        }
+        return;
+      }
       if (tag == 'li') {
-        addParagraph(plainText(node, skipNestedLists: true, depth: depth).trim());
-        for (final child in node.nodes) {
-          if (child is html_dom.Element) {
-            final childTag = child.localName?.toLowerCase();
-            if (childTag == 'ul' || childTag == 'ol') collect(child, depth + 1);
-          }
+        final value = plainText(node, skipNestedLists: true, depth: depth).trim();
+        if (value.isNotEmpty) {
+          final indent = List<String>.filled(listDepth - 1, '    ').join();
+          final marker = orderedList ? '$itemIndex. ' : '- ';
+          addParagraph('$indent$marker$value');
+        }
+        for (final child in node.children.where(
+          (element) => element.localName == 'ul' || element.localName == 'ol',
+        )) {
+          collect(child, depth: depth + 1, listDepth: listDepth);
         }
         return;
       }
@@ -2181,7 +2229,7 @@ class ConversionService {
         return;
       }
       for (final child in node.nodes) {
-        collect(child, depth + 1);
+        collect(child, depth: depth + 1, listDepth: listDepth);
       }
     }
 
