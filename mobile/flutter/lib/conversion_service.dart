@@ -2273,8 +2273,8 @@ class ConversionService {
     }
 
     void addParagraph(String value, {String? listType}) {
-      final text = value.replaceAll('\u00a0', ' ').trim();
-      if (text.isEmpty) return;
+      final text = value.replaceAll('\u00a0', ' ').trimRight();
+      if (text.trim().isEmpty) return;
       if (listType != null && listType != 'bullet') {
         sectionListTypes[sectionParagraphs.length] = listType;
       }
