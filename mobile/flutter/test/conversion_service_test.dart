@@ -2123,7 +2123,10 @@ $code````'''));
 
     final markdownFromEpub = await service.convert(
       fileName: 'python.epub', input: epubFromHtml.bytes, outputFormat: 'md');
-    expect(utf8.decode(markdownFromEpub.bytes), contains('```python\nprint("ok")\n```'));
+    expect(
+      utf8.decode(markdownFromEpub.bytes),
+      contains('```python\nprint("ok")\n```'),
+    );
 
     const markdown = '```rust\nfn main() {}\n```';
     final markdownInput = Uint8List.fromList(utf8.encode(markdown));
@@ -2137,7 +2140,10 @@ $code````'''));
 
     final markdownRoundTrip = await service.convert(
       fileName: 'rust.epub', input: epubFromMarkdown.bytes, outputFormat: 'md');
-    expect(utf8.decode(markdownRoundTrip.bytes), contains('```rust\nfn main() {}\n```'));
+    expect(
+      utf8.decode(markdownRoundTrip.bytes),
+      contains('```rust\nfn main() {}\n```'),
+    );
   });
   test('preserves HTML and Markdown horizontal rules through EPUB and text exports', () async {
     const html = '<html><body><p>До разделителя</p><hr/><p>После разделителя</p></body></html>';
