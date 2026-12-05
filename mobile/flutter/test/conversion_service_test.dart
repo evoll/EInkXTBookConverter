@@ -2083,6 +2083,36 @@ void main() {
     expect(contentXml, contains('text:start-value="3"'));
     expect(contentXml, contains('text:start-value="8"'));
     expect(contentXml, contains('text:level="2"'));
+
+    final docxRoundTrip = await service.convert(
+      fileName: 'semantic-lists.docx',
+      input: docx.bytes,
+      outputFormat: 'md',
+    );
+    final docxMarkdown = utf8.decode(docxRoundTrip.bytes);
+    expect(docxMarkdown, contains('C. Третий пункт'));
+    expect(docxMarkdown, contains('H. Восьмой пункт'));
+    expect(docxMarkdown, contains('I. Девятый пункт'));
+    expect(docxMarkdown, contains('    ◦ Вложенный маркированный'));
+    expect(docxMarkdown, contains('• Обычный маркированный'));
+    expect(docxMarkdown, contains('i. Римский первый'));
+    expect(docxMarkdown, contains('ii. Римский второй'));
+    expect(docxMarkdown, contains('4. Четвёртый пункт'));
+
+    final odtRoundTrip = await service.convert(
+      fileName: 'semantic-lists.odt',
+      input: odt.bytes,
+      outputFormat: 'md',
+    );
+    final odtMarkdown = utf8.decode(odtRoundTrip.bytes);
+    expect(odtMarkdown, contains('C. Третий пункт'));
+    expect(odtMarkdown, contains('H. Восьмой пункт'));
+    expect(odtMarkdown, contains('I. Девятый пункт'));
+    expect(odtMarkdown, contains('    ◦ Вложенный маркированный'));
+    expect(odtMarkdown, contains('• Обычный маркированный'));
+    expect(odtMarkdown, contains('i. Римский первый'));
+    expect(odtMarkdown, contains('ii. Римский второй'));
+    expect(odtMarkdown, contains('4. Четвёртый пункт'));
   });
 
   test('rejects formats that are not implemented instead of faking conversion', () async {

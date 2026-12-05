@@ -111,6 +111,27 @@ String _orderedListMarker(int value, String type) {
   return '$label. ';
 }
 
+String _officeListTypeForFormat(String format) => switch (format) {
+  'decimal' || 'decimalZero' || '1' => '1',
+  'lowerLetter' || 'a' => 'a',
+  'upperLetter' || 'A' => 'A',
+  'lowerRoman' || 'i' => 'i',
+  'upperRoman' || 'I' => 'I',
+  'bullet' => 'bullet',
+  _ => '1',
+};
+
+class _OfficeNumberingLevel {
+  const _OfficeNumberingLevel({
+    required this.format,
+    required this.start,
+    required this.marker,
+  });
+  final String format;
+  final int start;
+  final String marker;
+}
+
 class BookSection {
   const BookSection({
     required this.title,
@@ -1890,23 +1911,133 @@ class ConversionService {
     final identifier = metadata['identifier'] ?? '';
     final date = _firstMetadataValue(metadata, ['created', 'date', 'modified']);
     final rights = metadata['rights'] ?? '';
+    final numberingXml = _officeXml(archive, 'word/numbering.xml', required: false);
+    final abstractNumbering = <String, Map<int, _OfficeNumberingLevel>>{};
+    final numberToAbstract = <String, String>{};
+    final numberStartOverrides = <String, Map<int, int>>{};
+    if (numberingXml.isNotEmpty) {
+      final numberingDocument = XmlDocument.parse(numberingXml);
+      for (final abstract in numberingDocument.descendants.whereType<XmlElement>()
+          .where((element) => element.name.local == 'abstractNum')) {
+        final abstractId = _officeAttribute(abstract, 'abstractNumId');
+        if (abstractId.isEmpty) continue;
+        final levels = <int, _OfficeNumberingLevel>{};
+        for (final level in abstract.descendants.whereType<XmlElement>()
+            .where((element) => element.name.local == 'lvl')) {
+          final levelIndex = int.tryParse(_officeAttribute(level, 'ilvl')) ?? 0;
+          final formatElement = level.descendants.whereType<XmlElement>()
+              .where((element) => element.name.local == 'numFmt').firstOrNull;
+          final markerElement = level.descendants.whereType<XmlElement>()
+              .where((element) => element.name.local == 'lvlText').firstOrNull;
+          final startElement = level.descendants.whereType<XmlElement>()
+              .where((element) => element.name.local == 'start').firstOrNull;
+          levels[levelIndex] = _OfficeNumberingLevel(
+            format: formatElement == null ? 'decimal' : _officeAttribute(formatElement, 'val'),
+            start: startElement == null ? 1 : (int.tryParse(_officeAttribute(startElement, 'val')) ?? 1),
+            marker: markerElement == null ? '%${levelIndex + 1}.' : _officeAttribute(markerElement, 'val'),
+          );
+        }
+        abstractNumbering[abstractId] = levels;
+      }
+      for (final number in numberingDocument.descendants.whereType<XmlElement>()
+          .where((element) => element.name.local == 'num')) {
+        final numberId = _officeAttribute(number, 'numId');
+        final abstractElement = number.descendants.whereType<XmlElement>()
+            .where((element) => element.name.local == 'abstractNumId').firstOrNull;
+        if (numberId.isEmpty || abstractElement == null) continue;
+        numberToAbstract[numberId] = _officeAttribute(abstractElement, 'val');
+        final overrides = <int, int>{};
+        for (final override in number.descendants.whereType<XmlElement>()
+            .where((element) => element.name.local == 'lvlOverride')) {
+          final levelIndex = int.tryParse(_officeAttribute(override, 'ilvl')) ?? 0;
+          final startOverride = override.descendants.whereType<XmlElement>()
+              .where((element) => element.name.local == 'startOverride').firstOrNull;
+          if (startOverride != null) {
+            overrides[levelIndex] = int.tryParse(_officeAttribute(startOverride, 'val')) ?? 1;
+          }
+        }
+        numberStartOverrides[numberId] = overrides;
+      }
+    }
+
     final paragraphs = <String>[];
     final sections = <BookSection>[];
     var sectionTitle = '';
     var sectionLevel = 1;
     var sectionParagraphs = <String>[];
+    var sectionListTypes = <int, String>{};
+    final listCounters = <String, int>{};
+    final previousListLevels = <String, int>{};
+
     void flushSection() {
       if (sectionTitle.isNotEmpty || sectionParagraphs.isNotEmpty) {
         sections.add(BookSection(
           title: sectionTitle,
           paragraphs: List.unmodifiable(sectionParagraphs),
           level: sectionLevel,
+          listTypes: Map.unmodifiable(sectionListTypes),
         ));
       }
+      sectionTitle = '';
+      sectionLevel = 1;
+      sectionParagraphs = <String>[];
+      sectionListTypes = <int, String>{};
     }
-    for (final paragraph in body.descendants.whereType<XmlElement>().where((e) => e.name.local == 'p')) {
+
+    String? numberedParagraph(XmlElement paragraph) {
+      final numbering = paragraph.descendants.whereType<XmlElement>()
+          .where((element) => element.name.local == 'numPr').firstOrNull;
+      if (numbering == null) return null;
+      final numberElement = numbering.descendants.whereType<XmlElement>()
+          .where((element) => element.name.local == 'numId').firstOrNull;
+      if (numberElement == null) return null;
+      final numberId = _officeAttribute(numberElement, 'val');
+      if (numberId.isEmpty || numberId == '0') return null;
+      final levelElement = numbering.descendants.whereType<XmlElement>()
+          .where((element) => element.name.local == 'ilvl').firstOrNull;
+      final levelIndex = levelElement == null ? 0 : (int.tryParse(_officeAttribute(levelElement, 'val')) ?? 0).clamp(0, 8).toInt();
+      final abstractId = numberToAbstract[numberId];
+      final level = abstractId == null ? null : abstractNumbering[abstractId]?[levelIndex];
+      final format = level?.format ?? 'bullet';
+      final type = _officeListTypeForFormat(format);
+      final key = '$numberId:$levelIndex';
+      final previousLevel = previousListLevels[numberId];
+      if (previousLevel != null && levelIndex != previousLevel) {
+        final boundary = levelIndex < previousLevel ? levelIndex + 1 : levelIndex;
+        listCounters.removeWhere((counterKey, _) =>
+            counterKey.startsWith('$numberId:') &&
+            (int.tryParse(counterKey.split(':').last) ?? 0) >= boundary);
+      }
+      final current = listCounters.containsKey(key)
+          ? listCounters[key]! + 1
+          : numberStartOverrides[numberId]?[levelIndex] ?? level?.start ?? 1;
+      listCounters[key] = current;
+      previousListLevels[numberId] = levelIndex;
+
+      if (type == 'bullet') {
+        final marker = level?.marker ?? '•';
+        final glyph = marker.contains('%') ? '•' : marker;
+        return '${List<String>.filled(levelIndex, '    ').join()}$glyph ';
+      }
+      final label = switch (type) {
+        'a' => _alphaListNumber(current, 0x61),
+        'A' => _alphaListNumber(current, 0x41),
+        'i' => _romanListNumber(current).toLowerCase(),
+        'I' => _romanListNumber(current),
+        _ => '$current',
+      };
+      final rawMarker = level?.marker ?? '%${levelIndex + 1}.';
+      final placeholders = RegExp(r'%[1-9]').allMatches(rawMarker).toList(growable: false);
+      final suffix = placeholders.isEmpty ? '.' : rawMarker.substring(placeholders.last.end);
+      if (type != '1' && type != 'a' && type != 'A' && type != 'i' && type != 'I') {
+        return '${List<String>.filled(levelIndex, '    ').join()}• ';
+      }
+      return '${List<String>.filled(levelIndex, '    ').join()}$label$suffix ';
+    }
+
+    for (final paragraph in body.descendants.whereType<XmlElement>().where((element) => element.name.local == 'p')) {
       final styleElements = paragraph.descendants.whereType<XmlElement>()
-          .where((e) => e.name.local == 'pStyle').toList(growable: false);
+          .where((element) => element.name.local == 'pStyle').toList(growable: false);
       final style = styleElements.isEmpty ? '' : _officeAttribute(styleElements.first, 'val');
       final headingMatch = RegExp(r'^Heading\s*([1-9])$', caseSensitive: false).firstMatch(style);
       final isHeading = style.toLowerCase() == 'title' || headingMatch != null;
@@ -1918,12 +2049,27 @@ class ConversionService {
         flushSection();
         sectionTitle = value;
         sectionLevel = headingMatch == null ? 1 : int.parse(headingMatch.group(1)!);
-        sectionParagraphs = <String>[];
         continue;
       }
       if (value.isEmpty) continue;
-      final hasNumbering = paragraph.descendants.whereType<XmlElement>().any((e) => e.name.local == 'numPr');
-      final text = hasNumbering ? '• $value' : value;
+      final marker = numberedParagraph(paragraph);
+      final text = marker == null ? value : '$marker$value';
+      if (marker == null) {
+        previousListLevels.clear();
+      } else {
+        final numbering = paragraph.descendants.whereType<XmlElement>()
+            .where((element) => element.name.local == 'numPr').firstOrNull;
+        final numberElement = numbering?.descendants.whereType<XmlElement>()
+            .where((element) => element.name.local == 'numId').firstOrNull;
+        final levelElement = numbering?.descendants.whereType<XmlElement>()
+            .where((element) => element.name.local == 'ilvl').firstOrNull;
+        final numberId = numberElement == null ? '' : _officeAttribute(numberElement, 'val');
+        final levelIndex = levelElement == null ? 0 : (int.tryParse(_officeAttribute(levelElement, 'val')) ?? 0).clamp(0, 8).toInt();
+        final abstractId = numberToAbstract[numberId];
+        final level = abstractId == null ? null : abstractNumbering[abstractId]?[levelIndex];
+        final type = _officeListTypeForFormat(level?.format ?? 'bullet');
+        if (type != 'bullet') sectionListTypes[sectionParagraphs.length] = type;
+      }
       paragraphs.add(text);
       sectionParagraphs.add(text);
     }
@@ -2067,36 +2213,155 @@ class ConversionService {
         }
       }
     }
+    final listStyleDocuments = <XmlDocument>[document];
+    final stylesXml = _officeXml(archive, 'styles.xml', required: false);
+    if (stylesXml.isNotEmpty) listStyleDocuments.add(XmlDocument.parse(stylesXml));
+    final odtListStyles = <String, Map<int, _OfficeNumberingLevel>>{};
+    for (final styleDocument in listStyleDocuments) {
+      for (final listStyle in styleDocument.descendants.whereType<XmlElement>()
+          .where((element) => element.name.local == 'list-style')) {
+        final styleName = _officeAttribute(listStyle, 'name');
+        if (styleName.isEmpty) continue;
+        final levels = odtListStyles.putIfAbsent(styleName, () => <int, _OfficeNumberingLevel>{});
+        for (final level in listStyle.childElements) {
+          final levelNumber = int.tryParse(_officeAttribute(level, 'level')) ?? 1;
+          final levelIndex = (levelNumber - 1).clamp(0, 8).toInt();
+          if (level.name.local == 'list-level-style-number') {
+            levels[levelIndex] = _OfficeNumberingLevel(
+              format: _officeAttribute(level, 'num-format').isEmpty
+                  ? '1'
+                  : _officeAttribute(level, 'num-format'),
+              start: int.tryParse(_officeAttribute(level, 'start-value')) ?? 1,
+              marker: _officeAttribute(level, 'num-suffix').isEmpty
+                  ? '.'
+                  : _officeAttribute(level, 'num-suffix'),
+            );
+          } else if (level.name.local == 'list-level-style-bullet') {
+            levels[levelIndex] = _OfficeNumberingLevel(
+              format: 'bullet',
+              start: 1,
+              marker: _officeAttribute(level, 'bullet-char').isEmpty
+                  ? '•'
+                  : _officeAttribute(level, 'bullet-char'),
+            );
+          }
+        }
+      }
+    }
+
     final paragraphs = <String>[];
     final sections = <BookSection>[];
     var sectionTitle = '';
     var sectionLevel = 1;
     var sectionParagraphs = <String>[];
+    var sectionListTypes = <int, String>{};
+    final listCounters = <String, int>{};
+
     void flushSection() {
       if (sectionTitle.isNotEmpty || sectionParagraphs.isNotEmpty) {
         sections.add(BookSection(
           title: sectionTitle,
           paragraphs: List.unmodifiable(sectionParagraphs),
           level: sectionLevel,
+          listTypes: Map.unmodifiable(sectionListTypes),
         ));
       }
+      sectionTitle = '';
+      sectionLevel = 1;
+      sectionParagraphs = <String>[];
+      sectionListTypes = <int, String>{};
     }
-    for (final element in document.descendants.whereType<XmlElement>()) {
-      if (element.name.local != 'h' && element.name.local != 'p') continue;
-      final value = _odtParagraphText(
-        element,
-        imageAssetsByHref: imageAssetsByHref,
-      ).replaceAll('\u00a0', ' ').trim();
-      if (value.isEmpty) continue;
+
+    void addParagraph(String value, {String? listType}) {
+      final text = value.replaceAll('\u00a0', ' ').trimRight();
+      if (text.trim().isEmpty) return;
+      if (listType != null && listType != 'bullet') {
+        sectionListTypes[sectionParagraphs.length] = listType;
+      }
+      paragraphs.add(text);
+      sectionParagraphs.add(text);
+    }
+
+    String listMarker(String styleName, int depth, int value) {
+      final level = odtListStyles[styleName]?[depth] ??
+          odtListStyles[styleName]?[0];
+      final type = _officeListTypeForFormat(level?.format ?? 'bullet');
+      if (type == 'bullet') {
+        return '${level?.marker.isNotEmpty == true ? level!.marker : '•'} ';
+      }
+      final label = switch (type) {
+        'a' => _alphaListNumber(value, 0x61),
+        'A' => _alphaListNumber(value, 0x41),
+        'i' => _romanListNumber(value).toLowerCase(),
+        'I' => _romanListNumber(value),
+        _ => '$value',
+      };
+      return '$label${level?.marker.isNotEmpty == true ? level!.marker : '.'} ';
+    }
+
+    void processList(XmlElement list, int depth) {
+      final styleName = _officeAttribute(list, 'style-name');
+      final counterKey = '$styleName:$depth';
+      for (final item in list.childElements.where((element) => element.name.local == 'list-item')) {
+        final explicitStart = int.tryParse(_officeAttribute(item, 'start-value'));
+        final current = explicitStart ?? (listCounters[counterKey] ?? 0) + 1;
+        listCounters[counterKey] = current;
+        final level = odtListStyles[styleName]?[depth] ?? odtListStyles[styleName]?[0];
+        final type = _officeListTypeForFormat(level?.format ?? 'bullet');
+        final prefix = '${List<String>.filled(depth.clamp(0, 8).toInt(), '    ').join()}${listMarker(styleName, depth, current)}';
+        var firstParagraph = true;
+        for (final child in item.childElements) {
+          if (child.name.local == 'p' || child.name.local == 'h') {
+            final value = _odtParagraphText(
+              child,
+              imageAssetsByHref: imageAssetsByHref,
+            ).replaceAll('\u00a0', ' ').trim();
+            if (value.isNotEmpty) {
+              addParagraph(firstParagraph ? '$prefix$value' : '${List<String>.filled((depth + 1).clamp(0, 9).toInt(), '    ').join()}$value',
+                  listType: firstParagraph ? type : null);
+              firstParagraph = false;
+            }
+          } else if (child.name.local == 'list') {
+            processList(child, depth + 1);
+          }
+        }
+      }
+    }
+
+    void processBlock(XmlElement element) {
       if (element.name.local == 'h') {
+        final value = _odtParagraphText(
+          element,
+          imageAssetsByHref: imageAssetsByHref,
+        ).replaceAll('\u00a0', ' ').trim();
+        if (value.isEmpty) return;
         flushSection();
         sectionTitle = value;
         final outlineLevel = int.tryParse(_officeAttribute(element, 'outline-level')) ?? 1;
         sectionLevel = outlineLevel.clamp(1, 9).toInt();
-        sectionParagraphs = <String>[];
-      } else {
-        paragraphs.add(value);
-        sectionParagraphs.add(value);
+        return;
+      }
+      if (element.name.local == 'p') {
+        addParagraph(_odtParagraphText(
+          element,
+          imageAssetsByHref: imageAssetsByHref,
+        ));
+        return;
+      }
+      if (element.name.local == 'list') {
+        processList(element, 0);
+        return;
+      }
+      for (final child in element.childElements) {
+        processBlock(child);
+      }
+    }
+
+    final officeText = document.descendants.whereType<XmlElement>()
+        .where((element) => element.name.local == 'text').firstOrNull;
+    if (officeText != null) {
+      for (final child in officeText.childElements) {
+        processBlock(child);
       }
     }
     flushSection();

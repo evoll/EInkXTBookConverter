@@ -1,3 +1,11 @@
+## Stage 4.257 — semantic DOCX and ODT list import
+
+- Parse Word numbering definitions, list instances, level formats and per-list start overrides into Flutter book list metadata.
+- Import OpenDocument `text:list` / `text:list-item` trees recursively, including nested levels, list styles and item start values.
+- Preserve decimal, alphabetic, Roman and bullet markers when converting DOCX/ODT to text and other supported formats.
+- Add DOCX and ODT round-trip regression coverage for nested and restarted lists.
+- Synchronize package metadata to 0.4.216 / Stage 4.257 / Android build 4257.
+
 ## Stage 4.256 — semantic DOCX and ODT list export
 
 - Serialize Flutter book lists as native DOCX numbering definitions and paragraph numbering properties instead of leaving visible marker prefixes as ordinary text.
