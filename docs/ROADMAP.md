@@ -1,3 +1,13 @@
+## Stage 4.246 — Markdown footnotes in nested container grammar
+
+- Parse GitHub-style footnote definitions through arbitrarily nested blockquote, list and mixed container paths while preserving the original container structure.
+- Respect CommonMark continuation indentation and source-map list boundaries so nested definitions do not consume sibling list items.
+- Scope fenced-code state to the blockquote/list path where a fence opens; unclosed nested fences do not mask later top-level notes.
+- Keep fenced, indented and inline code literal during reference rewriting; normalize labels case-insensitively and report duplicate/undefined references.
+- Resolve references inside reachable footnote bodies through a cycle-safe dependency walk, preserving repeated reference anchors and backlinks.
+- Add regression coverage for nested/mixed containers, nested notes, code boundaries and Markdown/EPUB/FB2 semantic round trips.
+- Synchronize package, runtime, browser and Flutter versions to 0.4.205; Android build number 4246.
+
 ## Stage 4.245 — reproducible Flutter application dependency graph
 
 - Generate `mobile/flutter/pubspec.lock` with the exact Flutter 3.50.1 / Dart 3.14 package solver result and commit every resolved hosted package version plus SHA-256 checksum.
