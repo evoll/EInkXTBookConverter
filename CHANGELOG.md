@@ -1,3 +1,9 @@
+## Stage 4.263 — enable native KFX in the self-hosted web application
+
+- Accept `.kfx` files in the self-hosted web UI and route them to the same-origin native API; GitHub Pages continues to reject KFX when no API is configured.
+- Expose KFX as a web output option and use the existing native `ebook-rs` KFX adapter for DRM-free monolithic CONT containers.
+- Add API input-extension and frontend routing regression coverage; synchronize package, web and Flutter metadata to 0.4.222 / Android build 4263.
+
 ## Stage 4.262 — import preformatted DOCX and ODT code blocks
 
 - Recognize CodeBlock, SourceCode and common preformatted paragraph styles during DOCX and ODT import.
