@@ -86,7 +86,7 @@
 - [x] Keep queue and settings panes resizable, with independent scrolling for the queue and advanced form.
 - [x] Replace bilingual duplicate labels and localize settings choices for Russian and English.
 - [x] Add regression coverage for maximized startup, stable viewport/footer geometry and localized labels.
-- [ ] Run Python tests, desktop smoke and cross-platform desktop release builds; publish v0.4.192.
+- [x] Run Python tests, desktop smoke and cross-platform desktop release builds; publish v0.4.192 (all CI jobs passed after rerunning the cancelled macOS ARM64 bundle; 20 release assets and SHA256SUMS.txt published).
 
 ## Stage 4.233 — nested Markdown container semantics
 - [x] Add nested blockquote → blockquote → list → nested ordered-list semantic fixtures.
