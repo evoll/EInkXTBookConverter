@@ -111,6 +111,27 @@ String _orderedListMarker(int value, String type) {
   return '$label. ';
 }
 
+String _officeListTypeForFormat(String format) => switch (format) {
+  'decimal' || 'decimalZero' => '1',
+  'lowerLetter' => 'a',
+  'upperLetter' => 'A',
+  'lowerRoman' => 'i',
+  'upperRoman' => 'I',
+  'bullet' => 'bullet',
+  _ => '1',
+};
+
+class _OfficeNumberingLevel {
+  const _OfficeNumberingLevel({
+    required this.format,
+    required this.start,
+    required this.marker,
+  });
+  final String format;
+  final int start;
+  final String marker;
+}
+
 class BookSection {
   const BookSection({
     required this.title,
@@ -1890,40 +1911,168 @@ class ConversionService {
     final identifier = metadata['identifier'] ?? '';
     final date = _firstMetadataValue(metadata, ['created', 'date', 'modified']);
     final rights = metadata['rights'] ?? '';
+    final numberingXml = _officeXml(archive, 'word/numbering.xml', required: false);
+    final abstractNumbering = <String, Map<int, _OfficeNumberingLevel>>{};
+    final numberToAbstract = <String, String>{};
+    final numberStartOverrides = <String, Map<int, int>>{};
+    if (numberingXml.isNotEmpty) {
+      final numberingDocument = XmlDocument.parse(numberingXml);
+      for (final abstract in numberingDocument.descendants.whereType<XmlElement>()
+          .where((element) => element.name.local == 'abstractNum')) {
+        final abstractId = _officeAttribute(abstract, 'abstractNumId');
+        if (abstractId.isEmpty) continue;
+        final levels = <int, _OfficeNumberingLevel>{};
+        for (final level in abstract.descendants.whereType<XmlElement>()
+            .where((element) => element.name.local == 'lvl')) {
+          final levelIndex = int.tryParse(_officeAttribute(level, 'ilvl')) ?? 0;
+          final formatElement = level.descendants.whereType<XmlElement>()
+              .where((element) => element.name.local == 'numFmt').firstOrNull;
+          final markerElement = level.descendants.whereType<XmlElement>()
+              .where((element) => element.name.local == 'lvlText').firstOrNull;
+          final startElement = level.descendants.whereType<XmlElement>()
+              .where((element) => element.name.local == 'start').firstOrNull;
+          levels[levelIndex] = _OfficeNumberingLevel(
+            format: formatElement == null ? 'decimal' : _officeAttribute(formatElement, 'val'),
+            start: startElement == null ? 1 : (int.tryParse(_officeAttribute(startElement, 'val')) ?? 1),
+            marker: markerElement == null ? '%${levelIndex + 1}.' : _officeAttribute(markerElement, 'val'),
+          );
+        }
+        abstractNumbering[abstractId] = levels;
+      }
+      for (final number in numberingDocument.descendants.whereType<XmlElement>()
+          .where((element) => element.name.local == 'num')) {
+        final numberId = _officeAttribute(number, 'numId');
+        final abstractElement = number.descendants.whereType<XmlElement>()
+            .where((element) => element.name.local == 'abstractNumId').firstOrNull;
+        if (numberId.isEmpty || abstractElement == null) continue;
+        numberToAbstract[numberId] = _officeAttribute(abstractElement, 'val');
+        final overrides = <int, int>{};
+        for (final override in number.descendants.whereType<XmlElement>()
+            .where((element) => element.name.local == 'lvlOverride')) {
+          final levelIndex = int.tryParse(_officeAttribute(override, 'ilvl')) ?? 0;
+          final startOverride = override.descendants.whereType<XmlElement>()
+              .where((element) => element.name.local == 'startOverride').firstOrNull;
+          if (startOverride != null) {
+            overrides[levelIndex] = int.tryParse(_officeAttribute(startOverride, 'val')) ?? 1;
+          }
+        }
+        numberStartOverrides[numberId] = overrides;
+      }
+    }
+
     final paragraphs = <String>[];
     final sections = <BookSection>[];
     var sectionTitle = '';
     var sectionLevel = 1;
     var sectionParagraphs = <String>[];
+    var sectionListTypes = <int, String>{};
+    final listCounters = <String, int>{};
+    final previousListLevels = <String, int>{};
+
     void flushSection() {
       if (sectionTitle.isNotEmpty || sectionParagraphs.isNotEmpty) {
         sections.add(BookSection(
           title: sectionTitle,
           paragraphs: List.unmodifiable(sectionParagraphs),
           level: sectionLevel,
+          listTypes: Map.unmodifiable(sectionListTypes),
         ));
       }
+      sectionTitle = '';
+      sectionLevel = 1;
+      sectionParagraphs = <String>[];
+      sectionListTypes = <int, String>{};
     }
-    for (final paragraph in body.descendants.whereType<XmlElement>().where((e) => e.name.local == 'p')) {
+
+    String? numberedParagraph(XmlElement paragraph) {
+      final numbering = paragraph.descendants.whereType<XmlElement>()
+          .where((element) => element.name.local == 'numPr').firstOrNull;
+      if (numbering == null) return null;
+      final numberElement = numbering.descendants.whereType<XmlElement>()
+          .where((element) => element.name.local == 'numId').firstOrNull;
+      if (numberElement == null) return null;
+      final numberId = _officeAttribute(numberElement, 'val');
+      if (numberId.isEmpty) return null;
+      final levelElement = numbering.descendants.whereType<XmlElement>()
+          .where((element) => element.name.local == 'ilvl').firstOrNull;
+      final levelIndex = levelElement == null ? 0 : (int.tryParse(_officeAttribute(levelElement, 'val')) ?? 0).clamp(0, 8).toInt();
+      final abstractId = numberToAbstract[numberId];
+      final level = abstractId == null ? null : abstractNumbering[abstractId]?[levelIndex];
+      final format = level?.format ?? 'bullet';
+      final type = _officeListTypeForFormat(format);
+      final key = '$numberId:$levelIndex';
+      final previousLevel = previousListLevels[numberId];
+      if (previousLevel != null && levelIndex != previousLevel) {
+        final boundary = levelIndex < previousLevel ? levelIndex + 1 : levelIndex;
+        listCounters.removeWhere((counterKey, _) =>
+            counterKey.startsWith('$numberId:') &&
+            (int.tryParse(counterKey.split(':').last) ?? 0) >= boundary);
+      }
+      final current = listCounters.containsKey(key)
+          ? listCounters[key]! + 1
+          : numberStartOverrides[numberId]?[levelIndex] ?? level?.start ?? 1;
+      listCounters[key] = current;
+      previousListLevels[numberId] = levelIndex;
+
+      if (type == 'bullet') {
+        final marker = level?.marker ?? '•';
+        final glyph = marker.contains('%') ? '•' : marker;
+        return '${List<String>.filled(levelIndex, '    ').join()}$glyph ';
+      }
+      final label = switch (type) {
+        'a' => _alphaListNumber(current, 0x61),
+        'A' => _alphaListNumber(current, 0x41),
+        'i' => _romanListNumber(current).toLowerCase(),
+        'I' => _romanListNumber(current),
+        _ => '$current',
+      };
+      final rawMarker = level?.marker ?? '%${levelIndex + 1}.';
+      final placeholders = RegExp(r'%[1-9]').allMatches(rawMarker).toList(growable: false);
+      final suffix = placeholders.isEmpty ? '.' : rawMarker.substring(placeholders.last.end);
+      if (type != '1' && type != 'a' && type != 'A' && type != 'i' && type != 'I') {
+        return '${List<String>.filled(levelIndex, '    ').join()}• ';
+      }
+      if (sectionParagraphs.isNotEmpty && sectionListTypes.isEmpty) {
+        // Keep numbering state scoped to each concrete list sequence.
+      }
+      return '${List<String>.filled(levelIndex, '    ').join()}$label$suffix ';
+    }
+
+    for (final paragraph in body.descendants.whereType<XmlElement>().where((element) => element.name.local == 'p')) {
       final styleElements = paragraph.descendants.whereType<XmlElement>()
-          .where((e) => e.name.local == 'pStyle').toList(growable: false);
+          .where((element) => element.name.local == 'pStyle').toList(growable: false);
       final style = styleElements.isEmpty ? '' : _officeAttribute(styleElements.first, 'val');
-      final headingMatch = RegExp(r'^Heading\s*([1-9])$', caseSensitive: false).firstMatch(style);
+      final headingMatch = RegExp(r'^Heading\\s*([1-9])$', caseSensitive: false).firstMatch(style);
       final isHeading = style.toLowerCase() == 'title' || headingMatch != null;
       final value = _wordParagraphText(
         paragraph,
         imageRelationships: imageRelationships,
-      ).replaceAll('\u00a0', ' ').trim();
+      ).replaceAll('\\u00a0', ' ').trim();
       if (isHeading) {
         flushSection();
         sectionTitle = value;
         sectionLevel = headingMatch == null ? 1 : int.parse(headingMatch.group(1)!);
-        sectionParagraphs = <String>[];
         continue;
       }
       if (value.isEmpty) continue;
-      final hasNumbering = paragraph.descendants.whereType<XmlElement>().any((e) => e.name.local == 'numPr');
-      final text = hasNumbering ? '• $value' : value;
+      final marker = numberedParagraph(paragraph);
+      final text = marker == null ? value : '$marker$value';
+      if (marker == null) {
+        previousListLevels.clear();
+      } else {
+        final numbering = paragraph.descendants.whereType<XmlElement>()
+            .where((element) => element.name.local == 'numPr').firstOrNull;
+        final numberElement = numbering?.descendants.whereType<XmlElement>()
+            .where((element) => element.name.local == 'numId').firstOrNull;
+        final levelElement = numbering?.descendants.whereType<XmlElement>()
+            .where((element) => element.name.local == 'ilvl').firstOrNull;
+        final numberId = numberElement == null ? '' : _officeAttribute(numberElement, 'val');
+        final levelIndex = levelElement == null ? 0 : (int.tryParse(_officeAttribute(levelElement, 'val')) ?? 0);
+        final abstractId = numberToAbstract[numberId];
+        final level = abstractId == null ? null : abstractNumbering[abstractId]?[levelIndex];
+        final type = _officeListTypeForFormat(level?.format ?? 'bullet');
+        if (type != 'bullet') sectionListTypes[sectionParagraphs.length] = type;
+      }
       paragraphs.add(text);
       sectionParagraphs.add(text);
     }
