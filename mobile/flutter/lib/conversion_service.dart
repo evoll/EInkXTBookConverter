@@ -802,8 +802,23 @@ class ConversionService {
     final paragraphs = <String>[];
     final sections = <BookSection>[];
     final assets = <BookAsset>[];
+    final links = <BookLink>[];
     final assetsByPath = <String, BookAsset>{};
     var totalImageAssetBytes = 0;
+    String? safeEpubHref(String rawHref) {
+      final href = rawHref.trim();
+      if (href.isEmpty || href.length > 2048 || RegExp(r'[\\x00-\\x20\\x7f]').hasMatch(href)) return null;
+      final uri = Uri.tryParse(href);
+      if (uri == null || !uri.hasScheme) return null;
+      final scheme = uri.scheme.toLowerCase();
+      if (scheme == 'http' || scheme == 'https') {
+        if (uri.host.isEmpty || uri.userInfo.isNotEmpty) return null;
+        return uri.toString();
+      }
+      if (scheme == 'mailto' && uri.path.isNotEmpty) return uri.toString();
+      return null;
+    }
+
     String plainText(
       XmlNode node, {
       bool skipNestedLists = false,
@@ -850,6 +865,22 @@ class ConversionService {
         totalImageAssetBytes += decoded.length;
         imageFile.clear();
         return asset.marker;
+      }
+      if (tag == 'a') {
+        final label = node.children
+            .map((child) => plainText(child, skipNestedLists: skipNestedLists, basePath: basePath))
+            .join();
+        final href = safeEpubHref(node.getAttribute('href') ?? '');
+        if (href == null || label.trim().isEmpty) return label;
+        final id = 'epub-link-${(links.length + 1).toString().padLeft(3, '0')}';
+        final link = BookLink(
+          id: id,
+          marker: '\\uE000EINKXT_LINK:$id\\uE001',
+          href: href,
+          label: label,
+        );
+        links.add(link);
+        return link.marker;
       }
       if (tag == 'br') return '\n';
       if (skipNestedLists && (tag == 'ul' || tag == 'ol')) return '';
@@ -948,6 +979,7 @@ class ConversionService {
       language: language.isEmpty ? 'und' : language,
       sections: sections,
       assets: assets,
+      links: links,
       description: description,
       publisher: publisher,
       subjects: subjects,
