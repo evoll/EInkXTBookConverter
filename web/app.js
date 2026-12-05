@@ -94,7 +94,7 @@ settingsIds.forEach(id=>$('#'+id).addEventListener('change',()=>{
  if(id==='gray'&&$('#gray').checked)$('#optimize').checked=true;
  if(id==='preset')applyConversionPreset($('#preset').value);
  else if(id==='profile'){applyDeviceProfile($('#profile').value);$('#preset').value='custom';}
- else if(Object.hasOwn(deviceProfiles,$('#profile').value)){$('#profile').value='custom';$('#preset').value='custom';}
+ else {if(Object.hasOwn(deviceProfiles,$('#profile').value))$('#profile').value='custom';$('#preset').value='custom';}
  saveSettings();refreshConvertButton();
 }));
 $('#reset-settings').addEventListener('click',()=>{localStorage.removeItem('einkxt-conversion-settings');loadSettings();saveSettings();refreshConvertButton();});
