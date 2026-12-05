@@ -70,7 +70,7 @@ int _officeListValue(String label, String type) {
   final match = RegExp(r'^((?: {4})*)(- |([0-9]+|[A-Za-z]+)\\. )(.*)$', dotAll: true)
       .firstMatch(paragraph);
   if (match == null) return null;
-  final depth = (match.group(1)!.length ~/ 4).clamp(0, 8);
+  final depth = (match.group(1)!.length ~/ 4).clamp(0, 8).toInt();
   final marker = match.group(2)!;
   if (marker == '- ') {
     return (depth: depth, type: 'bullet', content: match.group(4)!, value: 1);
