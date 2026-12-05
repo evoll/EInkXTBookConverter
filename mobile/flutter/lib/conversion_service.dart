@@ -1999,9 +1999,6 @@ class ConversionService {
         if (scheme == 'mailto' && uri.path.isNotEmpty) return uri.toString();
         return null;
       }
-      if (href.startsWith('#') && uri.path.isEmpty && uri.fragment.isNotEmpty) {
-        return '#${uri.fragment}';
-      }
       return null;
     }
 
