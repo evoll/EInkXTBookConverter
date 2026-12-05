@@ -1756,6 +1756,23 @@ void main() {
     expect(markdown, contains('I. Римская I'));
   });
 
+  test('preserves explicit alphabetic and Roman types for ambiguous singleton markers in EPUB', () async {
+    const source = '<html><body><h1>Неоднозначные маркеры</h1>'
+        '<ol type="a"><li>Буквенный пункт i</li></ol>'
+        '<ol type="i"><li>Римский пункт i</li></ol>'
+        '<ol type="A"><li>Буквенный пункт I</li></ol>'
+        '<ol type="I"><li>Римский пункт I</li></ol>'
+        '</body></html>';
+    final result = await service.convert(fileName: 'ambiguous-list-types.html', input: Uint8List.fromList(utf8.encode(source)), outputFormat: 'epub');
+    final archive = ZipDecoder().decodeBytes(result.bytes, verify: true);
+    final chapter = archive.files.firstWhere((file) => file.name.endsWith('chapter-001.xhtml'));
+    final xhtml = utf8.decode(chapter.content as List<int>);
+    expect(xhtml, contains('<ol type="a"><li>Буквенный пункт i</li></ol>'));
+    expect(xhtml, contains('<ol type="i"><li>Римский пункт i</li></ol>'));
+    expect(xhtml, contains('<ol type="A"><li>Буквенный пункт I</li></ol>'));
+    expect(xhtml, contains('<ol type="I"><li>Римский пункт I</li></ol>'));
+  });
+
   test('exports imported ordered and nested lists as semantic EPUB lists', () async {
     final source = '<html><body><h1>Списки</h1>'
         '<ol type="a"><li>Первый<ul><li>Вложенный</li></ul></li><li>Второй</li></ol>'

@@ -1,3 +1,11 @@
+## Stage 4.254 — explicit ordered-list type metadata
+
+- Preserve source ol type metadata separately from visible list markers in the Flutter book-section model.
+- Resolve ambiguous singleton alphabetic/Roman markers (i and I) deterministically during HTML/XHTML-to-EPUB conversion.
+- Keep marker inference only as a backwards-compatible fallback for imported paragraphs without explicit metadata.
+- Add regression coverage for lowercase/uppercase alphabetic and Roman singleton lists.
+- Synchronize package metadata to 0.4.213 / Stage 4.254 / Android build 4254.
+
 ## Stage 4.253 — semantic EPUB list export
 
 - Reconstruct imported Markdown-compatible list paragraphs as semantic XHTML `ol`/`ul` structures during EPUB export.
