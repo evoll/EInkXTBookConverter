@@ -212,3 +212,17 @@ def test_android_emulator_smoke_uses_action_managed_boot_and_one_line_commands()
     assert "adb shell dumpsys activity activities || true" in smoke
     assert "adb logcat -d -t 500 || true" in smoke
     assert "adb wait-for-device" not in smoke
+
+
+def test_flutter_android_ci_preserves_the_resolved_application_lockfile():
+    root = Path(__file__).resolve().parents[1]
+    workflow = (root / ".github" / "workflows" / "flutter-android.yml").read_text(encoding="utf-8")
+    gitignore = (root / ".gitignore").read_text(encoding="utf-8")
+    pubspec = root / "mobile" / "flutter" / "pubspec.yaml"
+
+    assert pubspec.is_file()
+    assert "run: flutter pub get" in workflow
+    assert "name: flutter-pubspec-lock-${{ github.sha }}" in workflow
+    assert "path: pubspec.lock" in workflow
+    assert "if-no-files-found: error" in workflow
+    assert "pubspec.lock" not in gitignore
