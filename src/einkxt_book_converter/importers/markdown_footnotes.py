@@ -331,14 +331,14 @@ def _mask_code(source: str) -> tuple[str, dict[str, str]]:
     return "".join(chars), protected
 
 
-def prepare_footnotes(source: str) -> FootnoteSource:
+def prepare_footnotes(source: str, parser=None) -> FootnoteSource:
     """Resolve footnote references in the document and inside note bodies.
 
     References nested in note definitions are promoted too. The dependency
     walk is cycle-safe: mutually-referencing notes are emitted once each and
     their reference anchors remain navigable without recursive expansion.
     """
-    extracted = _extract(source)
+    extracted = _extract(source, parser=parser)
     masked, _ = _mask_code(extracted.body)
     known = {_normalize(label): (label, content)
              for label, content in extracted.definitions}
