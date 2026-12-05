@@ -2426,19 +2426,21 @@ class ConversionService {
     final author = book.author.isEmpty
         ? ''
         : '${markdown ? '*Автор: ' : 'Автор: '}${book.author}${markdown ? '*' : ''}\n\n';
+    String render(String value) => _replaceLinkMarkersWithText(
+      _replaceAssetMarkersWithAlt(value, book.assets),
+      book.links,
+      book.assets,
+      markdown: markdown,
+    );
     if (book.sections.isEmpty) {
-      final paragraphs = book.paragraphs
-          .map((value) => _replaceAssetMarkersWithAlt(value, book.assets))
-          .join('\n\n');
+      final paragraphs = book.paragraphs.map(render).join('\n\n');
       return '$title$author$paragraphs\n';
     }
     final content = book.sections.map((section) {
       final heading = section.title.isEmpty
           ? ''
-          : '${markdown ? '${List<String>.filled(section.level.clamp(1, 5).toInt() + 1, '#').join()} ' : ''}${_replaceAssetMarkersWithAlt(section.title, book.assets)}\n\n';
-      final paragraphs = section.paragraphs
-          .map((value) => _replaceAssetMarkersWithAlt(value, book.assets))
-          .join('\n\n');
+          : '${markdown ? '${List<String>.filled(section.level.clamp(1, 5).toInt() + 1, '#').join()} ' : ''}${render(section.title)}\n\n';
+      final paragraphs = section.paragraphs.map(render).join('\n\n');
       return '$heading$paragraphs';
     }).where((value) => value.isNotEmpty).join('\n\n');
     return '$title$author$content\n';
