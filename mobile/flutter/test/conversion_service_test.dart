@@ -1756,6 +1756,25 @@ void main() {
     expect(markdown, contains('I. Римская I'));
   });
 
+  test('exports imported ordered and nested lists as semantic EPUB lists', () async {
+    final source = '<html><body><h1>Списки</h1>'
+        '<ol type="a"><li>Первый<ul><li>Вложенный</li></ul></li><li>Второй</li></ol>'
+        '<ol type="I" start="4"><li>Четвёртый</li><li>Пятый</li></ol>'
+        '</body></html>';
+    final result = await service.convert(
+      fileName: 'semantic-lists.html',
+      input: Uint8List.fromList(utf8.encode(source)),
+      outputFormat: 'epub',
+    );
+    final archive = ZipDecoder().decodeBytes(result.bytes, verify: true);
+    final chapter = archive.files.firstWhere((file) => file.name.endsWith('chapter-001.xhtml'));
+    final xhtml = utf8.decode(chapter.content as List<int>);
+    expect(xhtml, contains('<ol type="a">'));
+    expect(xhtml, contains('<ul>'));
+    expect(xhtml, contains('<ol type="I" start="4">'));
+    expect(xhtml, contains('<li>Вложенный</li>'));
+  });
+
   test('preserves HTML alphabetic and Roman ordered list types', () async {
     final extendedAlphabeticItems = List.generate(
       27,
