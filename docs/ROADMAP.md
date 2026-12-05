@@ -1,3 +1,11 @@
+## Stage 4.248 — safe HTML hyperlink preservation in Flutter
+
+- Preserve HTML/XHTML hyperlinks in the native mobile book model and render them as EPUB and FB2 anchors or Markdown links.
+- Retain safe HTTP, HTTPS, mailto and fragment-only destinations; reject active URI schemes, credential-bearing web URLs, control characters and unsupported relative destinations.
+- Keep link labels and destination text visible in TXT, DOCX and ODT outputs without generating active Office relationships.
+- Cover safe/unsafe URI handling, XML escaping, and EPUB, FB2, Markdown, TXT, DOCX and ODT output with regression tests.
+- Synchronize package, runtime, browser and Flutter metadata to 0.4.207; Android build number 4248.
+
 ## Stage 4.247 — bounded inline HTML image preservation in Flutter
 
 - Import inline base64 data URI images for PNG, JPEG, GIF and WebP from HTML/XHTML into the shared mobile book asset model.
