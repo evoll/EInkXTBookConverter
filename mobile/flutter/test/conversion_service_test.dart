@@ -445,9 +445,9 @@ void main() {
         .where((file) => file.name.endsWith('.xhtml') && file.name.startsWith('EPUB/text/'))
         .map((file) => utf8.decode(file.content as List<int>))
         .toList();
-    expect(chapters.join('\n'), contains('<h1>Раздел</h1>'));
-    expect(chapters.join('\n'), contains('<h2>Подраздел</h2>'));
-    expect(chapters.join('\n'), contains('Вступление.'));
+    expect(chapters.join('\\n'), contains('<h1>Раздел</h1>'));
+    expect(chapters.join('\\n'), contains('<h2>Подраздел</h2>'));
+    expect(chapters.join('\\n'), contains('Вступление.'));
   });
 
   test('preserves fenced code and image alternative text on Markdown import', () async {
