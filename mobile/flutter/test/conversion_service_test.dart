@@ -2110,6 +2110,66 @@ $code````'''));
     expect(odtXml, isNot(contains('EINKXT_PREFORMATTED')));
   });
 
+  test('preserves code block language metadata across HTML, EPUB and Markdown', () async {
+    const html = '<html><body><pre><code class="language-python">print("ok")\n</code></pre></body></html>';
+    final htmlInput = Uint8List.fromList(utf8.encode(html));
+    final epubFromHtml = await service.convert(
+      fileName: 'python.html', input: htmlInput, outputFormat: 'epub');
+    final htmlArchive = ZipDecoder().decodeBytes(
+      epubFromHtml.bytes, verify: true, throwOnError: true);
+    final htmlChapter = utf8.decode(
+      htmlArchive.find('EPUB/text/chapter-001.xhtml')!.content);
+    expect(htmlChapter, contains('class="language-python"'));
+
+    final markdownFromEpub = await service.convert(
+      fileName: 'python.epub', input: epubFromHtml.bytes, outputFormat: 'md');
+    expect(
+      utf8.decode(markdownFromEpub.bytes),
+      contains('```python\nprint("ok")\n```'),
+    );
+
+    const naturalLanguageHtml = '<html><body><pre lang="en">plain text</pre></body></html>';
+    final naturalLanguageEpub = await service.convert(
+      fileName: 'natural-language.html',
+      input: Uint8List.fromList(utf8.encode(naturalLanguageHtml)),
+      outputFormat: 'epub',
+    );
+    final naturalLanguageArchive = ZipDecoder().decodeBytes(
+      naturalLanguageEpub.bytes, verify: true, throwOnError: true);
+    final naturalLanguageChapter = utf8.decode(
+      naturalLanguageArchive.find('EPUB/text/chapter-001.xhtml')!.content);
+    expect(naturalLanguageChapter, isNot(contains('class="language-en"')));
+
+    const unsafeLanguageHtml =
+        '<html><body><pre><code class="language-python&quot; onclick=&quot;alert(1)">print(1)</code></pre></body></html>';
+    final unsafeLanguageEpub = await service.convert(
+      fileName: 'unsafe-language.html',
+      input: Uint8List.fromList(utf8.encode(unsafeLanguageHtml)),
+      outputFormat: 'epub',
+    );
+    final unsafeLanguageArchive = ZipDecoder().decodeBytes(
+      unsafeLanguageEpub.bytes, verify: true, throwOnError: true);
+    final unsafeLanguageChapter = utf8.decode(
+      unsafeLanguageArchive.find('EPUB/text/chapter-001.xhtml')!.content);
+    expect(unsafeLanguageChapter, isNot(contains('onclick=')));
+    expect(unsafeLanguageChapter, isNot(contains('class="language-python"')));
+    const markdown = '```rust\nfn main() {}\n```';
+    final markdownInput = Uint8List.fromList(utf8.encode(markdown));
+    final epubFromMarkdown = await service.convert(
+      fileName: 'rust.md', input: markdownInput, outputFormat: 'epub');
+    final markdownArchive = ZipDecoder().decodeBytes(
+      epubFromMarkdown.bytes, verify: true, throwOnError: true);
+    final markdownChapter = utf8.decode(
+      markdownArchive.find('EPUB/text/chapter-001.xhtml')!.content);
+    expect(markdownChapter, contains('class="language-rust"'));
+
+    final markdownRoundTrip = await service.convert(
+      fileName: 'rust.epub', input: epubFromMarkdown.bytes, outputFormat: 'md');
+    expect(
+      utf8.decode(markdownRoundTrip.bytes),
+      contains('```rust\nfn main() {}\n```'),
+    );
+  });
   test('preserves HTML and Markdown horizontal rules through EPUB and text exports', () async {
     const html = '<html><body><p>До разделителя</p><hr/><p>После разделителя</p></body></html>';
     final htmlInput = Uint8List.fromList(utf8.encode(html));

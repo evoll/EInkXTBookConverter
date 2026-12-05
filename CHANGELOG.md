@@ -1,3 +1,11 @@
+## Stage 4.261 — preserve code block language metadata
+
+- Retain validated language identifiers from HTML/XHTML `<pre>` and `<code>` classes, EPUB XHTML code blocks and Markdown fenced-code info strings.
+- Emit safe `language-*` classes in EPUB XHTML and preserve language identifiers in Markdown fences, without allowing arbitrary markup or whitespace in language tokens.
+- Keep existing indentation, tabs, line breaks and code text unchanged; preserve compatibility with preformatted markers created before the language metadata extension.
+- Add HTML → EPUB → Markdown and Markdown → EPUB → Markdown regression coverage.
+- Synchronize package, browser and Flutter metadata to 0.4.220; Android build 4261.
+
 ## Stage 4.260 — preserve preformatted code blocks from EPUB imports
 
 - Import EPUB XHTML `<pre>` blocks into the dedicated preformatted representation without trimming indentation, tabs, or line breaks.

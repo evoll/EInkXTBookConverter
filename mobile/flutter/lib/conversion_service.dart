@@ -212,6 +212,101 @@ class ConversionService {
   const ConversionService();
   static const String _horizontalRuleMarker = '\uE000EINKXT_HORIZONTAL_RULE\uE001';
   static const String _preformattedMarker = '\uE000EINKXT_PREFORMATTED\uE001';
+  static const String _preformattedLanguageSeparator = '\uE000EINKXT_CODE_LANGUAGE\uE001';
+
+  String _normalizeCodeLanguage(String? value) {
+    final candidate = (value ?? '').trim().replaceFirst(
+      RegExp(r'^(?:language|lang)-', caseSensitive: false),
+      '',
+    );
+    return RegExp(r'^[A-Za-z0-9_+#.-]{1,32}$').hasMatch(candidate)
+        ? candidate
+        : '';
+  }
+
+  String _codeLanguageFromAttributes(Map<Object?, String?> attributes) {
+    final classes = (attributes['class'] ?? '').split(RegExp(r'\s+'));
+    for (final token in classes) {
+      final lower = token.toLowerCase();
+      if (lower.startsWith('language-') || lower.startsWith('lang-')) {
+        final language = _normalizeCodeLanguage(token);
+        if (language.isNotEmpty) return language;
+      }
+    }
+    return _normalizeCodeLanguage(
+      attributes['data-language'] ?? attributes['data-lang'] ?? attributes['lang'],
+    );
+  }
+
+  String _htmlCodeLanguage(html_dom.Element pre) {
+    final ownLanguage = _codeLanguageFromAttributes({
+      'class': pre.attributes['class'],
+      'data-language': pre.attributes['data-language'],
+      'data-lang': pre.attributes['data-lang'],
+    });
+    if (ownLanguage.isNotEmpty) return ownLanguage;
+    final code = pre.querySelector('code');
+    return code == null ? '' : _codeLanguageFromAttributes(code.attributes);
+  }
+
+  String _markdownCodeLanguage(md.Element pre) {
+    final ownLanguage = _codeLanguageFromAttributes({
+      'class': pre.attributes['class'],
+      'data-language': pre.attributes['data-language'],
+      'data-lang': pre.attributes['data-lang'],
+    });
+    if (ownLanguage.isNotEmpty) return ownLanguage;
+    for (final child in pre.children ?? const <md.Node>[]) {
+      if (child is md.Element && child.tag == 'code') {
+        final language = _codeLanguageFromAttributes(child.attributes);
+        if (language.isNotEmpty) return language;
+      }
+    }
+    return '';
+  }
+
+  String _xmlCodeLanguage(XmlElement pre) {
+    final ownLanguage = _codeLanguageFromAttributes({
+      'class': pre.getAttribute('class'),
+      'data-language': pre.getAttribute('data-language'),
+      'data-lang': pre.getAttribute('data-lang'),
+    });
+    if (ownLanguage.isNotEmpty) return ownLanguage;
+    for (final code in pre.descendants.whereType<XmlElement>()) {
+      if (code.name.local.toLowerCase() != 'code') continue;
+      final language = _codeLanguageFromAttributes({
+        'class': code.getAttribute('class'),
+        'data-language': code.getAttribute('data-language'),
+        'data-lang': code.getAttribute('data-lang'),
+        'lang': code.getAttribute('lang'),
+      });
+      if (language.isNotEmpty) return language;
+    }
+    return '';
+  }
+
+  String _makePreformattedBlock(String code, {String language = ''}) =>
+      '$_preformattedMarker$language$_preformattedLanguageSeparator$code';
+
+  String _preformattedCode(String value) {
+    final separator = value.indexOf(
+      _preformattedLanguageSeparator,
+      _preformattedMarker.length,
+    );
+    return separator < 0
+        ? value.substring(_preformattedMarker.length)
+        : value.substring(separator + _preformattedLanguageSeparator.length);
+  }
+
+  String _preformattedLanguage(String value) {
+    final separator = value.indexOf(
+      _preformattedLanguageSeparator,
+      _preformattedMarker.length,
+    );
+    return separator < 0
+        ? ''
+        : _normalizeCodeLanguage(value.substring(_preformattedMarker.length, separator));
+  }
   static const supportedInputs = <String>{'txt', 'md', 'markdown', 'fb2', 'epub', 'docx', 'odt', 'html', 'htm', 'xhtml'};
   static const supportedOutputs = <String>{'txt', 'md', 'fb2', 'epub', 'docx', 'odt'};
 
@@ -1101,7 +1196,12 @@ class ConversionService {
         if (tag == 'pre') {
           // A preformatted block is a semantic block, not a prose paragraph:
           // trimming here destroys leading indentation and terminal newlines.
-          chapterParagraphs.add('$_preformattedMarker${plainText(node, basePath: chapterPath)}');
+          chapterParagraphs.add(
+            _makePreformattedBlock(
+              plainText(node, basePath: chapterPath),
+              language: _xmlCodeLanguage(node),
+            ),
+          );
           return;
         }
         if (const {'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote',
@@ -1233,8 +1333,12 @@ class ConversionService {
       final paragraph = paragraphs[paragraphIndex];
       if (paragraph.startsWith(_preformattedMarker)) {
         flushLists();
-        final code = paragraph.substring(_preformattedMarker.length);
-        output.write('<pre><code>${_escapeXml(code)}</code></pre>');
+        final code = _preformattedCode(paragraph);
+        final language = _preformattedLanguage(paragraph);
+        final classAttribute = language.isEmpty
+            ? ''
+            : ' class="language-${_escapeXml(language)}"';
+        output.write('<pre><code$classAttribute>${_escapeXml(code)}</code></pre>');
         continue;
       }
       if (paragraph == _horizontalRuleMarker) {
@@ -2489,7 +2593,12 @@ class ConversionService {
       }
       if (tag == 'pre') {
         final blockText = _decodeMarkdownEntities(plainText(node));
-        addParagraph('$_preformattedMarker$blockText');
+        addParagraph(
+          _makePreformattedBlock(
+            blockText,
+            language: _markdownCodeLanguage(node),
+          ),
+        );
         return;
       }
       if (tag == 'p') {
@@ -2781,7 +2890,12 @@ class ConversionService {
         return;
       }
       if (tag == 'pre') {
-        addParagraph('$_preformattedMarker${plainText(node, depth: depth)}');
+        addParagraph(
+          _makePreformattedBlock(
+            plainText(node, depth: depth),
+            language: _htmlCodeLanguage(node),
+          ),
+        );
         return;
       }
       if (tag == 'p' || tag == 'blockquote') {
@@ -3216,14 +3330,15 @@ class ConversionService {
         : '${markdown ? '*Автор: ' : 'Автор: '}${book.author}${markdown ? '*' : ''}\n\n';
     String render(String value) {
       if (value.startsWith(_preformattedMarker)) {
-        final code = value.substring(_preformattedMarker.length);
+        final code = _preformattedCode(value);
+        final language = _preformattedLanguage(value);
         if (!markdown) return code;
         var fenceLength = 3;
         for (final match in RegExp(r'`+').allMatches(code)) {
           if (match.group(0)!.length >= fenceLength) fenceLength = match.group(0)!.length + 1;
         }
         final fence = List<String>.filled(fenceLength, '`').join();
-        return '$fence\n$code${code.endsWith('\n') ? '' : '\n'}$fence';
+        return '$fence$language\n$code${code.endsWith('\n') ? '' : '\n'}$fence';
       }
       if (value == _horizontalRuleMarker) return markdown ? '---' : '────────';
       return _replaceLinkMarkersWithText(
@@ -3254,7 +3369,7 @@ class ConversionService {
   String _writeFb2(BookContent book) {
     String renderFb2Paragraph(String value) {
       if (value.startsWith(_preformattedMarker)) {
-        return '<p><code>${_escapeXml(value.substring(_preformattedMarker.length))}</code></p>';
+        return '<p><code>${_escapeXml(_preformattedCode(value))}</code></p>';
       }
       if (value == _horizontalRuleMarker) return '<p>────────</p>';
       return '<p>${_renderFb2Inline(value, book.assets, book.links)}</p>';
@@ -3500,7 +3615,7 @@ class ConversionService {
         final paragraph = paragraphs[index];
         if (paragraph.startsWith(_preformattedMarker)) {
           resetNumberingSequence();
-          addParagraph(paragraph.substring(_preformattedMarker.length), style: 'CodeBlock');
+          addParagraph(_preformattedCode(paragraph), style: 'CodeBlock');
           continue;
         }
         final item = _parseOfficeListParagraph(paragraph, listTypes[index]);
@@ -3805,7 +3920,7 @@ class ConversionService {
       var index = 0;
       while (index < paragraphs.length) {
         if (paragraphs[index].startsWith(_preformattedMarker)) {
-          addParagraph(paragraphs[index].substring(_preformattedMarker.length));
+          addParagraph(_preformattedCode(paragraphs[index]));
           index++;
           continue;
         }

@@ -1,3 +1,10 @@
+## Stage 4.261 — preserve code block language metadata (implemented)
+
+- [x] Import validated language identifiers from HTML/XHTML `<pre>` / `<code>` classes, EPUB XHTML and Markdown fenced-code info strings.
+- [x] Export safe `language-*` classes in EPUB XHTML and language info strings in Markdown fences.
+- [x] Preserve source code whitespace and support legacy internal preformatted markers.
+- [x] Add round-trip regression tests and synchronize package, browser and Flutter metadata to 0.4.220 / Android build 4261.
+
 ## Stage 4.260 — preserve preformatted code blocks from EPUB imports (implemented)
 
 - [x] Import EPUB XHTML `<pre>` blocks as preformatted content without trimming source whitespace.
