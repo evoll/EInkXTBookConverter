@@ -2111,7 +2111,7 @@ $code````'''));
   });
 
   test('preserves code block language metadata across HTML, EPUB and Markdown', () async {
-    const html = '<html><body><pre class="language-python"><code>print("ok")\n</code></pre></body></html>';
+    const html = '<html><body><pre><code class="language-python">print("ok")\n</code></pre></body></html>';
     final htmlInput = Uint8List.fromList(utf8.encode(html));
     final epubFromHtml = await service.convert(
       fileName: 'python.html', input: htmlInput, outputFormat: 'epub');
