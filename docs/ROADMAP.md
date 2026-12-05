@@ -1,3 +1,11 @@
+## Stage 4.249 — preserve safe EPUB and FB2 body hyperlinks in Flutter
+
+- Import safe HTTP, HTTPS and mailto hyperlinks from EPUB XHTML spine content and FB2 inline anchors into the shared mobile book model.
+- Preserve imported links as native EPUB/FB2 anchors and Markdown links; keep labels and destinations visible in TXT, DOCX and ODT exports.
+- Reject active URI schemes, credential-bearing web URLs, control characters, unresolved fragment-only references and unsupported relative destinations.
+- Add EPUB and FB2 import/export round-trip regressions, including unsafe URI rejection.
+- Synchronize package, runtime, browser and Flutter metadata to 0.4.208; Android build number 4249.
+
 ## Stage 4.248 — safe HTML hyperlink preservation in Flutter
 
 - Preserve HTML/XHTML hyperlinks in the native mobile book model and render them as EPUB and FB2 anchors or Markdown links.

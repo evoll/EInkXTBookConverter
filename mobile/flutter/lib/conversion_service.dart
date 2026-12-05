@@ -802,8 +802,23 @@ class ConversionService {
     final paragraphs = <String>[];
     final sections = <BookSection>[];
     final assets = <BookAsset>[];
+    final links = <BookLink>[];
     final assetsByPath = <String, BookAsset>{};
     var totalImageAssetBytes = 0;
+    String? safeEpubHref(String rawHref) {
+      final href = rawHref.trim();
+      if (href.isEmpty || href.length > 2048 || RegExp(r'[\x00-\x20\x7f]').hasMatch(href)) return null;
+      final uri = Uri.tryParse(href);
+      if (uri == null || !uri.hasScheme) return null;
+      final scheme = uri.scheme.toLowerCase();
+      if (scheme == 'http' || scheme == 'https') {
+        if (uri.host.isEmpty || uri.userInfo.isNotEmpty) return null;
+        return uri.toString();
+      }
+      if (scheme == 'mailto' && uri.path.isNotEmpty) return uri.toString();
+      return null;
+    }
+
     String plainText(
       XmlNode node, {
       bool skipNestedLists = false,
@@ -850,6 +865,22 @@ class ConversionService {
         totalImageAssetBytes += decoded.length;
         imageFile.clear();
         return asset.marker;
+      }
+      if (tag == 'a') {
+        final label = node.children
+            .map((child) => plainText(child, skipNestedLists: skipNestedLists, basePath: basePath))
+            .join();
+        final href = safeEpubHref(node.getAttribute('href') ?? '');
+        if (href == null || label.trim().isEmpty) return label;
+        final id = 'epub-link-${(links.length + 1).toString().padLeft(3, '0')}';
+        final link = BookLink(
+          id: id,
+          marker: '\\uE000EINKXT_LINK:$id\\uE001',
+          href: href,
+          label: label,
+        );
+        links.add(link);
+        return link.marker;
       }
       if (tag == 'br') return '\n';
       if (skipNestedLists && (tag == 'ul' || tag == 'ol')) return '';
@@ -948,6 +979,7 @@ class ConversionService {
       language: language.isEmpty ? 'und' : language,
       sections: sections,
       assets: assets,
+      links: links,
       description: description,
       publisher: publisher,
       subjects: subjects,
@@ -2257,6 +2289,7 @@ class ConversionService {
       }
     }
     final assets = <BookAsset>[];
+    final links = <BookLink>[];
     final assetsById = <String, BookAsset>{};
     var totalImageAssetBytes = 0;
     for (final binary in document.descendants.whereType<XmlElement>()) {
@@ -2294,6 +2327,20 @@ class ConversionService {
         throw const FormatException('FB2 contains an invalid image binary.');
       }
     }
+    String? safeFb2Href(String rawHref) {
+      final href = rawHref.trim();
+      if (href.isEmpty || href.length > 2048 || RegExp(r'[\x00-\x20\x7f]').hasMatch(href)) return null;
+      final uri = Uri.tryParse(href);
+      if (uri == null || !uri.hasScheme) return null;
+      final scheme = uri.scheme.toLowerCase();
+      if (scheme == 'http' || scheme == 'https') {
+        if (uri.host.isEmpty || uri.userInfo.isNotEmpty) return null;
+        return uri.toString();
+      }
+      if (scheme == 'mailto' && uri.path.isNotEmpty) return uri.toString();
+      return null;
+    }
+
     String fb2Inline(XmlNode node) {
       if (node is XmlText) return node.value;
       if (node is! XmlElement) return '';
@@ -2307,6 +2354,27 @@ class ConversionService {
         }
         final id = href.startsWith('#') ? href.substring(1) : '';
         return assetsById[id]?.marker ?? '';
+      }
+      if (node.name.local == 'a') {
+        final label = node.children.map(fb2Inline).join();
+        var href = '';
+        for (final attribute in node.attributes) {
+          if (attribute.name.local == 'href') {
+            href = attribute.value;
+            break;
+          }
+        }
+        final safeHref = safeFb2Href(href);
+        if (safeHref == null || label.trim().isEmpty) return label;
+        final id = 'fb2-link-${(links.length + 1).toString().padLeft(3, '0')}';
+        final link = BookLink(
+          id: id,
+          marker: '\\uE000EINKXT_LINK:$id\\uE001',
+          href: safeHref,
+          label: label,
+        );
+        links.add(link);
+        return link.marker;
       }
       return node.children.map(fb2Inline).join();
     }
@@ -2391,6 +2459,7 @@ class ConversionService {
       language: language.isEmpty ? 'ru' : language,
       sections: sections,
       assets: assets,
+      links: links,
       description: description,
       publisher: publisher,
       subjects: subjects,
