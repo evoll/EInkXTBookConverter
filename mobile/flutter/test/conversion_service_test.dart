@@ -1753,7 +1753,8 @@ void main() {
     final chapter = utf8.decode(
       epubArchive.find('EPUB/text/chapter-001.xhtml')!.content);
     expect(chapter, contains('<a href="https://example.com/a?x=1&amp;y=2">Example</a>'));
-    expect(chapter, contains('<a href="#chapter-2">вторую главу</a>'));
+    expect(chapter, contains('вторую главу'));
+    expect(chapter, isNot(contains('#chapter-2')));
     expect(chapter, contains('<a href="mailto:reader@example.com">почту</a>'));
     expect(chapter, contains('опасная ссылка'));
     expect(chapter, contains('относительный адрес'));
@@ -1765,7 +1766,8 @@ void main() {
       fileName: 'links.html', input: input, outputFormat: 'fb2');
     final fb2Xml = utf8.decode(fb2.bytes);
     expect(fb2Xml, contains('<a l:href="https://example.com/a?x=1&amp;y=2">Example</a>'));
-    expect(fb2Xml, contains('<a l:href="#chapter-2">вторую главу</a>'));
+    expect(fb2Xml, contains('вторую главу'));
+    expect(fb2Xml, isNot(contains('#chapter-2')));
     expect(fb2Xml, contains('<a l:href="mailto:reader@example.com">почту</a>'));
     expect(fb2Xml, isNot(contains('javascript:')));
     expect(fb2Xml, isNot(contains('user:pass')));
@@ -1774,7 +1776,8 @@ void main() {
       fileName: 'links.html', input: input, outputFormat: 'md');
     final markdownText = utf8.decode(markdown.bytes);
     expect(markdownText, contains('[Example](https://example.com/a?x=1&y=2)'));
-    expect(markdownText, contains('[вторую главу](#chapter-2)'));
+    expect(markdownText, contains('вторую главу'));
+    expect(markdownText, isNot(contains('#chapter-2')));
     expect(markdownText, contains('[почту](mailto:reader@example.com)'));
     expect(markdownText, isNot(contains('javascript:')));
 
@@ -1782,7 +1785,8 @@ void main() {
       fileName: 'links.html', input: input, outputFormat: 'txt');
     final plainTextBody = utf8.decode(plainText.bytes);
     expect(plainTextBody, contains('Example (https://example.com/a?x=1&y=2)'));
-    expect(plainTextBody, contains('вторую главу (#chapter-2)'));
+    expect(plainTextBody, contains('вторую главу'));
+    expect(plainTextBody, isNot(contains('#chapter-2')));
     expect(plainTextBody, contains('почту (mailto:reader@example.com)'));
 
     final docx = await service.convert(
