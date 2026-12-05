@@ -1,3 +1,44 @@
+## Stage 4.244 — modern Flutter packages and embedded Office image fidelity
+- Improve Android launch smoke reliability with a bounded 30-second process-start wait and collect activity/logcat diagnostics if the installed app exits before becoming ready.
+- Cancel superseded Android workflow runs when a newer commit is pushed to the same branch, preventing stale emulator jobs from blocking validation of the current pull-request head.
+
+- Upgrade file_picker to 13.4.1, xml to 7.1.0, markdown to 7.3.1 and flutter_lints to 6.0.0; retain archive 4.7.1, html 0.15.7 and image 4.13.1.
+- Raise the declared minimum Dart SDK to 3.13.0 and move the native UI to file_picker's static pick/save APIs plus asynchronous PlatformFile.readAsBytes().
+- Import embedded local PNG/JPEG/GIF/WebP resources from DOCX and ODT, validate content-type/manifest declarations, relationship IDs, signatures, dimensions and bounded archive sizes, and ignore remote image targets.
+- Export embedded assets in DOCX/ODT packages with matching OPC/ODF media references, alt text and preserved image aspect ratios.
+- Add multi-image, malformed-payload, conflicting-metadata and remote-target regression cases.
+- Package version 0.4.203; Flutter build number 4244.
+
+## Stage 4.243 — refresh Android toolchain and repair emulator smoke execution
+
+- Upgrade Gradle to 9.9.3 and Android Gradle Plugin to 9.5.3; retain Kotlin Gradle plugin 2.4.10 for the supported pairing.
+- Remove manually scripted boot polling from the macOS Android emulator check; rely on the action's boot readiness and use one-line APK install, launch and process checks.
+- Add regression coverage for the toolchain versions and emulator command contract.
+- Package version 0.4.202; Flutter build number 4243.
+
+## Stage 4.242 — accept heading-only Office documents
+
+- Treat DOCX and ODT documents containing valid heading structures as readable even when they have no body paragraphs.
+- Preserve heading-only sections through conversion instead of incorrectly rejecting these structurally valid documents as empty.
+- Add DOCX and ODT regression fixtures that verify heading-only import into FB2.
+- Package version 0.4.200; Flutter build number 4242.
+
+## Stage 4.241 — reliable Android emulator verification
+
+- Move universal APK installation and launch smoke testing to a dedicated macOS Intel runner with hardware virtualization, avoiding unstable x86_64 TCG emulation on Linux hosted runners.
+- Publish the synchronized Flutter package version as a job output and consume the versioned universal APK from the build artifact.
+- Wait for Android boot completion and assert that the application process remains running after launch.
+- Keep Linux build, debug/release certificate verification, ABI checks and APK artifact generation in the build job.
+- Package version 0.4.199; Flutter build number 4241.
+
+## Stage 4.240 — native Flutter DOCX and ODT export
+
+- Add DOCX export as an Office Open XML OPC package with document relationships, styles, Heading 1–9, paragraphs, tabs, line breaks, core metadata and image alternative text.
+- Add ODT export as an OpenDocument package with the required uncompressed first mimetype entry, manifest, content.xml, metadata and heading levels.
+- Expose DOCX and ODT in the native Flutter output selector and report the correct MIME types.
+- Add DOCX and ODT export/import round-trip tests for heading hierarchy and book metadata.
+- Package version 0.4.198; Flutter build number 4240.
+
 ## Stage 4.239 — pin Android signing certificate identities
 
 - Pin the independently generated debug and release SHA-256 certificate fingerprints in CI.

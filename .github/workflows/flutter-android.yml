@@ -1,6 +1,6 @@
 name: Flutter Android
 
-# Stage 4.239: pin and verify the dedicated Android debug and production release certificates.
+# Stage 4.244: validate current Flutter package APIs and Office image import/export round trips.
 
 on:
   push:
@@ -23,10 +23,12 @@ permissions:
 
 concurrency:
   group: flutter-android-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   flutter:
+    outputs:
+      version: ${{ steps.package-version.outputs.version }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     defaults:
@@ -45,7 +47,7 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: "9.3.1"
+          gradle-version: "9.9.3"
       - name: Audit synchronized package, web and Android versions
         run: python ../../tools/audit_web_version.py
       - name: Read synchronized Android package version
@@ -190,28 +192,6 @@ jobs:
           else
             echo "Production certificate comparison skipped: debug-signing fallback is active."
           fi
-      - name: Verify universal APK installation on Android emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        env:
-          ANDROID_I_WANT_MY_TCG: "yes"
-        with:
-          api-level: 33
-          arch: x86_64
-          profile: pixel_2
-          emulator-boot-timeout: 1200
-          emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim -camera-back none -memory 2048 -cores 2
-          disable-animations: true
-          script: |
-            adb shell settings put global window_animation_scale 0
-            adb shell settings put global transition_animation_scale 0
-            adb shell settings put global animator_duration_scale 0
-            adb install -r mobile/flutter/build/release-assets/EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android-universal.apk
-            adb shell monkey -p com.einkxt.flutter 1
-            for attempt in $(seq 1 60); do if adb shell pidof com.einkxt.flutter >/dev/null 2>&1; then echo "Universal APK installed and launched successfully."; exit 0; fi; sleep 1; done
-            echo "EInkXT app process did not start after installation." >&2
-            adb shell dumpsys activity activities || true
-            adb logcat -d -t 500 || true
-            exit 1
       - uses: actions/upload-artifact@v7
         with:
           name: EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android
@@ -220,3 +200,35 @@ jobs:
             mobile/flutter/build/release-assets/EInkXTBookConverter-*-android-universal.apk
           if-no-files-found: error
           retention-days: 90
+
+
+  android-emulator-smoke:
+    needs: flutter
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - name: Set up Java for Android SDK tools
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Download Android APK artifacts
+        uses: actions/download-artifact@v7
+        with:
+          name: EInkXTBookConverter-${{ needs.flutter.outputs.version }}-android
+          path: android-artifacts
+      - name: Verify universal APK installation and launch
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_2
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            adb install -r "android-artifacts/release-assets/EInkXTBookConverter-${{ needs.flutter.outputs.version }}-android-universal.apk"
+            adb shell monkey -p com.einkxt.flutter 1
+            for attempt in $(seq 1 30); do if adb shell pidof com.einkxt.flutter >/dev/null 2>&1; then echo "Universal APK installed and application process is running."; exit 0; fi; sleep 1; done; echo "Application process did not remain running after launch." >&2; adb shell dumpsys activity activities || true; adb logcat -d -t 500 || true; exit 1

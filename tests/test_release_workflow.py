@@ -158,15 +158,57 @@ def test_tagged_android_release_requires_and_verifies_production_signing():
     assert 'All tagged-release APKs are signed by the configured production certificate.' in workflow
 
 
-def test_android_emulator_smoke_test_waits_for_boot_and_app_process():
+
+
+def test_flutter_dependencies_target_current_dart_and_plugin_apis():
+    root = Path(__file__).resolve().parents[1]
+    pubspec = (root / "mobile" / "flutter" / "pubspec.yaml").read_text(encoding="utf-8")
+    main = (root / "mobile" / "flutter" / "lib" / "main.dart").read_text(encoding="utf-8")
+
+    assert 'sdk: \">=3.13.0 <4.0.0\"' in pubspec
+    assert 'file_picker: ^13.4.1' in pubspec
+    assert 'xml: ^7.1.0' in pubspec
+    assert 'markdown: ^7.3.1' in pubspec
+    assert 'flutter_lints: ^6.0.0' in pubspec
+    assert 'FilePicker.pickFiles(' in main
+    assert 'FilePicker.saveFile(' in main
+    assert 'file.readAsBytes()' in main
+    assert 'allowMultiple:' not in main
+    assert 'FilePicker.platform.pickFiles(' not in main
+    assert 'FilePicker.platform.saveFile(' not in main
+    assert 'withData: true' not in main
+
+def test_flutter_android_toolchain_versions_are_pinned_to_current_compatible_stable_releases():
+    root = Path(__file__).resolve().parents[1]
+    workflow = (root / ".github" / "workflows" / "flutter-android.yml").read_text(encoding="utf-8")
+    settings = (root / "mobile" / "flutter" / "android" / "settings.gradle").read_text(encoding="utf-8")
+
+    assert 'flutter-version: "3.50.1"' in workflow
+    assert 'gradle-version: "9.9.3"' in workflow
+    assert 'id "com.android.application" version "9.5.3" apply false' in settings
+    assert 'id "org.jetbrains.kotlin.android" version "2.4.10" apply false' in settings
+
+
+def test_flutter_android_workflow_cancels_superseded_commit_runs():
     root = Path(__file__).resolve().parents[1]
     workflow = (root / ".github" / "workflows" / "flutter-android.yml").read_text(encoding="utf-8")
 
-    assert "api-level: 33" in workflow
-    assert "emulator-boot-timeout: 1200" in workflow
-    assert "emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim -camera-back none -memory 2048 -cores 2" in workflow
-    assert "disable-animations: true" in workflow
-    assert 'for attempt in $(seq 1 60); do if adb shell pidof com.einkxt.flutter' in workflow
-    assert "adb install -r mobile/flutter/build/release-assets/" in workflow
-    assert 'pidof com.einkxt.flutter' in workflow
-    assert 'adb logcat -d -t 500' in workflow
+    assert "group: flutter-android-${{ github.ref }}" in workflow
+    assert "cancel-in-progress: true" in workflow
+
+
+def test_android_emulator_smoke_uses_action_managed_boot_and_one_line_commands():
+    root = Path(__file__).resolve().parents[1]
+    workflow = (root / ".github" / "workflows" / "flutter-android.yml").read_text(encoding="utf-8")
+
+    smoke = workflow.split("name: Verify universal APK installation and launch", 1)[1]
+    assert "runs-on: macos-15-intel" in workflow
+    assert "ANDROID_I_WANT_MY_TCG: \"yes\"" in smoke
+    assert "emulator-boot-timeout: 900" in smoke
+    assert "adb install -r \"android-artifacts/release-assets/" in smoke
+    assert "adb shell monkey -p com.einkxt.flutter 1" in smoke
+    assert "adb shell pidof com.einkxt.flutter" in smoke
+    assert "for attempt in $(seq 1 30)" in smoke
+    assert "adb shell dumpsys activity activities || true" in smoke
+    assert "adb logcat -d -t 500 || true" in smoke
+    assert "adb wait-for-device" not in smoke

@@ -56,16 +56,33 @@ Uint8List _testEpub({String chapterOne = 'Первая глава.', String chap
   return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
 }
 
-Uint8List _testDocx({String extraName = ''}) {
+Uint8List _testDocx({
+  String extraName = '',
+  bool withImage = false,
+  bool withSecondImage = false,
+  bool duplicateRelationshipId = false,
+  bool conflictingImageContentType = false,
+  String imageContentType = 'image/png',
+  Uint8List? imageBytes,
+  Uint8List? secondImageBytes,
+}) {
   final archive = Archive();
   archive.add(ArchiveFile.string('[Content_Types].xml',
       '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
-      '<Default Extension="xml" ContentType="application/xml"/></Types>'));
+      '<Default Extension="xml" ContentType="application/xml"/>'
+      '${withImage ? '<Default Extension="png" ContentType="$imageContentType"/>${conflictingImageContentType ? '<Default Extension="png" ContentType="image/jpeg"/>' : ''}' : ''}'
+      '</Types>'));
   archive.add(ArchiveFile.string('word/document.xml',
-      '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+      '<?xml version="1.0"?>'
+      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+      'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
+      'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" '
+      'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
       '<w:body>'
       '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Первая глава</w:t></w:r></w:p>'
-      '<w:p><w:r><w:t>Первый </w:t></w:r><w:hyperlink><w:r><w:t>абзац</w:t></w:r></w:hyperlink><w:r><w:br/><w:t>Продолжение.</w:t></w:r></w:p>'
+      '<w:p><w:r><w:t>Первый </w:t></w:r><w:hyperlink><w:r><w:t>абзац</w:t></w:r></w:hyperlink><w:r><w:tab/><w:br/><w:t>Продолжение.</w:t></w:r></w:p>'
+      '${withImage ? '<w:p><w:r><w:drawing><wp:inline><wp:docPr id="1" name="test-image" descr="Рисунок DOCX"/><a:graphic><a:graphicData><a:blip r:embed="rIdImage1"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>' : ''}'
+      '${withSecondImage ? '<w:p><w:r><w:drawing><wp:inline><wp:docPr id="2" name="second-image" descr="Второй рисунок DOCX"/><a:graphic><a:graphicData><a:blip r:embed="rIdImage2"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>' : ''}'
       '<w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr><w:r><w:t>Подраздел 1.1</w:t></w:r></w:p>'
       '<w:p><w:r><w:t>Текст подраздела.</w:t></w:r></w:p>'
       '<w:p><w:pPr><w:pStyle w:val="Heading3"/></w:pPr><w:r><w:t>Подраздел 1.1.1</w:t></w:r></w:p>'
@@ -84,22 +101,48 @@ Uint8List _testDocx({String extraName = ''}) {
       '<dc:subject>Фантастика, Приключения</dc:subject><cp:keywords>Роман</cp:keywords>'
       '<dc:identifier>urn:docx:001</dc:identifier><dcterms:created>2021-11-12</dcterms:created>'
       '<dc:rights>Rights DOCX</dc:rights></cp:coreProperties>'));
+  if (withImage) {
+    archive.add(ArchiveFile.string(
+      'word/_rels/document.xml.rels',
+      '<?xml version="1.0"?>'
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      '<Relationship Id="rIdImage1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/>'
+      '${withSecondImage ? '<Relationship Id="rIdImage2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image2.png"/>' : ''}'
+      '${duplicateRelationshipId ? '<Relationship Id="rIdImage1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/>' : ''}'
+      '</Relationships>',
+    ));
+    final bytes = imageBytes ?? Uint8List.fromList(img.encodePng(img.Image(width: 2, height: 2)));
+    archive.add(ArchiveFile('word/media/image1.png', bytes.length, bytes));
+    if (withSecondImage) {
+      final second = secondImageBytes ?? Uint8List.fromList(img.encodePng(img.Image(width: 2, height: 2)));
+      archive.add(ArchiveFile('word/media/image2.png', second.length, second));
+    }
+  }
   if (extraName.isNotEmpty) archive.add(ArchiveFile.string(extraName, 'bad'));
   return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
 }
 
-Uint8List _testOdt() {
+Uint8List _testOdt({
+  bool withImage = false,
+  bool conflictingImageManifestEntry = false,
+  String imageManifestMediaType = 'image/png',
+  Uint8List? imageBytes,
+}) {
   final archive = Archive();
   archive.add(ArchiveFile.noCompress('mimetype', 39, utf8.encode('application/vnd.oasis.opendocument.text')));
   archive.add(ArchiveFile.string('content.xml',
       '<?xml version="1.0"?><office:document-content '
       'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
-      'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">'
+      'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" '
+      'xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" '
+      'xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" '
+      'xmlns:xlink="http://www.w3.org/1999/xlink">'
       '<office:body><office:text>'
       '<text:h text:outline-level="1">Глава ODT</text:h>'
       '<text:p>Вводный абзац до подраздела.</text:p>'
       '<text:h text:outline-level="2">Подраздел ODT</text:h>'
-      '<text:p>Абзац <text:span>с форматированием</text:span><text:s text:c="2"/>и пробелами.</text:p>'
+      '<text:p>Абзац <text:span>с форматированием</text:span><text:s text:c="2"/>и<text:tab/>пробелами<text:line-break/>далее.</text:p>'
+      '${withImage ? '<text:p>До рисунка <draw:frame text:anchor-type="as-char"><svg:title>Рисунок ODT</svg:title><draw:image xlink:href="Pictures/image1.png"/></draw:frame> после рисунка.</text:p>' : ''}'
       '<text:p>Второй абзац.</text:p>'
       '</office:text></office:body></office:document-content>'));
   archive.add(ArchiveFile.string('meta.xml',
@@ -112,6 +155,20 @@ Uint8List _testOdt() {
       '<dc:publisher>Издательство ODT</dc:publisher><dc:subject>Фантастика</dc:subject>'
       '<meta:keyword>Приключения</meta:keyword><dc:identifier>urn:odt:001</dc:identifier>'
       '<dc:date>2020-03-04</dc:date><dc:rights>Rights ODT</dc:rights></office:meta></office:document-meta>'));
+  if (withImage) {
+    final bytes = imageBytes ?? Uint8List.fromList(img.encodePng(img.Image(width: 2, height: 2)));
+    archive.add(ArchiveFile('Pictures/image1.png', bytes.length, bytes));
+    archive.add(ArchiveFile.string(
+      'META-INF/manifest.xml',
+      '<?xml version="1.0"?>'
+      '<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0">'
+      '<manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/>'
+      '<manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>'
+      '<manifest:file-entry manifest:full-path="Pictures/image1.png" manifest:media-type="$imageManifestMediaType"/>'
+      '${conflictingImageManifestEntry ? '<manifest:file-entry manifest:full-path="Pictures/image1.png" manifest:media-type="image/jpeg"/>' : ''}'
+      '</manifest:manifest>',
+    ));
+  }
   return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
 }
 
@@ -265,7 +322,7 @@ void main() {
     expect(markdown, contains('## Глава ODT'));
     expect(markdown, contains('### Подраздел ODT'));
     expect(markdown, contains('Вводный абзац до подраздела.'));
-    expect(markdown, contains('Абзац с форматированием  и пробелами.'));
+    expect(markdown, contains('Абзац с форматированием  и\tпробелами\nдалее.'));
     expect(markdown, contains('Второй абзац.'));
 
     final fb2 = await service.convert(
@@ -1061,6 +1118,503 @@ void main() {
     final externalMarkdown = utf8.decode(externalImageText.bytes);
     expect(externalMarkdown, contains('Внешняя иллюстрация'));
     expect(externalMarkdown, isNot(contains('EINKXT_ASSET')));
+  });
+
+
+  test('exports native DOCX with heading hierarchy and round-trips metadata', () async {
+    final exported = await service.convert(
+      fileName: 'source.docx',
+      input: _testDocx(),
+      outputFormat: 'docx',
+    );
+    expect(
+      exported.mimeType,
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    );
+    final archive = ZipDecoder().decodeBytes(
+      exported.bytes,
+      verify: true,
+      throwOnError: true,
+    );
+    final document = utf8.decode(archive.find('word/document.xml')!.content);
+    expect(document, contains('w:val="Heading1"'));
+    expect(document, contains('w:val="Heading2"'));
+    expect(document, contains('w:val="Heading3"'));
+    expect(document, contains('w:val="Heading9"'));
+    expect(document, contains('<w:tab/>'));
+    expect(document, contains('<w:br/>'));
+    expect(archive.find('docProps/custom.xml'), isNotNull);
+    expect(document, contains('Подраздел 1.1'));
+    final roundTrip = await service.convert(
+      fileName: 'roundtrip.docx',
+      input: exported.bytes,
+      outputFormat: 'fb2',
+    );
+    final fb2 = utf8.decode(roundTrip.bytes);
+    expect(fb2, contains('<book-title>DOCX книга</book-title>'));
+    expect(fb2, contains('<publisher>Издательство DOCX</publisher>'));
+    expect(fb2, contains('<id>urn:docx:001</id>'));
+    expect(fb2, contains('<date>2021-11-12</date>'));
+    expect(fb2, contains('Rights DOCX'));
+    expect(fb2, contains('<title><p>Подраздел 1.1</p></title>'));
+    expect(fb2, contains('<title><p>Глубокий раздел</p></title>'));
+
+    final illustrated = await service.convert(
+      fileName: 'illustrated.epub',
+      input: _testEpub(withImage: true),
+      outputFormat: 'docx',
+    );
+    final illustratedArchive = ZipDecoder().decodeBytes(illustrated.bytes, verify: true, throwOnError: true);
+    final illustratedDocument = utf8.decode(illustratedArchive.find('word/document.xml')!.content);
+    expect(illustratedDocument, contains('Иллюстрация'));
+    expect(illustratedDocument, isNot(contains('EINKXT_ASSET')));
+  });
+
+  test('exports native ODT with heading hierarchy and round-trips metadata', () async {
+    final exported = await service.convert(
+      fileName: 'source.odt',
+      input: _testOdt(),
+      outputFormat: 'odt',
+    );
+    expect(exported.mimeType, 'application/vnd.oasis.opendocument.text');
+    final archive = ZipDecoder().decodeBytes(
+      exported.bytes,
+      verify: true,
+      throwOnError: true,
+    );
+    expect(archive.files.first.name, 'mimetype');
+    expect(archive.files.first.isCompressed, isFalse);
+    final content = utf8.decode(archive.find('content.xml')!.content);
+    expect(content, contains('text:outline-level="1"'));
+    expect(content, contains('text:outline-level="2"'));
+    expect(content, contains('Глава ODT'));
+    expect(content, contains('Подраздел ODT'));
+    expect(content, contains('<text:tab/>'));
+    expect(content, contains('<text:line-break/>'));
+    expect(content, contains('<text:s text:c="2"/>'));
+    final roundTrip = await service.convert(
+      fileName: 'roundtrip.odt',
+      input: exported.bytes,
+      outputFormat: 'fb2',
+    );
+    final fb2 = utf8.decode(roundTrip.bytes);
+    expect(fb2, contains('<book-title>ODT книга</book-title>'));
+    expect(fb2, contains('<publisher>Издательство ODT</publisher>'));
+    expect(fb2, contains('<id>urn:odt:001</id>'));
+    expect(fb2, contains('<date>2020-03-04</date>'));
+    expect(fb2, contains('Rights ODT'));
+    expect(fb2, contains('<title><p>Глава ODT</p></title>'));
+    expect(fb2, contains('<title><p>Подраздел ODT</p></title>'));
+
+    final illustrated = await service.convert(
+      fileName: 'illustrated.epub',
+      input: _testEpub(withImage: true),
+      outputFormat: 'odt',
+    );
+    final illustratedArchive = ZipDecoder().decodeBytes(illustrated.bytes, verify: true, throwOnError: true);
+    final illustratedContent = utf8.decode(illustratedArchive.find('content.xml')!.content);
+    expect(illustratedContent, contains('Иллюстрация'));
+    expect(illustratedContent, isNot(contains('EINKXT_ASSET')));
+  });
+
+  test('imports and round-trips embedded DOCX images through native Office exports', () async {
+    final source = img.Image(width: 3, height: 2);
+    for (final pixel in source) {
+      pixel
+        ..r = 180
+        ..g = 90
+        ..b = 30;
+    }
+    final imageBytes = Uint8List.fromList(img.encodePng(source));
+    final input = _testDocx(withImage: true, imageBytes: imageBytes);
+
+    final fb2Result = await service.convert(
+      fileName: 'illustrated.docx',
+      input: input,
+      outputFormat: 'fb2',
+    );
+    final fb2Xml = utf8.decode(fb2Result.bytes);
+    expect(fb2Xml, contains('<image l:href="#docx-image-001"/>'));
+    expect(fb2Xml, contains('<binary id="docx-image-001" content-type="image/png">'));
+
+    final docxResult = await service.convert(
+      fileName: 'illustrated.docx',
+      input: input,
+      outputFormat: 'docx',
+    );
+    final docxArchive = ZipDecoder().decodeBytes(
+      docxResult.bytes,
+      verify: true,
+      throwOnError: true,
+    );
+    final restoredDocxImage = docxArchive.find('word/media/image-001.png');
+    expect(restoredDocxImage, isNotNull);
+    expect(restoredDocxImage!.content, orderedEquals(imageBytes));
+    final documentXml = utf8.decode(docxArchive.find('word/document.xml')!.content);
+    expect(documentXml, contains('r:embed="rIdImage1"'));
+    expect(documentXml, contains('descr="Рисунок DOCX"'));
+    expect(documentXml, contains('<wp:extent cx="1440000" cy="960000"/>'));
+    expect(documentXml, contains('<a:ext cx="1440000" cy="960000"/>'));
+    final relationshipsXml = utf8.decode(
+      docxArchive.find('word/_rels/document.xml.rels')!.content,
+    );
+    expect(relationshipsXml, contains('Target="media/image-001.png"'));
+
+    final docxRoundTrip = await service.convert(
+      fileName: 'roundtrip.docx',
+      input: docxResult.bytes,
+      outputFormat: 'fb2',
+    );
+    final docxRoundTripXml = utf8.decode(docxRoundTrip.bytes);
+    final docxBinary = XmlDocument.parse(docxRoundTripXml).findAllElements('binary').single;
+    expect(base64.decode(docxBinary.innerText), orderedEquals(imageBytes));
+
+    final odtResult = await service.convert(
+      fileName: 'illustrated.docx',
+      input: input,
+      outputFormat: 'odt',
+    );
+    final odtArchive = ZipDecoder().decodeBytes(
+      odtResult.bytes,
+      verify: true,
+      throwOnError: true,
+    );
+    final restoredOdtImage = odtArchive.find('Pictures/image-001.png');
+    expect(restoredOdtImage, isNotNull);
+    expect(restoredOdtImage!.content, orderedEquals(imageBytes));
+    final odtContent = utf8.decode(odtArchive.find('content.xml')!.content);
+    expect(odtContent, contains('xlink:href="Pictures/image-001.png"'));
+    expect(odtContent, contains('<svg:title>Рисунок DOCX</svg:title>'));
+    expect(odtContent, contains('svg:width="4.00cm" svg:height="2.67cm"'));
+    expect(odtContent, isNot(contains('draw:style-name="Graphics"')));
+    final odtRoundTrip = await service.convert(
+      fileName: 'roundtrip.odt',
+      input: odtResult.bytes,
+      outputFormat: 'fb2',
+    );
+    final odtRoundTripXml = utf8.decode(odtRoundTrip.bytes);
+    final odtBinary = XmlDocument.parse(odtRoundTripXml).findAllElements('binary').single;
+    expect(base64.decode(odtBinary.innerText), orderedEquals(imageBytes));
+  });
+
+  test('rejects DOCX image parts with mismatched OPC content types', () async {
+    await expectLater(
+      service.convert(
+        fileName: 'mismatched-content-type.docx',
+        input: _testDocx(
+          withImage: true,
+          imageContentType: 'image/jpeg',
+        ),
+        outputFormat: 'fb2',
+      ),
+      throwsFormatException,
+    );
+  });
+
+  test('rejects conflicting DOCX image content-type defaults', () async {
+    await expectLater(
+      service.convert(
+        fileName: 'conflicting-content-types.docx',
+        input: _testDocx(
+          withImage: true,
+          conflictingImageContentType: true,
+        ),
+        outputFormat: 'fb2',
+      ),
+      throwsFormatException,
+    );
+  });
+
+  test('rejects duplicate DOCX relationship identifiers', () async {
+    await expectLater(
+      service.convert(
+        fileName: 'duplicate-relationships.docx',
+        input: _testDocx(
+          withImage: true,
+          duplicateRelationshipId: true,
+        ),
+        outputFormat: 'fb2',
+      ),
+      throwsFormatException,
+    );
+  });
+
+  test('preserves multiple DOCX image relationships and unique DrawingML identifiers', () async {
+    final firstImage = img.Image(width: 3, height: 2);
+    for (final pixel in firstImage) {
+      pixel
+        ..r = 190
+        ..g = 25
+        ..b = 50;
+    }
+    final secondImage = img.Image(width: 2, height: 3);
+    for (final pixel in secondImage) {
+      pixel
+        ..r = 20
+        ..g = 75
+        ..b = 210;
+    }
+    final firstBytes = Uint8List.fromList(img.encodePng(firstImage));
+    final secondBytes = Uint8List.fromList(img.encodePng(secondImage));
+    final input = _testDocx(
+      withImage: true,
+      withSecondImage: true,
+      imageBytes: firstBytes,
+      secondImageBytes: secondBytes,
+    );
+
+    final imported = await service.convert(
+      fileName: 'two-images.docx',
+      input: input,
+      outputFormat: 'fb2',
+    );
+    final importedXml = XmlDocument.parse(utf8.decode(imported.bytes));
+    final binaries = importedXml.findAllElements('binary').toList(growable: false);
+    expect(binaries, hasLength(2));
+    expect(binaries.map((node) => node.getAttribute('id')).toList(), [
+      'docx-image-001',
+      'docx-image-002',
+    ]);
+    expect(base64.decode(binaries[0].innerText), orderedEquals(firstBytes));
+    expect(base64.decode(binaries[1].innerText), orderedEquals(secondBytes));
+
+    final exported = await service.convert(
+      fileName: 'two-images.docx',
+      input: input,
+      outputFormat: 'docx',
+    );
+    final archive = ZipDecoder().decodeBytes(
+      exported.bytes,
+      verify: true,
+      throwOnError: true,
+    );
+    expect(
+      archive.find('word/media/image-001.png')!.content,
+      orderedEquals(firstBytes),
+    );
+    expect(
+      archive.find('word/media/image-002.png')!.content,
+      orderedEquals(secondBytes),
+    );
+    final document = utf8.decode(archive.find('word/document.xml')!.content);
+    expect(document, contains('r:embed="rIdImage1"'));
+    expect(document, contains('r:embed="rIdImage2"'));
+    expect(document, contains('wp:docPr id="1"'));
+    expect(document, contains('wp:docPr id="2"'));
+    expect(document, contains('<pic:cNvPr id="1"'));
+    expect(document, contains('<pic:cNvPr id="2"'));
+    expect(document, contains('cx="1440000" cy="960000"'));
+    expect(document, contains('cx="720000" cy="1080000"'));
+  });
+
+  test('imports and round-trips embedded ODT images through native Office exports', () async {
+    final source = img.Image(width: 2, height: 3);
+    for (final pixel in source) {
+      pixel
+        ..r = 25
+        ..g = 140
+        ..b = 220;
+    }
+    final imageBytes = Uint8List.fromList(img.encodePng(source));
+    final input = _testOdt(withImage: true, imageBytes: imageBytes);
+
+    final fb2Result = await service.convert(
+      fileName: 'illustrated.odt',
+      input: input,
+      outputFormat: 'fb2',
+    );
+    final fb2Xml = utf8.decode(fb2Result.bytes);
+    expect(fb2Xml, contains('<image l:href="#odt-image-001"/>'));
+    final fb2Binary = XmlDocument.parse(fb2Xml).findAllElements('binary').single;
+    expect(base64.decode(fb2Binary.innerText), orderedEquals(imageBytes));
+
+    final odtResult = await service.convert(
+      fileName: 'illustrated.odt',
+      input: input,
+      outputFormat: 'odt',
+    );
+    final odtArchive = ZipDecoder().decodeBytes(
+      odtResult.bytes,
+      verify: true,
+      throwOnError: true,
+    );
+    final restoredOdtImage = odtArchive.find('Pictures/image-001.png');
+    expect(restoredOdtImage, isNotNull);
+    expect(restoredOdtImage!.content, orderedEquals(imageBytes));
+    final manifest = utf8.decode(odtArchive.find('META-INF/manifest.xml')!.content);
+    expect(manifest, contains('manifest:full-path="Pictures/image-001.png"'));
+    final odtContent = utf8.decode(odtArchive.find('content.xml')!.content);
+    expect(odtContent, contains('xlink:href="Pictures/image-001.png"'));
+    expect(odtContent, contains('<svg:title>Рисунок ODT</svg:title>'));
+    expect(odtContent, contains('svg:width="2.00cm" svg:height="3.00cm"'));
+
+    final docxResult = await service.convert(
+      fileName: 'illustrated.odt',
+      input: input,
+      outputFormat: 'docx',
+    );
+    final docxArchive = ZipDecoder().decodeBytes(
+      docxResult.bytes,
+      verify: true,
+      throwOnError: true,
+    );
+    final restoredDocxImage = docxArchive.find('word/media/image-001.png');
+    expect(restoredDocxImage, isNotNull);
+    expect(restoredDocxImage!.content, orderedEquals(imageBytes));
+    final docxXml = utf8.decode(docxArchive.find('word/document.xml')!.content);
+    expect(docxXml, contains('r:embed="rIdImage1"'));
+    expect(docxXml, contains('descr="Рисунок ODT"'));
+  });
+
+  test('rejects conflicting ODT image manifest media types', () async {
+    await expectLater(
+      service.convert(
+        fileName: 'conflicting-manifest.odt',
+        input: _testOdt(
+          withImage: true,
+          conflictingImageManifestEntry: true,
+        ),
+        outputFormat: 'fb2',
+      ),
+      throwsFormatException,
+    );
+    await expectLater(
+      service.convert(
+        fileName: 'mismatched-manifest.odt',
+        input: _testOdt(
+          withImage: true,
+          imageManifestMediaType: 'image/jpeg',
+        ),
+        outputFormat: 'fb2',
+      ),
+      throwsFormatException,
+    );
+  });
+
+  test('never fetches or embeds external Office image references', () async {
+    final externalDocx = Archive()
+      ..add(ArchiveFile.string(
+        '[Content_Types].xml',
+        '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>',
+      ))
+      ..add(ArchiveFile.string(
+        'word/document.xml',
+        '<?xml version="1.0"?>'
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
+        'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" '
+        'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+        '<w:body><w:p><w:r><w:drawing><wp:inline>'
+        '<wp:docPr id="1" name="external" descr="Внешний рисунок"/>'
+        '<a:blip r:embed="rIdExternal"/>'
+        '</wp:inline></w:drawing></w:r></w:p></w:body></w:document>',
+      ))
+      ..add(ArchiveFile.string(
+        'word/_rels/document.xml.rels',
+        '<?xml version="1.0"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rIdExternal" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" '
+        'Target="https://example.invalid/image.png" TargetMode="External"/>'
+        '</Relationships>',
+      ));
+    final docx = await service.convert(
+      fileName: 'external.docx',
+      input: Uint8List.fromList(ZipEncoder().encodeBytes(externalDocx)),
+      outputFormat: 'fb2',
+    );
+    final docxXml = utf8.decode(docx.bytes);
+    expect(docxXml, contains('Внешний рисунок'));
+    expect(XmlDocument.parse(docxXml).findAllElements('binary'), isEmpty);
+
+    final externalOdt = Archive()
+      ..add(ArchiveFile.noCompress(
+        'mimetype',
+        39,
+        utf8.encode('application/vnd.oasis.opendocument.text'),
+      ))
+      ..add(ArchiveFile.string(
+        'content.xml',
+        '<?xml version="1.0"?>'
+        '<office:document-content '
+        'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+        'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" '
+        'xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" '
+        'xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" '
+        'xmlns:xlink="http://www.w3.org/1999/xlink">'
+        '<office:body><office:text><text:p><draw:frame><svg:title>Внешний рисунок ODT</svg:title>'
+        '<draw:image xlink:href="https://example.invalid/image.png"/></draw:frame></text:p>'
+        '</office:text></office:body></office:document-content>',
+      ));
+    final odt = await service.convert(
+      fileName: 'external.odt',
+      input: Uint8List.fromList(ZipEncoder().encodeBytes(externalOdt)),
+      outputFormat: 'fb2',
+    );
+    final odtXml = utf8.decode(odt.bytes);
+    expect(odtXml, contains('Внешний рисунок ODT'));
+    expect(XmlDocument.parse(odtXml).findAllElements('binary'), isEmpty);
+
+    final invalidPng = Uint8List.fromList(utf8.encode('not a PNG image'));
+    await expectLater(
+      service.convert(
+        fileName: 'mislabeled.docx',
+        input: _testDocx(withImage: true, imageBytes: invalidPng),
+        outputFormat: 'fb2',
+      ),
+      throwsFormatException,
+    );
+    await expectLater(
+      service.convert(
+        fileName: 'mislabeled.odt',
+        input: _testOdt(withImage: true, imageBytes: invalidPng),
+        outputFormat: 'fb2',
+      ),
+      throwsFormatException,
+    );
+  });
+
+  test('imports valid heading-only DOCX and ODT documents', () async {
+    final docxArchive = Archive()
+      ..add(ArchiveFile.string(
+        '[Content_Types].xml',
+        '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>',
+      ))
+      ..add(ArchiveFile.string(
+        'word/document.xml',
+        '<?xml version="1.0"?>'
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        '<w:body><w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr>'
+        '<w:r><w:t>Единственная глава DOCX</w:t></w:r></w:p></w:body></w:document>',
+      ));
+    final docx = await service.convert(
+      fileName: 'headings.docx',
+      input: Uint8List.fromList(ZipEncoder().encodeBytes(docxArchive)),
+      outputFormat: 'fb2',
+    );
+    expect(utf8.decode(docx.bytes), contains('<title><p>Единственная глава DOCX</p></title>'));
+
+    final odtArchive = Archive()
+      ..add(ArchiveFile.noCompress(
+        'mimetype',
+        39,
+        utf8.encode('application/vnd.oasis.opendocument.text'),
+      ))
+      ..add(ArchiveFile.string(
+        'content.xml',
+        '<?xml version="1.0"?>'
+        '<office:document-content '
+        'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+        'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">'
+        '<office:body><office:text>'
+        '<text:h text:outline-level="1">Единственная глава ODT</text:h>'
+        '</office:text></office:body></office:document-content>',
+      ));
+    final odt = await service.convert(
+      fileName: 'headings.odt',
+      input: Uint8List.fromList(ZipEncoder().encodeBytes(odtArchive)),
+      outputFormat: 'fb2',
+    );
+    expect(utf8.decode(odt.bytes), contains('<title><p>Единственная глава ODT</p></title>'));
   });
 
   test('rejects formats that are not implemented instead of faking conversion', () async {
