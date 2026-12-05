@@ -79,7 +79,6 @@ class _ConverterHomeState extends State<ConverterHome> {
     final files = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: const ['txt', 'md', 'markdown', 'fb2', 'epub', 'docx', 'odt', 'html', 'htm', 'xhtml'],
-      allowMultiple: true,
     );
     if (files.isEmpty) return;
     final picked = <SelectedBook>[];
