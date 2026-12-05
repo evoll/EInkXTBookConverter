@@ -1923,6 +1923,7 @@ class ConversionService {
       'object', 'embed', 'svg', 'math', 'canvas',
     };
     final assets = <BookAsset>[];
+    final links = <BookLink>[];
     final assetsByDataUri = <String, BookAsset>{};
     var totalImageAssetBytes = 0;
 
@@ -1982,6 +1983,28 @@ class ConversionService {
       return asset;
     }
 
+    String? safeHtmlHref(String rawHref) {
+      final href = rawHref.trim();
+      if (href.isEmpty || href.length > 2048 || RegExp(r'[\\x00-\\x20\\x7f]').hasMatch(href)) {
+        return null;
+      }
+      final uri = Uri.tryParse(href);
+      if (uri == null) return null;
+      if (uri.hasScheme) {
+        final scheme = uri.scheme.toLowerCase();
+        if (scheme == 'http' || scheme == 'https') {
+          if (uri.host.isEmpty || uri.userInfo.isNotEmpty) return null;
+          return uri.toString();
+        }
+        if (scheme == 'mailto' && uri.path.isNotEmpty) return uri.toString();
+        return null;
+      }
+      if (href.startsWith('#') && uri.path.isEmpty && uri.fragment.isNotEmpty) {
+        return '#${uri.fragment}';
+      }
+      return null;
+    }
+
     String plainText(html_dom.Node node, {bool skipNestedLists = false, int depth = 0}) {
       if (depth > 256) {
         throw const FormatException('HTML/XHTML nesting exceeds the 256-level safety limit.');
@@ -1993,6 +2016,22 @@ class ConversionService {
           final altText = node.attributes['alt']?.trim() ?? '';
           final source = node.attributes['src']?.trim() ?? '';
           return inlineDataImage(source, altText)?.marker ?? altText;
+        }
+        if (tag == 'a') {
+          final label = node.nodes
+              .map((child) => plainText(child, skipNestedLists: skipNestedLists, depth: depth + 1))
+              .join();
+          final href = safeHtmlHref(node.attributes['href'] ?? '');
+          if (href == null || label.trim().isEmpty) return label;
+          final id = 'html-link-${(links.length + 1).toString().padLeft(3, '0')}';
+          final link = BookLink(
+            id: id,
+            marker: '\\uE000EINKXT_LINK:$id\\uE001',
+            href: href,
+            label: label,
+          );
+          links.add(link);
+          return link.marker;
         }
         if (tag == 'br') return '\\n';
         if (skipNestedLists && (tag == 'ul' || tag == 'ol')) return '';
@@ -2127,6 +2166,7 @@ class ConversionService {
       language: language.isEmpty ? 'und' : language,
       sections: sections,
       assets: assets,
+      links: links,
       description: description,
       publisher: publisher,
       subjects: subjects,
