@@ -65,7 +65,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   bool _busy = false;
   bool _optimizeImages = false;
   bool _grayscaleImages = false;
-  bool _atkinsonDither = true;
+  bool _atkinsonDither = false;
   double _jpegQuality = 84;
   int _imageMaxSide = 1200;
   Map<String, dynamic>? _epubAudit;
