@@ -1,3 +1,10 @@
+## Stage 4.276 — Android offline RTF support
+
+- [x] Add bounded RTF import with Unicode, ANSI codepage hex escapes, paragraph and line handling, and destination-group filtering.
+- [x] Add RTF export with escaped control characters and Unicode/surrogate-pair encoding.
+- [x] Expose RTF in Android offline input/output selection and add round-trip regression tests.
+- [ ] Validate against a representative RTF corpus from Word, LibreOffice and WordPad on physical Android devices; advanced RTF styling, tables and embedded objects remain outside the plain-text adapter.
+
 ## Stage 4.275 — Browser FB3 OPC parity
 
 - [x] Resolve root Book, description/body and body/image OPC relationships.

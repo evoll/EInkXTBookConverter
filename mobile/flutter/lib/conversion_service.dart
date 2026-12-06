@@ -335,8 +335,8 @@ class ConversionService {
     }.contains(style);
   }
 
-  static const supportedInputs = <String>{'txt', 'md', 'markdown', 'fb2', 'epub', 'docx', 'odt', 'html', 'htm', 'xhtml'};
-  static const supportedOutputs = <String>{'txt', 'md', 'fb2', 'epub', 'docx', 'odt'};
+  static const supportedInputs = <String>{'txt', 'md', 'markdown', 'fb2', 'epub', 'docx', 'odt', 'rtf', 'html', 'htm', 'xhtml'};
+  static const supportedOutputs = <String>{'txt', 'md', 'fb2', 'epub', 'docx', 'odt', 'rtf'};
 
   Future<ConvertedBook> convert({
     required String fileName,
@@ -358,10 +358,11 @@ class ConversionService {
     }
     final isEpub = sourceExtension == 'epub';
     final isOffice = sourceExtension == 'docx' || sourceExtension == 'odt';
+    final isRtf = sourceExtension == 'rtf';
     final isMarkdown = sourceExtension == 'md' || sourceExtension == 'markdown';
     final isHtml = sourceExtension == 'html' || sourceExtension == 'htm' || sourceExtension == 'xhtml';
-    if (isHtml && input.length > 32 * 1024 * 1024) {
-      throw const FormatException('HTML/XHTML document exceeds the 32 MiB import limit.');
+    if ((isHtml || isRtf) && input.length > 32 * 1024 * 1024) {
+      throw FormatException(isRtf ? 'RTF document exceeds the 32 MiB import limit.' : 'HTML/XHTML document exceeds the 32 MiB import limit.');
     }
     final source = isEpub || isOffice ? null : _decode(input);
     final book = isEpub
@@ -370,7 +371,9 @@ class ConversionService {
             ? _parseDocx(input, fileName)
             : sourceExtension == 'odt'
                 ? _parseOdt(input, fileName)
-                : sourceExtension == 'fb2'
+                : isRtf
+                    ? _parseRtf(source!, fileName)
+                    : sourceExtension == 'fb2'
                     ? _parseFb2(source!, fileName)
                     : isHtml
                         ? _parseHtml(source!, fileName)
@@ -394,6 +397,7 @@ class ConversionService {
             'epub' => _writeEpub(outputBook),
             'docx' => _writeDocx(_flattenLinksForOffice(outputBook)),
             'odt' => _writeOdt(_flattenLinksForOffice(outputBook)),
+            'rtf' => Uint8List.fromList(utf8.encode(_writeRtf(outputBook))),
             _ => Uint8List.fromList(utf8.encode(_writeText(outputBook))),
           };
     return ConvertedBook(
@@ -404,6 +408,7 @@ class ConversionService {
         'epub' => 'application/epub+zip',
         'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         'odt' => 'application/vnd.oasis.opendocument.text',
+        'rtf' => 'application/rtf',
         'md' => 'text/markdown',
         _ => 'text/plain',
       },
@@ -3019,6 +3024,235 @@ class ConversionService {
       date: date,
       rights: rights,
     );
+  }
+
+  String _decodeRtf(String source) {
+    if (!source.trimLeft().startsWith(r'{\rtf')) {
+      throw const FormatException('Файл не содержит корректный заголовок RTF.');
+    }
+    final output = StringBuffer();
+    final groups = <bool>[];
+    var skipDestination = false;
+    var unicodeFallback = 1;
+    var fallbackRemaining = 0;
+    var binaryRemaining = 0;
+    var ansiCodePage = 1252;
+    var index = 0;
+    const destinations = {
+      'fonttbl', 'colortbl', 'stylesheet', 'info', 'pict', 'object',
+      'header', 'headerl', 'headerr', 'footer', 'footerl', 'footerr',
+      'filetbl', 'listtable', 'listoverridetable', 'revtbl', 'xmlnstbl',
+      'generator', 'datastore', 'themedata', 'colorschememapping',
+    };
+    while (index < source.length) {
+      final unit = source.codeUnitAt(index++);
+      if (binaryRemaining > 0) {
+        binaryRemaining--;
+        continue;
+      }
+      if (unit == 0x7b) {
+        if (groups.length >= 256) throw const FormatException('Превышена допустимая вложенность RTF.');
+        groups.add(skipDestination);
+        continue;
+      }
+      if (unit == 0x7d) {
+        if (groups.isEmpty) throw const FormatException('Несбалансированные группы RTF.');
+        skipDestination = groups.removeLast();
+        continue;
+      }
+      if (unit != 0x5c) {
+        if (skipDestination) continue;
+        if (fallbackRemaining > 0) {
+          fallbackRemaining--;
+          continue;
+        }
+        if (unit == 0x0d || unit == 0x0a) continue;
+        output.writeCharCode(unit);
+        continue;
+      }
+      if (index >= source.length) break;
+      final next = source.codeUnitAt(index);
+      if (next == 0x5c || next == 0x7b || next == 0x7d) {
+        index++;
+        if (!skipDestination && fallbackRemaining == 0) output.writeCharCode(next);
+        if (fallbackRemaining > 0) fallbackRemaining--;
+        continue;
+      }
+      if (next == 0x27) {
+        index++;
+        if (index + 1 >= source.length) throw const FormatException('Обрезанная hex-последовательность RTF.');
+        final hex = source.substring(index, index + 2);
+        final byte = int.tryParse(hex, radix: 16);
+        if (byte == null) throw const FormatException('Некорректная hex-последовательность RTF.');
+        index += 2;
+        if (!skipDestination && fallbackRemaining == 0) {
+          output.writeCharCode(byte < 0x80 ? byte : ansiCodePage == 1251 ? _windows1251High.codeUnitAt(byte - 0x80) : byte >= 0xa0 ? byte : const <int>[0x20ac,0x81,0x201a,0x192,0x201e,0x2026,0x2020,0x2021,0x2c6,0x2030,0x160,0x2039,0x152,0x8d,0x17d,0x8f,0x90,0x2018,0x2019,0x201c,0x201d,0x2022,0x2013,0x2014,0x2dc,0x2122,0x161,0x203a,0x153,0x9d,0x17e,0x178][byte - 0x80]);
+        } else if (fallbackRemaining > 0) {
+          fallbackRemaining--;
+        }
+        continue;
+      }
+      if (next == 0x2a) {
+        index++;
+        skipDestination = true;
+        continue;
+      }
+      if (!((next >= 0x41 && next <= 0x5a) || (next >= 0x61 && next <= 0x7a))) {
+        index++;
+        if (!skipDestination && fallbackRemaining == 0) {
+          if (next == 0x7e) output.write(' ');
+          if (next == 0x2d) output.write('­');
+          if (next == 0x5f) output.write('‑');
+        } else if (fallbackRemaining > 0) {
+          fallbackRemaining--;
+        }
+        continue;
+      }
+      final start = index;
+      while (index < source.length) {
+        final ch = source.codeUnitAt(index);
+        if (!((ch >= 0x41 && ch <= 0x5a) || (ch >= 0x61 && ch <= 0x7a))) break;
+        index++;
+      }
+      final word = source.substring(start, index).toLowerCase();
+      var sign = 1;
+      if (index < source.length && source.codeUnitAt(index) == 0x2d) {
+        sign = -1;
+        index++;
+      }
+      final numberStart = index;
+      while (index < source.length) {
+        final ch = source.codeUnitAt(index);
+        if (ch < 0x30 || ch > 0x39) break;
+        index++;
+      }
+      final number = numberStart == index ? null : sign * int.parse(source.substring(numberStart, index));
+      if (index < source.length && source.codeUnitAt(index) == 0x20) index++;
+      if (word == 'bin' && number != null) {
+        if (number < 0 || number > source.length - index) {
+          throw const FormatException('Некорректная длина бинарного блока RTF.');
+        }
+        binaryRemaining = number;
+        continue;
+      }
+      if (skipDestination) continue;
+      if (word == 'ansicpg' && number != null) {
+        ansiCodePage = number;
+      } else if (word == 'uc' && number != null) {
+        unicodeFallback = number.clamp(0, 16).toInt();
+      } else if (word == 'u' && number != null) {
+        final code = number < 0 ? number + 65536 : number;
+        output.writeCharCode(code.clamp(0, 65535).toInt());
+        fallbackRemaining = unicodeFallback;
+      } else if (fallbackRemaining > 0) {
+        fallbackRemaining--;
+      } else {
+        switch (word) {
+          case 'par':
+            output.write('\n\n');
+            break;
+          case 'line':
+            output.write('\n');
+            break;
+          case 'tab':
+            output.write('\t');
+            break;
+          case 'emdash':
+            output.write('—');
+            break;
+          case 'endash':
+            output.write('–');
+            break;
+          case 'bullet':
+            output.write('•');
+            break;
+          case 'lquote':
+            output.write('‘');
+            break;
+          case 'rquote':
+            output.write('’');
+            break;
+          case 'ldblquote':
+            output.write('“');
+            break;
+          case 'rdblquote':
+            output.write('”');
+            break;
+          case 'page':
+            output.write('\n\n');
+            break;
+          default:
+            if (groups.isNotEmpty && destinations.contains(word)) skipDestination = true;
+        }
+      }
+    }
+    if (groups.isNotEmpty) throw const FormatException('Незакрытая группа RTF.');
+    return output.toString().replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
+  }
+
+  BookContent _parseRtf(String text, String fileName) {
+    final decoded = _decodeRtf(text);
+    final parsed = _parseText(decoded, fileName);
+    return BookContent(
+      title: parsed.title,
+      author: parsed.author,
+      paragraphs: parsed.paragraphs,
+      language: parsed.language,
+      sections: parsed.sections,
+      assets: parsed.assets,
+      links: parsed.links,
+      description: parsed.description,
+      publisher: parsed.publisher,
+      subjects: parsed.subjects,
+      identifier: parsed.identifier,
+      date: parsed.date,
+      rights: parsed.rights,
+    );
+  }
+
+  String _encodeRtfText(String value) {
+    final output = StringBuffer();
+    for (final rune in value.runes) {
+      if (rune == 0x5c || rune == 0x7b || rune == 0x7d) {
+        output.write('\\${String.fromCharCode(rune)}');
+      } else if (rune == 0x09) {
+        output.write(r'\tab ');
+      } else if (rune == 0x0a || rune == 0x0d) {
+        output.write(r'\line ');
+      } else if (rune >= 0x20 && rune <= 0x7e) {
+        output.writeCharCode(rune);
+      } else if (rune <= 0xffff) {
+        final signed = rune > 0x7fff ? rune - 0x10000 : rune;
+        output.write(r'\u');
+        output.write(signed);
+        output.write('?');
+      } else {
+        final value = rune - 0x10000;
+        for (final unit in [0xd800 + (value >> 10), 0xdc00 + (value & 0x3ff)]) {
+          output.write(r'\u');
+          output.write(unit > 0x7fff ? unit - 0x10000 : unit);
+          output.write('?');
+        }
+      }
+    }
+    return output.toString();
+  }
+
+  String _writeRtf(BookContent book) {
+    final paragraphs = <String>[];
+    if (book.author.isNotEmpty) paragraphs.add('Автор: ${book.author}');
+    if (book.sections.isNotEmpty) {
+      for (final section in book.sections) {
+        if (section.title.isNotEmpty) paragraphs.add(section.title);
+        paragraphs.addAll(section.paragraphs.map((value) =>
+            value.startsWith(_preformattedMarker) ? _preformattedCode(value) : value));
+      }
+    } else {
+      paragraphs.addAll(book.paragraphs.map((value) =>
+          value.startsWith(_preformattedMarker) ? _preformattedCode(value) : value));
+    }
+    final body = paragraphs.map(_encodeRtfText).join(r'\par ');
+    return '{\\rtf1\\ansi\\deff0\\uc1 {\\fonttbl{\\f0\\fnil Arial;}}\\viewkind4\\f0\\fs22 $body\\par}';
   }
 
   BookContent _parseText(String text, String fileName) {

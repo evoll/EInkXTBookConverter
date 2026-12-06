@@ -1,3 +1,9 @@
+## Stage 4.276 — Android offline RTF round-trip
+
+- Add bounded RTF text import with Unicode escapes, Windows-1251/Windows-1252 hex decoding, paragraph/line/tab controls and safe skipping of metadata/binary destinations.
+- Add native RTF export with escaped braces/backslashes and UTF-16 Unicode control words, including supplementary-plane characters.
+- Expose RTF as an offline Android input/output format and cover import/export round trips and malformed-input limits.
+
 ## Stage 4.275 — Browser FB3 OPC relationship and metadata parity
 
 - Resolve FB3 root Book relationships, description-to-body relationships and body image relationships using OPC source-part-relative targets.

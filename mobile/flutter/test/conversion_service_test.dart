@@ -2476,6 +2476,62 @@ $code````'''));
     expect(odtMarkdown, contains('4. Четвёртый пункт'));
   });
 
+  test('imports RTF Unicode text, paragraphs and skips metadata destinations', () async {
+    final rtf = r'{\rtf1\ansi\uc1{\fonttbl{\f0 Arial;}} \u1055?\u1088?\u1080?\u1074?\u1077?\u1090?{\*\generator ignored;}\par Второй\line ряд}';
+    final converted = await service.convert(
+      fileName: 'source.rtf',
+      input: Uint8List.fromList(utf8.encode(rtf)),
+      outputFormat: 'txt',
+    );
+    final text = utf8.decode(converted.bytes);
+    expect(text, contains('Привет'));
+    expect(text, contains('Второй ряд'));
+    expect(text, isNot(contains('ignored')));
+  });
+
+  test('decodes Windows-1251 RTF hex escapes and rejects malformed groups', () async {
+    final rtf = r"{\rtf1\ansi\ansicpg1251 \'cf\'f0\'e8\'e2\'e5\'f2}";
+    final converted = await service.convert(
+      fileName: 'legacy.rtf',
+      input: Uint8List.fromList(utf8.encode(rtf)),
+      outputFormat: 'txt',
+    );
+    expect(utf8.decode(converted.bytes), contains('Привет'));
+    final binary = await service.convert(
+      fileName: 'binary.rtf',
+      input: Uint8List.fromList(utf8.encode(r'{\rtf1 before{\pict\bin3 }}{}after}')),
+      outputFormat: 'txt',
+    );
+    expect(utf8.decode(binary.bytes), contains('beforeafter'));
+    expect(
+      () => service.convert(
+        fileName: 'broken.rtf',
+        input: Uint8List.fromList(utf8.encode(r'{\rtf1 broken')),
+        outputFormat: 'txt',
+      ),
+      throwsFormatException,
+    );
+  });
+
+  test('round-trips basic RTF text with escaped delimiters and Unicode', () async {
+    final source = 'Первая {глава}\n\nТекст \\ с символами 📖 и табуляцией\tконец.';
+    final rtf = await service.convert(
+      fileName: 'source.txt',
+      input: Uint8List.fromList(utf8.encode(source)),
+      outputFormat: 'rtf',
+    );
+    expect(rtf.fileName, 'source.rtf');
+    expect(rtf.mimeType, 'application/rtf');
+    final restored = await service.convert(
+      fileName: rtf.fileName,
+      input: rtf.bytes,
+      outputFormat: 'txt',
+    );
+    final text = utf8.decode(restored.bytes);
+    expect(text, contains('Первая {глава}'));
+    expect(text, contains('Текст \\ с символами 📖 и табуляцией'));
+  });
+
   test('rejects formats that are not implemented instead of faking conversion', () async {
     expect(
       () => service.convert(fileName: 'book.azw3', input: Uint8List(0), outputFormat: 'fb2'),
