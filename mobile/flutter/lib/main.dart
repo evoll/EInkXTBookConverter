@@ -336,6 +336,7 @@ class _ConverterHomeState extends State<ConverterHome> {
     final allowed = _allowedInputExtensions.map((extension) => extension.replaceFirst('.', '')).toList()..sort();
     final files = await FilePicker.pickFiles(
       type: FileType.custom,
+      allowMultiple: true,
       allowedExtensions: allowed,
     );
     if (files.isEmpty) return;
