@@ -82,6 +82,21 @@ void main() {
     );
   });
 
+  test('rejects hostnames that only resemble private IPv6 prefixes', () async {
+    expect(() => service.connect('http://fd.example.com'), throwsA(isA<FormatException>()));
+    expect(() => service.connect('http://fc.attacker.invalid'), throwsA(isA<FormatException>()));
+    expect(() => service.connect('http://fe80.attacker.invalid'), throwsA(isA<FormatException>()));
+  });
+
+  test('accepts RFC 4193 unique-local IPv6 addresses for private LAN servers', () async {
+    // The address passes cleartext URL validation; connection then fails because
+    // this fixture listens on IPv4 only.
+    expect(
+      () => service.connect('http://[fd12:3456:789a::1]:12345'),
+      throwsA(isA<SocketException>()),
+    );
+  });
+
   test('rejects URL credentials and query strings', () async {
     expect(() => service.connect('https://user:pass@example.com'), throwsA(isA<FormatException>()));
     expect(() => service.connect('https://example.com/?token=secret'), throwsA(isA<FormatException>()));
