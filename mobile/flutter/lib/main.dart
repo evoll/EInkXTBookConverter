@@ -57,6 +57,9 @@ class _ConverterHomeState extends State<ConverterHome> {
   static const _directoryChannel = MethodChannel('einkxt/directory');
   final List<SelectedBook> _books = [];
   final List<String> _messages = [];
+  static const int _maxInputFileBytes = 128 * 1024 * 1024;
+  static const int _maxQueuedBytes = 256 * 1024 * 1024;
+  static const int _maxQueuedBooks = 1000;
   String _output = 'fb2';
   String _profile = 'generic';
   bool _busy = false;
@@ -306,10 +309,26 @@ class _ConverterHomeState extends State<ConverterHome> {
     if (picked.isEmpty) return;
     final existing = _books.map((book) => '${book.name}|${book.bytes.length}').toSet();
     final additions = picked.where((book) => existing.add('${book.name}|${book.bytes.length}')).toList();
+    var queuedBytes = _books.fold<int>(0, (total, book) => total + book.bytes.length);
+    final accepted = <SelectedBook>[];
+    var rejected = 0;
+    for (final book in additions) {
+      if (book.bytes.length > _maxInputFileBytes ||
+          accepted.length + _books.length >= _maxQueuedBooks ||
+          queuedBytes + book.bytes.length > _maxQueuedBytes) {
+        rejected++;
+        continue;
+      }
+      accepted.add(book);
+      queuedBytes += book.bytes.length;
+    }
     if (!mounted) return;
     setState(() {
-      _books.addAll(additions);
+      _books.addAll(accepted);
       _messages.clear();
+      if (rejected > 0) {
+        _messages.add('Пропущено файлов: $rejected. Лимит: 128 МиБ на файл, 256 МиБ и 1000 книг в очереди.');
+      }
     });
   }
 
@@ -323,7 +342,16 @@ class _ConverterHomeState extends State<ConverterHome> {
     final picked = <SelectedBook>[];
     for (final file in files) {
       try {
+        final reportedLength = file.lengthSync();
+        if (reportedLength != null && reportedLength > _maxInputFileBytes) {
+          _showMessage('Пропущен файл ${file.name}: превышен лимит 128 МиБ.');
+          continue;
+        }
         final bytes = await file.readAsBytes();
+        if (bytes.length > _maxInputFileBytes) {
+          _showMessage('Пропущен файл ${file.name}: превышен лимит 128 МиБ.');
+          continue;
+        }
         picked.add(SelectedBook(file.name, bytes));
       } catch (error) {
         _showMessage('Не удалось прочитать файл ${file.name}: $error');
