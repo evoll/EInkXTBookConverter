@@ -36,6 +36,7 @@ from .importers.text import import_txt, import_markdown, import_html
 from .importers.office import import_docx, import_odt, import_rtf
 from .exporters.epub import export_epub
 
+from .conversion.calibre import find_ebook_convert
 from .conversion.dispatcher import convert_file
 from .conversion_options import ConversionOptions
 
@@ -130,9 +131,13 @@ def formats():
     if _kfx_enabled():
         result.append({"id": "kfx", "extension": "kfx", "label": "KFX (native)", "backend": "native"})
         input_extensions.add(".kfx")
+    available_backends = ["native"]
+    if find_ebook_convert():
+        available_backends.extend(["calibre", "auto"])
     return {
         "formats": result,
         "input_extensions": sorted(input_extensions),
+        "available_backends": available_backends,
         "max_upload_bytes": _max_upload_bytes(),
     }
 
@@ -453,7 +458,7 @@ async def convert(
     file: UploadFile = File(...),
     output_format: str = Form(...),
     options: str = Form("{}"),
-    backend: str = Form("auto"),
+    backend: str = Form("native"),
 ):
     source_name = _safe_filename(file.filename)
     source_ext = Path(source_name).suffix.lower()
@@ -465,9 +470,15 @@ async def convert(
     if selected is None:
         await file.close()
         raise HTTPException(status_code=400, detail="Unsupported output format.")
-    if backend != "native":
+    if backend not in {"native", "calibre", "auto"}:
         await file.close()
-        raise HTTPException(status_code=400, detail="The web converter exposes only the native conversion backend.")
+        raise HTTPException(status_code=400, detail="Unsupported conversion backend.")
+    if backend in {"calibre", "auto"} and not find_ebook_convert():
+        await file.close()
+        raise HTTPException(status_code=503, detail="Calibre is not installed on this conversion server.")
+    if (source_ext == ".kfx" or output_format == "kfx") and backend != "native":
+        await file.close()
+        raise HTTPException(status_code=400, detail="KFX conversion requires the native backend.")
     try:
         option_data = json.loads(options)
         if not isinstance(option_data, dict):

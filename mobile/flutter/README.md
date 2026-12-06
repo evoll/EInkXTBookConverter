@@ -1,3 +1,11 @@
+## Stage 4.272 — optional conversion engine parity
+
+When connected to a self-hosted API, Android discovers the available Native / Calibre / Auto backends and exposes a persisted engine selector if more than one is installed. The selected engine is sent with each conversion request. KFX remains native-only and still requires the explicit server-side opt-in; offline Flutter conversion does not depend on Calibre.
+
+## Stage 4.271 — offline Office image processing parity
+
+The Flutter offline engine now optimizes embedded DOCX and ODT image resources, not only images in FB2/EPUB. Device profiles and custom image-side limits, grayscale, Atkinson dithering and JPEG quality are applied while retaining PNG output for PNG sources. Custom image size, JPEG quality, chapter split target, long-section threshold and text encoding controls match the Desktop validation ranges.
+
 ## Stage 4.270 — readable chapter split preview
 
 Android now renders the native API chapter preview as a structured report with a chapter count, target size, per-section source boundaries, estimated size, word count and warnings for sections over the target. The device profile control also displays the effective custom image-side limit.

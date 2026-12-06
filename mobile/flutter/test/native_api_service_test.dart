@@ -9,9 +9,13 @@ void main() {
   late HttpServer server;
   late NativeApiService service;
   var kfxEnabled = false;
+  var availableBackends = <String>['native'];
+  String? lastBackend;
 
   setUp(() async {
     kfxEnabled = false;
+    availableBackends = <String>['native'];
+    lastBackend = null;
     service = NativeApiService();
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((request) async {
@@ -19,7 +23,7 @@ void main() {
         request.response.headers.contentType = ContentType.json;
         request.response.write(jsonEncode({
           'status': 'ok',
-          'version': '0.4.266',
+          'version': '0.4.229',
           'features': {'kfx': kfxEnabled},
         }));
       } else if (request.uri.path == '/api/formats' && request.method == 'GET') {
@@ -32,6 +36,7 @@ void main() {
             if (kfxEnabled) {'id': 'kfx', 'label': 'KFX'},
           ],
           'input_extensions': ['.txt', '.fb2', '.pdf', if (kfxEnabled) '.kfx'],
+          'available_backends': availableBackends,
           'max_upload_bytes': 1024 * 1024,
         }));
       } else if (request.uri.path == '/api/convert' && request.method == 'POST') {
@@ -40,6 +45,8 @@ void main() {
         expect(multipart, contains('name="file"'));
         expect(multipart, contains('name="output_format"'));
         expect(multipart, contains('name="backend"'));
+        final backendMatch = RegExp(r'name="backend"\r\n\r\n([^\r]+)').firstMatch(multipart);
+        lastBackend = backendMatch?.group(1);
         request.response.headers
           ..set(HttpHeaders.contentTypeHeader, 'application/pdf')
           ..set('content-disposition', "attachment; filename*=UTF-8''converted.pdf");
@@ -73,8 +80,9 @@ void main() {
 
   test('discovers the server format matrix and upload limit', () async {
     final capabilities = await service.connect('http://127.0.0.1:${server.port}');
-    expect(capabilities.version, '0.4.266');
+    expect(capabilities.version, '0.4.229');
     expect(capabilities.kfxEnabled, isFalse);
+    expect(capabilities.availableBackends, {'native'});
     expect(capabilities.outputFormats.keys, containsAll(['fb2', 'epub3', 'pdf']));
     expect(capabilities.inputExtensions, containsAll(['.txt', '.fb2', '.pdf']));
     expect(capabilities.maxUploadBytes, 1024 * 1024);
@@ -105,11 +113,42 @@ void main() {
       fileName: 'source.txt',
       input: Uint8List.fromList(utf8.encode('Hello')),
       outputFormat: 'pdf',
+      backend: 'native',
       options: const {'pdf_page_size': 'A4'},
     );
     expect(result.fileName, 'converted.pdf');
     expect(result.mimeType, 'application/pdf');
     expect(result.bytes, [0x25, 0x50, 0x44, 0x46]);
+    expect(lastBackend, 'native');
+  });
+
+  test('discovers and routes to optional Calibre and Auto backends', () async {
+    availableBackends = <String>['native', 'calibre', 'auto'];
+    final capabilities = await service.connect('http://127.0.0.1:${server.port}');
+    expect(capabilities.availableBackends, {'native', 'calibre', 'auto'});
+    await service.convert(
+      baseUrl: 'http://127.0.0.1:${server.port}',
+      fileName: 'source.txt',
+      input: Uint8List.fromList(utf8.encode('Hello')),
+      outputFormat: 'pdf',
+      backend: 'calibre',
+      options: const {},
+    );
+    expect(lastBackend, 'calibre');
+  });
+
+  test('keeps KFX conversion on the native backend', () async {
+    await expectLater(
+      service.convert(
+        baseUrl: 'http://127.0.0.1:${server.port}',
+        fileName: 'source.epub',
+        input: Uint8List.fromList(utf8.encode('Hello')),
+        outputFormat: 'kfx',
+        backend: 'calibre',
+        options: const {},
+      ),
+      throwsA(isA<FormatException>()),
+    );
   });
 
   test('rejects public cleartext HTTP before making a request', () async {

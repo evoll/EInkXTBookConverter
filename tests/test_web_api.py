@@ -23,6 +23,7 @@ def test_web_api_health_and_native_format_catalog():
     assert ".kfx" not in catalog["input_extensions"]
     assert {item["id"] for item in formats} >= {"fb2", "epub2", "epub3", "kepub", "txt", "md", "mobi", "azw", "azw3", "azw8", "pdf", "rtf", "odt", "docx"}
     assert all(item["backend"] == "native" for item in formats)
+    assert catalog["available_backends"] == ["native"] or catalog["available_backends"] == ["native", "calibre", "auto"]
     assert not any("calibre" in item["id"].lower() for item in formats)
 
     rtf_output = client.post(
@@ -69,6 +70,9 @@ def test_web_frontend_uses_local_engine_and_optional_same_origin_api():
     assert 'id="api-base"' not in html
     assert 'id="save-api-base"' not in html
     assert 'id="api-status"' in html
+    assert 'id="backend-control"' in html and 'id="backend"' in html
+    assert "available_backends" in script and "form.append('backend'" in script
+    assert "if(kfxRoute&&backendSelect.value!=='native')return false" in script
     assert 'class="github-link"' in html
     assert 'aria-label="GitHub repository"' in html
     assert 'target="_blank" rel="noopener noreferrer"' in html
@@ -486,3 +490,61 @@ def test_chapter_split_preview_api_uses_existing_html_heading_boundaries():
     payload = response.json()
     assert payload["chapter_count"] == 2
     assert [item["title"] for item in payload["proposed_splits"]] == ["Chapter One", "Chapter Two"]
+
+
+def test_web_api_advertises_optional_calibre_backend(monkeypatch):
+    import einkxt_book_converter.webapp as webapp
+
+    monkeypatch.setattr(webapp, "find_ebook_convert", lambda: "/usr/bin/ebook-convert")
+    catalog = client.get("/api/formats").json()
+    assert catalog["available_backends"] == ["native", "calibre", "auto"]
+
+
+def test_web_api_can_use_optional_calibre_backend(tmp_path, monkeypatch):
+    import einkxt_book_converter.webapp as webapp
+
+    monkeypatch.setattr(webapp, "find_ebook_convert", lambda: "/usr/bin/ebook-convert")
+    monkeypatch.setenv("EINKXT_TEMP_DIR", str(tmp_path))
+    observed = {}
+
+    def fake_convert(source, destination, **kwargs):
+        observed["backend"] = kwargs["backend"]
+        observed["options_backend"] = kwargs["options"].backend
+        destination.write_bytes(b"Calibre-backed output")
+
+    monkeypatch.setattr(webapp, "convert_file", fake_convert)
+    response = client.post(
+        "/api/convert",
+        files={"file": ("source.txt", b"Calibre backend test", "text/plain")},
+        data={"output_format": "epub3", "backend": "calibre", "options": "{}"},
+    )
+    assert response.status_code == 200, response.text
+    assert response.content == b"Calibre-backed output"
+    assert observed == {"backend": "calibre", "options_backend": "calibre"}
+
+
+def test_web_api_rejects_calibre_when_server_does_not_have_it(monkeypatch):
+    import einkxt_book_converter.webapp as webapp
+
+    monkeypatch.setattr(webapp, "find_ebook_convert", lambda: None)
+    response = client.post(
+        "/api/convert",
+        files={"file": ("source.txt", b"Text", "text/plain")},
+        data={"output_format": "epub3", "backend": "calibre", "options": "{}"},
+    )
+    assert response.status_code == 503
+    assert "Calibre is not installed" in response.json()["detail"]
+
+
+def test_web_api_keeps_kfx_on_native_backend(monkeypatch):
+    import einkxt_book_converter.webapp as webapp
+
+    monkeypatch.setenv("EINKXT_ENABLE_KFX", "1")
+    monkeypatch.setattr(webapp, "find_ebook_convert", lambda: "/usr/bin/ebook-convert")
+    response = client.post(
+        "/api/convert",
+        files={"file": ("source.kfx", b"KFX placeholder", "application/octet-stream")},
+        data={"output_format": "epub3", "backend": "calibre", "options": "{}"},
+    )
+    assert response.status_code == 400
+    assert "KFX conversion requires the native backend" in response.json()["detail"]

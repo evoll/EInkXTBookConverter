@@ -1,3 +1,11 @@
+## Stage 4.272 optional server backend parity
+
+Android reads the `available_backends` capability list from the self-hosted API and exposes a persisted Native / Calibre / Auto selector only when the server reports multiple installed engines. Conversion requests pass the selected backend explicitly. KFX input and output are restricted to Native; the Android client rejects Calibre KFX requests before upload. GitHub Pages remains independent of this server-only feature.
+
+## Stage 4.271 offline image-processing parity
+
+The offline Flutter image pipeline now applies to embedded DOCX and ODT assets as well as FB2 and EPUB exports. The custom maximum image side, JPEG quality and chapter-split settings use the Desktop ranges; TXT/Markdown encoding choices include explicit UTF-16 and UTF-32 byte orders. Image transforms preserve PNG when the source image is PNG, and can resize, grayscale and apply Atkinson dithering before writing the Office package.
+
 ## Stage 4.270 chapter preview presentation
 
 Android renders the native API chapter-split analysis as a structured report with a chapter count, target size, chapter titles, source node boundaries, estimated text sizes, word counts and warnings for over-target sections. The active custom image-side limit is shown in the device profile controls. Physical-device validation against a deployed native server remains part of release validation.

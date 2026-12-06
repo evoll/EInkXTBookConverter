@@ -1,3 +1,17 @@
+## Stage 4.272 — optional Calibre backend for self-hosted web and Android
+
+- Discover Calibre on the self-hosted API host and advertise Native / Calibre / Auto backends only when the executable is installed.
+- Extend Android server capability discovery with the same backend catalog, a persisted engine selector and multipart routing to Native / Calibre / Auto.
+- Add a dynamically revealed web engine selector; keep Native as the default and keep GitHub Pages browser-local with no server executable dependency.
+- Restrict KFX conversions to the native backend and preserve the existing explicit server + manifest KFX opt-in.
+- Add API/frontend regression coverage for backend discovery, Calibre routing, unavailable Calibre and KFX backend restrictions.
+
+## Stage 4.271 — Android image-processing and advanced-settings parity
+
+- Apply offline image optimization to embedded DOCX and ODT assets as well as FB2 and EPUB, with resize, grayscale, Atkinson dithering and JPEG quality controls.
+- Match Desktop limits for custom image dimensions, JPEG quality, chapter split target, long-section thresholds and text encoding choices.
+- Keep image processing enabled for every supported export that carries embedded image resources.
+
 ## Stage 4.270 — readable Android chapter split preview
 
 - Render the native chapter-split analysis as a structured Android report with chapter titles, source boundaries, estimated text sizes, word counts and warnings for over-target sections.

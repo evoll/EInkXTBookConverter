@@ -76,6 +76,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   NativeApiCapabilities? _serverCapabilities;
   bool _serverBusy = false;
   bool _preferServer = true;
+  String _serverBackend = 'native';
   String _serverStatus = 'Не подключён';
   String _preset = 'balanced';
   bool _cleanup = true;
@@ -126,6 +127,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     'jpeg_quality': _jpegQuality.round(),
     'image_max_side': _imageMaxSide,
     'prefer_server': _preferServer,
+    'server_backend': _serverBackend,
     'preset': _preset,
     'cleanup': _cleanup,
     'repair_resources': _repairResources,
@@ -178,6 +180,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             _jpegQuality = intValue('jpeg_quality', _jpegQuality.round()).clamp(1, 100).toDouble();
             _imageMaxSide = intValue('image_max_side', _imageMaxSide).clamp(64, 10000).toInt();
             _preferServer = boolValue('prefer_server', _preferServer);
+            _serverBackend = stringValue('server_backend') ?? _serverBackend;
+            if (!const {'native', 'calibre', 'auto'}.contains(_serverBackend)) _serverBackend = 'native';
             _preset = stringValue('preset') ?? _preset;
             _cleanup = boolValue('cleanup', _cleanup);
             _repairResources = boolValue('repair_resources', _repairResources);
@@ -247,12 +251,13 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       if (!mounted) return;
       setState(() {
         _serverCapabilities = capabilities;
+        if (!capabilities.availableBackends.contains(_serverBackend)) _serverBackend = 'native';
         _serverBusy = false;
         _serverStatus = 'Подключён · v${capabilities.version} · ${(capabilities.maxUploadBytes / (1024 * 1024)).toStringAsFixed(0)} МБ';
         if (!_outputItems().any((item) => item.value == _output)) _output = 'fb2';
       });
       await _saveServerUrl(url);
-      if (!silent) _showMessage('Подключён нативный сервер. Доступно форматов: ${capabilities.outputFormats.length}.');
+      if (!silent) _showMessage('Подключён сервер конвертации. Доступно форматов: ${capabilities.outputFormats.length}.');
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -268,6 +273,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     if (_busy || _serverBusy) return;
     setState(() {
       _serverCapabilities = null;
+      _serverBackend = 'native';
       _serverStatus = 'Не подключён';
       if (!_localOutputIds.contains(_output)) _output = 'fb2';
     });
@@ -318,9 +324,12 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
 
   bool _canUseServer(SelectedBook book) {
     final capabilities = _serverCapabilities;
+    final kfxRoute = _output == 'kfx' || _extensionOf(book.name) == '.kfx';
     return capabilities != null &&
         capabilities.inputExtensions.contains(_extensionOf(book.name)) &&
-        capabilities.outputFormats.containsKey(_output);
+        capabilities.outputFormats.containsKey(_output) &&
+        (!kfxRoute || _serverBackend == 'native') &&
+        capabilities.availableBackends.contains(_serverBackend);
   }
 
   bool get _canConvertAll =>
@@ -520,6 +529,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               fileName: book.name,
               input: book.bytes,
               outputFormat: _output,
+              backend: _serverBackend,
               options: _serverOptions(),
             );
           } else if (_canUseLocal(book)) {
@@ -733,8 +743,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   Widget _buildServerCard() => Card(
     child: ExpansionTile(
       initiallyExpanded: false,
-      title: const Text('Нативный сервер Desktop'),
-      subtitle: Text(_serverCapabilities == null ? _serverStatus : 'Подключён · ${_serverCapabilities!.outputFormats.length} форматов'),
+      title: const Text('Сервер конвертации Desktop'),
+      subtitle: Text(_serverCapabilities == null ? _serverStatus : 'Подключён · ${_serverCapabilities!.outputFormats.length} форматов · ${_serverCapabilities!.availableBackends.length} движков'),
       childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       children: [
         const Align(
@@ -771,6 +781,31 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           alignment: Alignment.centerLeft,
           child: Text(_serverStatus, style: TextStyle(color: _serverCapabilities == null ? Colors.white60 : const Color(0xFFA8E063))),
         ),
+        if (_serverCapabilities != null && _serverCapabilities!.availableBackends.length > 1)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: DropdownButtonFormField<String>(
+              key: ValueKey(_serverBackend),
+              initialValue: _serverBackend,
+              decoration: const InputDecoration(
+                labelText: 'Движок конвертации',
+                border: OutlineInputBorder(),
+              ),
+              items: [
+                if (_serverCapabilities!.availableBackends.contains('native'))
+                  const DropdownMenuItem(value: 'native', child: Text('EInkXT Native')),
+                if (_serverCapabilities!.availableBackends.contains('calibre'))
+                  const DropdownMenuItem(value: 'calibre', child: Text('Calibre')),
+                if (_serverCapabilities!.availableBackends.contains('auto'))
+                  const DropdownMenuItem(value: 'auto', child: Text('Авто (сначала Native)')),
+              ],
+              onChanged: _busy ? null : (value) {
+                if (value == null) return;
+                setState(() => _serverBackend = value);
+                _saveConversionSettings();
+              },
+            ),
+          ),
         if (_serverCapabilities != null)
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
