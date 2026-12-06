@@ -2533,7 +2533,7 @@ $code````'''));
   });
 
   test('imports Kobo EPUB extensions and exports KEPUB-compatible EPUB 3 packages', () async {
-    final source = _testEpub(chapterOne: 'Text of Kobo chapter.');
+    final source = _testEpub(chapterOne: 'Текст Kobo главы.');
     final converted = await service.convert(
       fileName: 'reader.kepub.epub',
       input: source,
@@ -2551,7 +2551,7 @@ $code````'''));
       input: converted.bytes,
       outputFormat: 'txt',
     );
-    expect(utf8.decode(restored.bytes), contains('Text of Kobo chapter.'));
+    expect(utf8.decode(restored.bytes), contains('Текст Kobo главы.'));
   });
 
   test('accepts the short .kepub extension for Kobo EPUB input', () async {
