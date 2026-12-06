@@ -399,7 +399,7 @@ class ConversionService {
         'source_body_index': index,
         'first_node_index': index,
         'last_node_index': index,
-        'title': section.title.isEmpty ? 'Раздел \${index + 1}' : section.title,
+        'title': section.title.isEmpty ? 'Раздел ${index + 1}' : section.title,
         'estimated_text_bytes': bytes,
         'estimated_kb': double.parse((bytes / 1024).toStringAsFixed(1)),
         'words': words,
