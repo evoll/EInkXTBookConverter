@@ -317,7 +317,7 @@ jobs:
           with (root / "SHA256SUMS.txt").open("w", encoding="utf-8") as checksums:
               for asset in assets:
                   digest = subprocess.check_output(["sha256sum", str(asset)], text=True).split()[0]
-                  checksums.write(f"{digest}  {asset.name}\\n")
+                  checksums.write(f"{digest}  {asset.name}\n")
           PY
       - name: Publish GitHub release
         shell: bash
