@@ -338,6 +338,19 @@ void main() {
     expect((report['proposed_splits'] as List), hasLength(1));
   });
 
+  test('uses the Desktop long-section word threshold in offline preview', () async {
+    final text = '# Chapter\\n\\n' + List<String>.filled(120, 'слово').join(' ');
+    final report = await service.previewChapterSplit(
+      fileName: 'long.md',
+      input: Uint8List.fromList(utf8.encode(text)),
+      targetKb: 5000,
+      longSectionThresholdWords: 100,
+    );
+    expect(report['long_section_threshold_words'], 100);
+    expect(report['long_sections'], hasLength(1));
+    expect((report['proposed_splits'] as List).single['exceeds_long_section_threshold'], isTrue);
+  });
+
   test('applies device image limits and Atkinson grayscale to EPUB assets', () async {
     final sourceImage = img.Image(width: 8, height: 4);
     for (final pixel in sourceImage) {
