@@ -281,7 +281,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   }
 
   static const _localInputExtensions = <String>{
-    '.txt', '.md', '.markdown', '.fb2', '.epub', '.docx', '.odt', '.rtf', '.html', '.htm', '.xhtml',
+    '.txt', '.md', '.markdown', '.fb2', '.epub', '.kepub', '.kepub.epub', '.docx', '.odt', '.rtf', '.html', '.htm', '.xhtml',
   };
 
   String _extensionOf(String name) {
@@ -296,12 +296,13 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   Set<String> get _allowedInputExtensions =>
       {..._localInputExtensions, ...?_serverCapabilities?.inputExtensions};
 
-  List<String> get _localOutputIds => const ['fb2', 'epub3', 'txt', 'md', 'docx', 'odt', 'rtf'];
+  List<String> get _localOutputIds => const ['fb2', 'epub3', 'kepub', 'txt', 'md', 'docx', 'odt', 'rtf'];
 
   List<DropdownMenuItem<String>> _outputItems() {
     final labels = <String, String>{
       'fb2': 'FB2',
       'epub3': 'EPUB 3',
+      'kepub': 'KEPUB (Kobo)',
       'txt': 'TXT',
       'md': 'Markdown',
       'docx': 'DOCX',
@@ -318,7 +319,10 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   String get _localOutput => _output == 'epub3' ? 'epub' : _output;
 
   bool _canUseLocal(SelectedBook book) {
-    final extension = _extensionOf(book.name).replaceFirst('.', '');
+    final rawExtension = _extensionOf(book.name);
+    final extension = rawExtension == '.kepub.epub' || rawExtension == '.kepub'
+        ? 'kepub'
+        : rawExtension.replaceFirst('.', '');
     return ConversionService.supportedInputs.contains(extension) &&
         ConversionService.supportedOutputs.contains(_localOutput);
   }
