@@ -1,3 +1,9 @@
+## Stage 4.264 — preserve composite multilevel DOCX numbering in Flutter
+
+- Resolve every `%1`–`%9` placeholder in Word `w:lvlText` markers using the corresponding ancestor/current list counter and its own numbering format.
+- Preserve decimal, zero-padded decimal, alphabetic and Roman components in composite markers such as `1.a)` and `2.b)`; retain per-level start values and numbering overrides.
+- Add a DOCX fixture and round-trip regression coverage; synchronize package, web and Flutter metadata to 0.4.223 / Android build 4264.
+
 ## Stage 4.263 — enable native KFX in the self-hosted web application
 
 - Accept `.kfx` files in the self-hosted web UI and route them to the same-origin native API; GitHub Pages continues to reject KFX when no API is configured.
