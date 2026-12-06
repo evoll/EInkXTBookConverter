@@ -349,6 +349,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     'image_profile': _profile,
     'image_max_side': _imageMaxSide,
     'image_grayscale': _grayscaleImages,
+    'atkinson_dither': _atkinsonDither,
     'jpeg_quality': _jpegQuality.round(),
     'split_chapters': _splitChapters,
     'split_target_kb': _splitTargetKb,
