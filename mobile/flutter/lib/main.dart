@@ -281,7 +281,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   }
 
   static const _localInputExtensions = <String>{
-    '.txt', '.md', '.markdown', '.fb2', '.epub', '.kepub', '.kepub.epub', '.docx', '.odt', '.rtf', '.html', '.htm', '.xhtml',
+    '.txt', '.md', '.markdown', '.fb2', '.fb3', '.fb3.zip', '.epub', '.kepub', '.kepub.epub', '.docx', '.odt', '.rtf', '.html', '.htm', '.xhtml',
   };
 
   String _extensionOf(String name) {
@@ -296,11 +296,13 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   Set<String> get _allowedInputExtensions =>
       {..._localInputExtensions, ...?_serverCapabilities?.inputExtensions};
 
-  List<String> get _localOutputIds => const ['fb2', 'epub3', 'kepub', 'txt', 'md', 'docx', 'odt', 'rtf'];
+  List<String> get _localOutputIds => const ['fb2', 'fb3', 'fb3zip', 'epub3', 'kepub', 'txt', 'md', 'docx', 'odt', 'rtf'];
 
   List<DropdownMenuItem<String>> _outputItems() {
     final labels = <String, String>{
       'fb2': 'FB2',
+      'fb3': 'FB3',
+      'fb3zip': 'FB3.zip',
       'epub3': 'EPUB 3',
       'kepub': 'KEPUB (Kobo)',
       'txt': 'TXT',
@@ -322,7 +324,9 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     final rawExtension = _extensionOf(book.name);
     final extension = rawExtension == '.kepub.epub' || rawExtension == '.kepub'
         ? 'kepub'
-        : rawExtension.replaceFirst('.', '');
+        : rawExtension == '.fb3.zip'
+            ? 'fb3zip'
+            : rawExtension.replaceFirst('.', '');
     return ConversionService.supportedInputs.contains(extension) &&
         ConversionService.supportedOutputs.contains(_localOutput);
   }
