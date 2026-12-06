@@ -69,6 +69,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   double _jpegQuality = 84;
   int _imageMaxSide = 1200;
   Map<String, dynamic>? _epubAudit;
+  Map<String, dynamic>? _chapterPreview;
+  bool _previewBusy = false;
   final Map<String, String> _epubRepairChoices = {};
   bool _epubBusy = false;
   NativeApiCapabilities? _serverCapabilities;
@@ -555,6 +557,25 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     }
   }
 
+  Future<void> _previewSelectedBook() async {
+    if (_serverCapabilities == null || _previewBusy || _busy || _books.isEmpty) return;
+    final book = _books.first;
+    setState(() { _previewBusy = true; _chapterPreview = null; });
+    try {
+      final report = await _apiService.previewChapterSplit(
+        baseUrl: _serverUrlController.text.trim(),
+        fileName: book.name,
+        input: book.bytes,
+        options: _serverOptions(),
+      );
+      if (mounted) setState(() => _chapterPreview = report);
+    } catch (error) {
+      if (mounted) setState(() => _messages.add('Предпросмотр разделения глав: $error'));
+    } finally {
+      if (mounted) setState(() => _previewBusy = false);
+    }
+  }
+
   Future<void> _auditSelectedEpub() async {
     if (_serverCapabilities == null || _epubBusy || _busy) return;
     final book = _books.firstWhere(
@@ -909,6 +930,19 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                      _optionDropdown('Кодировка TXT/Markdown', _txtEncoding, const {'auto': 'Авто', 'utf-8': 'UTF-8', 'utf-8-sig': 'UTF-8 BOM', 'cp1251': 'Windows-1251', 'cp1252': 'Windows-1252', 'latin-1': 'Latin-1', 'utf-16': 'UTF-16'}, (v) => setState(() => _txtEncoding = v)),
                      _optionDropdown('Интерпретация строк TXT', _txtLineMode, const {'paragraphs': 'Абзацы', 'lines': 'Отдельные строки'}, (v) => setState(() => _txtLineMode = v)),
                      _optionDropdown('Размер страницы PDF', _pdfPageSize, const {'A4': 'A4', 'A5': 'A5', 'A6': 'A6', 'LETTER': 'Letter', 'LEGAL': 'Legal'}, (v) => setState(() => _pdfPageSize = v)),
+                     if (_serverCapabilities != null && _books.isNotEmpty) ...[
+                       const SizedBox(height: 8),
+                       OutlinedButton.icon(
+                         onPressed: _previewBusy || _busy ? null : _previewSelectedBook,
+                         icon: const Icon(Icons.preview_outlined),
+                         label: Text(_previewBusy ? 'Анализ структуры…' : 'Предпросмотр разделения глав'),
+                       ),
+                       if (_chapterPreview != null)
+                         Padding(
+                           padding: const EdgeInsets.only(top: 8),
+                           child: SelectableText(const JsonEncoder.withIndent('  ').convert(_chapterPreview)),
+                         ),
+                     ],
                      const Padding(padding: EdgeInsets.only(top: 8), child: Text('Расширенные параметры применяются при конвертации через нативный сервер. Офлайн-режим сохраняет локальную конвертацию и обработку изображений.', style: TextStyle(color: Colors.white60, fontSize: 12))),
                    ],
                  ),
