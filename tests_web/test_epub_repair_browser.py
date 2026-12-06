@@ -503,6 +503,40 @@ A **bold** and *italic* [link](https://example.com).
                 )
                 page.goto(base_url, wait_until="networkidle")
                 page.wait_for_function("document.querySelector('#api-status').textContent.includes('ready')")
+                assert page.locator("#atkinson-dither").is_disabled()
+                page.locator("#gray").check()
+                assert not page.locator("#atkinson-dither").is_disabled()
+                dither_levels = page.evaluate("""async () => {
+                    const { optimizeBrowserImage } = await import(new URL('local-converter.js?v=4.273.0', location.href).href);
+                    const canvas = document.createElement('canvas');
+                    canvas.width = 64; canvas.height = 32;
+                    const context = canvas.getContext('2d');
+                    const pixels = context.createImageData(64, 32);
+                    for (let y = 0; y < 32; y++) for (let x = 0; x < 64; x++) {
+                        const offset = (y * 64 + x) * 4, value = x * 4;
+                        pixels.data[offset] = pixels.data[offset + 1] = pixels.data[offset + 2] = value;
+                        pixels.data[offset + 3] = 255;
+                    }
+                    context.putImageData(pixels, 0, 0);
+                    const source = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+                    const converted = await optimizeBrowserImage(
+                        new Uint8Array(await source.arrayBuffer()), 'image/png',
+                        { image_max_side: 1200, image_grayscale: true, atkinson_dither: true, jpeg_quality: 90 }
+                    );
+                    const bitmap = await createImageBitmap(new Blob([converted.data], { type: converted.media }));
+                    const output = document.createElement('canvas');
+                    output.width = bitmap.width; output.height = bitmap.height;
+                    const outputContext = output.getContext('2d');
+                    outputContext.drawImage(bitmap, 0, 0);
+                    bitmap.close();
+                    const data = outputContext.getImageData(0, 0, output.width, output.height).data;
+                    const levels = new Set();
+                    for (let i = 0; i < data.length; i += 4) levels.add(data[i]);
+                    return levels.size;
+                }""")
+                assert dither_levels <= 16, f"Atkinson output should contain at most 16 gray levels, got {dither_levels}"
+                page.locator("#gray").uncheck()
+                assert page.locator("#atkinson-dither").is_disabled()
                 page.locator("#files").set_input_files({"name": "unsupported.kfx", "mimeType": "application/octet-stream", "buffer": b"not a KFX fixture"})
                 assert page.locator("#convert-books").is_disabled()
                 assert ".kfx" not in (page.locator("#files").get_attribute("accept") or "")
