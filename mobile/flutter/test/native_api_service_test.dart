@@ -99,13 +99,17 @@ void main() {
     expect(() => service.connect('http://fe80.attacker.invalid'), throwsA(isA<FormatException>()));
   });
 
-  test('accepts RFC 4193 unique-local IPv6 addresses for private LAN servers', () async {
-    // The address passes cleartext URL validation; connection then fails because
-    // this fixture listens on IPv4 only.
-    expect(
-      () => service.connect('http://[fd12:3456:789a::1]:12345'),
-      throwsA(isA<SocketException>()),
-    );
+  test('recognizes only literal private IPv4 and IPv6 addresses for cleartext HTTP', () {
+    expect(NativeApiService.isPrivateNetworkHost('127.0.0.1'), isTrue);
+    expect(NativeApiService.isPrivateNetworkHost('192.168.1.20'), isTrue);
+    expect(NativeApiService.isPrivateNetworkHost('10.0.2.2'), isTrue);
+    expect(NativeApiService.isPrivateNetworkHost('::1'), isTrue);
+    expect(NativeApiService.isPrivateNetworkHost('fd12:3456:789a::1'), isTrue);
+    expect(NativeApiService.isPrivateNetworkHost('fe80::1'), isTrue);
+    expect(NativeApiService.isPrivateNetworkHost('fd.example.com'), isFalse);
+    expect(NativeApiService.isPrivateNetworkHost('fc.attacker.invalid'), isFalse);
+    expect(NativeApiService.isPrivateNetworkHost('fe80.attacker.invalid'), isFalse);
+    expect(NativeApiService.isPrivateNetworkHost('8.8.8.8'), isFalse);
   });
 
   test('rejects URL credentials and query strings', () async {
