@@ -1,3 +1,11 @@
+## Stage 4.268 — Android EPUB repair and preference parity
+
+- [x] Extend the native API audit report with source attribute and body provenance for ambiguous resource matches.
+- [x] Accept only explicitly approved candidates that are present in the current audit; retain automatic application of unique deterministic repairs.
+- [x] Expose ambiguous EPUB resource choices in the Android UI and verify the repaired EPUB after saving.
+- [x] Persist Android conversion presets, reader profile, image controls, conversion options and output selection in app-private preferences.
+- [ ] Physical-device validation of ambiguous resource repair and persisted settings remains a release validation task.
+
 ## Stage 4.267 — Android API and folder-import hardening
 
 - [x] Restrict cleartext server URLs to validated local IP ranges; reject deceptive DNS hostnames and cover IPv6 validation with tests.
