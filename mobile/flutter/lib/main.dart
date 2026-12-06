@@ -415,6 +415,66 @@ class _ConverterHomeState extends State<ConverterHome> {
     }
   }
 
+  Widget _buildServerCard() => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Нативный сервер Desktop', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 6),
+        const Text('Подключите свой EInkXT сервер для полного каталога форматов и расширенных параметров.'),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _serverUrlController,
+          enabled: !_busy && !_serverBusy,
+          keyboardType: TextInputType.url,
+          decoration: const InputDecoration(
+            labelText: 'URL сервера',
+            hintText: 'https://converter.example.com',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(child: FilledButton(
+            onPressed: _busy || _serverBusy ? null : _connectServer,
+            child: Text(_serverBusy ? 'Подключение…' : 'Подключить'),
+          )),
+          if (_serverCapabilities != null) ...[
+            const SizedBox(width: 8),
+            OutlinedButton(onPressed: _busy || _serverBusy ? null : _disconnectServer, child: const Text('Отключить')),
+          ],
+        ]),
+        const SizedBox(height: 6),
+        Text(_serverStatus, style: TextStyle(color: _serverCapabilities == null ? Colors.white60 : const Color(0xFFA8E063))),
+        if (_serverCapabilities != null)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Предпочитать серверную конвертацию'),
+            subtitle: const Text('При выключении локальные форматы обрабатываются на устройстве.'),
+            value: _preferServer,
+            onChanged: _busy ? null : (value) => setState(() => _preferServer = value),
+          ),
+        const Text('Для публичных адресов используйте HTTPS. HTTP разрешён только для localhost и частных адресов локальной сети.', style: TextStyle(color: Colors.white60, fontSize: 11)),
+      ]),
+    ),
+  );
+
+  Widget _optionDropdown(
+    String label,
+    String value,
+    Map<String, String> options,
+    ValueChanged<String> onChanged,
+  ) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    child: DropdownButtonFormField<String>(
+      initialValue: value,
+      isExpanded: true,
+      decoration: InputDecoration(labelText: label),
+      items: options.entries.map((entry) => DropdownMenuItem(value: entry.key, child: Text(entry.value))).toList(),
+      onChanged: _busy ? null : (next) { if (next != null) onChanged(next); },
+    ),
+  );
+
   void _showMessage(String message) {
     if (mounted) setState(() => _messages.add(message));
   }
