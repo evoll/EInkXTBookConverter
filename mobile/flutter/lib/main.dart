@@ -663,6 +663,109 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     return unique.isNotEmpty || _epubRepairChoices.isNotEmpty;
   }
 
+  Widget _buildEpubAuditReport() {
+    final report = _epubAudit ?? const <String, dynamic>{};
+    final navigation = report['navigation'] is Map
+        ? Map<String, dynamic>.from(report['navigation'] as Map)
+        : <String, dynamic>{};
+    int count(Object? value) => value is List ? value.length : value is num ? value.toInt() : 0;
+    final issues = (navigation['issues'] as List?) ?? const [];
+    final resourceMissing = count(report['missing']);
+    final manifestMissing = count(report['missing_manifest']);
+    final unique = count(report['unique_repairs']);
+    final ambiguous = count(report['ambiguous_repairs']);
+    final navMissing = count(navigation['missing_fragments']);
+    final duplicateIds = count(navigation['duplicate_ids']);
+    final orphanNotes = count(navigation['orphan_footnotes']);
+    final missingBacklinks = count(navigation['missing_backlinks']);
+    final brokenBacklinks = count(navigation['broken_backlinks']);
+    final navHealthy = navigation['healthy'] == true;
+    Widget metric(String value, String label) => Expanded(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(value, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
+        Text(label, style: const TextStyle(color: Colors.white60, fontSize: 11)),
+      ]),
+    );
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(
+              resourceMissing == 0 && manifestMissing == 0 && (navigation.isEmpty || navHealthy)
+                  ? Icons.verified_outlined
+                  : Icons.warning_amber_rounded,
+              color: resourceMissing == 0 && manifestMissing == 0 && (navigation.isEmpty || navHealthy)
+                  ? const Color(0xFFA8E063)
+                  : Colors.orangeAccent,
+            ),
+            const SizedBox(width: 8),
+            const Expanded(child: Text('Результат проверки EPUB', style: TextStyle(fontWeight: FontWeight.w700))),
+          ]),
+          const SizedBox(height: 10),
+          Row(children: [
+            metric('$resourceMissing', 'битых ресурсов'),
+            metric('$manifestMissing', 'ресурсов вне manifest'),
+            metric('$unique', 'однозначных исправлений'),
+          ]),
+          const Divider(height: 20),
+          const Text('Навигация и сноски', style: TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 8),
+          Row(children: [
+            metric('\${navigation['internal_links'] ?? 0}', 'внутренних ссылок'),
+            metric('\${navigation['footnotes'] ?? 0}', 'сносок'),
+            metric('\${navigation['note_backlinks'] ?? 0}', 'обратных ссылок'),
+          ]),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 6, children: [
+            _auditBadge('Битые фрагменты: $navMissing', navMissing == 0),
+            _auditBadge('Дубли ID: $duplicateIds', duplicateIds == 0),
+            _auditBadge('Сиротские сноски: $orphanNotes', orphanNotes == 0),
+            _auditBadge('Нет обратных ссылок: $missingBacklinks', missingBacklinks == 0),
+            _auditBadge('Ошибочные обратные ссылки: $brokenBacklinks', brokenBacklinks == 0),
+            _auditBadge('Неоднозначные ресурсы: $ambiguous', ambiguous == 0),
+          ]),
+          if (issues.isNotEmpty) ...[
+            const Divider(height: 20),
+            const Text('Проблемы навигации', style: TextStyle(fontWeight: FontWeight.w600)),
+            ...issues.take(12).map((issue) {
+              if (issue is! Map) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(top: 5),
+                child: Text(
+                  '• \${issue['kind'] ?? 'issue'}: \${issue['message'] ?? issue['target'] ?? ''}',
+                  style: const TextStyle(color: Colors.orangeAccent, fontSize: 12),
+                ),
+              );
+            }),
+            if (issues.length > 12)
+              Text('И ещё \${issues.length - 12} проблем…', style: const TextStyle(color: Colors.white60, fontSize: 11)),
+          ],
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            title: const Text('Полный JSON-отчёт'),
+            children: [
+              SelectableText(const JsonEncoder.withIndent('  ').convert(report)),
+            ],
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _auditBadge(String label, bool healthy) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(14),
+      color: healthy ? const Color(0x1FA8E063) : const Color(0x1FFFAB40),
+    ),
+    child: Text(label, style: TextStyle(
+      fontSize: 11,
+      color: healthy ? const Color(0xFFA8E063) : Colors.orangeAccent,
+    )),
+  );
+
   Widget _buildChapterPreview() {
     final report = _chapterPreview;
     if (report == null) return const SizedBox.shrink();
@@ -1058,7 +1161,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                   ExpansionTile(
                     tilePadding: EdgeInsets.zero,
                     title: const Text('Аудит и исправление EPUB'),
-                    subtitle: const Text('Проверка ресурсов, детерминированное исправление и повторная проверка'),
+                    subtitle: const Text('Ресурсы, внутренние ссылки, фрагменты, сноски и повторная проверка'),
                     children: [
                       Wrap(spacing: 8, runSpacing: 8, children: [
                         OutlinedButton.icon(
@@ -1075,7 +1178,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                       if (_epubAudit != null) ...[
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 10),
-                          child: SelectableText(const JsonEncoder.withIndent('  ').convert(_epubAudit)),
+                          child: _buildEpubAuditReport(),
                         ),
                         ...(((_epubAudit!['ambiguous_repairs'] as List?) ?? const [])
                           .asMap().entries.map((entry) {
