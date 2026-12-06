@@ -271,6 +271,61 @@ void main() {
     }
   });
 
+  test('optimizes embedded images in offline DOCX and ODT exports', () async {
+    final sourceImage = img.Image(width: 8, height: 4);
+    for (final pixel in sourceImage) {
+      pixel
+        ..r = 210
+        ..g = 80
+        ..b = 30;
+    }
+    final sourcePng = img.encodePng(sourceImage);
+
+    final docx = await service.convert(
+      fileName: 'illustrated.docx',
+      input: _testDocx(withImage: true, imageBytes: sourcePng),
+      outputFormat: 'docx',
+      optimizeImages: true,
+      imageMaxSide: 4,
+      grayscaleImages: true,
+      atkinsonDither: true,
+      jpegQuality: 84,
+    );
+    final docxArchive = ZipDecoder().decodeBytes(docx.bytes);
+    final docxImage = docxArchive.find('word/media/image-001.png');
+    expect(docxImage, isNotNull);
+    final convertedDocxImage = img.decodePng(docxImage!.content);
+    expect(convertedDocxImage, isNotNull);
+    expect(convertedDocxImage!.width, 4);
+    expect(convertedDocxImage.height, 2);
+    for (final pixel in convertedDocxImage) {
+      expect(pixel.r, pixel.g);
+      expect(pixel.g, pixel.b);
+    }
+
+    final odt = await service.convert(
+      fileName: 'illustrated.odt',
+      input: _testOdt(withImage: true, imageBytes: sourcePng),
+      outputFormat: 'odt',
+      optimizeImages: true,
+      imageMaxSide: 4,
+      grayscaleImages: true,
+      atkinsonDither: true,
+      jpegQuality: 84,
+    );
+    final odtArchive = ZipDecoder().decodeBytes(odt.bytes);
+    final odtImage = odtArchive.find('Pictures/image-001.png');
+    expect(odtImage, isNotNull);
+    final convertedOdtImage = img.decodePng(odtImage!.content);
+    expect(convertedOdtImage, isNotNull);
+    expect(convertedOdtImage!.width, 4);
+    expect(convertedOdtImage.height, 2);
+    for (final pixel in convertedOdtImage) {
+      expect(pixel.r, pixel.g);
+      expect(pixel.g, pixel.b);
+    }
+  });
+
   test('imports nested EPUB navigation and skips external destinations', () async {
     final result = await service.convert(
       fileName: 'navigation.epub',
