@@ -784,6 +784,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: DropdownButtonFormField<String>(
+              key: ValueKey(_serverBackend),
               initialValue: _serverBackend,
               decoration: const InputDecoration(
                 labelText: 'Движок конвертации',
