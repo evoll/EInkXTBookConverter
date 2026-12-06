@@ -939,6 +939,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                           .asMap().entries.map((entry) {
                             final issue = entry.value;
                             if (issue is! Map) return const SizedBox.shrink();
+                            final target = issue['target'];
                             final candidates = (issue['candidates'] as List?)?.whereType<String>().toList() ?? const <String>[];
                             if (candidates.isEmpty) return const SizedBox.shrink();
                             final selected = _epubRepairChoices[entry.key.toString()];
@@ -947,7 +948,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('Неоднозначный ресурс: ' + issue['target'].toString()),
+                                  Text('Неоднозначный ресурс: $target'),
                                   const SizedBox(height: 4),
                                   DropdownButtonFormField<String>(
                                     initialValue: candidates.contains(selected) ? selected : null,
