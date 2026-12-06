@@ -503,6 +503,7 @@ A **bold** and *italic* [link](https://example.com).
                 )
                 page.goto(base_url, wait_until="networkidle")
                 page.wait_for_function("document.querySelector('#api-status').textContent.includes('ready')")
+                page.locator("details.settings > summary").click()
                 assert page.locator("#atkinson-dither").is_disabled()
                 page.locator("#gray").check()
                 assert not page.locator("#atkinson-dither").is_disabled()
@@ -537,6 +538,7 @@ A **bold** and *italic* [link](https://example.com).
                 assert dither_levels <= 16, f"Atkinson output should contain at most 16 gray levels, got {dither_levels}"
                 page.locator("#gray").uncheck()
                 assert page.locator("#atkinson-dither").is_disabled()
+                page.locator("details.settings > summary").click()
                 page.locator("#files").set_input_files({"name": "unsupported.kfx", "mimeType": "application/octet-stream", "buffer": b"not a KFX fixture"})
                 assert page.locator("#convert-books").is_disabled()
                 assert ".kfx" not in (page.locator("#files").get_attribute("accept") or "")
