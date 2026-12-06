@@ -71,7 +71,7 @@ class MainActivity : FlutterActivity() {
             pendingDirectoryResult = null
             if (callback != null) {
                 val treeUri = data?.data
-                if (resultCode != RESULT_OK || treeUri == null) {
+                if (resultCode != RESULT_OK || treeUri == null || data == null) {
                     callback.success(emptyList<Map<String, String>>())
                 } else {
                     try {
@@ -143,11 +143,17 @@ class MainActivity : FlutterActivity() {
                 val target = File(cacheDir, "einkxt-folder-${System.nanoTime()}-${fileCount[0]}.bin")
                 contentResolver.openInputStream(uri)?.use { input ->
                     FileOutputStream(target).use { outputStream ->
+                        var fileBytes = 0L
                         val buffer = ByteArray(64 * 1024)
                         while (true) {
                             val read = input.read(buffer)
                             if (read < 0) break
+                            fileBytes += read
                             totalBytes[0] += read
+                            if (fileBytes > 128L * 1024L * 1024L) {
+                                target.delete()
+                                throw IllegalStateException("A selected book exceeds the 128 MiB per-file import limit.")
+                            }
                             if (totalBytes[0] > 256L * 1024L * 1024L) {
                                 target.delete()
                                 throw IllegalStateException("Selected folder exceeds the 256 MiB aggregate import limit.")
