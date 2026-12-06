@@ -165,7 +165,7 @@ class MainActivity : FlutterActivity() {
                 fileCount[0]++
                 output.add(
                     mapOf(
-                        "name" to relative.replace('/', "__"),
+                        "name" to relative.replace("/", "__"),
                         "path" to target.absolutePath
                     )
                 )
