@@ -3129,7 +3129,10 @@ class ConversionService {
       final number = numberStart == index ? null : sign * int.parse(source.substring(numberStart, index));
       if (index < source.length && source.codeUnitAt(index) == 0x20) index++;
       if (word == 'bin' && number != null) {
-        binaryRemaining = number.clamp(0, source.length - index).toInt();
+        if (number < 0 || number > source.length - index) {
+          throw const FormatException('Некорректная длина бинарного блока RTF.');
+        }
+        binaryRemaining = number;
         continue;
       }
       if (skipDestination) continue;
