@@ -1,6 +1,7 @@
 ## Stage 4.272 — optional Calibre backend for self-hosted web
 
 - Discover Calibre on the self-hosted API host and advertise Native / Calibre / Auto backends only when the executable is installed.
+- Extend Android server capability discovery with the same backend catalog, a persisted engine selector and multipart routing to Native / Calibre / Auto.
 - Add a dynamically revealed web engine selector; keep Native as the default and keep GitHub Pages browser-local with no server executable dependency.
 - Restrict KFX conversions to the native backend and preserve the existing explicit server + manifest KFX opt-in.
 - Add API/frontend regression coverage for backend discovery, Calibre routing, unavailable Calibre and KFX backend restrictions.
