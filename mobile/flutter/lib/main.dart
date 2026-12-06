@@ -69,6 +69,7 @@ class _ConverterHomeState extends State<ConverterHome> {
   double _jpegQuality = 84;
   int _imageMaxSide = 1200;
   Map<String, dynamic>? _epubAudit;
+  final Map<String, String> _epubRepairChoices = {};
   bool _epubBusy = false;
   NativeApiCapabilities? _serverCapabilities;
   bool _serverBusy = false;
@@ -458,7 +459,7 @@ class _ConverterHomeState extends State<ConverterHome> {
       (item) => item.name.toLowerCase().endsWith('.epub') || item.name.toLowerCase().endsWith('.kepub'),
       orElse: () => throw const FormatException('Выберите EPUB-файл.'),
     );
-    setState(() { _epubBusy = true; _epubAudit = null; });
+    setState(() { _epubBusy = true; _epubAudit = null; _epubRepairChoices.clear(); });
     try {
       final report = await _apiService.auditEpub(
         baseUrl: _serverUrlController.text.trim(),
@@ -481,10 +482,26 @@ class _ConverterHomeState extends State<ConverterHome> {
     );
     setState(() => _epubBusy = true);
     try {
+      final ambiguous = (_epubAudit?['ambiguous_repairs'] as List?) ?? const [];
+      final approvals = <Map<String, Object?>>[];
+      for (var index = 0; index < ambiguous.length; index++) {
+        final issue = ambiguous[index];
+        final candidate = _epubRepairChoices['$index'];
+        if (issue is! Map || candidate == null) continue;
+        approvals.add({
+          'source': issue['source'],
+          'target': issue['target'],
+          'kind': issue['kind'],
+          'attribute': issue['attribute'],
+          'body_index': issue['body_index'],
+          'candidate': candidate,
+        });
+      }
       final repaired = await _apiService.repairEpub(
         baseUrl: _serverUrlController.text.trim(),
         fileName: book.name,
         input: book.bytes,
+        approvals: approvals,
       );
       await FilePicker.saveFile(fileName: repaired.fileName, bytes: repaired.bytes, mimeType: repaired.mimeType);
       final report = await _apiService.verifyEpub(
@@ -503,6 +520,11 @@ class _ConverterHomeState extends State<ConverterHome> {
     } finally {
       if (mounted) setState(() => _epubBusy = false);
     }
+  }
+
+  bool get _canRepairAuditedEpub {
+    final unique = (_epubAudit?['unique_repairs'] as List?) ?? const [];
+    return unique.isNotEmpty || _epubRepairChoices.isNotEmpty;
   }
 
   Widget _buildServerCard() => Card(
@@ -800,16 +822,50 @@ class _ConverterHomeState extends State<ConverterHome> {
                           label: Text(_epubBusy ? 'Проверка…' : 'Проверить EPUB'),
                         ),
                         FilledButton.tonalIcon(
-                          onPressed: _epubBusy || _busy ? null : _repairSelectedEpub,
+                          onPressed: _epubBusy || _busy || !_canRepairAuditedEpub ? null : _repairSelectedEpub,
                           icon: const Icon(Icons.build_circle_outlined),
                           label: const Text('Исправить и проверить'),
                         ),
                       ]),
-                      if (_epubAudit != null)
+                      if (_epubAudit != null) ...[
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 10),
                           child: SelectableText(const JsonEncoder.withIndent('  ').convert(_epubAudit)),
                         ),
+                        ...(((_epubAudit!['ambiguous_repairs'] as List?) ?? const [])
+                          .asMap().entries.map((entry) {
+                            final issue = entry.value;
+                            if (issue is! Map) return const SizedBox.shrink();
+                            final candidates = (issue['candidates'] as List?)?.whereType<String>().toList() ?? const <String>[];
+                            if (candidates.isEmpty) return const SizedBox.shrink();
+                            final selected = _epubRepairChoices['\${entry.key}'];
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Неоднозначный ресурс: \${issue['target']}'),
+                                  const SizedBox(height: 4),
+                                  DropdownButtonFormField<String>(
+                                    initialValue: candidates.contains(selected) ? selected : null,
+                                    decoration: const InputDecoration(labelText: 'Выберите файл ресурса', border: OutlineInputBorder()),
+                                    items: [
+                                      const DropdownMenuItem<String>(value: '', child: Text('Пропустить')),
+                                      ...candidates.map((candidate) => DropdownMenuItem<String>(value: candidate, child: Text(candidate, overflow: TextOverflow.ellipsis))),
+                                    ],
+                                    onChanged: _epubBusy || _busy ? null : (value) => setState(() {
+                                      if (value == null || value.isEmpty) {
+                                        _epubRepairChoices.remove('\${entry.key}');
+                                      } else {
+                                        _epubRepairChoices['\${entry.key}'] = value;
+                                      }
+                                    }),
+                                  ),
+                                ],
+                              ),
+                            );
+                          })),
+                      ],
                     ],
                   ),
                 ],
