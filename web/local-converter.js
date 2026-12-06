@@ -482,7 +482,7 @@ async function readFb3(input,depth=0){
   if(tag==='img'||tag==='image'){
    const raw=n.getAttribute('src')||n.getAttribute('href')||n.getAttributeNS('http://www.w3.org/1999/xlink','href')||n.getAttribute('id')||'';
    const key=raw.replace(/^#/,'').trim();
-   const target=imageRelations.get(key)||key;
+   const target=imageRelations.get(key)||(packageMap.has(key)?key:fb3ResolveTarget(bodyPath,key));
    let resource=resourceById.get(key)||resourceByTarget.get(target);
    if(!resource&&packageMap.has(target))resource=addImageResource(target,key);
    if(!resource)return esc(n.getAttribute('alt')||'');
