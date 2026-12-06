@@ -1,3 +1,11 @@
+## Stage 4.274 — EPUB navigation audit parity
+
+- [x] Include the native navigation audit in `/api/epub/audit` and `/api/epub/verify` responses.
+- [x] Report duplicate IDs, missing fragments, footnote/noteref relationships, orphan footnotes and backlink errors without modifying the source package.
+- [x] Render resource and navigation audit metrics/issues in the Android UI while retaining the complete report for diagnostics.
+- [x] Add API tests for clean and broken navigation structures.
+- [ ] Validate the report against a representative EPUB corpus on a physical Android device and a deployed self-hosted API.
+
 ## Stage 4.273 — cross-platform e-ink image dithering
 
 - [x] Add an optional 16-level Atkinson grayscale quantizer to the native image optimizer.
