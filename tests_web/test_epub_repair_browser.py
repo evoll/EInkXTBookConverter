@@ -542,6 +542,9 @@ A **bold** and *italic* [link](https://example.com).
                 with zipfile.ZipFile(io.BytesIO(maximum_bytes)) as archive:
                     assert archive.getinfo("OEBPS/content.opf").compress_type == zipfile.ZIP_DEFLATED
 
+                page.locator("#cleanup").check()
+                page.locator("#output-compression").select_option("standard")
+
                 page.locator("#files").set_input_files(str(markdown_file))
                 page.locator("#preview-split").click()
                 page.wait_for_function("document.querySelector('#convert-report').textContent.includes('Chapter split preview')")
