@@ -23,7 +23,7 @@ void main() {
         request.response.headers.contentType = ContentType.json;
         request.response.write(jsonEncode({
           'status': 'ok',
-          'version': '0.4.266',
+          'version': '0.4.229',
           'features': {'kfx': kfxEnabled},
         }));
       } else if (request.uri.path == '/api/formats' && request.method == 'GET') {
@@ -80,7 +80,7 @@ void main() {
 
   test('discovers the server format matrix and upload limit', () async {
     final capabilities = await service.connect('http://127.0.0.1:${server.port}');
-    expect(capabilities.version, '0.4.266');
+    expect(capabilities.version, '0.4.229');
     expect(capabilities.kfxEnabled, isFalse);
     expect(capabilities.availableBackends, {'native'});
     expect(capabilities.outputFormats.keys, containsAll(['fb2', 'epub3', 'pdf']));
