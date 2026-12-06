@@ -49,14 +49,14 @@ class NativeApiService {
         uri.hasFragment) {
       throw const FormatException('Введите корректный URL сервера (http/https, без логина и пароля).');
     }
-    if (uri.scheme.toLowerCase() == 'http' && !_isPrivateHost(uri.host)) {
+    if (uri.scheme.toLowerCase() == 'http' && !isPrivateNetworkHost(uri.host)) {
       throw const FormatException('Для публичного сервера используйте HTTPS. HTTP разрешён только для localhost и локальной сети.');
     }
     final prefix = uri.path.replaceFirst(RegExp(r'/+$'), '');
     return uri.replace(path: '$prefix/api/$endpoint', query: null, fragment: null);
   }
 
-  bool _isPrivateHost(String host) {
+  static bool isPrivateNetworkHost(String host) {
     final value = host.toLowerCase();
     if (value == 'localhost' || value == '10.0.2.2') return true;
     final address = InternetAddress.tryParse(value);
