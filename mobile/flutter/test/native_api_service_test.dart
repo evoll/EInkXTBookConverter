@@ -23,7 +23,7 @@ void main() {
         request.response.headers.contentType = ContentType.json;
         request.response.write(jsonEncode({
           'status': 'ok',
-          'version': '0.4.229',
+          'version': '0.4.230',
           'features': {'kfx': kfxEnabled},
         }));
       } else if (request.uri.path == '/api/formats' && request.method == 'GET') {
@@ -45,6 +45,7 @@ void main() {
         expect(multipart, contains('name="file"'));
         expect(multipart, contains('name="output_format"'));
         expect(multipart, contains('name="backend"'));
+        expect(multipart, contains('"atkinson_dither":true'));
         final backendMatch = RegExp(r'name="backend"\r\n\r\n([^\r]+)').firstMatch(multipart);
         lastBackend = backendMatch?.group(1);
         request.response.headers
@@ -80,7 +81,7 @@ void main() {
 
   test('discovers the server format matrix and upload limit', () async {
     final capabilities = await service.connect('http://127.0.0.1:${server.port}');
-    expect(capabilities.version, '0.4.229');
+    expect(capabilities.version, '0.4.230');
     expect(capabilities.kfxEnabled, isFalse);
     expect(capabilities.availableBackends, {'native'});
     expect(capabilities.outputFormats.keys, containsAll(['fb2', 'epub3', 'pdf']));
@@ -114,7 +115,7 @@ void main() {
       input: Uint8List.fromList(utf8.encode('Hello')),
       outputFormat: 'pdf',
       backend: 'native',
-      options: const {'pdf_page_size': 'A4'},
+      options: const {'pdf_page_size': 'A4', 'atkinson_dither': true},
     );
     expect(result.fileName, 'converted.pdf');
     expect(result.mimeType, 'application/pdf');
