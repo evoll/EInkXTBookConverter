@@ -620,6 +620,20 @@ class _ConverterHomeState extends State<ConverterHome> {
                 Text('Профиль устройства', style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
+                  initialValue: _preset,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Пресет обработки'),
+                  items: const [
+                    DropdownMenuItem(value: 'balanced', child: Text('Balanced')),
+                    DropdownMenuItem(value: 'eink_x4', child: Text('E-Ink X4 / X4 Pro')),
+                    DropdownMenuItem(value: 'xteink_x3', child: Text('Xteink X3')),
+                    DropdownMenuItem(value: 'archive', child: Text('Archive')),
+                    DropdownMenuItem(value: 'compact', child: Text('Compact')),
+                  ],
+                  onChanged: _busy ? null : (value) => _applyPreset(value ?? 'balanced'),
+                ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
                   initialValue: _profile,
                   isExpanded: true,
                   items: _profiles.map((profile) => DropdownMenuItem(
@@ -637,6 +651,16 @@ class _ConverterHomeState extends State<ConverterHome> {
                 ),
                 const SizedBox(height: 6),
                 Text('Экран: ${selectedProfile.screen}', style: Theme.of(context).textTheme.bodySmall),
+                if (_profile == 'custom') ...[
+                  Text('Максимальная сторона изображения: $_imageMaxSide px'),
+                  Slider(
+                    value: _imageMaxSide.toDouble().clamp(64, 5000),
+                    min: 64,
+                    max: 5000,
+                    divisions: 123,
+                    onChanged: _busy ? null : (value) => setState(() => _imageMaxSide = value.round()),
+                  ),
+                ],
                 const SizedBox(height: 4),
                 if (_output == 'fb2' || _output == 'epub' || _output == 'epub3') ...[
                 SwitchListTile(
