@@ -1,3 +1,7 @@
+## Stage 4.276 offline RTF text conversion
+
+Android now imports and exports bounded RTF text documents without a server. The importer handles Unicode `\\u` escapes, ANSI hex escapes for Windows-1251/Windows-1252, paragraph/line/tab controls and skips metadata, font-table and embedded-object destinations. The exporter escapes RTF delimiters and writes Unicode as UTF-16 control words, including surrogate pairs. This is a text/structure adapter: advanced character/paragraph styling, tables, floating objects and embedded media are not represented. RTF inputs larger than 32 MiB and excessively nested groups are rejected. The broader Desktop format matrix remains available through the optional self-hosted native API.
+
 ## Stage 4.274 EPUB navigation audit parity
 
 The connected Android EPUB audit now receives the native navigation-integrity report from the self-hosted API. The report summarizes internal links, footnotes, backlinks, duplicate IDs, missing fragments, orphan footnotes and broken backlink relationships alongside resource findings. A structured summary is shown in the app, with the complete JSON report available for diagnostics. Audit remains read-only; resource repairs still require explicit user approval and are verified after export.
