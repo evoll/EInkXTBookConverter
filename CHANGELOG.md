@@ -1,3 +1,11 @@
+## Stage 4.268 — Android EPUB repair and settings parity
+
+- Extend the self-hosted EPUB audit API to identify ambiguous content/CSS references with body/attribute provenance.
+- Add explicit candidate approvals to EPUB repair; only candidates returned by the current audit can be applied, while unique deterministic repairs remain automatic.
+- Add Android candidate selection for ambiguous EPUB references and re-verify the saved repaired package.
+- Persist Android output format, reader profile, image processing, conversion presets and advanced settings in app-private preferences.
+- Keep GitHub Pages KFX disabled; preserve opt-in only for self-hosted deployments.
+
 ## Stage 4.267 — Android server URL and batch-import hardening
 
 - Restrict cleartext HTTP server connections to parsed loopback, RFC 1918 IPv4, IPv4 link-local, IPv6 loopback, RFC 4193 unique-local and IPv6 link-local addresses; reject DNS hostnames that merely begin with private IPv6 prefixes.
