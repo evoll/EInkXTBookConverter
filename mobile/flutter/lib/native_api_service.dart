@@ -58,15 +58,19 @@ class NativeApiService {
 
   bool _isPrivateHost(String host) {
     final value = host.toLowerCase();
-    if (value == 'localhost' || value == '::1' || value == '10.0.2.2') return true;
-    final parts = value.split('.');
-    if (parts.length != 4) {
-      return value.startsWith('fc') || value.startsWith('fd') || value.startsWith('fe80:');
+    if (value == 'localhost' || value == '10.0.2.2') return true;
+    final address = InternetAddress.tryParse(value);
+    if (address == null) return false;
+    if (address.type == InternetAddressType.IPv6) {
+      final bytes = address.rawAddress;
+      final uniqueLocal = (bytes[0] & 0xfe) == 0xfc; // fc00::/7
+      final linkLocal = bytes[0] == 0xfe && (bytes[1] & 0xc0) == 0x80; // fe80::/10
+      return address.isLoopback || uniqueLocal || linkLocal;
     }
-    final octets = parts.map(int.tryParse).toList();
-    if (octets.any((part) => part == null || part < 0 || part > 255)) return false;
-    final first = octets[0]!;
-    final second = octets[1]!;
+    final bytes = address.rawAddress;
+    if (bytes.length != 4) return false;
+    final first = bytes[0];
+    final second = bytes[1];
     return first == 10 ||
         first == 127 ||
         (first == 192 && second == 168) ||
