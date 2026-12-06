@@ -1,4 +1,4 @@
-import {convertBook,auditEpub,repairEpub,verifyEpub,previewChapterSplit} from './local-converter.js?v=4.268.0';
+import {convertBook,auditEpub,repairEpub,verifyEpub,previewChapterSplit} from './local-converter.js?v=4.269.0';
 'use strict';
 
 // Narrow, query-gated hook used only by the Android instrumentation suite.
