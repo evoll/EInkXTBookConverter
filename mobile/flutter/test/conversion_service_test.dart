@@ -6,7 +6,7 @@ import 'package:archive/archive.dart';
 import 'package:image/image.dart' as img;
 import 'package:xml/xml.dart';
 
-Uint8List _testEpub({String chapterOne = 'Первая глава.', String chapterTwo = 'Вторая глава.', String? extraName, bool withNavigation = false, bool withImage = false, bool withExternalImage = false, String? listMarkup, Uint8List? imageBytes}) {
+Uint8List _testEpub({String chapterOne = 'Первая глава.', String chapterTwo = 'Вторая глава.', String? extraName, bool withNavigation = false, bool withImage = false, bool withExternalImage = false, bool withSubheading = false, String? listMarkup, Uint8List? imageBytes}) {
   final archive = Archive();
   final mime = utf8.encode('application/epub+zip');
   archive.add(ArchiveFile.noCompress('mimetype', mime.length, mime));
@@ -309,7 +309,7 @@ void main() {
   test('previews an offline TXT book without requiring a server', () async {
     final report = await service.previewChapterSplit(
       fileName: 'plain-text.txt',
-      input: Uint8List.fromList(utf8.encode('First paragraph.\\n\\nSecond paragraph.')),
+      input: Uint8List.fromList(utf8.encode('First paragraph.\n\nSecond paragraph.')),
     );
     expect(report['chapter_count'], 1);
     expect(report['target_kb'], 30);
