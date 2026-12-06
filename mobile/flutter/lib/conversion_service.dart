@@ -338,6 +338,97 @@ class ConversionService {
   static const supportedInputs = <String>{'txt', 'md', 'markdown', 'fb2', 'fb3', 'fb3zip', 'epub', 'kepub', 'docx', 'odt', 'rtf', 'html', 'htm', 'xhtml'};
   static const supportedOutputs = <String>{'txt', 'md', 'fb2', 'fb3', 'fb3zip', 'epub', 'kepub', 'docx', 'odt', 'rtf'};
 
+  BookContent _parseBook(String fileName, Uint8List input) {
+    final sourceExtension = _extension(fileName);
+    if (!supportedInputs.contains(sourceExtension)) {
+      throw FormatException('Формат .$sourceExtension пока не поддерживается Flutter-движком.');
+    }
+    final isEpub = sourceExtension == 'epub' || sourceExtension == 'kepub';
+    final isFb3 = sourceExtension == 'fb3' || sourceExtension == 'fb3zip';
+    final isOffice = sourceExtension == 'docx' || sourceExtension == 'odt';
+    final isRtf = sourceExtension == 'rtf';
+    final isMarkdown = sourceExtension == 'md' || sourceExtension == 'markdown';
+    final isHtml = sourceExtension == 'html' || sourceExtension == 'htm' || sourceExtension == 'xhtml';
+    if ((isHtml || isRtf) && input.length > 32 * 1024 * 1024) {
+      throw FormatException(isRtf
+          ? 'RTF document exceeds the 32 MiB import limit.'
+          : 'HTML/XHTML document exceeds the 32 MiB import limit.');
+    }
+    final source = isEpub || isOffice || isFb3 ? null : _decode(input);
+    return isFb3
+        ? _parseFb3(input, fileName)
+        : isEpub
+            ? _parseEpub(input, fileName)
+            : sourceExtension == 'docx'
+                ? _parseDocx(input, fileName)
+                : sourceExtension == 'odt'
+                    ? _parseOdt(input, fileName)
+                    : isRtf
+                        ? _parseRtf(source!, fileName)
+                        : sourceExtension == 'fb2'
+                            ? _parseFb2(source!, fileName)
+                            : isHtml
+                                ? _parseHtml(source!, fileName)
+                                : isMarkdown
+                                    ? _parseMarkdown(source!, fileName)
+                                    : _parseText(source!, fileName);
+  }
+
+  Future<Map<String, Object?>> previewChapterSplit({
+    required String fileName,
+    required Uint8List input,
+    int targetKb = 30,
+    bool suggestChapterSplits = true,
+  }) async {
+    final book = _parseBook(fileName, input);
+    final target = targetKb.clamp(1, 5000);
+    final sections = book.sections.isEmpty
+        ? <BookSection>[
+            BookSection(title: book.title, paragraphs: book.paragraphs),
+          ]
+        : book.sections;
+    final entries = <Map<String, Object?>>[];
+    for (final (index, section) in sections.indexed) {
+      final text = <String>[
+        if (section.title.isNotEmpty) section.title,
+        ...section.paragraphs,
+      ].join('\n');
+      final bytes = utf8.encode(text).length;
+      final words = RegExp(r'\b[\wА-Яа-яЁё]+\b').allMatches(text).length;
+      entries.add({
+        'source_body_index': index,
+        'first_node_index': index,
+        'last_node_index': index,
+        'title': section.title.isEmpty ? 'Раздел \${index + 1}' : section.title,
+        'estimated_text_bytes': bytes,
+        'estimated_kb': double.parse((bytes / 1024).toStringAsFixed(1)),
+        'words': words,
+        'exceeds_target': bytes > target * 1024,
+      });
+    }
+    final longSections = suggestChapterSplits
+        ? entries.where((entry) => entry['exceeds_target'] == true).toList()
+        : <Map<String, Object?>>[];
+    return {
+      'file': fileName,
+      'chapter_count': entries.length,
+      'target_kb': target,
+      'proposed_splits': entries,
+      'long_sections': longSections,
+      'heading_count': sections.where((section) => section.title.isNotEmpty).length,
+      'section_count': sections.length,
+      'issues': [
+        for (final (index, section) in sections.indexed)
+          if (section.title.isEmpty)
+            {
+              'kind': 'missing-heading',
+              'location': 'section[$index]',
+              'message': 'У раздела нет явного заголовка.',
+            },
+      ],
+    };
+  }
+
   Future<ConvertedBook> convert({
     required String fileName,
     required Uint8List input,
@@ -357,32 +448,8 @@ class ConversionService {
       throw FormatException('Формат .$target пока не поддерживается Flutter-движком.');
     }
     final isEpub = sourceExtension == 'epub' || sourceExtension == 'kepub';
-    final isFb3 = sourceExtension == 'fb3' || sourceExtension == 'fb3zip';
-    final isOffice = sourceExtension == 'docx' || sourceExtension == 'odt';
-    final isRtf = sourceExtension == 'rtf';
     final isMarkdown = sourceExtension == 'md' || sourceExtension == 'markdown';
-    final isHtml = sourceExtension == 'html' || sourceExtension == 'htm' || sourceExtension == 'xhtml';
-    if ((isHtml || isRtf) && input.length > 32 * 1024 * 1024) {
-      throw FormatException(isRtf ? 'RTF document exceeds the 32 MiB import limit.' : 'HTML/XHTML document exceeds the 32 MiB import limit.');
-    }
-    final source = isEpub || isOffice || isFb3 ? null : _decode(input);
-    final book = isFb3
-        ? _parseFb3(input, fileName)
-        : isEpub
-        ? _parseEpub(input, fileName)
-        : sourceExtension == 'docx'
-            ? _parseDocx(input, fileName)
-            : sourceExtension == 'odt'
-                ? _parseOdt(input, fileName)
-                : isRtf
-                    ? _parseRtf(source!, fileName)
-                    : sourceExtension == 'fb2'
-                    ? _parseFb2(source!, fileName)
-                    : isHtml
-                        ? _parseHtml(source!, fileName)
-                        : isMarkdown
-                            ? _parseMarkdown(source!, fileName)
-                            : _parseText(source!, fileName);
+    final book = _parseBook(fileName, input);
     final outputBook = optimizeImages && const {'fb2', 'fb3', 'fb3zip', 'epub', 'kepub', 'docx', 'odt'}.contains(target)
         ? _processBookImages(
             book,
