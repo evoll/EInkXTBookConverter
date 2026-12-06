@@ -55,6 +55,7 @@
           <label><span data-i18n="pdfPageSize">PDF page size</span><select id="pdf-page-size"><option value="A4">A4</option><option value="A5">A5</option><option value="A6">A6</option><option value="LETTER">US Letter</option><option value="LEGAL">US Legal</option></select></label>
           <label class="check"><input id="cleanup" type="checkbox" checked><span data-i18n="cleanup">Clean/normalize markup</span></label>
           <label><span data-i18n="outputCompression">EPUB compression</span><select id="output-compression"><option value="standard" data-i18n="compressionStandard">Standard</option><option value="maximum" data-i18n="compressionMaximum">Maximum</option><option value="fast" data-i18n="compressionFast">Fast</option></select></label>
+          <label id="backend-control" hidden><span data-i18n="backend">Conversion engine</span><select id="backend" disabled><option value="native" data-i18n="backendNative">EInkXT Native</option><option value="calibre" data-i18n="backendCalibre" hidden disabled>Calibre (optional)</option><option value="auto" data-i18n="backendAuto" hidden disabled>Auto (native first)</option></select></label>
           <label class="check"><input id="repair-resources" type="checkbox"><span data-i18n="repairResources">Repair unique EPUB resource paths</span></label>
           <label class="check"><input id="optimize" type="checkbox"><span data-i18n="optimize">Optimize images</span></label>
           <label class="check"><input id="gray" type="checkbox"><span data-i18n="gray">Convert raster images to grayscale</span></label>
