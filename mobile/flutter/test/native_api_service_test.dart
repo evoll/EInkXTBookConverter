@@ -8,8 +8,10 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   late HttpServer server;
   late NativeApiService service;
+  var kfxEnabled = false;
 
   setUp(() async {
+    kfxEnabled = false;
     service = NativeApiService();
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((request) async {
@@ -18,7 +20,7 @@ void main() {
         request.response.write(jsonEncode({
           'status': 'ok',
           'version': '0.4.266',
-          'features': {'kfx': false},
+          'features': {'kfx': kfxEnabled},
         }));
       } else if (request.uri.path == '/api/formats' && request.method == 'GET') {
         request.response.headers.contentType = ContentType.json;
@@ -27,8 +29,9 @@ void main() {
             {'id': 'fb2', 'label': 'FictionBook 2'},
             {'id': 'epub3', 'label': 'EPUB 3'},
             {'id': 'pdf', 'label': 'PDF'},
+            if (kfxEnabled) {'id': 'kfx', 'label': 'KFX'},
           ],
-          'input_extensions': ['.txt', '.fb2', '.pdf'],
+          'input_extensions': ['.txt', '.fb2', '.pdf', if (kfxEnabled) '.kfx'],
           'max_upload_bytes': 1024 * 1024,
         }));
       } else if (request.uri.path == '/api/convert' && request.method == 'POST') {
@@ -60,6 +63,14 @@ void main() {
     expect(capabilities.outputFormats.keys, containsAll(['fb2', 'epub3', 'pdf']));
     expect(capabilities.inputExtensions, containsAll(['.txt', '.fb2', '.pdf']));
     expect(capabilities.maxUploadBytes, 1024 * 1024);
+  });
+
+  test('exposes KFX only when the server explicitly advertises the feature', () async {
+    kfxEnabled = true;
+    final capabilities = await service.connect('http://127.0.0.1:${server.port}');
+    expect(capabilities.kfxEnabled, isTrue);
+    expect(capabilities.outputFormats, contains('kfx'));
+    expect(capabilities.inputExtensions, contains('.kfx'));
   });
 
   test('converts through multipart API and respects server output metadata', () async {
