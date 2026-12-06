@@ -174,7 +174,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             _grayscaleImages = boolValue('grayscale_images', _grayscaleImages);
             _atkinsonDither = boolValue('atkinson_dither', _atkinsonDither);
             _jpegQuality = intValue('jpeg_quality', _jpegQuality.round()).clamp(1, 100).toDouble();
-            _imageMaxSide = intValue('image_max_side', _imageMaxSide).clamp(64, 10000);
+            _imageMaxSide = intValue('image_max_side', _imageMaxSide).clamp(64, 10000).toInt();
             _preferServer = boolValue('prefer_server', _preferServer);
             _preset = stringValue('preset') ?? _preset;
             _cleanup = boolValue('cleanup', _cleanup);
@@ -188,8 +188,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             _embedFonts = boolValue('embed_fonts', _embedFonts);
             _splitChapters = boolValue('split_chapters', _splitChapters);
             _suggestChapterSplits = boolValue('suggest_chapter_splits', _suggestChapterSplits);
-            _splitTargetKb = intValue('split_target_kb', _splitTargetKb).clamp(1, 5000);
-            _longSectionThresholdWords = intValue('long_section_threshold_words', _longSectionThresholdWords).clamp(100, 100000);
+            _splitTargetKb = intValue('split_target_kb', _splitTargetKb).clamp(1, 5000).toInt();
+            _longSectionThresholdWords = intValue('long_section_threshold_words', _longSectionThresholdWords).clamp(100, 100000).toInt();
             _outputCompression = stringValue('output_compression') ?? _outputCompression;
             _paragraphDetection = stringValue('paragraph_detection') ?? _paragraphDetection;
             _txtEncoding = stringValue('txt_encoding') ?? _txtEncoding;
