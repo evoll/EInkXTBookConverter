@@ -345,7 +345,7 @@ class ConversionService {
     bool optimizeImages = false,
     int imageMaxSide = 0,
     bool grayscaleImages = false,
-    bool atkinsonDither = true,
+    bool atkinsonDither = false,
     int jpegQuality = 84,
   }) async {
     final sourceExtension = _extension(fileName);
