@@ -605,7 +605,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         input: book.bytes,
         approvals: approvals,
       );
-      await FilePicker.saveFile(fileName: repaired.fileName, bytes: repaired.bytes, mimeType: repaired.mimeType);
+      final savedPath = await FilePicker.saveFile(fileName: repaired.fileName, bytes: repaired.bytes, mimeType: repaired.mimeType);
       final report = await _apiService.verifyEpub(
         baseUrl: _serverUrlController.text.trim(),
         fileName: repaired.fileName,
@@ -614,7 +614,9 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       if (mounted) {
         setState(() {
           _epubAudit = report;
-          _messages.add('EPUB исправлен и повторно проверен: ${repaired.fileName}');
+          _messages.add(savedPath == null
+              ? 'EPUB исправлен и проверен, но сохранение отменено.'
+              : 'EPUB исправлен и повторно проверен: ${repaired.fileName}');
         });
       }
     } catch (error) {
