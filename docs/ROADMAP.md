@@ -1,3 +1,13 @@
+## Stage 4.266 — Android native API parity (implemented with optional self-hosted service)
+
+- [x] Add an optional Android native API client with persisted URL, health/capability discovery, dynamic input/output matrix, upload-limit handling and safe HTTP/HTTPS policy.
+- [x] Preserve offline conversion and route additional Desktop/Web formats through the shared native backend when configured.
+- [x] Expose Desktop conversion settings and shared presets in Flutter; add EPUB audit, deterministic repair and verification controls.
+- [x] Add API client, multipart conversion, capability and URL-validation tests; update Android setup and parity documentation.
+- [x] Keep static GitHub Pages KFX disabled and retain the explicit two-switch self-hosted reactivation path.
+- [x] Implement browser-local safe markup cleanup and fast/standard/maximum ZIP compression; keep both controls active without a Python API and cover them in Chromium integration tests.
+- [ ] Physical-device validation against a deployed native server and cross-platform fixture parity remains a release validation task.
+
 ## Stage 4.265 — web KFX opt-out and Desktop folder-import parity (implemented)
 
 - [x] Disable KFX input and output in the web UI and API by default; preserve an explicit server environment + manifest feature-flag path to re-enable native KFX.

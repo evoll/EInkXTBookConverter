@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import io
 import os
 import socket
 import struct
@@ -387,6 +388,8 @@ def test_github_pages_local_conversion_and_epub_repair(tmp_path: Path):
     make_eocd_comment_epub(eocd_comment_fixture, fixture)
     trailing_data_fixture = tmp_path / "trailing-data.epub"
     make_trailing_data_epub(trailing_data_fixture, fixture)
+    cleanup_html = tmp_path / "cleanup.html"
+    cleanup_html.write_text("<html><body><h1>Cleanup fixture</h1><p><span></span>Text survives.</p></body></html>", encoding="utf-8")
     text_file = tmp_path / "ordinary.txt"
     text_file.write_text("A regular text file.\n\nSecond paragraph.", encoding="utf-8")
     other_text_file = tmp_path / "replacement.txt"
@@ -507,6 +510,41 @@ A **bold** and *italic* [link](https://example.com).
                 page.locator("#files").set_input_files(str(text_file))
                 assert not page.locator("#convert-books").is_disabled()
                 page.locator("details.settings > summary").click()
+                assert not page.locator("#cleanup").is_disabled()
+                assert not page.locator("#output-compression").is_disabled()
+
+                # Browser-local cleanup mirrors the native cleaner's safe removal
+                # of empty attribute-free inline span/style nodes only.
+                page.locator("#output-format").select_option("epub3")
+                page.locator("#cleanup").check()
+                page.locator("#files").set_input_files(str(cleanup_html))
+                cleaned_bytes = capture_local_download(page)
+                with zipfile.ZipFile(io.BytesIO(cleaned_bytes)) as archive:
+                    cleaned_chapter = archive.read("OEBPS/text/chapter0.xhtml").decode("utf-8")
+                    assert "<span></span>" not in cleaned_chapter
+                    assert "Text survives." in cleaned_chapter
+
+                page.locator("#cleanup").uncheck()
+                uncleaned_bytes = capture_local_download(page)
+                with zipfile.ZipFile(io.BytesIO(uncleaned_bytes)) as archive:
+                    uncleaned_chapter = archive.read("OEBPS/text/chapter0.xhtml").decode("utf-8")
+                    assert "<span></span>" in uncleaned_chapter
+
+                # Fast mode stores text ZIP members; maximum mode deflates every
+                # eligible member when the browser CompressionStream is available.
+                page.locator("#files").set_input_files(str(text_file))
+                page.locator("#output-compression").select_option("fast")
+                fast_bytes = capture_local_download(page)
+                with zipfile.ZipFile(io.BytesIO(fast_bytes)) as archive:
+                    assert archive.getinfo("OEBPS/content.opf").compress_type == zipfile.ZIP_STORED
+                page.locator("#output-compression").select_option("maximum")
+                maximum_bytes = capture_local_download(page)
+                with zipfile.ZipFile(io.BytesIO(maximum_bytes)) as archive:
+                    assert archive.getinfo("OEBPS/content.opf").compress_type == zipfile.ZIP_DEFLATED
+
+                page.locator("#cleanup").check()
+                page.locator("#output-compression").select_option("standard")
+
                 page.locator("#files").set_input_files(str(markdown_file))
                 page.locator("#preview-split").click()
                 page.wait_for_function("document.querySelector('#convert-report').textContent.includes('Chapter split preview')")

@@ -273,6 +273,7 @@ jobs:
           retention-days: 7
 
   publish:
+    if: startsWith(github.ref, 'refs/tags/v')
     needs: [build, android]
     runs-on: ubuntu-latest
     steps:
@@ -316,7 +317,7 @@ jobs:
           with (root / "SHA256SUMS.txt").open("w", encoding="utf-8") as checksums:
               for asset in assets:
                   digest = subprocess.check_output(["sha256sum", str(asset)], text=True).split()[0]
-                  checksums.write(f"{digest}  {asset.name}\\n")
+                  checksums.write(f"{digest}  {asset.name}\n")
           PY
       - name: Publish GitHub release
         shell: bash
@@ -328,14 +329,8 @@ jobs:
           git push --force origin "$GITHUB_SHA:refs/tags/$RELEASE_TAG"
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" release-assets/* --clobber
-            gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
-              -f tag_name="$RELEASE_TAG" \
-              -f target_commitish="$GITHUB_SHA" \
-              --jq .body > release-notes.md
+            gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" -f tag_name="$RELEASE_TAG" -f target_commitish="$GITHUB_SHA" --jq .body > release-notes.md
             gh release edit "$RELEASE_TAG" --title "EInkXT Book Converter $RELEASE_TAG" --notes-file release-notes.md
           else
-            gh release create "$RELEASE_TAG" release-assets/* \
-              --title "EInkXT Book Converter $RELEASE_TAG" \
-              --target "$GITHUB_SHA" \
-              --generate-notes
+            gh release create "$RELEASE_TAG" release-assets/* --title "EInkXT Book Converter $RELEASE_TAG" --target "$GITHUB_SHA" --generate-notes
           fi

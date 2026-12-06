@@ -1,8 +1,12 @@
-import 'dart:typed_data';
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'conversion_service.dart';
+import 'native_api_service.dart';
 
 void main() => runApp(const EInkXtApp());
 
@@ -47,8 +51,15 @@ class ConverterHome extends StatefulWidget {
 
 class _ConverterHomeState extends State<ConverterHome> {
   final _service = const ConversionService();
+  final _apiService = NativeApiService();
+  final _serverUrlController = TextEditingController();
+  static const _settingsChannel = MethodChannel('einkxt/settings');
+  static const _directoryChannel = MethodChannel('einkxt/directory');
   final List<SelectedBook> _books = [];
   final List<String> _messages = [];
+  static const int _maxInputFileBytes = 128 * 1024 * 1024;
+  static const int _maxQueuedBytes = 256 * 1024 * 1024;
+  static const int _maxQueuedBooks = 1000;
   String _output = 'fb2';
   String _profile = 'generic';
   bool _busy = false;
@@ -56,11 +67,38 @@ class _ConverterHomeState extends State<ConverterHome> {
   bool _grayscaleImages = false;
   bool _atkinsonDither = true;
   double _jpegQuality = 84;
+  int _imageMaxSide = 1200;
+  Map<String, dynamic>? _epubAudit;
+  bool _epubBusy = false;
+  NativeApiCapabilities? _serverCapabilities;
+  bool _serverBusy = false;
+  bool _preferServer = true;
+  String _serverStatus = 'Не подключён';
+  String _preset = 'balanced';
+  bool _cleanup = true;
+  bool _repairResources = false;
+  bool _rebuildToc = true;
+  bool _preserveMetadata = true;
+  bool _preserveStyles = true;
+  bool _preserveInternalLinks = true;
+  bool _preserveFootnotes = true;
+  bool _preserveCover = true;
+  bool _embedFonts = false;
+  bool _splitChapters = false;
+  bool _suggestChapterSplits = true;
+  int _splitTargetKb = 30;
+  int _longSectionThresholdWords = 8000;
+  String _outputCompression = 'standard';
+  String _paragraphDetection = 'auto';
+  String _txtEncoding = 'auto';
+  String _txtLineMode = 'paragraphs';
+  String _pdfPageSize = 'A4';
 
   @override
   void initState() {
     super.initState();
     _books.addAll(widget.initialBooks);
+    _restoreServerUrl();
   }
 
   static const _profiles = <_ReaderProfile>[
@@ -75,45 +113,323 @@ class _ConverterHomeState extends State<ConverterHome> {
 
   _ReaderProfile selectedProfileFor(String id) => _profiles.firstWhere((profile) => profile.id == id);
 
+  Future<void> _restoreServerUrl() async {
+    try {
+      final saved = await _settingsChannel.invokeMethod<String>('getServerUrl');
+      if (!mounted || saved == null || saved.trim().isEmpty) return;
+      _serverUrlController.text = saved.trim();
+      await _connectServer(silent: true);
+    } catch (_) {
+      // The settings channel is only installed in the Android host application.
+    }
+  }
+
+  Future<void> _saveServerUrl(String value) async {
+    try {
+      await _settingsChannel.invokeMethod<void>('setServerUrl', {'url': value});
+    } catch (_) {
+      // Widget tests and non-Android hosts may not install the Android channel.
+    }
+  }
+
+  Future<void> _connectServer({bool silent = false}) async {
+    final url = _serverUrlController.text.trim();
+    if (url.isEmpty || _serverBusy || _busy) return;
+    setState(() {
+      _serverBusy = true;
+      _serverStatus = 'Подключение…';
+    });
+    try {
+      final capabilities = await _apiService.connect(url);
+      if (!mounted) return;
+      setState(() {
+        _serverCapabilities = capabilities;
+        _serverBusy = false;
+        _serverStatus = 'Подключён · v${capabilities.version} · ${(capabilities.maxUploadBytes / (1024 * 1024)).toStringAsFixed(0)} МБ';
+        if (!_outputItems().any((item) => item.value == _output)) _output = 'fb2';
+      });
+      await _saveServerUrl(url);
+      if (!silent) _showMessage('Подключён нативный сервер. Доступно форматов: ${capabilities.outputFormats.length}.');
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _serverCapabilities = null;
+        _serverBusy = false;
+        _serverStatus = 'Ошибка подключения: $error';
+      });
+    }
+  }
+
+  Future<void> _disconnectServer() async {
+    if (_busy || _serverBusy) return;
+    setState(() {
+      _serverCapabilities = null;
+      _serverStatus = 'Не подключён';
+      if (!_localOutputIds.contains(_output)) _output = 'fb2';
+    });
+    await _saveServerUrl('');
+  }
+
+  static const _localInputExtensions = <String>{
+    '.txt', '.md', '.markdown', '.fb2', '.epub', '.docx', '.odt', '.html', '.htm', '.xhtml',
+  };
+
+  String _extensionOf(String name) {
+    final lower = name.toLowerCase();
+    for (final compound in ['.fb2.zip', '.fb3.zip', '.kepub.epub', '.fbz']) {
+      if (lower.endsWith(compound)) return compound;
+    }
+    final dot = lower.lastIndexOf('.');
+    return dot < 0 ? '' : lower.substring(dot);
+  }
+
+  Set<String> get _allowedInputExtensions =>
+      {..._localInputExtensions, ...?_serverCapabilities?.inputExtensions};
+
+  List<String> get _localOutputIds => const ['fb2', 'epub3', 'txt', 'md', 'docx', 'odt'];
+
+  List<DropdownMenuItem<String>> _outputItems() {
+    final labels = <String, String>{
+      'fb2': 'FB2',
+      'epub3': 'EPUB 3',
+      'txt': 'TXT',
+      'md': 'Markdown',
+      'docx': 'DOCX',
+      'odt': 'ODT',
+    };
+    labels.addAll(_serverCapabilities?.outputFormats ?? const {});
+    return labels.entries.map((entry) => DropdownMenuItem(
+      value: entry.key,
+      child: Text(entry.value),
+    )).toList();
+  }
+
+  String get _localOutput => _output == 'epub3' ? 'epub' : _output;
+
+  bool _canUseLocal(SelectedBook book) {
+    final extension = _extensionOf(book.name).replaceFirst('.', '');
+    return ConversionService.supportedInputs.contains(extension) &&
+        ConversionService.supportedOutputs.contains(_localOutput);
+  }
+
+  bool _canUseServer(SelectedBook book) {
+    final capabilities = _serverCapabilities;
+    return capabilities != null &&
+        capabilities.inputExtensions.contains(_extensionOf(book.name)) &&
+        capabilities.outputFormats.containsKey(_output);
+  }
+
+  bool get _canConvertAll =>
+      _books.isNotEmpty && _books.every((book) => _canUseServer(book) || _canUseLocal(book));
+
+  Map<String, Object?> _serverOptions() => {
+    'cleanup': _cleanup,
+    'repair_resources': _repairResources,
+    'rebuild_toc': _rebuildToc,
+    'preserve_metadata': _preserveMetadata,
+    'preserve_styles': _preserveStyles,
+    'preserve_internal_links': _preserveInternalLinks,
+    'preserve_footnotes': _preserveFootnotes,
+    'preserve_cover': _preserveCover,
+    'embed_fonts': _embedFonts,
+    'optimize_images': _optimizeImages,
+    'image_profile': _profile,
+    'image_max_side': _imageMaxSide,
+    'image_grayscale': _grayscaleImages,
+    'jpeg_quality': _jpegQuality.round(),
+    'split_chapters': _splitChapters,
+    'split_target_kb': _splitTargetKb,
+    'long_section_threshold_words': _longSectionThresholdWords,
+    'suggest_chapter_splits': _suggestChapterSplits,
+    'paragraph_detection': _paragraphDetection,
+    'txt_encoding': _txtEncoding,
+    'txt_line_mode': _txtLineMode,
+    'pdf_page_size': _pdfPageSize,
+    'output_version': _output == 'epub2' ? 'epub2' : 'epub3',
+    'output_compression': _outputCompression,
+  };
+
+  void _applyPreset(String preset) {
+    setState(() {
+      _preset = preset;
+      _cleanup = preset != 'archive';
+      _repairResources = false;
+      _rebuildToc = true;
+      _preserveMetadata = true;
+      _preserveStyles = true;
+      _preserveInternalLinks = true;
+      _preserveFootnotes = true;
+      _preserveCover = true;
+      _embedFonts = false;
+      _splitChapters = false;
+      _suggestChapterSplits = true;
+      _splitTargetKb = 30;
+      _longSectionThresholdWords = 8000;
+      _outputCompression = 'standard';
+      switch (preset) {
+        case 'eink_x4':
+          _profile = 'x4';
+          _imageMaxSide = 800;
+          _optimizeImages = true;
+          _jpegQuality = 88;
+          _grayscaleImages = false;
+          break;
+        case 'xteink_x3':
+          _profile = 'xteink_x3';
+          _imageMaxSide = 792;
+          _optimizeImages = true;
+          _jpegQuality = 86;
+          _grayscaleImages = false;
+          break;
+        case 'archive':
+          _profile = 'generic';
+          _imageMaxSide = 1200;
+          _optimizeImages = false;
+          _jpegQuality = 84;
+          _embedFonts = true;
+          break;
+        case 'compact':
+          _profile = 'generic';
+          _imageMaxSide = 1000;
+          _optimizeImages = true;
+          _jpegQuality = 75;
+          _grayscaleImages = false;
+          break;
+        default:
+          _profile = 'generic';
+          _imageMaxSide = 1200;
+          _optimizeImages = false;
+          _jpegQuality = 84;
+          _grayscaleImages = false;
+      }
+    });
+  }
+
+  Future<void> _addBooks(List<SelectedBook> picked) async {
+    if (picked.isEmpty) return;
+    final existing = _books.map((book) => '${book.name}|${book.bytes.length}').toSet();
+    final additions = picked.where((book) => existing.add('${book.name}|${book.bytes.length}')).toList();
+    var queuedBytes = _books.fold<int>(0, (total, book) => total + book.bytes.length);
+    final accepted = <SelectedBook>[];
+    var rejected = 0;
+    for (final book in additions) {
+      if (book.bytes.length > _maxInputFileBytes ||
+          accepted.length + _books.length >= _maxQueuedBooks ||
+          queuedBytes + book.bytes.length > _maxQueuedBytes) {
+        rejected++;
+        continue;
+      }
+      accepted.add(book);
+      queuedBytes += book.bytes.length;
+    }
+    if (!mounted) return;
+    setState(() {
+      _books.addAll(accepted);
+      _messages.clear();
+      if (rejected > 0) {
+        _messages.add('Пропущено файлов: $rejected. Лимит: 128 МиБ на файл, 256 МиБ и 1000 книг в очереди.');
+      }
+    });
+  }
+
   Future<void> _pickBooks() async {
+    final allowed = _allowedInputExtensions.map((extension) => extension.replaceFirst('.', '')).toList()..sort();
     final files = await FilePicker.pickFiles(
       type: FileType.custom,
-      allowedExtensions: const ['txt', 'md', 'markdown', 'fb2', 'epub', 'docx', 'odt', 'html', 'htm', 'xhtml'],
+      allowedExtensions: allowed,
     );
     if (files.isEmpty) return;
     final picked = <SelectedBook>[];
     for (final file in files) {
       try {
+        final reportedLength = file.lengthSync();
+        if (reportedLength != null && reportedLength > _maxInputFileBytes) {
+          _showMessage('Пропущен файл ${file.name}: превышен лимит 128 МиБ.');
+          continue;
+        }
         final bytes = await file.readAsBytes();
+        if (bytes.length > _maxInputFileBytes) {
+          _showMessage('Пропущен файл ${file.name}: превышен лимит 128 МиБ.');
+          continue;
+        }
         picked.add(SelectedBook(file.name, bytes));
       } catch (error) {
         _showMessage('Не удалось прочитать файл ${file.name}: $error');
       }
     }
-    setState(() {
-      _books..clear()..addAll(picked);
-      _messages.clear();
-    });
+    await _addBooks(picked);
+  }
+
+  Future<void> _pickFolder() async {
+    if (_busy || _serverBusy) return;
+    try {
+      final allowed = _allowedInputExtensions.map((extension) => extension.replaceFirst('.', '')).toList()..sort();
+      final entries = await _directoryChannel.invokeMethod<List<dynamic>>(
+        'pickBooks',
+        {'extensions': allowed},
+      );
+      if (entries == null || entries.isEmpty) return;
+      final picked = <SelectedBook>[];
+      for (final entry in entries) {
+        if (entry is! Map) continue;
+        final name = entry['name'];
+        final path = entry['path'];
+        if (name is! String || path is! String) continue;
+        final cachedFile = File(path);
+        try {
+          picked.add(SelectedBook(name, await cachedFile.readAsBytes()));
+        } catch (error) {
+          _showMessage('Не удалось прочитать $name: $error');
+        } finally {
+          try {
+            if (await cachedFile.exists()) await cachedFile.delete();
+          } catch (_) {
+            // Cache cleanup is best-effort; Android may clear it later.
+          }
+        }
+      }
+      await _addBooks(picked);
+      if (picked.isEmpty) _showMessage('В папке не найдено поддерживаемых книг.');
+    } catch (error) {
+      _showMessage('Не удалось открыть папку: $error');
+    }
   }
 
   Future<void> _convert() async {
-    if (_books.isEmpty || _busy) return;
-    final selectedProfile = _profiles.firstWhere((profile) => profile.id == _profile);
+    if (_books.isEmpty || _busy || !_canConvertAll) return;
     setState(() { _busy = true; _messages.clear(); });
     try {
       for (final book in _books) {
         String message;
         try {
-          final converted = await _service.convert(
-            fileName: book.name,
-            input: book.bytes,
-            outputFormat: _output,
-            optimizeImages: _optimizeImages,
-            imageMaxSide: selectedProfile.maxImageSide,
-            grayscaleImages: _grayscaleImages,
-            atkinsonDither: _atkinsonDither,
-            jpegQuality: _jpegQuality.round(),
-          );
+          final capabilities = _serverCapabilities;
+          final useServer = _canUseServer(book) && (_preferServer || !_canUseLocal(book));
+          final ConvertedBook converted;
+          if (useServer) {
+            if (capabilities != null && book.bytes.length > capabilities.maxUploadBytes) {
+              throw FormatException('Файл превышает лимит сервера ${(capabilities.maxUploadBytes / (1024 * 1024)).toStringAsFixed(0)} МБ.');
+            }
+            converted = await _apiService.convert(
+              baseUrl: _serverUrlController.text.trim(),
+              fileName: book.name,
+              input: book.bytes,
+              outputFormat: _output,
+              options: _serverOptions(),
+            );
+          } else if (_canUseLocal(book)) {
+            converted = await _service.convert(
+              fileName: book.name,
+              input: book.bytes,
+              outputFormat: _localOutput,
+              optimizeImages: _optimizeImages,
+              imageMaxSide: _imageMaxSide,
+              grayscaleImages: _grayscaleImages,
+              atkinsonDither: _atkinsonDither,
+              jpegQuality: _jpegQuality.round(),
+            );
+          } else {
+            throw const FormatException('Для этого файла или формата требуется подключить нативный сервер.');
+          }
           final savedPath = await FilePicker.saveFile(
             fileName: converted.fileName,
             bytes: converted.bytes,
@@ -135,8 +451,141 @@ class _ConverterHomeState extends State<ConverterHome> {
     }
   }
 
+  Future<void> _auditSelectedEpub() async {
+    if (_serverCapabilities == null || _epubBusy || _busy) return;
+    final book = _books.firstWhere(
+      (item) => item.name.toLowerCase().endsWith('.epub') || item.name.toLowerCase().endsWith('.kepub'),
+      orElse: () => throw const FormatException('Выберите EPUB-файл.'),
+    );
+    setState(() { _epubBusy = true; _epubAudit = null; });
+    try {
+      final report = await _apiService.auditEpub(
+        baseUrl: _serverUrlController.text.trim(),
+        fileName: book.name,
+        input: book.bytes,
+      );
+      if (mounted) setState(() => _epubAudit = report);
+    } catch (error) {
+      if (mounted) setState(() => _messages.add('Проверка EPUB: $error'));
+    } finally {
+      if (mounted) setState(() => _epubBusy = false);
+    }
+  }
+
+  Future<void> _repairSelectedEpub() async {
+    if (_serverCapabilities == null || _epubBusy || _busy) return;
+    final book = _books.firstWhere(
+      (item) => item.name.toLowerCase().endsWith('.epub') || item.name.toLowerCase().endsWith('.kepub'),
+      orElse: () => throw const FormatException('Выберите EPUB-файл.'),
+    );
+    setState(() => _epubBusy = true);
+    try {
+      final repaired = await _apiService.repairEpub(
+        baseUrl: _serverUrlController.text.trim(),
+        fileName: book.name,
+        input: book.bytes,
+      );
+      await FilePicker.saveFile(fileName: repaired.fileName, bytes: repaired.bytes, mimeType: repaired.mimeType);
+      final report = await _apiService.verifyEpub(
+        baseUrl: _serverUrlController.text.trim(),
+        fileName: repaired.fileName,
+        input: repaired.bytes,
+      );
+      if (mounted) {
+        setState(() {
+          _epubAudit = report;
+          _messages.add('EPUB исправлен и повторно проверен: ${repaired.fileName}');
+        });
+      }
+    } catch (error) {
+      if (mounted) { setState(() => _messages.add('Исправление EPUB: $error')); }
+    } finally {
+      if (mounted) setState(() => _epubBusy = false);
+    }
+  }
+
+  Widget _buildServerCard() => Card(
+    child: ExpansionTile(
+      initiallyExpanded: false,
+      title: const Text('Нативный сервер Desktop'),
+      subtitle: Text(_serverCapabilities == null ? _serverStatus : 'Подключён · ${_serverCapabilities!.outputFormats.length} форматов'),
+      childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      children: [
+        const Align(
+          alignment: Alignment.centerLeft,
+          child: Text('Подключите собственный EInkXT сервер для полного каталога форматов и расширенных параметров. При серверной конвертации исходные книги отправляются на указанный адрес — используйте только доверенный сервер.'),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _serverUrlController,
+          enabled: !_busy && !_serverBusy,
+          keyboardType: TextInputType.url,
+          decoration: const InputDecoration(
+            labelText: 'URL сервера',
+            hintText: 'https://converter.example.com',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(child: FilledButton(
+            onPressed: _busy || _serverBusy ? null : _connectServer,
+            child: Text(_serverBusy ? 'Подключение…' : 'Подключить'),
+          )),
+          if (_serverCapabilities != null) ...[
+            const SizedBox(width: 8),
+            OutlinedButton(
+              onPressed: _busy || _serverBusy ? null : _disconnectServer,
+              child: const Text('Отключить'),
+            ),
+          ],
+        ]),
+        const SizedBox(height: 6),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Text(_serverStatus, style: TextStyle(color: _serverCapabilities == null ? Colors.white60 : const Color(0xFFA8E063))),
+        ),
+        if (_serverCapabilities != null)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Предпочитать серверную конвертацию'),
+            subtitle: const Text('При выключении локальные форматы обрабатываются на устройстве.'),
+            value: _preferServer,
+            onChanged: _busy ? null : (value) => setState(() => _preferServer = value),
+          ),
+        const Align(
+          alignment: Alignment.centerLeft,
+          child: Text('Для публичных адресов используйте HTTPS. HTTP разрешён только для localhost и частных адресов локальной сети.', style: TextStyle(color: Colors.white60, fontSize: 11)),
+        ),
+      ],
+    ),
+  );
+
+  Widget _optionDropdown(
+    String label,
+    String value,
+    Map<String, String> options,
+    ValueChanged<String> onChanged,
+  ) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    child: DropdownButtonFormField<String>(
+      initialValue: value,
+      isExpanded: true,
+      decoration: InputDecoration(labelText: label),
+      items: options.entries.map((entry) => DropdownMenuItem(value: entry.key, child: Text(entry.value))).toList(),
+      onChanged: _busy ? null : (next) { if (next != null) onChanged(next); },
+    ),
+  );
+
   void _showMessage(String message) {
     if (mounted) setState(() => _messages.add(message));
+  }
+
+  @override
+  void dispose() {
+    _serverUrlController.dispose();
+    _apiService.close();
+    super.dispose();
   }
 
   @override
@@ -157,19 +606,29 @@ class _ConverterHomeState extends State<ConverterHome> {
             Text('Конвертация книг прямо на устройстве',
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
-            Text('Нативный интерфейс Flutter. Выбранные файлы обрабатываются локально; сетевое подключение не требуется.',
+            Text('Нативный интерфейс Flutter. Офлайн-конвертация доступна на устройстве; подключение к собственному серверу открывает расширенные форматы Desktop.',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white70)),
             const SizedBox(height: 22),
-            OutlinedButton.icon(
-              onPressed: _busy ? null : _pickBooks,
-              icon: const Icon(Icons.add_to_drive_outlined),
-              label: const Padding(padding: EdgeInsets.symmetric(vertical: 15), child: Text('Выбрать книги')),
-            ),
+            _buildServerCard(),
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(child: OutlinedButton.icon(
+                onPressed: _busy ? null : _pickBooks,
+                icon: const Icon(Icons.add_to_drive_outlined),
+                label: const Padding(padding: EdgeInsets.symmetric(vertical: 15), child: Text('Выбрать книги')),
+              )),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _pickFolder,
+                icon: const Icon(Icons.folder_open_outlined),
+                label: const Text('Папка'),
+              ),
+            ]),
             const SizedBox(height: 12),
             if (_books.isEmpty)
               const Card(child: Padding(
                 padding: EdgeInsets.all(22),
-                child: Text('Файлы ещё не выбраны. Поддерживаются TXT, Markdown, FB2, EPUB, DOCX, ODT, HTML и XHTML.'),
+                child: Text('Файлы ещё не выбраны. Офлайн: TXT, Markdown, FB2, EPUB, DOCX, ODT, HTML/XHTML. Подключите сервер для остальных форматов Desktop.'),
               ))
             else ...[
               Row(
@@ -211,6 +670,20 @@ class _ConverterHomeState extends State<ConverterHome> {
                 Text('Профиль устройства', style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
+                  initialValue: _preset,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Пресет обработки'),
+                  items: const [
+                    DropdownMenuItem(value: 'balanced', child: Text('Balanced')),
+                    DropdownMenuItem(value: 'eink_x4', child: Text('E-Ink X4 / X4 Pro')),
+                    DropdownMenuItem(value: 'xteink_x3', child: Text('Xteink X3')),
+                    DropdownMenuItem(value: 'archive', child: Text('Archive')),
+                    DropdownMenuItem(value: 'compact', child: Text('Compact')),
+                  ],
+                  onChanged: _busy ? null : (value) => _applyPreset(value ?? 'balanced'),
+                ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
                   initialValue: _profile,
                   isExpanded: true,
                   items: _profiles.map((profile) => DropdownMenuItem(
@@ -221,14 +694,25 @@ class _ConverterHomeState extends State<ConverterHome> {
                     if (_profile != 'custom') {
                       _optimizeImages = selectedProfileFor(_profile).optimizeImages;
                       _jpegQuality = selectedProfileFor(_profile).jpegQuality.toDouble();
+                      _imageMaxSide = selectedProfileFor(_profile).maxImageSide;
                       _grayscaleImages = false;
                     }
                   }),
                 ),
                 const SizedBox(height: 6),
                 Text('Экран: ${selectedProfile.screen}', style: Theme.of(context).textTheme.bodySmall),
+                if (_profile == 'custom') ...[
+                  Text('Максимальная сторона изображения: $_imageMaxSide px'),
+                  Slider(
+                    value: _imageMaxSide.toDouble().clamp(64, 5000),
+                    min: 64,
+                    max: 5000,
+                    divisions: 123,
+                    onChanged: _busy ? null : (value) => setState(() => _imageMaxSide = value.round()),
+                  ),
+                ],
                 const SizedBox(height: 4),
-                if (_output == 'fb2' || _output == 'epub') ...[
+                if (_output == 'fb2' || _output == 'epub' || _output == 'epub3') ...[
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Подготавливать изображения для устройства'),
@@ -267,30 +751,81 @@ class _ConverterHomeState extends State<ConverterHome> {
                     ),
                   ]),
                 ],
-                if (_output != 'fb2' && _output != 'epub')
+                if (_output != 'fb2' && _output != 'epub' && _output != 'epub3')
                   const Text('Профиль и оптимизация изображений применяются только при экспорте FB2 и EPUB.', style: TextStyle(color: Colors.white60, fontSize: 12)),
                 const SizedBox(height: 18),
+                 ExpansionTile(
+                   tilePadding: EdgeInsets.zero,
+                   title: const Text('Расширенные параметры Desktop'),
+                   subtitle: const Text('Структура, сохранение ресурсов, EPUB и текстовые параметры'),
+                   children: [
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Очистка и нормализация'), value: _cleanup, onChanged: _busy ? null : (v) => setState(() => _cleanup = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Исправление однозначных ресурсов EPUB'), value: _repairResources, onChanged: _busy ? null : (v) => setState(() => _repairResources = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Перестроить оглавление'), value: _rebuildToc, onChanged: _busy ? null : (v) => setState(() => _rebuildToc = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Сохранять метаданные'), value: _preserveMetadata, onChanged: _busy ? null : (v) => setState(() => _preserveMetadata = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Сохранять стили'), value: _preserveStyles, onChanged: _busy ? null : (v) => setState(() => _preserveStyles = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Сохранять внутренние ссылки'), value: _preserveInternalLinks, onChanged: _busy ? null : (v) => setState(() => _preserveInternalLinks = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Сохранять сноски'), value: _preserveFootnotes, onChanged: _busy ? null : (v) => setState(() => _preserveFootnotes = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Сохранять обложку'), value: _preserveCover, onChanged: _busy ? null : (v) => setState(() => _preserveCover = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Встраивать шрифты'), value: _embedFonts, onChanged: _busy ? null : (v) => setState(() => _embedFonts = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Разделять длинные главы'), value: _splitChapters, onChanged: _busy ? null : (v) => setState(() => _splitChapters = v)),
+                     if (_splitChapters) Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                       Text('Целевой размер раздела: $_splitTargetKb КБ'),
+                       Slider(value: _splitTargetKb.toDouble(), min: 1, max: 500, divisions: 99, onChanged: _busy ? null : (v) => setState(() => _splitTargetKb = v.round())),
+                     ]),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Предлагать места разделения длинных глав'), value: _suggestChapterSplits, onChanged: _busy ? null : (v) => setState(() => _suggestChapterSplits = v)),
+                     Text('Порог длинной главы: $_longSectionThresholdWords слов'),
+                     Slider(value: _longSectionThresholdWords.toDouble(), min: 100, max: 30000, divisions: 299, onChanged: _busy ? null : (v) => setState(() => _longSectionThresholdWords = v.round())),
+                     _optionDropdown('Сжатие EPUB', _outputCompression, const {'standard': 'Стандартное', 'maximum': 'Максимальное', 'fast': 'Быстрое'}, (v) => setState(() => _outputCompression = v)),
+                     _optionDropdown('Обнаружение абзацев', _paragraphDetection, const {'auto': 'Автоматически', 'blank-lines': 'По пустым строкам', 'single-line': 'Каждая строка', 'none': 'Без преобразования'}, (v) => setState(() => _paragraphDetection = v)),
+                     _optionDropdown('Кодировка TXT/Markdown', _txtEncoding, const {'auto': 'Авто', 'utf-8': 'UTF-8', 'utf-8-sig': 'UTF-8 BOM', 'cp1251': 'Windows-1251', 'cp1252': 'Windows-1252', 'latin-1': 'Latin-1', 'utf-16': 'UTF-16'}, (v) => setState(() => _txtEncoding = v)),
+                     _optionDropdown('Интерпретация строк TXT', _txtLineMode, const {'paragraphs': 'Абзацы', 'lines': 'Отдельные строки'}, (v) => setState(() => _txtLineMode = v)),
+                     _optionDropdown('Размер страницы PDF', _pdfPageSize, const {'A4': 'A4', 'A5': 'A5', 'A6': 'A6', 'LETTER': 'Letter', 'LEGAL': 'Legal'}, (v) => setState(() => _pdfPageSize = v)),
+                     const Padding(padding: EdgeInsets.only(top: 8), child: Text('Расширенные параметры применяются при конвертации через нативный сервер. Офлайн-режим сохраняет локальную конвертацию и обработку изображений.', style: TextStyle(color: Colors.white60, fontSize: 12))),
+                   ],
+                 ),
+                 const SizedBox(height: 12),
+                if (_serverCapabilities != null && _books.any((book) => book.name.toLowerCase().endsWith('.epub') || book.name.toLowerCase().endsWith('.kepub'))) ...[
+                  const SizedBox(height: 12),
+                  ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    title: const Text('Аудит и исправление EPUB'),
+                    subtitle: const Text('Проверка ресурсов, детерминированное исправление и повторная проверка'),
+                    children: [
+                      Wrap(spacing: 8, runSpacing: 8, children: [
+                        OutlinedButton.icon(
+                          onPressed: _epubBusy || _busy ? null : _auditSelectedEpub,
+                          icon: const Icon(Icons.fact_check_outlined),
+                          label: Text(_epubBusy ? 'Проверка…' : 'Проверить EPUB'),
+                        ),
+                        FilledButton.tonalIcon(
+                          onPressed: _epubBusy || _busy ? null : _repairSelectedEpub,
+                          icon: const Icon(Icons.build_circle_outlined),
+                          label: const Text('Исправить и проверить'),
+                        ),
+                      ]),
+                      if (_epubAudit != null)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          child: SelectableText(const JsonEncoder.withIndent('  ').convert(_epubAudit)),
+                        ),
+                    ],
+                  ),
+                ],
                 Text('Формат результата', style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   initialValue: _output,
-                  items: const [
-                    DropdownMenuItem(value: 'fb2', child: Text('FB2')),
-                    DropdownMenuItem(value: 'epub', child: Text('EPUB')),
-                    DropdownMenuItem(value: 'txt', child: Text('TXT')),
-                    DropdownMenuItem(value: 'md', child: Text('Markdown')),
-                    DropdownMenuItem(value: 'docx', child: Text('DOCX')),
-                    DropdownMenuItem(value: 'odt', child: Text('ODT')),
-                  ],
+                  items: _outputItems(),
                   onChanged: _busy ? null : (value) => setState(() => _output = value ?? 'fb2'),
                 ),
                 const SizedBox(height: 18),
                 SizedBox(width: double.infinity, child: FilledButton.icon(
-                  onPressed: _books.isEmpty || _busy ? null : _convert,
+                  onPressed: _books.isEmpty || _busy || !_canConvertAll ? null : _convert,
                   icon: _busy
                     ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.transform),
-                  label: Text(_busy ? 'Конвертация…' : 'Конвертировать локально'),
+                  label: Text(_busy ? 'Конвертация…' : (_serverCapabilities != null && _preferServer ? 'Конвертировать через сервер' : 'Конвертировать')),
                 )),
               ]),
             )),
@@ -306,7 +841,7 @@ class _ConverterHomeState extends State<ConverterHome> {
             ],
             const SizedBox(height: 18),
             const Text(
-              'Мобильный движок импортирует TXT, Markdown, HTML/XHTML, FB2, EPUB 3, DOCX и ODT; экспортирует TXT, Markdown, FB2, EPUB 3, DOCX и ODT. DOCX/ODT экспорт сохраняет базовую структуру абзацев, заголовков и метаданные; изображения заменяются альтернативным текстом. Сложное форматирование, таблицы, сноски, вложенные ресурсы, DRM, MOBI/AZW/KFX и PDF пока не входят в мобильную реализацию. Для статичных PNG/JPEG доступны ограничение размера, grayscale и Atkinson-дизеринг.',
+              'Офлайн-движок сохраняет конвертацию без сети. При подключении к нативному серверу Android использует тот же серверный каталог форматов, что и Web/Desktop, включая PDF, RTF, MOBI/AZW, FB3 и KEPUB. KFX появляется только если явно включён на сервере. Поддержка конкретных форматов определяется каталогом возможностей сервера.',
               style: TextStyle(color: Colors.white60, fontSize: 12),
             ),
           ],

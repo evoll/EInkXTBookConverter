@@ -1,0 +1,89 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:einkxt_book_converter/native_api_service.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  late HttpServer server;
+  late NativeApiService service;
+
+  setUp(() async {
+    service = NativeApiService();
+    server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((request) async {
+      if (request.uri.path == '/api/health' && request.method == 'GET') {
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode({
+          'status': 'ok',
+          'version': '0.4.266',
+          'features': {'kfx': false},
+        }));
+      } else if (request.uri.path == '/api/formats' && request.method == 'GET') {
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode({
+          'formats': [
+            {'id': 'fb2', 'label': 'FictionBook 2'},
+            {'id': 'epub3', 'label': 'EPUB 3'},
+            {'id': 'pdf', 'label': 'PDF'},
+          ],
+          'input_extensions': ['.txt', '.fb2', '.pdf'],
+          'max_upload_bytes': 1024 * 1024,
+        }));
+      } else if (request.uri.path == '/api/convert' && request.method == 'POST') {
+        final body = await request.fold<List<int>>(<int>[], (bytes, chunk) => bytes..addAll(chunk));
+        final multipart = latin1.decode(body);
+        expect(multipart, contains('name="file"'));
+        expect(multipart, contains('name="output_format"'));
+        expect(multipart, contains('name="backend"'));
+        request.response.headers
+          ..set(HttpHeaders.contentTypeHeader, 'application/pdf')
+          ..set('content-disposition', "attachment; filename*=UTF-8''converted.pdf");
+        request.response.add(Uint8List.fromList([0x25, 0x50, 0x44, 0x46]));
+      } else {
+        request.response.statusCode = HttpStatus.notFound;
+      }
+      await request.response.close();
+    });
+  });
+
+  tearDown(() async {
+    service.close();
+    await server.close(force: true);
+  });
+
+  test('discovers the server format matrix and upload limit', () async {
+    final capabilities = await service.connect('http://127.0.0.1:${server.port}');
+    expect(capabilities.version, '0.4.266');
+    expect(capabilities.kfxEnabled, isFalse);
+    expect(capabilities.outputFormats.keys, containsAll(['fb2', 'epub3', 'pdf']));
+    expect(capabilities.inputExtensions, containsAll(['.txt', '.fb2', '.pdf']));
+    expect(capabilities.maxUploadBytes, 1024 * 1024);
+  });
+
+  test('converts through multipart API and respects server output metadata', () async {
+    final result = await service.convert(
+      baseUrl: 'http://127.0.0.1:${server.port}',
+      fileName: 'source.txt',
+      input: Uint8List.fromList(utf8.encode('Hello')),
+      outputFormat: 'pdf',
+      options: const {'pdf_page_size': 'A4'},
+    );
+    expect(result.fileName, 'converted.pdf');
+    expect(result.mimeType, 'application/pdf');
+    expect(result.bytes, [0x25, 0x50, 0x44, 0x46]);
+  });
+
+  test('rejects public cleartext HTTP before making a request', () async {
+    expect(
+      () => service.connect('http://example.com'),
+      throwsA(isA<FormatException>()),
+    );
+  });
+
+  test('rejects URL credentials and query strings', () async {
+    expect(() => service.connect('https://user:pass@example.com'), throwsA(isA<FormatException>()));
+    expect(() => service.connect('https://example.com/?token=secret'), throwsA(isA<FormatException>()));
+  });
+}

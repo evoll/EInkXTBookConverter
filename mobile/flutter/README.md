@@ -25,3 +25,13 @@ CI and tagged release builds use the committed `pubspec.lock` with `flutter pub 
     flutter analyze
     flutter test
     flutter build apk --release
+
+
+## Optional native server mode (Stage 4.266)
+
+The Android client can connect to an explicitly configured EInkXT native FastAPI server. The URL is stored in Android app-private preferences and restored on the next launch. The client discovers the server's actual input/output catalog and upload limit from `/api/health` and `/api/formats`; it does not advertise formats the server does not expose. It can route supported offline conversions to the local Flutter engine and unsupported formats to the native server. The server mode exposes the same native conversion catalog as the self-hosted web API, including FB3, KEPUB, MOBI/AZW, AZW3/AZW8, PDF, RTF, DOCX and ODT; KFX is only offered if the server explicitly enables it. EPUB audit, deterministic repair and verification are also available through the API.
+
+Server mode is optional: local TXT, Markdown, FB2, EPUB, HTML/XHTML, DOCX and ODT conversion remains available without a network connection. Public server URLs must use HTTPS. HTTP is accepted by the client only for loopback or private/local-network addresses. On Android, cleartext transport is enabled at the platform manifest level solely to permit these validated private-network HTTP connections; the client rejects public HTTP URLs before making a request. The server should still be protected by a firewall and should not be exposed publicly without TLS and authentication/reverse-proxy controls.
+
+
+Android folder import uses the Storage Access Framework tree picker and recursively enumerates the selected tree. Traversal is capped at 32 directory levels and 1000 supported files, with 128 MiB per file and 256 MiB aggregate cached input limits. Selected files are copied into app cache for bounded processing and deleted after Flutter reads them; source documents are not modified.

@@ -1,3 +1,14 @@
+## Stage 4.266 — Android native API parity and optional server-assisted conversion
+
+- Add an optional Android connection to the self-hosted native FastAPI service; persist the server URL in app-private preferences and restore it on launch.
+- Discover supported input extensions, output formats, KFX opt-in state and upload limit from the server instead of hard-coding the Desktop matrix in Flutter.
+- Route unsupported local formats to the shared native backend while retaining offline Flutter conversion for the formats already implemented on-device.
+- Expose Desktop conversion controls and shared presets, folder batch import, dynamic output selection, EPUB audit, deterministic resource repair and post-repair verification in Android.
+- Require HTTPS for public server URLs; permit HTTP only for loopback/private LAN endpoints, and add API-client, multipart, format-catalog and URL-validation regression tests.
+- Keep GitHub Pages KFX-disabled; preserve the two-switch self-hosted reactivation path from Stage 4.265. Server-backed Android KFX is exposed only when the server explicitly advertises it.
+- Bring more Desktop settings into static GitHub Pages: implement conservative safe-wrapper cleanup and fast/standard/maximum browser-local ZIP compression using built-in browser APIs; keep source files local and add Chromium regression coverage.
+- Bump synchronized package/web/Flutter metadata to 0.4.225 / Android build 4266.
+
 ## Stage 4.265 — disable web KFX by default and add folder batch import
 
 - Disable KFX input/output in the web edition by default, including the native API. Keep the native engine intact and provide an explicit two-part opt-in (`EINKXT_ENABLE_KFX=1` plus `features.kfx=true` in `web/version.json`) for future self-hosted reactivation.
