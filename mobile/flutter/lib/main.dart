@@ -513,7 +513,7 @@ class _ConverterHomeState extends State<ConverterHome> {
       children: [
         const Align(
           alignment: Alignment.centerLeft,
-          child: Text('Подключите собственный EInkXT сервер для полного каталога форматов и расширенных параметров.'),
+          child: Text('Подключите собственный EInkXT сервер для полного каталога форматов и расширенных параметров. При серверной конвертации исходные книги отправляются на указанный адрес — используйте только доверенный сервер.'),
         ),
         const SizedBox(height: 10),
         TextField(
