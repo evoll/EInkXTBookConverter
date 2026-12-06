@@ -6,6 +6,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('offers offline chapter preview for a locally supported book', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: ConverterHome(initialBooks: [
+        SelectedBook('plain.txt', Uint8List.fromList('Offline preview.'.codeUnits)),
+      ]),
+    ));
+    await tester.pumpAndSettle();
+    final advanced = find.text('Расширенные параметры Desktop');
+    await tester.ensureVisible(advanced);
+    await tester.tap(advanced);
+    await tester.pumpAndSettle();
+    expect(find.text('Предпросмотр разделения глав'), findsOneWidget);
+  });
+
   testWidgets('selected books can be removed individually and cleared', (tester) async {
     await tester.pumpWidget(MaterialApp(
       home: ConverterHome(initialBooks: [
