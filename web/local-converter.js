@@ -522,7 +522,9 @@ async function readFb3(input,depth=0){
  return book;
 }
 async function toFb3(b,opts={}){
- const fb2Doc=xml(toFb2(b,opts)),fb2Body=nodes(fb2Doc,'body')[0],binaryMap=new Map(nodes(fb2Doc,'binary').map(item=>[item.getAttribute('id'),item])),imageEntries=[],imageRels=[],contentDefaults=new Map([['rels','application/vnd.openxmlformats-package.relationships+xml'],['xml','application/xml']]);let imageIndex=0;
+ const fb2Doc=xml(toFb2(b,opts)),fb2Body=nodes(fb2Doc,'body')[0],binaryMap=new Map(nodes(fb2Doc,'binary').map(item=>[item.getAttribute('id'),item])),imageEntries=[],imageRels=[],contentDefaults=new Map([['rels','application/vnd.openxmlformats-package.relationships+xml'],['xml','application/xml']]);let imageIndex=0,coverRelationId='';
+ const coverImage=nodes(fb2Doc,'coverpage')[0]?.getElementsByTagNameNS('http://www.gribuser.ru/xml/fictionbook/2.0','image')[0];
+ const coverBinaryId=(coverImage?.getAttributeNS('http://www.w3.org/1999/xlink','href')||'').replace(/^#/,'');
  const serializeNode=n=>{
   if(n.nodeType===3)return esc(n.nodeValue||'');
   if(n.nodeType!==1)return'';
@@ -540,6 +542,7 @@ async function toFb3(b,opts={}){
      imageIndex++;const target='fb3/img/image_'+imageIndex+'.'+ext,relationId='image_'+imageIndex;
      imageEntries.push([target,data]);
      imageRels.push('<Relationship Id="'+relationId+'" Type="http://www.fictionbook.org/FictionBook3/relationships/image" Target="/'+target+'"/>');
+     if(id===coverBinaryId)coverRelationId=relationId;
      contentDefaults.set(ext,media);attrObject.src=relationId;
      return'<img'+Object.entries(attrObject).map(([key,value])=>' '+key+'="'+esc(value)+'"').join('')+'/>';
     }catch{}
@@ -561,7 +564,8 @@ async function toFb3(b,opts={}){
  const rights=b.rights?'<rights>'+esc(b.rights)+'</rights>':'';
  const identifier=b.identifier?'<document-info id="'+esc(b.identifier)+'"/>':'<document-info/>';
  const classification='<fb3-classification><class contents="standalone">novel</class>'+subjects.map(subject=>'<subject>'+esc(subject)+'</subject>').join('')+'</fb3-classification>';
- const description='<?xml version="1.0" encoding="UTF-8"?><fb3-description xmlns="http://www.fictionbook.org/FictionBook3/description" version="1.0"><title><main>'+esc(title)+'</main></title><fb3-relations>'+authors.map((author,index)=>{const parts=author.trim().split(/\s+/),first=parts.length>1?parts.shift():'',last=parts.join(' ')||author;return'<subject id="einkxt-author-'+(index+1)+'" link="author"><title><main>'+esc(author)+'</main></title>'+(first?'<first-name>'+esc(first)+'</first-name>':'')+'<last-name>'+esc(last)+'</last-name></subject>';}).join('')+'</fb3-relations>'+classification+'<lang>'+esc(language)+'</lang>'+annotation+publisher+date+rights+identifier+'</fb3-description>';
+ const relationMetadata=authors.map((author,index)=>{const parts=author.trim().split(/\s+/),first=parts.length>1?parts.shift():'',last=parts.join(' ')||author;return'<subject id="einkxt-author-'+(index+1)+'" link="author"><title><main>'+esc(author)+'</main></title>'+(first?'<first-name>'+esc(first)+'</first-name>':'')+'<last-name>'+esc(last)+'</last-name></subject>';}).join('')+(coverRelationId?'<object id="'+coverRelationId+'" link="cover"/>':'');
+ const description='<?xml version="1.0" encoding="UTF-8"?><fb3-description xmlns="http://www.fictionbook.org/FictionBook3/description" version="1.0"><title><main>'+esc(title)+'</main></title><fb3-relations>'+relationMetadata+'</fb3-relations>'+classification+'<lang>'+esc(language)+'</lang>'+annotation+publisher+date+rights+identifier+'</fb3-description>';
  const types='<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'+[...contentDefaults].map(([extension,media])=>'<Default Extension="'+extension+'" ContentType="'+media+'"/>').join('')+'<Override PartName="/fb3/description.xml" ContentType="application/fb3-description+xml"/><Override PartName="/fb3/body.xml" ContentType="application/fb3-body+xml"/></Types>';
  const rootRels='<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="meta/core.xml"/><Relationship Id="rId2" Type="http://www.fictionbook.org/FictionBook3/relationships/Book" Target="fb3/description.xml"/></Relationships>';
  const descRels='<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://www.fictionbook.org/FictionBook3/relationships/body" Target="body.xml"/></Relationships>';
