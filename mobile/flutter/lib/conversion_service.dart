@@ -460,7 +460,7 @@ class ConversionService {
             jpegQuality: jpegQuality,
           )
         : book;
-    final bytes = (isMarkdown && target == 'md') || (isEpub && target == 'epub' && !optimizeImages)
+    final bytes = (isMarkdown && target == 'md' && !splitChapters) || (isEpub && target == 'epub' && !optimizeImages && !splitChapters)
         ? Uint8List.fromList(input)
         : switch (target) {
             'fb2' => Uint8List.fromList(utf8.encode(_writeFb2(outputBook))),
