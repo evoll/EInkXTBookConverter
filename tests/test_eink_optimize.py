@@ -84,3 +84,14 @@ def test_atkinson_dither_is_ignored_without_grayscale():
     normal, normal_type = optimize_image(raw, "image/png", grayscale=False)
     requested, requested_type = optimize_image(raw, "image/png", grayscale=False, atkinson_dither=True)
     assert (requested, requested_type) == (normal, normal_type)
+
+
+def test_atkinson_dither_preserves_png_alpha():
+    from einkxt_book_converter.engine.eink_optimize import optimize_image
+
+    raw = make_image("RGBA")
+    result, media = optimize_image(raw, "image/png", grayscale=True, atkinson_dither=True)
+    image = Image.open(BytesIO(result))
+    assert media == "image/png"
+    assert image.mode == "RGBA"
+    assert image.getchannel("A").getextrema() == (100, 100)
