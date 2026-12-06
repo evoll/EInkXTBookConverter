@@ -257,7 +257,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         if (!_outputItems().any((item) => item.value == _output)) _output = 'fb2';
       });
       await _saveServerUrl(url);
-      if (!silent) _showMessage('Подключён нативный сервер. Доступно форматов: ${capabilities.outputFormats.length}.');
+      if (!silent) _showMessage('Подключён сервер конвертации. Доступно форматов: ${capabilities.outputFormats.length}.');
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -743,7 +743,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     child: ExpansionTile(
       initiallyExpanded: false,
       title: const Text('Сервер конвертации Desktop'),
-      subtitle: Text(_serverCapabilities == null ? _serverStatus : 'Подключён · ${_serverCapabilities!.outputFormats.length} форматов · ${_serverCapabilities!.availableBackends.length} движок(а)'),
+      subtitle: Text(_serverCapabilities == null ? _serverStatus : 'Подключён · ${_serverCapabilities!.outputFormats.length} форматов · ${_serverCapabilities!.availableBackends.length} движков'),
       childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       children: [
         const Align(
@@ -784,7 +784,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: DropdownButtonFormField<String>(
-              value: _serverBackend,
+              initialValue: _serverBackend,
               decoration: const InputDecoration(
                 labelText: 'Движок конвертации',
                 border: OutlineInputBorder(),
