@@ -1,8 +1,13 @@
 import 'dart:typed_data';
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'conversion_service.dart';
+import 'native_api_service.dart';
 
 void main() => runApp(const EInkXtApp());
 
@@ -47,6 +52,9 @@ class ConverterHome extends StatefulWidget {
 
 class _ConverterHomeState extends State<ConverterHome> {
   final _service = const ConversionService();
+  final _apiService = NativeApiService();
+  final _serverUrlController = TextEditingController();
+  static const _settingsChannel = MethodChannel('einkxt/settings');
   final List<SelectedBook> _books = [];
   final List<String> _messages = [];
   String _output = 'fb2';
@@ -56,11 +64,36 @@ class _ConverterHomeState extends State<ConverterHome> {
   bool _grayscaleImages = false;
   bool _atkinsonDither = true;
   double _jpegQuality = 84;
+  int _imageMaxSide = 1200;
+  NativeApiCapabilities? _serverCapabilities;
+  bool _serverBusy = false;
+  bool _preferServer = true;
+  String _serverStatus = 'Не подключён';
+  String _preset = 'balanced';
+  bool _cleanup = true;
+  bool _repairResources = false;
+  bool _rebuildToc = true;
+  bool _preserveMetadata = true;
+  bool _preserveStyles = true;
+  bool _preserveInternalLinks = true;
+  bool _preserveFootnotes = true;
+  bool _preserveCover = true;
+  bool _embedFonts = false;
+  bool _splitChapters = false;
+  bool _suggestChapterSplits = true;
+  int _splitTargetKb = 30;
+  int _longSectionThresholdWords = 8000;
+  String _outputCompression = 'standard';
+  String _paragraphDetection = 'auto';
+  String _txtEncoding = 'auto';
+  String _txtLineMode = 'paragraphs';
+  String _pdfPageSize = 'A4';
 
   @override
   void initState() {
     super.initState();
     _books.addAll(widget.initialBooks);
+    _restoreServerUrl();
   }
 
   static const _profiles = <_ReaderProfile>[
@@ -137,6 +170,13 @@ class _ConverterHomeState extends State<ConverterHome> {
 
   void _showMessage(String message) {
     if (mounted) setState(() => _messages.add(message));
+  }
+
+  @override
+  void dispose() {
+    _serverUrlController.dispose();
+    _apiService.close();
+    super.dispose();
   }
 
   @override
@@ -221,6 +261,7 @@ class _ConverterHomeState extends State<ConverterHome> {
                     if (_profile != 'custom') {
                       _optimizeImages = selectedProfileFor(_profile).optimizeImages;
                       _jpegQuality = selectedProfileFor(_profile).jpegQuality.toDouble();
+                      _imageMaxSide = selectedProfileFor(_profile).maxImageSide;
                       _grayscaleImages = false;
                     }
                   }),
