@@ -1,3 +1,10 @@
+## Stage 4.277 — Android offline KEPUB compatibility
+
+- [x] Accept `.kepub` and `.kepub.epub` inputs through the EPUB 3 importer and preserve safe package handling.
+- [x] Expose KEPUB in the offline Android output catalog and write `.kepub.epub` packages.
+- [x] Cover compound and short extension handling, MIME type and content round trips.
+- [ ] Validate generated packages on Kobo firmware and a representative KEPUB fixture corpus; Kobo reading-statistics span generation remains outside this adapter.
+
 ## Stage 4.276 — Android offline RTF support
 
 - [x] Add bounded RTF import with Unicode, ANSI codepage hex escapes, paragraph and line handling, and destination-group filtering.
