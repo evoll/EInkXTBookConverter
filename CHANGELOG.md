@@ -4,6 +4,7 @@
 - Add regression tests for deceptive hostnames, private IPv6 literals and explicit server-side KFX opt-in discovery.
 - Enable multi-file selection in the Android document picker to match the existing batch queue.
 - Clean partial and previously cached Storage Access Framework imports if recursive folder traversal fails.
+- Version the browser-local conversion module URL so deployed converter updates are not hidden by stale module caches.
 - Synchronize package, browser and Android metadata to 0.4.226 / Android build 4267.
 
 ## Stage 4.266 — Android native API parity and optional server-assisted conversion
