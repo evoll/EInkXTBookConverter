@@ -1,3 +1,7 @@
+## Stage 4.276 — offline RTF text conversion
+
+The Flutter engine now imports and exports RTF text locally, including Unicode control words, Windows-1251/Windows-1252 hex escapes, paragraph and line breaks, tabs, and escaped braces/backslashes. It filters metadata/font-table/object destinations and applies a 32 MiB input cap plus a 256-level group nesting limit. This preserves text and paragraph structure, not advanced RTF styling, tables or embedded objects.
+
 ## Stage 4.274 — EPUB navigation audit parity
 
 When connected to the native API, Android now displays navigation-integrity findings alongside the existing EPUB resource audit: internal fragments, duplicate IDs, footnote/noteref relationships, orphan notes and backlinks. The UI provides a structured summary and retains the full JSON report. Auditing is read-only; resource repairs remain explicitly approved and verified.
