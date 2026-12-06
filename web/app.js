@@ -21,7 +21,7 @@ if (new URLSearchParams(location.search).has('android-smoke-test')) {
   };
 }
 const $=selector=>document.querySelector(selector);
-const input=$('#files'),dropzone=$('#dropzone'),list=$('#filelist');
+const input=$('#files'),folderInput=$('#folder-files'),addFolderButton=$('#add-folder'),clearFilesButton=$('#clear-files'),dropzone=$('#dropzone'),list=$('#filelist');
 const languageButton=$('#language-button'),languageMenu=$('#language-menu');
 const languageChoices=document.querySelectorAll('[data-language]');
 const epubTools=$('#epub-tools'),auditButton=$('#audit-epub'),auditReport=$('#audit-report');
