@@ -353,6 +353,7 @@ class MainWindow(QMainWindow):
         self.image_max_side.setValue(defaults["image_max_side"])
         self.jpeg_quality.setValue(defaults["jpeg_quality"])
         self.grayscale.setChecked(defaults["image_grayscale"])
+        self.atkinson_dither.setChecked(defaults["atkinson_dither"])
 
     def add_files(self) -> None:
         names, _ = QFileDialog.getOpenFileNames(self, "Add ebooks")
