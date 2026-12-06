@@ -1,4 +1,4 @@
-<!-- Stage 4.265: KFX is opt-in for self-hosted web deployments; disabled on GitHub Pages. -->
+<!-- Stage 4.265: KFX is opt-in for self-hosted web deployments; disabled on GitHub Pages. Folder selection mirrors desktop batch import. -->
 <!-- Stage 4.262: import preformatted DOCX and ODT code paragraphs without trimming. -->
 <!-- Stage 4.222: handle external and fragment-only EPUB navigation destinations. -->
 <!-- Stage 4.217: preserve nested FB2 section hierarchy and source reading order. -->
@@ -38,6 +38,7 @@
         <div class="file-icon">↥</div><strong data-i18n="drop">Drop your books here</strong><span data-i18n="browse">or click to browse files</span>
         <input id="files" type="file" multiple hidden accept=".fb2,.fb2.zip,.fbz,.fb3,.fb3.zip,.epub,.kepub,.mobi,.azw,.azw3,.azw8,.txt,.md,.markdown,.html,.htm,.xhtml,.docx,.odt,.rtf,.pdf" />
       </div>
+      <div class="file-actions"><button id="add-folder" type="button" data-i18n="addFolder">Add folder…</button><button id="clear-files" type="button" data-i18n="clearSelection" hidden>Clear selection</button><input id="folder-files" type="file" webkitdirectory directory multiple hidden accept=".fb2,.fb2.zip,.fbz,.fb3,.fb3.zip,.epub,.kepub,.mobi,.azw,.azw3,.azw8,.txt,.md,.markdown,.html,.htm,.xhtml,.docx,.odt,.rtf,.pdf"></div>
       <details class="settings">
         <summary data-i18n="settingsTitle">Conversion settings</summary>
         <div class="settings-grid">
