@@ -58,6 +58,8 @@ def test_web_frontend_uses_local_engine_and_optional_same_origin_api():
     root = Path(__file__).resolve().parents[1]
     html = (root / "web" / "index.html").read_text(encoding="utf-8")
     script = (root / "web" / "app.js").read_text(encoding="utf-8")
+    manifest = json.loads((root / "web" / "version.json").read_text(encoding="utf-8"))
+    assert manifest["features"]["kfx"] is False
     engine = (root / "web" / "local-converter.js").read_text(encoding="utf-8")
     assert 'id="api-base"' not in html
     assert 'id="save-api-base"' not in html
