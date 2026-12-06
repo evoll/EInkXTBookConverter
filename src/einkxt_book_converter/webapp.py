@@ -113,9 +113,15 @@ def health():
 def formats():
     result = [{"id": key, "extension": ext, "label": label, "backend": "native"}
               for key, (ext, label) in _NATIVE_FORMATS.items()]
+    input_extensions = set(_INPUT_EXTENSIONS) | {".fb2.zip", ".fb3.zip", ".fbz", ".kepub.epub"}
     if _kfx_enabled():
         result.append({"id": "kfx", "extension": "kfx", "label": "KFX (native)", "backend": "native"})
-    return {"formats": result, "max_upload_bytes": _max_upload_bytes()}
+        input_extensions.add(".kfx")
+    return {
+        "formats": result,
+        "input_extensions": sorted(input_extensions),
+        "max_upload_bytes": _max_upload_bytes(),
+    }
 
 
 def _epub_upload_name(file: UploadFile) -> str:
