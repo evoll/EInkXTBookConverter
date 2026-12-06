@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from fastapi.testclient import TestClient
 
 from einkxt_book_converter.engine.resource_audit import ResourceRepairSuggestion
+from einkxt_book_converter.book_model import BookDocument, ContentNode
 from einkxt_book_converter.webapp import _audit_payload, app
 
 
@@ -444,6 +445,39 @@ def test_web_api_accepts_compound_fictionbook_inputs_and_outputs(tmp_path, monke
     assert response.headers["content-disposition"].lower().endswith('filename="sample.fb3.zip"')
     assert response.content == b"FB3 ZIP package"
 
+
+
+
+def test_server_epub_audit_includes_navigation_integrity():
+    book = BookDocument(bodies=[ContentNode(
+        tag="body",
+        children=[
+            ContentNode(tag="a", attributes={"id": "ref-1", "epub:type": "noteref", "href": "#note-1"}),
+            ContentNode(tag="aside", attributes={"id": "note-1", "epub:type": "footnote"}, children=[
+                ContentNode(tag="a", attributes={"epub:type": "backlink", "href": "#ref-1"}),
+            ]),
+            ContentNode(tag="a", attributes={"href": "#missing-target"}),
+        ],
+    )])
+    report = SimpleNamespace(
+        checked=0,
+        content_checked=0,
+        css_checked=0,
+        missing=[],
+        missing_content_references=[],
+        missing_css_references=[],
+        missing_manifest_resources=[],
+    )
+    payload = _audit_payload(book, report, [])
+    navigation = payload["navigation"]
+    assert navigation["footnotes"] == 1
+    assert navigation["internal_links"] == 3
+    assert navigation["note_backlinks"] == 1
+    assert navigation["orphan_footnotes"] == []
+    assert navigation["missing_backlinks"] == []
+    assert navigation["missing_fragments"] == ["missing-target"]
+    assert any(issue["kind"] == "missing-fragment" for issue in navigation["issues"])
+    assert navigation["healthy"] is False
 
 
 def test_server_epub_audit_exposes_explicit_ambiguous_repair_choices():
