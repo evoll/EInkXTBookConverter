@@ -31,6 +31,7 @@ Uint8List _testEpub({String chapterOne = 'Первая глава.', String chap
       '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Глава A</h1>'
       '<p>$chapterOne${withImage ? '<img src="../images/pixel.png" alt="Иллюстрация"/> После изображения.' : ''}'
       '${withExternalImage ? '<img src="https://example.org/pixel.png" alt="Внешняя иллюстрация"/>' : ''}</p>'
+      '${withSubheading ? '<h2>Подраздел A1</h2><p>Текст подраздела A1.</p>' : ''}'
       '<ul><li>Пункт A<ul><li>Вложенный A</li></ul></li></ul>'
       '${listMarkup ?? ''}</body></html>'));
   archive.add(ArchiveFile.string('OEBPS/text/two.xhtml',
@@ -286,16 +287,20 @@ Uint8List _testOdt({
 void main() {
   const service = ConversionService();
 
-  test('previews an offline EPUB chapter outline and oversized sections', () async {
+  test('previews offline EPUB nested heading boundaries and oversized sections', () async {
     final report = await service.previewChapterSplit(
       fileName: 'preview.epub',
-      input: _testEpub(chapterOne: List.filled(220, 'Long chapter content').join(' ')),
+      input: _testEpub(
+        chapterOne: List.filled(220, 'Long chapter content').join(' '),
+        withSubheading: true,
+      ),
       targetKb: 1,
     );
-    expect(report['chapter_count'], 2);
+    expect(report['chapter_count'], 3);
     expect(report['target_kb'], 1);
     final entries = report['proposed_splits'] as List;
-    expect(entries, hasLength(2));
+    expect(entries, hasLength(3));
+    expect(entries[1]['title'], 'Подраздел A1');
     expect(entries.last['title'], 'Глава B');
     expect(entries.first['estimated_text_bytes'], greaterThan(1024));
     expect(report['long_sections'], hasLength(1));
