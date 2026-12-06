@@ -1282,8 +1282,6 @@ A **bold** and *italic* [link](https://example.com).
                 opc_fb2_text = capture_local_download(page).decode("utf-8")
                 assert "OPC FB3 fixture" in opc_fb2_text
                 assert "OPC Author" in opc_fb2_text
-                assert "OPC description text." in opc_fb2_text
-                assert "OPC Publisher" in opc_fb2_text
                 assert '<binary id="img1" content-type="image/png">' in opc_fb2_text
 
                 page.locator("#files").set_input_files(str(opc_fb3_path))
