@@ -475,7 +475,7 @@ async function readFb3(input,depth=0){
  const classification=node(descDoc,'fb3-classification');
  const subjects=classification?nodes(classification,'subject').map(item=>item.textContent.trim()).filter(Boolean):[];
  const documentInfo=node(descDoc,'document-info');
- const identifier=documentInfo?.getAttribute('id')||val(documentInfo,'id')||'';
+ const identifier=documentInfo?.getAttribute('id')||(documentInfo?val(documentInfo,'id'):'');
  const rights=val(descDoc,'rights');
  const render=n=>{
   if(n.nodeType===3)return esc(n.nodeValue||'');
