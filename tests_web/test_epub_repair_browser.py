@@ -1231,6 +1231,7 @@ A **bold** and *italic* [link](https://example.com).
                 assert "Image fixture" in fb3_fb2_text
                 assert "Image follows" in fb3_fb2_text
                 assert '<binary id="img1" content-type="image/png">' in fb3_fb2_text
+                assert '<coverpage><image l:href="#img1"/></coverpage>' in fb3_fb2_text
 
                 # Import an OPC FB3 package whose image target is relative to body.xml.rels.
                 opc_fb3_path = tmp_path / "opc-relative.fb3"
@@ -1298,6 +1299,14 @@ A **bold** and *italic* [link](https://example.com).
                     assert description_xml.find(".//fb3:document-info", ns).get("id") == "opc-book-id"
                     assert description_xml.findtext(".//fb3:annotation/fb3:p", namespaces=ns) == "OPC description text."
                     assert description_xml.findtext(".//fb3:fb3-classification/fb3:subject", namespaces=ns) == "e-books"
+                    author_subject = description_xml.find(".//fb3:subject[@link='author']", ns)
+                    assert author_subject is not None
+                    assert author_subject.findtext("fb3:first-name", namespaces=ns) == "OPC"
+                    assert author_subject.findtext("fb3:last-name", namespaces=ns) == "Author"
+                    cover_object = description_xml.find(".//fb3:object[@link='cover']", ns)
+                    assert cover_object is not None and cover_object.get("id")
+                    body_relationships = ET.fromstring(archive.read("fb3/_rels/body.xml.rels"))
+                    assert any(rel.get("Id") == cover_object.get("id") for rel in body_relationships)
 
                 # FB3.zip may wrap the package under an arbitrary nested path.
                 opc_wrapper = tmp_path / "opc-wrapper.fb3.zip"
