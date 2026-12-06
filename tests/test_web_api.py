@@ -82,7 +82,10 @@ def test_web_frontend_uses_local_engine_and_optional_same_origin_api():
     assert "fetch('/api/formats'" in script
     assert "fetch('/api/convert'" in script
     assert "refreshKfxFeature" in script and "kfxConfigured&&health.features?.kfx===true" in script
-    assert "output_compression" in script and "cleanup:serverAvailable" in script
+    assert "output_compression:$('#output-compression').value" in script and "cleanup:$('#cleanup').checked" in script
+    assert "cleanBrowserMarkup" in engine and "opts.cleanup!==false" in engine
+    assert "compressionMode==='maximum'" in engine and "compressionMode!=='fast'" in engine
+    assert "$('#cleanup').disabled=!backendReady&&!serverAvailable" in script
     assert "conversionPresets" in script and "balancedPreset" in script
     assert "server-options-help" in script and "saved.preset='custom'" in script
     assert "kfxServerRequired" not in script
