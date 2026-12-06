@@ -13,27 +13,8 @@ void main() {
       ]),
     ));
     await tester.pumpAndSettle();
-    final advanced = find.text('Расширенные параметры Desktop');
-    await tester.scrollUntilVisible(
-      advanced,
-      300,
-      scrollable: find.descendant(
-        of: find.byType(ListView),
-        matching: find.byType(Scrollable),
-      ).first,
-    );
-    final advancedTile = find.ancestor(
-      of: advanced,
-      matching: find.byType(ExpansionTile),
-    );
-    final advancedHeader = find.descendant(
-      of: advancedTile,
-      matching: find.byType(ListTile),
-    );
-    await tester.ensureVisible(advancedHeader);
-    await tester.tap(advancedHeader);
-    await tester.pumpAndSettle();
     expect(find.text('Предпросмотр разделения глав'), findsOneWidget);
+
   });
 
   testWidgets('selected books can be removed individually and cleared', (tester) async {
