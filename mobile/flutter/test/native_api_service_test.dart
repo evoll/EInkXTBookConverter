@@ -11,11 +11,13 @@ void main() {
   var kfxEnabled = false;
   var availableBackends = <String>['native'];
   String? lastBackend;
+  String? lastOptions;
 
   setUp(() async {
     kfxEnabled = false;
     availableBackends = <String>['native'];
     lastBackend = null;
+    lastOptions = null;
     service = NativeApiService();
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((request) async {
@@ -45,7 +47,8 @@ void main() {
         expect(multipart, contains('name="file"'));
         expect(multipart, contains('name="output_format"'));
         expect(multipart, contains('name="backend"'));
-        expect(multipart, contains('"atkinson_dither":true'));
+        final optionsMatch = RegExp(r'name="options"\r\n\r\n([^\r]+)').firstMatch(multipart);
+        lastOptions = optionsMatch?.group(1);
         final backendMatch = RegExp(r'name="backend"\r\n\r\n([^\r]+)').firstMatch(multipart);
         lastBackend = backendMatch?.group(1);
         request.response.headers
@@ -121,6 +124,7 @@ void main() {
     expect(result.mimeType, 'application/pdf');
     expect(result.bytes, [0x25, 0x50, 0x44, 0x46]);
     expect(lastBackend, 'native');
+    expect(lastOptions, contains('"atkinson_dither":true'));
   });
 
   test('discovers and routes to optional Calibre and Auto backends', () async {
