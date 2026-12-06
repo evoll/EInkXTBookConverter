@@ -320,6 +320,13 @@ def test_epub_audit_and_repair_run_on_server(tmp_path, monkeypatch):
     assert report["checked"] >= 0
     assert not list(tmp_path.glob("einkxt-epub-audit-*"))
 
+    invalid_approvals = client.post(
+        "/api/epub/repair",
+        files={"file": ("broken.epub", source.read_bytes(), "application/epub+zip")},
+        data={"approvals": "{}"},
+    )
+    assert invalid_approvals.status_code == 400
+
     repaired = client.post("/api/epub/repair", files={"file": ("broken.epub", source.read_bytes(), "application/epub+zip")})
     assert repaired.status_code in {200, 409}, repaired.text
     if repaired.status_code == 200:
