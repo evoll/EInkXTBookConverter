@@ -1,3 +1,10 @@
+## Stage 4.265 — disable web KFX by default and add folder batch import
+
+- Disable KFX input/output in the web edition by default, including the native API. Keep the native engine intact and provide an explicit two-part opt-in (`EINKXT_ENABLE_KFX=1` plus `features.kfx=true` in `web/version.json`) for future self-hosted reactivation.
+- Keep GitHub Pages KFX-free; advertise the feature only when both the deployed web manifest and same-origin API enable it.
+- Add browser folder import, safe flattened relative-path filenames, duplicate filtering and clear-queue controls where `webkitdirectory` is supported.
+- Extend API/frontend regression coverage and document deployment flags.
+
 ## Stage 4.263 — enable native KFX in the self-hosted web application
 
 - Accept `.kfx` files in the self-hosted web UI and route them to the same-origin native API; GitHub Pages continues to reject KFX when no API is configured.
