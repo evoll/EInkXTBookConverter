@@ -2489,6 +2489,24 @@ $code````'''));
     expect(text, isNot(contains('ignored')));
   });
 
+  test('decodes Windows-1251 RTF hex escapes and rejects malformed groups', () async {
+    final rtf = r"{\rtf1\ansi\ansicpg1251 \'cf\'f0\'e8\'e2\'e5\'f2}";
+    final converted = await service.convert(
+      fileName: 'legacy.rtf',
+      input: Uint8List.fromList(utf8.encode(rtf)),
+      outputFormat: 'txt',
+    );
+    expect(utf8.decode(converted.bytes), contains('Привет'));
+    expect(
+      () => service.convert(
+        fileName: 'broken.rtf',
+        input: Uint8List.fromList(utf8.encode(r'{\rtf1 broken')),
+        outputFormat: 'txt',
+      ),
+      throwsFormatException,
+    );
+  });
+
   test('round-trips basic RTF text with escaped delimiters and Unicode', () async {
     final source = 'Первая {глава}\n\nТекст \\ с символами 📖 и табуляцией\tконец.';
     final rtf = await service.convert(
