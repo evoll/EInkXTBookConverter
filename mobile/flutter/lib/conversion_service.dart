@@ -378,10 +378,12 @@ class ConversionService {
     required String fileName,
     required Uint8List input,
     int targetKb = 30,
+    int longSectionThresholdWords = 8000,
     bool suggestChapterSplits = true,
   }) async {
     final book = _parseBook(fileName, input, splitChapters: true);
     final target = targetKb.clamp(1, 5000);
+    final wordThreshold = longSectionThresholdWords.clamp(100, 100000);
     final sections = book.sections.isEmpty
         ? <BookSection>[
             BookSection(title: book.title, paragraphs: book.paragraphs),
@@ -404,15 +406,17 @@ class ConversionService {
         'estimated_kb': double.parse((bytes / 1024).toStringAsFixed(1)),
         'words': words,
         'exceeds_target': bytes > target * 1024,
+        'exceeds_long_section_threshold': words > wordThreshold,
       });
     }
     final longSections = suggestChapterSplits
-        ? entries.where((entry) => entry['exceeds_target'] == true).toList()
+        ? entries.where((entry) => entry['exceeds_target'] == true || entry['exceeds_long_section_threshold'] == true).toList()
         : <Map<String, Object?>>[];
     return {
       'file': fileName,
       'chapter_count': entries.length,
       'target_kb': target,
+      'long_section_threshold_words': wordThreshold,
       'proposed_splits': entries,
       'long_sections': longSections,
       'heading_count': sections.where((section) => section.title.isNotEmpty).length,
