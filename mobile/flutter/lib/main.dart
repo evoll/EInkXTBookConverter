@@ -317,12 +317,11 @@ class _ConverterHomeState extends State<ConverterHome> {
     final allowed = _allowedInputExtensions.map((extension) => extension.replaceFirst('.', '')).toList()..sort();
     final files = await FilePicker.pickFiles(
       type: FileType.custom,
-      allowMultiple: true,
       allowedExtensions: allowed,
     );
-    if (files == null || files.files.isEmpty) return;
+    if (files.isEmpty) return;
     final picked = <SelectedBook>[];
-    for (final file in files.files) {
+    for (final file in files) {
       try {
         final bytes = await file.readAsBytes();
         picked.add(SelectedBook(file.name, bytes));
