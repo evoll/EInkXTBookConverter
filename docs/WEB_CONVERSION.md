@@ -6,9 +6,9 @@ The GitHub Pages edition is a static application. It downloads HTML, JavaScript 
 
 No conversion API, external server address, CORS configuration or upload service is required. Source files are read with the browser File API and remain on the device. Output files are generated as browser Blobs and downloaded directly.
 
-Current browser routes:
+Current GitHub Pages browser-local routes:
 
-- Inputs: EPUB, KEPUB, FB2, DRM-free MOBI6 and compatible AZW plus AZW3/AZW8 (KF8 skeleton/fragment import), TXT, Markdown, HTML/XHTML, DOCX, ODT, RTF, and text-based PDF (selectable text; scanned PDFs require OCR and are not supported).
+- Inputs: EPUB, KEPUB, FB2, DRM-free MOBI6 and compatible AZW plus AZW3/AZW8 (KF8 skeleton/fragment import), TXT, Markdown, HTML/XHTML, DOCX, ODT, RTF, and text-based PDF (selectable text; scanned PDFs require OCR and are not supported). KFX is server-only and is not parsed in the static browser runtime.
 - Outputs: EPUB 2, EPUB 3, KEPUB, FB2, native unencrypted MOBI6 and compatible AZW, native AZW3/KF8 and AZW8/KF8, TXT, Markdown, HTML, DOCX, ODT, RTF, and image-based PDF.
 - EPUB tools: package/resource audit, unique filename-match repair, ZIP CRC verification.
 
@@ -18,12 +18,7 @@ The browser engine preserves core text, chapter structure, recognized embedded i
 
 ## Self-hosted conversion API
 
-The optional FastAPI service is separate from the static GitHub Pages edition.
-It processes uploaded files server-side in temporary storage and exposes the
-native output catalog through `GET /api/formats`. Native outputs include DOCX,
-ODT and RTF in addition to the ebook formats; DOCX export is a semantic
-WordprocessingML subset and does not claim complete Word feature fidelity.
-The service removes temporary work files after the response.
+The optional FastAPI service is the full native web conversion mode, separate from the static GitHub Pages edition. It processes uploads server-side in bounded temporary storage and exposes the native output catalog through `GET /api/formats`. It accepts DRM-free monolithic KFX `.kfx` files and routes them through the same `ebook-rs` adapter used by Desktop; KFX export is also available. The UI detects a same-origin API automatically, accepts `.kfx` only when that API is available, and sends conversion jobs to it. This is native KFX support, not a Calibre dependency. KFX-ZIP, DRM-protected, Kindle in Motion and specialized notebook variants remain unsupported. The API exposes the other native Desktop conversion outputs, including FB3, MOBI/AZW, AZW3/AZW8, PDF, DOCX, ODT and RTF. Its UI also exposes the Desktop cleanup toggle, the balanced/X4/X3/archive/compact presets, EPUB compression modes and a pre-conversion chapter-split preview; cleanup and compression controls are disabled when only the static browser engine is available. DOCX export is a semantic WordprocessingML subset and does not claim complete Word feature fidelity. The service removes temporary work files after the response.
 
 ## WebAssembly build
 

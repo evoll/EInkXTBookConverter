@@ -1,3 +1,4 @@
+<!-- Stage 4.263: server-routed native KFX support. -->
 <!-- Stage 4.262: import preformatted DOCX and ODT code paragraphs without trimming. -->
 <!-- Stage 4.222: handle external and fragment-only EPUB navigation destinations. -->
 <!-- Stage 4.217: preserve nested FB2 section hierarchy and source reading order. -->
@@ -19,12 +20,12 @@
   <meta name="theme-color" content="#10141c" />
   <meta name="description" content="Offline ebook conversion, EPUB auditing, repair and local TXT-to-FB2 workflows for desktop, web and Android." />
   <meta name="application-name" content="EInkXT Book Converter" />
-  <meta name="generator" content="EInkXT Book Converter 0.4.221 · Stage 4.262" />
-  <meta name="application-version" content="0.4.221" />
-  <meta name="application-stage" content="4.262" />
+  <meta name="generator" content="EInkXT Book Converter 0.4.222 · Stage 4.263" />
+  <meta name="application-version" content="0.4.222" />
+  <meta name="application-stage" content="4.263" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <title>EInkXT Book Converter</title>
-  <link rel="stylesheet" href="style.css?v=4.262.0" />
+  <link rel="stylesheet" href="style.css?v=4.263.0" />
 </head>
 <body>
   <main class="shell">
@@ -35,11 +36,12 @@
       <p data-i18n="intro">Convert ebook formats and prepare clean, well-structured books for your reader.</p>
       <div class="drop" id="dropzone" tabindex="0" role="button" aria-label="Select ebook files">
         <div class="file-icon">↥</div><strong data-i18n="drop">Drop your books here</strong><span data-i18n="browse">or click to browse files</span>
-        <input id="files" type="file" multiple hidden accept=".fb2,.fb2.zip,.fbz,.fb3,.fb3.zip,.epub,.kepub,.mobi,.azw,.azw3,.azw8,.txt,.md,.markdown,.html,.htm,.xhtml,.docx,.odt,.rtf,.pdf" />
+        <input id="files" type="file" multiple hidden accept=".fb2,.fb2.zip,.fbz,.fb3,.fb3.zip,.epub,.kepub,.mobi,.azw,.azw3,.azw8,.kfx,.txt,.md,.markdown,.html,.htm,.xhtml,.docx,.odt,.rtf,.pdf" />
       </div>
       <details class="settings">
         <summary data-i18n="settingsTitle">Conversion settings</summary>
         <div class="settings-grid">
+          <label><span data-i18n="preset">Preset</span><select id="preset"><option value="balanced" data-i18n="presetBalanced">Balanced</option><option value="eink_x4" data-i18n="presetX4">Xteink X4/X4 Pro</option><option value="xteink_x3" data-i18n="presetX3">Xteink X3</option><option value="archive" data-i18n="presetArchive">Archive</option><option value="compact" data-i18n="presetCompact">Compact</option><option value="custom" data-i18n="presetCustom">Custom</option></select></label>
           <label><span data-i18n="profile">Device profile</span><select id="profile"><option value="generic" data-i18n="profileGeneric">Generic</option><option value="x4" data-i18n="profileX4">Xteink X4/X4C/X4 Pro</option><option value="xteink_x3" data-i18n="profileXteinkX3">Xteink X3</option><option value="kobo_clara_bw" data-i18n="profileKoboClara">Kobo Clara BW</option><option value="pocketbook_era" data-i18n="profilePocketBookEra">PocketBook Era</option><option value="kindle_paperwhite" data-i18n="profileKindlePaperwhite">Kindle Paperwhite</option><option value="custom" data-i18n="profileCustom">Custom</option></select></label>
           <label><span data-i18n="maxSide">Maximum image side (px)</span><input id="max-side" type="number" min="64" max="10000" step="1" value="1200"></label>
           <label><span data-i18n="quality">JPEG quality</span><input id="quality" type="number" min="1" max="100" step="1" value="84"></label>
@@ -47,6 +49,8 @@
           <label><span data-i18n="longSectionThreshold">Long chapter threshold (words)</span><input id="long-section-threshold" type="number" min="100" max="100000" step="100" value="8000"></label>
           <label class="check"><input id="suggest-chapter-splits" type="checkbox" checked><span data-i18n="suggestChapterSplits">Suggest chapter split points</span></label>
           <label><span data-i18n="pdfPageSize">PDF page size</span><select id="pdf-page-size"><option value="A4">A4</option><option value="A5">A5</option><option value="A6">A6</option><option value="LETTER">US Letter</option><option value="LEGAL">US Legal</option></select></label>
+          <label class="check"><input id="cleanup" type="checkbox" checked><span data-i18n="cleanup">Clean/normalize markup</span></label>
+          <label><span data-i18n="outputCompression">EPUB compression</span><select id="output-compression"><option value="standard" data-i18n="compressionStandard">Standard</option><option value="maximum" data-i18n="compressionMaximum">Maximum</option><option value="fast" data-i18n="compressionFast">Fast</option></select></label>
           <label class="check"><input id="repair-resources" type="checkbox"><span data-i18n="repairResources">Repair unique EPUB resource paths</span></label>
           <label class="check"><input id="optimize" type="checkbox"><span data-i18n="optimize">Optimize images</span></label>
           <label class="check"><input id="gray" type="checkbox"><span data-i18n="gray">Convert raster images to grayscale</span></label>
@@ -61,19 +65,21 @@
           <label><span data-i18n="paragraphs">Paragraph detection</span><select id="paragraphs"><option value="auto" data-i18n="paragraphAuto">Auto</option><option value="blank-lines" data-i18n="paragraphBlank">Blank lines</option><option value="single-line" data-i18n="paragraphSingle">Single line</option><option value="none" data-i18n="paragraphNone">None</option></select></label>
           <label><span data-i18n="txtEncoding">TXT / Markdown encoding</span><select id="txt-encoding"><option value="auto" data-i18n="paragraphAuto">Auto</option><option value="utf-8">UTF-8</option><option value="utf-8-sig">UTF-8 BOM</option><option value="cp1251">Windows-1251</option><option value="cp1252">Windows-1252</option><option value="latin-1">ISO-8859-1</option><option value="utf-16">UTF-16</option><option value="utf-16-le">UTF-16 LE</option><option value="utf-16-be">UTF-16 BE</option><option value="utf-32">UTF-32</option><option value="utf-32-le">UTF-32 LE</option><option value="utf-32-be">UTF-32 BE</option></select></label>
           <label><span data-i18n="txtLineMode">TXT line handling</span><select id="txt-line-mode"><option value="paragraphs" data-i18n="txtLineParagraphs">Join wrapped lines into paragraphs</option><option value="lines" data-i18n="txtLineLines">Keep each line as a paragraph</option></select></label>
-        </div><button id="reset-settings" type="button" data-i18n="reset">Reset settings</button><span id="settings-saved" aria-live="polite"></span>
+          <button id="preview-split" type="button" data-i18n="previewSplit">Preview chapter split</button>
+        </div><p id="server-options-help" data-i18n="serverOnlyOptions">Cleanup and EPUB compression require a self-hosted conversion server.</p><button id="reset-settings" type="button" data-i18n="reset">Reset settings</button><span id="settings-saved" aria-live="polite"></span>
 
       </details>
       <div class="file-list" id="filelist" aria-live="polite"></div>
       <section class="convert-panel" aria-label="Book conversion">
         <label for="output-format" data-i18n="outputFormat">Output format</label>
         <select id="output-format">
-          <option value="epub3" data-i18n="outputEpub3">EPUB 3</option><option value="kepub">KEPUB</option><option value="epub2" data-i18n="outputEpub2">EPUB 2</option><option value="fb2" data-i18n="outputFb2">FB2</option><option value="fb2zip" data-i18n="outputFb2zip">FB2.zip</option><option value="fb3" data-i18n="outputFb3">FB3</option><option value="fb3zip" data-i18n="outputFb3zip">FB3.zip</option><option value="mobi" data-i18n="outputMobi">MOBI6 (native)</option><option value="azw" data-i18n="outputAzw">AZW (MOBI6-compatible)</option><option value="azw3" data-i18n="outputAzw3">AZW3 (native KF8)</option><option value="azw8">AZW8 (native KF8)</option>
+          <option value="epub3" data-i18n="outputEpub3">EPUB 3</option><option value="kepub">KEPUB</option><option value="epub2" data-i18n="outputEpub2">EPUB 2</option><option value="fb2" data-i18n="outputFb2">FB2</option><option value="fb2zip" data-i18n="outputFb2zip">FB2.zip</option><option value="fb3" data-i18n="outputFb3">FB3</option><option value="fb3zip" data-i18n="outputFb3zip">FB3.zip</option><option value="mobi" data-i18n="outputMobi">MOBI6 (native)</option><option value="azw" data-i18n="outputAzw">AZW (MOBI6-compatible)</option><option value="azw3" data-i18n="outputAzw3">AZW3 (native KF8)</option><option value="azw8">AZW8 (native KF8)</option><option value="kfx" data-i18n="outputKfx">KFX (native, self-hosted)</option>
           <option value="txt" data-i18n="outputTxt">TXT</option><option value="md" data-i18n="outputMarkdown">Markdown</option><option value="pdf">PDF</option><option value="html">HTML</option><option value="docx">DOCX</option><option value="odt">ODT</option><option value="rtf">RTF</option>
         </select>
         <button id="convert-books" type="button" data-i18n="convertButton" disabled>Convert and download</button>
         <p data-i18n="convertHelp">On GitHub Pages, conversion runs locally in your browser. When self-hosted, the app automatically uses your own conversion server.</p>
         <p id="api-status" role="status" aria-live="polite"></p>
+        <p id="kfx-server-help" data-i18n="kfxServerRequired" hidden>KFX conversion requires a self-hosted EInkXT server; static GitHub Pages cannot run the native KFX engine.</p>
         <pre id="convert-report" aria-live="polite" hidden></pre>
       </section>
       <div id="epub-tools" class="browser-audit" hidden>
@@ -86,9 +92,9 @@
       </div>
       <div class="notice"><strong data-i18n="noticeTitle">Browser / self-hosted conversion</strong><br><span data-i18n="notice">GitHub Pages uses local browser conversion. A self-hosted installation automatically sends supported conversion jobs to its same-origin native API; files are not sent to any third-party server.</span></div>
     </section>
-    <footer><span>© EInkXT Book Converter</span><span data-i18n="footer">Native conversion engine · Open source</span><span id="web-version" aria-label="Web application version">Web v0.4.221</span></footer>
+    <footer><span>© EInkXT Book Converter</span><span data-i18n="footer">Native conversion engine · Open source</span><span id="web-version" aria-label="Web application version">Web v0.4.222</span></footer>
   </main>
-  <script type="module" src="app.js?v=4.262.0"></script>
+  <script type="module" src="app.js?v=4.263.0"></script>
 <!-- Stage 4.152: resource reachability and explicit prune preview -->
 </body>
 </html>

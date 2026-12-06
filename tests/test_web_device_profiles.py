@@ -21,7 +21,8 @@ def test_reader_profiles_apply_device_presets_and_manual_changes_become_custom()
     assert "kobo_clara_bw:{'max-side':1448,quality:90,optimize:true" in app
     assert "pocketbook_era:{'max-side':1680,quality:90,optimize:true" in app
     assert "kindle_paperwhite:{'max-side':1648,quality:88,optimize:true" in app
-    assert "if(id==='profile')applyDeviceProfile($('#profile').value)" in app
+    assert "else if(id==='profile'){applyDeviceProfile($('#profile').value);$('#preset').value='custom';}" in app
+    assert "conversionPresets" in app and "archive:{...balancedPreset,cleanup:false,'embed-fonts':true}" in app
     assert "$('#profile').value='custom'" in app
 
 
@@ -50,7 +51,7 @@ def test_generic_universal_profile_restores_all_default_image_and_preservation_s
     assert "generic:{'max-side':1200,quality:84,optimize:false,gray:false" in app
     assert "'preserve-metadata':true,'preserve-styles':true,'preserve-links':true" in app
     assert "'preserve-footnotes':true,'preserve-cover':true,'embed-fonts':false,'rebuild-toc':true" in app
-    assert "if(id==='profile')applyDeviceProfile($('#profile').value)" in app
+    assert "else if(id==='profile'){applyDeviceProfile($('#profile').value);$('#preset').value='custom';}" in app
 
 
 def test_all_web_profiles_are_accepted_by_shared_native_options():
