@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
@@ -55,6 +54,7 @@ class _ConverterHomeState extends State<ConverterHome> {
   final _apiService = NativeApiService();
   final _serverUrlController = TextEditingController();
   static const _settingsChannel = MethodChannel('einkxt/settings');
+  static const _directoryChannel = MethodChannel('einkxt/directory');
   final List<SelectedBook> _books = [];
   final List<String> _messages = [];
   String _output = 'fb2';
@@ -333,23 +333,24 @@ class _ConverterHomeState extends State<ConverterHome> {
   }
 
   Future<void> _pickFolder() async {
+    if (_busy || _serverBusy) return;
     try {
-      final path = await FilePicker.getDirectoryPath();
-      if (path == null) return;
-      final root = Directory(path);
-      if (!await root.exists()) throw const FileSystemException('Папка недоступна через системный выбор файлов.');
-      final entities = await root.list(recursive: true, followLinks: false).toList();
+      final allowed = _allowedInputExtensions.map((extension) => extension.replaceFirst('.', '')).toList()..sort();
+      final entries = await _directoryChannel.invokeMethod<List<dynamic>>(
+        'pickBooks',
+        {'extensions': allowed},
+      );
+      if (entries == null || entries.isEmpty) return;
       final picked = <SelectedBook>[];
-      for (final entity in entities.whereType<File>()) {
-        final relative = entity.path
-            .substring(root.path.length)
-            .replaceFirst(RegExp(r'^[/\\]+'), '')
-            .replaceAll(Platform.pathSeparator, '__');
-        if (!_allowedInputExtensions.contains(_extensionOf(relative))) continue;
+      for (final entry in entries) {
+        if (entry is! Map) continue;
+        final name = entry['name'];
+        final path = entry['path'];
+        if (name is! String || path is! String) continue;
         try {
-          picked.add(SelectedBook(relative, await entity.readAsBytes()));
+          picked.add(SelectedBook(name, await File(path).readAsBytes()));
         } catch (error) {
-          _showMessage('Не удалось прочитать $relative: $error');
+          _showMessage('Не удалось прочитать $name: $error');
         }
       }
       await _addBooks(picked);
@@ -460,7 +461,7 @@ class _ConverterHomeState extends State<ConverterHome> {
         _messages.add('EPUB исправлен и повторно проверен: ${repaired.fileName}');
       });
     } catch (error) {
-      if (mounted) setState(() => _messages.add('Исправление EPUB: $error'));
+      if (mounted) { setState(() => _messages.add('Исправление EPUB: $error')); }
     } finally {
       if (mounted) setState(() => _epubBusy = false);
     }
