@@ -881,7 +881,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           ],
           if (longSections.isNotEmpty) ...[
             const Divider(height: 20),
-            const Text('Разделы, превышающие целевой размер', style: TextStyle(fontWeight: FontWeight.w600)),
+            const Text('Длинные разделы', style: TextStyle(fontWeight: FontWeight.w600)),
             ...longSections.map((item) {
               if (item is! Map) return const SizedBox.shrink();
               final title = item['title'] ?? 'Без названия';
