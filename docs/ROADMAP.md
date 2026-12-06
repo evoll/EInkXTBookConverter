@@ -1,3 +1,9 @@
+## Stage 4.264 — composite DOCX numbering in Flutter (implemented)
+
+- [x] Resolve Word numbering placeholders `%1`–`%9` against the correct ancestor/current `w:lvl` definitions and counters.
+- [x] Format each component independently (decimal, decimal-zero, alphabetic and Roman) and preserve composite markers through text exports.
+- [x] Add nested multi-level DOCX regression coverage and synchronize package, web and Flutter metadata to 0.4.223 / Android build 4264.
+
 ## Stage 4.263 — native KFX support in self-hosted web (implemented)
 
 - [x] Add KFX to the web file picker and route `.kfx` uploads through the same-origin FastAPI conversion API.
