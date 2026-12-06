@@ -335,8 +335,8 @@ class ConversionService {
     }.contains(style);
   }
 
-  static const supportedInputs = <String>{'txt', 'md', 'markdown', 'fb2', 'epub', 'docx', 'odt', 'rtf', 'html', 'htm', 'xhtml'};
-  static const supportedOutputs = <String>{'txt', 'md', 'fb2', 'epub', 'docx', 'odt', 'rtf'};
+  static const supportedInputs = <String>{'txt', 'md', 'markdown', 'fb2', 'epub', 'kepub', 'docx', 'odt', 'rtf', 'html', 'htm', 'xhtml'};
+  static const supportedOutputs = <String>{'txt', 'md', 'fb2', 'epub', 'kepub', 'docx', 'odt', 'rtf'};
 
   Future<ConvertedBook> convert({
     required String fileName,
@@ -356,7 +356,7 @@ class ConversionService {
     if (!supportedOutputs.contains(target)) {
       throw FormatException('Формат .$target пока не поддерживается Flutter-движком.');
     }
-    final isEpub = sourceExtension == 'epub';
+    final isEpub = sourceExtension == 'epub' || sourceExtension == 'kepub';
     final isOffice = sourceExtension == 'docx' || sourceExtension == 'odt';
     final isRtf = sourceExtension == 'rtf';
     final isMarkdown = sourceExtension == 'md' || sourceExtension == 'markdown';
@@ -380,7 +380,7 @@ class ConversionService {
                         : isMarkdown
                             ? _parseMarkdown(source!, fileName)
                             : _parseText(source!, fileName);
-    final outputBook = optimizeImages && const {'fb2', 'epub', 'docx', 'odt'}.contains(target)
+    final outputBook = optimizeImages && const {'fb2', 'epub', 'kepub', 'docx', 'odt'}.contains(target)
         ? _processBookImages(
             book,
             maxSide: imageMaxSide,
@@ -394,18 +394,18 @@ class ConversionService {
         : switch (target) {
             'fb2' => Uint8List.fromList(utf8.encode(_writeFb2(outputBook))),
             'md' => Uint8List.fromList(utf8.encode(_writeText(outputBook, markdown: true))),
-            'epub' => _writeEpub(outputBook),
+            'epub' || 'kepub' => _writeEpub(outputBook),
             'docx' => _writeDocx(_flattenLinksForOffice(outputBook)),
             'odt' => _writeOdt(_flattenLinksForOffice(outputBook)),
             'rtf' => Uint8List.fromList(utf8.encode(_writeRtf(outputBook))),
             _ => Uint8List.fromList(utf8.encode(_writeText(outputBook))),
           };
     return ConvertedBook(
-      fileName: '${_stem(fileName)}.$target',
+      fileName: target == 'kepub' ? '${_stem(fileName)}.kepub.epub' : '${_stem(fileName)}.$target',
       bytes: bytes,
       mimeType: switch (target) {
         'fb2' => 'application/x-fictionbook+xml',
-        'epub' => 'application/epub+zip',
+        'epub' || 'kepub' => 'application/epub+zip',
         'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         'odt' => 'application/vnd.oasis.opendocument.text',
         'rtf' => 'application/rtf',
@@ -508,11 +508,16 @@ class ConversionService {
     );
   }
   String _extension(String name) {
-    final index = name.lastIndexOf('.');
-    return index < 0 ? '' : name.substring(index + 1).toLowerCase();
+    final lower = name.toLowerCase();
+    if (lower.endsWith('.kepub.epub') || lower.endsWith('.kepub')) return 'kepub';
+    final index = lower.lastIndexOf('.');
+    return index < 0 ? '' : lower.substring(index + 1);
   }
 
   String _stem(String name) {
+    final lower = name.toLowerCase();
+    if (lower.endsWith('.kepub.epub')) return name.substring(0, name.length - '.kepub.epub'.length);
+    if (lower.endsWith('.kepub')) return name.substring(0, name.length - '.kepub'.length);
     final index = name.lastIndexOf('.');
     return index < 0 ? name : name.substring(0, index);
   }
