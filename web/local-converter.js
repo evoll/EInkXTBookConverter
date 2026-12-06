@@ -434,6 +434,7 @@ export async function optimizeBrowserImage(data,media,opts){
  }else if(opts.image_grayscale){
   for(let i=0;i<pixels.length;i+=4){const value=Math.round(pixels[i]*.299+pixels[i+1]*.587+pixels[i+2]*.114);pixels[i]=pixels[i+1]=pixels[i+2]=value;}
  }
+ ctx.putImageData(ctx.getImageData(0,0,width,height),0,0);
  let alpha=false;
  for(let i=3;i<pixels.length;i+=4){if(pixels[i]!==255){alpha=true;break;}}
  const type=(alpha||media.toLowerCase().startsWith('image/png'))?'image/png':'image/jpeg';
