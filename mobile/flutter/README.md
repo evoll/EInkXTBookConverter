@@ -1,3 +1,7 @@
+## Stage 4.271 — offline Office image processing parity
+
+The Flutter offline engine now optimizes embedded DOCX and ODT image resources, not only images in FB2/EPUB. Device profiles and custom image-side limits, grayscale, Atkinson dithering and JPEG quality are applied while retaining PNG output for PNG sources. Custom image size, JPEG quality, chapter split target, long-section threshold and text encoding controls match the Desktop validation ranges.
+
 ## Stage 4.270 — readable chapter split preview
 
 Android now renders the native API chapter preview as a structured report with a chapter count, target size, per-section source boundaries, estimated size, word count and warnings for sections over the target. The device profile control also displays the effective custom image-side limit.
