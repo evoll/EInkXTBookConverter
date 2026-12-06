@@ -1,3 +1,12 @@
+## Stage 4.279 — browser structure audit and chapter-split parity
+
+- [x] Match browser structure analysis to Desktop heading/section counts, missing-heading warnings, long-section warnings and heading-boundary split proposals.
+- [x] Show chapter outline entries, estimated text sizes and over-target warnings in the browser preview.
+- [x] Split browser output at existing heading-bearing top-level boundaries, retaining front matter and non-whitespace text nodes.
+- [x] Add browser integration coverage for diagnostics and heading-based EPUB chapter splitting.
+- [x] Keep static GitHub Pages KFX disabled and retain the explicit self-hosted reactivation path.
+- [x] Synchronize package, runtime, browser and Flutter metadata to 0.4.236 / Stage 4.279 / Android build 4279.
+
 ## Stage 4.278 — Android offline FB3 OPC conversion
 
 - [x] Import FB3 packages through the Flutter offline engine and resolve OPC root Book, description-to-body and body-to-image relationships.
