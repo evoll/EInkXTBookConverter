@@ -1,3 +1,7 @@
+## Stage 4.275 — FB3 OPC package compatibility
+
+The GitHub Pages browser converter now follows FB3 OPC relationships instead of relying only on fixed `fb3/body.xml` and `fb3/description.xml` locations. It resolves the root Book relationship, the description-to-body relationship and image relationships relative to the source part, supports bounded nested `.fb3` packages inside `.fb3.zip`, and validates relationship IDs/targets. Import/export retains annotation, publisher, date, classification subjects, document identifier, rights, authors and cover/image resources. Browser ZIP safety limits remain in force; unsupported ZIP64, encrypted entries and unsafe paths are rejected.
+
 # GitHub Pages browser conversion
 
 The GitHub Pages edition is a static application. It downloads HTML, JavaScript and the WebAssembly format-policy module; book processing runs locally in the user's browser. Folder selection is supported in browsers exposing the `webkitdirectory` file-picker attribute; selected files are queued individually and downloaded individually.
