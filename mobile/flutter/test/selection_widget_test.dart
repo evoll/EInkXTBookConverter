@@ -26,8 +26,12 @@ void main() {
       of: advanced,
       matching: find.byType(ExpansionTile),
     );
-    await tester.ensureVisible(advancedTile);
-    await tester.tap(advancedTile);
+    final advancedHeader = find.descendant(
+      of: advancedTile,
+      matching: find.byType(ListTile),
+    );
+    await tester.ensureVisible(advancedHeader);
+    await tester.tap(advancedHeader);
     await tester.pumpAndSettle();
     expect(find.text('Предпросмотр разделения глав'), findsOneWidget);
   });
