@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
-import android.provider.OpenableColumns
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -123,13 +122,11 @@ class MainActivity : FlutterActivity() {
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,
             DocumentsContract.Document.COLUMN_DISPLAY_NAME,
             DocumentsContract.Document.COLUMN_MIME_TYPE,
-            OpenableColumns.SIZE
         )
         contentResolver.query(childrenUri, columns, null, null, null)?.use { cursor ->
             val idColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
             val nameColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
             val mimeColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
-            val sizeColumn = cursor.getColumnIndex(OpenableColumns.SIZE)
             while (cursor.moveToNext()) {
                 val documentId = cursor.getString(idColumn) ?: continue
                 val displayName = cursor.getString(nameColumn)?.takeIf { it.isNotBlank() } ?: continue
@@ -162,7 +159,7 @@ class MainActivity : FlutterActivity() {
                 fileCount[0]++
                 output.add(
                     mapOf(
-                        "name" to relative.replace('/', '_').replace('\\', '_'),
+                        "name" to relative.replace('/', "__"),
                         "path" to target.absolutePath
                     )
                 )
