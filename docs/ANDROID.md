@@ -1,3 +1,9 @@
+## Stage 4.278 — offline FB3 OPC import/export
+
+Android now imports `.fb3` and `.fb3.zip` packages locally without a server. The importer resolves the OPC root Book relationship, description-to-body relationship and body image relationships rather than assuming a fixed package layout. It preserves title, author names, language, annotation/description, subjects, publication date, publisher, document identifier, section hierarchy and supported validated raster images. FB3 export writes the OPC content-types and relationship parts, description/body parts and linked image resources; `.fb3.zip` wraps the generated FB3 package.
+
+The adapter reuses bounded ZIP preflight and local-record validation, rejects duplicate or unsafe archive paths, symlinks, relationship traversal and malformed package references, and validates image signatures/dimensions before import. This is a safe, format-aware compatibility adapter, not a claim of full FB3 specification coverage: uncommon extension namespaces, arbitrary binary resources and vendor-specific FB3 constructs require broader corpus testing. Third-party corpus and physical-device validation remain outstanding.
+
 ## Stage 4.277 offline KEPUB compatibility
 
 The offline Flutter importer accepts Kobo `.kepub` and `.kepub.epub` files through the EPUB 3 package parser. The output selector includes KEPUB and writes a valid EPUB 3 ZIP package using the `.kepub.epub` extension and `application/epub+zip` MIME type. Existing EPUB ZIP preflight, CRC checks, metadata, chapter structure, links, lists and supported images are retained. This compatibility adapter does not generate Kobo-specific `koboSpan` reading-statistics markup; it should be treated as EPUB3-compatible KEPUB packaging rather than a full Kobo-optimized publisher pipeline. Kobo firmware and third-party corpus validation remains outstanding.

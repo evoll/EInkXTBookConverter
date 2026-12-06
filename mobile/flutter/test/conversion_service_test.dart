@@ -57,6 +57,52 @@ Uint8List _testEpub({String chapterOne = 'Первая глава.', String chap
   return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
 }
 
+
+Uint8List _testFb3({bool withImage = false, bool unsafeBodyTarget = false, String? extraName}) {
+  final archive = Archive();
+  archive.add(ArchiveFile.string('[Content_Types].xml',
+      '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+      '<Default Extension="xml" ContentType="application/xml"/>'
+      '<Override PartName="/fb3/description.xml" ContentType="application/fb3-description+xml"/>'
+      '<Override PartName="/fb3/body.xml" ContentType="application/fb3-body+xml"/>'
+      '</Types>'));
+  archive.add(ArchiveFile.string('_rels/.rels',
+      '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      '<Relationship Id="book" Type="http://www.fictionbook.org/FictionBook3/relationships/Book" Target="fb3/description.xml"/>'
+      '</Relationships>'));
+  archive.add(ArchiveFile.string('fb3/description.xml',
+      '<?xml version="1.0"?><fb3-description xmlns="http://www.fictionbook.org/FictionBook3/description" version="1.0">'
+      '<title><main>FB3 тестовая книга</main></title>'
+      '<fb3-relations><subject id="author-1" link="author"><title><main>Автор FB3</main></title>'
+      '<first-name>Автор</first-name><last-name>FB3</last-name></subject></fb3-relations>'
+      '<fb3-classification><subject>Фантастика</subject></fb3-classification>'
+      '<lang>ru</lang><annotation><p>Описание FB3.</p></annotation>'
+      '<written><date value="2024-01-02">2024-01-02</date></written>'
+      '<paper-publish-info><title>Издательство FB3</title></paper-publish-info>'
+      '<document-info id="urn:fb3:test-001"/></fb3-description>'));
+  archive.add(ArchiveFile.string('fb3/body.xml',
+      '<?xml version="1.0"?><fb3-body xmlns="http://www.fictionbook.org/FictionBook3/body">'
+      '<section><title><p>Глава FB3</p></title><p>Текст FB3 для проверки.</p>'
+      '${withImage ? '<p><img src="image1" alt="Иллюстрация FB3"/></p>' : ''}'
+      '</section></fb3-body>'));
+  archive.add(ArchiveFile.string('fb3/_rels/description.xml.rels',
+      '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      '<Relationship Id="body" Type="http://www.fictionbook.org/FictionBook3/relationships/body" '
+      'Target="${unsafeBodyTarget ? '../../escape.xml' : 'body.xml'}"/>'
+      '</Relationships>'));
+  archive.add(ArchiveFile.string('fb3/_rels/body.xml.rels',
+      '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      '${withImage ? '<Relationship Id="image1" Type="http://www.fictionbook.org/FictionBook3/relationships/image" Target="/fb3/img/pixel.png"/>' : ''}'
+      '</Relationships>'));
+  if (withImage) {
+    final pixel = Uint8List.fromList(img.encodePng(img.Image(width: 1, height: 1)));
+    archive.add(ArchiveFile('fb3/img/pixel.png', pixel.length, pixel));
+  }
+  if (extraName != null) archive.add(ArchiveFile.string(extraName, 'unsafe'));
+  return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
+}
+
 Uint8List _testDocx({
   String extraName = '',
   bool withImage = false,
@@ -2562,6 +2608,75 @@ $code````'''));
       outputFormat: 'txt',
     );
     expect(utf8.decode(converted.bytes), contains('Short KEPUB extension.'));
+  });
+
+  test('imports FB3 OPC packages with metadata and body structure', () async {
+    final converted = await service.convert(
+      fileName: 'book.fb3',
+      input: _testFb3(),
+      outputFormat: 'txt',
+    );
+    final text = utf8.decode(converted.bytes);
+    expect(text, contains('Текст FB3 для проверки.'));
+    expect(text, contains('Автор FB3'));
+    expect(converted.fileName, 'book.txt');
+  });
+
+  test('exports FB3 and round-trips the OPC relationships and metadata', () async {
+    final converted = await service.convert(
+      fileName: 'book.txt',
+      input: Uint8List.fromList(utf8.encode('Первая глава.\n\nТекст для FB3.')),
+      outputFormat: 'fb3',
+    );
+    expect(converted.fileName, 'book.fb3');
+    final archive = ZipDecoder().decodeBytes(converted.bytes, verify: true, throwOnError: true);
+    expect(archive.findFile('fb3/description.xml'), isNotNull);
+    expect(archive.findFile('fb3/body.xml'), isNotNull);
+    expect(archive.findFile('fb3/_rels/description.xml.rels'), isNotNull);
+    final restored = await service.convert(
+      fileName: converted.fileName,
+      input: converted.bytes,
+      outputFormat: 'txt',
+    );
+    expect(utf8.decode(restored.bytes), contains('Текст для FB3.'));
+  });
+
+  test('imports and exports the FB3.zip wrapper format', () async {
+    final converted = await service.convert(
+      fileName: 'book.txt',
+      input: Uint8List.fromList(utf8.encode('Содержимое FB3 ZIP.')),
+      outputFormat: 'fb3zip',
+    );
+    expect(converted.fileName, 'book.fb3.zip');
+    final wrapper = ZipDecoder().decodeBytes(converted.bytes, verify: true, throwOnError: true);
+    expect(wrapper.files.where((file) => file.name.endsWith('.fb3')).length, 1);
+    final restored = await service.convert(
+      fileName: converted.fileName,
+      input: converted.bytes,
+      outputFormat: 'txt',
+    );
+    expect(utf8.decode(restored.bytes), contains('Содержимое FB3 ZIP.'));
+  });
+
+  test('preserves bounded FB3 image relationships during import', () async {
+    final converted = await service.convert(
+      fileName: 'illustrated.fb3',
+      input: _testFb3(withImage: true),
+      outputFormat: 'epub',
+    );
+    final archive = ZipDecoder().decodeBytes(converted.bytes, verify: true, throwOnError: true);
+    expect(archive.files.any((file) => file.name.toLowerCase().endsWith('.png')), isTrue);
+  });
+
+  test('rejects FB3 relationship traversal and unsafe ZIP paths', () async {
+    await expectLater(
+      service.convert(fileName: 'bad.fb3', input: _testFb3(unsafeBodyTarget: true), outputFormat: 'txt'),
+      throwsFormatException,
+    );
+    await expectLater(
+      service.convert(fileName: 'bad.fb3', input: _testFb3(extraName: '../escape.xml'), outputFormat: 'txt'),
+      throwsFormatException,
+    );
   });
 
   test('rejects formats that are not implemented instead of faking conversion', () async {

@@ -1,3 +1,12 @@
+## Stage 4.278 — Android offline FB3 OPC conversion
+
+- [x] Import FB3 packages through the Flutter offline engine and resolve OPC root Book, description-to-body and body-to-image relationships.
+- [x] Preserve title, authors, language, description, subjects, date, publisher, identifier, body hierarchy and supported validated raster images.
+- [x] Export FB3 and FB3 ZIP wrappers using OPC content types and relationship parts.
+- [x] Reuse bounded ZIP preflight, local-record validation, duplicate-path/symlink rejection, safe relationship resolution and image validation.
+- [x] Add FB3 import/export, metadata, image, wrapper and unsafe-target regression tests.
+- [ ] Validate against a representative corpus of third-party FB3 files and physical Android devices; unsupported extension-specific FB3 constructs remain documented limitations.
+
 ## Stage 4.277 — Android offline KEPUB compatibility
 
 - [x] Accept `.kepub` and `.kepub.epub` inputs through the EPUB 3 importer and preserve safe package handling.
