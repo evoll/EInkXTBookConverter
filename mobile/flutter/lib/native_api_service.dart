@@ -7,6 +7,7 @@ import 'conversion_service.dart';
 class NativeApiCapabilities {
   const NativeApiCapabilities({
     required this.outputFormats,
+    required this.availableBackends,
     required this.inputExtensions,
     required this.maxUploadBytes,
     required this.kfxEnabled,
@@ -14,6 +15,7 @@ class NativeApiCapabilities {
   });
 
   final Map<String, String> outputFormats;
+  final Set<String> availableBackends;
   final Set<String> inputExtensions;
   final int maxUploadBytes;
   final bool kfxEnabled;
@@ -112,6 +114,11 @@ class NativeApiService {
     if (formats.isEmpty) {
       throw const FormatException('Сервер не сообщил поддерживаемые форматы.');
     }
+    final rawBackends = catalog['available_backends'];
+    final availableBackends = rawBackends is List
+        ? rawBackends.whereType<String>().where(const {'native', 'calibre', 'auto'}.contains).toSet()
+        : <String>{'native'};
+    availableBackends.add('native');
     final rawInputs = catalog['input_extensions'];
     final inputExtensions = rawInputs is List
         ? rawInputs.whereType<String>().map((value) => value.toLowerCase()).toSet()
@@ -124,6 +131,7 @@ class NativeApiService {
         : 64 * 1024 * 1024;
     return NativeApiCapabilities(
       outputFormats: Map.unmodifiable(formats),
+      availableBackends: Set.unmodifiable(availableBackends),
       inputExtensions: Set.unmodifiable(inputExtensions),
       maxUploadBytes: maxUploadBytes,
       kfxEnabled: kfxEnabled,
@@ -136,15 +144,22 @@ class NativeApiService {
     required String fileName,
     required Uint8List input,
     required String outputFormat,
+    required String backend,
     required Map<String, Object?> options,
   }) async {
+    if (!const {'native', 'calibre', 'auto'}.contains(backend)) {
+      throw const FormatException('Выбран неизвестный движок конвертации.');
+    }
+    if ((fileName.toLowerCase().endsWith('.kfx') || outputFormat == 'kfx') && backend != 'native') {
+      throw const FormatException('KFX доступен только через нативный движок.');
+    }
     final response = await _postMultipart(
       _endpoint(baseUrl, 'convert'),
       fileName: fileName,
       input: input,
       fields: {
         'output_format': outputFormat,
-        'backend': 'native',
+        'backend': backend,
         'options': jsonEncode(options),
       },
       accept: 'application/octet-stream',
