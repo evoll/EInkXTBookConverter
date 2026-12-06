@@ -1,3 +1,7 @@
+## Stage 4.273 — shared image-processing parity
+
+Android now sends its existing Atkinson dithering preference to the native conversion API, so server-assisted conversions use the same optional 16-level grayscale processing as Desktop and Web. The option remains disabled by default and is applied only alongside grayscale conversion; offline Flutter processing remains available.
+
 ## Stage 4.272 — optional conversion engine parity
 
 When connected to a self-hosted API, Android discovers the available Native / Calibre / Auto backends and exposes a persisted engine selector if more than one is installed. The selected engine is sent with each conversion request. KFX remains native-only and still requires the explicit server-side opt-in; offline Flutter conversion does not depend on Calibre.
