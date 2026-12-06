@@ -27,6 +27,10 @@ CI and tagged release builds use the committed `pubspec.lock` with `flutter pub 
     flutter build apk --release
 
 
+## Stage 4.267 safety and batch import
+
+- The Android document picker supports selecting multiple files in one operation. Public server URLs require HTTPS; cleartext HTTP is limited to validated local IP literals. Failed Storage Access Framework folder imports remove partial and previously cached files.
+
 ## Optional native server mode (Stage 4.266)
 
 The Android client can connect to an explicitly configured EInkXT native FastAPI server. The URL is stored in Android app-private preferences and restored on the next launch. The client discovers the server's actual input/output catalog and upload limit from `/api/health` and `/api/formats`; it does not advertise formats the server does not expose. It can route supported offline conversions to the local Flutter engine and unsupported formats to the native server. The server mode exposes the same native conversion catalog as the self-hosted web API, including FB3, KEPUB, MOBI/AZW, AZW3/AZW8, PDF, RTF, DOCX and ODT; KFX is only offered if the server explicitly enables it. EPUB audit, deterministic repair and verification are also available through the API.
