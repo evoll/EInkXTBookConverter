@@ -711,7 +711,7 @@ function browserHasHeading(node){
 function browserHeadingTitle(nodes,fallback){
  for(const node of nodes){
   const heading=node.matches?.('h1,h2,h3,h4,h5,h6,title')?node:node.querySelector?.('h1,h2,h3,h4,h5,h6,title');
-  const title=(heading?.textContent||'').replace(/\\s+/g,' ').trim();
+  const title=(heading?.textContent||'').replace(/\s+/g,' ').trim();
   if(title)return title.slice(0,160);
  }
  return fallback;
