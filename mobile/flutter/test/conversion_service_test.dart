@@ -2683,8 +2683,8 @@ $code````'''));
     final report = await service.analyzeStructure(
       fileName: 'structure.epub',
       input: _testEpub(
-        chapterOne: 'Первый раздел содержит несколько слов.',
-        chapterTwo: 'Второй раздел содержит ещё несколько слов.',
+        chapterOne: List<String>.filled(100, 'слово').join(' '),
+        chapterTwo: List<String>.filled(100, 'текст').join(' '),
       ),
       targetKb: 1,
       longSectionThresholdWords: 2,
