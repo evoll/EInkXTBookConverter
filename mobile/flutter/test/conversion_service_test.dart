@@ -123,6 +123,64 @@ Uint8List _testDocx({
   return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
 }
 
+Uint8List _testDocxWithCompositeNumbering() {
+  final source = ZipDecoder().decodeBytes(_testDocx());
+  final archive = Archive();
+  const originalList =
+      '<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>'
+      '<w:r><w:t>Пункт списка</w:t></w:r></w:p>';
+  const compositeLists =
+      '<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>'
+      '<w:r><w:t>Top level one</w:t></w:r></w:p>'
+      '<w:p><w:pPr><w:numPr><w:ilvl w:val="1"/><w:numId w:val="1"/></w:numPr></w:pPr>'
+      '<w:r><w:t>Nested one</w:t></w:r></w:p>'
+      '<w:p><w:pPr><w:numPr><w:ilvl w:val="1"/><w:numId w:val="1"/></w:numPr></w:pPr>'
+      '<w:r><w:t>Nested two</w:t></w:r></w:p>'
+      '<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>'
+      '<w:r><w:t>Top level two</w:t></w:r></w:p>';
+  for (final entry in source.files) {
+    if (entry.name == 'word/document.xml') {
+      final document = utf8.decode(entry.content);
+      archive.add(ArchiveFile.string(
+        entry.name,
+        document.replaceFirst(originalList, compositeLists),
+      ));
+    } else if (entry.name == '[Content_Types].xml') {
+      final types = utf8.decode(entry.content).replaceFirst(
+        '</Types>',
+        '<Override PartName="/word/numbering.xml" '
+        'ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>'
+        '</Types>',
+      );
+      archive.add(ArchiveFile.string(entry.name, types));
+    } else {
+      archive.add(ArchiveFile(entry.name, entry.size, entry.content));
+    }
+  }
+  archive.add(ArchiveFile.string(
+    'word/_rels/document.xml.rels',
+    '<?xml version="1.0"?>'
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    '<Relationship Id="rIdNumbering" '
+    'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" '
+    'Target="numbering.xml"/>'
+    '</Relationships>',
+  ));
+  archive.add(ArchiveFile.string(
+    'word/numbering.xml',
+    '<?xml version="1.0"?>'
+    '<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+    '<w:abstractNum w:abstractNumId="0">'
+    '<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/>'
+    '<w:lvlText w:val="%1."/></w:lvl>'
+    '<w:lvl w:ilvl="1"><w:start w:val="1"/><w:numFmt w:val="lowerLetter"/>'
+    '<w:lvlText w:val="%1.%2)"/></w:lvl>'
+    '</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>'
+    '</w:numbering>',
+  ));
+  return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
+}
+
 Uint8List _testOdt({
   bool withImage = false,
   bool conflictingImageManifestEntry = false,
@@ -286,6 +344,19 @@ void main() {
     expect(xml, contains('• Пункт списка'));
     expect(xml, contains('<title><p>Первая глава</p></title>'));
     expect(xml, contains('<title><p>Вторая глава</p></title>'));
+  });
+
+  test('preserves composite multilevel DOCX numbering markers', () async {
+    final result = await service.convert(
+      fileName: 'composite-numbering.docx',
+      input: _testDocxWithCompositeNumbering(),
+      outputFormat: 'txt',
+    );
+    final text = utf8.decode(result.bytes);
+    expect(text, contains('1. Top level one'));
+    expect(text, contains('1.a) Nested one'));
+    expect(text, contains('1.b) Nested two'));
+    expect(text, contains('2. Top level two'));
   });
 
   test('preserves DOCX Heading 2–3 boundaries in reading order', () async {
