@@ -244,7 +244,7 @@ class NativeApiService {
       'fb3zip' => 'fb3.zip',
       _ => format,
     };
-    final disposition = response.headers.value(HttpHeaders.contentDispositionHeader) ?? '';
+    final disposition = response.headers.value('content-disposition') ?? '';
     final encoded = RegExp(r"filename\*=UTF-8''([^;]+)", caseSensitive: false).firstMatch(disposition)?.group(1);
     final quoted = RegExp(r'filename="?([^";]+)"?', caseSensitive: false).firstMatch(disposition)?.group(1);
     final serverName = encoded != null
