@@ -1,3 +1,11 @@
+## Stage 4.275 — Browser FB3 OPC relationship and metadata parity
+
+- Resolve FB3 root Book relationships, description-to-body relationships and body image relationships using OPC source-part-relative targets.
+- Validate relationship IDs, relationship targets and TargetMode; reject missing internal targets and unsafe relationship paths.
+- Support nested `.fb3` packages inside `.fb3.zip` wrappers with a bounded nesting depth.
+- Preserve FB3 annotation, publisher, date, classification subjects, document identifier, rights, author names and cover/image resources on browser import/export.
+- Add browser regression coverage for relative image targets, metadata roundtrip and nested package wrappers.
+
 ## Stage 4.274 — Android EPUB navigation audit parity
 
 - Extend the self-hosted EPUB audit response with native navigation integrity findings: duplicate IDs, missing fragments, footnote/noteref links, orphan notes and backlink errors.
