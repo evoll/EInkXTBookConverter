@@ -2532,6 +2532,36 @@ $code````'''));
     expect(text, contains('Текст \\ с символами 📖 и табуляцией'));
   });
 
+  test('imports Kobo EPUB extensions and exports KEPUB-compatible EPUB 3 packages', () async {
+    final source = _testEpub(chapterOne: 'Kobo chapter text.');
+    final converted = await service.convert(
+      fileName: 'reader.kepub.epub',
+      input: source,
+      outputFormat: 'kepub',
+    );
+    expect(converted.fileName, 'reader.kepub.epub');
+    expect(converted.mimeType, 'application/epub+zip');
+    final archive = ZipDecoder().decodeBytes(converted.bytes);
+    expect(archive.findFile('mimetype'), isNotNull);
+    expect(utf8.decode(archive.findFile('mimetype')!.content as List<int>), 'application/epub+zip');
+    final restored = await service.convert(
+      fileName: converted.fileName,
+      input: converted.bytes,
+      outputFormat: 'txt',
+    );
+    expect(utf8.decode(restored.bytes), contains('Kobo chapter text.'));
+  });
+
+  test('accepts the short .kepub extension for Kobo EPUB input', () async {
+    final source = _testEpub(chapterOne: 'Short KEPUB extension.');
+    final converted = await service.convert(
+      fileName: 'reader.kepub',
+      input: source,
+      outputFormat: 'txt',
+    );
+    expect(utf8.decode(converted.bytes), contains('Short KEPUB extension.'));
+  });
+
   test('rejects formats that are not implemented instead of faking conversion', () async {
     expect(
       () => service.convert(fileName: 'book.azw3', input: Uint8List(0), outputFormat: 'fb2'),
