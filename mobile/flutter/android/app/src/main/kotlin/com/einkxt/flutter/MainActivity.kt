@@ -79,21 +79,26 @@ class MainActivity : FlutterActivity() {
                             (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
                         if (granted != 0) contentResolver.takePersistableUriPermission(treeUri, granted)
                         val files = mutableListOf<Map<String, String>>()
-                        val visited = mutableSetOf<String>()
-                        val budget = longArrayOf(0L)
-                        val count = intArrayOf(0)
-                        collectBooks(
-                            treeUri,
-                            DocumentsContract.getTreeDocumentId(treeUri),
-                            "",
-                            pendingExtensions,
-                            files,
-                            visited,
-                            budget,
-                            count,
-                            0
-                        )
-                        callback.success(files)
+                        try {
+                            val visited = mutableSetOf<String>()
+                            val budget = longArrayOf(0L)
+                            val count = intArrayOf(0)
+                            collectBooks(
+                                treeUri,
+                                DocumentsContract.getTreeDocumentId(treeUri),
+                                "",
+                                pendingExtensions,
+                                files,
+                                visited,
+                                budget,
+                                count,
+                                0
+                            )
+                            callback.success(files)
+                        } catch (error: Exception) {
+                            files.forEach { entry -> entry["path"]?.let { File(it).delete() } }
+                            throw error
+                        }
                     } catch (error: Exception) {
                         callback.error("folder_read_failed", error.message, null)
                     }
@@ -141,27 +146,30 @@ class MainActivity : FlutterActivity() {
                 if (fileCount[0] >= 1000) throw IllegalStateException("Selected folder contains more than 1000 supported books.")
                 val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId)
                 val target = File(cacheDir, "einkxt-folder-${System.nanoTime()}-${fileCount[0]}.bin")
-                contentResolver.openInputStream(uri)?.use { input ->
-                    FileOutputStream(target).use { outputStream ->
-                        var fileBytes = 0L
-                        val buffer = ByteArray(64 * 1024)
-                        while (true) {
-                            val read = input.read(buffer)
-                            if (read < 0) break
-                            fileBytes += read
-                            totalBytes[0] += read
-                            if (fileBytes > 128L * 1024L * 1024L) {
-                                target.delete()
-                                throw IllegalStateException("A selected book exceeds the 128 MiB per-file import limit.")
+                try {
+                    contentResolver.openInputStream(uri)?.use { input ->
+                        FileOutputStream(target).use { outputStream ->
+                            var fileBytes = 0L
+                            val buffer = ByteArray(64 * 1024)
+                            while (true) {
+                                val read = input.read(buffer)
+                                if (read < 0) break
+                                fileBytes += read
+                                totalBytes[0] += read
+                                if (fileBytes > 128L * 1024L * 1024L) {
+                                    throw IllegalStateException("A selected book exceeds the 128 MiB per-file import limit.")
+                                }
+                                if (totalBytes[0] > 256L * 1024L * 1024L) {
+                                    throw IllegalStateException("Selected folder exceeds the 256 MiB aggregate import limit.")
+                                }
+                                outputStream.write(buffer, 0, read)
                             }
-                            if (totalBytes[0] > 256L * 1024L * 1024L) {
-                                target.delete()
-                                throw IllegalStateException("Selected folder exceeds the 256 MiB aggregate import limit.")
-                            }
-                            outputStream.write(buffer, 0, read)
                         }
-                    }
-                } ?: throw IllegalStateException("Unable to read selected document: $relative")
+                    } ?: throw IllegalStateException("Unable to read selected document: $relative")
+                } catch (error: Exception) {
+                    target.delete()
+                    throw error
+                }
                 fileCount[0]++
                 output.add(
                     mapOf(
