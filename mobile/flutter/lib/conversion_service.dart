@@ -1203,6 +1203,7 @@ class ConversionService {
     final imageEntries = <Map<String, Object>>[];
     final imageRelations = <Map<String, String>>[];
     var imageCount = 0;
+    var totalImageBytes = 0;
     String convertNode(XmlNode node) {
       if (node is XmlText) return _escapeXml(node.value);
       if (node is! XmlElement) return '';
@@ -1230,7 +1231,14 @@ class ConversionService {
                   _ => '',
                 };
                 if (extension.isNotEmpty) {
+                  if (data.length > _maxEpubImageAssetsBytes - totalImageBytes) {
+                    throw const FormatException('FB3 image resources exceed the 64 MiB aggregate limit.');
+                  }
+                  if (imageCount >= _maxEpubEntries) {
+                    throw const FormatException('FB3 contains too many image resources.');
+                  }
                   imageCount++;
+                  totalImageBytes += data.length;
                   final target = 'fb3/img/image_$imageCount.$extension';
                   final relationId = 'image_$imageCount';
                   imageEntries.add(<String, Object>{
