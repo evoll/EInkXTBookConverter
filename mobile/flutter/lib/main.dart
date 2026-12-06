@@ -807,6 +807,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     if (report == null) return const SizedBox.shrink();
     final chapters = (report['proposed_splits'] as List?) ?? const [];
     final longSections = (report['long_sections'] as List?) ?? const [];
+    final issues = (report['issues'] as List?) ?? const [];
     final targetKb = report['target_kb'];
     Widget metric(String value, String label) => Expanded(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -826,6 +827,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             metric(targetKb == null ? '—' : '$targetKb КБ', 'целевой размер'),
             metric('${longSections.length}', 'длинных разделов'),
           ]),
+          const SizedBox(height: 8),
+          Text('Заголовков: ${report['heading_count'] ?? '—'} · Структурных узлов: ${report['section_count'] ?? '—'}', style: const TextStyle(color: Colors.white60, fontSize: 11)),
           const Divider(height: 20),
           if (chapters.isEmpty)
             const Text('Заголовки для разделения не найдены.', style: TextStyle(color: Colors.white70))
@@ -862,6 +865,19 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                     : const Icon(Icons.check_circle_outline, color: Color(0xFFA8E063)),
               );
             }),
+          if (issues.isNotEmpty) ...[
+            const Divider(height: 20),
+            const Text('Замечания структуры', style: TextStyle(fontWeight: FontWeight.w600)),
+            ...issues.map((issue) {
+              if (issue is! Map) return const SizedBox.shrink();
+              final location = issue['location']?.toString() ?? '';
+              final message = issue['message']?.toString() ?? issue['kind']?.toString() ?? 'Проверьте структуру раздела.';
+              return Padding(
+                padding: const EdgeInsets.only(top: 5),
+                child: Text('• $location: $message', style: const TextStyle(color: Colors.orangeAccent, fontSize: 12)),
+              );
+            }),
+          ],
           if (longSections.isNotEmpty) ...[
             const Divider(height: 20),
             const Text('Разделы, превышающие целевой размер', style: TextStyle(fontWeight: FontWeight.w600)),
