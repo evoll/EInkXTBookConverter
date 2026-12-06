@@ -3211,20 +3211,20 @@ class ConversionService {
       if (rune == 0x5c || rune == 0x7b || rune == 0x7d) {
         output.write('\\${String.fromCharCode(rune)}');
       } else if (rune == 0x09) {
-        output.write(r'\${word} ');
+        output.write(r'\tab ');
       } else if (rune == 0x0a || rune == 0x0d) {
-        output.write(r'\${word} ');
+        output.write(r'\line ');
       } else if (rune >= 0x20 && rune <= 0x7e) {
         output.writeCharCode(rune);
       } else if (rune <= 0xffff) {
         final signed = rune > 0x7fff ? rune - 0x10000 : rune;
-        output.write(r'\${word}');
+        output.write(r'\u');
         output.write(signed);
         output.write('?');
       } else {
         final value = rune - 0x10000;
         for (final unit in [0xd800 + (value >> 10), 0xdc00 + (value & 0x3ff)]) {
-          output.write(r'\${word}');
+        output.write(r'\u');
           output.write(unit > 0x7fff ? unit - 0x10000 : unit);
           output.write('?');
         }
@@ -3246,7 +3246,7 @@ class ConversionService {
       paragraphs.addAll(book.paragraphs.map((value) =>
           value.startsWith(_preformattedMarker) ? _preformattedCode(value) : value));
     }
-    final body = paragraphs.map(_encodeRtfText).join(r'\${word} ' );
+    final body = paragraphs.map(_encodeRtfText).join(r'\par ');
     return '{\\rtf1\\ansi\\deff0\\uc1 {\\fonttbl{\\f0\\fnil Arial;}}\\viewkind4\\f0\\fs22 $body\\par}';
   }
 
