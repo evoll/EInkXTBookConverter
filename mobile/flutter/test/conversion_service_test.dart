@@ -2497,6 +2497,12 @@ $code````'''));
       outputFormat: 'txt',
     );
     expect(utf8.decode(converted.bytes), contains('Привет'));
+    final binary = await service.convert(
+      fileName: 'binary.rtf',
+      input: Uint8List.fromList(utf8.encode(r'{\\rtf1 before{\\pict\\bin3 }}}{after}')),
+      outputFormat: 'txt',
+    );
+    expect(utf8.decode(binary.bytes), contains('beforeafter'));
     expect(
       () => service.convert(
         fileName: 'broken.rtf',
