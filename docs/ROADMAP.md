@@ -1,3 +1,11 @@
+## Stage 4.280 — offline Android chapter preview and EPUB heading splits
+
+- [x] Add an offline chapter outline and size preview for Flutter-supported local input formats.
+- [x] Detect existing H1–H6 heading boundaries inside EPUB spine documents and retain nested heading levels.
+- [x] Apply EPUB chapter splitting only when the user explicitly enables the option; preserve the original spine by default.
+- [x] Add regression coverage for TXT/EPUB preview, nested headings and opt-in EPUB split output.
+- [ ] Compare offline preview/split results with Desktop across representative EPUB corpora and validate generated books on physical Android readers.
+
 ## Stage 4.279 — browser structure audit and chapter-split parity
 
 - [x] Match browser structure analysis to Desktop heading/section counts, missing-heading warnings, long-section warnings and heading-boundary split proposals.
