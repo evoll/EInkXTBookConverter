@@ -612,6 +612,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           fileName: book.name,
           input: book.bytes,
           targetKb: _splitTargetKb,
+          longSectionThresholdWords: _longSectionThresholdWords,
           suggestChapterSplits: _suggestChapterSplits,
         ));
       }
@@ -850,7 +851,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               final boundary = first is num && last is num
                   ? 'Узлы ${first + 1}–${last + 1}'
                   : 'Граница главы по заголовку';
-              final oversized = item['exceeds_target'] == true;
+              final oversized = item['exceeds_target'] == true || item['exceeds_long_section_threshold'] == true;
               return ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
@@ -861,7 +862,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
                 subtitle: Text('$boundary · $kb КБ · $words слов'),
                 trailing: oversized
-                    ? const Tooltip(message: 'Превышает целевой размер', child: Icon(Icons.warning_amber_rounded, color: Colors.orangeAccent))
+                    ? const Tooltip(message: 'Превышает целевой размер или порог слов', child: Icon(Icons.warning_amber_rounded, color: Colors.orangeAccent))
                     : const Icon(Icons.check_circle_outline, color: Color(0xFFA8E063)),
               );
             }),
@@ -885,9 +886,10 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               if (item is! Map) return const SizedBox.shrink();
               final title = item['title'] ?? 'Без названия';
               final kb = item['estimated_kb'] is num ? item['estimated_kb'] : '—';
+              final words = item['words'] is num ? item['words'] : '—';
               return Padding(
                 padding: const EdgeInsets.only(top: 5),
-                child: Text('• $title — $kb КБ', style: const TextStyle(color: Colors.orangeAccent)),
+                child: Text('• $title — $kb КБ · $words слов', style: const TextStyle(color: Colors.orangeAccent)),
               );
             }),
           ],
