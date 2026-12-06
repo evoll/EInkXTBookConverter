@@ -1,3 +1,18 @@
+## Stage 4.272 — optional self-hosted Calibre backend
+
+- [x] Discover `ebook-convert` on the API host and expose Native / Calibre / Auto only when the optional executable is installed.
+- [x] Add a self-hosted-only engine selector to the web UI; keep the GitHub Pages UI browser-local and hide server engine controls.
+- [x] Keep KFX native-only and retain the explicit two-switch self-hosted opt-in.
+- [x] Cover backend discovery, request routing, unavailable backend and KFX restrictions with API tests.
+- [ ] Validate Calibre conversions against a real installed Calibre deployment and its supported format matrix.
+
+## Stage 4.271 — Android image-processing parity
+
+- [x] Optimize embedded DOCX and ODT images in offline Flutter conversions, preserving PNG encoding while applying resize and grayscale/dither transforms.
+- [x] Expose Desktop-aligned custom image maximum, JPEG quality, chapter split and long-section threshold ranges.
+- [x] Add DOCX/ODT image-processing regression tests and keep offline conversion independent from the optional native API.
+- [ ] Validate converted DOCX/ODT images on physical Android devices and compare round trips against Desktop.
+
 ## Stage 4.270 — Android chapter preview presentation parity
 
 - [x] Replace raw JSON preview output with a readable chapter list and summary metrics.
