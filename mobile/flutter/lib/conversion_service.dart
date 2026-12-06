@@ -404,7 +404,12 @@ class ConversionService {
                                     ? _parseMarkdown(decoded!, fileName)
                                     : _parseText(decoded!, fileName);
 
-    final topLevel = book.sections.where((section) => section.level <= 1).toList();
+    final minimumLevel = book.sections.isEmpty
+        ? null
+        : book.sections.map((section) => section.level).reduce((a, b) => a < b ? a : b);
+    final topLevel = minimumLevel == null
+        ? <BookSection>[]
+        : book.sections.where((section) => section.level == minimumLevel).toList();
     final entries = <Map<String, Object?>>[];
     var missingHeadingCount = 0;
     if (topLevel.isNotEmpty) {
@@ -417,7 +422,7 @@ class ConversionService {
         if (title.isEmpty) missingHeadingCount++;
         entries.add({
           'source_section_index': index,
-          'title': title.isEmpty ? 'Раздел $index (без заголовка)' : title,
+          'title': title.isEmpty ? 'Раздел ${index + 1} (без заголовка)' : title,
           'estimated_text_bytes': bytes,
           'estimated_kb': double.parse((bytes / 1024).toStringAsFixed(1)),
           'words': words,
@@ -4954,8 +4959,7 @@ class ConversionService {
       if (entries.length == 1 && paragraphs.isNotEmpty) missingHeadingCount = 1;
     }
 
-    final paragraphCount = book.paragraphs.length +
-        book.sections.fold<int>(0, (sum, section) => sum + section.paragraphs.length);
+    final paragraphCount = entries.fold<int>(0, (sum, item) => sum + (item['paragraphs'] as int));
     final totalWords = entries.fold<int>(0, (sum, item) => sum + (item['words'] as int));
     final totalBytes = entries.fold<int>(0, (sum, item) => sum + (item['estimated_text_bytes'] as int));
     final longSections = entries.where((item) =>
@@ -4976,7 +4980,7 @@ class ConversionService {
       'analysis_mode': 'offline_flutter',
       'chapter_count': entries.length,
       'section_count': book.sections.length,
-      'top_level_heading_count': topLevel.length,
+      'top_level_heading_count': topLevel.isNotEmpty ? topLevel.length : entries.length,
       'paragraph_count': paragraphCount,
       'word_count': totalWords,
       'estimated_text_bytes': totalBytes,
