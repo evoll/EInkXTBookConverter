@@ -14,7 +14,11 @@ void main() {
     ));
     await tester.pumpAndSettle();
     final advanced = find.text('Расширенные параметры Desktop');
-    await tester.ensureVisible(advanced);
+    await tester.scrollUntilVisible(
+      advanced,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(advanced);
     await tester.pumpAndSettle();
     expect(find.text('Предпросмотр разделения глав'), findsOneWidget);
