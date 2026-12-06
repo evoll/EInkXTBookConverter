@@ -802,9 +802,13 @@ function analyzeBrowserStructure(book,opts){
    const segmentCounts=[];let previousWords=0;
    for(const item of selected){segmentCounts.push(Math.max(0,item.words-previousWords));previousWords=item.words;}
    segmentCounts.push(Math.max(0,count-previousWords));
-   const reason=selected.length?'Предложены существующие дочерние заголовки; автоматическое изменение не выполнено.':'Безопасных дочерних заголовков для разделения не найдено; требуется ручная проверка.';
-   splitProposals.push({body_index:bodyIndex,node_index:nodeIndex,title:sectionTitle,reason,estimated_words:count,boundary_indices:selected.map(x=>x.index),boundary_titles:selected.map(x=>x.title),segment_word_counts:segmentCounts});
-   longSections.push({title:sectionTitle,words:count,candidates:selected.map(x=>x.title)});
+   const nextTopLevelHeading=children.slice(nodeIndex+1).find(candidate=>headingTags.has(candidate.tagName)&&(candidate.textContent||'').trim());
+   const topLevelBoundaryTitle=nextTopLevelHeading?(nextTopLevelHeading.textContent||'').replace(/\\s+/g,' ').trim().slice(0,100):'';
+   const boundaryTitles=[...selected.map(x=>x.title),...(topLevelBoundaryTitle?[topLevelBoundaryTitle]:[])];
+   const boundaryIndices=[...selected.map(x=>x.index),...(topLevelBoundaryTitle?[nodeIndex+1]:[])];
+   const reason=boundaryTitles.length?'Предложены существующие заголовки на границах узлов; автоматическое изменение не выполнено.':'Безопасных дочерних или соседних заголовков для разделения не найдено; требуется ручная проверка.';
+   splitProposals.push({body_index:bodyIndex,node_index:nodeIndex,title:sectionTitle,reason,estimated_words:count,boundary_indices:boundaryIndices,boundary_titles:boundaryTitles,segment_word_counts:segmentCounts});
+   longSections.push({title:sectionTitle,words:count,candidates:boundaryTitles});
   }
  }
  return {chapter_count:(book.chapters||[]).length,heading_count:headingCount,section_count:sectionCount,issues,split_proposals:opts.suggest_chapter_splits===false?[]:splitProposals,long_sections:opts.suggest_chapter_splits===false?[]:longSections};
