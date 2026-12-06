@@ -2,10 +2,12 @@ import json
 import io
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 
-from einkxt_book_converter.webapp import app
+from einkxt_book_converter.engine.resource_audit import ResourceRepairSuggestion
+from einkxt_book_converter.webapp import _audit_payload, app
 
 
 client = TestClient(app)
@@ -430,3 +432,32 @@ def test_web_api_accepts_compound_fictionbook_inputs_and_outputs(tmp_path, monke
     assert response.status_code == 200, response.text
     assert response.headers["content-disposition"].lower().endswith('filename="sample.fb3.zip"')
     assert response.content == b"FB3 ZIP package"
+
+
+
+def test_server_epub_audit_exposes_explicit_ambiguous_repair_choices():
+    report = SimpleNamespace(
+        checked=1,
+        content_checked=1,
+        css_checked=0,
+        missing=["missing/image.png"],
+        missing_content_references=["missing/image.png"],
+        missing_css_references=[],
+        missing_manifest_resources=[],
+    )
+    suggestion = ResourceRepairSuggestion(
+        source="body[0]/img/@src",
+        target="missing/image.png",
+        replacement=None,
+        candidates=("OEBPS/images/image.png", "OEBPS/Images/image.png"),
+        reason="ambiguous filename; choose a candidate manually",
+        body_index=0,
+        attribute="src",
+    )
+    payload = _audit_payload(None, report, [suggestion])
+    issue = payload["ambiguous_repairs"][0]
+    assert issue["kind"] == "content"
+    assert issue["body_index"] == 0
+    assert issue["attribute"] == "src"
+    assert issue["candidates"] == list(suggestion.candidates)
+    assert payload["repairable"] is True
