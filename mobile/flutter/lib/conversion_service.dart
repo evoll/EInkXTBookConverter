@@ -396,7 +396,7 @@ class ConversionService {
         ...section.paragraphs,
       ].join('\n');
       final bytes = utf8.encode(text).length;
-      final words = RegExp(r'\b[\wА-Яа-яЁё]+\b').allMatches(text).length;
+      final words = RegExp(r'[A-Za-z0-9А-Яа-яЁё]+').allMatches(text).length;
       entries.add({
         'source_body_index': index,
         'first_node_index': index,
