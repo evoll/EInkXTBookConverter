@@ -959,6 +959,15 @@ class ConversionService {
       files[key] = entry;
     }
 
+    final hasDescriptionPart = files.keys.any((name) => name.endsWith('fb3/description.xml'));
+    if (!hasDescriptionPart && !files.containsKey('_rels/.rels')) {
+      final nested = archive.files.where((entry) =>
+          entry.isFile && entry.name.toLowerCase().endsWith('.fb3')).toList(growable: false);
+      if (nested.length == 1) {
+        return _parseFb3(Uint8List.fromList(nested.single.content), fileName, depth + 1);
+      }
+    }
+
     ArchiveFile? fileAt(String path) => files[path.toLowerCase()];
     String findPart(String suffix) {
       final found = files.entries
@@ -1156,8 +1165,9 @@ class ConversionService {
       '<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">'
       '<description><title-info><genre>other</genre>',
     );
-    for (final author in authorNames) {
-      final parts = author.split(RegExp(r'\s+'));
+    if (authorNames.isNotEmpty) {
+      final combinedAuthor = authorNames.join('; ');
+      final parts = combinedAuthor.split(RegExp(r'\s+'));
       fb2.write('<author><first-name>${_escapeXml(parts.first)}</first-name>'
           '<last-name>${_escapeXml(parts.skip(1).join(' '))}</last-name></author>');
     }
