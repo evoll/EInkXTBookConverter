@@ -87,25 +87,20 @@ def test_conversion_helper_and_engine_status_are_centered():
 
 
 
-def test_release_publish_command_uses_single_shell_line_continuations():
+def test_release_publisher_runs_only_for_version_tags_and_uses_unambiguous_commands():
     root = Path(__file__).resolve().parents[1]
     workflow = (root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
-    publish = workflow.split("name: Publish GitHub release", 1)[1]
-    command_lines = [
-        line.rstrip()
-        for line in publish.splitlines()
-        if "gh release create" in line or line.strip().startswith("--title")
-    ]
-    assert len(command_lines) == 2
-    assert all(line.endswith("\\\\") is False and line.endswith("\\") for line in command_lines)
-    assert '--target "$GITHUB_SHA"' in publish
+    publish = workflow.split("  publish:", 1)[1]
+
+    assert "if: startsWith(github.ref, 'refs/tags/v')" in publish
+    assert 'gh release create "$RELEASE_TAG" release-assets/* --title "EInkXT Book Converter $RELEASE_TAG" --target "$GITHUB_SHA" --generate-notes' in publish
+    assert 'gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" -f tag_name="$RELEASE_TAG" -f target_commitish="$GITHUB_SHA" --jq .body > release-notes.md' in publish
     assert 'gh release view "$RELEASE_TAG"' in publish
     assert 'git push --force origin "$GITHUB_SHA:refs/tags/$RELEASE_TAG"' in publish
     assert publish.index('git push --force origin "$GITHUB_SHA:refs/tags/$RELEASE_TAG"') < publish.index('if gh release view "$RELEASE_TAG"')
     assert 'gh release upload "$RELEASE_TAG" release-assets/* --clobber' in publish
-    assert 'gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes"' in publish
     assert '--notes-file release-notes.md' in publish
-    assert "permissions:\n  contents: write\n  actions: read" in workflow
+    assert "permissions:\\n  contents: write\\n  actions: read" in workflow
 
 
 def test_release_workflow_serializes_build_and_publish_runs_per_ref():
