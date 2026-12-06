@@ -713,9 +713,9 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           const Text('Навигация и сноски', style: TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
           Row(children: [
-            metric('\${navigation['internal_links'] ?? 0}', 'внутренних ссылок'),
-            metric('\${navigation['footnotes'] ?? 0}', 'сносок'),
-            metric('\${navigation['note_backlinks'] ?? 0}', 'обратных ссылок'),
+            metric('${navigation['internal_links'] ?? 0}', 'внутренних ссылок'),
+            metric('${navigation['footnotes'] ?? 0}', 'сносок'),
+            metric('${navigation['note_backlinks'] ?? 0}', 'обратных ссылок'),
           ]),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 6, children: [
@@ -734,13 +734,13 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               return Padding(
                 padding: const EdgeInsets.only(top: 5),
                 child: Text(
-                  '• \${issue['kind'] ?? 'issue'}: \${issue['message'] ?? issue['target'] ?? ''}',
+                  '• ${issue['kind'] ?? 'issue'}: ${issue['message'] ?? issue['target'] ?? ''}',
                   style: const TextStyle(color: Colors.orangeAccent, fontSize: 12),
                 ),
               );
             }),
             if (issues.length > 12)
-              Text('И ещё \${issues.length - 12} проблем…', style: const TextStyle(color: Colors.white60, fontSize: 11)),
+              Text('И ещё ${issues.length - 12} проблем…', style: const TextStyle(color: Colors.white60, fontSize: 11)),
           ],
           ExpansionTile(
             tilePadding: EdgeInsets.zero,
