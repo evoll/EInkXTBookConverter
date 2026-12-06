@@ -3128,11 +3128,13 @@ class ConversionService {
       }
       final number = numberStart == index ? null : sign * int.parse(source.substring(numberStart, index));
       if (index < source.length && source.codeUnitAt(index) == 0x20) index++;
+      if (word == 'bin' && number != null) {
+        binaryRemaining = number.clamp(0, source.length - index).toInt();
+        continue;
+      }
       if (skipDestination) continue;
       if (word == 'ansicpg' && number != null) {
         ansiCodePage = number;
-      } else if (word == 'bin' && number != null) {
-        binaryRemaining = number.clamp(0, source.length - index).toInt();
       } else if (word == 'uc' && number != null) {
         unicodeFallback = number.clamp(0, 16).toInt();
       } else if (word == 'u' && number != null) {
