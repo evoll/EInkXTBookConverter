@@ -202,6 +202,9 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       // Corrupt or unavailable preferences fall back to safe defaults.
     }
     await _restoreServerUrl();
+    if (mounted && _serverCapabilities == null && !_localOutputIds.contains(_output)) {
+      setState(() => _output = 'fb2');
+    }
   }
 
   @override
@@ -254,6 +257,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         _serverCapabilities = null;
         _serverBusy = false;
         _serverStatus = 'Ошибка подключения: $error';
+        if (!_localOutputIds.contains(_output)) _output = 'fb2';
         if (!_localOutputIds.contains(_output)) _output = 'fb2';
       });
     }
