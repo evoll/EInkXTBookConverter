@@ -386,7 +386,7 @@ class ConversionService {
     final wordThreshold = longSectionThresholdWords.clamp(100, 100000);
     final sections = book.sections.isEmpty
         ? <BookSection>[
-            BookSection(title: book.title, paragraphs: book.paragraphs),
+            BookSection(title: '', paragraphs: book.paragraphs),
           ]
         : book.sections;
     final entries = <Map<String, Object?>>[];
