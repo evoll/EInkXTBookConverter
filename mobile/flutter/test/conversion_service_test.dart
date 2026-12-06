@@ -136,6 +136,10 @@ Uint8List _testDocxWithCompositeNumbering() {
       '<w:r><w:t>Nested one</w:t></w:r></w:p>'
       '<w:p><w:pPr><w:numPr><w:ilvl w:val="1"/><w:numId w:val="1"/></w:numPr></w:pPr>'
       '<w:r><w:t>Nested two</w:t></w:r></w:p>'
+      '<w:p><w:pPr><w:numPr><w:ilvl w:val="2"/><w:numId w:val="1"/></w:numPr></w:pPr>'
+      '<w:r><w:t>Third level one</w:t></w:r></w:p>'
+      '<w:p><w:pPr><w:numPr><w:ilvl w:val="2"/><w:numId w:val="1"/></w:numPr></w:pPr>'
+      '<w:r><w:t>Third level two</w:t></w:r></w:p>'
       '<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr>'
       '<w:r><w:t>Top level two</w:t></w:r></w:p>';
   for (final entry in source.files) {
@@ -171,10 +175,12 @@ Uint8List _testDocxWithCompositeNumbering() {
     '<?xml version="1.0"?>'
     '<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
     '<w:abstractNum w:abstractNumId="0">'
-    '<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/>'
+    '<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimalZero"/>'
     '<w:lvlText w:val="%1."/></w:lvl>'
     '<w:lvl w:ilvl="1"><w:start w:val="1"/><w:numFmt w:val="lowerLetter"/>'
     '<w:lvlText w:val="%1.%2)"/></w:lvl>'
+    '<w:lvl w:ilvl="2"><w:start w:val="1"/><w:numFmt w:val="upperRoman"/>'
+    '<w:lvlText w:val="%1.%2.%3."/></w:lvl>'
     '</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>'
     '</w:numbering>',
   ));
@@ -353,10 +359,12 @@ void main() {
       outputFormat: 'txt',
     );
     final text = utf8.decode(result.bytes);
-    expect(text, contains('1. Top level one'));
-    expect(text, contains('1.a) Nested one'));
-    expect(text, contains('1.b) Nested two'));
-    expect(text, contains('2. Top level two'));
+    expect(text, contains('01. Top level one'));
+    expect(text, contains('01.a) Nested one'));
+    expect(text, contains('01.b) Nested two'));
+    expect(text, contains('01.b.I. Third level one'));
+    expect(text, contains('01.b.II. Third level two'));
+    expect(text, contains('02. Top level two'));
   });
 
   test('preserves DOCX Heading 2–3 boundaries in reading order', () async {
