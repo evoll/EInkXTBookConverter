@@ -202,9 +202,9 @@ def test_android_emulator_smoke_uses_action_managed_boot_and_one_line_commands()
     workflow = (root / ".github" / "workflows" / "flutter-android.yml").read_text(encoding="utf-8")
 
     smoke = workflow.split("name: Verify universal APK installation and launch", 1)[1]
-    assert "runs-on: macos-15-intel" in workflow
-    assert "ANDROID_I_WANT_MY_TCG: \"yes\"" in smoke
-    assert "emulator-boot-timeout: 900" in smoke
+    assert "runs-on: ubuntu-latest" in workflow
+    assert "ANDROID_I_WANT_MY_TCG" not in smoke
+    assert "emulator-boot-timeout: 600" in smoke
     assert "adb install -r \"android-artifacts/release-assets/" in smoke
     assert "adb shell monkey -p com.einkxt.flutter 1" in smoke
     assert "adb shell pidof com.einkxt.flutter" in smoke
