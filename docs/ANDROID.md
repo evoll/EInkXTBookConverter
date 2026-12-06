@@ -1,3 +1,7 @@
+## Stage 4.278 offline FB3 OPC conversion
+
+The Flutter offline engine now imports `.fb3` and `.fb3.zip` packages and exports FB3 or FB3.zip. It resolves internal OPC relationships for the Book description, body and images; retains title, authors, language, description, subjects, date, publisher and identifier; and carries validated supported raster images through the FB2 semantic model. The importer does not extract ZIP paths to disk and enforces the existing 128 MiB input, 64 MiB per-entry, 256 MiB expanded-package, entry-count, XML-depth and image limits. External relationships are not fetched. External fixture-corpus and independent-reader validation remains outstanding.
+
 ## Stage 4.277 offline KEPUB compatibility
 
 The offline Flutter importer accepts Kobo `.kepub` and `.kepub.epub` files through the EPUB 3 package parser. The output selector includes KEPUB and writes a valid EPUB 3 ZIP package using the `.kepub.epub` extension and `application/epub+zip` MIME type. Existing EPUB ZIP preflight, CRC checks, metadata, chapter structure, links, lists and supported images are retained. This compatibility adapter does not generate Kobo-specific `koboSpan` reading-statistics markup; it should be treated as EPUB3-compatible KEPUB packaging rather than a full Kobo-optimized publisher pipeline. Kobo firmware and third-party corpus validation remains outstanding.
@@ -38,7 +42,7 @@ The repository has one Android application: the native Flutter client in `mobile
 
 - Native Flutter interface; no embedded WebView and no hosted website dependency.
 - Offline file import/export using Android's document picker.
-- Offline conversion: BOM-aware UTF-8/UTF-16/UTF-32 TXT, Windows-1251 fallback for legacy Cyrillic text, CommonMark/GFM-aware Markdown, bounded RTF text import/export, FB2, bounded EPUB 3/KEPUB, HTML5/XHTML, and native DOCX/ODT import/export. The mobile engine preserves core metadata, chapter structure, semantic nested lists, composite Word numbering, preformatted code, safe hyperlinks and bounded raster-image resources; static PNG/JPEG assets support reader-profile resizing, grayscale and Atkinson dithering.
+- Offline conversion: BOM-aware UTF-8/UTF-16/UTF-32 TXT, Windows-1251 fallback for legacy Cyrillic text, CommonMark/GFM-aware Markdown, bounded RTF text import/export, FB2, bounded EPUB 3/KEPUB and FB3/FB3.zip OPC packages, HTML5/XHTML, and native DOCX/ODT import/export. The mobile engine preserves core metadata, chapter structure, semantic nested lists, composite Word numbering, preformatted code, safe hyperlinks and bounded raster-image resources; static PNG/JPEG assets support reader-profile resizing, grayscale and Atkinson dithering.
 - Unsupported formats are rejected explicitly rather than silently converted with data loss.
 - Flutter Android CI runs static analysis, Dart unit tests and separate release APK builds for ARM64 (`android-arm64`) and 32-bit ARM (`android-arm`). Tagged GitHub releases publish both architecture-specific APKs with the synchronized package version in their filenames.
 
