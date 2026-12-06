@@ -1,3 +1,7 @@
+## Stage 4.269 — native chapter split preview
+
+When a native server is connected, the advanced settings panel can preview the first queued book's chapter boundaries, estimated text sizes, word counts and long sections. The API uses the shared native import pipeline and does not change the source file. This is server-assisted functionality; offline conversion remains available independently.
+
 # EInkXT Book Converter — Flutter client
 
 This is the repository's sole native Flutter Android client; the former root-level WebView Android application has been retired. Its `pubspec.yaml` version is kept identical to the Python package and website; the `+build` suffix is derived from the current development stage. The release audit and CI fail if these values drift.
