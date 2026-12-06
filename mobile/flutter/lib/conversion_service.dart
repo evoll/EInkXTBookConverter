@@ -1174,6 +1174,181 @@ class ConversionService {
     return _parseFb2(fb2.toString(), fileName);
   }
 
+  Uint8List _writeFb3Package(BookContent book) {
+    final fb2 = XmlDocument.parse(_writeFb2(book));
+    XmlElement? sourceBody;
+    final binaries = <String, XmlElement>{};
+    for (final element in fb2.descendants.whereType<XmlElement>()) {
+      if (element.name.local == 'body' && sourceBody == null) sourceBody = element;
+      if (element.name.local == 'binary') {
+        final id = element.getAttribute('id') ?? '';
+        if (id.isNotEmpty) binaries[id] = element;
+      }
+    }
+    final imageEntries = <Map<String, Object>>[];
+    final imageRelations = <Map<String, String>>[];
+    var imageCount = 0;
+    String convertNode(XmlNode node) {
+      if (node is XmlText) return _escapeXml(node.value);
+      if (node is! XmlElement) return '';
+      final tag = node.name.local.toLowerCase();
+      if (tag == 'image') {
+        final href = node.attributes
+            .where((attribute) => attribute.name.local == 'href')
+            .map((attribute) => attribute.value)
+            .firstOrNull ?? '';
+        final id = href.startsWith('#') ? href.substring(1) : href;
+        final binary = binaries[id];
+        if (binary != null) {
+          try {
+            final data = Uint8List.fromList(base64.decode(binary.innerText.replaceAll(RegExp(r'\s+'), '')));
+            final mediaType = (binary.getAttribute('content-type') ?? '').toLowerCase();
+            if (data.isNotEmpty && data.length <= _maxEpubEntryBytes &&
+                _officeImageSignatureMatches(data, mediaType)) {
+              final dimensions = _officeRasterDimensions(data, mediaType);
+              if (dimensions != null && dimensions[0] * dimensions[1] <= _maxImagePixels) {
+                final extension = switch (mediaType) {
+                  'image/png' => 'png',
+                  'image/jpeg' => 'jpg',
+                  'image/gif' => 'gif',
+                  'image/webp' => 'webp',
+                  _ => '',
+                };
+                if (extension.isNotEmpty) {
+                  imageCount++;
+                  final target = 'fb3/img/image_$imageCount.$extension';
+                  final relationId = 'image_$imageCount';
+                  imageEntries.add(<String, Object>{
+                    'target': target,
+                    'bytes': data,
+                    'mediaType': mediaType,
+                  });
+                  imageRelations.add(<String, String>{
+                    'id': relationId,
+                    'target': target,
+                  });
+                  return '<img src="$relationId"/>';
+                }
+              }
+            }
+          } on Object {
+            // Invalid or unsupported source images are omitted rather than copied unchecked.
+          }
+        }
+        return '';
+      }
+      final attributes = StringBuffer();
+      for (final attribute in node.attributes) {
+        final name = attribute.name.local;
+        if (name == 'href' && tag != 'a') continue;
+        attributes.write(' $name="${_escapeXml(attribute.value)}"');
+      }
+      final children = node.children.map(convertNode).join();
+      return '<$tag$attributes>$children</$tag>';
+    }
+
+    final bodyContent = sourceBody?.children.map(convertNode).join() ?? '';
+    final authorParts = book.author.trim().split(RegExp(r'\s+'));
+    final authorXml = book.author.trim().isEmpty
+        ? ''
+        : '<subject id="einkxt-author-1" link="author"><title><main>${_escapeXml(book.author)}</main></title>'
+          '<first-name>${_escapeXml(authorParts.first)}</first-name>'
+          '<last-name>${_escapeXml(authorParts.skip(1).join(' '))}</last-name></subject>';
+    final annotationXml = book.description.isEmpty
+        ? ''
+        : '<annotation><p>${_escapeXml(book.description)}</p></annotation>';
+    final subjectsXml = book.subjects.map((subject) => '<subject>${_escapeXml(subject)}</subject>').join();
+    final dateXml = book.date.isEmpty
+        ? ''
+        : '<written><date value="${_escapeXml(book.date.length > 10 ? book.date.substring(0, 10) : book.date)}">${_escapeXml(book.date)}</date></written>';
+    final publisherXml = book.publisher.isEmpty
+        ? ''
+        : '<paper-publish-info><title>${_escapeXml(book.publisher)}</title></paper-publish-info>';
+    final identifier = book.identifier.isEmpty
+        ? 'urn:einkxt:${DateTime.now().toUtc().microsecondsSinceEpoch}'
+        : book.identifier;
+    final descriptionXml = '<?xml version="1.0" encoding="UTF-8"?>'
+        '<fb3-description xmlns="$_fb3DescriptionNamespace" version="1.0">'
+        '<title><main>${_escapeXml(book.title)}</main></title>'
+        '${annotationXml.isEmpty ? '' : annotationXml}'
+        '<fb3-relations>$authorXml</fb3-relations>'
+        '<fb3-classification><class contents="standalone">novel</class>$subjectsXml</fb3-classification>'
+        '<lang>${_escapeXml(book.language.isEmpty ? 'und' : book.language)}</lang>'
+        '$dateXml$publisherXml'
+        '<document-info id="${_escapeXml(identifier)}"><created>${DateTime.now().toUtc().toIso8601String()}</created></document-info>'
+        '${book.rights.isEmpty ? '' : '<rights>${_escapeXml(book.rights)}</rights>'}'
+        '</fb3-description>';
+    final bodyXml = '<?xml version="1.0" encoding="UTF-8"?>'
+        '<fb3-body xmlns="$_fb3BodyNamespace">$bodyContent</fb3-body>';
+    final contentTypes = StringBuffer(
+      '<?xml version="1.0" encoding="UTF-8"?>'
+      '<Types xmlns="$_fb3ContentTypesNamespace">'
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+      '<Default Extension="xml" ContentType="application/xml"/>'
+      '<Override PartName="/fb3/description.xml" ContentType="application/fb3-description+xml"/>'
+      '<Override PartName="/fb3/body.xml" ContentType="application/fb3-body+xml"/>',
+    );
+    final seenExtensions = <String>{'rels', 'xml'};
+    for (final image in imageEntries) {
+      final target = image['target']! as String;
+      final mediaType = image['mediaType']! as String;
+      final extension = target.substring(target.lastIndexOf('.') + 1);
+      if (seenExtensions.add(extension)) {
+        contentTypes.write('<Default Extension="$extension" ContentType="$mediaType"/>');
+      }
+    }
+    contentTypes.write('</Types>');
+    final rootRelationships = '<?xml version="1.0" encoding="UTF-8"?>'
+        '<Relationships xmlns="$_fb3RelationshipsNamespace">'
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="meta/core.xml"/>'
+        '<Relationship Id="rId2" Type="http://www.fictionbook.org/FictionBook3/relationships/Book" Target="fb3/description.xml"/>'
+        '</Relationships>';
+    final descriptionRelationships = '<?xml version="1.0" encoding="UTF-8"?>'
+        '<Relationships xmlns="$_fb3RelationshipsNamespace">'
+        '<Relationship Id="rId1" Type="http://www.fictionbook.org/FictionBook3/relationships/body" Target="body.xml"/>'
+        '</Relationships>';
+    final bodyRelationshipXml = StringBuffer(
+      '<?xml version="1.0" encoding="UTF-8"?>'
+      '<Relationships xmlns="$_fb3RelationshipsNamespace">',
+    );
+    for (final relation in imageRelations) {
+      bodyRelationshipXml.write('<Relationship Id="${relation['id']}" Type="$_fb3ImageRelationship" Target="/${relation['target']}"/>');
+    }
+    bodyRelationshipXml.write('</Relationships>');
+    final coreXml = '<?xml version="1.0" encoding="UTF-8"?>'
+        '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
+        'xmlns:dc="http://purl.org/dc/elements/1.1/">'
+        '<dc:title>${_escapeXml(book.title)}</dc:title>'
+        '<dc:creator>${_escapeXml(book.author)}</dc:creator>'
+        '</cp:coreProperties>';
+
+    final archive = Archive();
+    void addText(String path, String content) {
+      final bytes = utf8.encode(content);
+      archive.addFile(ArchiveFile(path, bytes.length, bytes));
+    }
+    addText('[Content_Types].xml', contentTypes.toString());
+    addText('_rels/.rels', rootRelationships);
+    addText('fb3/description.xml', descriptionXml);
+    addText('fb3/body.xml', bodyXml);
+    addText('fb3/_rels/description.xml.rels', descriptionRelationships);
+    addText('fb3/_rels/body.xml.rels', bodyRelationshipXml.toString());
+    addText('meta/core.xml', coreXml);
+    for (final image in imageEntries) {
+      final data = image['bytes']! as Uint8List;
+      archive.addFile(ArchiveFile(image['target']! as String, data.length, data));
+    }
+    return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
+  }
+
+  Uint8List _writeFb3Zip(BookContent book, String fileName) {
+    final package = _writeFb3Package(book);
+    final archive = Archive();
+    final innerName = '${_stem(fileName)}.fb3';
+    archive.addFile(ArchiveFile(innerName, package.length, package));
+    return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
+  }
+
   BookContent _parseEpub(Uint8List bytes, String fileName) {
     if (bytes.isEmpty || bytes.length > _maxEpubInputBytes) {
       throw const FormatException('Размер EPUB пуст или превышает лимит 128 МиБ.');
