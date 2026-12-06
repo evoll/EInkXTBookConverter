@@ -775,7 +775,7 @@ function analyzeBrowserStructure(book,opts){
   const doc=new DOMParser().parseFromString('<html><body>'+sanitize(chapter.html)+'</body></html>','text/html');
   const children=[...doc.body.children],headings=children.filter(node=>headingTags.has(node.tagName)&&(node.textContent||'').trim());
   const chapterWords=wordCount(doc.body.textContent||'');
-  const chapterHeadings=[...doc.body.querySelectorAll('h1,h2,h3,h4,h5,h6,title')].map(node=>(node.textContent||'').replace(/\\s+/g,' ').trim()).filter(Boolean);
+  const chapterHeadings=[...doc.body.querySelectorAll('h1,h2,h3,h4,h5,h6,title')].map(node=>(node.textContent||'').replace(/\s+/g,' ').trim()).filter(Boolean);
   headingCount+=headings.length;sectionCount+=children.length;
   if(children.length&&!headings.length)issues.push({kind:'missing-heading',location:'body['+bodyIndex+']',message:'Не найден явный заголовок верхнего уровня.',severity:'warning'});
   for(const [nodeIndex,node] of children.entries()){
