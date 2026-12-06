@@ -172,6 +172,7 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
         from .eink_optimize import optimize_document_images
         optimize_document_images(book, profile=options.image_profile if options.image_profile != "custom" else "generic",
                                 max_side=options.image_max_side, grayscale=options.image_grayscale,
+                                atkinson_dither=options.atkinson_dither,
                                 jpeg_quality=options.jpeg_quality)
     if clean:
         report = clean_book(book)
