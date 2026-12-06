@@ -361,8 +361,8 @@ class ConversionService {
     final isRtf = sourceExtension == 'rtf';
     final isMarkdown = sourceExtension == 'md' || sourceExtension == 'markdown';
     final isHtml = sourceExtension == 'html' || sourceExtension == 'htm' || sourceExtension == 'xhtml';
-    if (isHtml && input.length > 32 * 1024 * 1024) {
-      throw const FormatException('HTML/XHTML document exceeds the 32 MiB import limit.');
+    if ((isHtml || isRtf) && input.length > 32 * 1024 * 1024) {
+      throw FormatException(isRtf ? 'RTF document exceeds the 32 MiB import limit.' : 'HTML/XHTML document exceeds the 32 MiB import limit.');
     }
     final source = isEpub || isOffice ? null : _decode(input);
     final book = isEpub
@@ -3035,6 +3035,8 @@ class ConversionService {
     var skipDestination = false;
     var unicodeFallback = 1;
     var fallbackRemaining = 0;
+    var binaryRemaining = 0;
+    var ansiCodePage = 1252;
     var index = 0;
     const destinations = {
       'fonttbl', 'colortbl', 'stylesheet', 'info', 'pict', 'object',
@@ -3044,7 +3046,12 @@ class ConversionService {
     };
     while (index < source.length) {
       final unit = source.codeUnitAt(index++);
+      if (binaryRemaining > 0) {
+        binaryRemaining--;
+        continue;
+      }
       if (unit == 0x7b) {
+        if (groups.length >= 256) throw const FormatException('Превышена допустимая вложенность RTF.');
         groups.add(skipDestination);
         continue;
       }
@@ -3079,7 +3086,7 @@ class ConversionService {
         if (byte == null) throw const FormatException('Некорректная hex-последовательность RTF.');
         index += 2;
         if (!skipDestination && fallbackRemaining == 0) {
-          output.writeCharCode(byte < 0x80 || byte >= 0xa0 ? byte : const <int>[0x20ac,0x81,0x201a,0x192,0x201e,0x2026,0x2020,0x2021,0x2c6,0x2030,0x160,0x2039,0x152,0x8d,0x17d,0x8f,0x90,0x2018,0x2019,0x201c,0x201d,0x2022,0x2013,0x2014,0x2dc,0x2122,0x161,0x203a,0x153,0x9d,0x17e,0x178][byte - 0x80]);
+          output.writeCharCode(byte < 0x80 ? byte : ansiCodePage == 1251 ? _windows1251High.codeUnitAt(byte - 0x80) : byte >= 0xa0 ? byte : const <int>[0x20ac,0x81,0x201a,0x192,0x201e,0x2026,0x2020,0x2021,0x2c6,0x2030,0x160,0x2039,0x152,0x8d,0x17d,0x8f,0x90,0x2018,0x2019,0x201c,0x201d,0x2022,0x2013,0x2014,0x2dc,0x2122,0x161,0x203a,0x153,0x9d,0x17e,0x178][byte - 0x80]);
         } else if (fallbackRemaining > 0) {
           fallbackRemaining--;
         }
@@ -3090,7 +3097,7 @@ class ConversionService {
         skipDestination = true;
         continue;
       }
-      if (next < 0x41 || next > 0x7a) {
+      if (!((next >= 0x41 && next <= 0x5a) || (next >= 0x61 && next <= 0x7a))) {
         index++;
         if (!skipDestination && fallbackRemaining == 0) {
           if (next == 0x7e) output.write(' ');
@@ -3122,7 +3129,11 @@ class ConversionService {
       final number = numberStart == index ? null : sign * int.parse(source.substring(numberStart, index));
       if (index < source.length && source.codeUnitAt(index) == 0x20) index++;
       if (skipDestination) continue;
-      if (word == 'uc' && number != null) {
+      if (word == 'ansicpg' && number != null) {
+        ansiCodePage = number;
+      } else if (word == 'bin' && number != null) {
+        binaryRemaining = number.clamp(0, source.length - index);
+      } else if (word == 'uc' && number != null) {
         unicodeFallback = number.clamp(0, 16);
       } else if (word == 'u' && number != null) {
         final code = number < 0 ? number + 65536 : number;
