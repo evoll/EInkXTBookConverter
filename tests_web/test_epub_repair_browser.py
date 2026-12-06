@@ -586,6 +586,12 @@ A **bold** and *italic* [link](https://example.com).
                 page.wait_for_function("document.querySelector('#convert-report').textContent.includes('Chapter split preview')")
                 assert "Chapters:" in page.locator("#convert-report").inner_text()
                 page.locator("#files").set_input_files(str(text_file))
+                page.locator("#preview-split").click()
+                page.wait_for_function("document.querySelector('#convert-report').textContent.includes('Structure warnings:')")
+                structure_report = page.locator("#convert-report").inner_text()
+                assert "Top-level headings: 0" in structure_report
+                assert "Structure nodes: 2" in structure_report
+                assert "missing-heading" in structure_report
                 # Switching from a reader profile back to Universal must restore
                 # every generic image default rather than retaining reader values.
                 page.locator("#profile").select_option("x4")
