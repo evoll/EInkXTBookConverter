@@ -375,10 +375,17 @@ class _ConverterHomeState extends State<ConverterHome> {
         final name = entry['name'];
         final path = entry['path'];
         if (name is! String || path is! String) continue;
+        final cachedFile = File(path);
         try {
-          picked.add(SelectedBook(name, await File(path).readAsBytes()));
+          picked.add(SelectedBook(name, await cachedFile.readAsBytes()));
         } catch (error) {
           _showMessage('Не удалось прочитать $name: $error');
+        } finally {
+          try {
+            if (await cachedFile.exists()) await cachedFile.delete();
+          } catch (_) {
+            // Cache cleanup is best-effort; Android may clear it later.
+          }
         }
       }
       await _addBooks(picked);
