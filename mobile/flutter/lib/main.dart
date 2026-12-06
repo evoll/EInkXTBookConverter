@@ -49,7 +49,7 @@ class ConverterHome extends StatefulWidget {
   State<ConverterHome> createState() => _ConverterHomeState();
 }
 
-class _ConverterHomeState extends State<ConverterHome> {
+class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserver {
   final _service = const ConversionService();
   final _apiService = NativeApiService();
   final _serverUrlController = TextEditingController();
@@ -99,7 +99,8 @@ class _ConverterHomeState extends State<ConverterHome> {
   void initState() {
     super.initState();
     _books.addAll(widget.initialBooks);
-    _restoreServerUrl();
+    WidgetsBinding.instance.addObserver(this);
+    _restorePreferences();
   }
 
   static const _profiles = <_ReaderProfile>[
@@ -113,6 +114,102 @@ class _ConverterHomeState extends State<ConverterHome> {
   ];
 
   _ReaderProfile selectedProfileFor(String id) => _profiles.firstWhere((profile) => profile.id == id);
+
+  Map<String, Object?> _conversionSettingsSnapshot() => {
+    'output': _output,
+    'profile': _profile,
+    'optimize_images': _optimizeImages,
+    'grayscale_images': _grayscaleImages,
+    'atkinson_dither': _atkinsonDither,
+    'jpeg_quality': _jpegQuality.round(),
+    'image_max_side': _imageMaxSide,
+    'prefer_server': _preferServer,
+    'preset': _preset,
+    'cleanup': _cleanup,
+    'repair_resources': _repairResources,
+    'rebuild_toc': _rebuildToc,
+    'preserve_metadata': _preserveMetadata,
+    'preserve_styles': _preserveStyles,
+    'preserve_internal_links': _preserveInternalLinks,
+    'preserve_footnotes': _preserveFootnotes,
+    'preserve_cover': _preserveCover,
+    'embed_fonts': _embedFonts,
+    'split_chapters': _splitChapters,
+    'suggest_chapter_splits': _suggestChapterSplits,
+    'split_target_kb': _splitTargetKb,
+    'long_section_threshold_words': _longSectionThresholdWords,
+    'output_compression': _outputCompression,
+    'paragraph_detection': _paragraphDetection,
+    'txt_encoding': _txtEncoding,
+    'txt_line_mode': _txtLineMode,
+    'pdf_page_size': _pdfPageSize,
+  };
+
+  Future<void> _saveConversionSettings() async {
+    try {
+      await _settingsChannel.invokeMethod<void>(
+        'setConversionSettings',
+        {'settings': jsonEncode(_conversionSettingsSnapshot())},
+      );
+    } catch (_) {
+      // Settings persistence is supplied by the Android host.
+    }
+  }
+
+  Future<void> _restorePreferences() async {
+    try {
+      final raw = await _settingsChannel.invokeMethod<String>('getConversionSettings');
+      if (raw != null && raw.isNotEmpty) {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map<String, dynamic> && mounted) {
+          setState(() {
+            String? stringValue(String key) => decoded[key] is String ? decoded[key] as String : null;
+            bool boolValue(String key, bool fallback) => decoded[key] is bool ? decoded[key] as bool : fallback;
+            int intValue(String key, int fallback) => decoded[key] is num ? (decoded[key] as num).round() : fallback;
+            final profile = stringValue('profile');
+            if (profile != null && _profiles.any((item) => item.id == profile)) _profile = profile;
+            final output = stringValue('output');
+            if (output != null) _output = output;
+            _optimizeImages = boolValue('optimize_images', _optimizeImages);
+            _grayscaleImages = boolValue('grayscale_images', _grayscaleImages);
+            _atkinsonDither = boolValue('atkinson_dither', _atkinsonDither);
+            _jpegQuality = intValue('jpeg_quality', _jpegQuality.round()).clamp(1, 100).toDouble();
+            _imageMaxSide = intValue('image_max_side', _imageMaxSide).clamp(64, 10000);
+            _preferServer = boolValue('prefer_server', _preferServer);
+            _preset = stringValue('preset') ?? _preset;
+            _cleanup = boolValue('cleanup', _cleanup);
+            _repairResources = boolValue('repair_resources', _repairResources);
+            _rebuildToc = boolValue('rebuild_toc', _rebuildToc);
+            _preserveMetadata = boolValue('preserve_metadata', _preserveMetadata);
+            _preserveStyles = boolValue('preserve_styles', _preserveStyles);
+            _preserveInternalLinks = boolValue('preserve_internal_links', _preserveInternalLinks);
+            _preserveFootnotes = boolValue('preserve_footnotes', _preserveFootnotes);
+            _preserveCover = boolValue('preserve_cover', _preserveCover);
+            _embedFonts = boolValue('embed_fonts', _embedFonts);
+            _splitChapters = boolValue('split_chapters', _splitChapters);
+            _suggestChapterSplits = boolValue('suggest_chapter_splits', _suggestChapterSplits);
+            _splitTargetKb = intValue('split_target_kb', _splitTargetKb).clamp(1, 5000);
+            _longSectionThresholdWords = intValue('long_section_threshold_words', _longSectionThresholdWords).clamp(100, 100000);
+            _outputCompression = stringValue('output_compression') ?? _outputCompression;
+            _paragraphDetection = stringValue('paragraph_detection') ?? _paragraphDetection;
+            _txtEncoding = stringValue('txt_encoding') ?? _txtEncoding;
+            _txtLineMode = stringValue('txt_line_mode') ?? _txtLineMode;
+            _pdfPageSize = stringValue('pdf_page_size') ?? _pdfPageSize;
+          });
+        }
+      }
+    } catch (_) {
+      // Corrupt or unavailable preferences fall back to safe defaults.
+    }
+    await _restoreServerUrl();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused) {
+      _saveConversionSettings();
+    }
+  }
 
   Future<void> _restoreServerUrl() async {
     try {
@@ -399,6 +496,7 @@ class _ConverterHomeState extends State<ConverterHome> {
 
   Future<void> _convert() async {
     if (_books.isEmpty || _busy || !_canConvertAll) return;
+    await _saveConversionSettings();
     setState(() { _busy = true; _messages.clear(); });
     try {
       for (final book in _books) {
@@ -606,6 +704,7 @@ class _ConverterHomeState extends State<ConverterHome> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _serverUrlController.dispose();
     _apiService.close();
     super.dispose();
