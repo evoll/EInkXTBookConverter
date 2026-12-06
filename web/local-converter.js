@@ -803,7 +803,7 @@ function analyzeBrowserStructure(book,opts){
    for(const item of selected){segmentCounts.push(Math.max(0,item.words-previousWords));previousWords=item.words;}
    segmentCounts.push(Math.max(0,count-previousWords));
    const nextTopLevelHeading=children.slice(nodeIndex+1).find(candidate=>headingTags.has(candidate.tagName)&&(candidate.textContent||'').trim());
-   const topLevelBoundaryTitle=nextTopLevelHeading?(nextTopLevelHeading.textContent||'').replace(/\\s+/g,' ').trim().slice(0,100):'';
+   const topLevelBoundaryTitle=nextTopLevelHeading?(nextTopLevelHeading.textContent||'').replace(/\s+/g,' ').trim().slice(0,100):'';
    const boundaryTitles=[...selected.map(x=>x.title),...(topLevelBoundaryTitle?[topLevelBoundaryTitle]:[])];
    const boundaryIndices=[...selected.map(x=>x.index),...(topLevelBoundaryTitle?[nodeIndex+1]:[])];
    const reason=boundaryTitles.length?'Предложены существующие заголовки на границах узлов; автоматическое изменение не выполнено.':'Безопасных дочерних или соседних заголовков для разделения не найдено; требуется ручная проверка.';
