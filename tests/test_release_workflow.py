@@ -101,7 +101,7 @@ def test_release_publisher_runs_only_for_version_tags_and_uses_unambiguous_comma
     assert publish.index('git push --force origin "$GITHUB_SHA:refs/tags/$RELEASE_TAG"') < publish.index('if gh release view "$RELEASE_TAG"')
     assert 'gh release upload "$RELEASE_TAG" release-assets/* --clobber' in publish
     assert '--notes-file release-notes.md' in publish
-    assert "permissions:\\n  contents: write\\n  actions: read" in workflow
+    assert "permissions:\n  contents: write\n  actions: read" in workflow
 
 
 def test_release_workflow_serializes_build_and_publish_runs_per_ref():
