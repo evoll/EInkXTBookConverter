@@ -1083,6 +1083,15 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 ));
               }),
             ],
+            if (_books.isNotEmpty && _canPreviewSelectedBook(_books.first)) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _previewBusy || _busy ? null : _previewSelectedBook,
+                icon: const Icon(Icons.preview_outlined),
+                label: Text(_previewBusy ? 'Анализ структуры…' : 'Предпросмотр разделения глав'),
+              ),
+              if (_chapterPreview != null) _buildChapterPreview(),
+            ],
             const SizedBox(height: 18),
             Card(child: Padding(
               padding: const EdgeInsets.all(16),
@@ -1197,15 +1206,6 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                      _optionDropdown('Кодировка TXT/Markdown', _txtEncoding, const {'auto': 'Авто', 'utf-8': 'UTF-8', 'utf-8-sig': 'UTF-8 BOM', 'cp1251': 'Windows-1251', 'cp1252': 'Windows-1252', 'latin-1': 'Latin-1', 'utf-16': 'UTF-16', 'utf-16-le': 'UTF-16 LE', 'utf-16-be': 'UTF-16 BE', 'utf-32': 'UTF-32', 'utf-32-le': 'UTF-32 LE', 'utf-32-be': 'UTF-32 BE'}, (v) => setState(() => _txtEncoding = v)),
                      _optionDropdown('Интерпретация строк TXT', _txtLineMode, const {'paragraphs': 'Абзацы', 'lines': 'Отдельные строки'}, (v) => setState(() => _txtLineMode = v)),
                      _optionDropdown('Размер страницы PDF', _pdfPageSize, const {'A4': 'A4', 'A5': 'A5', 'A6': 'A6', 'LETTER': 'Letter', 'LEGAL': 'Legal'}, (v) => setState(() => _pdfPageSize = v)),
-                     if (_books.isNotEmpty && _canPreviewSelectedBook(_books.first)) ...[
-                       const SizedBox(height: 8),
-                       OutlinedButton.icon(
-                         onPressed: _previewBusy || _busy ? null : _previewSelectedBook,
-                         icon: const Icon(Icons.preview_outlined),
-                         label: Text(_previewBusy ? 'Анализ структуры…' : 'Предпросмотр разделения глав'),
-                       ),
-                       if (_chapterPreview != null) _buildChapterPreview(),
-                     ],
                      const Padding(padding: EdgeInsets.only(top: 8), child: Text('Расширенные параметры применяются при конвертации через нативный сервер. Предпросмотр структуры доступен офлайн для локально поддерживаемых форматов; серверный анализ использует полный нативный импортёр.', style: TextStyle(color: Colors.white60, fontSize: 12))),
                    ],
                  ),
