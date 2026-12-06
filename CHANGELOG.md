@@ -1,3 +1,20 @@
+## Stage 4.281 — offline Android structure analysis
+
+- Add a read-only offline book structure analyzer to the Flutter engine for supported local formats, running in a worker isolate to keep the UI responsive.
+- Show estimated chapter sizes, word and paragraph counts, missing-heading diagnostics, long-section warnings, image/link counts and target-size indicators without uploading source books.
+- Use the native API analyzer for server-only input formats when connected; automatically fall back to the local analyzer for supported offline formats.
+- Add regression coverage for EPUB chapter outline and plain-text missing-heading diagnostics.
+- Synchronize package, runtime, browser and Flutter metadata to 0.4.237 / Stage 4.281 / Android build 4281.
+
+## Stage 4.279 — browser structure audit and chapter-split parity
+
+- Match browser structure analysis to the native Desktop analyzer: report top-level heading/section counts, missing headings, long sections and heading-boundary split proposals.
+- Expose per-chapter outline entries with estimated text sizes and over-target warnings in the browser preview.
+- Align browser chapter splitting with the native engine: split only at existing heading-bearing top-level boundaries, retain leading front matter with the first chapter, and preserve non-whitespace direct text nodes.
+- Add browser integration regressions for structure warnings, chapter outline and multi-chapter EPUB output.
+- Keep KFX disabled on GitHub Pages; its explicit self-hosted server + manifest opt-in remains available.
+- Synchronize package, runtime, browser and Flutter metadata to 0.4.236 / Stage 4.279 / Android build 4279.
+
 ## Stage 4.278 — Android offline FB3 OPC conversion
 
 - Add bounded FB3 and FB3.zip import through the Flutter offline engine, resolving OPC Book, body and image relationships without extracting archive paths to disk.

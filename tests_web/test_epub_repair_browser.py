@@ -392,6 +392,20 @@ def test_github_pages_local_conversion_and_epub_repair(tmp_path: Path):
     cleanup_html.write_text("<html><body><h1>Cleanup fixture</h1><p><span></span>Text survives.</p></body></html>", encoding="utf-8")
     text_file = tmp_path / "ordinary.txt"
     text_file.write_text("A regular text file.\n\nSecond paragraph.", encoding="utf-8")
+    split_html = tmp_path / "heading-split.html"
+    split_html.write_text(
+        "<html><body><h1>First chapter</h1><p>First body.</p>"
+        "<h1>Second chapter</h1><p>Second body.</p></body></html>",
+        encoding="utf-8",
+    )
+    long_structure_html = tmp_path / "long-structure.html"
+    long_structure_html.write_text(
+        "<html><body><section><p>" + ("alpha " * 3500) + "</p>"
+        "<h2>Section B</h2><p>" + ("beta " * 3500) + "</p>"
+        "<h2>Section C</h2><p>" + ("gamma " * 3500) + "</p>"
+        "</section></body></html>",
+        encoding="utf-8",
+    )
     other_text_file = tmp_path / "replacement.txt"
     other_text_file.write_text("Replacement selection.", encoding="utf-8")
     mobi_fixture = tmp_path / "synthetic.mobi"
@@ -585,6 +599,35 @@ A **bold** and *italic* [link](https://example.com).
                 page.locator("#preview-split").click()
                 page.wait_for_function("document.querySelector('#convert-report').textContent.includes('Chapter split preview')")
                 assert "Chapters:" in page.locator("#convert-report").inner_text()
+                page.locator("#files").set_input_files(str(text_file))
+                page.locator("#preview-split").click()
+                page.wait_for_function("document.querySelector('#convert-report').textContent.includes('Structure warnings:')")
+                structure_report = page.locator("#convert-report").inner_text()
+                assert "Top-level headings: 0" in structure_report
+                assert "Structure nodes: 2" in structure_report
+                assert "missing-heading" in structure_report
+                assert "Chapter outline:" in structure_report
+                page.locator("#files").set_input_files(str(long_structure_html))
+                page.locator("#preview-split").click()
+                page.wait_for_function("document.querySelector('#convert-report').textContent.includes('Long-section split proposals:')")
+                long_structure_report = page.locator("#convert-report").inner_text()
+                assert "Section B" in long_structure_report
+                assert "Section C" in long_structure_report
+                page.evaluate("""() => {
+                    const control = document.querySelector('#split-enabled');
+                    control.checked = true;
+                    control.dispatchEvent(new Event('change', { bubbles: true }));
+                }""")
+                page.locator("#files").set_input_files(str(split_html))
+                split_bytes = capture_local_download(page)
+                with zipfile.ZipFile(io.BytesIO(split_bytes)) as archive:
+                    opf = archive.read("OEBPS/content.opf").decode("utf-8")
+                    assert "chapter0.xhtml" in opf and "chapter1.xhtml" in opf
+                page.evaluate("""() => {
+                    const control = document.querySelector('#split-enabled');
+                    control.checked = false;
+                    control.dispatchEvent(new Event('change', { bubbles: true }));
+                }""")
                 page.locator("#files").set_input_files(str(text_file))
                 # Switching from a reader profile back to Universal must restore
                 # every generic image default rather than retaining reader values.

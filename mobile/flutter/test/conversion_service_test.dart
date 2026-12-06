@@ -2679,6 +2679,37 @@ $code````'''));
     );
   });
 
+  test('analyzes EPUB structure offline in a worker isolate', () async {
+    final report = await service.analyzeStructure(
+      fileName: 'structure.epub',
+      input: _testEpub(
+        chapterOne: List<String>.filled(100, 'слово').join(' '),
+        chapterTwo: List<String>.filled(100, 'текст').join(' '),
+      ),
+      targetKb: 1,
+      longSectionThresholdWords: 2,
+    );
+    expect(report['analysis_mode'], 'offline_flutter');
+    expect(report['chapter_count'], 2);
+    expect(report['top_level_heading_count'], greaterThanOrEqualTo(1));
+    expect(report['word_count'], greaterThan(0));
+    expect(report['target_kb'], 1);
+    expect(report['long_sections'], isNotEmpty);
+    expect(report['proposed_splits'], hasLength(2));
+  });
+
+  test('analyzes plain text without server and reports missing chapter headings', () async {
+    final report = await service.analyzeStructure(
+      fileName: 'plain.txt',
+      input: Uint8List.fromList(utf8.encode('Просто текст без заголовков.\n\nЕщё один абзац.')),
+    );
+    expect(report['analysis_mode'], 'offline_flutter');
+    expect(report['chapter_count'], 1);
+    expect(report['missing_heading_count'], 1);
+    expect(report['warnings'], isNotEmpty);
+    expect(report['paragraph_count'], greaterThan(0));
+  });
+
   test('rejects formats that are not implemented instead of faking conversion', () async {
     expect(
       () => service.convert(fileName: 'book.azw3', input: Uint8List(0), outputFormat: 'fb2'),

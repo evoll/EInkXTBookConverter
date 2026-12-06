@@ -1,3 +1,7 @@
+## Stage 4.281 — offline structure preview
+
+Android now offers a local, read-only structure preview for every format supported by the offline Flutter importer. The analysis runs in a worker isolate and reports recognized sections, estimated text sizes, word/paragraph counts, missing-heading warnings, long sections, image assets and links. When the connected native API supports the selected input format, Android uses the same native structure/chapter planner as Desktop; otherwise, it falls back to the offline Flutter analyzer. The local analyzer is deliberately an approximation based on the Flutter book model and does not claim node-for-node parity with the Python structural planner. No source file is uploaded for offline analysis.
+
 ## Stage 4.278 — offline FB3 OPC import/export
 
 Android now imports `.fb3` and `.fb3.zip` packages locally without a server. The importer resolves the OPC root Book relationship, description-to-body relationship and body image relationships rather than assuming a fixed package layout. It preserves title, author names, language, annotation/description, subjects, publication date, publisher, document identifier, section hierarchy and supported validated raster images. FB3 export writes the OPC content-types and relationship parts, description/body parts and linked image resources; `.fb3.zip` wraps the generated FB3 package.

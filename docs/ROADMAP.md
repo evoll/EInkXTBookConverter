@@ -1,3 +1,20 @@
+## Stage 4.281 — offline Android structure preview
+
+- [x] Add an isolate-backed read-only structure analyzer for offline Flutter input formats.
+- [x] Report chapter/section estimates, word and paragraph counts, missing-heading diagnostics, long-section warnings and target-size indicators.
+- [x] Use the native API planner for supported server-only formats and local analysis for supported offline formats.
+- [x] Add EPUB and plain-text analyzer regression tests.
+- [ ] Validate analysis accuracy against the Desktop structural audit across representative EPUB, FB2, FB3, DOCX, ODT, HTML, Markdown and RTF corpora and physical Android devices.
+
+## Stage 4.279 — browser structure audit and chapter-split parity
+
+- [x] Match browser structure analysis to Desktop heading/section counts, missing-heading warnings, long-section warnings and heading-boundary split proposals.
+- [x] Show chapter outline entries, estimated text sizes and over-target warnings in the browser preview.
+- [x] Split browser output at existing heading-bearing top-level boundaries, retaining front matter and non-whitespace text nodes.
+- [x] Add browser integration coverage for diagnostics and heading-based EPUB chapter splitting.
+- [x] Keep static GitHub Pages KFX disabled and retain the explicit self-hosted reactivation path.
+- [x] Synchronize package, runtime, browser and Flutter metadata to 0.4.236 / Stage 4.279 / Android build 4279.
+
 ## Stage 4.278 — Android offline FB3 OPC conversion
 
 - [x] Import FB3 packages through the Flutter offline engine and resolve OPC root Book, description-to-body and body-to-image relationships.

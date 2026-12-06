@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:xml/xml.dart';
@@ -6,6 +7,18 @@ import 'package:markdown/markdown.dart' as md;
 import 'package:html/dom.dart' as html_dom;
 import 'package:html/parser.dart' as html_parser;
 import 'package:image/image.dart' as img;
+
+Map<String, Object?> _analyzeStructureInIsolate(
+  String fileName,
+  Uint8List input,
+  int targetKb,
+  int longSectionThresholdWords,
+) => const ConversionService()._analyzeStructureSync(
+  fileName,
+  input,
+  targetKb,
+  longSectionThresholdWords,
+);
 
 String _alphaListNumber(int value, int firstCodePoint) {
   if (value <= 0) return '$value';
@@ -219,6 +232,20 @@ class ConvertedBook {
 
 class ConversionService {
   const ConversionService();
+
+  /// Builds a read-only local structure report for formats handled by the
+  /// offline Flutter engine. Parsing runs in a worker isolate.
+  Future<Map<String, Object?>> analyzeStructure({
+    required String fileName,
+    required Uint8List input,
+    int targetKb = 30,
+    int longSectionThresholdWords = 8000,
+  }) => Isolate.run(() => _analyzeStructureInIsolate(
+    fileName,
+    input,
+    targetKb.clamp(1, 5000).toInt(),
+    longSectionThresholdWords.clamp(100, 100000).toInt(),
+  ));
   static const String _horizontalRuleMarker = '\uE000EINKXT_HORIZONTAL_RULE\uE001';
   static const String _preformattedMarker = '\uE000EINKXT_PREFORMATTED\uE001';
   static const String _preformattedLanguageSeparator = '\uE000EINKXT_CODE_LANGUAGE\uE001';
@@ -337,6 +364,160 @@ class ConversionService {
 
   static const supportedInputs = <String>{'txt', 'md', 'markdown', 'fb2', 'fb3', 'fb3zip', 'epub', 'kepub', 'docx', 'odt', 'rtf', 'html', 'htm', 'xhtml'};
   static const supportedOutputs = <String>{'txt', 'md', 'fb2', 'fb3', 'fb3zip', 'epub', 'kepub', 'docx', 'odt', 'rtf'};
+
+  Map<String, Object?> _analyzeStructureSync(
+    String fileName,
+    Uint8List input,
+    int targetKb,
+    int longSectionThresholdWords,
+  ) {
+    final extension = _extension(fileName);
+    if (!supportedInputs.contains(extension)) {
+      throw FormatException('Офлайн-анализ структуры не поддерживает .$extension. Подключите нативный сервер.');
+    }
+    if (input.isEmpty) throw const FormatException('Файл пуст.');
+    final isEpub = extension == 'epub' || extension == 'kepub';
+    final isFb3 = extension == 'fb3' || extension == 'fb3zip';
+    final isOffice = extension == 'docx' || extension == 'odt';
+    final isRtf = extension == 'rtf';
+    final isMarkdown = extension == 'md' || extension == 'markdown';
+    final isHtml = extension == 'html' || extension == 'htm' || extension == 'xhtml';
+    if ((isHtml || isRtf) && input.length > 32 * 1024 * 1024) {
+      throw const FormatException('Документ превышает безопасный лимит офлайн-анализа 32 МиБ.');
+    }
+    final decoded = isFb3 || isEpub || isOffice ? null : _decode(input);
+    final book = isFb3
+        ? _parseFb3(input, fileName)
+        : isEpub
+            ? _parseEpub(input, fileName)
+            : extension == 'docx'
+                ? _parseDocx(input, fileName)
+                : extension == 'odt'
+                    ? _parseOdt(input, fileName)
+                    : isRtf
+                        ? _parseRtf(decoded!, fileName)
+                        : extension == 'fb2'
+                            ? _parseFb2(decoded!, fileName)
+                            : isHtml
+                                ? _parseHtml(decoded!, fileName)
+                                : isMarkdown
+                                    ? _parseMarkdown(decoded!, fileName)
+                                    : _parseText(decoded!, fileName);
+
+    final minimumLevel = book.sections.isEmpty
+        ? null
+        : book.sections.map((section) => section.level).reduce((a, b) => a < b ? a : b);
+    final topLevelCount = minimumLevel == null
+        ? 0
+        : book.sections.where((section) => section.level == minimumLevel).length;
+    final entries = <Map<String, Object?>>[];
+    var missingHeadingCount = 0;
+    var detectedTextHeadingCount = 0;
+    if (book.sections.isNotEmpty) {
+      for (var index = 0; index < book.sections.length; index++) {
+        final section = book.sections[index];
+        final title = section.title.trim();
+        final text = section.paragraphs.join('\n');
+        final words = _countWords(text);
+        final bytes = utf8.encode(text).length;
+        if (title.isEmpty) missingHeadingCount++;
+        entries.add({
+          'source_section_index': index,
+          'title': title.isEmpty ? 'Раздел ${index + 1} (без заголовка)' : title,
+          'estimated_text_bytes': bytes,
+          'estimated_kb': double.parse((bytes / 1024).toStringAsFixed(1)),
+          'words': words,
+          'paragraphs': section.paragraphs.length,
+          'exceeds_target': bytes > targetKb * 1024,
+          'exceeds_long_section_threshold': words > longSectionThresholdWords,
+          'level': section.level,
+        });
+      }
+    } else {
+      final paragraphs = book.paragraphs;
+      final headingPattern = RegExp(
+        r'^(?:#{1,6}\s+.+|(?:глава|chapter|часть|part)\s+(?:[0-9ivxlcdm]+|[а-яё]+).*)$',
+        caseSensitive: false,
+        unicode: true,
+      );
+      final groups = <({String title, List<String> paragraphs})>[];
+      var currentTitle = book.title.trim().isEmpty ? 'Основной текст' : book.title.trim();
+      var currentParagraphs = <String>[];
+      for (final paragraph in paragraphs) {
+        final value = paragraph.trim();
+        if (value.isNotEmpty && headingPattern.hasMatch(value)) {
+          detectedTextHeadingCount++;
+          if (currentParagraphs.isNotEmpty) {
+            groups.add((title: currentTitle, paragraphs: currentParagraphs));
+          }
+          currentTitle = value.replaceFirst(RegExp(r'^#{1,6}\s+'), '');
+          currentParagraphs = <String>[];
+        } else {
+          currentParagraphs.add(paragraph);
+        }
+      }
+      if (currentParagraphs.isNotEmpty || groups.isEmpty) {
+        groups.add((title: currentTitle, paragraphs: currentParagraphs));
+      }
+      for (var index = 0; index < groups.length; index++) {
+        final group = groups[index];
+        final text = group.paragraphs.join('\n');
+        final words = _countWords(text);
+        final bytes = utf8.encode(text).length;
+        entries.add({
+          'source_section_index': index,
+          'title': group.title,
+          'estimated_text_bytes': bytes,
+          'estimated_kb': double.parse((bytes / 1024).toStringAsFixed(1)),
+          'words': words,
+          'paragraphs': group.paragraphs.length,
+          'exceeds_target': bytes > targetKb * 1024,
+          'exceeds_long_section_threshold': words > longSectionThresholdWords,
+          'level': 1,
+        });
+      }
+      if (detectedTextHeadingCount == 0 && paragraphs.isNotEmpty) missingHeadingCount = 1;
+    }
+
+    final paragraphCount = entries.fold<int>(0, (sum, item) => sum + (item['paragraphs'] as int));
+    final totalWords = entries.fold<int>(0, (sum, item) => sum + (item['words'] as int));
+    final totalBytes = entries.fold<int>(0, (sum, item) => sum + (item['estimated_text_bytes'] as int));
+    final longSections = entries.where((item) =>
+      item['exceeds_target'] == true || item['exceeds_long_section_threshold'] == true
+    ).toList();
+    final warnings = <String>[];
+    if (missingHeadingCount > 0) {
+      warnings.add('Не удалось определить явные заголовки глав для части содержимого.');
+    }
+    if (longSections.isNotEmpty) {
+      warnings.add('Обнаружены длинные разделы, превышающие целевой размер или порог слов.');
+    }
+    if (book.sections.isEmpty) {
+      warnings.add('Формат не содержит распознанной иерархии разделов; показана оценка по текстовым заголовкам.');
+    }
+    return {
+      'file': fileName,
+      'analysis_mode': 'offline_flutter',
+      'chapter_count': entries.length,
+      'section_count': book.sections.length,
+      'top_level_heading_count': topLevelCount > 0 ? topLevelCount : detectedTextHeadingCount,
+      'paragraph_count': paragraphCount,
+      'word_count': totalWords,
+      'estimated_text_bytes': totalBytes,
+      'estimated_kb': double.parse((totalBytes / 1024).toStringAsFixed(1)),
+      'target_kb': targetKb,
+      'long_section_threshold_words': longSectionThresholdWords,
+      'missing_heading_count': missingHeadingCount,
+      'asset_count': book.assets.length,
+      'link_count': book.links.length,
+      'proposed_splits': entries,
+      'long_sections': longSections,
+      'warnings': warnings,
+    };
+  }
+
+  int _countWords(String text) =>
+      RegExp(r'[\p{L}\p{N}]+', unicode: true).allMatches(text).length;
 
   Future<ConvertedBook> convert({
     required String fileName,

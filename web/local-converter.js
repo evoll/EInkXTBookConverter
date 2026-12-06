@@ -698,6 +698,24 @@ function cleanBrowserMarkup(book){
   chapter.html=doc.body.innerHTML;
  }
 }
+function browserChapterBlocks(html){
+ const doc=new DOMParser().parseFromString('<html><body>'+sanitize(html)+'</body></html>','text/html');
+ return [...doc.body.childNodes].filter(node=>node.nodeType===Node.ELEMENT_NODE||(node.nodeType===Node.TEXT_NODE&&(node.nodeValue||'').trim())).map(node=>{
+  if(node.nodeType===Node.ELEMENT_NODE)return node.cloneNode(true);
+  const paragraph=doc.createElement('p');paragraph.textContent=node.nodeValue||'';return paragraph;
+ });
+}
+function browserHasHeading(node){
+ return /^(?:H[1-6]|TITLE)$/.test(node.tagName)||Boolean(node.querySelector('h1,h2,h3,h4,h5,h6,title'));
+}
+function browserHeadingTitle(nodes,fallback){
+ for(const node of nodes){
+  const heading=node.matches?.('h1,h2,h3,h4,h5,h6,title')?node:node.querySelector?.('h1,h2,h3,h4,h5,h6,title');
+  const title=(heading?.textContent||'').replace(/\s+/g,' ').trim();
+  if(title)return title.slice(0,160);
+ }
+ return fallback;
+}
 async function applyBrowserOptions(book,opts){
  if(opts.cleanup!==false)cleanBrowserMarkup(book);
  applyBrowserPreservation(book,opts);
@@ -708,48 +726,92 @@ async function applyBrowserOptions(book,opts){
   else if(book.coverData){const result=await optimizeBrowserImage(book.coverData,book.coverMediaType||'image/jpeg',opts);book.coverData=result.data;book.coverMediaType=result.media;}
  }
  if(opts.split_chapters){
-  const expanded=[],targetBytes=Math.max(1,Math.min(5000,Number(opts.split_target_kb)||30))*1024;
+  const expanded=[];
   for(const chapter of book.chapters||[]){
-   const doc=new DOMParser().parseFromString('<html><body>'+sanitize(chapter.html)+'</body></html>','text/html');
-   const groups=[];let current=[],currentBytes=0;
-   for(const child of [...doc.body.children]){
-    const block=child.cloneNode(true),bytes=enc.encode(block.outerHTML).length;
-    // Keep every paragraph/section intact. Split only before an existing heading,
-    // and only once the current part has reached the configured target size.
-    if(/^H[1-6]$/.test(child.tagName)&&current.length&&currentBytes>=targetBytes){groups.push(current);current=[];currentBytes=0;}
-    current.push(block);currentBytes+=bytes;
+   const blocks=browserChapterBlocks(chapter.html),candidates=blocks.map((node,index)=>browserHasHeading(node)?index:-1).filter(index=>index>=0);
+   const starts=[0,...candidates.slice(1)],groups=[];
+   for(let index=0;index<starts.length;index++){
+    const start=starts[index],end=index+1<starts.length?starts[index+1]:blocks.length;
+    const group=blocks.slice(start,end);
+    if(group.length)groups.push(group);
    }
-   if(current.length)groups.push(current);
-   if(groups.length>1){for(const group of groups){const first=group.find(el=>/^H[1-6]$/.test(el.tagName));expanded.push({title:first?.textContent.trim()||chapter.title||'',html:group.map(el=>el.outerHTML).join(''),sourcePath:chapter.sourcePath});}}
-   else expanded.push(chapter);
+   if(groups.length>1){
+    for(const group of groups)expanded.push({title:browserHeadingTitle(group,chapter.title||''),html:group.map(node=>node.outerHTML).join(''),sourcePath:chapter.sourcePath});
+   }else expanded.push(chapter);
   }
   book.chapters=expanded;
  }
  return book;
 }
 export async function previewChapterSplit(file,opts={}){
- const book=await parse(file,opts),targetBytes=Math.max(1,Math.min(5000,Number(opts.split_target_kb)||30))*1024,proposed_splits=[];
+ const book=await parse(file,opts),targetBytes=Math.max(1,Math.min(5000,Number(opts.split_target_kb)||30))*1024,proposed_splits=[],chapter_entries=[];
  for(const [chapterIndex,chapter] of (book.chapters||[]).entries()){
-  const doc=new DOMParser().parseFromString('<html><body>'+sanitize(chapter.html)+'</body></html>','text/html');
+  const blocks=browserChapterBlocks(chapter.html),candidates=blocks.map((node,index)=>browserHasHeading(node)?index:-1).filter(index=>index>=0);
+  const starts=[0,...candidates.slice(1)];
+  for(let index=0;index<starts.length;index++){
+   const start=starts[index],end=index+1<starts.length?starts[index+1]:blocks.length,group=blocks.slice(start,end);
+   const text=group.map(node=>node.textContent||'').join(' '),bytes=enc.encode(text).length;
+   const title=browserHeadingTitle(group,chapter.title||('Chapter '+(chapterIndex+1)));
+   chapter_entries.push({source_body_index:chapterIndex,first_node_index:start,last_node_index:Math.max(start,end-1),title,estimated_text_bytes:bytes,exceeds_target:bytes>targetBytes});
+  }
   let currentBytes=0,currentCount=0;
-  for(const child of [...doc.body.children]){
-   if(/^H[1-6]$/.test(child.tagName)&&currentCount>0&&currentBytes>=targetBytes){
+  for(const child of blocks){
+   if(browserHasHeading(child)&&currentCount>0&&currentBytes>=targetBytes){
     proposed_splits.push({chapter:chapter.title||('Chapter '+(chapterIndex+1)),before:(child.textContent||'').trim(),bytes_before:currentBytes});
     currentBytes=0;currentCount=0;
    }
    currentBytes+=enc.encode(child.outerHTML).length;currentCount++;
   }
  }
- return {...analyzeBrowserStructure(book,opts),proposed_splits};
+ return {...analyzeBrowserStructure(book,opts),chapter_entries,proposed_splits};
 }
 function analyzeBrowserStructure(book,opts){
- const threshold=Math.max(100,Number(opts.long_section_threshold_words)||8000),long_sections=[];
- for(const chapter of book.chapters||[]){
+ const headingTags=new Set(['H1','H2','H3','H4','H5','H6','TITLE']);
+ const wordCount=value=>(String(value||'').match(/[\p{L}\p{N}]+(?:[’'’-][\p{L}\p{N}]+)*/gu)||[]).length;
+ const threshold=Math.max(100,Number(opts.long_section_threshold_words)||8000);
+ const splitTargetWords=3500,longSections=[],issues=[],splitProposals=[];
+ let headingCount=0,sectionCount=0;
+ for(const [bodyIndex,chapter] of (book.chapters||[]).entries()){
   const doc=new DOMParser().parseFromString('<html><body>'+sanitize(chapter.html)+'</body></html>','text/html');
-  const words=(doc.body.textContent||'').trim().match(/[\p{L}\p{N}]+(?:[’'’-][\p{L}\p{N}]+)*/gu)||[];
-  if(words.length>=threshold){const headings=[...doc.body.querySelectorAll('h1,h2,h3,h4,h5,h6')].map(h=>h.textContent.trim()).filter(Boolean);long_sections.push({title:chapter.title||'',words:words.length,candidates:headings.slice(1)});}
+  const children=[...doc.body.children],headings=children.filter(node=>headingTags.has(node.tagName)&&(node.textContent||'').trim());
+  const chapterWords=wordCount(doc.body.textContent||'');
+  const chapterHeadings=[...doc.body.querySelectorAll('h1,h2,h3,h4,h5,h6,title')].map(node=>(node.textContent||'').replace(/\s+/g,' ').trim()).filter(Boolean);
+  headingCount+=headings.length;sectionCount+=children.length;
+  if(children.length&&!headings.length)issues.push({kind:'missing-heading',location:'body['+bodyIndex+']',message:'Не найден явный заголовок верхнего уровня.',severity:'warning'});
+  for(const [nodeIndex,node] of children.entries()){
+   const title=(node.textContent||'').replace(/\s+/g,' ').trim(),count=wordCount(title);
+   const hasNestedHeading=[...node.children].some(child=>headingTags.has(child.tagName)&&(child.textContent||'').trim());
+   if(!headingTags.has(node.tagName)&&!hasNestedHeading)issues.push({kind:'heading-check',location:'body['+bodyIndex+']/node['+nodeIndex+']',message:'У узла нет явного заголовка; проверьте, является ли он отдельной главой.',severity:'info'});
+   if(count<threshold)continue;
+   issues.push({kind:'long-section',location:'body['+bodyIndex+']/node['+nodeIndex+']',message:'Длинный узел: примерно '+count+' слов.',severity:'warning'});
+   const sectionTitle=title.slice(0,100)||chapter.title||'Раздел '+(nodeIndex+1);
+   const candidates=[];let running=0,elementIndex=0;
+   for(const childNode of [...node.childNodes]){
+    if(childNode.nodeType===Node.TEXT_NODE){running+=wordCount(childNode.nodeValue);continue;}
+    if(childNode.nodeType!==Node.ELEMENT_NODE)continue;
+    const child=childNode,childTitle=(child.textContent||'').replace(/\s+/g,' ').trim();
+    if(headingTags.has(child.tagName)&&childTitle&&running>0&&running<count)candidates.push({index:elementIndex,title:childTitle.slice(0,100),words:running});
+    running+=wordCount(child.textContent);elementIndex++;
+   }
+   const selected=[];let startWords=0,minSegment=Math.max(1,Math.floor(splitTargetWords/3));
+   while(count-startWords>splitTargetWords*1.5){
+    const eligible=candidates.filter(item=>item.words>=startWords+minSegment&&item.words<=count-minSegment&&!selected.some(chosen=>chosen.index===item.index));
+    if(!eligible.length)break;
+    const chosen=eligible.sort((a,b)=>Math.abs(a.words-(startWords+splitTargetWords))-Math.abs(b.words-(startWords+splitTargetWords))||a.index-b.index)[0];
+    selected.push(chosen);startWords=chosen.words;
+   }
+   selected.sort((a,b)=>a.index-b.index);
+   const segmentCounts=[];let previousWords=0;
+   for(const item of selected){segmentCounts.push(Math.max(0,item.words-previousWords));previousWords=item.words;}
+   segmentCounts.push(Math.max(0,count-previousWords));
+   const reason=selected.length?'Предложены существующие дочерние заголовки; автоматическое изменение не выполнено.':'Безопасных дочерних заголовков для разделения не найдено; требуется ручная проверка.';
+   splitProposals.push({body_index:bodyIndex,node_index:nodeIndex,title:sectionTitle,reason,estimated_words:count,boundary_indices:selected.map(x=>x.index),boundary_titles:selected.map(x=>x.title),segment_word_counts:segmentCounts});
+  }
+  if(chapterWords>=threshold){
+   longSections.push({title:chapter.title||chapterHeadings[0]||'Chapter '+(bodyIndex+1),words:chapterWords,candidates:chapterHeadings.slice(1)});
+  }
  }
- return {chapter_count:(book.chapters||[]).length,long_sections:opts.suggest_chapter_splits===false?[]:long_sections};
+ return {chapter_count:(book.chapters||[]).length,heading_count:headingCount,section_count:sectionCount,issues,split_proposals:opts.suggest_chapter_splits===false?[]:splitProposals,long_sections:opts.suggest_chapter_splits===false?[]:longSections};
 }
 export async function convertBook(file,output,opts={}){const b=await applyBrowserOptions(await parse(file,opts),opts),structure=analyzeBrowserStructure(b,opts);let blob,ext;if(output==='fb2zip'){blob=await zip([['book.fb2',enc.encode(toFb2(b,opts))]],'application/zip',opts.output_compression||'standard');ext='fb2.zip';}else if(output==='fb3'||output==='fb3zip'){const inner=await toFb3(b,opts),bytes=new Uint8Array(await inner.arrayBuffer());if(output==='fb3zip'){blob=await zip([['book.fb3',bytes]],'application/zip',opts.output_compression||'standard');ext='fb3.zip';}else{blob=inner;ext='fb3';}}else if(output==='epub3'||output==='epub2'){blob=await toEpub(b,output==='epub2'?'2.0':'3.0',false,opts);ext='epub';}else if(output==='kepub'){blob=await toEpub(b,'3.0',true,opts);ext='kepub.epub';}else if(output==='fb2'){blob=new Blob([toFb2(b,opts)],{type:'application/xml'});ext='fb2';}else if(output==='txt'){blob=new Blob([toTxt(b)],{type:'text/plain;charset=utf-8'});ext='txt';}else if(output==='md'){blob=new Blob(['# '+b.title+'\n\n'+b.chapters.map(c=>(c.title?'## '+c.title+'\n\n':'')+htmlToMarkdown(c.html)).join('\n\n')+'\n'],{type:'text/markdown;charset=utf-8'});ext='md';}else if(output==='rtf'){blob=new Blob([toRtf(b)],{type:'application/rtf'});ext='rtf';}else if(output==='odt'){blob=await toOdt(b);ext='odt';}else if(output==='docx'){blob=await toDocx(b);ext='docx';}else if(output==='html'){blob=new Blob([toHtml(b)],{type:'text/html;charset=utf-8'});ext='html';}else if(output==='mobi'||output==='azw'){blob=new Blob([writeMobi(b)],{type:'application/x-mobipocket-ebook'});ext=output;}else if(output==='azw3'){blob=new Blob([writeKf8(b)],{type:'application/vnd.amazon.ebook'});ext='azw3';}else if(output==='azw8'){blob=new Blob([writeKf8(b)],{type:'application/vnd.amazon.ebook'});ext='azw8';}else if(output==='pdf'){blob=await toPdf(b,opts.pdf_page_size||'A4');ext='pdf';}else throw Error('This output format is not yet available in browser mode: '+output);return{blob,filename:file.name.replace(/\.(?:fb2\.zip|fb3\.zip|fbz|[^.]+)$/i,'')+'.'+ext,structure};}
 function isExternalEpubUrl(value){const s=String(value||"").trim();return !s||s.startsWith("#")||/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(s);}
