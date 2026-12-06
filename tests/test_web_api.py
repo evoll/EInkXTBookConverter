@@ -12,9 +12,11 @@ client = TestClient(app)
 
 
 def test_web_api_health_and_native_format_catalog():
-    assert client.get("/api/health").json()["status"] == "ok"
+    health = client.get("/api/health").json()
+    assert health["status"] == "ok"
+    assert health["features"]["kfx"] is False
     formats = client.get("/api/formats").json()["formats"]
-    assert {item["id"] for item in formats} >= {"fb2", "epub2", "epub3", "kepub", "txt", "md", "mobi", "azw", "azw3", "azw8", "pdf", "kfx", "rtf", "odt", "docx"}
+    assert {item["id"] for item in formats} >= {"fb2", "epub2", "epub3", "kepub", "txt", "md", "mobi", "azw", "azw3", "azw8", "pdf", "rtf", "odt", "docx"}
     assert all(item["backend"] == "native" for item in formats)
     assert not any("calibre" in item["id"].lower() for item in formats)
 
@@ -74,16 +76,16 @@ def test_web_frontend_uses_local_engine_and_optional_same_origin_api():
     assert "fetch('/api/health'" in script
     assert "fetch('/api/formats'" in script
     assert "fetch('/api/convert'" in script
-    assert "'.kfx'" in script
+    assert "refreshKfxFeature" in script and "kfxConfigured&&health.features?.kfx===true" in script
     assert "output_compression" in script and "cleanup:serverAvailable" in script
     assert "conversionPresets" in script and "balancedPreset" in script
     assert "server-options-help" in script and "saved.preset='custom'" in script
-    assert "kfx-server-help" in script and "kfxServerRequired" in script
+    assert "kfxServerRequired" not in script
     assert "previewChapterSplit" in script and 'id="preview-split"' in html
     assert "export async function previewChapterSplit" in engine
     assert "proposed_splits" in engine and "bytes_before" in engine
     assert 'id="preset"' in html and 'id="cleanup"' in html and 'id="output-compression"' in html
-    assert '.kfx' in html and 'value="kfx"' in html
+    assert '.kfx' not in html and 'value="kfx"' in html and "hidden disabled" in html
     assert "https://converter.example.com" not in script
     assert "apiUrl" not in script
     assert "einkxt-api-base" not in script
@@ -182,6 +184,7 @@ def test_web_api_accepts_kfx_input_extension(tmp_path, monkeypatch):
     import einkxt_book_converter.webapp as webapp
 
     monkeypatch.setenv("EINKXT_TEMP_DIR", str(tmp_path))
+    monkeypatch.setenv("EINKXT_ENABLE_KFX", "1")
 
     def fake_convert(source, destination, **kwargs):
         assert source.suffix.lower() == ".kfx"
@@ -198,6 +201,31 @@ def test_web_api_accepts_kfx_input_extension(tmp_path, monkeypatch):
     assert response.content == b"converted KFX source"
     assert not any(path.name.startswith("einkxt-convert-") for path in tmp_path.iterdir())
 
+
+
+
+def test_web_api_kfx_is_disabled_by_default_and_explicitly_opt_in(tmp_path, monkeypatch):
+    import einkxt_book_converter.webapp as webapp
+
+    monkeypatch.delenv("EINKXT_ENABLE_KFX", raising=False)
+    assert client.get("/api/health").json()["features"]["kfx"] is False
+    assert "kfx" not in {item["id"] for item in client.get("/api/formats").json()["formats"]}
+    blocked_input = client.post(
+        "/api/convert",
+        files={"file": ("source.kfx", b"CONT fixture", "application/octet-stream")},
+        data={"output_format": "fb2", "backend": "native", "options": "{}"},
+    )
+    assert blocked_input.status_code == 415
+    blocked_output = client.post(
+        "/api/convert",
+        files={"file": ("source.txt", b"fixture", "text/plain")},
+        data={"output_format": "kfx", "backend": "native", "options": "{}"},
+    )
+    assert blocked_output.status_code == 400
+
+    monkeypatch.setenv("EINKXT_ENABLE_KFX", "true")
+    assert client.get("/api/health").json()["features"]["kfx"] is True
+    assert "kfx" in {item["id"] for item in client.get("/api/formats").json()["formats"]}
 
 def test_web_api_accepts_azw8_input_extension(tmp_path, monkeypatch):
     import einkxt_book_converter.webapp as webapp
@@ -225,6 +253,7 @@ def test_web_api_native_kindle_and_pdf_outputs(tmp_path, monkeypatch):
     from einkxt_book_converter.importers.kfx import import_kfx
 
     monkeypatch.setenv("EINKXT_TEMP_DIR", str(tmp_path))
+    monkeypatch.setenv("EINKXT_ENABLE_KFX", "1")
     cases = [
         ("azw3", import_kf8, "converted.azw3"),
         ("azw8", import_kf8, "converted.azw8"),
