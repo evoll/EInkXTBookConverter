@@ -6,6 +6,7 @@
 - Expose Desktop conversion controls and shared presets, folder batch import, dynamic output selection, EPUB audit, deterministic resource repair and post-repair verification in Android.
 - Require HTTPS for public server URLs; permit HTTP only for loopback/private LAN endpoints, and add API-client, multipart, format-catalog and URL-validation regression tests.
 - Keep GitHub Pages KFX-disabled; preserve the two-switch self-hosted reactivation path from Stage 4.265. Server-backed Android KFX is exposed only when the server explicitly advertises it.
+- Bring more Desktop settings into static GitHub Pages: implement conservative safe-wrapper cleanup and fast/standard/maximum browser-local ZIP compression using built-in browser APIs; keep source files local and add Chromium regression coverage.
 - Bump synchronized package/web/Flutter metadata to 0.4.225 / Android build 4266.
 
 ## Stage 4.265 — disable web KFX by default and add folder batch import
