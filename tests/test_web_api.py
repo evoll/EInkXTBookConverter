@@ -468,3 +468,21 @@ def test_server_epub_audit_exposes_explicit_ambiguous_repair_choices():
     assert issue["attribute"] == "src"
     assert issue["candidates"] == list(suggestion.candidates)
     assert payload["repairable"] is True
+
+
+def test_chapter_split_preview_api_uses_existing_html_heading_boundaries():
+    html = (
+        "<!doctype html><html><body>"
+        "<h1>Chapter One</h1><p>First section text.</p>"
+        "<h1>Chapter Two</h1><p>Second section text.</p>"
+        "</body></html>"
+    )
+    response = client.post(
+        "/api/chapter-split/preview",
+        files={"file": ("chapters.html", html.encode("utf-8"), "text/html")},
+        data={"options": json.dumps({"split_target_kb": 30})},
+    )
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["chapter_count"] == 2
+    assert [item["title"] for item in payload["proposed_splits"]] == ["Chapter One", "Chapter Two"]
