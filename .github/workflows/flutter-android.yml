@@ -204,8 +204,8 @@ jobs:
 
   android-emulator-smoke:
     needs: flutter
-    runs-on: macos-15-intel
-    timeout-minutes: 30
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - name: Set up Java for Android SDK tools
         uses: actions/setup-java@v5
@@ -219,13 +219,11 @@ jobs:
           path: android-artifacts
       - name: Verify universal APK installation and launch
         uses: reactivecircus/android-emulator-runner@v2
-        env:
-          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           arch: x86_64
           profile: pixel_2
-          emulator-boot-timeout: 900
+          emulator-boot-timeout: 600
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: |
