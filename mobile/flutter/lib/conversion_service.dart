@@ -3027,7 +3027,7 @@ class ConversionService {
   }
 
   String _decodeRtf(String source) {
-    if (!source.trimLeft().startsWith(r'{\\rtf')) {
+    if (!source.trimLeft().startsWith(r'{\rtf')) {
       throw const FormatException('Файл не содержит корректный заголовок RTF.');
     }
     final output = StringBuffer();
@@ -3134,26 +3134,37 @@ class ConversionService {
         switch (word) {
           case 'par':
             output.write('\n\n');
+            break;
           case 'line':
             output.write('\n');
+            break;
           case 'tab':
             output.write('\t');
+            break;
           case 'emdash':
             output.write('—');
+            break;
           case 'endash':
             output.write('–');
+            break;
           case 'bullet':
             output.write('•');
+            break;
           case 'lquote':
             output.write('‘');
+            break;
           case 'rquote':
             output.write('’');
+            break;
           case 'ldblquote':
             output.write('“');
+            break;
           case 'rdblquote':
             output.write('”');
+            break;
           case 'page':
             output.write('\n\n');
+            break;
           default:
             if (groups.isNotEmpty && destinations.contains(word)) skipDestination = true;
         }
