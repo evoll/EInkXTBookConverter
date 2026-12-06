@@ -339,6 +339,18 @@ def _import_book_for_preview(source: Path, options: ConversionOptions):
         book = import_pdf(source)
     elif suffix in {".html", ".htm", ".xhtml"}:
         book = import_html(source)
+        for body in book.bodies:
+            while len(body.children) == 1 and body.children[0].tag.rsplit("}", 1)[-1].lower() in {"html", "body"}:
+                wrapper = body.children[0]
+                if wrapper.tag.rsplit("}", 1)[-1].lower() == "html":
+                    html_body = next((node for node in wrapper.children
+                                      if node.tag.rsplit("}", 1)[-1].lower() == "body"), None)
+                    body.children = list(html_body.children) if html_body is not None else [
+                        node for node in wrapper.children
+                        if node.tag.rsplit("}", 1)[-1].lower() != "head"
+                    ]
+                else:
+                    body.children = list(wrapper.children)
     elif suffix == ".docx":
         book = import_docx(source)
     elif suffix == ".odt":
