@@ -17,9 +17,17 @@ void main() {
     await tester.scrollUntilVisible(
       advanced,
       300,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find.descendant(
+        of: find.byType(ListView),
+        matching: find.byType(Scrollable),
+      ).first,
     );
-    await tester.tap(advanced);
+    final advancedTile = find.ancestor(
+      of: advanced,
+      matching: find.byType(ExpansionTile),
+    );
+    await tester.ensureVisible(advancedTile);
+    await tester.tap(advancedTile);
     await tester.pumpAndSettle();
     expect(find.text('Предпросмотр разделения глав'), findsOneWidget);
   });
