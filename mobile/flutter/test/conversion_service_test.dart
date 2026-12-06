@@ -339,7 +339,7 @@ void main() {
   });
 
   test('uses the Desktop long-section word threshold in offline preview', () async {
-    final text = '# Chapter\\n\\n' + List<String>.filled(120, 'слово').join(' ');
+    final text = '# Chapter\n\n' + List<String>.filled(120, 'слово').join(' ');
     final report = await service.previewChapterSplit(
       fileName: 'long.md',
       input: Uint8List.fromList(utf8.encode(text)),
