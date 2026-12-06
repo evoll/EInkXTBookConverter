@@ -164,18 +164,21 @@ def _audit_payload(book, report, suggestions) -> dict:
         "missing_manifest": report.missing_manifest_resources,
         "unique_repairs": [
             {"source": item.source, "target": item.target, "replacement": item.replacement,
-             "body_index": item.body_index, "attribute": item.attribute, "reason": item.reason}
+             "body_index": item.body_index, "attribute": item.attribute,
+             "kind": "css" if item.body_index is None else "content", "reason": item.reason}
             for item in unique
         ],
         "ambiguous_repairs": [
-            {"source": item.source, "target": item.target, "candidates": list(item.candidates)}
+            {"source": item.source, "target": item.target, "candidates": list(item.candidates),
+             "body_index": item.body_index, "attribute": item.attribute,
+             "kind": "css" if item.body_index is None else "content"}
             for item in ambiguous
         ],
         "unmatched": [
             {"source": item.source, "target": item.target, "reason": item.reason}
             for item in unmatched
         ],
-        "repairable": bool(unique),
+        "repairable": bool(unique or ambiguous),
         "healthy": not report.missing and not report.missing_manifest_resources,
     }
 
@@ -204,23 +207,49 @@ async def audit_epub_upload(file: UploadFile = File(...)):
 
 
 @app.post("/api/epub/repair")
-async def repair_epub_upload(file: UploadFile = File(...)):
-    """Apply only unique, deterministic resource repairs; never mutate the uploaded file."""
+async def repair_epub_upload(
+    file: UploadFile = File(...),
+    approvals: str = Form("[]"),
+):
+    """Apply deterministic repairs and only explicitly approved ambiguous matches."""
     temporary = tempfile.TemporaryDirectory(prefix="einkxt-epub-repair-", dir=_temporary_root())
     workdir = Path(temporary.name)
     try:
         source = await _save_epub_upload(file, workdir)
         try:
             book, report, suggestions = audit_epub_file(source)
+            try:
+                requested_approvals = json.loads(approvals)
+            except (TypeError, json.JSONDecodeError) as exc:
+                raise HTTPException(status_code=400, detail="Invalid EPUB repair approvals JSON.") from exc
+            if not isinstance(requested_approvals, list):
+                raise HTTPException(status_code=400, detail="EPUB repair approvals must be a JSON array.")
             css_approved = {}
             content_approved = {}
+            ambiguous = {
+                (item.source, item.target, item.body_index, item.attribute): item
+                for item in suggestions if item.candidates and not item.replacement
+            }
             for item in suggestions:
-                if not item.replacement:
-                    continue
-                if item.body_index is None:
-                    css_approved[(item.source, item.target)] = item.replacement
-                elif item.attribute is not None:
-                    content_approved[(item.body_index, item.attribute, item.target)] = item.replacement
+                if item.replacement:
+                    if item.body_index is None:
+                        css_approved[(item.source, item.target)] = item.replacement
+                    elif item.attribute is not None:
+                        content_approved[(item.body_index, item.attribute, item.target)] = item.replacement
+            for approval in requested_approvals:
+                if not isinstance(approval, dict):
+                    raise HTTPException(status_code=400, detail="Each EPUB repair approval must be an object.")
+                source, target, candidate = (approval.get(key) for key in ("source", "target", "candidate"))
+                body_index, attribute = approval.get("body_index"), approval.get("attribute")
+                if not all(isinstance(value, str) and value for value in (source, target, candidate)):
+                    raise HTTPException(status_code=400, detail="EPUB repair approval is missing source, target or candidate.")
+                suggestion = ambiguous.get((source, target, body_index, attribute))
+                if suggestion is None or candidate not in suggestion.candidates:
+                    raise HTTPException(status_code=409, detail="EPUB repair approval is stale or not an audited candidate.")
+                if body_index is None:
+                    css_approved[(source, target)] = candidate
+                else:
+                    content_approved[(body_index, attribute, target)] = candidate
             applied_css = apply_css_resource_repairs(book, css_approved)
             applied_content = apply_content_resource_repairs(book, content_approved)
             applied = applied_css + applied_content
