@@ -306,6 +306,28 @@ void main() {
     expect(report['long_sections'], hasLength(1));
   });
 
+  test('applies offline EPUB chapter splitting only when enabled', () async {
+    final input = _testEpub(withSubheading: true);
+    final unchanged = await service.convert(
+      fileName: 'headings.epub',
+      input: input,
+      outputFormat: 'epub',
+    );
+    final split = await service.convert(
+      fileName: 'headings.epub',
+      input: input,
+      outputFormat: 'epub',
+      splitChapters: true,
+    );
+    int spineCount(Uint8List bytes) {
+      final archive = ZipDecoder().decodeBytes(bytes, verify: true, throwOnError: true);
+      final opf = XmlDocument.parse(utf8.decode(archive.find('OEBPS/content.opf')!.content));
+      return opf.findAllElements('itemref').length;
+    }
+    expect(spineCount(unchanged.bytes), 2);
+    expect(spineCount(split.bytes), 3);
+  });
+
   test('previews an offline TXT book without requiring a server', () async {
     final report = await service.previewChapterSplit(
       fileName: 'plain-text.txt',
