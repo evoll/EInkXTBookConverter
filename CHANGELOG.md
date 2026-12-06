@@ -1,3 +1,9 @@
+## Stage 4.270 — readable Android chapter split preview
+
+- Render the native chapter-split analysis as a structured Android report with chapter titles, source boundaries, estimated text sizes, word counts and warnings for over-target sections.
+- Show the effective custom image-size limit in the device profile controls and remove a duplicate output fallback assignment.
+- Document the already implemented browser-local FB3 and FB3 ZIP import/export routes, including their deliberately narrower metadata/relationship fidelity than the native adapter.
+
 ## Stage 4.269 — Android chapter split preview through native API
 
 - Add a bounded native API endpoint that imports supported source formats and returns a read-only chapter split plan using existing heading boundaries.

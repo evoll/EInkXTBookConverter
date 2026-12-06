@@ -1,3 +1,7 @@
+## Stage 4.270 — readable chapter split preview
+
+Android now renders the native API chapter preview as a structured report with a chapter count, target size, per-section source boundaries, estimated size, word count and warnings for sections over the target. The device profile control also displays the effective custom image-side limit.
+
 ## Stage 4.269 — native chapter split preview
 
 When a native server is connected, the advanced settings panel can preview the first queued book's chapter boundaries, estimated text sizes, word counts and long sections. The API uses the shared native import pipeline and does not change the source file. This is server-assisted functionality; offline conversion remains available independently.

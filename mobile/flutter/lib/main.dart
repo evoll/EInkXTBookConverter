@@ -260,7 +260,6 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         _serverBusy = false;
         _serverStatus = 'Ошибка подключения: $error';
         if (!_localOutputIds.contains(_output)) _output = 'fb2';
-        if (!_localOutputIds.contains(_output)) _output = 'fb2';
       });
     }
   }
@@ -652,6 +651,84 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     return unique.isNotEmpty || _epubRepairChoices.isNotEmpty;
   }
 
+  Widget _buildChapterPreview() {
+    final report = _chapterPreview;
+    if (report == null) return const SizedBox.shrink();
+    final chapters = (report['proposed_splits'] as List?) ?? const [];
+    final longSections = (report['long_sections'] as List?) ?? const [];
+    final targetKb = report['target_kb'];
+    Widget metric(String value, String label) => Expanded(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(value, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+        Text(label, style: const TextStyle(color: Colors.white60, fontSize: 11)),
+      ]),
+    );
+    return Card(
+      margin: const EdgeInsets.only(top: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Результат анализа', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 8),
+          Row(children: [
+            metric('${report['chapter_count'] ?? chapters.length}', 'разделов'),
+            metric(targetKb == null ? '—' : '$targetKb КБ', 'целевой размер'),
+            metric('${longSections.length}', 'длинных разделов'),
+          ]),
+          const Divider(height: 20),
+          if (chapters.isEmpty)
+            const Text('Заголовки для разделения не найдены.', style: TextStyle(color: Colors.white70))
+          else
+            ...chapters.asMap().entries.map((entry) {
+              final item = entry.value;
+              if (item is! Map) return const SizedBox.shrink();
+              final title = item['title'] is String && (item['title'] as String).isNotEmpty
+                  ? item['title'] as String
+                  : 'Раздел ${entry.key + 1}';
+              final kb = item['estimated_kb'] is num
+                  ? (item['estimated_kb'] as num).toStringAsFixed(1)
+                  : item['estimated_text_bytes'] is num
+                      ? ((item['estimated_text_bytes'] as num) / 1024).toStringAsFixed(1)
+                      : '—';
+              final words = item['words'] is num ? item['words'].toString() : '—';
+              final first = item['first_node_index'];
+              final last = item['last_node_index'];
+              final boundary = first is num && last is num
+                  ? 'Узлы ${first + 1}–${last + 1}'
+                  : 'Граница главы по заголовку';
+              final oversized = item['exceeds_target'] == true;
+              return ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: CircleAvatar(
+                  radius: 15,
+                  child: Text('${entry.key + 1}', style: const TextStyle(fontSize: 12)),
+                ),
+                title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
+                subtitle: Text('$boundary · $kb КБ · $words слов'),
+                trailing: oversized
+                    ? const Tooltip(message: 'Превышает целевой размер', child: Icon(Icons.warning_amber_rounded, color: Colors.orangeAccent))
+                    : const Icon(Icons.check_circle_outline, color: Color(0xFFA8E063)),
+              );
+            }),
+          if (longSections.isNotEmpty) ...[
+            const Divider(height: 20),
+            const Text('Разделы, превышающие целевой размер', style: TextStyle(fontWeight: FontWeight.w600)),
+            ...longSections.map((item) {
+              if (item is! Map) return const SizedBox.shrink();
+              final title = item['title'] ?? 'Без названия';
+              final kb = item['estimated_kb'] is num ? item['estimated_kb'] : '—';
+              return Padding(
+                padding: const EdgeInsets.only(top: 5),
+                child: Text('• $title — $kb КБ', style: const TextStyle(color: Colors.orangeAccent)),
+              );
+            }),
+          ],
+        ]),
+      ),
+    );
+  }
+
   Widget _buildServerCard() => Card(
     child: ExpansionTile(
       initiallyExpanded: false,
@@ -865,8 +942,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Подготавливать изображения для устройства'),
-                  subtitle: Text(selectedProfile.maxImageSide > 0
-                      ? 'Ограничение максимальной стороны: ${selectedProfile.maxImageSide} px'
+                  subtitle: Text(_imageMaxSide > 0
+                      ? 'Ограничение максимальной стороны: $_imageMaxSide px'
                       : 'Без ограничения размера; можно сжать JPEG'),
                   value: _optimizeImages,
                   onChanged: _busy ? null : (value) => setState(() => _optimizeImages = value),
@@ -937,11 +1014,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                          icon: const Icon(Icons.preview_outlined),
                          label: Text(_previewBusy ? 'Анализ структуры…' : 'Предпросмотр разделения глав'),
                        ),
-                       if (_chapterPreview != null)
-                         Padding(
-                           padding: const EdgeInsets.only(top: 8),
-                           child: SelectableText(const JsonEncoder.withIndent('  ').convert(_chapterPreview)),
-                         ),
+                       if (_chapterPreview != null) _buildChapterPreview(),
                      ],
                      const Padding(padding: EdgeInsets.only(top: 8), child: Text('Расширенные параметры применяются при конвертации через нативный сервер. Офлайн-режим сохраняет локальную конвертацию и обработку изображений.', style: TextStyle(color: Colors.white60, fontSize: 12))),
                    ],

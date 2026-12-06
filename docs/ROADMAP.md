@@ -1,3 +1,11 @@
+## Stage 4.270 — Android chapter preview presentation parity
+
+- [x] Replace raw JSON preview output with a readable chapter list and summary metrics.
+- [x] Show chapter titles, source node ranges, estimated size, word count and over-target warnings.
+- [x] Display the active custom image-side limit in Android profile controls.
+- [x] Document browser-local FB3 and FB3 ZIP routes and distinguish their basic package mapping from native FB3 relationship fidelity.
+- [ ] Physical-device validation of the formatted preview remains a release validation task.
+
 ## Stage 4.269 — Android chapter split preview parity
 
 - [x] Add a bounded `/api/chapter-split/preview` endpoint backed by the native importers and shared chapter-split planner.
