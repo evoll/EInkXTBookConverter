@@ -353,30 +353,220 @@ function makePdf(pages,pageSize='A4'){
  const xrefOffset=offset,xref='xref\n0 '+objects.length+'\n0000000000 65535 f \n'+offsets.slice(1).map(v=>String(v).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size '+objects.length+' /Root 1 0 R >>\nstartxref\n'+xrefOffset+'\n%%EOF\n';parts.push(enc.encode(xref));return new Blob([concatBytes(parts)],{type:'application/pdf'});
 }
 async function toPdf(b,pageSize='A4'){return makePdf(await renderPdfPages(b,pageSize),pageSize);}
-async function readFb3(input){
- let packageMap=await unzip(input),bodyPath=[...packageMap.keys()].find(p=>/^(?:[^/]+\/)?fb3\/body\.xml$/i.test(p)),descPath=[...packageMap.keys()].find(p=>/^(?:[^/]+\/)?fb3\/description\.xml$/i.test(p));
- if(!bodyPath||!descPath){const nested=[...packageMap.entries()].filter(([p])=>p.toLowerCase().endsWith('.fb3'));if(nested.length!==1)throw Error('FB3 ZIP must contain one FB3 package');packageMap=await unzip(nested[0][1]);bodyPath=[...packageMap.keys()].find(p=>/^(?:[^/]+\/)?fb3\/body\.xml$/i.test(p));descPath=[...packageMap.keys()].find(p=>/^(?:[^/]+\/)?fb3\/description\.xml$/i.test(p));}
- if(!bodyPath||!descPath)throw Error('FB3 package is missing fb3/body.xml or fb3/description.xml');
- const bodyDoc=xml(utf8.decode(packageMap.get(bodyPath))),descDoc=xml(utf8.decode(packageMap.get(descPath))),body=bodyDoc.documentElement;
- const relPath=[...packageMap.keys()].find(p=>p.toLowerCase().endsWith('fb3/_rels/body.xml.rels')),relDoc=relPath?xml(utf8.decode(packageMap.get(relPath))):null,imageRelations=new Map(),resources=[];
- if(relDoc)for(const rel of nodes(relDoc,'Relationship')){if(!(rel.getAttribute('Type')||'').toLowerCase().includes('image'))continue;const id=rel.getAttribute('Id'),target=cleanPath(rel.getAttribute('Target')||'');if(id&&target&&packageMap.has(target))imageRelations.set(id,target);}
- const resourceById=new Map();for(const [id,path]of imageRelations){const data=packageMap.get(path),ext=(path.split('.').pop()||'bin').toLowerCase(),media=({'jpg':'image/jpeg','jpeg':'image/jpeg','png':'image/png','gif':'image/gif','svg':'image/svg+xml','webp':'image/webp'})[ext]||'application/octet-stream',out='OEBPS/images/'+basenamePath(path);resources.push({sourcePath:out,path:out,media,data});resourceById.set(id,out);resourceById.set(path,out);}
- const titleNode=node(descDoc,'title'),title=node(titleNode||descDoc,'main')?.textContent.trim()||'Untitled',lang=val(descDoc,'lang')||'en',authors=nodes(descDoc,'subject').filter(x=>x.getAttribute('link')==='author').map(x=>['first-name','middle-name','last-name'].map(n=>val(x,n)).filter(Boolean).join(' ').trim()||val(x,'main')).filter(Boolean),annotation=node(descDoc,'annotation')?.textContent.trim()||'';
- const render=n=>{if(n.nodeType===3)return esc(n.nodeValue||'');if(n.nodeType!==1)return'';const tag=n.localName,children=[...n.childNodes].map(render).join('');if(tag==='img'||tag==='image'){const ref=n.getAttribute('src')||n.getAttribute('href')||'',path=resourceById.get(ref);return path?'<img src="../images/'+esc(basenamePath(path))+'"/>':'';}if(tag==='p')return'<p>'+children+'</p>';if(tag==='strong')return'<strong>'+children+'</strong>';if(tag==='em'||tag==='emphasis')return'<em>'+children+'</em>';if(tag==='del'||tag==='strikethrough')return'<del>'+children+'</del>';if(tag==='subtitle')return'<h3>'+children+'</h3>';if(tag==='title')return'<h2>'+children+'</h2>';if(tag==='br')return'<br/>';if(tag==='a'){const href=n.getAttribute('href')||n.getAttribute('src')||'';return'<a href="'+esc(href)+'">'+children+'</a>';}if(tag==='section'||tag==='div')return children;return children;};
- const sections=[...body.children].filter(x=>x.localName==='section'),chapters=sections.length?sections.map(s=>({title:'',html:sanitize([...s.childNodes].map(render).join(''))})): [{title:'',html:sanitize([...body.childNodes].map(render).join(''))}],book={title,author:authors.join(', '),language:lang,chapters,resources};
- const cover=nodes(descDoc,'object').find(x=>(x.getAttribute('link')||'').toLowerCase().includes('cover')),coverId=cover?.getAttribute('id')||'';const coverResource=resources.find(r=>r.sourcePath===resourceById.get(coverId));if(coverResource){book.coverData=coverResource.data;book.coverMediaType=coverResource.media;}if(annotation)book.description=annotation;return book;
+function fb3FindPart(packageMap,suffix){
+ const found=[...packageMap.keys()].filter(path=>path.toLowerCase().endsWith(suffix.toLowerCase()));
+ const canonical=found.filter(path=>path.toLowerCase()===suffix.toLowerCase());
+ if(canonical.length===1)return canonical[0];
+ if(found.length===1)return found[0];
+ if(!found.length)return null;
+ throw Error('FB3 package has ambiguous '+suffix+' parts');
+}
+function fb3RelationshipPart(sourcePath){
+ return (pathBase(sourcePath)?pathBase(sourcePath)+'/':'')+'_rels/'+basenamePath(sourcePath)+'.rels';
+}
+function fb3ResolveTarget(sourcePath,target){
+ const raw=String(target||'').trim();
+ if(!raw||raw.includes('\\')||/[\x00-\x1f\x7f]/.test(raw)||/^[a-z][a-z0-9+.-]*:/i.test(raw)||raw.startsWith('//'))throw Error('Unsafe FB3 relationship target');
+ const path=raw.split(/[?#]/,1)[0];
+ let decoded;
+ try{decoded=decodeURIComponent(path);}catch{throw Error('Invalid FB3 relationship target encoding');}
+ return cleanPath((decoded.startsWith('/')?'':(pathBase(sourcePath)?pathBase(sourcePath)+'/':''))+decoded);
+}
+function fb3ReadRelationships(packageMap,relsPath){
+ if(!packageMap.has(relsPath))return[];
+ const document=xml(utf8.decode(packageMap.get(relsPath)));
+ if(document.documentElement.localName!=='Relationships')throw Error('Invalid FB3 relationships root: '+relsPath);
+ const seen=new Set(),relationships=[];
+ for(const rel of nodes(document,'Relationship')){
+  const id=rel.getAttribute('Id')||'',type=rel.getAttribute('Type')||'',target=rel.getAttribute('Target')||'';
+  const mode=(rel.getAttribute('TargetMode')||'Internal').toLowerCase();
+  if(!id||seen.has(id)||!type||!target)throw Error('FB3 relationship is missing or duplicates Id, Type or Target: '+relsPath);
+  if(mode!=='internal'&&mode!=='external')throw Error('Invalid FB3 relationship TargetMode: '+relsPath);
+  seen.add(id);
+  relationships.push({id,type,target,mode});
+ }
+ return relationships;
+}
+async function readFb3(input,depth=0){
+ if(depth>=3)throw Error('FB3 nested package depth exceeds the limit');
+ const packageMap=await unzip(input);
+ let bodyPath=fb3FindPart(packageMap,'fb3/body.xml'),descPath=fb3FindPart(packageMap,'fb3/description.xml');
+ if(!bodyPath||!descPath){
+  const nested=[...packageMap.entries()].filter(([path])=>path.toLowerCase().endsWith('.fb3'));
+  if(nested.length!==1)throw Error('FB3 ZIP must contain one FB3 package');
+  return readFb3(nested[0][1],depth+1);
+ }
+ const rootRelationships=fb3ReadRelationships(packageMap,'_rels/.rels');
+ const bookRelationship=rootRelationships.find(rel=>rel.type.toLowerCase().includes('/book')&&rel.mode==='internal');
+ if(bookRelationship){
+  const target=fb3ResolveTarget('',bookRelationship.target);
+  if(!packageMap.has(target))throw Error('FB3 Book relationship target is missing: '+target);
+  descPath=target;
+ }
+ const descriptionRelationships=fb3ReadRelationships(packageMap,fb3RelationshipPart(descPath));
+ const bodyRelationship=descriptionRelationships.find(rel=>rel.type.toLowerCase().includes('/body')&&rel.mode==='internal');
+ if(bodyRelationship){
+  const target=fb3ResolveTarget(descPath,bodyRelationship.target);
+  if(!packageMap.has(target))throw Error('FB3 body relationship target is missing: '+target);
+  bodyPath=target;
+ }
+ const bodyDoc=xml(utf8.decode(packageMap.get(bodyPath)));
+ const descDoc=xml(utf8.decode(packageMap.get(descPath)));
+ const body=bodyDoc.documentElement;
+ if(body.localName!=='fb3-body'||descDoc.documentElement.localName!=='fb3-description')throw Error('Invalid FB3 body or description root element');
+ const imageRelationships=fb3ReadRelationships(packageMap,fb3RelationshipPart(bodyPath));
+ const imageRelations=new Map();
+ for(const rel of imageRelationships){
+  if(!rel.type.toLowerCase().includes('/image')||rel.mode!=='internal')continue;
+  const target=fb3ResolveTarget(bodyPath,rel.target);
+  if(!packageMap.has(target))throw Error('FB3 image relationship target is missing: '+target);
+  imageRelations.set(rel.id,target);
+ }
+ const contentTypes=new Map(),defaultTypes=new Map();
+ if(packageMap.has('[Content_Types].xml')){
+  const types=xml(utf8.decode(packageMap.get('[Content_Types].xml')));
+  for(const item of nodes(types,'Override')){
+   const part=(item.getAttribute('PartName')||'').replace(/^\/+/,'');
+   const type=item.getAttribute('ContentType')||'';
+   if(part&&type)contentTypes.set(cleanPath(part),type);
+  }
+  for(const item of nodes(types,'Default')){
+   const ext=(item.getAttribute('Extension')||'').toLowerCase(),type=item.getAttribute('ContentType')||'';
+   if(ext&&type)defaultTypes.set(ext,type);
+  }
+ }
+ const mediaFor=path=>{
+  if(contentTypes.has(path))return contentTypes.get(path);
+  const ext=(path.split('.').pop()||'').toLowerCase();
+  return defaultTypes.get(ext)||({'jpg':'image/jpeg','jpeg':'image/jpeg','png':'image/png','gif':'image/gif','svg':'image/svg+xml','webp':'image/webp','avif':'image/avif'})[ext]||'application/octet-stream';
+ };
+ const resources=[],resourceByTarget=new Map(),resourceById=new Map();
+ function addImageResource(target,id){
+  if(resourceByTarget.has(target)){
+   const existing=resourceByTarget.get(target);
+   if(id)resourceById.set(id,existing);
+   return existing;
+  }
+  const data=packageMap.get(target);
+  if(!data)throw Error('FB3 image resource is missing: '+target);
+  const media=mediaFor(target),ext=(target.split('.').pop()||'bin').toLowerCase();
+  const outputPath='OEBPS/images/fb3-image-'+(resources.length+1)+'.'+ext;
+  const resource={sourcePath:outputPath,path:outputPath,media,data};
+  resources.push(resource);
+  resourceByTarget.set(target,resource);
+  resourceById.set(target,resource);
+  if(id)resourceById.set(id,resource);
+  return resource;
+ }
+ for(const [id,target] of imageRelations)addImageResource(target,id);
+ const titleNode=node(descDoc,'title');
+ const title=node(titleNode||descDoc,'main')?.textContent.trim()||'Untitled';
+ const language=val(descDoc,'lang')||'und';
+ const authors=nodes(descDoc,'subject').filter(item=>item.getAttribute('link')==='author')
+  .map(item=>['first-name','middle-name','last-name'].map(name=>val(item,name)).filter(Boolean).join(' ').trim()||val(item,'main'))
+  .filter(Boolean);
+ const annotationNode=node(descDoc,'annotation');
+ const description=annotationNode?.textContent.trim()||'';
+ const publisher=node(node(descDoc,'paper-publish-info'),'title')?.textContent.trim()||'';
+ const writtenDate=node(node(descDoc,'written'),'date');
+ const date=writtenDate?.getAttribute('value')||writtenDate?.textContent.trim()||'';
+ const classification=node(descDoc,'fb3-classification');
+ const subjects=classification?nodes(classification,'subject').map(item=>item.textContent.trim()).filter(Boolean):[];
+ const documentInfo=node(descDoc,'document-info');
+ const identifier=documentInfo?.getAttribute('id')||val(documentInfo,'id')||'';
+ const rights=val(descDoc,'rights');
+ const render=n=>{
+  if(n.nodeType===3)return esc(n.nodeValue||'');
+  if(n.nodeType!==1)return'';
+  const tag=n.localName.toLowerCase();
+  if(tag==='img'||tag==='image'){
+   const raw=n.getAttribute('src')||n.getAttribute('href')||n.getAttributeNS('http://www.w3.org/1999/xlink','href')||n.getAttribute('id')||'';
+   const key=raw.replace(/^#/,'').trim();
+   const target=imageRelations.get(key)||key;
+   let resource=resourceById.get(key)||resourceByTarget.get(target);
+   if(!resource&&packageMap.has(target))resource=addImageResource(target,key);
+   if(!resource)return esc(n.getAttribute('alt')||'');
+   const alt=n.getAttribute('alt')||n.getAttribute('title')||'';
+   return'<img src="../images/'+esc(basenamePath(resource.path))+'" alt="'+esc(alt)+'"/>';
+  }
+  const children=[...n.childNodes].map(render).join('');
+  if(tag==='p')return'<p>'+children+'</p>';
+  if(tag==='strong'||tag==='b')return'<strong>'+children+'</strong>';
+  if(tag==='em'||tag==='emphasis'||tag==='i')return'<em>'+children+'</em>';
+  if(tag==='del'||tag==='strikethrough')return'<del>'+children+'</del>';
+  if(tag==='subtitle')return'<h3>'+children+'</h3>';
+  if(tag==='title')return'<h2>'+children+'</h2>';
+  if(tag==='br')return'<br/>';
+  if(tag==='a'){
+   const href=n.getAttribute('href')||n.getAttribute('src')||'';
+   return href?'<a href="'+esc(href)+'">'+children+'</a>':children;
+  }
+  if(tag==='section'||tag==='div'||tag==='body'||tag==='fb3-body')return children;
+  return children;
+ };
+ const sections=[...body.children].filter(element=>element.localName.toLowerCase()==='section');
+ const chapters=sections.length
+  ?sections.map(section=>({title:'',html:sanitize([...section.childNodes].map(render).join(''))}))
+  :[{title:'',html:sanitize([...body.childNodes].map(render).join(''))}];
+ const book={title,author:authors.join(', '),language,chapters,resources};
+ if(description)book.description=description;
+ if(publisher)book.publisher=publisher;
+ if(subjects.length)book.subjects=subjects;
+ if(identifier)book.identifier=identifier;
+ if(date)book.date=date;
+ if(rights)book.rights=rights;
+ const cover=nodes(descDoc,'object').find(item=>(item.getAttribute('link')||'').toLowerCase().includes('cover'));
+ const coverId=cover?.getAttribute('id')||'';
+ const coverResource=resourceById.get(coverId)||resourceByTarget.get(imageRelations.get(coverId)||coverId);
+ if(coverResource){book.coverData=coverResource.data;book.coverMediaType=coverResource.media;}
+ return book;
 }
 async function toFb3(b,opts={}){
- const fb2Doc=xml(toFb2(b,opts)),fb2Root=fb2Doc.documentElement,fb2Body=nodes(fb2Doc,'body')[0],binaryMap=new Map(nodes(fb2Doc,'binary').map(x=>[x.getAttribute('id'),x])),imageEntries=[],imageRels=[],contentDefaults=new Map([['rels','application/vnd.openxmlformats-package.relationships+xml'],['xml','application/xml']]);let imageIndex=0;
- const serializeNode=n=>{if(n.nodeType===3)return esc(n.nodeValue||'');if(n.nodeType!==1)return'';const tag=n.localName,attrs=[];let attrObject={};for(const a of [...n.attributes]){if(a.name.startsWith('xmlns'))continue;if(a.localName==='href'&&a.namespaceURI==='http://www.w3.org/1999/xlink')attrObject.href=a.value;else attrObject[a.localName]=a.value;}
- if(tag==='image'){const href=n.getAttributeNS('http://www.w3.org/1999/xlink','href')||'',id=href.replace(/^#/,'').trim(),binary=binaryMap.get(id);if(binary?.textContent){try{const data=b64bytes(binary.textContent),media=binary.getAttribute('content-type')||'application/octet-stream',ext=({'image/jpeg':'jpg','image/png':'png','image/gif':'gif','image/svg+xml':'svg','image/webp':'webp'})[media]||'bin';imageIndex++;const target='fb3/img/image_'+imageIndex+'.'+ext,rid='image_'+imageIndex;imageEntries.push([target,data]);imageRels.push('<Relationship Id="'+rid+'" Type="http://www.fictionbook.org/FictionBook3/relationships/image" Target="/'+target+'"/>');contentDefaults.set(ext,media);attrObject={src:rid};return'<img'+Object.entries(attrObject).map(([k,v])=>' '+k+'="'+esc(v)+'"').join('')+'/>';}catch{} }return'';}
- const attrsText=Object.entries(attrObject).map(([k,v])=>' '+k+'="'+esc(v)+'"').join(''),children=[...n.childNodes].map(serializeNode).join('');return children?'<'+tag+attrsText+'>'+children+'</'+tag+'>':'<'+tag+attrsText+'/>';};
+ const fb2Doc=xml(toFb2(b,opts)),fb2Body=nodes(fb2Doc,'body')[0],binaryMap=new Map(nodes(fb2Doc,'binary').map(item=>[item.getAttribute('id'),item])),imageEntries=[],imageRels=[],contentDefaults=new Map([['rels','application/vnd.openxmlformats-package.relationships+xml'],['xml','application/xml']]);let imageIndex=0;
+ const serializeNode=n=>{
+  if(n.nodeType===3)return esc(n.nodeValue||'');
+  if(n.nodeType!==1)return'';
+  const tag=n.localName,attrObject={};
+  for(const attribute of [...n.attributes]){
+   if(attribute.name.startsWith('xmlns'))continue;
+   if(attribute.localName==='href'&&attribute.namespaceURI==='http://www.w3.org/1999/xlink')attrObject.href=attribute.value;
+   else attrObject[attribute.localName]=attribute.value;
+  }
+  if(tag==='image'){
+   const href=n.getAttributeNS('http://www.w3.org/1999/xlink','href')||'',id=href.replace(/^#/,'').trim(),binary=binaryMap.get(id);
+   if(binary?.textContent){
+    try{
+     const data=b64bytes(binary.textContent),media=binary.getAttribute('content-type')||'application/octet-stream',ext=({'image/jpeg':'jpg','image/png':'png','image/gif':'gif','image/svg+xml':'svg','image/webp':'webp'})[media]||'bin';
+     imageIndex++;const target='fb3/img/image_'+imageIndex+'.'+ext,relationId='image_'+imageIndex;
+     imageEntries.push([target,data]);
+     imageRels.push('<Relationship Id="'+relationId+'" Type="http://www.fictionbook.org/FictionBook3/relationships/image" Target="/'+target+'"/>');
+     contentDefaults.set(ext,media);attrObject.src=relationId;
+     return'<img'+Object.entries(attrObject).map(([key,value])=>' '+key+'="'+esc(value)+'"').join('')+'/>';
+    }catch{}
+   }
+   return'';
+  }
+  const attributes=Object.entries(attrObject).map(([key,value])=>' '+key+'="'+esc(value)+'"').join('');
+  const children=[...n.childNodes].map(serializeNode).join('');
+  return children?'<'+tag+attributes+'>'+children+'</'+tag+'>':'<'+tag+attributes+'/>';
+ };
  const bodyXml='<?xml version="1.0" encoding="UTF-8"?><fb3-body xmlns="http://www.fictionbook.org/FictionBook3/body" xmlns:xlink="http://www.w3.org/1999/xlink">'+[...fb2Body.childNodes].map(serializeNode).join('')+'</fb3-body>';
- const title=val(fb2Doc,'book-title')||b.title||'Untitled',lang=val(fb2Doc,'lang')||b.language||'und',authors=nodes(fb2Doc,'author').map(a=>['first-name','middle-name','last-name'].map(n=>val(a,n)).filter(Boolean).join(' ')).filter(Boolean);
- const description='<?xml version="1.0" encoding="UTF-8"?><fb3-description xmlns="http://www.fictionbook.org/FictionBook3/description" version="1.0"><title><main>'+esc(title)+'</main></title><fb3-relations>'+authors.map((a,i)=>'<subject id="einkxt-author-'+(i+1)+'" link="author"><title><main>'+esc(a)+'</main></title><last-name>'+esc(a)+'</last-name></subject>').join('')+'</fb3-relations><fb3-classification><class contents="standalone">novel</class></fb3-classification><lang>'+esc(lang)+'</lang></fb3-description>';
- const types='<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'+[...contentDefaults].map(([e,m])=>'<Default Extension="'+e+'" ContentType="'+m+'"/>').join('')+'<Override PartName="/fb3/description.xml" ContentType="application/fb3-description+xml"/><Override PartName="/fb3/body.xml" ContentType="application/fb3-body+xml"/></Types>';
- const rootRels='<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="meta/core.xml"/><Relationship Id="rId2" Type="http://www.fictionbook.org/FictionBook3/relationships/Book" Target="fb3/description.xml"/></Relationships>',descRels='<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://www.fictionbook.org/FictionBook3/relationships/body" Target="body.xml"/></Relationships>',bodyRels='<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+imageRels.join('')+'</Relationships>',core='<?xml version="1.0"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>'+esc(title)+'</dc:title><dc:creator>'+esc(authors.join(', '))+'</dc:creator></cp:coreProperties>';
- const inner=await zip([['[Content_Types].xml',types],['_rels/.rels',rootRels],['fb3/description.xml',description],['fb3/body.xml',bodyXml],['fb3/_rels/description.xml.rels',descRels],['fb3/_rels/body.xml.rels',bodyRels],['meta/core.xml',core],...imageEntries],'application/fictionbook3+zip');return inner;
+ const title=val(fb2Doc,'book-title')||b.title||'Untitled',language=val(fb2Doc,'lang')||b.language||'und';
+ const authors=nodes(fb2Doc,'author').map(author=>['first-name','middle-name','last-name'].map(name=>val(author,name)).filter(Boolean).join(' ')).filter(Boolean);
+ const subjects=Array.isArray(b.subjects)?b.subjects:[];
+ const annotation=b.description?'<annotation><p>'+esc(b.description)+'</p></annotation>':'';
+ const publisher=b.publisher?'<paper-publish-info><title>'+esc(b.publisher)+'</title></paper-publish-info>':'';
+ const date=b.date?'<written><date value="'+esc(String(b.date).slice(0,10))+'">'+esc(b.date)+'</date></written>':'';
+ const rights=b.rights?'<rights>'+esc(b.rights)+'</rights>':'';
+ const identifier=b.identifier?'<document-info id="'+esc(b.identifier)+'"/>':'<document-info/>';
+ const classification='<fb3-classification><class contents="standalone">novel</class>'+subjects.map(subject=>'<subject>'+esc(subject)+'</subject>').join('')+'</fb3-classification>';
+ const description='<?xml version="1.0" encoding="UTF-8"?><fb3-description xmlns="http://www.fictionbook.org/FictionBook3/description" version="1.0"><title><main>'+esc(title)+'</main></title><fb3-relations>'+authors.map((author,index)=>'<subject id="einkxt-author-'+(index+1)+'" link="author"><title><main>'+esc(author)+'</main></title><last-name>'+esc(author)+'</last-name></subject>').join('')+'</fb3-relations>'+classification+'<lang>'+esc(language)+'</lang>'+annotation+publisher+date+rights+identifier+'</fb3-description>';
+ const types='<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'+[...contentDefaults].map(([extension,media])=>'<Default Extension="'+extension+'" ContentType="'+media+'"/>').join('')+'<Override PartName="/fb3/description.xml" ContentType="application/fb3-description+xml"/><Override PartName="/fb3/body.xml" ContentType="application/fb3-body+xml"/></Types>';
+ const rootRels='<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="meta/core.xml"/><Relationship Id="rId2" Type="http://www.fictionbook.org/FictionBook3/relationships/Book" Target="fb3/description.xml"/></Relationships>';
+ const descRels='<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://www.fictionbook.org/FictionBook3/relationships/body" Target="body.xml"/></Relationships>';
+ const bodyRels='<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+imageRels.join('')+'</Relationships>';
+ const core='<?xml version="1.0"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>'+esc(title)+'</dc:title><dc:creator>'+esc(authors.join(', '))+'</dc:creator><dc:description>'+esc(b.description||'')+'</dc:description></cp:coreProperties>';
+ return zip([['[Content_Types].xml',types],['_rels/.rels',rootRels],['fb3/description.xml',description],['fb3/body.xml',bodyXml],['fb3/_rels/description.xml.rels',descRels],['fb3/_rels/body.xml.rels',bodyRels],['meta/core.xml',core],...imageEntries],'application/fictionbook3+zip');
 }
 async function parse(file,opts){const name=file.name.toLowerCase();if(name.endsWith('.pdf'))return readPdf(file);const b=new Uint8Array(await file.arrayBuffer());if(name.endsWith('.fb2.zip')||name.endsWith('.fbz')){const z=await unzip(b),entries=[...z.entries()].filter(([p])=>p.toLowerCase().endsWith('.fb2'));if(entries.length!==1)throw Error('FB2 ZIP must contain exactly one .fb2 file');return readFb2(utf8.decode(entries[0][1]));}if(name.endsWith('.fb3.zip')||name.endsWith('.fb3'))return readFb3(b);if(name.endsWith('.epub')||name.endsWith('.kepub')){if(opts.repair_resources){const report=await auditEpub(file);if(report.unique_repairs.length){const repaired=await repairEpub(file);file=new File([repaired],file.name,{type:file.type||'application/epub+zip'});}}return readEpub(file);}if(name.endsWith('.mobi')||name.endsWith('.azw')||name.endsWith('.azw3')||name.endsWith('.azw8'))return readMobi(file);const s=decode(b,opts.txt_encoding||'auto');if(name.endsWith('.fb2'))return readFb2(s);if(name.endsWith('.odt'))return readOdt(file);if(name.endsWith('.docx'))return readDocx(file);if(name.endsWith('.rtf'))return{title:file.name.replace(/\.[^.]+$/,''),author:'',language:'en',chapters:[{title:'',html:txtHtml(rtfToText(s),opts)}]};if(name.endsWith('.md')||name.endsWith('.markdown'))return{title:file.name.replace(/\.[^.]+$/,''),author:'',language:'en',chapters:[{title:'',html:sanitize(mdHtml(s))}]};if(name.endsWith('.html')||name.endsWith('.htm')||name.endsWith('.xhtml')){const d=new DOMParser().parseFromString(s,'text/html'),author=d.querySelector('meta[name="author"],meta[property="article:author"]')?.getAttribute('content')||'';return{title:d.title||file.name,author,language:d.documentElement.lang||'en',chapters:[{title:'',html:sanitize(d.body.innerHTML)}]};}if(name.endsWith('.txt'))return{title:file.name.replace(/\.[^.]+$/,''),author:'',language:'en',chapters:[{title:'',html:txtHtml(s,opts)}]};throw Error('Unsupported browser input format: '+file.name);}
 function rewriteChapter(ch,index,b){
