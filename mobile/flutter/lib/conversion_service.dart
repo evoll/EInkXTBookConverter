@@ -1728,9 +1728,26 @@ class ConversionService {
       }
       if (body == null) throw FormatException('XHTML-документ EPUB не содержит body: $chapterPath');
       final chapterParagraphs = <String>[];
+      var sectionParagraphs = <String>[];
       var sectionTitle = '';
       var sectionLevel = navigationLevels[chapterPath] ?? 1;
-      var firstHeading = true;
+      void addParagraph(String value) {
+        if (value.isEmpty) return;
+        chapterParagraphs.add(value);
+        sectionParagraphs.add(value);
+      }
+      void flushSection() {
+        if (sectionParagraphs.isNotEmpty || sectionTitle.isNotEmpty) {
+          sections.add(BookSection(
+            title: sectionTitle,
+            paragraphs: List<String>.unmodifiable(sectionParagraphs),
+            level: sectionLevel,
+          ));
+        }
+        sectionTitle = '';
+        sectionParagraphs = <String>[];
+        sectionLevel = navigationLevels[chapterPath] ?? 1;
+      }
       void collect(
         XmlNode node, {
         int listDepth = 0,
@@ -1741,19 +1758,18 @@ class ConversionService {
         if (node is! XmlElement) return;
         final tag = node.name.local.toLowerCase();
         if (tag == 'script' || tag == 'style' || tag == 'noscript' || tag == 'nav') return;
-        if (const {'h1', 'h2'}.contains(tag) && firstHeading) {
-          firstHeading = false;
+        if (RegExp(r'^h[1-6]$').hasMatch(tag)) {
           final heading = plainText(node, basePath: chapterPath).trim();
-          if (heading.isNotEmpty) {
-            if (!titleFound && tag == 'h1') {
-              title = heading;
-              titleFound = true;
-            } else {
-              sectionTitle = heading;
-              if (!navigationLevels.containsKey(chapterPath)) {
-                sectionLevel = int.parse(tag.substring(1));
-              }
-            }
+          if (heading.isEmpty) return;
+          if (tag == 'h1' && !titleFound && sectionParagraphs.isEmpty && sectionTitle.isEmpty) {
+            title = heading;
+            titleFound = true;
+            return;
+          }
+          flushSection();
+          sectionTitle = heading;
+          if (!navigationLevels.containsKey(chapterPath)) {
+            sectionLevel = int.parse(tag.substring(1));
           }
           return;
         }
@@ -1786,7 +1802,7 @@ class ConversionService {
           if (value.isNotEmpty) {
             final indent = List<String>.filled(listDepth - 1, '    ').join();
             final marker = orderedList ? _orderedListMarker(itemIndex, orderedListType) : '- ';
-            chapterParagraphs.add('$indent$marker$value');
+            addParagraph(indent + marker + value);
           }
           for (final child in node.childElements.where(
             (element) => element.name.local == 'ul' || element.name.local == 'ol',
@@ -1798,39 +1814,33 @@ class ConversionService {
         if (tag == 'pre') {
           // A preformatted block is a semantic block, not a prose paragraph:
           // trimming here destroys leading indentation and terminal newlines.
-          chapterParagraphs.add(
-            _makePreformattedBlock(
-              plainText(node, basePath: chapterPath),
-              language: _xmlCodeLanguage(node),
-            ),
-          );
+          addParagraph(_makePreformattedBlock(
+            plainText(node, basePath: chapterPath),
+            language: _xmlCodeLanguage(node),
+          ));
           return;
         }
-        if (const {'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote',
-          'figcaption', 'dt', 'dd', 'caption'}.contains(tag)) {
-          final value = plainText(node, basePath: chapterPath).trim();
-          if (value.isNotEmpty) chapterParagraphs.add(value);
+        if (const {'p', 'blockquote', 'figcaption', 'dt', 'dd', 'caption'}.contains(tag)) {
+          addParagraph(plainText(node, basePath: chapterPath).trim());
           return;
         }
         if (tag == 'tr') {
           final cells = node.childElements
               .where((child) => child.name.local == 'th' || child.name.local == 'td')
               .map((cell) => plainText(cell, basePath: chapterPath).trim()).toList(growable: false);
-          if (cells.any((cell) => cell.isNotEmpty)) chapterParagraphs.add(cells.join(' | '));
+          if (cells.any((cell) => cell.isNotEmpty)) addParagraph(cells.join(' | '));
           return;
         }
         if (tag == 'img') {
           final image = plainText(node, basePath: chapterPath).trim();
-          if (image.isNotEmpty) chapterParagraphs.add(image);
+          if (image.isNotEmpty) addParagraph(image);
           return;
         }
         for (final child in node.children) { collect(child, listDepth: listDepth); }
       }
       collect(body);
       paragraphs.addAll(chapterParagraphs);
-      if (chapterParagraphs.isNotEmpty || sectionTitle.isNotEmpty) {
-        sections.add(BookSection(title: sectionTitle, paragraphs: chapterParagraphs, level: sectionLevel));
-      }
+      flushSection();
     }
     if (paragraphs.isEmpty) throw const FormatException('В EPUB не найден читаемый текст в документах spine.');
     final parsedPaths = <String>{
