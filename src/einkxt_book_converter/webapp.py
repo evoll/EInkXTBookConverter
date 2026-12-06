@@ -21,6 +21,19 @@ from .engine.resource_audit import (
     apply_css_resource_repairs,
     apply_content_resource_repairs,
 )
+from .engine.chapter_split import preview_chapter_splits
+from .engine.cleanup import clean_book
+from .engine.preservation import apply_preservation_options
+from .importers.fb2 import import_fb2
+from .importers.fb2_archive import import_fb2_zip
+from .importers.fb3 import import_fb3
+from .importers.epub import import_epub
+from .importers.mobi import import_mobi
+from .importers.kfx import import_kfx, import_azw8
+from .importers.kf8 import import_kf8
+from .importers.pdf import import_pdf
+from .importers.text import import_txt, import_markdown, import_html
+from .importers.office import import_docx, import_odt, import_rtf
 from .exporters.epub import export_epub
 
 from .conversion.dispatcher import convert_file
@@ -93,7 +106,7 @@ app = FastAPI(title="EInkXT Book Converter API", version=__version__)
 
 @app.middleware("http")
 async def enforce_upload_content_length(request: Request, call_next):
-    if request.url.path == "/api/convert" or request.url.path.startswith("/api/epub/"):
+    if request.url.path in {"/api/convert", "/api/chapter-split/preview"} or request.url.path.startswith("/api/epub/"):
         length = request.headers.get("content-length")
         if length:
             try:
@@ -309,6 +322,116 @@ async def verify_epub_upload(file: UploadFile = File(...)):
         payload = _audit_payload(book, report, suggestions)
         payload["zip_crc_verified"] = True
         return JSONResponse(payload)
+    finally:
+        temporary.cleanup()
+
+
+def _import_book_for_preview(source: Path, options: ConversionOptions):
+    name = source.name.lower()
+    suffix = source.suffix.lower()
+    if name.endswith((".fb2.zip", ".fbz")):
+        book = import_fb2_zip(source)
+    elif name.endswith(".fb3.zip") or suffix == ".fb3":
+        book = import_fb3(source)
+    elif suffix == ".fb2":
+        book = import_fb2(source)
+    elif suffix == ".pdf":
+        book = import_pdf(source)
+    elif suffix in {".html", ".htm", ".xhtml"}:
+        book = import_html(source)
+    elif suffix == ".docx":
+        book = import_docx(source)
+    elif suffix == ".odt":
+        book = import_odt(source)
+    elif suffix == ".rtf":
+        book = import_rtf(source)
+    elif suffix == ".txt":
+        book = import_txt(source, encoding=options.txt_encoding,
+                          line_mode=options.txt_line_mode,
+                          paragraph_detection=options.paragraph_detection)
+    elif suffix in {".md", ".markdown"}:
+        book = import_markdown(source, encoding=options.txt_encoding)
+    elif suffix in {".mobi", ".azw"}:
+        book = import_mobi(source)
+    elif suffix == ".kfx" and _kfx_enabled():
+        book = import_kfx(source)
+    elif suffix == ".azw3":
+        book = import_kf8(source)
+    elif suffix == ".azw8":
+        book = import_azw8(source)
+    elif suffix in {".epub", ".epub2", ".epub3", ".kepub"} or name.endswith(".kepub.epub"):
+        book = import_epub(source)
+    else:
+        raise HTTPException(status_code=415, detail=f"Unsupported preview input: {suffix or '(none)'}")
+    apply_preservation_options(book, options)
+    if options.cleanup:
+        report = clean_book(book)
+        book.diagnostics.extend(report.changes)
+        book.diagnostics.extend(report.warnings)
+    return book
+
+
+@app.post("/api/chapter-split/preview")
+async def preview_chapter_split_upload(
+    file: UploadFile = File(...),
+    options: str = Form("{}"),
+):
+    """Return a read-only chapter split preview using existing heading boundaries."""
+    temporary = tempfile.TemporaryDirectory(prefix="einkxt-chapter-preview-", dir=_temporary_root())
+    try:
+        name = _safe_filename(file.filename)
+        source = Path(temporary.name) / name
+        size = 0
+        try:
+            with source.open("wb") as stream:
+                while chunk := await file.read(1024 * 1024):
+                    size += len(chunk)
+                    if size > _max_upload_bytes():
+                        raise HTTPException(status_code=413, detail="Upload exceeds the configured size limit.")
+                    stream.write(chunk)
+        finally:
+            await file.close()
+        if size == 0:
+            raise HTTPException(status_code=400, detail="Uploaded book is empty.")
+        try:
+            option_data = json.loads(options)
+            if not isinstance(option_data, dict):
+                raise ValueError("Conversion options must be a JSON object.")
+            selected_options = ConversionOptions.from_dict(option_data)
+            book = _import_book_for_preview(source, selected_options)
+            plan = preview_chapter_splits(book, target_kb=selected_options.split_target_kb)
+        except HTTPException:
+            raise
+        except (OSError, ValueError, RuntimeError, zipfile.BadZipFile) as exc:
+            raise HTTPException(status_code=422, detail=f"Chapter preview failed: {exc}") from exc
+
+        def node_text(node):
+            return (node.text or "") + "".join(node_text(child) + (child.tail or "") for child in node.children)
+
+        entries = []
+        for item in plan:
+            body = book.bodies[item.source_body_index] if item.source_body_index < len(book.bodies) else None
+            nodes = body.children[item.first_node_index:item.last_node_index + 1] if body else []
+            text_content = " ".join(node_text(node) for node in nodes)
+            words = len(re.findall(r"\w+", text_content))
+            entries.append({
+                "source_body_index": item.source_body_index,
+                "first_node_index": item.first_node_index,
+                "last_node_index": item.last_node_index,
+                "title": item.title,
+                "estimated_text_bytes": item.estimated_text_bytes,
+                "estimated_kb": round(item.estimated_text_bytes / 1024, 1),
+                "words": words,
+                "exceeds_target": item.exceeds_target,
+            })
+        return JSONResponse({
+            "file": name,
+            "chapter_count": len(entries),
+            "target_kb": selected_options.split_target_kb,
+            "proposed_splits": entries,
+            "long_sections": [item for item in entries if item["exceeds_target"]]
+                if selected_options.suggest_chapter_splits else [],
+        })
     finally:
         temporary.cleanup()
 
