@@ -44,6 +44,21 @@ void main() {
           ..set(HttpHeaders.contentTypeHeader, 'application/pdf')
           ..set('content-disposition', "attachment; filename*=UTF-8''converted.pdf");
         request.response.add(Uint8List.fromList([0x25, 0x50, 0x44, 0x46]));
+      } else if (request.uri.path == '/api/chapter-split/preview' && request.method == 'POST') {
+        final body = await request.fold<List<int>>(<int>[], (bytes, chunk) => bytes..addAll(chunk));
+        final multipart = latin1.decode(body);
+        expect(multipart, contains('name="file"'));
+        expect(multipart, contains('name="options"'));
+        expect(multipart, contains('split_target_kb'));
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(jsonEncode({
+          'chapter_count': 2,
+          'proposed_splits': [
+            {'title': 'Chapter One', 'estimated_text_bytes': 120},
+            {'title': 'Chapter Two', 'estimated_text_bytes': 240},
+          ],
+          'long_sections': [],
+        }));
       } else {
         request.response.statusCode = HttpStatus.notFound;
       }
@@ -71,6 +86,17 @@ void main() {
     expect(capabilities.kfxEnabled, isTrue);
     expect(capabilities.outputFormats, contains('kfx'));
     expect(capabilities.inputExtensions, contains('.kfx'));
+  });
+
+  test('requests chapter split preview through the native API', () async {
+    final report = await service.previewChapterSplit(
+      baseUrl: 'http://127.0.0.1:${server.port}',
+      fileName: 'chapters.html',
+      input: Uint8List.fromList(utf8.encode('<h1>Chapter One</h1>')),
+      options: const {'split_target_kb': 30, 'suggest_chapter_splits': true},
+    );
+    expect(report['chapter_count'], 2);
+    expect((report['proposed_splits'] as List).length, 2);
   });
 
   test('converts through multipart API and respects server output metadata', () async {
