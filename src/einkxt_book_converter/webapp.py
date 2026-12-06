@@ -21,6 +21,7 @@ from .engine.resource_audit import (
     apply_css_resource_repairs,
     apply_content_resource_repairs,
 )
+from .engine.navigation_audit import audit_navigation
 from .engine.chapter_split import preview_chapter_splits
 from .engine.cleanup import clean_book
 from .engine.preservation import apply_preservation_options
@@ -168,11 +169,44 @@ async def _save_epub_upload(file: UploadFile, workdir: Path) -> Path:
     return target
 
 
+def _navigation_audit_payload(book) -> dict:
+    navigation = audit_navigation(book)
+    return {
+        "ids": sorted(navigation.ids),
+        "duplicate_ids": sorted(navigation.duplicate_ids),
+        "duplicate_id_locations": navigation.duplicate_id_locations,
+        "internal_links": navigation.internal_links,
+        "footnotes": navigation.footnotes,
+        "backlinks": navigation.backlinks,
+        "note_backlinks": navigation.note_backlinks,
+        "orphan_footnotes": sorted(navigation.orphan_footnotes),
+        "missing_backlinks": sorted(navigation.missing_backlinks),
+        "broken_backlinks": [
+            {"note": note, "target": target}
+            for note, target in sorted(navigation.broken_backlinks)
+        ],
+        "missing_fragments": sorted(navigation.missing_fragments),
+        "repair_suggestions": [
+            {"missing_fragment": item.missing_fragment,
+             "candidates": list(item.candidates), "reason": item.reason}
+            for item in navigation.repair_suggestions
+        ],
+        "issues": [
+            {"kind": issue.kind, "location": issue.location, "target": issue.target,
+             "message": issue.message, "severity": issue.severity}
+            for issue in navigation.issues
+        ],
+        "healthy": not navigation.issues,
+    }
+
+
 def _audit_payload(book, report, suggestions) -> dict:
     unique = [item for item in suggestions if item.replacement]
     ambiguous = [item for item in suggestions if item.candidates and not item.replacement]
     unmatched = [item for item in suggestions if not item.candidates]
+    navigation = _navigation_audit_payload(book) if book is not None else None
     return {
+        "navigation": navigation,
         "checked": report.checked,
         "content_checked": report.content_checked,
         "css_checked": report.css_checked,
