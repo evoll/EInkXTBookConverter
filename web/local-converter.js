@@ -774,6 +774,8 @@ function analyzeBrowserStructure(book,opts){
  for(const [bodyIndex,chapter] of (book.chapters||[]).entries()){
   const doc=new DOMParser().parseFromString('<html><body>'+sanitize(chapter.html)+'</body></html>','text/html');
   const children=[...doc.body.children],headings=children.filter(node=>headingTags.has(node.tagName)&&(node.textContent||'').trim());
+  const chapterWords=wordCount(doc.body.textContent||'');
+  const chapterHeadings=[...doc.body.querySelectorAll('h1,h2,h3,h4,h5,h6,title')].map(node=>(node.textContent||'').replace(/\\s+/g,' ').trim()).filter(Boolean);
   headingCount+=headings.length;sectionCount+=children.length;
   if(children.length&&!headings.length)issues.push({kind:'missing-heading',location:'body['+bodyIndex+']',message:'Не найден явный заголовок верхнего уровня.',severity:'warning'});
   for(const [nodeIndex,node] of children.entries()){
@@ -804,7 +806,9 @@ function analyzeBrowserStructure(book,opts){
    segmentCounts.push(Math.max(0,count-previousWords));
    const reason=selected.length?'Предложены существующие дочерние заголовки; автоматическое изменение не выполнено.':'Безопасных дочерних заголовков для разделения не найдено; требуется ручная проверка.';
    splitProposals.push({body_index:bodyIndex,node_index:nodeIndex,title:sectionTitle,reason,estimated_words:count,boundary_indices:selected.map(x=>x.index),boundary_titles:selected.map(x=>x.title),segment_word_counts:segmentCounts});
-   longSections.push({title:sectionTitle,words:count,candidates:selected.map(x=>x.title)});
+  }
+  if(chapterWords>=threshold){
+   longSections.push({title:chapter.title||chapterHeadings[0]||'Chapter '+(bodyIndex+1),words:chapterWords,candidates:chapterHeadings.slice(1)});
   }
  }
  return {chapter_count:(book.chapters||[]).length,heading_count:headingCount,section_count:sectionCount,issues,split_proposals:opts.suggest_chapter_splits===false?[]:splitProposals,long_sections:opts.suggest_chapter_splits===false?[]:longSections};
