@@ -130,6 +130,9 @@ class MainWindow(QMainWindow):
         self.image_max_side = QSpinBox(); self.image_max_side.setRange(64, 10000); self.image_max_side.setValue(1200)
         self.grayscale = QCheckBox("Grayscale")
         self.grayscale.toggled.connect(lambda checked: self.optimize_images.setChecked(True) if checked else None)
+        self.atkinson_dither = QCheckBox("Atkinson dithering (16 gray levels) / Дизеринг Аткинсона (16 уровней серого)")
+        self.atkinson_dither.setEnabled(False)
+        self.grayscale.toggled.connect(self.atkinson_dither.setEnabled)
         self.jpeg_quality = QSpinBox(); self.jpeg_quality.setRange(1, 100); self.jpeg_quality.setValue(84)
         advanced_form.addRow(self.optimize_images)
         self.image_profile_label = QLabel("Image profile")
@@ -137,6 +140,7 @@ class MainWindow(QMainWindow):
         self.image_max_side_label = QLabel("Maximum image side (px)")
         advanced_form.addRow(self.image_max_side_label, self.image_max_side)
         advanced_form.addRow(self.grayscale)
+        advanced_form.addRow(self.atkinson_dither)
         self.jpeg_quality_label = QLabel("JPEG quality")
         advanced_form.addRow(self.jpeg_quality_label, self.jpeg_quality)
         self.split_chapters = QCheckBox("Split EPUB at existing chapter headings / Разделять EPUB по существующим заголовкам")
@@ -349,6 +353,7 @@ class MainWindow(QMainWindow):
         self.image_max_side.setValue(defaults["image_max_side"])
         self.jpeg_quality.setValue(defaults["jpeg_quality"])
         self.grayscale.setChecked(defaults["image_grayscale"])
+        self.atkinson_dither.setChecked(defaults["atkinson_dither"])
 
     def add_files(self) -> None:
         names, _ = QFileDialog.getOpenFileNames(self, "Add ebooks")
@@ -562,6 +567,7 @@ class MainWindow(QMainWindow):
                         output_version=epub_version,
                         optimize_images=self.optimize_images.isChecked(), image_profile=self.image_profile.currentData(),
                         image_max_side=self.image_max_side.value(), image_grayscale=self.grayscale.isChecked(),
+                        atkinson_dither=self.atkinson_dither.isChecked(),
                         jpeg_quality=self.jpeg_quality.value(), split_chapters=self.split_chapters.isChecked(),
                         split_target_kb=self.split_target_kb.value(),
                         txt_encoding=self.txt_encoding.currentData(),

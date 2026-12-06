@@ -11,11 +11,13 @@ void main() {
   var kfxEnabled = false;
   var availableBackends = <String>['native'];
   String? lastBackend;
+  String? lastOptions;
 
   setUp(() async {
     kfxEnabled = false;
     availableBackends = <String>['native'];
     lastBackend = null;
+    lastOptions = null;
     service = NativeApiService();
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((request) async {
@@ -23,7 +25,7 @@ void main() {
         request.response.headers.contentType = ContentType.json;
         request.response.write(jsonEncode({
           'status': 'ok',
-          'version': '0.4.229',
+          'version': '0.4.230',
           'features': {'kfx': kfxEnabled},
         }));
       } else if (request.uri.path == '/api/formats' && request.method == 'GET') {
@@ -45,6 +47,8 @@ void main() {
         expect(multipart, contains('name="file"'));
         expect(multipart, contains('name="output_format"'));
         expect(multipart, contains('name="backend"'));
+        final optionsMatch = RegExp(r'name="options"\r\n\r\n([^\r]+)').firstMatch(multipart);
+        lastOptions = optionsMatch?.group(1);
         final backendMatch = RegExp(r'name="backend"\r\n\r\n([^\r]+)').firstMatch(multipart);
         lastBackend = backendMatch?.group(1);
         request.response.headers
@@ -80,7 +84,7 @@ void main() {
 
   test('discovers the server format matrix and upload limit', () async {
     final capabilities = await service.connect('http://127.0.0.1:${server.port}');
-    expect(capabilities.version, '0.4.229');
+    expect(capabilities.version, '0.4.230');
     expect(capabilities.kfxEnabled, isFalse);
     expect(capabilities.availableBackends, {'native'});
     expect(capabilities.outputFormats.keys, containsAll(['fb2', 'epub3', 'pdf']));
@@ -114,12 +118,13 @@ void main() {
       input: Uint8List.fromList(utf8.encode('Hello')),
       outputFormat: 'pdf',
       backend: 'native',
-      options: const {'pdf_page_size': 'A4'},
+      options: const {'pdf_page_size': 'A4', 'atkinson_dither': true},
     );
     expect(result.fileName, 'converted.pdf');
     expect(result.mimeType, 'application/pdf');
     expect(result.bytes, [0x25, 0x50, 0x44, 0x46]);
     expect(lastBackend, 'native');
+    expect(lastOptions, contains('"atkinson_dither":true'));
   });
 
   test('discovers and routes to optional Calibre and Auto backends', () async {

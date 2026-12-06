@@ -1,4 +1,4 @@
-<!-- Stage 4.272: self-hosted web API can expose the optional Calibre engine. -->
+<!-- Stage 4.273: synchronize Atkinson e-ink dithering across Desktop, Web and Android. -->
 <!-- Stage 4.269: Android adds native chapter split preview through the shared API. -->
 <!-- Stage 4.266: Android discovers and uses the optional native API for Desktop format parity; offline Flutter conversion remains available. -->
 <!-- Stage 4.265: KFX is opt-in for self-hosted web deployments; disabled on GitHub Pages. Folder selection mirrors desktop batch import. -->
@@ -23,12 +23,12 @@
   <meta name="theme-color" content="#10141c" />
   <meta name="description" content="Offline ebook conversion, EPUB auditing, repair and local TXT-to-FB2 workflows for desktop, web and Android." />
   <meta name="application-name" content="EInkXT Book Converter" />
-  <meta name="generator" content="EInkXT Book Converter 0.4.229 · Stage 4.272" />
-  <meta name="application-version" content="0.4.229" />
-  <meta name="application-stage" content="4.272" />
+  <meta name="generator" content="EInkXT Book Converter 0.4.230 · Stage 4.273" />
+  <meta name="application-version" content="0.4.230" />
+  <meta name="application-stage" content="4.273" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <title>EInkXT Book Converter</title>
-  <link rel="stylesheet" href="style.css?v=4.272.0" />
+  <link rel="stylesheet" href="style.css?v=4.273.0" />
 </head>
 <body>
   <main class="shell">
@@ -59,6 +59,7 @@
           <label class="check"><input id="repair-resources" type="checkbox"><span data-i18n="repairResources">Repair unique EPUB resource paths</span></label>
           <label class="check"><input id="optimize" type="checkbox"><span data-i18n="optimize">Optimize images</span></label>
           <label class="check"><input id="gray" type="checkbox"><span data-i18n="gray">Convert raster images to grayscale</span></label>
+          <label class="check"><input id="atkinson-dither" type="checkbox" disabled><span data-i18n="atkinsonDither">Atkinson dithering (16 gray levels)</span></label>
           <label class="check"><input id="split-enabled" type="checkbox"><span data-i18n="splitEnabled">Split long chapters at existing headings</span></label>
           <label class="check"><input id="preserve-metadata" type="checkbox" checked><span data-i18n="preserveMetadata">Preserve metadata</span></label>
           <label class="check"><input id="preserve-styles" type="checkbox" checked><span data-i18n="preserveStyles">Preserve stylesheets</span></label>
@@ -96,9 +97,9 @@
       </div>
       <div class="notice"><strong data-i18n="noticeTitle">Browser / self-hosted conversion</strong><br><span data-i18n="notice">GitHub Pages uses local browser conversion. A self-hosted installation automatically sends supported conversion jobs to its same-origin native API; files are not sent to any third-party server.</span></div>
     </section>
-    <footer><span>© EInkXT Book Converter</span><span data-i18n="footer">Native conversion engine · Open source</span><span id="web-version" aria-label="Web application version" title="EInkXT Book Converter 0.4.229 · Stage 4.272">Web v0.4.229</span></footer>
+    <footer><span>© EInkXT Book Converter</span><span data-i18n="footer">Native conversion engine · Open source</span><span id="web-version" aria-label="Web application version" title="EInkXT Book Converter 0.4.230 · Stage 4.273">Web v0.4.230</span></footer>
   </main>
-  <script type="module" src="app.js?v=4.272.0"></script>
+  <script type="module" src="app.js?v=4.273.0"></script>
 <!-- Stage 4.152: resource reachability and explicit prune preview -->
 </body>
 </html>

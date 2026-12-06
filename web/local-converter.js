@@ -406,7 +406,7 @@ async function toEpub(b,version,kepub=false,opts={}){
  for(const r of b.resources||[])entries.push([r.path,r.data]);
  return zip(entries,'application/epub+zip',opts.output_compression||'standard');
 }
-async function optimizeBrowserImage(data,media,opts){
+export async function optimizeBrowserImage(data,media,opts){
  if(!['image/png','image/jpeg'].includes((media||'').toLowerCase().split(';')[0].trim()))return{data,media};
  if(typeof createImageBitmap!=='function')return{data,media};
  let bitmap;try{bitmap=await createImageBitmap(new Blob([data],{type:media}));}catch{return{data,media};}
@@ -416,9 +416,26 @@ async function optimizeBrowserImage(data,media,opts){
  if(scale===1&&!opts.image_grayscale){bitmap.close();return{data,media};}
  const canvas=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(width,height):Object.assign(document.createElement('canvas'),{width,height});
  const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx){bitmap.close();return{data,media};}
- if(opts.image_grayscale)ctx.filter='grayscale(1)';
  ctx.drawImage(bitmap,0,0,width,height);bitmap.close();
- const pixels=ctx.getImageData(0,0,width,height).data;let alpha=false;
+ const imageData=ctx.getImageData(0,0,width,height),pixels=imageData.data;
+ if(opts.image_grayscale&&opts.atkinson_dither){
+  const count=width*height,work=new Float32Array(count);
+  for(let i=0,p=0;i<count;i++,p+=4)work[i]=pixels[p]*.299+pixels[p+1]*.587+pixels[p+2]*.114;
+  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+   const index=y*width+x,old=Math.max(0,Math.min(255,work[index]));
+   const next=Math.round(old/17)*17;work[index]=next;
+   const error=(old-next)/8;if(!error)continue;
+   if(x+1<width)work[index+1]+=error;
+   if(x+2<width)work[index+2]+=error;
+   if(y+1<height){if(x>0)work[index+width-1]+=error;work[index+width]+=error;if(x+1<width)work[index+width+1]+=error;}
+   if(y+2<height)work[index+2*width]+=error;
+  }
+  for(let i=0,p=0;i<count;i++,p+=4){const value=Math.max(0,Math.min(255,Math.round(work[i])));pixels[p]=pixels[p+1]=pixels[p+2]=value;}
+ }else if(opts.image_grayscale){
+  for(let i=0;i<pixels.length;i+=4){const value=Math.round(pixels[i]*.299+pixels[i+1]*.587+pixels[i+2]*.114);pixels[i]=pixels[i+1]=pixels[i+2]=value;}
+ }
+ ctx.putImageData(imageData,0,0);
+ let alpha=false;
  for(let i=3;i<pixels.length;i+=4){if(pixels[i]!==255){alpha=true;break;}}
  const type=(alpha||media.toLowerCase().startsWith('image/png'))?'image/png':'image/jpeg';
  const blob=canvas.convertToBlob?await canvas.convertToBlob({type,quality:Math.max(.01,Math.min(1,(Number(opts.jpeg_quality)||84)/100))}):await new Promise(resolve=>canvas.toBlob(resolve,type,Math.max(.01,Math.min(1,(Number(opts.jpeg_quality)||84)/100))));

@@ -2,7 +2,7 @@ import pytest
 from einkxt_book_converter.conversion_options import ConversionOptions
 
 def test_options_roundtrip():
-    options=ConversionOptions(optimize_images=True,image_profile='x4',image_max_side=800,jpeg_quality=90)
+    options=ConversionOptions(optimize_images=True,image_profile='x4',image_max_side=800,jpeg_quality=90,atkinson_dither=True)
     assert ConversionOptions.from_dict(options.to_dict()) == options
 
 def test_invalid_options_rejected():
@@ -55,12 +55,12 @@ def test_pdf_page_size_option_validation():
 @pytest.mark.parametrize(
     ("profile", "expected"),
     [
-        ("generic", {"optimize_images": False, "image_max_side": 1200, "jpeg_quality": 84, "image_grayscale": False}),
-        ("x4", {"optimize_images": True, "image_max_side": 800, "jpeg_quality": 88, "image_grayscale": False}),
-        ("xteink_x3", {"optimize_images": True, "image_max_side": 792, "jpeg_quality": 86, "image_grayscale": False}),
-        ("kobo_clara_bw", {"optimize_images": True, "image_max_side": 1448, "jpeg_quality": 90, "image_grayscale": False}),
-        ("pocketbook_era", {"optimize_images": True, "image_max_side": 1680, "jpeg_quality": 90, "image_grayscale": False}),
-        ("kindle_paperwhite", {"optimize_images": True, "image_max_side": 1648, "jpeg_quality": 88, "image_grayscale": False}),
+        ("generic", {"optimize_images": False, "image_max_side": 1200, "jpeg_quality": 84, "image_grayscale": False, "atkinson_dither": False}),
+        ("x4", {"optimize_images": True, "image_max_side": 800, "jpeg_quality": 88, "image_grayscale": False, "atkinson_dither": False}),
+        ("xteink_x3", {"optimize_images": True, "image_max_side": 792, "jpeg_quality": 86, "image_grayscale": False, "atkinson_dither": False}),
+        ("kobo_clara_bw", {"optimize_images": True, "image_max_side": 1448, "jpeg_quality": 90, "image_grayscale": False, "atkinson_dither": False}),
+        ("pocketbook_era", {"optimize_images": True, "image_max_side": 1680, "jpeg_quality": 90, "image_grayscale": False, "atkinson_dither": False}),
+        ("kindle_paperwhite", {"optimize_images": True, "image_max_side": 1648, "jpeg_quality": 88, "image_grayscale": False, "atkinson_dither": False}),
     ],
 )
 def test_image_profiles_define_complete_non_inheriting_defaults(profile, expected):
@@ -70,3 +70,8 @@ def test_image_profiles_define_complete_non_inheriting_defaults(profile, expecte
 def test_custom_image_profile_does_not_override_manual_values():
     with pytest.raises(ValueError, match="No built-in defaults"):
         ConversionOptions.image_profile_defaults("custom")
+
+
+def test_atkinson_dither_option_requires_boolean():
+    with pytest.raises(ValueError, match="Atkinson dithering"):
+        ConversionOptions(atkinson_dither="yes").validate()

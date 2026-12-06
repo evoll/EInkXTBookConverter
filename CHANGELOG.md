@@ -1,3 +1,10 @@
+## Stage 4.273 — shared e-ink image dithering
+
+- Add optional Atkinson error-diffusion dithering with 16 grayscale levels to the native image optimizer and browser-local image pipeline.
+- Expose the option in Desktop and Web settings; keep it off by default and only apply it when grayscale conversion is enabled.
+- Route the same option through Android's connected native API while preserving its existing offline Flutter processing.
+- Preserve PNG alpha while applying grayscale dithering and add native/browser regression coverage.
+
 ## Stage 4.272 — optional Calibre backend for self-hosted web and Android
 
 - Discover Calibre on the self-hosted API host and advertise Native / Calibre / Auto backends only when the executable is installed.

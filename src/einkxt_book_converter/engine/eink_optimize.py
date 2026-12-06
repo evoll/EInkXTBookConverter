@@ -12,7 +12,7 @@ PROFILES = {
 
 def optimize_image(data: bytes, media_type: str, profile: Profile = "generic", *,
                   max_side: int | None = None, grayscale: bool = False,
-                  jpeg_quality: int = 84) -> tuple[bytes, str]:
+                  atkinson_dither: bool = False, jpeg_quality: int = 84) -> tuple[bytes, str]:
     """Resize PNG/JPEG images within bounds; preserve their media type and alpha.
 
     `max_side` overrides the profile's largest dimension. Images are never stretched.
@@ -34,8 +34,14 @@ def optimize_image(data: bytes, media_type: str, profile: Profile = "generic", *
     if bound <= 0:
         raise ValueError("max_side must be positive")
     image.thumbnail((bound, bound), Image.Resampling.LANCZOS)
+    has_alpha = image.mode in ("RGBA", "LA") or (image.mode == "P" and "transparency" in image.info)
+    alpha = image.convert("RGBA").getchannel("A") if has_alpha else None
     if grayscale:
         image = ImageOps.grayscale(image)
+        if atkinson_dither:
+            image = _atkinson_dither(image)
+        if alpha is not None:
+            image.putalpha(alpha)
     has_alpha = image.mode in ("RGBA", "LA") or (image.mode == "P" and "transparency" in image.info)
     output = BytesIO()
     if has_alpha or mt == "image/png":
@@ -43,6 +49,32 @@ def optimize_image(data: bytes, media_type: str, profile: Profile = "generic", *
         return output.getvalue(), "image/png"
     image.convert("RGB").save(output, format="JPEG", quality=max(1, min(100, int(jpeg_quality))), optimize=True, progressive=False)
     return output.getvalue(), "image/jpeg"
+
+
+def _atkinson_dither(image):
+    """Quantize grayscale pixels to 16 levels using the Atkinson error kernel."""
+    from PIL import Image
+
+    gray = image.convert("L")
+    width, height = gray.size
+    values = [float(value) for value in gray.getdata()]
+    for y in range(height):
+        row = y * width
+        for x in range(width):
+            index = row + x
+            old = max(0.0, min(255.0, values[index]))
+            new = round(old / 17.0) * 17.0
+            values[index] = new
+            error = (old - new) / 8.0
+            if error == 0:
+                continue
+            for nx, ny in ((x + 1, y), (x + 2, y), (x - 1, y + 1),
+                           (x, y + 1), (x + 1, y + 1), (x, y + 2)):
+                if 0 <= nx < width and ny < height:
+                    values[ny * width + nx] += error
+    result = Image.new("L", (width, height))
+    result.putdata([max(0, min(255, round(value))) for value in values])
+    return result
 
 
 def optimize_document_images(document, profile: Profile = "generic", **options) -> int:

@@ -1,3 +1,7 @@
+## Stage 4.273 shared image processing controls
+
+Android's server-assisted conversion requests now pass the Atkinson dithering option to the native image optimizer, matching Desktop and browser-local conversion. Dithering is applied only when grayscale is enabled; it quantizes to 16 gray levels and is off by default. The offline Flutter pipeline already offered Atkinson dithering for grayscale assets from Stage 4.271.
+
 ## Stage 4.272 optional server backend parity
 
 Android reads the `available_backends` capability list from the self-hosted API and exposes a persisted Native / Calibre / Auto selector only when the server reports multiple installed engines. Conversion requests pass the selected backend explicitly. KFX input and output are restricted to Native; the Android client rejects Calibre KFX requests before upload. GitHub Pages remains independent of this server-only feature.
