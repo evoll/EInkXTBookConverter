@@ -1,3 +1,10 @@
+## Stage 4.277 — Android offline KEPUB compatibility
+
+- Accept Kobo `.kepub` and `.kepub.epub` source files in the offline Flutter converter through the bounded EPUB 3 package importer.
+- Add KEPUB as an offline output option, writing standards-compatible EPUB 3 packages with the `.kepub.epub` filename and EPUB ZIP MIME type.
+- Preserve the existing EPUB validation, metadata, chapter, hyperlink, list and image handling on KEPUB input/output; explicitly document that Kobo-specific reading-statistics spans are not generated.
+- Add regression tests for compound extensions, short extensions, output packaging and content round trips.
+
 ## Stage 4.276 — Android offline RTF round-trip
 
 - Add bounded RTF text import with Unicode escapes, Windows-1251/Windows-1252 hex decoding, paragraph/line/tab controls and safe skipping of metadata/binary destinations.
