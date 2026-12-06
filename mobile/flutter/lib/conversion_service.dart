@@ -887,6 +887,293 @@ class ConversionService {
     }
   }
 
+  static const _fb3BodyNamespace = 'http://www.fictionbook.org/FictionBook3/body';
+  static const _fb3DescriptionNamespace = 'http://www.fictionbook.org/FictionBook3/description';
+  static const _fb3RelationshipsNamespace = 'http://schemas.openxmlformats.org/package/2006/relationships';
+  static const _fb3ContentTypesNamespace = 'http://schemas.openxmlformats.org/package/2006/content-types';
+  static const _fb3ImageRelationship = 'http://www.fictionbook.org/FictionBook3/relationships/image';
+
+  String _fb3RelationshipPath(String sourcePart) {
+    if (sourcePart.isEmpty) return '_rels/.rels';
+    final slash = sourcePart.lastIndexOf('/');
+    final directory = slash < 0 ? '' : sourcePart.substring(0, slash + 1);
+    final name = slash < 0 ? sourcePart : sourcePart.substring(slash + 1);
+    return '${directory}_rels/$name.rels';
+  }
+
+  String _fb3ResolveTarget(String target, String sourcePart) {
+    final decoded = Uri.decodeComponent(target.trim());
+    if (decoded.isEmpty || decoded.contains('\\') || decoded.contains('\u0000')) {
+      throw const FormatException('FB3 содержит небезопасную OPC-ссылку.');
+    }
+    final slash = sourcePart.lastIndexOf('/');
+    final base = sourcePart.isEmpty || slash < 0 ? '' : sourcePart.substring(0, slash + 1);
+    final combined = decoded.startsWith('/') ? decoded.substring(1) : '$base$decoded';
+    final parts = <String>[];
+    for (final part in combined.split('/')) {
+      if (part.isEmpty || part == '.') continue;
+      if (part == '..') {
+        if (parts.isEmpty) throw const FormatException('FB3 OPC-ссылка выходит за пределы пакета.');
+        parts.removeLast();
+      } else {
+        parts.add(part);
+      }
+    }
+    if (parts.isEmpty) throw const FormatException('FB3 содержит пустую OPC-ссылку.');
+    return parts.join('/');
+  }
+
+  String _fb3MediaType(String path) {
+    final lower = path.toLowerCase();
+    if (lower.endsWith('.png')) return 'image/png';
+    if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
+    if (lower.endsWith('.gif')) return 'image/gif';
+    if (lower.endsWith('.webp')) return 'image/webp';
+    return 'application/octet-stream';
+  }
+
+  BookContent _parseFb3(Uint8List bytes, String fileName, [int depth = 0]) {
+    if (depth > 2) throw const FormatException('Вложенность FB3 ZIP превышает допустимый предел.');
+    if (bytes.isEmpty || bytes.length > _maxEpubInputBytes) {
+      throw const FormatException('Размер FB3 пуст или превышает лимит 128 МиБ.');
+    }
+    _preflightZipArchive(bytes, 'FB3');
+    final archive = ZipDecoder().decodeBytes(bytes, verify: true, throwOnError: true);
+    if (archive.isEmpty || archive.length > _maxEpubEntries) {
+      throw const FormatException('FB3 содержит недопустимое количество ZIP-записей.');
+    }
+    final files = <String, ArchiveFile>{};
+    var totalUncompressed = 0;
+    for (final entry in archive.files) {
+      _validateArchiveEntryName(entry.name);
+      final key = entry.name.toLowerCase();
+      if (files.containsKey(key)) throw FormatException('FB3 содержит повторяющиеся пути: ${entry.name}');
+      if (entry.isSymbolicLink) throw const FormatException('FB3 не должен содержать символические ссылки.');
+      if (entry.size < 0 || entry.size > _maxEpubEntryBytes) {
+        throw FormatException('FB3 ZIP-запись превышает лимит: ${entry.name}');
+      }
+      totalUncompressed += entry.size;
+      if (totalUncompressed > _maxEpubTotalBytes) {
+        throw const FormatException('Распакованный FB3 превышает лимит 256 МиБ.');
+      }
+      files[key] = entry;
+    }
+
+    ArchiveFile? fileAt(String path) => files[path.toLowerCase()];
+    String findPart(String suffix) {
+      final found = files.entries
+          .where((entry) => entry.value.isFile && entry.key.endsWith(suffix.toLowerCase()))
+          .map((entry) => entry.value.name)
+          .toList(growable: false);
+      if (found.length != 1) {
+        throw FormatException(found.isEmpty
+            ? 'FB3 не содержит обязательную часть $suffix.'
+            : 'FB3 содержит неоднозначные части $suffix.');
+      }
+      return found.single;
+    }
+    XmlDocument readXml(String path) {
+      final file = fileAt(path);
+      if (file == null || !file.isFile) throw FormatException('FB3 не содержит файл $path.');
+      final content = file.content;
+      if (content.length != file.size) throw FormatException('Повреждённая ZIP-запись FB3: $path');
+      try {
+        return XmlDocument.parse(utf8.decode(content, allowMalformed: false));
+      } catch (error) {
+        throw FormatException('Некорректный XML FB3 $path: $error');
+      }
+    }
+    Map<String, Map<String, String>> readRelationships(String sourcePart) {
+      final path = _fb3RelationshipPath(sourcePart);
+      final relationFile = fileAt(path);
+      if (relationFile == null) return <String, Map<String, String>>{};
+      final root = readXml(path).rootElement;
+      if (root.name.local != 'Relationships') {
+        throw FormatException('Некорректный корневой элемент FB3 relationships: $path');
+      }
+      final result = <String, Map<String, String>>{};
+      for (final relation in root.childElements.where((element) => element.name.local == 'Relationship')) {
+        final id = relation.getAttribute('Id') ?? '';
+        final type = relation.getAttribute('Type') ?? '';
+        final target = relation.getAttribute('Target') ?? '';
+        final mode = (relation.getAttribute('TargetMode') ?? 'Internal').toLowerCase();
+        if (id.isEmpty || type.isEmpty || target.isEmpty || result.containsKey(id) ||
+            (mode != 'internal' && mode != 'external')) {
+          throw FormatException('Некорректная или повторяющаяся FB3 relationship в $path.');
+        }
+        result[id] = <String, String>{
+          'type': type,
+          'mode': mode,
+          'target': mode == 'external' ? target : _fb3ResolveTarget(target, sourcePart),
+        };
+      }
+      return result;
+    }
+
+    final rootRelations = readRelationships('');
+    var descriptionPath = '';
+    for (final relation in rootRelations.values) {
+      final type = relation['type']!.toLowerCase();
+      if (relation['mode'] == 'internal' &&
+          (type.endsWith('/book') || type.contains('description'))) {
+        descriptionPath = relation['target']!;
+        break;
+      }
+    }
+    if (descriptionPath.isEmpty) descriptionPath = findPart('fb3/description.xml');
+    final descriptionRoot = readXml(descriptionPath).rootElement;
+    if (descriptionRoot.name.local != 'fb3-description') {
+      throw const FormatException('FB3 description имеет неверный корневой элемент.');
+    }
+    final descriptionRelations = readRelationships(descriptionPath);
+    var bodyPath = '';
+    for (final relation in descriptionRelations.values) {
+      if (relation['mode'] == 'internal' &&
+          relation['type']!.toLowerCase().contains('/body')) {
+        bodyPath = relation['target']!;
+        break;
+      }
+    }
+    if (bodyPath.isEmpty) {
+      try {
+        bodyPath = findPart('fb3/body.xml');
+      } on FormatException {
+        final nested = archive.files.where((entry) =>
+            entry.isFile && entry.name.toLowerCase().endsWith('.fb3')).toList(growable: false);
+        if (nested.length != 1) rethrow;
+        return _parseFb3(Uint8List.fromList(nested.single.content), fileName, depth + 1);
+      }
+    }
+    final bodyRoot = readXml(bodyPath).rootElement;
+    if (bodyRoot.name.local != 'fb3-body') {
+      throw const FormatException('FB3 body имеет неверный корневой элемент.');
+    }
+    final bodyRelations = readRelationships(bodyPath);
+    final imageTargets = <String, String>{};
+    for (final entry in bodyRelations.entries) {
+      final relation = entry.value;
+      if (relation['mode'] == 'internal' &&
+          relation['type']!.toLowerCase().contains('image')) {
+        imageTargets[entry.key] = relation['target']!;
+      }
+    }
+
+    XmlElement? firstDescendant(XmlElement? root, String localName) {
+      if (root == null) return null;
+      for (final element in root.descendants.whereType<XmlElement>()) {
+        if (element.name.local == localName) return element;
+      }
+      return null;
+    }
+    String descendantText(XmlElement? root, String localName) =>
+        firstDescendant(root, localName)?.innerText.trim() ?? '';
+    final titleNode = firstDescendant(descriptionRoot, 'title');
+    final title = descendantText(titleNode, 'main').isNotEmpty
+        ? descendantText(titleNode, 'main')
+        : titleNode?.innerText.trim() ?? '';
+    final authorNames = <String>[];
+    final relationsNode = firstDescendant(descriptionRoot, 'fb3-relations');
+    for (final subject in relationsNode?.childElements ?? const <XmlElement>[]) {
+      if (subject.name.local != 'subject' || subject.getAttribute('link') != 'author') continue;
+      final parts = ['first-name', 'middle-name', 'last-name']
+          .map((name) => descendantText(subject, name))
+          .where((part) => part.isNotEmpty)
+          .toList(growable: false);
+      final author = parts.isEmpty ? descendantText(firstDescendant(subject, 'title'), 'main') : parts.join(' ');
+      if (author.isNotEmpty) authorNames.add(author);
+    }
+    final classification = firstDescendant(descriptionRoot, 'fb3-classification');
+    final subjects = (classification?.childElements ?? const <XmlElement>[])
+        .where((element) => element.name.local == 'subject')
+        .map((element) => element.innerText.trim())
+        .where((value) => value.isNotEmpty)
+        .toList(growable: false);
+    final annotation = firstDescendant(descriptionRoot, 'annotation');
+    final description = (annotation?.childElements ?? const <XmlElement>[])
+        .where((element) => element.name.local == 'p')
+        .map((element) => element.innerText.trim())
+        .where((value) => value.isNotEmpty)
+        .join(' ');
+    final written = firstDescendant(descriptionRoot, 'written');
+    final date = descendantText(written, 'date');
+    final publisher = descendantText(firstDescendant(descriptionRoot, 'paper-publish-info'), 'title');
+    final documentInfo = firstDescendant(descriptionRoot, 'document-info');
+    final identifier = documentInfo?.getAttribute('id') ?? descendantText(documentInfo, 'id');
+    final rights = descendantText(descriptionRoot, 'rights');
+
+    final binaryXml = StringBuffer();
+    var imageCount = 0;
+    var totalImageBytes = 0;
+    String convertBodyNode(XmlNode node, {int depth = 0}) {
+      if (depth > 256) throw const FormatException('FB3 XML nesting exceeds the 256-level safety limit.');
+      if (node is XmlText) return _escapeXml(node.value);
+      if (node is! XmlElement) return '';
+      final tag = node.name.local.toLowerCase();
+      if (const {'script', 'style', 'object', 'embed', 'iframe', 'svg', 'math', 'canvas', 'nav'}.contains(tag)) {
+        return '';
+      }
+      if (tag == 'img' || tag == 'image') {
+        final source = node.getAttribute('src') ?? node.getAttribute('href') ?? node.getAttribute('id') ?? '';
+        final relationId = source.startsWith('#') ? source.substring(1) : source;
+        final target = imageTargets[relationId] ??
+            (source.isNotEmpty && !source.startsWith('#') ? _fb3ResolveTarget(source, bodyPath) : '');
+        final imageFile = target.isEmpty ? null : fileAt(target);
+        if (imageFile != null && imageFile.isFile && imageFile.size > 0 &&
+            imageFile.size <= _maxEpubEntryBytes &&
+            imageFile.size <= _maxEpubImageAssetsBytes - totalImageBytes) {
+          final imageBytes = Uint8List.fromList(imageFile.content);
+          final mediaType = _fb3MediaType(target);
+          if (_officeImageSignatureMatches(imageBytes, mediaType)) {
+            final dimensions = _officeRasterDimensions(imageBytes, mediaType);
+            if (dimensions != null && dimensions[0] * dimensions[1] <= _maxImagePixels) {
+              final decoded = img.decodeImage(imageBytes);
+              if (decoded != null && decoded.width == dimensions[0] && decoded.height == dimensions[1]) {
+                imageCount++;
+                totalImageBytes += imageBytes.length;
+                final binaryId = 'fb3-image-$imageCount';
+                binaryXml.write('<binary id="$binaryId" content-type="$mediaType">${base64.encode(imageBytes)}</binary>');
+                return '<image l:href="#$binaryId"/>';
+              }
+            }
+          }
+        }
+        return _escapeXml(node.getAttribute('alt') ?? '');
+      }
+      final attributes = StringBuffer();
+      for (final attribute in node.attributes) {
+        final name = attribute.name.local;
+        if (name == 'src') continue;
+        final outputName = tag == 'a' && name == 'href' ? 'l:href' : name;
+        attributes.write(' $outputName="${_escapeXml(attribute.value)}"');
+      }
+      final children = node.children.map((child) => convertBodyNode(child, depth: depth + 1)).join();
+      return '<$tag$attributes>$children</$tag>';
+    }
+
+    final bodyContent = bodyRoot.children.map((node) => convertBodyNode(node)).join();
+    final fb2 = StringBuffer(
+      '<?xml version="1.0" encoding="UTF-8"?>'
+      '<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">'
+      '<description><title-info><genre>other</genre>',
+    );
+    for (final author in authorNames) {
+      final parts = author.split(RegExp(r'\s+'));
+      fb2.write('<author><first-name>${_escapeXml(parts.first)}</first-name>'
+          '<last-name>${_escapeXml(parts.skip(1).join(' '))}</last-name></author>');
+    }
+    fb2.write('<book-title>${_escapeXml(title.isEmpty ? _stem(fileName) : title)}</book-title>');
+    if (description.isNotEmpty) fb2.write('<annotation><p>${_escapeXml(description)}</p></annotation>');
+    if (subjects.isNotEmpty) fb2.write('<keywords>${_escapeXml(subjects.join(', '))}</keywords>');
+    if (date.isNotEmpty) fb2.write('<date>${_escapeXml(date)}</date>');
+    if (rights.isNotEmpty) fb2.write('<custom-info info-type="rights">${_escapeXml(rights)}</custom-info>');
+    fb2.write('<lang>${_escapeXml(descendantText(descriptionRoot, 'lang').isEmpty ? 'und' : descendantText(descriptionRoot, 'lang'))}</lang>');
+    fb2.write('</title-info>');
+    if (publisher.isNotEmpty) fb2.write('<publish-info><publisher>${_escapeXml(publisher)}</publisher></publish-info>');
+    if (identifier.isNotEmpty) fb2.write('<document-info><id>${_escapeXml(identifier)}</id></document-info>');
+    fb2.write('</description><body>$bodyContent</body>${binaryXml.toString()}</FictionBook>');
+    return _parseFb2(fb2.toString(), fileName);
+  }
+
   BookContent _parseEpub(Uint8List bytes, String fileName) {
     if (bytes.isEmpty || bytes.length > _maxEpubInputBytes) {
       throw const FormatException('Размер EPUB пуст или превышает лимит 128 МиБ.');
