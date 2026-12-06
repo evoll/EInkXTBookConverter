@@ -1,3 +1,10 @@
+## Stage 4.265 — disable web KFX by default and add folder batch import
+
+- Disable KFX input/output in the web edition by default, including the native API. Keep the native engine intact and provide an explicit two-part opt-in (`EINKXT_ENABLE_KFX=1` plus `features.kfx=true` in `web/version.json`) for future self-hosted reactivation.
+- Keep GitHub Pages KFX-free; advertise the feature only when both the deployed web manifest and same-origin API enable it.
+- Add browser folder import, safe flattened relative-path filenames, duplicate filtering and clear-queue controls where `webkitdirectory` is supported.
+- Extend API/frontend regression coverage and document deployment flags.
+
 ## Stage 4.264 — preserve composite multilevel DOCX numbering in Flutter
 
 - Resolve every `%1`–`%9` placeholder in Word `w:lvlText` markers using the corresponding ancestor/current list counter and its own numbering format.

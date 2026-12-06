@@ -1,4 +1,4 @@
-<!-- Stage 4.264: composite DOCX numbering metadata sync. -->
+<!-- Stage 4.265: KFX is opt-in for self-hosted web deployments; disabled on GitHub Pages. Folder selection mirrors desktop batch import. -->
 <!-- Stage 4.262: import preformatted DOCX and ODT code paragraphs without trimming. -->
 <!-- Stage 4.222: handle external and fragment-only EPUB navigation destinations. -->
 <!-- Stage 4.217: preserve nested FB2 section hierarchy and source reading order. -->
@@ -20,12 +20,12 @@
   <meta name="theme-color" content="#10141c" />
   <meta name="description" content="Offline ebook conversion, EPUB auditing, repair and local TXT-to-FB2 workflows for desktop, web and Android." />
   <meta name="application-name" content="EInkXT Book Converter" />
-  <meta name="generator" content="EInkXT Book Converter 0.4.223 · Stage 4.264" />
-  <meta name="application-version" content="0.4.223" />
-  <meta name="application-stage" content="4.264" />
+  <meta name="generator" content="EInkXT Book Converter 0.4.224 · Stage 4.265" />
+  <meta name="application-version" content="0.4.224" />
+  <meta name="application-stage" content="4.265" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <title>EInkXT Book Converter</title>
-  <link rel="stylesheet" href="style.css?v=4.264.0" />
+  <link rel="stylesheet" href="style.css?v=4.265.0" />
 </head>
 <body>
   <main class="shell">
@@ -36,8 +36,9 @@
       <p data-i18n="intro">Convert ebook formats and prepare clean, well-structured books for your reader.</p>
       <div class="drop" id="dropzone" tabindex="0" role="button" aria-label="Select ebook files">
         <div class="file-icon">↥</div><strong data-i18n="drop">Drop your books here</strong><span data-i18n="browse">or click to browse files</span>
-        <input id="files" type="file" multiple hidden accept=".fb2,.fb2.zip,.fbz,.fb3,.fb3.zip,.epub,.kepub,.mobi,.azw,.azw3,.azw8,.kfx,.txt,.md,.markdown,.html,.htm,.xhtml,.docx,.odt,.rtf,.pdf" />
+        <input id="files" type="file" multiple hidden accept=".fb2,.fb2.zip,.fbz,.fb3,.fb3.zip,.epub,.kepub,.mobi,.azw,.azw3,.azw8,.txt,.md,.markdown,.html,.htm,.xhtml,.docx,.odt,.rtf,.pdf" />
       </div>
+      <div class="file-actions"><button id="add-folder" type="button" data-i18n="addFolder">Add folder…</button><button id="clear-files" type="button" data-i18n="clearSelection" hidden>Clear selection</button><input id="folder-files" type="file" webkitdirectory directory multiple hidden accept=".fb2,.fb2.zip,.fbz,.fb3,.fb3.zip,.epub,.kepub,.mobi,.azw,.azw3,.azw8,.txt,.md,.markdown,.html,.htm,.xhtml,.docx,.odt,.rtf,.pdf"></div>
       <details class="settings">
         <summary data-i18n="settingsTitle">Conversion settings</summary>
         <div class="settings-grid">
@@ -73,13 +74,12 @@
       <section class="convert-panel" aria-label="Book conversion">
         <label for="output-format" data-i18n="outputFormat">Output format</label>
         <select id="output-format">
-          <option value="epub3" data-i18n="outputEpub3">EPUB 3</option><option value="kepub">KEPUB</option><option value="epub2" data-i18n="outputEpub2">EPUB 2</option><option value="fb2" data-i18n="outputFb2">FB2</option><option value="fb2zip" data-i18n="outputFb2zip">FB2.zip</option><option value="fb3" data-i18n="outputFb3">FB3</option><option value="fb3zip" data-i18n="outputFb3zip">FB3.zip</option><option value="mobi" data-i18n="outputMobi">MOBI6 (native)</option><option value="azw" data-i18n="outputAzw">AZW (MOBI6-compatible)</option><option value="azw3" data-i18n="outputAzw3">AZW3 (native KF8)</option><option value="azw8">AZW8 (native KF8)</option><option value="kfx" data-i18n="outputKfx">KFX (native, self-hosted)</option>
+          <option value="epub3" data-i18n="outputEpub3">EPUB 3</option><option value="kepub">KEPUB</option><option value="epub2" data-i18n="outputEpub2">EPUB 2</option><option value="fb2" data-i18n="outputFb2">FB2</option><option value="fb2zip" data-i18n="outputFb2zip">FB2.zip</option><option value="fb3" data-i18n="outputFb3">FB3</option><option value="fb3zip" data-i18n="outputFb3zip">FB3.zip</option><option value="mobi" data-i18n="outputMobi">MOBI6 (native)</option><option value="azw" data-i18n="outputAzw">AZW (MOBI6-compatible)</option><option value="azw3" data-i18n="outputAzw3">AZW3 (native KF8)</option><option value="azw8">AZW8 (native KF8)</option><option value="kfx" data-i18n="outputKfx" hidden disabled>KFX (native, opt-in)</option>
           <option value="txt" data-i18n="outputTxt">TXT</option><option value="md" data-i18n="outputMarkdown">Markdown</option><option value="pdf">PDF</option><option value="html">HTML</option><option value="docx">DOCX</option><option value="odt">ODT</option><option value="rtf">RTF</option>
         </select>
         <button id="convert-books" type="button" data-i18n="convertButton" disabled>Convert and download</button>
         <p data-i18n="convertHelp">On GitHub Pages, conversion runs locally in your browser. When self-hosted, the app automatically uses your own conversion server.</p>
         <p id="api-status" role="status" aria-live="polite"></p>
-        <p id="kfx-server-help" data-i18n="kfxServerRequired" hidden>KFX conversion requires a self-hosted EInkXT server; static GitHub Pages cannot run the native KFX engine.</p>
         <pre id="convert-report" aria-live="polite" hidden></pre>
       </section>
       <div id="epub-tools" class="browser-audit" hidden>
@@ -92,9 +92,9 @@
       </div>
       <div class="notice"><strong data-i18n="noticeTitle">Browser / self-hosted conversion</strong><br><span data-i18n="notice">GitHub Pages uses local browser conversion. A self-hosted installation automatically sends supported conversion jobs to its same-origin native API; files are not sent to any third-party server.</span></div>
     </section>
-    <footer><span>© EInkXT Book Converter</span><span data-i18n="footer">Native conversion engine · Open source</span><span id="web-version" aria-label="Web application version">Web v0.4.223</span></footer>
+    <footer><span>© EInkXT Book Converter</span><span data-i18n="footer">Native conversion engine · Open source</span><span id="web-version" aria-label="Web application version">Web v0.4.224</span></footer>
   </main>
-  <script type="module" src="app.js?v=4.264.0"></script>
+  <script type="module" src="app.js?v=4.265.0"></script>
 <!-- Stage 4.152: resource reachability and explicit prune preview -->
 </body>
 </html>

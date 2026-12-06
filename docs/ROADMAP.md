@@ -1,3 +1,10 @@
+## Stage 4.265 — web KFX opt-out and Desktop folder-import parity (implemented)
+
+- [x] Disable KFX input and output in the web UI and API by default; preserve an explicit server environment + manifest feature-flag path to re-enable native KFX.
+- [x] Keep static GitHub Pages KFX-free and require the same-origin API to advertise KFX before exposing it in self-hosted mode.
+- [x] Add folder batch import, safe flattened relative paths, duplicate filtering and clear-selection controls for browsers supporting `webkitdirectory`.
+- [x] Add API/frontend regression coverage and deployment documentation.
+
 ## Stage 4.264 — composite DOCX numbering in Flutter (implemented)
 
 - [x] Resolve Word numbering placeholders `%1`–`%9` against the correct ancestor/current `w:lvl` definitions and counters.
