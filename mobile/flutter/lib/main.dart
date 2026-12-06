@@ -484,10 +484,12 @@ class _ConverterHomeState extends State<ConverterHome> {
         fileName: repaired.fileName,
         input: repaired.bytes,
       );
-      if (mounted) setState(() {
-        _epubAudit = report;
-        _messages.add('EPUB исправлен и повторно проверен: ${repaired.fileName}');
-      });
+      if (mounted) {
+        setState(() {
+          _epubAudit = report;
+          _messages.add('EPUB исправлен и повторно проверен: ${repaired.fileName}');
+        });
+      }
     } catch (error) {
       if (mounted) { setState(() => _messages.add('Исправление EPUB: $error')); }
     } finally {
