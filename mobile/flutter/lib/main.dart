@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -64,6 +65,8 @@ class _ConverterHomeState extends State<ConverterHome> {
   bool _atkinsonDither = true;
   double _jpegQuality = 84;
   int _imageMaxSide = 1200;
+  Map<String, dynamic>? _epubAudit;
+  bool _epubBusy = false;
   NativeApiCapabilities? _serverCapabilities;
   bool _serverBusy = false;
   bool _preferServer = true;
@@ -241,13 +244,12 @@ class _ConverterHomeState extends State<ConverterHome> {
     'pdf_page_size': _pdfPageSize,
     'output_version': _output == 'epub2' ? 'epub2' : 'epub3',
     'output_compression': _outputCompression,
-    'backend': 'native',
   };
 
   void _applyPreset(String preset) {
     setState(() {
       _preset = preset;
-      _cleanup = true;
+      _cleanup = preset != 'archive';
       _repairResources = false;
       _rebuildToc = true;
       _preserveMetadata = true;
@@ -411,6 +413,57 @@ class _ConverterHomeState extends State<ConverterHome> {
       }
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _auditSelectedEpub() async {
+    if (_serverCapabilities == null || _epubBusy || _busy) return;
+    final book = _books.firstWhere(
+      (item) => item.name.toLowerCase().endsWith('.epub') || item.name.toLowerCase().endsWith('.kepub'),
+      orElse: () => throw const FormatException('Выберите EPUB-файл.'),
+    );
+    setState(() { _epubBusy = true; _epubAudit = null; });
+    try {
+      final report = await _apiService.auditEpub(
+        baseUrl: _serverUrlController.text.trim(),
+        fileName: book.name,
+        input: book.bytes,
+      );
+      if (mounted) setState(() => _epubAudit = report);
+    } catch (error) {
+      if (mounted) setState(() => _messages.add('Проверка EPUB: $error'));
+    } finally {
+      if (mounted) setState(() => _epubBusy = false);
+    }
+  }
+
+  Future<void> _repairSelectedEpub() async {
+    if (_serverCapabilities == null || _epubBusy || _busy) return;
+    final book = _books.firstWhere(
+      (item) => item.name.toLowerCase().endsWith('.epub') || item.name.toLowerCase().endsWith('.kepub'),
+      orElse: () => throw const FormatException('Выберите EPUB-файл.'),
+    );
+    setState(() => _epubBusy = true);
+    try {
+      final repaired = await _apiService.repairEpub(
+        baseUrl: _serverUrlController.text.trim(),
+        fileName: book.name,
+        input: book.bytes,
+      );
+      await FilePicker.saveFile(fileName: repaired.fileName, bytes: repaired.bytes, mimeType: repaired.mimeType);
+      final report = await _apiService.verifyEpub(
+        baseUrl: _serverUrlController.text.trim(),
+        fileName: repaired.fileName,
+        input: repaired.bytes,
+      );
+      if (mounted) setState(() {
+        _epubAudit = report;
+        _messages.add('EPUB исправлен и повторно проверен: ${repaired.fileName}');
+      });
+    } catch (error) {
+      if (mounted) setState(() => _messages.add('Исправление EPUB: $error'));
+    } finally {
+      if (mounted) setState(() => _epubBusy = false);
     }
   }
 
@@ -624,7 +677,7 @@ class _ConverterHomeState extends State<ConverterHome> {
                     ),
                   ]),
                 ],
-                if (_output != 'fb2' && _output != 'epub')
+                if (_output != 'fb2' && _output != 'epub' && _output != 'epub3')
                   const Text('Профиль и оптимизация изображений применяются только при экспорте FB2 и EPUB.', style: TextStyle(color: Colors.white60, fontSize: 12)),
                 const SizedBox(height: 18),
                  ExpansionTile(
@@ -658,6 +711,33 @@ class _ConverterHomeState extends State<ConverterHome> {
                    ],
                  ),
                  const SizedBox(height: 12),
+                if (_serverCapabilities != null && _books.any((book) => book.name.toLowerCase().endsWith('.epub') || book.name.toLowerCase().endsWith('.kepub'))) ...[
+                  const SizedBox(height: 12),
+                  ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    title: const Text('Аудит и исправление EPUB'),
+                    subtitle: const Text('Проверка ресурсов, детерминированное исправление и повторная проверка'),
+                    children: [
+                      Wrap(spacing: 8, runSpacing: 8, children: [
+                        OutlinedButton.icon(
+                          onPressed: _epubBusy || _busy ? null : _auditSelectedEpub,
+                          icon: const Icon(Icons.fact_check_outlined),
+                          label: Text(_epubBusy ? 'Проверка…' : 'Проверить EPUB'),
+                        ),
+                        FilledButton.tonalIcon(
+                          onPressed: _epubBusy || _busy ? null : _repairSelectedEpub,
+                          icon: const Icon(Icons.build_circle_outlined),
+                          label: const Text('Исправить и проверить'),
+                        ),
+                      ]),
+                      if (_epubAudit != null)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          child: SelectableText(const JsonEncoder.withIndent('  ').convert(_epubAudit)),
+                        ),
+                    ],
+                  ),
+                ],
                 Text('Формат результата', style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
