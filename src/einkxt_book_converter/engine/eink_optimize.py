@@ -34,10 +34,14 @@ def optimize_image(data: bytes, media_type: str, profile: Profile = "generic", *
     if bound <= 0:
         raise ValueError("max_side must be positive")
     image.thumbnail((bound, bound), Image.Resampling.LANCZOS)
+    has_alpha = image.mode in ("RGBA", "LA") or (image.mode == "P" and "transparency" in image.info)
+    alpha = image.convert("RGBA").getchannel("A") if has_alpha else None
     if grayscale:
         image = ImageOps.grayscale(image)
         if atkinson_dither:
             image = _atkinson_dither(image)
+        if alpha is not None:
+            image.putalpha(alpha)
     has_alpha = image.mode in ("RGBA", "LA") or (image.mode == "P" and "transparency" in image.info)
     output = BytesIO()
     if has_alpha or mt == "image/png":
