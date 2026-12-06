@@ -1,3 +1,11 @@
+## Stage 4.267 — Android server URL and batch-import hardening
+
+- Restrict cleartext HTTP server connections to parsed loopback, RFC 1918 IPv4, IPv4 link-local, IPv6 loopback, RFC 4193 unique-local and IPv6 link-local addresses; reject DNS hostnames that merely begin with private IPv6 prefixes.
+- Add regression tests for deceptive hostnames, private IPv6 literals and explicit server-side KFX opt-in discovery.
+- Enable multi-file selection in the Android document picker to match the existing batch queue.
+- Clean partial and previously cached Storage Access Framework imports if recursive folder traversal fails.
+- Synchronize package, browser and Android metadata to 0.4.226 / Android build 4267.
+
 ## Stage 4.266 — Android native API parity and optional server-assisted conversion
 
 - Add an optional Android connection to the self-hosted native FastAPI service; persist the server URL in app-private preferences and restore it on launch.
