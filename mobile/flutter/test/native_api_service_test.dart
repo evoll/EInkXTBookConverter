@@ -8,8 +8,10 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   late HttpServer server;
   late NativeApiService service;
+  var kfxEnabled = false;
 
   setUp(() async {
+    kfxEnabled = false;
     service = NativeApiService();
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((request) async {
@@ -18,7 +20,7 @@ void main() {
         request.response.write(jsonEncode({
           'status': 'ok',
           'version': '0.4.266',
-          'features': {'kfx': false},
+          'features': {'kfx': kfxEnabled},
         }));
       } else if (request.uri.path == '/api/formats' && request.method == 'GET') {
         request.response.headers.contentType = ContentType.json;
@@ -27,8 +29,9 @@ void main() {
             {'id': 'fb2', 'label': 'FictionBook 2'},
             {'id': 'epub3', 'label': 'EPUB 3'},
             {'id': 'pdf', 'label': 'PDF'},
+            if (kfxEnabled) {'id': 'kfx', 'label': 'KFX'},
           ],
-          'input_extensions': ['.txt', '.fb2', '.pdf'],
+          'input_extensions': ['.txt', '.fb2', '.pdf', if (kfxEnabled) '.kfx'],
           'max_upload_bytes': 1024 * 1024,
         }));
       } else if (request.uri.path == '/api/convert' && request.method == 'POST') {
@@ -62,6 +65,14 @@ void main() {
     expect(capabilities.maxUploadBytes, 1024 * 1024);
   });
 
+  test('exposes KFX only when the server explicitly advertises the feature', () async {
+    kfxEnabled = true;
+    final capabilities = await service.connect('http://127.0.0.1:${server.port}');
+    expect(capabilities.kfxEnabled, isTrue);
+    expect(capabilities.outputFormats, contains('kfx'));
+    expect(capabilities.inputExtensions, contains('.kfx'));
+  });
+
   test('converts through multipart API and respects server output metadata', () async {
     final result = await service.convert(
       baseUrl: 'http://127.0.0.1:${server.port}',
@@ -80,6 +91,25 @@ void main() {
       () => service.connect('http://example.com'),
       throwsA(isA<FormatException>()),
     );
+  });
+
+  test('rejects hostnames that only resemble private IPv6 prefixes', () async {
+    expect(() => service.connect('http://fd.example.com'), throwsA(isA<FormatException>()));
+    expect(() => service.connect('http://fc.attacker.invalid'), throwsA(isA<FormatException>()));
+    expect(() => service.connect('http://fe80.attacker.invalid'), throwsA(isA<FormatException>()));
+  });
+
+  test('recognizes only literal private IPv4 and IPv6 addresses for cleartext HTTP', () {
+    expect(NativeApiService.isPrivateNetworkHost('127.0.0.1'), isTrue);
+    expect(NativeApiService.isPrivateNetworkHost('192.168.1.20'), isTrue);
+    expect(NativeApiService.isPrivateNetworkHost('10.0.2.2'), isTrue);
+    expect(NativeApiService.isPrivateNetworkHost('::1'), isTrue);
+    expect(NativeApiService.isPrivateNetworkHost('fd12:3456:789a::1'), isTrue);
+    expect(NativeApiService.isPrivateNetworkHost('fe80::1'), isTrue);
+    expect(NativeApiService.isPrivateNetworkHost('fd.example.com'), isFalse);
+    expect(NativeApiService.isPrivateNetworkHost('fc.attacker.invalid'), isFalse);
+    expect(NativeApiService.isPrivateNetworkHost('fe80.attacker.invalid'), isFalse);
+    expect(NativeApiService.isPrivateNetworkHost('8.8.8.8'), isFalse);
   });
 
   test('rejects URL credentials and query strings', () async {

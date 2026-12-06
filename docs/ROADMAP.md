@@ -1,3 +1,10 @@
+## Stage 4.267 — Android API and folder-import hardening
+
+- [x] Restrict cleartext server URLs to validated local IP ranges; reject deceptive DNS hostnames and cover IPv6 validation with tests.
+- [x] Enable Android multi-file document selection and clean temporary SAF copies after failed recursive imports.
+- [x] Verify explicit KFX exposure only when the configured native server advertises the feature.
+- [ ] Physical-device validation against a deployed native server remains a release validation task.
+
 ## Stage 4.266 — Android native API parity (implemented with optional self-hosted service)
 
 - [x] Add an optional Android native API client with persisted URL, health/capability discovery, dynamic input/output matrix, upload-limit handling and safe HTTP/HTTPS policy.

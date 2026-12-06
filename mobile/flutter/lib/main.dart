@@ -156,6 +156,7 @@ class _ConverterHomeState extends State<ConverterHome> {
         _serverCapabilities = null;
         _serverBusy = false;
         _serverStatus = 'Ошибка подключения: $error';
+        if (!_localOutputIds.contains(_output)) _output = 'fb2';
       });
     }
   }
