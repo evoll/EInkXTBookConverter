@@ -1,3 +1,7 @@
+## Stage 4.269 chapter split preview
+
+When connected to the optional native API, Android can request a read-only chapter split preview for the first queued book. The endpoint uses the same native importers and heading-boundary planner as Desktop, returns estimated section sizes and over-target sections, and never modifies the uploaded source. The offline Flutter subset remains available without the server.
+
 # Android application
 
 The repository has one Android application: the native Flutter client in `mobile/flutter/`. The former root-level `android/` WebView wrapper and its Gradle project, instrumentation tests and packaging workflow have been removed. There is no parallel legacy Android implementation.
