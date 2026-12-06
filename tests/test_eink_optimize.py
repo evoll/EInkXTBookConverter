@@ -58,3 +58,29 @@ def test_cover_payload_stays_synchronized_with_optimized_resource():
     assert book.cover_bytes is resource_data
     assert book.cover_media_type == resource_media == "image/png"
     assert max(Image.open(BytesIO(book.cover_bytes)).size) == 800
+
+
+def test_atkinson_dither_quantizes_grayscale_to_sixteen_levels():
+    from einkxt_book_converter.engine.eink_optimize import optimize_image
+
+    image = Image.new("RGB", (64, 32))
+    image.putdata([(x * 4, x * 4, x * 4) for y in range(32) for x in range(64)])
+    buffer = BytesIO()
+    image.save(buffer, format="PNG")
+    raw, media = optimize_image(
+        buffer.getvalue(), "image/png", max_side=1200,
+        grayscale=True, atkinson_dither=True,
+    )
+    result = Image.open(BytesIO(raw)).convert("L")
+    assert media == "image/png"
+    assert len(set(result.getdata())) <= 16
+    assert len(set(result.getdata())) > 2
+
+
+def test_atkinson_dither_is_ignored_without_grayscale():
+    from einkxt_book_converter.engine.eink_optimize import optimize_image
+
+    raw = make_image("RGB")
+    normal, normal_type = optimize_image(raw, "image/png", grayscale=False)
+    requested, requested_type = optimize_image(raw, "image/png", grayscale=False, atkinson_dither=True)
+    assert (requested, requested_type) == (normal, normal_type)
