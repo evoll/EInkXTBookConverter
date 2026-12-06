@@ -698,6 +698,24 @@ function cleanBrowserMarkup(book){
   chapter.html=doc.body.innerHTML;
  }
 }
+function browserChapterBlocks(html){
+ const doc=new DOMParser().parseFromString('<html><body>'+sanitize(html)+'</body></html>','text/html');
+ return [...doc.body.childNodes].filter(node=>node.nodeType===Node.ELEMENT_NODE||(node.nodeType===Node.TEXT_NODE&&(node.nodeValue||'').trim())).map(node=>{
+  if(node.nodeType===Node.ELEMENT_NODE)return node.cloneNode(true);
+  const paragraph=doc.createElement('p');paragraph.textContent=node.nodeValue||'';return paragraph;
+ });
+}
+function browserHasHeading(node){
+ return /^(?:H[1-6]|TITLE)$/.test(node.tagName)||Boolean(node.querySelector('h1,h2,h3,h4,h5,h6,title'));
+}
+function browserHeadingTitle(nodes,fallback){
+ for(const node of nodes){
+  const heading=node.matches?.('h1,h2,h3,h4,h5,h6,title')?node:node.querySelector?.('h1,h2,h3,h4,h5,h6,title');
+  const title=(heading?.textContent||'').replace(/\\s+/g,' ').trim();
+  if(title)return title.slice(0,160);
+ }
+ return fallback;
+}
 async function applyBrowserOptions(book,opts){
  if(opts.cleanup!==false)cleanBrowserMarkup(book);
  applyBrowserPreservation(book,opts);
@@ -708,39 +726,44 @@ async function applyBrowserOptions(book,opts){
   else if(book.coverData){const result=await optimizeBrowserImage(book.coverData,book.coverMediaType||'image/jpeg',opts);book.coverData=result.data;book.coverMediaType=result.media;}
  }
  if(opts.split_chapters){
-  const expanded=[],targetBytes=Math.max(1,Math.min(5000,Number(opts.split_target_kb)||30))*1024;
+  const expanded=[];
   for(const chapter of book.chapters||[]){
-   const doc=new DOMParser().parseFromString('<html><body>'+sanitize(chapter.html)+'</body></html>','text/html');
-   const groups=[];let current=[],currentBytes=0;
-   for(const child of [...doc.body.children]){
-    const block=child.cloneNode(true),bytes=enc.encode(block.outerHTML).length;
-    // Keep every paragraph/section intact. Split only before an existing heading,
-    // and only once the current part has reached the configured target size.
-    if(/^H[1-6]$/.test(child.tagName)&&current.length&&currentBytes>=targetBytes){groups.push(current);current=[];currentBytes=0;}
-    current.push(block);currentBytes+=bytes;
+   const blocks=browserChapterBlocks(chapter.html),candidates=blocks.map((node,index)=>browserHasHeading(node)?index:-1).filter(index=>index>=0);
+   const starts=[0,...candidates.slice(1)],groups=[];
+   for(let index=0;index<starts.length;index++){
+    const start=starts[index],end=index+1<starts.length?starts[index+1]:blocks.length;
+    const group=blocks.slice(start,end);
+    if(group.length)groups.push(group);
    }
-   if(current.length)groups.push(current);
-   if(groups.length>1){for(const group of groups){const first=group.find(el=>/^H[1-6]$/.test(el.tagName));expanded.push({title:first?.textContent.trim()||chapter.title||'',html:group.map(el=>el.outerHTML).join(''),sourcePath:chapter.sourcePath});}}
-   else expanded.push(chapter);
+   if(groups.length>1){
+    for(const group of groups)expanded.push({title:browserHeadingTitle(group,chapter.title||''),html:group.map(node=>node.outerHTML).join(''),sourcePath:chapter.sourcePath});
+   }else expanded.push(chapter);
   }
   book.chapters=expanded;
  }
  return book;
 }
 export async function previewChapterSplit(file,opts={}){
- const book=await parse(file,opts),targetBytes=Math.max(1,Math.min(5000,Number(opts.split_target_kb)||30))*1024,proposed_splits=[];
+ const book=await parse(file,opts),targetBytes=Math.max(1,Math.min(5000,Number(opts.split_target_kb)||30))*1024,proposed_splits=[],chapter_entries=[];
  for(const [chapterIndex,chapter] of (book.chapters||[]).entries()){
-  const doc=new DOMParser().parseFromString('<html><body>'+sanitize(chapter.html)+'</body></html>','text/html');
+  const blocks=browserChapterBlocks(chapter.html),candidates=blocks.map((node,index)=>browserHasHeading(node)?index:-1).filter(index=>index>=0);
+  const starts=[0,...candidates.slice(1)];
+  for(let index=0;index<starts.length;index++){
+   const start=starts[index],end=index+1<starts.length?starts[index+1]:blocks.length,group=blocks.slice(start,end);
+   const text=group.map(node=>node.textContent||'').join(' '),bytes=enc.encode(text).length;
+   const title=browserHeadingTitle(group,chapter.title||('Chapter '+(chapterIndex+1)));
+   chapter_entries.push({source_body_index:chapterIndex,first_node_index:start,last_node_index:Math.max(start,end-1),title,estimated_text_bytes:bytes,exceeds_target:bytes>targetBytes});
+  }
   let currentBytes=0,currentCount=0;
-  for(const child of [...doc.body.children]){
-   if(/^H[1-6]$/.test(child.tagName)&&currentCount>0&&currentBytes>=targetBytes){
+  for(const child of blocks){
+   if(browserHasHeading(child)&&currentCount>0&&currentBytes>=targetBytes){
     proposed_splits.push({chapter:chapter.title||('Chapter '+(chapterIndex+1)),before:(child.textContent||'').trim(),bytes_before:currentBytes});
     currentBytes=0;currentCount=0;
    }
    currentBytes+=enc.encode(child.outerHTML).length;currentCount++;
   }
  }
- return {...analyzeBrowserStructure(book,opts),proposed_splits};
+ return {...analyzeBrowserStructure(book,opts),chapter_entries,proposed_splits};
 }
 function analyzeBrowserStructure(book,opts){
  const headingTags=new Set(['H1','H2','H3','H4','H5','H6','TITLE']);
