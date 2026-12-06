@@ -1,3 +1,11 @@
+## Stage 4.278 — Android offline FB3 OPC conversion
+
+- [x] Add FB3/FB3.zip input through the existing bounded ZIP preflight and relationship-aware package importer.
+- [x] Preserve metadata, body hierarchy and validated supported raster-image relationships.
+- [x] Add FB3 and FB3.zip output using the shared FB2 semantic serialization pipeline and OPC relationship parts.
+- [x] Cover import/export round trips, ZIP wrapper behavior, image relationships and traversal rejection.
+- [ ] Validate against a broad external FB3 fixture corpus and independent reader implementations.
+
 ## Stage 4.277 — Android offline KEPUB compatibility
 
 - [x] Accept `.kepub` and `.kepub.epub` inputs through the EPUB 3 importer and preserve safe package handling.
