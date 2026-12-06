@@ -1,3 +1,11 @@
+## Stage 4.269 — Android chapter split preview parity
+
+- [x] Add a bounded `/api/chapter-split/preview` endpoint backed by the native importers and shared chapter-split planner.
+- [x] Support HTML/XHTML, EPUB/KEPUB, FB2/FB3, MOBI/AZW, PDF, TXT/Markdown, DOCX/ODT and RTF previews; respect the configured KFX opt-in.
+- [x] Expose the preview through Android's native API client and advanced settings when a self-hosted server is connected.
+- [x] Return chapter titles, source boundaries, estimated text size, word count and over-target sections without modifying the input.
+- [ ] Physical-device validation against a deployed native server remains a release validation task.
+
 ## Stage 4.268 — Android EPUB repair and preference parity
 
 - [x] Extend the native API audit report with source attribute and body provenance for ambiguous resource matches.
