@@ -14,7 +14,9 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.text('Предпросмотр разделения глав'), findsOneWidget);
-
+    await tester.tap(find.text('Предпросмотр разделения глав'));
+    await tester.pumpAndSettle();
+    expect(find.text('Результат анализа'), findsOneWidget);
   });
 
   testWidgets('selected books can be removed individually and cleared', (tester) async {
