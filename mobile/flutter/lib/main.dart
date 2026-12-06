@@ -108,57 +108,304 @@ class _ConverterHomeState extends State<ConverterHome> {
 
   _ReaderProfile selectedProfileFor(String id) => _profiles.firstWhere((profile) => profile.id == id);
 
-  Future<void> _pickBooks() async {
-    final files = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['txt', 'md', 'markdown', 'fb2', 'epub', 'docx', 'odt', 'html', 'htm', 'xhtml'],
-    );
-    if (files.isEmpty) return;
-    final picked = <SelectedBook>[];
-    for (final file in files) {
-      try {
-        final bytes = await file.readAsBytes();
-        picked.add(SelectedBook(file.name, bytes));
-      } catch (error) {
-        _showMessage('Не удалось прочитать файл ${file.name}: $error');
-      }
+  Future<void> _restoreServerUrl() async {
+    try {
+      final saved = await _settingsChannel.invokeMethod<String>('getServerUrl');
+      if (!mounted || saved == null || saved.trim().isEmpty) return;
+      _serverUrlController.text = saved.trim();
+      await _connectServer(silent: true);
+    } catch (_) {
+      // The settings channel is only installed in the Android host application.
     }
+  }
+
+  Future<void> _saveServerUrl(String value) async {
+    try {
+      await _settingsChannel.invokeMethod<void>('setServerUrl', {'url': value});
+    } catch (_) {
+      // Widget tests and non-Android hosts may not install the Android channel.
+    }
+  }
+
+  Future<void> _connectServer({bool silent = false}) async {
+    final url = _serverUrlController.text.trim();
+    if (url.isEmpty || _serverBusy || _busy) return;
     setState(() {
-      _books..clear()..addAll(picked);
+      _serverBusy = true;
+      _serverStatus = 'Подключение…';
+    });
+    try {
+      final capabilities = await _apiService.connect(url);
+      if (!mounted) return;
+      setState(() {
+        _serverCapabilities = capabilities;
+        _serverBusy = false;
+        _serverStatus = 'Подключён · v\${capabilities.version} · \${(capabilities.maxUploadBytes / (1024 * 1024)).toStringAsFixed(0)} МБ';
+        if (!_outputItems().any((item) => item.value == _output)) _output = 'fb2';
+      });
+      await _saveServerUrl(url);
+      if (!silent) _showMessage('Подключён нативный сервер. Доступно форматов: \${capabilities.outputFormats.length}.');
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _serverCapabilities = null;
+        _serverBusy = false;
+        _serverStatus = 'Ошибка подключения: $error';
+      });
+    }
+  }
+
+  Future<void> _disconnectServer() async {
+    if (_busy || _serverBusy) return;
+    setState(() {
+      _serverCapabilities = null;
+      _serverStatus = 'Не подключён';
+      if (!_localOutputIds.contains(_output)) _output = 'fb2';
+    });
+    await _saveServerUrl('');
+  }
+
+  static const _localInputExtensions = <String>{
+    '.txt', '.md', '.markdown', '.fb2', '.epub', '.docx', '.odt', '.html', '.htm', '.xhtml',
+  };
+
+  String _extensionOf(String name) {
+    final lower = name.toLowerCase();
+    for (final compound in ['.fb2.zip', '.fb3.zip', '.kepub.epub', '.fbz']) {
+      if (lower.endsWith(compound)) return compound;
+    }
+    final dot = lower.lastIndexOf('.');
+    return dot < 0 ? '' : lower.substring(dot);
+  }
+
+  Set<String> get _allowedInputExtensions =>
+      {..._localInputExtensions, ...?_serverCapabilities?.inputExtensions};
+
+  List<String> get _localOutputIds => const ['fb2', 'epub3', 'txt', 'md', 'docx', 'odt'];
+
+  List<DropdownMenuItem<String>> _outputItems() {
+    final labels = <String, String>{
+      'fb2': 'FB2',
+      'epub3': 'EPUB 3',
+      'txt': 'TXT',
+      'md': 'Markdown',
+      'docx': 'DOCX',
+      'odt': 'ODT',
+    };
+    labels.addAll(_serverCapabilities?.outputFormats ?? const {});
+    return labels.entries.map((entry) => DropdownMenuItem(
+      value: entry.key,
+      child: Text(entry.value),
+    )).toList();
+  }
+
+  String get _localOutput => _output == 'epub3' ? 'epub' : _output;
+
+  bool _canUseLocal(SelectedBook book) {
+    final extension = _extensionOf(book.name).replaceFirst('.', '');
+    return ConversionService.supportedInputs.contains(extension) &&
+        ConversionService.supportedOutputs.contains(_localOutput);
+  }
+
+  bool _canUseServer(SelectedBook book) {
+    final capabilities = _serverCapabilities;
+    return capabilities != null &&
+        capabilities.inputExtensions.contains(_extensionOf(book.name)) &&
+        capabilities.outputFormats.containsKey(_output);
+  }
+
+  bool get _canConvertAll =>
+      _books.isNotEmpty && _books.every((book) => _canUseServer(book) || _canUseLocal(book));
+
+  Map<String, Object?> _serverOptions() => {
+    'cleanup': _cleanup,
+    'repair_resources': _repairResources,
+    'rebuild_toc': _rebuildToc,
+    'preserve_metadata': _preserveMetadata,
+    'preserve_styles': _preserveStyles,
+    'preserve_internal_links': _preserveInternalLinks,
+    'preserve_footnotes': _preserveFootnotes,
+    'preserve_cover': _preserveCover,
+    'embed_fonts': _embedFonts,
+    'optimize_images': _optimizeImages,
+    'image_profile': _profile,
+    'image_max_side': _imageMaxSide,
+    'image_grayscale': _grayscaleImages,
+    'jpeg_quality': _jpegQuality.round(),
+    'split_chapters': _splitChapters,
+    'split_target_kb': _splitTargetKb,
+    'long_section_threshold_words': _longSectionThresholdWords,
+    'suggest_chapter_splits': _suggestChapterSplits,
+    'paragraph_detection': _paragraphDetection,
+    'txt_encoding': _txtEncoding,
+    'txt_line_mode': _txtLineMode,
+    'pdf_page_size': _pdfPageSize,
+    'output_version': _output == 'epub2' ? 'epub2' : 'epub3',
+    'output_compression': _outputCompression,
+    'backend': 'native',
+  };
+
+  void _applyPreset(String preset) {
+    setState(() {
+      _preset = preset;
+      _cleanup = true;
+      _repairResources = false;
+      _rebuildToc = true;
+      _preserveMetadata = true;
+      _preserveStyles = true;
+      _preserveInternalLinks = true;
+      _preserveFootnotes = true;
+      _preserveCover = true;
+      _embedFonts = false;
+      _splitChapters = false;
+      _suggestChapterSplits = true;
+      _splitTargetKb = 30;
+      _longSectionThresholdWords = 8000;
+      _outputCompression = 'standard';
+      switch (preset) {
+        case 'eink_x4':
+          _profile = 'x4';
+          _imageMaxSide = 800;
+          _optimizeImages = true;
+          _jpegQuality = 88;
+          _grayscaleImages = false;
+          break;
+        case 'xteink_x3':
+          _profile = 'xteink_x3';
+          _imageMaxSide = 792;
+          _optimizeImages = true;
+          _jpegQuality = 86;
+          _grayscaleImages = false;
+          break;
+        case 'archive':
+          _profile = 'generic';
+          _imageMaxSide = 1200;
+          _optimizeImages = false;
+          _jpegQuality = 84;
+          _embedFonts = true;
+          break;
+        case 'compact':
+          _profile = 'generic';
+          _imageMaxSide = 1000;
+          _optimizeImages = true;
+          _jpegQuality = 75;
+          _grayscaleImages = false;
+          break;
+        default:
+          _profile = 'generic';
+          _imageMaxSide = 1200;
+          _optimizeImages = false;
+          _jpegQuality = 84;
+          _grayscaleImages = false;
+      }
+    });
+  }
+
+  Future<void> _addBooks(List<SelectedBook> picked) async {
+    if (picked.isEmpty) return;
+    final existing = _books.map((book) => '\${book.name}|\${book.bytes.length}').toSet();
+    final additions = picked.where((book) => existing.add('\${book.name}|\${book.bytes.length}')).toList();
+    if (!mounted) return;
+    setState(() {
+      _books.addAll(additions);
       _messages.clear();
     });
   }
 
+  Future<void> _pickBooks() async {
+    final allowed = _allowedInputExtensions.map((extension) => extension.replaceFirst('.', '')).toList()..sort();
+    final files = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowMultiple: true,
+      allowedExtensions: allowed,
+    );
+    if (files == null || files.files.isEmpty) return;
+    final picked = <SelectedBook>[];
+    for (final file in files.files) {
+      try {
+        final bytes = await file.readAsBytes();
+        picked.add(SelectedBook(file.name, bytes));
+      } catch (error) {
+        _showMessage('Не удалось прочитать файл \${file.name}: $error');
+      }
+    }
+    await _addBooks(picked);
+  }
+
+  Future<void> _pickFolder() async {
+    try {
+      final path = await FilePicker.getDirectoryPath();
+      if (path == null) return;
+      final root = Directory(path);
+      if (!await root.exists()) throw const FileSystemException('Папка недоступна через системный выбор файлов.');
+      final entities = await root.list(recursive: true, followLinks: false).toList();
+      final picked = <SelectedBook>[];
+      for (final entity in entities.whereType<File>()) {
+        final relative = entity.path
+            .substring(root.path.length)
+            .replaceFirst(RegExp(r'^[/\\]+'), '')
+            .replaceAll(Platform.pathSeparator, '__');
+        if (!_allowedInputExtensions.contains(_extensionOf(relative))) continue;
+        try {
+          picked.add(SelectedBook(relative, await entity.readAsBytes()));
+        } catch (error) {
+          _showMessage('Не удалось прочитать $relative: $error');
+        }
+      }
+      await _addBooks(picked);
+      if (picked.isEmpty) _showMessage('В папке не найдено поддерживаемых книг.');
+    } catch (error) {
+      _showMessage('Не удалось открыть папку: $error');
+    }
+  }
+
   Future<void> _convert() async {
-    if (_books.isEmpty || _busy) return;
-    final selectedProfile = _profiles.firstWhere((profile) => profile.id == _profile);
+    if (_books.isEmpty || _busy || !_canConvertAll) return;
     setState(() { _busy = true; _messages.clear(); });
     try {
       for (final book in _books) {
         String message;
         try {
-          final converted = await _service.convert(
-            fileName: book.name,
-            input: book.bytes,
-            outputFormat: _output,
-            optimizeImages: _optimizeImages,
-            imageMaxSide: selectedProfile.maxImageSide,
-            grayscaleImages: _grayscaleImages,
-            atkinsonDither: _atkinsonDither,
-            jpegQuality: _jpegQuality.round(),
-          );
+          final capabilities = _serverCapabilities;
+          final useServer = _canUseServer(book) && (_preferServer || !_canUseLocal(book));
+          final ConvertedBook converted;
+          if (useServer) {
+            if (capabilities != null && book.bytes.length > capabilities.maxUploadBytes) {
+              throw FormatException('Файл превышает лимит сервера \${(capabilities.maxUploadBytes / (1024 * 1024)).toStringAsFixed(0)} МБ.');
+            }
+            converted = await _apiService.convert(
+              baseUrl: _serverUrlController.text.trim(),
+              fileName: book.name,
+              input: book.bytes,
+              outputFormat: _output,
+              options: _serverOptions(),
+            );
+          } else if (_canUseLocal(book)) {
+            converted = await _service.convert(
+              fileName: book.name,
+              input: book.bytes,
+              outputFormat: _localOutput,
+              optimizeImages: _optimizeImages,
+              imageMaxSide: _imageMaxSide,
+              grayscaleImages: _grayscaleImages,
+              atkinsonDither: _atkinsonDither,
+              jpegQuality: _jpegQuality.round(),
+            );
+          } else {
+            throw const FormatException('Для этого файла или формата требуется подключить нативный сервер.');
+          }
           final savedPath = await FilePicker.saveFile(
             fileName: converted.fileName,
             bytes: converted.bytes,
             mimeType: converted.mimeType,
           );
           message = savedPath == null
-              ? '${book.name}: сохранение отменено.'
-              : '${book.name} → ${converted.fileName}: готово.';
+              ? '\${book.name}: сохранение отменено.'
+              : '\${book.name} → \${converted.fileName}: готово.';
         } on FormatException catch (error) {
-          message = '${book.name}: ${error.message}';
+          message = '\${book.name}: \${error.message}';
         } catch (error) {
-          message = '${book.name}: ошибка конвертации или сохранения: $error';
+          message = '\${book.name}: ошибка конвертации или сохранения: $error';
         }
         _messages.add(message);
         if (mounted) setState(() {});
