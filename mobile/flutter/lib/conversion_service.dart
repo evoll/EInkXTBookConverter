@@ -1760,7 +1760,43 @@ class ConversionService {
         if (node is! XmlElement) return;
         final tag = node.name.local.toLowerCase();
         if (tag == 'script' || tag == 'style' || tag == 'noscript' || tag == 'nav') return;
-        if (splitHeadings && RegExp(r'^h[1-6]        if (tag == 'ul' || tag == 'ol') {
+        final isHeading = tag.length == 2 &&
+            tag.startsWith('h') &&
+            int.tryParse(tag.substring(1)) != null &&
+            int.parse(tag.substring(1)) >= 1 &&
+            int.parse(tag.substring(1)) <= 6;
+        if (splitHeadings && isHeading) {
+          final heading = plainText(node, basePath: chapterPath).trim();
+          if (heading.isEmpty) return;
+          if (tag == 'h1' && !titleFound && sectionParagraphs.isEmpty && sectionTitle.isEmpty) {
+            title = heading;
+            titleFound = true;
+            return;
+          }
+          flushSection();
+          sectionTitle = heading;
+          if (!navigationLevels.containsKey(chapterPath)) {
+            sectionLevel = int.parse(tag.substring(1));
+          }
+          return;
+        }
+        if (!splitHeadings && const {'h1', 'h2'}.contains(tag) && firstHeading) {
+          firstHeading = false;
+          final heading = plainText(node, basePath: chapterPath).trim();
+          if (heading.isNotEmpty) {
+            if (!titleFound && tag == 'h1') {
+              title = heading;
+              titleFound = true;
+            } else {
+              sectionTitle = heading;
+              if (!navigationLevels.containsKey(chapterPath)) {
+                sectionLevel = int.parse(tag.substring(1));
+              }
+            }
+          }
+          return;
+        }
+        if (tag == 'ul' || tag == 'ol') {
           final items = node.childElements
               .where((element) => element.name.local == 'li')
               .toList(growable: false);
@@ -1807,7 +1843,8 @@ class ConversionService {
           ));
           return;
         }
-        if (const {'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'figcaption', 'dt', 'dd', 'caption'}.contains(tag)) {
+        if (const {'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote',
+          'figcaption', 'dt', 'dd', 'caption'}.contains(tag)) {
           addParagraph(plainText(node, basePath: chapterPath).trim());
           return;
         }
