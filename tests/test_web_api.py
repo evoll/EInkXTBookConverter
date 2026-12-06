@@ -72,6 +72,7 @@ def test_web_frontend_uses_local_engine_and_optional_same_origin_api():
     assert 'id="api-status"' in html
     assert 'id="backend-control"' in html and 'id="backend"' in html
     assert "available_backends" in script and "form.append('backend'" in script
+    assert "if(kfxRoute&&backendSelect.value!=='native')return false" in script
     assert 'class="github-link"' in html
     assert 'aria-label="GitHub repository"' in html
     assert 'target="_blank" rel="noopener noreferrer"' in html
