@@ -321,7 +321,9 @@ void main() {
     );
     int spineCount(Uint8List bytes) {
       final archive = ZipDecoder().decodeBytes(bytes, verify: true, throwOnError: true);
-      final opf = XmlDocument.parse(utf8.decode(archive.find('EPUB/package.opf')!.content));
+      final package = archive.find('EPUB/package.opf') ?? archive.find('OEBPS/package.opf');
+      expect(package, isNotNull);
+      final opf = XmlDocument.parse(utf8.decode(package!.content));
       return opf.findAllElements('itemref').length;
     }
     expect(spineCount(unchanged.bytes), 2);
