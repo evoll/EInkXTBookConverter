@@ -27,11 +27,17 @@ class _ApiResponse {
 }
 
 class NativeApiService {
-  NativeApiService() : _client = HttpClient() {
-    _client.connectionTimeout = const Duration(seconds: 12);
-  }
+  NativeApiService();
 
-  final HttpClient _client;
+  HttpClient? _client;
+
+  HttpClient get _httpClient {
+    final current = _client;
+    if (current != null) return current;
+    final created = HttpClient()..connectionTimeout = const Duration(seconds: 12);
+    _client = created;
+    return created;
+  }
 
   Uri _endpoint(String baseUrl, String endpoint) {
     final uri = Uri.tryParse(baseUrl.trim());
@@ -69,7 +75,7 @@ class NativeApiService {
   }
 
   Future<Map<String, dynamic>> _getJson(Uri uri) async {
-    final request = await _client.getUrl(uri).timeout(const Duration(seconds: 20));
+    final request = await _httpClient.getUrl(uri).timeout(const Duration(seconds: 20));
     request.headers.set(HttpHeaders.acceptHeader, 'application/json');
     final response = await request.close().timeout(const Duration(seconds: 30));
     final bytes = await _readBytes(response);
@@ -209,7 +215,7 @@ class NativeApiService {
     required Duration timeout,
   }) async {
     final boundary = '----EInkXT${DateTime.now().microsecondsSinceEpoch}';
-    final request = await _client.postUrl(uri).timeout(const Duration(seconds: 30));
+    final request = await _httpClient.postUrl(uri).timeout(const Duration(seconds: 30));
     request.headers.set(HttpHeaders.acceptHeader, accept);
     request.headers.set(
       HttpHeaders.contentTypeHeader,
@@ -291,5 +297,5 @@ class NativeApiService {
     return 'Ошибка сервера (HTTP $statusCode).';
   }
 
-  void close() => _client.close(force: true);
+  void close() => _client?.close(force: true);
 }
