@@ -467,8 +467,10 @@ async function readFb3(input,depth=0){
   .filter(Boolean);
  const annotationNode=node(descDoc,'annotation');
  const description=annotationNode?.textContent.trim()||'';
- const publisher=node(node(descDoc,'paper-publish-info'),'title')?.textContent.trim()||'';
- const writtenDate=node(node(descDoc,'written'),'date');
+ const publisherInfo=node(descDoc,'paper-publish-info');
+ const publisher=publisherInfo?node(publisherInfo,'title')?.textContent.trim()||'':'';
+ const writtenInfo=node(descDoc,'written');
+ const writtenDate=writtenInfo?node(writtenInfo,'date'):null;
  const date=writtenDate?.getAttribute('value')||writtenDate?.textContent.trim()||'';
  const classification=node(descDoc,'fb3-classification');
  const subjects=classification?nodes(classification,'subject').map(item=>item.textContent.trim()).filter(Boolean):[];
