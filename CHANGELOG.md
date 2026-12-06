@@ -1,3 +1,10 @@
+## Stage 4.269 — Android chapter split preview through native API
+
+- Add a bounded native API endpoint that imports supported source formats and returns a read-only chapter split plan using existing heading boundaries.
+- Flatten only safe HTML/XHTML document wrappers for preview so headings are recognized without changing source conversion semantics.
+- Expose chapter split preview in Android when connected to the self-hosted native API; return chapter titles, estimated text sizes, word counts and over-target sections.
+- Add API and Flutter multipart-client regression tests; preserve offline conversion and the Pages-only browser path.
+
 ## Stage 4.268 — Android EPUB repair and settings parity
 
 - Extend the self-hosted EPUB audit API to identify ambiguous content/CSS references with body/attribute provenance.
