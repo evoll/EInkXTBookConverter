@@ -335,8 +335,8 @@ class ConversionService {
     }.contains(style);
   }
 
-  static const supportedInputs = <String>{'txt', 'md', 'markdown', 'fb2', 'epub', 'kepub', 'docx', 'odt', 'rtf', 'html', 'htm', 'xhtml'};
-  static const supportedOutputs = <String>{'txt', 'md', 'fb2', 'epub', 'kepub', 'docx', 'odt', 'rtf'};
+  static const supportedInputs = <String>{'txt', 'md', 'markdown', 'fb2', 'fb3', 'fb3zip', 'epub', 'kepub', 'docx', 'odt', 'rtf', 'html', 'htm', 'xhtml'};
+  static const supportedOutputs = <String>{'txt', 'md', 'fb2', 'fb3', 'fb3zip', 'epub', 'kepub', 'docx', 'odt', 'rtf'};
 
   Future<ConvertedBook> convert({
     required String fileName,
@@ -357,6 +357,7 @@ class ConversionService {
       throw FormatException('Формат .$target пока не поддерживается Flutter-движком.');
     }
     final isEpub = sourceExtension == 'epub' || sourceExtension == 'kepub';
+    final isFb3 = sourceExtension == 'fb3' || sourceExtension == 'fb3zip';
     final isOffice = sourceExtension == 'docx' || sourceExtension == 'odt';
     final isRtf = sourceExtension == 'rtf';
     final isMarkdown = sourceExtension == 'md' || sourceExtension == 'markdown';
@@ -364,8 +365,10 @@ class ConversionService {
     if ((isHtml || isRtf) && input.length > 32 * 1024 * 1024) {
       throw FormatException(isRtf ? 'RTF document exceeds the 32 MiB import limit.' : 'HTML/XHTML document exceeds the 32 MiB import limit.');
     }
-    final source = isEpub || isOffice ? null : _decode(input);
-    final book = isEpub
+    final source = isEpub || isOffice || isFb3 ? null : _decode(input);
+    final book = isFb3
+        ? _parseFb3(input, fileName)
+        : isEpub
         ? _parseEpub(input, fileName)
         : sourceExtension == 'docx'
             ? _parseDocx(input, fileName)
@@ -380,7 +383,7 @@ class ConversionService {
                         : isMarkdown
                             ? _parseMarkdown(source!, fileName)
                             : _parseText(source!, fileName);
-    final outputBook = optimizeImages && const {'fb2', 'epub', 'kepub', 'docx', 'odt'}.contains(target)
+    final outputBook = optimizeImages && const {'fb2', 'fb3', 'fb3zip', 'epub', 'kepub', 'docx', 'odt'}.contains(target)
         ? _processBookImages(
             book,
             maxSide: imageMaxSide,
@@ -393,6 +396,8 @@ class ConversionService {
         ? Uint8List.fromList(input)
         : switch (target) {
             'fb2' => Uint8List.fromList(utf8.encode(_writeFb2(outputBook))),
+            'fb3' => _writeFb3Package(outputBook),
+            'fb3zip' => _writeFb3Zip(outputBook, fileName),
             'md' => Uint8List.fromList(utf8.encode(_writeText(outputBook, markdown: true))),
             'epub' || 'kepub' => _writeEpub(outputBook),
             'docx' => _writeDocx(_flattenLinksForOffice(outputBook)),
@@ -401,10 +406,15 @@ class ConversionService {
             _ => Uint8List.fromList(utf8.encode(_writeText(outputBook))),
           };
     return ConvertedBook(
-      fileName: target == 'kepub' ? '${_stem(fileName)}.kepub.epub' : '${_stem(fileName)}.$target',
+      fileName: switch (target) {
+        'kepub' => '${_stem(fileName)}.kepub.epub',
+        'fb3zip' => '${_stem(fileName)}.fb3.zip',
+        _ => '${_stem(fileName)}.$target',
+      },
       bytes: bytes,
       mimeType: switch (target) {
         'fb2' => 'application/x-fictionbook+xml',
+        'fb3' || 'fb3zip' => 'application/zip',
         'epub' || 'kepub' => 'application/epub+zip',
         'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         'odt' => 'application/vnd.oasis.opendocument.text',
@@ -509,6 +519,7 @@ class ConversionService {
   }
   String _extension(String name) {
     final lower = name.toLowerCase();
+    if (lower.endsWith('.fb3.zip')) return 'fb3zip';
     if (lower.endsWith('.kepub.epub') || lower.endsWith('.kepub')) return 'kepub';
     final index = lower.lastIndexOf('.');
     return index < 0 ? '' : lower.substring(index + 1);
@@ -516,6 +527,7 @@ class ConversionService {
 
   String _stem(String name) {
     final lower = name.toLowerCase();
+    if (lower.endsWith('.fb3.zip')) return name.substring(0, name.length - '.fb3.zip'.length);
     if (lower.endsWith('.kepub.epub')) return name.substring(0, name.length - '.kepub.epub'.length);
     if (lower.endsWith('.kepub')) return name.substring(0, name.length - '.kepub'.length);
     final index = name.lastIndexOf('.');
