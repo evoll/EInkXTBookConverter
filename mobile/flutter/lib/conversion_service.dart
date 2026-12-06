@@ -412,6 +412,7 @@ class ConversionService {
         : book.sections.where((section) => section.level == minimumLevel).length;
     final entries = <Map<String, Object?>>[];
     var missingHeadingCount = 0;
+    var detectedTextHeadingCount = 0;
     if (book.sections.isNotEmpty) {
       for (var index = 0; index < book.sections.length; index++) {
         final section = book.sections[index];
@@ -4956,7 +4957,7 @@ class ConversionService {
           'level': 1,
         });
       }
-      if (entries.length == 1 && paragraphs.isNotEmpty) missingHeadingCount = 1;
+      if (detectedTextHeadingCount == 0 && paragraphs.isNotEmpty) missingHeadingCount = 1;
     }
 
     final paragraphCount = entries.fold<int>(0, (sum, item) => sum + (item['paragraphs'] as int));
@@ -4980,7 +4981,7 @@ class ConversionService {
       'analysis_mode': 'offline_flutter',
       'chapter_count': entries.length,
       'section_count': book.sections.length,
-      'top_level_heading_count': topLevelCount > 0 ? topLevelCount : entries.length,
+      'top_level_heading_count': topLevelCount > 0 ? topLevelCount : detectedTextHeadingCount,
       'paragraph_count': paragraphCount,
       'word_count': totalWords,
       'estimated_text_bytes': totalBytes,
