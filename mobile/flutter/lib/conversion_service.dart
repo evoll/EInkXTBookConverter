@@ -1063,7 +1063,12 @@ class ConversionService {
       final relation = entry.value;
       if (relation['mode'] == 'internal' &&
           relation['type']!.toLowerCase().contains('image')) {
-        imageTargets[entry.key] = relation['target']!;
+        final target = relation['target']!;
+        final imageFile = fileAt(target);
+        if (imageFile == null || !imageFile.isFile) {
+          throw FormatException('FB3 image relationship target is missing: $target.');
+        }
+        imageTargets[entry.key] = target;
       }
     }
 
