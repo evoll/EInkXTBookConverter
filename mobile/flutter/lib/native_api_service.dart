@@ -153,6 +153,27 @@ class NativeApiService {
     return _convertedBook(response, fileName, outputFormat);
   }
 
+  Future<Map<String, dynamic>> previewChapterSplit({
+    required String baseUrl,
+    required String fileName,
+    required Uint8List input,
+    required Map<String, Object?> options,
+  }) async {
+    final response = await _postMultipart(
+      _endpoint(baseUrl, 'chapter-split/preview'),
+      fileName: fileName,
+      input: input,
+      fields: {'options': jsonEncode(options)},
+      accept: 'application/json',
+      timeout: const Duration(minutes: 5),
+    );
+    final decoded = jsonDecode(utf8.decode(response.bytes));
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException('Сервер вернул некорректный предпросмотр разделения глав.');
+    }
+    return decoded;
+  }
+
   Future<Map<String, dynamic>> auditEpub({
     required String baseUrl,
     required String fileName,
