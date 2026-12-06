@@ -115,8 +115,9 @@ class NativeApiService {
       throw const FormatException('Сервер не сообщил поддерживаемые форматы.');
     }
     final rawBackends = catalog['available_backends'];
+    const allowedBackends = {'native', 'calibre', 'auto'};
     final availableBackends = rawBackends is List
-        ? rawBackends.whereType<String>().where(const {'native', 'calibre', 'auto'}.contains).toSet()
+        ? rawBackends.whereType<String>().where(allowedBackends.contains).toSet()
         : <String>{'native'};
     availableBackends.add('native');
     final rawInputs = catalog['input_extensions'];
