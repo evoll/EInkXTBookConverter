@@ -335,6 +335,8 @@ void main() {
     );
     expect(report['chapter_count'], 1);
     expect(report['target_kb'], 30);
+    expect(report['heading_count'], 0);
+    expect(report['issues'], hasLength(1));
     expect((report['proposed_splits'] as List), hasLength(1));
   });
 
