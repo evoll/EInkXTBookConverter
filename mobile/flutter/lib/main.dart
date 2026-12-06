@@ -341,6 +341,20 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         capabilities.availableBackends.contains(_serverBackend);
   }
 
+  bool _canPreviewLocally(SelectedBook book) {
+    final rawExtension = _extensionOf(book.name);
+    final extension = rawExtension == '.kepub.epub' || rawExtension == '.kepub'
+        ? 'kepub'
+        : rawExtension == '.fb3.zip'
+            ? 'fb3zip'
+            : rawExtension.replaceFirst('.', '');
+    return ConversionService.supportedInputs.contains(extension);
+  }
+
+  bool _canPreviewSelectedBook(SelectedBook book) =>
+      _canPreviewLocally(book) ||
+      (_serverCapabilities?.inputExtensions.contains(_extensionOf(book.name)) ?? false);
+
   bool get _canConvertAll =>
       _books.isNotEmpty && _books.every((book) => _canUseServer(book) || _canUseLocal(book));
 
@@ -578,16 +592,28 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   }
 
   Future<void> _previewSelectedBook() async {
-    if (_serverCapabilities == null || _previewBusy || _busy || _books.isEmpty) return;
+    if (_previewBusy || _busy || _books.isEmpty) return;
     final book = _books.first;
     setState(() { _previewBusy = true; _chapterPreview = null; });
     try {
-      final report = await _apiService.previewChapterSplit(
-        baseUrl: _serverUrlController.text.trim(),
-        fileName: book.name,
-        input: book.bytes,
-        options: _serverOptions(),
-      );
+      final serverCanRead = _serverCapabilities != null &&
+          _serverCapabilities!.inputExtensions.contains(_extensionOf(book.name));
+      final Map<String, dynamic> report;
+      if (serverCanRead) {
+        report = await _apiService.previewChapterSplit(
+          baseUrl: _serverUrlController.text.trim(),
+          fileName: book.name,
+          input: book.bytes,
+          options: _serverOptions(),
+        );
+      } else {
+        report = Map<String, dynamic>.from(await _service.previewChapterSplit(
+          fileName: book.name,
+          input: book.bytes,
+          targetKb: _splitTargetKb,
+          suggestChapterSplits: _suggestChapterSplits,
+        ));
+      }
       if (mounted) setState(() => _chapterPreview = report);
     } catch (error) {
       if (mounted) setState(() => _messages.add('Предпросмотр разделения глав: $error'));
@@ -1152,7 +1178,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                      _optionDropdown('Кодировка TXT/Markdown', _txtEncoding, const {'auto': 'Авто', 'utf-8': 'UTF-8', 'utf-8-sig': 'UTF-8 BOM', 'cp1251': 'Windows-1251', 'cp1252': 'Windows-1252', 'latin-1': 'Latin-1', 'utf-16': 'UTF-16', 'utf-16-le': 'UTF-16 LE', 'utf-16-be': 'UTF-16 BE', 'utf-32': 'UTF-32', 'utf-32-le': 'UTF-32 LE', 'utf-32-be': 'UTF-32 BE'}, (v) => setState(() => _txtEncoding = v)),
                      _optionDropdown('Интерпретация строк TXT', _txtLineMode, const {'paragraphs': 'Абзацы', 'lines': 'Отдельные строки'}, (v) => setState(() => _txtLineMode = v)),
                      _optionDropdown('Размер страницы PDF', _pdfPageSize, const {'A4': 'A4', 'A5': 'A5', 'A6': 'A6', 'LETTER': 'Letter', 'LEGAL': 'Legal'}, (v) => setState(() => _pdfPageSize = v)),
-                     if (_serverCapabilities != null && _books.isNotEmpty) ...[
+                     if (_books.isNotEmpty && _canPreviewSelectedBook(_books.first)) ...[
                        const SizedBox(height: 8),
                        OutlinedButton.icon(
                          onPressed: _previewBusy || _busy ? null : _previewSelectedBook,
@@ -1161,7 +1187,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                        ),
                        if (_chapterPreview != null) _buildChapterPreview(),
                      ],
-                     const Padding(padding: EdgeInsets.only(top: 8), child: Text('Расширенные параметры применяются при конвертации через нативный сервер. Офлайн-режим сохраняет локальную конвертацию и обработку изображений.', style: TextStyle(color: Colors.white60, fontSize: 12))),
+                     const Padding(padding: EdgeInsets.only(top: 8), child: Text('Расширенные параметры применяются при конвертации через нативный сервер. Предпросмотр структуры доступен офлайн для локально поддерживаемых форматов; серверный анализ использует полный нативный импортёр.', style: TextStyle(color: Colors.white60, fontSize: 12))),
                    ],
                  ),
                  const SizedBox(height: 12),
