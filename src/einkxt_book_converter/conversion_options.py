@@ -78,10 +78,10 @@ class ConversionOptions:
         profiles = {
             "generic": {"optimize_images": False, "image_max_side": 1200, "jpeg_quality": 84, "image_grayscale": False, "atkinson_dither": False},
             "x4": {"optimize_images": True, "image_max_side": 800, "jpeg_quality": 88, "image_grayscale": False, "atkinson_dither": False},
-            "xteink_x3": {"optimize_images": True, "image_max_side": 792, "jpeg_quality": 86, "image_grayscale": False},
-            "kobo_clara_bw": {"optimize_images": True, "image_max_side": 1448, "jpeg_quality": 90, "image_grayscale": False},
-            "pocketbook_era": {"optimize_images": True, "image_max_side": 1680, "jpeg_quality": 90, "image_grayscale": False},
-            "kindle_paperwhite": {"optimize_images": True, "image_max_side": 1648, "jpeg_quality": 88, "image_grayscale": False},
+            "xteink_x3": {"optimize_images": True, "image_max_side": 792, "jpeg_quality": 86, "image_grayscale": False, "atkinson_dither": False},
+            "kobo_clara_bw": {"optimize_images": True, "image_max_side": 1448, "jpeg_quality": 90, "image_grayscale": False, "atkinson_dither": False},
+            "pocketbook_era": {"optimize_images": True, "image_max_side": 1680, "jpeg_quality": 90, "image_grayscale": False, "atkinson_dither": False},
+            "kindle_paperwhite": {"optimize_images": True, "image_max_side": 1648, "jpeg_quality": 88, "image_grayscale": False, "atkinson_dither": False},
         }
         if profile not in profiles:
             raise ValueError(f"No built-in defaults for image profile: {profile}")
@@ -101,10 +101,10 @@ class ConversionOptions:
         name = aliases.get(name, name)
         presets = {
             "balanced": {},
-            "eink_x4": {"optimize_images": True, "image_profile": "x4", "image_max_side": 800, "jpeg_quality": 88, "image_grayscale": False},
-            "xteink_x3": {"optimize_images": True, "image_profile": "xteink_x3", "image_max_side": 792, "jpeg_quality": 86, "image_grayscale": False},
+            "eink_x4": {"optimize_images": True, "image_profile": "x4", "image_max_side": 800, "jpeg_quality": 88, "image_grayscale": False, "atkinson_dither": False},
+            "xteink_x3": {"optimize_images": True, "image_profile": "xteink_x3", "image_max_side": 792, "jpeg_quality": 86, "image_grayscale": False, "atkinson_dither": False},
             "archive": {"cleanup": False, "optimize_images": False, "preserve_styles": True, "preserve_internal_links": True, "preserve_footnotes": True, "preserve_cover": True, "embed_fonts": True},
-            "compact": {"cleanup": True, "optimize_images": True, "image_profile": "generic", "image_max_side": 1000, "jpeg_quality": 75, "image_grayscale": False},
+            "compact": {"cleanup": True, "optimize_images": True, "image_profile": "generic", "image_max_side": 1000, "jpeg_quality": 75, "image_grayscale": False, "atkinson_dither": False},
         }
         if name not in presets:
             raise ValueError(f"Unknown conversion preset: {name}")
