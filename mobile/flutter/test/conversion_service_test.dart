@@ -2477,7 +2477,7 @@ $code````'''));
   });
 
   test('imports RTF Unicode text, paragraphs and skips metadata destinations', () async {
-    final rtf = r'{\\rtf1\\ansi\\uc1{\\fonttbl{\\f0 Arial;}} \\u1055?\\u1088?\\u1080?\\u1074?\\u1077?\\u1090?{\\*\\generator ignored;}\\par Второй\\line ряд}';
+    final rtf = r'{\rtf1\ansi\uc1{\fonttbl{\f0 Arial;}} \u1055?\u1088?\u1080?\u1074?\u1077?\u1090?{\*\generator ignored;}\par Второй\line ряд}';
     final converted = await service.convert(
       fileName: 'source.rtf',
       input: Uint8List.fromList(utf8.encode(rtf)),
@@ -2490,7 +2490,7 @@ $code````'''));
   });
 
   test('round-trips basic RTF text with escaped delimiters and Unicode', () async {
-    final source = 'Первая {глава}\\n\\nТекст \\\\ с символами \u{1F4D6} и табуляцией\\tконец.';
+    final source = 'Первая {глава}\n\nТекст \\ с символами 📖 и табуляцией\tконец.';
     final rtf = await service.convert(
       fileName: 'source.txt',
       input: Uint8List.fromList(utf8.encode(source)),
