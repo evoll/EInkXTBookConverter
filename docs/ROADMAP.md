@@ -1,4 +1,4 @@
-## Stage 4.272 — optional self-hosted Calibre backend
+## Stage 4.272 — optional self-hosted Calibre backend for web and Android
 
 - [x] Discover `ebook-convert` on the API host and expose Native / Calibre / Auto only when the optional executable is installed.
 - [x] Discover the same backend catalog in Android, persist the selected engine and route conversions through the chosen backend.
