@@ -423,7 +423,7 @@ class ConversionService {
         if (title.isEmpty) missingHeadingCount++;
         entries.add({
           'source_section_index': index,
-          'title': title.isEmpty ? 'Раздел ' + (index + 1).toString() + ' (без заголовка)' : title,
+          'title': title.isEmpty ? 'Раздел ${index + 1} (без заголовка)' : title,
           'estimated_text_bytes': bytes,
           'estimated_kb': double.parse((bytes / 1024).toStringAsFixed(1)),
           'words': words,
