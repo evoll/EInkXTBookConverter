@@ -1,3 +1,11 @@
+## Stage 4.281 — offline Android structure preview
+
+- [x] Add an isolate-backed read-only structure analyzer for offline Flutter input formats.
+- [x] Report chapter/section estimates, word and paragraph counts, missing-heading diagnostics, long-section warnings and target-size indicators.
+- [x] Use the native API planner for supported server-only formats and local analysis for supported offline formats.
+- [x] Add EPUB and plain-text analyzer regression tests.
+- [ ] Validate analysis accuracy against the Desktop structural audit across representative EPUB, FB2, FB3, DOCX, ODT, HTML, Markdown and RTF corpora and physical Android devices.
+
 ## Stage 4.279 — browser structure audit and chapter-split parity
 
 - [x] Match browser structure analysis to Desktop heading/section counts, missing-heading warnings, long-section warnings and heading-boundary split proposals.
