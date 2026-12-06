@@ -1,3 +1,11 @@
+## Stage 4.281 — offline Android structure analysis
+
+- Add a read-only offline book structure analyzer to the Flutter engine for supported local formats, running in a worker isolate to keep the UI responsive.
+- Show estimated chapter sizes, word and paragraph counts, missing-heading diagnostics, long-section warnings, image/link counts and target-size indicators without uploading source books.
+- Use the native API analyzer for server-only input formats when connected; automatically fall back to the local analyzer for supported offline formats.
+- Add regression coverage for EPUB chapter outline and plain-text missing-heading diagnostics.
+- Synchronize package, runtime, browser and Flutter metadata to 0.4.237 / Stage 4.281 / Android build 4281.
+
 ## Stage 4.279 — browser structure audit and chapter-split parity
 
 - Match browser structure analysis to the native Desktop analyzer: report top-level heading/section counts, missing headings, long sections and heading-boundary split proposals.
