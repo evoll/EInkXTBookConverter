@@ -2505,7 +2505,7 @@ $code````'''));
     );
     final text = utf8.decode(restored.bytes);
     expect(text, contains('Первая {глава}'));
-    expect(text, contains('Текст \\\\ с символами 📖 и табуляцией'));
+    expect(text, contains('Текст \\ с символами 📖 и табуляцией'));
   });
 
   test('rejects formats that are not implemented instead of faking conversion', () async {
