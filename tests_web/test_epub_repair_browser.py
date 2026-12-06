@@ -1232,6 +1232,86 @@ A **bold** and *italic* [link](https://example.com).
                 assert "Image follows" in fb3_fb2_text
                 assert '<binary id="img1" content-type="image/png">' in fb3_fb2_text
 
+                # Import an OPC FB3 package whose image target is relative to body.xml.rels.
+                opc_fb3_path = tmp_path / "opc-relative.fb3"
+                opc_description = '''<?xml version="1.0" encoding="UTF-8"?>
+                <fb3-description xmlns="http://www.fictionbook.org/FictionBook3/description" version="1.0">
+                  <title><main>OPC FB3 fixture</main></title>
+                  <fb3-relations>
+                    <subject id="author-1" link="author"><first-name>OPC</first-name><last-name>Author</last-name></subject>
+                    <object id="coverRel" link="cover"/>
+                  </fb3-relations>
+                  <fb3-classification><class contents="standalone">novel</class><subject>e-books</subject></fb3-classification>
+                  <lang>ru</lang><annotation><p>OPC description text.</p></annotation>
+                  <written><date value="2024-05-06">2024-05-06</date></written>
+                  <paper-publish-info><title>OPC Publisher</title></paper-publish-info>
+                  <document-info id="opc-book-id"/>
+                </fb3-description>'''
+                opc_body = '''<?xml version="1.0" encoding="UTF-8"?>
+                <fb3-body xmlns="http://www.fictionbook.org/FictionBook3/body">
+                  <section><title>Relationship chapter</title><p>Image follows.</p><img src="coverRel" alt="Relationship image"/></section>
+                </fb3-body>'''
+                opc_root_rels = '''<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+                  <Relationship Id="book" Type="http://www.fictionbook.org/FictionBook3/relationships/Book" Target="fb3/description.xml"/>
+                </Relationships>'''
+                opc_description_rels = '''<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+                  <Relationship Id="body" Type="http://www.fictionbook.org/FictionBook3/relationships/body" Target="body.xml"/>
+                </Relationships>'''
+                opc_body_rels = '''<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+                  <Relationship Id="coverRel" Type="http://www.fictionbook.org/FictionBook3/relationships/image" Target="img/cover.png"/>
+                </Relationships>'''
+                opc_types = '''<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+                  <Default Extension="xml" ContentType="application/xml"/>
+                  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+                  <Default Extension="png" ContentType="image/png"/>
+                  <Override PartName="/fb3/description.xml" ContentType="application/fb3-description+xml"/>
+                  <Override PartName="/fb3/body.xml" ContentType="application/fb3-body+xml"/>
+                </Types>'''
+                with zipfile.ZipFile(opc_fb3_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                    archive.writestr("[Content_Types].xml", opc_types)
+                    archive.writestr("_rels/.rels", opc_root_rels)
+                    archive.writestr("fb3/description.xml", opc_description)
+                    archive.writestr("fb3/body.xml", opc_body)
+                    archive.writestr("fb3/_rels/description.xml.rels", opc_description_rels)
+                    archive.writestr("fb3/_rels/body.xml.rels", opc_body_rels)
+                    archive.writestr("fb3/img/cover.png", png_rgb(2, 2))
+
+                page.locator("#files").set_input_files(str(opc_fb3_path))
+                page.locator("#output-format").select_option("fb2")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                opc_fb2_text = capture_local_download(page).decode("utf-8")
+                assert "OPC FB3 fixture" in opc_fb2_text
+                assert "OPC Author" in opc_fb2_text
+                assert "OPC description text." in opc_fb2_text
+                assert "OPC Publisher" in opc_fb2_text
+                assert '<binary id="img1" content-type="image/png">' in opc_fb2_text
+
+                page.locator("#files").set_input_files(str(opc_fb3_path))
+                page.locator("#output-format").select_option("fb3")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                opc_roundtrip = tmp_path / "opc-roundtrip.fb3"
+                opc_roundtrip.write_bytes(capture_local_download(page))
+                with zipfile.ZipFile(opc_roundtrip) as archive:
+                    description_xml = ET.fromstring(archive.read("fb3/description.xml"))
+                    ns = {"fb3": "http://www.fictionbook.org/FictionBook3/description"}
+                    assert description_xml.findtext(".//fb3:title/fb3:main", namespaces=ns) == "OPC FB3 fixture"
+                    assert description_xml.findtext(".//fb3:paper-publish-info/fb3:title", namespaces=ns) == "OPC Publisher"
+                    assert description_xml.findtext(".//fb3:written/fb3:date", namespaces=ns) == "2024-05-06"
+                    assert description_xml.find(".//fb3:document-info", ns).get("id") == "opc-book-id"
+                    assert description_xml.findtext(".//fb3:annotation/fb3:p", namespaces=ns) == "OPC description text."
+                    assert description_xml.findtext(".//fb3:fb3-classification/fb3:subject", namespaces=ns) == "e-books"
+
+                # FB3.zip may wrap the package under an arbitrary nested path.
+                opc_wrapper = tmp_path / "opc-wrapper.fb3.zip"
+                with zipfile.ZipFile(opc_wrapper, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                    archive.writestr("nested/book.fb3", opc_fb3_path.read_bytes())
+                page.locator("#files").set_input_files(str(opc_wrapper))
+                page.locator("#output-format").select_option("txt")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                wrapped_fb3_text = capture_local_download(page).decode("utf-8")
+                assert "Relationship chapter" in wrapped_fb3_text
+                assert "Image follows." in wrapped_fb3_text
+
                 page.locator("#files").set_input_files(str(fb3_path))
                 page.locator("#output-format").select_option("fb3zip")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
