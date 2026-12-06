@@ -45,7 +45,7 @@ void main() {
         expect(multipart, contains('name="file"'));
         expect(multipart, contains('name="output_format"'));
         expect(multipart, contains('name="backend"'));
-        final backendMatch = RegExp(r'name="backend"\\r\\n\\r\\n([^\\r]+)').firstMatch(multipart);
+        final backendMatch = RegExp(r'name="backend"\r\n\r\n([^\r]+)').firstMatch(multipart);
         lastBackend = backendMatch?.group(1);
         request.response.headers
           ..set(HttpHeaders.contentTypeHeader, 'application/pdf')
