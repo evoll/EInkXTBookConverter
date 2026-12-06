@@ -417,7 +417,7 @@ export async function optimizeBrowserImage(data,media,opts){
  const canvas=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(width,height):Object.assign(document.createElement('canvas'),{width,height});
  const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx){bitmap.close();return{data,media};}
  ctx.drawImage(bitmap,0,0,width,height);bitmap.close();
- const pixels=ctx.getImageData(0,0,width,height).data;
+ const imageData=ctx.getImageData(0,0,width,height),pixels=imageData.data;
  if(opts.image_grayscale&&opts.atkinson_dither){
   const count=width*height,work=new Float32Array(count);
   for(let i=0,p=0;i<count;i++,p+=4)work[i]=pixels[p]*.299+pixels[p+1]*.587+pixels[p+2]*.114;
@@ -434,7 +434,7 @@ export async function optimizeBrowserImage(data,media,opts){
  }else if(opts.image_grayscale){
   for(let i=0;i<pixels.length;i+=4){const value=Math.round(pixels[i]*.299+pixels[i+1]*.587+pixels[i+2]*.114);pixels[i]=pixels[i+1]=pixels[i+2]=value;}
  }
- ctx.putImageData(ctx.getImageData(0,0,width,height),0,0);
+ ctx.putImageData(imageData,0,0);
  let alpha=false;
  for(let i=3;i<pixels.length;i+=4){if(pixels[i]!==255){alpha=true;break;}}
  const type=(alpha||media.toLowerCase().startsWith('image/png'))?'image/png':'image/jpeg';
