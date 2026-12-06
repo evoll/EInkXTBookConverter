@@ -377,7 +377,7 @@ class ConversionService {
                         : isMarkdown
                             ? _parseMarkdown(source!, fileName)
                             : _parseText(source!, fileName);
-    final outputBook = optimizeImages && (target == 'fb2' || target == 'epub')
+    final outputBook = optimizeImages && const {'fb2', 'epub', 'docx', 'odt'}.contains(target)
         ? _processBookImages(
             book,
             maxSide: imageMaxSide,
