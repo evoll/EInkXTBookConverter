@@ -1,3 +1,11 @@
+## Stage 4.273 — cross-platform e-ink image dithering
+
+- [x] Add an optional 16-level Atkinson grayscale quantizer to the native image optimizer.
+- [x] Expose the setting in Desktop and GitHub Pages browser controls; preserve existing browser-local processing.
+- [x] Send the option from Android to the native API and keep offline Flutter behavior intact.
+- [x] Preserve PNG alpha and add regression coverage for native and browser dithering.
+- [ ] Compare image output on representative Xteink X3/X4, Kobo and Kindle samples before enabling it in any preset.
+
 ## Stage 4.272 — optional self-hosted Calibre backend for web and Android
 
 - [x] Discover `ebook-convert` on the API host and expose Native / Calibre / Auto only when the optional executable is installed.
