@@ -12,6 +12,7 @@ class ConversionOptions:
     image_profile: str = "generic"
     image_max_side: int = 1200
     image_grayscale: bool = False
+    atkinson_dither: bool = False
     jpeg_quality: int = 84
     split_chapters: bool = False
     split_target_kb: int = 30
@@ -42,6 +43,8 @@ class ConversionOptions:
             raise ValueError("Invalid image profile")
         if not 64 <= int(self.image_max_side) <= 10000:
             raise ValueError("Image maximum side must be between 64 and 10000 px")
+        if not isinstance(self.atkinson_dither, bool):
+            raise ValueError('Atkinson dithering must be a boolean')
         if not 1 <= int(self.jpeg_quality) <= 100:
             raise ValueError("JPEG quality must be between 1 and 100")
         if not 1 <= int(self.split_target_kb) <= 5000:
@@ -73,8 +76,8 @@ class ConversionOptions:
         previously selected e-ink device.
         """
         profiles = {
-            "generic": {"optimize_images": False, "image_max_side": 1200, "jpeg_quality": 84, "image_grayscale": False},
-            "x4": {"optimize_images": True, "image_max_side": 800, "jpeg_quality": 88, "image_grayscale": False},
+            "generic": {"optimize_images": False, "image_max_side": 1200, "jpeg_quality": 84, "image_grayscale": False, "atkinson_dither": False},
+            "x4": {"optimize_images": True, "image_max_side": 800, "jpeg_quality": 88, "image_grayscale": False, "atkinson_dither": False},
             "xteink_x3": {"optimize_images": True, "image_max_side": 792, "jpeg_quality": 86, "image_grayscale": False},
             "kobo_clara_bw": {"optimize_images": True, "image_max_side": 1448, "jpeg_quality": 90, "image_grayscale": False},
             "pocketbook_era": {"optimize_images": True, "image_max_side": 1680, "jpeg_quality": 90, "image_grayscale": False},
