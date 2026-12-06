@@ -1,3 +1,7 @@
+## Stage 4.274 EPUB navigation audit parity
+
+The connected Android EPUB audit now receives the native navigation-integrity report from the self-hosted API. The report summarizes internal links, footnotes, backlinks, duplicate IDs, missing fragments, orphan footnotes and broken backlink relationships alongside resource findings. A structured summary is shown in the app, with the complete JSON report available for diagnostics. Audit remains read-only; resource repairs still require explicit user approval and are verified after export.
+
 ## Stage 4.273 shared image processing controls
 
 Android's server-assisted conversion requests now pass the Atkinson dithering option to the native image optimizer, matching Desktop and browser-local conversion. Dithering is applied only when grayscale is enabled; it quantizes to 16 gray levels and is off by default. The offline Flutter pipeline already offered Atkinson dithering for grayscale assets from Stage 4.271.

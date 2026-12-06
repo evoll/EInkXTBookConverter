@@ -1,3 +1,7 @@
+## Stage 4.274 — EPUB navigation audit parity
+
+When connected to the native API, Android now displays navigation-integrity findings alongside the existing EPUB resource audit: internal fragments, duplicate IDs, footnote/noteref relationships, orphan notes and backlinks. The UI provides a structured summary and retains the full JSON report. Auditing is read-only; resource repairs remain explicitly approved and verified.
+
 ## Stage 4.273 — shared image-processing parity
 
 Android now sends its existing Atkinson dithering preference to the native conversion API, so server-assisted conversions use the same optional 16-level grayscale processing as Desktop and Web. The option remains disabled by default and is applied only alongside grayscale conversion; offline Flutter processing remains available.
