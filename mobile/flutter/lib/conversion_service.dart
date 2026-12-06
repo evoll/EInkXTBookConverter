@@ -3132,12 +3132,12 @@ class ConversionService {
       if (word == 'ansicpg' && number != null) {
         ansiCodePage = number;
       } else if (word == 'bin' && number != null) {
-        binaryRemaining = number.clamp(0, source.length - index);
+        binaryRemaining = number.clamp(0, source.length - index).toInt();
       } else if (word == 'uc' && number != null) {
-        unicodeFallback = number.clamp(0, 16);
+        unicodeFallback = number.clamp(0, 16).toInt();
       } else if (word == 'u' && number != null) {
         final code = number < 0 ? number + 65536 : number;
-        output.writeCharCode(code.clamp(0, 65535));
+        output.writeCharCode(code.clamp(0, 65535).toInt());
         fallbackRemaining = unicodeFallback;
       } else if (fallbackRemaining > 0) {
         fallbackRemaining--;
@@ -3224,7 +3224,7 @@ class ConversionService {
       } else {
         final value = rune - 0x10000;
         for (final unit in [0xd800 + (value >> 10), 0xdc00 + (value & 0x3ff)]) {
-        output.write(r'\u');
+          output.write(r'\u');
           output.write(unit > 0x7fff ? unit - 0x10000 : unit);
           output.write('?');
         }
