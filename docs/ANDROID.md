@@ -1,3 +1,7 @@
+## Stage 4.270 chapter preview presentation
+
+Android renders the native API chapter-split analysis as a structured report with a chapter count, target size, chapter titles, source node boundaries, estimated text sizes, word counts and warnings for over-target sections. The active custom image-side limit is shown in the device profile controls. Physical-device validation against a deployed native server remains part of release validation.
+
 ## Stage 4.269 chapter split preview
 
 When connected to the optional native API, Android can request a read-only chapter split preview for the first queued book. The endpoint uses the same native importers and heading-boundary planner as Desktop, returns estimated section sizes and over-target sections, and never modifies the uploaded source. The offline Flutter subset remains available without the server.
