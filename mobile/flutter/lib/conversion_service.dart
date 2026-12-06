@@ -438,8 +438,8 @@ class ConversionService {
     bool grayscaleImages = false,
     bool atkinsonDither = false,
     int jpegQuality = 84,
-,
-    bool splitChapters = false  }) async {
+    bool splitChapters = false,
+  }) async {
     final sourceExtension = _extension(fileName);
     final target = outputFormat.toLowerCase().replaceFirst('.', '');
     if (!supportedInputs.contains(sourceExtension)) {
