@@ -577,20 +577,45 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     }
   }
 
+  bool _canAnalyzeOffline(SelectedBook book) {
+    final rawExtension = _extensionOf(book.name);
+    final extension = rawExtension == '.kepub.epub' || rawExtension == '.kepub'
+        ? 'kepub'
+        : rawExtension == '.fb3.zip'
+            ? 'fb3zip'
+            : rawExtension.replaceFirst('.', '');
+    return ConversionService.supportedInputs.contains(extension);
+  }
+
   Future<void> _previewSelectedBook() async {
-    if (_serverCapabilities == null || _previewBusy || _busy || _books.isEmpty) return;
+    if (_previewBusy || _busy || _books.isEmpty) return;
     final book = _books.first;
+    final extension = _extensionOf(book.name);
+    final canUseServer = _serverCapabilities != null &&
+        _serverCapabilities!.inputExtensions.contains(extension);
+    final canUseOffline = _canAnalyzeOffline(book);
+    if (!canUseServer && !canUseOffline) {
+      _showMessage('Для анализа этого формата подключите нативный сервер.');
+      return;
+    }
     setState(() { _previewBusy = true; _chapterPreview = null; });
     try {
-      final report = await _apiService.previewChapterSplit(
-        baseUrl: _serverUrlController.text.trim(),
-        fileName: book.name,
-        input: book.bytes,
-        options: _serverOptions(),
-      );
+      final report = canUseServer
+          ? await _apiService.previewChapterSplit(
+              baseUrl: _serverUrlController.text.trim(),
+              fileName: book.name,
+              input: book.bytes,
+              options: _serverOptions(),
+            )
+          : await _service.analyzeStructure(
+              fileName: book.name,
+              input: book.bytes,
+              targetKb: _splitTargetKb,
+              longSectionThresholdWords: _longSectionThresholdWords,
+            );
       if (mounted) setState(() => _chapterPreview = report);
     } catch (error) {
-      if (mounted) setState(() => _messages.add('Предпросмотр разделения глав: $error'));
+      if (mounted) setState(() => _messages.add('Предпросмотр структуры: $error'));
     } finally {
       if (mounted) setState(() => _previewBusy = false);
     }
@@ -793,6 +818,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Результат анализа', style: Theme.of(context).textTheme.titleSmall),
+          if (report['analysis_mode'] == 'offline_flutter')
+            const Text('Локальный анализатор Flutter · без отправки файла на сервер', style: TextStyle(color: Colors.white60, fontSize: 11)),
           const SizedBox(height: 8),
           Row(children: [
             metric('${report['chapter_count'] ?? chapters.length}', 'разделов'),
@@ -835,6 +862,13 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                     : const Icon(Icons.check_circle_outline, color: Color(0xFFA8E063)),
               );
             }),
+          if ((report['warnings'] as List?)?.isNotEmpty == true) ...[
+            const Divider(height: 20),
+            ...((report['warnings'] as List).whereType<String>().map((warning) => Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text('• $warning', style: const TextStyle(color: Colors.orangeAccent, fontSize: 12)),
+            ))),
+          ],
           if (longSections.isNotEmpty) ...[
             const Divider(height: 20),
             const Text('Разделы, превышающие целевой размер', style: TextStyle(fontWeight: FontWeight.w600)),
@@ -1152,12 +1186,12 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                      _optionDropdown('Кодировка TXT/Markdown', _txtEncoding, const {'auto': 'Авто', 'utf-8': 'UTF-8', 'utf-8-sig': 'UTF-8 BOM', 'cp1251': 'Windows-1251', 'cp1252': 'Windows-1252', 'latin-1': 'Latin-1', 'utf-16': 'UTF-16', 'utf-16-le': 'UTF-16 LE', 'utf-16-be': 'UTF-16 BE', 'utf-32': 'UTF-32', 'utf-32-le': 'UTF-32 LE', 'utf-32-be': 'UTF-32 BE'}, (v) => setState(() => _txtEncoding = v)),
                      _optionDropdown('Интерпретация строк TXT', _txtLineMode, const {'paragraphs': 'Абзацы', 'lines': 'Отдельные строки'}, (v) => setState(() => _txtLineMode = v)),
                      _optionDropdown('Размер страницы PDF', _pdfPageSize, const {'A4': 'A4', 'A5': 'A5', 'A6': 'A6', 'LETTER': 'Letter', 'LEGAL': 'Legal'}, (v) => setState(() => _pdfPageSize = v)),
-                     if (_serverCapabilities != null && _books.isNotEmpty) ...[
+                     if (_books.isNotEmpty) ...[
                        const SizedBox(height: 8),
                        OutlinedButton.icon(
                          onPressed: _previewBusy || _busy ? null : _previewSelectedBook,
                          icon: const Icon(Icons.preview_outlined),
-                         label: Text(_previewBusy ? 'Анализ структуры…' : 'Предпросмотр разделения глав'),
+                         label: Text(_previewBusy ? 'Анализ структуры…' : 'Предпросмотр структуры и разделения глав'),
                        ),
                        if (_chapterPreview != null) _buildChapterPreview(),
                      ],
