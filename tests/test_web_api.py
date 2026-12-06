@@ -323,6 +323,8 @@ def test_epub_audit_and_repair_run_on_server(tmp_path, monkeypatch):
     report = audit.json()
     assert "unique_repairs" in report and "missing" in report
     assert report["checked"] >= 0
+    assert report["navigation"]["footnotes"] == 0
+    assert report["navigation"]["issues"] == []
     assert not list(tmp_path.glob("einkxt-epub-audit-*"))
 
     invalid_approvals = client.post(
