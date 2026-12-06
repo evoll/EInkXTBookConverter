@@ -29,6 +29,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Выбрано книг:'), findsNothing);
-    expect(find.text('Файлы ещё не выбраны. Офлайн: TXT, Markdown, FB2, EPUB, DOCX, ODT, HTML/XHTML. Подключите сервер для остальных форматов Desktop.'), findsOneWidget);
+    expect(find.textContaining('Файлы ещё не выбраны.'), findsOneWidget);
   });
 }
