@@ -33,3 +33,10 @@ The version and build number are synchronized with the Python package and websit
 ## Release criteria
 
 Before claiming mobile feature parity, the Flutter engine must implement the documented format matrix and pass cross-format round-trip, security and physical-device tests. The release process must include production signing, offline dependency auditing, ARM device coverage and reproducible artifact checks.
+
+
+## Optional native server mode (Stage 4.266)
+
+The Android app can connect to an explicitly configured self-hosted EInkXT FastAPI server. It discovers the server's advertised input/output formats and upload limit rather than assuming that every Desktop feature is installed. Supported server outputs include FB2/FB3, EPUB 2/3, KEPUB, MOBI/AZW, AZW3/AZW8, PDF, RTF, DOCX and ODT; KFX is shown only when the server's opt-in feature flag is enabled. The client supports native conversion plus EPUB audit, deterministic resource repair and CRC/resource verification. Server URLs are stored in app-private preferences. Public URLs require HTTPS; HTTP is accepted only for loopback and private LAN addresses. Offline Flutter conversion remains available for its existing format subset.
+
+This provides functional access to the shared native backend without embedding Python or claiming that GitHub Pages can host a Python service. Full server-backed parity requires a running self-hosted API; the static GitHub Pages site itself remains browser-only and KFX-disabled.
