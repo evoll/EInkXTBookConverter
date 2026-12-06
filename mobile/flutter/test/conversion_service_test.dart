@@ -286,6 +286,31 @@ Uint8List _testOdt({
 void main() {
   const service = ConversionService();
 
+  test('previews an offline EPUB chapter outline and oversized sections', () async {
+    final report = await service.previewChapterSplit(
+      fileName: 'preview.epub',
+      input: _testEpub(chapterOne: List.filled(220, 'Long chapter content').join(' ')),
+      targetKb: 1,
+    );
+    expect(report['chapter_count'], 2);
+    expect(report['target_kb'], 1);
+    final entries = report['proposed_splits'] as List;
+    expect(entries, hasLength(2));
+    expect(entries.last['title'], 'Глава B');
+    expect(entries.first['estimated_text_bytes'], greaterThan(1024));
+    expect(report['long_sections'], hasLength(1));
+  });
+
+  test('previews an offline TXT book without requiring a server', () async {
+    final report = await service.previewChapterSplit(
+      fileName: 'plain-text.txt',
+      input: Uint8List.fromList(utf8.encode('First paragraph.\\n\\nSecond paragraph.')),
+    );
+    expect(report['chapter_count'], 1);
+    expect(report['target_kb'], 30);
+    expect((report['proposed_splits'] as List), hasLength(1));
+  });
+
   test('applies device image limits and Atkinson grayscale to EPUB assets', () async {
     final sourceImage = img.Image(width: 8, height: 4);
     for (final pixel in sourceImage) {
