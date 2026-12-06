@@ -44,12 +44,15 @@ _NATIVE_FORMATS = {
     "rtf": ("rtf", "Rich Text Format (native)"),
     "odt": ("odt", "OpenDocument Text (native)"),
     "docx": ("docx", "Microsoft Word DOCX (native)"),
-    "kfx": ("kfx", "KFX (native)"),
 }
 _INPUT_EXTENSIONS = {
-    ".fb2", ".fb3", ".epub", ".kepub", ".azw3", ".azw8", ".azw", ".mobi", ".kfx",
+    ".fb2", ".fb3", ".epub", ".kepub", ".azw3", ".azw8", ".azw", ".mobi",
     ".pdf", ".txt", ".md", ".markdown", ".html", ".htm", ".xhtml", ".docx", ".odt", ".rtf",
 }
+
+
+def _kfx_enabled() -> bool:
+    return os.environ.get("EINKXT_ENABLE_KFX", "").strip().lower() in {"1", "true", "yes", "on"}
 
 
 def _max_upload_bytes() -> int:
@@ -103,13 +106,15 @@ async def enforce_upload_content_length(request: Request, call_next):
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "version": app.version}
+    return {"status": "ok", "version": app.version, "features": {"kfx": _kfx_enabled()}}
 
 
 @app.get("/api/formats")
 def formats():
     result = [{"id": key, "extension": ext, "label": label, "backend": "native"}
               for key, (ext, label) in _NATIVE_FORMATS.items()]
+    if _kfx_enabled():
+        result.append({"id": "kfx", "extension": "kfx", "label": "KFX (native)", "backend": "native"})
     return {"formats": result, "max_upload_bytes": _max_upload_bytes()}
 
 
@@ -282,11 +287,11 @@ async def convert(
 ):
     source_name = _safe_filename(file.filename)
     source_ext = Path(source_name).suffix.lower()
-    if source_ext not in _INPUT_EXTENSIONS and not source_name.lower().endswith((".fb2.zip", ".fb3.zip", ".fbz")):
+    if source_ext not in _INPUT_EXTENSIONS and not (_kfx_enabled() and source_ext == ".kfx") and not source_name.lower().endswith((".fb2.zip", ".fb3.zip", ".fbz")):
         await file.close()
         raise HTTPException(status_code=415, detail=f"Unsupported input extension: {source_ext or '(none)'}")
     output_format = output_format.lower().strip()
-    selected = _NATIVE_FORMATS.get(output_format)
+    selected = (("kfx", "KFX (native)") if output_format == "kfx" and _kfx_enabled() else None) if output_format == "kfx" else _NATIVE_FORMATS.get(output_format)
     if selected is None:
         await file.close()
         raise HTTPException(status_code=400, detail="Unsupported output format.")
