@@ -281,7 +281,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   }
 
   static const _localInputExtensions = <String>{
-    '.txt', '.md', '.markdown', '.fb2', '.epub', '.docx', '.odt', '.html', '.htm', '.xhtml',
+    '.txt', '.md', '.markdown', '.fb2', '.epub', '.docx', '.odt', '.rtf', '.html', '.htm', '.xhtml',
   };
 
   String _extensionOf(String name) {
@@ -296,7 +296,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   Set<String> get _allowedInputExtensions =>
       {..._localInputExtensions, ...?_serverCapabilities?.inputExtensions};
 
-  List<String> get _localOutputIds => const ['fb2', 'epub3', 'txt', 'md', 'docx', 'odt'];
+  List<String> get _localOutputIds => const ['fb2', 'epub3', 'txt', 'md', 'docx', 'odt', 'rtf'];
 
   List<DropdownMenuItem<String>> _outputItems() {
     final labels = <String, String>{
@@ -306,6 +306,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       'md': 'Markdown',
       'docx': 'DOCX',
       'odt': 'ODT',
+      'rtf': 'RTF',
     };
     labels.addAll(_serverCapabilities?.outputFormats ?? const {});
     return labels.entries.map((entry) => DropdownMenuItem(
