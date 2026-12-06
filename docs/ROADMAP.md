@@ -1,6 +1,8 @@
 ## Stage 4.272 — optional self-hosted Calibre backend
 
 - [x] Discover `ebook-convert` on the API host and expose Native / Calibre / Auto only when the optional executable is installed.
+- [x] Discover the same backend catalog in Android, persist the selected engine and route conversions through the chosen backend.
+- [x] Reject Calibre routing for KFX inputs/outputs in both web and Android clients.
 - [x] Add a self-hosted-only engine selector to the web UI; keep the GitHub Pages UI browser-local and hide server engine controls.
 - [x] Keep KFX native-only and retain the explicit two-switch self-hosted opt-in.
 - [x] Cover backend discovery, request routing, unavailable backend and KFX restrictions with API tests.
