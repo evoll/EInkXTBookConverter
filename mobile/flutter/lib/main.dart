@@ -1,4 +1,3 @@
-import 'dart:typed_data';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -140,11 +139,11 @@ class _ConverterHomeState extends State<ConverterHome> {
       setState(() {
         _serverCapabilities = capabilities;
         _serverBusy = false;
-        _serverStatus = 'Подключён · v\${capabilities.version} · \${(capabilities.maxUploadBytes / (1024 * 1024)).toStringAsFixed(0)} МБ';
+        _serverStatus = 'Подключён · v${capabilities.version} · ${(capabilities.maxUploadBytes / (1024 * 1024)).toStringAsFixed(0)} МБ';
         if (!_outputItems().any((item) => item.value == _output)) _output = 'fb2';
       });
       await _saveServerUrl(url);
-      if (!silent) _showMessage('Подключён нативный сервер. Доступно форматов: \${capabilities.outputFormats.length}.');
+      if (!silent) _showMessage('Подключён нативный сервер. Доступно форматов: ${capabilities.outputFormats.length}.');
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -303,8 +302,8 @@ class _ConverterHomeState extends State<ConverterHome> {
 
   Future<void> _addBooks(List<SelectedBook> picked) async {
     if (picked.isEmpty) return;
-    final existing = _books.map((book) => '\${book.name}|\${book.bytes.length}').toSet();
-    final additions = picked.where((book) => existing.add('\${book.name}|\${book.bytes.length}')).toList();
+    final existing = _books.map((book) => '${book.name}|${book.bytes.length}').toSet();
+    final additions = picked.where((book) => existing.add('${book.name}|${book.bytes.length}')).toList();
     if (!mounted) return;
     setState(() {
       _books.addAll(additions);
@@ -326,7 +325,7 @@ class _ConverterHomeState extends State<ConverterHome> {
         final bytes = await file.readAsBytes();
         picked.add(SelectedBook(file.name, bytes));
       } catch (error) {
-        _showMessage('Не удалось прочитать файл \${file.name}: $error');
+        _showMessage('Не удалось прочитать файл ${file.name}: $error');
       }
     }
     await _addBooks(picked);
@@ -371,7 +370,7 @@ class _ConverterHomeState extends State<ConverterHome> {
           final ConvertedBook converted;
           if (useServer) {
             if (capabilities != null && book.bytes.length > capabilities.maxUploadBytes) {
-              throw FormatException('Файл превышает лимит сервера \${(capabilities.maxUploadBytes / (1024 * 1024)).toStringAsFixed(0)} МБ.');
+              throw FormatException('Файл превышает лимит сервера ${(capabilities.maxUploadBytes / (1024 * 1024)).toStringAsFixed(0)} МБ.');
             }
             converted = await _apiService.convert(
               baseUrl: _serverUrlController.text.trim(),
@@ -400,12 +399,12 @@ class _ConverterHomeState extends State<ConverterHome> {
             mimeType: converted.mimeType,
           );
           message = savedPath == null
-              ? '\${book.name}: сохранение отменено.'
-              : '\${book.name} → \${converted.fileName}: готово.';
+              ? '${book.name}: сохранение отменено.'
+              : '${book.name} → ${converted.fileName}: готово.';
         } on FormatException catch (error) {
-          message = '\${book.name}: \${error.message}';
+          message = '${book.name}: ${error.message}';
         } catch (error) {
-          message = '\${book.name}: ошибка конвертации или сохранения: $error';
+          message = '${book.name}: ошибка конвертации или сохранения: $error';
         }
         _messages.add(message);
         if (mounted) setState(() {});
@@ -504,19 +503,29 @@ class _ConverterHomeState extends State<ConverterHome> {
             Text('Конвертация книг прямо на устройстве',
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
-            Text('Нативный интерфейс Flutter. Выбранные файлы обрабатываются локально; сетевое подключение не требуется.',
+            Text('Нативный интерфейс Flutter. Офлайн-конвертация доступна на устройстве; подключение к собственному серверу открывает расширенные форматы Desktop.',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white70)),
             const SizedBox(height: 22),
-            OutlinedButton.icon(
-              onPressed: _busy ? null : _pickBooks,
-              icon: const Icon(Icons.add_to_drive_outlined),
-              label: const Padding(padding: EdgeInsets.symmetric(vertical: 15), child: Text('Выбрать книги')),
-            ),
+            _buildServerCard(),
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(child: OutlinedButton.icon(
+                onPressed: _busy ? null : _pickBooks,
+                icon: const Icon(Icons.add_to_drive_outlined),
+                label: const Padding(padding: EdgeInsets.symmetric(vertical: 15), child: Text('Выбрать книги')),
+              )),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _pickFolder,
+                icon: const Icon(Icons.folder_open_outlined),
+                label: const Text('Папка'),
+              ),
+            ]),
             const SizedBox(height: 12),
             if (_books.isEmpty)
               const Card(child: Padding(
                 padding: EdgeInsets.all(22),
-                child: Text('Файлы ещё не выбраны. Поддерживаются TXT, Markdown, FB2, EPUB, DOCX, ODT, HTML и XHTML.'),
+                child: Text('Файлы ещё не выбраны. Офлайн: TXT, Markdown, FB2, EPUB, DOCX, ODT, HTML/XHTML. Подключите сервер для остальных форматов Desktop.'),
               ))
             else ...[
               Row(
@@ -576,7 +585,7 @@ class _ConverterHomeState extends State<ConverterHome> {
                 const SizedBox(height: 6),
                 Text('Экран: ${selectedProfile.screen}', style: Theme.of(context).textTheme.bodySmall),
                 const SizedBox(height: 4),
-                if (_output == 'fb2' || _output == 'epub') ...[
+                if (_output == 'fb2' || _output == 'epub' || _output == 'epub3') ...[
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Подготавливать изображения для устройства'),
@@ -618,27 +627,51 @@ class _ConverterHomeState extends State<ConverterHome> {
                 if (_output != 'fb2' && _output != 'epub')
                   const Text('Профиль и оптимизация изображений применяются только при экспорте FB2 и EPUB.', style: TextStyle(color: Colors.white60, fontSize: 12)),
                 const SizedBox(height: 18),
+                 ExpansionTile(
+                   tilePadding: EdgeInsets.zero,
+                   title: const Text('Расширенные параметры Desktop'),
+                   subtitle: const Text('Структура, сохранение ресурсов, EPUB и текстовые параметры'),
+                   children: [
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Очистка и нормализация'), value: _cleanup, onChanged: _busy ? null : (v) => setState(() => _cleanup = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Исправление однозначных ресурсов EPUB'), value: _repairResources, onChanged: _busy ? null : (v) => setState(() => _repairResources = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Перестроить оглавление'), value: _rebuildToc, onChanged: _busy ? null : (v) => setState(() => _rebuildToc = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Сохранять метаданные'), value: _preserveMetadata, onChanged: _busy ? null : (v) => setState(() => _preserveMetadata = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Сохранять стили'), value: _preserveStyles, onChanged: _busy ? null : (v) => setState(() => _preserveStyles = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Сохранять внутренние ссылки'), value: _preserveInternalLinks, onChanged: _busy ? null : (v) => setState(() => _preserveInternalLinks = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Сохранять сноски'), value: _preserveFootnotes, onChanged: _busy ? null : (v) => setState(() => _preserveFootnotes = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Сохранять обложку'), value: _preserveCover, onChanged: _busy ? null : (v) => setState(() => _preserveCover = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Встраивать шрифты'), value: _embedFonts, onChanged: _busy ? null : (v) => setState(() => _embedFonts = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Разделять длинные главы'), value: _splitChapters, onChanged: _busy ? null : (v) => setState(() => _splitChapters = v)),
+                     if (_splitChapters) Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                       Text('Целевой размер раздела: $_splitTargetKb КБ'),
+                       Slider(value: _splitTargetKb.toDouble(), min: 1, max: 500, divisions: 99, onChanged: _busy ? null : (v) => setState(() => _splitTargetKb = v.round())),
+                     ]),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Предлагать места разделения длинных глав'), value: _suggestChapterSplits, onChanged: _busy ? null : (v) => setState(() => _suggestChapterSplits = v)),
+                     Text('Порог длинной главы: $_longSectionThresholdWords слов'),
+                     Slider(value: _longSectionThresholdWords.toDouble(), min: 100, max: 30000, divisions: 299, onChanged: _busy ? null : (v) => setState(() => _longSectionThresholdWords = v.round())),
+                     _optionDropdown('Сжатие EPUB', _outputCompression, const {'standard': 'Стандартное', 'maximum': 'Максимальное', 'fast': 'Быстрое'}, (v) => setState(() => _outputCompression = v)),
+                     _optionDropdown('Обнаружение абзацев', _paragraphDetection, const {'auto': 'Автоматически', 'blank-lines': 'По пустым строкам', 'single-line': 'Каждая строка', 'none': 'Без преобразования'}, (v) => setState(() => _paragraphDetection = v)),
+                     _optionDropdown('Кодировка TXT/Markdown', _txtEncoding, const {'auto': 'Авто', 'utf-8': 'UTF-8', 'utf-8-sig': 'UTF-8 BOM', 'cp1251': 'Windows-1251', 'cp1252': 'Windows-1252', 'latin-1': 'Latin-1', 'utf-16': 'UTF-16'}, (v) => setState(() => _txtEncoding = v)),
+                     _optionDropdown('Интерпретация строк TXT', _txtLineMode, const {'paragraphs': 'Абзацы', 'lines': 'Отдельные строки'}, (v) => setState(() => _txtLineMode = v)),
+                     _optionDropdown('Размер страницы PDF', _pdfPageSize, const {'A4': 'A4', 'A5': 'A5', 'A6': 'A6', 'LETTER': 'Letter', 'LEGAL': 'Legal'}, (v) => setState(() => _pdfPageSize = v)),
+                     const Padding(padding: EdgeInsets.only(top: 8), child: Text('Расширенные параметры применяются при конвертации через нативный сервер. Офлайн-режим сохраняет локальную конвертацию и обработку изображений.', style: TextStyle(color: Colors.white60, fontSize: 12))),
+                   ],
+                 ),
+                 const SizedBox(height: 12),
                 Text('Формат результата', style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   initialValue: _output,
-                  items: const [
-                    DropdownMenuItem(value: 'fb2', child: Text('FB2')),
-                    DropdownMenuItem(value: 'epub', child: Text('EPUB')),
-                    DropdownMenuItem(value: 'txt', child: Text('TXT')),
-                    DropdownMenuItem(value: 'md', child: Text('Markdown')),
-                    DropdownMenuItem(value: 'docx', child: Text('DOCX')),
-                    DropdownMenuItem(value: 'odt', child: Text('ODT')),
-                  ],
+                  items: _outputItems(),
                   onChanged: _busy ? null : (value) => setState(() => _output = value ?? 'fb2'),
                 ),
                 const SizedBox(height: 18),
                 SizedBox(width: double.infinity, child: FilledButton.icon(
-                  onPressed: _books.isEmpty || _busy ? null : _convert,
+                  onPressed: _books.isEmpty || _busy || !_canConvertAll ? null : _convert,
                   icon: _busy
                     ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.transform),
-                  label: Text(_busy ? 'Конвертация…' : 'Конвертировать локально'),
+                  label: Text(_busy ? 'Конвертация…' : (_serverCapabilities != null && _preferServer ? 'Конвертировать через сервер' : 'Конвертировать')),
                 )),
               ]),
             )),
@@ -654,7 +687,7 @@ class _ConverterHomeState extends State<ConverterHome> {
             ],
             const SizedBox(height: 18),
             const Text(
-              'Мобильный движок импортирует TXT, Markdown, HTML/XHTML, FB2, EPUB 3, DOCX и ODT; экспортирует TXT, Markdown, FB2, EPUB 3, DOCX и ODT. DOCX/ODT экспорт сохраняет базовую структуру абзацев, заголовков и метаданные; изображения заменяются альтернативным текстом. Сложное форматирование, таблицы, сноски, вложенные ресурсы, DRM, MOBI/AZW/KFX и PDF пока не входят в мобильную реализацию. Для статичных PNG/JPEG доступны ограничение размера, grayscale и Atkinson-дизеринг.',
+              'Офлайн-движок сохраняет конвертацию без сети. При подключении к нативному серверу Android использует тот же серверный каталог форматов, что и Web/Desktop, включая PDF, RTF, MOBI/AZW, FB3 и KEPUB. KFX появляется только если явно включён на сервере. Поддержка конкретных форматов определяется каталогом возможностей сервера.',
               style: TextStyle(color: Colors.white60, fontSize: 12),
             ),
           ],
