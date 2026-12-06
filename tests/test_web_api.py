@@ -75,7 +75,7 @@ def test_web_frontend_uses_local_engine_and_optional_same_origin_api():
     assert ".github-link{width:38px;height:38px" in styles
     assert ".github-link svg{display:block;width:19px;height:19px}" in styles
     assert any(line.strip().startswith('<script type="module" src="app.js') and line.strip().endswith('></script>') for line in html.splitlines())
-    assert "from './local-converter.js'" in script
+    assert "from './local-converter.js" in script
     assert "convertBook(file,outputSelect.value" in script
     assert "auditEpub(file)" in script
     assert "fetch('/api/health'" in script
