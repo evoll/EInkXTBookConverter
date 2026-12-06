@@ -937,13 +937,13 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                             if (issue is! Map) return const SizedBox.shrink();
                             final candidates = (issue['candidates'] as List?)?.whereType<String>().toList() ?? const <String>[];
                             if (candidates.isEmpty) return const SizedBox.shrink();
-                            final selected = _epubRepairChoices['\${entry.key}'];
+                            final selected = _epubRepairChoices[entry.key.toString()];
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 10),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('Неоднозначный ресурс: \${issue['target']}'),
+                                  Text('Неоднозначный ресурс: ' + issue['target'].toString()),
                                   const SizedBox(height: 4),
                                   DropdownButtonFormField<String>(
                                     initialValue: candidates.contains(selected) ? selected : null,
@@ -954,9 +954,9 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                                     ],
                                     onChanged: _epubBusy || _busy ? null : (value) => setState(() {
                                       if (value == null || value.isEmpty) {
-                                        _epubRepairChoices.remove('\${entry.key}');
+                                        _epubRepairChoices.remove(entry.key.toString());
                                       } else {
-                                        _epubRepairChoices['\${entry.key}'] = value;
+                                        _epubRepairChoices[entry.key.toString()] = value;
                                       }
                                     }),
                                   ),
