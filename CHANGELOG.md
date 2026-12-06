@@ -1,3 +1,9 @@
+## Stage 4.274 — Android EPUB navigation audit parity
+
+- Extend the self-hosted EPUB audit response with native navigation integrity findings: duplicate IDs, missing fragments, footnote/noteref links, orphan notes and backlink errors.
+- Present resource and navigation findings as a structured Android report while retaining access to the full JSON payload and existing explicit resource-repair approvals.
+- Add API regression coverage for valid and broken navigation relationships.
+
 ## Stage 4.273 — shared e-ink image dithering
 
 - Add optional Atkinson error-diffusion dithering with 16 grayscale levels to the native image optimizer and browser-local image pipeline.
