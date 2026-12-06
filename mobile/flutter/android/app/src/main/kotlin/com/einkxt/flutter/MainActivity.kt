@@ -30,6 +30,18 @@ class MainActivity : FlutterActivity() {
                         preferences.edit().putString("server_url", url).apply()
                         result.success(null)
                     }
+                    "getConversionSettings" -> result.success(
+                        preferences.getString("conversion_settings", "{}") ?: "{}"
+                    )
+                    "setConversionSettings" -> {
+                        val settings = call.argument<String>("settings") ?: "{}"
+                        if (settings.length > 32 * 1024) {
+                            result.error("settings_too_large", "Conversion settings exceed the size limit.", null)
+                        } else {
+                            preferences.edit().putString("conversion_settings", settings).apply()
+                            result.success(null)
+                        }
+                    }
                     else -> result.notImplemented()
                 }
             }
