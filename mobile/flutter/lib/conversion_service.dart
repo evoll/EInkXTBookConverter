@@ -1775,7 +1775,7 @@ class ConversionService {
           flushSection();
           sectionTitle = heading;
           if (!navigationLevels.containsKey(chapterPath)) {
-            sectionLevel = headingLevel;
+            sectionLevel = int.parse(tag.substring(1));
           }
           return;
         }
