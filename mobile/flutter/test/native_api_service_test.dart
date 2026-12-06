@@ -39,7 +39,7 @@ void main() {
         expect(multipart, contains('name="backend"'));
         request.response.headers
           ..set(HttpHeaders.contentTypeHeader, 'application/pdf')
-          ..set(HttpHeaders.contentDispositionHeader, "attachment; filename*=UTF-8''converted.pdf");
+          ..set('content-disposition', "attachment; filename*=UTF-8''converted.pdf");
         request.response.add(Uint8List.fromList([0x25, 0x50, 0x44, 0x46]));
       } else {
         request.response.statusCode = HttpStatus.notFound;
