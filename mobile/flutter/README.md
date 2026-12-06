@@ -1,3 +1,7 @@
+## Stage 4.278 — offline FB3 OPC support
+
+The Flutter engine accepts `.fb3` and `.fb3.zip` packages offline, resolves OPC root/description/body/image relationships, preserves core book metadata and section hierarchy, and exports FB3 OPC packages with supported raster resources. Archive preflight, path/relationship validation and image bounds are enforced. The adapter does not claim complete support for every vendor-specific FB3 extension; broad corpus and device validation remain outstanding.
+
 ## Stage 4.277 — offline KEPUB package compatibility
 
 The offline Flutter engine accepts `.kepub` and `.kepub.epub` input through the existing bounded EPUB 3 parser and exposes KEPUB output using the `.kepub.epub` extension. This retains EPUB package validation, reading order, metadata and supported resources. It does not generate Kobo-specific `koboSpan` reading-statistics markup, so it is an EPUB3-compatible package adapter rather than a full Kobo-optimized KEPUB writer.
