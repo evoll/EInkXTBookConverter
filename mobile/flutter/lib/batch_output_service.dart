@@ -1,19 +1,17 @@
 import 'dart:io';
-import 'dart:typed_data';
-
 import 'package:flutter/services.dart';
 
 /// Bridges batch output folder selection and safe temporary-file transfer
 /// to the Android Storage Access Framework.
 class BatchOutputService {
   const BatchOutputService({
-    MethodChannel channel = const MethodChannel('einkxt/directory'),
-  }) : _channel = channel;
+    this.channel = const MethodChannel('einkxt/directory'),
+  });
 
-  final MethodChannel _channel;
+  final MethodChannel channel;
 
   Future<String?> pickOutputDirectory() =>
-      _channel.invokeMethod<String>('pickOutputDirectory');
+      channel.invokeMethod<String>('pickOutputDirectory');
 
   Future<String?> saveFile({
     required String fileName,
