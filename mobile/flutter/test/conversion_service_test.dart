@@ -28,7 +28,7 @@ Uint8List _testEpub({String chapterOne = 'Первая глава.', String chap
       '${withNavigation ? '<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>' : ''}</manifest>'
       '<spine><itemref idref="one"/><itemref idref="two"/></spine></package>'));
   archive.add(ArchiveFile.string('OEBPS/text/one.xhtml',
-      '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Глава A</h1>'
+      '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body><h1>Глава A</h1>'
       '<p>$chapterOne${withImage ? '<img src="../images/pixel.png" alt="Иллюстрация"/> После изображения.' : ''}'
       '${withExternalImage ? '<img src="https://example.org/pixel.png" alt="Внешняя иллюстрация"/>' : ''}</p>'
       '<ul><li>Пункт A<ul><li>Вложенный A</li></ul></li></ul>'
