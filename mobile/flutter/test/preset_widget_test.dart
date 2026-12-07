@@ -14,6 +14,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: ConverterHome(
         initialBooks: [SelectedBook('offline-book.epub', Uint8List(0))],
+        initialLanguage: 'ru',
       ),
     ));
     final audit = find.ancestor(
@@ -28,13 +29,39 @@ void main() {
     expect(find.textContaining('Офлайн: ZIP/OPF'), findsOneWidget);
   });
 
+  testWidgets('English locale translates primary Android controls and EPUB audit labels', (tester) async {
+    tester.view.physicalSize = const Size(900, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(home: ConverterHome(
+      initialBooks: [SelectedBook('offline-book.epub', Uint8List(0))],
+      initialLanguage: 'en',
+    )));
+    expect(find.text('Add books'), findsOneWidget);
+    expect(find.text('Reader profile'), findsOneWidget);
+    expect(find.text('Output format'), findsOneWidget);
+
+    final audit = find.ancestor(
+      of: find.text('EPUB audit and repair'),
+      matching: find.byType(ExpansionTile),
+    );
+    await tester.ensureVisible(audit);
+    await tester.tap(audit);
+    await tester.pumpAndSettle();
+    expect(find.text('Audit EPUB'), findsOneWidget);
+    expect(find.text('Repair and verify'), findsOneWidget);
+    expect(find.text('Offline: ZIP/OPF, resources, links, fragments and footnotes; resource path repair is available locally. The server adds advanced operations.'), findsOneWidget);
+  });
+
   testWidgets('changing image profile or preset clears Atkinson dithering', (tester) async {
     tester.view.physicalSize = const Size(900, 1800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const MaterialApp(home: ConverterHome()));
+    await tester.pumpWidget(const MaterialApp(home: ConverterHome(initialLanguage: 'ru')));
 
     Future<void> chooseProfile(String label) async {
       final dropdowns = find.byType(DropdownButtonFormField<String>);
