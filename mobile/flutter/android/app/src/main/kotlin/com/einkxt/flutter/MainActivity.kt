@@ -19,10 +19,14 @@ class MainActivity : FlutterActivity() {
     private var pendingDirectoryResult: MethodChannel.Result? = null
     private var pendingOutputDirectoryResult: MethodChannel.Result? = null
     private var outputTreeUri: Uri? = null
+    private val outputFolderPreferenceKey = "batch_output_tree_uri"
     private var pendingExtensions: Set<String> = emptySet()
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        outputTreeUri = getSharedPreferences("einkxt_settings", Context.MODE_PRIVATE)
+            .getString(outputFolderPreferenceKey, null)
+            ?.let { runCatching { Uri.parse(it) }.getOrNull() }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, settingsChannel)
             .setMethodCallHandler { call, result ->
                 val preferences = getSharedPreferences("einkxt_settings", Context.MODE_PRIVATE)
@@ -80,7 +84,6 @@ class MainActivity : FlutterActivity() {
                             result.error("picker_busy", "An output folder selection is already in progress.", null)
                             return@setMethodCallHandler
                         }
-                        outputTreeUri = null
                         pendingOutputDirectoryResult = result
                         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
                             addFlags(
@@ -121,14 +124,23 @@ class MainActivity : FlutterActivity() {
             val selectedUri = data?.data
             if (callback != null) {
                 if (resultCode != RESULT_OK || selectedUri == null || data == null) {
-                    outputTreeUri = null
-                    callback.success(null)
+                    callback.success(outputTreeUri?.let { uri ->
+                        runCatching {
+                            queryDisplayName(DocumentsContract.buildDocumentUriUsingTree(
+                                uri,
+                                DocumentsContract.getTreeDocumentId(uri)
+                            ))
+                        }.getOrNull()
+                    })
                 } else {
                     try {
                         val granted = data.flags and
                             (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
                         if (granted != 0) contentResolver.takePersistableUriPermission(selectedUri, granted)
                         outputTreeUri = selectedUri
+                        getSharedPreferences("einkxt_settings", Context.MODE_PRIVATE).edit()
+                            .putString(outputFolderPreferenceKey, selectedUri.toString())
+                            .apply()
                         callback.success(queryDisplayName(
                             DocumentsContract.buildDocumentUriUsingTree(
                                 selectedUri,
@@ -136,7 +148,6 @@ class MainActivity : FlutterActivity() {
                             )
                         ) ?: "Output")
                     } catch (error: Exception) {
-                        outputTreeUri = null
                         callback.error("output_folder_access_failed", error.message, null)
                     }
                 }
