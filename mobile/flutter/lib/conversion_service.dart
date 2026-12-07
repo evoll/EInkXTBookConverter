@@ -1175,6 +1175,7 @@ class ConversionService {
         'kepub' => '${_stem(fileName)}.kepub.epub',
         'fb2zip' => '${_stem(fileName)}.fb2.zip',
         'fb3zip' => '${_stem(fileName)}.fb3.zip',
+        'epub2' => '${_stem(fileName)}.epub',
         _ => '${_stem(fileName)}.$target',
       },
       bytes: bytes,
