@@ -6,7 +6,7 @@ import 'package:archive/archive.dart';
 import 'package:image/image.dart' as img;
 import 'package:xml/xml.dart';
 
-Uint8List _testEpub({String chapterOne = 'Первая глава.', String chapterTwo = 'Вторая глава.', String? extraName, bool withNavigation = false, bool withFootnotes = false, bool withBrokenResource = false, bool withImage = false, bool withExternalImage = false, bool omitSecondChapter = false, String? listMarkup, Uint8List? imageBytes}) {
+Uint8List _testEpub({String chapterOne = 'Первая глава.', String chapterTwo = 'Вторая глава.', String? extraName, bool withNavigation = false, bool withFootnotes = false, bool withBrokenResource = false, bool withBrokenSrcset = false, bool withImage = false, bool withExternalImage = false, bool omitSecondChapter = false, String? listMarkup, Uint8List? imageBytes}) {
   final archive = Archive();
   final mime = utf8.encode('application/epub+zip');
   archive.add(ArchiveFile.noCompress('mimetype', mime.length, mime));
@@ -31,7 +31,8 @@ Uint8List _testEpub({String chapterOne = 'Первая глава.', String chap
       '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body><h1>Глава A</h1>'
       '<p>$chapterOne${withImage ? '<img src="../images/pixel.png" alt="Иллюстрация"/> После изображения.' : ''}'
       '${withExternalImage ? '<img src="https://example.org/pixel.png" alt="Внешняя иллюстрация"/>' : ''}'
-      '${withBrokenResource ? '<img src="../images/missing.png" alt="Повреждённая ссылка"/>' : ''}</p>'
+      '${withBrokenResource ? '<img src="../images/missing.png" alt="Повреждённая ссылка"/>' : ''}'
+      '${withBrokenSrcset ? '<img srcset="data:image/png;base64,AAAA 1x, ../images/missing.png 2x" alt="Srcset"/>' : ''}</p>'
       '<ul><li>Пункт A<ul><li>Вложенный A</li></ul></li></ul>'
       '${listMarkup ?? ''}'
       '${withFootnotes ? '<p><a epub:type="noteref" id="ref-1" href="#note-1">1</a></p><a href="#legacy-anchor">Legacy anchor</a><a name="legacy-anchor"></a><aside epub:type="footnote" id="note-1"><p>Текст сноски</p><a epub:type="backlink" href="#ref-1">Назад</a></aside>' : ''}'
@@ -2728,7 +2729,7 @@ $code````'''));
   });
 
   test('repairs uniquely identified EPUB resources offline and re-audits the result', () async {
-    final original = _testEpub(withBrokenResource: true);
+    final original = _testEpub(withBrokenResource: true, withBrokenSrcset: true);
     final repaired = await service.repairEpub(
       fileName: 'resources.epub',
       input: original,
@@ -2741,6 +2742,18 @@ $code````'''));
     expect(report['missing'], isEmpty);
     expect(report['unique_repairs'], isEmpty);
     expect(report['healthy'], isTrue);
+  });
+
+  test('does not split data-URI commas while auditing srcset resources', () async {
+    final report = await service.auditEpub(
+      fileName: 'srcset.epub',
+      input: _testEpub(withBrokenResource: true, withBrokenSrcset: true),
+    );
+    final missing = report['missing'] as List;
+    expect(missing, hasLength(2));
+    expect(missing.where((item) => item['kind'] == 'srcset'), hasLength(1));
+    expect(missing.where((item) => item['kind'] == 'content'), hasLength(1));
+    expect(report['unique_repairs'], hasLength(2));
   });
 
   test('audits EPUB footnotes, backlinks and legacy named anchors offline', () async {
