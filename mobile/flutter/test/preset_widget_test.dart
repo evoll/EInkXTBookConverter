@@ -105,7 +105,7 @@ void main() {
     await tester.ensureVisible(preset);
     await tester.tap(preset);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Balanced').last);
+    await tester.tap(find.text('Сбалансированный').last);
     await tester.pumpAndSettle();
 
     await chooseProfile('Xteink X4/X4C/X4 Pro');
