@@ -1,3 +1,16 @@
+## Stage 4.300 — synchronize cross-platform release metadata
+
+- Synchronize the Python package, Desktop runtime, self-hosted API, browser manifest/footer and Flutter/Android application version to 0.4.238.
+- Set Android build number to 4300, derived from Stage 4.300 and checked by the release-version audit.
+- Align GitHub Pages stylesheet, entry module, converter modules and WASM cache-busting keys to 4.300.0.
+- Record the current cross-platform baseline after Android offline EPUB audit/repair, EPUB 2 export, FB2 ZIP/FBZ, HTML export, chapter splitting, TXT/Markdown settings, batch output folders and Russian/English localization, plus browser batch-output and layout updates.
+
+## Stage 4.299 — browser runtime asset cache-busting
+
+- Use one cache key for the Web entry HTML, stylesheet, application module, local converter, MOBI/KF8 adapters, Huff/CDIC decoder and WASM payload.
+- Prevent GitHub Pages/CDN caches from combining newer application code with stale converter modules or WASM runtime assets.
+- Add a regression test that verifies all browser runtime asset references share the same cache key.
+
 ## Stage 4.281 — offline Android structure analysis
 
 - Add a read-only offline book structure analyzer to the Flutter engine for supported local formats, running in a worker isolate to keep the UI responsive.
