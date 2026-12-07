@@ -6,7 +6,7 @@ import 'package:archive/archive.dart';
 import 'package:image/image.dart' as img;
 import 'package:xml/xml.dart';
 
-Uint8List _testEpub({String chapterOne = 'Первая глава.', String chapterTwo = 'Вторая глава.', String? extraName, bool withNavigation = false, bool withFootnotes = false, bool withBrokenResource = false, bool withImage = false, bool withExternalImage = false, bool omitSecondChapter = false, String? listMarkup, Uint8List? imageBytes}) {
+Uint8List _testEpub({String chapterOne = 'Первая глава.', String chapterTwo = 'Вторая глава.', String? extraName, bool withNavigation = false, bool withFootnotes = false, bool withBrokenResource = false, bool withBrokenSrcset = false, bool withImage = false, bool withExternalImage = false, bool omitSecondChapter = false, String? listMarkup, Uint8List? imageBytes}) {
   final archive = Archive();
   final mime = utf8.encode('application/epub+zip');
   archive.add(ArchiveFile.noCompress('mimetype', mime.length, mime));
@@ -2741,6 +2741,18 @@ $code````'''));
     expect(report['missing'], isEmpty);
     expect(report['unique_repairs'], isEmpty);
     expect(report['healthy'], isTrue);
+  });
+
+  test('does not split data-URI commas while auditing srcset resources', () async {
+    final report = await service.auditEpub(
+      fileName: 'srcset.epub',
+      input: _testEpub(withBrokenResource: true, withBrokenSrcset: true),
+    );
+    final missing = report['missing'] as List;
+    expect(missing, hasLength(2));
+    expect(missing.where((item) => item['kind'] == 'srcset'), hasLength(1));
+    expect(missing.where((item) => item['kind'] == 'content'), hasLength(1));
+    expect(report['unique_repairs'], hasLength(2));
   });
 
   test('audits EPUB footnotes, backlinks and legacy named anchors offline', () async {
