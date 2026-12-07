@@ -11,6 +11,12 @@ import 'package:image/image.dart' as img;
 Map<String, Object?> _auditEpubInIsolate(String fileName, Uint8List input) =>
     const ConversionService()._auditEpubSync(fileName, input);
 
+ConvertedBook _repairEpubInIsolate(
+  String fileName,
+  Uint8List input,
+  List<Map<String, Object?>> approvals,
+) => const ConversionService()._repairEpubSync(fileName, input, approvals);
+
 Map<String, Object?> _analyzeStructureInIsolate(
   String fileName,
   Uint8List input,
@@ -237,11 +243,168 @@ class ConversionService {
   const ConversionService();
 
   /// Audits EPUB package and manifest resources locally, without a server.
-  /// Navigation, footnote and repair analysis remain available through the native API.
+  /// Includes package, resource, navigation and footnote checks without a server.
   Future<Map<String, Object?>> auditEpub({
     required String fileName,
     required Uint8List input,
   }) => Isolate.run(() => _auditEpubInIsolate(fileName, input));
+
+
+  /// Applies only currently audited unique resource suggestions and explicitly
+  /// approved ambiguous candidates. The original archive is never modified.
+  Future<ConvertedBook> repairEpub({
+    required String fileName,
+    required Uint8List input,
+    List<Map<String, Object?>> approvals = const <Map<String, Object?>>[],
+  }) => Isolate.run(() => _repairEpubInIsolate(fileName, input, approvals));
+
+  ConvertedBook _repairEpubSync(
+    String fileName,
+    Uint8List input,
+    List<Map<String, Object?>> approvals,
+  ) {
+    final report = _auditEpubSync(fileName, input);
+    final repairs = <Map<String, Object?>>[
+      ...((report['unique_repairs'] as List?) ?? const []).whereType<Map<String, Object?>>(),
+    ];
+    final ambiguous = ((report['ambiguous_repairs'] as List?) ?? const [])
+        .whereType<Map<String, Object?>>().toList();
+    for (final approval in approvals) {
+      final matches = ambiguous.where((item) =>
+        item['source'] == approval['source'] &&
+        item['target'] == approval['target'] &&
+        item['kind'] == approval['kind'] &&
+        (item['attribute'] ?? '') == (approval['attribute'] ?? '')).toList();
+      final issue = matches.isEmpty ? null : matches.first;
+      if (issue == null) {
+        throw const FormatException('Предложение исправления устарело или неизвестно.');
+      }
+      final candidates = (issue['candidates'] as List?)?.map((value) => value.toString()).toSet() ?? <String>{};
+      final candidate = approval['candidate']?.toString() ?? '';
+      if (!candidates.contains(candidate)) {
+        throw const FormatException('Выбранный ресурс отсутствует в списке проверенных кандидатов.');
+      }
+      final uri = Uri.parse(issue['target']?.toString() ?? '');
+      final suffix = (uri.hasQuery ? '?' + uri.query : '') + (uri.hasFragment ? '#' + uri.fragment : '');
+      final source = issue['source']!.toString();
+      final sourceParts = source.split('/')..removeLast();
+      final targetParts = candidate.split('/');
+      var common = 0;
+      while (common < sourceParts.length && common < targetParts.length &&
+          sourceParts[common] == targetParts[common]) { common++; }
+      final replacement = [
+        ...List<String>.filled(sourceParts.length - common, '..'),
+        ...targetParts.skip(common),
+      ].join('/') + suffix;
+      repairs.add({...issue, 'replacement': replacement});
+    }
+    if (repairs.isEmpty) throw const FormatException('Нет одобренных исправлений ресурсов EPUB.');
+
+    _preflightZipArchive(input, 'EPUB');
+    final archive = ZipDecoder().decodeBytes(input, verify: true, throwOnError: true);
+    final updates = <String, Uint8List>{};
+    int changedReferences = 0;
+
+    String replaceCss(String css, String target, String replacement) {
+      final urlPattern = RegExp(r'''url\(\s*(['"]?)(.*?)\1\s*\)''', caseSensitive: false);
+      final importPattern = RegExp(r'''(@import\s+(?:url\(\s*)?['"]?)([^'")\s;]+)''', caseSensitive: false);
+      var output = css.replaceAllMapped(urlPattern, (match) {
+        if ((match.group(2) ?? '').trim() != target) return match[0]!;
+        changedReferences++;
+        final quote = match.group(1) ?? '';
+        return 'url(' + quote + replacement + quote + ')';
+      });
+      output = output.replaceAllMapped(importPattern, (match) {
+        if (match.group(2) != target) return match[0]!;
+        changedReferences++;
+        return (match.group(1) ?? '') + replacement;
+      });
+      return output;
+    }
+
+    for (final issue in repairs) {
+      final source = issue['source']?.toString() ?? '';
+      final sourceEntries = archive.files.where((entry) => entry.name == source && entry.isFile).toList();
+      final raw = sourceEntries.isEmpty ? null : sourceEntries.first;
+      if (raw == null) throw FormatException('Файл EPUB для исправления отсутствует: $source');
+      final sourceBytes = updates[source] ?? raw.content;
+      final target = issue['target']?.toString() ?? '';
+      final replacement = issue['replacement']?.toString() ?? '';
+      final kind = issue['kind']?.toString() ?? '';
+      if (kind == 'css') {
+        final css = utf8.decode(sourceBytes, allowMalformed: false);
+        final updated = replaceCss(css, target, replacement);
+        if (updated != css) updates[source] = Uint8List.fromList(utf8.encode(updated));
+      } else {
+        final document = XmlDocument.parse(utf8.decode(sourceBytes, allowMalformed: false));
+        final attributeName = issue['attribute']?.toString() ?? '';
+        final beforeIssueChanges = changedReferences;
+        for (final element in document.descendants.whereType<XmlElement>()) {
+          for (final attribute in element.attributes.toList()) {
+            if (attribute.name.toString() != attributeName) continue;
+            final value = attribute.value;
+            String updated = value;
+            if (kind == 'inline-css') {
+              updated = replaceCss(value, target, replacement);
+            } else if (kind == 'srcset') {
+              final tokens = value.split(',');
+              updated = tokens.map((token) {
+                final leading = token.substring(0, token.length - token.trimLeft().length);
+                final trimmed = token.trim();
+                if (trimmed.isEmpty) return token;
+                final pieces = trimmed.split(RegExp(r'\s+'));
+                if (pieces.first != target) return token;
+                pieces[0] = replacement;
+                changedReferences++;
+                return leading + pieces.join(' ');
+              }).join(',');
+            } else if (kind == 'content') {
+              final trimmed = value.trim();
+              if (trimmed == target) {
+                final leading = value.substring(0, value.length - value.trimLeft().length);
+                final trailing = value.substring(value.trimRight().length);
+                updated = leading + replacement + trailing;
+                changedReferences++;
+              }
+            }
+            if (updated != value) {
+              element.setAttribute(
+                attribute.name.local,
+                updated,
+                namespace: attribute.name.namespaceUri,
+                prefix: attribute.name.prefix,
+              );
+            }
+          }
+        }
+        final encoded = utf8.encode(document.toXmlString(pretty: false));
+        if (changedReferences > beforeIssueChanges) updates[source] = Uint8List.fromList(encoded);
+      }
+    }
+    if (changedReferences == 0 || updates.isEmpty) {
+      throw const FormatException('Проверенные ссылки не изменились; EPUB не был изменён.');
+    }
+
+    final rebuilt = Archive();
+    final mimeEntries = archive.files.where((entry) => entry.name == 'mimetype' && entry.isFile).toList();
+    final mime = mimeEntries.isEmpty ? null : mimeEntries.first;
+    if (mime == null) throw const FormatException('В EPUB отсутствует mimetype.');
+    rebuilt.addFile(ArchiveFile.noCompress('mimetype', mime.content.length, mime.content));
+    for (final entry in archive.files.where((item) => item.name != 'mimetype')) {
+      final bytes = updates[entry.name];
+      if (bytes != null) {
+        rebuilt.addFile(ArchiveFile(entry.name, bytes.length, bytes));
+      } else {
+        rebuilt.addFile(entry);
+      }
+    }
+    final output = Uint8List.fromList(ZipEncoder().encodeBytes(rebuilt));
+    return ConvertedBook(
+      fileName: fileName,
+      bytes: output,
+      mimeType: 'application/epub+zip',
+    );
+  }
 
   Map<String, Object?> _auditEpubSync(String fileName, Uint8List input) {
     if (input.isEmpty || input.length > _maxEpubInputBytes) {
@@ -317,6 +480,123 @@ class ConversionService {
         warnings.add('Небезопасная ссылка manifest "$href": ${error.message}');
       }
     }
+    final checkedResources = <Map<String, Object?>>[];
+    final uniqueRepairs = <Map<String, Object?>>[];
+    final ambiguousRepairs = <Map<String, Object?>>[];
+    final resourceIssueKeys = <String>{};
+    final archivePaths = files.keys.toList(growable: false);
+    int resourceChecks = 0;
+
+    String relativePath(String source, String target) {
+      final sourceParts = source.split('/')..removeLast();
+      final targetParts = target.split('/');
+      var common = 0;
+      while (common < sourceParts.length && common < targetParts.length &&
+          sourceParts[common] == targetParts[common]) {
+        common++;
+      }
+      return [
+        ...List<String>.filled(sourceParts.length - common, '..'),
+        ...targetParts.skip(common),
+      ].join('/');
+    }
+
+    void inspectReference(String source, String target, String kind, {String? attribute}) {
+      final href = target.trim();
+      if (href.isEmpty) return;
+      try {
+        final uri = Uri.parse(href);
+        if (uri.hasScheme || uri.hasAuthority || href.startsWith('//')) return;
+        final resolved = _resolveEpubPath(source, href);
+        resourceChecks++;
+        final resource = files[resolved];
+        if (resource != null && resource.isFile) return;
+        final key = source + '\\u0000' + kind + '\\u0000' + (attribute ?? '') + '\\u0000' + href;
+        if (!resourceIssueKeys.add(key)) return;
+        checkedResources.add({
+          'source': source,
+          'target': href,
+          'resolved_target': resolved,
+          'kind': kind,
+          if (attribute != null) 'attribute': attribute,
+        });
+      } on FormatException catch (error) {
+        warnings.add('Небезопасная ссылка на ресурс "$href" в "$source": ' + error.message);
+      }
+    }
+
+    final cssUrlPattern = RegExp(r'''url\(\s*(['"]?)(.*?)\1\s*\)''', caseSensitive: false);
+    final cssImportPattern = RegExp(r'''@import\s+(?:url\(\s*)?['"]?([^'")\s;]+)''', caseSensitive: false);
+    for (final path in contentDocuments) {
+      final file = files[path];
+      if (file == null || !file.isFile) continue;
+      try {
+        final document = XmlDocument.parse(utf8.decode(file.content, allowMalformed: false));
+        for (final element in document.descendants.whereType<XmlElement>()) {
+          for (final attribute in element.attributes) {
+            final name = attribute.name.local.toLowerCase();
+            final value = attribute.value;
+            if (name == 'style') {
+              for (final match in cssUrlPattern.allMatches(value)) {
+                inspectReference(path, match.group(2) ?? '', 'inline-css', attribute: attribute.name.toString());
+              }
+              for (final match in cssImportPattern.allMatches(value)) {
+                inspectReference(path, match.group(1) ?? '', 'inline-css', attribute: attribute.name.toString());
+              }
+            } else if (name == 'srcset') {
+              for (final token in value.split(',')) {
+                final parts = token.trim().split(RegExp(r'\s+'));
+                inspectReference(path, parts.isEmpty ? '' : parts.first, 'srcset', attribute: attribute.name.toString());
+              }
+            } else if (const {'src', 'href', 'poster', 'data'}.contains(name)) {
+              inspectReference(path, value, 'content', attribute: attribute.name.toString());
+            }
+          }
+        }
+      } catch (error) {
+        warnings.add('Не удалось проверить ресурсы XML "$path": $error');
+      }
+    }
+    for (final item in manifest.childElements.where((e) => e.name.local == 'item')) {
+      String path;
+      try {
+        path = _resolveEpubPath(opfPath, item.getAttribute('href') ?? '');
+      } catch (error) {
+        continue;
+      }
+      final mediaType = (item.getAttribute('media-type') ?? '').toLowerCase();
+      if (mediaType != 'text/css') continue;
+      final file = files[path];
+      if (file == null || !file.isFile) continue;
+      try {
+        final css = utf8.decode(file.content, allowMalformed: false);
+        for (final match in cssUrlPattern.allMatches(css)) {
+          inspectReference(path, match.group(2) ?? '', 'css');
+        }
+        for (final match in cssImportPattern.allMatches(css)) {
+          inspectReference(path, match.group(1) ?? '', 'css');
+        }
+      } catch (error) {
+        warnings.add('Не удалось проверить CSS "$path": $error');
+      }
+    }
+    for (final issue in checkedResources) {
+      final resolved = issue['resolved_target']?.toString() ?? '';
+      final basename = resolved.split('/').last.toLowerCase();
+      final candidates = archivePaths.where((path) => path.split('/').last.toLowerCase() == basename).toList();
+      final uri = Uri.parse(issue['target']?.toString() ?? '');
+      final suffix = (uri.hasQuery ? '?' + uri.query : '') + (uri.hasFragment ? '#' + uri.fragment : '');
+      if (candidates.length == 1) {
+        uniqueRepairs.add({
+          ...issue,
+          'replacement': relativePath(issue['source']!.toString(), candidates.single) + suffix,
+        });
+      } else if (candidates.length > 1) {
+        ambiguousRepairs.add({...issue, 'candidates': candidates});
+      }
+    }
+    missing.addAll(checkedResources);
+
     final missingSpine = <String>[];
     for (final itemref in spine.childElements.where((e) => e.name.local == 'itemref')) {
       final idref = itemref.getAttribute('idref') ?? '';
@@ -478,8 +758,9 @@ class ConversionService {
       'offline_scope': 'ZIP integrity, package structure, manifest resource existence, spine references, internal link targets, duplicate IDs, legacy anchor names, fragment targets, footnote references and backlinks. Automatic repair requires the native server.',
       'missing': missing,
       'missing_manifest': missingSpine,
-      'unique_repairs': <Object?>[],
-      'ambiguous_repairs': <Object?>[],
+      'checked': resourceChecks,
+      'unique_repairs': uniqueRepairs,
+      'ambiguous_repairs': ambiguousRepairs,
       'navigation': {
         'healthy': navigationHealthy,
         'internal_links': internalLinks,
