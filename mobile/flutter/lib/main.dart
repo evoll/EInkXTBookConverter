@@ -719,6 +719,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     final missingBacklinks = count(navigation['missing_backlinks']);
     final brokenBacklinks = count(navigation['broken_backlinks']);
     final navHealthy = navigation['healthy'] == true;
+    final offlineAudit = report['analysis_mode'] == 'offline_flutter';
     Widget metric(String value, String label) => Expanded(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(value, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
@@ -749,22 +750,29 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             metric('$unique', 'однозначных исправлений'),
           ]),
           const Divider(height: 20),
-          const Text('Навигация и сноски', style: TextStyle(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 8),
-          Row(children: [
-            metric('${navigation['internal_links'] ?? 0}', 'внутренних ссылок'),
-            metric('${navigation['footnotes'] ?? 0}', 'сносок'),
-            metric('${navigation['note_backlinks'] ?? 0}', 'обратных ссылок'),
-          ]),
-          const SizedBox(height: 8),
-          Wrap(spacing: 8, runSpacing: 6, children: [
-            _auditBadge('Битые фрагменты: $navMissing', navMissing == 0),
-            _auditBadge('Дубли ID: $duplicateIds', duplicateIds == 0),
-            _auditBadge('Сиротские сноски: $orphanNotes', orphanNotes == 0),
-            _auditBadge('Нет обратных ссылок: $missingBacklinks', missingBacklinks == 0),
-            _auditBadge('Ошибочные обратные ссылки: $brokenBacklinks', brokenBacklinks == 0),
-            _auditBadge('Неоднозначные ресурсы: $ambiguous', ambiguous == 0),
-          ]),
+          if (offlineAudit)
+            Text(
+              report['offline_scope']?.toString() ?? 'Выполнена ограниченная офлайн-проверка.',
+              style: const TextStyle(color: Colors.white60, fontSize: 12),
+            )
+          else ...[
+            const Text('Навигация и сноски', style: TextStyle(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            Row(children: [
+              metric('${navigation['internal_links'] ?? 0}', 'внутренних ссылок'),
+              metric('${navigation['footnotes'] ?? 0}', 'сносок'),
+              metric('${navigation['note_backlinks'] ?? 0}', 'обратных ссылок'),
+            ]),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 6, children: [
+              _auditBadge('Битые фрагменты: $navMissing', navMissing == 0),
+              _auditBadge('Дубли ID: $duplicateIds', duplicateIds == 0),
+              _auditBadge('Сиротские сноски: $orphanNotes', orphanNotes == 0),
+              _auditBadge('Нет обратных ссылок: $missingBacklinks', missingBacklinks == 0),
+              _auditBadge('Ошибочные обратные ссылки: $brokenBacklinks', brokenBacklinks == 0),
+              _auditBadge('Неоднозначные ресурсы: $ambiguous', ambiguous == 0),
+            ]),
+          ],
           if (issues.isNotEmpty) ...[
             const Divider(height: 20),
             const Text('Проблемы навигации', style: TextStyle(fontWeight: FontWeight.w600)),
