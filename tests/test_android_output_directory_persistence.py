@@ -26,6 +26,8 @@ def test_batch_output_tree_uri_is_restored_and_persisted() -> None:
     assert 'Uri.parse(it).getOrNull()' in source or 'Uri.parse(it)' in source
     assert '.putString(outputFolderPreferenceKey, selectedUri.toString())' in source
     assert 'contentResolver.takePersistableUriPermission(selectedUri, granted)' in source
+    assert 'contentResolver.releasePersistableUriPermission(' in source
+    assert 'previousOutputTreeUri != selectedUri' in source
 
 
 def test_cancelling_output_folder_picker_keeps_the_previous_selection() -> None:
@@ -66,5 +68,5 @@ def test_batch_output_requires_a_persistable_write_grant() -> None:
         / "flutter"
         / "MainActivity.kt"
     ).read_text(encoding="utf-8")
-    assert '(granted and Intent.FLAG_GRANT_WRITE_URI_PERMISSION) == 0' in source
-    assert 'The selected folder did not grant write access.' in source
+    assert '(granted and requiredGrants) != requiredGrants' in source
+    assert 'The selected folder did not grant read and write access.' in source
