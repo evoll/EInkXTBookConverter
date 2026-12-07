@@ -389,6 +389,9 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       _splitTargetKb = 30;
       _longSectionThresholdWords = 8000;
       _outputCompression = 'standard';
+      // Every preset starts from the same deterministic image-processing baseline.
+      // Do not carry Atkinson dithering over from a previously selected profile.
+      _atkinsonDither = false;
       switch (preset) {
         case 'eink_x4':
           _profile = 'x4';
