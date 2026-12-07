@@ -44,8 +44,9 @@ class _ReaderProfile {
 }
 
 class ConverterHome extends StatefulWidget {
-  const ConverterHome({super.key, this.initialBooks = const <SelectedBook>[]});
+  const ConverterHome({super.key, this.initialBooks = const <SelectedBook>[], this.initialLanguage = 'system'});
   final List<SelectedBook> initialBooks;
+  final String initialLanguage;
   @override
   State<ConverterHome> createState() => _ConverterHomeState();
 }
@@ -105,6 +106,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   void initState() {
     super.initState();
     _books.addAll(widget.initialBooks);
+    _language = const {'system', 'ru', 'en'}.contains(widget.initialLanguage) ? widget.initialLanguage : 'system';
     WidgetsBinding.instance.addObserver(this);
     _restorePreferences();
   }
@@ -935,7 +937,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             metric('${longSections.length}', _t('длинных разделов', 'long sections')),
           ]),
           const SizedBox(height: 8),
-          Text('Слов: ${report['word_count'] ?? '—'} · Абзацев: ${report['paragraph_count'] ?? '—'} · Заголовков верхнего уровня: ${report['top_level_heading_count'] ?? '—'} · Ресурсов: ${report['asset_count'] ?? '—'} · Ссылок: ${report['link_count'] ?? '—'}', style: const TextStyle(color: Colors.white60, fontSize: 11)),
+          Text(_useEnglish ? 'Words: ${report['word_count'] ?? '—'} · Paragraphs: ${report['paragraph_count'] ?? '—'} · Top-level headings: ${report['top_level_heading_count'] ?? '—'} · Resources: ${report['asset_count'] ?? '—'} · Links: ${report['link_count'] ?? '—'}' : 'Слов: ${report['word_count'] ?? '—'} · Абзацев: ${report['paragraph_count'] ?? '—'} · Заголовков верхнего уровня: ${report['top_level_heading_count'] ?? '—'} · Ресурсов: ${report['asset_count'] ?? '—'} · Ссылок: ${report['link_count'] ?? '—'}', style: const TextStyle(color: Colors.white60, fontSize: 11)),
           const Divider(height: 20),
           if (chapters.isEmpty)
             Text(_t('Заголовки для разделения не найдены.', 'No split headings found.'), style: const TextStyle(color: Colors.white70))
