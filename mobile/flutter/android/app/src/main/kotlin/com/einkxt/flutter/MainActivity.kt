@@ -24,9 +24,22 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        outputTreeUri = getSharedPreferences("einkxt_settings", Context.MODE_PRIVATE)
-            .getString(outputFolderPreferenceKey, null)
+        val preferences = getSharedPreferences("einkxt_settings", Context.MODE_PRIVATE)
+        val restoredOutputTreeUri = preferences.getString(outputFolderPreferenceKey, null)
             ?.let { runCatching { Uri.parse(it) }.getOrNull() }
+        val hasPersistedOutputAccess = restoredOutputTreeUri?.let { restoredUri ->
+            contentResolver.persistedUriPermissions.any { permission ->
+                permission.uri == restoredUri &&
+                    permission.isReadPermission &&
+                    permission.isWritePermission
+            }
+        } ?: false
+        outputTreeUri = restoredOutputTreeUri.takeIf { hasPersistedOutputAccess }
+        if (restoredOutputTreeUri != null && !hasPersistedOutputAccess) {
+            // Providers or the user may revoke a persisted grant outside the app.
+            // Never expose a stale destination to the batch writer after restart.
+            preferences.edit().remove(outputFolderPreferenceKey).commit()
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, settingsChannel)
             .setMethodCallHandler { call, result ->
                 val preferences = getSharedPreferences("einkxt_settings", Context.MODE_PRIVATE)
