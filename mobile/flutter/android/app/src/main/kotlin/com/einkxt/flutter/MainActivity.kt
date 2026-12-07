@@ -136,14 +136,25 @@ class MainActivity : FlutterActivity() {
                     try {
                         val granted = data.flags and
                             (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-                        if ((granted and Intent.FLAG_GRANT_WRITE_URI_PERMISSION) == 0) {
-                            throw SecurityException("The selected folder did not grant write access.")
+                        val requiredGrants = Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                            Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                        if ((granted and requiredGrants) != requiredGrants) {
+                            throw SecurityException("The selected folder did not grant read and write access.")
                         }
                         contentResolver.takePersistableUriPermission(selectedUri, granted)
+                        val previousOutputTreeUri = outputTreeUri
                         outputTreeUri = selectedUri
                         getSharedPreferences("einkxt_settings", Context.MODE_PRIVATE).edit()
                             .putString(outputFolderPreferenceKey, selectedUri.toString())
                             .apply()
+                        if (previousOutputTreeUri != null && previousOutputTreeUri != selectedUri) {
+                            runCatching {
+                                contentResolver.releasePersistableUriPermission(
+                                    previousOutputTreeUri,
+                                    requiredGrants
+                                )
+                            }
+                        }
                         callback.success(queryDisplayName(
                             DocumentsContract.buildDocumentUriUsingTree(
                                 selectedUri,
