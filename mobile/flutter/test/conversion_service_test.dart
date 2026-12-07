@@ -1029,6 +1029,34 @@ void main() {
     );
   });
 
+  test('exports a valid EPUB 2 package with NCX navigation offline', () async {
+    final source = _testEpub();
+    final result = await service.convert(
+      fileName: 'source.epub',
+      input: source,
+      outputFormat: 'epub2',
+    );
+    expect(result.fileName, 'source.epub2');
+    expect(result.mimeType, 'application/epub+zip');
+    final archive = ZipDecoder().decodeBytes(result.bytes, verify: true, throwOnError: true);
+    expect(archive.files.first.name, 'mimetype');
+    expect(utf8.decode(archive.files.first.content), 'application/epub+zip');
+    final opf = utf8.decode(archive.find('EPUB/package.opf')!.content);
+    expect(opf, contains('version="2.0"'));
+    expect(opf, contains('toc="ncx"'));
+    expect(opf, contains('application/x-dtbncx+xml'));
+    expect(opf, isNot(contains('properties="nav"')));
+    expect(archive.find('EPUB/toc.ncx'), isNotNull);
+    final ncx = utf8.decode(archive.find('EPUB/toc.ncx')!.content);
+    expect(ncx, contains('http://www.daisy.org/z3986/2005/ncx/'));
+    expect(ncx, contains('<navPoint'));
+    final chapter = utf8.decode(archive.find('EPUB/text/chapter-001.xhtml')!.content);
+    expect(chapter, contains('<body><div>'));
+    expect(chapter, isNot(contains('epub:type')));
+    expect(chapter, isNot(contains('<section')));
+    expect(archive.find('EPUB/nav.xhtml'), isNull);
+  });
+
   test('preserves original EPUB bytes for EPUB-to-EPUB conversion', () async {
     final source = _testEpub();
     final result = await service.convert(fileName: 'source.epub', input: source, outputFormat: 'epub');
