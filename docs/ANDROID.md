@@ -1,3 +1,7 @@
+## Stage 4.291 — offline EPUB chapter splitting
+
+The Android offline converter now applies the chapter-splitting setting when exporting EPUB-family formats. It recognizes existing XHTML heading elements (H1–H6) as section boundaries, preserves heading hierarchy in the generated EPUB navigation, and never cuts text inside a paragraph. Existing EPUB spine documents remain separate sections; when splitting is disabled, EPUB-to-EPUB conversion continues to preserve the original source bytes. The target chapter size remains a preview/diagnostic threshold: content is split only at explicit heading boundaries, never arbitrarily to meet a byte target.
+
 ## Stage 4.290 — offline EPUB 2 export
 
 Android can now export EPUB 2.0 packages without a server. The writer emits an EPUB 2 OPF package, XHTML 1.1 chapter documents, a DAISY NCX navigation file, and the required NCX manifest/spine references. EPUB 3 and KEPUB output remain on their existing EPUB 3 path. EPUB 2 export is available from the Android format selector and uses the standard `.epub` filename.
