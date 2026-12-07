@@ -270,11 +270,12 @@ class ConversionService {
     final ambiguous = ((report['ambiguous_repairs'] as List?) ?? const [])
         .whereType<Map<String, Object?>>().toList();
     for (final approval in approvals) {
-      final issue = ambiguous.where((item) =>
+      final matches = ambiguous.where((item) =>
         item['source'] == approval['source'] &&
         item['target'] == approval['target'] &&
         item['kind'] == approval['kind'] &&
-        (item['attribute'] ?? '') == (approval['attribute'] ?? '')).firstOrNull;
+        (item['attribute'] ?? '') == (approval['attribute'] ?? '')).toList();
+      final issue = matches.isEmpty ? null : matches.first;
       if (issue == null) {
         throw const FormatException('Предложение исправления устарело или неизвестно.');
       }
@@ -323,7 +324,8 @@ class ConversionService {
 
     for (final issue in repairs) {
       final source = issue['source']?.toString() ?? '';
-      final raw = archive.files.where((entry) => entry.name == source && entry.isFile).firstOrNull;
+      final sourceEntries = archive.files.where((entry) => entry.name == source && entry.isFile).toList();
+      final raw = sourceEntries.isEmpty ? null : sourceEntries.first;
       if (raw == null) throw FormatException('Файл EPUB для исправления отсутствует: $source');
       final target = issue['target']?.toString() ?? '';
       final replacement = issue['replacement']?.toString() ?? '';
@@ -335,6 +337,7 @@ class ConversionService {
       } else {
         final document = XmlDocument.parse(utf8.decode(raw.content, allowMalformed: false));
         final attributeName = issue['attribute']?.toString() ?? '';
+        final beforeIssueChanges = changedReferences;
         for (final element in document.descendants.whereType<XmlElement>()) {
           for (final attribute in element.attributes.toList()) {
             if (attribute.name.toString() != attributeName) continue;
@@ -374,7 +377,7 @@ class ConversionService {
           }
         }
         final encoded = utf8.encode(document.toXmlString(pretty: false));
-        if (changedReferences > 0) updates[source] = Uint8List.fromList(encoded);
+        if (changedReferences > beforeIssueChanges) updates[source] = Uint8List.fromList(encoded);
       }
     }
     if (changedReferences == 0 || updates.isEmpty) {
@@ -382,7 +385,8 @@ class ConversionService {
     }
 
     final rebuilt = Archive();
-    final mime = archive.files.where((entry) => entry.name == 'mimetype' && entry.isFile).firstOrNull;
+    final mimeEntries = archive.files.where((entry) => entry.name == 'mimetype' && entry.isFile).toList();
+    final mime = mimeEntries.isEmpty ? null : mimeEntries.first;
     if (mime == null) throw const FormatException('В EPUB отсутствует mimetype.');
     rebuilt.addFile(ArchiveFile.noCompress('mimetype', mime.content.length, mime.content));
     for (final entry in archive.files.where((item) => item.name != 'mimetype')) {
