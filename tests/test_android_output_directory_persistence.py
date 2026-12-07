@@ -91,7 +91,7 @@ def test_new_output_folder_is_committed_before_replacing_the_active_uri() -> Non
 
     commit = result_handler.index('.commit()')
     state_update = result_handler.index('outputTreeUri = selectedUri')
-    previous_grant_release = result_handler.index('releasePersistableUriPermission(')
+    previous_grant_release = result_handler.rindex('releasePersistableUriPermission(')
     assert commit < state_update < previous_grant_release
     assert 'if (!preferencesSaved)' in result_handler
     assert 'releasePersistableUriPermission(selectedUri, granted)' in result_handler
