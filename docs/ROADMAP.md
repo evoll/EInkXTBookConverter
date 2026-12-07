@@ -1,3 +1,10 @@
+## Stage 4.307 — validate restored Android output-folder grants
+
+- [x] Restore the saved SAF output-tree URI only when Android still reports the matching persisted read and write grants.
+- [x] Clear a stale saved destination when the provider or user has revoked either required grant.
+- [x] Add regression coverage for URI-to-grant matching and stale-preference cleanup.
+- [ ] Validate revocation and destination recovery with multiple real Storage Access Framework providers on physical Android devices.
+
 ## Stage 4.306 — atomic Android output-folder preference persistence
 
 - [x] Commit the selected SAF output-tree URI synchronously before changing the active in-memory destination.
