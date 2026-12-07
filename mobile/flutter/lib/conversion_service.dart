@@ -939,7 +939,7 @@ class ConversionService {
   }
 
   static const supportedInputs = <String>{'txt', 'md', 'markdown', 'fb2', 'fb2zip', 'fb3', 'fb3zip', 'epub', 'kepub', 'docx', 'odt', 'rtf', 'html', 'htm', 'xhtml'};
-  static const supportedOutputs = <String>{'txt', 'md', 'fb2', 'fb2zip', 'fb3', 'fb3zip', 'epub', 'kepub', 'docx', 'odt', 'rtf'};
+  static const supportedOutputs = <String>{'txt', 'md', 'fb2', 'fb2zip', 'fb3', 'fb3zip', 'epub', 'epub2', 'kepub', 'docx', 'odt', 'rtf'};
 
   Map<String, Object?> _analyzeStructureSync(
     String fileName,
@@ -1164,6 +1164,7 @@ class ConversionService {
             'fb3zip' => _writeFb3Zip(outputBook, fileName),
             'md' => Uint8List.fromList(utf8.encode(_writeText(outputBook, markdown: true))),
             'epub' || 'kepub' => _writeEpub(outputBook),
+            'epub2' => _writeEpub(outputBook, epub2: true),
             'docx' => _writeDocx(_flattenLinksForOffice(outputBook)),
             'odt' => _writeOdt(_flattenLinksForOffice(outputBook)),
             'rtf' => Uint8List.fromList(utf8.encode(_writeRtf(outputBook))),
@@ -1174,13 +1175,14 @@ class ConversionService {
         'kepub' => '${_stem(fileName)}.kepub.epub',
         'fb2zip' => '${_stem(fileName)}.fb2.zip',
         'fb3zip' => '${_stem(fileName)}.fb3.zip',
+        'epub2' => '${_stem(fileName)}.epub',
         _ => '${_stem(fileName)}.$target',
       },
       bytes: bytes,
       mimeType: switch (target) {
         'fb2' => 'application/x-fictionbook+xml',
         'fb2zip' || 'fb3' || 'fb3zip' => 'application/zip',
-        'epub' || 'kepub' => 'application/epub+zip',
+        'epub' || 'epub2' || 'kepub' => 'application/epub+zip',
         'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         'odt' => 'application/vnd.oasis.opendocument.text',
         'rtf' => 'application/rtf',
@@ -2710,7 +2712,7 @@ class ConversionService {
     return output.toString();
   }
 
-  Uint8List _writeEpub(BookContent book) {
+  Uint8List _writeEpub(BookContent book, {bool epub2 = false}) {
     final archive = Archive();
     final mime = utf8.encode('application/epub+zip');
     archive.add(ArchiveFile.noCompress('mimetype', mime.length, mime));
@@ -2807,7 +2809,7 @@ class ConversionService {
       final heading = section.title.isEmpty ? 'Chapter ${index + 1}' : section.title;
       chapterItems.add('<item id="$id" href="$href" media-type="application/xhtml+xml"/>');
       spineItems.add('<itemref idref="$id"/>');
-      if (section.title.isNotEmpty) {
+      if (section.title.isNotEmpty || epub2) {
         final node = <String, dynamic>{
           'level': section.level.clamp(1, 9).toInt(),
           'href': href,
@@ -2832,24 +2834,40 @@ class ConversionService {
       );
       final headingLevel = section.level.clamp(1, 6);
       final chapterHeading = section.title.isEmpty ? '' : '<h$headingLevel>${renderEpubInline(section.title)}</h$headingLevel>';
+      final languageAttribute = epub2
+          ? 'xml:lang="${_escapeXml(book.language)}"'
+          : 'xml:lang="${_escapeXml(book.language)}" lang="${_escapeXml(book.language)}"';
+      final documentType = epub2
+          ? '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">'
+          : '';
+      final bodyOpen = epub2
+          ? '<body><div>'
+          : '<body><section epub:type="bodymatter" xmlns:epub="http://www.idpf.org/2007/ops">';
+      final bodyClose = epub2 ? '</div></body>' : '</section></body>';
       archive.add(ArchiveFile.string('EPUB/$href',
           '<?xml version="1.0" encoding="UTF-8"?>'
-          '<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="${_escapeXml(book.language)}" lang="${_escapeXml(book.language)}">'
+          '$documentType'
+          '<html xmlns="http://www.w3.org/1999/xhtml" $languageAttribute>'
           '<head><title>${_escapeXml(heading)}</title><link rel="stylesheet" type="text/css" href="../style.css"/></head>'
-          '<body><section epub:type="bodymatter" xmlns:epub="http://www.idpf.org/2007/ops">'
-          '$chapterHeading$blocks</section></body></html>'));
+          '$bodyOpen$chapterHeading$blocks$bodyClose</html>'));
     }
+    final ncxManifest = epub2
+        ? '<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>'
+        : '<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>';
+    final epubVersion = epub2 ? '2.0' : '3.0';
+    final modifiedMetadata = epub2 ? '' : '<meta property="dcterms:modified">$modified</meta>';
+    final spineToc = epub2 ? ' toc="ncx"' : '';
     archive.add(ArchiveFile.string('EPUB/package.opf',
         '<?xml version="1.0" encoding="UTF-8"?>'
         '<package xmlns="http://www.idpf.org/2007/opf" xmlns:dc="http://purl.org/dc/elements/1.1/" '
-        'xmlns:dcterms="http://purl.org/dc/terms/" version="3.0" unique-identifier="pub-id">'
+        'xmlns:dcterms="http://purl.org/dc/terms/" version="$epubVersion" unique-identifier="pub-id">'
         '<metadata><dc:identifier id="pub-id">${_escapeXml(identifier)}</dc:identifier>'
         '<dc:title>${_escapeXml(book.title)}</dc:title>$creator$description$publisher$subjects$date$rights'
         '<dc:language>${_escapeXml(book.language.isEmpty ? 'und' : book.language)}</dc:language>'
-        '<meta property="dcterms:modified">$modified</meta></metadata>'
-        '<manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>'
+        '$modifiedMetadata</metadata>'
+        '<manifest>$ncxManifest'
         '${chapterItems.join()}${assetManifestItems.join()}<item id="style" href="style.css" media-type="text/css"/></manifest>'
-        '<spine>${spineItems.join()}</spine></package>'));
+        '<spine$spineToc>${spineItems.join()}</spine></package>'));
     String renderNavigationNode(Map<String, dynamic> node) {
       final children = (node['children'] as List<Map<String, dynamic>>)
           .map(renderNavigationNode)
@@ -2858,12 +2876,36 @@ class ConversionService {
       return '<li><a href="${node['href']}">${_escapeXml(node['title'] as String)}</a>$nested</li>';
     }
     final navigationItems = navigationRoots.map(renderNavigationNode).join();
-    archive.add(ArchiveFile.string('EPUB/nav.xhtml',
-        '<?xml version="1.0" encoding="UTF-8"?>'
-        '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">'
-        '<head><title>Contents</title></head><body><nav epub:type="toc" id="toc">'
-        '<h1>Contents</h1><ol>$navigationItems'
-        '</ol></nav></body></html>'));
+    if (epub2) {
+      var playOrder = 0;
+      String renderNcxNode(Map<String, dynamic> node) {
+        playOrder++;
+        final number = playOrder.toString();
+        final children = (node['children'] as List<Map<String, dynamic>>)
+            .map(renderNcxNode)
+            .join();
+        return '<navPoint id="navPoint-$number" playOrder="$playOrder">'
+            '<navLabel><text>${_escapeXml(node['title'] as String)}</text></navLabel>'
+            '<content src="${node['href']}"/>$children'
+            '</navPoint>';
+      }
+      final navPoints = navigationRoots.map(renderNcxNode).join();
+      archive.add(ArchiveFile.string('EPUB/toc.ncx',
+          '<?xml version="1.0" encoding="UTF-8"?>'
+          '<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">'
+          '<head><meta name="dtb:uid" content="${_escapeXml(identifier)}"/>'
+          '<meta name="dtb:depth" content="1"/><meta name="dtb:totalPageCount" content="0"/>'
+          '<meta name="dtb:maxPageNumber" content="0"/></head>'
+          '<docTitle><text>${_escapeXml(book.title)}</text></docTitle>'
+          '<navMap>$navPoints</navMap></ncx>'));
+    } else {
+      archive.add(ArchiveFile.string('EPUB/nav.xhtml',
+          '<?xml version="1.0" encoding="UTF-8"?>'
+          '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">'
+          '<head><title>Contents</title></head><body><nav epub:type="toc" id="toc">'
+          '<h1>Contents</h1><ol>$navigationItems'
+          '</ol></nav></body></html>'));
+    }
     archive.add(ArchiveFile.string('EPUB/style.css',
         'body { line-height: 1.5; margin: 5%; } p { text-indent: 1.2em; } h1 { text-align: center; } img { max-width: 100%; height: auto; }'));
     return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
