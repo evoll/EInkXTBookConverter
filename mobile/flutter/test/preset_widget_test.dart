@@ -5,6 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   testWidgets('changing image profile or preset clears Atkinson dithering', (tester) async {
+    tester.view.physicalSize = const Size(900, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     await tester.pumpWidget(const MaterialApp(home: ConverterHome()));
 
     Future<void> chooseProfile(String label) async {
