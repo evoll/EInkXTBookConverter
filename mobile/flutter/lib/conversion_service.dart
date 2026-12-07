@@ -371,8 +371,7 @@ class ConversionService {
               element.setAttribute(
                 attribute.name.local,
                 updated,
-                namespace: attribute.name.namespaceUri,
-                prefix: attribute.name.prefix,
+                namespaceUri: attribute.name.namespaceUri,
               );
             }
           }
