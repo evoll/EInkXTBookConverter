@@ -62,6 +62,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   static const int _maxInputFileBytes = 128 * 1024 * 1024;
   static const int _maxQueuedBytes = 256 * 1024 * 1024;
   static const int _maxQueuedBooks = 1000;
+  String _language = 'system';
   String _output = 'fb2';
   String _profile = 'generic';
   bool _busy = false;
@@ -120,7 +121,28 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
 
   _ReaderProfile selectedProfileFor(String id) => _profiles.firstWhere((profile) => profile.id == id);
 
+  bool get _useEnglish => _language == 'en' ||
+      (_language == 'system' && !Platform.localeName.toLowerCase().startsWith('ru'));
+
+  String _t(String russian, String english) => _useEnglish ? english : russian;
+
+  String _readerProfileName(_ReaderProfile profile) {
+    if (!_useEnglish) return profile.name;
+    switch (profile.id) {
+      case 'generic': return 'Generic';
+      case 'x4': return 'Xteink X4 / X4 Classic / X4 Pro';
+      case 'xteink_x3': return 'Xteink X3';
+      case 'kobo_clara_bw': return 'Kobo Clara BW';
+      case 'pocketbook_era': return 'PocketBook Era';
+      case 'kindle_paperwhite': return 'Kindle Paperwhite';
+      case 'custom': return 'Custom';
+      default: return profile.name;
+    }
+  }
+
+
   Map<String, Object?> _conversionSettingsSnapshot() => {
+    'language': _language,
     'output': _output,
     'profile': _profile,
     'optimize_images': _optimizeImages,
@@ -172,6 +194,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             String? stringValue(String key) => decoded[key] is String ? decoded[key] as String : null;
             bool boolValue(String key, bool fallback) => decoded[key] is bool ? decoded[key] as bool : fallback;
             int intValue(String key, int fallback) => decoded[key] is num ? (decoded[key] as num).round() : fallback;
+            _language = stringValue('language') ?? _language;
+            if (!const {'system', 'ru', 'en'}.contains(_language)) _language = 'system';
             final profile = stringValue('profile');
             if (profile != null && _profiles.any((item) => item.id == profile)) _profile = profile;
             final output = stringValue('output');
@@ -246,7 +270,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     if (url.isEmpty || _serverBusy || _busy) return;
     setState(() {
       _serverBusy = true;
-      _serverStatus = 'Подключение…';
+      _serverStatus = _t('Подключение…', 'Connecting…');
     });
     try {
       final capabilities = await _apiService.connect(url);
@@ -255,17 +279,17 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         _serverCapabilities = capabilities;
         if (!capabilities.availableBackends.contains(_serverBackend)) _serverBackend = 'native';
         _serverBusy = false;
-        _serverStatus = 'Подключён · v${capabilities.version} · ${(capabilities.maxUploadBytes / (1024 * 1024)).toStringAsFixed(0)} МБ';
+        _serverStatus = _useEnglish ? 'Connected · v${capabilities.version} · ${(capabilities.maxUploadBytes / (1024 * 1024)).toStringAsFixed(0)} MB' : 'Подключён · v${capabilities.version} · ${(capabilities.maxUploadBytes / (1024 * 1024)).toStringAsFixed(0)} МБ';
         if (!_outputItems().any((item) => item.value == _output)) _output = 'fb2';
       });
       await _saveServerUrl(url);
-      if (!silent) _showMessage('Подключён сервер конвертации. Доступно форматов: ${capabilities.outputFormats.length}.');
+      if (!silent) _showMessage(_useEnglish ? 'Conversion server connected. Available formats: ${capabilities.outputFormats.length}.' : 'Подключён сервер конвертации. Доступно форматов: ${capabilities.outputFormats.length}.');
     } catch (error) {
       if (!mounted) return;
       setState(() {
         _serverCapabilities = null;
         _serverBusy = false;
-        _serverStatus = 'Ошибка подключения: $error';
+        _serverStatus = _useEnglish ? 'Connection error: $error' : 'Ошибка подключения: $error';
         if (!_localOutputIds.contains(_output)) _output = 'fb2';
       });
     }
@@ -976,21 +1000,21 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   Widget _buildServerCard() => Card(
     child: ExpansionTile(
       initiallyExpanded: false,
-      title: const Text('Сервер конвертации Desktop'),
-      subtitle: Text(_serverCapabilities == null ? _serverStatus : 'Подключён · ${_serverCapabilities!.outputFormats.length} форматов · ${_serverCapabilities!.availableBackends.length} движков'),
+      title: Text(_t('Сервер конвертации Desktop', 'Desktop conversion server')),
+      subtitle: Text(_serverCapabilities == null ? (_serverStatus == 'Не подключён' ? _t('Не подключён', 'Not connected') : _serverStatus) : (_useEnglish ? 'Connected · ${_serverCapabilities!.outputFormats.length} formats · ${_serverCapabilities!.availableBackends.length} engines' : 'Подключён · ${_serverCapabilities!.outputFormats.length} форматов · ${_serverCapabilities!.availableBackends.length} движков')),
       childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       children: [
-        const Align(
+        Align(
           alignment: Alignment.centerLeft,
-          child: Text('Подключите собственный EInkXT сервер для полного каталога форматов и расширенных параметров. При серверной конвертации исходные книги отправляются на указанный адрес — используйте только доверенный сервер.'),
+          child: Text(_t('Подключите собственный EInkXT сервер для полного каталога форматов и расширенных параметров. При серверной конвертации исходные книги отправляются на указанный адрес — используйте только доверенный сервер.', 'Connect your own EInkXT server for the full format catalog and advanced options. During server conversion, source books are sent to the configured address — use a server you trust.')),
         ),
         const SizedBox(height: 10),
         TextField(
           controller: _serverUrlController,
           enabled: !_busy && !_serverBusy,
           keyboardType: TextInputType.url,
-          decoration: const InputDecoration(
-            labelText: 'URL сервера',
+          decoration: InputDecoration(
+            labelText: _t('URL сервера', 'Server URL'),
             hintText: 'https://converter.example.com',
             border: OutlineInputBorder(),
           ),
@@ -999,13 +1023,13 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         Row(children: [
           Expanded(child: FilledButton(
             onPressed: _busy || _serverBusy ? null : _connectServer,
-            child: Text(_serverBusy ? 'Подключение…' : 'Подключить'),
+            child: Text(_serverBusy ? _t('Подключение…', 'Connecting…') : _t('Подключить', 'Connect')),
           )),
           if (_serverCapabilities != null) ...[
             const SizedBox(width: 8),
             OutlinedButton(
               onPressed: _busy || _serverBusy ? null : _disconnectServer,
-              child: const Text('Отключить'),
+              child: Text(_t('Отключить', 'Disconnect')),
             ),
           ],
         ]),
@@ -1020,8 +1044,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             child: DropdownButtonFormField<String>(
               key: ValueKey(_serverBackend),
               initialValue: _serverBackend,
-              decoration: const InputDecoration(
-                labelText: 'Движок конвертации',
+              decoration: InputDecoration(
+                labelText: _t('Движок конвертации', 'Conversion engine'),
                 border: OutlineInputBorder(),
               ),
               items: [
@@ -1030,7 +1054,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 if (_serverCapabilities!.availableBackends.contains('calibre'))
                   const DropdownMenuItem(value: 'calibre', child: Text('Calibre')),
                 if (_serverCapabilities!.availableBackends.contains('auto'))
-                  const DropdownMenuItem(value: 'auto', child: Text('Авто (сначала Native)')),
+                  DropdownMenuItem(value: 'auto', child: Text(_t('Авто (сначала Native)', 'Auto (Native first)'))),
               ],
               onChanged: _busy ? null : (value) {
                 if (value == null) return;
@@ -1042,14 +1066,14 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         if (_serverCapabilities != null)
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Предпочитать серверную конвертацию'),
-            subtitle: const Text('При выключении локальные форматы обрабатываются на устройстве.'),
+            title: Text(_t('Предпочитать серверную конвертацию', 'Prefer server conversion')),
+            subtitle: Text(_t('При выключении локальные форматы обрабатываются на устройстве.', 'When disabled, supported formats are processed locally on the device.')),
             value: _preferServer,
             onChanged: _busy ? null : (value) => setState(() => _preferServer = value),
           ),
-        const Align(
+        Align(
           alignment: Alignment.centerLeft,
-          child: Text('Для публичных адресов используйте HTTPS. HTTP разрешён только для localhost и частных адресов локальной сети.', style: TextStyle(color: Colors.white60, fontSize: 11)),
+          child: Text(_t('Для публичных адресов используйте HTTPS. HTTP разрешён только для localhost и частных адресов локальной сети.', 'Use HTTPS for public addresses. HTTP is allowed only for localhost and private local-network addresses.'), style: const TextStyle(color: Colors.white60, fontSize: 11)),
         ),
       ],
     ),
@@ -1093,15 +1117,37 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           SizedBox(width: 10),
           Text('EInkXT Book Converter'),
         ]),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                value: _language,
+                dropdownColor: const Color(0xFF202735),
+                icon: const Icon(Icons.language),
+                items: [
+                  DropdownMenuItem(value: 'system', child: Text(_t('Система', 'System'))),
+                  const DropdownMenuItem(value: 'ru', child: Text('Русский')),
+                  const DropdownMenuItem(value: 'en', child: Text('English')),
+                ],
+                onChanged: _busy ? null : (value) {
+                  if (value == null) return;
+                  setState(() => _language = value);
+                  _saveConversionSettings();
+                },
+              ),
+            ),
+          ),
+        ],
       ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
           children: [
-            Text('Конвертация книг прямо на устройстве',
+            Text(_t('Конвертация книг прямо на устройстве', 'Convert books on your device'),
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
-            Text('Нативный интерфейс Flutter. Офлайн-конвертация доступна на устройстве; подключение к собственному серверу открывает расширенные форматы Desktop.',
+            Text(_t('Нативный интерфейс Flutter. Офлайн-конвертация доступна на устройстве; подключение к собственному серверу открывает расширенные форматы Desktop.', 'Native Flutter interface. Offline conversion runs on-device; connect your own server to unlock the extended Desktop format catalog.'),
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white70)),
             const SizedBox(height: 22),
             _buildServerCard(),
@@ -1110,20 +1156,20 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               Expanded(child: OutlinedButton.icon(
                 onPressed: _busy ? null : _pickBooks,
                 icon: const Icon(Icons.add_to_drive_outlined),
-                label: const Padding(padding: EdgeInsets.symmetric(vertical: 15), child: Text('Выбрать книги')),
+                label: Padding(padding: const EdgeInsets.symmetric(vertical: 15), child: Text(_t('Выбрать книги', 'Add books'))),
               )),
               const SizedBox(width: 8),
               OutlinedButton.icon(
                 onPressed: _busy ? null : _pickFolder,
                 icon: const Icon(Icons.folder_open_outlined),
-                label: const Text('Папка'),
+                label: Text(_t('Папка', 'Folder')),
               ),
             ]),
             const SizedBox(height: 12),
             if (_books.isEmpty)
-              const Card(child: Padding(
+              Card(child: Padding(
                 padding: EdgeInsets.all(22),
-                child: Text('Файлы ещё не выбраны. Офлайн: TXT, Markdown, FB2/FB2.zip/FBZ, FB3/FB3.zip, EPUB/KEPUB, RTF, DOCX, ODT, HTML/XHTML. Подключите сервер для PDF, MOBI/AZW и других расширенных форматов Desktop.'),
+                child: Text(_t('Файлы ещё не выбраны. Офлайн: TXT, Markdown, FB2/FB2.zip/FBZ, FB3/FB3.zip, EPUB/KEPUB, RTF, DOCX, ODT, HTML/XHTML. Подключите сервер для PDF, MOBI/AZW и других расширенных форматов Desktop.', 'No files selected. Offline: TXT, Markdown, FB2/FB2.zip/FBZ, FB3/FB3.zip, EPUB/KEPUB, RTF, DOCX, ODT and HTML/XHTML. Connect a server for PDF, MOBI/AZW and other extended Desktop formats.')),
               ))
             else ...[
               Row(
@@ -1136,7 +1182,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                       _messages.clear();
                     }),
                     icon: const Icon(Icons.delete_sweep_outlined, size: 18),
-                    label: const Text('Очистить'),
+                    label: Text(_t('Очистить', 'Clear')),
                   ),
                 ],
               ),
@@ -1146,9 +1192,9 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 return Card(child: ListTile(
                   leading: const Icon(Icons.menu_book_outlined),
                   title: Text(book.name, maxLines: 2, overflow: TextOverflow.ellipsis),
-                  subtitle: Text('${(book.bytes.length / 1024).toStringAsFixed(1)} КБ'),
+                  subtitle: Text(_useEnglish ? '${(book.bytes.length / 1024).toStringAsFixed(1)} KB' : '${(book.bytes.length / 1024).toStringAsFixed(1)} КБ'),
                   trailing: IconButton(
-                    tooltip: 'Удалить ${book.name}',
+                    tooltip: _useEnglish ? 'Remove ${book.name}' : 'Удалить ${book.name}',
                     onPressed: _busy ? null : () => setState(() {
                       _books.removeAt(index);
                       _messages.clear();
@@ -1162,12 +1208,12 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             Card(child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Профиль устройства', style: Theme.of(context).textTheme.titleMedium),
+                Text(_t('Профиль устройства', 'Reader profile'), style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   initialValue: _preset,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Пресет обработки'),
+                  decoration: InputDecoration(labelText: _t('Пресет обработки', 'Processing preset')),
                   items: const [
                     DropdownMenuItem(value: 'balanced', child: Text('Balanced')),
                     DropdownMenuItem(value: 'eink_x4', child: Text('E-Ink X4 / X4 Pro')),
@@ -1182,7 +1228,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                   initialValue: _profile,
                   isExpanded: true,
                   items: _profiles.map((profile) => DropdownMenuItem(
-                    value: profile.id, child: Text(profile.name),
+                    value: profile.id, child: Text(_readerProfileName(profile)),
                   )).toList(),
                   onChanged: _busy ? null : (value) => setState(() {
                     _profile = value ?? 'generic';
@@ -1198,7 +1244,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 const SizedBox(height: 6),
                 Text('Экран: ${selectedProfile.screen}', style: Theme.of(context).textTheme.bodySmall),
                 if (_profile == 'custom') ...[
-                  Text('Максимальная сторона изображения: $_imageMaxSide px'),
+                  Text(_t('Максимальная сторона изображения: $_imageMaxSide px', 'Maximum image side: $_imageMaxSide px')),
                   Slider(
                     value: _imageMaxSide.toDouble().clamp(64, 10000),
                     min: 64,
@@ -1210,17 +1256,17 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 const SizedBox(height: 4),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Подготавливать изображения для устройства'),
+                  title: Text(_t('Подготавливать изображения для устройства', 'Optimize images for the device')),
                   subtitle: Text(_imageMaxSide > 0
-                      ? 'Ограничение максимальной стороны: $_imageMaxSide px'
+                      ? _t('Ограничение максимальной стороны: $_imageMaxSide px', 'Maximum image side: $_imageMaxSide px')
                       : 'Без ограничения размера; можно сжать JPEG'),
                   value: _optimizeImages,
                   onChanged: _busy ? null : (value) => setState(() => _optimizeImages = value),
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Преобразовать изображения в оттенки серого'),
-                  subtitle: const Text('Для статичных PNG/JPEG; GIF, WebP и APNG сохраняются без изменений.'),
+                  title: Text(_t('Преобразовать изображения в оттенки серого', 'Convert images to grayscale')),
+                  subtitle: Text(_t('Для статичных PNG/JPEG; GIF, WebP и APNG сохраняются без изменений.', 'For static PNG/JPEG; GIF, WebP and APNG remain unchanged.')),
                   value: _grayscaleImages,
                   onChanged: _busy || !_optimizeImages
                       ? null
@@ -1229,13 +1275,13 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 if (_grayscaleImages && _optimizeImages)
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Дизеринг Atkinson (16 уровней)'),
+                    title: Text(_t('Дизеринг Atkinson (16 уровней)', 'Atkinson dithering (16 levels)')),
                     value: _atkinsonDither,
                     onChanged: _busy ? null : (value) => setState(() => _atkinsonDither = value),
                   ),
                 if (_optimizeImages)
                   Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Качество JPEG: ${_jpegQuality.round()}'),
+                    Text(_useEnglish ? 'JPEG quality: ${_jpegQuality.round()}' : 'Качество JPEG: ${_jpegQuality.round()}'),
                     Slider(
                       value: _jpegQuality,
                       min: 1,
@@ -1248,41 +1294,41 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 const SizedBox(height: 18),
                  ExpansionTile(
                    tilePadding: EdgeInsets.zero,
-                   title: const Text('Расширенные параметры Desktop'),
-                   subtitle: const Text('Структура, сохранение ресурсов, EPUB и текстовые параметры'),
+                   title: Text(_t('Расширенные параметры Desktop', 'Advanced Desktop options')),
+                   subtitle: Text(_t('Структура, сохранение ресурсов, EPUB и текстовые параметры', 'Structure, resource preservation, EPUB and text options')),
                    children: [
-                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Очистка и нормализация'), value: _cleanup, onChanged: _busy ? null : (v) => setState(() => _cleanup = v)),
-                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Исправление однозначных ресурсов EPUB'), value: _repairResources, onChanged: _busy ? null : (v) => setState(() => _repairResources = v)),
-                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Перестроить оглавление'), value: _rebuildToc, onChanged: _busy ? null : (v) => setState(() => _rebuildToc = v)),
-                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Сохранять метаданные'), value: _preserveMetadata, onChanged: _busy ? null : (v) => setState(() => _preserveMetadata = v)),
-                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Сохранять стили'), value: _preserveStyles, onChanged: _busy ? null : (v) => setState(() => _preserveStyles = v)),
-                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Сохранять внутренние ссылки'), value: _preserveInternalLinks, onChanged: _busy ? null : (v) => setState(() => _preserveInternalLinks = v)),
-                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Сохранять сноски'), value: _preserveFootnotes, onChanged: _busy ? null : (v) => setState(() => _preserveFootnotes = v)),
-                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Сохранять обложку'), value: _preserveCover, onChanged: _busy ? null : (v) => setState(() => _preserveCover = v)),
-                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Встраивать шрифты'), value: _embedFonts, onChanged: _busy ? null : (v) => setState(() => _embedFonts = v)),
-                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Разделять длинные главы'), value: _splitChapters, onChanged: _busy ? null : (v) => setState(() => _splitChapters = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Очистка и нормализация', 'Cleanup and normalization')), value: _cleanup, onChanged: _busy ? null : (v) => setState(() => _cleanup = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Исправление однозначных ресурсов EPUB', 'Repair uniquely identifiable EPUB resources')), value: _repairResources, onChanged: _busy ? null : (v) => setState(() => _repairResources = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Перестроить оглавление', 'Rebuild table of contents')), value: _rebuildToc, onChanged: _busy ? null : (v) => setState(() => _rebuildToc = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Сохранять метаданные', 'Preserve metadata')), value: _preserveMetadata, onChanged: _busy ? null : (v) => setState(() => _preserveMetadata = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Сохранять стили', 'Preserve stylesheets')), value: _preserveStyles, onChanged: _busy ? null : (v) => setState(() => _preserveStyles = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Сохранять внутренние ссылки', 'Preserve internal links')), value: _preserveInternalLinks, onChanged: _busy ? null : (v) => setState(() => _preserveInternalLinks = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Сохранять сноски', 'Preserve footnotes')), value: _preserveFootnotes, onChanged: _busy ? null : (v) => setState(() => _preserveFootnotes = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Сохранять обложку', 'Preserve cover')), value: _preserveCover, onChanged: _busy ? null : (v) => setState(() => _preserveCover = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Встраивать шрифты', 'Embed fonts')), value: _embedFonts, onChanged: _busy ? null : (v) => setState(() => _embedFonts = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Разделять длинные главы', 'Split long chapters')), value: _splitChapters, onChanged: _busy ? null : (v) => setState(() => _splitChapters = v)),
                      if (_splitChapters) Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                       Text('Целевой размер раздела: $_splitTargetKb КБ'),
+                       Text(_t('Целевой размер раздела: $_splitTargetKb КБ', 'Target section size: $_splitTargetKb KB')),
                        Slider(value: _splitTargetKb.toDouble(), min: 1, max: 5000, divisions: 499, onChanged: _busy ? null : (v) => setState(() => _splitTargetKb = v.round())),
                      ]),
-                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Предлагать места разделения длинных глав'), value: _suggestChapterSplits, onChanged: _busy ? null : (v) => setState(() => _suggestChapterSplits = v)),
-                     Text('Порог длинной главы: $_longSectionThresholdWords слов'),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Предлагать места разделения длинных глав', 'Suggest long-chapter split points')), value: _suggestChapterSplits, onChanged: _busy ? null : (v) => setState(() => _suggestChapterSplits = v)),
+                     Text(_t('Порог длинной главы: $_longSectionThresholdWords слов', 'Long chapter threshold: $_longSectionThresholdWords words')),
                      Slider(value: _longSectionThresholdWords.toDouble(), min: 100, max: 100000, divisions: 999, onChanged: _busy ? null : (v) => setState(() => _longSectionThresholdWords = v.round())),
-                     _optionDropdown('Сжатие EPUB', _outputCompression, const {'standard': 'Стандартное', 'maximum': 'Максимальное', 'fast': 'Быстрое'}, (v) => setState(() => _outputCompression = v)),
-                     _optionDropdown('Обнаружение абзацев', _paragraphDetection, const {'auto': 'Автоматически', 'blank-lines': 'По пустым строкам', 'single-line': 'Каждая строка', 'none': 'Без преобразования'}, (v) => setState(() => _paragraphDetection = v)),
-                     _optionDropdown('Кодировка TXT/Markdown', _txtEncoding, const {'auto': 'Авто', 'utf-8': 'UTF-8', 'utf-8-sig': 'UTF-8 BOM', 'cp1251': 'Windows-1251', 'cp1252': 'Windows-1252', 'latin-1': 'Latin-1', 'utf-16': 'UTF-16', 'utf-16-le': 'UTF-16 LE', 'utf-16-be': 'UTF-16 BE', 'utf-32': 'UTF-32', 'utf-32-le': 'UTF-32 LE', 'utf-32-be': 'UTF-32 BE'}, (v) => setState(() => _txtEncoding = v)),
-                     _optionDropdown('Интерпретация строк TXT', _txtLineMode, const {'paragraphs': 'Абзацы', 'lines': 'Отдельные строки'}, (v) => setState(() => _txtLineMode = v)),
-                     _optionDropdown('Размер страницы PDF', _pdfPageSize, const {'A4': 'A4', 'A5': 'A5', 'A6': 'A6', 'LETTER': 'Letter', 'LEGAL': 'Legal'}, (v) => setState(() => _pdfPageSize = v)),
+                     _optionDropdown(_t('Сжатие EPUB', 'EPUB compression'), _outputCompression, {'standard': _t('Стандартное', 'Standard'), 'maximum': _t('Максимальное', 'Maximum'), 'fast': _t('Быстрое', 'Fast')}, (v) => setState(() => _outputCompression = v)),
+                     _optionDropdown(_t('Обнаружение абзацев', 'Paragraph detection'), _paragraphDetection, {'auto': _t('Автоматически', 'Automatic'), 'blank-lines': _t('По пустым строкам', 'By blank lines'), 'single-line': _t('Каждая строка', 'Every line'), 'none': _t('Без преобразования', 'No transformation')}, (v) => setState(() => _paragraphDetection = v)),
+                     _optionDropdown(_t('Кодировка TXT/Markdown', 'TXT/Markdown encoding'), _txtEncoding, {'auto': _t('Авто', 'Auto'), 'utf-8': 'UTF-8', 'utf-8-sig': 'UTF-8 BOM', 'cp1251': 'Windows-1251', 'cp1252': 'Windows-1252', 'latin-1': 'Latin-1', 'utf-16': 'UTF-16', 'utf-16-le': 'UTF-16 LE', 'utf-16-be': 'UTF-16 BE', 'utf-32': 'UTF-32', 'utf-32-le': 'UTF-32 LE', 'utf-32-be': 'UTF-32 BE'}, (v) => setState(() => _txtEncoding = v)),
+                     _optionDropdown(_t('Интерпретация строк TXT', 'TXT line handling'), _txtLineMode, {'paragraphs': _t('Абзацы', 'Paragraphs'), 'lines': _t('Отдельные строки', 'Separate lines')}, (v) => setState(() => _txtLineMode = v)),
+                     _optionDropdown(_t('Размер страницы PDF', 'PDF page size'), _pdfPageSize, {'A4': 'A4', 'A5': 'A5', 'A6': 'A6', 'LETTER': 'Letter', 'LEGAL': 'Legal'}, (v) => setState(() => _pdfPageSize = v)),
                      if (_books.isNotEmpty) ...[
                        const SizedBox(height: 8),
                        OutlinedButton.icon(
                          onPressed: _previewBusy || _busy ? null : _previewSelectedBook,
                          icon: const Icon(Icons.preview_outlined),
-                         label: Text(_previewBusy ? 'Анализ структуры…' : 'Предпросмотр структуры и разделения глав'),
+                         label: Text(_previewBusy ? _t('Анализ структуры…', 'Analyzing structure…') : _t('Предпросмотр структуры и разделения глав', 'Preview structure and chapter splitting')),
                        ),
                        if (_chapterPreview != null) _buildChapterPreview(),
                      ],
-                     const Padding(padding: EdgeInsets.only(top: 8), child: Text('Большинство расширенных параметров применяется через нативный сервер. Офлайн-режим также поддерживает выбранные кодировки TXT/Markdown и режимы разбиения TXT на абзацы.', style: TextStyle(color: Colors.white60, fontSize: 12))),
+                     Padding(padding: const EdgeInsets.only(top: 8), child: Text(_t('Большинство расширенных параметров применяется через нативный сервер. Офлайн-режим также поддерживает выбранные кодировки TXT/Markdown и режимы разбиения TXT на абзацы.', 'Most advanced options are applied through the native server. Offline mode also supports selected TXT/Markdown encodings and TXT paragraph handling.'), style: const TextStyle(color: Colors.white60, fontSize: 12))),
                    ],
                  ),
                  const SizedBox(height: 12),
@@ -1290,19 +1336,19 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                   const SizedBox(height: 12),
                   ExpansionTile(
                     tilePadding: EdgeInsets.zero,
-                    title: const Text('Аудит и исправление EPUB'),
+                    title: Text(_t('Аудит и исправление EPUB', 'EPUB audit and repair')),
                     subtitle: Text(_serverCapabilities == null ? 'Офлайн: ZIP/OPF, ресурсы, ссылки, фрагменты и сноски; исправление путей ресурсов доступно локально. Сервер добавляет расширенные операции.' : 'Ресурсы, внутренние ссылки, фрагменты, сноски и повторная проверка'),
                     children: [
                       Wrap(spacing: 8, runSpacing: 8, children: [
                         OutlinedButton.icon(
                           onPressed: _epubBusy || _busy ? null : _auditSelectedEpub,
                           icon: const Icon(Icons.fact_check_outlined),
-                          label: Text(_epubBusy ? 'Проверка…' : 'Проверить EPUB'),
+                          label: Text(_epubBusy ? _t('Проверка…', 'Checking…') : _t('Проверить EPUB', 'Audit EPUB')),
                         ),
                         FilledButton.tonalIcon(
                           onPressed: _epubBusy || _busy || !_canRepairAuditedEpub ? null : _repairSelectedEpub,
                           icon: const Icon(Icons.build_circle_outlined),
-                          label: const Text('Исправить и проверить'),
+                          label: Text(_t('Исправить и проверить', 'Repair and verify')),
                         ),
                       ]),
                       if (_epubAudit != null) ...[
@@ -1323,13 +1369,13 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('Неоднозначный ресурс: $target'),
+                                  Text(_useEnglish ? 'Ambiguous resource: $target' : 'Неоднозначный ресурс: $target'),
                                   const SizedBox(height: 4),
                                   DropdownButtonFormField<String>(
                                     initialValue: candidates.contains(selected) ? selected : null,
                                     decoration: const InputDecoration(labelText: 'Выберите файл ресурса', border: OutlineInputBorder()),
                                     items: [
-                                      const DropdownMenuItem<String>(value: '', child: Text('Пропустить')),
+                                      DropdownMenuItem<String>(value: '', child: Text(_t('Пропустить', 'Skip'))),
                                       ...candidates.map((candidate) => DropdownMenuItem<String>(value: candidate, child: Text(candidate, overflow: TextOverflow.ellipsis))),
                                     ],
                                     onChanged: _epubBusy || _busy ? null : (value) => setState(() {
@@ -1361,7 +1407,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                   icon: _busy
                     ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.transform),
-                  label: Text(_busy ? 'Конвертация…' : (_serverCapabilities != null && _preferServer ? 'Конвертировать через сервер' : 'Конвертировать')),
+                  label: Text(_busy ? _t('Конвертация…', 'Converting…') : (_serverCapabilities != null && _preferServer ? _t('Конвертировать через сервер', 'Convert using server') : _t('Конвертировать', 'Convert'))),
                 )),
                 if (_books.length > 1)
                   const Padding(
