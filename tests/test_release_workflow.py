@@ -93,6 +93,12 @@ def test_release_publisher_runs_only_for_version_tags_and_uses_unambiguous_comma
     publish = workflow.split("  publish:", 1)[1]
 
     assert "if: startsWith(github.ref, 'refs/tags/v')" in publish
+    android_signing = workflow.split("name: Configure Android release signing when repository secrets are present", 1)[1].split("name: Resolve Flutter dependencies", 1)[0]
+    android_certificate_check = workflow.split("name: Verify all release APKs use the configured production certificate", 1)[1].split("uses: actions/upload-artifact", 1)[0]
+    assert "if: startsWith(github.ref, 'refs/tags/v')" in android_signing
+    assert "if: startsWith(github.ref, 'refs/tags/v')" in android_certificate_check
+    assert "if: startsWith(github.ref, 'refs/tags/v')" in workflow.split("name: Configure Android release signing when repository secrets are present", 1)[1].split("name: Resolve Flutter dependencies", 1)[0]
+    assert "if: startsWith(github.ref, 'refs/tags/v')" in workflow.split("name: Verify all release APKs use the configured production certificate", 1)[1].split("uses: actions/upload-artifact", 1)[0]
     assert 'checksums.write(f"{digest}  {asset.name}\\n")' in workflow
     assert 'gh release create "$RELEASE_TAG" release-assets/* --title "EInkXT Book Converter $RELEASE_TAG" --target "$GITHUB_SHA" --generate-notes' in publish
     assert 'gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" -f tag_name="$RELEASE_TAG" -f target_commitish="$GITHUB_SHA" --jq .body > release-notes.md' in publish
@@ -248,3 +254,13 @@ def test_flutter_android_ci_enforces_the_committed_application_lockfile():
         assert match.group(1) == version, package
     assert 'dart: ">=3.14.0 <4.0.0"' in locked
     assert 'flutter: ">=3.41.0"' in locked
+
+def test_manual_release_workflow_dispatch_on_main_builds_without_publishing():
+    root = Path(__file__).resolve().parents[1]
+    workflow = (root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+    build = workflow.split("  build:", 1)[1].split("  android:", 1)[0]
+    publish = workflow.split("  publish:", 1)[1]
+
+    assert "workflow_dispatch:" in workflow
+    assert "if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/release/v')" in build
+    assert "if: startsWith(github.ref, 'refs/tags/v')" in publish
