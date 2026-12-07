@@ -1579,7 +1579,7 @@ def test_browser_batch_conversion_writes_to_selected_directory(tmp_path: Path):
             browser = playwright.chromium.launch(**options)
             try:
                 page = browser.new_page()
-                page.add_init_script("""() => {
+                page.add_init_script("""(() => {
                     window.__testOutputFiles = {};
                     window.showDirectoryPicker = async () => ({
                         async getFileHandle(name, options = {}) {
@@ -1598,7 +1598,7 @@ def test_browser_batch_conversion_writes_to_selected_directory(tmp_path: Path):
                             };
                         }
                     });
-                }""")
+                })();""")
                 page.route(
                     "**/api/health",
                     lambda route: route.fulfill(
