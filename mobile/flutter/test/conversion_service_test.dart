@@ -1051,6 +1051,7 @@ void main() {
     expect(ncx, contains('http://www.daisy.org/z3986/2005/ncx/'));
     expect(ncx, contains('<navPoint'));
     final chapter = utf8.decode(archive.find('EPUB/text/chapter-001.xhtml')!.content);
+    expect(chapter, contains('<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN"'));
     expect(chapter, contains('<body><div>'));
     expect(chapter, isNot(contains('epub:type')));
     expect(chapter, isNot(contains('<section')));
