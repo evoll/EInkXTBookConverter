@@ -43,14 +43,15 @@ class _ReaderProfile {
 }
 
 class ConverterHome extends StatefulWidget {
-  const ConverterHome({super.key, this.initialBooks = const <SelectedBook>[]});
+  const ConverterHome({super.key, this.initialBooks = const <SelectedBook>[], this.conversionService});
   final List<SelectedBook> initialBooks;
+  final ConversionService? conversionService;
   @override
   State<ConverterHome> createState() => _ConverterHomeState();
 }
 
 class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserver {
-  final _service = const ConversionService();
+  late final ConversionService _service = widget.conversionService ?? const ConversionService();
   final _apiService = NativeApiService();
   final _serverUrlController = TextEditingController();
   static const _settingsChannel = MethodChannel('einkxt/settings');
