@@ -1,5 +1,5 @@
 /* Bounded browser-local KF8/AZW3 XHTML skeleton/fragment importer. */
-import {createHuffDecoder} from './huffcdic-browser.js';
+import {createHuffDecoder} from './huffcdic-browser.js?v=4.299.0';
 const MAX_FILE=512*1024*1024,MAX_TEXT=256*1024*1024,utf8=new TextDecoder("utf-8");
 const r16=(b,o)=>(b[o]<<8)|b[o+1],r32=(b,o)=>((b[o]*0x1000000)+(b[o+1]<<16)+(b[o+2]<<8)+b[o+3])>>>0;
 const dec=(b,c)=>new TextDecoder(c,{fatal:false}).decode(b);
