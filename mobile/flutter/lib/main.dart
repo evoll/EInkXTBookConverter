@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'conversion_service.dart';
+import 'batch_output_service.dart';
 import 'native_api_service.dart';
 
 void main() => runApp(const EInkXtApp());
@@ -51,6 +52,7 @@ class ConverterHome extends StatefulWidget {
 
 class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserver {
   final _service = const ConversionService();
+  final _batchOutputService = const BatchOutputService();
   final _apiService = NativeApiService();
   final _serverUrlController = TextEditingController();
   static const _settingsChannel = MethodChannel('einkxt/settings');
@@ -534,6 +536,14 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     await _saveConversionSettings();
     setState(() { _busy = true; _messages.clear(); });
     try {
+      String? outputFolder;
+      if (_books.length > 1) {
+        try {
+          outputFolder = await _batchOutputService.pickOutputDirectory();
+        } catch (error) {
+          _messages.add('Не удалось выбрать папку вывода: $error. Будет предложено сохранить каждый файл отдельно.');
+        }
+      }
       for (final book in _books) {
         String message;
         try {
@@ -569,14 +579,35 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           } else {
             throw const FormatException('Для этого файла или формата требуется подключить нативный сервер.');
           }
-          final savedPath = await FilePicker.saveFile(
-            fileName: converted.fileName,
-            bytes: converted.bytes,
-            mimeType: converted.mimeType,
-          );
+          String? savedPath;
+          if (outputFolder != null) {
+            try {
+              final savedName = await _batchOutputService.saveFile(
+                fileName: converted.fileName,
+                bytes: converted.bytes,
+                mimeType: converted.mimeType,
+              );
+              if (savedName != null) savedPath = '$outputFolder/$savedName';
+            } catch (error) {
+              _messages.add('Не удалось сохранить ${converted.fileName} в выбранную папку: $error. Откройте диалог сохранения файла.');
+              final savedUri = await FilePicker.saveFile(
+                fileName: converted.fileName,
+                bytes: converted.bytes,
+                mimeType: converted.mimeType,
+              );
+              savedPath = savedUri?.toString();
+            }
+          } else {
+            final savedUri = await FilePicker.saveFile(
+              fileName: converted.fileName,
+              bytes: converted.bytes,
+              mimeType: converted.mimeType,
+            );
+            savedPath = savedUri?.toString();
+          }
           message = savedPath == null
               ? '${book.name}: сохранение отменено.'
-              : '${book.name} → ${converted.fileName}: готово.';
+              : '${book.name} → $savedPath: готово.';
         } on FormatException catch (error) {
           message = '${book.name}: ${error.message}';
         } catch (error) {
@@ -1332,6 +1363,14 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                     : const Icon(Icons.transform),
                   label: Text(_busy ? 'Конвертация…' : (_serverCapabilities != null && _preferServer ? 'Конвертировать через сервер' : 'Конвертировать')),
                 )),
+                if (_books.length > 1)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: Text(
+                      'Для пакетной конвертации можно выбрать одну папку вывода; если отменить выбор, появится диалог сохранения для каждого файла.',
+                      style: TextStyle(color: Colors.white60, fontSize: 12),
+                    ),
+                  ),
               ]),
             )),
             if (_messages.isNotEmpty) ...[
