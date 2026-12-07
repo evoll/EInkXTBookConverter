@@ -325,6 +325,7 @@ class ConversionService {
 
     final documents = <String, XmlDocument>{};
     final documentIds = <String, Set<String>>{};
+    final documentIdCounts = <String, Map<String, int>>{};
     final duplicateIds = <Map<String, Object?>>[];
     final missingFragments = <Map<String, Object?>>[];
     final navigationIssues = <Map<String, Object?>>[];
@@ -358,6 +359,7 @@ class ConversionService {
           }
         }
         documentIds[path] = counts.keys.toSet();
+        documentIdCounts[path] = counts;
         for (final entry in counts.entries.where((entry) => entry.value > 1)) {
           duplicateIds.add({'source': path, 'id': entry.key, 'count': entry.value});
         }
@@ -442,9 +444,16 @@ class ConversionService {
         missingFragments.add(issue);
         navigationIssues.add({'kind': 'missing-fragment', 'source': link.source, 'target': '#${link.target}',
           'message': 'Внутренняя ссылка не найдена: #${link.target}'});
-      } else if (link.noterefId != null && !noteIds.contains(link.target)) {
-        navigationIssues.add({'kind': 'noteref-target', 'source': link.source, 'target': link.target,
-          'message': 'Ссылка-примечание ведёт не к распознанной сноске.'});
+      } else {
+        final count = documentIdCounts[link.source]?[link.target] ?? 0;
+        if (count > 1) {
+          navigationIssues.add({'kind': 'ambiguous-fragment', 'source': link.source, 'target': link.target,
+            'message': 'Внутренняя ссылка ведёт к неоднозначному ID.'});
+        }
+        if (link.noterefId != null && !noteIds.contains(link.target)) {
+          navigationIssues.add({'kind': 'noteref-target', 'source': link.source, 'target': link.target,
+            'message': 'Ссылка-примечание ведёт не к распознанной сноске.'});
+        }
       }
     }
     final orphanFootnotes = noteIds.difference(noterefTargets.keys.toSet());
