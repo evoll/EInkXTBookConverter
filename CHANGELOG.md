@@ -1,3 +1,9 @@
+## Stage 4.307 — validate restored Android output-folder grants
+
+- Restore the saved SAF output-tree URI only while the matching persisted read and write grants remain present in Android's permission registry.
+- Clear stale output-folder preferences when the provider or user has revoked either required grant, preventing the batch writer from retaining an unusable destination.
+- Add a regression test for permission matching and stale-preference cleanup.
+
 ## Stage 4.306 — atomic Android output-folder preference persistence
 
 - Commit the selected SAF output-tree URI synchronously before replacing the active in-memory destination or releasing the previous folder grant.
