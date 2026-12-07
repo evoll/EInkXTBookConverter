@@ -8,6 +8,9 @@ import 'package:html/dom.dart' as html_dom;
 import 'package:html/parser.dart' as html_parser;
 import 'package:image/image.dart' as img;
 
+Map<String, Object?> _auditEpubInIsolate(String fileName, Uint8List input) =>
+    const ConversionService()._auditEpubSync(fileName, input);
+
 Map<String, Object?> _analyzeStructureInIsolate(
   String fileName,
   Uint8List input,
@@ -232,6 +235,107 @@ class ConvertedBook {
 
 class ConversionService {
   const ConversionService();
+
+  /// Audits EPUB package and manifest resources locally, without a server.
+  /// Navigation, footnote and repair analysis remain available through the native API.
+  Future<Map<String, Object?>> auditEpub({
+    required String fileName,
+    required Uint8List input,
+  }) => Isolate.run(() => _auditEpubInIsolate(fileName, input));
+
+  Map<String, Object?> _auditEpubSync(String fileName, Uint8List input) {
+    if (input.isEmpty || input.length > _maxEpubInputBytes) {
+      throw const FormatException('Размер EPUB пуст или превышает лимит 128 МиБ.');
+    }
+    _preflightZipArchive(input, 'EPUB');
+    final archive = ZipDecoder().decodeBytes(input, verify: true, throwOnError: true);
+    if (archive.isEmpty || archive.length > _maxEpubEntries) {
+      throw const FormatException('EPUB содержит недопустимое количество ZIP-записей.');
+    }
+    final files = <String, ArchiveFile>{};
+    var totalSize = 0;
+    for (final entry in archive.files) {
+      _validateArchiveEntryName(entry.name);
+      if (files.containsKey(entry.name)) throw FormatException('Повторяющаяся ZIP-запись: ${entry.name}');
+      if (entry.isSymbolicLink || entry.size < 0 || entry.size > _maxEpubEntryBytes) {
+        throw FormatException('Недопустимая ZIP-запись EPUB: ${entry.name}');
+      }
+      totalSize += entry.size;
+      if (totalSize > _maxEpubTotalBytes) throw const FormatException('Распакованный EPUB превышает лимит 256 МиБ.');
+      files[entry.name] = entry;
+    }
+    final mime = files['mimetype'];
+    if (mime == null || mime.isCompressed ||
+        utf8.decode(mime.content, allowMalformed: false) != 'application/epub+zip') {
+      throw const FormatException('EPUB содержит неверную или сжатую запись mimetype.');
+    }
+    String readPart(String path) {
+      final file = files[path];
+      if (file == null || !file.isFile) throw FormatException('В EPUB отсутствует обязательный файл: $path');
+      final bytes = file.content;
+      if (bytes.length != file.size) throw FormatException('Повреждённая ZIP-запись EPUB: $path');
+      return utf8.decode(bytes, allowMalformed: false);
+    }
+    final container = XmlDocument.parse(readPart('META-INF/container.xml'));
+    final rootfile = container.descendants.whereType<XmlElement>().firstWhere(
+      (e) => e.name.local == 'rootfile' && e.getAttribute('media-type') == 'application/oebps-package+xml',
+      orElse: () => throw const FormatException('В EPUB не найден OPF rootfile.'),
+    );
+    final opfPath = _resolveEpubPath('', rootfile.getAttribute('full-path') ?? '');
+    final opf = XmlDocument.parse(readPart(opfPath));
+    XmlElement? manifest;
+    XmlElement? spine;
+    for (final element in opf.descendants.whereType<XmlElement>()) {
+      if (element.name.local == 'manifest') manifest ??= element;
+      if (element.name.local == 'spine') spine ??= element;
+    }
+    if (manifest == null || spine == null) throw const FormatException('OPF не содержит manifest или spine.');
+    final ids = <String>{};
+    final missing = <Map<String, Object?>>[];
+    final warnings = <String>[];
+    for (final item in manifest.childElements.where((e) => e.name.local == 'item')) {
+      final id = item.getAttribute('id') ?? '';
+      final href = item.getAttribute('href') ?? '';
+      if (id.isEmpty || !ids.add(id) || href.isEmpty) {
+        warnings.add('Некорректный или повторяющийся элемент manifest.');
+        continue;
+      }
+      if ((item.getAttribute('properties') ?? '').split(RegExp(r'\s+')).contains('remote-resources')) continue;
+      try {
+        final uri = Uri.parse(href);
+        if (uri.hasScheme || uri.hasAuthority) continue;
+        final target = _resolveEpubPath(opfPath, href);
+        final resource = files[target];
+        if (resource == null || !resource.isFile) {
+          missing.add({'source': opfPath, 'target': href, 'resolved_target': target,
+            'kind': 'manifest-resource', 'attribute': 'href', 'candidates': <String>[]});
+        }
+      } on FormatException catch (error) {
+        warnings.add('Небезопасная ссылка manifest "$href": ${error.message}');
+      }
+    }
+    final missingSpine = <String>[];
+    for (final itemref in spine.childElements.where((e) => e.name.local == 'itemref')) {
+      final idref = itemref.getAttribute('idref') ?? '';
+      if (!ids.contains(idref)) missingSpine.add(idref);
+    }
+    return {
+      'file': fileName,
+      'analysis_mode': 'offline_flutter',
+      'offline_scope': 'ZIP integrity, package structure, manifest resource existence and spine references. Navigation fragments, footnotes and automatic repair require the native server.',
+      'missing': missing,
+      'missing_manifest': missingSpine,
+      'unique_repairs': <Object?>[],
+      'ambiguous_repairs': <Object?>[],
+      'navigation': {
+        'healthy': true, 'issues': <Object?>[], 'missing_fragments': <Object?>[],
+        'duplicate_ids': <Object?>[], 'orphan_footnotes': <Object?>[],
+        'missing_backlinks': <Object?>[], 'broken_backlinks': <Object?>[],
+      },
+      'warnings': warnings,
+      'healthy': missing.isEmpty && missingSpine.isEmpty && warnings.isEmpty,
+    };
+  }
 
   /// Builds a read-only local structure report for formats handled by the
   /// offline Flutter engine. Parsing runs in a worker isolate.
