@@ -1107,6 +1107,7 @@ class ConversionService {
     bool grayscaleImages = false,
     bool atkinsonDither = false,
     int jpegQuality = 84,
+    bool splitChapters = false,
   }) async {
     final sourceExtension = _extension(fileName);
     final target = outputFormat.toLowerCase().replaceFirst('.', '');
@@ -1117,6 +1118,7 @@ class ConversionService {
       throw FormatException('Формат .$target пока не поддерживается Flutter-движком.');
     }
     final isEpub = sourceExtension == 'epub' || sourceExtension == 'kepub';
+    final splitEpub = splitChapters && const {'epub', 'epub2', 'kepub'}.contains(target);
     final isFb3 = sourceExtension == 'fb3' || sourceExtension == 'fb3zip';
     final isFb2Zip = sourceExtension == 'fb2zip';
     final isOffice = sourceExtension == 'docx' || sourceExtension == 'odt';
@@ -1132,7 +1134,7 @@ class ConversionService {
         : isFb2Zip
             ? _parseFb2Zip(input, fileName)
             : isEpub
-        ? _parseEpub(input, fileName)
+        ? _parseEpub(input, fileName, splitAtHeadings: splitEpub)
         : sourceExtension == 'docx'
             ? _parseDocx(input, fileName)
             : sourceExtension == 'odt'
@@ -2142,7 +2144,7 @@ class ConversionService {
     return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
   }
 
-  BookContent _parseEpub(Uint8List bytes, String fileName) {
+  BookContent _parseEpub(Uint8List bytes, String fileName, {bool splitAtHeadings = false}) {
     if (bytes.isEmpty || bytes.length > _maxEpubInputBytes) {
       throw const FormatException('Размер EPUB пуст или превышает лимит 128 МиБ.');
     }
@@ -2434,6 +2436,19 @@ class ConversionService {
       var sectionTitle = '';
       var sectionLevel = navigationLevels[chapterPath] ?? 1;
       var firstHeading = true;
+      void flushSection() {
+        paragraphs.addAll(chapterParagraphs);
+        if (chapterParagraphs.isNotEmpty || sectionTitle.isNotEmpty) {
+          sections.add(BookSection(
+            title: sectionTitle,
+            paragraphs: List<String>.of(chapterParagraphs),
+            level: sectionLevel,
+          ));
+        }
+        chapterParagraphs.clear();
+        sectionTitle = '';
+        sectionLevel = navigationLevels[chapterPath] ?? 1;
+      }
       void collect(
         XmlNode node, {
         int listDepth = 0,
@@ -2444,21 +2459,32 @@ class ConversionService {
         if (node is! XmlElement) return;
         final tag = node.name.local.toLowerCase();
         if (tag == 'script' || tag == 'style' || tag == 'noscript' || tag == 'nav') return;
-        if (const {'h1', 'h2'}.contains(tag) && firstHeading) {
-          firstHeading = false;
+        if (const {'h1', 'h2', 'h3', 'h4', 'h5', 'h6'}.contains(tag)) {
           final heading = plainText(node, basePath: chapterPath).trim();
-          if (heading.isNotEmpty) {
-            if (!titleFound && tag == 'h1') {
-              title = heading;
-              titleFound = true;
-            } else {
-              sectionTitle = heading;
-              if (!navigationLevels.containsKey(chapterPath)) {
-                sectionLevel = int.parse(tag.substring(1));
+          if (firstHeading) {
+            firstHeading = false;
+            if (heading.isNotEmpty) {
+              if (!titleFound && tag == 'h1') {
+                title = heading;
+                titleFound = true;
+              } else {
+                sectionTitle = heading;
+                if (!navigationLevels.containsKey(chapterPath)) {
+                  sectionLevel = int.parse(tag.substring(1));
+                }
               }
             }
+            return;
           }
-          return;
+          if (splitAtHeadings && heading.isNotEmpty) {
+            // Keep any leading front matter with the first discovered chapter.
+            // Subsequent explicit headings become new output sections; no text
+            // inside an existing paragraph is ever cut.
+            if (sectionTitle.isNotEmpty) flushSection();
+            sectionTitle = heading;
+            sectionLevel = int.parse(tag.substring(1));
+            return;
+          }
         }
         if (tag == 'ul' || tag == 'ol') {
           final items = node.childElements
@@ -2530,10 +2556,7 @@ class ConversionService {
         for (final child in node.children) { collect(child, listDepth: listDepth); }
       }
       collect(body);
-      paragraphs.addAll(chapterParagraphs);
-      if (chapterParagraphs.isNotEmpty || sectionTitle.isNotEmpty) {
-        sections.add(BookSection(title: sectionTitle, paragraphs: chapterParagraphs, level: sectionLevel));
-      }
+      flushSection();
     }
     if (paragraphs.isEmpty) throw const FormatException('В EPUB не найден читаемый текст в документах spine.');
     final parsedPaths = <String>{
