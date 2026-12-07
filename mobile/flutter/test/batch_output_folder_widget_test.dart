@@ -61,7 +61,9 @@ void main() {
     await tester.tap(convertButton);
     await tester.runAsync(() => folderPicked.future.timeout(const Duration(seconds: 5)));
     await tester.runAsync(() => savedAll.future.timeout(const Duration(seconds: 20)));
-    await tester.pumpAndSettle();
+    // The converter keeps an indeterminate progress indicator mounted until
+    // its async finally block runs; avoid pumpAndSettle on that animation.
+    await tester.pump(const Duration(milliseconds: 100));
 
     expect(folderSelections, 1);
     expect(savedNames, ['first.fb2', 'second.fb2']);
