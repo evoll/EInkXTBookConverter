@@ -33,9 +33,11 @@ Uint8List _testEpub({String chapterOne = 'Первая глава.', String chap
       '${withExternalImage ? '<img src="https://example.org/pixel.png" alt="Внешняя иллюстрация"/>' : ''}</p>'
       '<ul><li>Пункт A<ul><li>Вложенный A</li></ul></li></ul>'
       '${listMarkup ?? ''}</body></html>'));
-  archive.add(ArchiveFile.string('OEBPS/text/two.xhtml',
-      '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><h2>Глава B</h2>'
-      '<p>$chapterTwo</p></body></html>'));
+  if (!omitSecondChapter) {
+    archive.add(ArchiveFile.string('OEBPS/text/two.xhtml',
+        '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><h2>Глава B</h2>'
+        '<p>$chapterTwo</p></body></html>'));
+  }
   if (withImage) {
     final pixel = imageBytes ?? base64.decode(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII=',
@@ -2677,6 +2679,23 @@ $code````'''));
       service.convert(fileName: 'bad.fb3', input: _testFb3(extraName: '../escape.xml'), outputFormat: 'txt'),
       throwsFormatException,
     );
+  });
+
+  test('audits EPUB ZIP, OPF manifest and spine offline without a server', () async {
+    final valid = await service.auditEpub(fileName: 'valid.epub', input: _testEpub());
+    expect(valid['analysis_mode'], 'offline_flutter');
+    expect(valid['missing'], isEmpty);
+    expect(valid['missing_manifest'], isEmpty);
+    expect(valid['offline_scope'], contains('manifest'));
+
+    final broken = await service.auditEpub(
+      fileName: 'broken.epub',
+      input: _testEpub(omitSecondChapter: true),
+    );
+    expect(broken['missing'], hasLength(1));
+    expect((broken['missing'] as List).single['resolved_target'], 'OEBPS/text/two.xhtml');
+    expect(broken['missing_manifest'], isEmpty);
+    expect(broken['unique_repairs'], isEmpty);
   });
 
   test('analyzes EPUB structure offline in a worker isolate', () async {
