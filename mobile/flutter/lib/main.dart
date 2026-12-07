@@ -625,18 +625,20 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   }
 
   Future<void> _auditSelectedEpub() async {
-    if (_serverCapabilities == null || _epubBusy || _busy) return;
+    if (_epubBusy || _busy) return;
     final book = _books.firstWhere(
       (item) => item.name.toLowerCase().endsWith('.epub') || item.name.toLowerCase().endsWith('.kepub'),
       orElse: () => throw const FormatException('Выберите EPUB-файл.'),
     );
     setState(() { _epubBusy = true; _epubAudit = null; _epubRepairChoices.clear(); });
     try {
-      final report = await _apiService.auditEpub(
-        baseUrl: _serverUrlController.text.trim(),
-        fileName: book.name,
-        input: book.bytes,
-      );
+      final report = _serverCapabilities == null
+          ? await _service.auditEpub(fileName: book.name, input: book.bytes)
+          : await _apiService.auditEpub(
+              baseUrl: _serverUrlController.text.trim(),
+              fileName: book.name,
+              input: book.bytes,
+            );
       if (mounted) setState(() => _epubAudit = report);
     } catch (error) {
       if (mounted) setState(() => _messages.add('Проверка EPUB: $error'));
@@ -717,6 +719,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     final missingBacklinks = count(navigation['missing_backlinks']);
     final brokenBacklinks = count(navigation['broken_backlinks']);
     final navHealthy = navigation['healthy'] == true;
+    final offlineAudit = report['analysis_mode'] == 'offline_flutter';
     Widget metric(String value, String label) => Expanded(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(value, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
@@ -747,22 +750,29 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             metric('$unique', 'однозначных исправлений'),
           ]),
           const Divider(height: 20),
-          const Text('Навигация и сноски', style: TextStyle(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 8),
-          Row(children: [
-            metric('${navigation['internal_links'] ?? 0}', 'внутренних ссылок'),
-            metric('${navigation['footnotes'] ?? 0}', 'сносок'),
-            metric('${navigation['note_backlinks'] ?? 0}', 'обратных ссылок'),
-          ]),
-          const SizedBox(height: 8),
-          Wrap(spacing: 8, runSpacing: 6, children: [
-            _auditBadge('Битые фрагменты: $navMissing', navMissing == 0),
-            _auditBadge('Дубли ID: $duplicateIds', duplicateIds == 0),
-            _auditBadge('Сиротские сноски: $orphanNotes', orphanNotes == 0),
-            _auditBadge('Нет обратных ссылок: $missingBacklinks', missingBacklinks == 0),
-            _auditBadge('Ошибочные обратные ссылки: $brokenBacklinks', brokenBacklinks == 0),
-            _auditBadge('Неоднозначные ресурсы: $ambiguous', ambiguous == 0),
-          ]),
+          if (offlineAudit)
+            Text(
+              report['offline_scope']?.toString() ?? 'Выполнена ограниченная офлайн-проверка.',
+              style: const TextStyle(color: Colors.white60, fontSize: 12),
+            )
+          else ...[
+            const Text('Навигация и сноски', style: TextStyle(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            Row(children: [
+              metric('${navigation['internal_links'] ?? 0}', 'внутренних ссылок'),
+              metric('${navigation['footnotes'] ?? 0}', 'сносок'),
+              metric('${navigation['note_backlinks'] ?? 0}', 'обратных ссылок'),
+            ]),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 6, children: [
+              _auditBadge('Битые фрагменты: $navMissing', navMissing == 0),
+              _auditBadge('Дубли ID: $duplicateIds', duplicateIds == 0),
+              _auditBadge('Сиротские сноски: $orphanNotes', orphanNotes == 0),
+              _auditBadge('Нет обратных ссылок: $missingBacklinks', missingBacklinks == 0),
+              _auditBadge('Ошибочные обратные ссылки: $brokenBacklinks', brokenBacklinks == 0),
+              _auditBadge('Неоднозначные ресурсы: $ambiguous', ambiguous == 0),
+            ]),
+          ],
           if (issues.isNotEmpty) ...[
             const Divider(height: 20),
             const Text('Проблемы навигации', style: TextStyle(fontWeight: FontWeight.w600)),
@@ -1205,12 +1215,12 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                    ],
                  ),
                  const SizedBox(height: 12),
-                if (_serverCapabilities != null && _books.any((book) => book.name.toLowerCase().endsWith('.epub') || book.name.toLowerCase().endsWith('.kepub'))) ...[
+                if (_books.any((book) => book.name.toLowerCase().endsWith('.epub') || book.name.toLowerCase().endsWith('.kepub'))) ...[
                   const SizedBox(height: 12),
                   ExpansionTile(
                     tilePadding: EdgeInsets.zero,
                     title: const Text('Аудит и исправление EPUB'),
-                    subtitle: const Text('Ресурсы, внутренние ссылки, фрагменты, сноски и повторная проверка'),
+                    subtitle: Text(_serverCapabilities == null ? 'Офлайн: ZIP, OPF, manifest и spine; расширенный аудит и исправление доступны через сервер' : 'Ресурсы, внутренние ссылки, фрагменты, сноски и повторная проверка'),
                     children: [
                       Wrap(spacing: 8, runSpacing: 8, children: [
                         OutlinedButton.icon(
@@ -1218,11 +1228,12 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                           icon: const Icon(Icons.fact_check_outlined),
                           label: Text(_epubBusy ? 'Проверка…' : 'Проверить EPUB'),
                         ),
-                        FilledButton.tonalIcon(
-                          onPressed: _epubBusy || _busy || !_canRepairAuditedEpub ? null : _repairSelectedEpub,
-                          icon: const Icon(Icons.build_circle_outlined),
-                          label: const Text('Исправить и проверить'),
-                        ),
+                        if (_serverCapabilities != null)
+                          FilledButton.tonalIcon(
+                            onPressed: _epubBusy || _busy || !_canRepairAuditedEpub ? null : _repairSelectedEpub,
+                            icon: const Icon(Icons.build_circle_outlined),
+                            label: const Text('Исправить и проверить'),
+                          ),
                       ]),
                       if (_epubAudit != null) ...[
                         Padding(
