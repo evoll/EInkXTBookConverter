@@ -2884,10 +2884,9 @@ class ConversionService {
         final children = (node['children'] as List<Map<String, dynamic>>)
             .map(renderNcxNode)
             .join();
-        final nested = children.isEmpty ? '' : '<navPoint id="navPoint-child-$number" playOrder="$playOrder">$children</navPoint>';
         return '<navPoint id="navPoint-$number" playOrder="$playOrder">'
             '<navLabel><text>${_escapeXml(node['title'] as String)}</text></navLabel>'
-            '<content src="${node['href']}"/>$nested'
+            '<content src="${node['href']}"/>$children'
             '</navPoint>';
       }
       final navPoints = navigationRoots.map(renderNcxNode).join();
