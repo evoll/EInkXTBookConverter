@@ -37,6 +37,7 @@ Uint8List _testEpub({String chapterOne = 'Первая глава.', String chap
       '<ul><li>Пункт A<ul><li>Вложенный A</li></ul></li></ul>'
       '${listMarkup ?? ''}'
       '${withFootnotes ? '<p><a epub:type="noteref" id="ref-1" href="#note-1">1</a></p><a href="#legacy-anchor">Legacy anchor</a><a name="legacy-anchor"></a><aside epub:type="footnote" id="note-1"><p>Текст сноски</p><a epub:type="backlink" href="#ref-1">Назад</a></aside>' : ''}'
+      '${withInternalHeading ? '<section><h2>Глава A2</h2><p>Вторая часть главы.</p></section>' : ''}'
       '</body></html>'));
   if (!omitSecondChapter) {
     archive.add(ArchiveFile.string('OEBPS/text/two.xhtml',
@@ -1066,6 +1067,49 @@ void main() {
     );
     expect(utf8.decode(roundTrip.bytes), contains('Первая глава.'));
     expect(utf8.decode(roundTrip.bytes), contains('Вторая глава.'));
+  });
+
+  test('splits EPUB spine documents at existing top-level heading boundaries offline', () async {
+    final source = _testEpub(withInternalHeading: true);
+    final unchanged = await service.convert(
+      fileName: 'source.epub',
+      input: source,
+      outputFormat: 'epub',
+    );
+    expect(unchanged.bytes, orderedEquals(source));
+
+    final split = await service.convert(
+      fileName: 'source.epub',
+      input: source,
+      outputFormat: 'epub',
+      splitChapters: true,
+      splitTargetKb: 30,
+    );
+    final archive = ZipDecoder().decodeBytes(split.bytes, verify: true, throwOnError: true);
+    final opf = utf8.decode(archive.find('EPUB/package.opf')!.content);
+    expect(RegExp(r'<itemref\\b').allMatches(opf), hasLength(3));
+    final first = utf8.decode(archive.find('EPUB/text/chapter-001.xhtml')!.content);
+    final second = utf8.decode(archive.find('EPUB/text/chapter-002.xhtml')!.content);
+    final third = utf8.decode(archive.find('EPUB/text/chapter-003.xhtml')!.content);
+    expect(first, contains('Глава A'));
+    expect(first, contains('Первая глава.'));
+    expect(first, isNot(contains('Вторая часть главы.')));
+    expect(second, contains('Глава A2'));
+    expect(second, contains('Вторая часть главы.'));
+    expect(third, contains('Глава B'));
+    expect(third, contains('Вторая глава.'));
+
+    final epub2 = await service.convert(
+      fileName: 'source.epub',
+      input: source,
+      outputFormat: 'epub2',
+      splitChapters: true,
+      splitTargetKb: 30,
+    );
+    final epub2Archive = ZipDecoder().decodeBytes(epub2.bytes, verify: true, throwOnError: true);
+    final epub2Opf = utf8.decode(epub2Archive.find('EPUB/package.opf')!.content);
+    expect(epub2Opf, contains('version="2.0"'));
+    expect(RegExp(r'<itemref\\b').allMatches(epub2Opf), hasLength(3));
   });
 
   test('preserves original EPUB bytes for EPUB-to-EPUB conversion', () async {
