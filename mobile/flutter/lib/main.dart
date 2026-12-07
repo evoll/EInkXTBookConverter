@@ -324,7 +324,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   Set<String> get _allowedInputExtensions =>
       {..._localInputExtensions, ...?_serverCapabilities?.inputExtensions};
 
-  List<String> get _localOutputIds => const ['fb2', 'fb2zip', 'fb3', 'fb3zip', 'epub3', 'epub2', 'kepub', 'txt', 'md', 'docx', 'odt', 'rtf'];
+  List<String> get _localOutputIds => const ['fb2', 'fb2zip', 'fb3', 'fb3zip', 'epub3', 'epub2', 'kepub', 'txt', 'md', 'html', 'docx', 'odt', 'rtf'];
 
   List<DropdownMenuItem<String>> _outputItems() {
     final labels = <String, String>{
@@ -337,6 +337,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       'kepub': 'KEPUB (Kobo)',
       'txt': 'TXT',
       'md': 'Markdown',
+      'html': 'HTML',
       'docx': 'DOCX',
       'odt': 'ODT',
       'rtf': 'RTF',
