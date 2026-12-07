@@ -760,7 +760,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           const SizedBox(height: 10),
           Row(children: [
             metric('$resourceMissing', 'битых ресурсов'),
-            metric('$manifestMissing', 'ресурсов вне manifest'),
+            metric('$manifestMissing', 'отсутствует в manifest'),
             metric('$unique', 'однозначных исправлений'),
           ]),
           const Divider(height: 20),
