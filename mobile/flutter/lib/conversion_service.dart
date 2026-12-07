@@ -285,7 +285,10 @@ class ConversionService {
         throw const FormatException('Выбранный ресурс отсутствует в списке проверенных кандидатов.');
       }
       final uri = Uri.parse(issue['target']?.toString() ?? '');
-      final suffix = '${uri.hasQuery ? '?${uri.query}' : ''}${uri.hasFragment ? '#${uri.fragment}' : ''}';
+      final suffixBuffer = StringBuffer();
+      if (uri.hasQuery) suffixBuffer.write('?${uri.query}');
+      if (uri.hasFragment) suffixBuffer.write('#${uri.fragment}');
+      final suffix = suffixBuffer.toString();
       final source = issue['source']!.toString();
       final sourceParts = source.split('/')..removeLast();
       final targetParts = candidate.split('/');
