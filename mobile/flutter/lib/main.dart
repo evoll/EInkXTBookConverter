@@ -603,7 +603,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               paragraphDetection: _paragraphDetection,
             );
           } else {
-            throw const FormatException(_t('Для этого файла или формата требуется подключить нативный сервер.', 'This file or format requires a connected native server.'));
+            throw FormatException(_t('Для этого файла или формата требуется подключить нативный сервер.', 'This file or format requires a connected native server.'));
           }
           String? savedPath;
           if (outputFolder != null) {
@@ -695,7 +695,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     if (_epubBusy || _busy) return;
     final book = _books.firstWhere(
       (item) => item.name.toLowerCase().endsWith('.epub') || item.name.toLowerCase().endsWith('.kepub'),
-      orElse: () => throw const FormatException(_t('Выберите EPUB-файл.', 'Select an EPUB file.')),
+      orElse: () => throw FormatException(_t('Выберите EPUB-файл.', 'Select an EPUB file.')),
     );
     setState(() { _epubBusy = true; _epubAudit = null; _epubRepairChoices.clear(); });
     try {
@@ -718,7 +718,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     if (_epubBusy || _busy) return;
     final book = _books.firstWhere(
       (item) => item.name.toLowerCase().endsWith('.epub') || item.name.toLowerCase().endsWith('.kepub'),
-      orElse: () => throw const FormatException(_t('Выберите EPUB-файл.', 'Select an EPUB file.')),
+      orElse: () => throw FormatException(_t('Выберите EPUB-файл.', 'Select an EPUB file.')),
     );
     final offline = _serverCapabilities == null;
     setState(() => _epubBusy = true);
