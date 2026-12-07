@@ -1,3 +1,11 @@
+## Stage 4.290 — offline EPUB 2 export
+
+Android can now export EPUB 2.0 packages without a server. The writer emits an EPUB 2 OPF package, XHTML 1.1 chapter documents, a DAISY NCX navigation file, and the required NCX manifest/spine references. EPUB 3 and KEPUB output remain on their existing EPUB 3 path. EPUB 2 export is available from the Android format selector and uses the standard `.epub` filename.
+
+## Stage 4.289 — offline FB2 ZIP / FBZ compatibility
+
+Android imports single-book `.fb2.zip` and `.fbz` archives and can export `.fb2.zip` without a server. The adapter applies ZIP preflight, path and symlink checks, entry/expansion limits, duplicate-path rejection and a single-FB2 requirement. Archives containing multiple FB2 books are rejected rather than choosing an arbitrary entry. This is bounded single-book compatibility, not a general-purpose archive extractor.
+
 ## Stage 4.281 — offline structure preview
 
 Android now offers a local, read-only structure preview for every format supported by the offline Flutter importer. The analysis runs in a worker isolate and reports recognized sections, estimated text sizes, word/paragraph counts, missing-heading warnings, long sections, image assets and links. When the connected native API supports the selected input format, Android uses the same native structure/chapter planner as Desktop; otherwise, it falls back to the offline Flutter analyzer. The local analyzer is deliberately an approximation based on the Flutter book model and does not claim node-for-node parity with the Python structural planner. No source file is uploaded for offline analysis.
@@ -48,7 +56,7 @@ The repository has one Android application: the native Flutter client in `mobile
 
 - Native Flutter interface; no embedded WebView and no hosted website dependency.
 - Offline file import/export using Android's document picker.
-- Offline conversion: BOM-aware UTF-8/UTF-16/UTF-32 TXT, Windows-1251 fallback for legacy Cyrillic text, CommonMark/GFM-aware Markdown, bounded RTF text import/export, FB2, bounded EPUB 3/KEPUB, HTML5/XHTML, and native DOCX/ODT import/export. The mobile engine preserves core metadata, chapter structure, semantic nested lists, composite Word numbering, preformatted code, safe hyperlinks and bounded raster-image resources; static PNG/JPEG assets support reader-profile resizing, grayscale and Atkinson dithering.
+- Offline conversion: BOM-aware UTF-8/UTF-16/UTF-32 TXT, Windows-1251 fallback for legacy Cyrillic text, CommonMark/GFM-aware Markdown, bounded RTF text import/export, FB2/FB2.zip/FBZ, FB3/FB3.zip, bounded EPUB 2/3 and KEPUB, HTML5/XHTML, and native DOCX/ODT import/export. The mobile engine preserves core metadata, chapter structure, semantic nested lists, composite Word numbering, preformatted code, safe hyperlinks and bounded raster-image resources; static PNG/JPEG assets support reader-profile resizing, grayscale and Atkinson dithering.
 - Unsupported formats are rejected explicitly rather than silently converted with data loss.
 - Flutter Android CI runs static analysis, Dart unit tests and separate release APK builds for ARM64 (`android-arm64`) and 32-bit ARM (`android-arm`). Tagged GitHub releases publish both architecture-specific APKs with the synchronized package version in their filenames.
 
