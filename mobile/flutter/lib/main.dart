@@ -1039,7 +1039,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 if (_serverCapabilities!.availableBackends.contains('calibre'))
                   const DropdownMenuItem(value: 'calibre', child: Text('Calibre')),
                 if (_serverCapabilities!.availableBackends.contains('auto'))
-                  const DropdownMenuItem(value: 'auto', child: Text(_t('Авто (сначала Native)', 'Auto (Native first)'))),
+                  DropdownMenuItem(value: 'auto', child: Text(_t('Авто (сначала Native)', 'Auto (Native first)'))),
               ],
               onChanged: _busy ? null : (value) {
                 if (value == null) return;
@@ -1141,7 +1141,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               Expanded(child: OutlinedButton.icon(
                 onPressed: _busy ? null : _pickBooks,
                 icon: const Icon(Icons.add_to_drive_outlined),
-                label: const Padding(padding: EdgeInsets.symmetric(vertical: 15), child: Text(_t('Выбрать книги', 'Add books'))),
+                label: Padding(padding: const EdgeInsets.symmetric(vertical: 15), child: Text(_t('Выбрать книги', 'Add books'))),
               )),
               const SizedBox(width: 8),
               OutlinedButton.icon(
