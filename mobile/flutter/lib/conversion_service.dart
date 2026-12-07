@@ -1110,6 +1110,8 @@ class ConversionService {
     String txtEncoding = 'auto',
     String txtLineMode = 'paragraphs',
     String paragraphDetection = 'auto',
+    bool splitChapters = false,
+    int splitTargetKb = 30,
   }) async {
     final sourceExtension = _extension(fileName);
     final target = outputFormat.toLowerCase().replaceFirst('.', '');
@@ -1119,6 +1121,10 @@ class ConversionService {
     if (!supportedOutputs.contains(target)) {
       throw FormatException('Формат .$target пока не поддерживается Flutter-движком.');
     }
+    if (splitTargetKb < 1 || splitTargetKb > 5000) {
+      throw const FormatException('splitTargetKb must be between 1 and 5000.');
+    }
+    final splitEpubChapters = splitChapters && const {'epub', 'epub2', 'kepub'}.contains(target);
     final isEpub = sourceExtension == 'epub' || sourceExtension == 'kepub';
     final isFb3 = sourceExtension == 'fb3' || sourceExtension == 'fb3zip';
     final isFb2Zip = sourceExtension == 'fb2zip';
@@ -1140,7 +1146,7 @@ class ConversionService {
         : isFb2Zip
             ? _parseFb2Zip(input, fileName)
             : isEpub
-        ? _parseEpub(input, fileName)
+        ? _parseEpub(input, fileName, splitChapters: splitEpubChapters)
         : sourceExtension == 'docx'
             ? _parseDocx(input, fileName)
             : sourceExtension == 'odt'
@@ -1168,7 +1174,7 @@ class ConversionService {
             jpegQuality: jpegQuality,
           )
         : book;
-    final bytes = (isMarkdown && target == 'md') || (isEpub && target == 'epub' && !optimizeImages)
+    final bytes = (isMarkdown && target == 'md') || (isEpub && target == 'epub' && !optimizeImages && !splitEpubChapters)
         ? Uint8List.fromList(input)
         : switch (target) {
             'fb2' => Uint8List.fromList(utf8.encode(_writeFb2(outputBook))),
@@ -2241,7 +2247,7 @@ class ConversionService {
     return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
   }
 
-  BookContent _parseEpub(Uint8List bytes, String fileName) {
+  BookContent _parseEpub(Uint8List bytes, String fileName, {bool splitChapters = false}) {
     if (bytes.isEmpty || bytes.length > _maxEpubInputBytes) {
       throw const FormatException('Размер EPUB пуст или превышает лимит 128 МиБ.');
     }
@@ -2529,11 +2535,33 @@ class ConversionService {
         if (element.name.local.toLowerCase() == 'body') { body = element; break; }
       }
       if (body == null) throw FormatException('XHTML-документ EPUB не содержит body: $chapterPath');
-      final chapterParagraphs = <String>[];
-      var sectionTitle = '';
-      var sectionLevel = navigationLevels[chapterPath] ?? 1;
-      var firstHeading = true;
-      void collect(
+      final topLevelNodes = body.children.toList(growable: false);
+      bool containsHeading(XmlNode node) {
+        bool isHeading(XmlElement element) =>
+            const {'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'title'}
+                .contains(element.name.local.toLowerCase()) &&
+            element.innerText.trim().isNotEmpty;
+        if (node is! XmlElement) return false;
+        return isHeading(node) ||
+            node.descendants.whereType<XmlElement>().any(isHeading);
+      }
+      final headingCandidates = <int>[
+        for (var index = 0; index < topLevelNodes.length; index++)
+          if (containsHeading(topLevelNodes[index])) index,
+      ];
+      final chunkStarts = splitChapters && headingCandidates.length > 1
+          ? <int>[0, ...headingCandidates.skip(1)]
+          : <int>[0];
+      for (var chunkIndex = 0; chunkIndex < chunkStarts.length; chunkIndex++) {
+        final chunkStart = chunkStarts[chunkIndex];
+        final chunkEnd = chunkIndex + 1 < chunkStarts.length
+            ? chunkStarts[chunkIndex + 1] - 1
+            : topLevelNodes.length - 1;
+        final chapterParagraphs = <String>[];
+        var sectionTitle = '';
+        var sectionLevel = navigationLevels[chapterPath] ?? 1;
+        var firstHeading = true;
+        void collect(
         XmlNode node, {
         int listDepth = 0,
         bool orderedList = false,
@@ -2543,7 +2571,7 @@ class ConversionService {
         if (node is! XmlElement) return;
         final tag = node.name.local.toLowerCase();
         if (tag == 'script' || tag == 'style' || tag == 'noscript' || tag == 'nav') return;
-        if (const {'h1', 'h2'}.contains(tag) && firstHeading) {
+        if (const {'h1', 'h2', 'h3', 'h4', 'h5', 'h6'}.contains(tag) && firstHeading) {
           firstHeading = false;
           final heading = plainText(node, basePath: chapterPath).trim();
           if (heading.isNotEmpty) {
@@ -2628,10 +2656,17 @@ class ConversionService {
         }
         for (final child in node.children) { collect(child, listDepth: listDepth); }
       }
-      collect(body);
-      paragraphs.addAll(chapterParagraphs);
-      if (chapterParagraphs.isNotEmpty || sectionTitle.isNotEmpty) {
-        sections.add(BookSection(title: sectionTitle, paragraphs: chapterParagraphs, level: sectionLevel));
+        if (topLevelNodes.isEmpty) {
+          collect(body);
+        } else {
+          for (var nodeIndex = chunkStart; nodeIndex <= chunkEnd; nodeIndex++) {
+            collect(topLevelNodes[nodeIndex]);
+          }
+        }
+        paragraphs.addAll(chapterParagraphs);
+        if (chapterParagraphs.isNotEmpty || sectionTitle.isNotEmpty) {
+          sections.add(BookSection(title: sectionTitle, paragraphs: chapterParagraphs, level: sectionLevel));
+        }
       }
     }
     if (paragraphs.isEmpty) throw const FormatException('В EPUB не найден читаемый текст в документах spine.');
