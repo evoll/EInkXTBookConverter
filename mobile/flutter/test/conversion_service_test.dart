@@ -2754,6 +2754,7 @@ $code````'''));
     final manifestIssues = audit['missing_manifest'] as List;
     expect(manifestIssues, hasLength(1));
     expect(manifestIssues.single['target'], 'images/missing.png');
+    expect(audit['missing'], hasLength(1));
     expect(audit['unique_repairs'], hasLength(2));
 
     final repaired = await service.repairEpub(
