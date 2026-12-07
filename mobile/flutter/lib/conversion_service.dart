@@ -483,7 +483,7 @@ class ConversionService {
     final uniqueRepairs = <Map<String, Object?>>[];
     final ambiguousRepairs = <Map<String, Object?>>[];
     final resourceIssueKeys = <String>{};
-    final archivePaths = files.keys.toList(growable: false);
+    final archivePaths = files.entries.where((entry) => entry.value.isFile).map((entry) => entry.key).toList(growable: false);
     int resourceChecks = 0;
 
     String relativePath(String source, String target) {
@@ -524,6 +524,32 @@ class ConversionService {
       }
     }
 
+    List<String> srcsetUrls(String value) {
+      final urls = <String>[];
+      var index = 0;
+      while (index < value.length) {
+        while (index < value.length &&
+            (value[index].trim().isEmpty || value[index] == ',')) {
+          index++;
+        }
+        if (index >= value.length) break;
+        final start = index;
+        final isDataUrl = value.substring(index).toLowerCase().startsWith('data:');
+        while (index < value.length &&
+            value[index].trim().isNotEmpty &&
+            (isDataUrl || value[index] != ',')) {
+          index++;
+        }
+        final url = value.substring(start, index).trim();
+        if (url.isNotEmpty) urls.add(url);
+        while (index < value.length && value[index] != ',') {
+          index++;
+        }
+        if (index < value.length) index++;
+      }
+      return urls;
+    }
+
     final cssUrlPattern = RegExp(r'''url\(\s*(['"]?)(.*?)\1\s*\)''', caseSensitive: false);
     final cssImportPattern = RegExp(r'''@import\s+(?:url\(\s*)?['"]?([^'")\s;]+)''', caseSensitive: false);
     for (final path in contentDocuments) {
@@ -543,9 +569,8 @@ class ConversionService {
                 inspectReference(path, match.group(1) ?? '', 'inline-css', attribute: attribute.name.toString());
               }
             } else if (name == 'srcset') {
-              for (final token in value.split(',')) {
-                final parts = token.trim().split(RegExp(r'\s+'));
-                inspectReference(path, parts.isEmpty ? '' : parts.first, 'srcset', attribute: attribute.name.toString());
+              for (final href in srcsetUrls(value)) {
+                inspectReference(path, href, 'srcset', attribute: attribute.name.toString());
               }
             } else if (const {'src', 'href', 'poster', 'data'}.contains(name)) {
               inspectReference(path, value, 'content', attribute: attribute.name.toString());
@@ -582,7 +607,7 @@ class ConversionService {
     for (final issue in checkedResources) {
       final resolved = issue['resolved_target']?.toString() ?? '';
       final basename = resolved.split('/').last.toLowerCase();
-      final candidates = archivePaths.where((path) => path.split('/').last.toLowerCase() == basename).toList();
+      final candidates = archivePaths.where((path) => path != issue['source'] && path.split('/').last.toLowerCase() == basename).toList();
       final uri = Uri.parse(issue['target']?.toString() ?? '');
       final suffix = '${uri.hasQuery ? '?${uri.query}' : ''}${uri.hasFragment ? '#${uri.fragment}' : ''}';
       if (candidates.length == 1) {
