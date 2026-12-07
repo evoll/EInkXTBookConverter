@@ -748,7 +748,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Icon(
-              resourceMissing == 0 && manifestMissing == 0 && (navigation.isEmpty || navHealthy)
+              resourceMissing == 0 && manifestMissing == 0 && spineMissing == 0 && (navigation.isEmpty || navHealthy)
                   ? Icons.verified_outlined
                   : Icons.warning_amber_rounded,
               color: resourceMissing == 0 && manifestMissing == 0 && (navigation.isEmpty || navHealthy)
