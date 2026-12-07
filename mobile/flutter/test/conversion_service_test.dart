@@ -2862,6 +2862,18 @@ $code````'''));
     expect(paragraphs, containsAllInOrder(['Привет', 'Мир']));
   });
 
+  test('whole-file TXT paragraph mode normalizes all whitespace', () async {
+    final converted = await service.convert(
+      fileName: 'whole-file.txt',
+      input: Uint8List.fromList(utf8.encode(' First   line\nSecond\tline ')),
+      outputFormat: 'fb2',
+      paragraphDetection: 'none',
+    );
+    final xml = XmlDocument.parse(utf8.decode(converted.bytes));
+    final paragraphs = xml.findAllElements('p').map((element) => element.innerText).toList();
+    expect(paragraphs, ['First line Second line']);
+  });
+
   test('TXT line mode takes precedence over whole-file paragraph mode', () async {
     final converted = await service.convert(
       fileName: 'lines.txt',
