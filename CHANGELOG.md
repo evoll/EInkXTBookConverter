@@ -1,3 +1,9 @@
+## Stage 4.306 — atomic Android output-folder preference persistence
+
+- Commit the selected SAF output-tree URI synchronously before replacing the active in-memory destination or releasing the previous folder grant.
+- If preference persistence fails, release only the newly acquired grant and retain the previous destination and permission.
+- Add regression coverage for commit ordering and rollback behavior.
+
 ## Stage 4.305 — persistent Android batch output destination
 
 - Persist the selected Storage Access Framework output-tree URI and restore it when the Android activity is recreated or the app is restarted.

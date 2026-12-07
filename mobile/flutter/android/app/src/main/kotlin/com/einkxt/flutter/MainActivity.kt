@@ -143,10 +143,19 @@ class MainActivity : FlutterActivity() {
                         }
                         contentResolver.takePersistableUriPermission(selectedUri, granted)
                         val previousOutputTreeUri = outputTreeUri
-                        outputTreeUri = selectedUri
-                        getSharedPreferences("einkxt_settings", Context.MODE_PRIVATE).edit()
+                        val preferencesSaved = getSharedPreferences("einkxt_settings", Context.MODE_PRIVATE)
+                            .edit()
                             .putString(outputFolderPreferenceKey, selectedUri.toString())
-                            .apply()
+                            .commit()
+                        if (!preferencesSaved) {
+                            if (previousOutputTreeUri != selectedUri) {
+                                runCatching {
+                                    contentResolver.releasePersistableUriPermission(selectedUri, granted)
+                                }
+                            }
+                            throw IllegalStateException("Could not persist the selected output folder.")
+                        }
+                        outputTreeUri = selectedUri
                         if (previousOutputTreeUri != null && previousOutputTreeUri != selectedUri) {
                             runCatching {
                                 contentResolver.releasePersistableUriPermission(

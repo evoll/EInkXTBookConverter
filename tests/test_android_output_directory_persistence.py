@@ -70,3 +70,29 @@ def test_batch_output_requires_a_persistable_write_grant() -> None:
     ).read_text(encoding="utf-8")
     assert '(granted and requiredGrants) != requiredGrants' in source
     assert 'The selected folder did not grant read and write access.' in source
+
+
+def test_new_output_folder_is_committed_before_replacing_the_active_uri() -> None:
+    source = (
+        ROOT
+        / "mobile"
+        / "flutter"
+        / "android"
+        / "app"
+        / "src"
+        / "main"
+        / "kotlin"
+        / "com"
+        / "einkxt"
+        / "flutter"
+        / "MainActivity.kt"
+    ).read_text(encoding="utf-8")
+    result_handler = source.split('if (requestCode == outputDirectoryRequestCode)', 1)[1].split('if (requestCode == directoryRequestCode)', 1)[0]
+
+    commit = result_handler.index('.commit()')
+    state_update = result_handler.index('outputTreeUri = selectedUri')
+    previous_grant_release = result_handler.rindex('releasePersistableUriPermission(')
+    assert commit < state_update < previous_grant_release
+    assert 'if (!preferencesSaved)' in result_handler
+    assert 'releasePersistableUriPermission(selectedUri, granted)' in result_handler
+    assert 'Could not persist the selected output folder.' in result_handler

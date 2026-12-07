@@ -1,3 +1,11 @@
+## Stage 4.306 — atomic Android output-folder preference persistence
+
+- [x] Commit the selected SAF output-tree URI synchronously before changing the active in-memory destination.
+- [x] Release the previous folder grant only after the new URI has been committed successfully.
+- [x] Roll back the newly acquired grant and retain the previous destination when preference persistence fails.
+- [x] Add regression coverage for transaction ordering and rollback.
+- [ ] Validate preference durability and grant rollback on physical Android devices and multiple Storage Access Framework providers.
+
 ## Stage 4.305 — persistent Android batch output destination
 
 - [x] Persist the selected Storage Access Framework tree URI and restore it when the Flutter activity is recreated or the app restarts.
