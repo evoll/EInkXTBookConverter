@@ -81,7 +81,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   bool _serverBusy = false;
   bool _preferServer = true;
   String _serverBackend = 'native';
-  String _serverStatus = 'Не подключён';
+  String _serverStatus = _t('Не подключён', 'Not connected');
   String _preset = 'balanced';
   bool _cleanup = true;
   bool _repairResources = false;
@@ -302,7 +302,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     setState(() {
       _serverCapabilities = null;
       _serverBackend = 'native';
-      _serverStatus = 'Не подключён';
+      _serverStatus = _t('Не подключён', 'Not connected');
       if (!_localOutputIds.contains(_output)) _output = 'fb2';
     });
     await _saveServerUrl('');
@@ -489,7 +489,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       _books.addAll(accepted);
       _messages.clear();
       if (rejected > 0) {
-        _messages.add('Пропущено файлов: $rejected. Лимит: 128 МиБ на файл, 256 МиБ и 1000 книг в очереди.');
+        _messages.add(_t('Пропущено файлов: $rejected. Лимит: 128 МиБ на файл, 256 МиБ и 1000 книг в очереди.', 'Skipped files: $rejected. Limits: 128 MiB per file, 256 MiB and 1,000 queued books.'));
       }
     });
   }
@@ -506,17 +506,17 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       try {
         final reportedLength = file.lengthSync();
         if (reportedLength != null && reportedLength > _maxInputFileBytes) {
-          _showMessage('Пропущен файл ${file.name}: превышен лимит 128 МиБ.');
+          _showMessage(_t('Пропущен файл ${file.name}: превышен лимит 128 МиБ.', 'Skipped ${file.name}: exceeds the 128 MiB file limit.'));
           continue;
         }
         final bytes = await file.readAsBytes();
         if (bytes.length > _maxInputFileBytes) {
-          _showMessage('Пропущен файл ${file.name}: превышен лимит 128 МиБ.');
+          _showMessage(_t('Пропущен файл ${file.name}: превышен лимит 128 МиБ.', 'Skipped ${file.name}: exceeds the 128 MiB file limit.'));
           continue;
         }
         picked.add(SelectedBook(file.name, bytes));
       } catch (error) {
-        _showMessage('Не удалось прочитать файл ${file.name}: $error');
+        _showMessage(_t('Не удалось прочитать файл ${file.name}: $error', 'Could not read ${file.name}: $error'));
       }
     }
     await _addBooks(picked);
@@ -541,7 +541,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         try {
           picked.add(SelectedBook(name, await cachedFile.readAsBytes()));
         } catch (error) {
-          _showMessage('Не удалось прочитать $name: $error');
+          _showMessage(_t('Не удалось прочитать $name: $error', 'Could not read $name: $error'));
         } finally {
           try {
             if (await cachedFile.exists()) await cachedFile.delete();
@@ -551,9 +551,9 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         }
       }
       await _addBooks(picked);
-      if (picked.isEmpty) _showMessage('В папке не найдено поддерживаемых книг.');
+      if (picked.isEmpty) _showMessage(_t('В папке не найдено поддерживаемых книг.', 'No supported books were found in the folder.'));
     } catch (error) {
-      _showMessage('Не удалось открыть папку: $error');
+      _showMessage(_t('Не удалось открыть папку: $error', 'Could not open folder: $error'));
     }
   }
 
@@ -567,7 +567,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         try {
           outputFolder = await _batchOutputService.pickOutputDirectory();
         } catch (error) {
-          _messages.add('Не удалось выбрать папку вывода: $error. Будет предложено сохранить каждый файл отдельно.');
+          _messages.add(_t('Не удалось выбрать папку вывода: $error. Будет предложено сохранить каждый файл отдельно.', 'Could not select an output folder: $error. Each file will be offered for individual saving.'));
         }
       }
       for (final book in _books) {
@@ -578,7 +578,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           final ConvertedBook converted;
           if (useServer) {
             if (capabilities != null && book.bytes.length > capabilities.maxUploadBytes) {
-              throw FormatException('Файл превышает лимит сервера ${(capabilities.maxUploadBytes / (1024 * 1024)).toStringAsFixed(0)} МБ.');
+              throw FormatException(_t('Файл превышает лимит сервера ${(capabilities.maxUploadBytes / (1024 * 1024)).toStringAsFixed(0)} МБ.', 'File exceeds the server limit of ${(capabilities.maxUploadBytes / (1024 * 1024)).toStringAsFixed(0)} MiB.'));
             }
             converted = await _apiService.convert(
               baseUrl: _serverUrlController.text.trim(),
@@ -603,7 +603,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               paragraphDetection: _paragraphDetection,
             );
           } else {
-            throw const FormatException('Для этого файла или формата требуется подключить нативный сервер.');
+            throw const FormatException(_t('Для этого файла или формата требуется подключить нативный сервер.', 'This file or format requires a connected native server.'));
           }
           String? savedPath;
           if (outputFolder != null) {
@@ -615,7 +615,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               );
               if (savedName != null) savedPath = '$outputFolder/$savedName';
             } catch (error) {
-              _messages.add('Не удалось сохранить ${converted.fileName} в выбранную папку: $error. Откройте диалог сохранения файла.');
+              _messages.add(_t('Не удалось сохранить ${converted.fileName} в выбранную папку: $error. Откройте диалог сохранения файла.', 'Could not save ${converted.fileName} to the selected folder: $error. The file save dialog will open.'));
               final savedUri = await FilePicker.saveFile(
                 fileName: converted.fileName,
                 bytes: converted.bytes,
@@ -632,12 +632,12 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             savedPath = savedUri?.toString();
           }
           message = savedPath == null
-              ? '${book.name}: сохранение отменено.'
-              : '${book.name} → $savedPath: готово.';
+              ? _t('${book.name}: сохранение отменено.', '${book.name}: saving was cancelled.')
+              : _t('${book.name} → $savedPath: готово.', '${book.name} → $savedPath: complete.');
         } on FormatException catch (error) {
           message = '${book.name}: ${error.message}';
         } catch (error) {
-          message = '${book.name}: ошибка конвертации или сохранения: $error';
+          message = _t('${book.name}: ошибка конвертации или сохранения: $error', '${book.name}: conversion or save failed: $error');
         }
         _messages.add(message);
         if (mounted) setState(() {});
@@ -665,7 +665,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         _serverCapabilities!.inputExtensions.contains(extension);
     final canUseOffline = _canAnalyzeOffline(book);
     if (!canUseServer && !canUseOffline) {
-      _showMessage('Для анализа этого формата подключите нативный сервер.');
+      _showMessage(_t('Для анализа этого формата подключите нативный сервер.', 'Connect a native server to analyze this format.'));
       return;
     }
     setState(() { _previewBusy = true; _chapterPreview = null; });
@@ -685,7 +685,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             );
       if (mounted) setState(() => _chapterPreview = report);
     } catch (error) {
-      if (mounted) setState(() => _messages.add('Предпросмотр структуры: $error'));
+      if (mounted) setState(() => _messages.add(_t('Предпросмотр структуры: $error', 'Structure preview: $error')));
     } finally {
       if (mounted) setState(() => _previewBusy = false);
     }
@@ -695,7 +695,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     if (_epubBusy || _busy) return;
     final book = _books.firstWhere(
       (item) => item.name.toLowerCase().endsWith('.epub') || item.name.toLowerCase().endsWith('.kepub'),
-      orElse: () => throw const FormatException('Выберите EPUB-файл.'),
+      orElse: () => throw const FormatException(_t('Выберите EPUB-файл.', 'Select an EPUB file.')),
     );
     setState(() { _epubBusy = true; _epubAudit = null; _epubRepairChoices.clear(); });
     try {
@@ -708,7 +708,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             );
       if (mounted) setState(() => _epubAudit = report);
     } catch (error) {
-      if (mounted) setState(() => _messages.add('Проверка EPUB: $error'));
+      if (mounted) setState(() => _messages.add(_t('Проверка EPUB: $error', 'EPUB audit: $error')));
     } finally {
       if (mounted) setState(() => _epubBusy = false);
     }
@@ -718,7 +718,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     if (_epubBusy || _busy) return;
     final book = _books.firstWhere(
       (item) => item.name.toLowerCase().endsWith('.epub') || item.name.toLowerCase().endsWith('.kepub'),
-      orElse: () => throw const FormatException('Выберите EPUB-файл.'),
+      orElse: () => throw const FormatException(_t('Выберите EPUB-файл.', 'Select an EPUB file.')),
     );
     final offline = _serverCapabilities == null;
     setState(() => _epubBusy = true);
@@ -767,12 +767,12 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           _epubAudit = report;
           _epubRepairChoices.clear();
           _messages.add(savedPath == null
-              ? 'EPUB исправлен и проверен, но сохранение отменено.'
-              : 'EPUB исправлен и повторно проверен: ${repaired.fileName}');
+              ? _t('EPUB исправлен и проверен, но сохранение отменено.', 'The EPUB was repaired and verified, but saving was cancelled.')
+              : _t('EPUB исправлен и повторно проверен: ${repaired.fileName}', 'EPUB repaired and re-audited: ${repaired.fileName}'));
         });
       }
     } catch (error) {
-      if (mounted) setState(() => _messages.add('Исправление EPUB: $error'));
+      if (mounted) setState(() => _messages.add(_t('Исправление EPUB: $error', 'EPUB repair: $error')));
     } finally {
       if (mounted) setState(() => _epubBusy = false);
     }
@@ -839,33 +839,33 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             ),
             const SizedBox(height: 8),
             Row(children: [
-              metric('${navigation['internal_links'] ?? 0}', _t('внутренних ссылок', 'internal links')),
-              metric('${navigation['footnotes'] ?? 0}', _t('сносок', 'footnotes')),
-              metric('${navigation['note_backlinks'] ?? 0}', _t('обратных ссылок', 'backlinks')),
+              metric('${navigation['internal_links'] ?? 0}', _t(_t('внутренних ссылок', 'internal links'), 'internal links')),
+              metric('${navigation['footnotes'] ?? 0}', _t(_t('сносок', 'footnotes'), 'footnotes')),
+              metric('${navigation['note_backlinks'] ?? 0}', _t(_t('обратных ссылок', 'backlinks'), 'backlinks')),
             ]),
             const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 6, children: [
               _auditBadge(_t('Проблемы spine: $spineMissing', 'Spine issues: $spineMissing'), spineMissing == 0),
-              _auditBadge(_t('Битые фрагменты: $navMissing', 'Broken fragments: $navMissing'), navMissing == 0),
-              _auditBadge(_t('Дубли ID: $duplicateIds', 'Duplicate IDs: $duplicateIds'), duplicateIds == 0),
-              _auditBadge(_t('Сиротские сноски: $orphanNotes', 'Orphaned footnotes: $orphanNotes'), orphanNotes == 0),
-              _auditBadge(_t('Нет обратных ссылок: $missingBacklinks', 'Missing backlinks: $missingBacklinks'), missingBacklinks == 0),
+              _auditBadge(_t(_t('Битые фрагменты: $navMissing', 'Broken fragments: $navMissing'), 'Broken fragments: $navMissing'), navMissing == 0),
+              _auditBadge(_t(_t('Дубли ID: $duplicateIds', 'Duplicate IDs: $duplicateIds'), 'Duplicate IDs: $duplicateIds'), duplicateIds == 0),
+              _auditBadge(_t(_t('Сиротские сноски: $orphanNotes', 'Orphaned footnotes: $orphanNotes'), 'Orphaned footnotes: $orphanNotes'), orphanNotes == 0),
+              _auditBadge(_t(_t('Нет обратных ссылок: $missingBacklinks', 'Missing backlinks: $missingBacklinks'), 'Missing backlinks: $missingBacklinks'), missingBacklinks == 0),
             ]),
           ]
           else ...[
             Text(_t('Навигация и сноски', 'Navigation and footnotes'), style: const TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             Row(children: [
-              metric('${navigation['internal_links'] ?? 0}', 'внутренних ссылок'),
-              metric('${navigation['footnotes'] ?? 0}', 'сносок'),
-              metric('${navigation['note_backlinks'] ?? 0}', 'обратных ссылок'),
+              metric('${navigation['internal_links'] ?? 0}', _t('внутренних ссылок', 'internal links')),
+              metric('${navigation['footnotes'] ?? 0}', _t('сносок', 'footnotes')),
+              metric('${navigation['note_backlinks'] ?? 0}', _t('обратных ссылок', 'backlinks')),
             ]),
             const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 6, children: [
-              _auditBadge('Битые фрагменты: $navMissing', navMissing == 0),
-              _auditBadge('Дубли ID: $duplicateIds', duplicateIds == 0),
-              _auditBadge('Сиротские сноски: $orphanNotes', orphanNotes == 0),
-              _auditBadge('Нет обратных ссылок: $missingBacklinks', missingBacklinks == 0),
+              _auditBadge(_t('Битые фрагменты: $navMissing', 'Broken fragments: $navMissing'), navMissing == 0),
+              _auditBadge(_t('Дубли ID: $duplicateIds', 'Duplicate IDs: $duplicateIds'), duplicateIds == 0),
+              _auditBadge(_t('Сиротские сноски: $orphanNotes', 'Orphaned footnotes: $orphanNotes'), orphanNotes == 0),
+              _auditBadge(_t('Нет обратных ссылок: $missingBacklinks', 'Missing backlinks: $missingBacklinks'), missingBacklinks == 0),
               _auditBadge(_t('Ошибочные обратные ссылки: $brokenBacklinks', 'Invalid backlinks: $brokenBacklinks'), brokenBacklinks == 0),
               _auditBadge(_t('Неоднозначные ресурсы: $ambiguous', 'Ambiguous resources: $ambiguous'), ambiguous == 0),
             ]),
@@ -1003,7 +1003,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     child: ExpansionTile(
       initiallyExpanded: false,
       title: Text(_t('Сервер конвертации Desktop', 'Desktop conversion server')),
-      subtitle: Text(_serverCapabilities == null ? (_serverStatus == 'Не подключён' ? _t('Не подключён', 'Not connected') : _serverStatus) : (_useEnglish ? 'Connected · ${_serverCapabilities!.outputFormats.length} formats · ${_serverCapabilities!.availableBackends.length} engines' : 'Подключён · ${_serverCapabilities!.outputFormats.length} форматов · ${_serverCapabilities!.availableBackends.length} движков')),
+      subtitle: Text(_serverCapabilities == null ? (_serverStatus == _t('Не подключён', 'Not connected') ? _t(_t('Не подключён', 'Not connected'), 'Not connected') : _serverStatus) : (_useEnglish ? 'Connected · ${_serverCapabilities!.outputFormats.length} formats · ${_serverCapabilities!.availableBackends.length} engines' : 'Подключён · ${_serverCapabilities!.outputFormats.length} форматов · ${_serverCapabilities!.availableBackends.length} движков')),
       childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       children: [
         Align(
@@ -1038,7 +1038,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         const SizedBox(height: 6),
         Align(
           alignment: Alignment.centerLeft,
-          child: Text(_serverStatus == 'Не подключён' ? _t('Не подключён', 'Not connected') : _serverStatus, style: TextStyle(color: _serverCapabilities == null ? Colors.white60 : const Color(0xFFA8E063))),
+          child: Text(_serverStatus == _t('Не подключён', 'Not connected') ? _t(_t('Не подключён', 'Not connected'), 'Not connected') : _serverStatus, style: TextStyle(color: _serverCapabilities == null ? Colors.white60 : const Color(0xFFA8E063))),
         ),
         if (_serverCapabilities != null && _serverCapabilities!.availableBackends.length > 1)
           Padding(
@@ -1129,7 +1129,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 icon: const Icon(Icons.language),
                 items: [
                   DropdownMenuItem(value: 'system', child: Text(_t('Система', 'System'))),
-                  const DropdownMenuItem(value: 'ru', child: Text('Русский')),
+                  DropdownMenuItem(value: 'ru', child: Text(_t('Русский', 'Russian'))),
                   const DropdownMenuItem(value: 'en', child: Text('English')),
                 ],
                 onChanged: _busy ? null : (value) {
@@ -1196,7 +1196,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                   title: Text(book.name, maxLines: 2, overflow: TextOverflow.ellipsis),
                   subtitle: Text(_useEnglish ? '${(book.bytes.length / 1024).toStringAsFixed(1)} KB' : '${(book.bytes.length / 1024).toStringAsFixed(1)} КБ'),
                   trailing: IconButton(
-                    tooltip: _useEnglish ? 'Remove ${book.name}' : 'Удалить ${book.name}',
+                    tooltip: _useEnglish ? 'Remove ${book.name}' : _t('Удалить ${book.name}', 'Remove ${book.name}'),
                     onPressed: _busy ? null : () => setState(() {
                       _books.removeAt(index);
                       _messages.clear();
@@ -1283,7 +1283,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                   ),
                 if (_optimizeImages)
                   Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(_useEnglish ? 'JPEG quality: ${_jpegQuality.round()}' : 'Качество JPEG: ${_jpegQuality.round()}'),
+                    Text(_useEnglish ? 'JPEG quality: ${_jpegQuality.round()}' : _t('Качество JPEG: ${_jpegQuality.round()}', 'JPEG quality: ${_jpegQuality.round()}')),
                     Slider(
                       value: _jpegQuality,
                       min: 1,
@@ -1371,7 +1371,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(_useEnglish ? 'Ambiguous resource: $target' : 'Неоднозначный ресурс: $target'),
+                                  Text(_useEnglish ? 'Ambiguous resource: $target' : _t('Неоднозначный ресурс: $target', 'Ambiguous resource: $target')),
                                   const SizedBox(height: 4),
                                   DropdownButtonFormField<String>(
                                     initialValue: candidates.contains(selected) ? selected : null,
