@@ -323,13 +323,16 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
 
   bool _canUseLocal(SelectedBook book) {
     final rawExtension = _extensionOf(book.name);
-    final extension = rawExtension == '.kepub.epub' || rawExtension == '.kepub'
-        ? 'kepub'
-        : rawExtension == '.fb2.zip' || rawExtension == '.fbz'
-            ? 'fb2zip'
-            : rawExtension == '.fb3.zip'
-                ? 'fb3zip'
-            : rawExtension.replaceFirst('.', '');
+    final String extension;
+    if (rawExtension == '.kepub.epub' || rawExtension == '.kepub') {
+      extension = 'kepub';
+    } else if (rawExtension == '.fb2.zip' || rawExtension == '.fbz') {
+      extension = 'fb2zip';
+    } else if (rawExtension == '.fb3.zip') {
+      extension = 'fb3zip';
+    } else {
+      extension = rawExtension.replaceFirst('.', '');
+    }
     return ConversionService.supportedInputs.contains(extension) &&
         ConversionService.supportedOutputs.contains(_localOutput);
   }
@@ -1085,7 +1088,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             if (_books.isEmpty)
               const Card(child: Padding(
                 padding: EdgeInsets.all(22),
-                child: Text('Файлы ещё не выбраны. Офлайн: TXT, Markdown, FB2, FB3/FB3.zip, EPUB/KEPUB, RTF, DOCX, ODT, HTML/XHTML. Подключите сервер для PDF, MOBI/AZW и других расширенных форматов Desktop.'),
+                child: Text('Файлы ещё не выбраны. Офлайн: TXT, Markdown, FB2/FB2.zip/FBZ, FB3/FB3.zip, EPUB/KEPUB, RTF, DOCX, ODT, HTML/XHTML. Подключите сервер для PDF, MOBI/AZW и других расширенных форматов Desktop.'),
               ))
             else ...[
               Row(
