@@ -80,7 +80,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   bool _serverBusy = false;
   bool _preferServer = true;
   String _serverBackend = 'native';
-  String _serverStatus = 'Не подключён';
+  String _serverStatus = _t('Не подключён', 'Not connected');
   String _preset = 'balanced';
   bool _cleanup = true;
   bool _repairResources = false;
@@ -255,7 +255,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     if (url.isEmpty || _serverBusy || _busy) return;
     setState(() {
       _serverBusy = true;
-      _serverStatus = 'Подключение…';
+      _serverStatus = _t('Подключение…', 'Connecting…');
     });
     try {
       final capabilities = await _apiService.connect(url);
@@ -264,17 +264,17 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         _serverCapabilities = capabilities;
         if (!capabilities.availableBackends.contains(_serverBackend)) _serverBackend = 'native';
         _serverBusy = false;
-        _serverStatus = 'Подключён · v${capabilities.version} · ${(capabilities.maxUploadBytes / (1024 * 1024)).toStringAsFixed(0)} МБ';
+        _serverStatus = _useEnglish ? 'Connected · v${capabilities.version} · ${(capabilities.maxUploadBytes / (1024 * 1024)).toStringAsFixed(0)} MB' : 'Подключён · v${capabilities.version} · ${(capabilities.maxUploadBytes / (1024 * 1024)).toStringAsFixed(0)} МБ';
         if (!_outputItems().any((item) => item.value == _output)) _output = 'fb2';
       });
       await _saveServerUrl(url);
-      if (!silent) _showMessage('Подключён сервер конвертации. Доступно форматов: ${capabilities.outputFormats.length}.');
+      if (!silent) _showMessage(_useEnglish ? 'Conversion server connected. Available formats: ${capabilities.outputFormats.length}.' : 'Подключён сервер конвертации. Доступно форматов: ${capabilities.outputFormats.length}.');
     } catch (error) {
       if (!mounted) return;
       setState(() {
         _serverCapabilities = null;
         _serverBusy = false;
-        _serverStatus = 'Ошибка подключения: $error';
+        _serverStatus = _useEnglish ? 'Connection error: $error' : 'Ошибка подключения: $error';
         if (!_localOutputIds.contains(_output)) _output = 'fb2';
       });
     }
