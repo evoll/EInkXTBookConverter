@@ -990,7 +990,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               final kb = item['estimated_kb'] is num ? item['estimated_kb'] : '—';
               return Padding(
                 padding: const EdgeInsets.only(top: 5),
-                child: Text('• $title — $kb КБ', style: const TextStyle(color: Colors.orangeAccent)),
+                child: Text(_useEnglish ? '• $title — $kb KB' : '• $title — $kb КБ', style: const TextStyle(color: Colors.orangeAccent)),
               );
             }),
           ],
@@ -1038,7 +1038,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         const SizedBox(height: 6),
         Align(
           alignment: Alignment.centerLeft,
-          child: Text(_serverStatus, style: TextStyle(color: _serverCapabilities == null ? Colors.white60 : const Color(0xFFA8E063))),
+          child: Text(_serverStatus == 'Не подключён' ? _t('Не подключён', 'Not connected') : _serverStatus, style: TextStyle(color: _serverCapabilities == null ? Colors.white60 : const Color(0xFFA8E063))),
         ),
         if (_serverCapabilities != null && _serverCapabilities!.availableBackends.length > 1)
           Padding(
