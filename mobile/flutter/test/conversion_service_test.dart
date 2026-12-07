@@ -2845,6 +2845,85 @@ $code````'''));
     expect(unique.single['replacement'], '../assets/missing.png');
   });
 
+  test('uses the selected Windows-1251 encoding and keeps each TXT line separate', () async {
+    final source = Uint8List.fromList([
+      0xCF, 0xF0, 0xE8, 0xE2, 0xE5, 0xF2, 0x0A,
+      0xCC, 0xE8, 0xF0,
+    ]);
+    final converted = await service.convert(
+      fileName: 'windows-1251.txt',
+      input: source,
+      outputFormat: 'fb2',
+      txtEncoding: 'cp1251',
+      txtLineMode: 'lines',
+    );
+    final xml = XmlDocument.parse(utf8.decode(converted.bytes));
+    final paragraphs = xml.findAllElements('p').map((element) => element.innerText).toList();
+    expect(paragraphs, containsAllInOrder(['Привет', 'Мир']));
+  });
+
+  test('whole-file TXT paragraph mode normalizes all whitespace', () async {
+    final converted = await service.convert(
+      fileName: 'whole-file.txt',
+      input: Uint8List.fromList(utf8.encode(' First   line\nSecond\tline ')),
+      outputFormat: 'fb2',
+      paragraphDetection: 'none',
+    );
+    final xml = XmlDocument.parse(utf8.decode(converted.bytes));
+    final paragraphs = xml.findAllElements('p').map((element) => element.innerText).toList();
+    expect(paragraphs, ['First line Second line']);
+  });
+
+  test('TXT line mode takes precedence over whole-file paragraph mode', () async {
+    final converted = await service.convert(
+      fileName: 'lines.txt',
+      input: Uint8List.fromList(utf8.encode('First line\nSecond line')),
+      outputFormat: 'fb2',
+      txtLineMode: 'lines',
+      paragraphDetection: 'none',
+    );
+    final xml = XmlDocument.parse(utf8.decode(converted.bytes));
+    final paragraphs = xml.findAllElements('p').map((element) => element.innerText).toList();
+    expect(paragraphs, containsAllInOrder(['First line', 'Second line']));
+  });
+
+  test('supports explicit UTF-16 little-endian TXT decoding', () async {
+    final source = Uint8List.fromList([
+      0xFF, 0xFE, 0x41, 0x00, 0x42, 0x00,
+    ]);
+    final converted = await service.convert(
+      fileName: 'utf16.txt',
+      input: source,
+      outputFormat: 'fb2',
+      txtEncoding: 'utf-16-le',
+    );
+    expect(utf8.decode(converted.bytes), contains('AB'));
+  });
+
+  test('auto UTF-16 detects a big-endian byte order mark', () async {
+    final source = Uint8List.fromList([
+      0xFE, 0xFF, 0x00, 0x41, 0x00, 0x42,
+    ]);
+    final converted = await service.convert(
+      fileName: 'utf16-be.txt',
+      input: source,
+      outputFormat: 'fb2',
+      txtEncoding: 'utf-16',
+    );
+    expect(utf8.decode(converted.bytes), contains('AB'));
+  });
+
+  test('decodes Windows-1252 punctuation explicitly', () async {
+    final source = Uint8List.fromList([0x50, 0x72, 0x69, 0x63, 0x65, 0x3A, 0x20, 0x80]);
+    final converted = await service.convert(
+      fileName: 'windows-1252.txt',
+      input: source,
+      outputFormat: 'fb2',
+      txtEncoding: 'cp1252',
+    );
+    expect(utf8.decode(converted.bytes), contains('Price: €'));
+  });
+
   test('repairs uniquely identified EPUB resources offline and re-audits the result', () async {
     final original = _testEpub(withBrokenResource: true, withBrokenSrcset: true);
     final repaired = await service.repairEpub(
