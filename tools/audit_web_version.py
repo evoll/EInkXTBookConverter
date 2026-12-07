@@ -62,6 +62,10 @@ def audit_web_build(root: Path = ROOT) -> list[str]:
         if f"Web v{package_version}" not in html or 'id="web-version"' not in html:
             errors.append("web footer badge does not match package version")
 
+        expected_footer_title = f'title="EInkXT Book Converter {package_version} · Stage {stage}"'
+        if expected_footer_title not in html:
+            errors.append("web footer tooltip version/stage does not match package and manifest")
+
         if '<meta name="application-version" content="' + package_version + '" />' not in html:
             errors.append("web HTML application-version metadata does not match package version")
         if '<meta name="application-stage" content="' + stage + '" />' not in html:

@@ -36,7 +36,7 @@ def make_project(root: Path, version: str = "0.4.108", stage: str = "4.147") -> 
     (root / "web" / "index.html").write_text(
         f'<meta name="application-version" content="{version}" />'
         f'<meta name="application-stage" content="{stage}" />'
-        f'<span id="web-version">Web v{version}</span>', encoding="utf-8"
+        f'<span id="web-version" title="EInkXT Book Converter {version} · Stage {stage}">Web v{version}</span>', encoding="utf-8"
     )
     (root / "web" / "app.js").write_text(
         "loadWebVersion(); compareWebAndServerVersion(health.version)", encoding="utf-8"
@@ -57,6 +57,16 @@ def test_web_build_version_audit_rejects_manifest_drift(tmp_path):
     manifest["version"] = "0.4.107"
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
     assert any("web manifest version" in error for error in audit_web_build(tmp_path))
+
+
+def test_web_build_version_audit_rejects_footer_tooltip_drift(tmp_path):
+    make_project(tmp_path)
+    html_path = tmp_path / "web" / "index.html"
+    html_path.write_text(
+        html_path.read_text(encoding="utf-8").replace("Stage 4.147", "Stage 4.146"),
+        encoding="utf-8",
+    )
+    assert any("footer tooltip" in error for error in audit_web_build(tmp_path))
 
 
 def test_web_build_version_audit_rejects_html_version_drift(tmp_path):
