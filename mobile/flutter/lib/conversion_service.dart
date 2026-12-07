@@ -4677,15 +4677,15 @@ class ConversionService {
         ? 'blank-lines'
         : paragraphDetection;
     final List<String> paragraphs;
-    if (effectiveDetection == 'none') {
-      final value = normalized.trim();
-      paragraphs = value.isEmpty ? const <String>[] : <String>[value];
-    } else if (effectiveDetection == 'single-line' || lineMode == 'lines') {
+    if (effectiveDetection == 'single-line' || lineMode == 'lines') {
       paragraphs = normalized
           .split('\n')
           .map((line) => line.trim())
           .where((line) => line.isNotEmpty)
           .toList(growable: false);
+    } else if (effectiveDetection == 'none') {
+      final value = normalized.trim();
+      paragraphs = value.isEmpty ? const <String>[] : <String>[value];
     } else if (effectiveDetection == 'blank-lines') {
       paragraphs = normalized
           .split(RegExp(r'\n[ \t]*\n+'))
