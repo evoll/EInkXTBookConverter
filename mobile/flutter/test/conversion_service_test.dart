@@ -2727,6 +2727,22 @@ $code````'''));
     expect(unique.single['replacement'], '../assets/missing.png');
   });
 
+  test('repairs uniquely identified EPUB resources offline and re-audits the result', () async {
+    final original = _testEpub(withBrokenResource: true);
+    final repaired = await service.repairEpub(
+      fileName: 'resources.epub',
+      input: original,
+    );
+    expect(repaired.mimeType, 'application/epub+zip');
+    final report = await service.auditEpub(
+      fileName: repaired.fileName,
+      input: repaired.bytes,
+    );
+    expect(report['missing'], isEmpty);
+    expect(report['unique_repairs'], isEmpty);
+    expect(report['healthy'], isTrue);
+  });
+
   test('audits EPUB footnotes, backlinks and legacy named anchors offline', () async {
     final report = await service.auditEpub(
       fileName: 'footnotes.epub',
