@@ -648,11 +648,12 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   }
 
   Future<void> _repairSelectedEpub() async {
-    if (_serverCapabilities == null || _epubBusy || _busy) return;
+    if (_epubBusy || _busy) return;
     final book = _books.firstWhere(
       (item) => item.name.toLowerCase().endsWith('.epub') || item.name.toLowerCase().endsWith('.kepub'),
       orElse: () => throw const FormatException('Выберите EPUB-файл.'),
     );
+    final offline = _serverCapabilities == null;
     setState(() => _epubBusy = true);
     try {
       final ambiguous = (_epubAudit?['ambiguous_repairs'] as List?) ?? const [];
@@ -670,28 +671,41 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           'candidate': candidate,
         });
       }
-      final repaired = await _apiService.repairEpub(
-        baseUrl: _serverUrlController.text.trim(),
-        fileName: book.name,
-        input: book.bytes,
-        approvals: approvals,
-      );
-      final savedPath = await FilePicker.saveFile(fileName: repaired.fileName, bytes: repaired.bytes, mimeType: repaired.mimeType);
-      final report = await _apiService.verifyEpub(
-        baseUrl: _serverUrlController.text.trim(),
+      final repaired = offline
+          ? await _service.repairEpub(
+              fileName: book.name,
+              input: book.bytes,
+              approvals: approvals,
+            )
+          : await _apiService.repairEpub(
+              baseUrl: _serverUrlController.text.trim(),
+              fileName: book.name,
+              input: book.bytes,
+              approvals: approvals,
+            );
+      final savedPath = await FilePicker.saveFile(
         fileName: repaired.fileName,
-        input: repaired.bytes,
+        bytes: repaired.bytes,
+        mimeType: repaired.mimeType,
       );
+      final report = offline
+          ? await _service.auditEpub(fileName: repaired.fileName, input: repaired.bytes)
+          : await _apiService.verifyEpub(
+              baseUrl: _serverUrlController.text.trim(),
+              fileName: repaired.fileName,
+              input: repaired.bytes,
+            );
       if (mounted) {
         setState(() {
           _epubAudit = report;
+          _epubRepairChoices.clear();
           _messages.add(savedPath == null
               ? 'EPUB исправлен и проверен, но сохранение отменено.'
               : 'EPUB исправлен и повторно проверен: ${repaired.fileName}');
         });
       }
     } catch (error) {
-      if (mounted) { setState(() => _messages.add('Исправление EPUB: $error')); }
+      if (mounted) setState(() => _messages.add('Исправление EPUB: $error'));
     } finally {
       if (mounted) setState(() => _epubBusy = false);
     }
