@@ -1372,6 +1372,14 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                     : const Icon(Icons.transform),
                   label: Text(_busy ? 'Конвертация…' : (_serverCapabilities != null && _preferServer ? 'Конвертировать через сервер' : 'Конвертировать')),
                 )),
+                if (_books.length > 1)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: Text(
+                      'Для пакетной конвертации можно выбрать одну папку вывода; если отменить выбор, появится диалог сохранения для каждого файла.',
+                      style: TextStyle(color: Colors.white60, fontSize: 12),
+                    ),
+                  ),
               ]),
             )),
             if (_messages.isNotEmpty) ...[
