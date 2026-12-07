@@ -317,6 +317,118 @@ class ConversionService {
         warnings.add('Небезопасная ссылка manifest "$href": ${error.message}');
       }
     }
+    final checkedResources = <Map<String, Object?>>[];
+    final uniqueRepairs = <Map<String, Object?>>[];
+    final ambiguousRepairs = <Map<String, Object?>>[];
+    final resourceIssueKeys = <String>{};
+    final archivePaths = files.keys.toList(growable: false);
+    int resourceChecks = 0;
+
+    String relativePath(String source, String target) {
+      final sourceParts = source.split('/')..removeLast();
+      final targetParts = target.split('/');
+      var common = 0;
+      while (common < sourceParts.length && common < targetParts.length &&
+          sourceParts[common] == targetParts[common]) {
+        common++;
+      }
+      return [
+        ...List<String>.filled(sourceParts.length - common, '..'),
+        ...targetParts.skip(common),
+      ].join('/');
+    }
+
+    void inspectReference(String source, String target, String kind, {String? attribute}) {
+      final href = target.trim();
+      if (href.isEmpty) return;
+      try {
+        final uri = Uri.parse(href);
+        if (uri.hasScheme || uri.hasAuthority || href.startsWith('//')) return;
+        final resolved = _resolveEpubPath(source, href);
+        resourceChecks++;
+        final resource = files[resolved];
+        if (resource != null && resource.isFile) return;
+        final key = source + '\\u0000' + kind + '\\u0000' + (attribute ?? '') + '\\u0000' + href;
+        if (!resourceIssueKeys.add(key)) return;
+        checkedResources.add({
+          'source': source,
+          'target': href,
+          'resolved_target': resolved,
+          'kind': kind,
+          if (attribute != null) 'attribute': attribute,
+        });
+      } on FormatException catch (error) {
+        warnings.add('Небезопасная ссылка на ресурс "$href" в "$source": ' + error.message);
+      }
+    }
+
+    final cssUrlPattern = RegExp(r'''url\(\s*(['"]?)(.*?)\1\s*\)''', caseSensitive: false);
+    final cssImportPattern = RegExp(r'''@import\s+(?:url\(\s*)?['"]?([^'")\s;]+)''', caseSensitive: false);
+    for (final path in contentDocuments) {
+      final file = files[path];
+      if (file == null || !file.isFile) continue;
+      try {
+        final document = XmlDocument.parse(utf8.decode(file.content, allowMalformed: false));
+        for (final element in document.descendants.whereType<XmlElement>()) {
+          for (final attribute in element.attributes) {
+            final name = attribute.name.local.toLowerCase();
+            final value = attribute.value;
+            if (name == 'style') {
+              for (final match in cssUrlPattern.allMatches(value)) {
+                inspectReference(path, match.group(2) ?? '', 'inline-css', attribute: attribute.name.toString());
+              }
+              for (final match in cssImportPattern.allMatches(value)) {
+                inspectReference(path, match.group(1) ?? '', 'inline-css', attribute: attribute.name.toString());
+              }
+            } else if (name == 'srcset') {
+              for (final token in value.split(',')) {
+                final parts = token.trim().split(RegExp(r'\s+'));
+                inspectReference(path, parts.isEmpty ? '' : parts.first, 'srcset', attribute: attribute.name.toString());
+              }
+            } else if (const {'src', 'href', 'poster', 'data'}.contains(name)) {
+              inspectReference(path, value, 'content', attribute: attribute.name.toString());
+            }
+          }
+        }
+      } catch (error) {
+        warnings.add('Не удалось проверить ресурсы XML "$path": $error');
+      }
+    }
+    for (final item in manifest.childElements.where((e) => e.name.local == 'item')) {
+      final path = _resolveEpubPath(opfPath, item.getAttribute('href') ?? '');
+      final mediaType = (item.getAttribute('media-type') ?? '').toLowerCase();
+      if (mediaType != 'text/css') continue;
+      final file = files[path];
+      if (file == null || !file.isFile) continue;
+      try {
+        final css = utf8.decode(file.content, allowMalformed: false);
+        for (final match in cssUrlPattern.allMatches(css)) {
+          inspectReference(path, match.group(2) ?? '', 'css');
+        }
+        for (final match in cssImportPattern.allMatches(css)) {
+          inspectReference(path, match.group(1) ?? '', 'css');
+        }
+      } catch (error) {
+        warnings.add('Не удалось проверить CSS "$path": $error');
+      }
+    }
+    for (final issue in checkedResources) {
+      final resolved = issue['resolved_target']?.toString() ?? '';
+      final basename = resolved.split('/').last.toLowerCase();
+      final candidates = archivePaths.where((path) => path.split('/').last.toLowerCase() == basename).toList();
+      final uri = Uri.parse(issue['target']?.toString() ?? '');
+      final suffix = (uri.hasQuery ? '?' + uri.query : '') + (uri.hasFragment ? '#' + uri.fragment : '');
+      if (candidates.length == 1) {
+        uniqueRepairs.add({
+          ...issue,
+          'replacement': relativePath(issue['source']!.toString(), candidates.single) + suffix,
+        });
+      } else if (candidates.length > 1) {
+        ambiguousRepairs.add({...issue, 'candidates': candidates});
+      }
+    }
+    missing.addAll(checkedResources);
+
     final missingSpine = <String>[];
     for (final itemref in spine.childElements.where((e) => e.name.local == 'itemref')) {
       final idref = itemref.getAttribute('idref') ?? '';
@@ -478,8 +590,9 @@ class ConversionService {
       'offline_scope': 'ZIP integrity, package structure, manifest resource existence, spine references, internal link targets, duplicate IDs, legacy anchor names, fragment targets, footnote references and backlinks. Automatic repair requires the native server.',
       'missing': missing,
       'missing_manifest': missingSpine,
-      'unique_repairs': <Object?>[],
-      'ambiguous_repairs': <Object?>[],
+      'checked': resourceChecks,
+      'unique_repairs': uniqueRepairs,
+      'ambiguous_repairs': ambiguousRepairs,
       'navigation': {
         'healthy': navigationHealthy,
         'internal_links': internalLinks,
