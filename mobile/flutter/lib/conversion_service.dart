@@ -784,7 +784,7 @@ class ConversionService {
     return {
       'file': fileName,
       'analysis_mode': 'offline_flutter',
-      'offline_scope': 'ZIP integrity, package structure, manifest resource existence, spine references, internal link targets, duplicate IDs, legacy anchor names, fragment targets, footnote references and backlinks. Automatic repair requires the native server.',
+      'offline_scope': 'ZIP integrity, package structure, manifest resource existence, spine references, internal link targets, duplicate IDs, legacy anchor names, fragment targets, footnote references and backlinks. Resource-path repairs are available offline for unique matches and explicitly approved ambiguous candidates; other repair types may require the native server.',
       'missing': missing,
       'missing_manifest': missingManifestResources,
       'missing_spine': missingSpine,
