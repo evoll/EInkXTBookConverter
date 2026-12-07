@@ -15,7 +15,10 @@ class MainActivity : FlutterActivity() {
     private val settingsChannel = "einkxt/settings"
     private val directoryChannel = "einkxt/directory"
     private val directoryRequestCode = 6108
+    private val outputDirectoryRequestCode = 6109
     private var pendingDirectoryResult: MethodChannel.Result? = null
+    private var pendingOutputDirectoryResult: MethodChannel.Result? = null
+    private var outputTreeUri: Uri? = null
     private var pendingExtensions: Set<String> = emptySet()
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -72,12 +75,73 @@ class MainActivity : FlutterActivity() {
                             result.error("folder_picker_failed", error.message, null)
                         }
                     }
+                    "pickOutputDirectory" -> {
+                        if (pendingOutputDirectoryResult != null) {
+                            result.error("picker_busy", "An output folder selection is already in progress.", null)
+                            return@setMethodCallHandler
+                        }
+                        outputTreeUri = null
+                        pendingOutputDirectoryResult = result
+                        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                            addFlags(
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
+                                    Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
+                            )
+                        }
+                        try {
+                            startActivityForResult(intent, outputDirectoryRequestCode)
+                        } catch (error: Exception) {
+                            pendingOutputDirectoryResult = null
+                            result.error("output_folder_picker_failed", error.message, null)
+                        }
+                    }
+                    "saveOutputFile" -> {
+                        try {
+                            val fileName = call.argument<String>("fileName")
+                                ?: throw IllegalArgumentException("Output file name is missing.")
+                            val tempPath = call.argument<String>("tempPath")
+                                ?: throw IllegalArgumentException("Temporary output path is missing.")
+                            val mimeType = call.argument<String>("mimeType") ?: "application/octet-stream"
+                            result.success(saveOutputFile(fileName, tempPath, mimeType))
+                        } catch (error: Exception) {
+                            result.error("output_save_failed", error.message, null)
+                        }
+                    }
                     else -> result.notImplemented()
                 }
             }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == outputDirectoryRequestCode) {
+            val callback = pendingOutputDirectoryResult
+            pendingOutputDirectoryResult = null
+            val selectedUri = data?.data
+            if (callback != null) {
+                if (resultCode != RESULT_OK || selectedUri == null || data == null) {
+                    outputTreeUri = null
+                    callback.success(null)
+                } else {
+                    try {
+                        val granted = data.flags and
+                            (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                        if (granted != 0) contentResolver.takePersistableUriPermission(selectedUri, granted)
+                        outputTreeUri = selectedUri
+                        callback.success(queryDisplayName(
+                            DocumentsContract.buildDocumentUriUsingTree(
+                                selectedUri,
+                                DocumentsContract.getTreeDocumentId(selectedUri)
+                            )
+                        ) ?: "Output")
+                    } catch (error: Exception) {
+                        outputTreeUri = null
+                        callback.error("output_folder_access_failed", error.message, null)
+                    }
+                }
+            }
+        }
         if (requestCode == directoryRequestCode) {
             val callback = pendingDirectoryResult
             pendingDirectoryResult = null
@@ -119,6 +183,77 @@ class MainActivity : FlutterActivity() {
             pendingExtensions = emptySet()
         }
         super.onActivityResult(requestCode, resultCode, data)
+    }
+
+    private fun saveOutputFile(fileName: String, tempPath: String, mimeType: String): String {
+        val treeUri = outputTreeUri ?: throw IllegalStateException("Choose an output folder first.")
+        val safeName = fileName.trim()
+        if (safeName.isEmpty() || safeName.length > 180 ||
+            safeName == "." || safeName == ".." ||
+            safeName.contains("/") || safeName.contains("\\") ||
+            safeName.any { it.code < 32 || it.code == 127 }) {
+            throw IllegalArgumentException("Unsafe output file name.")
+        }
+        val cacheRoot = cacheDir.canonicalFile
+        val temporary = File(tempPath).canonicalFile
+        if (temporary.parentFile != cacheRoot || !temporary.isFile ||
+            temporary.length() > 256L * 1024L * 1024L) {
+            throw IllegalArgumentException("Temporary output file is outside the app cache or exceeds the size limit.")
+        }
+        val rootId = DocumentsContract.getTreeDocumentId(treeUri)
+        val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId)
+        val uniqueName = uniqueOutputName(treeUri, rootId, safeName)
+        val destination = DocumentsContract.createDocument(
+            contentResolver,
+            parentUri,
+            mimeType.ifBlank { "application/octet-stream" },
+            uniqueName
+        ) ?: throw IllegalStateException("The selected provider could not create an output document.")
+        try {
+            val output = contentResolver.openOutputStream(destination, "wt")
+                ?: throw IllegalStateException("The selected provider could not open the output document.")
+            temporary.inputStream().use { input ->
+                output.use { stream -> input.copyTo(stream, 64 * 1024) }
+            }
+        } catch (error: Exception) {
+            try {
+                DocumentsContract.deleteDocument(contentResolver, destination)
+            } catch (_: Exception) {
+                // Best-effort cleanup of a partially written document.
+            }
+            throw error
+        }
+        return uniqueName
+    }
+
+    private fun uniqueOutputName(treeUri: Uri, parentDocumentId: String, requested: String): String {
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocumentId)
+        val existing = mutableSetOf<String>()
+        val columns = arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+        contentResolver.query(childrenUri, columns, null, null, null)?.use { cursor ->
+            val nameColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            while (cursor.moveToNext()) {
+                cursor.getString(nameColumn)?.let { existing.add(it.lowercase(Locale.ROOT)) }
+            }
+        }
+        if (requested.lowercase(Locale.ROOT) !in existing) return requested
+        val dot = requested.lastIndexOf('.')
+        val stem = if (dot > 0) requested.substring(0, dot) else requested
+        val extension = if (dot > 0) requested.substring(dot) else ""
+        for (index in 2..10000) {
+            val candidate = "${stem}_$index$extension"
+            if (candidate.lowercase(Locale.ROOT) !in existing) return candidate
+        }
+        throw IllegalStateException("Could not allocate a unique output file name.")
+    }
+
+    private fun queryDisplayName(documentUri: Uri): String? {
+        val columns = arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+        return contentResolver.query(documentUri, columns, null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                cursor.getString(cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME))
+            } else null
+        }
     }
 
     private fun collectBooks(
