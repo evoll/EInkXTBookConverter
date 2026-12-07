@@ -358,7 +358,7 @@ class ConversionService {
                 changedReferences++;
                 return leading + pieces.join(' ');
               }).join(',');
-            } else if (kind == 'content') {
+            } else if (kind == 'content' || kind == 'manifest-resource') {
               final trimmed = value.trim();
               if (trimmed == target) {
                 final leading = value.substring(0, value.length - value.trimLeft().length);
@@ -454,6 +454,7 @@ class ConversionService {
     if (manifest == null || spine == null) throw const FormatException('OPF не содержит manifest или spine.');
     final ids = <String>{};
     final missing = <Map<String, Object?>>[];
+    final missingManifestResources = <Map<String, Object?>>[];
     final warnings = <String>[];
     final contentDocuments = <String>{};
     for (final item in manifest.childElements.where((e) => e.name.local == 'item')) {
@@ -472,7 +473,7 @@ class ConversionService {
         if (RegExp(r'(?:html|xml|ncx)').hasMatch(mediaType)) contentDocuments.add(target);
         final resource = files[target];
         if (resource == null || !resource.isFile) {
-          missing.add({'source': opfPath, 'target': href, 'resolved_target': target,
+          missingManifestResources.add({'source': opfPath, 'target': href, 'resolved_target': target,
             'kind': 'manifest-resource', 'attribute': 'href', 'candidates': <String>[]});
         }
       } on FormatException catch (error) {
@@ -604,7 +605,11 @@ class ConversionService {
         warnings.add('Не удалось проверить CSS "$path": $error');
       }
     }
-    for (final issue in checkedResources) {
+    final repairableResourceIssues = <Map<String, Object?>>[
+      ...checkedResources,
+      ...missingManifestResources,
+    ];
+    for (final issue in repairableResourceIssues) {
       final resolved = issue['resolved_target']?.toString() ?? '';
       final basename = resolved.split('/').last.toLowerCase();
       final candidates = archivePaths.where((path) => path != issue['source'] && path.split('/').last.toLowerCase() == basename).toList();
@@ -779,9 +784,10 @@ class ConversionService {
     return {
       'file': fileName,
       'analysis_mode': 'offline_flutter',
-      'offline_scope': 'ZIP integrity, package structure, manifest resource existence, spine references, internal link targets, duplicate IDs, legacy anchor names, fragment targets, footnote references and backlinks. Automatic repair requires the native server.',
+      'offline_scope': 'ZIP integrity, package structure, manifest resource existence, spine references, internal link targets, duplicate IDs, legacy anchor names, fragment targets, footnote references and backlinks. Resource-path repairs are available offline for unique matches and explicitly approved ambiguous candidates; other repair types may require the native server.',
       'missing': missing,
-      'missing_manifest': missingSpine,
+      'missing_manifest': missingManifestResources,
+      'missing_spine': missingSpine,
       'checked': resourceChecks,
       'unique_repairs': uniqueRepairs,
       'ambiguous_repairs': ambiguousRepairs,
@@ -799,7 +805,7 @@ class ConversionService {
         'offline_scope': 'Internal links, duplicate IDs, legacy anchor names, fragment targets, footnote references and backlinks are checked. Automatic repair requires the native server.',
       },
       'warnings': warnings,
-      'healthy': missing.isEmpty && missingSpine.isEmpty && warnings.isEmpty && navigationHealthy,
+      'healthy': missing.isEmpty && missingManifestResources.isEmpty && missingSpine.isEmpty && warnings.isEmpty && navigationHealthy,
     };
   }
 

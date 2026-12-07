@@ -725,6 +725,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     final issues = (navigation['issues'] as List?) ?? const [];
     final resourceMissing = count(report['missing']);
     final manifestMissing = count(report['missing_manifest']);
+    final spineMissing = count(report['missing_spine']);
     final unique = count(report['unique_repairs']);
     final ambiguous = count(report['ambiguous_repairs']);
     final navMissing = count(navigation['missing_fragments']);
@@ -747,7 +748,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Icon(
-              resourceMissing == 0 && manifestMissing == 0 && (navigation.isEmpty || navHealthy)
+              resourceMissing == 0 && manifestMissing == 0 && spineMissing == 0 && (navigation.isEmpty || navHealthy)
                   ? Icons.verified_outlined
                   : Icons.warning_amber_rounded,
               color: resourceMissing == 0 && manifestMissing == 0 && (navigation.isEmpty || navHealthy)
@@ -760,7 +761,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           const SizedBox(height: 10),
           Row(children: [
             metric('$resourceMissing', 'битых ресурсов'),
-            metric('$manifestMissing', 'ресурсов вне manifest'),
+            metric('$manifestMissing', 'отсутствует в manifest'),
             metric('$unique', 'однозначных исправлений'),
           ]),
           const Divider(height: 20),
@@ -777,6 +778,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             ]),
             const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 6, children: [
+              _auditBadge('Проблемы spine: $spineMissing', spineMissing == 0),
               _auditBadge('Битые фрагменты: $navMissing', navMissing == 0),
               _auditBadge('Дубли ID: $duplicateIds', duplicateIds == 0),
               _auditBadge('Сиротские сноски: $orphanNotes', orphanNotes == 0),
@@ -1248,7 +1250,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                   ExpansionTile(
                     tilePadding: EdgeInsets.zero,
                     title: const Text('Аудит и исправление EPUB'),
-                    subtitle: Text(_serverCapabilities == null ? 'Офлайн: ZIP, OPF, manifest и spine; расширенный аудит и исправление доступны через сервер' : 'Ресурсы, внутренние ссылки, фрагменты, сноски и повторная проверка'),
+                    subtitle: Text(_serverCapabilities == null ? 'Офлайн: ZIP/OPF, ресурсы, ссылки, фрагменты и сноски; исправление путей ресурсов доступно локально. Сервер добавляет расширенные операции.' : 'Ресурсы, внутренние ссылки, фрагменты, сноски и повторная проверка'),
                     children: [
                       Wrap(spacing: 8, runSpacing: 8, children: [
                         OutlinedButton.icon(
