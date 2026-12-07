@@ -6,7 +6,7 @@ import 'package:archive/archive.dart';
 import 'package:image/image.dart' as img;
 import 'package:xml/xml.dart';
 
-Uint8List _testEpub({String chapterOne = 'Первая глава.', String chapterTwo = 'Вторая глава.', String? extraName, bool withNavigation = false, bool withFootnotes = false, bool withBrokenResource = false, bool withBrokenManifestResource = false, bool withBrokenSrcset = false, bool withImage = false, bool withExternalImage = false, bool omitSecondChapter = false, String? listMarkup, Uint8List? imageBytes}) {
+Uint8List _testEpub({String chapterOne = 'Первая глава.', String chapterTwo = 'Вторая глава.', String? extraName, bool withNavigation = false, bool withFootnotes = false, bool withBrokenResource = false, bool withBrokenManifestResource = false, bool withBrokenSrcset = false, bool withImage = false, bool withExternalImage = false, bool omitSecondChapter = false, bool withInternalHeading = false, String? listMarkup, Uint8List? imageBytes}) {
   final archive = Archive();
   final mime = utf8.encode('application/epub+zip');
   archive.add(ArchiveFile.noCompress('mimetype', mime.length, mime));
