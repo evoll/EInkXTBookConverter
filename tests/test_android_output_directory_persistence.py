@@ -96,3 +96,30 @@ def test_new_output_folder_is_committed_before_replacing_the_active_uri() -> Non
     assert 'if (!preferencesSaved)' in result_handler
     assert 'releasePersistableUriPermission(selectedUri, granted)' in result_handler
     assert 'Could not persist the selected output folder.' in result_handler
+
+
+def test_restored_output_folder_requires_a_live_persisted_read_write_grant() -> None:
+    source = (
+        ROOT
+        / "mobile"
+        / "flutter"
+        / "android"
+        / "app"
+        / "src"
+        / "main"
+        / "kotlin"
+        / "com"
+        / "einkxt"
+        / "flutter"
+        / "MainActivity.kt"
+    ).read_text(encoding="utf-8")
+    restore = source.split("val restoredOutputTreeUri =", 1)[1].split(
+        "MethodChannel(flutterEngine.dartExecutor.binaryMessenger, settingsChannel)", 1
+    )[0]
+
+    assert "contentResolver.persistedUriPermissions.any" in restore
+    assert "permission.uri == restoredUri" in restore
+    assert "permission.isReadPermission" in restore
+    assert "permission.isWritePermission" in restore
+    assert "outputTreeUri = restoredOutputTreeUri.takeIf { hasPersistedOutputAccess }" in restore
+    assert "preferences.edit().remove(outputFolderPreferenceKey).commit()" in restore
