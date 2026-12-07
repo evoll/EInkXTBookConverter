@@ -1059,6 +1059,13 @@ void main() {
     expect(chapter, isNot(contains('epub:type')));
     expect(chapter, isNot(contains('<section')));
     expect(archive.find('EPUB/nav.xhtml'), isNull);
+    final roundTrip = await service.convert(
+      fileName: result.fileName,
+      input: result.bytes,
+      outputFormat: 'txt',
+    );
+    expect(utf8.decode(roundTrip.bytes), contains('Первая глава.'));
+    expect(utf8.decode(roundTrip.bytes), contains('Вторая глава.'));
   });
 
   test('preserves original EPUB bytes for EPUB-to-EPUB conversion', () async {
