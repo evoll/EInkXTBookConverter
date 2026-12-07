@@ -2,7 +2,7 @@
 
 - [x] Persist the selected Storage Access Framework tree URI and restore it when the Flutter activity is recreated or the app restarts.
 - [x] Preserve the previous output destination when the folder picker is cancelled.
-- [x] Require and persist a write permission grant before accepting a new destination.
+- [x] Require and persist read/write permission grants before accepting a new destination.
 - [x] Add regression coverage for URI persistence, cancellation and write-permission enforcement.
 - [ ] Validate destination restoration and batch writes on physical Android devices and multiple Storage Access Framework providers.
 
