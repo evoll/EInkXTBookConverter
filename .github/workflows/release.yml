@@ -49,6 +49,7 @@ jobs:
       - name: Audit web, package and API version alignment
         run: python tools/audit_web_version.py
       - name: Verify tag matches package version
+        if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/release/v')
         shell: bash
         env:
           RELEASE_REF_TYPE: ${{ github.ref_type }}
