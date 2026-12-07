@@ -2875,6 +2875,30 @@ $code````'''));
     expect(utf8.decode(converted.bytes), contains('AB'));
   });
 
+  test('auto UTF-16 detects a big-endian byte order mark', () async {
+    final source = Uint8List.fromList([
+      0xFE, 0xFF, 0x00, 0x41, 0x00, 0x42,
+    ]);
+    final converted = await service.convert(
+      fileName: 'utf16-be.txt',
+      input: source,
+      outputFormat: 'fb2',
+      txtEncoding: 'utf-16',
+    );
+    expect(utf8.decode(converted.bytes), contains('AB'));
+  });
+
+  test('decodes Windows-1252 punctuation explicitly', () async {
+    final source = Uint8List.fromList([0x50, 0x72, 0x69, 0x63, 0x65, 0x3A, 0x20, 0x80]);
+    final converted = await service.convert(
+      fileName: 'windows-1252.txt',
+      input: source,
+      outputFormat: 'fb2',
+      txtEncoding: 'cp1252',
+    );
+    expect(utf8.decode(converted.bytes), contains('Price: €'));
+  });
+
   test('repairs uniquely identified EPUB resources offline and re-audits the result', () async {
     final original = _testEpub(withBrokenResource: true, withBrokenSrcset: true);
     final repaired = await service.repairEpub(
