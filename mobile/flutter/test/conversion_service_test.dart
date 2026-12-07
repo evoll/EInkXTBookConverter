@@ -2845,6 +2845,36 @@ $code````'''));
     expect(unique.single['replacement'], '../assets/missing.png');
   });
 
+  test('uses the selected Windows-1251 encoding and keeps each TXT line separate', () async {
+    final source = Uint8List.fromList([
+      0xCF, 0xF0, 0xE8, 0xE2, 0xE5, 0xF2, 0x0A,
+      0xCC, 0xE8, 0xF0,
+    ]);
+    final converted = await service.convert(
+      fileName: 'windows-1251.txt',
+      input: source,
+      outputFormat: 'fb2',
+      txtEncoding: 'cp1251',
+      txtLineMode: 'lines',
+    );
+    final xml = XmlDocument.parse(utf8.decode(converted.bytes));
+    final paragraphs = xml.findAllElements('p').map((element) => element.innerText).toList();
+    expect(paragraphs, containsAllInOrder(['Привет', 'Мир']));
+  });
+
+  test('supports explicit UTF-16 little-endian TXT decoding', () async {
+    final source = Uint8List.fromList([
+      0xFF, 0xFE, 0x41, 0x00, 0x42, 0x00,
+    ]);
+    final converted = await service.convert(
+      fileName: 'utf16.txt',
+      input: source,
+      outputFormat: 'fb2',
+      txtEncoding: 'utf-16-le',
+    );
+    expect(utf8.decode(converted.bytes), contains('AB'));
+  });
+
   test('repairs uniquely identified EPUB resources offline and re-audits the result', () async {
     final original = _testEpub(withBrokenResource: true, withBrokenSrcset: true);
     final repaired = await service.repairEpub(
