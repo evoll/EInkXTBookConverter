@@ -1,3 +1,10 @@
+## Stage 4.304 — manual Android build signing isolation
+
+- [x] Make production keystore configuration conditional on a version-tag release.
+- [x] Keep production certificate verification mandatory for tagged releases only.
+- [x] Add regression coverage proving manual dispatch does not require production signing secrets.
+- [ ] Execute the manual cross-platform build workflow and audit all resulting artifacts.
+
 ## Stage 4.303 — release workflow and cross-platform metadata
 
 - [x] Synchronize the Web manifest, HTML metadata/footer and Android build number with the current stage.
