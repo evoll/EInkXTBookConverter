@@ -601,6 +601,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               txtEncoding: _txtEncoding,
               txtLineMode: _txtLineMode,
               paragraphDetection: _paragraphDetection,
+              splitChapters: _splitChapters,
+              splitTargetKb: _splitTargetKb,
             );
           } else {
             throw FormatException(_t('Для этого файла или формата требуется подключить нативный сервер.', 'This file or format requires a connected native server.'));
