@@ -1036,7 +1036,7 @@ void main() {
       input: source,
       outputFormat: 'epub2',
     );
-    expect(result.fileName, 'source.epub2');
+    expect(result.fileName, 'source.epub');
     expect(result.mimeType, 'application/epub+zip');
     final archive = ZipDecoder().decodeBytes(result.bytes, verify: true, throwOnError: true);
     expect(archive.files.first.name, 'mimetype');
