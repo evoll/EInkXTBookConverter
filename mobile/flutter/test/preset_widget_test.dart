@@ -1,9 +1,33 @@
+import 'dart:typed_data';
 import 'package:einkxt_book_converter/main.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('shows EPUB repair action without a connected native server', (tester) async {
+    tester.view.physicalSize = const Size(900, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(MaterialApp(
+      home: ConverterHome(
+        initialBooks: [SelectedBook('offline-book.epub', Uint8List(0))],
+      ),
+    ));
+    final audit = find.ancestor(
+      of: find.text('Аудит и исправление EPUB'),
+      matching: find.byType(ExpansionTile),
+    );
+    await tester.ensureVisible(audit);
+    await tester.tap(audit);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Исправить и проверить'), findsOneWidget);
+    expect(find.textContaining('Офлайн: ZIP/OPF'), findsOneWidget);
+  });
+
   testWidgets('changing image profile or preset clears Atkinson dithering', (tester) async {
     tester.view.physicalSize = const Size(900, 1800);
     tester.view.devicePixelRatio = 1;
