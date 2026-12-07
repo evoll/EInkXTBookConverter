@@ -1174,7 +1174,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             if (_books.isEmpty)
               Card(child: Padding(
                 padding: const EdgeInsets.all(22),
-                child: Text(_t('Файлы ещё не выбраны. Офлайн: TXT, Markdown, FB2/FB2.zip/FBZ, FB3/FB3.zip, EPUB/KEPUB, RTF, DOCX, ODT, HTML/XHTML. Подключите сервер для PDF, MOBI/AZW и других расширенных форматов Desktop.', 'No files selected. Offline: TXT, Markdown, FB2/FB2.zip/FBZ, FB3/FB3.zip, EPUB/KEPUB, RTF, DOCX, ODT and HTML/XHTML. Connect a server for PDF, MOBI/AZW and other extended Desktop formats.')),
+                child: Text(_t('Файлы ещё не выбраны. Офлайн: TXT, Markdown, FB2/FB2.zip/FBZ, FB3/FB3.zip, EPUB/KEPUB, RTF, DOCX, ODT, HTML/XHTML (импорт и экспорт). Подключите сервер для PDF, MOBI/AZW и других расширенных форматов Desktop.', 'No files selected. Offline: TXT, Markdown, FB2/FB2.zip/FBZ, FB3/FB3.zip, EPUB/KEPUB, RTF, DOCX, ODT and HTML/XHTML import/export. Connect a server for PDF, MOBI/AZW and other extended Desktop formats.')),
               ))
             else ...[
               Row(
