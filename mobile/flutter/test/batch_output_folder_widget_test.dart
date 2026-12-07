@@ -20,11 +20,13 @@ void main() {
     messenger.setMockMethodCallHandler(settingsChannel, (call) async => null);
 
     var folderSelections = 0;
+    final folderPicked = Completer<void>();
     final savedNames = <String>[];
     final savedAll = Completer<void>();
     messenger.setMockMethodCallHandler(directoryChannel, (call) async {
       if (call.method == 'pickOutputDirectory') {
         folderSelections++;
+        if (!folderPicked.isCompleted) folderPicked.complete();
         return 'Batch folder';
       }
       if (call.method == 'saveOutputFile') {
@@ -50,8 +52,14 @@ void main() {
       ]),
     ));
 
-    await tester.ensureVisible(find.text('Конвертировать').last);
-    await tester.tap(find.text('Конвертировать').last);
+    final convertButton = find.ancestor(
+      of: find.text('Конвертировать').last,
+      matching: find.byType(FilledButton),
+    );
+    expect(tester.widget<FilledButton>(convertButton).onPressed, isNotNull);
+    await tester.ensureVisible(convertButton);
+    await tester.tap(convertButton);
+    await tester.runAsync(() => folderPicked.future.timeout(const Duration(seconds: 5)));
     await tester.runAsync(() => savedAll.future.timeout(const Duration(seconds: 20)));
     await tester.pumpAndSettle();
 
