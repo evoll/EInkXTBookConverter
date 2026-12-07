@@ -1216,12 +1216,12 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                   initialValue: _preset,
                   isExpanded: true,
                   decoration: InputDecoration(labelText: _t('Пресет обработки', 'Processing preset')),
-                  items: const [
-                    DropdownMenuItem(value: 'balanced', child: Text('Balanced')),
-                    DropdownMenuItem(value: 'eink_x4', child: Text('E-Ink X4 / X4 Pro')),
-                    DropdownMenuItem(value: 'xteink_x3', child: Text('Xteink X3')),
-                    DropdownMenuItem(value: 'archive', child: Text('Archive')),
-                    DropdownMenuItem(value: 'compact', child: Text('Compact')),
+                  items: [
+                    DropdownMenuItem(value: 'balanced', child: Text(_t('Сбалансированный', 'Balanced'))),
+                    const DropdownMenuItem(value: 'eink_x4', child: Text('E-Ink X4 / X4 Pro')),
+                    const DropdownMenuItem(value: 'xteink_x3', child: Text('Xteink X3')),
+                    DropdownMenuItem(value: 'archive', child: Text(_t('Архив', 'Archive'))),
+                    DropdownMenuItem(value: 'compact', child: Text(_t('Компактный', 'Compact'))),
                   ],
                   onChanged: _busy ? null : (value) => _applyPreset(value ?? 'balanced'),
                 ),
