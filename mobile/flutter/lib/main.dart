@@ -1250,7 +1250,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                   ExpansionTile(
                     tilePadding: EdgeInsets.zero,
                     title: const Text('Аудит и исправление EPUB'),
-                    subtitle: Text(_serverCapabilities == null ? 'Офлайн: ZIP, OPF, manifest и spine; расширенный аудит и исправление доступны через сервер' : 'Ресурсы, внутренние ссылки, фрагменты, сноски и повторная проверка'),
+                    subtitle: Text(_serverCapabilities == null ? 'Офлайн: ZIP/OPF, ресурсы, ссылки, фрагменты и сноски; исправление путей ресурсов доступно локально. Сервер добавляет расширенные операции.' : 'Ресурсы, внутренние ссылки, фрагменты, сноски и повторная проверка'),
                     children: [
                       Wrap(spacing: 8, runSpacing: 8, children: [
                         OutlinedButton.icon(
