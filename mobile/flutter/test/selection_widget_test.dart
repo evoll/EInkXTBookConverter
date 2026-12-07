@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   testWidgets('selected books can be removed individually and cleared', (tester) async {
     await tester.pumpWidget(MaterialApp(
-      home: ConverterHome(initialBooks: [
+      home: ConverterHome(initialLanguage: 'ru', initialBooks: [
         SelectedBook('first.txt', Uint8List.fromList([1, 2, 3])),
         SelectedBook('second.epub', Uint8List.fromList([4, 5, 6, 7])),
       ]),
