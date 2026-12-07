@@ -595,11 +595,12 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               if (savedName != null) savedPath = '$outputFolder/$savedName';
             } catch (error) {
               _messages.add('Не удалось сохранить ${converted.fileName} в выбранную папку: $error. Откройте диалог сохранения файла.');
-              savedPath = await FilePicker.saveFile(
+              final savedUri = await FilePicker.saveFile(
                 fileName: converted.fileName,
                 bytes: converted.bytes,
                 mimeType: converted.mimeType,
               );
+              savedPath = savedUri?.toString();
             } finally {
               try {
                 if (await temporary.exists()) await temporary.delete();
@@ -608,11 +609,12 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               }
             }
           } else {
-            savedPath = await FilePicker.saveFile(
+            final savedUri = await FilePicker.saveFile(
               fileName: converted.fileName,
               bytes: converted.bytes,
               mimeType: converted.mimeType,
             );
+            savedPath = savedUri?.toString();
           }
           message = savedPath == null
               ? '${book.name}: сохранение отменено.'
