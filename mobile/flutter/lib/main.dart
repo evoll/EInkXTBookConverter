@@ -625,18 +625,20 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   }
 
   Future<void> _auditSelectedEpub() async {
-    if (_serverCapabilities == null || _epubBusy || _busy) return;
+    if (_epubBusy || _busy) return;
     final book = _books.firstWhere(
       (item) => item.name.toLowerCase().endsWith('.epub') || item.name.toLowerCase().endsWith('.kepub'),
       orElse: () => throw const FormatException('Выберите EPUB-файл.'),
     );
     setState(() { _epubBusy = true; _epubAudit = null; _epubRepairChoices.clear(); });
     try {
-      final report = await _apiService.auditEpub(
-        baseUrl: _serverUrlController.text.trim(),
-        fileName: book.name,
-        input: book.bytes,
-      );
+      final report = _serverCapabilities == null
+          ? await _service.auditEpub(fileName: book.name, input: book.bytes)
+          : await _apiService.auditEpub(
+              baseUrl: _serverUrlController.text.trim(),
+              fileName: book.name,
+              input: book.bytes,
+            );
       if (mounted) setState(() => _epubAudit = report);
     } catch (error) {
       if (mounted) setState(() => _messages.add('Проверка EPUB: $error'));
@@ -1205,12 +1207,12 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                    ],
                  ),
                  const SizedBox(height: 12),
-                if (_serverCapabilities != null && _books.any((book) => book.name.toLowerCase().endsWith('.epub') || book.name.toLowerCase().endsWith('.kepub'))) ...[
+                if (_books.any((book) => book.name.toLowerCase().endsWith('.epub') || book.name.toLowerCase().endsWith('.kepub'))) ...[
                   const SizedBox(height: 12),
                   ExpansionTile(
                     tilePadding: EdgeInsets.zero,
                     title: const Text('Аудит и исправление EPUB'),
-                    subtitle: const Text('Ресурсы, внутренние ссылки, фрагменты, сноски и повторная проверка'),
+                    subtitle: Text(_serverCapabilities == null ? 'Офлайн: ZIP, OPF, manifest и spine; расширенный аудит и исправление доступны через сервер' : 'Ресурсы, внутренние ссылки, фрагменты, сноски и повторная проверка'),
                     children: [
                       Wrap(spacing: 8, runSpacing: 8, children: [
                         OutlinedButton.icon(
@@ -1218,11 +1220,12 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                           icon: const Icon(Icons.fact_check_outlined),
                           label: Text(_epubBusy ? 'Проверка…' : 'Проверить EPUB'),
                         ),
-                        FilledButton.tonalIcon(
-                          onPressed: _epubBusy || _busy || !_canRepairAuditedEpub ? null : _repairSelectedEpub,
-                          icon: const Icon(Icons.build_circle_outlined),
-                          label: const Text('Исправить и проверить'),
-                        ),
+                        if (_serverCapabilities != null)
+                          FilledButton.tonalIcon(
+                            onPressed: _epubBusy || _busy || !_canRepairAuditedEpub ? null : _repairSelectedEpub,
+                            icon: const Icon(Icons.build_circle_outlined),
+                            label: const Text('Исправить и проверить'),
+                          ),
                       ]),
                       if (_epubAudit != null) ...[
                         Padding(
