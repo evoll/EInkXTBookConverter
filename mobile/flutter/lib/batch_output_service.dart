@@ -23,7 +23,7 @@ class BatchOutputService {
     );
     try {
       await temporary.writeAsBytes(bytes, flush: true);
-      return await _channel.invokeMethod<String>(
+      return await channel.invokeMethod<String>(
         'saveOutputFile',
         {
           'fileName': fileName,
