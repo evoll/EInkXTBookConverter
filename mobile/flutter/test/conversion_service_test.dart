@@ -2729,7 +2729,7 @@ $code````'''));
   });
 
   test('repairs uniquely identified EPUB resources offline and re-audits the result', () async {
-    final original = _testEpub(withBrokenResource: true);
+    final original = _testEpub(withBrokenResource: true, withBrokenSrcset: true);
     final repaired = await service.repairEpub(
       fileName: 'resources.epub',
       input: original,
