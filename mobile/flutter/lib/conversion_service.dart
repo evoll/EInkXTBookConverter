@@ -4728,15 +4728,23 @@ class ConversionService {
         }
         output.write(escapeHtml(value.substring(offset, nextIndex)).replaceAll('\n', '<br/>\n'));
         if (nextAsset != null) {
-          final encoded = base64.encode(nextAsset.bytes);
-          output.write('<img src="data:${escapeHtml(nextAsset.mediaType)};base64,$encoded" alt="${escapeHtml(nextAsset.altText)}"/>');
+          const safeImageTypes = {'image/png', 'image/jpeg', 'image/gif', 'image/webp'};
+          if (safeImageTypes.contains(nextAsset.mediaType.toLowerCase())) {
+            final encoded = base64.encode(nextAsset.bytes);
+            output.write('<img src="data:${escapeHtml(nextAsset.mediaType)};base64,$encoded" alt="${escapeHtml(nextAsset.altText)}"/>');
+          } else {
+            output.write(escapeHtml(nextAsset.altText));
+          }
           offset = nextIndex + nextAsset.marker.length;
         } else if (nextLink != null) {
           final uri = Uri.tryParse(nextLink.href);
           final scheme = uri?.scheme.toLowerCase();
-          final safe = uri != null && !uri.hasAuthority ||
-              (uri != null && uri.hasAuthority && uri.userInfo.isEmpty && uri.host.isNotEmpty);
-          final allowed = safe && (scheme == 'http' || scheme == 'https' || scheme == 'mailto');
+          final allowed = uri != null && switch (scheme) {
+            'http' || 'https' =>
+              uri.hasAuthority && uri.host.isNotEmpty && uri.userInfo.isEmpty,
+            'mailto' => !uri.hasAuthority && uri.path.isNotEmpty,
+            _ => false,
+          };
           final label = renderInline(nextLink.label);
           output.write(allowed
               ? '<a href="${escapeHtml(nextLink.href)}">$label</a>'
