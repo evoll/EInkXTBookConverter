@@ -327,15 +327,16 @@ class ConversionService {
       final sourceEntries = archive.files.where((entry) => entry.name == source && entry.isFile).toList();
       final raw = sourceEntries.isEmpty ? null : sourceEntries.first;
       if (raw == null) throw FormatException('Файл EPUB для исправления отсутствует: $source');
+      final sourceBytes = updates[source] ?? raw.content;
       final target = issue['target']?.toString() ?? '';
       final replacement = issue['replacement']?.toString() ?? '';
       final kind = issue['kind']?.toString() ?? '';
       if (kind == 'css') {
-        final css = utf8.decode(raw.content, allowMalformed: false);
+        final css = utf8.decode(sourceBytes, allowMalformed: false);
         final updated = replaceCss(css, target, replacement);
         if (updated != css) updates[source] = Uint8List.fromList(utf8.encode(updated));
       } else {
-        final document = XmlDocument.parse(utf8.decode(raw.content, allowMalformed: false));
+        final document = XmlDocument.parse(utf8.decode(sourceBytes, allowMalformed: false));
         final attributeName = issue['attribute']?.toString() ?? '';
         final beforeIssueChanges = changedReferences;
         for (final element in document.descendants.whereType<XmlElement>()) {
