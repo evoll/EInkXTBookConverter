@@ -2700,9 +2700,10 @@ $code````'''));
       fileName: 'broken.epub',
       input: _testEpub(omitSecondChapter: true),
     );
-    expect(broken['missing'], hasLength(1));
-    expect((broken['missing'] as List).single['resolved_target'], 'OEBPS/text/two.xhtml');
-    expect(broken['missing_manifest'], isEmpty);
+    expect(broken['missing'], isEmpty);
+    expect(broken['missing_manifest'], hasLength(1));
+    expect((broken['missing_manifest'] as List).single['resolved_target'], 'OEBPS/text/two.xhtml');
+    expect(broken['missing_spine'], isEmpty);
     expect(broken['unique_repairs'], isEmpty);
 
     final navigation = await service.auditEpub(
