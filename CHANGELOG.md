@@ -1,3 +1,15 @@
+## Stage 4.302 — Android offline format matrix documentation audit
+
+- Correct the Android capability guide so its offline format list includes the implemented FB3/FB3 ZIP, EPUB 2/3, KEPUB, RTF and HTML/XHTML adapters.
+- Remove the obsolete statement that FB3 is unavailable offline and distinguish unsupported MOBI/AZW/KFX/PDF server-routed formats from documented offline formats.
+- Clarify that supported-format availability does not imply full specification or node-for-node fidelity; retain explicit limitations for complex styling, CSS, metadata/resources and footnotes.
+
+## Stage 4.301 — synchronize browser version tooltip
+
+- Keep the GitHub Pages footer tooltip synchronized with the package version and release stage.
+- Extend the Web version audit and regression tests to reject stale tooltip metadata.
+- No package version bump: runtime and release metadata remain synchronized at 0.4.238 / Stage 4.300 / Android build 4300.
+
 ## Stage 4.300 — synchronize cross-platform release metadata
 
 - Synchronize the Python package, Desktop runtime, self-hosted API, browser manifest/footer and Flutter/Android application version to 0.4.238.
