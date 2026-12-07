@@ -986,7 +986,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     child: ExpansionTile(
       initiallyExpanded: false,
       title: Text(_t('Сервер конвертации Desktop', 'Desktop conversion server')),
-      subtitle: Text(_serverCapabilities == null ? _serverStatus : (_useEnglish ? 'Connected · ${_serverCapabilities!.outputFormats.length} formats · ${_serverCapabilities!.availableBackends.length} engines' : 'Подключён · ${_serverCapabilities!.outputFormats.length} форматов · ${_serverCapabilities!.availableBackends.length} движков')),
+      subtitle: Text(_serverCapabilities == null ? (_serverStatus == 'Не подключён' ? _t('Не подключён', 'Not connected') : _serverStatus) : (_useEnglish ? 'Connected · ${_serverCapabilities!.outputFormats.length} formats · ${_serverCapabilities!.availableBackends.length} engines' : 'Подключён · ${_serverCapabilities!.outputFormats.length} форматов · ${_serverCapabilities!.availableBackends.length} движков')),
       childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       children: [
         Align(
