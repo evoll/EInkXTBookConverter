@@ -1,3 +1,10 @@
+## Stage 4.303 — release workflow and cross-platform metadata
+
+- [x] Synchronize the Web manifest, HTML metadata/footer and Android build number with the current stage.
+- [x] Permit manual release workflow runs from the default branch for build validation while keeping publication tag-only.
+- [x] Add regression coverage for manual dispatch and tag-only publication.
+- [ ] Verify a complete tagged release end-to-end, including all platform assets and SHA-256 manifest.
+
 ## Stage 4.302 — Android offline capability documentation audit
 
 - [x] Reconcile the Android offline input/output matrix with the implemented Flutter adapters: TXT, Markdown, FB2/FB2 ZIP/FBZ, FB3/FB3 ZIP, EPUB 2/3, KEPUB, RTF, DOCX, ODT and HTML/XHTML.
