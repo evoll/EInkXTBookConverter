@@ -81,7 +81,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   bool _serverBusy = false;
   bool _preferServer = true;
   String _serverBackend = 'native';
-  String _serverStatus = _t('Не подключён', 'Not connected');
+  String _serverStatus = 'Не подключён';
   String _preset = 'balanced';
   bool _cleanup = true;
   bool _repairResources = false;
@@ -1003,7 +1003,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     child: ExpansionTile(
       initiallyExpanded: false,
       title: Text(_t('Сервер конвертации Desktop', 'Desktop conversion server')),
-      subtitle: Text(_serverCapabilities == null ? (_serverStatus == _t('Не подключён', 'Not connected') ? _t(_t('Не подключён', 'Not connected'), 'Not connected') : _serverStatus) : (_useEnglish ? 'Connected · ${_serverCapabilities!.outputFormats.length} formats · ${_serverCapabilities!.availableBackends.length} engines' : 'Подключён · ${_serverCapabilities!.outputFormats.length} форматов · ${_serverCapabilities!.availableBackends.length} движков')),
+      subtitle: Text(_serverCapabilities == null ? ((_serverStatus == 'Не подключён' || _serverStatus == 'Not connected') ? _t('Не подключён', 'Not connected') : _serverStatus) : (_useEnglish ? 'Connected · ${_serverCapabilities!.outputFormats.length} formats · ${_serverCapabilities!.availableBackends.length} engines' : 'Подключён · ${_serverCapabilities!.outputFormats.length} форматов · ${_serverCapabilities!.availableBackends.length} движков')),
       childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       children: [
         Align(
@@ -1038,7 +1038,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         const SizedBox(height: 6),
         Align(
           alignment: Alignment.centerLeft,
-          child: Text(_serverStatus == _t('Не подключён', 'Not connected') ? _t(_t('Не подключён', 'Not connected'), 'Not connected') : _serverStatus, style: TextStyle(color: _serverCapabilities == null ? Colors.white60 : const Color(0xFFA8E063))),
+          child: Text((_serverStatus == 'Не подключён' || _serverStatus == 'Not connected') ? _t('Не подключён', 'Not connected') : _serverStatus, style: TextStyle(color: _serverCapabilities == null ? Colors.white60 : const Color(0xFFA8E063))),
         ),
         if (_serverCapabilities != null && _serverCapabilities!.availableBackends.length > 1)
           Padding(
