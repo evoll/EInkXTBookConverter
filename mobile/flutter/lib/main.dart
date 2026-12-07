@@ -758,8 +758,15 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             const SizedBox(height: 8),
             Row(children: [
               metric('${navigation['internal_links'] ?? 0}', 'внутренних ссылок'),
-              metric('$navMissing', 'битых фрагментов'),
-              metric('$duplicateIds', 'дублирующихся ID'),
+              metric('${navigation['footnotes'] ?? 0}', 'сносок'),
+              metric('${navigation['note_backlinks'] ?? 0}', 'обратных ссылок'),
+            ]),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 6, children: [
+              _auditBadge('Битые фрагменты: $navMissing', navMissing == 0),
+              _auditBadge('Дубли ID: $duplicateIds', duplicateIds == 0),
+              _auditBadge('Сиротские сноски: $orphanNotes', orphanNotes == 0),
+              _auditBadge('Нет обратных ссылок: $missingBacklinks', missingBacklinks == 0),
             ]),
           ]
           else ...[

@@ -325,10 +325,19 @@ class ConversionService {
 
     final documents = <String, XmlDocument>{};
     final documentIds = <String, Set<String>>{};
+    final documentIdCounts = <String, Map<String, int>>{};
     final duplicateIds = <Map<String, Object?>>[];
     final missingFragments = <Map<String, Object?>>[];
     final navigationIssues = <Map<String, Object?>>[];
+    final localFragmentLinks = <({String source, String target, String? noterefId})>[];
+    final noteIds = <String>{};
+    final noterefTargets = <String, Set<String>>{};
+    final backlinksByNote = <String, Set<String>>{};
+    final missingBacklinks = <String>{};
+    final brokenBacklinks = <Map<String, String>>[];
     var internalLinks = 0;
+    var footnotes = 0;
+    var noteBacklinks = 0;
     for (final path in contentDocuments) {
       final file = files[path];
       if (file == null || !file.isFile) continue;
@@ -338,9 +347,19 @@ class ConversionService {
         final counts = <String, int>{};
         for (final element in document.descendants.whereType<XmlElement>()) {
           final id = element.getAttribute('id');
-          if (id != null && id.isNotEmpty) counts.update(id, (count) => count + 1, ifAbsent: () => 1);
+          final legacyName = element.name.local.toLowerCase() == 'a'
+              ? element.getAttribute('name')
+              : null;
+          final identifiers = <String>{
+            if (id != null && id.isNotEmpty) id,
+            if (legacyName != null && legacyName.isNotEmpty) legacyName,
+          };
+          for (final identifier in identifiers) {
+            counts.update(identifier, (count) => count + 1, ifAbsent: () => 1);
+          }
         }
         documentIds[path] = counts.keys.toSet();
+        documentIdCounts[path] = counts;
         for (final entry in counts.entries.where((entry) => entry.value > 1)) {
           duplicateIds.add({'source': path, 'id': entry.key, 'count': entry.value});
         }
@@ -349,44 +368,114 @@ class ConversionService {
       }
     }
     for (final entry in documents.entries) {
-      final sourcePath = entry.key;
-      for (final element in entry.value.descendants.whereType<XmlElement>()) {
-        for (final attribute in element.attributes.where((item) => item.name.local.toLowerCase() == 'href')) {
-          final href = attribute.value.trim();
-          if (href.isEmpty) continue;
+      final path = entry.key;
+      void visit(XmlElement element, String location, String? parentNote) {
+        String attribute(String name) {
+          for (final item in element.attributes) {
+            if (item.name.local.toLowerCase() == name) return item.value;
+          }
+          return '';
+        }
+        final id = attribute('id');
+        final relTokens = attribute('rel').toLowerCase().split(RegExp(r'\s+')).where((v) => v.isNotEmpty).toSet();
+        final typeTokens = attribute('type').toLowerCase().split(RegExp(r'\s+')).where((v) => v.isNotEmpty).toSet();
+        final isNote = typeTokens.intersection({'footnote', 'endnote'}).isNotEmpty ||
+            relTokens.intersection({'footnote', 'endnote'}).isNotEmpty;
+        final isNoteref = typeTokens.contains('noteref') || relTokens.contains('noteref');
+        final isBacklink = typeTokens.contains('backlink') || relTokens.contains('backlink');
+        final noteContext = isNote && id.isNotEmpty ? id : parentNote;
+        if (isNote) {
+          footnotes++;
+          if (id.isNotEmpty) noteIds.add(id);
+        }
+        final href = attribute('href').trim();
+        if (href.isNotEmpty) {
           try {
             final uri = Uri.parse(href);
-            if (uri.hasScheme || uri.hasAuthority || href.startsWith('//')) continue;
-            final targetPath = uri.path.isEmpty ? sourcePath : _resolveEpubPath(sourcePath, href);
-            internalLinks++;
-            final targetFile = files[targetPath];
-            if (targetFile == null || !targetFile.isFile) {
-              navigationIssues.add({'kind': 'broken-link', 'source': sourcePath, 'target': href,
-                'message': 'Внутренняя ссылка указывает на отсутствующий файл.'});
-              continue;
-            }
-            if (uri.fragment.isNotEmpty && documentIds.containsKey(targetPath)) {
-              final fragment = Uri.decodeComponent(uri.fragment);
-              if (!(documentIds[targetPath]?.contains(fragment) ?? false)) {
-                final issue = {'source': sourcePath, 'target': href, 'resolved_target': targetPath,
-                  'fragment': fragment};
-                missingFragments.add(issue);
-                navigationIssues.add({'kind': 'missing-fragment', 'source': sourcePath, 'target': href,
-                  'message': 'Целевой фрагмент не найден в документе.'});
+            if (!uri.hasScheme && !uri.hasAuthority && !href.startsWith('//')) {
+              internalLinks++;
+              final targetPath = uri.path.isEmpty ? path : _resolveEpubPath(path, href);
+              if (uri.path.isEmpty && uri.fragment.isNotEmpty) {
+                final fragment = Uri.decodeComponent(uri.fragment);
+                localFragmentLinks.add((source: path, target: fragment, noterefId: isNoteref ? id : null));
+                if (isNoteref) noterefTargets.putIfAbsent(fragment, () => <String>{}).add(id);
+                if (isBacklink) {
+                  if (noteContext != null) {
+                    backlinksByNote.putIfAbsent(noteContext, () => <String>{}).add(fragment);
+                    noteBacklinks++;
+                  } else {
+                    brokenBacklinks.add({'source': location, 'target': fragment});
+                    navigationIssues.add({'kind': 'broken-backlink', 'source': location, 'target': fragment,
+                      'message': 'Обратная ссылка на сноску находится вне её контейнера.'});
+                  }
+                }
+              } else {
+                final targetFile = files[targetPath];
+                if (targetFile == null || !targetFile.isFile) {
+                  navigationIssues.add({'kind': 'broken-link', 'source': path, 'target': href,
+                    'message': 'Внутренняя ссылка указывает на отсутствующий файл.'});
+                } else if (uri.fragment.isNotEmpty && documentIds.containsKey(targetPath) &&
+                    !(documentIds[targetPath]?.contains(Uri.decodeComponent(uri.fragment)) ?? false)) {
+                  final fragment = Uri.decodeComponent(uri.fragment);
+                  final issue = {'source': path, 'target': href, 'resolved_target': targetPath,
+                    'fragment': fragment};
+                  missingFragments.add(issue);
+                  navigationIssues.add({'kind': 'missing-fragment', 'source': path, 'target': href,
+                    'message': 'Целевой фрагмент не найден в документе.'});
+                }
               }
             }
           } on FormatException catch (error) {
-            navigationIssues.add({'kind': 'invalid-link', 'source': sourcePath, 'target': href,
+            navigationIssues.add({'kind': 'invalid-link', 'source': path, 'target': href,
               'message': error.message});
           }
         }
+        for (var index = 0; index < element.childElements.length; index++) {
+          final child = element.childElements.elementAt(index);
+          visit(child, '$location/${child.name.local}[$index]', noteContext);
+        }
+      }
+      visit(entry.value.rootElement, '$path/${entry.value.rootElement.name.local}', null);
+    }
+    for (final link in localFragmentLinks) {
+      if (!(documentIds[link.source]?.contains(link.target) ?? false)) {
+        final issue = {'source': link.source, 'target': '#${link.target}',
+          'resolved_target': link.source, 'fragment': link.target};
+        missingFragments.add(issue);
+        navigationIssues.add({'kind': 'missing-fragment', 'source': link.source, 'target': '#${link.target}',
+          'message': 'Внутренняя ссылка не найдена: #${link.target}'});
+      } else {
+        final count = documentIdCounts[link.source]?[link.target] ?? 0;
+        if (count > 1) {
+          navigationIssues.add({'kind': 'ambiguous-fragment', 'source': link.source, 'target': link.target,
+            'message': 'Внутренняя ссылка ведёт к неоднозначному ID.'});
+        }
+        if (link.noterefId != null && !noteIds.contains(link.target)) {
+          navigationIssues.add({'kind': 'noteref-target', 'source': link.source, 'target': link.target,
+            'message': 'Ссылка-примечание ведёт не к распознанной сноске.'});
+        }
+      }
+    }
+    final orphanFootnotes = noteIds.difference(noterefTargets.keys.toSet());
+    for (final noteId in orphanFootnotes) {
+      navigationIssues.add({'kind': 'orphan-footnote', 'source': '', 'target': noteId,
+        'message': 'Сноска не имеет входящей ссылки noteref: #$noteId'});
+    }
+    for (final noteId in noteIds.intersection(noterefTargets.keys.toSet())) {
+      final expected = noterefTargets[noteId]!.where((id) => id.isNotEmpty).toSet();
+      final actual = backlinksByNote[noteId] ?? <String>{};
+      if (!actual.containsAll(expected)) missingBacklinks.add(noteId);
+      for (final target in actual.difference(expected)) {
+        brokenBacklinks.add({'source': noteId, 'target': target});
+        navigationIssues.add({'kind': 'broken-backlink', 'source': noteId, 'target': target,
+          'message': 'Обратная ссылка не соответствует ссылке noteref.'});
       }
     }
     final navigationHealthy = missingFragments.isEmpty && duplicateIds.isEmpty && navigationIssues.isEmpty;
     return {
       'file': fileName,
       'analysis_mode': 'offline_flutter',
-      'offline_scope': 'ZIP integrity, package structure, manifest resource existence, spine references, internal link targets, duplicate IDs and fragment targets. Footnote semantics and automatic repair require the native server.',
+      'offline_scope': 'ZIP integrity, package structure, manifest resource existence, spine references, internal link targets, duplicate IDs, legacy anchor names, fragment targets, footnote references and backlinks. Automatic repair requires the native server.',
       'missing': missing,
       'missing_manifest': missingSpine,
       'unique_repairs': <Object?>[],
@@ -394,15 +483,15 @@ class ConversionService {
       'navigation': {
         'healthy': navigationHealthy,
         'internal_links': internalLinks,
-        'footnotes': 0,
-        'note_backlinks': 0,
+        'footnotes': footnotes,
+        'note_backlinks': noteBacklinks,
         'issues': navigationIssues,
         'missing_fragments': missingFragments,
         'duplicate_ids': duplicateIds,
-        'orphan_footnotes': <Object?>[],
-        'missing_backlinks': <Object?>[],
-        'broken_backlinks': <Object?>[],
-        'offline_scope': 'Internal links, duplicate IDs and fragment targets are checked. Footnote semantics and backlink validation require the native server.',
+        'orphan_footnotes': orphanFootnotes.toList()..sort(),
+        'missing_backlinks': missingBacklinks.toList()..sort(),
+        'broken_backlinks': brokenBacklinks,
+        'offline_scope': 'Internal links, duplicate IDs, legacy anchor names, fragment targets, footnote references and backlinks are checked. Automatic repair requires the native server.',
       },
       'warnings': warnings,
       'healthy': missing.isEmpty && missingSpine.isEmpty && warnings.isEmpty && navigationHealthy,
