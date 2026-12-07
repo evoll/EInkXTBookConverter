@@ -1542,6 +1542,8 @@ A **bold** and *italic* [link](https://example.com).
 
 
 def test_browser_batch_conversion_writes_to_selected_directory(tmp_path: Path):
+    import urllib.request
+
     if sync_playwright is None:
         pytest.skip("Install the optional browser-test extra to run Playwright integration tests")
     chromium_path = os.environ.get("CHROMIUM_PATH")
