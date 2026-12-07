@@ -4672,6 +4672,12 @@ class ConversionService {
     String lineMode = 'paragraphs',
     String paragraphDetection = 'auto',
   }) {
+    if (!const {'paragraphs', 'lines'}.contains(lineMode)) {
+      throw const FormatException('TXT line mode must be paragraphs or lines.');
+    }
+    if (!const {'auto', 'blank-lines', 'single-line', 'none'}.contains(paragraphDetection)) {
+      throw const FormatException('Invalid TXT paragraph detection mode.');
+    }
     final normalized = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
     final effectiveDetection = paragraphDetection == 'auto'
         ? 'blank-lines'
@@ -4684,7 +4690,7 @@ class ConversionService {
           .where((line) => line.isNotEmpty)
           .toList(growable: false);
     } else if (effectiveDetection == 'none') {
-      final value = normalized.trim();
+      final value = normalized.replaceAll(RegExp(r'\s+'), ' ').trim();
       paragraphs = value.isEmpty ? const <String>[] : <String>[value];
     } else if (effectiveDetection == 'blank-lines') {
       paragraphs = normalized
