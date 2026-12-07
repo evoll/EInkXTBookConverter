@@ -2571,7 +2571,7 @@ class ConversionService {
         if (node is! XmlElement) return;
         final tag = node.name.local.toLowerCase();
         if (tag == 'script' || tag == 'style' || tag == 'noscript' || tag == 'nav') return;
-        if (const {'h1', 'h2', 'h3', 'h4', 'h5', 'h6'}.contains(tag) && firstHeading) {
+        if (const {'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'title'}.contains(tag) && firstHeading) {
           firstHeading = false;
           final heading = plainText(node, basePath: chapterPath).trim();
           if (heading.isNotEmpty) {
@@ -2581,7 +2581,7 @@ class ConversionService {
             } else {
               sectionTitle = heading;
               if (!navigationLevels.containsKey(chapterPath)) {
-                sectionLevel = int.parse(tag.substring(1));
+                sectionLevel = tag == 'title' ? 1 : int.parse(tag.substring(1));
               }
             }
           }
