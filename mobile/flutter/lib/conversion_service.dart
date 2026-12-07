@@ -2809,7 +2809,7 @@ class ConversionService {
       final heading = section.title.isEmpty ? 'Chapter ${index + 1}' : section.title;
       chapterItems.add('<item id="$id" href="$href" media-type="application/xhtml+xml"/>');
       spineItems.add('<itemref idref="$id"/>');
-      if (section.title.isNotEmpty) {
+      if (section.title.isNotEmpty || epub2) {
         final node = <String, dynamic>{
           'level': section.level.clamp(1, 9).toInt(),
           'href': href,
@@ -2877,18 +2877,20 @@ class ConversionService {
     }
     final navigationItems = navigationRoots.map(renderNavigationNode).join();
     if (epub2) {
-      final navPoints = StringBuffer();
-      for (var index = 0; index < sections.length; index++) {
-        final section = sections[index];
-        final number = (index + 1).toString().padLeft(3, '0');
-        final label = section.title.isEmpty ? 'Chapter ${index + 1}' : section.title;
-        navPoints.write(
-          '<navPoint id="navPoint-$number" playOrder="${index + 1}">'
-          '<navLabel><text>${_escapeXml(label)}</text></navLabel>'
-          '<content src="text/chapter-$number.xhtml"/>'
-          '</navPoint>',
-        );
+      var playOrder = 0;
+      String renderNcxNode(Map<String, dynamic> node) {
+        playOrder++;
+        final number = playOrder.toString();
+        final children = (node['children'] as List<Map<String, dynamic>>)
+            .map(renderNcxNode)
+            .join();
+        final nested = children.isEmpty ? '' : '<navPoint id="navPoint-child-$number" playOrder="$playOrder">$children</navPoint>';
+        return '<navPoint id="navPoint-$number" playOrder="$playOrder">'
+            '<navLabel><text>${_escapeXml(node['title'] as String)}</text></navLabel>'
+            '<content src="${node['href']}"/>$nested'
+            '</navPoint>';
       }
+      final navPoints = navigationRoots.map(renderNcxNode).join();
       archive.add(ArchiveFile.string('EPUB/toc.ncx',
           '<?xml version="1.0" encoding="UTF-8"?>'
           '<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">'
