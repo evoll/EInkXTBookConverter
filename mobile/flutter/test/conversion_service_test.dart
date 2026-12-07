@@ -6,7 +6,7 @@ import 'package:archive/archive.dart';
 import 'package:image/image.dart' as img;
 import 'package:xml/xml.dart';
 
-Uint8List _testEpub({String chapterOne = 'Первая глава.', String chapterTwo = 'Вторая глава.', String? extraName, bool withNavigation = false, bool withImage = false, bool withExternalImage = false, bool omitSecondChapter = false, String? listMarkup, Uint8List? imageBytes}) {
+Uint8List _testEpub({String chapterOne = 'Первая глава.', String chapterTwo = 'Вторая глава.', String? extraName, bool withNavigation = false, bool withFootnotes = false, bool withImage = false, bool withExternalImage = false, bool omitSecondChapter = false, String? listMarkup, Uint8List? imageBytes}) {
   final archive = Archive();
   final mime = utf8.encode('application/epub+zip');
   archive.add(ArchiveFile.noCompress('mimetype', mime.length, mime));
@@ -32,7 +32,9 @@ Uint8List _testEpub({String chapterOne = 'Первая глава.', String chap
       '<p>$chapterOne${withImage ? '<img src="../images/pixel.png" alt="Иллюстрация"/> После изображения.' : ''}'
       '${withExternalImage ? '<img src="https://example.org/pixel.png" alt="Внешняя иллюстрация"/>' : ''}</p>'
       '<ul><li>Пункт A<ul><li>Вложенный A</li></ul></li></ul>'
-      '${listMarkup ?? ''}</body></html>'));
+      '${listMarkup ?? ''}'
+      '${withFootnotes ? '<p><a epub:type="noteref" id="ref-1" href="#note-1">1</a></p><a href="#legacy-anchor">Legacy anchor</a><a name="legacy-anchor"></a><aside epub:type="footnote" id="note-1"><p>Текст сноски</p><a epub:type="backlink" href="#ref-1">Назад</a></aside>' : ''}'
+      '</body></html>'));
   if (!omitSecondChapter) {
     archive.add(ArchiveFile.string('OEBPS/text/two.xhtml',
         '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><h2>Глава B</h2>'
@@ -2705,6 +2707,21 @@ $code````'''));
     expect(navReport['internal_links'], 3);
     expect(navReport['missing_fragments'], hasLength(3));
     expect(navReport['healthy'], isFalse);
+  });
+
+  test('audits EPUB footnotes, backlinks and legacy named anchors offline', () async {
+    final report = await service.auditEpub(
+      fileName: 'footnotes.epub',
+      input: _testEpub(withFootnotes: true),
+    );
+    final navigation = report['navigation'] as Map;
+    expect(navigation['healthy'], isTrue);
+    expect(navigation['footnotes'], 1);
+    expect(navigation['note_backlinks'], 1);
+    expect(navigation['orphan_footnotes'], isEmpty);
+    expect(navigation['missing_backlinks'], isEmpty);
+    expect(navigation['missing_fragments'], isEmpty);
+    expect(navigation['internal_links'], 3);
   });
 
   test('analyzes EPUB structure offline in a worker isolate', () async {
