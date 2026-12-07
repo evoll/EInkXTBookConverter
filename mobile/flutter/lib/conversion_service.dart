@@ -395,7 +395,12 @@ class ConversionService {
       }
     }
     for (final item in manifest.childElements.where((e) => e.name.local == 'item')) {
-      final path = _resolveEpubPath(opfPath, item.getAttribute('href') ?? '');
+      String path;
+      try {
+        path = _resolveEpubPath(opfPath, item.getAttribute('href') ?? '');
+      } catch (error) {
+        continue;
+      }
       final mediaType = (item.getAttribute('media-type') ?? '').toLowerCase();
       if (mediaType != 'text/css') continue;
       final file = files[path];
