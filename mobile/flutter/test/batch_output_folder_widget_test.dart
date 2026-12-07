@@ -89,6 +89,7 @@ void main() {
     await tester.tap(convertButton);
     await tester.pump();
     await tester.runAsync(() => folderPicked.future.timeout(const Duration(seconds: 5)));
+    await tester.pump();
     await tester.runAsync(() => savedAll.future.timeout(const Duration(seconds: 5)));
     await tester.pump(const Duration(milliseconds: 100));
 
