@@ -1,3 +1,10 @@
+## Stage 4.304 — manual Android build signing isolation
+
+- Restrict production keystore setup and certificate-fingerprint enforcement to version-tag release runs.
+- Allow manual dispatch from the default branch to build and validate Android artifacts with the configured local/debug signing fallback, without requiring production signing secrets.
+- Keep tagged releases fail-closed: production signing secrets and the pinned certificate fingerprint remain mandatory.
+- Add regression assertions for both conditional signing steps.
+
 ## Stage 4.303 — release metadata and manual build workflow hardening
 
 - Synchronize the Web manifest, HTML metadata/footer, Flutter package metadata and Android build number with the current release stage.
