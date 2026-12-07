@@ -93,6 +93,8 @@ def test_release_publisher_runs_only_for_version_tags_and_uses_unambiguous_comma
     publish = workflow.split("  publish:", 1)[1]
 
     assert "if: startsWith(github.ref, 'refs/tags/v')" in publish
+    assert "if: startsWith(github.ref, 'refs/tags/v')" in workflow.split("name: Configure Android release signing when repository secrets are present", 1)[1].split("name: Resolve Flutter dependencies", 1)[0]
+    assert "if: startsWith(github.ref, 'refs/tags/v')" in workflow.split("name: Verify all release APKs use the configured production certificate", 1)[1].split("uses: actions/upload-artifact", 1)[0]
     assert 'checksums.write(f"{digest}  {asset.name}\\n")' in workflow
     assert 'gh release create "$RELEASE_TAG" release-assets/* --title "EInkXT Book Converter $RELEASE_TAG" --target "$GITHUB_SHA" --generate-notes' in publish
     assert 'gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" -f tag_name="$RELEASE_TAG" -f target_commitish="$GITHUB_SHA" --jq .body > release-notes.md' in publish
