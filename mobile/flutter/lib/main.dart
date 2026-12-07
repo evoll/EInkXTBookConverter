@@ -562,6 +562,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               grayscaleImages: _grayscaleImages,
               atkinsonDither: _atkinsonDither,
               jpegQuality: _jpegQuality.round(),
+              splitChapters: _splitChapters,
             );
           } else {
             throw const FormatException('Для этого файла или формата требуется подключить нативный сервер.');
