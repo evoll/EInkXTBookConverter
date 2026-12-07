@@ -1265,12 +1265,11 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                           icon: const Icon(Icons.fact_check_outlined),
                           label: Text(_epubBusy ? 'Проверка…' : 'Проверить EPUB'),
                         ),
-                        if (_serverCapabilities != null)
-                          FilledButton.tonalIcon(
-                            onPressed: _epubBusy || _busy || !_canRepairAuditedEpub ? null : _repairSelectedEpub,
-                            icon: const Icon(Icons.build_circle_outlined),
-                            label: const Text('Исправить и проверить'),
-                          ),
+                        FilledButton.tonalIcon(
+                          onPressed: _epubBusy || _busy || !_canRepairAuditedEpub ? null : _repairSelectedEpub,
+                          icon: const Icon(Icons.build_circle_outlined),
+                          label: const Text('Исправить и проверить'),
+                        ),
                       ]),
                       if (_epubAudit != null) ...[
                         Padding(
