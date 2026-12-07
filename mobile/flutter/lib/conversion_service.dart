@@ -285,7 +285,7 @@ class ConversionService {
         throw const FormatException('Выбранный ресурс отсутствует в списке проверенных кандидатов.');
       }
       final uri = Uri.parse(issue['target']?.toString() ?? '');
-      final suffix = (uri.hasQuery ? '?' + uri.query : '') + (uri.hasFragment ? '#' + uri.fragment : '');
+      final suffix = '${uri.hasQuery ? '?${uri.query}' : ''}${uri.hasFragment ? '#${uri.fragment}' : ''}';
       final source = issue['source']!.toString();
       final sourceParts = source.split('/')..removeLast();
       final targetParts = candidate.split('/');
@@ -312,12 +312,12 @@ class ConversionService {
         if ((match.group(2) ?? '').trim() != target) return match[0]!;
         changedReferences++;
         final quote = match.group(1) ?? '';
-        return 'url(' + quote + replacement + quote + ')';
+        return 'url($quote$replacement$quote)';
       });
       output = output.replaceAllMapped(importPattern, (match) {
         if (match.group(2) != target) return match[0]!;
         changedReferences++;
-        return (match.group(1) ?? '') + replacement;
+        return '${match.group(1) ?? ''}$replacement';
       });
       return output;
     }
@@ -510,17 +510,17 @@ class ConversionService {
         resourceChecks++;
         final resource = files[resolved];
         if (resource != null && resource.isFile) return;
-        final key = source + '\\u0000' + kind + '\\u0000' + (attribute ?? '') + '\\u0000' + href;
+        final key = '$source\\u0000$kind\\u0000${attribute ?? ''}\\u0000$href';
         if (!resourceIssueKeys.add(key)) return;
         checkedResources.add({
           'source': source,
           'target': href,
           'resolved_target': resolved,
           'kind': kind,
-          if (attribute != null) 'attribute': attribute,
+          'attribute': ?attribute,
         });
       } on FormatException catch (error) {
-        warnings.add('Небезопасная ссылка на ресурс "$href" в "$source": ' + error.message);
+        warnings.add('Небезопасная ссылка на ресурс "$href" в "$source": ${error.message}');
       }
     }
 
