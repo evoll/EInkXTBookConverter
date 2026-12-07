@@ -363,10 +363,12 @@ class ConversionService {
         }
 
         void visit(XmlElement element, String location, String? parentNote) {
-          String attribute(String name) => element.attributes
-              .where((item) => item.name.local.toLowerCase() == name)
-              .map((item) => item.value)
-              .firstOrNull ?? '';
+          String attribute(String name) {
+            for (final item in element.attributes) {
+              if (item.name.local.toLowerCase() == name) return item.value;
+            }
+            return '';
+          }
           final id = attribute('id');
           final relTokens = attribute('rel').toLowerCase().split(RegExp(r'\\s+')).where((v) => v.isNotEmpty).toSet();
           final typeTokens = attribute('type').toLowerCase().split(RegExp(r'\\s+')).where((v) => v.isNotEmpty).toSet();
@@ -426,10 +428,7 @@ class ConversionService {
           }
         }
 
-        for (var index = 0; index < document.rootElement.childElements.length; index++) {
-          final child = document.rootElement.childElements.elementAt(index);
-          visit(child, '$path/${child.name.local}[$index]', null);
-        }
+        visit(document.rootElement, '$path/${document.rootElement.name.local}', null);
       } catch (error) {
         warnings.add('Не удалось разобрать XML-ресурс "$path": $error');
       }
