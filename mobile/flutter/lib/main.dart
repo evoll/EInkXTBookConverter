@@ -985,21 +985,21 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   Widget _buildServerCard() => Card(
     child: ExpansionTile(
       initiallyExpanded: false,
-      title: const Text('Сервер конвертации Desktop'),
-      subtitle: Text(_serverCapabilities == null ? _serverStatus : 'Подключён · ${_serverCapabilities!.outputFormats.length} форматов · ${_serverCapabilities!.availableBackends.length} движков'),
+      title: Text(_t('Сервер конвертации Desktop', 'Desktop conversion server')),
+      subtitle: Text(_serverCapabilities == null ? _serverStatus : (_useEnglish ? 'Connected · ${_serverCapabilities!.outputFormats.length} formats · ${_serverCapabilities!.availableBackends.length} engines' : 'Подключён · ${_serverCapabilities!.outputFormats.length} форматов · ${_serverCapabilities!.availableBackends.length} движков')),
       childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       children: [
-        const Align(
+        Align(
           alignment: Alignment.centerLeft,
-          child: Text('Подключите собственный EInkXT сервер для полного каталога форматов и расширенных параметров. При серверной конвертации исходные книги отправляются на указанный адрес — используйте только доверенный сервер.'),
+          child: Text(_t('Подключите собственный EInkXT сервер для полного каталога форматов и расширенных параметров. При серверной конвертации исходные книги отправляются на указанный адрес — используйте только доверенный сервер.', 'Connect your own EInkXT server for the full format catalog and advanced options. During server conversion, source books are sent to the configured address — use a server you trust.')),
         ),
         const SizedBox(height: 10),
         TextField(
           controller: _serverUrlController,
           enabled: !_busy && !_serverBusy,
           keyboardType: TextInputType.url,
-          decoration: const InputDecoration(
-            labelText: 'URL сервера',
+          decoration: InputDecoration(
+            labelText: _t('URL сервера', 'Server URL'),
             hintText: 'https://converter.example.com',
             border: OutlineInputBorder(),
           ),
@@ -1008,7 +1008,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         Row(children: [
           Expanded(child: FilledButton(
             onPressed: _busy || _serverBusy ? null : _connectServer,
-            child: Text(_serverBusy ? 'Подключение…' : 'Подключить'),
+            child: Text(_serverBusy ? _t('Подключение…', 'Connecting…') : _t('Подключить', 'Connect')),
           )),
           if (_serverCapabilities != null) ...[
             const SizedBox(width: 8),
@@ -1029,8 +1029,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             child: DropdownButtonFormField<String>(
               key: ValueKey(_serverBackend),
               initialValue: _serverBackend,
-              decoration: const InputDecoration(
-                labelText: 'Движок конвертации',
+              decoration: InputDecoration(
+                labelText: _t('Движок конвертации', 'Conversion engine'),
                 border: OutlineInputBorder(),
               ),
               items: [
@@ -1052,13 +1052,13 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(_t('Предпочитать серверную конвертацию', 'Prefer server conversion')),
-            subtitle: const Text('При выключении локальные форматы обрабатываются на устройстве.'),
+            subtitle: Text(_t('При выключении локальные форматы обрабатываются на устройстве.', 'When disabled, supported formats are processed locally on the device.')),
             value: _preferServer,
             onChanged: _busy ? null : (value) => setState(() => _preferServer = value),
           ),
-        const Align(
+        Align(
           alignment: Alignment.centerLeft,
-          child: Text('Для публичных адресов используйте HTTPS. HTTP разрешён только для localhost и частных адресов локальной сети.', style: TextStyle(color: Colors.white60, fontSize: 11)),
+          child: Text(_t('Для публичных адресов используйте HTTPS. HTTP разрешён только для localhost и частных адресов локальной сети.', 'Use HTTPS for public addresses. HTTP is allowed only for localhost and private local-network addresses.'), style: const TextStyle(color: Colors.white60, fontSize: 11)),
         ),
       ],
     ),
