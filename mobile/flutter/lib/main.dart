@@ -62,6 +62,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   static const int _maxInputFileBytes = 128 * 1024 * 1024;
   static const int _maxQueuedBytes = 256 * 1024 * 1024;
   static const int _maxQueuedBooks = 1000;
+  String _language = 'system';
   String _output = 'fb2';
   String _profile = 'generic';
   bool _busy = false;
@@ -120,7 +121,13 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
 
   _ReaderProfile selectedProfileFor(String id) => _profiles.firstWhere((profile) => profile.id == id);
 
+  bool get _useEnglish => _language == 'en' ||
+      (_language == 'system' && !Platform.localeName.toLowerCase().startsWith('ru'));
+
+  String _t(String russian, String english) => _useEnglish ? english : russian;
+
   Map<String, Object?> _conversionSettingsSnapshot() => {
+    'language': _language,
     'output': _output,
     'profile': _profile,
     'optimize_images': _optimizeImages,
@@ -172,6 +179,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             String? stringValue(String key) => decoded[key] is String ? decoded[key] as String : null;
             bool boolValue(String key, bool fallback) => decoded[key] is bool ? decoded[key] as bool : fallback;
             int intValue(String key, int fallback) => decoded[key] is num ? (decoded[key] as num).round() : fallback;
+            _language = stringValue('language') ?? _language;
+            if (!const {'system', 'ru', 'en'}.contains(_language)) _language = 'system';
             final profile = stringValue('profile');
             if (profile != null && _profiles.any((item) => item.id == profile)) _profile = profile;
             final output = stringValue('output');
