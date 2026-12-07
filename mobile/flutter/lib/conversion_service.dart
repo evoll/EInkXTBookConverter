@@ -358,7 +358,7 @@ class ConversionService {
                 changedReferences++;
                 return leading + pieces.join(' ');
               }).join(',');
-            } else if (kind == 'content') {
+            } else if (kind == 'content' || kind == 'manifest-resource') {
               final trimmed = value.trim();
               if (trimmed == target) {
                 final leading = value.substring(0, value.length - value.trimLeft().length);
@@ -604,7 +604,11 @@ class ConversionService {
         warnings.add('Не удалось проверить CSS "$path": $error');
       }
     }
-    for (final issue in checkedResources) {
+    final repairableResourceIssues = <Map<String, Object?>>[
+      ...checkedResources,
+      ...missing.where((issue) => issue['kind'] == 'manifest-resource'),
+    ];
+    for (final issue in repairableResourceIssues) {
       final resolved = issue['resolved_target']?.toString() ?? '';
       final basename = resolved.split('/').last.toLowerCase();
       final candidates = archivePaths.where((path) => path != issue['source'] && path.split('/').last.toLowerCase() == basename).toList();
@@ -781,7 +785,8 @@ class ConversionService {
       'analysis_mode': 'offline_flutter',
       'offline_scope': 'ZIP integrity, package structure, manifest resource existence, spine references, internal link targets, duplicate IDs, legacy anchor names, fragment targets, footnote references and backlinks. Automatic repair requires the native server.',
       'missing': missing,
-      'missing_manifest': missingSpine,
+      'missing_manifest': missing.where((issue) => issue['kind'] == 'manifest-resource').toList(),
+      'missing_spine': missingSpine,
       'checked': resourceChecks,
       'unique_repairs': uniqueRepairs,
       'ambiguous_repairs': ambiguousRepairs,
