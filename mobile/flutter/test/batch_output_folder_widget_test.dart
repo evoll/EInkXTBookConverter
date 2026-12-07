@@ -28,7 +28,7 @@ class _FakeConversionService extends ConversionService {
     final dot = fileName.lastIndexOf('.');
     final stem = dot > 0 ? fileName.substring(0, dot) : fileName;
     return ConvertedBook(
-      fileName: stem + '.' + outputFormat,
+      fileName: '$stem.$outputFormat',
       bytes: Uint8List.fromList([1, 2, 3]),
       mimeType: 'application/octet-stream',
     );
