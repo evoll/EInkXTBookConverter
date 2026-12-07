@@ -1014,7 +1014,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             const SizedBox(width: 8),
             OutlinedButton(
               onPressed: _busy || _serverBusy ? null : _disconnectServer,
-              child: const Text('Отключить'),
+              child: Text(_t('Отключить', 'Disconnect')),
             ),
           ],
         ]),
@@ -1039,7 +1039,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 if (_serverCapabilities!.availableBackends.contains('calibre'))
                   const DropdownMenuItem(value: 'calibre', child: Text('Calibre')),
                 if (_serverCapabilities!.availableBackends.contains('auto'))
-                  const DropdownMenuItem(value: 'auto', child: Text('Авто (сначала Native)')),
+                  const DropdownMenuItem(value: 'auto', child: Text(_t('Авто (сначала Native)', 'Auto (Native first)'))),
               ],
               onChanged: _busy ? null : (value) {
                 if (value == null) return;
@@ -1051,7 +1051,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         if (_serverCapabilities != null)
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Предпочитать серверную конвертацию'),
+            title: Text(_t('Предпочитать серверную конвертацию', 'Prefer server conversion')),
             subtitle: const Text('При выключении локальные форматы обрабатываются на устройстве.'),
             value: _preferServer,
             onChanged: _busy ? null : (value) => setState(() => _preferServer = value),
@@ -1141,13 +1141,13 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               Expanded(child: OutlinedButton.icon(
                 onPressed: _busy ? null : _pickBooks,
                 icon: const Icon(Icons.add_to_drive_outlined),
-                label: const Padding(padding: EdgeInsets.symmetric(vertical: 15), child: Text('Выбрать книги')),
+                label: const Padding(padding: EdgeInsets.symmetric(vertical: 15), child: Text(_t('Выбрать книги', 'Add books'))),
               )),
               const SizedBox(width: 8),
               OutlinedButton.icon(
                 onPressed: _busy ? null : _pickFolder,
                 icon: const Icon(Icons.folder_open_outlined),
-                label: const Text('Папка'),
+                label: Text(_t('Папка', 'Folder')),
               ),
             ]),
             const SizedBox(height: 12),
@@ -1167,7 +1167,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                       _messages.clear();
                     }),
                     icon: const Icon(Icons.delete_sweep_outlined, size: 18),
-                    label: const Text('Очистить'),
+                    label: Text(_t('Очистить', 'Clear')),
                   ),
                 ],
               ),
@@ -1241,7 +1241,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 const SizedBox(height: 4),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Подготавливать изображения для устройства'),
+                  title: Text(_t('Подготавливать изображения для устройства', 'Optimize images for the device')),
                   subtitle: Text(_imageMaxSide > 0
                       ? 'Ограничение максимальной стороны: $_imageMaxSide px'
                       : 'Без ограничения размера; можно сжать JPEG'),
@@ -1250,7 +1250,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Преобразовать изображения в оттенки серого'),
+                  title: Text(_t('Преобразовать изображения в оттенки серого', 'Convert images to grayscale')),
                   subtitle: const Text('Для статичных PNG/JPEG; GIF, WebP и APNG сохраняются без изменений.'),
                   value: _grayscaleImages,
                   onChanged: _busy || !_optimizeImages
@@ -1260,7 +1260,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 if (_grayscaleImages && _optimizeImages)
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Дизеринг Atkinson (16 уровней)'),
+                    title: Text(_t('Дизеринг Atkinson (16 уровней)', 'Atkinson dithering (16 levels)')),
                     value: _atkinsonDither,
                     onChanged: _busy ? null : (value) => setState(() => _atkinsonDither = value),
                   ),
@@ -1279,24 +1279,24 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 const SizedBox(height: 18),
                  ExpansionTile(
                    tilePadding: EdgeInsets.zero,
-                   title: const Text('Расширенные параметры Desktop'),
-                   subtitle: const Text('Структура, сохранение ресурсов, EPUB и текстовые параметры'),
+                   title: Text(_t('Расширенные параметры Desktop', 'Advanced Desktop options')),
+                   subtitle: Text(_t('Структура, сохранение ресурсов, EPUB и текстовые параметры', 'Structure, resource preservation, EPUB and text options')),
                    children: [
-                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Очистка и нормализация'), value: _cleanup, onChanged: _busy ? null : (v) => setState(() => _cleanup = v)),
-                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Исправление однозначных ресурсов EPUB'), value: _repairResources, onChanged: _busy ? null : (v) => setState(() => _repairResources = v)),
-                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Перестроить оглавление'), value: _rebuildToc, onChanged: _busy ? null : (v) => setState(() => _rebuildToc = v)),
-                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Сохранять метаданные'), value: _preserveMetadata, onChanged: _busy ? null : (v) => setState(() => _preserveMetadata = v)),
-                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Сохранять стили'), value: _preserveStyles, onChanged: _busy ? null : (v) => setState(() => _preserveStyles = v)),
-                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Сохранять внутренние ссылки'), value: _preserveInternalLinks, onChanged: _busy ? null : (v) => setState(() => _preserveInternalLinks = v)),
-                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Сохранять сноски'), value: _preserveFootnotes, onChanged: _busy ? null : (v) => setState(() => _preserveFootnotes = v)),
-                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Сохранять обложку'), value: _preserveCover, onChanged: _busy ? null : (v) => setState(() => _preserveCover = v)),
-                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Встраивать шрифты'), value: _embedFonts, onChanged: _busy ? null : (v) => setState(() => _embedFonts = v)),
-                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Разделять длинные главы'), value: _splitChapters, onChanged: _busy ? null : (v) => setState(() => _splitChapters = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Очистка и нормализация', 'Cleanup and normalization')), value: _cleanup, onChanged: _busy ? null : (v) => setState(() => _cleanup = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Исправление однозначных ресурсов EPUB', 'Repair uniquely identifiable EPUB resources')), value: _repairResources, onChanged: _busy ? null : (v) => setState(() => _repairResources = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Перестроить оглавление', 'Rebuild table of contents')), value: _rebuildToc, onChanged: _busy ? null : (v) => setState(() => _rebuildToc = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Сохранять метаданные', 'Preserve metadata')), value: _preserveMetadata, onChanged: _busy ? null : (v) => setState(() => _preserveMetadata = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Сохранять стили', 'Preserve stylesheets')), value: _preserveStyles, onChanged: _busy ? null : (v) => setState(() => _preserveStyles = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Сохранять внутренние ссылки', 'Preserve internal links')), value: _preserveInternalLinks, onChanged: _busy ? null : (v) => setState(() => _preserveInternalLinks = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Сохранять сноски', 'Preserve footnotes')), value: _preserveFootnotes, onChanged: _busy ? null : (v) => setState(() => _preserveFootnotes = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Сохранять обложку', 'Preserve cover')), value: _preserveCover, onChanged: _busy ? null : (v) => setState(() => _preserveCover = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Встраивать шрифты', 'Embed fonts')), value: _embedFonts, onChanged: _busy ? null : (v) => setState(() => _embedFonts = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Разделять длинные главы', 'Split long chapters')), value: _splitChapters, onChanged: _busy ? null : (v) => setState(() => _splitChapters = v)),
                      if (_splitChapters) Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                        Text('Целевой размер раздела: $_splitTargetKb КБ'),
                        Slider(value: _splitTargetKb.toDouble(), min: 1, max: 5000, divisions: 499, onChanged: _busy ? null : (v) => setState(() => _splitTargetKb = v.round())),
                      ]),
-                     SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Предлагать места разделения длинных глав'), value: _suggestChapterSplits, onChanged: _busy ? null : (v) => setState(() => _suggestChapterSplits = v)),
+                     SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Предлагать места разделения длинных глав', 'Suggest long-chapter split points')), value: _suggestChapterSplits, onChanged: _busy ? null : (v) => setState(() => _suggestChapterSplits = v)),
                      Text('Порог длинной главы: $_longSectionThresholdWords слов'),
                      Slider(value: _longSectionThresholdWords.toDouble(), min: 100, max: 100000, divisions: 999, onChanged: _busy ? null : (v) => setState(() => _longSectionThresholdWords = v.round())),
                      _optionDropdown('Сжатие EPUB', _outputCompression, const {'standard': 'Стандартное', 'maximum': 'Максимальное', 'fast': 'Быстрое'}, (v) => setState(() => _outputCompression = v)),
@@ -1321,7 +1321,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                   const SizedBox(height: 12),
                   ExpansionTile(
                     tilePadding: EdgeInsets.zero,
-                    title: const Text('Аудит и исправление EPUB'),
+                    title: Text(_t('Аудит и исправление EPUB', 'EPUB audit and repair')),
                     subtitle: Text(_serverCapabilities == null ? 'Офлайн: ZIP/OPF, ресурсы, ссылки, фрагменты и сноски; исправление путей ресурсов доступно локально. Сервер добавляет расширенные операции.' : 'Ресурсы, внутренние ссылки, фрагменты, сноски и повторная проверка'),
                     children: [
                       Wrap(spacing: 8, runSpacing: 8, children: [
@@ -1333,7 +1333,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                         FilledButton.tonalIcon(
                           onPressed: _epubBusy || _busy || !_canRepairAuditedEpub ? null : _repairSelectedEpub,
                           icon: const Icon(Icons.build_circle_outlined),
-                          label: const Text('Исправить и проверить'),
+                          label: Text(_t('Исправить и проверить', 'Repair and verify')),
                         ),
                       ]),
                       if (_epubAudit != null) ...[
