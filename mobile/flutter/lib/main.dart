@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'conversion_service.dart';
+import 'batch_output_service.dart';
 import 'native_api_service.dart';
 
 void main() => runApp(const EInkXtApp());
@@ -43,15 +44,15 @@ class _ReaderProfile {
 }
 
 class ConverterHome extends StatefulWidget {
-  const ConverterHome({super.key, this.initialBooks = const <SelectedBook>[], this.conversionService});
+  const ConverterHome({super.key, this.initialBooks = const <SelectedBook>[]});
   final List<SelectedBook> initialBooks;
-  final ConversionService? conversionService;
   @override
   State<ConverterHome> createState() => _ConverterHomeState();
 }
 
 class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserver {
-  late final ConversionService _service = widget.conversionService ?? const ConversionService();
+  final _service = const ConversionService();
+  final _batchOutputService = const BatchOutputService();
   final _apiService = NativeApiService();
   final _serverUrlController = TextEditingController();
   static const _settingsChannel = MethodChannel('einkxt/settings');
@@ -538,7 +539,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       String? outputFolder;
       if (_books.length > 1) {
         try {
-          outputFolder = await _directoryChannel.invokeMethod<String>('pickOutputDirectory');
+          outputFolder = await _batchOutputService.pickOutputDirectory();
         } catch (error) {
           _messages.add('Не удалось выбрать папку вывода: $error. Будет предложено сохранить каждый файл отдельно.');
         }
@@ -580,18 +581,11 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           }
           String? savedPath;
           if (outputFolder != null) {
-            final temporary = File(
-              '${Directory.systemTemp.path}/einkxt-output-${DateTime.now().microsecondsSinceEpoch}.bin',
-            );
             try {
-              await temporary.writeAsBytes(converted.bytes, flush: true);
-              final savedName = await _directoryChannel.invokeMethod<String>(
-                'saveOutputFile',
-                {
-                  'fileName': converted.fileName,
-                  'tempPath': temporary.path,
-                  'mimeType': converted.mimeType,
-                },
+              final savedName = await _batchOutputService.saveFile(
+                fileName: converted.fileName,
+                bytes: converted.bytes,
+                mimeType: converted.mimeType,
               );
               if (savedName != null) savedPath = '$outputFolder/$savedName';
             } catch (error) {
@@ -602,12 +596,6 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 mimeType: converted.mimeType,
               );
               savedPath = savedUri?.toString();
-            } finally {
-              try {
-                if (await temporary.exists()) await temporary.delete();
-              } catch (_) {
-                // Temporary output cleanup is best-effort.
-              }
             }
           } else {
             final savedUri = await FilePicker.saveFile(
