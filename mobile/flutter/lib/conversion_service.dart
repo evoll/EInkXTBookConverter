@@ -361,77 +361,79 @@ class ConversionService {
         for (final entry in counts.entries.where((entry) => entry.value > 1)) {
           duplicateIds.add({'source': path, 'id': entry.key, 'count': entry.value});
         }
-
-        void visit(XmlElement element, String location, String? parentNote) {
-          String attribute(String name) {
-            for (final item in element.attributes) {
-              if (item.name.local.toLowerCase() == name) return item.value;
-            }
-            return '';
-          }
-          final id = attribute('id');
-          final relTokens = attribute('rel').toLowerCase().split(RegExp(r'\\s+')).where((v) => v.isNotEmpty).toSet();
-          final typeTokens = attribute('type').toLowerCase().split(RegExp(r'\\s+')).where((v) => v.isNotEmpty).toSet();
-          final isNote = typeTokens.intersection({'footnote', 'endnote'}).isNotEmpty ||
-              relTokens.intersection({'footnote', 'endnote'}).isNotEmpty;
-          final isNoteref = typeTokens.contains('noteref') || relTokens.contains('noteref');
-          final isBacklink = typeTokens.contains('backlink') || relTokens.contains('backlink');
-          final noteContext = isNote && id.isNotEmpty ? id : parentNote;
-          if (isNote) {
-            footnotes++;
-            if (id.isNotEmpty) noteIds.add(id);
-          }
-          final href = attribute('href').trim();
-          if (href.isNotEmpty) {
-            try {
-              final uri = Uri.parse(href);
-              if (!uri.hasScheme && !uri.hasAuthority && !href.startsWith('//')) {
-                final targetPath = uri.path.isEmpty ? path : _resolveEpubPath(path, href);
-                if (uri.path.isEmpty && uri.fragment.isNotEmpty) {
-                  internalLinks++;
-                  final fragment = Uri.decodeComponent(uri.fragment);
-                  localFragmentLinks.add((source: path, target: fragment, noterefId: isNoteref ? id : null));
-                  if (isNoteref) noterefTargets.putIfAbsent(fragment, () => <String>{}).add(id);
-                  if (isBacklink) {
-                    if (noteContext != null) {
-                      backlinksByNote.putIfAbsent(noteContext, () => <String>{}).add(fragment);
-                      noteBacklinks++;
-                    } else {
-                      brokenBacklinks.add({'source': location, 'target': fragment});
-                      navigationIssues.add({'kind': 'broken-backlink', 'source': location, 'target': fragment,
-                        'message': 'Обратная ссылка на сноску находится вне её контейнера.'});
-                    }
-                  }
-                } else if (targetPath != path || uri.fragment.isNotEmpty) {
-                  final targetFile = files[targetPath];
-                  if (targetFile == null || !targetFile.isFile) {
-                    navigationIssues.add({'kind': 'broken-link', 'source': path, 'target': href,
-                      'message': 'Внутренняя ссылка указывает на отсутствующий файл.'});
-                  } else if (uri.fragment.isNotEmpty && documentIds.containsKey(targetPath) &&
-                      !(documentIds[targetPath]?.contains(Uri.decodeComponent(uri.fragment)) ?? false)) {
-                    final fragment = Uri.decodeComponent(uri.fragment);
-                    final issue = {'source': path, 'target': href, 'resolved_target': targetPath,
-                      'fragment': fragment};
-                    missingFragments.add(issue);
-                    navigationIssues.add({'kind': 'missing-fragment', 'source': path, 'target': href,
-                      'message': 'Целевой фрагмент не найден в документе.'});
-                  }
-                }
-              }
-            } on FormatException catch (error) {
-              navigationIssues.add({'kind': 'invalid-link', 'source': path, 'target': href,
-                'message': error.message});
-            }
-          }
-          for (var index = 0; index < element.childElements.length; index++) {
-            visit(element.childElements.elementAt(index), '$location/${element.childElements.elementAt(index).name.local}[$index]', noteContext);
-          }
-        }
-
-        visit(document.rootElement, '$path/${document.rootElement.name.local}', null);
       } catch (error) {
         warnings.add('Не удалось разобрать XML-ресурс "$path": $error');
       }
+    }
+    for (final entry in documents.entries) {
+      final path = entry.key;
+      void visit(XmlElement element, String location, String? parentNote) {
+        String attribute(String name) {
+          for (final item in element.attributes) {
+            if (item.name.local.toLowerCase() == name) return item.value;
+          }
+          return '';
+        }
+        final id = attribute('id');
+        final relTokens = attribute('rel').toLowerCase().split(RegExp(r'\s+')).where((v) => v.isNotEmpty).toSet();
+        final typeTokens = attribute('type').toLowerCase().split(RegExp(r'\s+')).where((v) => v.isNotEmpty).toSet();
+        final isNote = typeTokens.intersection({'footnote', 'endnote'}).isNotEmpty ||
+            relTokens.intersection({'footnote', 'endnote'}).isNotEmpty;
+        final isNoteref = typeTokens.contains('noteref') || relTokens.contains('noteref');
+        final isBacklink = typeTokens.contains('backlink') || relTokens.contains('backlink');
+        final noteContext = isNote && id.isNotEmpty ? id : parentNote;
+        if (isNote) {
+          footnotes++;
+          if (id.isNotEmpty) noteIds.add(id);
+        }
+        final href = attribute('href').trim();
+        if (href.isNotEmpty) {
+          try {
+            final uri = Uri.parse(href);
+            if (!uri.hasScheme && !uri.hasAuthority && !href.startsWith('//')) {
+              internalLinks++;
+              final targetPath = uri.path.isEmpty ? path : _resolveEpubPath(path, href);
+              if (uri.path.isEmpty && uri.fragment.isNotEmpty) {
+                final fragment = Uri.decodeComponent(uri.fragment);
+                localFragmentLinks.add((source: path, target: fragment, noterefId: isNoteref ? id : null));
+                if (isNoteref) noterefTargets.putIfAbsent(fragment, () => <String>{}).add(id);
+                if (isBacklink) {
+                  if (noteContext != null) {
+                    backlinksByNote.putIfAbsent(noteContext, () => <String>{}).add(fragment);
+                    noteBacklinks++;
+                  } else {
+                    brokenBacklinks.add({'source': location, 'target': fragment});
+                    navigationIssues.add({'kind': 'broken-backlink', 'source': location, 'target': fragment,
+                      'message': 'Обратная ссылка на сноску находится вне её контейнера.'});
+                  }
+                }
+              } else {
+                final targetFile = files[targetPath];
+                if (targetFile == null || !targetFile.isFile) {
+                  navigationIssues.add({'kind': 'broken-link', 'source': path, 'target': href,
+                    'message': 'Внутренняя ссылка указывает на отсутствующий файл.'});
+                } else if (uri.fragment.isNotEmpty && documentIds.containsKey(targetPath) &&
+                    !(documentIds[targetPath]?.contains(Uri.decodeComponent(uri.fragment)) ?? false)) {
+                  final fragment = Uri.decodeComponent(uri.fragment);
+                  final issue = {'source': path, 'target': href, 'resolved_target': targetPath,
+                    'fragment': fragment};
+                  missingFragments.add(issue);
+                  navigationIssues.add({'kind': 'missing-fragment', 'source': path, 'target': href,
+                    'message': 'Целевой фрагмент не найден в документе.'});
+                }
+              }
+            }
+          } on FormatException catch (error) {
+            navigationIssues.add({'kind': 'invalid-link', 'source': path, 'target': href,
+              'message': error.message});
+          }
+        }
+        for (var index = 0; index < element.childElements.length; index++) {
+          final child = element.childElements.elementAt(index);
+          visit(child, '$location/${child.name.local}[$index]', noteContext);
+        }
+      }
+      visit(entry.value.rootElement, '$path/${entry.value.rootElement.name.local}', null);
     }
     for (final link in localFragmentLinks) {
       if (!(documentIds[link.source]?.contains(link.target) ?? false)) {
