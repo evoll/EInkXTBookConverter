@@ -1346,7 +1346,16 @@ class ConversionService {
     if (normalized == 'latin-1' || normalized == 'iso-8859-1') {
       return latin1.decode(bytes);
     }
-    if (normalized == 'utf-16' || normalized == 'utf-16-le') {
+    if (normalized == 'utf-16') {
+      if (bytes.length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF) {
+        return _decodeUtf16(bytes.sublist(2), littleEndian: false);
+      }
+      final payload = bytes.length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE
+          ? bytes.sublist(2)
+          : bytes;
+      return _decodeUtf16(payload, littleEndian: true);
+    }
+    if (normalized == 'utf-16-le') {
       final payload = bytes.length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE
           ? bytes.sublist(2)
           : bytes;
@@ -1358,7 +1367,20 @@ class ConversionService {
           : bytes;
       return _decodeUtf16(payload, littleEndian: false);
     }
-    if (normalized == 'utf-32' || normalized == 'utf-32-le') {
+    if (normalized == 'utf-32') {
+      if (bytes.length >= 4 &&
+          bytes[0] == 0x00 && bytes[1] == 0x00 &&
+          bytes[2] == 0xFE && bytes[3] == 0xFF) {
+        return _decodeUtf32(bytes.sublist(4), littleEndian: false);
+      }
+      final payload = bytes.length >= 4 &&
+              bytes[0] == 0xFF && bytes[1] == 0xFE &&
+              bytes[2] == 0x00 && bytes[3] == 0x00
+          ? bytes.sublist(4)
+          : bytes;
+      return _decodeUtf32(payload, littleEndian: true);
+    }
+    if (normalized == 'utf-32-le') {
       final payload = bytes.length >= 4 &&
               bytes[0] == 0xFF && bytes[1] == 0xFE &&
               bytes[2] == 0x00 && bytes[3] == 0x00
