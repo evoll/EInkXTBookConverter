@@ -584,7 +584,7 @@ class ConversionService {
       final basename = resolved.split('/').last.toLowerCase();
       final candidates = archivePaths.where((path) => path.split('/').last.toLowerCase() == basename).toList();
       final uri = Uri.parse(issue['target']?.toString() ?? '');
-      final suffix = (uri.hasQuery ? '?' + uri.query : '') + (uri.hasFragment ? '#' + uri.fragment : '');
+      final suffix = '${uri.hasQuery ? '?${uri.query}' : ''}${uri.hasFragment ? '#${uri.fragment}' : ''}';
       if (candidates.length == 1) {
         uniqueRepairs.add({
           ...issue,
