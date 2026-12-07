@@ -1016,7 +1016,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           decoration: InputDecoration(
             labelText: _t('URL сервера', 'Server URL'),
             hintText: 'https://converter.example.com',
-            border: OutlineInputBorder(),
+            border: const OutlineInputBorder(),
           ),
         ),
         const SizedBox(height: 8),
@@ -1046,7 +1046,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               initialValue: _serverBackend,
               decoration: InputDecoration(
                 labelText: _t('Движок конвертации', 'Conversion engine'),
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
               ),
               items: [
                 if (_serverCapabilities!.availableBackends.contains('native'))
@@ -1168,7 +1168,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             const SizedBox(height: 12),
             if (_books.isEmpty)
               Card(child: Padding(
-                padding: EdgeInsets.all(22),
+                padding: const EdgeInsets.all(22),
                 child: Text(_t('Файлы ещё не выбраны. Офлайн: TXT, Markdown, FB2/FB2.zip/FBZ, FB3/FB3.zip, EPUB/KEPUB, RTF, DOCX, ODT, HTML/XHTML. Подключите сервер для PDF, MOBI/AZW и других расширенных форматов Desktop.', 'No files selected. Offline: TXT, Markdown, FB2/FB2.zip/FBZ, FB3/FB3.zip, EPUB/KEPUB, RTF, DOCX, ODT and HTML/XHTML. Connect a server for PDF, MOBI/AZW and other extended Desktop formats.')),
               ))
             else ...[
