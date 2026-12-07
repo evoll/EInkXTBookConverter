@@ -534,6 +534,14 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     await _saveConversionSettings();
     setState(() { _busy = true; _messages.clear(); });
     try {
+      String? outputFolder;
+      if (_books.length > 1) {
+        try {
+          outputFolder = await _directoryChannel.invokeMethod<String>('pickOutputDirectory');
+        } catch (error) {
+          _messages.add('Не удалось выбрать папку вывода: $error. Будет предложено сохранить каждый файл отдельно.');
+        }
+      }
       for (final book in _books) {
         String message;
         try {
@@ -569,11 +577,43 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           } else {
             throw const FormatException('Для этого файла или формата требуется подключить нативный сервер.');
           }
-          final savedPath = await FilePicker.saveFile(
-            fileName: converted.fileName,
-            bytes: converted.bytes,
-            mimeType: converted.mimeType,
-          );
+          String? savedPath;
+          if (outputFolder != null) {
+            final temporary = File(
+              '${Directory.systemTemp.path}/einkxt-output-${DateTime.now().microsecondsSinceEpoch}.bin',
+            );
+            try {
+              await temporary.writeAsBytes(converted.bytes, flush: true);
+              final savedName = await _directoryChannel.invokeMethod<String>(
+                'saveOutputFile',
+                {
+                  'fileName': converted.fileName,
+                  'tempPath': temporary.path,
+                  'mimeType': converted.mimeType,
+                },
+              );
+              if (savedName != null) savedPath = '$outputFolder/$savedName';
+            } catch (error) {
+              _messages.add('Не удалось сохранить ${converted.fileName} в выбранную папку: $error. Откройте диалог сохранения файла.');
+              savedPath = await FilePicker.saveFile(
+                fileName: converted.fileName,
+                bytes: converted.bytes,
+                mimeType: converted.mimeType,
+              );
+            } finally {
+              try {
+                if (await temporary.exists()) await temporary.delete();
+              } catch (_) {
+                // Temporary output cleanup is best-effort.
+              }
+            }
+          } else {
+            savedPath = await FilePicker.saveFile(
+              fileName: converted.fileName,
+              bytes: converted.bytes,
+              mimeType: converted.mimeType,
+            );
+          }
           message = savedPath == null
               ? '${book.name}: сохранение отменено.'
               : '${book.name} → ${converted.fileName}: готово.';
