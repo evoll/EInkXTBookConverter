@@ -94,11 +94,18 @@ def test_browser_batch_conversion_writes_to_selected_directory(tmp_path: Path):
                     "Output folder selected", "Папка сохранения выбрана"
                 }
                 page.locator("#output-format").select_option("fb2")
-                page.locator("#files").set_input_files({
-                    "name": "folder-output.txt",
-                    "mimeType": "text/plain",
-                    "buffer": b"Folder output fixture.\\n\\nSecond paragraph.",
-                })
+                page.locator("#files").set_input_files([
+                    {
+                        "name": "folder-output.txt",
+                        "mimeType": "text/plain",
+                        "buffer": b"Folder output fixture.\\n\\nSecond paragraph.",
+                    },
+                    {
+                        "name": "folder-output.txt",
+                        "mimeType": "text/plain",
+                        "buffer": b"Second input with the same filename but different content.",
+                    },
+                ])
                 page.locator("#convert-books").click()
                 page.wait_for_function(
                     "document.querySelector('#convert-report').textContent.includes('Conversion finished') "
@@ -106,7 +113,7 @@ def test_browser_batch_conversion_writes_to_selected_directory(tmp_path: Path):
                     timeout=60000,
                 )
                 saved = page.evaluate("Object.keys(window.__testOutputFiles)")
-                assert saved == ["folder-output.fb2"]
+                assert saved == ["folder-output.fb2", "folder-output (2).fb2"]
                 assert "Saved to the selected folder" in page.locator("#convert-report").inner_text() or "Сохранено в выбранную папку" in page.locator("#convert-report").inner_text()
             finally:
                 browser.close()
