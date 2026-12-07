@@ -1,3 +1,16 @@
+## Stage 4.302 — Android offline capability documentation audit
+
+- [x] Reconcile the Android offline input/output matrix with the implemented Flutter adapters: TXT, Markdown, FB2/FB2 ZIP/FBZ, FB3/FB3 ZIP, EPUB 2/3, KEPUB, RTF, DOCX, ODT and HTML/XHTML.
+- [x] Remove stale claims that FB3 is unavailable offline; distinguish offline-supported formats from MOBI/AZW/KFX/PDF formats requiring the optional native API.
+- [x] State format-specific fidelity boundaries explicitly; do not equate format selection support with complete specification or Desktop parity.
+- [ ] Continue representative third-party corpus and physical-device validation; documentation alignment is not a substitute for runtime validation.
+
+## Stage 4.301 — browser version tooltip synchronization
+
+- [x] Keep the visible Web footer tooltip version and stage aligned with `pyproject.toml` and `web/version.json`.
+- [x] Add an audit regression test that rejects stale footer tooltip metadata.
+- [x] Validate Python tests, Flutter Android CI and GitHub Pages deployment.
+
 ## Stage 4.300 — cross-platform release metadata synchronization
 
 - [x] Synchronize Python package/runtime/Desktop, self-hosted API, browser manifest/footer and Flutter/Android version to 0.4.238.
