@@ -18,14 +18,14 @@ def test_web_runtime_assets_share_a_cache_busting_version():
     kf8 = (web / "kf8-browser.js").read_text(encoding="utf-8")
 
     versions = {
-        _version(r'href="style\\.css\\?v=([0-9.]+)"', html),
-        _version(r'src="app\\.js\\?v=([0-9.]+)"', html),
-        _version(r"from ['\"]\\./local-converter\\.js\\?v=([0-9.]+)['\"]", app),
-        _version(r"wasm/format_core\\.wasm\\.b64\\?v=([0-9.]+)", app),
-        _version(r"from ['\"]\\./mobi-browser\\.js\\?v=([0-9.]+)['\"]", converter),
-        _version(r"from ['\"]\\./kf8-browser\\.js\\?v=([0-9.]+)['\"]", converter),
-        _version(r"from ['\"]\\./kf8-browser\\.js\\?v=([0-9.]+)['\"]", mobi),
-        _version(r"from ['\"]\\./huffcdic-browser\\.js\\?v=([0-9.]+)['\"]", mobi),
-        _version(r"from ['\"]\\./huffcdic-browser\\.js\\?v=([0-9.]+)['\"]", kf8),
+        _version(r'href="style\.css\?v=([0-9.]+)"', html),
+        _version(r'src="app\.js\?v=([0-9.]+)"', html),
+        _version(r"from ['\"]\./local-converter\.js\?v=([0-9.]+)['\"]", app),
+        _version(r"wasm/format_core\.wasm\.b64\?v=([0-9.]+)", app),
+        _version(r"from ['\"]\./mobi-browser\.js\?v=([0-9.]+)['\"]", converter),
+        _version(r"from ['\"]\./kf8-browser\.js\?v=([0-9.]+)['\"]", converter),
+        _version(r"from ['\"]\./kf8-browser\.js\?v=([0-9.]+)['\"]", mobi),
+        _version(r"from ['\"]\./huffcdic-browser\.js\?v=([0-9.]+)['\"]", mobi),
+        _version(r"from ['\"]\./huffcdic-browser\.js\?v=([0-9.]+)['\"]", kf8),
     }
     assert len(versions) == 1, f"Web runtime assets have mismatched cache keys: {sorted(versions)}"
