@@ -1,3 +1,9 @@
+## Stage 4.303 — release metadata and manual build workflow hardening
+
+- Synchronize the Web manifest, HTML metadata/footer, Flutter package metadata and Android build number with the current release stage.
+- Allow manual release-workflow dispatch from the default branch to validate platform builds without running tag-only release publication.
+- Keep GitHub Release creation and asset upload restricted to version tags.
+
 ## Stage 4.302 — Android offline format matrix documentation audit
 
 - Correct the Android capability guide so its offline format list includes the implemented FB3/FB3 ZIP, EPUB 2/3, KEPUB, RTF and HTML/XHTML adapters.
