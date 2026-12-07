@@ -136,7 +136,10 @@ class MainActivity : FlutterActivity() {
                     try {
                         val granted = data.flags and
                             (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-                        if (granted != 0) contentResolver.takePersistableUriPermission(selectedUri, granted)
+                        if (granted and Intent.FLAG_GRANT_WRITE_URI_PERMISSION == 0) {
+                            throw SecurityException("The selected folder did not grant write access.")
+                        }
+                        contentResolver.takePersistableUriPermission(selectedUri, granted)
                         outputTreeUri = selectedUri
                         getSharedPreferences("einkxt_settings", Context.MODE_PRIVATE).edit()
                             .putString(outputFolderPreferenceKey, selectedUri.toString())
