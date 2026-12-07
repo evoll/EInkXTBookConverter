@@ -1069,6 +1069,42 @@ void main() {
     expect(utf8.decode(roundTrip.bytes), contains('Вторая глава.'));
   });
 
+  test('applies offline EPUB chapter splitting at existing headings', () async {
+    final source = _testEpub(withMultipleHeadings: true);
+    final withoutSplit = await service.convert(
+      fileName: 'headings.epub',
+      input: source,
+      outputFormat: 'epub2',
+    );
+    final unchangedArchive = ZipDecoder().decodeBytes(withoutSplit.bytes);
+    expect(unchangedArchive.find('EPUB/text/chapter-003.xhtml'), isNull);
+
+    final split = await service.convert(
+      fileName: 'headings.epub',
+      input: source,
+      outputFormat: 'epub2',
+      splitChapters: true,
+    );
+    final archive = ZipDecoder().decodeBytes(split.bytes, verify: true, throwOnError: true);
+    expect(archive.find('EPUB/text/chapter-001.xhtml'), isNotNull);
+    expect(archive.find('EPUB/text/chapter-002.xhtml'), isNotNull);
+    expect(archive.find('EPUB/text/chapter-003.xhtml'), isNotNull);
+    final secondChapter = utf8.decode(archive.find('EPUB/text/chapter-002.xhtml')!.content);
+    expect(secondChapter, contains('Подглава A.2'));
+    expect(secondChapter, contains('Текст второй подглавы.'));
+    final ncx = XmlDocument.parse(utf8.decode(archive.find('EPUB/toc.ncx')!.content));
+    expect(ncx.findAllElements('navPoint').length, 3);
+    final roundTrip = await service.convert(
+      fileName: split.fileName,
+      input: split.bytes,
+      outputFormat: 'txt',
+    );
+    final text = utf8.decode(roundTrip.bytes);
+    expect(text, contains('Первая глава.'));
+    expect(text, contains('Текст второй подглавы.'));
+    expect(text, contains('Вторая глава.'));
+  });
+
   test('preserves original EPUB bytes for EPUB-to-EPUB conversion', () async {
     final source = _testEpub();
     final result = await service.convert(fileName: 'source.epub', input: source, outputFormat: 'epub');
