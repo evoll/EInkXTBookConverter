@@ -6,7 +6,7 @@ import 'package:archive/archive.dart';
 import 'package:image/image.dart' as img;
 import 'package:xml/xml.dart';
 
-Uint8List _testEpub({String chapterOne = 'Первая глава.', String chapterTwo = 'Вторая глава.', String? extraName, bool withNavigation = false, bool withFootnotes = false, bool withBrokenResource = false, bool withBrokenManifestResource = false, bool withBrokenSrcset = false, bool withImage = false, bool withExternalImage = false, bool omitSecondChapter = false, String? listMarkup, Uint8List? imageBytes}) {
+Uint8List _testEpub({String chapterOne = 'Первая глава.', String chapterTwo = 'Вторая глава.', String? extraName, bool withNavigation = false, bool withFootnotes = false, bool withBrokenResource = false, bool withBrokenManifestResource = false, bool withBrokenSrcset = false, bool withImage = false, bool withExternalImage = false, bool omitSecondChapter = false, bool withMultipleHeadings = false, String? listMarkup, Uint8List? imageBytes}) {
   final archive = Archive();
   final mime = utf8.encode('application/epub+zip');
   archive.add(ArchiveFile.noCompress('mimetype', mime.length, mime));
@@ -34,6 +34,7 @@ Uint8List _testEpub({String chapterOne = 'Первая глава.', String chap
       '${withExternalImage ? '<img src="https://example.org/pixel.png" alt="Внешняя иллюстрация"/>' : ''}'
       '${withBrokenResource ? '<img src="../images/missing.png" alt="Повреждённая ссылка"/>' : ''}'
       '${withBrokenSrcset ? '<img srcset="data:image/png;base64,AAAA 1x, ../images/missing.png 2x" alt="Srcset"/>' : ''}</p>'
+      '${withMultipleHeadings ? '<h2>Подглава A.2</h2><p>Текст второй подглавы.</p>' : ''}'
       '<ul><li>Пункт A<ul><li>Вложенный A</li></ul></li></ul>'
       '${listMarkup ?? ''}'
       '${withFootnotes ? '<p><a epub:type="noteref" id="ref-1" href="#note-1">1</a></p><a href="#legacy-anchor">Legacy anchor</a><a name="legacy-anchor"></a><aside epub:type="footnote" id="note-1"><p>Текст сноски</p><a epub:type="backlink" href="#ref-1">Назад</a></aside>' : ''}'
