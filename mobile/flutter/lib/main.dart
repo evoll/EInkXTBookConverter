@@ -281,7 +281,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   }
 
   static const _localInputExtensions = <String>{
-    '.txt', '.md', '.markdown', '.fb2', '.fb3', '.fb3.zip', '.epub', '.kepub', '.kepub.epub', '.docx', '.odt', '.rtf', '.html', '.htm', '.xhtml',
+    '.txt', '.md', '.markdown', '.fb2', '.fb2.zip', '.fbz', '.fb3', '.fb3.zip', '.epub', '.kepub', '.kepub.epub', '.docx', '.odt', '.rtf', '.html', '.htm', '.xhtml',
   };
 
   String _extensionOf(String name) {
@@ -296,11 +296,12 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   Set<String> get _allowedInputExtensions =>
       {..._localInputExtensions, ...?_serverCapabilities?.inputExtensions};
 
-  List<String> get _localOutputIds => const ['fb2', 'fb3', 'fb3zip', 'epub3', 'kepub', 'txt', 'md', 'docx', 'odt', 'rtf'];
+  List<String> get _localOutputIds => const ['fb2', 'fb2zip', 'fb3', 'fb3zip', 'epub3', 'kepub', 'txt', 'md', 'docx', 'odt', 'rtf'];
 
   List<DropdownMenuItem<String>> _outputItems() {
     final labels = <String, String>{
       'fb2': 'FB2',
+      'fb2zip': 'FB2.zip',
       'fb3': 'FB3',
       'fb3zip': 'FB3.zip',
       'epub3': 'EPUB 3',
@@ -322,11 +323,16 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
 
   bool _canUseLocal(SelectedBook book) {
     final rawExtension = _extensionOf(book.name);
-    final extension = rawExtension == '.kepub.epub' || rawExtension == '.kepub'
-        ? 'kepub'
-        : rawExtension == '.fb3.zip'
-            ? 'fb3zip'
-            : rawExtension.replaceFirst('.', '');
+    final String extension;
+    if (rawExtension == '.kepub.epub' || rawExtension == '.kepub') {
+      extension = 'kepub';
+    } else if (rawExtension == '.fb2.zip' || rawExtension == '.fbz') {
+      extension = 'fb2zip';
+    } else if (rawExtension == '.fb3.zip') {
+      extension = 'fb3zip';
+    } else {
+      extension = rawExtension.replaceFirst('.', '');
+    }
     return ConversionService.supportedInputs.contains(extension) &&
         ConversionService.supportedOutputs.contains(_localOutput);
   }
@@ -1082,7 +1088,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             if (_books.isEmpty)
               const Card(child: Padding(
                 padding: EdgeInsets.all(22),
-                child: Text('Файлы ещё не выбраны. Офлайн: TXT, Markdown, FB2, FB3/FB3.zip, EPUB/KEPUB, RTF, DOCX, ODT, HTML/XHTML. Подключите сервер для PDF, MOBI/AZW и других расширенных форматов Desktop.'),
+                child: Text('Файлы ещё не выбраны. Офлайн: TXT, Markdown, FB2/FB2.zip/FBZ, FB3/FB3.zip, EPUB/KEPUB, RTF, DOCX, ODT, HTML/XHTML. Подключите сервер для PDF, MOBI/AZW и других расширенных форматов Desktop.'),
               ))
             else ...[
               Row(

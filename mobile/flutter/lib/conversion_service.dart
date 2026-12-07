@@ -938,8 +938,8 @@ class ConversionService {
     }.contains(style);
   }
 
-  static const supportedInputs = <String>{'txt', 'md', 'markdown', 'fb2', 'fb3', 'fb3zip', 'epub', 'kepub', 'docx', 'odt', 'rtf', 'html', 'htm', 'xhtml'};
-  static const supportedOutputs = <String>{'txt', 'md', 'fb2', 'fb3', 'fb3zip', 'epub', 'kepub', 'docx', 'odt', 'rtf'};
+  static const supportedInputs = <String>{'txt', 'md', 'markdown', 'fb2', 'fb2zip', 'fb3', 'fb3zip', 'epub', 'kepub', 'docx', 'odt', 'rtf', 'html', 'htm', 'xhtml'};
+  static const supportedOutputs = <String>{'txt', 'md', 'fb2', 'fb2zip', 'fb3', 'fb3zip', 'epub', 'kepub', 'docx', 'odt', 'rtf'};
 
   Map<String, Object?> _analyzeStructureSync(
     String fileName,
@@ -954,6 +954,7 @@ class ConversionService {
     if (input.isEmpty) throw const FormatException('Файл пуст.');
     final isEpub = extension == 'epub' || extension == 'kepub';
     final isFb3 = extension == 'fb3' || extension == 'fb3zip';
+    final isFb2Zip = extension == 'fb2zip';
     final isOffice = extension == 'docx' || extension == 'odt';
     final isRtf = extension == 'rtf';
     final isMarkdown = extension == 'md' || extension == 'markdown';
@@ -961,10 +962,12 @@ class ConversionService {
     if ((isHtml || isRtf) && input.length > 32 * 1024 * 1024) {
       throw const FormatException('Документ превышает безопасный лимит офлайн-анализа 32 МиБ.');
     }
-    final decoded = isFb3 || isEpub || isOffice ? null : _decode(input);
+    final decoded = isFb3 || isFb2Zip || isEpub || isOffice ? null : _decode(input);
     final book = isFb3
         ? _parseFb3(input, fileName)
-        : isEpub
+        : isFb2Zip
+            ? _parseFb2Zip(input, fileName)
+            : isEpub
             ? _parseEpub(input, fileName)
             : extension == 'docx'
                 ? _parseDocx(input, fileName)
@@ -1115,6 +1118,7 @@ class ConversionService {
     }
     final isEpub = sourceExtension == 'epub' || sourceExtension == 'kepub';
     final isFb3 = sourceExtension == 'fb3' || sourceExtension == 'fb3zip';
+    final isFb2Zip = sourceExtension == 'fb2zip';
     final isOffice = sourceExtension == 'docx' || sourceExtension == 'odt';
     final isRtf = sourceExtension == 'rtf';
     final isMarkdown = sourceExtension == 'md' || sourceExtension == 'markdown';
@@ -1122,10 +1126,12 @@ class ConversionService {
     if ((isHtml || isRtf) && input.length > 32 * 1024 * 1024) {
       throw FormatException(isRtf ? 'RTF document exceeds the 32 MiB import limit.' : 'HTML/XHTML document exceeds the 32 MiB import limit.');
     }
-    final source = isEpub || isOffice || isFb3 ? null : _decode(input);
+    final source = isEpub || isOffice || isFb3 || isFb2Zip ? null : _decode(input);
     final book = isFb3
         ? _parseFb3(input, fileName)
-        : isEpub
+        : isFb2Zip
+            ? _parseFb2Zip(input, fileName)
+            : isEpub
         ? _parseEpub(input, fileName)
         : sourceExtension == 'docx'
             ? _parseDocx(input, fileName)
@@ -1140,7 +1146,7 @@ class ConversionService {
                         : isMarkdown
                             ? _parseMarkdown(source!, fileName)
                             : _parseText(source!, fileName);
-    final outputBook = optimizeImages && const {'fb2', 'fb3', 'fb3zip', 'epub', 'kepub', 'docx', 'odt'}.contains(target)
+    final outputBook = optimizeImages && const {'fb2', 'fb2zip', 'fb3', 'fb3zip', 'epub', 'kepub', 'docx', 'odt'}.contains(target)
         ? _processBookImages(
             book,
             maxSide: imageMaxSide,
@@ -1153,6 +1159,7 @@ class ConversionService {
         ? Uint8List.fromList(input)
         : switch (target) {
             'fb2' => Uint8List.fromList(utf8.encode(_writeFb2(outputBook))),
+            'fb2zip' => _writeFb2Zip(outputBook, fileName),
             'fb3' => _writeFb3Package(outputBook),
             'fb3zip' => _writeFb3Zip(outputBook, fileName),
             'md' => Uint8List.fromList(utf8.encode(_writeText(outputBook, markdown: true))),
@@ -1165,13 +1172,14 @@ class ConversionService {
     return ConvertedBook(
       fileName: switch (target) {
         'kepub' => '${_stem(fileName)}.kepub.epub',
+        'fb2zip' => '${_stem(fileName)}.fb2.zip',
         'fb3zip' => '${_stem(fileName)}.fb3.zip',
         _ => '${_stem(fileName)}.$target',
       },
       bytes: bytes,
       mimeType: switch (target) {
         'fb2' => 'application/x-fictionbook+xml',
-        'fb3' || 'fb3zip' => 'application/zip',
+        'fb2zip' || 'fb3' || 'fb3zip' => 'application/zip',
         'epub' || 'kepub' => 'application/epub+zip',
         'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         'odt' => 'application/vnd.oasis.opendocument.text',
@@ -1276,6 +1284,7 @@ class ConversionService {
   }
   String _extension(String name) {
     final lower = name.toLowerCase();
+    if (lower.endsWith('.fb2.zip') || lower.endsWith('.fbz')) return 'fb2zip';
     if (lower.endsWith('.fb3.zip')) return 'fb3zip';
     if (lower.endsWith('.kepub.epub') || lower.endsWith('.kepub')) return 'kepub';
     final index = lower.lastIndexOf('.');
@@ -1284,6 +1293,8 @@ class ConversionService {
 
   String _stem(String name) {
     final lower = name.toLowerCase();
+    if (lower.endsWith('.fb2.zip')) return name.substring(0, name.length - '.fb2.zip'.length);
+    if (lower.endsWith('.fbz')) return name.substring(0, name.length - '.fbz'.length);
     if (lower.endsWith('.fb3.zip')) return name.substring(0, name.length - '.fb3.zip'.length);
     if (lower.endsWith('.kepub.epub')) return name.substring(0, name.length - '.kepub.epub'.length);
     if (lower.endsWith('.kepub')) return name.substring(0, name.length - '.kepub'.length);
@@ -4528,6 +4539,45 @@ class ConversionService {
     return BookContent(title: _stem(fileName), author: '', paragraphs: paragraphs);
   }
 
+  BookContent _parseFb2Zip(Uint8List bytes, String fileName) {
+    if (bytes.isEmpty || bytes.length > _maxEpubInputBytes) {
+      throw const FormatException('Размер FB2 ZIP пуст или превышает лимит 128 МиБ.');
+    }
+    _preflightZipArchive(bytes, 'FB2 ZIP');
+    final archive = ZipDecoder().decodeBytes(bytes, verify: true, throwOnError: true);
+    if (archive.isEmpty || archive.length > _maxEpubEntries) {
+      throw const FormatException('FB2 ZIP содержит недопустимое количество записей.');
+    }
+    final seen = <String>{};
+    ArchiveFile? fb2Entry;
+    var totalUncompressed = 0;
+    for (final entry in archive.files) {
+      _validateArchiveEntryName(entry.name);
+      final key = entry.name.toLowerCase();
+      if (!seen.add(key)) throw FormatException('FB2 ZIP содержит повторяющийся путь: ${entry.name}');
+      if (entry.isSymbolicLink || entry.size < 0 || entry.size > _maxEpubEntryBytes) {
+        throw FormatException('Недопустимая ZIP-запись FB2: ${entry.name}');
+      }
+      totalUncompressed += entry.size;
+      if (totalUncompressed > _maxEpubTotalBytes) {
+        throw const FormatException('Распакованный FB2 ZIP превышает лимит 256 МиБ.');
+      }
+      if (entry.isFile && key.endsWith('.fb2')) {
+        if (fb2Entry != null) {
+          throw const FormatException('FB2 ZIP содержит несколько FB2-книг; выберите архив с одной книгой.');
+        }
+        fb2Entry = entry;
+      }
+    }
+    if (fb2Entry == null) {
+      throw const FormatException('В FB2 ZIP не найден файл с расширением .fb2.');
+    }
+    if (fb2Entry.content.length != fb2Entry.size) {
+      throw FormatException('Повреждённая ZIP-запись FB2: ${fb2Entry.name}');
+    }
+    return _parseFb2(_decode(Uint8List.fromList(fb2Entry.content)), fileName);
+  }
+
   BookContent _parseFb2(String text, String fileName) {
     final document = XmlDocument.parse(text);
     XmlElement? titleInfo;
@@ -4914,6 +4964,13 @@ class ConversionService {
   String _escapeXml(String value) => value
       .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
       .replaceAll('"', '&quot;').replaceAll("'", '&apos;');
+
+  Uint8List _writeFb2Zip(BookContent book, String fileName) {
+    final fb2Bytes = Uint8List.fromList(utf8.encode(_writeFb2(book)));
+    final archive = Archive()
+      ..addFile(ArchiveFile('${_stem(fileName)}.fb2', fb2Bytes.length, fb2Bytes));
+    return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
+  }
 
   String _writeFb2(BookContent book) {
     String renderFb2Paragraph(String value) {

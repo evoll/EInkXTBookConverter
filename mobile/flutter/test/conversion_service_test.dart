@@ -688,6 +688,82 @@ void main() {
     expect(result.fileName, 'source.md');
   });
 
+  test('imports FB2.zip and FBZ offline and exports FB2.zip', () async {
+    const fb2 = '<?xml version="1.0"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">'
+      '<description><title-info><book-title>Архив FB2</book-title>'
+      '<author><first-name>Тест</first-name><last-name>Автор</last-name></author>'
+      '<lang>ru</lang></title-info></description>'
+      '<body><section><title><p>Глава из архива</p></title><p>Текст упакованной книги.</p></section></body>'
+      '</FictionBook>';
+    final fb2Bytes = Uint8List.fromList(utf8.encode(fb2));
+    final inputArchive = Archive()
+      ..addFile(ArchiveFile('books/archived.fb2', fb2Bytes.length, fb2Bytes));
+    final zipped = Uint8List.fromList(ZipEncoder().encodeBytes(inputArchive));
+
+    final epub = await service.convert(
+      fileName: 'archive.fb2.zip',
+      input: zipped,
+      outputFormat: 'epub',
+    );
+    expect(epub.fileName, 'archive.epub');
+    final epubReport = await service.auditEpub(fileName: epub.fileName, input: epub.bytes);
+    expect(epubReport['healthy'], isTrue);
+
+    final fbz = await service.convert(
+      fileName: 'archive.fbz',
+      input: zipped,
+      outputFormat: 'txt',
+    );
+    expect(fbz.fileName, 'archive.txt');
+    expect(utf8.decode(fbz.bytes), contains('Текст упакованной книги.'));
+
+    final packed = await service.convert(
+      fileName: 'plain.txt',
+      input: Uint8List.fromList(utf8.encode('Текст для архива FB2.')),
+      outputFormat: 'fb2zip',
+    );
+    expect(packed.fileName, 'plain.fb2.zip');
+    expect(packed.mimeType, 'application/zip');
+    final outputArchive = ZipDecoder().decodeBytes(packed.bytes, verify: true, throwOnError: true);
+    expect(outputArchive.files.where((entry) => entry.isFile && entry.name.endsWith('.fb2')), hasLength(1));
+    expect(utf8.decode(outputArchive.files.single.content), contains('Текст для архива FB2.'));
+
+    final structure = await service.analyzeStructure(
+      fileName: 'archive.fb2.zip',
+      input: zipped,
+    );
+    expect(structure['analysis_mode'], 'offline_flutter');
+    expect(structure['word_count'], greaterThan(0));
+  });
+
+  test('rejects unsafe and ambiguous FB2 ZIP archives', () async {
+    final fb2Bytes = Uint8List.fromList(utf8.encode(
+      '<?xml version="1.0"?><FictionBook><description><title-info><book-title>Test</book-title></title-info></description><body><p>Text</p></body></FictionBook>',
+    ));
+    final unsafe = Archive()
+      ..addFile(ArchiveFile('../escape.fb2', fb2Bytes.length, fb2Bytes));
+    await expectLater(
+      service.convert(
+        fileName: 'unsafe.fb2.zip',
+        input: Uint8List.fromList(ZipEncoder().encodeBytes(unsafe)),
+        outputFormat: 'txt',
+      ),
+      throwsFormatException,
+    );
+
+    final ambiguous = Archive()
+      ..addFile(ArchiveFile('one.fb2', fb2Bytes.length, fb2Bytes))
+      ..addFile(ArchiveFile('two.fb2', fb2Bytes.length, fb2Bytes));
+    await expectLater(
+      service.convert(
+        fileName: 'ambiguous.fbz',
+        input: Uint8List.fromList(ZipEncoder().encodeBytes(ambiguous)),
+        outputFormat: 'txt',
+      ),
+      throwsFormatException,
+    );
+  });
+
   test('extracts FB2 content only from the main body and reads title-info author', () async {
     const fb2 = '<?xml version="1.0"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">'
         '<description><title-info><book-title>Основная книга</book-title>'
