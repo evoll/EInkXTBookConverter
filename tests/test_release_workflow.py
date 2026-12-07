@@ -248,3 +248,13 @@ def test_flutter_android_ci_enforces_the_committed_application_lockfile():
         assert match.group(1) == version, package
     assert 'dart: ">=3.14.0 <4.0.0"' in locked
     assert 'flutter: ">=3.41.0"' in locked
+
+def test_manual_release_workflow_dispatch_on_main_builds_without_publishing():
+    root = Path(__file__).resolve().parents[1]
+    workflow = (root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+    build = workflow.split("  build:", 1)[1].split("  android:", 1)[0]
+    publish = workflow.split("  publish:", 1)[1]
+
+    assert "workflow_dispatch:" in workflow
+    assert "if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/release/v')" in build
+    assert "if: startsWith(github.ref, 'refs/tags/v')" in publish
