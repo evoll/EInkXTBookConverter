@@ -1110,6 +1110,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                       _jpegQuality = selectedProfileFor(_profile).jpegQuality.toDouble();
                       _imageMaxSide = selectedProfileFor(_profile).maxImageSide;
                       _grayscaleImages = false;
+                      _atkinsonDither = false;
                     }
                   }),
                 ),
