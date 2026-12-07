@@ -344,8 +344,8 @@ class ConversionService {
         for (final entry in counts.entries.where((entry) => entry.value > 1)) {
           duplicateIds.add({'source': path, 'id': entry.key, 'count': entry.value});
         }
-      } on FormatException catch (error) {
-        warnings.add('Не удалось разобрать XML-ресурс "$path": ${error.message}');
+      } catch (error) {
+        warnings.add('Не удалось разобрать XML-ресурс "$path": $error');
       }
     }
     for (final entry in documents.entries) {
@@ -405,7 +405,7 @@ class ConversionService {
         'offline_scope': 'Internal links, duplicate IDs and fragment targets are checked. Footnote semantics and backlink validation require the native server.',
       },
       'warnings': warnings,
-      'healthy': missing.isEmpty && missingSpine.isEmpty && warnings.isEmpty,
+      'healthy': missing.isEmpty && missingSpine.isEmpty && warnings.isEmpty && navigationHealthy,
     };
   }
 
