@@ -454,6 +454,7 @@ class ConversionService {
     if (manifest == null || spine == null) throw const FormatException('OPF не содержит manifest или spine.');
     final ids = <String>{};
     final missing = <Map<String, Object?>>[];
+    final missingManifestResources = <Map<String, Object?>>[];
     final warnings = <String>[];
     final contentDocuments = <String>{};
     for (final item in manifest.childElements.where((e) => e.name.local == 'item')) {
@@ -472,7 +473,7 @@ class ConversionService {
         if (RegExp(r'(?:html|xml|ncx)').hasMatch(mediaType)) contentDocuments.add(target);
         final resource = files[target];
         if (resource == null || !resource.isFile) {
-          missing.add({'source': opfPath, 'target': href, 'resolved_target': target,
+          missingManifestResources.add({'source': opfPath, 'target': href, 'resolved_target': target,
             'kind': 'manifest-resource', 'attribute': 'href', 'candidates': <String>[]});
         }
       } on FormatException catch (error) {
@@ -606,7 +607,7 @@ class ConversionService {
     }
     final repairableResourceIssues = <Map<String, Object?>>[
       ...checkedResources,
-      ...missing.where((issue) => issue['kind'] == 'manifest-resource'),
+      ...missingManifestResources,
     ];
     for (final issue in repairableResourceIssues) {
       final resolved = issue['resolved_target']?.toString() ?? '';
@@ -785,7 +786,7 @@ class ConversionService {
       'analysis_mode': 'offline_flutter',
       'offline_scope': 'ZIP integrity, package structure, manifest resource existence, spine references, internal link targets, duplicate IDs, legacy anchor names, fragment targets, footnote references and backlinks. Automatic repair requires the native server.',
       'missing': missing,
-      'missing_manifest': missing.where((issue) => issue['kind'] == 'manifest-resource').toList(),
+      'missing_manifest': missingManifestResources,
       'missing_spine': missingSpine,
       'checked': resourceChecks,
       'unique_repairs': uniqueRepairs,
@@ -804,7 +805,7 @@ class ConversionService {
         'offline_scope': 'Internal links, duplicate IDs, legacy anchor names, fragment targets, footnote references and backlinks are checked. Automatic repair requires the native server.',
       },
       'warnings': warnings,
-      'healthy': missing.isEmpty && missingSpine.isEmpty && warnings.isEmpty && navigationHealthy,
+      'healthy': missing.isEmpty && missingManifestResources.isEmpty && missingSpine.isEmpty && warnings.isEmpty && navigationHealthy,
     };
   }
 
