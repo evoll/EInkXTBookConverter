@@ -55,6 +55,7 @@ def test_batch_output_requires_a_persistable_write_grant() -> None:
     source = (
         ROOT
         / "mobile"
+        / "flutter"
         / "android"
         / "app"
         / "src"
