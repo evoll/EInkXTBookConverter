@@ -35,7 +35,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const MaterialApp(home: ConverterHome(
+    await tester.pumpWidget(MaterialApp(home: ConverterHome(
       initialBooks: [SelectedBook('offline-book.epub', Uint8List(0))],
       initialLanguage: 'en',
     )));
