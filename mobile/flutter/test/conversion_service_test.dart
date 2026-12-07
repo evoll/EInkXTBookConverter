@@ -1089,6 +1089,15 @@ void main() {
     expect(archive.find('EPUB/text/chapter-001.xhtml'), isNotNull);
     expect(archive.find('EPUB/text/chapter-002.xhtml'), isNotNull);
     expect(archive.find('EPUB/text/chapter-003.xhtml'), isNotNull);
+    final splitEpub3 = await service.convert(
+      fileName: 'headings.epub',
+      input: source,
+      outputFormat: 'epub',
+      splitChapters: true,
+    );
+    expect(splitEpub3.bytes, isNot(orderedEquals(source)));
+    final epub3Archive = ZipDecoder().decodeBytes(splitEpub3.bytes);
+    expect(epub3Archive.find('EPUB/text/chapter-003.xhtml'), isNotNull);
     final secondChapter = utf8.decode(archive.find('EPUB/text/chapter-002.xhtml')!.content);
     expect(secondChapter, contains('Подглава A.2'));
     expect(secondChapter, contains('Текст второй подглавы.'));
