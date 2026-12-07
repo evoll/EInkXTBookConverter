@@ -725,6 +725,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     final issues = (navigation['issues'] as List?) ?? const [];
     final resourceMissing = count(report['missing']);
     final manifestMissing = count(report['missing_manifest']);
+    final spineMissing = count(report['missing_spine']);
     final unique = count(report['unique_repairs']);
     final ambiguous = count(report['ambiguous_repairs']);
     final navMissing = count(navigation['missing_fragments']);
@@ -777,6 +778,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             ]),
             const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 6, children: [
+              _auditBadge('Проблемы spine: $spineMissing', spineMissing == 0),
               _auditBadge('Битые фрагменты: $navMissing', navMissing == 0),
               _auditBadge('Дубли ID: $duplicateIds', duplicateIds == 0),
               _auditBadge('Сиротские сноски: $orphanNotes', orphanNotes == 0),
