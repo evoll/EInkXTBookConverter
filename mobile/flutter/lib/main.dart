@@ -1251,7 +1251,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(_t('Преобразовать изображения в оттенки серого', 'Convert images to grayscale')),
-                  subtitle: const Text(_t('Для статичных PNG/JPEG; GIF, WebP и APNG сохраняются без изменений.', 'For static PNG/JPEG; GIF, WebP and APNG remain unchanged.')),
+                  subtitle: Text(_t('Для статичных PNG/JPEG; GIF, WebP и APNG сохраняются без изменений.', 'For static PNG/JPEG; GIF, WebP and APNG remain unchanged.')),
                   value: _grayscaleImages,
                   onChanged: _busy || !_optimizeImages
                       ? null
@@ -1309,7 +1309,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                        OutlinedButton.icon(
                          onPressed: _previewBusy || _busy ? null : _previewSelectedBook,
                          icon: const Icon(Icons.preview_outlined),
-                         label: Text(_previewBusy ? _t('Анализ структуры…', 'Analyzing structure…') : 'Предпросмотр структуры и разделения глав'),
+                         label: Text(_previewBusy ? _t('Анализ структуры…', 'Analyzing structure…') : _t('Предпросмотр структуры и разделения глав', 'Preview structure and chapter splitting')),
                        ),
                        if (_chapterPreview != null) _buildChapterPreview(),
                      ],
@@ -1328,7 +1328,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                         OutlinedButton.icon(
                           onPressed: _epubBusy || _busy ? null : _auditSelectedEpub,
                           icon: const Icon(Icons.fact_check_outlined),
-                          label: Text(_epubBusy ? _t('Проверка…', 'Checking…') : 'Проверить EPUB'),
+                          label: Text(_epubBusy ? _t('Проверка…', 'Checking…') : _t('Проверить EPUB', 'Audit EPUB')),
                         ),
                         FilledButton.tonalIcon(
                           onPressed: _epubBusy || _busy || !_canRepairAuditedEpub ? null : _repairSelectedEpub,
@@ -1360,7 +1360,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                                     initialValue: candidates.contains(selected) ? selected : null,
                                     decoration: const InputDecoration(labelText: 'Выберите файл ресурса', border: OutlineInputBorder()),
                                     items: [
-                                      const DropdownMenuItem<String>(value: '', child: Text(_t('Пропустить', 'Skip'))),
+                                      DropdownMenuItem<String>(value: '', child: Text(_t('Пропустить', 'Skip'))),
                                       ...candidates.map((candidate) => DropdownMenuItem<String>(value: candidate, child: Text(candidate, overflow: TextOverflow.ellipsis))),
                                     ],
                                     onChanged: _epubBusy || _busy ? null : (value) => setState(() {
@@ -1392,7 +1392,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                   icon: _busy
                     ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.transform),
-                  label: Text(_busy ? _t('Конвертация…', 'Converting…') : (_serverCapabilities != null && _preferServer ? 'Конвертировать через сервер' : 'Конвертировать')),
+                  label: Text(_busy ? _t('Конвертация…', 'Converting…') : (_serverCapabilities != null && _preferServer ? _t('Конвертировать через сервер', 'Convert using server') : _t('Конвертировать', 'Convert'))),
                 )),
                 if (_books.length > 1)
                   const Padding(
