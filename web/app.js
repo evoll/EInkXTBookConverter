@@ -147,7 +147,7 @@ window.onAndroidDownloadFinished=(id,success)=>{
  if(success)pending.resolve();else pending.reject(new Error('Saving the converted file was cancelled or failed.'));
 };
 function safeOutputFileName(name){
- const leaf=String(name||'converted-book').split(/[\\/]/).pop().replace(/[\\u0000-\\u001f\\u007f]/g,'_').trim();
+ const leaf=String(name||'converted-book').split(/[\\/]/).pop().replace(/[\x00-\x1f\x7f]/g,'_').trim();
  return leaf&&leaf!=='.'&&leaf!=='..'?leaf:'converted-book';
 }
 async function uniqueDirectoryFileName(directory,requested){
