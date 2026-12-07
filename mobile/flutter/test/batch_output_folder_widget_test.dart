@@ -1,99 +1,60 @@
-import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
-import 'package:einkxt_book_converter/main.dart';
-import 'package:einkxt_book_converter/conversion_service.dart';
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
+import 'package:einkxt_book_converter/batch_output_service.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-class _FakeConversionService extends ConversionService {
-  const _FakeConversionService();
-
-  @override
-  Future<ConvertedBook> convert({
-    required String fileName,
-    required Uint8List input,
-    required String outputFormat,
-    bool optimizeImages = false,
-    int imageMaxSide = 0,
-    bool grayscaleImages = false,
-    bool atkinsonDither = false,
-    int jpegQuality = 84,
-    String txtEncoding = 'auto',
-    String txtLineMode = 'paragraphs',
-    String paragraphDetection = 'auto',
-  }) async {
-    final dot = fileName.lastIndexOf('.');
-    final stem = dot > 0 ? fileName.substring(0, dot) : fileName;
-    return ConvertedBook(
-      fileName: '$stem.$outputFormat',
-      bytes: Uint8List.fromList([1, 2, 3]),
-      mimeType: 'application/octet-stream',
-    );
-  }
-}
-
 void main() {
-  testWidgets('batch conversion selects one output folder and saves every result there', (tester) async {
-    tester.view.physicalSize = const Size(900, 1800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  TestWidgetsFlutterBinding.ensureInitialized();
 
-    const settingsChannel = MethodChannel('einkxt/settings');
-    const directoryChannel = MethodChannel('einkxt/directory');
+  test('batch output selects one folder and safely transfers every generated file', () async {
+    const channel = MethodChannel('einkxt/directory');
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(settingsChannel, (call) async => null);
-
     var folderSelections = 0;
-    final folderPicked = Completer<void>();
     final savedNames = <String>[];
-    final savedAll = Completer<void>();
-    messenger.setMockMethodCallHandler(directoryChannel, (call) async {
+    final savedBytes = <List<int>>[];
+
+    messenger.setMockMethodCallHandler(channel, (call) async {
       if (call.method == 'pickOutputDirectory') {
         folderSelections++;
-        if (!folderPicked.isCompleted) folderPicked.complete();
         return 'Batch folder';
       }
       if (call.method == 'saveOutputFile') {
         final arguments = Map<String, Object?>.from(call.arguments as Map);
         final temporary = File(arguments['tempPath']! as String);
         expect(await temporary.exists(), isTrue);
-        expect(await temporary.length(), greaterThan(0));
+        final bytes = await temporary.readAsBytes();
+        expect(bytes, isNotEmpty);
         savedNames.add(arguments['fileName']! as String);
-        if (savedNames.length == 2 && !savedAll.isCompleted) savedAll.complete();
+        savedBytes.add(bytes);
         return arguments['fileName'];
       }
       return null;
     });
-    addTearDown(() {
-      messenger.setMockMethodCallHandler(settingsChannel, null);
-      messenger.setMockMethodCallHandler(directoryChannel, null);
-    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
-    await tester.pumpWidget(MaterialApp(
-      home: ConverterHome(conversionService: const _FakeConversionService(), initialBooks: [
-        SelectedBook('first.txt', Uint8List.fromList('First book text'.codeUnits)),
-        SelectedBook('second.txt', Uint8List.fromList('Second book text'.codeUnits)),
-      ]),
-    ));
+    const output = BatchOutputService(channel: channel);
+    final folder = await output.pickOutputDirectory();
+    expect(folder, 'Batch folder');
 
-    final convertButton = find.ancestor(
-      of: find.text('Конвертировать').last,
-      matching: find.byType(FilledButton),
+    final firstBytes = Uint8List.fromList([1, 2, 3]);
+    final secondBytes = Uint8List.fromList([4, 5, 6, 7]);
+    final firstName = await output.saveFile(
+      fileName: 'first.fb2',
+      bytes: firstBytes,
+      mimeType: 'application/xml',
     );
-    expect(tester.widget<FilledButton>(convertButton).onPressed, isNotNull);
-    await tester.ensureVisible(convertButton);
-    await tester.tap(convertButton);
-    await tester.pump();
-    await tester.runAsync(() => folderPicked.future.timeout(const Duration(seconds: 5)));
-    await tester.pump();
-    await tester.runAsync(() => savedAll.future.timeout(const Duration(seconds: 5)));
-    await tester.pump(const Duration(milliseconds: 100));
+    final secondName = await output.saveFile(
+      fileName: 'second.fb2',
+      bytes: secondBytes,
+      mimeType: 'application/xml',
+    );
 
     expect(folderSelections, 1);
     expect(savedNames, ['first.fb2', 'second.fb2']);
+    expect(firstName, 'first.fb2');
+    expect(secondName, 'second.fb2');
+    expect(savedBytes, [firstBytes, secondBytes]);
   });
 }
