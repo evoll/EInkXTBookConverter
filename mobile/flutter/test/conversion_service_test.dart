@@ -2862,6 +2862,19 @@ $code````'''));
     expect(paragraphs, containsAllInOrder(['Привет', 'Мир']));
   });
 
+  test('TXT line mode takes precedence over whole-file paragraph mode', () async {
+    final converted = await service.convert(
+      fileName: 'lines.txt',
+      input: Uint8List.fromList(utf8.encode('First line\nSecond line')),
+      outputFormat: 'fb2',
+      txtLineMode: 'lines',
+      paragraphDetection: 'none',
+    );
+    final xml = XmlDocument.parse(utf8.decode(converted.bytes));
+    final paragraphs = xml.findAllElements('p').map((element) => element.innerText).toList();
+    expect(paragraphs, containsAllInOrder(['First line', 'Second line']));
+  });
+
   test('supports explicit UTF-16 little-endian TXT decoding', () async {
     final source = Uint8List.fromList([
       0xFF, 0xFE, 0x41, 0x00, 0x42, 0x00,
