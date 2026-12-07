@@ -1107,6 +1107,9 @@ class ConversionService {
     bool grayscaleImages = false,
     bool atkinsonDither = false,
     int jpegQuality = 84,
+    String txtEncoding = 'auto',
+    String txtLineMode = 'paragraphs',
+    String paragraphDetection = 'auto',
   }) async {
     final sourceExtension = _extension(fileName);
     final target = outputFormat.toLowerCase().replaceFirst('.', '');
@@ -1126,7 +1129,12 @@ class ConversionService {
     if ((isHtml || isRtf) && input.length > 32 * 1024 * 1024) {
       throw FormatException(isRtf ? 'RTF document exceeds the 32 MiB import limit.' : 'HTML/XHTML document exceeds the 32 MiB import limit.');
     }
-    final source = isEpub || isOffice || isFb3 || isFb2Zip ? null : _decode(input);
+    final usesTextEncoding = sourceExtension == 'txt' || isMarkdown;
+    final source = isEpub || isOffice || isFb3 || isFb2Zip
+        ? null
+        : usesTextEncoding
+            ? _decodeWithEncoding(input, txtEncoding)
+            : _decode(input);
     final book = isFb3
         ? _parseFb3(input, fileName)
         : isFb2Zip
@@ -1145,7 +1153,12 @@ class ConversionService {
                         ? _parseHtml(source!, fileName)
                         : isMarkdown
                             ? _parseMarkdown(source!, fileName)
-                            : _parseText(source!, fileName);
+                            : _parseText(
+                                source!,
+                                fileName,
+                                lineMode: txtLineMode,
+                                paragraphDetection: paragraphDetection,
+                              );
     final outputBook = optimizeImages && const {'fb2', 'fb2zip', 'fb3', 'fb3zip', 'epub', 'kepub', 'docx', 'odt'}.contains(target)
         ? _processBookImages(
             book,
@@ -1313,6 +1326,70 @@ class ConversionService {
       'РСТУФХЦЧШЩЪЫЬЭЮЯ'
       'абвгдежзийклмноп'
       'рстуфхцчшщъыьэюя';
+
+  String _decodeWithEncoding(Uint8List bytes, String encoding) {
+    final normalized = encoding.trim().toLowerCase();
+    if (normalized == 'auto') return _decode(bytes);
+    if (normalized == 'utf-8' || normalized == 'utf-8-sig') {
+      final payload = bytes.length >= 3 &&
+              bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF
+          ? bytes.sublist(3)
+          : bytes;
+      return utf8.decode(payload);
+    }
+    if (normalized == 'cp1251' || normalized == 'windows-1251') {
+      return _decodeWindows1251(bytes);
+    }
+    if (normalized == 'cp1252' || normalized == 'windows-1252') {
+      return _decodeWindows1252(bytes);
+    }
+    if (normalized == 'latin-1' || normalized == 'iso-8859-1') {
+      return latin1.decode(bytes);
+    }
+    if (normalized == 'utf-16' || normalized == 'utf-16-le') {
+      final payload = bytes.length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE
+          ? bytes.sublist(2)
+          : bytes;
+      return _decodeUtf16(payload, littleEndian: true);
+    }
+    if (normalized == 'utf-16-be') {
+      final payload = bytes.length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF
+          ? bytes.sublist(2)
+          : bytes;
+      return _decodeUtf16(payload, littleEndian: false);
+    }
+    if (normalized == 'utf-32' || normalized == 'utf-32-le') {
+      final payload = bytes.length >= 4 &&
+              bytes[0] == 0xFF && bytes[1] == 0xFE &&
+              bytes[2] == 0x00 && bytes[3] == 0x00
+          ? bytes.sublist(4)
+          : bytes;
+      return _decodeUtf32(payload, littleEndian: true);
+    }
+    if (normalized == 'utf-32-be') {
+      final payload = bytes.length >= 4 &&
+              bytes[0] == 0x00 && bytes[1] == 0x00 &&
+              bytes[2] == 0xFE && bytes[3] == 0xFF
+          ? bytes.sublist(4)
+          : bytes;
+      return _decodeUtf32(payload, littleEndian: false);
+    }
+    throw FormatException('Неподдерживаемая кодировка TXT/Markdown: $encoding');
+  }
+
+  String _decodeWindows1252(Uint8List bytes) {
+    const high = '\u20AC\u0081\u201A\u0192\u201E\u2026\u2020\u2021'
+        '\u02C6\u2030\u0160\u2039\u0152\u008D\u017D\u008F'
+        '\u0090\u2018\u2019\u201C\u201D\u2022\u2013\u2014'
+        '\u02DC\u2122\u0161\u203A\u0153\u009D\u017E\u0178';
+    final output = StringBuffer();
+    for (final byte in bytes) {
+      output.write(byte < 0x80 || byte >= 0xA0
+          ? String.fromCharCode(byte)
+          : high[byte - 0x80]);
+    }
+    return output.toString();
+  }
 
   String _decode(Uint8List bytes) {
     if (bytes.length >= 4 &&
@@ -4567,17 +4644,39 @@ class ConversionService {
     return '{\\rtf1\\ansi\\deff0\\uc1 {\\fonttbl{\\f0\\fnil Arial;}}\\viewkind4\\f0\\fs22 $body\\par}';
   }
 
-  BookContent _parseText(String text, String fileName) {
+  BookContent _parseText(
+    String text,
+    String fileName, {
+    String lineMode = 'paragraphs',
+    String paragraphDetection = 'auto',
+  }) {
     final normalized = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
-    final paragraphs = normalized
-        .split(RegExp(r'\n[ \t]*\n+'))
-        .map((block) => block
-            .split('\n')
-            .map((line) => line.trim())
-            .where((line) => line.isNotEmpty)
-            .join(' '))
-        .where((value) => value.isNotEmpty)
-        .toList(growable: false);
+    final effectiveDetection = paragraphDetection == 'auto'
+        ? 'blank-lines'
+        : paragraphDetection;
+    final List<String> paragraphs;
+    if (effectiveDetection == 'none') {
+      final value = normalized.trim();
+      paragraphs = value.isEmpty ? const <String>[] : <String>[value];
+    } else if (effectiveDetection == 'single-line' || lineMode == 'lines') {
+      paragraphs = normalized
+          .split('\n')
+          .map((line) => line.trim())
+          .where((line) => line.isNotEmpty)
+          .toList(growable: false);
+    } else if (effectiveDetection == 'blank-lines') {
+      paragraphs = normalized
+          .split(RegExp(r'\n[ \t]*\n+'))
+          .map((block) => block
+              .split('\n')
+              .map((line) => line.trim())
+              .where((line) => line.isNotEmpty)
+              .join(' '))
+          .where((value) => value.isNotEmpty)
+          .toList(growable: false);
+    } else {
+      throw FormatException('Неизвестный режим определения абзацев: $paragraphDetection');
+    }
     return BookContent(title: _stem(fileName), author: '', paragraphs: paragraphs);
   }
 
