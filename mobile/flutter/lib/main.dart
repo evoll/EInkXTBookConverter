@@ -126,6 +126,21 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
 
   String _t(String russian, String english) => _useEnglish ? english : russian;
 
+  String _readerProfileName(_ReaderProfile profile) {
+    if (!_useEnglish) return profile.name;
+    switch (profile.id) {
+      case 'generic': return 'Generic';
+      case 'x4': return 'Xteink X4 / X4 Classic / X4 Pro';
+      case 'xteink_x3': return 'Xteink X3';
+      case 'kobo_clara_bw': return 'Kobo Clara BW';
+      case 'pocketbook_era': return 'PocketBook Era';
+      case 'kindle_paperwhite': return 'Kindle Paperwhite';
+      case 'custom': return 'Custom';
+      default: return profile.name;
+    }
+  }
+
+
   Map<String, Object?> _conversionSettingsSnapshot() => {
     'language': _language,
     'output': _output,
@@ -1193,12 +1208,12 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             Card(child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Профиль устройства', style: Theme.of(context).textTheme.titleMedium),
+                Text(_t('Профиль устройства', 'Reader profile'), style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   initialValue: _preset,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Пресет обработки'),
+                  decoration: InputDecoration(labelText: _t('Пресет обработки', 'Processing preset')),
                   items: const [
                     DropdownMenuItem(value: 'balanced', child: Text('Balanced')),
                     DropdownMenuItem(value: 'eink_x4', child: Text('E-Ink X4 / X4 Pro')),
@@ -1213,7 +1228,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                   initialValue: _profile,
                   isExpanded: true,
                   items: _profiles.map((profile) => DropdownMenuItem(
-                    value: profile.id, child: Text(profile.name),
+                    value: profile.id, child: Text(_readerProfileName(profile)),
                   )).toList(),
                   onChanged: _busy ? null : (value) => setState(() {
                     _profile = value ?? 'generic';
