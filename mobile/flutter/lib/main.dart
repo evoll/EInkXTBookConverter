@@ -1102,15 +1102,37 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           SizedBox(width: 10),
           Text('EInkXT Book Converter'),
         ]),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                value: _language,
+                dropdownColor: const Color(0xFF202735),
+                icon: const Icon(Icons.language),
+                items: [
+                  DropdownMenuItem(value: 'system', child: Text(_t('Система', 'System'))),
+                  const DropdownMenuItem(value: 'ru', child: Text('Русский')),
+                  const DropdownMenuItem(value: 'en', child: Text('English')),
+                ],
+                onChanged: _busy ? null : (value) {
+                  if (value == null) return;
+                  setState(() => _language = value);
+                  _saveConversionSettings();
+                },
+              ),
+            ),
+          ),
+        ],
       ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
           children: [
-            Text('Конвертация книг прямо на устройстве',
+            Text(_t('Конвертация книг прямо на устройстве', 'Convert books on your device'),
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
-            Text('Нативный интерфейс Flutter. Офлайн-конвертация доступна на устройстве; подключение к собственному серверу открывает расширенные форматы Desktop.',
+            Text(_t('Нативный интерфейс Flutter. Офлайн-конвертация доступна на устройстве; подключение к собственному серверу открывает расширенные форматы Desktop.', 'Native Flutter interface. Offline conversion runs on-device; connect your own server to unlock the extended Desktop format catalog.'),
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white70)),
             const SizedBox(height: 22),
             _buildServerCard(),
