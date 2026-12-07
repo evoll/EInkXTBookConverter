@@ -1,3 +1,10 @@
+## Stage 4.305 — persistent Android batch output destination
+
+- Persist the selected Storage Access Framework output-tree URI and restore it when the Android activity is recreated or the app is restarted.
+- Keep the previous destination when the folder picker is cancelled instead of silently discarding the user's existing selection.
+- Require read/write permission grants and persist the SAF permission before accepting a new output folder.
+- Add regression checks for URI restoration, cancellation behavior and read/write grant lifecycle.
+
 ## Stage 4.304 — manual Android build signing isolation
 
 - Restrict production keystore setup and certificate-fingerprint enforcement to version-tag release runs.
