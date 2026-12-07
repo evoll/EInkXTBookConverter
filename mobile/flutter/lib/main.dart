@@ -324,7 +324,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   Set<String> get _allowedInputExtensions =>
       {..._localInputExtensions, ...?_serverCapabilities?.inputExtensions};
 
-  List<String> get _localOutputIds => const ['fb2', 'fb2zip', 'fb3', 'fb3zip', 'epub3', 'epub2', 'kepub', 'txt', 'md', 'docx', 'odt', 'rtf'];
+  List<String> get _localOutputIds => const ['fb2', 'fb2zip', 'fb3', 'fb3zip', 'epub3', 'epub2', 'kepub', 'txt', 'md', 'html', 'docx', 'odt', 'rtf'];
 
   List<DropdownMenuItem<String>> _outputItems() {
     final labels = <String, String>{
@@ -337,6 +337,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       'kepub': 'KEPUB (Kobo)',
       'txt': 'TXT',
       'md': 'Markdown',
+      'html': 'HTML',
       'docx': 'DOCX',
       'odt': 'ODT',
       'rtf': 'RTF',
@@ -1173,7 +1174,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             if (_books.isEmpty)
               Card(child: Padding(
                 padding: const EdgeInsets.all(22),
-                child: Text(_t('Файлы ещё не выбраны. Офлайн: TXT, Markdown, FB2/FB2.zip/FBZ, FB3/FB3.zip, EPUB/KEPUB, RTF, DOCX, ODT, HTML/XHTML. Подключите сервер для PDF, MOBI/AZW и других расширенных форматов Desktop.', 'No files selected. Offline: TXT, Markdown, FB2/FB2.zip/FBZ, FB3/FB3.zip, EPUB/KEPUB, RTF, DOCX, ODT and HTML/XHTML. Connect a server for PDF, MOBI/AZW and other extended Desktop formats.')),
+                child: Text(_t('Файлы ещё не выбраны. Офлайн: TXT, Markdown, FB2/FB2.zip/FBZ, FB3/FB3.zip, EPUB/KEPUB, RTF, DOCX, ODT, HTML/XHTML (импорт и экспорт). Подключите сервер для PDF, MOBI/AZW и других расширенных форматов Desktop.', 'No files selected. Offline: TXT, Markdown, FB2/FB2.zip/FBZ, FB3/FB3.zip, EPUB/KEPUB, RTF, DOCX, ODT and HTML/XHTML import/export. Connect a server for PDF, MOBI/AZW and other extended Desktop formats.')),
               ))
             else ...[
               Row(

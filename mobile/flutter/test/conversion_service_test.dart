@@ -1135,6 +1135,31 @@ void main() {
     );
   });
 
+  test('exports HTML offline with safe links, headings and escaped content', () async {
+    const source = '<!doctype html><html lang="ru"><head>'
+        '<title>HTML книга</title><meta name="author" content="Автор">'
+        '</head><body><script>alert("unsafe")</script>'
+        '<h1>Первая глава</h1><p>Текст <a href="https://example.org/read?a=1&amp;b=2">ссылка</a>. '
+        '<a href="javascript:alert(1)">опасно</a> &amp; безопасно.</p>'
+        '</body></html>';
+    final result = await service.convert(
+      fileName: 'source.html',
+      input: Uint8List.fromList(utf8.encode(source)),
+      outputFormat: 'html',
+    );
+    final html = utf8.decode(result.bytes);
+    expect(result.fileName, 'source.html');
+    expect(result.mimeType, 'text/html;charset=utf-8');
+    expect(html, contains('<html lang="ru">'));
+    expect(html, contains('<title>HTML книга</title>'));
+    expect(html, contains('<h1>Первая глава</h1>'));
+    expect(html, contains('<a href="https://example.org/read?a=1&amp;b=2">ссылка</a>'));
+    expect(html, contains('опасно'));
+    expect(html, isNot(contains('javascript:')));
+    expect(html, isNot(contains('<script')));
+    expect(html, contains('&amp; безопасно.'));
+  });
+
   test('imports HTML structure and metadata while discarding active content', () async {
     const html = '''
       <!doctype html>
