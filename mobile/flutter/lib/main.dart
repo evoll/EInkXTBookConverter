@@ -562,6 +562,9 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               grayscaleImages: _grayscaleImages,
               atkinsonDither: _atkinsonDither,
               jpegQuality: _jpegQuality.round(),
+              txtEncoding: _txtEncoding,
+              txtLineMode: _txtLineMode,
+              paragraphDetection: _paragraphDetection,
             );
           } else {
             throw const FormatException('Для этого файла или формата требуется подключить нативный сервер.');
@@ -1248,7 +1251,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                        ),
                        if (_chapterPreview != null) _buildChapterPreview(),
                      ],
-                     const Padding(padding: EdgeInsets.only(top: 8), child: Text('Расширенные параметры применяются при конвертации через нативный сервер. Офлайн-режим сохраняет локальную конвертацию и обработку изображений.', style: TextStyle(color: Colors.white60, fontSize: 12))),
+                     const Padding(padding: EdgeInsets.only(top: 8), child: Text('Большинство расширенных параметров применяется через нативный сервер. Офлайн-режим также поддерживает выбранные кодировки TXT/Markdown и режимы разбиения TXT на абзацы.', style: TextStyle(color: Colors.white60, fontSize: 12))),
                    ],
                  ),
                  const SizedBox(height: 12),
