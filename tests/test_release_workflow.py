@@ -93,6 +93,10 @@ def test_release_publisher_runs_only_for_version_tags_and_uses_unambiguous_comma
     publish = workflow.split("  publish:", 1)[1]
 
     assert "if: startsWith(github.ref, 'refs/tags/v')" in publish
+    android_signing = workflow.split("name: Configure Android release signing when repository secrets are present", 1)[1].split("name: Resolve Flutter dependencies", 1)[0]
+    android_certificate_check = workflow.split("name: Verify all release APKs use the configured production certificate", 1)[1].split("uses: actions/upload-artifact", 1)[0]
+    assert "if: startsWith(github.ref, 'refs/tags/v')" in android_signing
+    assert "if: startsWith(github.ref, 'refs/tags/v')" in android_certificate_check
     assert "if: startsWith(github.ref, 'refs/tags/v')" in workflow.split("name: Configure Android release signing when repository secrets are present", 1)[1].split("name: Resolve Flutter dependencies", 1)[0]
     assert "if: startsWith(github.ref, 'refs/tags/v')" in workflow.split("name: Verify all release APKs use the configured production certificate", 1)[1].split("uses: actions/upload-artifact", 1)[0]
     assert 'checksums.write(f"{digest}  {asset.name}\\n")' in workflow
