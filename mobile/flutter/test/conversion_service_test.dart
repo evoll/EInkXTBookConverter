@@ -1087,7 +1087,7 @@ void main() {
     );
     final archive = ZipDecoder().decodeBytes(split.bytes, verify: true, throwOnError: true);
     final opf = utf8.decode(archive.find('EPUB/package.opf')!.content);
-    expect(RegExp(r'<itemref\\b').allMatches(opf), hasLength(3));
+    expect(RegExp(r'<itemref\b').allMatches(opf), hasLength(3));
     final first = utf8.decode(archive.find('EPUB/text/chapter-001.xhtml')!.content);
     final second = utf8.decode(archive.find('EPUB/text/chapter-002.xhtml')!.content);
     final third = utf8.decode(archive.find('EPUB/text/chapter-003.xhtml')!.content);
@@ -1109,7 +1109,7 @@ void main() {
     final epub2Archive = ZipDecoder().decodeBytes(epub2.bytes, verify: true, throwOnError: true);
     final epub2Opf = utf8.decode(epub2Archive.find('EPUB/package.opf')!.content);
     expect(epub2Opf, contains('version="2.0"'));
-    expect(RegExp(r'<itemref\\b').allMatches(epub2Opf), hasLength(3));
+    expect(RegExp(r'<itemref\b').allMatches(epub2Opf), hasLength(3));
   });
 
   test('preserves original EPUB bytes for EPUB-to-EPUB conversion', () async {
