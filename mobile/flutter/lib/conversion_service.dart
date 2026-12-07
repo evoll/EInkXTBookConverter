@@ -939,7 +939,7 @@ class ConversionService {
   }
 
   static const supportedInputs = <String>{'txt', 'md', 'markdown', 'fb2', 'fb2zip', 'fb3', 'fb3zip', 'epub', 'kepub', 'docx', 'odt', 'rtf', 'html', 'htm', 'xhtml'};
-  static const supportedOutputs = <String>{'txt', 'md', 'fb2', 'fb2zip', 'fb3', 'fb3zip', 'epub', 'epub2', 'kepub', 'docx', 'odt', 'rtf'};
+  static const supportedOutputs = <String>{'txt', 'md', 'html', 'fb2', 'fb2zip', 'fb3', 'fb3zip', 'epub', 'epub2', 'kepub', 'docx', 'odt', 'rtf'};
 
   Map<String, Object?> _analyzeStructureSync(
     String fileName,
@@ -1187,6 +1187,7 @@ class ConversionService {
             'docx' => _writeDocx(_flattenLinksForOffice(outputBook)),
             'odt' => _writeOdt(_flattenLinksForOffice(outputBook)),
             'rtf' => Uint8List.fromList(utf8.encode(_writeRtf(outputBook))),
+            'html' => Uint8List.fromList(utf8.encode(_writeHtml(outputBook))),
             _ => Uint8List.fromList(utf8.encode(_writeText(outputBook))),
           };
     return ConvertedBook(
@@ -1205,6 +1206,7 @@ class ConversionService {
         'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         'odt' => 'application/vnd.oasis.opendocument.text',
         'rtf' => 'application/rtf',
+        'html' => 'text/html;charset=utf-8',
         'md' => 'text/markdown',
         _ => 'text/plain',
       },
@@ -4681,6 +4683,110 @@ class ConversionService {
         }
       }
     }
+    return output.toString();
+  }
+
+  String _writeHtml(BookContent book) {
+    String escapeHtml(String value) => value
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+
+    String renderInline(String value) {
+      if (value.startsWith(_preformattedMarker)) {
+        final code = _preformattedCode(value);
+        final language = _preformattedLanguage(value);
+        final classAttribute = language.isEmpty
+            ? ''
+            : ' class="language-${escapeHtml(language)}"';
+        return '<pre><code$classAttribute>${escapeHtml(code)}</code></pre>';
+      }
+      if (value == _horizontalRuleMarker) return '<hr/>';
+      final output = StringBuffer();
+      var offset = 0;
+      while (offset < value.length) {
+        var nextIndex = value.length;
+        BookAsset? nextAsset;
+        BookLink? nextLink;
+        for (final asset in book.assets) {
+          final index = value.indexOf(asset.marker, offset);
+          if (index >= 0 && index < nextIndex) {
+            nextIndex = index;
+            nextAsset = asset;
+            nextLink = null;
+          }
+        }
+        for (final link in book.links) {
+          final index = value.indexOf(link.marker, offset);
+          if (index >= 0 && index < nextIndex) {
+            nextIndex = index;
+            nextLink = link;
+            nextAsset = null;
+          }
+        }
+        output.write(escapeHtml(value.substring(offset, nextIndex)).replaceAll('\n', '<br/>\n'));
+        if (nextAsset != null) {
+          final encoded = base64.encode(nextAsset.bytes);
+          output.write('<img src="data:${escapeHtml(nextAsset.mediaType)};base64,$encoded" alt="${escapeHtml(nextAsset.altText)}"/>');
+          offset = nextIndex + nextAsset.marker.length;
+        } else if (nextLink != null) {
+          final uri = Uri.tryParse(nextLink.href);
+          final scheme = uri?.scheme.toLowerCase();
+          final safe = uri != null && !uri.hasAuthority ||
+              (uri != null && uri.hasAuthority && uri.userInfo.isEmpty && uri.host.isNotEmpty);
+          final allowed = safe && (scheme == 'http' || scheme == 'https' || scheme == 'mailto');
+          final label = renderInline(nextLink.label);
+          output.write(allowed
+              ? '<a href="${escapeHtml(nextLink.href)}">$label</a>'
+              : label);
+          offset = nextIndex + nextLink.marker.length;
+        } else {
+          break;
+        }
+      }
+      return output.toString();
+    }
+
+    final output = StringBuffer()
+      ..write('<!doctype html><html lang="${escapeHtml(book.language)}"><head><meta charset="utf-8"/>')
+      ..write('<meta name="viewport" content="width=device-width, initial-scale=1"/>')
+      ..write('<title>${escapeHtml(book.title)}</title>');
+    if (book.author.isNotEmpty) {
+      output.write('<meta name="author" content="${escapeHtml(book.author)}"/>');
+    }
+    if (book.description.isNotEmpty) {
+      output.write('<meta name="description" content="${escapeHtml(book.description)}"/>');
+    }
+    output.write('<style>body{max-width:48rem;margin:2rem auto;padding:0 1rem;font:1.05rem/1.7 system-ui,sans-serif;color:#222}img{max-width:100%;height:auto}pre{overflow:auto;padding:1rem;background:#f4f4f4}h1,h2,h3,h4,h5,h6{line-height:1.25}</style></head><body>');
+    output.write('<header><h1>${escapeHtml(book.title)}</h1>');
+    if (book.author.isNotEmpty) output.write('<p class="author">${escapeHtml(book.author)}</p>');
+    output.write('</header><main>');
+    if (book.sections.isNotEmpty) {
+      for (final section in book.sections) {
+        final level = section.level.clamp(1, 6);
+        output.write('<section>');
+        if (section.title.isNotEmpty) {
+          output.write('<h$level>${renderInline(section.title)}</h$level>');
+        }
+        for (final paragraph in section.paragraphs) {
+          output.write(paragraph.startsWith(_preformattedMarker) ||
+                  paragraph == _horizontalRuleMarker
+              ? renderInline(paragraph)
+              : '<p>${renderInline(paragraph)}</p>');
+        }
+        output.write('</section>');
+      }
+    } else {
+      for (final paragraph in book.paragraphs) {
+        output.write(paragraph.startsWith(_preformattedMarker) ||
+                paragraph == _horizontalRuleMarker
+            ? renderInline(paragraph)
+            : '<p>${renderInline(paragraph)}</p>');
+      }
+    }
+    output.write('</main></body></html>');
     return output.toString();
   }
 
