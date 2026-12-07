@@ -293,6 +293,7 @@ class ConversionService {
     final ids = <String>{};
     final missing = <Map<String, Object?>>[];
     final warnings = <String>[];
+    final contentDocuments = <String>{};
     for (final item in manifest.childElements.where((e) => e.name.local == 'item')) {
       final id = item.getAttribute('id') ?? '';
       final href = item.getAttribute('href') ?? '';
@@ -305,6 +306,8 @@ class ConversionService {
         final uri = Uri.parse(href);
         if (uri.hasScheme || uri.hasAuthority) continue;
         final target = _resolveEpubPath(opfPath, href);
+        final mediaType = (item.getAttribute('media-type') ?? '').toLowerCase();
+        if (RegExp(r'(?:html|xml|ncx)').hasMatch(mediaType)) contentDocuments.add(target);
         final resource = files[target];
         if (resource == null || !resource.isFile) {
           missing.add({'source': opfPath, 'target': href, 'resolved_target': target,
@@ -319,21 +322,90 @@ class ConversionService {
       final idref = itemref.getAttribute('idref') ?? '';
       if (!ids.contains(idref)) missingSpine.add(idref);
     }
+
+    final documents = <String, XmlDocument>{};
+    final documentIds = <String, Set<String>>{};
+    final duplicateIds = <Map<String, Object?>>[];
+    final missingFragments = <Map<String, Object?>>[];
+    final navigationIssues = <Map<String, Object?>>[];
+    var internalLinks = 0;
+    for (final path in contentDocuments) {
+      final file = files[path];
+      if (file == null || !file.isFile) continue;
+      try {
+        final document = XmlDocument.parse(utf8.decode(file.content, allowMalformed: false));
+        documents[path] = document;
+        final counts = <String, int>{};
+        for (final element in document.descendants.whereType<XmlElement>()) {
+          final id = element.getAttribute('id');
+          if (id != null && id.isNotEmpty) counts.update(id, (count) => count + 1, ifAbsent: () => 1);
+        }
+        documentIds[path] = counts.keys.toSet();
+        for (final entry in counts.entries.where((entry) => entry.value > 1)) {
+          duplicateIds.add({'source': path, 'id': entry.key, 'count': entry.value});
+        }
+      } catch (error) {
+        warnings.add('Не удалось разобрать XML-ресурс "$path": $error');
+      }
+    }
+    for (final entry in documents.entries) {
+      final sourcePath = entry.key;
+      for (final element in entry.value.descendants.whereType<XmlElement>()) {
+        for (final attribute in element.attributes.where((item) => item.name.local.toLowerCase() == 'href')) {
+          final href = attribute.value.trim();
+          if (href.isEmpty) continue;
+          try {
+            final uri = Uri.parse(href);
+            if (uri.hasScheme || uri.hasAuthority || href.startsWith('//')) continue;
+            final targetPath = uri.path.isEmpty ? sourcePath : _resolveEpubPath(sourcePath, href);
+            internalLinks++;
+            final targetFile = files[targetPath];
+            if (targetFile == null || !targetFile.isFile) {
+              navigationIssues.add({'kind': 'broken-link', 'source': sourcePath, 'target': href,
+                'message': 'Внутренняя ссылка указывает на отсутствующий файл.'});
+              continue;
+            }
+            if (uri.fragment.isNotEmpty && documentIds.containsKey(targetPath)) {
+              final fragment = Uri.decodeComponent(uri.fragment);
+              if (!(documentIds[targetPath]?.contains(fragment) ?? false)) {
+                final issue = {'source': sourcePath, 'target': href, 'resolved_target': targetPath,
+                  'fragment': fragment};
+                missingFragments.add(issue);
+                navigationIssues.add({'kind': 'missing-fragment', 'source': sourcePath, 'target': href,
+                  'message': 'Целевой фрагмент не найден в документе.'});
+              }
+            }
+          } on FormatException catch (error) {
+            navigationIssues.add({'kind': 'invalid-link', 'source': sourcePath, 'target': href,
+              'message': error.message});
+          }
+        }
+      }
+    }
+    final navigationHealthy = missingFragments.isEmpty && duplicateIds.isEmpty && navigationIssues.isEmpty;
     return {
       'file': fileName,
       'analysis_mode': 'offline_flutter',
-      'offline_scope': 'ZIP integrity, package structure, manifest resource existence and spine references. Navigation fragments, footnotes and automatic repair require the native server.',
+      'offline_scope': 'ZIP integrity, package structure, manifest resource existence, spine references, internal link targets, duplicate IDs and fragment targets. Footnote semantics and automatic repair require the native server.',
       'missing': missing,
       'missing_manifest': missingSpine,
       'unique_repairs': <Object?>[],
       'ambiguous_repairs': <Object?>[],
       'navigation': {
-        'healthy': true, 'issues': <Object?>[], 'missing_fragments': <Object?>[],
-        'duplicate_ids': <Object?>[], 'orphan_footnotes': <Object?>[],
-        'missing_backlinks': <Object?>[], 'broken_backlinks': <Object?>[],
+        'healthy': navigationHealthy,
+        'internal_links': internalLinks,
+        'footnotes': 0,
+        'note_backlinks': 0,
+        'issues': navigationIssues,
+        'missing_fragments': missingFragments,
+        'duplicate_ids': duplicateIds,
+        'orphan_footnotes': <Object?>[],
+        'missing_backlinks': <Object?>[],
+        'broken_backlinks': <Object?>[],
+        'offline_scope': 'Internal links, duplicate IDs and fragment targets are checked. Footnote semantics and backlink validation require the native server.',
       },
       'warnings': warnings,
-      'healthy': missing.isEmpty && missingSpine.isEmpty && warnings.isEmpty,
+      'healthy': missing.isEmpty && missingSpine.isEmpty && warnings.isEmpty && navigationHealthy,
     };
   }
 

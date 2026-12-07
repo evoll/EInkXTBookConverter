@@ -750,11 +750,18 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             metric('$unique', 'однозначных исправлений'),
           ]),
           const Divider(height: 20),
-          if (offlineAudit)
+          if (offlineAudit) ...[
             Text(
               report['offline_scope']?.toString() ?? 'Выполнена ограниченная офлайн-проверка.',
               style: const TextStyle(color: Colors.white60, fontSize: 12),
-            )
+            ),
+            const SizedBox(height: 8),
+            Row(children: [
+              metric('${navigation['internal_links'] ?? 0}', 'внутренних ссылок'),
+              metric('$navMissing', 'битых фрагментов'),
+              metric('$duplicateIds', 'дублирующихся ID'),
+            ]),
+          ]
           else ...[
             const Text('Навигация и сноски', style: TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),

@@ -2696,6 +2696,15 @@ $code````'''));
     expect((broken['missing'] as List).single['resolved_target'], 'OEBPS/text/two.xhtml');
     expect(broken['missing_manifest'], isEmpty);
     expect(broken['unique_repairs'], isEmpty);
+
+    final navigation = await service.auditEpub(
+      fileName: 'navigation.epub',
+      input: _testEpub(withNavigation: true),
+    );
+    final navReport = navigation['navigation'] as Map;
+    expect(navReport['internal_links'], 3);
+    expect(navReport['missing_fragments'], hasLength(3));
+    expect(navReport['healthy'], isFalse);
   });
 
   test('analyzes EPUB structure offline in a worker isolate', () async {
