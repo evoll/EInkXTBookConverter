@@ -2837,12 +2837,16 @@ class ConversionService {
       final languageAttribute = epub2
           ? 'xml:lang="${_escapeXml(book.language)}"'
           : 'xml:lang="${_escapeXml(book.language)}" lang="${_escapeXml(book.language)}"';
+      final documentType = epub2
+          ? '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">'
+          : '';
       final bodyOpen = epub2
           ? '<body><div>'
           : '<body><section epub:type="bodymatter" xmlns:epub="http://www.idpf.org/2007/ops">';
       final bodyClose = epub2 ? '</div></body>' : '</section></body>';
       archive.add(ArchiveFile.string('EPUB/$href',
           '<?xml version="1.0" encoding="UTF-8"?>'
+          '$documentType'
           '<html xmlns="http://www.w3.org/1999/xhtml" $languageAttribute>'
           '<head><title>${_escapeXml(heading)}</title><link rel="stylesheet" type="text/css" href="../style.css"/></head>'
           '$bodyOpen$chapterHeading$blocks$bodyClose</html>'));
