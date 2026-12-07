@@ -6,7 +6,7 @@ import 'package:archive/archive.dart';
 import 'package:image/image.dart' as img;
 import 'package:xml/xml.dart';
 
-Uint8List _testEpub({String chapterOne = 'Первая глава.', String chapterTwo = 'Вторая глава.', String? extraName, bool withNavigation = false, bool withFootnotes = false, bool withImage = false, bool withExternalImage = false, bool omitSecondChapter = false, String? listMarkup, Uint8List? imageBytes}) {
+Uint8List _testEpub({String chapterOne = 'Первая глава.', String chapterTwo = 'Вторая глава.', String? extraName, bool withNavigation = false, bool withFootnotes = false, bool withBrokenResource = false, bool withImage = false, bool withExternalImage = false, bool omitSecondChapter = false, String? listMarkup, Uint8List? imageBytes}) {
   final archive = Archive();
   final mime = utf8.encode('application/epub+zip');
   archive.add(ArchiveFile.noCompress('mimetype', mime.length, mime));
@@ -30,7 +30,8 @@ Uint8List _testEpub({String chapterOne = 'Первая глава.', String chap
   archive.add(ArchiveFile.string('OEBPS/text/one.xhtml',
       '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body><h1>Глава A</h1>'
       '<p>$chapterOne${withImage ? '<img src="../images/pixel.png" alt="Иллюстрация"/> После изображения.' : ''}'
-      '${withExternalImage ? '<img src="https://example.org/pixel.png" alt="Внешняя иллюстрация"/>' : ''}</p>'
+      '${withExternalImage ? '<img src="https://example.org/pixel.png" alt="Внешняя иллюстрация"/>' : ''}'
+      '${withBrokenResource ? '<img src="../images/missing.png" alt="Повреждённая ссылка"/>' : ''}</p>'
       '<ul><li>Пункт A<ul><li>Вложенный A</li></ul></li></ul>'
       '${listMarkup ?? ''}'
       '${withFootnotes ? '<p><a epub:type="noteref" id="ref-1" href="#note-1">1</a></p><a href="#legacy-anchor">Legacy anchor</a><a name="legacy-anchor"></a><aside epub:type="footnote" id="note-1"><p>Текст сноски</p><a epub:type="backlink" href="#ref-1">Назад</a></aside>' : ''}'
@@ -39,6 +40,9 @@ Uint8List _testEpub({String chapterOne = 'Первая глава.', String chap
     archive.add(ArchiveFile.string('OEBPS/text/two.xhtml',
         '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><h2>Глава B</h2>'
         '<p>$chapterTwo</p></body></html>'));
+  }
+  if (withBrokenResource) {
+    archive.add(ArchiveFile.string('OEBPS/assets/missing.png', 'placeholder image payload'));
   }
   if (withImage) {
     final pixel = imageBytes ?? base64.decode(
@@ -2707,6 +2711,20 @@ $code````'''));
     expect(navReport['internal_links'], 3);
     expect(navReport['missing_fragments'], hasLength(3));
     expect(navReport['healthy'], isFalse);
+  });
+
+  test('audits missing EPUB content resources and proposes unique offline repairs', () async {
+    final report = await service.auditEpub(
+      fileName: 'resources.epub',
+      input: _testEpub(withBrokenResource: true),
+    );
+    final missing = report['missing'] as List;
+    expect(missing, hasLength(1));
+    expect(missing.single['kind'], 'content');
+    expect(missing.single['resolved_target'], 'OEBPS/images/missing.png');
+    final unique = report['unique_repairs'] as List;
+    expect(unique, hasLength(1));
+    expect(unique.single['replacement'], '../assets/missing.png');
   });
 
   test('audits EPUB footnotes, backlinks and legacy named anchors offline', () async {
