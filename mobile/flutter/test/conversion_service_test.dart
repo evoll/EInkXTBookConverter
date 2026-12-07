@@ -6,7 +6,7 @@ import 'package:archive/archive.dart';
 import 'package:image/image.dart' as img;
 import 'package:xml/xml.dart';
 
-Uint8List _testEpub({String chapterOne = 'Первая глава.', String chapterTwo = 'Вторая глава.', String? extraName, bool withNavigation = false, bool withFootnotes = false, bool withBrokenResource = false, bool withBrokenSrcset = false, bool withImage = false, bool withExternalImage = false, bool omitSecondChapter = false, String? listMarkup, Uint8List? imageBytes}) {
+Uint8List _testEpub({String chapterOne = 'Первая глава.', String chapterTwo = 'Вторая глава.', String? extraName, bool withNavigation = false, bool withFootnotes = false, bool withBrokenResource = false, bool withBrokenManifestResource = false, bool withBrokenSrcset = false, bool withImage = false, bool withExternalImage = false, bool omitSecondChapter = false, String? listMarkup, Uint8List? imageBytes}) {
   final archive = Archive();
   final mime = utf8.encode('application/epub+zip');
   archive.add(ArchiveFile.noCompress('mimetype', mime.length, mime));
@@ -25,6 +25,7 @@ Uint8List _testEpub({String chapterOne = 'Первая глава.', String chap
       '<manifest><item id="one" href="text/one.xhtml" media-type="application/xhtml+xml"/>'
       '<item id="two" href="text/two.xhtml" media-type="application/xhtml+xml"/>'
       '${withImage ? '<item id="image" href="images/pixel.png" media-type="image/png"/>' : ''}'
+      '${withBrokenManifestResource ? '<item id="missing-resource" href="images/missing.png" media-type="image/png"/>' : ''}'
       '${withNavigation ? '<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>' : ''}</manifest>'
       '<spine><itemref idref="one"/><itemref idref="two"/></spine></package>'));
   archive.add(ArchiveFile.string('OEBPS/text/one.xhtml',
@@ -2742,6 +2743,30 @@ $code````'''));
     expect(report['missing'], isEmpty);
     expect(report['unique_repairs'], isEmpty);
     expect(report['healthy'], isTrue);
+  });
+
+  test('audits and repairs missing OPF manifest resource references offline', () async {
+    final original = _testEpub(
+      withBrokenResource: true,
+      withBrokenManifestResource: true,
+    );
+    final audit = await service.auditEpub(fileName: 'manifest.epub', input: original);
+    final manifestIssues = audit['missing_manifest'] as List;
+    expect(manifestIssues, hasLength(1));
+    expect(manifestIssues.single['target'], 'images/missing.png');
+    expect(audit['unique_repairs'], hasLength(2));
+
+    final repaired = await service.repairEpub(
+      fileName: 'manifest.epub',
+      input: original,
+    );
+    final verified = await service.auditEpub(
+      fileName: repaired.fileName,
+      input: repaired.bytes,
+    );
+    expect(verified['missing'], isEmpty);
+    expect(verified['missing_manifest'], isEmpty);
+    expect(verified['healthy'], isTrue);
   });
 
   test('does not split data-URI commas while auditing srcset resources', () async {
