@@ -204,32 +204,40 @@ class MainActivity : FlutterActivity() {
                             throw SecurityException("The selected folder did not grant read access.")
                         }
                         contentResolver.takePersistableUriPermission(treeUri, granted)
-                        val persistedReadGrant = contentResolver.persistedUriPermissions.any { permission ->
-                            permission.uri == treeUri && permission.isReadPermission
-                        }
-                        if (!persistedReadGrant) {
-                            throw SecurityException("Android did not persist access to the selected folder. Choose an accessible subfolder and try again.")
-                        }
-                        val files = mutableListOf<Map<String, String>>()
                         try {
-                            val visited = mutableSetOf<String>()
-                            val budget = longArrayOf(0L)
-                            val count = intArrayOf(0)
-                            collectBooks(
-                                treeUri,
-                                DocumentsContract.getTreeDocumentId(treeUri),
-                                "",
-                                pendingExtensions,
-                                files,
-                                visited,
-                                budget,
-                                count,
-                                0
-                            )
-                            callback.success(files)
-                        } catch (error: Exception) {
-                            files.forEach { entry -> entry["path"]?.let { File(it).delete() } }
-                            throw error
+                            val persistedReadGrant = contentResolver.persistedUriPermissions.any { permission ->
+                                permission.uri == treeUri && permission.isReadPermission
+                            }
+                            if (!persistedReadGrant) {
+                                throw SecurityException("Android did not persist access to the selected folder. Choose an accessible subfolder and try again.")
+                            }
+                            val files = mutableListOf<Map<String, String>>()
+                            try {
+                                val visited = mutableSetOf<String>()
+                                val budget = longArrayOf(0L)
+                                val count = intArrayOf(0)
+                                collectBooks(
+                                    treeUri,
+                                    DocumentsContract.getTreeDocumentId(treeUri),
+                                    "",
+                                    pendingExtensions,
+                                    files,
+                                    visited,
+                                    budget,
+                                    count,
+                                    0
+                                )
+                                callback.success(files)
+                            } catch (error: Exception) {
+                                files.forEach { entry -> entry["path"]?.let { File(it).delete() } }
+                                throw error
+                            }
+                        } finally {
+                            // Folder contents are copied into the app cache during this request.
+                            // Do not retain broad user-selected tree access after the import ends.
+                            runCatching {
+                                contentResolver.releasePersistableUriPermission(treeUri, granted)
+                            }
                         }
                     } catch (error: Exception) {
                         callback.error("folder_read_failed", error.message, null)
