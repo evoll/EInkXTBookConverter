@@ -18,6 +18,26 @@ from .format_options import output_spec
 
 SUPPORTED_OUTPUTS = ["EPUB 3", "EPUB 2", "KEPUB", "FB2", "FB2.zip", "FB3", "FB3.zip", "TXT", "Markdown", "AZW3 (Native)", "AZW8 (Native)", "MOBI (Native)", "AZW (Native MOBI6-compatible)", "PDF (Native)", "RTF (Native)", "ODT (Native)", "DOCX (Native)", "KFX (Native)"]
 
+SUPPORTED_INPUT_SUFFIXES = (
+    ".fb2.zip", ".fb3.zip", ".kepub.epub", ".fbz",
+    ".fb2", ".fb3", ".epub", ".kepub", ".azw3", ".azw8", ".azw",
+    ".mobi", ".pdf", ".txt", ".md", ".markdown", ".html", ".htm",
+    ".xhtml", ".docx", ".odt", ".rtf",
+)
+if os.environ.get("EINKXT_ENABLE_KFX", "").strip().lower() in {"1", "true", "yes", "on"}:
+    SUPPORTED_INPUT_SUFFIXES = (*SUPPORTED_INPUT_SUFFIXES, ".kfx")
+
+
+def _supported_input_filter() -> str:
+    patterns = " ".join(f"*{suffix}" for suffix in SUPPORTED_INPUT_SUFFIXES)
+    return f"Supported ebooks ({patterns})"
+
+
+def _is_supported_input(path: Path) -> bool:
+    name = path.name.lower()
+    return any(name.endswith(suffix) for suffix in SUPPORTED_INPUT_SUFFIXES)
+
+
 
 class MainWindow(QMainWindow):
     def __init__(self) -> None:
@@ -203,10 +223,10 @@ class MainWindow(QMainWindow):
         self.advanced_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.advanced_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.advanced_scroll.setWidget(self.advanced_panel)
-        self.advanced_scroll.setVisible(True)
-        self.advanced_scroll.setFixedHeight(285)
+        self.advanced_scroll.setVisible(False)
+        self.advanced_scroll.setMinimumHeight(0)
         self.advanced_panel.setVisible(False)
-        self.advanced_toggle.toggled.connect(self.advanced_panel.setVisible)
+        self.advanced_toggle.toggled.connect(self.advanced_scroll.setVisible)
         settings_layout.addWidget(self.advanced_scroll, 1)
         for widget, key in [(self.clean,"cleanup"),(self.engine,"backend"),(self.repair_resources,"repair_resources"),(self.optimize_images,"optimize_images"),(self.image_profile,"image_profile"),(self.image_max_side,"image_max_side"),(self.grayscale,"image_grayscale"),(self.jpeg_quality,"jpeg_quality"),(self.split_chapters,"split_chapters"),(self.split_target_kb,"split_target_kb"),(self.txt_encoding,"txt_encoding"),(self.txt_line_mode,"txt_line_mode"),(self.paragraph_detection,"paragraph_detection"),(self.pdf_page_size,"pdf_page_size"),(self.preserve_metadata,"preserve_metadata"),(self.preserve_styles,"preserve_styles"),(self.preserve_internal_links,"preserve_internal_links"),(self.preserve_footnotes,"preserve_footnotes"),(self.preserve_cover,"preserve_cover"),(self.embed_fonts,"embed_fonts"),(self.rebuild_toc,"rebuild_toc"),(self.output_compression,"output_compression"),(self.long_section_threshold_words,"long_section_threshold_words"),(self.suggest_chapter_splits,"suggest_chapter_splits")]:
             value = self.settings.value("conversion/"+key)
@@ -232,10 +252,11 @@ class MainWindow(QMainWindow):
         settings_layout.addLayout(footer)
         self.main_splitter.addWidget(settings_container)
         self.settings_container = settings_container
-        self.settings_container.setMinimumHeight(390)
-        self.main_splitter.setStretchFactor(0, 1)
+        self.settings_container.setMinimumHeight(190)
+        self.main_splitter.setHandleWidth(8)
+        self.main_splitter.setStretchFactor(0, 2)
         self.main_splitter.setStretchFactor(1, 1)
-        self.main_splitter.setSizes([520, 390])
+        self.main_splitter.setSizes([600, 300])
         self.setCentralWidget(root)
 
         add_files.clicked.connect(self.add_files)
@@ -356,21 +377,30 @@ class MainWindow(QMainWindow):
         self.atkinson_dither.setChecked(defaults["atkinson_dither"])
 
     def add_files(self) -> None:
-        names, _ = QFileDialog.getOpenFileNames(self, "Add ebooks")
+        names, _ = QFileDialog.getOpenFileNames(
+            self, "Add ebooks", "", _supported_input_filter()
+        )
         self._add_paths([Path(name) for name in names])
 
     def add_folder(self) -> None:
         folder = QFileDialog.getExistingDirectory(self, "Add folder")
         if folder:
-            paths = [p for p in Path(folder).rglob("*") if p.is_file()]
+            paths = [p for p in Path(folder).rglob("*") if p.is_file() and _is_supported_input(p)]
             self._add_paths(paths)
 
     def _add_paths(self, paths: list[Path]) -> None:
+        rejected = 0
         for path in paths:
+            if not _is_supported_input(path):
+                rejected += 1
+                continue
             if path not in self.files:
                 self.files.append(path)
                 self.list.addItem(str(path))
-        self.status.setText(f"{len(self.files)} file(s) in queue")
+        count_text = f"{len(self.files)} file(s) in queue"
+        if rejected:
+            count_text += f" · skipped unsupported: {rejected}"
+        self.status.setText(count_text)
 
     def remove_selected(self) -> None:
         rows = sorted((self.list.row(item) for item in self.list.selectedItems()), reverse=True)

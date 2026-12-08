@@ -203,29 +203,26 @@ def test_flutter_android_workflow_cancels_superseded_commit_runs():
     assert "cancel-in-progress: true" in workflow
 
 
-def test_android_emulator_smoke_uses_action_managed_boot_and_one_line_commands():
+def test_android_emulator_smoke_uses_action_managed_boot_and_bounded_adb_commands():
     root = Path(__file__).resolve().parents[1]
     workflow = (root / ".github" / "workflows" / "flutter-android.yml").read_text(encoding="utf-8")
+    smoke_script = (root / "scripts" / "android-emulator-smoke.sh").read_text(encoding="utf-8")
 
     smoke = workflow.split("name: Verify universal APK installation and launch", 1)[1]
     assert "runs-on: macos-15-intel" in workflow
     assert "ANDROID_I_WANT_MY_TCG: \"yes\"" in smoke
     assert "emulator-boot-timeout: 900" in smoke
-    assert "package_verifier_enable 0" in smoke
-    assert "verifier_verify_adb_installs 0" in smoke
-    assert "package_verifier_user_consent -1" in smoke
-    assert "adb install --no-streaming -r \"android-artifacts/release-assets/" in smoke
-    assert "adb shell am start -W -n com.einkxt.flutter/.MainActivity" in smoke
-    assert "for attempt in $(seq 1 3)" in smoke
-    assert "for process_attempt in $(seq 1 60)" in smoke
-    assert "Application launch attempt" in smoke
-    assert "for attempt in $(seq 1 3); do launch_output=" in smoke
-    assert "\n              launch_output=" not in smoke
-    assert "adb shell pidof com.einkxt.flutter" in smoke
-    assert "adb shell dumpsys activity activities || true" in smoke
-    assert "adb logcat -d -t 500 || true" in smoke
-    assert "adb wait-for-device" not in smoke
-
+    assert "script: bash scripts/android-emulator-smoke.sh" in smoke
+    assert "timeout=int(sys.argv[1])" in smoke_script
+    assert "180 adb install --no-streaming -r" in smoke_script
+    assert "20 adb shell am start -n com.einkxt.flutter/.MainActivity" in smoke_script
+    assert "for attempt in $(seq 1 3)" in smoke_script
+    assert "for process_attempt in $(seq 1 60)" in smoke_script
+    assert "Application launch attempt" in smoke_script
+    assert "5 adb shell pidof com.einkxt.flutter" in smoke_script
+    assert "20 adb shell dumpsys activity activities" in smoke_script
+    assert "20 adb logcat -d -t 500" in smoke_script
+    assert "adb wait-for-device" not in smoke_script
 
 def test_flutter_android_ci_enforces_the_committed_application_lockfile():
     root = Path(__file__).resolve().parents[1]

@@ -9,21 +9,32 @@ import 'conversion_service.dart';
 import 'batch_output_service.dart';
 import 'native_api_service.dart';
 
+final ValueNotifier<ThemeMode> appThemeMode = ValueNotifier<ThemeMode>(ThemeMode.system);
+
 void main() => runApp(const EInkXtApp());
 
 class EInkXtApp extends StatelessWidget {
   const EInkXtApp({super.key});
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'EInkXT Book Converter',
-    debugShowCheckedModeBanner: false,
-    theme: ThemeData(
-      brightness: Brightness.dark,
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFA8E063), brightness: Brightness.dark),
-      scaffoldBackgroundColor: const Color(0xFF10141C),
-      useMaterial3: true,
+  Widget build(BuildContext context) => ValueListenableBuilder<ThemeMode>(
+    valueListenable: appThemeMode,
+    builder: (context, themeMode, _) => MaterialApp(
+      title: 'EInkXT Book Converter',
+      debugShowCheckedModeBanner: false,
+      themeMode: themeMode,
+      theme: ThemeData(
+        brightness: Brightness.light,
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF5C8F2B), brightness: Brightness.light),
+        useMaterial3: true,
+      ),
+      darkTheme: ThemeData(
+        brightness: Brightness.dark,
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFA8E063), brightness: Brightness.dark),
+        scaffoldBackgroundColor: const Color(0xFF10141C),
+        useMaterial3: true,
+      ),
+      home: const ConverterHome(),
     ),
-    home: const ConverterHome(),
   );
 }
 
@@ -32,6 +43,19 @@ class SelectedBook {
   final String name;
   final Uint8List bytes;
 }
+
+String inputExtensionForName(String name) {
+  final lower = name.toLowerCase();
+  for (final compound in ['.fb2.zip', '.fb3.zip', '.kepub.epub', '.fbz']) {
+    if (lower.endsWith(compound)) return compound;
+  }
+  final dot = lower.lastIndexOf('.');
+  return dot < 0 ? '' : lower.substring(dot);
+}
+
+bool isSupportedInputName(String name, Set<String> allowedExtensions) =>
+    allowedExtensions.contains(inputExtensionForName(name));
+
 
 class _ReaderProfile {
   const _ReaderProfile(this.id, this.name, this.screen, this.maxImageSide, this.jpegQuality, this.optimizeImages);
@@ -64,6 +88,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   static const int _maxQueuedBytes = 256 * 1024 * 1024;
   static const int _maxQueuedBooks = 1000;
   String _language = 'system';
+  String _themeMode = 'system';
+  int _selectedTab = 0;
   String _output = 'fb2';
   String _profile = 'generic';
   bool _busy = false;
@@ -145,6 +171,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
 
   Map<String, Object?> _conversionSettingsSnapshot() => {
     'language': _language,
+    'theme_mode': _themeMode,
     'output': _output,
     'profile': _profile,
     'optimize_images': _optimizeImages,
@@ -197,6 +224,9 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             bool boolValue(String key, bool fallback) => decoded[key] is bool ? decoded[key] as bool : fallback;
             int intValue(String key, int fallback) => decoded[key] is num ? (decoded[key] as num).round() : fallback;
             _language = stringValue('language') ?? _language;
+            _themeMode = stringValue('theme_mode') ?? _themeMode;
+            if (!const {'system', 'light', 'dark'}.contains(_themeMode)) _themeMode = 'system';
+            appThemeMode.value = switch (_themeMode) { 'light' => ThemeMode.light, 'dark' => ThemeMode.dark, _ => ThemeMode.system };
             if (!const {'system', 'ru', 'en'}.contains(_language)) _language = 'system';
             final profile = stringValue('profile');
             if (profile != null && _profiles.any((item) => item.id == profile)) _profile = profile;
@@ -312,14 +342,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     '.txt', '.md', '.markdown', '.fb2', '.fb2.zip', '.fbz', '.fb3', '.fb3.zip', '.epub', '.kepub', '.kepub.epub', '.docx', '.odt', '.rtf', '.html', '.htm', '.xhtml',
   };
 
-  String _extensionOf(String name) {
-    final lower = name.toLowerCase();
-    for (final compound in ['.fb2.zip', '.fb3.zip', '.kepub.epub', '.fbz']) {
-      if (lower.endsWith(compound)) return compound;
-    }
-    final dot = lower.lastIndexOf('.');
-    return dot < 0 ? '' : lower.substring(dot);
-  }
+  String _extensionOf(String name) => inputExtensionForName(name);
 
   Set<String> get _allowedInputExtensions =>
       {..._localInputExtensions, ...?_serverCapabilities?.inputExtensions};
@@ -471,7 +494,15 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   Future<void> _addBooks(List<SelectedBook> picked) async {
     if (picked.isEmpty) return;
     final existing = _books.map((book) => '${book.name}|${book.bytes.length}').toSet();
-    final additions = picked.where((book) => existing.add('${book.name}|${book.bytes.length}')).toList();
+    final allowedExtensions = _allowedInputExtensions;
+    var unsupported = 0;
+    final additions = picked.where((book) {
+      if (!isSupportedInputName(book.name, allowedExtensions)) {
+        unsupported++;
+        return false;
+      }
+      return existing.add('${book.name}|${book.bytes.length}');
+    }).toList();
     var queuedBytes = _books.fold<int>(0, (total, book) => total + book.bytes.length);
     final accepted = <SelectedBook>[];
     var rejected = 0;
@@ -489,6 +520,9 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     setState(() {
       _books.addAll(accepted);
       _messages.clear();
+      if (unsupported > 0) {
+        _messages.add(_t('Пропущено неподдерживаемых файлов: $unsupported.', 'Skipped unsupported files: $unsupported.'));
+      }
       if (rejected > 0) {
         _messages.add(_t('Пропущено файлов: $rejected. Лимит: 128 МиБ на файл, 256 МиБ и 1000 книг в очереди.', 'Skipped files: $rejected. Limits: 128 MiB per file, 256 MiB and 1,000 queued books.'));
       }
@@ -810,7 +844,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     Widget metric(String value, String label) => Expanded(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(value, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
-        Text(label, style: const TextStyle(color: Colors.white60, fontSize: 11)),
+        Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11)),
       ]),
     );
     return Card(
@@ -840,7 +874,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           if (offlineAudit) ...[
             Text(
               report['offline_scope']?.toString() ?? _t('Выполнена ограниченная офлайн-проверка.', 'A limited offline audit was performed.'),
-              style: const TextStyle(color: Colors.white60, fontSize: 12),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
             ),
             const SizedBox(height: 8),
             Row(children: [
@@ -889,7 +923,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               );
             }),
             if (issues.length > 12)
-              Text(_t('И ещё ${issues.length - 12} проблем…', 'And ${issues.length - 12} more issues…'), style: const TextStyle(color: Colors.white60, fontSize: 11)),
+              Text(_t('И ещё ${issues.length - 12} проблем…', 'And ${issues.length - 12} more issues…'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11)),
           ],
           ExpansionTile(
             tilePadding: EdgeInsets.zero,
@@ -924,7 +958,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     Widget metric(String value, String label) => Expanded(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(value, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-        Text(label, style: const TextStyle(color: Colors.white60, fontSize: 11)),
+        Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11)),
       ]),
     );
     return Card(
@@ -934,7 +968,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(_t('Результат анализа', 'Analysis result'), style: Theme.of(context).textTheme.titleSmall),
           if (report['analysis_mode'] == 'offline_flutter')
-            Text(_t('Локальный анализатор Flutter · без отправки файла на сервер', 'Local Flutter analyzer · file is not uploaded to a server'), style: const TextStyle(color: Colors.white60, fontSize: 11)),
+            Text(_t('Локальный анализатор Flutter · без отправки файла на сервер', 'Local Flutter analyzer · file is not uploaded to a server'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11)),
           const SizedBox(height: 8),
           Row(children: [
             metric('${report['chapter_count'] ?? chapters.length}', _t('разделов', 'sections')),
@@ -942,10 +976,10 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             metric('${longSections.length}', _t('длинных разделов', 'long sections')),
           ]),
           const SizedBox(height: 8),
-          Text(_useEnglish ? 'Words: ${report['word_count'] ?? '—'} · Paragraphs: ${report['paragraph_count'] ?? '—'} · Top-level headings: ${report['top_level_heading_count'] ?? '—'} · Resources: ${report['asset_count'] ?? '—'} · Links: ${report['link_count'] ?? '—'}' : 'Слов: ${report['word_count'] ?? '—'} · Абзацев: ${report['paragraph_count'] ?? '—'} · Заголовков верхнего уровня: ${report['top_level_heading_count'] ?? '—'} · Ресурсов: ${report['asset_count'] ?? '—'} · Ссылок: ${report['link_count'] ?? '—'}', style: const TextStyle(color: Colors.white60, fontSize: 11)),
+          Text(_useEnglish ? 'Words: ${report['word_count'] ?? '—'} · Paragraphs: ${report['paragraph_count'] ?? '—'} · Top-level headings: ${report['top_level_heading_count'] ?? '—'} · Resources: ${report['asset_count'] ?? '—'} · Links: ${report['link_count'] ?? '—'}' : 'Слов: ${report['word_count'] ?? '—'} · Абзацев: ${report['paragraph_count'] ?? '—'} · Заголовков верхнего уровня: ${report['top_level_heading_count'] ?? '—'} · Ресурсов: ${report['asset_count'] ?? '—'} · Ссылок: ${report['link_count'] ?? '—'}', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11)),
           const Divider(height: 20),
           if (chapters.isEmpty)
-            Text(_t('Заголовки для разделения не найдены.', 'No split headings found.'), style: const TextStyle(color: Colors.white70))
+            Text(_t('Заголовки для разделения не найдены.', 'No split headings found.'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))
           else
             ...chapters.asMap().entries.map((entry) {
               final item = entry.value;
@@ -1043,7 +1077,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         const SizedBox(height: 6),
         Align(
           alignment: Alignment.centerLeft,
-          child: Text((_serverStatus == 'Не подключён' || _serverStatus == 'Not connected') ? _t('Не подключён', 'Not connected') : _serverStatus, style: TextStyle(color: _serverCapabilities == null ? Colors.white60 : const Color(0xFFA8E063))),
+          child: Text((_serverStatus == 'Не подключён' || _serverStatus == 'Not connected') ? _t('Не подключён', 'Not connected') : _serverStatus, style: TextStyle(color: _serverCapabilities == null ? Theme.of(context).colorScheme.onSurfaceVariant : const Color(0xFFA8E063))),
         ),
         if (_serverCapabilities != null && _serverCapabilities!.availableBackends.length > 1)
           Padding(
@@ -1080,7 +1114,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           ),
         Align(
           alignment: Alignment.centerLeft,
-          child: Text(_t('Для публичных адресов используйте HTTPS. HTTP разрешён только для localhost и частных адресов локальной сети.', 'Use HTTPS for public addresses. HTTP is allowed only for localhost and private local-network addresses.'), style: const TextStyle(color: Colors.white60, fontSize: 11)),
+          child: Text(_t('Для публичных адресов используйте HTTPS. HTTP разрешён только для localhost и частных адресов локальной сети.', 'Use HTTPS for public addresses. HTTP is allowed only for localhost and private local-network addresses.'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11)),
         ),
       ],
     ),
@@ -1114,51 +1148,17 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildConverterPage(BuildContext context) {
     final selectedProfile = _profiles.firstWhere((profile) => profile.id == _profile);
-    return Scaffold(
-      appBar: AppBar(
-        title: const Row(children: [
-          Icon(Icons.menu_book_rounded, color: Color(0xFFA8E063)),
-          SizedBox(width: 10),
-          Text('EInkXT Book Converter'),
-        ]),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                value: _language,
-                dropdownColor: const Color(0xFF202735),
-                icon: const Icon(Icons.language),
-                items: [
-                  DropdownMenuItem(value: 'system', child: Text(_t('Система', 'System'))),
-                  DropdownMenuItem(value: 'ru', child: Text(_t('Русский', 'Russian'))),
-                  const DropdownMenuItem(value: 'en', child: Text('English')),
-                ],
-                onChanged: _busy ? null : (value) {
-                  if (value == null) return;
-                  setState(() => _language = value);
-                  _saveConversionSettings();
-                },
-              ),
-            ),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: ListView(
+    return ListView(
           padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
           children: [
             Text(_t('Конвертация книг прямо на устройстве', 'Convert books on your device'),
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             Text(_t('Нативный интерфейс Flutter. Офлайн-конвертация доступна на устройстве; подключение к собственному серверу открывает расширенные форматы Desktop.', 'Native Flutter interface. Offline conversion runs on-device; connect your own server to unlock the extended Desktop format catalog.'),
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.white70)),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
             const SizedBox(height: 22),
-            _buildServerCard(),
-            const SizedBox(height: 12),
             Row(children: [
               Expanded(child: OutlinedButton.icon(
                 onPressed: _busy ? null : _pickBooks,
@@ -1172,6 +1172,16 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 label: Text(_t('Папка', 'Folder')),
               ),
             ]),
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                _t(
+                  'Для выбора папки откройте нужную существующую подпапку и нажмите «Использовать эту папку». Android блокирует выбор корня внутренней памяти, корня Downloads и системных каталогов.',
+                  'Open the existing subfolder you want and tap “Use this folder”. Android blocks selecting the internal-storage root, the Downloads root and protected system folders.',
+                ),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+              ),
+            ),
             const SizedBox(height: 12),
             if (_books.isEmpty)
               Card(child: Padding(
@@ -1335,7 +1345,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                        ),
                        if (_chapterPreview != null) _buildChapterPreview(),
                      ],
-                     Padding(padding: const EdgeInsets.only(top: 8), child: Text(_t('Большинство расширенных параметров применяется через нативный сервер. Офлайн-режим также поддерживает выбранные кодировки TXT/Markdown и режимы разбиения TXT на абзацы.', 'Most advanced options are applied through the native server. Offline mode also supports selected TXT/Markdown encodings and TXT paragraph handling.'), style: const TextStyle(color: Colors.white60, fontSize: 12))),
+                     Padding(padding: const EdgeInsets.only(top: 8), child: Text(_t('Большинство расширенных параметров применяется через нативный сервер. Офлайн-режим также поддерживает выбранные кодировки TXT/Markdown и режимы разбиения TXT на абзацы.', 'Most advanced options are applied through the native server. Offline mode also supports selected TXT/Markdown encodings and TXT paragraph handling.'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12))),
                    ],
                  ),
                  const SizedBox(height: 12),
@@ -1421,7 +1431,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(
                       _t('Для пакетной конвертации можно выбрать одну папку вывода; если отменить выбор, появится диалог сохранения для каждого файла.', 'For batch conversion, choose one output folder; if folder selection is cancelled, a save dialog appears for each file.'),
-                      style: const TextStyle(color: Colors.white60, fontSize: 12),
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
                     ),
                   ),
               ]),
@@ -1439,11 +1449,101 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             const SizedBox(height: 18),
             Text(
               _t('Офлайн-движок сохраняет конвертацию без сети. При подключении к нативному серверу Android использует тот же серверный каталог форматов, что и Web/Desktop, включая PDF, RTF, MOBI/AZW, FB3 и KEPUB. KFX появляется только если явно включён на сервере. Поддержка конкретных форматов определяется каталогом возможностей сервера.', 'The offline engine converts books without a network connection. When connected to a native server, Android uses the same server format catalog as Web/Desktop, including PDF, RTF, MOBI/AZW, FB3 and KEPUB. KFX appears only when explicitly enabled on the server. Actual format support is determined by the server capability catalog.'),
-              style: const TextStyle(color: Colors.white60, fontSize: 12),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
             ),
           ],
+        );
+  }
+
+  Widget _buildSettingsPage(BuildContext context) => ListView(
+    padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
+    children: [
+      Text(_t('Настройки приложения', 'Application settings'),
+        style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
+      const SizedBox(height: 18),
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(_t('Интерфейс', 'Interface'), style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              key: ValueKey('language-$_language'),
+              initialValue: _language,
+              decoration: InputDecoration(labelText: _t('Язык приложения', 'Application language')),
+              items: [
+                DropdownMenuItem(value: 'system', child: Text(_t('Система', 'System default'))),
+                DropdownMenuItem(value: 'ru', child: Text(_t('Русский', 'Russian'))),
+                const DropdownMenuItem(value: 'en', child: Text('English')),
+              ],
+              onChanged: _busy ? null : (value) {
+                if (value == null) return;
+                setState(() => _language = value);
+                _saveConversionSettings();
+              },
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              key: ValueKey('theme-$_themeMode'),
+              initialValue: _themeMode,
+              decoration: InputDecoration(labelText: _t('Тема оформления', 'Appearance')),
+              items: [
+                DropdownMenuItem(value: 'system', child: Text(_t('Как в системе', 'System default'))),
+                DropdownMenuItem(value: 'light', child: Text(_t('Светлая', 'Light'))),
+                DropdownMenuItem(value: 'dark', child: Text(_t('Тёмная', 'Dark'))),
+              ],
+              onChanged: (value) {
+                if (value == null) return;
+                setState(() => _themeMode = value);
+                appThemeMode.value = switch (value) {
+                  'light' => ThemeMode.light,
+                  'dark' => ThemeMode.dark,
+                  _ => ThemeMode.system,
+                };
+                _saveConversionSettings();
+              },
+            ),
+          ]),
         ),
       ),
-    );
-  }
+      const SizedBox(height: 12),
+      _buildServerCard(),
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Row(children: [
+        Icon(Icons.menu_book_rounded, color: Color(0xFFA8E063)),
+        SizedBox(width: 10),
+        Flexible(child: Text('EInkXT Book Converter', overflow: TextOverflow.ellipsis)),
+      ]),
+    ),
+    body: SafeArea(
+      child: IndexedStack(
+        index: _selectedTab,
+        children: [
+          _buildConverterPage(context),
+          _buildSettingsPage(context),
+        ],
+      ),
+    ),
+    bottomNavigationBar: NavigationBar(
+      selectedIndex: _selectedTab,
+      onDestinationSelected: (index) => setState(() => _selectedTab = index),
+      destinations: [
+        NavigationDestination(
+          icon: const Icon(Icons.swap_horiz_rounded),
+          selectedIcon: const Icon(Icons.swap_horiz_rounded),
+          label: _t('Конвертер', 'Converter'),
+        ),
+        NavigationDestination(
+          icon: const Icon(Icons.settings_outlined),
+          selectedIcon: const Icon(Icons.settings),
+          label: _t('Настройки', 'Settings'),
+        ),
+      ],
+    ),
+  );
 }

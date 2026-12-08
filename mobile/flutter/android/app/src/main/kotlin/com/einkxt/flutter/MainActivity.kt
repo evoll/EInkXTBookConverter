@@ -200,7 +200,16 @@ class MainActivity : FlutterActivity() {
                     try {
                         val granted = data.flags and
                             (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-                        if (granted != 0) contentResolver.takePersistableUriPermission(treeUri, granted)
+                        if ((granted and Intent.FLAG_GRANT_READ_URI_PERMISSION) == 0) {
+                            throw SecurityException("The selected folder did not grant read access.")
+                        }
+                        contentResolver.takePersistableUriPermission(treeUri, granted)
+                        val persistedReadGrant = contentResolver.persistedUriPermissions.any { permission ->
+                            permission.uri == treeUri && permission.isReadPermission
+                        }
+                        if (!persistedReadGrant) {
+                            throw SecurityException("Android did not persist access to the selected folder. Choose an accessible subfolder and try again.")
+                        }
                         val files = mutableListOf<Map<String, String>>()
                         try {
                             val visited = mutableSetOf<String>()
