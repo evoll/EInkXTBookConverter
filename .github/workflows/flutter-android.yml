@@ -1,5 +1,7 @@
 name: Flutter Android
 
+# Stage 4.308: use non-streaming APK transfer and disable verifier prompts in emulator smoke.
+
 # Stage 4.245: commit and enforce the resolved Flutter application dependency lockfile.
 
 on:
