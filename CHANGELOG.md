@@ -1,3 +1,9 @@
+## Stage 4.309 — stop reusing a revoked Android batch destination
+
+- If saving to the selected SAF batch folder fails, disable that destination for the rest of the current batch.
+- Keep the existing per-file save dialog fallback for the current book and use it directly for subsequent books, avoiding repeated writes to a destination whose permission has been revoked.
+- Add a regression test for the fallback state transition.
+
 ## Stage 4.308 — revalidate Android output-folder grants before writes
 
 - Recheck the saved SAF read/write permission immediately before each batch output file is created.
