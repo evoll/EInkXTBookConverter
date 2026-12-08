@@ -198,7 +198,7 @@ def test_import_folder_read_grant_is_released_after_recursive_copy() -> None:
 
     assert acquire < persisted_check < copy < cleanup < release
     assert "finally {" in handler[copy:release]
-    assert "Do not retain broad user-selected tree access after the import ends." in handler
+    assert "no input-tree grant is needed afterwards." in handler
 
 
 
