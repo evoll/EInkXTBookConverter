@@ -237,7 +237,7 @@ jobs:
             adb install --no-streaming -r "android-artifacts/release-assets/EInkXTBookConverter-${{ needs.flutter.outputs.version }}-android-universal.apk"
             for attempt in $(seq 1 3); do
               launch_output="$(adb shell am start -W -n com.einkxt.flutter/.MainActivity 2>&1 || true)"
-              printf '%s\\n' "$launch_output"
+              printf '%s' "$launch_output"
               if printf '%s' "$launch_output" | grep -q "Status: ok"; then
                 for process_attempt in $(seq 1 60); do
                   if adb shell pidof com.einkxt.flutter >/dev/null 2>&1; then
