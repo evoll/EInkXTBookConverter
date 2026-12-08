@@ -223,6 +223,10 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             String? stringValue(String key) => decoded[key] is String ? decoded[key] as String : null;
             bool boolValue(String key, bool fallback) => decoded[key] is bool ? decoded[key] as bool : fallback;
             int intValue(String key, int fallback) => decoded[key] is num ? (decoded[key] as num).round() : fallback;
+            String restoredChoice(String key, String fallback, Set<String> allowed) {
+              final candidate = stringValue(key);
+              return candidate != null && allowed.contains(candidate) ? candidate : fallback;
+            }
             _language = stringValue('language') ?? _language;
             _themeMode = stringValue('theme_mode') ?? _themeMode;
             if (!const {'system', 'light', 'dark'}.contains(_themeMode)) _themeMode = 'system';
@@ -254,10 +258,6 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             _suggestChapterSplits = boolValue('suggest_chapter_splits', _suggestChapterSplits);
             _splitTargetKb = intValue('split_target_kb', _splitTargetKb).clamp(1, 5000).toInt();
             _longSectionThresholdWords = intValue('long_section_threshold_words', _longSectionThresholdWords).clamp(100, 100000).toInt();
-            String restoredChoice(String key, String fallback, Set<String> allowed) {
-              final candidate = stringValue(key);
-              return candidate != null && allowed.contains(candidate) ? candidate : fallback;
-            }
             _outputCompression = restoredChoice(
               'output_compression', _outputCompression, const {'standard', 'maximum', 'fast'});
             _paragraphDetection = restoredChoice(
