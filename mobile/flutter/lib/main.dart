@@ -33,6 +33,19 @@ class SelectedBook {
   final Uint8List bytes;
 }
 
+String inputExtensionForName(String name) {
+  final lower = name.toLowerCase();
+  for (final compound in ['.fb2.zip', '.fb3.zip', '.kepub.epub', '.fbz']) {
+    if (lower.endsWith(compound)) return compound;
+  }
+  final dot = lower.lastIndexOf('.');
+  return dot < 0 ? '' : lower.substring(dot);
+}
+
+bool isSupportedInputName(String name, Set<String> allowedExtensions) =>
+    allowedExtensions.contains(inputExtensionForName(name));
+
+
 class _ReaderProfile {
   const _ReaderProfile(this.id, this.name, this.screen, this.maxImageSide, this.jpegQuality, this.optimizeImages);
   final String id;
@@ -312,14 +325,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     '.txt', '.md', '.markdown', '.fb2', '.fb2.zip', '.fbz', '.fb3', '.fb3.zip', '.epub', '.kepub', '.kepub.epub', '.docx', '.odt', '.rtf', '.html', '.htm', '.xhtml',
   };
 
-  String _extensionOf(String name) {
-    final lower = name.toLowerCase();
-    for (final compound in ['.fb2.zip', '.fb3.zip', '.kepub.epub', '.fbz']) {
-      if (lower.endsWith(compound)) return compound;
-    }
-    final dot = lower.lastIndexOf('.');
-    return dot < 0 ? '' : lower.substring(dot);
-  }
+  String _extensionOf(String name) => inputExtensionForName(name);
 
   Set<String> get _allowedInputExtensions =>
       {..._localInputExtensions, ...?_serverCapabilities?.inputExtensions};
@@ -471,7 +477,15 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   Future<void> _addBooks(List<SelectedBook> picked) async {
     if (picked.isEmpty) return;
     final existing = _books.map((book) => '${book.name}|${book.bytes.length}').toSet();
-    final additions = picked.where((book) => existing.add('${book.name}|${book.bytes.length}')).toList();
+    final allowedExtensions = _allowedInputExtensions;
+    var unsupported = 0;
+    final additions = picked.where((book) {
+      if (!isSupportedInputName(book.name, allowedExtensions)) {
+        unsupported++;
+        return false;
+      }
+      return existing.add('${book.name}|${book.bytes.length}');
+    }).toList();
     var queuedBytes = _books.fold<int>(0, (total, book) => total + book.bytes.length);
     final accepted = <SelectedBook>[];
     var rejected = 0;
@@ -489,6 +503,9 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     setState(() {
       _books.addAll(accepted);
       _messages.clear();
+      if (unsupported > 0) {
+        _messages.add(_t('Пропущено неподдерживаемых файлов: $unsupported.', 'Skipped unsupported files: $unsupported.'));
+      }
       if (rejected > 0) {
         _messages.add(_t('Пропущено файлов: $rejected. Лимит: 128 МиБ на файл, 256 МиБ и 1000 книг в очереди.', 'Skipped files: $rejected. Limits: 128 MiB per file, 256 MiB and 1,000 queued books.'));
       }
