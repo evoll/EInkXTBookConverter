@@ -203,6 +203,7 @@ class MainActivity : FlutterActivity() {
                         if ((granted and Intent.FLAG_GRANT_READ_URI_PERMISSION) == 0) {
                             throw SecurityException("The selected folder did not grant read access.")
                         }
+                        val isActiveOutputTree = outputTreeUri == treeUri
                         contentResolver.takePersistableUriPermission(treeUri, granted)
                         try {
                             val persistedReadGrant = contentResolver.persistedUriPermissions.any { permission ->
@@ -233,10 +234,13 @@ class MainActivity : FlutterActivity() {
                                 throw error
                             }
                         } finally {
-                            // Folder contents are copied into the app cache during this request.
-                            // Do not retain broad user-selected tree access after the import ends.
-                            runCatching {
-                                contentResolver.releasePersistableUriPermission(treeUri, granted)
+                            // Preserve the read grant when this same tree is also the active
+                            // batch-output destination, which requires a persisted read/write pair.
+                            if (!isActiveOutputTree) {
+                                // Imported bytes are copied into app cache; no input-tree grant is needed afterwards.
+                                runCatching {
+                                    contentResolver.releasePersistableUriPermission(treeUri, granted)
+                                }
                             }
                         }
                     } catch (error: Exception) {
