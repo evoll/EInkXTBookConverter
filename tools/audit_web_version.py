@@ -79,7 +79,7 @@ def audit_web_build(root: Path = ROOT) -> list[str]:
         cache_key_files = ("index.html", "app.js", "local-converter.js")
         for relative_path in cache_key_files:
             asset_text = (root / "web" / relative_path).read_text(encoding="utf-8")
-            cache_keys = re.findall(r"[?&]v=([0-9]+\\.[0-9]+\\.0)", asset_text)
+            cache_keys = re.findall(r"[?&]v=([0-9]+\.[0-9]+\.0)", asset_text)
             if not cache_keys:
                 errors.append(f"web asset {relative_path} has no stage cache-busting key")
             elif any(f"v={cache_key}" != expected_cache_key for cache_key in cache_keys):
