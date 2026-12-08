@@ -1,3 +1,9 @@
+## Stage 4.317 — synchronize browser cache keys and stage metadata
+
+- Update static HTML metadata, footer tooltip, stylesheet/script cache keys, JavaScript module imports and WebAssembly asset cache key to Stage 4.317.
+- Extend the web/package version audit to reject stale or inconsistent cache-busting stage tokens across browser entrypoint assets.
+- Synchronize Web stage 4.317 and Android build 4317; package version remains 0.4.238.
+
 ## Stage 4.316 — Android restored-preference regression audit
 
 - Extend regression guards across every persisted preference category: language, appearance, reader profile, backend, processing preset, enumerated dropdown values, booleans and bounded numeric settings.
