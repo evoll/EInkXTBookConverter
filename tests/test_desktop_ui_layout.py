@@ -13,7 +13,7 @@ pytest.importorskip("PySide6", reason="Qt UI tests run in the desktop smoke job"
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QScrollArea
 
-from einkxt_book_converter.ui.app import MainWindow
+from einkxt_book_converter.ui.app import MainWindow, _is_supported_input
 
 
 @pytest.fixture
@@ -34,7 +34,10 @@ def test_desktop_book_queue_and_settings_are_resizable(desktop_window):
 
     assert window.main_splitter.count() == 2
     assert window.main_splitter.widget(0) is window.list
-    assert window.main_splitter.widget(1) is not None
+    assert window.main_splitter.widget(1) is window.settings_container
+    sizes = window.main_splitter.sizes()
+    assert sizes[0] > sizes[1]
+    assert window.settings_container.minimumHeight() <= 220
     assert window.list.verticalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAsNeeded
     assert window.list.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAsNeeded
 
@@ -46,14 +49,18 @@ def test_desktop_advanced_settings_have_vertical_scroll_area(desktop_window):
     assert window.advanced_scroll.widget() is window.advanced_panel
     assert window.advanced_scroll.widgetResizable()
     assert window.advanced_scroll.verticalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAsNeeded
-    assert window.advanced_scroll.isVisible()
-    assert window.advanced_scroll.height() == 285
-    collapsed_height = window.advanced_scroll.height()
+    assert not window.advanced_scroll.isVisible()
 
     window.advanced_toggle.setChecked(True)
     QApplication.processEvents()
     assert window.advanced_scroll.isVisible()
-    assert window.advanced_scroll.height() == collapsed_height
+    assert window.advanced_scroll.height() > 0
+    expanded_height = window.advanced_scroll.height()
+
+    window.advanced_toggle.setChecked(False)
+    QApplication.processEvents()
+    assert not window.advanced_scroll.isVisible()
+    assert window.advanced_scroll.height() == expanded_height
 
 
 def test_desktop_starts_maximized_and_keeps_footer_outside_scroll_area(desktop_window):
@@ -85,3 +92,20 @@ def test_desktop_language_selector_uses_single_localized_label(
     assert "/" not in window.jpeg_quality_label.text()
     assert "/" not in window.optimize_images.text()
     assert "/" not in window.grayscale.text()
+
+
+
+def test_desktop_file_queue_rejects_unsupported_extensions(desktop_window, tmp_path):
+    supported = tmp_path / "book.EPUB"
+    unsupported = tmp_path / "video.mp4"
+    supported.write_bytes(b"epub")
+    unsupported.write_bytes(b"video")
+
+    assert _is_supported_input(supported)
+    assert not _is_supported_input(unsupported)
+
+    desktop_window._add_paths([supported, unsupported])
+
+    assert desktop_window.files == [supported]
+    assert desktop_window.list.count() == 1
+    assert "skipped unsupported: 1" in desktop_window.status.text()
