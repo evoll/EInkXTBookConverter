@@ -211,6 +211,9 @@ def test_android_emulator_smoke_uses_action_managed_boot_and_one_line_commands()
     assert "runs-on: macos-15-intel" in workflow
     assert "ANDROID_I_WANT_MY_TCG: \"yes\"" in smoke
     assert "emulator-boot-timeout: 900" in smoke
+    assert "package_verifier_enable 0" in smoke
+    assert "verifier_verify_adb_installs 0" in smoke
+    assert "package_verifier_user_consent -1" in smoke
     assert "adb install -r \"android-artifacts/release-assets/" in smoke
     assert "adb shell monkey -p com.einkxt.flutter 1" in smoke
     assert "adb shell pidof com.einkxt.flutter" in smoke
