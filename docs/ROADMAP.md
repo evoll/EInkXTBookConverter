@@ -1,3 +1,21 @@
+## Stage 4.314 — Android SAF input permission lifecycle
+
+- [x] Release the persistable read grant for a selected input tree in a `finally` block after the recursive copy to app cache completes.
+- [x] Release the temporary grant on both successful imports and traversal failures.
+- [x] Preserve cleanup of partially copied cache files on failed traversal.
+- [x] Keep the separately persisted batch output-tree grant intact; it remains necessary for subsequent writes.
+- [x] Add source-contract regression coverage for permission acquisition, persisted-grant validation, recursive copy, failure cleanup and unconditional release.
+- [x] Synchronize Android build 4314, Web stage 4.314 and package version 0.4.238.
+- [ ] Verify normal existing-subfolder selection and import on physical Android devices with multiple DocumentsUI providers; protected roots remain OS-restricted by design.
+
+### Stage 4.314 validation record
+
+- Implementation merged to main: commit `4492cbdce0e28241fe27f1fd28e9df02200b5827` (PR #114).
+- Pull-request Python workflow: run [48126706103](https://github.com/evoll/EInkXTBookConverter/actions/runs/48126706103), completed successfully. Python tests, browser integration, Markdown conformance, desktop smoke, all five desktop bundle targets, package smoke, release archive smoke, Python version audit and source checkpoint passed.
+- Pull-request Android workflow: run [48126706010](https://github.com/evoll/EInkXTBookConverter/actions/runs/48126706010), completed successfully. Flutter analysis, conversion tests, debug/ARM64/ARM32/universal APK builds, signing checks and Android emulator install/launch smoke passed.
+- Android artifact: `EInkXTBookConverter-0.4.238-android` (ID `16196528771`), SHA-256 `841c0f7483fdcbbe7a457eeff8d941df1e32ff3339be4f5868a64fb5d32480aa`.
+- Post-merge main workflows are tracked separately; physical-device SAF behavior remains unverified.
+
 ## Stage 4.313 — Android navigation, appearance and SAF folder access
 
 - [x] Add a persistent two-destination bottom navigation bar: Converter and Settings. The Converter queue is the default landing tab on every app launch.
