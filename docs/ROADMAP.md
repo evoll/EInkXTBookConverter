@@ -1,3 +1,17 @@
+## Stage 4.318 — complete transitive browser cache-key synchronization
+
+- [x] Update MOBI and KF8 browser modules so all transitive imports use Stage 4.318 cache keys.
+- [x] Extend the package/web version audit to inspect the MOBI and KF8 modules as well as HTML, app.js and local-converter.js.
+- [x] Make the browser cache-busting regression test compare the shared key against the Web manifest stage.
+- [x] Synchronize Android build 4318, Web stage 4.318 and package version 0.4.238.
+- [ ] Execute and record Python tests, web smoke/browser integration, GitHub Pages build/deploy and Android workflows.
+- [ ] Physical-device SAF provider validation from Stages 4.313–4.315 remains open.
+
+### Stage 4.317 validation record
+
+- Stage 4.317 Python pull-request workflow run [48180530356](https://github.com/evoll/EInkXTBookConverter/actions/runs/48180530356) exposed a transitive cache-key regression: 589 tests passed, 3 skipped and `tests/test_web_asset_cache_busting.py::test_web_runtime_assets_share_a_cache_busting_version` failed because MOBI/KF8 imports still referenced 4.315.0. This was not a successful validation.
+- Stage 4.318 updates those transitive imports and extends the audit to cover them; its complete validation remains pending.
+
 ## Stage 4.317 — synchronize browser cache keys and stage metadata
 
 - [x] Align the browser HTML generator metadata, application-stage meta tag and footer tooltip with the Web manifest.
