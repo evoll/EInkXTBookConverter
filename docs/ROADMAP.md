@@ -1,3 +1,12 @@
+## Stage 4.317 — synchronize browser cache keys and stage metadata
+
+- [x] Align the browser HTML generator metadata, application-stage meta tag and footer tooltip with the Web manifest.
+- [x] Advance CSS, app entrypoint, local-converter module, MOBI/KF8 imports and WebAssembly cache-busting keys to Stage 4.317.
+- [x] Extend the automated web version audit and regression tests to detect stale cache-busting tokens.
+- [x] Synchronize Android build 4317, Web stage 4.317 and package version 0.4.238.
+- [ ] Execute and record Python tests, web smoke/browser integration, GitHub Pages build/deploy and Android workflows; workflow results are not yet available.
+- [ ] Physical-device SAF provider validation from Stages 4.313–4.315 remains open.
+
 ## Stage 4.316 — audit Android restored preference contracts
 
 - [x] Extend regression coverage to the complete persisted preference restore boundary: language, appearance, reader profile, backend, processing preset, dropdown choices, strict booleans and bounded numeric values.
