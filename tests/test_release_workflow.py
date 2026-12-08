@@ -215,7 +215,10 @@ def test_android_emulator_smoke_uses_action_managed_boot_and_one_line_commands()
     assert "verifier_verify_adb_installs 0" in smoke
     assert "package_verifier_user_consent -1" in smoke
     assert "adb install --no-streaming -r \"android-artifacts/release-assets/" in smoke
-    assert "adb shell monkey -p com.einkxt.flutter 1" in smoke
+    assert "adb shell am start -W -n com.einkxt.flutter/.MainActivity" in smoke
+    assert "for attempt in $(seq 1 3)" in smoke
+    assert "for process_attempt in $(seq 1 60)" in smoke
+    assert "Application launch attempt" in smoke
     assert "adb shell pidof com.einkxt.flutter" in smoke
     assert "for attempt in $(seq 1 30)" in smoke
     assert "adb shell dumpsys activity activities || true" in smoke
