@@ -3,6 +3,7 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+PREFERENCE_SOURCE = (ROOT / "mobile" / "flutter" / "lib" / "preference_values.dart").read_text(encoding="utf-8")
 SOURCE = (
     ROOT
     / "mobile"
@@ -14,7 +15,7 @@ SOURCE = (
 
 def test_restored_dropdown_preferences_are_validated_against_supported_values() -> None:
     assert "String restoredChoice(String key, String fallback, Set<String> allowed)" in SOURCE
-    assert "candidate != null && allowed.contains(candidate) ? candidate : fallback" in SOURCE
+    assert "restoreChoiceValue(decoded[key], fallback, allowed)" in SOURCE
 
 
 def test_restored_output_compression_and_paragraph_detection_are_allowlisted() -> None:
@@ -51,14 +52,17 @@ def test_restored_reader_profile_is_checked_against_profile_catalog() -> None:
 
 
 def test_restored_numeric_preferences_are_bounded() -> None:
-    assert ".clamp(1, 100).toDouble()" in SOURCE
-    assert ".clamp(64, 10000).toInt()" in SOURCE
-    assert ".clamp(1, 5000).toInt()" in SOURCE
-    assert ".clamp(100, 100000).toInt()" in SOURCE
+    assert "restoreIntValue(decoded[key], fallback, min: min, max: max)" in SOURCE
+    assert "intValue('jpeg_quality', _jpegQuality.round(), min: 1, max: 100).toDouble()" in SOURCE
+    assert "intValue('image_max_side', _imageMaxSide, min: 64, max: 10000)" in SOURCE
+    assert "intValue('split_target_kb', _splitTargetKb, min: 1, max: 5000)" in SOURCE
+    assert "intValue('long_section_threshold_words', _longSectionThresholdWords, min: 100, max: 100000)" in SOURCE
+    assert "value is! num || !value.isFinite" in PREFERENCE_SOURCE
 
 
 def test_restored_boolean_preferences_reject_non_boolean_values() -> None:
-    assert "decoded[key] is bool ? decoded[key] as bool : fallback" in SOURCE
+    assert "restoreBoolValue(decoded[key], fallback)" in SOURCE
+    assert "value is bool ? value : fallback" in PREFERENCE_SOURCE
 
 
 def test_restored_output_format_is_reconciled_with_available_catalog() -> None:
