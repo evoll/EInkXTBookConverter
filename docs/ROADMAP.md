@@ -1,11 +1,31 @@
 ## Stage 4.311 — cross-platform control-build checkpoint
 
 - [x] Freeze the Stage 4.310 source baseline for a full validation pass; no conversion behavior is changed in this checkpoint.
-- [ ] Verify Python tests, web smoke and Chromium integration, pinned Markdown conformance/report audit, and all Windows/Linux/macOS desktop bundle jobs.
-- [ ] Verify Flutter analysis and unit tests, ARM64/ARM32/universal APK builds, signing checks, and Android emulator install/launch smoke.
-- [ ] Rebuild and deploy GitHub Pages; verify synchronized version metadata and that KFX remains disabled.
-- [ ] Record the exact main commit, workflow run IDs, artifact names and SHA-256 digests after successful post-merge runs.
+- [x] Verify Python tests, web smoke and Chromium integration, pinned Markdown conformance/report audit, and all Windows/Linux/macOS desktop bundle jobs.
+- [x] Verify Flutter analysis and unit tests, ARM64/ARM32/universal APK builds, signing checks, and Android emulator install/launch smoke.
+- [x] Rebuild and deploy GitHub Pages; verify synchronized version metadata and that KFX remains disabled.
+- [x] Record the exact main commit, workflow run IDs, artifact names and SHA-256 digests after successful post-merge runs.
 - [ ] Keep physical-device SAF provider testing open; emulator smoke does not replace it.
+
+
+### Stage 4.311 post-merge validation record
+
+- Main commit: `436d3e460160a22f1f98073d7fb85b0c013717d6` (PR #106 squash merge).
+- Python / Desktop / Web validation: workflow run [48049819527](https://github.com/evoll/EInkXTBookConverter/actions/runs/48049819527) completed successfully. Passed Python tests, browser integration, Markdown conformance and report audit, Desktop smoke, Windows x64 installer/portable bundles, Linux x64/ARM64 bundles, macOS x64/ARM64 bundles, package smoke, release archive smoke, Python version audit and Web smoke.
+- GitHub Pages: workflow run [48049819616](https://github.com/evoll/EInkXTBookConverter/actions/runs/48049819616) completed successfully; build and deploy jobs passed. Pages artifact `github-pages` (ID `16163321067`), SHA-256 `3f33183d58ac35dc5ad69703cca8a94243ad8614733e756c9e0103fcc9fd63fd`.
+- Android: workflow run [48049819628](https://github.com/evoll/EInkXTBookConverter/actions/runs/48049819628) completed successfully. Flutter analysis, conversion unit tests, debug/ARM64/ARM32/universal APK builds and certificate checks passed; Android emulator smoke installed the universal APK and confirmed the app process was running. The emulator needed a long cold boot; the first activity wait timed out, but the bounded retry returned `Status: ok` and the process check passed. This is emulator validation, not physical-device validation.
+- Android artifact: `EInkXTBookConverter-0.4.238-android` (ID `16163621170`), SHA-256 `4580f21b17b097c8a20b1b1856081868a6e4ca7fb9c98488341b0b79b273bb9d`.
+- Desktop artifacts and SHA-256:
+  - `EInkXTBookConverter-0.4.238-osx-arm64` — `28d0e859bf93312078cba063c9b56fb474865982612322b9ea38c85e3c56e5c3`
+  - `EInkXTBookConverter-0.4.238-osx-x64` — `81707ef07a7fc0acf6c3b33b2f9347f7248db075f39995fcfc3175a4a4b317bb`
+  - `EInkXTBookConverter-0.4.238-linux-arm64` — `45052cc8b9c7cbbb1e3ba209012df2121c529ddcb5902848e51a25651d48adf7`
+  - `EInkXTBookConverter-0.4.238-linux-x64` — `35cecfcc2a595d02ffda3fc08ca4c4c86d9e501209ddd7fdb24c786f4f8d5a4a`
+  - `EInkXTBookConverter-0.4.238-win-x64-installer` — `a91cc15f7a0879d4a0271b995b3678348e1d90c734f331be2590d73d9f1fd702`
+  - `EInkXTBookConverter-0.4.238-win-x64-portable` — `43ef885ce5733c23d27134a6fcc92002c8b4750fb49d3337ceb56e7df34b6fc6`
+  - `EInkXTBookConverter-source-436d3e460160a22f1f98073d7fb85b0c013717d6` — `e576efafd1ec7fe90cc146ff403b79e3ce3c773083a98e93498604e99648416d`
+  - `markdown-conformance-report` — `6989dc8a55a1bd5dd64defcb998599e768eae7ae4d65f2926ce7901631cc2679`
+- Web manifest remains synchronized at version `0.4.238`, stage `4.311`; GitHub Pages KFX feature flag remains `false`.
+- Physical-device SAF provider testing remains open. Emulator success does not close the outstanding Android permission/revocation, multi-provider or batch-folder validation.
 
 ## Stage 4.310 — make Android emulator launch smoke resilient
 
