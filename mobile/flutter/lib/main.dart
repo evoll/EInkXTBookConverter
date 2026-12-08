@@ -240,7 +240,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             _preferServer = boolValue('prefer_server', _preferServer);
             _serverBackend = stringValue('server_backend') ?? _serverBackend;
             if (!const {'native', 'calibre', 'auto'}.contains(_serverBackend)) _serverBackend = 'native';
-            _preset = stringValue('preset') ?? _preset;
+            _preset = restoredChoice('preset', _preset, const {'balanced', 'eink_x4', 'xteink_x3', 'archive', 'compact'});
             _cleanup = boolValue('cleanup', _cleanup);
             _repairResources = boolValue('repair_resources', _repairResources);
             _rebuildToc = boolValue('rebuild_toc', _rebuildToc);
