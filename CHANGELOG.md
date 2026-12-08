@@ -1,3 +1,13 @@
+## Stage 4.312 — supported-input filtering and resizable desktop panes
+
+- Make the Desktop book-list/settings splitter start at an approximately 2:1 ratio, with a lower minimum height for settings and a wider draggable handle.
+- Keep the advanced-settings scroll area collapsed and hidden until expanded; when open, it consumes the available lower-pane height instead of reserving a fixed 285 px while empty.
+- Filter Desktop file selection and recursive folder imports against the application's supported ebook suffixes, including compound FB2/FB3/KEPUB suffixes; reject unsupported files even if passed to the queue directly.
+- Apply the same supported-format gate to Web file picker, folder picker and drag-and-drop paths. Derive self-hosted-only input extensions from the live format catalog and preserve the KFX opt-in gate.
+- Validate Android selections again at queue insertion, not only in the platform picker, so provider/picker bypasses and folder results cannot add unsupported file types.
+- Add regression coverage for Desktop splitter behavior, unsupported Desktop queue entries and Android compound-extension matching.
+- Keep package version 0.4.238; synchronize Stage 4.312 and Android build 4312 across Web and Flutter metadata.
+
 ## Stage 4.311 — cross-platform control-build checkpoint
 
 - Establish a clean validation checkpoint after Stage 4.310 without changing conversion behavior or supported formats.
@@ -66,7 +76,7 @@
 
 - Keep the GitHub Pages footer tooltip synchronized with the package version and release stage.
 - Extend the Web version audit and regression tests to reject stale tooltip metadata.
-- No package version bump: runtime and release metadata remain synchronized at 0.4.238 / Stage 4.300 / Android build 4300.
+- No package version bump: runtime remains 0.4.238; the synchronized stage/build metadata advances to 4.312 / Android build 4312.
 
 ## Stage 4.300 — synchronize cross-platform release metadata
 
