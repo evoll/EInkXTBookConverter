@@ -204,7 +204,9 @@ class MainActivity : FlutterActivity() {
                             throw SecurityException("The selected folder did not grant read access.")
                         }
                         val isActiveOutputTree = outputTreeUri == treeUri
-                        contentResolver.takePersistableUriPermission(treeUri, granted)
+                        if (!isActiveOutputTree) {
+                            contentResolver.takePersistableUriPermission(treeUri, granted)
+                        }
                         try {
                             val persistedReadGrant = contentResolver.persistedUriPermissions.any { permission ->
                                 permission.uri == treeUri && permission.isReadPermission
