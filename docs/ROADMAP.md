@@ -14,7 +14,21 @@
 - Pull-request Python workflow: run [48126706103](https://github.com/evoll/EInkXTBookConverter/actions/runs/48126706103), completed successfully. Python tests, browser integration, Markdown conformance, desktop smoke, all five desktop bundle targets, package smoke, release archive smoke, Python version audit and source checkpoint passed.
 - Pull-request Android workflow: run [48126706010](https://github.com/evoll/EInkXTBookConverter/actions/runs/48126706010), completed successfully. Flutter analysis, conversion tests, debug/ARM64/ARM32/universal APK builds, signing checks and Android emulator install/launch smoke passed.
 - Android artifact: `EInkXTBookConverter-0.4.238-android` (ID `16196528771`), SHA-256 `841c0f7483fdcbbe7a457eeff8d941df1e32ff3339be4f5868a64fb5d32480aa`.
-- Post-merge main workflows are tracked separately; physical-device SAF behavior remains unverified.
+- Post-merge main commit: `caea682ece3a3ef91f3e76f8388451489792cf2e` (PR #115 metadata synchronization).
+- Post-merge Python / Desktop / Web workflow: run [48136118094](https://github.com/evoll/EInkXTBookConverter/actions/runs/48136118094), completed successfully. Python tests, web smoke, Chromium browser integration, Markdown conformance, desktop smoke, package/release archive smoke, Python version audit, and Windows x64, Linux x64/ARM64, macOS x64/ARM64 bundle jobs passed.
+- Post-merge GitHub Pages workflow: run [48136118176](https://github.com/evoll/EInkXTBookConverter/actions/runs/48136118176), build and deploy completed successfully. Artifact `github-pages` (ID `16200868217`), SHA-256 `54c8e69dd429eaeac882da235227f774cfa3c25fc381a2ab271115e54ecd26eb`.
+- Post-merge Android workflow: run [48136118096](https://github.com/evoll/EInkXTBookConverter/actions/runs/48136118096), completed successfully. Flutter analysis, conversion tests, debug/ARM64/ARM32/universal APK builds, signing checks and Android emulator install/launch smoke passed.
+- Post-merge Android artifact: `EInkXTBookConverter-0.4.238-android` (ID `16200899339`), SHA-256 `ded41d31039160c39e82aba1f16863d4901b913412c5a17f3fcf9ed6b9685c21`.
+- Post-merge desktop/source artifacts and SHA-256:
+  - `EInkXTBookConverter-0.4.238-osx-arm64` — `18690c4e409c635ee1d9dffcdebe8027d47c111413b403d6836bfc27a20ae1d4`
+  - `EInkXTBookConverter-0.4.238-osx-x64` — `c2697dd333efd758a2b4fc4547c38eee0903a670fa39749e5201cf8f798ec160`
+  - `EInkXTBookConverter-0.4.238-linux-arm64` — `5afd7cd835d141d5f1ff8e14d46c9a7a92c1bb88bebc87c608b3d940ba98158e`
+  - `EInkXTBookConverter-0.4.238-linux-x64` — `fa723d14d4bba31bb8f5394f37a49ba504c564a80807c268096103c2f3559c44`
+  - `EInkXTBookConverter-0.4.238-win-x64-installer` — `f03e64f919ec146f9a8cc21dd0f33d5825a6aa90be38486a7b2c23c77b81087f`
+  - `EInkXTBookConverter-0.4.238-win-x64-portable` — `3a2e299c2e2a1b70f4e03019c60149bf3f918f0788cad00335e4ee9801611294`
+  - `EInkXTBookConverter-source-caea682ece3a3ef91f3e76f8388451489792cf2e` — `4bc14f8ed96534ead532c397803eea22f8df7eb1d18d7510dd0ec4a1848598fc`
+  - `markdown-conformance-report` — `ee2d496f704ab7137342a6243b2c3874de605a44b85a8793860e1fb391e1a90c`
+- Android SAF import grants are released after copying selected-folder contents into the app cache. Emulator validation passed; physical-device DocumentsUI/provider behavior remains unverified.
 
 ## Stage 4.313 — Android navigation, appearance and SAF folder access
 
