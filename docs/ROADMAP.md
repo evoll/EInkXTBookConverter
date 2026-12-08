@@ -1,3 +1,14 @@
+## Stage 4.312 — supported-input filtering and resizable desktop panes
+
+- [x] Set the Desktop book-list/settings splitter to a 2:1 initial proportion with an 8 px handle and a 190 px settings minimum.
+- [x] Hide the advanced-settings scroll viewport while collapsed; remove its fixed 285 px reservation and allow it to use available pane height when expanded.
+- [x] Restrict Desktop file and folder queue insertion to supported ebook suffixes, including compound extensions; expose a supported-only file-dialog filter and retain the explicit KFX opt-in.
+- [x] Restrict Web browse, folder and drag/drop ingestion to the local format catalog plus live self-hosted API input extensions; retain manifest/API KFX gating.
+- [x] Revalidate Android picked and folder files at queue insertion against the local plus server-discovered extension catalog.
+- [x] Add Desktop UI and Android extension-matching regression tests.
+- [ ] Verify the new splitter proportions and dragging on Windows Desktop at common window sizes; user screenshot shows the previous pane consuming nearly half the available height.
+- [ ] Physical-device Android picker/provider behavior remains a device validation item; queue-level validation is covered by code and unit tests.
+
 ## Stage 4.311 — cross-platform control-build checkpoint
 
 - [x] Freeze the Stage 4.310 source baseline for a full validation pass; no conversion behavior is changed in this checkpoint.
