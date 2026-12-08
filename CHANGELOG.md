@@ -1,3 +1,10 @@
+## Stage 4.318 — complete transitive browser cache-key synchronization
+
+- Update the MOBI and KF8 browser modules' transitive imports to use the same Stage 4.318 cache key as the HTML entrypoint, converter modules and WebAssembly asset.
+- Extend the web version audit across the complete cache-key dependency chain and make the cache-busting regression test compare keys directly with the manifest stage.
+- Record and resolve the Stage 4.317 CI finding: the existing transitive asset test detected stale 4.315.0 keys in MOBI/KF8 imports.
+- Synchronize Web stage 4.318 and Android build 4318; package version remains 0.4.238.
+
 ## Stage 4.317 — synchronize browser cache keys and stage metadata
 
 - Update static HTML metadata, footer tooltip, stylesheet/script cache keys, JavaScript module imports and WebAssembly asset cache key to Stage 4.317.

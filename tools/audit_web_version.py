@@ -76,7 +76,7 @@ def audit_web_build(root: Path = ROOT) -> list[str]:
             errors.append("web client does not load manifest and compare the API version")
 
         expected_cache_key = f"v={stage}.0"
-        cache_key_files = ("index.html", "app.js", "local-converter.js")
+        cache_key_files = ("index.html", "app.js", "local-converter.js", "mobi-browser.js", "kf8-browser.js")
         for relative_path in cache_key_files:
             asset_text = (root / "web" / relative_path).read_text(encoding="utf-8")
             cache_keys = re.findall(r"[?&]v=([0-9]+\.[0-9]+\.0)", asset_text)

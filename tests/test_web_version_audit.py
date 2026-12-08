@@ -48,6 +48,12 @@ def make_project(root: Path, version: str = "0.4.108", stage: str = "4.147") -> 
     (root / "web" / "local-converter.js").write_text(
         "import './mobi-browser.js?v=4.147.0';", encoding="utf-8"
     )
+    (root / "web" / "mobi-browser.js").write_text(
+        "import './kf8-browser.js?v=4.147.0';", encoding="utf-8"
+    )
+    (root / "web" / "kf8-browser.js").write_text(
+        "import './huffcdic-browser.js?v=4.147.0';", encoding="utf-8"
+    )
     (root / "CHANGELOG.md").write_text(f"## Stage {stage} — audit\n", encoding="utf-8")
     (root / "docs" / "ROADMAP.md").write_text(f"## Stage {stage} — audit\n", encoding="utf-8")
 
@@ -132,3 +138,14 @@ def test_web_build_version_audit_rejects_stale_module_cache_keys(tmp_path):
     module_path = tmp_path / "web" / "local-converter.js"
     module_path.write_text("import './mobi-browser.js?v=4.146.0';", encoding="utf-8")
     assert any("local-converter.js cache-busting key" in error for error in audit_web_build(tmp_path))
+
+
+
+def test_web_build_version_audit_rejects_stale_transitive_module_cache_keys(tmp_path):
+    make_project(tmp_path)
+    module_path = tmp_path / "web" / "mobi-browser.js"
+    module_path.write_text("import './kf8-browser.js?v=4.146.0';", encoding="utf-8")
+    assert any("mobi-browser.js cache-busting key" in error for error in audit_web_build(tmp_path))
+
+
+

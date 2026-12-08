@@ -29,3 +29,5 @@ def test_web_runtime_assets_share_a_cache_busting_version():
         _version(r"from ['\"]\./huffcdic-browser\.js\?v=([0-9.]+)['\"]", kf8),
     }
     assert len(versions) == 1, f"Web runtime assets have mismatched cache keys: {sorted(versions)}"
+    manifest = __import__("json").loads((web / "version.json").read_text(encoding="utf-8"))
+    assert versions == {manifest["stage"] + ".0"}, "Web runtime cache keys must match the manifest stage"

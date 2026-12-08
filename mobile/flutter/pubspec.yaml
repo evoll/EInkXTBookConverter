@@ -1,8 +1,8 @@
 name: einkxt_book_converter
 description: Native offline ebook conversion for e-ink readers.
 publish_to: none
- # Stage 4.317 synchronizes browser cache keys with release metadata.
-version: 0.4.238+4317
+ # Stage 4.318 synchronizes transitive browser module cache keys.
+version: 0.4.238+4318
 environment:
   sdk: ">=3.13.0 <4.0.0"
 dependencies:
