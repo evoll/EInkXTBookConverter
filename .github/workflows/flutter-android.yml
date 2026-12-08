@@ -229,6 +229,9 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: |
-            adb install -r "android-artifacts/release-assets/EInkXTBookConverter-${{ needs.flutter.outputs.version }}-android-universal.apk"
+            adb shell settings put global package_verifier_enable 0 || true
+            adb shell settings put global verifier_verify_adb_installs 0 || true
+            adb shell settings put global package_verifier_user_consent -1 || true
+            adb install --no-streaming -r "android-artifacts/release-assets/EInkXTBookConverter-${{ needs.flutter.outputs.version }}-android-universal.apk"
             adb shell monkey -p com.einkxt.flutter 1
             for attempt in $(seq 1 30); do if adb shell pidof com.einkxt.flutter >/dev/null 2>&1; then echo "Universal APK installed and application process is running."; exit 0; fi; sleep 1; done; echo "Application process did not remain running after launch." >&2; adb shell dumpsys activity activities || true; adb logcat -d -t 500 || true; exit 1
