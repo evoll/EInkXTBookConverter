@@ -1,4 +1,4 @@
-/// Strict, bounded readers for values restored from persisted Android settings.
+// Strict, bounded readers for values restored from persisted Android settings.
 
 bool restoreBoolValue(Object? value, bool fallback) =>
     value is bool ? value : fallback;
