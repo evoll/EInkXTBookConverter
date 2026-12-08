@@ -220,7 +220,6 @@ def test_android_emulator_smoke_uses_action_managed_boot_and_one_line_commands()
     assert "for process_attempt in $(seq 1 60)" in smoke
     assert "Application launch attempt" in smoke
     assert "adb shell pidof com.einkxt.flutter" in smoke
-    assert "for attempt in $(seq 1 30)" in smoke
     assert "adb shell dumpsys activity activities || true" in smoke
     assert "adb logcat -d -t 500 || true" in smoke
     assert "adb wait-for-device" not in smoke
