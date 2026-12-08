@@ -1,3 +1,10 @@
+## Stage 4.311 — cross-platform control-build checkpoint
+
+- Establish a clean validation checkpoint after Stage 4.310 without changing conversion behavior or supported formats.
+- Re-run the complete Python, browser integration, Markdown conformance, desktop packaging matrix, Flutter analysis/unit tests and Android APK/emulator smoke workflows from the same commit.
+- Rebuild and deploy the GitHub Pages edition from the same synchronized version metadata; keep KFX disabled on GitHub Pages.
+- Treat this checkpoint as verified only after every required workflow and platform artifact completes successfully.
+
 ## Stage 4.310 — make Android emulator launch smoke resilient
 
 - Replace Monkey-based launch with an explicit `am start` call to the app's declared MainActivity.
