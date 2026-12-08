@@ -37,3 +37,30 @@ def test_restored_pdf_page_size_is_allowlisted() -> None:
 
 def test_restored_processing_preset_is_allowlisted() -> None:
     assert "restoredChoice('preset', _preset, const {'balanced', 'eink_x4', 'xteink_x3', 'archive', 'compact'})" in SOURCE
+
+
+def test_restored_language_theme_and_backend_values_are_allowlisted() -> None:
+    assert "if (!const {'system', 'light', 'dark'}.contains(_themeMode)) _themeMode = 'system';" in SOURCE
+    assert "if (!const {'system', 'ru', 'en'}.contains(_language)) _language = 'system';" in SOURCE
+    assert "if (!const {'native', 'calibre', 'auto'}.contains(_serverBackend)) _serverBackend = 'native';" in SOURCE
+
+
+def test_restored_reader_profile_is_checked_against_profile_catalog() -> None:
+    assert "_profiles.any((item) => item.id == profile)" in SOURCE
+    assert "if (profile != null && _profiles.any((item) => item.id == profile)) _profile = profile;" in SOURCE
+
+
+def test_restored_numeric_preferences_are_bounded() -> None:
+    assert ".clamp(1, 100).toDouble()" in SOURCE
+    assert ".clamp(64, 10000).toInt()" in SOURCE
+    assert ".clamp(1, 5000).toInt()" in SOURCE
+    assert ".clamp(100, 100000).toInt()" in SOURCE
+
+
+def test_restored_boolean_preferences_reject_non_boolean_values() -> None:
+    assert "decoded[key] is bool ? decoded[key] as bool : fallback" in SOURCE
+
+
+def test_restored_output_format_is_reconciled_with_available_catalog() -> None:
+    assert "if (mounted && _serverCapabilities == null && !_localOutputIds.contains(_output))" in SOURCE
+    assert "if (!_outputItems().any((item) => item.value == _output)) _output = 'fb2';" in SOURCE
