@@ -1,3 +1,11 @@
+## Stage 4.314 — release temporary Android folder-import permissions
+
+- Release the persistable Storage Access Framework read grant in a `finally` block after recursively copying supported files from the selected input folder into the app cache.
+- Release the grant on both successful imports and failed traversal, while preserving cleanup of partially copied cache files.
+- Keep the separately persisted batch output-folder grant unchanged; it is required for future writes and is revalidated before every output document is created.
+- Add a regression test covering permission acquisition, persisted-grant validation, recursive copy, failure cleanup and unconditional permission release.
+- Synchronize Android build 4314 and Stage 4.314; package version remains 0.4.238.
+
 ## Stage 4.313 — Android navigation, appearance and SAF folder access
 
 - Add a persistent two-destination bottom navigation bar: Converter and Settings. The Converter queue is the default landing tab on every app launch.
