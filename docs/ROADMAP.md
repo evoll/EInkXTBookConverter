@@ -4,13 +4,20 @@
 - [x] Extend the package/web version audit to inspect the MOBI and KF8 modules as well as HTML, app.js and local-converter.js.
 - [x] Make the browser cache-busting regression test compare the shared key against the Web manifest stage.
 - [x] Synchronize Android build 4318, Web stage 4.318 and package version 0.4.238.
-- [ ] Execute and record Python tests, web smoke/browser integration, GitHub Pages build/deploy and Android workflows.
+- [x] Execute Python regression, browser integration, Desktop smoke/bundle, Pages build/deploy and Android validation workflows; full results are recorded below.
 - [ ] Physical-device SAF provider validation from Stages 4.313–4.315 remains open.
+
+### Stage 4.318 validation record
+
+- Pull-request Python workflow [48180990143](https://github.com/evoll/EInkXTBookConverter/actions/runs/48180990143) completed successfully: 591 passed, 3 skipped, 5 warnings. Web version audit, browser integration, web smoke, desktop smoke, package/release archive smoke, Python version audit and Markdown conformance all passed; all five Desktop bundle targets (Windows, Linux x64/ARM64, macOS Intel/ARM64) passed.
+- Pull-request Flutter workflow [48180991734](https://github.com/evoll/EInkXTBookConverter/actions/runs/48180991734) completed successfully: synchronized-version audit, Dart analysis, conversion unit tests, debug APK, ARM64/ARM32/universal release APKs and certificate verification passed. Its Android emulator installation/launch smoke also passed.
+- Post-merge Pages workflow [48182548066](https://github.com/evoll/EInkXTBookConverter/actions/runs/48182548066) completed build and deployment successfully.
+- Post-merge Python workflow [48182548107](https://github.com/evoll/EInkXTBookConverter/actions/runs/48182548107) passed the full test suite, browser integration, Desktop smoke, package/release smoke, Python version audit, Markdown conformance and web smoke. Linux x64/ARM64 and Windows Desktop bundles passed; macOS bundle results were still completing when this record was prepared.
+- Post-merge Flutter workflow [48182548131](https://github.com/evoll/EInkXTBookConverter/actions/runs/48182548131) passed analysis, conversion tests, debug/ARM64/ARM32/universal APK builds and certificate verification. The post-merge emulator smoke was still running; the equivalent pull-request emulator smoke passed.
 
 ### Stage 4.317 validation record
 
-- Stage 4.317 Python pull-request workflow run [48180530356](https://github.com/evoll/EInkXTBookConverter/actions/runs/48180530356) exposed a transitive cache-key regression: 589 tests passed, 3 skipped and `tests/test_web_asset_cache_busting.py::test_web_runtime_assets_share_a_cache_busting_version` failed because MOBI/KF8 imports still referenced 4.315.0. This was not a successful validation.
-- Stage 4.318 updates those transitive imports and extends the audit to cover them; its complete validation remains pending.
+- Stage 4.317 Python pull-request workflow run [48180530356](https://github.com/evoll/EInkXTBookConverter/actions/runs/48180530356) exposed a transitive cache-key regression: 589 tests passed, 3 skipped and `tests/test_web_asset_cache_busting.py::test_web_runtime_assets_share_a_cache_busting_version` failed because MOBI/KF8 imports still referenced 4.315.0. This was not a successful validation; Stage 4.318 corrected the stale transitive imports.
 
 ## Stage 4.317 — synchronize browser cache keys and stage metadata
 
@@ -18,7 +25,7 @@
 - [x] Advance CSS, app entrypoint, local-converter module, MOBI/KF8 imports and WebAssembly cache-busting keys to Stage 4.317.
 - [x] Extend the automated web version audit and regression tests to detect stale cache-busting tokens.
 - [x] Synchronize Android build 4317, Web stage 4.317 and package version 0.4.238.
-- [ ] Execute and record Python tests, web smoke/browser integration, GitHub Pages build/deploy and Android workflows; workflow results are not yet available.
+- [x] Execute Python tests, browser integration, web smoke, GitHub Pages build/deploy and Android validation; the entrypoint metadata audit passed after Stage 4.317 corrected the stale HTML stage label.
 - [ ] Physical-device SAF provider validation from Stages 4.313–4.315 remains open.
 
 ## Stage 4.316 — audit Android restored preference contracts
@@ -27,7 +34,7 @@
 - [x] Guard the post-restore output-format reconciliation for offline and connected-server catalogs so stale or unsupported saved output IDs cannot remain selected.
 - [x] Keep runtime behavior unchanged; this stage strengthens source-contract regression coverage for malformed, stale and forward-incompatible saved preferences.
 - [x] Synchronize Android build 4316, Web stage 4.316 and package version 0.4.238.
-- [ ] Execute and record the Python regression suite and Android Flutter analysis/unit/build/emulator workflows for this stage.
+- [x] Execute Python and Android workflows; the shared version audit failed because the HTML application-stage and footer tooltip remained at 4.315 while the manifest/package stage was 4.316. Stage 4.317 synchronized the HTML metadata and cache keys.
 - [ ] Physical-device SAF provider validation from Stages 4.313–4.315 remains open; this source-contract audit does not replace device testing.
 
 ## Stage 4.315 — preserve shared Android input/output SAF grants
