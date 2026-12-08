@@ -1,15 +1,33 @@
 ## Stage 4.313 — Android navigation, appearance and SAF folder access
 
-- Add a persistent two-destination bottom navigation bar: Converter and Settings. The Converter queue is the default landing tab on every app launch.
-- Move server connection settings and backend preference controls out of the conversion queue and into Settings.
-- Move application language selection out of the AppBar into Settings; remove the overlapping language control from the converter screen.
-- Add System / Light / Dark appearance modes, with a proper light theme and readable semantic text colors. Persist the selected theme alongside app preferences.
-- Keep the existing selected-book queue, conversion options, EPUB tools and conversion actions in the Converter tab.
-- Explain Android Storage Access Framework restrictions in the folder picker UI. Require a persisted read grant for selected trees and fail clearly if the provider does not grant access.
-- Keep recursive import of supported ebook files from user-selected existing folders through DocumentsContract; Android 11+ protected roots (including storage root and Downloads root) remain OS-restricted and must not be bypassed.
-- Add widget coverage for default Converter landing, bottom navigation, and the relocated language/theme/server controls.
-- Synchronize Android build 4313 and Stage 4.313; package version remains 0.4.238.
+- [x] Add a persistent two-destination bottom navigation bar: Converter and Settings. The Converter queue is the default landing tab on every app launch.
+- [x] Move server connection settings and backend preference controls out of the conversion queue and into Settings.
+- [x] Move application language selection out of the AppBar into Settings; remove the overlapping language control from the converter screen.
+- [x] Add System / Light / Dark appearance modes, with a proper light theme and readable semantic text colors. Persist the selected theme alongside app preferences.
+- [x] Keep the selected-book queue, conversion options, EPUB tools and conversion actions in the Converter tab.
+- [x] Explain Android Storage Access Framework restrictions in the folder picker UI. Require a persisted read grant for selected trees and fail clearly if the provider does not grant access.
+- [x] Keep recursive import of supported ebook files from user-selected existing folders through DocumentsContract; Android 11+ protected roots (including storage root and Downloads root) remain OS-restricted and must not be bypassed.
+- [x] Add widget coverage for default Converter landing, bottom navigation, and the relocated language/theme/server controls.
+- [x] Synchronize Android build 4313 and Stage 4.313; package version remains 0.4.238.
 - [ ] Verify on a physical Android device that a normal existing subfolder can be selected and recursively imported through its DocumentsUI/provider. OS-protected roots cannot be selected by design.
+
+### Stage 4.313 post-merge validation record
+
+- Main commit: `491f2639cfb7905795085183eb2d4ce3710772c8` (PR #111 squash merge).
+- Python / Desktop / Web validation: workflow run [48087967841](https://github.com/evoll/EInkXTBookConverter/actions/runs/48087967841) completed successfully. Python tests, desktop smoke, browser integration, web smoke, Markdown conformance, package and release archive smoke, Python version audit, and Windows x64, Linux x64/ARM64, macOS x64/ARM64 desktop bundles all passed.
+- GitHub Pages: workflow run [48087967680](https://github.com/evoll/EInkXTBookConverter/actions/runs/48087967680) completed successfully; build and deploy passed. Artifact `github-pages` (ID `16180522222`), SHA-256 `9012026b1bbbb89f9c642f9640453677741bbaf5ac38dfc5222e7b0b52ae145b`.
+- Android: workflow run [48087967627](https://github.com/evoll/EInkXTBookConverter/actions/runs/48087967627) completed successfully. Flutter analysis, conversion unit tests, debug/ARM64/ARM32/universal APK builds, signing checks and Android emulator install/launch smoke all passed.
+- Android artifact: `EInkXTBookConverter-0.4.238-android` (ID `16180967194`), SHA-256 `4a32e78a4769a16ab239f56839991d16e5565a2a9c3e17dff68826f4dee8890e`.
+- Desktop artifacts and SHA-256:
+  - `EInkXTBookConverter-0.4.238-osx-arm64` — `0a1639e4e6a7b9bc6f153440578b6d7807a842b7806555f9cb5e2e64fc2018e1`
+  - `EInkXTBookConverter-0.4.238-osx-x64` — `5449afa21e0c50e6ba1033963a8ed656fa0e413d2a74ad4c902213af59c765e0`
+  - `EInkXTBookConverter-0.4.238-linux-arm64` — `5104bcde832a4f2894b8b134d0503d67bd74b1e890fcdca0cadbc0646cf1d3e0`
+  - `EInkXTBookConverter-0.4.238-linux-x64` — `0ccf54b11360f5f85899868282a1e4dc68ecb747ccdf22e4aa02f9decd4c9fd5`
+  - `EInkXTBookConverter-0.4.238-win-x64-installer` — `6e68a74c483e76d151c4d89c40f46985313996425bbc463a01b2c61e18e718bc`
+  - `EInkXTBookConverter-0.4.238-win-x64-portable` — `4b0198c95e8332423755403818efadc6bfec689c25922406441469a92a5b2191`
+  - `EInkXTBookConverter-source-491f2639cfb7905795085183eb2d4ce3710772c8` — `8c962a3bb7da9e3f4d1f63af0eafa9032955f0a9740f67ea02a01186d95f0b10`
+  - `markdown-conformance-report` — `6fdd6f68d7601198463fcb4df9acef28e9aedd3ed7de1c613dea2bfc4d6d1311`
+- Android SAF folder selection and recursive import remain unverified on physical devices and real DocumentsUI providers. Emulator smoke does not close this item.
 
 ## Stage 4.312 — supported-input filtering and resizable desktop panes
 
