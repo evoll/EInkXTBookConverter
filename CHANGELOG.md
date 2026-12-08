@@ -1,3 +1,9 @@
+## Stage 4.310 — make Android emulator launch smoke resilient
+
+- Replace Monkey-based launch with an explicit `am start` call to the app's declared MainActivity.
+- Retry transient launch failures and extend the process-startup window so temporary Android system-service ANRs do not immediately fail the smoke test.
+- Add regression assertions for the explicit activity target and bounded retries.
+
 ## Stage 4.309 — stop reusing a revoked Android batch destination
 
 - If saving to the selected SAF batch folder fails, disable that destination for the rest of the current batch.
