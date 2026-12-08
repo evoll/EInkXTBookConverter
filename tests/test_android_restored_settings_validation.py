@@ -33,3 +33,7 @@ def test_restored_text_encodings_and_line_modes_are_allowlisted() -> None:
 
 def test_restored_pdf_page_size_is_allowlisted() -> None:
     assert "'pdf_page_size', _pdfPageSize, const {'A4', 'A5', 'A6', 'LETTER', 'LEGAL'}" in SOURCE
+
+
+def test_restored_processing_preset_is_allowlisted() -> None:
+    assert "restoredChoice('preset', _preset, const {'balanced', 'eink_x4', 'xteink_x3', 'archive', 'compact'})" in SOURCE
