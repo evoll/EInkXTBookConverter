@@ -1,3 +1,19 @@
+## Stage 4.315 — preserve shared Android input/output SAF grants
+
+- [x] Detect when the selected input tree URI is also the active persisted batch-output destination.
+- [x] Skip re-taking the read grant for that active output tree; preserve its already validated read/write grant pair.
+- [x] Skip releasing the active output tree's read grant after folder import, while continuing to release temporary grants for other input trees.
+- [x] Add source-contract regression coverage for conditional acquisition and release of shared SAF permissions.
+- [x] Synchronize Android build 4315, Web stage 4.315 and package version 0.4.238.
+- [ ] Verify same-folder input and batch-output behavior with real DocumentsUI providers on physical Android devices; emulator smoke does not emulate provider-specific permission semantics.
+
+### Stage 4.315 validation record
+
+- Implementation merged to main: commit `6db7425f41c9237d8b3ad4c20c98514f2c3ea3c2` (PR #117).
+- Pull-request Python workflow: run [48145098851](https://github.com/evoll/EInkXTBookConverter/actions/runs/48145098851), completed successfully. Python tests, browser integration, Markdown conformance, desktop smoke, all five desktop bundle targets, package smoke, release archive smoke, Python version audit and source checkpoint passed.
+- Pull-request Android workflow: run [48145098850](https://github.com/evoll/EInkXTBookConverter/actions/runs/48145098850), completed successfully. Flutter analysis, conversion tests, debug/ARM64/ARM32/universal APK builds, signing checks and Android emulator install/launch smoke passed.
+- Physical-device SAF permission behavior remains open.
+
 ## Stage 4.314 — Android SAF input permission lifecycle
 
 - [x] Release the persistable read grant for a selected input tree in a `finally` block after the recursive copy to app cache completes.
