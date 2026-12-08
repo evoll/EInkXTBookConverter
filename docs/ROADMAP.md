@@ -1,3 +1,10 @@
+## Stage 4.308 — revalidate Android output-folder grants before writes
+
+- [x] Recheck the persisted SAF read/write grant before every batch output document is created.
+- [x] If a provider or user revokes access while the app remains open, clear the in-memory destination and persisted preference before returning a controlled save error.
+- [x] Add regression coverage proving grant validation occurs before document creation.
+- [ ] Validate mid-session grant revocation and fallback behavior with multiple real SAF providers on physical Android devices.
+
 ## Stage 4.307 — validate restored Android output-folder grants
 
 - [x] Restore the saved SAF output-tree URI only when Android still reports the matching persisted read and write grants.
