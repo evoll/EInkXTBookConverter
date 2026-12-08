@@ -1,3 +1,12 @@
+## Stage 4.311 — cross-platform control-build checkpoint
+
+- [x] Freeze the Stage 4.310 source baseline for a full validation pass; no conversion behavior is changed in this checkpoint.
+- [ ] Verify Python tests, web smoke and Chromium integration, pinned Markdown conformance/report audit, and all Windows/Linux/macOS desktop bundle jobs.
+- [ ] Verify Flutter analysis and unit tests, ARM64/ARM32/universal APK builds, signing checks, and Android emulator install/launch smoke.
+- [ ] Rebuild and deploy GitHub Pages; verify synchronized version metadata and that KFX remains disabled.
+- [ ] Record the exact main commit, workflow run IDs, artifact names and SHA-256 digests after successful post-merge runs.
+- [ ] Keep physical-device SAF provider testing open; emulator smoke does not replace it.
+
 ## Stage 4.310 — make Android emulator launch smoke resilient
 
 - [x] Launch the app through its explicit Android activity instead of Monkey, avoiding unrelated system-package startup failures.
