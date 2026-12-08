@@ -618,6 +618,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               );
               if (savedName != null) savedPath = '$outputFolder/$savedName';
             } catch (error) {
+              // A revoked SAF grant invalidates the batch destination for every remaining book.
+              outputFolder = null;
               _messages.add(_t('Не удалось сохранить ${converted.fileName} в выбранную папку: $error. Откройте диалог сохранения файла.', 'Could not save ${converted.fileName} to the selected folder: $error. The file save dialog will open.'));
               final savedUri = await FilePicker.saveFile(
                 fileName: converted.fileName,
