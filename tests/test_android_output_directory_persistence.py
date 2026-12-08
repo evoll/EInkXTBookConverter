@@ -222,9 +222,11 @@ def test_import_folder_preserves_read_grant_when_tree_is_batch_output_destinatio
     )[0]
 
     preserve_existing_output_grant = handler.index("val isActiveOutputTree = outputTreeUri == treeUri")
+    conditional_acquire = handler.index("if (!isActiveOutputTree)")
     grant_acquisition = handler.index("contentResolver.takePersistableUriPermission(treeUri, granted)")
     release = handler.index("contentResolver.releasePersistableUriPermission(treeUri, granted)")
     conditional_release = handler.index("if (!isActiveOutputTree)", release - 300)
 
-    assert preserve_existing_output_grant < grant_acquisition < conditional_release < release
+    assert preserve_existing_output_grant < conditional_acquire < grant_acquisition
+    assert grant_acquisition < conditional_release < release
     assert "which requires a persisted read/write pair" in handler
