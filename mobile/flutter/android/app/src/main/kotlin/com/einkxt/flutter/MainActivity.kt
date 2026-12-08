@@ -234,6 +234,7 @@ class MainActivity : FlutterActivity() {
 
     private fun saveOutputFile(fileName: String, tempPath: String, mimeType: String): String {
         val treeUri = outputTreeUri ?: throw IllegalStateException("Choose an output folder first.")
+        // A provider or the user can revoke access while this activity remains alive.
         val hasPersistedAccess = contentResolver.persistedUriPermissions.any { permission ->
             permission.uri == treeUri &&
                 permission.isReadPermission &&
