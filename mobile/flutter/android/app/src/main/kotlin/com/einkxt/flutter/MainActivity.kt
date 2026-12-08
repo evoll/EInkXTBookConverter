@@ -234,6 +234,19 @@ class MainActivity : FlutterActivity() {
 
     private fun saveOutputFile(fileName: String, tempPath: String, mimeType: String): String {
         val treeUri = outputTreeUri ?: throw IllegalStateException("Choose an output folder first.")
+        val hasPersistedAccess = contentResolver.persistedUriPermissions.any { permission ->
+            permission.uri == treeUri &&
+                permission.isReadPermission &&
+                permission.isWritePermission
+        }
+        if (!hasPersistedAccess) {
+            if (outputTreeUri == treeUri) outputTreeUri = null
+            getSharedPreferences("einkxt_settings", Context.MODE_PRIVATE)
+                .edit()
+                .remove(outputFolderPreferenceKey)
+                .commit()
+            throw SecurityException("The selected output folder permission was revoked. Choose an output folder again.")
+        }
         val safeName = fileName.trim()
         if (safeName.isEmpty() || safeName.length > 180 ||
             safeName == "." || safeName == ".." ||
