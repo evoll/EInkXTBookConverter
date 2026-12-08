@@ -223,6 +223,10 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             String? stringValue(String key) => decoded[key] is String ? decoded[key] as String : null;
             bool boolValue(String key, bool fallback) => decoded[key] is bool ? decoded[key] as bool : fallback;
             int intValue(String key, int fallback) => decoded[key] is num ? (decoded[key] as num).round() : fallback;
+            String restoredChoice(String key, String fallback, Set<String> allowed) {
+              final candidate = stringValue(key);
+              return candidate != null && allowed.contains(candidate) ? candidate : fallback;
+            }
             _language = stringValue('language') ?? _language;
             _themeMode = stringValue('theme_mode') ?? _themeMode;
             if (!const {'system', 'light', 'dark'}.contains(_themeMode)) _themeMode = 'system';
@@ -240,7 +244,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             _preferServer = boolValue('prefer_server', _preferServer);
             _serverBackend = stringValue('server_backend') ?? _serverBackend;
             if (!const {'native', 'calibre', 'auto'}.contains(_serverBackend)) _serverBackend = 'native';
-            _preset = stringValue('preset') ?? _preset;
+            _preset = restoredChoice('preset', _preset, const {'balanced', 'eink_x4', 'xteink_x3', 'archive', 'compact'});
             _cleanup = boolValue('cleanup', _cleanup);
             _repairResources = boolValue('repair_resources', _repairResources);
             _rebuildToc = boolValue('rebuild_toc', _rebuildToc);
@@ -254,11 +258,19 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             _suggestChapterSplits = boolValue('suggest_chapter_splits', _suggestChapterSplits);
             _splitTargetKb = intValue('split_target_kb', _splitTargetKb).clamp(1, 5000).toInt();
             _longSectionThresholdWords = intValue('long_section_threshold_words', _longSectionThresholdWords).clamp(100, 100000).toInt();
-            _outputCompression = stringValue('output_compression') ?? _outputCompression;
-            _paragraphDetection = stringValue('paragraph_detection') ?? _paragraphDetection;
-            _txtEncoding = stringValue('txt_encoding') ?? _txtEncoding;
-            _txtLineMode = stringValue('txt_line_mode') ?? _txtLineMode;
-            _pdfPageSize = stringValue('pdf_page_size') ?? _pdfPageSize;
+            _outputCompression = restoredChoice(
+              'output_compression', _outputCompression, const {'standard', 'maximum', 'fast'});
+            _paragraphDetection = restoredChoice(
+              'paragraph_detection', _paragraphDetection, const {'auto', 'blank-lines', 'single-line', 'none'});
+            _txtEncoding = restoredChoice(
+              'txt_encoding', _txtEncoding, const {
+                'auto', 'utf-8', 'utf-8-sig', 'cp1251', 'cp1252', 'latin-1',
+                'utf-16', 'utf-16-le', 'utf-16-be', 'utf-32', 'utf-32-le', 'utf-32-be',
+              });
+            _txtLineMode = restoredChoice(
+              'txt_line_mode', _txtLineMode, const {'paragraphs', 'lines'});
+            _pdfPageSize = restoredChoice(
+              'pdf_page_size', _pdfPageSize, const {'A4', 'A5', 'A6', 'LETTER', 'LEGAL'});
           });
         }
       }
