@@ -247,18 +247,29 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             _preserveMetadata = boolValue('preserve_metadata', _preserveMetadata);
             _preserveStyles = boolValue('preserve_styles', _preserveStyles);
             _preserveInternalLinks = boolValue('preserve_internal_links', _preserveInternalLinks);
-            _preserveFootnotes = boolValue('preserve_footnotes', _preserveFootnotes);
-            _preserveCover = boolValue('preserve_cover', _preserveCover);
+            _preserveFootnotes = boolValue('preserve_footnotes', _preserveFootnotes);            _preserveCover = boolValue('preserve_cover', _preserveCover);
             _embedFonts = boolValue('embed_fonts', _embedFonts);
             _splitChapters = boolValue('split_chapters', _splitChapters);
             _suggestChapterSplits = boolValue('suggest_chapter_splits', _suggestChapterSplits);
             _splitTargetKb = intValue('split_target_kb', _splitTargetKb).clamp(1, 5000).toInt();
             _longSectionThresholdWords = intValue('long_section_threshold_words', _longSectionThresholdWords).clamp(100, 100000).toInt();
-            _outputCompression = stringValue('output_compression') ?? _outputCompression;
-            _paragraphDetection = stringValue('paragraph_detection') ?? _paragraphDetection;
-            _txtEncoding = stringValue('txt_encoding') ?? _txtEncoding;
-            _txtLineMode = stringValue('txt_line_mode') ?? _txtLineMode;
-            _pdfPageSize = stringValue('pdf_page_size') ?? _pdfPageSize;
+            String restoredChoice(String key, String fallback, Set<String> allowed) {
+              final candidate = stringValue(key);
+              return candidate != null && allowed.contains(candidate) ? candidate : fallback;
+            }
+            _outputCompression = restoredChoice(
+              'output_compression', _outputCompression, const {'standard', 'maximum', 'fast'});
+            _paragraphDetection = restoredChoice(
+              'paragraph_detection', _paragraphDetection, const {'auto', 'blank-lines', 'single-line', 'none'});
+            _txtEncoding = restoredChoice(
+              'txt_encoding', _txtEncoding, const {
+                'auto', 'utf-8', 'utf-8-sig', 'cp1251', 'cp1252', 'latin-1',
+                'utf-16', 'utf-16-le', 'utf-16-be', 'utf-32', 'utf-32-le', 'utf-32-be',
+              });
+            _txtLineMode = restoredChoice(
+              'txt_line_mode', _txtLineMode, const {'paragraphs', 'lines'});
+            _pdfPageSize = restoredChoice(
+              'pdf_page_size', _pdfPageSize, const {'A4', 'A5', 'A6', 'LETTER', 'LEGAL'});
           });
         }
       }
@@ -497,8 +508,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     final allowedExtensions = _allowedInputExtensions;
     var unsupported = 0;
     final additions = picked.where((book) {
-      if (!isSupportedInputName(book.name, allowedExtensions)) {
-        unsupported++;
+      if (!isSupportedInputName(book.name, allowedExtensions)) {        unsupported++;
         return false;
       }
       return existing.add('${book.name}|${book.bytes.length}');
@@ -747,8 +757,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             );
       if (mounted) setState(() => _epubAudit = report);
     } catch (error) {
-      if (mounted) setState(() => _messages.add(_t('Проверка EPUB: $error', 'EPUB audit: $error')));
-    } finally {
+      if (mounted) setState(() => _messages.add(_t('Проверка EPUB: $error', 'EPUB audit: $error')));    } finally {
       if (mounted) setState(() => _epubBusy = false);
     }
   }
@@ -997,8 +1006,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               final last = item['last_node_index'];
               final boundary = first is num && last is num
                   ? _t('Узлы ${first + 1}–${last + 1}', 'Nodes ${first + 1}–${last + 1}')
-                  : _t('Граница главы по заголовку', 'Chapter boundary by heading');
-              final oversized = item['exceeds_target'] == true || item['exceeds_long_section_threshold'] == true;
+                  : _t('Граница главы по заголовку', 'Chapter boundary by heading');              final oversized = item['exceeds_target'] == true || item['exceeds_long_section_threshold'] == true;
               return ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
@@ -1247,8 +1255,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                   items: _profiles.map((profile) => DropdownMenuItem(
                     value: profile.id, child: Text(_readerProfileName(profile)),
                   )).toList(),
-                  onChanged: _busy ? null : (value) => setState(() {
-                    _profile = value ?? 'generic';
+                  onChanged: _busy ? null : (value) => setState(() {                    _profile = value ?? 'generic';
                     if (_profile != 'custom') {
                       _optimizeImages = selectedProfileFor(_profile).optimizeImages;
                       _jpegQuality = selectedProfileFor(_profile).jpegQuality.toDouble();
@@ -1497,8 +1504,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 setState(() => _themeMode = value);
                 appThemeMode.value = switch (value) {
                   'light' => ThemeMode.light,
-                  'dark' => ThemeMode.dark,
-                  _ => ThemeMode.system,
+                  'dark' => ThemeMode.dark,                  _ => ThemeMode.system,
                 };
                 _saveConversionSettings();
               },
