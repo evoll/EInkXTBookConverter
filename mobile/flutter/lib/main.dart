@@ -322,7 +322,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   }
 
   static const _localInputExtensions = <String>{
-    '.txt', '.md', '.markdown', '.fb2', '.fb2.zip', '.fbz', '.fb3', '.fb3.zip', '.epub', '.kepub', '.kepub.epub', '.docx', '.odt', '.rtf', '.html', '.htm', '.xhtml',
+    '.txt', '.md', '.markdown', '.fb2', '.fb2.zip', '.fbz', '.fb3', '.fb3.zip', '.epub', '.epub2', '.epub3', '.kepub', '.kepub.epub', '.docx', '.odt', '.rtf', '.html', '.htm', '.xhtml',
   };
 
   String _extensionOf(String name) => inputExtensionForName(name);
