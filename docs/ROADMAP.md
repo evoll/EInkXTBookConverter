@@ -1,3 +1,12 @@
+## Stage 4.316 — audit Android restored preference contracts
+
+- [x] Extend regression coverage to the complete persisted preference restore boundary: language, appearance, reader profile, backend, processing preset, dropdown choices, strict booleans and bounded numeric values.
+- [x] Guard the post-restore output-format reconciliation for offline and connected-server catalogs so stale or unsupported saved output IDs cannot remain selected.
+- [x] Keep runtime behavior unchanged; this stage strengthens source-contract regression coverage for malformed, stale and forward-incompatible saved preferences.
+- [x] Synchronize Android build 4316, Web stage 4.316 and package version 0.4.238.
+- [ ] Execute and record the Python regression suite and Android Flutter analysis/unit/build/emulator workflows for this stage.
+- [ ] Physical-device SAF provider validation from Stages 4.313–4.315 remains open; this source-contract audit does not replace device testing.
+
 ## Stage 4.315 — preserve shared Android input/output SAF grants
 
 - [x] Detect when the selected input tree URI is also the active persisted batch-output destination.
