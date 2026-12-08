@@ -1,3 +1,27 @@
+## Stage 4.313 — Android navigation, appearance and SAF folder access
+
+- Add a persistent two-destination bottom navigation bar: Converter and Settings. The Converter queue is the default landing tab on every app launch.
+- Move server connection settings and backend preference controls out of the conversion queue and into Settings.
+- Move application language selection out of the AppBar into Settings; remove the overlapping language control from the converter screen.
+- Add System / Light / Dark appearance modes, with a proper light theme and readable semantic text colors. Persist the selected theme alongside app preferences.
+- Keep the existing selected-book queue, conversion options, EPUB tools and conversion actions in the Converter tab.
+- Explain Android Storage Access Framework restrictions in the folder picker UI. Require a persisted read grant for selected trees and fail clearly if the provider does not grant access.
+- Keep recursive import of supported ebook files from user-selected existing folders through DocumentsContract; Android 11+ protected roots (including storage root and Downloads root) remain OS-restricted and must not be bypassed.
+- Add widget coverage for default Converter landing, bottom navigation, and the relocated language/theme/server controls.
+- Synchronize Android build 4313 and Stage 4.313; package version remains 0.4.238.
+- [ ] Verify on a physical Android device that a normal existing subfolder can be selected and recursively imported through its DocumentsUI/provider. OS-protected roots cannot be selected by design.
+
+## Stage 4.312 — supported-input filtering and resizable desktop panes
+
+- [x] Set the Desktop book-list/settings splitter to a 2:1 initial proportion with an 8 px handle and a 190 px settings minimum.
+- [x] Hide the advanced-settings scroll viewport while collapsed; remove its fixed 285 px reservation and allow it to use available pane height when expanded.
+- [x] Restrict Desktop file and folder queue insertion to supported ebook suffixes, including compound extensions; expose a supported-only file-dialog filter and retain the explicit KFX opt-in.
+- [x] Restrict Web browse, folder and drag/drop ingestion to the local format catalog plus live self-hosted API input extensions; retain manifest/API KFX gating.
+- [x] Revalidate Android picked and folder files at queue insertion against the local plus server-discovered extension catalog.
+- [x] Add Desktop UI and Android extension-matching regression tests.
+- [ ] Verify the new splitter proportions and dragging on Windows Desktop at common window sizes; user screenshot shows the previous pane consuming nearly half the available height.
+- [ ] Physical-device Android picker/provider behavior remains a device validation item; queue-level validation is covered by code and unit tests.
+
 ## Stage 4.311 — cross-platform control-build checkpoint
 
 - [x] Freeze the Stage 4.310 source baseline for a full validation pass; no conversion behavior is changed in this checkpoint.

@@ -1,8 +1,8 @@
 name: einkxt_book_converter
 description: Native offline ebook conversion for e-ink readers.
 publish_to: none
- # Stage 4.311 cross-platform control-build metadata is synchronized.
-version: 0.4.238+4311
+ # Stage 4.313 Android navigation, appearance and SAF folder-access updates are synchronized.
+version: 0.4.238+4313
 environment:
   sdk: ">=3.13.0 <4.0.0"
 dependencies:

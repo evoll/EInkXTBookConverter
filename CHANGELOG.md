@@ -1,3 +1,26 @@
+## Stage 4.313 — Android navigation, appearance and SAF folder access
+
+- Add a persistent two-destination bottom navigation bar: Converter and Settings. The Converter queue is the default landing tab on every app launch.
+- Move server connection settings and backend preference controls out of the conversion queue and into Settings.
+- Move application language selection out of the AppBar into Settings; remove the overlapping language control from the converter screen.
+- Add System / Light / Dark appearance modes, with a proper light theme and readable semantic text colors. Persist the selected theme alongside app preferences.
+- Keep the existing selected-book queue, conversion options, EPUB tools and conversion actions in the Converter tab.
+- Explain Android Storage Access Framework restrictions in the folder picker UI. Require a persisted read grant for selected trees and fail clearly if the provider does not grant access.
+- Keep recursive import of supported ebook files from user-selected existing folders through DocumentsContract; Android 11+ protected roots (including storage root and Downloads root) remain OS-restricted and must not be bypassed.
+- Add widget coverage for default Converter landing, bottom navigation, and the relocated language/theme/server controls.
+- Synchronize Android build 4313 and Stage 4.313; package version remains 0.4.238.
+- [ ] Verify on a physical Android device that a normal existing subfolder can be selected and recursively imported through its DocumentsUI/provider. OS-protected roots cannot be selected by design.
+
+## Stage 4.312 — supported-input filtering and resizable desktop panes
+
+- Make the Desktop book-list/settings splitter start at an approximately 2:1 ratio, with a lower minimum height for settings and a wider draggable handle.
+- Keep the advanced-settings scroll area collapsed and hidden until expanded; when open, it consumes the available lower-pane height instead of reserving a fixed 285 px while empty.
+- Filter Desktop file selection and recursive folder imports against the application's supported ebook suffixes, including compound FB2/FB3/KEPUB suffixes; reject unsupported files even if passed to the queue directly.
+- Apply the same supported-format gate to Web file picker, folder picker and drag-and-drop paths. Derive self-hosted-only input extensions from the live format catalog and preserve the KFX opt-in gate.
+- Validate Android selections again at queue insertion, not only in the platform picker, so provider/picker bypasses and folder results cannot add unsupported file types.
+- Add regression coverage for Desktop splitter behavior, unsupported Desktop queue entries and Android compound-extension matching.
+- Keep package version 0.4.238; synchronize Stage 4.312 and Android build 4312 across Web and Flutter metadata.
+
 ## Stage 4.311 — cross-platform control-build checkpoint
 
 - Establish a clean validation checkpoint after Stage 4.310 without changing conversion behavior or supported formats.
@@ -66,7 +89,7 @@
 
 - Keep the GitHub Pages footer tooltip synchronized with the package version and release stage.
 - Extend the Web version audit and regression tests to reject stale tooltip metadata.
-- No package version bump: runtime and release metadata remain synchronized at 0.4.238 / Stage 4.300 / Android build 4300.
+- No package version bump: runtime remains 0.4.238; the synchronized stage/build metadata advances to 4.312 / Android build 4312.
 
 ## Stage 4.300 — synchronize cross-platform release metadata
 

@@ -151,13 +151,19 @@ jobs:
           assert window.advanced_scroll.widget() is window.advanced_panel
           assert window.advanced_scroll.widgetResizable()
           assert window.advanced_scroll.verticalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAsNeeded
-          assert window.advanced_scroll.isVisible()
-          assert window.advanced_scroll.height() == 285
+          assert not window.advanced_scroll.isVisible()
+          assert window.settings_container.minimumHeight() <= 220
+          sizes = window.main_splitter.sizes()
+          assert sizes[0] > sizes[1]
           assert window.isMaximized()
           window.advanced_toggle.click()
+          app.processEvents()
           assert window.advanced_scroll.isVisible()
           assert not window.advanced_panel.isHidden()
-          assert window.advanced_scroll.height() == 285
+          assert window.advanced_scroll.height() > 0
+          window.advanced_toggle.click()
+          app.processEvents()
+          assert not window.advanced_scroll.isVisible()
           window.language.setCurrentIndex(window.language.findData("ru"))
           assert window.language_label.text() == "Язык:"
           assert window.language.itemText(0) == "Авто"
