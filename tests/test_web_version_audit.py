@@ -39,7 +39,12 @@ def make_project(root: Path, version: str = "0.4.108", stage: str = "4.147") -> 
         f'<span id="web-version" title="EInkXT Book Converter {version} · Stage {stage}">Web v{version}</span>', encoding="utf-8"
     )
     (root / "web" / "app.js").write_text(
-        "loadWebVersion(); compareWebAndServerVersion(health.version)", encoding="utf-8"
+        "import './local-converter.js?v=4.147.0'; loadWebVersion(); compareWebAndServerVersion(health.version); "
+        "fetch('wasm/core.wasm?v=4.147.0')",
+        encoding="utf-8",
+    )
+    (root / "web" / "local-converter.js").write_text(
+        "import './mobi-browser.js?v=4.147.0';", encoding="utf-8"
     )
     (root / "CHANGELOG.md").write_text(f"## Stage {stage} — audit\n", encoding="utf-8")
     (root / "docs" / "ROADMAP.md").write_text(f"## Stage {stage} — audit\n", encoding="utf-8")
@@ -107,3 +112,21 @@ def test_web_build_version_audit_rejects_flutter_stage_build_drift(tmp_path):
     pubspec = tmp_path / "mobile" / "flutter" / "pubspec.yaml"
     pubspec.write_text("name: einkxt_book_converter\nversion: 0.4.108+4146\n", encoding="utf-8")
     assert any("Flutter build number" in error for error in audit_web_build(tmp_path))
+
+
+
+def test_web_build_version_audit_rejects_stale_asset_cache_keys(tmp_path):
+    make_project(tmp_path)
+    script_path = tmp_path / "web" / "app.js"
+    script_path.write_text(
+        script_path.read_text(encoding="utf-8").replace("v=4.147.0", "v=4.146.0"),
+        encoding="utf-8",
+    )
+    assert any("cache-busting key" in error for error in audit_web_build(tmp_path))
+
+
+def test_web_build_version_audit_rejects_stale_module_cache_keys(tmp_path):
+    make_project(tmp_path)
+    module_path = tmp_path / "web" / "local-converter.js"
+    module_path.write_text("import './mobi-browser.js?v=4.146.0';", encoding="utf-8")
+    assert any("local-converter.js cache-busting key" in error for error in audit_web_build(tmp_path))
