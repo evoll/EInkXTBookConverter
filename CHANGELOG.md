@@ -1,3 +1,10 @@
+## Stage 4.308 — revalidate Android output-folder grants before writes
+
+- Recheck the saved SAF read/write permission immediately before each batch output file is created.
+- When access has been revoked while the application is running, clear the in-memory destination and persisted preference and return a controlled error so the Flutter flow can fall back to per-file saving.
+- Add a regression assertion that the permission check precedes document creation.
+- Make emulator APK installation use non-streaming transfer and disable package-verifier prompts in the disposable test emulator, avoiding flaky integrity-verification timeouts.
+
 ## Stage 4.307 — validate restored Android output-folder grants
 
 - Restore the saved SAF output-tree URI only while the matching persisted read and write grants remain present in Android's permission registry.
