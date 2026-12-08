@@ -36,7 +36,9 @@ def make_project(root: Path, version: str = "0.4.108", stage: str = "4.147") -> 
     (root / "web" / "index.html").write_text(
         f'<meta name="application-version" content="{version}" />'
         f'<meta name="application-stage" content="{stage}" />'
-        f'<span id="web-version" title="EInkXT Book Converter {version} · Stage {stage}">Web v{version}</span>', encoding="utf-8"
+        f'<link rel="stylesheet" href="style.css?v={stage}.0" />'
+        f'<span id="web-version" title="EInkXT Book Converter {version} · Stage {stage}">Web v{version}</span>'
+        f'<script type="module" src="app.js?v={stage}.0"></script>', encoding="utf-8"
     )
     (root / "web" / "app.js").write_text(
         "import './local-converter.js?v=4.147.0'; loadWebVersion(); compareWebAndServerVersion(health.version); "
