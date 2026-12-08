@@ -44,18 +44,3 @@ void main() {
     expect(find.textContaining('Файлы ещё не выбраны.'), findsOneWidget);
   });
 }
-
-
-void inputExtensionValidationTests() {
-  test('supported extension matching handles compound ebook suffixes', () {
-    const allowed = <String>{'.fb2.zip', '.fbz', '.fb3.zip', '.kepub.epub', '.epub', '.txt'};
-    expect(isSupportedInputName('novel.FB2.ZIP', allowed), isTrue);
-    expect(isSupportedInputName('novel.fbz', allowed), isTrue);
-    expect(isSupportedInputName('novel.fb3.zip', allowed), isTrue);
-    expect(isSupportedInputName('novel.kepub.epub', allowed), isTrue);
-    expect(isSupportedInputName('notes.txt', allowed), isTrue);
-    expect(isSupportedInputName('video.mp4', allowed), isFalse);
-    expect(isSupportedInputName('archive.zip', allowed), isFalse);
-    expect(isSupportedInputName('no-extension', allowed), isFalse);
-  });
-}
