@@ -1,3 +1,10 @@
+## Stage 4.309 — stop reusing a revoked Android batch destination
+
+- [x] After a batch-folder write fails, clear the destination for the remainder of the current conversion run.
+- [x] Continue with the per-file save dialog for the failed book and all remaining books instead of repeatedly retrying a revoked SAF grant.
+- [x] Add regression coverage for the fallback transition.
+- [ ] Validate grant revocation during a multi-book batch on physical Android devices and multiple SAF providers.
+
 ## Stage 4.308 — revalidate Android output-folder grants before writes
 
 - [x] Recheck the persisted SAF read/write grant before every batch output document is created.
