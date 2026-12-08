@@ -37,7 +37,22 @@ def test_desktop_book_queue_and_settings_are_resizable(desktop_window):
     assert window.main_splitter.widget(1) is window.settings_container
     sizes = window.main_splitter.sizes()
     assert sizes[0] > sizes[1]
+    assert sizes[1] > 0
+    assert abs((sizes[0] / sizes[1]) - 2.0) < 0.4
     assert window.settings_container.minimumHeight() <= 220
+
+    initial_settings_height = sizes[1]
+    window.main_splitter.moveSplitter(sizes[0] - 60, 1)
+    QApplication.processEvents()
+    expanded_settings_height = window.main_splitter.sizes()[1]
+    assert expanded_settings_height > initial_settings_height
+
+    expanded_sizes = window.main_splitter.sizes()
+    window.main_splitter.moveSplitter(expanded_sizes[0] + 60, 1)
+    QApplication.processEvents()
+    reduced_settings_height = window.main_splitter.sizes()[1]
+    assert reduced_settings_height < expanded_settings_height
+    assert reduced_settings_height >= window.settings_container.minimumHeight()
     assert window.list.verticalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAsNeeded
     assert window.list.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAsNeeded
 
