@@ -123,3 +123,33 @@ def test_restored_output_folder_requires_a_live_persisted_read_write_grant() -> 
     assert "permission.isWritePermission" in restore
     assert "outputTreeUri = restoredOutputTreeUri.takeIf { hasPersistedOutputAccess }" in restore
     assert "preferences.edit().remove(outputFolderPreferenceKey).commit()" in restore
+
+
+def test_output_folder_grant_is_revalidated_before_each_batch_write() -> None:
+    source = (
+        ROOT
+        / "mobile"
+        / "flutter"
+        / "android"
+        / "app"
+        / "src"
+        / "main"
+        / "kotlin"
+        / "com"
+        / "einkxt"
+        / "flutter"
+        / "MainActivity.kt"
+    ).read_text(encoding="utf-8")
+    save_method = source.split("private fun saveOutputFile", 1)[1].split(
+        "private fun uniqueOutputName", 1
+    )[0]
+
+    grant_check = save_method.index("contentResolver.persistedUriPermissions.any")
+    document_creation = save_method.index("DocumentsContract.createDocument")
+    assert grant_check < document_creation
+    assert "permission.uri == treeUri" in save_method
+    assert "permission.isReadPermission" in save_method
+    assert "permission.isWritePermission" in save_method
+    assert "outputTreeUri = null" in save_method
+    assert ".remove(outputFolderPreferenceKey)" in save_method
+    assert "The selected output folder permission was revoked." in save_method
