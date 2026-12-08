@@ -199,3 +199,32 @@ def test_import_folder_read_grant_is_released_after_recursive_copy() -> None:
     assert acquire < persisted_check < copy < cleanup < release
     assert "finally {" in handler[copy:release]
     assert "Do not retain broad user-selected tree access after the import ends." in handler
+
+
+
+def test_import_folder_preserves_read_grant_when_tree_is_batch_output_destination() -> None:
+    source = (
+        ROOT
+        / "mobile"
+        / "flutter"
+        / "android"
+        / "app"
+        / "src"
+        / "main"
+        / "kotlin"
+        / "com"
+        / "einkxt"
+        / "flutter"
+        / "MainActivity.kt"
+    ).read_text(encoding="utf-8")
+    handler = source.split('if (requestCode == directoryRequestCode)', 1)[1].split(
+        'super.onActivityResult(requestCode, resultCode, data)', 1
+    )[0]
+
+    preserve_existing_output_grant = handler.index("val isActiveOutputTree = outputTreeUri == treeUri")
+    grant_acquisition = handler.index("contentResolver.takePersistableUriPermission(treeUri, granted)")
+    release = handler.index("contentResolver.releasePersistableUriPermission(treeUri, granted)")
+    conditional_release = handler.index("if (!isActiveOutputTree)", release - 300)
+
+    assert preserve_existing_output_grant < grant_acquisition < conditional_release < release
+    assert "which requires a persisted read/write pair" in handler
