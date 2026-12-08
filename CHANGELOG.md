@@ -1,3 +1,11 @@
+## Stage 4.315 — preserve shared Android input/output SAF grants
+
+- Detect when the selected input folder is the same tree as the persisted batch-output destination.
+- Do not re-take or release the active output tree's read permission during import; its persisted read/write grant pair must remain intact for subsequent batch saves.
+- Continue acquiring and releasing temporary read grants for all other input trees after recursive cache copy, including failure paths.
+- Add regression coverage proving a shared input/output tree is neither re-taken nor released.
+- Synchronize Android build 4315 and Stage 4.315; package version remains 0.4.238.
+
 ## Stage 4.314 — release temporary Android folder-import permissions
 
 - Release the persistable Storage Access Framework read grant in a `finally` block after recursively copying supported files from the selected input folder into the app cache.
