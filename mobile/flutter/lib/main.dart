@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'conversion_service.dart';
 import 'batch_output_service.dart';
 import 'native_api_service.dart';
+import 'preference_values.dart';
 
 final ValueNotifier<ThemeMode> appThemeMode = ValueNotifier<ThemeMode>(ThemeMode.system);
 
@@ -221,12 +222,11 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         if (decoded is Map<String, dynamic> && mounted) {
           setState(() {
             String? stringValue(String key) => decoded[key] is String ? decoded[key] as String : null;
-            bool boolValue(String key, bool fallback) => decoded[key] is bool ? decoded[key] as bool : fallback;
-            int intValue(String key, int fallback) => decoded[key] is num ? (decoded[key] as num).round() : fallback;
-            String restoredChoice(String key, String fallback, Set<String> allowed) {
-              final candidate = stringValue(key);
-              return candidate != null && allowed.contains(candidate) ? candidate : fallback;
-            }
+            bool boolValue(String key, bool fallback) => restoreBoolValue(decoded[key], fallback);
+            int intValue(String key, int fallback, {required int min, required int max}) =>
+                restoreIntValue(decoded[key], fallback, min: min, max: max);
+            String restoredChoice(String key, String fallback, Set<String> allowed) =>
+                restoreChoiceValue(decoded[key], fallback, allowed);
             _language = stringValue('language') ?? _language;
             _themeMode = stringValue('theme_mode') ?? _themeMode;
             if (!const {'system', 'light', 'dark'}.contains(_themeMode)) _themeMode = 'system';
@@ -239,8 +239,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             _optimizeImages = boolValue('optimize_images', _optimizeImages);
             _grayscaleImages = boolValue('grayscale_images', _grayscaleImages);
             _atkinsonDither = boolValue('atkinson_dither', _atkinsonDither);
-            _jpegQuality = intValue('jpeg_quality', _jpegQuality.round()).clamp(1, 100).toDouble();
-            _imageMaxSide = intValue('image_max_side', _imageMaxSide).clamp(64, 10000).toInt();
+            _jpegQuality = intValue('jpeg_quality', _jpegQuality.round(), min: 1, max: 100).toDouble();
+            _imageMaxSide = intValue('image_max_side', _imageMaxSide, min: 64, max: 10000);
             _preferServer = boolValue('prefer_server', _preferServer);
             _serverBackend = stringValue('server_backend') ?? _serverBackend;
             if (!const {'native', 'calibre', 'auto'}.contains(_serverBackend)) _serverBackend = 'native';
@@ -256,8 +256,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             _embedFonts = boolValue('embed_fonts', _embedFonts);
             _splitChapters = boolValue('split_chapters', _splitChapters);
             _suggestChapterSplits = boolValue('suggest_chapter_splits', _suggestChapterSplits);
-            _splitTargetKb = intValue('split_target_kb', _splitTargetKb).clamp(1, 5000).toInt();
-            _longSectionThresholdWords = intValue('long_section_threshold_words', _longSectionThresholdWords).clamp(100, 100000).toInt();
+            _splitTargetKb = intValue('split_target_kb', _splitTargetKb, min: 1, max: 5000);
+            _longSectionThresholdWords = intValue('long_section_threshold_words', _longSectionThresholdWords, min: 100, max: 100000);
             _outputCompression = restoredChoice(
               'output_compression', _outputCompression, const {'standard', 'maximum', 'fast'});
             _paragraphDetection = restoredChoice(

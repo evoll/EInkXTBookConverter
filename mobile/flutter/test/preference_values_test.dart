@@ -1,0 +1,54 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:einkxt_book_converter/preference_values.dart';
+
+void main() {
+  group('restoreIntValue', () {
+    test('accepts finite numeric values and rounds them', () {
+      expect(restoreIntValue(42, 10, min: 1, max: 100), 42);
+      expect(restoreIntValue(42.6, 10, min: 1, max: 100), 43);
+    });
+
+    test('clamps values to the configured range before rounding', () {
+      expect(restoreIntValue(-50, 10, min: 1, max: 100), 1);
+      expect(restoreIntValue(150, 10, min: 1, max: 100), 100);
+      expect(restoreIntValue(0.6, 10, min: 1, max: 100), 1);
+    });
+
+    test('rejects non-numeric and non-finite persisted values', () {
+      for (final value in <Object?>[
+        null,
+        '42',
+        double.nan,
+        double.infinity,
+        double.negativeInfinity,
+      ]) {
+        expect(restoreIntValue(value, 37, min: 1, max: 100), 37);
+      }
+    });
+
+    test('keeps fallback values inside the configured range', () {
+      expect(restoreIntValue(double.nan, 0, min: 1, max: 100), 1);
+    });
+  });
+
+  group('restoreBoolValue', () {
+    test('accepts booleans and rejects other JSON types', () {
+      expect(restoreBoolValue(true, false), isTrue);
+      expect(restoreBoolValue(false, true), isFalse);
+      expect(restoreBoolValue(1, false), isFalse);
+      expect(restoreBoolValue('true', false), isFalse);
+      expect(restoreBoolValue(null, true), isTrue);
+    });
+  });
+
+  group('restoreChoiceValue', () {
+    const allowed = {'native', 'calibre', 'auto'};
+
+    test('accepts only allowlisted strings', () {
+      expect(restoreChoiceValue('calibre', 'native', allowed), 'calibre');
+      expect(restoreChoiceValue('unsupported', 'native', allowed), 'native');
+      expect(restoreChoiceValue(1, 'native', allowed), 'native');
+      expect(restoreChoiceValue(null, 'native', allowed), 'native');
+    });
+  });
+}
