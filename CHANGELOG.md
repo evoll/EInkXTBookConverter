@@ -1,3 +1,10 @@
+## Stage 4.319 — reject non-finite restored Android preferences
+
+- Extract strict persisted-value readers for booleans, allowlisted strings and bounded integers into a pure Dart helper.
+- Reject non-numeric, NaN and infinite numeric values before conversion; clamp finite values before rounding so malformed preferences cannot abort the remaining restore operation.
+- Add Flutter unit tests for finite values, bounds, fallback handling, non-finite values, booleans and allowlisted choices.
+- Synchronize Android build 4319, Web stage 4.319 and package version 0.4.238.
+
 ## Stage 4.318 — complete transitive browser cache-key synchronization
 
 - Update the MOBI and KF8 browser modules' transitive imports to use the same Stage 4.318 cache key as the HTML entrypoint, converter modules and WebAssembly asset.
