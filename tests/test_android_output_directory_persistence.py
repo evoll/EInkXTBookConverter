@@ -168,3 +168,34 @@ def test_failed_batch_folder_write_disables_destination_for_remaining_books() ->
     fallback_picker = failure_handler.index("FilePicker.saveFile(")
     assert disable_destination < fallback_picker
     assert "revoked SAF grant invalidates the batch destination" in failure_handler
+
+
+
+def test_import_folder_read_grant_is_released_after_recursive_copy() -> None:
+    source = (
+        ROOT
+        / "mobile"
+        / "flutter"
+        / "android"
+        / "app"
+        / "src"
+        / "main"
+        / "kotlin"
+        / "com"
+        / "einkxt"
+        / "flutter"
+        / "MainActivity.kt"
+    ).read_text(encoding="utf-8")
+    handler = source.split('if (requestCode == directoryRequestCode)', 1)[1].split(
+        'super.onActivityResult(requestCode, resultCode, data)', 1
+    )[0]
+
+    acquire = handler.index("contentResolver.takePersistableUriPermission(treeUri, granted)")
+    persisted_check = handler.index("contentResolver.persistedUriPermissions.any")
+    copy = handler.index("collectBooks(")
+    release = handler.index("contentResolver.releasePersistableUriPermission(treeUri, granted)")
+    cleanup = handler.index("files.forEach { entry -> entry[\"path\"]?.let { File(it).delete() } }")
+
+    assert acquire < persisted_check < copy < cleanup < release
+    assert "finally {" in handler[copy:release]
+    assert "Do not retain broad user-selected tree access after the import ends." in handler
