@@ -1,8 +1,8 @@
 name: einkxt_book_converter
 description: Native offline ebook conversion for e-ink readers.
 publish_to: none
- # Stage 4.308 release metadata is synchronized across Desktop, Web and Android.
-version: 0.4.238+4308
+ # Stage 4.309 release metadata is synchronized across Desktop, Web and Android.
+version: 0.4.238+4309
 environment:
   sdk: ">=3.13.0 <4.0.0"
 dependencies:
