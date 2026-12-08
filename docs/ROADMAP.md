@@ -3,6 +3,7 @@
 - [x] Recheck the persisted SAF read/write grant before every batch output document is created.
 - [x] If a provider or user revokes access while the app remains open, clear the in-memory destination and persisted preference before returning a controlled save error.
 - [x] Add regression coverage proving grant validation occurs before document creation.
+- [x] Harden the Android emulator smoke install against slow streamed APK transfer and emulator package-verifier timeouts.
 - [ ] Validate mid-session grant revocation and fallback behavior with multiple real SAF providers on physical Android devices.
 
 ## Stage 4.307 — validate restored Android output-folder grants
