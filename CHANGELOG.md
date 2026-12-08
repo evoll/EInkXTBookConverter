@@ -1,3 +1,10 @@
+## Stage 4.316 — Android restored-preference regression audit
+
+- Extend regression guards across every persisted preference category: language, appearance, reader profile, backend, processing preset, enumerated dropdown values, booleans and bounded numeric settings.
+- Verify that saved output-format IDs are reconciled against the local catalog or connected server capabilities before the converter UI uses them.
+- No conversion semantics or preference defaults are changed; this stage hardens regression coverage for corrupted, stale and forward-incompatible persisted values.
+- Synchronize Android build 4316 and Stage 4.316; package version remains 0.4.238.
+
 ## Stage 4.315 — preserve shared Android input/output SAF grants
 
 - Detect when the selected input folder is the same tree as the persisted batch-output destination.
