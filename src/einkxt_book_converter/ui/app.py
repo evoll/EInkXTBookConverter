@@ -20,7 +20,7 @@ SUPPORTED_OUTPUTS = ["EPUB 3", "EPUB 2", "KEPUB", "FB2", "FB2.zip", "FB3", "FB3.
 
 SUPPORTED_INPUT_SUFFIXES = (
     ".fb2.zip", ".fb3.zip", ".kepub.epub", ".fbz",
-    ".fb2", ".fb3", ".epub", ".epub2", ".epub3", ".kepub", ".azw3", ".azw8", ".azw",
+    ".fb2", ".fb3", ".epub", ".kepub", ".azw3", ".azw8", ".azw",
     ".mobi", ".pdf", ".txt", ".md", ".markdown", ".html", ".htm",
     ".xhtml", ".docx", ".odt", ".rtf",
 )
