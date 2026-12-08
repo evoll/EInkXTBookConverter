@@ -153,3 +153,18 @@ def test_output_folder_grant_is_revalidated_before_each_batch_write() -> None:
     assert "outputTreeUri = null" in save_method
     assert ".remove(outputFolderPreferenceKey)" in save_method
     assert "The selected output folder permission was revoked." in save_method
+
+
+def test_failed_batch_folder_write_disables_destination_for_remaining_books() -> None:
+    source = (ROOT / "mobile" / "flutter" / "lib" / "main.dart").read_text(
+        encoding="utf-8"
+    )
+    save_branch = source.split("if (outputFolder != null)", 1)[1].split(
+        "} else {\n            final savedUri = await FilePicker.saveFile(", 1
+    )[0]
+
+    failure_handler = save_branch.split("} catch (error) {", 1)[1]
+    disable_destination = failure_handler.index("outputFolder = null")
+    fallback_picker = failure_handler.index("FilePicker.saveFile(")
+    assert disable_destination < fallback_picker
+    assert "revoked SAF grant invalidates the batch destination" in failure_handler
