@@ -1,3 +1,10 @@
+## Stage 4.321 — synchronize release versions across platforms
+
+- Bump the shared package, runtime and Web release version from 0.4.238 to 0.4.239.
+- Advance the Web manifest and visible browser badge to Stage 4.321; refresh the HTML metadata and every versioned browser module/WASM asset cache key.
+- Synchronize Flutter Android versionName to 0.4.239 and build number to 4321, derived from Stage 4.321.
+- Keep KFX disabled in the GitHub Pages manifest; this release-metadata update does not change format capabilities or conversion behavior.
+
 ## Stage 4.320 — validate restored Android output formats against runtime catalogs
 
 - Restore only known local output-format IDs before the converter UI builds, preventing stale or malformed preferences from creating an invalid dropdown selection.

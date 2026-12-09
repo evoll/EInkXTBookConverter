@@ -1,3 +1,12 @@
+## Stage 4.321 — synchronize release versions across platforms
+
+- [x] Bump Python package/runtime and Web manifest version from 0.4.238 to 0.4.239.
+- [x] Update the visible Web badge, HTML version/stage metadata and all versioned browser module/WASM cache keys to Stage 4.321.
+- [x] Synchronize Flutter Android versionName 0.4.239 and build number 4321.
+- [x] Keep GitHub Pages KFX disabled; no conversion capability or format policy changed in this metadata-only release.
+- [ ] Execute and record Python, Flutter/Android and GitHub Pages release-validation workflows.
+- [ ] Physical-device SAF provider validation from Stages 4.313–4.315 remains open.
+
 ## Stage 4.320 — validate restored Android output formats against runtime catalogs
 
 - [x] Keep the converter's initial output selection inside the known local format catalog while saved settings are being restored.
@@ -5,7 +14,7 @@
 - [x] Add pure Dart tests for local formats, server-only formats before/after capability discovery, unknown IDs and malformed value types.
 - [x] Extend Python source-contract regression coverage to verify validation happens before the UI can build and server-only restoration happens after capability discovery.
 - [x] Synchronize Android build 4320, Web stage 4.320, browser cache keys and package version 0.4.238.
-- [ ] Execute and record Python regression, Dart analysis/unit tests, Android APK/emulator workflows and GitHub Pages deployment.
+- [x] Execute and record Python regression, Dart analysis/unit tests, Android APK/emulator workflows and GitHub Pages deployment.
 - [ ] Physical-device SAF provider validation from Stages 4.313–4.315 remains open.
 
 ## Stage 4.319 — reject non-finite Android restored preferences
