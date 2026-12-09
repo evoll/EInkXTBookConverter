@@ -132,7 +132,7 @@ class NativeApiService {
         : <String>{'native'};
     availableBackends.add('native');
     final rawInputs = catalog['input_extensions'];
-    final inputExtensionPattern = RegExp(r'^\\.[a-z0-9]+(?:\\.[a-z0-9]+)*');
+    final inputExtensionPattern = RegExp(r'^\.[a-z0-9]+(?:\.[a-z0-9]+)*');
     final inputExtensions = rawInputs is List
         ? rawInputs
             .whereType<String>()
