@@ -1,3 +1,11 @@
+## Stage 4.322 — validate Android native API capability metadata
+
+- Validate advertised output-format IDs against a bounded identifier grammar; normalize IDs and sanitize display labels before they reach the converter UI.
+- Filter server-advertised input extensions to safe, bounded dotted suffixes, including legitimate compound extensions; ignore malformed values rather than admitting arbitrary file names.
+- Accept only finite, positive, integral upload limits within the supported 32-bit byte range; use the conservative 64 MiB fallback only when the server omits the field, and reject explicitly malformed limits.
+- Add Flutter regression tests for invalid format IDs, control-character labels, unsafe extensions, missing limits and malformed numeric limits.
+- Synchronize package/runtime/Web/Android version to 0.4.240, Web stage 4.322, Android build 4322 and browser asset cache keys. GitHub Pages KFX remains disabled.
+
 ## Stage 4.321 — synchronize release versions across platforms
 
 - Bump the shared package, runtime and Web release version from 0.4.238 to 0.4.239.
