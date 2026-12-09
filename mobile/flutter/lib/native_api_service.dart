@@ -294,8 +294,10 @@ class NativeApiService {
     required Duration timeout,
   }) async {
     if (input.length > _maxUploadBytes) {
-      final limitMiB = (_maxUploadBytes / (1024 * 1024)).toStringAsFixed(0);
-      throw FormatException('Файл превышает лимит загрузки сервера ($limitMiB МиБ).');
+      final limitMiB = _maxUploadBytes % (1024 * 1024) == 0
+          ? '${_maxUploadBytes ~/ (1024 * 1024)} МиБ'
+          : '$_maxUploadBytes байт';
+      throw FormatException('Файл превышает лимит загрузки сервера ($limitMiB).');
     }
     final boundary = '----EInkXT${DateTime.now().microsecondsSinceEpoch}';
     final request = await _httpClient.postUrl(uri).timeout(const Duration(seconds: 30));
