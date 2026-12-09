@@ -18,6 +18,7 @@ void main() {
   var postRequests = 0;
   var stallConvertResponse = false;
   var oversizedConvertResponse = false;
+  var declareOversizedContentLength = false;
   String? lastBackend;
   String? lastOptions;
 
@@ -38,6 +39,7 @@ void main() {
     postRequests = 0;
     stallConvertResponse = false;
     oversizedConvertResponse = false;
+    declareOversizedContentLength = false;
     lastBackend = null;
     lastOptions = null;
     service = NativeApiService();
@@ -72,6 +74,11 @@ void main() {
         request.response.headers
           ..set(HttpHeaders.contentTypeHeader, 'application/pdf')
           ..set('content-disposition', "attachment; filename*=UTF-8''converted.pdf");
+        if (oversizedConvertResponse && declareOversizedContentLength) {
+          request.response.contentLength = 5;
+        } else if (oversizedConvertResponse) {
+          request.response.headers.chunkedTransferEncoding = true;
+        }
         request.response.add(Uint8List.fromList(oversizedConvertResponse
             ? [0x25, 0x50, 0x44, 0x46, 0x00]
             : [0x25, 0x50, 0x44, 0x46]));
@@ -245,22 +252,28 @@ void main() {
     expect(postRequests, 0, reason: 'Oversized books must be rejected before network transfer.');
   });
 
-  test('rejects native conversion responses larger than the configured binary limit', () async {
+  test('rejects oversized binary responses with and without Content-Length', () async {
     final boundedService = NativeApiService(maxBinaryResponseBytes: 4);
     try {
       await boundedService.connect('http://127.0.0.1:${server.port}');
-      oversizedConvertResponse = true;
-      await expectLater(
-        boundedService.convert(
-          baseUrl: 'http://127.0.0.1:${server.port}',
-          fileName: 'source.txt',
-          input: Uint8List.fromList(utf8.encode('Hello')),
-          outputFormat: 'pdf',
-          backend: 'native',
-          options: const {},
-        ),
-        throwsA(isA<HttpException>()),
-      );
+      for (final declareLength in [true, false]) {
+        oversizedConvertResponse = true;
+        declareOversizedContentLength = declareLength;
+        await expectLater(
+          boundedService.convert(
+            baseUrl: 'http://127.0.0.1:${server.port}',
+            fileName: 'source.txt',
+            input: Uint8List.fromList(utf8.encode('Hello')),
+            outputFormat: 'pdf',
+            backend: 'native',
+            options: const {},
+          ),
+          throwsA(isA<HttpException>()),
+          reason: declareLength
+              ? 'Reject an oversized declared Content-Length before buffering.'
+              : 'Reject an oversized chunked response while streaming.',
+        );
+      }
     } finally {
       boundedService.close();
     }
