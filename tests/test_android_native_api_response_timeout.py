@@ -7,10 +7,12 @@ SOURCE = (ROOT / "mobile" / "flutter" / "lib" / "native_api_service.dart").read_
 
 
 def test_native_api_response_stream_has_an_idle_timeout() -> None:
-    assert "static const _responseIdleTimeout = Duration(seconds: 30);" in SOURCE
+    assert "Duration responseIdleTimeout = const Duration(seconds: 30)" in SOURCE
+    assert "final Duration _responseIdleTimeout;" in SOURCE
     reader = SOURCE.split("Future<Uint8List> _readBytes", 1)[1].split("String _errorMessage", 1)[0]
     assert "response.timeout(_responseIdleTimeout)" in reader
     assert "await for (final chunk in response.timeout(_responseIdleTimeout))" in reader
+    assert "_responseIdleTimeout = responseIdleTimeout" in SOURCE
 
 
 def test_all_native_api_response_bodies_use_the_shared_reader() -> None:
