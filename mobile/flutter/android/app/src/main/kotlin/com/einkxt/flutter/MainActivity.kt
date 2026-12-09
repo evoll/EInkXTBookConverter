@@ -73,25 +73,23 @@ class MainActivity : FlutterActivity() {
                             result.error("picker_busy", "A folder selection is already in progress.", null)
                             return@setMethodCallHandler
                         }
-                        val requestedExtensions = call.argument<List<String>>("extensions")
-                            ?.asSequence()
-                            ?.map { it.lowercase(Locale.ROOT).removePrefix(".") }
-                            ?.filter { it.matches(Regex("[a-z0-9][a-z0-9.+-]{0,31}")) }
-                            ?.take(129)
-                            ?.toSet()
-                            ?: emptySet()
-                        if (requestedExtensions.isEmpty()) {
+                        val rawExtensions = call.argument<List<String>>("extensions") ?: emptyList()
+                        if (rawExtensions.size > 128) {
                             result.error(
-                                "no_supported_extensions",
-                                "Folder import requires at least one valid supported book extension.",
+                                "too_many_extensions",
+                                "The supported book extension list exceeds 128 entries.",
                                 null
                             )
                             return@setMethodCallHandler
                         }
-                        if (requestedExtensions.size > 128) {
+                        val requestedExtensions = rawExtensions.asSequence()
+                            .map { it.lowercase(Locale.ROOT).removePrefix(".") }
+                            .filter { it.matches(Regex("[a-z0-9][a-z0-9.+-]{0,31}")) }
+                            .toSet()
+                        if (requestedExtensions.isEmpty()) {
                             result.error(
-                                "too_many_extensions",
-                                "The supported book extension list exceeds 128 entries.",
+                                "no_supported_extensions",
+                                "Folder import requires at least one valid supported book extension.",
                                 null
                             )
                             return@setMethodCallHandler
