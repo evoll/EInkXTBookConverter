@@ -32,6 +32,7 @@ class NativeApiService {
   NativeApiService();
 
   HttpClient? _client;
+  int _maxUploadBytes = 64 * 1024 * 1024;
 
   HttpClient get _httpClient {
     final current = _client;
@@ -96,6 +97,7 @@ class NativeApiService {
   }
 
   Future<NativeApiCapabilities> connect(String baseUrl) async {
+    _maxUploadBytes = 64 * 1024 * 1024;
     final health = await _getJson(_endpoint(baseUrl, 'health'));
     if (health['status'] != 'ok') {
       throw const FormatException('Сервер EInkXT не подтвердил готовность.');
@@ -165,6 +167,7 @@ class NativeApiService {
     } else {
       throw const FormatException('Сервер сообщил некорректный лимит размера загрузки.');
     }
+    _maxUploadBytes = maxUploadBytes;
     return NativeApiCapabilities(
       outputFormats: Map.unmodifiable(formats),
       availableBackends: Set.unmodifiable(availableBackends),
@@ -290,6 +293,10 @@ class NativeApiService {
     required String accept,
     required Duration timeout,
   }) async {
+    if (input.length > _maxUploadBytes) {
+      final limitMiB = (_maxUploadBytes / (1024 * 1024)).toStringAsFixed(0);
+      throw FormatException('Файл превышает лимит загрузки сервера ($limitMiB МиБ).');
+    }
     final boundary = '----EInkXT${DateTime.now().microsecondsSinceEpoch}';
     final request = await _httpClient.postUrl(uri).timeout(const Duration(seconds: 30));
     request.headers.set(HttpHeaders.acceptHeader, accept);
