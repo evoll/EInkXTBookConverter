@@ -1,3 +1,13 @@
+## Stage 4.322 — validate Android native API capability metadata
+
+- [x] Validate server-advertised output-format identifiers and display labels before exposing them to the Flutter converter.
+- [x] Filter input suffixes to bounded, safe dotted extensions while retaining compound extensions such as `.fb2.zip`.
+- [x] Reject invalid advertised upload limits; use 64 MiB only when the server omits the field.
+- [x] Add Flutter tests for malformed format IDs, control characters, unsafe suffixes and invalid upload-size values.
+- [x] Synchronize package/runtime/Web/Android version to 0.4.240, Web stage 4.322, Android build 4322 and all versioned browser assets. Keep KFX disabled on GitHub Pages.
+- [ ] Execute and record Python, Flutter/Android and GitHub Pages release-validation workflows.
+- [ ] Physical-device SAF provider validation from Stages 4.313–4.315 remains open.
+
 ## Stage 4.321 — synchronize release versions across platforms
 
 - [x] Bump Python package/runtime and Web manifest version from 0.4.238 to 0.4.239.
