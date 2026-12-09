@@ -10,7 +10,6 @@
 
 ## Stage 4.319 — reject non-finite Android restored preferences
 
-
 - [x] Extract strict persisted-value readers for booleans, allowlisted strings and bounded integers into a pure Dart helper.
 - [x] Reject non-numeric, NaN and infinite numeric values before conversion; clamp finite values before rounding.
 - [x] Add executable Flutter unit tests for numeric bounds, non-finite values, fallback handling, booleans and allowlisted choices.
