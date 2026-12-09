@@ -1,11 +1,27 @@
+## Stage 4.324 — enforce Android native API upload limits consistently
+
+- [x] Centralize the server-advertised upload-size ceiling in the shared Android multipart transport.
+- [x] Apply the same preflight check to conversion, chapter-split preview, EPUB audit, repair and verification.
+- [x] Reject oversized payloads before opening an HTTP request; retain the documented 64 MiB fallback until a successful capability handshake provides a server limit.
+- [x] Add an integration regression covering all five operations and asserting that no POST request is sent for oversized input.
+- [x] Synchronize Python/runtime/Web/Android metadata to 0.4.242, Stage 4.324, Android build 4324 and all versioned browser assets; keep GitHub Pages KFX disabled.
+- [ ] Execute and record Python, Flutter/Android and GitHub Pages release-validation workflows.
+- [ ] Physical-device SAF provider validation from Stages 4.313–4.315 remains open.
+
 ## Stage 4.323 — align Android API upload bounds and sanitize Unicode labels
 
 - [x] Raise the validated native API upload ceiling to 2048 MiB, matching the server's configurable maximum rather than rejecting the exact 2 GiB boundary.
 - [x] Reject C0/C1 control characters, invisible formatting marks and bidirectional control characters in server-advertised format labels; fall back to the normalized format ID.
 - [x] Add Flutter tests for the 2 GiB maximum, over-limit values, C1 controls and bidi spoofing.
 - [x] Synchronize package/runtime/Web/Android metadata to 0.4.241, Stage 4.323, Android build 4323, and all versioned browser assets; keep GitHub Pages KFX disabled.
-- [ ] Execute and record Python, Flutter/Android and GitHub Pages release-validation workflows.
+- [x] Execute and record Python, Flutter/Android and GitHub Pages release-validation workflows.
 - [ ] Physical-device SAF provider validation from Stages 4.313–4.315 remains open.
+
+### Stage 4.323 validation record
+
+- Python push workflow [48291360443](https://github.com/evoll/EInkXTBookConverter/actions/runs/48291360443) passed: 591 tests passed, 3 skipped, 5 warnings; package/release smoke, browser integration, web smoke, Markdown conformance, Python version audit, Desktop smoke and all five Desktop bundle targets passed.
+- Flutter Android push workflow [48291360341](https://github.com/evoll/EInkXTBookConverter/actions/runs/48291360341) passed: Dart analysis reported no issues, all 132 Flutter tests passed, APK build/signing checks completed, and Android emulator install/launch smoke passed.
+- GitHub Pages workflow [48291360437](https://github.com/evoll/EInkXTBookConverter/actions/runs/48291360437) completed build and deployment successfully.
 
 ## Stage 4.322 — validate Android native API capability metadata
 

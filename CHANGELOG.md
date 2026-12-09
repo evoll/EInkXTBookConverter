@@ -1,3 +1,10 @@
+## Stage 4.324 — enforce Android native API upload limits consistently
+
+- Apply the connected server's validated upload-size ceiling in the shared multipart transport, covering conversion, chapter-split preview, EPUB audit, repair and verification rather than conversion alone.
+- Reject oversized payloads before opening a network request; reset to the documented 64 MiB fallback when a new capability handshake fails or omits the limit.
+- Add an integration regression proving all five API operations reject oversized input locally and send zero POST requests.
+- Synchronize Python/runtime, Web manifest and visible badge, Flutter Android version and browser cache keys to 0.4.242, Stage 4.324 / build 4324. Keep GitHub Pages KFX disabled.
+
 ## Stage 4.323 — align Android API upload bounds and sanitize Unicode labels
 
 - Accept the native server's full advertised upload range through 2048 MiB; the previous signed-32-bit ceiling incorrectly rejected the server's valid 2 GiB maximum.

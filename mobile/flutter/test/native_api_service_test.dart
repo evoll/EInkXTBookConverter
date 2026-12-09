@@ -14,6 +14,7 @@ void main() {
   List<dynamic> advertisedInputExtensions = [];
   Object? advertisedMaxUploadBytes = 1024 * 1024;
   var includeUploadLimit = true;
+  var postRequests = 0;
   String? lastBackend;
   String? lastOptions;
 
@@ -31,11 +32,13 @@ void main() {
     ];
     advertisedMaxUploadBytes = 1024 * 1024;
     includeUploadLimit = true;
+    postRequests = 0;
     lastBackend = null;
     lastOptions = null;
     service = NativeApiService();
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((request) async {
+      if (request.method == 'POST') postRequests++;
       if (request.uri.path == '/api/health' && request.method == 'GET') {
         request.response.headers.contentType = ContentType.json;
         request.response.write(jsonEncode({
@@ -172,6 +175,63 @@ void main() {
     expect(capabilities.kfxEnabled, isTrue);
     expect(capabilities.outputFormats, contains('kfx'));
     expect(capabilities.inputExtensions, contains('.kfx'));
+  });
+
+  test('accepts a payload exactly at the advertised upload limit', () async {
+    advertisedMaxUploadBytes = 4;
+    await service.connect('http://127.0.0.1:${server.port}');
+    final result = await service.convert(
+      baseUrl: 'http://127.0.0.1:${server.port}',
+      fileName: 'source.txt',
+      input: Uint8List.fromList([1, 2, 3, 4]),
+      outputFormat: 'pdf',
+      backend: 'native',
+      options: const {},
+    );
+    expect(result.bytes, [0x25, 0x50, 0x44, 0x46]);
+    expect(postRequests, 1);
+  });
+
+  test('rejects oversized payloads before every native API upload', () async {
+    advertisedMaxUploadBytes = 4;
+    await service.connect('http://127.0.0.1:${server.port}');
+    final baseUrl = 'http://127.0.0.1:${server.port}';
+    final oversized = Uint8List.fromList([1, 2, 3, 4, 5]);
+
+    await expectLater(
+      service.convert(
+        baseUrl: baseUrl,
+        fileName: 'source.txt',
+        input: oversized,
+        outputFormat: 'pdf',
+        backend: 'native',
+        options: const {},
+      ),
+      throwsA(isA<FormatException>()),
+    );
+    await expectLater(
+      service.previewChapterSplit(
+        baseUrl: baseUrl,
+        fileName: 'source.epub',
+        input: oversized,
+        options: const {},
+      ),
+      throwsA(isA<FormatException>()),
+    );
+    await expectLater(
+      service.auditEpub(baseUrl: baseUrl, fileName: 'source.epub', input: oversized),
+      throwsA(isA<FormatException>()),
+    );
+    await expectLater(
+      service.repairEpub(baseUrl: baseUrl, fileName: 'source.epub', input: oversized),
+      throwsA(isA<FormatException>()),
+    );
+    await expectLater(
+      service.verifyEpub(baseUrl: baseUrl, fileName: 'source.epub', input: oversized),
+      throwsA(isA<FormatException>()),
+    );
+
+    expect(postRequests, 0, reason: 'Oversized books must be rejected before network transfer.');
   });
 
   test('requests chapter split preview through the native API', () async {
