@@ -177,6 +177,21 @@ void main() {
     expect(capabilities.inputExtensions, contains('.kfx'));
   });
 
+  test('accepts a payload exactly at the advertised upload limit', () async {
+    advertisedMaxUploadBytes = 4;
+    await service.connect('http://127.0.0.1:${server.port}');
+    final result = await service.convert(
+      baseUrl: 'http://127.0.0.1:${server.port}',
+      fileName: 'source.txt',
+      input: Uint8List.fromList([1, 2, 3, 4]),
+      outputFormat: 'pdf',
+      backend: 'native',
+      options: const {},
+    );
+    expect(result.bytes, [0x25, 0x50, 0x44, 0x46]);
+    expect(postRequests, 1);
+  });
+
   test('rejects oversized payloads before every native API upload', () async {
     advertisedMaxUploadBytes = 4;
     await service.connect('http://127.0.0.1:${server.port}');
