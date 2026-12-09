@@ -73,7 +73,7 @@ class MainActivity : FlutterActivity() {
                             result.error("picker_busy", "A folder selection is already in progress.", null)
                             return@setMethodCallHandler
                         }
-                        val rawExtensions = call.argument<List<String>>("extensions") ?: emptyList()
+                        val rawExtensions = call.argument<List<*>>("extensions").orEmpty()
                         if (rawExtensions.size > 128) {
                             result.error(
                                 "too_many_extensions",
@@ -83,6 +83,7 @@ class MainActivity : FlutterActivity() {
                             return@setMethodCallHandler
                         }
                         val requestedExtensions = rawExtensions.asSequence()
+                            .filterIsInstance<String>()
                             .map { it.lowercase(Locale.ROOT).removePrefix(".") }
                             .filter { it.matches(Regex("[a-z0-9][a-z0-9.+-]{0,31}")) }
                             .toSet()
