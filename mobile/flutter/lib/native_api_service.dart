@@ -31,7 +31,7 @@ class _ApiResponse {
 class NativeApiService {
   NativeApiService({
     this.responseIdleTimeout = const Duration(seconds: 30),
-    this.maxBinaryResponseBytes = 512 * 1024 * 1024,
+    this.maxBinaryResponseBytes = 256 * 1024 * 1024,
   }) : assert(maxBinaryResponseBytes > 0);
 
   final Duration responseIdleTimeout;
