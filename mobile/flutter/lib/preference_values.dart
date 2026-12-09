@@ -6,6 +6,19 @@ bool restoreBoolValue(Object? value, bool fallback) =>
 String restoreChoiceValue(Object? value, String fallback, Set<String> allowed) =>
     value is String && allowed.contains(value) ? value : fallback;
 
+/// Restores a saved output only when it exists in a known format catalog.
+String restoreOutputFormat(
+  Object? value,
+  String fallback, {
+  required Set<String> localFormats,
+  Set<String> serverFormats = const {},
+}) {
+  if (value is! String) return fallback;
+  return localFormats.contains(value) || serverFormats.contains(value)
+      ? value
+      : fallback;
+}
+
 /// Restores a finite numeric value, clamped before rounding to avoid overflow.
 int restoreIntValue(
   Object? value,

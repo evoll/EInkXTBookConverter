@@ -51,4 +51,41 @@ void main() {
       expect(restoreChoiceValue(null, 'native', allowed), 'native');
     });
   });
+
+  group('restoreOutputFormat', () {
+    const localFormats = {'fb2', 'epub3', 'txt'};
+    const serverFormats = {'pdf', 'kfx'};
+
+    test('accepts formats from the local catalog', () {
+      expect(
+        restoreOutputFormat('epub3', 'fb2', localFormats: localFormats),
+        'epub3',
+      );
+    });
+
+    test('accepts server-only formats only after capabilities are known', () {
+      expect(
+        restoreOutputFormat('pdf', 'fb2', localFormats: localFormats),
+        'fb2',
+      );
+      expect(
+        restoreOutputFormat(
+          'pdf',
+          'fb2',
+          localFormats: localFormats,
+          serverFormats: serverFormats,
+        ),
+        'pdf',
+      );
+    });
+
+    test('rejects unknown formats and non-string values', () {
+      for (final value in <Object?>['unknown', 42, null, true]) {
+        expect(
+          restoreOutputFormat(value, 'fb2', localFormats: localFormats),
+          'fb2',
+        );
+      }
+    });
+  });
 }

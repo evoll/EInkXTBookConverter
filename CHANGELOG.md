@@ -1,3 +1,10 @@
+## Stage 4.320 — validate restored Android output formats against runtime catalogs
+
+- Restore only known local output-format IDs before the converter UI builds, preventing stale or malformed preferences from creating an invalid dropdown selection.
+- Preserve server-only saved formats separately and reapply them only after a successful connection confirms the format in the server capability catalog.
+- Add pure Dart unit tests for local formats, server-only formats before/after capability discovery, unknown IDs and non-string values; extend Python source-contract regression coverage.
+- Synchronize Android build 4320, Web stage 4.320, browser cache keys and package version 0.4.238.
+
 ## Stage 4.319 — reject non-finite restored Android preferences
 
 - Extract strict persisted-value readers for booleans, allowlisted strings and bounded integers into a pure Dart helper.

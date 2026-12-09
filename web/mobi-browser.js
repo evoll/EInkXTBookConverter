@@ -1,6 +1,6 @@
 /* Local, DRM-free MOBI6/PalmDOC adapter. */
-import {readKf8} from './kf8-browser.js?v=4.319.0';
-import {createHuffDecoder} from './huffcdic-browser.js?v=4.319.0';
+import {readKf8} from './kf8-browser.js?v=4.320.0';
+import {createHuffDecoder} from './huffcdic-browser.js?v=4.320.0';
 const MAX=512*1024*1024,MAX_TEXT=256*1024*1024,enc=new TextEncoder(),utf8=new TextDecoder();
 const r16=(b,o)=>(b[o]<<8)|b[o+1],r32=(b,o)=>((b[o]*0x1000000)+(b[o+1]<<16)+(b[o+2]<<8)+b[o+3])>>>0;
 const w16=(b,o,v)=>{b[o]=v>>>8;b[o+1]=v;},w32=(b,o,v)=>{b[o]=v>>>24;b[o+1]=v>>>16;b[o+2]=v>>>8;b[o+3]=v;};

@@ -1,8 +1,8 @@
 name: einkxt_book_converter
 description: Native offline ebook conversion for e-ink readers.
 publish_to: none
- # Stage 4.319 rejects non-finite restored numeric preferences.
-version: 0.4.238+4319
+ # Stage 4.320 validates restored output formats against runtime catalogs.
+version: 0.4.238+4320
 environment:
   sdk: ">=3.13.0 <4.0.0"
 dependencies:
