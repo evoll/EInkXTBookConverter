@@ -108,6 +108,8 @@ void main() {
       {'id': '../unsafe', 'label': 'Unsafe'},
       {'id': 'bad/id', 'label': 'Invalid'},
       {'id': 'pdf', 'label': '\u0000\n'},
+      {'id': 'epub3', 'label': 'Spoof\u202eLabel'},
+      {'id': 'rtf', 'label': 'Hidden\u0085break'},
       {'id': 42, 'label': 'Not a string'},
     ];
     advertisedInputExtensions = <dynamic>[
@@ -122,7 +124,12 @@ void main() {
 
     final capabilities = await service.connect('http://127.0.0.1:${server.port}');
 
-    expect(capabilities.outputFormats, {'fb2': 'FictionBook 2', 'pdf': 'PDF'});
+    expect(capabilities.outputFormats, {
+      'fb2': 'FictionBook 2',
+      'pdf': 'PDF',
+      'epub3': 'EPUB3',
+      'rtf': 'RTF',
+    });
     expect(capabilities.inputExtensions, {'.txt', '.fb2.zip'});
   });
 
@@ -132,8 +139,14 @@ void main() {
     expect(capabilities.maxUploadBytes, 64 * 1024 * 1024);
   });
 
+  test('accepts the native server maximum of 2048 MiB', () async {
+    advertisedMaxUploadBytes = 2 * 1024 * 1024 * 1024;
+    final capabilities = await service.connect('http://127.0.0.1:${server.port}');
+    expect(capabilities.maxUploadBytes, 2 * 1024 * 1024 * 1024);
+  });
+
   test('rejects invalid advertised upload limits', () async {
-    for (final invalid in <Object?>[null, 0, -1, 1.5, 2147483648, '1048576']) {
+    for (final invalid in <Object?>[null, 0, -1, 1.5, 2147483649, '1048576']) {
       advertisedMaxUploadBytes = invalid;
       await expectLater(
         service.connect('http://127.0.0.1:${server.port}'),
