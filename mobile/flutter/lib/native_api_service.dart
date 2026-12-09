@@ -29,13 +29,13 @@ class _ApiResponse {
 }
 
 class NativeApiService {
-  // The public parameter keeps the timeout injectable from integration tests.
   NativeApiService({
-    // ignore: prefer_initializing_formals
-    Duration responseIdleTimeout = const Duration(seconds: 30),
-  }) : _responseIdleTimeout = responseIdleTimeout;
+    this.responseIdleTimeout = const Duration(seconds: 30),
+  });
 
-  final Duration _responseIdleTimeout;
+  final Duration responseIdleTimeout;
+
+  Duration get _responseIdleTimeout => responseIdleTimeout;
 
   HttpClient? _client;
   int _maxUploadBytes = 64 * 1024 * 1024;
