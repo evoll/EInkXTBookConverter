@@ -57,3 +57,21 @@ def test_compound_ebook_extensions_remain_supported_by_folder_traversal() -> Non
     assert "fileCount[0] >= 1000" in traversal
     assert "fileBytes > 128L * 1024L * 1024L" in traversal
     assert "totalBytes[0] > 256L * 1024L * 1024L" in traversal
+
+
+def test_saf_folder_traversal_fails_closed_when_provider_cannot_enumerate() -> None:
+    traversal = SOURCE.split("private fun collectBooks", 1)[1]
+
+    assert "val cursor = contentResolver.query(childrenUri, columns, null, null, null)" in traversal
+    assert "?: throw IllegalStateException(\"The selected provider could not enumerate folder:" in traversal
+    assert "cursor.use {" in traversal
+
+
+def test_output_name_collision_check_fails_closed_when_provider_query_is_unavailable() -> None:
+    output_names = SOURCE.split("private fun uniqueOutputName", 1)[1].split(
+        "private fun queryDisplayName", 1
+    )[0]
+
+    assert "The selected provider could not enumerate the output folder." in output_names
+    assert "?: throw IllegalStateException" in output_names
+    assert "cursor.use {" in output_names

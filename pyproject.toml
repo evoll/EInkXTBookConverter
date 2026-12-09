@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "einkxt-book-converter"
-version = "0.4.243"
+version = "0.4.244"
 description = "Ebook conversion and conservative markup cleanup"
 readme = "README.md"
 requires-python = ">=3.15.2"

@@ -334,10 +334,12 @@ class MainActivity : FlutterActivity() {
         val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocumentId)
         val existing = mutableSetOf<String>()
         val columns = arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
-        contentResolver.query(childrenUri, columns, null, null, null)?.use { cursor ->
-            val nameColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
-            while (cursor.moveToNext()) {
-                cursor.getString(nameColumn)?.let { existing.add(it.lowercase(Locale.ROOT)) }
+        val cursor = contentResolver.query(childrenUri, columns, null, null, null)
+            ?: throw IllegalStateException("The selected provider could not enumerate the output folder.")
+        cursor.use {
+            val nameColumn = it.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            while (it.moveToNext()) {
+                it.getString(nameColumn)?.let { name -> existing.add(name.lowercase(Locale.ROOT)) }
             }
         }
         if (requested.lowercase(Locale.ROOT) !in existing) return requested
@@ -379,14 +381,16 @@ class MainActivity : FlutterActivity() {
             DocumentsContract.Document.COLUMN_DISPLAY_NAME,
             DocumentsContract.Document.COLUMN_MIME_TYPE,
         )
-        contentResolver.query(childrenUri, columns, null, null, null)?.use { cursor ->
-            val idColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
-            val nameColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
-            val mimeColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
-            while (cursor.moveToNext()) {
-                val documentId = cursor.getString(idColumn) ?: continue
-                val displayName = cursor.getString(nameColumn)?.takeIf { it.isNotBlank() } ?: continue
-                val mime = cursor.getString(mimeColumn) ?: "application/octet-stream"
+        val cursor = contentResolver.query(childrenUri, columns, null, null, null)
+            ?: throw IllegalStateException("The selected provider could not enumerate folder: $relativeParent")
+        cursor.use {
+            val idColumn = it.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+            val nameColumn = it.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            val mimeColumn = it.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
+            while (it.moveToNext()) {
+                val documentId = it.getString(idColumn) ?: continue
+                val displayName = it.getString(nameColumn)?.takeIf { name -> name.isNotBlank() } ?: continue
+                val mime = it.getString(mimeColumn) ?: "application/octet-stream"
                 val relative = if (relativeParent.isEmpty()) displayName else "$relativeParent/$displayName"
                 if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
                     collectBooks(treeUri, documentId, relative, extensions, output, visited, totalBytes, fileCount, depth + 1)
