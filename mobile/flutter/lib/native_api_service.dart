@@ -29,9 +29,10 @@ class _ApiResponse {
 }
 
 class NativeApiService {
-  NativeApiService();
+  NativeApiService({Duration responseIdleTimeout = const Duration(seconds: 30)})
+    : _responseIdleTimeout = responseIdleTimeout;
 
-  static const _responseIdleTimeout = Duration(seconds: 30);
+  final Duration _responseIdleTimeout;
 
   HttpClient? _client;
   int _maxUploadBytes = 64 * 1024 * 1024;
