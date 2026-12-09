@@ -29,8 +29,9 @@ class _ApiResponse {
 }
 
 class NativeApiService {
-  NativeApiService({Duration responseIdleTimeout = const Duration(seconds: 30)})
-    : _responseIdleTimeout = responseIdleTimeout;
+  NativeApiService({
+    this._responseIdleTimeout = const Duration(seconds: 30),
+  });
 
   final Duration _responseIdleTimeout;
 
