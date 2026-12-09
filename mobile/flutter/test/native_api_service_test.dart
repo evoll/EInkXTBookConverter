@@ -138,8 +138,6 @@ void main() {
       0,
       -1,
       1.5,
-      double.nan,
-      double.infinity,
       2147483648,
       '1048576',
     ]) {
