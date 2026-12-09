@@ -14,8 +14,14 @@
 - [x] Reject C0/C1 control characters, invisible formatting marks and bidirectional control characters in server-advertised format labels; fall back to the normalized format ID.
 - [x] Add Flutter tests for the 2 GiB maximum, over-limit values, C1 controls and bidi spoofing.
 - [x] Synchronize package/runtime/Web/Android metadata to 0.4.241, Stage 4.323, Android build 4323, and all versioned browser assets; keep GitHub Pages KFX disabled.
-- [ ] Execute and record Python, Flutter/Android and GitHub Pages release-validation workflows.
+- [x] Execute and record Python, Flutter/Android and GitHub Pages release-validation workflows.
 - [ ] Physical-device SAF provider validation from Stages 4.313–4.315 remains open.
+
+### Stage 4.323 validation record
+
+- Python push workflow [48291360443](https://github.com/evoll/EInkXTBookConverter/actions/runs/48291360443) passed: 591 tests passed, 3 skipped, 5 warnings; package/release smoke, browser integration, web smoke, Markdown conformance, Python version audit, Desktop smoke and all five Desktop bundle targets passed.
+- Flutter Android push workflow [48291360341](https://github.com/evoll/EInkXTBookConverter/actions/runs/48291360341) passed: Dart analysis reported no issues, all 132 Flutter tests passed, APK build/signing checks completed, and Android emulator install/launch smoke passed.
+- GitHub Pages workflow [48291360437](https://github.com/evoll/EInkXTBookConverter/actions/runs/48291360437) completed build and deployment successfully.
 
 ## Stage 4.322 — validate Android native API capability metadata
 
