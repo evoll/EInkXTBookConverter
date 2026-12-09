@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -15,6 +16,7 @@ void main() {
   Object? advertisedMaxUploadBytes = 1024 * 1024;
   var includeUploadLimit = true;
   var postRequests = 0;
+  var stallConvertResponse = false;
   String? lastBackend;
   String? lastOptions;
 
@@ -33,6 +35,7 @@ void main() {
     advertisedMaxUploadBytes = 1024 * 1024;
     includeUploadLimit = true;
     postRequests = 0;
+    stallConvertResponse = false;
     lastBackend = null;
     lastOptions = null;
     service = NativeApiService();
@@ -68,6 +71,10 @@ void main() {
           ..set(HttpHeaders.contentTypeHeader, 'application/pdf')
           ..set('content-disposition', "attachment; filename*=UTF-8''converted.pdf");
         request.response.add(Uint8List.fromList([0x25, 0x50, 0x44, 0x46]));
+        if (stallConvertResponse) {
+          await request.response.flush();
+          await Completer<void>().future;
+        }
       } else if (request.uri.path == '/api/chapter-split/preview' && request.method == 'POST') {
         final body = await request.fold<List<int>>(<int>[], (bytes, chunk) => bytes..addAll(chunk));
         final multipart = latin1.decode(body);
@@ -232,6 +239,29 @@ void main() {
     );
 
     expect(postRequests, 0, reason: 'Oversized books must be rejected before network transfer.');
+  });
+
+  test('fails when a native API response body becomes idle', () async {
+    final timeoutService = NativeApiService(
+      responseIdleTimeout: const Duration(milliseconds: 50),
+    );
+    try {
+      await timeoutService.connect('http://127.0.0.1:${server.port}');
+      stallConvertResponse = true;
+      await expectLater(
+        timeoutService.convert(
+          baseUrl: 'http://127.0.0.1:${server.port}',
+          fileName: 'source.txt',
+          input: Uint8List.fromList(utf8.encode('Hello')),
+          outputFormat: 'pdf',
+          backend: 'native',
+          options: const {},
+        ),
+        throwsA(isA<TimeoutException>()),
+      );
+    } finally {
+      timeoutService.close();
+    }
   });
 
   test('requests chapter split preview through the native API', () async {
