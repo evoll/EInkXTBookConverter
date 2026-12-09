@@ -1,3 +1,12 @@
+## Stage 4.323 — align Android API upload bounds and sanitize Unicode labels
+
+- [x] Raise the validated native API upload ceiling to 2048 MiB, matching the server's configurable maximum rather than rejecting the exact 2 GiB boundary.
+- [x] Reject C0/C1 control characters, invisible formatting marks and bidirectional control characters in server-advertised format labels; fall back to the normalized format ID.
+- [x] Add Flutter tests for the 2 GiB maximum, over-limit values, C1 controls and bidi spoofing.
+- [x] Synchronize package/runtime/Web/Android metadata to 0.4.241, Stage 4.323, Android build 4323, and all versioned browser assets; keep GitHub Pages KFX disabled.
+- [ ] Execute and record Python, Flutter/Android and GitHub Pages release-validation workflows.
+- [ ] Physical-device SAF provider validation from Stages 4.313–4.315 remains open.
+
 ## Stage 4.322 — validate Android native API capability metadata
 
 - [x] Validate server-advertised output-format identifiers and display labels before exposing them to the Flutter converter.
