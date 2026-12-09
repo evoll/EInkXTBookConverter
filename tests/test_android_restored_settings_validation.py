@@ -65,6 +65,8 @@ def test_restored_boolean_preferences_reject_non_boolean_values() -> None:
     assert "value is bool ? value : fallback" in PREFERENCE_SOURCE
 
 
-def test_restored_output_format_is_reconciled_with_available_catalog() -> None:
-    assert "if (mounted && _serverCapabilities == null && !_localOutputIds.contains(_output))" in SOURCE
-    assert "if (!_outputItems().any((item) => item.value == _output)) _output = 'fb2';" in SOURCE
+def test_restored_output_format_is_validated_before_the_converter_builds() -> None:
+    assert "String? restoredOutput;" in SOURCE
+    assert "restoreOutputFormat(\n              restoredOutput,\n              _output,\n              localFormats: _localOutputIds.toSet(),\n            )" in SOURCE
+    assert "serverFormats: _serverCapabilities?.outputFormats.keys.toSet() ?? const {}," in SOURCE
+    assert SOURCE.index("await _restoreServerUrl();") < SOURCE.index("serverFormats: _serverCapabilities?.outputFormats.keys.toSet()")
