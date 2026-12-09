@@ -1,4 +1,15 @@
+## Stage 4.320 — validate restored Android output formats against runtime catalogs
+
+- [x] Keep the converter's initial output selection inside the known local format catalog while saved settings are being restored.
+- [x] Preserve a server-only saved output ID and restore it only after the configured server successfully advertises that format.
+- [x] Add pure Dart tests for local formats, server-only formats before/after capability discovery, unknown IDs and malformed value types.
+- [x] Extend Python source-contract regression coverage to verify validation happens before the UI can build and server-only restoration happens after capability discovery.
+- [x] Synchronize Android build 4320, Web stage 4.320, browser cache keys and package version 0.4.238.
+- [ ] Execute and record Python regression, Dart analysis/unit tests, Android APK/emulator workflows and GitHub Pages deployment.
+- [ ] Physical-device SAF provider validation from Stages 4.313–4.315 remains open.
+
 ## Stage 4.319 — reject non-finite Android restored preferences
+
 
 - [x] Extract strict persisted-value readers for booleans, allowlisted strings and bounded integers into a pure Dart helper.
 - [x] Reject non-numeric, NaN and infinite numeric values before conversion; clamp finite values before rounding.
@@ -13,7 +24,7 @@
 - Pull-request Flutter workflow [48185656904](https://github.com/evoll/EInkXTBookConverter/actions/runs/48185656904) completed successfully: version audit, Dart analysis, 124 Flutter tests (including the new preference-value tests), debug/ARM64/ARM32/universal APK builds, certificate verification and Android emulator install/launch smoke all passed.
 - Post-merge Pages workflow [48188188427](https://github.com/evoll/EInkXTBookConverter/actions/runs/48188188427) completed build and deployment successfully.
 - Post-merge Python workflow [48188188308](https://github.com/evoll/EInkXTBookConverter/actions/runs/48188188308) completed successfully: 591 passed, 3 skipped, 5 warnings; browser integration, web smoke, Desktop smoke, package/release smoke, Python version audit, Markdown conformance and all five Desktop bundle targets passed.
-- Post-merge Flutter workflow [48188188520](https://github.com/evoll/EInkXTBookConverter/actions/runs/48188188520) passed version audit, Dart analysis, 124 Flutter tests, debug/ARM64/ARM32/universal APK builds and certificate verification. Post-merge emulator smoke was still running when this record was prepared; the equivalent pull-request emulator smoke passed.
+- Post-merge Flutter workflow [48188188520](https://github.com/evoll/EInkXTBookConverter/actions/runs/48188188520) passed version audit, Dart analysis, 124 Flutter tests, debug/ARM64/ARM32/universal APK builds and certificate verification. Post-merge Android emulator install/launch smoke also completed successfully.
 - The first Stage 4.319 Flutter attempt [48185359207](https://github.com/evoll/EInkXTBookConverter/actions/runs/48185359207) failed Dart analysis on a dangling library documentation comment; replacing it with a normal source comment resolved the lint, and the final pull-request/post-merge workflows passed.
 
 ## Stage 4.318 — complete transitive browser cache-key synchronization
