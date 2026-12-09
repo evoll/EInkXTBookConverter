@@ -30,8 +30,8 @@ class _ApiResponse {
 
 class NativeApiService {
   // The public parameter keeps the timeout injectable from integration tests.
-  // ignore: prefer_initializing_formals
   NativeApiService({
+    // ignore: prefer_initializing_formals
     Duration responseIdleTimeout = const Duration(seconds: 30),
   }) : _responseIdleTimeout = responseIdleTimeout;
 
