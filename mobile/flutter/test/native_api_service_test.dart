@@ -108,8 +108,8 @@ void main() {
       {'id': '../unsafe', 'label': 'Unsafe'},
       {'id': 'bad/id', 'label': 'Invalid'},
       {'id': 'pdf', 'label': '\u0000\n'},
-      {'id': 'epub3', 'label': 'Spoof\\u202eLabel'},
-      {'id': 'rtf', 'label': 'Hidden\\u0085break'},
+      {'id': 'epub3', 'label': 'Spoof\u202eLabel'},
+      {'id': 'rtf', 'label': 'Hidden\u0085break'},
       {'id': 42, 'label': 'Not a string'},
     ];
     advertisedInputExtensions = <dynamic>[
