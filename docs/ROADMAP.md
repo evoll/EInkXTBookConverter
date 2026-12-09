@@ -1842,7 +1842,7 @@
 - Added sparse-file and malformed-resource regression tests.
 
 ## Stage 4.60 — cap native MOBI input size (completed)
-- Added a 256 MiB file-size limit checked with filesystem metadata before reading the MOBI into memory.
+- Added a 512 MiB file-size limit checked with filesystem metadata before reading the MOBI into memory.
 - Oversized files are rejected with a clear importer error; the regression test uses a sparse file to avoid allocating the full test payload.
 - This input cap complements the 256 MiB declared text and bounded PalmDOC expansion limits.
 
