@@ -1,3 +1,13 @@
+## Stage 4.325 — bound Android SAF folder-import extension filters
+
+- [x] Normalize folder-import suffixes and accept only bounded ASCII extension tokens; compound ebook suffixes remain supported.
+- [x] Reject empty/invalid extension allowlists instead of interpreting them as an unrestricted file filter.
+- [x] Reject raw method-channel allowlists with more than 128 entries before normalization or recursive traversal.
+- [x] Add Python regression guards for extension filtering, compound suffix normalization and recursive import safety limits.
+- [x] Synchronize Python/runtime/Web/Android metadata to 0.4.243, Stage 4.325 / Android build 4325, and refresh every audited browser module cache key; keep GitHub Pages KFX disabled.
+- [ ] Run and record Python, Flutter/Android, browser integration, Desktop bundle and GitHub Pages validation.
+- [ ] Physical-device SAF provider validation from Stages 4.313–4.315 remains open.
+
 ## Stage 4.324 — enforce Android native API upload limits consistently
 
 - [x] Centralize the server-advertised upload-size ceiling in the shared Android multipart transport.

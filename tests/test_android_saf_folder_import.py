@@ -1,0 +1,59 @@
+"""Guard Android SAF folder imports against an empty or unbounded file filter."""
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+FLUTTER_SOURCE = (
+    ROOT / "mobile" / "flutter" / "lib" / "main.dart"
+).read_text(encoding="utf-8")
+SOURCE = (
+    ROOT
+    / "mobile"
+    / "flutter"
+    / "android"
+    / "app"
+    / "src"
+    / "main"
+    / "kotlin"
+    / "com"
+    / "einkxt"
+    / "flutter"
+    / "MainActivity.kt"
+).read_text(encoding="utf-8")
+
+
+def test_folder_picker_rejects_an_empty_supported_extension_allowlist() -> None:
+    picker = SOURCE.split('"pickBooks" -> {', 1)[1].split(
+        '"pickOutputDirectory" -> {', 1
+    )[0]
+
+    assert "requestedExtensions.isEmpty()" in picker
+    assert '"no_supported_extensions"' in picker
+    assert "Folder import requires at least one valid supported book extension." in picker
+    assert "pendingDirectoryResult = result" in picker
+
+
+def test_folder_picker_normalizes_and_bounds_supported_extensions() -> None:
+    picker = SOURCE.split('"pickBooks" -> {', 1)[1].split(
+        '"pickOutputDirectory" -> {', 1
+    )[0]
+
+    assert 'it.lowercase(Locale.ROOT).removePrefix(".")' in picker
+    assert 'Regex("[a-z0-9][a-z0-9.+-]{0,31}")' in picker
+    assert "rawExtensions.size > 128" in picker
+    assert "rawExtensions.asSequence()" in picker
+    assert ".filterIsInstance<String>()" in picker
+    assert '"too_many_extensions"' in picker
+    assert "pendingExtensions = requestedExtensions" in picker
+
+
+def test_compound_ebook_extensions_remain_supported_by_folder_traversal() -> None:
+    traversal = SOURCE.split("private fun collectBooks", 1)[1]
+
+    assert 'lower.endsWith(".$it")' in traversal
+    assert "'.fb2.zip'" in FLUTTER_SOURCE
+    assert "extension.replaceFirst('.', '')" in FLUTTER_SOURCE
+    assert "extensions.isNotEmpty()" in traversal
+    assert "fileCount[0] >= 1000" in traversal
+    assert "fileBytes > 128L * 1024L * 1024L" in traversal
+    assert "totalBytes[0] > 256L * 1024L * 1024L" in traversal

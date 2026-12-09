@@ -73,10 +73,29 @@ class MainActivity : FlutterActivity() {
                             result.error("picker_busy", "A folder selection is already in progress.", null)
                             return@setMethodCallHandler
                         }
-                        pendingExtensions = call.argument<List<String>>("extensions")
-                            ?.map { it.lowercase(Locale.ROOT).removePrefix(".") }
-                            ?.filter { it.isNotBlank() }
-                            ?.toSet() ?: emptySet()
+                        val rawExtensions = call.argument<List<*>>("extensions").orEmpty()
+                        if (rawExtensions.size > 128) {
+                            result.error(
+                                "too_many_extensions",
+                                "The supported book extension list exceeds 128 entries.",
+                                null
+                            )
+                            return@setMethodCallHandler
+                        }
+                        val requestedExtensions = rawExtensions.asSequence()
+                            .filterIsInstance<String>()
+                            .map { it.lowercase(Locale.ROOT).removePrefix(".") }
+                            .filter { it.matches(Regex("[a-z0-9][a-z0-9.+-]{0,31}")) }
+                            .toSet()
+                        if (requestedExtensions.isEmpty()) {
+                            result.error(
+                                "no_supported_extensions",
+                                "Folder import requires at least one valid supported book extension.",
+                                null
+                            )
+                            return@setMethodCallHandler
+                        }
+                        pendingExtensions = requestedExtensions
                         pendingDirectoryResult = result
                         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
                             addFlags(
