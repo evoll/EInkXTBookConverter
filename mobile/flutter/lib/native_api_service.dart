@@ -31,6 +31,8 @@ class _ApiResponse {
 class NativeApiService {
   NativeApiService();
 
+  static const _responseIdleTimeout = Duration(seconds: 30);
+
   HttpClient? _client;
   int _maxUploadBytes = 64 * 1024 * 1024;
 
@@ -366,7 +368,7 @@ class NativeApiService {
 
   Future<Uint8List> _readBytes(HttpClientResponse response) async {
     final builder = BytesBuilder(copy: false);
-    await for (final chunk in response) {
+    await for (final chunk in response.timeout(_responseIdleTimeout)) {
       builder.add(chunk);
     }
     return builder.takeBytes();
