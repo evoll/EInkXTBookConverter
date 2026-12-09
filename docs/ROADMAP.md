@@ -1,6 +1,6 @@
 ## Stage 4.327 — bound Android native API response bodies
 
-- Bound Android native API JSON responses to 8 MiB and binary conversion/repair responses to a configurable 512 MiB default.
+- Bound Android native API JSON responses to 8 MiB and binary conversion/repair responses to a configurable 256 MiB default.
 - Reject oversized responses using both Content-Length preflight checks and incremental streamed-byte accounting, including chunked responses without a declared length.
 - Preserve the existing response idle timeout while preventing an untrusted or misconfigured server from growing the Android app's response buffer without limit.
 - Add Dart regression coverage for oversized binary responses and extend Python source-contract checks for bounded readers.
@@ -1842,7 +1842,7 @@
 - Added sparse-file and malformed-resource regression tests.
 
 ## Stage 4.60 — cap native MOBI input size (completed)
-- Added a 512 MiB file-size limit checked with filesystem metadata before reading the MOBI into memory.
+- Added a 256 MiB file-size limit checked with filesystem metadata before reading the MOBI into memory.
 - Oversized files are rejected with a clear importer error; the regression test uses a sparse file to avoid allocating the full test payload.
 - This input cap complements the 256 MiB declared text and bounded PalmDOC expansion limits.
 
