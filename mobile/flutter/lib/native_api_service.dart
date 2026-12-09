@@ -112,7 +112,7 @@ class NativeApiService {
         if (idMatch == null || idMatch.end != id.length) continue;
         final rawLabel = item['label'] is String ? item['label'] as String : '';
         final label = rawLabel.trim();
-        final unsafeLabelCharacters = RegExp(r'[\\x00-\\x1F\\x7F-\\x9F\\u00AD\\u061C\\u180E\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u206F\\uFEFF]');
+        final unsafeLabelCharacters = RegExp(r'[\x00-\x1F\x7F-\x9F\u00AD\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]');
         final safeLabel = !unsafeLabelCharacters.hasMatch(label);
         formats[id] = safeLabel && label.isNotEmpty && label.length <= 80
             ? label
