@@ -215,6 +215,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   }
 
   Future<void> _restorePreferences() async {
+    String? restoredOutput;
     try {
       final raw = await _settingsChannel.invokeMethod<String>('getConversionSettings');
       if (raw != null && raw.isNotEmpty) {
@@ -234,8 +235,12 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             if (!const {'system', 'ru', 'en'}.contains(_language)) _language = 'system';
             final profile = stringValue('profile');
             if (profile != null && _profiles.any((item) => item.id == profile)) _profile = profile;
-            final output = stringValue('output');
-            if (output != null) _output = output;
+            restoredOutput = stringValue('output');
+            _output = restoreOutputFormat(
+              restoredOutput,
+              _output,
+              localFormats: _localOutputIds.toSet(),
+            );
             _optimizeImages = boolValue('optimize_images', _optimizeImages);
             _grayscaleImages = boolValue('grayscale_images', _grayscaleImages);
             _atkinsonDither = boolValue('atkinson_dither', _atkinsonDither);
@@ -278,6 +283,15 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       // Corrupt or unavailable preferences fall back to safe defaults.
     }
     await _restoreServerUrl();
+    if (mounted && restoredOutput != null) {
+      final validatedOutput = restoreOutputFormat(
+        restoredOutput,
+        _output,
+        localFormats: _localOutputIds.toSet(),
+        serverFormats: _serverCapabilities?.outputFormats.keys.toSet() ?? const {},
+      );
+      if (validatedOutput != _output) setState(() => _output = validatedOutput);
+    }
     if (mounted && _serverCapabilities == null && !_localOutputIds.contains(_output)) {
       setState(() => _output = 'fb2');
     }
