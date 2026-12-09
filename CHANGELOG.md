@@ -2149,7 +2149,7 @@
 - Repairs only references that resolve to unique package-resource matches; ambiguous/no-match suggestions remain report-only.
 - XHTML resource attributes and CSS `url()`/`@import` references are updated in-memory; query strings and fragments are retained and paths are recalculated relative to the source document.
 - Rebuilds a new EPUB archive locally, with `mimetype` first and uncompressed, and triggers download of a `_repaired.epub` copy; the selected source file is never overwritten or uploaded.
-- Added duplicate ZIP-member rejection and a 256 MiB uncompressed-size limit for browser processing. ZIP64/encrypted entries and unsupported compression remain explicitly unsupported.
+- Added duplicate ZIP-member rejection and a 512 MiB uncompressed-size limit for browser processing. ZIP64/encrypted entries and unsupported compression remain explicitly unsupported.
 - The browser audit/repair flow is gated to one EPUB for repair; multi-file selection remains audit-only.
 - Validation: JavaScript syntax check, Node helper/path tests, generated ZIP integrity check (`unzip -t`), and 70 Python tests passed. Full Chromium UI smoke test could not be completed because headless Chromium stalled during startup in this environment.
 
