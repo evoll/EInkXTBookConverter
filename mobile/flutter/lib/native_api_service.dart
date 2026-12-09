@@ -118,9 +118,6 @@ class NativeApiService {
             : id.toUpperCase();
       }
     }
-    if (formats.isEmpty) {
-      throw const FormatException('Сервер не сообщил поддерживаемые форматы.');
-    }
     final rawBackends = catalog['available_backends'];
     const allowedBackends = {'native', 'calibre', 'auto'};
     final availableBackends = rawBackends is List
@@ -145,6 +142,13 @@ class NativeApiService {
         : <String>{};
     final features = health['features'];
     final kfxEnabled = features is Map && features['kfx'] == true && formats.containsKey('kfx');
+    if (!kfxEnabled) {
+      formats.remove('kfx');
+      inputExtensions.remove('.kfx');
+    }
+    if (formats.isEmpty) {
+      throw const FormatException('Сервер не сообщил поддерживаемые форматы.');
+    }
     final version = health['version'] is String ? health['version'] as String : 'unknown';
     const defaultMaxUploadBytes = 64 * 1024 * 1024;
     final rawMaxUploadBytes = catalog['max_upload_bytes'];
