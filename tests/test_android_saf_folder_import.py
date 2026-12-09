@@ -3,6 +3,7 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+FLUTTER_SOURCE = (ROOT / "mobile" / "flutter" / "lib" / "main.dart").read_text(encoding="utf-8")
 SOURCE = (
     ROOT
     / "mobile"
@@ -47,7 +48,8 @@ def test_compound_ebook_extensions_remain_supported_by_folder_traversal() -> Non
     traversal = SOURCE.split("private fun collectBooks", 1)[1]
 
     assert 'lower.endsWith(".$it")' in traversal
-    assert "fb2.zip" not in traversal  # The picker passes normalized suffixes: fb2.zip.
+    assert "'.fb2.zip'" in FLUTTER_SOURCE
+    assert "extension.replaceFirst('.', '')" in FLUTTER_SOURCE
     assert "extensions.isNotEmpty()" in traversal
     assert "fileCount[0] >= 1000" in traversal
     assert "fileBytes > 128L * 1024L * 1024L" in traversal
