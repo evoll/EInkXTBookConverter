@@ -10,12 +10,27 @@ void main() {
   late NativeApiService service;
   var kfxEnabled = false;
   var availableBackends = <String>['native'];
+  List<dynamic> advertisedFormats = [];
+  List<dynamic> advertisedInputExtensions = [];
+  Object? advertisedMaxUploadBytes = 1024 * 1024;
+  var includeUploadLimit = true;
   String? lastBackend;
   String? lastOptions;
 
   setUp(() async {
     kfxEnabled = false;
     availableBackends = <String>['native'];
+    advertisedFormats = <dynamic>[
+      {'id': 'fb2', 'label': 'FictionBook 2'},
+      {'id': 'epub3', 'label': 'EPUB 3'},
+      {'id': 'pdf', 'label': 'PDF'},
+      if (kfxEnabled) {'id': 'kfx', 'label': 'KFX'},
+    ];
+    advertisedInputExtensions = <dynamic>[
+      '.txt', '.fb2', '.pdf', if (kfxEnabled) '.kfx',
+    ];
+    advertisedMaxUploadBytes = 1024 * 1024;
+    includeUploadLimit = true;
     lastBackend = null;
     lastOptions = null;
     service = NativeApiService();
@@ -31,15 +46,10 @@ void main() {
       } else if (request.uri.path == '/api/formats' && request.method == 'GET') {
         request.response.headers.contentType = ContentType.json;
         request.response.write(jsonEncode({
-          'formats': [
-            {'id': 'fb2', 'label': 'FictionBook 2'},
-            {'id': 'epub3', 'label': 'EPUB 3'},
-            {'id': 'pdf', 'label': 'PDF'},
-            if (kfxEnabled) {'id': 'kfx', 'label': 'KFX'},
-          ],
-          'input_extensions': ['.txt', '.fb2', '.pdf', if (kfxEnabled) '.kfx'],
+          'formats': advertisedFormats,
+          'input_extensions': advertisedInputExtensions,
           'available_backends': availableBackends,
-          'max_upload_bytes': 1024 * 1024,
+          if (includeUploadLimit) 'max_upload_bytes': advertisedMaxUploadBytes,
         }));
       } else if (request.uri.path == '/api/convert' && request.method == 'POST') {
         final body = await request.fold<List<int>>(<int>[], (bytes, chunk) => bytes..addAll(chunk));
@@ -90,6 +100,55 @@ void main() {
     expect(capabilities.outputFormats.keys, containsAll(['fb2', 'epub3', 'pdf']));
     expect(capabilities.inputExtensions, containsAll(['.txt', '.fb2', '.pdf']));
     expect(capabilities.maxUploadBytes, 1024 * 1024);
+  });
+
+  test('filters malformed server format IDs and input extensions', () async {
+    advertisedFormats = <dynamic>[
+      {'id': 'FB2', 'label': '  FictionBook 2  '},
+      {'id': '../unsafe', 'label': 'Unsafe'},
+      {'id': 'bad/id', 'label': 'Invalid'},
+      {'id': 'pdf', 'label': '\\u0000\\n'},
+      {'id': 42, 'label': 'Not a string'},
+    ];
+    advertisedInputExtensions = <dynamic>[
+      '.TXT',
+      ' .fb2.zip ',
+      '../escape',
+      '.pdf/../../x',
+      '.',
+      '.exe\\\\payload',
+      42,
+    ];
+
+    final capabilities = await service.connect('http://127.0.0.1:${server.port}');
+
+    expect(capabilities.outputFormats, {'fb2': 'FictionBook 2', 'pdf': 'PDF'});
+    expect(capabilities.inputExtensions, {'.txt', '.fb2.zip'});
+  });
+
+  test('uses the fallback upload limit only when the field is absent', () async {
+    includeUploadLimit = false;
+    final capabilities = await service.connect('http://127.0.0.1:${server.port}');
+    expect(capabilities.maxUploadBytes, 64 * 1024 * 1024);
+  });
+
+  test('rejects invalid advertised upload limits', () async {
+    for (final invalid in <Object?>[
+      null,
+      0,
+      -1,
+      1.5,
+      double.nan,
+      double.infinity,
+      2147483648,
+      '1048576',
+    ]) {
+      advertisedMaxUploadBytes = invalid;
+      await expectLater(
+        service.connect('http://127.0.0.1:${server.port}'),
+        throwsA(isA<FormatException>()),
+      );
+    }
   });
 
   test('exposes KFX only when the server explicitly advertises the feature', () async {
