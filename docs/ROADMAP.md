@@ -3,7 +3,8 @@
 - [x] Validate server-advertised output-format identifiers and display labels before exposing them to the Flutter converter.
 - [x] Filter input suffixes to bounded, safe dotted extensions while retaining compound extensions such as `.fb2.zip`.
 - [x] Reject invalid advertised upload limits; use 64 MiB only when the server omits the field.
-- [x] Add Flutter tests for malformed format IDs, control characters, unsafe suffixes and invalid upload-size values.
+- [x] Expose KFX only when the server health feature flag and KFX output catalog entry are both present.
+- [x] Add Flutter tests for malformed format IDs, control characters, unsafe suffixes, invalid upload-size values and KFX feature gating.
 - [x] Synchronize package/runtime/Web/Android version to 0.4.240, Web stage 4.322, Android build 4322 and all versioned browser assets. Keep KFX disabled on GitHub Pages.
 - [ ] Execute and record Python, Flutter/Android and GitHub Pages release-validation workflows.
 - [ ] Physical-device SAF provider validation from Stages 4.313–4.315 remains open.
