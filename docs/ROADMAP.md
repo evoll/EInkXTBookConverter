@@ -5,8 +5,14 @@
 - [x] Reject oversized payloads before opening an HTTP request; retain the documented 64 MiB fallback until a successful capability handshake provides a server limit.
 - [x] Add an integration regression covering all five operations and asserting that no POST request is sent for oversized input.
 - [x] Synchronize Python/runtime/Web/Android metadata to 0.4.242, Stage 4.324, Android build 4324 and all versioned browser assets; keep GitHub Pages KFX disabled.
-- [ ] Execute and record Python, Flutter/Android and GitHub Pages release-validation workflows.
+- [x] Execute and record Python, Flutter/Android and GitHub Pages release-validation workflows.
 - [ ] Physical-device SAF provider validation from Stages 4.313–4.315 remains open.
+
+### Stage 4.324 validation record
+
+- Pull-request Python workflow [48301441065](https://github.com/evoll/EInkXTBookConverter/actions/runs/48301441065) and post-merge Python workflow [48303712623](https://github.com/evoll/EInkXTBookConverter/actions/runs/48303712623) passed: 591 tests passed, 3 skipped, 5 warnings. Browser integration, web smoke, package/release archive smoke, Python version audit, Markdown conformance, Desktop smoke and all five Desktop bundle targets passed.
+- Pull-request Flutter workflow [48301441241](https://github.com/evoll/EInkXTBookConverter/actions/runs/48301441241) and post-merge Flutter workflow [48303712546](https://github.com/evoll/EInkXTBookConverter/actions/runs/48303712546) passed: Dart analysis reported no issues, all 134 Flutter tests passed, debug/ARM64/ARM32/universal APK builds and certificate verification passed, and Android emulator universal-APK install/launch smoke passed.
+- GitHub Pages workflow [48303712633](https://github.com/evoll/EInkXTBookConverter/actions/runs/48303712633) completed build and deployment successfully with the Web manifest at version 0.4.242 / Stage 4.324.
 
 ## Stage 4.323 — align Android API upload bounds and sanitize Unicode labels
 
