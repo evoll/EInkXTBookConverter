@@ -23,7 +23,7 @@ void main() {
     advertisedFormats = <dynamic>[
       {'id': 'fb2', 'label': 'FictionBook 2'},
       {'id': 'epub3', 'label': 'EPUB 3'},
-      {'id': 'pdf', 'label': 'PDF'},
+      {'id': 'pdf', 'label': '\u0000\n'},
       if (kfxEnabled) {'id': 'kfx', 'label': 'KFX'},
     ];
     advertisedInputExtensions = <dynamic>[
