@@ -103,7 +103,63 @@ class NativeApiService {
     final catalog = await _getJson(_endpoint(baseUrl, 'formats'));
     final formats = <String, String>{};
     final rawFormats = catalog['formats'];
-    final formatIdPattern = RegExp(r'^[a-z0-9][a-z0-9_-]{0,31}
+    final formatIdPattern = RegExp(r'^[a-z0-9][a-z0-9_-]{0,31}');
+    if (rawFormats is List) {
+      for (final item in rawFormats) {
+        if (item is! Map || item['id'] is! String) continue;
+        final id = (item['id'] as String).trim().toLowerCase();
+        final idMatch = formatIdPattern.matchAsPrefix(id);
+        if (idMatch == null || idMatch.end != id.length) continue;
+        final rawLabel = item['label'] is String ? item['label'] as String : '';
+        final label = rawLabel.trim();
+        final safeLabel = label.codeUnits.every((unit) => unit >= 0x20 && unit != 0x7f);
+        formats[id] = safeLabel && label.isNotEmpty && label.length <= 80
+            ? label
+            : id.toUpperCase();
+      }
+    }
+    if (formats.isEmpty) {
+      throw const FormatException('Сервер не сообщил поддерживаемые форматы.');
+    }
+    final rawBackends = catalog['available_backends'];
+    const allowedBackends = {'native', 'calibre', 'auto'};
+    final availableBackends = rawBackends is List
+        ? rawBackends
+            .whereType<String>()
+            .map((value) => value.trim().toLowerCase())
+            .where(allowedBackends.contains)
+            .toSet()
+        : <String>{'native'};
+    availableBackends.add('native');
+    final rawInputs = catalog['input_extensions'];
+    final inputExtensionPattern = RegExp(r'^\\.[a-z0-9]+(?:\\.[a-z0-9]+)*');
+    final inputExtensions = rawInputs is List
+        ? rawInputs
+            .whereType<String>()
+            .map((value) => value.trim().toLowerCase())
+            .where((value) {
+              final match = inputExtensionPattern.matchAsPrefix(value);
+              return value.length <= 32 && match != null && match.end == value.length;
+            })
+            .toSet()
+        : <String>{};
+    final features = health['features'];
+    final kfxEnabled = features is Map && features['kfx'] == true && formats.containsKey('kfx');
+    final version = health['version'] is String ? health['version'] as String : 'unknown';
+    const defaultMaxUploadBytes = 64 * 1024 * 1024;
+    final rawMaxUploadBytes = catalog['max_upload_bytes'];
+    final int maxUploadBytes;
+    if (!catalog.containsKey('max_upload_bytes')) {
+      maxUploadBytes = defaultMaxUploadBytes;
+    } else if (rawMaxUploadBytes is num &&
+        rawMaxUploadBytes.isFinite &&
+        rawMaxUploadBytes >= 1 &&
+        rawMaxUploadBytes <= 2147483647 &&
+        rawMaxUploadBytes == rawMaxUploadBytes.truncateToDouble()) {
+      maxUploadBytes = rawMaxUploadBytes.toInt();
+    } else {
+      throw const FormatException('Сервер сообщил некорректный лимит размера загрузки.');
+    }
     return NativeApiCapabilities(
       outputFormats: Map.unmodifiable(formats),
       availableBackends: Set.unmodifiable(availableBackends),
