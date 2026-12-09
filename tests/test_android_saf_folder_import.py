@@ -38,8 +38,8 @@ def test_folder_picker_normalizes_and_bounds_supported_extensions() -> None:
 
     assert 'it.lowercase(Locale.ROOT).removePrefix(".")' in picker
     assert 'Regex("[a-z0-9][a-z0-9.+-]{0,31}")' in picker
-    assert ".take(129)" in picker
-    assert "requestedExtensions.size > 128" in picker
+    assert "rawExtensions.size > 128" in picker
+    assert "rawExtensions.asSequence()" in picker
     assert '"too_many_extensions"' in picker
     assert "pendingExtensions = requestedExtensions" in picker
 
