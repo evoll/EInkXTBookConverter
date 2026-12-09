@@ -3,7 +3,9 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-FLUTTER_SOURCE = (ROOT / "mobile" / "flutter" / "lib" / "main.dart").read_text(encoding="utf-8")
+FLUTTER_SOURCE = (
+    ROOT / "mobile" / "flutter" / "lib" / "main.dart"
+).read_text(encoding="utf-8")
 SOURCE = (
     ROOT
     / "mobile"
@@ -40,6 +42,7 @@ def test_folder_picker_normalizes_and_bounds_supported_extensions() -> None:
     assert 'Regex("[a-z0-9][a-z0-9.+-]{0,31}")' in picker
     assert "rawExtensions.size > 128" in picker
     assert "rawExtensions.asSequence()" in picker
+    assert ".filterIsInstance<String>()" in picker
     assert '"too_many_extensions"' in picker
     assert "pendingExtensions = requestedExtensions" in picker
 
