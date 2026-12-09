@@ -1,8 +1,8 @@
 name: einkxt_book_converter
 description: Native offline ebook conversion for e-ink readers.
 publish_to: none
- # Stage 4.324 synchronizes the Android build with release version 0.4.242.
-version: 0.4.242+4324
+ # Stage 4.325 synchronizes the Android build with release version 0.4.243.
+version: 0.4.243+4325
 environment:
   sdk: ">=3.13.0 <4.0.0"
 dependencies:
