@@ -107,115 +107,6 @@ void main() {
       {'id': 'FB2', 'label': '  FictionBook 2  '},
       {'id': '../unsafe', 'label': 'Unsafe'},
       {'id': 'bad/id', 'label': 'Invalid'},
-      import 'dart:convert';
-import 'dart:io';
-import 'dart:typed_data';
-
-import 'package:einkxt_book_converter/native_api_service.dart';
-import 'package:flutter_test/flutter_test.dart';
-
-void main() {
-  late HttpServer server;
-  late NativeApiService service;
-  var kfxEnabled = false;
-  var availableBackends = <String>['native'];
-  List<dynamic> advertisedFormats = [];
-  List<dynamic> advertisedInputExtensions = [];
-  Object? advertisedMaxUploadBytes = 1024 * 1024;
-  var includeUploadLimit = true;
-  String? lastBackend;
-  String? lastOptions;
-
-  setUp(() async {
-    kfxEnabled = false;
-    availableBackends = <String>['native'];
-    advertisedFormats = <dynamic>[
-      {'id': 'fb2', 'label': 'FictionBook 2'},
-      {'id': 'epub3', 'label': 'EPUB 3'},
-      {'id': 'pdf', 'label': '\u0000\n'},
-      if (kfxEnabled) {'id': 'kfx', 'label': 'KFX'},
-    ];
-    advertisedInputExtensions = <dynamic>[
-      '.txt', '.fb2', '.pdf', if (kfxEnabled) '.kfx',
-    ];
-    advertisedMaxUploadBytes = 1024 * 1024;
-    includeUploadLimit = true;
-    lastBackend = null;
-    lastOptions = null;
-    service = NativeApiService();
-    server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    server.listen((request) async {
-      if (request.uri.path == '/api/health' && request.method == 'GET') {
-        request.response.headers.contentType = ContentType.json;
-        request.response.write(jsonEncode({
-          'status': 'ok',
-          'version': '0.4.230',
-          'features': {'kfx': kfxEnabled},
-        }));
-      } else if (request.uri.path == '/api/formats' && request.method == 'GET') {
-        request.response.headers.contentType = ContentType.json;
-        request.response.write(jsonEncode({
-          'formats': advertisedFormats,
-          'input_extensions': advertisedInputExtensions,
-          'available_backends': availableBackends,
-          if (includeUploadLimit) 'max_upload_bytes': advertisedMaxUploadBytes,
-        }));
-      } else if (request.uri.path == '/api/convert' && request.method == 'POST') {
-        final body = await request.fold<List<int>>(<int>[], (bytes, chunk) => bytes..addAll(chunk));
-        final multipart = latin1.decode(body);
-        expect(multipart, contains('name="file"'));
-        expect(multipart, contains('name="output_format"'));
-        expect(multipart, contains('name="backend"'));
-        final optionsMatch = RegExp(r'name="options"\r\n\r\n([^\r]+)').firstMatch(multipart);
-        lastOptions = optionsMatch?.group(1);
-        final backendMatch = RegExp(r'name="backend"\r\n\r\n([^\r]+)').firstMatch(multipart);
-        lastBackend = backendMatch?.group(1);
-        request.response.headers
-          ..set(HttpHeaders.contentTypeHeader, 'application/pdf')
-          ..set('content-disposition', "attachment; filename*=UTF-8''converted.pdf");
-        request.response.add(Uint8List.fromList([0x25, 0x50, 0x44, 0x46]));
-      } else if (request.uri.path == '/api/chapter-split/preview' && request.method == 'POST') {
-        final body = await request.fold<List<int>>(<int>[], (bytes, chunk) => bytes..addAll(chunk));
-        final multipart = latin1.decode(body);
-        expect(multipart, contains('name="file"'));
-        expect(multipart, contains('name="options"'));
-        expect(multipart, contains('split_target_kb'));
-        request.response.headers.contentType = ContentType.json;
-        request.response.write(jsonEncode({
-          'chapter_count': 2,
-          'proposed_splits': [
-            {'title': 'Chapter One', 'estimated_text_bytes': 120},
-            {'title': 'Chapter Two', 'estimated_text_bytes': 240},
-          ],
-          'long_sections': [],
-        }));
-      } else {
-        request.response.statusCode = HttpStatus.notFound;
-      }
-      await request.response.close();
-    });
-  });
-
-  tearDown(() async {
-    service.close();
-    await server.close(force: true);
-  });
-
-  test('discovers the server format matrix and upload limit', () async {
-    final capabilities = await service.connect('http://127.0.0.1:${server.port}');
-    expect(capabilities.version, '0.4.230');
-    expect(capabilities.kfxEnabled, isFalse);
-    expect(capabilities.availableBackends, {'native'});
-    expect(capabilities.outputFormats.keys, containsAll(['fb2', 'epub3', 'pdf']));
-    expect(capabilities.inputExtensions, containsAll(['.txt', '.fb2', '.pdf']));
-    expect(capabilities.maxUploadBytes, 1024 * 1024);
-  });
-
-  test('filters malformed server format IDs and input extensions', () async {
-    advertisedFormats = <dynamic>[
-      {'id': 'FB2', 'label': '  FictionBook 2  '},
-      {'id': '../unsafe', 'label': 'Unsafe'},
-      {'id': 'bad/id', 'label': 'Invalid'},
       {'id': 'pdf', 'label': '\u0000\n'},
       {'id': 42, 'label': 'Not a string'},
     ];
@@ -225,7 +116,7 @@ void main() {
       '../escape',
       '.pdf/../../x',
       '.',
-      '.exe\\\\payload',
+      '.exe\\payload',
       42,
     ];
 
@@ -242,14 +133,7 @@ void main() {
   });
 
   test('rejects invalid advertised upload limits', () async {
-    for (final invalid in <Object?>[
-      null,
-      0,
-      -1,
-      1.5,
-      2147483648,
-      '1048576',
-    ]) {
+    for (final invalid in <Object?>[null, 0, -1, 1.5, 2147483648, '1048576']) {
       advertisedMaxUploadBytes = invalid;
       await expectLater(
         service.connect('http://127.0.0.1:${server.port}'),
