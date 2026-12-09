@@ -17,6 +17,7 @@ void main() {
   var includeUploadLimit = true;
   var postRequests = 0;
   var stallConvertResponse = false;
+  var oversizedConvertResponse = false;
   String? lastBackend;
   String? lastOptions;
 
@@ -36,6 +37,7 @@ void main() {
     includeUploadLimit = true;
     postRequests = 0;
     stallConvertResponse = false;
+    oversizedConvertResponse = false;
     lastBackend = null;
     lastOptions = null;
     service = NativeApiService();
@@ -70,7 +72,9 @@ void main() {
         request.response.headers
           ..set(HttpHeaders.contentTypeHeader, 'application/pdf')
           ..set('content-disposition', "attachment; filename*=UTF-8''converted.pdf");
-        request.response.add(Uint8List.fromList([0x25, 0x50, 0x44, 0x46]));
+        request.response.add(Uint8List.fromList(oversizedConvertResponse
+            ? [0x25, 0x50, 0x44, 0x46, 0x00]
+            : [0x25, 0x50, 0x44, 0x46]));
         if (stallConvertResponse) {
           await request.response.flush();
           await Completer<void>().future;
@@ -239,6 +243,27 @@ void main() {
     );
 
     expect(postRequests, 0, reason: 'Oversized books must be rejected before network transfer.');
+  });
+
+  test('rejects native conversion responses larger than the configured binary limit', () async {
+    final boundedService = NativeApiService(maxBinaryResponseBytes: 4);
+    try {
+      await boundedService.connect('http://127.0.0.1:${server.port}');
+      oversizedConvertResponse = true;
+      await expectLater(
+        boundedService.convert(
+          baseUrl: 'http://127.0.0.1:${server.port}',
+          fileName: 'source.txt',
+          input: Uint8List.fromList(utf8.encode('Hello')),
+          outputFormat: 'pdf',
+          backend: 'native',
+          options: const {},
+        ),
+        throwsA(isA<HttpException>()),
+      );
+    } finally {
+      boundedService.close();
+    }
   });
 
   test('fails when a native API response body becomes idle', () async {
