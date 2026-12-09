@@ -144,6 +144,8 @@ void main() {
 
   test('exposes KFX only when the server explicitly advertises the feature', () async {
     kfxEnabled = true;
+    advertisedFormats.add({'id': 'kfx', 'label': 'KFX'});
+    advertisedInputExtensions.add('.kfx');
     final capabilities = await service.connect('http://127.0.0.1:${server.port}');
     expect(capabilities.kfxEnabled, isTrue);
     expect(capabilities.outputFormats, contains('kfx'));
