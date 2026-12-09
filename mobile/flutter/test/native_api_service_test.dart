@@ -269,28 +269,9 @@ void main() {
   test('rejects oversized JSON capability responses with and without Content-Length', () async {
     for (final declareLength in [true, false]) {
       final boundedService = NativeApiService();
+      oversizedFormatsResponse = true;
+      declareOversizedFormatsLength = declareLength;
       try {
-        await server.close(force: true);
-        server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-        server.listen((request) async {
-          if (request.uri.path == '/api/health') {
-            request.response.headers.contentType = ContentType.json;
-            request.response.write(jsonEncode({
-              'status': 'ok',
-              'version': '0.4.245',
-              'features': {'kfx': false},
-            }));
-          } else if (request.uri.path == '/api/formats') {
-            request.response.headers.contentType = ContentType.json;
-            const responseBytes = 8 * 1024 * 1024 + 1;
-            if (declareLength) {
-              request.response.contentLength = responseBytes;
-            } else {
-              request.response.headers.chunkedTransferEncoding = true;
-            }
-            request.response.add(List<int>.filled(responseBytes, 0x20));
-          }
-        });
         await expectLater(
           boundedService.connect('http://127.0.0.1:${server.port}'),
           throwsA(isA<HttpException>()),
@@ -300,6 +281,8 @@ void main() {
         );
       } finally {
         boundedService.close();
+        oversizedFormatsResponse = false;
+        declareOversizedFormatsLength = false;
       }
     }
   });
