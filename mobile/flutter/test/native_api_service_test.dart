@@ -142,6 +142,15 @@ void main() {
     }
   });
 
+  test('does not expose KFX when its format is listed without the feature flag', () async {
+    advertisedFormats.add({'id': 'kfx', 'label': 'KFX'});
+    advertisedInputExtensions.add('.kfx');
+    final capabilities = await service.connect('http://127.0.0.1:${server.port}');
+    expect(capabilities.kfxEnabled, isFalse);
+    expect(capabilities.outputFormats, isNot(contains('kfx')));
+    expect(capabilities.inputExtensions, isNot(contains('.kfx')));
+  });
+
   test('exposes KFX only when the server explicitly advertises the feature', () async {
     kfxEnabled = true;
     advertisedFormats.add({'id': 'kfx', 'label': 'KFX'});
