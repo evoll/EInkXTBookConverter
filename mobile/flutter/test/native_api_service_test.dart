@@ -19,6 +19,8 @@ void main() {
   var stallConvertResponse = false;
   var oversizedConvertResponse = false;
   var declareOversizedContentLength = false;
+  var oversizedFormatsResponse = false;
+  var declareOversizedFormatsLength = false;
   String? lastBackend;
   String? lastOptions;
 
@@ -40,6 +42,8 @@ void main() {
     stallConvertResponse = false;
     oversizedConvertResponse = false;
     declareOversizedContentLength = false;
+    oversizedFormatsResponse = false;
+    declareOversizedFormatsLength = false;
     lastBackend = null;
     lastOptions = null;
     service = NativeApiService();
@@ -55,12 +59,22 @@ void main() {
         }));
       } else if (request.uri.path == '/api/formats' && request.method == 'GET') {
         request.response.headers.contentType = ContentType.json;
-        request.response.write(jsonEncode({
-          'formats': advertisedFormats,
-          'input_extensions': advertisedInputExtensions,
-          'available_backends': availableBackends,
-          if (includeUploadLimit) 'max_upload_bytes': advertisedMaxUploadBytes,
-        }));
+        if (oversizedFormatsResponse) {
+          const responseBytes = 8 * 1024 * 1024 + 1;
+          if (declareOversizedFormatsLength) {
+            request.response.contentLength = responseBytes;
+          } else {
+            request.response.headers.chunkedTransferEncoding = true;
+          }
+          request.response.add(List<int>.filled(responseBytes, 0x20));
+        } else {
+          request.response.write(jsonEncode({
+            'formats': advertisedFormats,
+            'input_extensions': advertisedInputExtensions,
+            'available_backends': availableBackends,
+            if (includeUploadLimit) 'max_upload_bytes': advertisedMaxUploadBytes,
+          }));
+        }
       } else if (request.uri.path == '/api/convert' && request.method == 'POST') {
         final body = await request.fold<List<int>>(<int>[], (bytes, chunk) => bytes..addAll(chunk));
         final multipart = latin1.decode(body);
@@ -250,6 +264,44 @@ void main() {
     );
 
     expect(postRequests, 0, reason: 'Oversized books must be rejected before network transfer.');
+  });
+
+  test('rejects oversized JSON capability responses with and without Content-Length', () async {
+    for (final declareLength in [true, false]) {
+      final boundedService = NativeApiService();
+      try {
+        await server.close(force: true);
+        server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        server.listen((request) async {
+          if (request.uri.path == '/api/health') {
+            request.response.headers.contentType = ContentType.json;
+            request.response.write(jsonEncode({
+              'status': 'ok',
+              'version': '0.4.245',
+              'features': {'kfx': false},
+            }));
+          } else if (request.uri.path == '/api/formats') {
+            request.response.headers.contentType = ContentType.json;
+            const responseBytes = 8 * 1024 * 1024 + 1;
+            if (declareLength) {
+              request.response.contentLength = responseBytes;
+            } else {
+              request.response.headers.chunkedTransferEncoding = true;
+            }
+            request.response.add(List<int>.filled(responseBytes, 0x20));
+          }
+        });
+        await expectLater(
+          boundedService.connect('http://127.0.0.1:${server.port}'),
+          throwsA(isA<HttpException>()),
+          reason: declareLength
+              ? 'Reject an oversized declared JSON Content-Length before buffering.'
+              : 'Reject an oversized chunked JSON response while streaming.',
+        );
+      } finally {
+        boundedService.close();
+      }
+    }
   });
 
   test('rejects oversized binary responses with and without Content-Length', () async {
