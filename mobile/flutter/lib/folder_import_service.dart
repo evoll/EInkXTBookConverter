@@ -45,8 +45,8 @@ class FolderImportService {
   }) async {
     final books = <FolderImportedBook>[];
     final seen = <String>{...existingKeys};
-    var queuedBytes = initialQueuedBytes.clamp(0, maxQueuedBytes);
-    var queuedBooks = initialQueuedBooks.clamp(0, maxQueuedBooks);
+    var queuedBytes = initialQueuedBytes.clamp(0, maxQueuedBytes).toInt();
+    var queuedBooks = initialQueuedBooks.clamp(0, maxQueuedBooks).toInt();
     var skippedUnsupported = 0;
     var skippedDuplicates = 0;
     var skippedLimits = 0;
