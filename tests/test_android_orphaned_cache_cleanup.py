@@ -19,6 +19,8 @@ def test_startup_removes_orphaned_saf_cache_handoffs() -> None:
     configure = ACTIVITY.split("override fun configureFlutterEngine", 1)[1].split(
         "MethodChannel(", 1
     )[0]
+    assert "synchronized(startupCleanupLock)" in configure
+    assert "if (!startupCleanupCompleted)" in configure
     assert "CacheTempCleanup.removeOrphanedFiles(cacheDir)" in configure
 
 
