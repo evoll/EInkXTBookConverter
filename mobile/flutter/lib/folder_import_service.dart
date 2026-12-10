@@ -53,7 +53,10 @@ class FolderImportService {
     var readFailures = 0;
 
     for (final entry in entries) {
-      if (entry is! Map) continue;
+      if (entry is! Map) {
+        readFailures++;
+        continue;
+      }
       final rawPath = entry['path'];
       if (rawPath is! String || rawPath.isEmpty) {
         readFailures++;
