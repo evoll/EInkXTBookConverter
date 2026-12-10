@@ -48,12 +48,30 @@ def test_malformed_native_metadata_still_cleans_the_handoff_file() -> None:
     assert "readFailures++;" in SERVICE
     assert "final rawPath = entry['path'];" in SERVICE
     assert "if (rawPath is! String || rawPath.isEmpty)" in SERVICE
-    assert "final file = File(rawPath);" in SERVICE
+    assert "final candidate = File(rawPath);" in SERVICE
+    assert "FileSystemEntity.type(candidate.path, followLinks: false)" in SERVICE
+    assert "candidate.resolveSymbolicLinks()" in SERVICE
+    assert "canonicalFile.parent.path != canonicalCacheRoot" in SERVICE
+    assert "einkxt-folder-[0-9]+-[0-9]+\\.bin" in SERVICE
     assert "final rawName = entry['name'];" in SERVICE
     assert "if (rawName is! String || rawName.isEmpty)" in SERVICE
-    assert SERVICE.index("final file = File(rawPath);") < SERVICE.index(
+    assert SERVICE.index("file = canonicalFile;") < SERVICE.index(
         "final rawName = entry['name'];"
     )
     assert "cleans cache handoffs when native entry metadata is malformed" in (
+        ROOT / "mobile" / "flutter" / "test" / "folder_import_service_test.dart"
+    ).read_text(encoding="utf-8")
+
+
+def test_folder_cache_cleanup_is_confined_to_native_app_cache_handoffs() -> None:
+    assert "required String cacheRootPath" in SERVICE
+    assert "Directory(cacheRootPath).resolveSymbolicLinks()" in SERVICE
+    assert "getFolderImportCacheRoot" in MAIN
+    assert "cacheRootPath: cacheRootPath" in MAIN
+    assert "getFolderImportCacheRoot" in (
+        ROOT / "mobile" / "flutter" / "android" / "app" / "src" / "main"
+        / "kotlin" / "com" / "einkxt" / "flutter" / "MainActivity.kt"
+    ).read_text(encoding="utf-8")
+    assert "does not delete paths outside the app cache or non-owned cache files" in (
         ROOT / "mobile" / "flutter" / "test" / "folder_import_service_test.dart"
     ).read_text(encoding="utf-8")
