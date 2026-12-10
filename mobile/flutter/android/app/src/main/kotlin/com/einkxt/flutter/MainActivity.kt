@@ -12,6 +12,11 @@ import java.io.FileOutputStream
 import java.util.Locale
 
 class MainActivity : FlutterActivity() {
+    private companion object {
+        private val startupCleanupLock = Any()
+        private var startupCleanupCompleted = false
+    }
+
     private val settingsChannel = "einkxt/settings"
     private val directoryChannel = "einkxt/directory"
     private val directoryRequestCode = 6108
@@ -24,6 +29,14 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // Recover transient files left behind if the process was killed during
+        // SAF folder import or a batch-output handoff.
+        synchronized(startupCleanupLock) {
+            if (!startupCleanupCompleted) {
+                runCatching { CacheTempCleanup.removeOrphanedFiles(cacheDir) }
+                startupCleanupCompleted = true
+            }
+        }
         val preferences = getSharedPreferences("einkxt_settings", Context.MODE_PRIVATE)
         val restoredOutputTreeUri = preferences.getString(outputFolderPreferenceKey, null)
             ?.let { runCatching { Uri.parse(it) }.getOrNull() }
