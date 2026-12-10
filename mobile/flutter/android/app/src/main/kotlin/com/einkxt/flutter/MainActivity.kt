@@ -329,19 +329,18 @@ class MainActivity : FlutterActivity() {
     private fun sanitizeOutputFileName(fileName: String): String {
         val trimmed = fileName.trim()
         if (trimmed.isEmpty()) return ""
-        val sanitized = buildString {
-            trimmed.codePoints().forEach { codePoint ->
-                val type = Character.getType(codePoint)
-                val unsafe = Character.isISOControl(codePoint) ||
-                    type == Character.FORMAT.toInt() ||
-                    codePoint in intArrayOf(0x2F, 0x5C, 0x3A, 0x22, 0x3C, 0x3E, 0x7C, 0x3F, 0x2A)
-                if (unsafe) {
-                    append('_')
-                } else {
-                    appendCodePoint(codePoint)
-                }
-            }
-        }.trim().trimEnd('.', ' ')
+        val sanitizedBuilder = StringBuilder()
+        var offset = 0
+        while (offset < trimmed.length) {
+            val codePoint = Character.codePointAt(trimmed, offset)
+            val type = Character.getType(codePoint)
+            val unsafe = Character.isISOControl(codePoint) ||
+                type == Character.FORMAT.toInt() ||
+                codePoint in intArrayOf(0x2F, 0x5C, 0x3A, 0x22, 0x3C, 0x3E, 0x7C, 0x3F, 0x2A)
+            if (unsafe) sanitizedBuilder.append('_') else sanitizedBuilder.appendCodePoint(codePoint)
+            offset += Character.charCount(codePoint)
+        }
+        val sanitized = sanitizedBuilder.toString().trim().trimEnd('.', ' ')
         if (sanitized.isEmpty() || sanitized == "." || sanitized == "..") return "book"
         val extensionSeparator = sanitized.lastIndexOf('.')
         val stem = if (extensionSeparator > 0) sanitized.substring(0, extensionSeparator) else sanitized
@@ -354,10 +353,16 @@ class MainActivity : FlutterActivity() {
         val safeStem = if (deviceName in reservedDeviceNames) "_$stem" else stem
         val extension = if (extensionSeparator > 0) sanitized.substring(extensionSeparator) else ""
         val boundedStemLength = (180 - extension.length).coerceAtLeast(1)
-        val boundedStem = buildString {
-            safeStem.codePoints().limit(boundedStemLength.toLong()).forEach { appendCodePoint(it) }
+        val boundedStem = StringBuilder()
+        var stemOffset = 0
+        var retainedCodePoints = 0
+        while (stemOffset < safeStem.length && retainedCodePoints < boundedStemLength) {
+            val codePoint = Character.codePointAt(safeStem, stemOffset)
+            boundedStem.appendCodePoint(codePoint)
+            stemOffset += Character.charCount(codePoint)
+            retainedCodePoints++
         }
-        return boundedStem + extension
+        return boundedStem.toString() + extension
     }
 
     private fun outputMimeType(fileName: String): String {
