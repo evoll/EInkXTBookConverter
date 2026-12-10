@@ -53,6 +53,7 @@ def test_saf_mime_type_is_derived_from_the_sanitized_filename() -> None:
     assert "mimeType.ifBlank" not in save
     assert 'lower.endsWith(".kepub.epub")' in mime
     assert 'lower.endsWith(".fb2.zip")' in mime
+    assert 'lower.endsWith(".fb3")' in mime
     assert 'lower.endsWith(".pdf")' in mime
     assert 'lower.endsWith(".docx")' in mime
     assert '"application/octet-stream"' in mime
