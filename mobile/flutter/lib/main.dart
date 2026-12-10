@@ -83,6 +83,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   final _folderImportService = const FolderImportService();
   final _apiService = NativeApiService();
   final _serverUrlController = TextEditingController();
+  final _apiKeyController = TextEditingController();
   static const _settingsChannel = MethodChannel('einkxt/settings');
   static const _directoryChannel = MethodChannel('einkxt/directory');
   final List<SelectedBook> _books = [];
@@ -93,7 +94,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   String _language = 'system';
   String _themeMode = 'system';
   int _selectedTab = 0;
-  String _output = 'fb2';
+  String _output = 'epub3';
   String _profile = 'generic';
   bool _busy = false;
   bool _optimizeImages = false;
@@ -108,6 +109,12 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   bool _epubBusy = false;
   NativeApiCapabilities? _serverCapabilities;
   bool _serverBusy = false;
+  bool _serverEnabled = true;
+  bool _showApiKey = false;
+  bool _saveToSelectedFolder = true;
+  bool _overwriteExisting = false;
+  bool _openAfterConversion = true;
+  String? _outputFolderLabel;
   bool _preferServer = true;
   String _serverBackend = 'native';
   String _serverStatus = 'Не подключён';
@@ -175,6 +182,11 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   Map<String, Object?> _conversionSettingsSnapshot() => {
     'language': _language,
     'theme_mode': _themeMode,
+    'api_key': _apiKeyController.text,
+    'server_enabled': _serverEnabled,
+    'save_to_selected_folder': _saveToSelectedFolder,
+    'overwrite_existing': _overwriteExisting,
+    'open_after_conversion': _openAfterConversion,
     'output': _output,
     'profile': _profile,
     'optimize_images': _optimizeImages,
@@ -232,6 +244,11 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 restoreChoiceValue(decoded[key], fallback, allowed);
             _language = stringValue('language') ?? _language;
             _themeMode = stringValue('theme_mode') ?? _themeMode;
+            _apiKeyController.text = stringValue('api_key') ?? '';
+            _serverEnabled = boolValue('server_enabled', _serverEnabled);
+            _saveToSelectedFolder = boolValue('save_to_selected_folder', _saveToSelectedFolder);
+            _overwriteExisting = boolValue('overwrite_existing', _overwriteExisting);
+            _openAfterConversion = boolValue('open_after_conversion', _openAfterConversion);
             if (!const {'system', 'light', 'dark'}.contains(_themeMode)) _themeMode = 'system';
             appThemeMode.value = switch (_themeMode) { 'light' => ThemeMode.light, 'dark' => ThemeMode.dark, _ => ThemeMode.system };
             if (!const {'system', 'ru', 'en'}.contains(_language)) _language = 'system';
@@ -311,7 +328,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       final saved = await _settingsChannel.invokeMethod<String>('getServerUrl');
       if (!mounted || saved == null || saved.trim().isEmpty) return;
       _serverUrlController.text = saved.trim();
-      await _connectServer(silent: true);
+      if (_serverEnabled) await _connectServer(silent: true);
     } catch (_) {
       // The settings channel is only installed in the Android host application.
     }
@@ -327,13 +344,13 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
 
   Future<void> _connectServer({bool silent = false}) async {
     final url = _serverUrlController.text.trim();
-    if (url.isEmpty || _serverBusy || _busy) return;
+    if (!_serverEnabled || url.isEmpty || _serverBusy || _busy) return;
     setState(() {
       _serverBusy = true;
       _serverStatus = _t('Подключение…', 'Connecting…');
     });
     try {
-      final capabilities = await _apiService.connect(url);
+      final capabilities = await _apiService.connect(url, apiKey: _apiKeyController.text);
       if (!mounted) return;
       setState(() {
         _serverCapabilities = capabilities;
@@ -355,7 +372,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     }
   }
 
-  Future<void> _disconnectServer() async {
+  Future<void> _disconnectServer({bool clearSavedUrl = true}) async {
     if (_busy || _serverBusy) return;
     setState(() {
       _serverCapabilities = null;
@@ -363,7 +380,17 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       _serverStatus = _t('Не подключён', 'Not connected');
       if (!_localOutputIds.contains(_output)) _output = 'fb2';
     });
-    await _saveServerUrl('');
+    if (clearSavedUrl) await _saveServerUrl('');
+  }
+
+  Future<void> _toggleServer(bool enabled) async {
+    setState(() => _serverEnabled = enabled);
+    await _saveConversionSettings();
+    if (enabled) {
+      await _connectServer();
+    } else {
+      await _disconnectServer(clearSavedUrl: false);
+    }
   }
 
   static const _localInputExtensions = <String>{
@@ -1206,6 +1233,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _serverUrlController.dispose();
+    _apiKeyController.dispose();
     _apiService.close();
     super.dispose();
   }
