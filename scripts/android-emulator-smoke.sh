@@ -2,10 +2,42 @@
 set -euo pipefail
 
 apk_path="$1"
-adb shell settings put global package_verifier_enable 0 || true
-adb shell settings put global verifier_verify_adb_installs 0 || true
-adb shell settings put global package_verifier_user_consent -1 || true
-python3 -c 'import subprocess,sys; sys.exit(subprocess.run(sys.argv[2:], timeout=int(sys.argv[1])).returncode)' 180 adb install --no-streaming -r "$apk_path"
+
+configure_package_verifier() {
+  adb shell settings put global package_verifier_enable 0 || true
+  adb shell settings put global verifier_verify_adb_installs 0 || true
+  adb shell settings put global package_verifier_user_consent -1 || true
+  # API 35 can otherwise wait for an emulator verifier service that is not
+  # provisioned in the headless image, failing a valid local APK install.
+  adb shell settings put global verifier_timeout 0 || true
+  adb shell settings put global verifier_default_response 1 || true
+}
+
+install_apk() {
+  local output=""
+  local status=0
+
+  for attempt in $(seq 1 3); do
+    configure_package_verifier
+    if output="$(python3 -c 'import subprocess,sys; p=subprocess.run(sys.argv[2:], timeout=int(sys.argv[1]), text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT); print(p.stdout, end=""); sys.exit(p.returncode)' 180 adb install -r "$apk_path" 2>&1)"; then
+      printf '%s' "$output"
+      return 0
+    else
+      status=$?
+      printf '%s\n' "$output"
+      if [[ "$output" != *"INSTALL_FAILED_VERIFICATION_FAILURE"* ]]; then
+        return "$status"
+      fi
+      echo "APK integrity verification timed out on install attempt $attempt; resetting verifier settings and retrying." >&2
+      sleep 3
+    fi
+  done
+
+  echo "APK installation failed after three integrity-verification retries." >&2
+  return "$status"
+}
+
+install_apk
 
 for attempt in $(seq 1 3); do
   launch_output="$(python3 -c 'import subprocess,sys; p=subprocess.run(sys.argv[2:], timeout=int(sys.argv[1]), text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT); print(p.stdout, end=""); sys.exit(p.returncode)' 20 adb shell am start -n com.einkxt.flutter/.MainActivity 2>&1 || true)"
