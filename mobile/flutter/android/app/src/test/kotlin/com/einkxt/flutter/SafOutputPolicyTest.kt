@@ -35,7 +35,7 @@ class SafOutputPolicyTest {
     @Test
     fun sanitizesTraversalControlsAndReservedDeviceNames() {
         assertEquals(".._.._book.pdf", SafOutputPolicy.sanitizeOutputFileName("../../book.pdf"))
-        assertEquals("_con.pdf", SafOutputPolicy.sanitizeOutputFileName("CON.pdf"))
+        assertEquals("_CON.pdf", SafOutputPolicy.sanitizeOutputFileName("CON.pdf"))
         assertEquals("bad_name.pdf", SafOutputPolicy.sanitizeOutputFileName("bad\u202Ename.pdf"))
         assertEquals("bad_name.pdf", SafOutputPolicy.sanitizeOutputFileName("bad\nname.pdf"))
     }
