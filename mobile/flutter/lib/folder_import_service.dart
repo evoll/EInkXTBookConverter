@@ -28,6 +28,7 @@ class FolderImportService {
     this.maxInputFileBytes = 128 * 1024 * 1024,
     this.maxQueuedBytes = 256 * 1024 * 1024,
     this.maxQueuedBooks = 1000,
+    this.readFileForTesting,
   }) : assert(maxInputFileBytes > 0),
        assert(maxQueuedBytes > 0),
        assert(maxQueuedBooks > 0);
@@ -35,6 +36,9 @@ class FolderImportService {
   final int maxInputFileBytes;
   final int maxQueuedBytes;
   final int maxQueuedBooks;
+
+  /// Optional deterministic reader override for exercising file-change races.
+  final Future<Uint8List> Function(File file, int expectedBytes)? readFileForTesting;
 
   Future<FolderImportResult> readEntries(
     List<dynamic> entries, {
@@ -134,7 +138,10 @@ class FolderImportService {
           continue;
         }
 
-        final bytes = await _readBounded(file, reportedLength);
+        final bytes = await (readFileForTesting ?? _readBounded)(file, reportedLength);
+        if (bytes.length != reportedLength) {
+          throw const FormatException('Cached folder import changed while it was being read.');
+        }
         if (bytes.length > maxInputFileBytes ||
             bytes.length > remainingQueueBytes ||
             queuedBooks >= maxQueuedBooks) {
