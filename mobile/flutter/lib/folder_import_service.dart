@@ -54,12 +54,22 @@ class FolderImportService {
 
     for (final entry in entries) {
       if (entry is! Map) continue;
-      final name = entry['name'];
-      final path = entry['path'];
-      if (name is! String || path is! String || name.isEmpty || path.isEmpty) continue;
+      final rawPath = entry['path'];
+      if (rawPath is! String || rawPath.isEmpty) {
+        readFailures++;
+        continue;
+      }
 
-      final file = File(path);
+      // Resolve the cache file before validating the remaining metadata so a
+      // malformed native handoff cannot strand a temporary file until restart.
+      final file = File(rawPath);
       try {
+        final rawName = entry['name'];
+        if (rawName is! String || rawName.isEmpty) {
+          readFailures++;
+          continue;
+        }
+        final name = rawName;
         if (!_isSupportedName(name, allowedExtensions)) {
           skippedUnsupported++;
           continue;
