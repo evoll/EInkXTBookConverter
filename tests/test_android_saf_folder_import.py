@@ -75,3 +75,13 @@ def test_output_name_collision_check_fails_closed_when_provider_query_is_unavail
     assert "The selected provider could not enumerate the output folder." in output_names
     assert "?: throw IllegalStateException" in output_names
     assert "cursor.use {" in output_names
+
+
+def test_folder_import_rejects_a_cache_file_that_changes_during_read() -> None:
+    reader = (
+        ROOT / "mobile" / "flutter" / "lib" / "folder_import_service.dart"
+    ).read_text(encoding="utf-8")
+
+    assert "bytes.length != reportedLength" in reader
+    assert "Cached folder import changed while it was being read." in reader
+    assert "readFileForTesting ?? _readBounded" in reader
