@@ -99,6 +99,27 @@ jobs:
         run: flutter analyze
       - name: Run conversion unit tests
         run: flutter test --reporter expanded
+      - name: Run Android SAF filename policy JVM tests
+        shell: bash
+        run: |
+          set -uo pipefail
+          LOG="$RUNNER_TEMP/saf-policy-jvm-tests.log"
+          for ATTEMPT in 1 2 3; do
+            set +e
+            gradle -p android :app:testDebugUnitTest 2>&1 | tee "$LOG"
+            STATUS=${PIPESTATUS[0]}
+            set -e
+            if [ "$STATUS" -eq 0 ]; then
+              exit 0
+            fi
+            if ! grep -Eqi '429|Too Many Requests|Could not GET' "$LOG"; then
+              exit "$STATUS"
+            fi
+            if [ "$ATTEMPT" -lt 3 ]; then
+              sleep "$((ATTEMPT * 20))"
+            fi
+          done
+          exit 1
       - name: Build dedicated Android debug APK
         shell: bash
         env:
