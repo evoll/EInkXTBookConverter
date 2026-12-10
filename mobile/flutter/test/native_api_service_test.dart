@@ -404,6 +404,50 @@ void main() {
     );
     expect(malformed.fileName, 'source.pdf');
 
+    responseContentDisposition = "attachment; filename*=UTF-8''CON.device.pdf";
+    final reservedDeviceName = await service.convert(
+      baseUrl: 'http://127.0.0.1:${server.port}',
+      fileName: 'source.txt',
+      input: Uint8List.fromList(utf8.encode('Hello')),
+      outputFormat: 'pdf',
+      backend: 'native',
+      options: const {},
+    );
+    expect(reservedDeviceName.fileName, 'source.pdf');
+
+    responseContentDisposition = "attachment; filename*=UTF-8''bad%0Aname.pdf";
+    final controlCharacter = await service.convert(
+      baseUrl: 'http://127.0.0.1:${server.port}',
+      fileName: 'source.txt',
+      input: Uint8List.fromList(utf8.encode('Hello')),
+      outputFormat: 'pdf',
+      backend: 'native',
+      options: const {},
+    );
+    expect(controlCharacter.fileName, 'source.pdf');
+
+    responseContentDisposition = "attachment; filename*=UTF-8''bad%E2%80%AEname.pdf";
+    final bidiControl = await service.convert(
+      baseUrl: 'http://127.0.0.1:${server.port}',
+      fileName: 'source.txt',
+      input: Uint8List.fromList(utf8.encode('Hello')),
+      outputFormat: 'pdf',
+      backend: 'native',
+      options: const {},
+    );
+    expect(bidiControl.fileName, 'source.pdf');
+
+    responseContentDisposition = "attachment; filename*=UTF-8''NaN.pdf";
+    final overlong = await service.convert(
+      baseUrl: 'http://127.0.0.1:${server.port}',
+      fileName: 'source.txt',
+      input: Uint8List.fromList(utf8.encode('Hello')),
+      outputFormat: 'pdf',
+      backend: 'native',
+      options: const {},
+    );
+    expect(overlong.fileName, 'source.pdf');
+
     responseContentDisposition = "attachment; filename*=UTF-8''Caf%C3%A9%20book.pdf";
     final unicodeName = await service.convert(
       baseUrl: 'http://127.0.0.1:${server.port}',
