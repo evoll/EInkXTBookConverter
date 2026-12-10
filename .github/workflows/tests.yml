@@ -238,7 +238,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             artifact: linux-x64
             executable: dist/EInkXTBookConverter/EInkXTBookConverter
           - os: ubuntu-24.04-arm
