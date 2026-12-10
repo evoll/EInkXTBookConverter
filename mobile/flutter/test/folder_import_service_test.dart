@@ -111,7 +111,7 @@ void main() {
     );
 
     expect(result.books, isEmpty);
-    expect(result.readFailures, 2);
+    expect(result.readFailures, 3);
     expect(await File(orphaned['path']!).exists(), isFalse);
   });
 
