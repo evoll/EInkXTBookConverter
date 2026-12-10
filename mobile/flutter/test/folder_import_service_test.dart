@@ -80,6 +80,34 @@ void main() {
     expect(result.readFailures, 0);
   });
 
+  test('rejects a cache file that shrinks between size check and stream read', () async {
+    final entry = await cacheEntry('changing.epub', [1, 2, 3, 4]);
+
+    service = FolderImportService(
+      maxInputFileBytes: 8,
+      maxQueuedBytes: 10,
+      maxQueuedBooks: 3,
+      readFileForTesting: (file, expectedBytes) async {
+        expect(expectedBytes, 4);
+        return Uint8List.fromList([1, 2]);
+      },
+    );
+
+    final result = await service.readEntries(
+      [entry],
+      cacheRootPath: tempDirectory.path,
+      allowedExtensions: {'.epub'},
+      existingKeys: const {},
+      initialQueuedBytes: 0,
+      initialQueuedBooks: 0,
+    );
+
+    expect(result.books, isEmpty);
+    expect(result.readFailures, 1);
+    expect(result.skippedLimits, 0);
+    expect(await File(entry['path']!).exists(), isFalse);
+  });
+
   test('enforces the per-file ceiling and reports missing cache files', () async {
     final tooLarge = await cacheEntry('large.txt', List<int>.filled(9, 1));
     final missing = <String, String>{
