@@ -1,3 +1,11 @@
+## Stage 4.342 — refine Android mockup upload target and verify primary screen structure
+
+- Retain the Stage 4.341 Android two-tab Converter/Settings redesign and its existing server, language/theme, default profile/output, output-folder, overwrite and open-after-conversion functionality.
+- Match the supplied mockup more closely by rendering the file/folder upload target with a rounded dashed outline, while preserving the existing supported-file pickers and file queue.
+- Add widget regression coverage for the dashed upload target, file/folder actions, default Converter tab, fixed conversion action and Settings navigation.
+- Keep package version 0.4.256; synchronize the project stage to 4.342 and Android build number to 4342. GitHub Pages KFX remains disabled.
+- Physical-device layout verification across compact and large Android screens remains outstanding.
+
 ## Stage 4.337 — confine Android SAF cache cleanup to owned files
 
 - Treat native folder-import cache paths as untrusted method-channel input before any file read or deletion.
