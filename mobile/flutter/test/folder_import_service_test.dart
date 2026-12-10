@@ -38,8 +38,8 @@ void main() {
     final unsupported = await cacheEntry('ignored.exe', [4]);
 
     final result = await service.readEntries(
-      cacheRootPath: tempDirectory.path,
       [fits, noRoom, tooLarge, unsupported],
+      cacheRootPath: tempDirectory.path,
       allowedExtensions: {'.epub'},
       existingKeys: const {},
       initialQueuedBytes: 6,
@@ -64,8 +64,8 @@ void main() {
     final beyondCount = await cacheEntry('last.fb2.zip', [6]);
 
     final result = await service.readEntries(
-      cacheRootPath: tempDirectory.path,
       [duplicate, newBook, beyondCount],
+      cacheRootPath: tempDirectory.path,
       allowedExtensions: {'.fb2.zip'},
       existingKeys: const {'same.fb2.zip|3'},
       initialQueuedBytes: 0,
@@ -88,8 +88,8 @@ void main() {
     };
 
     final result = await service.readEntries(
-      cacheRootPath: tempDirectory.path,
       [tooLarge, missing],
+      cacheRootPath: tempDirectory.path,
       allowedExtensions: {'txt'},
       existingKeys: const {},
       initialQueuedBytes: 0,
@@ -104,12 +104,12 @@ void main() {
   test('cleans cache handoffs when native entry metadata is malformed', () async {
     final orphaned = await cacheEntry('orphaned.epub', [1, 2, 3]);
     final result = await service.readEntries(
-      cacheRootPath: tempDirectory.path,
       [
         {'name': 42, 'path': orphaned['path']},
         {'name': 'missing-path.epub', 'path': ''},
         'not-a-map',
       ],
+      cacheRootPath: tempDirectory.path,
       allowedExtensions: {'.epub'},
       existingKeys: const {},
       initialQueuedBytes: 0,
@@ -134,11 +134,11 @@ void main() {
     await unrelated.writeAsBytes([4, 5, 6], flush: true);
 
     final result = await service.readEntries(
-      cacheRootPath: tempDirectory.path,
       [
         {'name': 42, 'path': outside.path},
         {'name': 42, 'path': unrelated.path},
       ],
+      cacheRootPath: tempDirectory.path,
       allowedExtensions: {'.epub'},
       existingKeys: const {},
       initialQueuedBytes: 0,
@@ -154,8 +154,8 @@ void main() {
     final empty = await cacheEntry('empty.txt', const []);
 
     final result = await service.readEntries(
-      cacheRootPath: tempDirectory.path,
       [empty],
+      cacheRootPath: tempDirectory.path,
       allowedExtensions: {'txt'},
       existingKeys: const {},
       initialQueuedBytes: 10,
