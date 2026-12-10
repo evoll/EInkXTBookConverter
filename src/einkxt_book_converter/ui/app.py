@@ -9,7 +9,7 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication, QFileDialog, QHBoxLayout, QLabel, QListWidget, QMainWindow,
     QMessageBox, QInputDialog, QPushButton, QComboBox, QCheckBox, QVBoxLayout, QWidget, QSpinBox, QFormLayout, QToolButton,
-    QScrollArea, QSplitter,
+    QScrollArea, QSplitter, QSizePolicy,
 )
 
 from ..conversion.dispatcher import convert_file
@@ -225,6 +225,11 @@ class MainWindow(QMainWindow):
         self.advanced_scroll.setWidget(self.advanced_panel)
         self.advanced_scroll.setVisible(False)
         self.advanced_scroll.setMinimumHeight(0)
+        # The hidden advanced form must not inflate the collapsed settings pane
+        # through QScrollArea's content-derived size hint.
+        self.advanced_scroll.setSizePolicy(
+            QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored
+        )
         self.advanced_panel.setVisible(False)
         self.advanced_toggle.toggled.connect(self.advanced_scroll.setVisible)
         settings_layout.addWidget(self.advanced_scroll, 1)
@@ -254,12 +259,12 @@ class MainWindow(QMainWindow):
         self.settings_container = settings_container
         self.settings_container.setMinimumHeight(190)
         self.main_splitter.setHandleWidth(8)
-        self.main_splitter.setStretchFactor(0, 1)
-        self.main_splitter.setStretchFactor(1, 1)
-        # Match the reference layout: the book queue and settings region share
-        # the available vertical space, with the conversion footer anchored below.
-        self.main_splitter.setSizes([1, 1])
+        self.main_splitter.setStretchFactor(0, 4)
+        self.main_splitter.setStretchFactor(1, 3)
+        # Match the reference's roughly 4:3 queue/settings split. Apply sizes
+        # after installing the central widget so the splitter has a live layout.
         self.setCentralWidget(root)
+        self.main_splitter.setSizes([4, 3])
 
         add_files.clicked.connect(self.add_files)
         add_folder.clicked.connect(self.add_folder)
