@@ -52,7 +52,7 @@ def test_malformed_native_metadata_still_cleans_the_handoff_file() -> None:
     assert "FileSystemEntity.type(candidate.path, followLinks: false)" in SERVICE
     assert "candidate.resolveSymbolicLinks()" in SERVICE
     assert "canonicalFile.parent.path != canonicalCacheRoot" in SERVICE
-    assert "einkxt-folder-[0-9]+-[0-9]+\\.bin" in SERVICE
+    assert "einkxt-folder--?[0-9]+-[0-9]+\\.bin" in SERVICE
     assert "final rawName = entry['name'];" in SERVICE
     assert "if (rawName is! String || rawName.isEmpty)" in SERVICE
     assert SERVICE.index("file = canonicalFile;") < SERVICE.index(
