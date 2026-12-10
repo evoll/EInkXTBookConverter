@@ -9,7 +9,7 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication, QFileDialog, QHBoxLayout, QLabel, QListWidget, QMainWindow,
     QMessageBox, QInputDialog, QPushButton, QComboBox, QCheckBox, QVBoxLayout, QWidget, QSpinBox, QFormLayout, QToolButton,
-    QScrollArea, QSplitter, QSizePolicy,
+    QScrollArea, QSplitter, QSizePolicy, QLayout,
 )
 
 from ..conversion.dispatcher import convert_file
@@ -100,6 +100,7 @@ class MainWindow(QMainWindow):
         settings_container = QWidget()
         settings_layout = QVBoxLayout(settings_container)
         settings_layout.setContentsMargins(0, 0, 0, 0)
+        settings_layout.setSizeConstraint(QLayout.SizeConstraint.SetNoConstraint)
 
         options = QHBoxLayout()
         self.output_label = QLabel("Output format:")
@@ -224,7 +225,8 @@ class MainWindow(QMainWindow):
         self.advanced_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.advanced_scroll.setWidget(self.advanced_panel)
         self.advanced_scroll.setVisible(False)
-        self.advanced_scroll.setMinimumHeight(0)
+        self.advanced_scroll.setMinimumSize(0, 0)
+        self.advanced_panel.setMinimumSize(0, 0)
         # The hidden advanced form must not inflate the collapsed settings pane
         # through QScrollArea's content-derived size hint.
         self.advanced_scroll.setSizePolicy(
