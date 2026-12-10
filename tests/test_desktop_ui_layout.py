@@ -38,7 +38,7 @@ def test_desktop_book_queue_and_settings_are_resizable(desktop_window):
     sizes = window.main_splitter.sizes()
     assert sizes[0] > sizes[1]
     assert sizes[1] > 0
-    assert abs((sizes[0] / sizes[1]) - 2.0) < 0.4
+    assert abs((sizes[0] / sizes[1]) - 1.0) < 0.2
     assert window.settings_container.minimumHeight() <= 220
 
     initial_settings_height = sizes[1]
@@ -71,11 +71,18 @@ def test_desktop_advanced_settings_have_vertical_scroll_area(desktop_window):
     assert window.advanced_scroll.isVisible()
     assert window.advanced_scroll.height() > 0
     expanded_height = window.advanced_scroll.height()
+    assert window.output_label.isVisible()
+    assert window.advanced_toggle.isVisible()
+    assert window.convert_button.isVisible()
+    assert window.convert_button.parentWidget() is window.settings_container
 
     window.advanced_toggle.setChecked(False)
     QApplication.processEvents()
     assert not window.advanced_scroll.isVisible()
     assert window.advanced_scroll.height() == expanded_height
+    assert window.output_label.isVisible()
+    assert window.advanced_toggle.isVisible()
+    assert window.convert_button.isVisible()
 
 
 def test_desktop_starts_maximized_and_keeps_footer_outside_scroll_area(desktop_window):
