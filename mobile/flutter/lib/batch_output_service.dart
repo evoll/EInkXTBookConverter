@@ -17,6 +17,7 @@ class BatchOutputService {
     required String fileName,
     required Uint8List bytes,
     required String mimeType,
+    bool overwrite = false,
   }) async {
     final temporary = File(
       '${Directory.systemTemp.path}/einkxt-output-${DateTime.now().microsecondsSinceEpoch}.bin',
@@ -29,6 +30,7 @@ class BatchOutputService {
           'fileName': fileName,
           'tempPath': temporary.path,
           'mimeType': mimeType,
+          'overwrite': overwrite,
         },
       );
     } finally {

@@ -58,6 +58,9 @@ class MainActivity : FlutterActivity() {
                 val preferences = getSharedPreferences("einkxt_settings", Context.MODE_PRIVATE)
                 when (call.method) {
                     "getServerUrl" -> result.success(preferences.getString("server_url", "") ?: "")
+                    "getOutputDirectoryName" -> result.success(outputTreeUri?.let { uri ->
+                        runCatching { queryDisplayName(DocumentsContract.buildDocumentUriUsingTree(uri, DocumentsContract.getTreeDocumentId(uri))) }.getOrNull()
+                    } ?: "")
                     "setServerUrl" -> {
                         val url = call.argument<String>("url")?.trim().orEmpty()
                         preferences.edit().putString("server_url", url).apply()
@@ -146,13 +149,28 @@ class MainActivity : FlutterActivity() {
                             result.error("output_folder_picker_failed", error.message, null)
                         }
                     }
+                    "openOutputFile" -> {
+                        try {
+                            val rawUri = call.argument<String>("uri") ?: throw IllegalArgumentException("Output URI is missing.")
+                            val mimeType = call.argument<String>("mimeType") ?: "application/octet-stream"
+                            val intent = Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(Uri.parse(rawUri), mimeType)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            startActivity(intent)
+                            result.success(true)
+                        } catch (error: Exception) {
+                            result.error("output_open_failed", error.message, null)
+                        }
+                    }
                     "saveOutputFile" -> {
                         try {
                             val fileName = call.argument<String>("fileName")
                                 ?: throw IllegalArgumentException("Output file name is missing.")
                             val tempPath = call.argument<String>("tempPath")
                                 ?: throw IllegalArgumentException("Temporary output path is missing.")
-                            result.success(saveOutputFile(fileName, tempPath))
+                            val overwrite = call.argument<Boolean>("overwrite") ?: false
+                            result.success(saveOutputFile(fileName, tempPath, overwrite))
                         } catch (error: Exception) {
                             result.error("output_save_failed", error.message, null)
                         }
@@ -287,7 +305,7 @@ class MainActivity : FlutterActivity() {
         super.onActivityResult(requestCode, resultCode, data)
     }
 
-    private fun saveOutputFile(fileName: String, tempPath: String): String {
+    private fun saveOutputFile(fileName: String, tempPath: String, overwrite: Boolean): String {
         val treeUri = outputTreeUri ?: throw IllegalStateException("Choose an output folder first.")
         // A provider or the user can revoke access while this activity remains alive.
         val hasPersistedAccess = contentResolver.persistedUriPermissions.any { permission ->
@@ -316,12 +334,13 @@ class MainActivity : FlutterActivity() {
         }
         val rootId = DocumentsContract.getTreeDocumentId(treeUri)
         val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId)
-        val uniqueName = uniqueOutputName(treeUri, rootId, safeName)
+        val existing = if (overwrite) findDocumentByName(treeUri, rootId, safeName) else null
+        val stagingName = if (existing != null) ".einkxt-${java.util.UUID.randomUUID()}.tmp" else uniqueOutputName(treeUri, rootId, safeName)
         val destination = DocumentsContract.createDocument(
             contentResolver,
             parentUri,
             SafOutputPolicy.outputMimeType(safeName),
-            uniqueName
+            stagingName
         ) ?: throw IllegalStateException("The selected provider could not create an output document.")
         try {
             SafOutputWriter.copyFileToOutput(temporary) {
@@ -329,14 +348,46 @@ class MainActivity : FlutterActivity() {
                     ?: throw IllegalStateException("The selected provider could not open the output document.")
             }
         } catch (error: Exception) {
-            try {
-                DocumentsContract.deleteDocument(contentResolver, destination)
-            } catch (_: Exception) {
-                // Best-effort cleanup of a partially written document.
-            }
+            runCatching { DocumentsContract.deleteDocument(contentResolver, destination) }
             throw error
         }
-        return uniqueName
+        if (existing == null) return destination.toString()
+
+        val backupName = ".einkxt-backup-${java.util.UUID.randomUUID()}.tmp"
+        val backup = DocumentsContract.renameDocument(contentResolver, existing, backupName)
+            ?: run {
+                runCatching { DocumentsContract.deleteDocument(contentResolver, destination) }
+                throw IllegalStateException("The existing file could not be staged for replacement; it was not overwritten.")
+            }
+        val renamed = DocumentsContract.renameDocument(contentResolver, destination, safeName)
+        if (renamed == null) {
+            runCatching { DocumentsContract.renameDocument(contentResolver, backup, safeName) }
+            runCatching { DocumentsContract.deleteDocument(contentResolver, destination) }
+            throw IllegalStateException("The new file could not be renamed. The previous file was restored when supported by the provider.")
+        }
+        runCatching { DocumentsContract.deleteDocument(contentResolver, backup) }
+        return renamed.toString()
+    }
+
+    private fun findDocumentByName(treeUri: Uri, parentDocumentId: String, requested: String): Uri? {
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocumentId)
+        val columns = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME
+        )
+        val cursor = contentResolver.query(childrenUri, columns, null, null, null)
+            ?: throw IllegalStateException("The selected provider could not enumerate the output folder.")
+        cursor.use {
+            val idColumn = it.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+            val nameColumn = it.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            while (it.moveToNext()) {
+                if (it.getString(nameColumn)?.equals(requested, ignoreCase = true) == true) {
+                    val id = it.getString(idColumn) ?: continue
+                    return DocumentsContract.buildDocumentUriUsingTree(treeUri, id)
+                }
+            }
+        }
+        return null
     }
 
     private fun uniqueOutputName(treeUri: Uri, parentDocumentId: String, requested: String): String {

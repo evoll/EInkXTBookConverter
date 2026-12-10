@@ -13,6 +13,7 @@ void main() {
     var folderSelections = 0;
     final savedNames = <String>[];
     final savedBytes = <List<int>>[];
+    final overwriteFlags = <bool>[];
 
     messenger.setMockMethodCallHandler(channel, (call) async {
       if (call.method == 'pickOutputDirectory') {
@@ -27,6 +28,7 @@ void main() {
         expect(bytes, isNotEmpty);
         savedNames.add(arguments['fileName']! as String);
         savedBytes.add(bytes);
+        overwriteFlags.add(arguments['overwrite'] as bool? ?? false);
         return arguments['fileName'];
       }
       return null;
@@ -48,6 +50,7 @@ void main() {
       fileName: 'second.fb2',
       bytes: secondBytes,
       mimeType: 'application/xml',
+      overwrite: true,
     );
 
     expect(folderSelections, 1);
@@ -55,5 +58,6 @@ void main() {
     expect(firstName, 'first.fb2');
     expect(secondName, 'second.fb2');
     expect(savedBytes, [firstBytes, secondBytes]);
+    expect(overwriteFlags, [false, true]);
   });
 }

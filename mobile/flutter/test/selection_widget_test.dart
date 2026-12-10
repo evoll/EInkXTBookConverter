@@ -19,6 +19,10 @@ void main() {
   });
 
   testWidgets('selected books can be removed individually and cleared', (tester) async {
+    tester.view.physicalSize = const Size(900, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(MaterialApp(
       home: ConverterHome(initialLanguage: 'ru', initialBooks: [
         SelectedBook('first.txt', Uint8List.fromList([1, 2, 3])),
@@ -26,44 +30,65 @@ void main() {
       ]),
     ));
 
-    expect(find.text('Выбрано книг: 2'), findsOneWidget);
+    expect(find.text('Список файлов (2)'), findsOneWidget);
     expect(find.text('first.txt'), findsOneWidget);
     expect(find.text('second.epub'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Удалить first.txt'));
+    final removeMenu = find.ancestor(
+      of: find.byTooltip('Удалить first.txt'),
+      matching: find.byType(PopupMenuButton<String>),
+    );
+    await tester.ensureVisible(removeMenu);
+    await tester.tap(removeMenu);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Удалить'));
+    await tester.pumpAndSettle();
     await tester.pumpAndSettle();
 
-    expect(find.text('Выбрано книг: 1'), findsOneWidget);
+    expect(find.text('Список файлов (1)'), findsOneWidget);
     expect(find.text('first.txt'), findsNothing);
     expect(find.text('second.epub'), findsOneWidget);
 
     await tester.tap(find.text('Очистить'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Выбрано книг:'), findsNothing);
-    expect(find.textContaining('Файлы ещё не выбраны.'), findsOneWidget);
+    expect(find.textContaining('Список файлов'), findsNothing);
+    expect(find.textContaining('Добавьте файлы или папку'), findsOneWidget);
   });
   testWidgets('converter is the default tab and settings owns language, theme and server controls', (tester) async {
+    tester.view.physicalSize = const Size(900, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(const MaterialApp(
       home: ConverterHome(initialLanguage: 'ru'),
     ));
 
-    expect(find.text('Выбрать книги'), findsOneWidget);
+    expect(find.text('Добавить файл'), findsOneWidget);
     expect(find.text('Конвертер'), findsOneWidget);
+    expect(find.text('Конвертировать (0)'), findsOneWidget);
     expect(find.byIcon(Icons.language), findsNothing);
 
     await tester.tap(find.text('Настройки'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Настройки приложения'), findsOneWidget);
-    expect(find.text('Сервер конвертации Desktop'), findsOneWidget);
-    expect(find.text('Язык приложения'), findsOneWidget);
+    expect(find.text('Приложение'), findsOneWidget);
+    expect(find.text('Сервер'), findsOneWidget);
+    expect(find.text('Язык интерфейса'), findsOneWidget);
     expect(find.text('Тема оформления'), findsOneWidget);
-    expect(find.text('Выбрать книги'), findsNothing);
+    expect(find.text('Ключ API (опционально)'), findsOneWidget);
+    await tester.drag(find.byType(ListView).last, const Offset(0, -1000));
+    await tester.pumpAndSettle();
+    expect(find.text('Профиль по умолчанию'), findsOneWidget);
+    expect(find.text('Формат по умолчанию'), findsOneWidget);
+    expect(find.text('Сохранять в выбранную папку'), findsOneWidget);
+    expect(find.text('Перезаписывать существующие файлы'), findsOneWidget);
+    expect(find.text('Открывать результат после конвертации'), findsOneWidget);
+    expect(find.text('Добавить файл'), findsNothing);
 
     await tester.tap(find.text('Конвертер'));
     await tester.pumpAndSettle();
-    expect(find.text('Выбрать книги'), findsOneWidget);
+    expect(find.text('Добавить файл'), findsOneWidget);
   });
 
 }

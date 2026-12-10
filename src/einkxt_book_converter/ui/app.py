@@ -4,12 +4,12 @@ import os
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QSettings, QLocale
+from PySide6.QtCore import Qt, QSettings, QLocale, QTimer
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication, QFileDialog, QHBoxLayout, QLabel, QListWidget, QMainWindow,
     QMessageBox, QInputDialog, QPushButton, QComboBox, QCheckBox, QVBoxLayout, QWidget, QSpinBox, QFormLayout, QToolButton,
-    QScrollArea, QSplitter,
+    QScrollArea, QSplitter, QSizePolicy, QLayout,
 )
 
 from ..conversion.dispatcher import convert_file
@@ -100,6 +100,7 @@ class MainWindow(QMainWindow):
         settings_container = QWidget()
         settings_layout = QVBoxLayout(settings_container)
         settings_layout.setContentsMargins(0, 0, 0, 0)
+        settings_layout.setSizeConstraint(QLayout.SizeConstraint.SetNoConstraint)
 
         options = QHBoxLayout()
         self.output_label = QLabel("Output format:")
@@ -224,7 +225,13 @@ class MainWindow(QMainWindow):
         self.advanced_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.advanced_scroll.setWidget(self.advanced_panel)
         self.advanced_scroll.setVisible(False)
-        self.advanced_scroll.setMinimumHeight(0)
+        self.advanced_scroll.setMinimumSize(0, 0)
+        self.advanced_panel.setMinimumSize(0, 0)
+        # The hidden advanced form must not inflate the collapsed settings pane
+        # through QScrollArea's content-derived size hint.
+        self.advanced_scroll.setSizePolicy(
+            QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored
+        )
         self.advanced_panel.setVisible(False)
         self.advanced_toggle.toggled.connect(self.advanced_scroll.setVisible)
         settings_layout.addWidget(self.advanced_scroll, 1)
@@ -253,13 +260,17 @@ class MainWindow(QMainWindow):
         self.main_splitter.addWidget(settings_container)
         self.settings_container = settings_container
         self.settings_container.setMinimumHeight(190)
+        # Do not let the advanced form's size hint override the splitter ratio.
+        self.settings_container.setSizePolicy(
+            QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored
+        )
         self.main_splitter.setHandleWidth(8)
-        self.main_splitter.setStretchFactor(0, 1)
-        self.main_splitter.setStretchFactor(1, 1)
-        # Match the reference layout: the book queue and settings region share
-        # the available vertical space, with the conversion footer anchored below.
-        self.main_splitter.setSizes([1, 1])
+        self.main_splitter.setStretchFactor(0, 4)
+        self.main_splitter.setStretchFactor(1, 3)
+        # Match the reference's roughly 4:3 queue/settings split. Apply sizes
+        # after installing the central widget so the splitter has a live layout.
         self.setCentralWidget(root)
+        self._initial_splitter_sized = False
 
         add_files.clicked.connect(self.add_files)
         add_folder.clicked.connect(self.add_folder)
@@ -271,6 +282,32 @@ class MainWindow(QMainWindow):
         self.status.setText("Native conversion engine")
         self.language.currentIndexChanged.connect(self.apply_language)
         self.apply_language()
+
+    def _apply_initial_splitter_sizes(self) -> None:
+        available_height = max(0, self.main_splitter.height() - self.main_splitter.handleWidth())
+        if available_height <= 0:
+            QTimer.singleShot(50, self._apply_initial_splitter_sizes)
+            return
+        settings_height = max(
+            self.settings_container.minimumHeight(),
+            round(available_height * 3 / 7),
+        )
+        queue_height = available_height - settings_height
+        if queue_height < 120:
+            queue_height = 120
+            settings_height = max(
+                self.settings_container.minimumHeight(),
+                available_height - queue_height,
+            )
+        self.main_splitter.setSizes([queue_height, settings_height])
+        self._initial_splitter_sized = True
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        if not self._initial_splitter_sized:
+            self._initial_splitter_sized = True
+            # Wait until the maximized/restored window has its final geometry.
+            QTimer.singleShot(0, self._apply_initial_splitter_sizes)
 
     def apply_language(self) -> None:
         lang = self.language.currentData()

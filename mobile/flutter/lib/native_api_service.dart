@@ -41,6 +41,7 @@ class NativeApiService {
   Duration get _responseIdleTimeout => responseIdleTimeout;
 
   HttpClient? _client;
+  String apiKey = '';
   int _maxUploadBytes = 64 * 1024 * 1024;
 
   HttpClient get _httpClient {
@@ -93,6 +94,8 @@ class NativeApiService {
   Future<Map<String, dynamic>> _getJson(Uri uri) async {
     final request = await _httpClient.getUrl(uri).timeout(const Duration(seconds: 20));
     request.headers.set(HttpHeaders.acceptHeader, 'application/json');
+    final key = apiKey.trim();
+    if (key.isNotEmpty) request.headers.set('X-API-Key', key);
     final response = await request.close().timeout(const Duration(seconds: 30));
     final bytes = await _readBytes(response, maxBytes: _maxJsonResponseBytes);
     if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -105,7 +108,8 @@ class NativeApiService {
     return decoded;
   }
 
-  Future<NativeApiCapabilities> connect(String baseUrl) async {
+  Future<NativeApiCapabilities> connect(String baseUrl, {String apiKey = ''}) async {
+    this.apiKey = apiKey.trim();
     _maxUploadBytes = 64 * 1024 * 1024;
     final health = await _getJson(_endpoint(baseUrl, 'health'));
     if (health['status'] != 'ok') {
@@ -314,6 +318,8 @@ class NativeApiService {
     final boundary = '----EInkXT${DateTime.now().microsecondsSinceEpoch}';
     final request = await _httpClient.postUrl(uri).timeout(const Duration(seconds: 30));
     request.headers.set(HttpHeaders.acceptHeader, accept);
+    final key = apiKey.trim();
+    if (key.isNotEmpty) request.headers.set('X-API-Key', key);
     request.headers.set(
       HttpHeaders.contentTypeHeader,
       'multipart/form-data; boundary=$boundary',
