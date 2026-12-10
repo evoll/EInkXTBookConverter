@@ -30,7 +30,12 @@ void main() {
     expect(find.text('first.txt'), findsOneWidget);
     expect(find.text('second.epub'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Удалить first.txt'));
+    final removeMenu = find.byType(PopupMenuButton<String>).first;
+    await tester.ensureVisible(removeMenu);
+    await tester.tap(removeMenu);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Удалить'));
+    await tester.pumpAndSettle();
     await tester.pumpAndSettle();
 
     expect(find.text('Список файлов (1)'), findsOneWidget);
@@ -61,6 +66,8 @@ void main() {
     expect(find.text('Язык интерфейса'), findsOneWidget);
     expect(find.text('Тема оформления'), findsOneWidget);
     expect(find.text('Ключ API (опционально)'), findsOneWidget);
+    await tester.drag(find.byType(ListView).last, const Offset(0, -1000));
+    await tester.pumpAndSettle();
     expect(find.text('Профиль по умолчанию'), findsOneWidget);
     expect(find.text('Формат по умолчанию'), findsOneWidget);
     expect(find.text('Сохранять в выбранную папку'), findsOneWidget);
