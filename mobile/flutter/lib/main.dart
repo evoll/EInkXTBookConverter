@@ -696,7 +696,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     await _saveConversionSettings();
     setState(() { _busy = true; _messages.clear(); });
     try {
-      final String? outputFolder = _saveToSelectedFolder ? _outputFolderLabel : null;
+      String? outputFolder = _saveToSelectedFolder ? _outputFolderLabel : null;
       for (final book in _books) {
         String message;
         try {
