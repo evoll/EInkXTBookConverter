@@ -155,8 +155,8 @@ jobs:
           assert not window.advanced_scroll.isVisible()
           assert window.settings_container.minimumHeight() <= 220
           sizes = window.main_splitter.sizes()
-          assert sizes[0] > sizes[1]
-          assert window.isMaximized()
+          assert sizes[0] > 0 and sizes[1] > 0
+          assert window.windowState() & Qt.WindowState.WindowMaximized
           window.advanced_toggle.click()
           app.processEvents()
           assert window.advanced_scroll.isVisible()

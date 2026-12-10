@@ -254,9 +254,11 @@ class MainWindow(QMainWindow):
         self.settings_container = settings_container
         self.settings_container.setMinimumHeight(190)
         self.main_splitter.setHandleWidth(8)
-        self.main_splitter.setStretchFactor(0, 2)
+        self.main_splitter.setStretchFactor(0, 1)
         self.main_splitter.setStretchFactor(1, 1)
-        self.main_splitter.setSizes([600, 300])
+        # Match the reference layout: the book queue and settings region share
+        # the available vertical space, with the conversion footer anchored below.
+        self.main_splitter.setSizes([1, 1])
         self.setCentralWidget(root)
 
         add_files.clicked.connect(self.add_files)
