@@ -5,11 +5,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import kotlin.io.path.createTempDirectory
 
 class CacheTempCleanupTest {
     @Test
     fun removesOnlyOwnedTopLevelTemporaryFiles() {
-        val cache = createTempDir(prefix = "einkxt-cache-cleanup-")
+        val cache = createTempDirectory("einkxt-cache-cleanup-").toFile()
         val folderImport = File(cache, "einkxt-folder-123-0.bin").apply { writeText("import") }
         val batchOutput = File(cache, "einkxt-output-456.bin").apply { writeText("output") }
         val unrelated = File(cache, "other-cache.bin").apply { writeText("keep") }
