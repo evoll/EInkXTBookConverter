@@ -373,8 +373,8 @@ class NativeApiService {
     );
     fallbackStem = fallbackStem.replaceAll(unsafeCharacters, '_').trim();
     fallbackStem = fallbackStem.replaceAll(RegExp(r'[. ]+$'), '');
-    final reservedName = RegExp(r'^(con|prn|aux|nul|conin\$|conout\$|com[1-9]|lpt[1-9])
-    if (fallbackStem.isEmpty || fallbackStem == '.' || fallbackStem == '..' || reservedName.hasMatch(fallbackStem.split('.').first)) {
+    const reservedDeviceNames = <String>{'con', 'prn', 'aux', 'nul', 'com1', 'com2', 'com3', 'com4', 'com5', 'com6', 'com7', 'com8', 'com9', 'lpt1', 'lpt2', 'lpt3', 'lpt4', 'lpt5', 'lpt6', 'lpt7', 'lpt8', 'lpt9'};
+    if (fallbackStem.isEmpty || fallbackStem == '.' || fallbackStem == '..' || reservedDeviceNames.contains(fallbackStem.split('.').first.toLowerCase())) {
       fallbackStem = 'book';
     }
     if (fallbackStem.length > 140) fallbackStem = fallbackStem.substring(0, 140);
@@ -399,7 +399,7 @@ class NativeApiService {
         stem == '..' ||
         stem.endsWith('.') ||
         stem.endsWith(' ') ||
-        reservedName.hasMatch(stem.split('.').first)) {
+        reservedDeviceNames.contains(stem.split('.').first.toLowerCase())) {
       return fallback;
     }
     return name;
