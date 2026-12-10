@@ -37,7 +37,7 @@ def test_output_name_sanitizer_removes_paths_controls_and_format_spoofing() -> N
     assert "Character.FORMAT.toInt()" in sanitizer
     assert "trimEnd('.', ' ')" in sanitizer
     assert "reservedDeviceNames" in sanitizer
-    assert "safeStem.substringBefore('.').lowercase(Locale.ROOT)" in sanitizer
+    assert "stem.substringBefore('.').lowercase(Locale.ROOT)" in sanitizer
     assert "retainedCodePoints < boundedStemLength" in sanitizer
     assert "return boundedStem.toString() + extension" in sanitizer
 
