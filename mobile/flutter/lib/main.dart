@@ -26,12 +26,12 @@ class EInkXtApp extends StatelessWidget {
       themeMode: themeMode,
       theme: ThemeData(
         brightness: Brightness.light,
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF5C8F2B), brightness: Brightness.light),
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF5144C7), brightness: Brightness.light),
         useMaterial3: true,
       ),
       darkTheme: ThemeData(
         brightness: Brightness.dark,
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFA8E063), brightness: Brightness.dark),
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF8C82F2), brightness: Brightness.dark),
         scaffoldBackgroundColor: const Color(0xFF10141C),
         useMaterial3: true,
       ),
@@ -145,6 +145,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     _language = const {'system', 'ru', 'en'}.contains(widget.initialLanguage) ? widget.initialLanguage : 'system';
     WidgetsBinding.instance.addObserver(this);
     _restorePreferences();
+    _restoreOutputFolder();
   }
 
   static const _profiles = <_ReaderProfile>[
@@ -320,6 +321,15 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused) {
       _saveConversionSettings();
+    }
+  }
+
+  Future<void> _restoreOutputFolder() async {
+    try {
+      final label = await _directoryChannel.invokeMethod<String>('getOutputDirectoryName');
+      if (mounted && label != null && label.isNotEmpty) setState(() => _outputFolderLabel = label);
+    } catch (_) {
+      // Output-folder access is provided by the Android host.
     }
   }
 
@@ -686,8 +696,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     await _saveConversionSettings();
     setState(() { _busy = true; _messages.clear(); });
     try {
-      String? outputFolder;
-      if (_books.length > 1) {
+      String? outputFolder = _saveToSelectedFolder ? _outputFolderLabel : null;
+      if (_books.length > 1 && !_saveToSelectedFolder) {
         try {
           outputFolder = await _batchOutputService.pickOutputDirectory();
         } catch (error) {
@@ -1135,7 +1145,6 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           Icon(Icons.dns_rounded, color: Theme.of(context).colorScheme.primary),
           const SizedBox(width: 12),
           Expanded(child: Text(_t('Сервер', 'Server'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
-          Switch(value: _serverEnabled, onChanged: _busy || _serverBusy ? null : _toggleServer),
         ]),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
