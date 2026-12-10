@@ -10,6 +10,7 @@
 - Pin the Linux x64 Desktop bundle to Ubuntu 24.04 after the rolling `ubuntu-latest` image moved to Ubuntu 26.04, where the existing Qt runtime package set is no longer available; keep the Linux ARM64 target on Ubuntu 24.04 ARM.
 - Harden the API 35 Android emulator smoke installer against transient package-integrity verification timeouts: disable the verifier and its ADB install gate, set an allow-on-timeout response, and retry only the specific verification-timeout failure while preserving bounded subprocess timeouts and the final process-launch assertion.
 - Add Python source-contract coverage for the verifier configuration, bounded retry policy and application process check.
+- Pin the WebAssembly tool audit to Ubuntu 24.04 because the rolling Ubuntu 26.04 runner image does not currently provide the `wabt` package required by the `wat2wasm` conformance check.
 - Physical-device Android SAF provider validation from Stages 4.313–4.315 remains open.
 
 ## Stage 4.335 — clean orphaned Android SAF handoff files on process startup
