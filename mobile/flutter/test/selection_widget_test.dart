@@ -26,29 +26,29 @@ void main() {
       ]),
     ));
 
-    expect(find.text('Выбрано книг: 2'), findsOneWidget);
+    expect(find.text('Список файлов (2)'), findsOneWidget);
     expect(find.text('first.txt'), findsOneWidget);
     expect(find.text('second.epub'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Удалить first.txt'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Выбрано книг: 1'), findsOneWidget);
+    expect(find.text('Список файлов (1)'), findsOneWidget);
     expect(find.text('first.txt'), findsNothing);
     expect(find.text('second.epub'), findsOneWidget);
 
     await tester.tap(find.text('Очистить'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Выбрано книг:'), findsNothing);
-    expect(find.textContaining('Файлы ещё не выбраны.'), findsOneWidget);
+    expect(find.textContaining('Список файлов'), findsNothing);
+    expect(find.textContaining('Добавьте файлы или папку'), findsOneWidget);
   });
   testWidgets('converter is the default tab and settings owns language, theme and server controls', (tester) async {
     await tester.pumpWidget(const MaterialApp(
       home: ConverterHome(initialLanguage: 'ru'),
     ));
 
-    expect(find.text('Выбрать книги'), findsOneWidget);
+    expect(find.text('Добавить файл'), findsOneWidget);
     expect(find.text('Конвертер'), findsOneWidget);
     expect(find.byIcon(Icons.language), findsNothing);
 
@@ -56,7 +56,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Настройки приложения'), findsOneWidget);
-    expect(find.text('Сервер конвертации Desktop'), findsOneWidget);
+    expect(find.text('Сервер'), findsOneWidget);
     expect(find.text('Язык приложения'), findsOneWidget);
     expect(find.text('Тема оформления'), findsOneWidget);
     expect(find.text('Выбрать книги'), findsNothing);
