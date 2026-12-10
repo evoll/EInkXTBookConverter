@@ -1508,39 +1508,112 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     ],
   );
 
+  Widget _buildTopTabs() => Container(
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.surface,
+      border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor.withValues(alpha: 0.45))),
+    ),
+    child: Row(children: [
+      _topTab(0, Icons.sync_rounded, _t('Конвертер', 'Converter')),
+      _topTab(1, Icons.settings_outlined, _t('Настройки', 'Settings')),
+    ]),
+  );
+
+  Widget _topTab(int index, IconData icon, String label) {
+    final selected = _selectedTab == index;
+    final primary = Theme.of(context).colorScheme.primary;
+    return Expanded(child: InkWell(
+      onTap: () => setState(() => _selectedTab = index),
+      child: Container(
+        height: 56,
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: selected ? primary : Colors.transparent, width: 3))),
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(icon, color: selected ? primary : Theme.of(context).colorScheme.onSurfaceVariant),
+          const SizedBox(width: 8),
+          Text(label, style: TextStyle(color: selected ? primary : Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: selected ? FontWeight.w700 : FontWeight.w500)),
+        ]),
+      ),
+    ));
+  }
+
+  Widget _buildConverterFooter() => SafeArea(
+    top: false,
+    child: Container(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        border: Border(top: BorderSide(color: Theme.of(context).dividerColor.withValues(alpha: 0.45))),
+      ),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        SizedBox(
+          width: double.infinity,
+          height: 54,
+          child: FilledButton.icon(
+            onPressed: _books.isEmpty || _busy || !_canConvertAll ? null : _convert,
+            icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.sync_rounded),
+            label: Text(_busy ? _t('Конвертация…', 'Converting…') : _t('Конвертировать (${_books.length})', 'Convert (${_books.length})'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(12)),
+          child: Row(children: [
+            Icon(_busy ? Icons.hourglass_top_rounded : Icons.note_add_outlined, size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant),
+            const SizedBox(width: 8),
+            Expanded(child: Text(
+              _busy ? _t('Выполняется конвертация', 'Conversion in progress') : (_books.isEmpty ? _t('Добавьте книги для начала', 'Add books to get started') : (_canConvertAll ? _t('Готово к конвертации', 'Ready to convert') : _t('Для части файлов требуется сервер', 'A server is required for some files'))),
+              style: Theme.of(context).textTheme.bodySmall,
+            )),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: _t('Состояние конвертации', 'Conversion status'),
+              onPressed: () { if (_messages.isNotEmpty) _showMessage(_messages.join('\n')); },
+              icon: const Icon(Icons.info_outline_rounded, size: 20),
+            ),
+          ]),
+        ),
+      ]),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Row(children: [
-        Icon(Icons.menu_book_rounded, color: Color(0xFFA8E063)),
-        SizedBox(width: 10),
-        Flexible(child: Text('EInkXT Book Converter', overflow: TextOverflow.ellipsis)),
+      titleSpacing: 16,
+      title: Row(children: [
+        Icon(Icons.menu_book_rounded, color: Theme.of(context).colorScheme.primary, size: 30),
+        const SizedBox(width: 10),
+        Flexible(child: Text('EInkXT Book Converter', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis)),
       ]),
-    ),
-    body: SafeArea(
-      child: IndexedStack(
-        index: _selectedTab,
-        children: [
-          _buildConverterPage(context),
-          _buildSettingsPage(context),
-        ],
-      ),
-    ),
-    bottomNavigationBar: NavigationBar(
-      selectedIndex: _selectedTab,
-      onDestinationSelected: (index) => setState(() => _selectedTab = index),
-      destinations: [
-        NavigationDestination(
-          icon: const Icon(Icons.swap_horiz_rounded),
-          selectedIcon: const Icon(Icons.swap_horiz_rounded),
-          label: _t('Конвертер', 'Converter'),
+      actions: [
+        IconButton(
+          tooltip: _t('Добавить папку', 'Add folder'),
+          onPressed: _busy ? null : _pickFolder,
+          icon: const Icon(Icons.folder_outlined),
         ),
-        NavigationDestination(
-          icon: const Icon(Icons.settings_outlined),
-          selectedIcon: const Icon(Icons.settings),
-          label: _t('Настройки', 'Settings'),
+        PopupMenuButton<String>(
+          onSelected: (value) {
+            if (value == 'settings') setState(() => _selectedTab = 1);
+            if (value == 'clear' && !_busy) setState(() { _books.clear(); _messages.clear(); });
+          },
+          itemBuilder: (_) => [
+            PopupMenuItem(value: 'settings', child: Text(_t('Настройки', 'Settings'))),
+            PopupMenuItem(value: 'clear', child: Text(_t('Очистить список', 'Clear list'))),
+          ],
         ),
       ],
+      bottom: PreferredSize(preferredSize: const Size.fromHeight(56), child: _buildTopTabs()),
     ),
+    body: SafeArea(
+      top: false,
+      child: IndexedStack(
+        index: _selectedTab,
+        children: [_buildConverterPage(context), _buildSettingsPage(context)],
+      ),
+    ),
+    bottomNavigationBar: _selectedTab == 0 ? _buildConverterFooter() : null,
   );
+}
 }
