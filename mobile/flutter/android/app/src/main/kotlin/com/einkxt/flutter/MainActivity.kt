@@ -331,7 +331,8 @@ class MainActivity : FlutterActivity() {
         if (trimmed.isEmpty()) return ""
         val sanitizedBuilder = StringBuilder()
         var offset = 0
-        while (offset < trimmed.length) {
+        var processedCodePoints = 0
+        while (offset < trimmed.length && processedCodePoints < 512) {
             val codePoint = Character.codePointAt(trimmed, offset)
             val type = Character.getType(codePoint)
             val unsafe = Character.isISOControl(codePoint) ||
@@ -341,6 +342,7 @@ class MainActivity : FlutterActivity() {
                 codePoint == 0x7C || codePoint == 0x3F || codePoint == 0x2A
             if (unsafe) sanitizedBuilder.append('_') else sanitizedBuilder.appendCodePoint(codePoint)
             offset += Character.charCount(codePoint)
+            processedCodePoints++
         }
         val sanitized = sanitizedBuilder.toString().trim().trimEnd('.', ' ')
         if (sanitized.isEmpty() || sanitized == "." || sanitized == "..") return "book"
@@ -354,16 +356,18 @@ class MainActivity : FlutterActivity() {
         )
         val deviceName = stem.substringBefore('.').lowercase(Locale.ROOT)
         val safeStem = if (deviceName in reservedDeviceNames) "_$stem" else stem
-        val extension = if (extensionSeparator > 0) sanitized.substring(extensionSeparator) else ""
+        val extension = if (extensionSeparator > 0) {
+            sanitized.substring(extensionSeparator, (extensionSeparator + 40).coerceAtMost(sanitized.length))
+        } else ""
         val boundedStemLength = (180 - extension.length).coerceAtLeast(1)
         val boundedStem = StringBuilder()
         var stemOffset = 0
-        var retainedCodePoints = 0
-        while (stemOffset < safeStem.length && retainedCodePoints < boundedStemLength) {
+        while (stemOffset < safeStem.length) {
             val codePoint = Character.codePointAt(safeStem, stemOffset)
+            val codePointLength = Character.charCount(codePoint)
+            if (boundedStem.length + codePointLength > boundedStemLength) break
             boundedStem.appendCodePoint(codePoint)
-            stemOffset += Character.charCount(codePoint)
-            retainedCodePoints++
+            stemOffset += codePointLength
         }
         return boundedStem.toString() + extension
     }
