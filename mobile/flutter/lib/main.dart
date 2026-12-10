@@ -1576,11 +1576,12 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         const Flexible(child: Text('EInkXT Book Converter', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis)),
       ]),
       actions: [
-        IconButton(
-          tooltip: _t('Добавить папку', 'Add folder'),
-          onPressed: _busy ? null : _pickFolder,
-          icon: const Icon(Icons.folder_outlined),
-        ),
+        if (_selectedTab == 0)
+          IconButton(
+            tooltip: _t('Добавить папку', 'Add folder'),
+            onPressed: _busy ? null : _pickFolder,
+            icon: const Icon(Icons.folder_outlined),
+          ),
         PopupMenuButton<String>(
           onSelected: (value) {
             if (value == 'settings') setState(() => _selectedTab = 1);
