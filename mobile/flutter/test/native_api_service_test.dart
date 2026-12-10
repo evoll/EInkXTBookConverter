@@ -469,7 +469,7 @@ void main() {
       options: const {},
     );
     expect(compoundName.fileName, 'chapter.fb2.zip');
-    expect(compoundName.mimeType, 'application/xml');
+    expect(compoundName.mimeType, 'application/zip');
 
     responseContentDisposition = "attachment; filename*=UTF-8''novel.kepub.epub";
     final kepubName = await service.convert(
