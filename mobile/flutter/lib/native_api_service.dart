@@ -373,7 +373,83 @@ class NativeApiService {
     );
     fallbackStem = fallbackStem.replaceAll(unsafeCharacters, '_').trim();
     fallbackStem = fallbackStem.replaceAll(RegExp(r'[. ]+$'), '');
-    final reservedName = RegExp(r'^(con|prn|aux|nul|com[1-9]|lpt[1-9])$', caseSensitive: false);
+    final reservedName = RegExp(r'^(con|prn|aux|nul|conin\$|conout\$|com[1-9]|lpt[1-9])
+    if (fallbackStem.isEmpty || fallbackStem == '.' || fallbackStem == '..' || reservedName.hasMatch(fallbackStem.split('.').first)) {
+      fallbackStem = 'book';
+    }
+    if (fallbackStem.length > 140) fallbackStem = fallbackStem.substring(0, 140);
+    final fallback = '$fallbackStem.$extension';
+
+    if (candidate == null) return fallback;
+    final name = candidate.trim();
+    if (name.isEmpty ||
+        name.length > 180 ||
+        name == '.' ||
+        name == '..' ||
+        name.contains('/') ||
+        name.contains('\\') ||
+        unsafeCharacters.hasMatch(name)) {
+      return fallback;
+    }
+    final suffix = '.$extension';
+    if (!name.toLowerCase().endsWith(suffix.toLowerCase())) return fallback;
+    final stem = name.substring(0, name.length - suffix.length).trim();
+    if (stem.isEmpty ||
+        stem == '.' ||
+        stem == '..' ||
+        stem.endsWith('.') ||
+        stem.endsWith(' ') ||
+        reservedName.hasMatch(stem.split('.').first)) {
+      return fallback;
+    }
+    return name;
+  }
+
+  String _mimeType(String extension) => switch (extension) {
+    'epub' || 'kepub.epub' => 'application/epub+zip',
+    'fb2' || 'fb2.zip' || 'fb3' || 'fb3.zip' => 'application/xml',
+    'pdf' => 'application/pdf',
+    'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'odt' => 'application/vnd.oasis.opendocument.text',
+    'rtf' => 'application/rtf',
+    'html' => 'text/html',
+    'txt' => 'text/plain',
+    'md' => 'text/markdown',
+    _ => 'application/octet-stream',
+  };
+
+  Future<Uint8List> _readBytes(
+    HttpClientResponse response, {
+    required int maxBytes,
+  }) async {
+    if (response.contentLength > maxBytes) {
+      throw HttpException('Server response exceeds the $maxBytes-byte limit.');
+    }
+    final builder = BytesBuilder(copy: false);
+    var receivedBytes = 0;
+    await for (final chunk in response.timeout(_responseIdleTimeout)) {
+      receivedBytes += chunk.length;
+      if (receivedBytes > maxBytes) {
+        throw HttpException('Server response exceeds the $maxBytes-byte limit.');
+      }
+      builder.add(chunk);
+    }
+    return builder.takeBytes();
+  }
+
+  String _errorMessage(Uint8List bytes, int statusCode) {
+    try {
+      final decoded = jsonDecode(utf8.decode(bytes));
+      if (decoded is Map && decoded['detail'] is String) return decoded['detail'] as String;
+    } catch (_) {
+      // The response may be plain text or binary.
+    }
+    return 'Ошибка сервера (HTTP $statusCode).';
+  }
+
+  void close() => _client?.close(force: true);
+}
+, caseSensitive: false);
     if (fallbackStem.isEmpty || fallbackStem == '.' || fallbackStem == '..' || reservedName.hasMatch(fallbackStem)) {
       fallbackStem = 'book';
     }
