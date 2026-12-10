@@ -11,7 +11,7 @@ import pytest
 pytest.importorskip("PySide6", reason="Qt UI tests run in the desktop smoke job")
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QApplication, QScrollArea
+from PySide6.QtWidgets import QApplication, QScrollArea, QSizePolicy
 
 from einkxt_book_converter.ui.app import MainWindow, _is_supported_input
 
@@ -66,7 +66,7 @@ def test_desktop_advanced_settings_have_vertical_scroll_area(desktop_window):
     assert isinstance(window.advanced_scroll, QScrollArea)
     assert window.advanced_scroll.widget() is window.advanced_panel
     assert window.advanced_scroll.widgetResizable()
-    assert window.advanced_scroll.sizePolicy().verticalPolicy() == window.advanced_scroll.sizePolicy().Policy.Ignored
+    assert window.advanced_scroll.sizePolicy().verticalPolicy() == QSizePolicy.Policy.Ignored
     assert window.advanced_scroll.verticalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAsNeeded
     assert not window.advanced_scroll.isVisible()
 
