@@ -73,3 +73,20 @@ def test_untrusted_method_channel_mime_argument_is_not_used_for_saf_creation() -
     )[0]
     assert "call.argument<String>(\"mimeType\")" not in handler
     assert "saveOutputFile(fileName, tempPath)" in handler
+
+
+def test_provider_output_stream_is_closed_even_when_source_open_fails() -> None:
+    writer = (
+        ROOT / "mobile" / "flutter" / "android" / "app" / "src" / "main"
+        / "kotlin" / "com" / "einkxt" / "flutter" / "SafOutputWriter.kt"
+    ).read_text(encoding="utf-8")
+    save = ACTIVITY.split("private fun saveOutputFile", 1)[1].split(
+        "private fun uniqueOutputName", 1
+    )[0]
+
+    assert "SafOutputWriter.copyFileToOutput(temporary)" in save
+    assert "openOutput().use { destination ->" in writer
+    assert "sourceFile.inputStream().use { source ->" in writer
+    assert writer.index("openOutput().use") < writer.index("sourceFile.inputStream().use")
+    assert "closesProviderOutputWhenTemporarySourceCannotBeOpened" in JVM_TEST
+    assert "copiesTemporarySourceAndClosesProviderOutput" in JVM_TEST
