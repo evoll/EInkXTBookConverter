@@ -76,6 +76,37 @@ internal object SafOutputPolicy {
         return boundedStem.toString() + extension
     }
 
+    /**
+     * Adds a collision suffix without exceeding the SAF filename bound or
+     * splitting a Unicode code point. Compound ebook extensions stay intact.
+     */
+    fun collisionName(fileName: String, index: Int): String {
+        require(index >= 2) { "Collision suffix index must be at least 2." }
+        val lower = fileName.lowercase(Locale.ROOT)
+        val compoundExtension = compoundExtensions.firstOrNull { lower.endsWith(it) }
+        val separator = fileName.lastIndexOf('.')
+        val simpleExtension = if (separator > 0) fileName.substring(separator) else ""
+        val extension = compoundExtension?.let { fileName.takeLast(it.length) } ?: simpleExtension.takeIf {
+            it.length in 2..40 && it.drop(1).all { character ->
+                character.code < 128 && (character.isLetterOrDigit() || character == '+' || character == '-')
+            }
+        }.orEmpty()
+        val stem = if (extension.isEmpty()) fileName else fileName.dropLast(extension.length)
+        val suffix = "_$index"
+        val maxStemLength = (MAX_OUTPUT_NAME_LENGTH - extension.length - suffix.length).coerceAtLeast(1)
+        val boundedStem = StringBuilder()
+        var offset = 0
+        while (offset < stem.length) {
+            val codePoint = Character.codePointAt(stem, offset)
+            val codePointLength = Character.charCount(codePoint)
+            if (boundedStem.length + codePointLength > maxStemLength) break
+            boundedStem.appendCodePoint(codePoint)
+            offset += codePointLength
+        }
+        if (boundedStem.isEmpty()) boundedStem.append('b')
+        return boundedStem.toString() + suffix + extension
+    }
+
     fun outputMimeType(fileName: String): String {
         val lower = fileName.lowercase(Locale.ROOT)
         return when {
