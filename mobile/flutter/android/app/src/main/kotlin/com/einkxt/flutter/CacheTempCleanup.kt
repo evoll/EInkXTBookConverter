@@ -16,7 +16,7 @@ internal object CacheTempCleanup {
         val entries = cacheDir.listFiles() ?: return 0
         var removed = 0
         for (entry in entries) {
-            if (!entry.isFile || ownedPrefixes.none(entry.name::startsWith)) continue
+            if (!entry.isFile || ownedPrefixes.none { prefix -> entry.name.startsWith(prefix) }) continue
             if (runCatching { entry.delete() }.getOrDefault(false)) removed++
         }
         return removed
