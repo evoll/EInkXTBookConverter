@@ -87,9 +87,17 @@ class FolderImportService {
         }
         final canonicalPath = await candidate.resolveSymbolicLinks();
         final canonicalFile = File(canonicalPath);
-        if (canonicalFile.parent.path != canonicalCacheRoot ||
-            !RegExp(r'^einkxt-folder--?[0-9]+-[0-9]+\.bin)
-                .hasMatch(canonicalFile.uri.pathSegments.last)) {
+        final cacheName = canonicalFile.uri.pathSegments.last;
+        const cachePrefix = 'einkxt-folder-';
+        const cacheSuffix = '.bin';
+        final identity = cacheName.startsWith(cachePrefix) && cacheName.endsWith(cacheSuffix)
+            ? cacheName.substring(cachePrefix.length, cacheName.length - cacheSuffix.length)
+            : '';
+        final separator = identity.lastIndexOf('-');
+        final validCacheName = separator > 0 &&
+            int.tryParse(identity.substring(0, separator)) != null &&
+            int.tryParse(identity.substring(separator + 1)) != null;
+        if (canonicalFile.parent.path != canonicalCacheRoot || !validCacheName) {
           readFailures++;
           continue;
         }
