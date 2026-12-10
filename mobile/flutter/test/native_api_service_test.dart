@@ -437,7 +437,7 @@ void main() {
     );
     expect(bidiControl.fileName, 'source.pdf');
 
-    responseContentDisposition = "attachment; filename*=UTF-8''NaN.pdf";
+    responseContentDisposition = "attachment; filename*=UTF-8''${List<String>.filled(181, 'x').join()}.pdf";
     final overlong = await service.convert(
       baseUrl: 'http://127.0.0.1:${server.port}',
       fileName: 'source.txt',
