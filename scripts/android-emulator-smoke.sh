@@ -18,7 +18,7 @@ recover_emulator_transport() {
   adb reconnect offline >/dev/null 2>&1 || true
   adb wait-for-device
   for boot_attempt in $(seq 1 90); do
-    if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\\r')" = "1" ]; then
+    if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
       configure_package_verifier
       return 0
     fi
@@ -39,7 +39,7 @@ install_apk() {
       return 0
     else
       status=$?
-      printf '%s\\n' "$output"
+      printf '%s\n' "$output"
       if [[ "$output" == *"INSTALL_FAILED_VERIFICATION_FAILURE"* ]]; then
         echo "APK integrity verification timed out on install attempt $attempt; resetting verifier settings and retrying." >&2
         sleep 3
