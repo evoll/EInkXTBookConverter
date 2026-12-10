@@ -290,12 +290,9 @@ class MainActivity : FlutterActivity() {
                 .commit()
             throw SecurityException("The selected output folder permission was revoked. Choose an output folder again.")
         }
-        val safeName = fileName.trim()
-        if (safeName.isEmpty() || safeName.length > 180 ||
-            safeName == "." || safeName == ".." ||
-            safeName.contains("/") || safeName.contains("\\") ||
-            safeName.any { it.code < 32 || it.code == 127 }) {
-            throw IllegalArgumentException("Unsafe output file name.")
+        val safeName = sanitizeOutputFileName(fileName)
+        if (safeName.isEmpty()) {
+            throw IllegalArgumentException("Output file name is empty after sanitization.")
         }
         val cacheRoot = cacheDir.canonicalFile
         val temporary = File(tempPath).canonicalFile
@@ -310,7 +307,7 @@ class MainActivity : FlutterActivity() {
         val destination = DocumentsContract.createDocument(
             contentResolver,
             parentUri,
-            mimeType.ifBlank { "application/octet-stream" },
+            outputMimeType(safeName),
             uniqueName
         ) ?: throw IllegalStateException("The selected provider could not create an output document.")
         try {
@@ -328,6 +325,54 @@ class MainActivity : FlutterActivity() {
             throw error
         }
         return uniqueName
+    }
+
+    private fun sanitizeOutputFileName(fileName: String): String {
+        val trimmed = fileName.trim()
+        if (trimmed.isEmpty()) return ""
+        val sanitized = buildString {
+            trimmed.codePoints().forEach { codePoint ->
+                val type = Character.getType(codePoint)
+                val unsafe = Character.isISOControl(codePoint) ||
+                    type == Character.FORMAT.toInt() ||
+                    codePoint in intArrayOf(0x3A, 0x22, 0x3C, 0x3E, 0x7C, 0x3F, 0x2A)
+                if (unsafe) {
+                    append('_')
+                } else {
+                    appendCodePoint(codePoint)
+                }
+            }
+        }.trim().trimEnd('.', ' ')
+        if (sanitized.isEmpty() || sanitized == "." || sanitized == "..") return "book"
+        val extensionSeparator = sanitized.lastIndexOf('.')
+        val stem = if (extensionSeparator > 0) sanitized.substring(0, extensionSeparator) else sanitized
+        val reservedDeviceNames = setOf(
+            "con", "prn", "aux", "nul",
+            "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9",
+            "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9"
+        )
+        val deviceName = stem.substringBefore('.').lowercase(Locale.ROOT)
+        val safeStem = if (deviceName in reservedDeviceNames) "_$stem" else stem
+        val extension = if (extensionSeparator > 0) sanitized.substring(extensionSeparator) else ""
+        val boundedStem = safeStem.take((180 - extension.length).coerceAtLeast(1))
+        return (boundedStem + extension).take(180)
+    }
+
+    private fun outputMimeType(fileName: String): String {
+        val lower = fileName.lowercase(Locale.ROOT)
+        return when {
+            lower.endsWith(".kepub.epub") || lower.endsWith(".epub") -> "application/epub+zip"
+            lower.endsWith(".fb2.zip") || lower.endsWith(".fb3.zip") -> "application/zip"
+            lower.endsWith(".fb2") -> "application/xml"
+            lower.endsWith(".pdf") -> "application/pdf"
+            lower.endsWith(".docx") -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            lower.endsWith(".odt") -> "application/vnd.oasis.opendocument.text"
+            lower.endsWith(".rtf") -> "application/rtf"
+            lower.endsWith(".html") || lower.endsWith(".htm") -> "text/html"
+            lower.endsWith(".txt") -> "text/plain"
+            lower.endsWith(".md") -> "text/markdown"
+            else -> "application/octet-stream"
+        }
     }
 
     private fun uniqueOutputName(treeUri: Uri, parentDocumentId: String, requested: String): String {
