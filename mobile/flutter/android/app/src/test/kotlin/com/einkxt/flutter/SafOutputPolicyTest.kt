@@ -46,8 +46,10 @@ class SafOutputPolicyTest {
 
         assertTrue(result.endsWith(".pdf"))
         assertTrue(result.length <= 180)
-        assertFalse(result.any { Character.isLowSurrogate(it) } && result.none { Character.isHighSurrogate(it) })
-        assertFalse(result.any { Character.isHighSurrogate(it) } && result.none { Character.isLowSurrogate(it) })
+        assertEquals(
+            result.any { Character.isHighSurrogate(it) },
+            result.any { Character.isLowSurrogate(it) }
+        )
     }
 
     @Test
