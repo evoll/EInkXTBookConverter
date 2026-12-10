@@ -138,8 +138,7 @@ class MainActivity : FlutterActivity() {
                                 ?: throw IllegalArgumentException("Output file name is missing.")
                             val tempPath = call.argument<String>("tempPath")
                                 ?: throw IllegalArgumentException("Temporary output path is missing.")
-                            val mimeType = call.argument<String>("mimeType") ?: "application/octet-stream"
-                            result.success(saveOutputFile(fileName, tempPath, mimeType))
+                            result.success(saveOutputFile(fileName, tempPath))
                         } catch (error: Exception) {
                             result.error("output_save_failed", error.message, null)
                         }
@@ -274,7 +273,7 @@ class MainActivity : FlutterActivity() {
         super.onActivityResult(requestCode, resultCode, data)
     }
 
-    private fun saveOutputFile(fileName: String, tempPath: String, mimeType: String): String {
+    private fun saveOutputFile(fileName: String, tempPath: String): String {
         val treeUri = outputTreeUri ?: throw IllegalStateException("Choose an output folder first.")
         // A provider or the user can revoke access while this activity remains alive.
         val hasPersistedAccess = contentResolver.persistedUriPermissions.any { permission ->
@@ -335,7 +334,7 @@ class MainActivity : FlutterActivity() {
                 val type = Character.getType(codePoint)
                 val unsafe = Character.isISOControl(codePoint) ||
                     type == Character.FORMAT.toInt() ||
-                    codePoint in intArrayOf(0x3A, 0x22, 0x3C, 0x3E, 0x7C, 0x3F, 0x2A)
+                    codePoint in intArrayOf(0x2F, 0x5C, 0x3A, 0x22, 0x3C, 0x3E, 0x7C, 0x3F, 0x2A)
                 if (unsafe) {
                     append('_')
                 } else {
@@ -354,8 +353,11 @@ class MainActivity : FlutterActivity() {
         val deviceName = stem.substringBefore('.').lowercase(Locale.ROOT)
         val safeStem = if (deviceName in reservedDeviceNames) "_$stem" else stem
         val extension = if (extensionSeparator > 0) sanitized.substring(extensionSeparator) else ""
-        val boundedStem = safeStem.take((180 - extension.length).coerceAtLeast(1))
-        return (boundedStem + extension).take(180)
+        val boundedStemLength = (180 - extension.length).coerceAtLeast(1)
+        val boundedStem = buildString {
+            safeStem.codePoints().limit(boundedStemLength.toLong()).forEach { appendCodePoint(it) }
+        }
+        return boundedStem + extension
     }
 
     private fun outputMimeType(fileName: String): String {
