@@ -258,6 +258,10 @@ class MainWindow(QMainWindow):
         self.main_splitter.addWidget(settings_container)
         self.settings_container = settings_container
         self.settings_container.setMinimumHeight(190)
+        # Do not let the advanced form's size hint override the splitter ratio.
+        self.settings_container.setSizePolicy(
+            QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored
+        )
         self.main_splitter.setHandleWidth(8)
         self.main_splitter.setStretchFactor(0, 4)
         self.main_splitter.setStretchFactor(1, 3)
