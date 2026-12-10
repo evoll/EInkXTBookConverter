@@ -40,4 +40,4 @@ def test_adaptive_launcher_uses_the_shared_foreground_artwork() -> None:
     adaptive_icon = ANDROID_RES / "mipmap-anydpi-v26" / "ic_launcher.xml"
     xml = ET.parse(adaptive_icon).getroot()
     assert xml.tag == "adaptive-icon"
-    assert any(element.attrib.get("drawable") == "@drawable/ic_launcher_foreground" for element in xml)
+    assert any(element.attrib.get(f"{ANDROID_NS}drawable") == "@drawable/ic_launcher_foreground" for element in xml)
