@@ -72,6 +72,11 @@ def test_folder_cache_cleanup_is_confined_to_native_app_cache_handoffs() -> None
         ROOT / "mobile" / "flutter" / "android" / "app" / "src" / "main"
         / "kotlin" / "com" / "einkxt" / "flutter" / "MainActivity.kt"
     ).read_text(encoding="utf-8")
+    native = (
+        ROOT / "mobile" / "flutter" / "android" / "app" / "src" / "main"
+        / "kotlin" / "com" / "einkxt" / "flutter" / "MainActivity.kt"
+    ).read_text(encoding="utf-8")
+    assert 'File(cacheDir, "einkxt-folder-${System.nanoTime()}-${fileCount[0]}.bin")' in native
     assert "does not delete paths outside the app cache or non-owned cache files" in (
         ROOT / "mobile" / "flutter" / "test" / "folder_import_service_test.dart"
     ).read_text(encoding="utf-8")
