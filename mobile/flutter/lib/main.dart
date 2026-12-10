@@ -496,66 +496,6 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     'output_compression': _outputCompression,
   };
 
-  void _applyPreset(String preset) {
-    setState(() {
-      _preset = preset;
-      _cleanup = preset != 'archive';
-      _repairResources = false;
-      _rebuildToc = true;
-      _preserveMetadata = true;
-      _preserveStyles = true;
-      _preserveInternalLinks = true;
-      _preserveFootnotes = true;
-      _preserveCover = true;
-      _embedFonts = false;
-      _splitChapters = false;
-      _suggestChapterSplits = true;
-      _splitTargetKb = 30;
-      _longSectionThresholdWords = 8000;
-      _outputCompression = 'standard';
-      // Every preset starts from the same deterministic image-processing baseline.
-      // Do not carry Atkinson dithering over from a previously selected profile.
-      _atkinsonDither = false;
-      switch (preset) {
-        case 'eink_x4':
-          _profile = 'x4';
-          _imageMaxSide = 800;
-          _optimizeImages = true;
-          _jpegQuality = 88;
-          _grayscaleImages = false;
-          break;
-        case 'xteink_x3':
-          _profile = 'xteink_x3';
-          _imageMaxSide = 792;
-          _optimizeImages = true;
-          _jpegQuality = 86;
-          _grayscaleImages = false;
-          break;
-        case 'archive':
-          _cleanup = false;
-          _profile = 'generic';
-          _imageMaxSide = 1200;
-          _optimizeImages = false;
-          _jpegQuality = 84;
-          _embedFonts = true;
-          break;
-        case 'compact':
-          _profile = 'generic';
-          _imageMaxSide = 1000;
-          _optimizeImages = true;
-          _jpegQuality = 75;
-          _grayscaleImages = false;
-          break;
-        default:
-          _profile = 'generic';
-          _imageMaxSide = 1200;
-          _optimizeImages = false;
-          _jpegQuality = 84;
-          _grayscaleImages = false;
-      }
-    });
-  }
-
   Future<void> _addBooks(List<SelectedBook> picked) async {
     if (picked.isEmpty) return;
     final existing = _books.map((book) => '${book.name}|${book.bytes.length}').toSet();
@@ -1625,7 +1565,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       title: Row(children: [
         Icon(Icons.menu_book_rounded, color: Theme.of(context).colorScheme.primary, size: 30),
         const SizedBox(width: 10),
-        Flexible(child: Text('EInkXT Book Converter', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis)),
+        Flexible(child: const Text('EInkXT Book Converter', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis)),
       ]),
       actions: [
         IconButton(
