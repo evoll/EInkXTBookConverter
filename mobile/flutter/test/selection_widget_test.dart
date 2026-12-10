@@ -72,7 +72,7 @@ void main() {
     expect(find.byWidgetPredicate(
       (widget) => widget is CustomPaint && widget.foregroundPainter != null,
     ), findsWidgets);
-    expect(find.byIcon(Icons.folder_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.folder_outlined), findsNWidgets(2));
     expect(find.byIcon(Icons.language), findsNothing);
 
     await tester.tap(find.text('Настройки'));
