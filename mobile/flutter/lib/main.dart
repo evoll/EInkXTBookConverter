@@ -326,7 +326,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
 
   Future<void> _restoreOutputFolder() async {
     try {
-      final label = await _directoryChannel.invokeMethod<String>('getOutputDirectoryName');
+      final label = await _settingsChannel.invokeMethod<String>('getOutputDirectoryName');
       if (mounted && label != null && label.isNotEmpty) setState(() => _outputFolderLabel = label);
     } catch (_) {
       // Output-folder access is provided by the Android host.
@@ -1182,7 +1182,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               onPressed: () => setState(() => _showApiKey = !_showApiKey),
             ),
           ),
-          onChanged: (_) => _saveConversionSettings(),
+          onChanged: (value) { _apiService.apiKey = value.trim(); _saveConversionSettings(); },
         ),
         const SizedBox(height: 12),
         Wrap(spacing: 10, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
