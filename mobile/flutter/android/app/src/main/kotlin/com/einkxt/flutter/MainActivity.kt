@@ -138,8 +138,7 @@ class MainActivity : FlutterActivity() {
                                 ?: throw IllegalArgumentException("Output file name is missing.")
                             val tempPath = call.argument<String>("tempPath")
                                 ?: throw IllegalArgumentException("Temporary output path is missing.")
-                            val mimeType = call.argument<String>("mimeType") ?: "application/octet-stream"
-                            result.success(saveOutputFile(fileName, tempPath, mimeType))
+                            result.success(saveOutputFile(fileName, tempPath))
                         } catch (error: Exception) {
                             result.error("output_save_failed", error.message, null)
                         }
@@ -274,7 +273,7 @@ class MainActivity : FlutterActivity() {
         super.onActivityResult(requestCode, resultCode, data)
     }
 
-    private fun saveOutputFile(fileName: String, tempPath: String, mimeType: String): String {
+    private fun saveOutputFile(fileName: String, tempPath: String): String {
         val treeUri = outputTreeUri ?: throw IllegalStateException("Choose an output folder first.")
         // A provider or the user can revoke access while this activity remains alive.
         val hasPersistedAccess = contentResolver.persistedUriPermissions.any { permission ->
@@ -290,12 +289,9 @@ class MainActivity : FlutterActivity() {
                 .commit()
             throw SecurityException("The selected output folder permission was revoked. Choose an output folder again.")
         }
-        val safeName = fileName.trim()
-        if (safeName.isEmpty() || safeName.length > 180 ||
-            safeName == "." || safeName == ".." ||
-            safeName.contains("/") || safeName.contains("\\") ||
-            safeName.any { it.code < 32 || it.code == 127 }) {
-            throw IllegalArgumentException("Unsafe output file name.")
+        val safeName = sanitizeOutputFileName(fileName)
+        if (safeName.isEmpty()) {
+            throw IllegalArgumentException("Output file name is empty after sanitization.")
         }
         val cacheRoot = cacheDir.canonicalFile
         val temporary = File(tempPath).canonicalFile
@@ -310,7 +306,7 @@ class MainActivity : FlutterActivity() {
         val destination = DocumentsContract.createDocument(
             contentResolver,
             parentUri,
-            mimeType.ifBlank { "application/octet-stream" },
+            outputMimeType(safeName),
             uniqueName
         ) ?: throw IllegalStateException("The selected provider could not create an output document.")
         try {
@@ -328,6 +324,70 @@ class MainActivity : FlutterActivity() {
             throw error
         }
         return uniqueName
+    }
+
+    private fun sanitizeOutputFileName(fileName: String): String {
+        val trimmed = fileName.trim()
+        if (trimmed.isEmpty()) return ""
+        val sanitizedBuilder = StringBuilder()
+        var offset = 0
+        var processedCodePoints = 0
+        while (offset < trimmed.length && processedCodePoints < 512) {
+            val codePoint = Character.codePointAt(trimmed, offset)
+            val type = Character.getType(codePoint)
+            val unsafe = Character.isISOControl(codePoint) ||
+                type == Character.FORMAT.toInt() ||
+                codePoint == 0x2F || codePoint == 0x5C || codePoint == 0x3A ||
+                codePoint == 0x22 || codePoint == 0x3C || codePoint == 0x3E ||
+                codePoint == 0x7C || codePoint == 0x3F || codePoint == 0x2A
+            if (unsafe) sanitizedBuilder.append('_') else sanitizedBuilder.appendCodePoint(codePoint)
+            offset += Character.charCount(codePoint)
+            processedCodePoints++
+        }
+        val sanitized = sanitizedBuilder.toString().trim().trimEnd('.', ' ')
+        if (sanitized.isEmpty() || sanitized == "." || sanitized == "..") return "book"
+        if (sanitized.startsWith('.') && sanitized.indexOf('.', 1) < 0) return "book$sanitized"
+        val extensionSeparator = sanitized.lastIndexOf('.')
+        val stem = if (extensionSeparator > 0) sanitized.substring(0, extensionSeparator) else sanitized
+        val reservedDeviceNames = setOf(
+            "con", "prn", "aux", "nul",
+            "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9",
+            "lpt1", "lpt2", "lpt3", "lpt4", "lpt5", "lpt6", "lpt7", "lpt8", "lpt9"
+        )
+        val deviceName = stem.substringBefore('.').lowercase(Locale.ROOT)
+        val safeStem = if (deviceName in reservedDeviceNames) "_$stem" else stem
+        val extension = if (extensionSeparator > 0) {
+            sanitized.substring(extensionSeparator, (extensionSeparator + 40).coerceAtMost(sanitized.length))
+        } else ""
+        val boundedStemLength = (180 - extension.length).coerceAtLeast(1)
+        val boundedStem = StringBuilder()
+        var stemOffset = 0
+        while (stemOffset < safeStem.length) {
+            val codePoint = Character.codePointAt(safeStem, stemOffset)
+            val codePointLength = Character.charCount(codePoint)
+            if (boundedStem.length + codePointLength > boundedStemLength) break
+            boundedStem.appendCodePoint(codePoint)
+            stemOffset += codePointLength
+        }
+        return boundedStem.toString() + extension
+    }
+
+    private fun outputMimeType(fileName: String): String {
+        val lower = fileName.lowercase(Locale.ROOT)
+        return when {
+            lower.endsWith(".kepub.epub") || lower.endsWith(".epub") -> "application/epub+zip"
+            lower.endsWith(".fb2.zip") || lower.endsWith(".fb3.zip") ||
+                lower.endsWith(".fb3") || lower.endsWith(".fbz") -> "application/zip"
+            lower.endsWith(".fb2") -> "application/xml"
+            lower.endsWith(".pdf") -> "application/pdf"
+            lower.endsWith(".docx") -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            lower.endsWith(".odt") -> "application/vnd.oasis.opendocument.text"
+            lower.endsWith(".rtf") -> "application/rtf"
+            lower.endsWith(".html") || lower.endsWith(".htm") -> "text/html"
+            lower.endsWith(".txt") -> "text/plain"
+            lower.endsWith(".md") -> "text/markdown"
+            else -> "application/octet-stream"
+        }
     }
 
     private fun uniqueOutputName(treeUri: Uri, parentDocumentId: String, requested: String): String {
