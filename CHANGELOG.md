@@ -5,6 +5,7 @@
 - Add widget regression coverage for the dashed upload target, file/folder actions, default Converter tab, fixed conversion action and Settings navigation.
 - Keep package version 0.4.256; synchronize the project stage to 4.342 and Android build number to 4342. GitHub Pages KFX remains disabled.
 - Run the Python, Flutter analysis/unit, Android SAF JVM/APK/emulator, browser integration, Desktop bundle and Pages workflows before merge.
+- Harden the Android emulator smoke test to recover transient ADB transport disconnects (including package-service broken pipes) before retrying APK installation.
 - Physical-device layout verification across compact and large Android screens remains outstanding.
 
 ## Stage 4.341 — Android interface rebuilt from the supplied two-screen mockup
