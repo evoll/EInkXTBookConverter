@@ -72,13 +72,13 @@ void main() {
     expect(find.byWidgetPredicate(
       (widget) => widget is CustomPaint && widget.foregroundPainter != null,
     ), findsWidgets);
-    expect(find.byIcon(Icons.folder_outlined), findsNWidgets(2));
+    expect(find.byTooltip('Добавить папку'), findsOneWidget);
     expect(find.byIcon(Icons.language), findsNothing);
 
     await tester.tap(find.text('Настройки'));
     await tester.pumpAndSettle();
 
-    expect(find.byIcon(Icons.folder_outlined), findsNothing);
+    expect(find.byTooltip('Добавить папку'), findsNothing);
     expect(find.text('Приложение'), findsOneWidget);
     expect(find.text('Сервер'), findsOneWidget);
     expect(find.text('Язык интерфейса'), findsOneWidget);
