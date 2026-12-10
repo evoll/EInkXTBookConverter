@@ -339,11 +339,8 @@ class MainActivity : FlutterActivity() {
             }
         }
         if (requested.lowercase(Locale.ROOT) !in existing) return requested
-        val dot = requested.lastIndexOf('.')
-        val stem = if (dot > 0) requested.substring(0, dot) else requested
-        val extension = if (dot > 0) requested.substring(dot) else ""
         for (index in 2..10000) {
-            val candidate = "${stem}_$index$extension"
+            val candidate = SafOutputPolicy.collisionName(requested, index)
             if (candidate.lowercase(Locale.ROOT) !in existing) return candidate
         }
         throw IllegalStateException("Could not allocate a unique output file name.")
