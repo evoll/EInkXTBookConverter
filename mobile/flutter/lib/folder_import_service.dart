@@ -38,6 +38,7 @@ class FolderImportService {
 
   Future<FolderImportResult> readEntries(
     List<dynamic> entries, {
+    required String cacheRootPath,
     required Set<String> allowedExtensions,
     required Set<String> existingKeys,
     required int initialQueuedBytes,
@@ -51,15 +52,67 @@ class FolderImportService {
     var skippedDuplicates = 0;
     var skippedLimits = 0;
     var readFailures = 0;
+    late final String canonicalCacheRoot;
+    try {
+      canonicalCacheRoot = await Directory(cacheRootPath).resolveSymbolicLinks();
+    } catch (_) {
+      return FolderImportResult(
+        books: books,
+        skippedUnsupported: skippedUnsupported,
+        skippedDuplicates: skippedDuplicates,
+        skippedLimits: skippedLimits,
+        readFailures: entries.length,
+      );
+    }
 
     for (final entry in entries) {
-      if (entry is! Map) continue;
-      final name = entry['name'];
-      final path = entry['path'];
-      if (name is! String || path is! String || name.isEmpty || path.isEmpty) continue;
+      if (entry is! Map) {
+        readFailures++;
+        continue;
+      }
+      final rawPath = entry['path'];
+      if (rawPath is! String || rawPath.isEmpty) {
+        readFailures++;
+        continue;
+      }
 
-      final file = File(path);
+      // Only delete regular native handoff files inside the app cache. A
+      // malformed method-channel path must never become an arbitrary delete.
+      late final File file;
       try {
+        final candidate = File(rawPath);
+        if (await FileSystemEntity.type(candidate.path, followLinks: false) != FileSystemEntityType.file) {
+          readFailures++;
+          continue;
+        }
+        final canonicalPath = await candidate.resolveSymbolicLinks();
+        final canonicalFile = File(canonicalPath);
+        final cacheName = canonicalFile.uri.pathSegments.last;
+        const cachePrefix = 'einkxt-folder-';
+        const cacheSuffix = '.bin';
+        final identity = cacheName.startsWith(cachePrefix) && cacheName.endsWith(cacheSuffix)
+            ? cacheName.substring(cachePrefix.length, cacheName.length - cacheSuffix.length)
+            : '';
+        final separator = identity.lastIndexOf('-');
+        final validCacheName = separator > 0 &&
+            int.tryParse(identity.substring(0, separator)) != null &&
+            int.tryParse(identity.substring(separator + 1)) != null;
+        if (canonicalFile.parent.path != canonicalCacheRoot || !validCacheName) {
+          readFailures++;
+          continue;
+        }
+        file = canonicalFile;
+      } catch (_) {
+        readFailures++;
+        continue;
+      }
+      try {
+        final rawName = entry['name'];
+        if (rawName is! String || rawName.isEmpty) {
+          readFailures++;
+          continue;
+        }
+        final name = rawName;
         if (!_isSupportedName(name, allowedExtensions)) {
           skippedUnsupported++;
           continue;

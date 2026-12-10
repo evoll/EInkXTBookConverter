@@ -1,3 +1,29 @@
+## Stage 4.337 — confine Android SAF cache cleanup to owned files
+
+- Treat native folder-import cache paths as untrusted method-channel input before any file read or deletion.
+- Obtain the canonical Android app cache root through the native directory channel and require every handoff path to resolve to a regular file directly inside that root.
+- Restrict cleanup and ingestion to the exact native handoff filename pattern `einkxt-folder-<monotonic-id>-<file-index>.bin`; reject paths outside the cache, symlinks, directories and unrelated cache files without deleting them.
+- Preserve Stage 4.336 cleanup for malformed display-name metadata only after the referenced cache file passes the ownership/path checks.
+- Add Flutter regression coverage proving valid malformed handoffs are removed while outside-cache and unrelated files are preserved; add Python source-contract coverage for canonical-root acquisition and path validation.
+- Synchronize Python/Desktop, Web, self-hosted API and Flutter/Android metadata to 0.4.255, Stage 4.337 / Android build 4337; refresh all audited browser cache keys and retain GitHub Pages KFX disabled.
+- Automated Python, Flutter analysis/unit, Android JVM/APK/emulator, browser integration, Desktop bundle and GitHub Pages validation is required before merge.
+- Physical-device Android SAF provider validation from Stages 4.313–4.315 remains open.
+
+## Stage 4.336 — clean malformed Android SAF folder handoffs
+
+- Validate each native folder-import entry's cache path before accessing its display-name metadata.
+- Count malformed names and invalid paths as read failures; when a valid cache path accompanies malformed metadata, still delete the owned temporary handoff file.
+- Preserve the bounded 128 MiB per-book, 256 MiB aggregate queue and 1,000-book import policy.
+- Add Flutter and Python regression coverage for malformed metadata and guaranteed cache cleanup.
+- Harden the API 35 emulator smoke installer against transient package-verifier timeouts while retaining bounded subprocess calls and a real application-process launch assertion.
+- Pin the Linux x64 Desktop bundle to Ubuntu 24.04 while keeping Linux ARM64 on Ubuntu 24.04 ARM.
+
+## Stage 4.335 — clean orphaned Android SAF handoff files on process startup
+
+- Remove only stale top-level cache files owned by folder-import and batch-output handoffs when the Flutter engine is first configured after process start.
+- Preserve unrelated cache files, directories and nested contents; make cleanup best-effort and guard it with a synchronized process-wide one-time gate.
+- Cover the cleanup policy with framework-independent Kotlin/JVM tests.
+
 ## Stage 4.334 — bound Android SAF folder-cache ingestion by the remaining Flutter queue
 
 - Move the Dart-side SAF cache handoff into a dedicated, testable `FolderImportService`.

@@ -214,7 +214,10 @@ def test_android_emulator_smoke_uses_action_managed_boot_and_bounded_adb_command
     assert "emulator-boot-timeout: 900" in smoke
     assert "script: bash scripts/android-emulator-smoke.sh" in smoke
     assert "timeout=int(sys.argv[1])" in smoke_script
-    assert "180 adb install --no-streaming -r" in smoke_script
+    assert "180 adb install -r" in smoke_script
+    assert "verifier_timeout 0" in smoke_script
+    assert "verifier_default_response 1" in smoke_script
+    assert "INSTALL_FAILED_VERIFICATION_FAILURE" in smoke_script
     assert "20 adb shell am start -n com.einkxt.flutter/.MainActivity" in smoke_script
     assert "for attempt in $(seq 1 3)" in smoke_script
     assert "for process_attempt in $(seq 1 60)" in smoke_script
@@ -268,3 +271,12 @@ def test_manual_release_workflow_dispatch_on_main_builds_without_publishing():
     assert "workflow_dispatch:" in workflow
     assert "if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/release/v')" in build
     assert "if: startsWith(github.ref, 'refs/tags/v')" in publish
+
+def test_webassembly_tool_audit_uses_runner_with_wabt_package():
+    root = Path(__file__).resolve().parents[1]
+    workflow = (root / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
+    audit = workflow.split("  python-version-audit:", 1)[1].split("  test:", 1)[0]
+
+    assert "runs-on: ubuntu-24.04" in audit
+    assert "apt-get install -y wabt" in audit
+    assert "wat2wasm web/wasm/format_core.wat" in audit

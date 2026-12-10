@@ -81,6 +81,7 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, directoryChannel)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "getFolderImportCacheRoot" -> result.success(cacheDir.canonicalPath)
                     "pickBooks" -> {
                         if (pendingDirectoryResult != null) {
                             result.error("picker_busy", "A folder selection is already in progress.", null)

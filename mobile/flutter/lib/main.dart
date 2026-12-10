@@ -599,8 +599,15 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           .map((book) => '${book.name}|${book.bytes.length}')
           .toSet();
       final initialQueuedBytes = _books.fold<int>(0, (total, book) => total + book.bytes.length);
+      final cacheRootPath = await _directoryChannel.invokeMethod<String>(
+        'getFolderImportCacheRoot',
+      );
+      if (cacheRootPath == null || cacheRootPath.isEmpty) {
+        throw StateError('Android folder-import cache root is unavailable.');
+      }
       final imported = await _folderImportService.readEntries(
         entries,
+        cacheRootPath: cacheRootPath,
         allowedExtensions: _allowedInputExtensions,
         existingKeys: existingKeys,
         initialQueuedBytes: initialQueuedBytes,
