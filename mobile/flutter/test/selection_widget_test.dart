@@ -30,7 +30,7 @@ void main() {
     expect(find.text('first.txt'), findsOneWidget);
     expect(find.text('second.epub'), findsOneWidget);
 
-    final removeMenu = find.byType(PopupMenuButton<String>).first;
+    final removeMenu = find.byType(PopupMenuButton<String>).at(1);
     await tester.ensureVisible(removeMenu);
     await tester.tap(removeMenu);
     await tester.pumpAndSettle();
