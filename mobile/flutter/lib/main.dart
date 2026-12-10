@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'conversion_service.dart';
 import 'batch_output_service.dart';
+import 'folder_import_service.dart';
 import 'native_api_service.dart';
 import 'preference_values.dart';
 
@@ -79,6 +80,7 @@ class ConverterHome extends StatefulWidget {
 class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserver {
   final _service = const ConversionService();
   final _batchOutputService = const BatchOutputService();
+  final _folderImportService = const FolderImportService();
   final _apiService = NativeApiService();
   final _serverUrlController = TextEditingController();
   static const _settingsChannel = MethodChannel('einkxt/settings');
@@ -592,27 +594,54 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         {'extensions': allowed},
       );
       if (entries == null || entries.isEmpty) return;
-      final picked = <SelectedBook>[];
-      for (final entry in entries) {
-        if (entry is! Map) continue;
-        final name = entry['name'];
-        final path = entry['path'];
-        if (name is! String || path is! String) continue;
-        final cachedFile = File(path);
-        try {
-          picked.add(SelectedBook(name, await cachedFile.readAsBytes()));
-        } catch (error) {
-          _showMessage(_t('Не удалось прочитать $name: $error', 'Could not read $name: $error'));
-        } finally {
-          try {
-            if (await cachedFile.exists()) await cachedFile.delete();
-          } catch (_) {
-            // Cache cleanup is best-effort; Android may clear it later.
-          }
-        }
-      }
+
+      final existingKeys = _books
+          .map((book) => '${book.name}|${book.bytes.length}')
+          .toSet();
+      final initialQueuedBytes = _books.fold<int>(0, (total, book) => total + book.bytes.length);
+      final imported = await _folderImportService.readEntries(
+        entries,
+        allowedExtensions: _allowedInputExtensions,
+        existingKeys: existingKeys,
+        initialQueuedBytes: initialQueuedBytes,
+        initialQueuedBooks: _books.length,
+      );
+      final picked = imported.books
+          .map((book) => SelectedBook(book.name, book.bytes))
+          .toList(growable: false);
       await _addBooks(picked);
-      if (picked.isEmpty) _showMessage(_t('В папке не найдено поддерживаемых книг.', 'No supported books were found in the folder.'));
+
+      if (imported.skippedUnsupported > 0) {
+        _showMessage(_t(
+          'Пропущено неподдерживаемых файлов в папке: ${imported.skippedUnsupported}.',
+          'Skipped unsupported files in folder: ${imported.skippedUnsupported}.',
+        ));
+      }
+      if (imported.skippedDuplicates > 0) {
+        _showMessage(_t(
+          'Пропущено повторяющихся файлов: ${imported.skippedDuplicates}.',
+          'Skipped duplicate files: ${imported.skippedDuplicates}.',
+        ));
+      }
+      if (imported.skippedLimits > 0) {
+        _showMessage(_t(
+          'Пропущено файлов из-за лимитов очереди или размера: ${imported.skippedLimits}.',
+          'Skipped files due to queue or file-size limits: ${imported.skippedLimits}.',
+        ));
+      }
+      if (imported.readFailures > 0) {
+        _showMessage(_t(
+          'Не удалось прочитать файлов из папки: ${imported.readFailures}.',
+          'Could not read files from folder: ${imported.readFailures}.',
+        ));
+      }
+      if (picked.isEmpty &&
+          imported.skippedUnsupported == 0 &&
+          imported.skippedDuplicates == 0 &&
+          imported.skippedLimits == 0 &&
+          imported.readFailures == 0) {
+        _showMessage(_t('В папке не найдено поддерживаемых книг.', 'No supported books were found in the folder.'));
+      }
     } catch (error) {
       _showMessage(_t('Не удалось открыть папку: $error', 'Could not open folder: $error'));
     }
