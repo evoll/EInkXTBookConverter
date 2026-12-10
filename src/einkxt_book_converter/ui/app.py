@@ -4,7 +4,7 @@ import os
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QSettings, QLocale
+from PySide6.QtCore import Qt, QSettings, QLocale, QTimer
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication, QFileDialog, QHBoxLayout, QLabel, QListWidget, QMainWindow,
@@ -268,7 +268,7 @@ class MainWindow(QMainWindow):
         # Match the reference's roughly 4:3 queue/settings split. Apply sizes
         # after installing the central widget so the splitter has a live layout.
         self.setCentralWidget(root)
-        self.main_splitter.setSizes([4, 3])
+        self._initial_splitter_sized = False
 
         add_files.clicked.connect(self.add_files)
         add_folder.clicked.connect(self.add_folder)
@@ -280,6 +280,13 @@ class MainWindow(QMainWindow):
         self.status.setText("Native conversion engine")
         self.language.currentIndexChanged.connect(self.apply_language)
         self.apply_language()
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        if not self._initial_splitter_sized:
+            self._initial_splitter_sized = True
+            # Wait until the maximized/restored window has its final geometry.
+            QTimer.singleShot(0, lambda: self.main_splitter.setSizes([4, 3]))
 
     def apply_language(self) -> None:
         lang = self.language.currentData()
