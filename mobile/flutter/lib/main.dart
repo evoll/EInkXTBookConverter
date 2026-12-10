@@ -1374,7 +1374,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                         child: Text(_formatBadge(book.name), style: TextStyle(color: accent, fontSize: 11, fontWeight: FontWeight.w700)),
                       ),
                       PopupMenuButton<String>(
-                        tooltip: _t('Действия с файлом', 'File actions'),
+                        tooltip: _t('Удалить ${book.name}', 'Remove ${book.name}'),
                         onSelected: (value) {
                           if (value == 'remove') setState(() { _books.removeAt(index); _messages.clear(); });
                         },
