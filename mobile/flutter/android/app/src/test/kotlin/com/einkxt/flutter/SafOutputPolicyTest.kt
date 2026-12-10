@@ -53,6 +53,29 @@ class SafOutputPolicyTest {
     }
 
     @Test
+    fun collisionSuffixPreservesSimpleAndCompoundExtensionsWithinTheBound() {
+        val simple = SafOutputPolicy.collisionName("a".repeat(176) + ".pdf", 2)
+        val compound = SafOutputPolicy.collisionName("b".repeat(700) + ".fb2.zip", 12)
+
+        assertTrue(simple.endsWith("_2.pdf"))
+        assertTrue(compound.endsWith("_12.fb2.zip"))
+        assertTrue(simple.length <= 180)
+        assertTrue(compound.length <= 180)
+        assertEquals("application/pdf", SafOutputPolicy.outputMimeType(simple))
+        assertEquals("application/zip", SafOutputPolicy.outputMimeType(compound))
+    }
+
+    @Test
+    fun collisionSuffixNeverSplitsUnicodeSurrogatePairs() {
+        val result = SafOutputPolicy.collisionName("a".repeat(173) + "😀" + ".pdf", 2)
+
+        assertTrue(result.endsWith("_2.pdf"))
+        assertTrue(result.length <= 180)
+        assertFalse(result.any { Character.isHighSurrogate(it) })
+        assertFalse(result.any { Character.isLowSurrogate(it) })
+    }
+
+    @Test
     fun mapsSupportedFormatsToCanonicalMimeTypes() {
         assertEquals("application/epub+zip", SafOutputPolicy.outputMimeType("book.kepub.epub"))
         assertEquals("application/xml", SafOutputPolicy.outputMimeType("book.fb2"))
