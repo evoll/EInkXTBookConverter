@@ -1128,84 +1128,77 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   }
 
   Widget _buildServerCard() => Card(
-    child: ExpansionTile(
-      initiallyExpanded: false,
-      title: Text(_t('Сервер конвертации Desktop', 'Desktop conversion server')),
-      subtitle: Text(_serverCapabilities == null ? ((_serverStatus == 'Не подключён' || _serverStatus == 'Not connected') ? _t('Не подключён', 'Not connected') : _serverStatus) : (_useEnglish ? 'Connected · ${_serverCapabilities!.outputFormats.length} formats · ${_serverCapabilities!.availableBackends.length} engines' : 'Подключён · ${_serverCapabilities!.outputFormats.length} форматов · ${_serverCapabilities!.availableBackends.length} движков')),
-      childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Text(_t('Подключите собственный EInkXT сервер для полного каталога форматов и расширенных параметров. При серверной конвертации исходные книги отправляются на указанный адрес — используйте только доверенный сервер.', 'Connect your own EInkXT server for the full format catalog and advanced options. During server conversion, source books are sent to the configured address — use a server you trust.')),
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(Icons.dns_rounded, color: Theme.of(context).colorScheme.primary),
+          const SizedBox(width: 12),
+          Expanded(child: Text(_t('Сервер', 'Server'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
+          Switch(value: _serverEnabled, onChanged: _busy || _serverBusy ? null : _toggleServer),
+        ]),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(_t('Использовать сервер', 'Use server')),
+          secondary: const Icon(Icons.storage_rounded),
+          value: _serverEnabled,
+          onChanged: _busy || _serverBusy ? null : _toggleServer,
+        ),
+        TextField(
+          controller: _serverUrlController,
+          enabled: _serverEnabled && !_busy && !_serverBusy,
+          keyboardType: TextInputType.url,
+          decoration: InputDecoration(
+            labelText: _t('Адрес сервера', 'Server address'),
+            hintText: 'https://converter.example.com',
+            prefixIcon: const Icon(Icons.link_rounded),
+          ),
+          onSubmitted: (_) => _connectServer(),
         ),
         const SizedBox(height: 10),
         TextField(
-          controller: _serverUrlController,
-          enabled: !_busy && !_serverBusy,
-          keyboardType: TextInputType.url,
+          controller: _apiKeyController,
+          enabled: _serverEnabled && !_busy && !_serverBusy,
+          obscureText: !_showApiKey,
           decoration: InputDecoration(
-            labelText: _t('URL сервера', 'Server URL'),
-            hintText: 'https://converter.example.com',
-            border: const OutlineInputBorder(),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Row(children: [
-          Expanded(child: FilledButton(
-            onPressed: _busy || _serverBusy ? null : _connectServer,
-            child: Text(_serverBusy ? _t('Подключение…', 'Connecting…') : _t('Подключить', 'Connect')),
-          )),
-          if (_serverCapabilities != null) ...[
-            const SizedBox(width: 8),
-            OutlinedButton(
-              onPressed: _busy || _serverBusy ? null : _disconnectServer,
-              child: Text(_t('Отключить', 'Disconnect')),
+            labelText: _t('Ключ API (опционально)', 'API key (optional)'),
+            prefixIcon: const Icon(Icons.lock_outline_rounded),
+            suffixIcon: IconButton(
+              tooltip: _showApiKey ? _t('Скрыть ключ', 'Hide key') : _t('Показать ключ', 'Show key'),
+              icon: Icon(_showApiKey ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+              onPressed: () => setState(() => _showApiKey = !_showApiKey),
             ),
-          ],
+          ),
+          onChanged: (_) => _saveConversionSettings(),
+        ),
+        const SizedBox(height: 12),
+        Wrap(spacing: 10, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          OutlinedButton.icon(
+            onPressed: !_serverEnabled || _busy || _serverBusy ? null : _connectServer,
+            icon: _serverBusy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.link_rounded),
+            label: Text(_serverBusy ? _t('Проверка…', 'Checking…') : _t('Проверить соединение', 'Test connection')),
+          ),
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(_serverCapabilities == null ? Icons.info_outline : Icons.check_circle, color: _serverCapabilities == null ? Theme.of(context).colorScheme.onSurfaceVariant : const Color(0xFF16833B), size: 20),
+            const SizedBox(width: 6),
+            Text(_serverStatus, style: TextStyle(color: _serverCapabilities == null ? Theme.of(context).colorScheme.onSurfaceVariant : const Color(0xFF16833B), fontWeight: FontWeight.w600)),
+          ]),
         ]),
-        const SizedBox(height: 6),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Text((_serverStatus == 'Не подключён' || _serverStatus == 'Not connected') ? _t('Не подключён', 'Not connected') : _serverStatus, style: TextStyle(color: _serverCapabilities == null ? Theme.of(context).colorScheme.onSurfaceVariant : const Color(0xFFA8E063))),
-        ),
         if (_serverCapabilities != null && _serverCapabilities!.availableBackends.length > 1)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: DropdownButtonFormField<String>(
-              key: ValueKey(_serverBackend),
-              initialValue: _serverBackend,
-              decoration: InputDecoration(
-                labelText: _t('Движок конвертации', 'Conversion engine'),
-                border: const OutlineInputBorder(),
-              ),
-              items: [
-                if (_serverCapabilities!.availableBackends.contains('native'))
-                  const DropdownMenuItem(value: 'native', child: Text('EInkXT Native')),
-                if (_serverCapabilities!.availableBackends.contains('calibre'))
-                  const DropdownMenuItem(value: 'calibre', child: Text('Calibre')),
-                if (_serverCapabilities!.availableBackends.contains('auto'))
-                  DropdownMenuItem(value: 'auto', child: Text(_t('Авто (сначала Native)', 'Auto (Native first)'))),
-              ],
-              onChanged: _busy ? null : (value) {
-                if (value == null) return;
-                setState(() => _serverBackend = value);
-                _saveConversionSettings();
-              },
-            ),
-          ),
+          _optionDropdown(_t('Движок конвертации', 'Conversion engine'), _serverBackend, {
+            'native': 'EInkXT Native',
+            'calibre': 'Calibre',
+            'auto': _t('Авто (сначала Native)', 'Auto (Native first)'),
+          }, (value) { setState(() => _serverBackend = value); _saveConversionSettings(); }),
         if (_serverCapabilities != null)
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(_t('Предпочитать серверную конвертацию', 'Prefer server conversion')),
-            subtitle: Text(_t('При выключении локальные форматы обрабатываются на устройстве.', 'When disabled, supported formats are processed locally on the device.')),
             value: _preferServer,
-            onChanged: _busy ? null : (value) => setState(() => _preferServer = value),
+            onChanged: _busy ? null : (value) { setState(() => _preferServer = value); _saveConversionSettings(); },
           ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Text(_t('Для публичных адресов используйте HTTPS. HTTP разрешён только для localhost и частных адресов локальной сети.', 'Use HTTPS for public addresses. HTTP is allowed only for localhost and private local-network addresses.'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11)),
-        ),
-      ],
+        Text(_t('Для публичных адресов используйте HTTPS. API-ключ отправляется в заголовке X-API-Key.', 'Use HTTPS for public addresses. The API key is sent in the X-API-Key header.'), style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+      ]),
     ),
   );
 
