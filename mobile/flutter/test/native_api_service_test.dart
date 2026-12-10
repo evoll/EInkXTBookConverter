@@ -23,6 +23,8 @@ void main() {
   var declareOversizedFormatsLength = false;
   String? lastBackend;
   String? lastOptions;
+  String responseContentDisposition = "attachment; filename*=UTF-8''converted.pdf";
+  String responseContentType = 'application/pdf';
 
   setUp(() async {
     kfxEnabled = false;
@@ -46,6 +48,8 @@ void main() {
     declareOversizedFormatsLength = false;
     lastBackend = null;
     lastOptions = null;
+    responseContentDisposition = "attachment; filename*=UTF-8''converted.pdf";
+    responseContentType = 'application/pdf';
     service = NativeApiService();
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((request) async {
@@ -86,8 +90,8 @@ void main() {
         final backendMatch = RegExp(r'name="backend"\r\n\r\n([^\r]+)').firstMatch(multipart);
         lastBackend = backendMatch?.group(1);
         request.response.headers
-          ..set(HttpHeaders.contentTypeHeader, 'application/pdf')
-          ..set('content-disposition', "attachment; filename*=UTF-8''converted.pdf");
+          ..set(HttpHeaders.contentTypeHeader, responseContentType)
+          ..set('content-disposition', responseContentDisposition);
         if (oversizedConvertResponse && declareOversizedContentLength) {
           request.response.contentLength = 5;
         } else if (oversizedConvertResponse) {
@@ -362,6 +366,122 @@ void main() {
     expect(result.bytes, [0x25, 0x50, 0x44, 0x46]);
     expect(lastBackend, 'native');
     expect(lastOptions, contains('"atkinson_dither":true'));
+  });
+
+  test('rejects unsafe server filenames and derives MIME from the requested format', () async {
+    responseContentDisposition = "attachment; filename*=UTF-8''..%2F..%2Fpayload.pdf";
+    responseContentType = 'application/vnd.android.package-archive';
+    final traversing = await service.convert(
+      baseUrl: 'http://127.0.0.1:${server.port}',
+      fileName: '../../source.txt',
+      input: Uint8List.fromList(utf8.encode('Hello')),
+      outputFormat: 'pdf',
+      backend: 'native',
+      options: const {},
+    );
+    expect(traversing.fileName, 'source.pdf');
+    expect(traversing.mimeType, 'application/pdf');
+
+    responseContentDisposition = "attachment; filename*=UTF-8''payload.exe";
+    final mismatched = await service.convert(
+      baseUrl: 'http://127.0.0.1:${server.port}',
+      fileName: 'source.txt',
+      input: Uint8List.fromList(utf8.encode('Hello')),
+      outputFormat: 'pdf',
+      backend: 'native',
+      options: const {},
+    );
+    expect(mismatched.fileName, 'source.pdf');
+
+    responseContentDisposition = "attachment; filename*=UTF-8''bad%ZZname.pdf";
+    final malformed = await service.convert(
+      baseUrl: 'http://127.0.0.1:${server.port}',
+      fileName: 'source.txt',
+      input: Uint8List.fromList(utf8.encode('Hello')),
+      outputFormat: 'pdf',
+      backend: 'native',
+      options: const {},
+    );
+    expect(malformed.fileName, 'source.pdf');
+
+    responseContentDisposition = "attachment; filename*=UTF-8''CON.device.pdf";
+    final reservedDeviceName = await service.convert(
+      baseUrl: 'http://127.0.0.1:${server.port}',
+      fileName: 'source.txt',
+      input: Uint8List.fromList(utf8.encode('Hello')),
+      outputFormat: 'pdf',
+      backend: 'native',
+      options: const {},
+    );
+    expect(reservedDeviceName.fileName, 'source.pdf');
+
+    responseContentDisposition = "attachment; filename*=UTF-8''bad%0Aname.pdf";
+    final controlCharacter = await service.convert(
+      baseUrl: 'http://127.0.0.1:${server.port}',
+      fileName: 'source.txt',
+      input: Uint8List.fromList(utf8.encode('Hello')),
+      outputFormat: 'pdf',
+      backend: 'native',
+      options: const {},
+    );
+    expect(controlCharacter.fileName, 'source.pdf');
+
+    responseContentDisposition = "attachment; filename*=UTF-8''bad%E2%80%AEname.pdf";
+    final bidiControl = await service.convert(
+      baseUrl: 'http://127.0.0.1:${server.port}',
+      fileName: 'source.txt',
+      input: Uint8List.fromList(utf8.encode('Hello')),
+      outputFormat: 'pdf',
+      backend: 'native',
+      options: const {},
+    );
+    expect(bidiControl.fileName, 'source.pdf');
+
+    responseContentDisposition = "attachment; filename*=UTF-8''${List<String>.filled(181, 'x').join()}.pdf";
+    final overlong = await service.convert(
+      baseUrl: 'http://127.0.0.1:${server.port}',
+      fileName: 'source.txt',
+      input: Uint8List.fromList(utf8.encode('Hello')),
+      outputFormat: 'pdf',
+      backend: 'native',
+      options: const {},
+    );
+    expect(overlong.fileName, 'source.pdf');
+
+    responseContentDisposition = "attachment; filename*=UTF-8''Caf%C3%A9%20book.pdf";
+    final unicodeName = await service.convert(
+      baseUrl: 'http://127.0.0.1:${server.port}',
+      fileName: 'source.txt',
+      input: Uint8List.fromList(utf8.encode('Hello')),
+      outputFormat: 'pdf',
+      backend: 'native',
+      options: const {},
+    );
+    expect(unicodeName.fileName, 'Café book.pdf');
+
+    responseContentDisposition = "attachment; filename*=UTF-8''chapter.fb2.zip";
+    final compoundName = await service.convert(
+      baseUrl: 'http://127.0.0.1:${server.port}',
+      fileName: 'source.txt',
+      input: Uint8List.fromList(utf8.encode('Hello')),
+      outputFormat: 'fb2zip',
+      backend: 'native',
+      options: const {},
+    );
+    expect(compoundName.fileName, 'chapter.fb2.zip');
+    expect(compoundName.mimeType, 'application/zip');
+
+    responseContentDisposition = "attachment; filename*=UTF-8''novel.kepub.epub";
+    final kepubName = await service.convert(
+      baseUrl: 'http://127.0.0.1:${server.port}',
+      fileName: 'source.txt',
+      input: Uint8List.fromList(utf8.encode('Hello')),
+      outputFormat: 'kepub',
+      backend: 'native',
+      options: const {},
+    );
+    expect(kepubName.fileName, 'novel.kepub.epub');
+    expect(kepubName.mimeType, 'application/epub+zip');
   });
 
   test('discovers and routes to optional Calibre and Auto backends', () async {

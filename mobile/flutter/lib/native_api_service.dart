@@ -350,22 +350,74 @@ class NativeApiService {
     final disposition = response.headers.value('content-disposition') ?? '';
     final encoded = RegExp(r"filename\*=UTF-8''([^;]+)", caseSensitive: false).firstMatch(disposition)?.group(1);
     final quoted = RegExp(r'filename="?([^";]+)"?', caseSensitive: false).firstMatch(disposition)?.group(1);
-    final serverName = encoded != null
-        ? Uri.decodeComponent(encoded)
-        : quoted;
-    final stem = sourceName.replaceFirst(RegExp(r'\.[^.]+$'), '');
-    final name = serverName ?? '${stem.isEmpty ? 'book' : stem}.$extension';
-    final contentType = response.headers.value(HttpHeaders.contentTypeHeader)?.split(';').first.trim();
+    String? serverName;
+    try {
+      serverName = encoded != null ? Uri.decodeComponent(encoded) : quoted;
+    } catch (_) {
+      // A malformed RFC 5987 value must not prevent saving the converted book.
+    }
     return ConvertedBook(
-      fileName: name,
+      fileName: _safeResponseFileName(serverName, sourceName, extension),
       bytes: response.bytes,
-      mimeType: contentType == null || contentType.isEmpty ? _mimeType(extension) : contentType,
+      // The selected output format, not an untrusted response header, determines
+      // the file type passed to Android's Storage Access Framework.
+      mimeType: _mimeType(extension),
     );
+  }
+
+  String _safeResponseFileName(String? candidate, String sourceName, String extension) {
+    final sourceBase = sourceName.split(RegExp(r'[/\\]')).last;
+    var fallbackStem = sourceBase.replaceFirst(RegExp(r'\.[^.]*$'), '');
+    final unsafeCharacters = RegExp(
+      r'[\x00-\x1F\x7F-\x9F\u00AD\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF<>:"|?*]',
+    );
+    fallbackStem = fallbackStem.replaceAll(unsafeCharacters, '_').trim();
+    fallbackStem = fallbackStem.replaceAll(RegExp(r'[. ]+$'), '');
+    const reservedDeviceNames = <String>{
+      'con', 'prn', 'aux', 'nul',
+      'com1', 'com2', 'com3', 'com4', 'com5',
+      'com6', 'com7', 'com8', 'com9',
+      'lpt1', 'lpt2', 'lpt3', 'lpt4', 'lpt5',
+      'lpt6', 'lpt7', 'lpt8', 'lpt9',
+    };
+    if (fallbackStem.isEmpty ||
+        fallbackStem == '.' ||
+        fallbackStem == '..' ||
+        reservedDeviceNames.contains(fallbackStem.split('.').first.toLowerCase())) {
+      fallbackStem = 'book';
+    }
+    if (fallbackStem.length > 140) fallbackStem = fallbackStem.substring(0, 140);
+    final fallback = '$fallbackStem.$extension';
+
+    if (candidate == null) return fallback;
+    final name = candidate.trim();
+    if (name.isEmpty ||
+        name.length > 180 ||
+        name == '.' ||
+        name == '..' ||
+        name.contains('/') ||
+        name.contains('\\') ||
+        unsafeCharacters.hasMatch(name)) {
+      return fallback;
+    }
+    final suffix = '.$extension';
+    if (!name.toLowerCase().endsWith(suffix.toLowerCase())) return fallback;
+    final stem = name.substring(0, name.length - suffix.length).trim();
+    if (stem.isEmpty ||
+        stem == '.' ||
+        stem == '..' ||
+        stem.endsWith('.') ||
+        stem.endsWith(' ') ||
+        reservedDeviceNames.contains(stem.split('.').first.toLowerCase())) {
+      return fallback;
+    }
+    return name;
   }
 
   String _mimeType(String extension) => switch (extension) {
     'epub' || 'kepub.epub' => 'application/epub+zip',
-    'fb2' || 'fb2.zip' || 'fb3' || 'fb3.zip' => 'application/xml',
+    'fb2' => 'application/xml',
+    'fb2.zip' || 'fb3' || 'fb3.zip' => 'application/zip',
     'pdf' => 'application/pdf',
     'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     'odt' => 'application/vnd.oasis.opendocument.text',
