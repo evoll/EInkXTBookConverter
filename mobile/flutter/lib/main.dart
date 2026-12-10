@@ -1596,4 +1596,4 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     bottomNavigationBar: _selectedTab == 0 ? _buildConverterFooter() : null,
   );
 }
-}
+
