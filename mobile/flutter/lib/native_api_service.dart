@@ -31,9 +31,12 @@ class _ApiResponse {
 class NativeApiService {
   NativeApiService({
     this.responseIdleTimeout = const Duration(seconds: 30),
-  });
+    this.maxBinaryResponseBytes = 256 * 1024 * 1024,
+  }) : assert(maxBinaryResponseBytes > 0);
 
   final Duration responseIdleTimeout;
+  final int maxBinaryResponseBytes;
+  static const int _maxJsonResponseBytes = 8 * 1024 * 1024;
 
   Duration get _responseIdleTimeout => responseIdleTimeout;
 
@@ -91,7 +94,7 @@ class NativeApiService {
     final request = await _httpClient.getUrl(uri).timeout(const Duration(seconds: 20));
     request.headers.set(HttpHeaders.acceptHeader, 'application/json');
     final response = await request.close().timeout(const Duration(seconds: 30));
-    final bytes = await _readBytes(response);
+    final bytes = await _readBytes(response, maxBytes: _maxJsonResponseBytes);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw HttpException(_errorMessage(bytes, response.statusCode), uri: uri);
     }
@@ -209,6 +212,7 @@ class NativeApiService {
       },
       accept: 'application/octet-stream',
       timeout: const Duration(minutes: 20),
+      maxResponseBytes: maxBinaryResponseBytes,
     );
     return _convertedBook(response, fileName, outputFormat);
   }
@@ -267,6 +271,7 @@ class NativeApiService {
       fields: {'approvals': jsonEncode(approvals)},
       accept: 'application/epub+zip, application/octet-stream',
       timeout: const Duration(minutes: 5),
+      maxResponseBytes: maxBinaryResponseBytes,
     );
     return _convertedBook(response, fileName, 'epub');
   }
@@ -298,6 +303,7 @@ class NativeApiService {
     required Map<String, String> fields,
     required String accept,
     required Duration timeout,
+    int maxResponseBytes = _maxJsonResponseBytes,
   }) async {
     if (input.length > _maxUploadBytes) {
       final limitMiB = _maxUploadBytes % (1024 * 1024) == 0
@@ -326,7 +332,7 @@ class NativeApiService {
     }
     request.write('--$boundary--\r\n');
     final response = await request.close().timeout(timeout);
-    final bytes = await _readBytes(response);
+    final bytes = await _readBytes(response, maxBytes: maxResponseBytes);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw HttpException(_errorMessage(bytes, response.statusCode), uri: uri);
     }
@@ -370,9 +376,20 @@ class NativeApiService {
     _ => 'application/octet-stream',
   };
 
-  Future<Uint8List> _readBytes(HttpClientResponse response) async {
+  Future<Uint8List> _readBytes(
+    HttpClientResponse response, {
+    required int maxBytes,
+  }) async {
+    if (response.contentLength > maxBytes) {
+      throw HttpException('Server response exceeds the $maxBytes-byte limit.');
+    }
     final builder = BytesBuilder(copy: false);
+    var receivedBytes = 0;
     await for (final chunk in response.timeout(_responseIdleTimeout)) {
+      receivedBytes += chunk.length;
+      if (receivedBytes > maxBytes) {
+        throw HttpException('Server response exceeds the $maxBytes-byte limit.');
+      }
       builder.add(chunk);
     }
     return builder.takeBytes();

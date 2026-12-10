@@ -1,3 +1,12 @@
+## Stage 4.327 — bound Android native API response bodies
+
+- Bound Android native API JSON responses to 8 MiB and binary conversion/repair responses to a configurable 256 MiB default.
+- Reject oversized responses using both Content-Length preflight checks and incremental streamed-byte accounting, including chunked responses without a declared length.
+- Preserve the existing response idle timeout while preventing an untrusted or misconfigured server from growing the Android app's response buffer without limit.
+- Add Dart regression coverage for oversized binary responses and extend Python source-contract checks for bounded readers.
+- Synchronize Python/Desktop, Web, self-hosted API and Flutter/Android metadata to 0.4.245, Stage 4.327 / Android build 4327; refresh all audited browser cache keys and retain GitHub Pages KFX disabled.
+- Automated Python, Flutter/Android, browser integration, Desktop bundle and GitHub Pages validation is required before merge.
+
 ## Stage 4.326 — fail closed on Android SAF provider query failures
 
 - Treat a null child-document cursor as a provider enumeration failure instead of reporting an apparently successful empty folder import.
@@ -2164,7 +2173,7 @@
 - Added strict ZIP member-path validation: reject absolute/drive paths, backslashes, traversal segments, empty path components, control characters and unsafe names before resource audit or repair.
 - Validate EOCD disk fields/comment bounds, classic-ZIP limits and exact central-directory bounds; reject multi-disk and ZIP64 archives explicitly.
 - Validate central-directory entry bounds, UTF-8 names, NFC name collisions, supported compression methods/flags, local-vs-central names/flags/method/sizes/CRC, data descriptors and local data ranges; reject overlapping ZIP records.
-- Added resource-exhaustion guards: 512 MiB total uncompressed, 128 MiB per member and a 300:1 maximum expansion ratio.
+- Added resource-exhaustion guards: 256 MiB total uncompressed, 128 MiB per member and a 300:1 maximum expansion ratio.
 - Rebuilds retain original DOS timestamps and internal/external file attributes while normalizing output entries to stored ZIP members; `mimetype` remains first and stored.
 - Added 13 Node.js security tests covering traversal, path forms, EOCD, local/central consistency, overlapping entries, flags, compression and expansion limits.
 - Validation: Node.js ZIP security tests, JavaScript syntax checks, Python compileall and pytest suite passed.

@@ -17,6 +17,10 @@ void main() {
   var includeUploadLimit = true;
   var postRequests = 0;
   var stallConvertResponse = false;
+  var oversizedConvertResponse = false;
+  var declareOversizedContentLength = false;
+  var oversizedFormatsResponse = false;
+  var declareOversizedFormatsLength = false;
   String? lastBackend;
   String? lastOptions;
 
@@ -36,6 +40,10 @@ void main() {
     includeUploadLimit = true;
     postRequests = 0;
     stallConvertResponse = false;
+    oversizedConvertResponse = false;
+    declareOversizedContentLength = false;
+    oversizedFormatsResponse = false;
+    declareOversizedFormatsLength = false;
     lastBackend = null;
     lastOptions = null;
     service = NativeApiService();
@@ -51,12 +59,22 @@ void main() {
         }));
       } else if (request.uri.path == '/api/formats' && request.method == 'GET') {
         request.response.headers.contentType = ContentType.json;
-        request.response.write(jsonEncode({
-          'formats': advertisedFormats,
-          'input_extensions': advertisedInputExtensions,
-          'available_backends': availableBackends,
-          if (includeUploadLimit) 'max_upload_bytes': advertisedMaxUploadBytes,
-        }));
+        if (oversizedFormatsResponse) {
+          const responseBytes = 8 * 1024 * 1024 + 1;
+          if (declareOversizedFormatsLength) {
+            request.response.contentLength = responseBytes;
+          } else {
+            request.response.headers.chunkedTransferEncoding = true;
+          }
+          request.response.add(List<int>.filled(responseBytes, 0x20));
+        } else {
+          request.response.write(jsonEncode({
+            'formats': advertisedFormats,
+            'input_extensions': advertisedInputExtensions,
+            'available_backends': availableBackends,
+            if (includeUploadLimit) 'max_upload_bytes': advertisedMaxUploadBytes,
+          }));
+        }
       } else if (request.uri.path == '/api/convert' && request.method == 'POST') {
         final body = await request.fold<List<int>>(<int>[], (bytes, chunk) => bytes..addAll(chunk));
         final multipart = latin1.decode(body);
@@ -70,7 +88,14 @@ void main() {
         request.response.headers
           ..set(HttpHeaders.contentTypeHeader, 'application/pdf')
           ..set('content-disposition', "attachment; filename*=UTF-8''converted.pdf");
-        request.response.add(Uint8List.fromList([0x25, 0x50, 0x44, 0x46]));
+        if (oversizedConvertResponse && declareOversizedContentLength) {
+          request.response.contentLength = 5;
+        } else if (oversizedConvertResponse) {
+          request.response.headers.chunkedTransferEncoding = true;
+        }
+        request.response.add(Uint8List.fromList(oversizedConvertResponse
+            ? [0x25, 0x50, 0x44, 0x46, 0x00]
+            : [0x25, 0x50, 0x44, 0x46]));
         if (stallConvertResponse) {
           await request.response.flush();
           await Completer<void>().future;
@@ -239,6 +264,54 @@ void main() {
     );
 
     expect(postRequests, 0, reason: 'Oversized books must be rejected before network transfer.');
+  });
+
+  test('rejects oversized JSON capability responses with and without Content-Length', () async {
+    for (final declareLength in [true, false]) {
+      final boundedService = NativeApiService();
+      oversizedFormatsResponse = true;
+      declareOversizedFormatsLength = declareLength;
+      try {
+        await expectLater(
+          boundedService.connect('http://127.0.0.1:${server.port}'),
+          throwsA(isA<HttpException>()),
+          reason: declareLength
+              ? 'Reject an oversized declared JSON Content-Length before buffering.'
+              : 'Reject an oversized chunked JSON response while streaming.',
+        );
+      } finally {
+        boundedService.close();
+        oversizedFormatsResponse = false;
+        declareOversizedFormatsLength = false;
+      }
+    }
+  });
+
+  test('rejects oversized binary responses with and without Content-Length', () async {
+    final boundedService = NativeApiService(maxBinaryResponseBytes: 4);
+    try {
+      await boundedService.connect('http://127.0.0.1:${server.port}');
+      for (final declareLength in [true, false]) {
+        oversizedConvertResponse = true;
+        declareOversizedContentLength = declareLength;
+        await expectLater(
+          boundedService.convert(
+            baseUrl: 'http://127.0.0.1:${server.port}',
+            fileName: 'source.txt',
+            input: Uint8List.fromList(utf8.encode('Hello')),
+            outputFormat: 'pdf',
+            backend: 'native',
+            options: const {},
+          ),
+          throwsA(isA<HttpException>()),
+          reason: declareLength
+              ? 'Reject an oversized declared Content-Length before buffering.'
+              : 'Reject an oversized chunked response while streaming.',
+        );
+      }
+    } finally {
+      boundedService.close();
+    }
   });
 
   test('fails when a native API response body becomes idle', () async {
