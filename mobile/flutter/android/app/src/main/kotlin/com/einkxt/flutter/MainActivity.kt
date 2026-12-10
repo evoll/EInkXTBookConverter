@@ -355,10 +355,14 @@ class MainActivity : FlutterActivity() {
 
         val backupName = ".einkxt-backup-${java.util.UUID.randomUUID()}.tmp"
         val backup = DocumentsContract.renameDocument(contentResolver, existing, backupName)
-            ?: throw IllegalStateException("The existing file could not be staged for replacement; it was not overwritten.")
+            ?: run {
+                runCatching { DocumentsContract.deleteDocument(contentResolver, destination) }
+                throw IllegalStateException("The existing file could not be staged for replacement; it was not overwritten.")
+            }
         val renamed = DocumentsContract.renameDocument(contentResolver, destination, safeName)
         if (renamed == null) {
             runCatching { DocumentsContract.renameDocument(contentResolver, backup, safeName) }
+            runCatching { DocumentsContract.deleteDocument(contentResolver, destination) }
             throw IllegalStateException("The new file could not be renamed. The previous file was restored when supported by the provider.")
         }
         runCatching { DocumentsContract.deleteDocument(contentResolver, backup) }
