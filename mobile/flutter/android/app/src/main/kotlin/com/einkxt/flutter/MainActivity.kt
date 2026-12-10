@@ -336,12 +336,15 @@ class MainActivity : FlutterActivity() {
             val type = Character.getType(codePoint)
             val unsafe = Character.isISOControl(codePoint) ||
                 type == Character.FORMAT.toInt() ||
-                codePoint in intArrayOf(0x2F, 0x5C, 0x3A, 0x22, 0x3C, 0x3E, 0x7C, 0x3F, 0x2A)
+                codePoint == 0x2F || codePoint == 0x5C || codePoint == 0x3A ||
+                codePoint == 0x22 || codePoint == 0x3C || codePoint == 0x3E ||
+                codePoint == 0x7C || codePoint == 0x3F || codePoint == 0x2A
             if (unsafe) sanitizedBuilder.append('_') else sanitizedBuilder.appendCodePoint(codePoint)
             offset += Character.charCount(codePoint)
         }
         val sanitized = sanitizedBuilder.toString().trim().trimEnd('.', ' ')
         if (sanitized.isEmpty() || sanitized == "." || sanitized == "..") return "book"
+        if (sanitized.startsWith('.') && sanitized.indexOf('.', 1) < 0) return "book$sanitized"
         val extensionSeparator = sanitized.lastIndexOf('.')
         val stem = if (extensionSeparator > 0) sanitized.substring(0, extensionSeparator) else sanitized
         val reservedDeviceNames = setOf(
@@ -369,7 +372,8 @@ class MainActivity : FlutterActivity() {
         val lower = fileName.lowercase(Locale.ROOT)
         return when {
             lower.endsWith(".kepub.epub") || lower.endsWith(".epub") -> "application/epub+zip"
-            lower.endsWith(".fb2.zip") || lower.endsWith(".fb3.zip") -> "application/zip"
+            lower.endsWith(".fb2.zip") || lower.endsWith(".fb3.zip") ||
+                lower.endsWith(".fb3") || lower.endsWith(".fbz") -> "application/zip"
             lower.endsWith(".fb2") -> "application/xml"
             lower.endsWith(".pdf") -> "application/pdf"
             lower.endsWith(".docx") -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
