@@ -124,3 +124,36 @@ def test_desktop_file_queue_rejects_unsupported_extensions(desktop_window, tmp_p
     assert desktop_window.files == [supported]
     assert desktop_window.list.count() == 1
     assert "skipped unsupported: 1" in desktop_window.status.text()
+
+
+@pytest.mark.parametrize(
+    ("width", "height"),
+    [(800, 600), (1024, 768), (1366, 768), (1920, 1080)],
+)
+def test_desktop_splitter_remains_usable_at_common_window_sizes(
+    desktop_window, width, height
+):
+    window = desktop_window
+    window.showNormal()
+    window.resize(width, height)
+    QApplication.processEvents()
+
+    sizes = window.main_splitter.sizes()
+    assert window.main_splitter.height() > 0
+    assert sizes[0] >= 120
+    assert sizes[1] >= window.settings_container.minimumHeight()
+    assert window.settings_container.minimumHeight() >= 190
+    assert not window.main_splitter.childrenCollapsible()
+
+    initial_settings_height = sizes[1]
+    window.main_splitter.moveSplitter(sizes[0] - 40, 1)
+    QApplication.processEvents()
+    assert window.main_splitter.sizes()[1] > initial_settings_height
+
+    expanded_sizes = window.main_splitter.sizes()
+    window.main_splitter.moveSplitter(expanded_sizes[0] + 40, 1)
+    QApplication.processEvents()
+    reduced_sizes = window.main_splitter.sizes()
+    assert reduced_sizes[1] < expanded_sizes[1]
+    assert reduced_sizes[1] >= window.settings_container.minimumHeight()
+    assert reduced_sizes[0] >= 120
