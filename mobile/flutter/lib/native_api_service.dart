@@ -407,7 +407,8 @@ class NativeApiService {
 
   String _mimeType(String extension) => switch (extension) {
     'epub' || 'kepub.epub' => 'application/epub+zip',
-    'fb2' || 'fb2.zip' || 'fb3' || 'fb3.zip' => 'application/xml',
+    'fb2' => 'application/xml',
+    'fb2.zip' || 'fb3' || 'fb3.zip' => 'application/zip',
     'pdf' => 'application/pdf',
     'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     'odt' => 'application/vnd.oasis.opendocument.text',
