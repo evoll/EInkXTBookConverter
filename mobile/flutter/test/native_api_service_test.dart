@@ -470,6 +470,18 @@ void main() {
     );
     expect(compoundName.fileName, 'chapter.fb2.zip');
     expect(compoundName.mimeType, 'application/xml');
+
+    responseContentDisposition = "attachment; filename*=UTF-8''novel.kepub.epub";
+    final kepubName = await service.convert(
+      baseUrl: 'http://127.0.0.1:${server.port}',
+      fileName: 'source.txt',
+      input: Uint8List.fromList(utf8.encode('Hello')),
+      outputFormat: 'kepub',
+      backend: 'native',
+      options: const {},
+    );
+    expect(kepubName.fileName, 'novel.kepub.epub');
+    expect(kepubName.mimeType, 'application/epub+zip');
   });
 
   test('discovers and routes to optional Calibre and Auto backends', () async {
