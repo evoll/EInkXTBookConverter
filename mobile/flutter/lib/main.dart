@@ -696,14 +696,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     await _saveConversionSettings();
     setState(() { _busy = true; _messages.clear(); });
     try {
-      String? outputFolder = _saveToSelectedFolder ? _outputFolderLabel : null;
-      if (_books.length > 1 && !_saveToSelectedFolder) {
-        try {
-          outputFolder = await _batchOutputService.pickOutputDirectory();
-        } catch (error) {
-          _messages.add(_t('Не удалось выбрать папку вывода: $error. Будет предложено сохранить каждый файл отдельно.', 'Could not select an output folder: $error. Each file will be offered for individual saving.'));
-        }
-      }
+      final String? outputFolder = _saveToSelectedFolder ? _outputFolderLabel : null;
       for (final book in _books) {
         String message;
         try {
