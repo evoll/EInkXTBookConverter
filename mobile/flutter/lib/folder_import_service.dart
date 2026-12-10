@@ -89,7 +89,7 @@ class FolderImportService {
           continue;
         }
 
-        final actualKey = ''$name|${bytes.length}'';
+        final actualKey = '$name|${bytes.length}';
         if (seen.contains(actualKey)) {
           skippedDuplicates++;
           continue;
