@@ -310,10 +310,9 @@ class MainActivity : FlutterActivity() {
             uniqueName
         ) ?: throw IllegalStateException("The selected provider could not create an output document.")
         try {
-            val output = contentResolver.openOutputStream(destination, "wt")
-                ?: throw IllegalStateException("The selected provider could not open the output document.")
-            temporary.inputStream().use { input ->
-                output.use { stream -> input.copyTo(stream, 64 * 1024) }
+            SafOutputWriter.copyFileToOutput(temporary) {
+                contentResolver.openOutputStream(destination, "wt")
+                    ?: throw IllegalStateException("The selected provider could not open the output document.")
             }
         } catch (error: Exception) {
             try {
