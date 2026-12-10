@@ -26,7 +26,7 @@ def test_cleanup_is_limited_to_owned_top_level_regular_files() -> None:
     assert 'listOf("einkxt-folder-", "einkxt-output-")' in CLEANUP
     assert "cacheDir.listFiles() ?: return 0" in CLEANUP
     assert "!entry.isFile" in CLEANUP
-    assert "entry.name::startsWith" in CLEANUP
+    assert "entry.name.startsWith(prefix)" in CLEANUP
     assert "runCatching { entry.delete() }" in CLEANUP
 
 
