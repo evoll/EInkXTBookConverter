@@ -1,0 +1,43 @@
+"""Guard bounded Flutter ingestion of Android SAF folder-cache files."""
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SERVICE = (
+    ROOT / "mobile" / "flutter" / "lib" / "folder_import_service.dart"
+).read_text(encoding="utf-8")
+MAIN = (ROOT / "mobile" / "flutter" / "lib" / "main.dart").read_text(
+    encoding="utf-8"
+)
+
+
+def test_folder_cache_reader_streams_with_per_file_and_queue_byte_limits() -> None:
+    assert "Future<Uint8List> _readBounded" in SERVICE
+    assert "await for (final chunk in file.openRead())" in SERVICE
+    assert "chunk.length > maxBytes - total" in SERVICE
+    assert "maxInputFileBytes = 128 * 1024 * 1024" in SERVICE
+    assert "maxQueuedBytes = 256 * 1024 * 1024" in SERVICE
+    assert "maxQueuedBooks = 1000" in SERVICE
+
+
+def test_folder_cache_reader_accounts_for_existing_queue_before_buffering() -> None:
+    assert "initialQueuedBytes" in SERVICE
+    assert "initialQueuedBooks" in SERVICE
+    assert "final remainingQueueBytes = maxQueuedBytes - queuedBytes" in SERVICE
+    assert "reportedLength > remainingQueueBytes" in SERVICE
+    assert "queuedBooks >= maxQueuedBooks" in SERVICE
+
+
+def test_folder_cache_files_are_removed_on_success_and_failure() -> None:
+    assert "finally {" in SERVICE
+    assert "if (await file.exists()) await file.delete()" in SERVICE
+
+
+def test_android_folder_picker_uses_the_bounded_import_service() -> None:
+    picker = MAIN.split("Future<void> _pickFolder()", 1)[1].split(
+        "Future<void> _convert()", 1
+    )[0]
+    assert "final _folderImportService = const FolderImportService()" in MAIN
+    assert "_folderImportService.readEntries(" in picker
+    assert "initialQueuedBytes: initialQueuedBytes" in picker
+    assert "initialQueuedBooks: _books.length" in picker
