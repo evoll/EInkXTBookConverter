@@ -40,8 +40,8 @@ def test_desktop_book_queue_and_settings_are_resizable(desktop_window):
     assert sizes[1] > 0
     # Small offscreen CI displays may be dominated by Qt's settings size hint;
     # at reference-sized heights the initial panes should be approximately equal.
-    if window.main_splitter.height() >= 800:
-        assert abs((sizes[0] / sizes[1]) - 1.0) < 0.2
+    if window.main_splitter.height() >= 600:
+        assert 1.15 <= (sizes[0] / sizes[1]) <= 1.5
     assert window.settings_container.minimumHeight() <= 220
 
     initial_settings_height = sizes[1]
@@ -66,6 +66,7 @@ def test_desktop_advanced_settings_have_vertical_scroll_area(desktop_window):
     assert isinstance(window.advanced_scroll, QScrollArea)
     assert window.advanced_scroll.widget() is window.advanced_panel
     assert window.advanced_scroll.widgetResizable()
+    assert window.advanced_scroll.sizePolicy().verticalPolicy() == window.advanced_scroll.sizePolicy().Policy.Ignored
     assert window.advanced_scroll.verticalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAsNeeded
     assert not window.advanced_scroll.isVisible()
 
@@ -153,6 +154,7 @@ def test_desktop_splitter_remains_usable_at_common_window_sizes(
     assert sizes[0] >= 120
     assert sizes[1] >= window.settings_container.minimumHeight()
     assert window.settings_container.minimumHeight() >= 190
+    assert 1.15 <= (sizes[0] / sizes[1]) <= 1.5
     assert not window.main_splitter.childrenCollapsible()
 
     initial_settings_height = sizes[1]
