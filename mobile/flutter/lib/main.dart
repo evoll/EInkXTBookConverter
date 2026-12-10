@@ -1565,7 +1565,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       title: Row(children: [
         Icon(Icons.menu_book_rounded, color: Theme.of(context).colorScheme.primary, size: 30),
         const SizedBox(width: 10),
-        Flexible(child: const Text('EInkXT Book Converter', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis)),
+        const Flexible(child: Text('EInkXT Book Converter', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis)),
       ]),
       actions: [
         IconButton(
