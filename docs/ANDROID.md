@@ -1,3 +1,18 @@
+## Stage 4.336 — clean malformed Android SAF folder handoffs
+
+- Validate each native folder-import entry's cache path before accessing its display-name metadata.
+- Count malformed names and invalid paths as read failures; when a valid cache path accompanies malformed metadata, still delete the owned temporary handoff file.
+- Preserve the bounded 128 MiB per-book, 256 MiB aggregate queue and 1,000-book import policy.
+- Add Flutter and Python regression coverage for malformed metadata and guaranteed cache cleanup.
+- Harden the API 35 emulator smoke installer against transient package-verifier timeouts while retaining bounded subprocess calls and a real application-process launch assertion.
+- Pin the Linux x64 Desktop bundle to Ubuntu 24.04 while keeping Linux ARM64 on Ubuntu 24.04 ARM.
+
+## Stage 4.335 — clean orphaned Android SAF handoff files on process startup
+
+- Remove only stale top-level cache files owned by folder-import and batch-output handoffs when the Flutter engine is first configured after process start.
+- Preserve unrelated cache files, directories and nested contents; make cleanup best-effort and guard it with a synchronized process-wide one-time gate.
+- Cover the cleanup policy with framework-independent Kotlin/JVM tests.
+
 ## Stage 4.334 — bound Android SAF folder-cache ingestion by the remaining Flutter queue
 
 - Move the Dart-side SAF cache handoff into a dedicated, testable `FolderImportService`.
