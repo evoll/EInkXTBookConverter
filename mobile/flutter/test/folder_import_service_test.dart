@@ -7,9 +7,11 @@ import 'package:einkxt_book_converter/folder_import_service.dart';
 void main() {
   late Directory tempDirectory;
   late FolderImportService service;
+  var nextCacheFile = 0;
 
   setUp(() async {
     tempDirectory = await Directory.systemTemp.createTemp('einkxt-folder-import-');
+    nextCacheFile = 0;
     service = const FolderImportService(
       maxInputFileBytes: 8,
       maxQueuedBytes: 10,
@@ -24,7 +26,7 @@ void main() {
   });
 
   Future<Map<String, String>> cacheEntry(String name, List<int> bytes) async {
-    final file = File('${tempDirectory.path}/$name.cache');
+    final file = File('${tempDirectory.path}/einkxt-folder-1-${nextCacheFile++}.bin');
     await file.writeAsBytes(bytes, flush: true);
     return {'name': name, 'path': file.path};
   }
@@ -36,6 +38,7 @@ void main() {
     final unsupported = await cacheEntry('ignored.exe', [4]);
 
     final result = await service.readEntries(
+      cacheRootPath: tempDirectory.path,
       [fits, noRoom, tooLarge, unsupported],
       allowedExtensions: {'.epub'},
       existingKeys: const {},
@@ -61,6 +64,7 @@ void main() {
     final beyondCount = await cacheEntry('last.fb2.zip', [6]);
 
     final result = await service.readEntries(
+      cacheRootPath: tempDirectory.path,
       [duplicate, newBook, beyondCount],
       allowedExtensions: {'.fb2.zip'},
       existingKeys: const {'same.fb2.zip|3'},
@@ -84,6 +88,7 @@ void main() {
     };
 
     final result = await service.readEntries(
+      cacheRootPath: tempDirectory.path,
       [tooLarge, missing],
       allowedExtensions: {'txt'},
       existingKeys: const {},
@@ -99,6 +104,7 @@ void main() {
   test('cleans cache handoffs when native entry metadata is malformed', () async {
     final orphaned = await cacheEntry('orphaned.epub', [1, 2, 3]);
     final result = await service.readEntries(
+      cacheRootPath: tempDirectory.path,
       [
         {'name': 42, 'path': orphaned['path']},
         {'name': 'missing-path.epub', 'path': ''},
@@ -115,10 +121,40 @@ void main() {
     expect(await File(orphaned['path']!).exists(), isFalse);
   });
 
+  test('does not delete paths outside the app cache or non-owned cache files', () async {
+    final outsideDirectory = await Directory.systemTemp.createTemp('einkxt-outside-');
+    addTearDown(() async {
+      if (await outsideDirectory.exists()) {
+        await outsideDirectory.delete(recursive: true);
+      }
+    });
+    final outside = File('${outsideDirectory.path}/einkxt-folder-1-0.bin');
+    await outside.writeAsBytes([1, 2, 3], flush: true);
+    final unrelated = File('${tempDirectory.path}/important.data');
+    await unrelated.writeAsBytes([4, 5, 6], flush: true);
+
+    final result = await service.readEntries(
+      cacheRootPath: tempDirectory.path,
+      [
+        {'name': 42, 'path': outside.path},
+        {'name': 42, 'path': unrelated.path},
+      ],
+      allowedExtensions: {'.epub'},
+      existingKeys: const {},
+      initialQueuedBytes: 0,
+      initialQueuedBooks: 0,
+    );
+
+    expect(result.readFailures, 2);
+    expect(await outside.exists(), isTrue);
+    expect(await unrelated.exists(), isTrue);
+  });
+
   test('accepts empty files without exceeding a zero remaining-byte budget', () async {
     final empty = await cacheEntry('empty.txt', const []);
 
     final result = await service.readEntries(
+      cacheRootPath: tempDirectory.path,
       [empty],
       allowedExtensions: {'txt'},
       existingKeys: const {},
