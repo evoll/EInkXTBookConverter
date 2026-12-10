@@ -156,7 +156,7 @@ jobs:
           assert window.settings_container.minimumHeight() <= 220
           sizes = window.main_splitter.sizes()
           assert abs((sizes[0] / sizes[1]) - 1.0) < 0.2
-          assert window.isMaximized()
+          assert window.windowState() & Qt.WindowState.WindowMaximized
           window.advanced_toggle.click()
           app.processEvents()
           assert window.advanced_scroll.isVisible()
