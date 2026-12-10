@@ -41,3 +41,17 @@ def test_android_folder_picker_uses_the_bounded_import_service() -> None:
     assert "_folderImportService.readEntries(" in picker
     assert "initialQueuedBytes: initialQueuedBytes" in picker
     assert "initialQueuedBooks: _books.length" in picker
+
+
+def test_malformed_native_metadata_still_cleans_the_handoff_file() -> None:
+    assert "final rawPath = entry['path'];" in SERVICE
+    assert "if (rawPath is! String || rawPath.isEmpty)" in SERVICE
+    assert "final file = File(rawPath);" in SERVICE
+    assert "final rawName = entry['name'];" in SERVICE
+    assert "if (rawName is! String || rawName.isEmpty)" in SERVICE
+    assert SERVICE.index("final file = File(rawPath);") < SERVICE.index(
+        "final rawName = entry['name'];"
+    )
+    assert "cleans cache handoffs when native entry metadata is malformed" in (
+        ROOT / "mobile" / "flutter" / "test" / "folder_import_service_test.dart"
+    ).read_text(encoding="utf-8")
