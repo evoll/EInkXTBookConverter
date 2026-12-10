@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:einkxt_flutter/folder_import_service.dart';
+import 'package:einkxt_book_converter/folder_import_service.dart';
 
 void main() {
   late Directory tempDirectory;
