@@ -78,6 +78,7 @@ void main() {
     await tester.tap(find.text('Настройки'));
     await tester.pumpAndSettle();
 
+    expect(find.byIcon(Icons.folder_outlined), findsNothing);
     expect(find.text('Приложение'), findsOneWidget);
     expect(find.text('Сервер'), findsOneWidget);
     expect(find.text('Язык интерфейса'), findsOneWidget);
