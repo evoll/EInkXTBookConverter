@@ -744,12 +744,13 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           String? savedPath;
           if (outputFolder != null) {
             try {
-              final savedName = await _batchOutputService.saveFile(
+              final savedUri = await _batchOutputService.saveFile(
                 fileName: converted.fileName,
                 bytes: converted.bytes,
                 mimeType: converted.mimeType,
+                overwrite: _overwriteExisting,
               );
-              if (savedName != null) savedPath = '$outputFolder/$savedName';
+              if (savedUri != null) savedPath = savedUri;
             } catch (error) {
               // A revoked SAF grant invalidates the batch destination for every remaining book.
               outputFolder = null;
@@ -768,6 +769,16 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               mimeType: converted.mimeType,
             );
             savedPath = savedUri?.toString();
+          }
+          if (savedPath != null && _openAfterConversion) {
+            try {
+              await _directoryChannel.invokeMethod<void>('openOutputFile', {
+                'uri': savedPath,
+                'mimeType': converted.mimeType,
+              });
+            } catch (error) {
+              _messages.add(_t('Файл сохранён, но открыть его не удалось: $error', 'File saved, but could not open it: $error'));
+            }
           }
           message = savedPath == null
               ? _t('${book.name}: сохранение отменено.', '${book.name}: saving was cancelled.')
