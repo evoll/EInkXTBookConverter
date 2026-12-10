@@ -5,7 +5,7 @@
 - Preserve the existing response idle timeout while preventing an untrusted or misconfigured server from growing the Android app's response buffer without limit.
 - Add Dart regression coverage for oversized binary responses and extend Python source-contract checks for bounded readers.
 - Synchronize Python/Desktop, Web, self-hosted API and Flutter/Android metadata to 0.4.245, Stage 4.327 / Android build 4327; refresh all audited browser cache keys and retain GitHub Pages KFX disabled.
-- Automated Python, Flutter/Android, browser integration, Desktop bundle and GitHub Pages validation is required before merge.
+- [x] Automated release validation completed: Python workflow [48491200918](https://github.com/evoll/EInkXTBookConverter/actions/runs/48491200918), Flutter/Android workflow [48491200912](https://github.com/evoll/EInkXTBookConverter/actions/runs/48491200912), and GitHub Pages build/deploy [48491200903](https://github.com/evoll/EInkXTBookConverter/actions/runs/48491200903) all passed. The Android emulator smoke installed and launched the universal APK successfully; Desktop smoke, browser integration, Markdown conformance, release archive/package checks, Python version audit and all five Desktop bundle targets passed in post-merge Python workflow [48492239304](https://github.com/evoll/EInkXTBookConverter/actions/runs/48492239304).
 
 ## Stage 4.326 — fail closed on Android SAF provider query failures
 
