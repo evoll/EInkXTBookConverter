@@ -214,7 +214,10 @@ def test_android_emulator_smoke_uses_action_managed_boot_and_bounded_adb_command
     assert "emulator-boot-timeout: 900" in smoke
     assert "script: bash scripts/android-emulator-smoke.sh" in smoke
     assert "timeout=int(sys.argv[1])" in smoke_script
-    assert "180 adb install --no-streaming -r" in smoke_script
+    assert "180 adb install -r" in smoke_script
+    assert "verifier_timeout 0" in smoke_script
+    assert "verifier_default_response 1" in smoke_script
+    assert "INSTALL_FAILED_VERIFICATION_FAILURE" in smoke_script
     assert "20 adb shell am start -n com.einkxt.flutter/.MainActivity" in smoke_script
     assert "for attempt in $(seq 1 3)" in smoke_script
     assert "for process_attempt in $(seq 1 60)" in smoke_script
