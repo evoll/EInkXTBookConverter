@@ -283,12 +283,31 @@ class MainWindow(QMainWindow):
         self.language.currentIndexChanged.connect(self.apply_language)
         self.apply_language()
 
+    def _apply_initial_splitter_sizes(self) -> None:
+        available_height = max(0, self.main_splitter.height() - self.main_splitter.handleWidth())
+        if available_height <= 0:
+            QTimer.singleShot(50, self._apply_initial_splitter_sizes)
+            return
+        settings_height = max(
+            self.settings_container.minimumHeight(),
+            round(available_height * 3 / 7),
+        )
+        queue_height = available_height - settings_height
+        if queue_height < 120:
+            queue_height = 120
+            settings_height = max(
+                self.settings_container.minimumHeight(),
+                available_height - queue_height,
+            )
+        self.main_splitter.setSizes([queue_height, settings_height])
+        self._initial_splitter_sized = True
+
     def showEvent(self, event) -> None:
         super().showEvent(event)
         if not self._initial_splitter_sized:
             self._initial_splitter_sized = True
             # Wait until the maximized/restored window has its final geometry.
-            QTimer.singleShot(0, lambda: self.main_splitter.setSizes([4, 3]))
+            QTimer.singleShot(0, self._apply_initial_splitter_sizes)
 
     def apply_language(self) -> None:
         lang = self.language.currentData()
