@@ -32,7 +32,8 @@ def test_response_filename_must_match_selected_output_format() -> None:
     assert "final suffix = '.$extension';" in converter
     assert "if (!name.toLowerCase().endsWith(suffix.toLowerCase())) return fallback;" in converter
     assert "final fallback = '$fallbackStem.$extension';" in converter
-    assert "reservedName.hasMatch(stem)" in converter
+    assert "reservedName.hasMatch(stem.split('.').first)" in converter
+    assert "reservedName.hasMatch(fallbackStem.split('.').first)" in converter
 
 
 def test_response_mime_type_is_derived_from_the_selected_format() -> None:
