@@ -45,6 +45,17 @@ def test_long_titles_preserve_simple_and_compound_extensions_for_mime() -> None:
     assert "lower.endsWith(\".pdf\")" in POLICY
 
 
+def test_collision_names_preserve_extensions_and_stay_within_the_saf_bound() -> None:
+    unique = ACTIVITY.split("private fun uniqueOutputName", 1)[1].split(
+        "private fun queryDisplayName", 1
+    )[0]
+    assert "SafOutputPolicy.collisionName(requested, index)" in unique
+    assert "MAX_OUTPUT_NAME_LENGTH - extension.length - suffix.length" in POLICY
+    assert "boundedStem.appendCodePoint(codePoint)" in POLICY
+    assert "collisionSuffixPreservesSimpleAndCompoundExtensionsWithinTheBound" in JVM_TEST
+    assert "collisionSuffixNeverSplitsUnicodeSurrogatePairs" in JVM_TEST
+
+
 def test_framework_free_jvm_tests_cover_saf_filename_edge_cases() -> None:
     assert "testImplementation \"junit:junit:4.13.2\"" in (
         ROOT / "mobile" / "flutter" / "android" / "app" / "build.gradle"
