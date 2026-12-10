@@ -88,7 +88,17 @@ class FolderImportService {
         final canonicalPath = await candidate.resolveSymbolicLinks();
         final canonicalFile = File(canonicalPath);
         if (canonicalFile.parent.path != canonicalCacheRoot ||
-            !RegExp(r'^einkxt-folder-[0-9]+-[0-9]+\.bin
+            !RegExp(r'^einkxt-folder-[0-9]+-[0-9]+\.bin$')
+                .hasMatch(canonicalFile.uri.pathSegments.last)) {
+          readFailures++;
+          continue;
+        }
+        file = canonicalFile;
+      } catch (_) {
+        readFailures++;
+        continue;
+      }
+      try {
         final rawName = entry['name'];
         if (rawName is! String || rawName.isEmpty) {
           readFailures++;
