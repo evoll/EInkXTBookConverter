@@ -3,7 +3,11 @@ package com.einkxt.flutter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertThrows
 import org.junit.Test
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
 
 class SafOutputPolicyTest {
     @Test
@@ -83,4 +87,46 @@ class SafOutputPolicyTest {
         assertEquals("application/vnd.openxmlformats-officedocument.wordprocessingml.document", SafOutputPolicy.outputMimeType("book.docx"))
         assertEquals("application/octet-stream", SafOutputPolicy.outputMimeType("book.unknown"))
     }
+    @Test
+    fun closesProviderOutputWhenTemporarySourceCannotBeOpened() {
+        val missingSource = File.createTempFile("einkxt-missing-", ".bin").apply { delete() }
+        val destination = object : ByteArrayOutputStream() {
+            var wasClosed = false
+
+            override fun close() {
+                wasClosed = true
+                super.close()
+            }
+        }
+
+        assertThrows(IOException::class.java) {
+            SafOutputWriter.copyFileToOutput(missingSource) { destination }
+        }
+        assertTrue(destination.wasClosed)
+    }
+
+    @Test
+    fun copiesTemporarySourceAndClosesProviderOutput() {
+        val source = File.createTempFile("einkxt-output-", ".bin")
+        val expected = "EInkXT SAF output".toByteArray()
+        source.writeBytes(expected)
+        val destination = object : ByteArrayOutputStream() {
+            var wasClosed = false
+
+            override fun close() {
+                wasClosed = true
+                super.close()
+            }
+        }
+
+        try {
+            SafOutputWriter.copyFileToOutput(source) { destination }
+
+            assertTrue(destination.wasClosed)
+            assertTrue(expected.contentEquals(destination.toByteArray()))
+        } finally {
+            source.delete()
+        }
+    }
+
 }
