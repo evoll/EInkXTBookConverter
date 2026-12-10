@@ -43,6 +43,7 @@ def test_desktop_book_queue_and_settings_are_resizable(desktop_window):
     if window.main_splitter.height() >= 600:
         assert 1.15 <= (sizes[0] / sizes[1]) <= 1.5
     assert window.settings_container.minimumHeight() <= 220
+    assert window.settings_container.sizePolicy().verticalPolicy() == QSizePolicy.Policy.Ignored
 
     initial_settings_height = sizes[1]
     window.main_splitter.moveSplitter(sizes[0] - 60, 1)
