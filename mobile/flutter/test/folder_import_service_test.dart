@@ -132,11 +132,14 @@ void main() {
     await outside.writeAsBytes([1, 2, 3], flush: true);
     final unrelated = File('${tempDirectory.path}/important.data');
     await unrelated.writeAsBytes([4, 5, 6], flush: true);
+    final signedId = File('${tempDirectory.path}/einkxt-folder--1-1.bin');
+    await signedId.writeAsBytes([7, 8, 9], flush: true);
 
     final result = await service.readEntries(
       [
         {'name': 42, 'path': outside.path},
         {'name': 42, 'path': unrelated.path},
+        {'name': 42, 'path': signedId.path},
       ],
       cacheRootPath: tempDirectory.path,
       allowedExtensions: {'.epub'},
@@ -145,9 +148,10 @@ void main() {
       initialQueuedBooks: 0,
     );
 
-    expect(result.readFailures, 2);
+    expect(result.readFailures, 3);
     expect(await outside.exists(), isTrue);
     expect(await unrelated.exists(), isTrue);
+    expect(await signedId.exists(), isFalse);
   });
 
   test('accepts empty files without exceeding a zero remaining-byte budget', () async {
