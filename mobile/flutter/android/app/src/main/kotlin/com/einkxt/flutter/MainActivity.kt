@@ -24,6 +24,9 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // Recover transient files left behind if the process was killed during
+        // SAF folder import or a batch-output handoff.
+        CacheTempCleanup.removeOrphanedFiles(cacheDir)
         val preferences = getSharedPreferences("einkxt_settings", Context.MODE_PRIVATE)
         val restoredOutputTreeUri = preferences.getString(outputFolderPreferenceKey, null)
             ?.let { runCatching { Uri.parse(it) }.getOrNull() }
