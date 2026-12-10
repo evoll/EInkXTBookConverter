@@ -22,6 +22,8 @@ void main() {
   var oversizedFormatsResponse = false;
   var declareOversizedFormatsLength = false;
   String? lastBackend;
+  String? lastApiKeyGet;
+  String? lastApiKeyPost;
   String? lastOptions;
   String responseContentDisposition = "attachment; filename*=UTF-8''converted.pdf";
   String responseContentType = 'application/pdf';
@@ -47,13 +49,16 @@ void main() {
     oversizedFormatsResponse = false;
     declareOversizedFormatsLength = false;
     lastBackend = null;
+    lastApiKeyGet = null;
+    lastApiKeyPost = null;
     lastOptions = null;
     responseContentDisposition = "attachment; filename*=UTF-8''converted.pdf";
     responseContentType = 'application/pdf';
     service = NativeApiService();
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((request) async {
-      if (request.method == 'POST') postRequests++;
+      if (request.method == 'POST') { postRequests++; lastApiKeyPost = request.headers.value('X-API-Key'); }
+      if (request.method == 'GET') lastApiKeyGet = request.headers.value('X-API-Key');
       if (request.uri.path == '/api/health' && request.method == 'GET') {
         request.response.headers.contentType = ContentType.json;
         request.response.write(jsonEncode({
@@ -129,6 +134,27 @@ void main() {
   tearDown(() async {
     service.close();
     await server.close(force: true);
+  });
+
+
+  test('sends an optional API key on capability and conversion requests', () async {
+    final keyedService = NativeApiService();
+    final baseUrl = 'http://127.0.0.1:${server.port}';
+    try {
+      await keyedService.connect(baseUrl, apiKey: '  test-secret  ');
+      expect(lastApiKeyGet, 'test-secret');
+      await keyedService.convert(
+        baseUrl: baseUrl,
+        fileName: 'source.txt',
+        input: Uint8List.fromList(utf8.encode('Hello')),
+        outputFormat: 'pdf',
+        backend: 'native',
+        options: const {},
+      );
+      expect(lastApiKeyPost, 'test-secret');
+    } finally {
+      keyedService.close();
+    }
   });
 
   test('discovers the server format matrix and upload limit', () async {
