@@ -716,7 +716,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           }
           message = savedPath == null
               ? _t('${book.name}: сохранение отменено.', '${book.name}: saving was cancelled.')
-              : _t('${book.name} → $savedPath: готово.', '${book.name} → $savedPath: complete.');
+              : _t('${book.name} → ${converted.fileName}: готово.', '${book.name} → ${converted.fileName}: complete.');
         } on FormatException catch (error) {
           message = '${book.name}: ${error.message}';
         } catch (error) {
