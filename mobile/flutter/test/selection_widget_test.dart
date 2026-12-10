@@ -55,11 +55,11 @@ void main() {
     await tester.tap(find.text('Настройки'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Настройки приложения'), findsOneWidget);
+    expect(find.text('Приложение'), findsOneWidget);
     expect(find.text('Сервер'), findsOneWidget);
-    expect(find.text('Язык приложения'), findsOneWidget);
+    expect(find.text('Язык интерфейса'), findsOneWidget);
     expect(find.text('Тема оформления'), findsOneWidget);
-    expect(find.text('Выбрать книги'), findsNothing);
+    expect(find.text('Добавить файл'), findsNothing);
 
     await tester.tap(find.text('Конвертер'));
     await tester.pumpAndSettle();
