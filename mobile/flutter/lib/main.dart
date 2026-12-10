@@ -1271,7 +1271,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     }
   }
 
-  Future<void> _showBookParameters() async {
+  Future<void> _showAdvancedSettings() async {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -1311,6 +1311,31 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               SizedBox(width: double.infinity, child: FilledButton(onPressed: () { _saveConversionSettings(); Navigator.pop(sheetContext); }, child: Text(_t('Готово', 'Done')))),
             ],
           )),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showBookParameters() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(_t('Параметры книги', 'Book information'), style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            if (_books.isEmpty) Text(_t('Сначала добавьте книги в очередь.', 'Add books to the queue first.'))
+            else ..._books.map((book) => ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.menu_book_outlined, color: _fileAccent(book.name)),
+              title: Text(book.name, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Text('${_formatBadge(book.name)} · ${(book.bytes.length / (1024 * 1024)).toStringAsFixed(2)} MiB'),
+            )),
+            const SizedBox(height: 8),
+            SizedBox(width: double.infinity, child: FilledButton(onPressed: () => Navigator.pop(sheetContext), child: Text(_t('Закрыть', 'Close')))),
+          ]),
         ),
       ),
     );
@@ -1429,7 +1454,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             ]),
             const SizedBox(height: 10),
             Row(children: [
-              Expanded(child: OutlinedButton.icon(onPressed: _busy ? null : _showBookParameters, icon: const Icon(Icons.tune_rounded), label: Text(_t('Доп. настройки', 'Advanced')))),
+              Expanded(child: OutlinedButton.icon(onPressed: _busy ? null : _showAdvancedSettings, icon: const Icon(Icons.tune_rounded), label: Text(_t('Доп. настройки', 'Advanced')))),
               const SizedBox(width: 10),
               Expanded(child: OutlinedButton.icon(onPressed: _busy ? null : _showBookParameters, icon: const Icon(Icons.menu_book_outlined), label: Text(_t('Параметры книги', 'Book options')))),
             ]),
