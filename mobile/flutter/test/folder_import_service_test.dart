@@ -96,6 +96,25 @@ void main() {
     expect(result.readFailures, 1);
   });
 
+  test('cleans cache handoffs when native entry metadata is malformed', () async {
+    final orphaned = await cacheEntry('orphaned.epub', [1, 2, 3]);
+    final result = await service.readEntries(
+      [
+        {'name': 42, 'path': orphaned['path']},
+        {'name': 'missing-path.epub', 'path': ''},
+        'not-a-map',
+      ],
+      allowedExtensions: {'.epub'},
+      existingKeys: const {},
+      initialQueuedBytes: 0,
+      initialQueuedBooks: 0,
+    );
+
+    expect(result.books, isEmpty);
+    expect(result.readFailures, 2);
+    expect(await File(orphaned['path']!).exists(), isFalse);
+  });
+
   test('accepts empty files without exceeding a zero remaining-byte budget', () async {
     final empty = await cacheEntry('empty.txt', const []);
 
