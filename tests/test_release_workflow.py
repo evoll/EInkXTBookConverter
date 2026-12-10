@@ -271,3 +271,12 @@ def test_manual_release_workflow_dispatch_on_main_builds_without_publishing():
     assert "workflow_dispatch:" in workflow
     assert "if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/release/v')" in build
     assert "if: startsWith(github.ref, 'refs/tags/v')" in publish
+
+def test_webassembly_tool_audit_uses_runner_with_wabt_package():
+    root = Path(__file__).resolve().parents[1]
+    workflow = (root / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
+    audit = workflow.split("  python-version-audit:", 1)[1].split("  test:", 1)[0]
+
+    assert "runs-on: ubuntu-24.04" in audit
+    assert "apt-get install -y wabt" in audit
+    assert "wat2wasm web/wasm/format_core.wat" in audit
