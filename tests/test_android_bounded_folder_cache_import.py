@@ -44,6 +44,8 @@ def test_android_folder_picker_uses_the_bounded_import_service() -> None:
 
 
 def test_malformed_native_metadata_still_cleans_the_handoff_file() -> None:
+    assert "if (entry is! Map)" in SERVICE
+    assert "readFailures++;" in SERVICE
     assert "final rawPath = entry['path'];" in SERVICE
     assert "if (rawPath is! String || rawPath.isEmpty)" in SERVICE
     assert "final file = File(rawPath);" in SERVICE
