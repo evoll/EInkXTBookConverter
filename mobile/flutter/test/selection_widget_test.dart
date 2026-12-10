@@ -50,6 +50,7 @@ void main() {
 
     expect(find.text('Добавить файл'), findsOneWidget);
     expect(find.text('Конвертер'), findsOneWidget);
+    expect(find.text('Конвертировать (0)'), findsOneWidget);
     expect(find.byIcon(Icons.language), findsNothing);
 
     await tester.tap(find.text('Настройки'));
@@ -59,6 +60,12 @@ void main() {
     expect(find.text('Сервер'), findsOneWidget);
     expect(find.text('Язык интерфейса'), findsOneWidget);
     expect(find.text('Тема оформления'), findsOneWidget);
+    expect(find.text('Ключ API (опционально)'), findsOneWidget);
+    expect(find.text('Профиль по умолчанию'), findsOneWidget);
+    expect(find.text('Формат по умолчанию'), findsOneWidget);
+    expect(find.text('Сохранять в выбранную папку'), findsOneWidget);
+    expect(find.text('Перезаписывать существующие файлы'), findsOneWidget);
+    expect(find.text('Открывать результат после конвертации'), findsOneWidget);
     expect(find.text('Добавить файл'), findsNothing);
 
     await tester.tap(find.text('Конвертер'));
