@@ -111,7 +111,7 @@ void main() {
       expect(find.text('Добавить файл'), findsOneWidget);
       expect(find.text('Конвертировать (0)'), findsOneWidget);
 
-      await tester.tap(find.text('Настройки'));
+      await tester.tap(find.byIcon(Icons.settings_outlined));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('Сервер'), findsOneWidget);
@@ -121,7 +121,7 @@ void main() {
       expect(find.text('Профиль по умолчанию'), findsOneWidget);
       expect(find.text('Открывать результат после конвертации'), findsOneWidget);
 
-      await tester.tap(find.text('Конвертер'));
+      await tester.tap(find.byIcon(Icons.sync_rounded).first);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('Добавьте файлы или папку'), findsOneWidget);
