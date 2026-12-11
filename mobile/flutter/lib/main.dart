@@ -1535,9 +1535,15 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         height: 56,
         decoration: BoxDecoration(border: Border(bottom: BorderSide(color: selected ? primary : Colors.transparent, width: 3))),
         child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Icon(icon, color: selected ? primary : Theme.of(context).colorScheme.onSurfaceVariant),
-          const SizedBox(width: 8),
-          Text(label, style: TextStyle(color: selected ? primary : Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: selected ? FontWeight.w700 : FontWeight.w500)),
+          Icon(icon, size: 22, color: selected ? primary : Theme.of(context).colorScheme.onSurfaceVariant),
+          const SizedBox(width: 6),
+          Flexible(child: Text(
+            label,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: selected ? primary : Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: selected ? FontWeight.w700 : FontWeight.w500),
+          )),
         ]),
       ),
     ));
