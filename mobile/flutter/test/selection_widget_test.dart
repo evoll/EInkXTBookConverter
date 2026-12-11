@@ -102,8 +102,8 @@ void main() {
     for (final size in [const Size(360, 800), const Size(320, 720)]) {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
-      await tester.pumpWidget(const MaterialApp(
-        home: ConverterHome(initialLanguage: 'ru'),
+      await tester.pumpWidget(MaterialApp(
+        home: ConverterHome(key: UniqueKey(), initialLanguage: 'ru'),
       ));
       await tester.pumpAndSettle();
 
