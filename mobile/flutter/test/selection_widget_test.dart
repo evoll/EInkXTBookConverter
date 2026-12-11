@@ -98,4 +98,36 @@ void main() {
     expect(find.text('Добавить файл'), findsOneWidget);
   });
 
+  testWidgets('converter and settings remain usable on compact phone widths', (tester) async {
+    for (final size in [const Size(360, 800), const Size(320, 720)]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      await tester.pumpWidget(const MaterialApp(
+        home: ConverterHome(initialLanguage: 'ru'),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Добавить файл'), findsOneWidget);
+      expect(find.text('Конвертировать (0)'), findsOneWidget);
+
+      await tester.tap(find.text('Настройки'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Сервер'), findsOneWidget);
+      await tester.drag(find.byType(ListView).last, const Offset(0, -1200));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Профиль по умолчанию'), findsOneWidget);
+      expect(find.text('Открывать результат после конвертации'), findsOneWidget);
+
+      await tester.tap(find.text('Конвертер'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Добавьте файлы или папку'), findsOneWidget);
+    }
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+  });
+
 }
