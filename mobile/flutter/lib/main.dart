@@ -1529,7 +1529,13 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   Widget _topTab(int index, IconData icon, String label) {
     final selected = _selectedTab == index;
     final primary = Theme.of(context).colorScheme.primary;
-    return Expanded(child: InkWell(
+    return Expanded(child: Semantics(
+      container: true,
+      button: true,
+      selected: selected,
+      label: label,
+      child: InkWell(
+      excludeFromSemantics: true,
       onTap: () => setState(() => _selectedTab = index),
       child: Container(
         height: 56,
@@ -1545,6 +1551,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             style: TextStyle(color: selected ? primary : Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: selected ? FontWeight.w700 : FontWeight.w500),
           )),
         ]),
+      ),
       ),
     ));
   }
