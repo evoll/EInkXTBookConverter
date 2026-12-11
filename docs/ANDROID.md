@@ -1,3 +1,12 @@
+## Stage 4.347 — keep Android queue-count announcements available when the queue is empty
+
+- Move the queue-count live region into the persistent Converter footer so it remains in the accessibility tree after the final book is removed.
+- Keep the visible file-list heading unchanged and avoid duplicate live announcements while the queue card is shown.
+- Extend Flutter widget coverage to verify queue-count announcements for two books, one book and an empty queue after Clear.
+- Keep package version 0.4.256; synchronize the project stage to 4.347 and Android build number to 4347. GitHub Pages KFX remains disabled.
+- Run Flutter analysis/unit tests, Android APK/emulator smoke, Python, browser integration, Desktop bundle and GitHub Pages validation.
+- Physical-device TalkBack verification remains outstanding.
+
 ## Stage 4.346 — announce Android queue-count changes to screen readers
 
 - Expose the number of queued books as a live region, with a concise localized announcement whenever the queue count changes.
