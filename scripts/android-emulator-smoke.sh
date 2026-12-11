@@ -13,11 +13,26 @@ configure_package_verifier() {
   adb shell settings put global verifier_default_response 1 || true
 }
 
+recover_emulator_transport() {
+  echo "Recovering transient Android emulator/ADB transport failure." >&2
+  adb reconnect offline >/dev/null 2>&1 || true
+  adb wait-for-device
+  for boot_attempt in $(seq 1 90); do
+    if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
+      configure_package_verifier
+      return 0
+    fi
+    sleep 2
+  done
+  echo "Android emulator did not return to the boot-completed state." >&2
+  return 1
+}
+
 install_apk() {
   local output=""
   local status=0
 
-  for attempt in $(seq 1 3); do
+  for attempt in $(seq 1 5); do
     configure_package_verifier
     if output="$(python3 -c 'import subprocess,sys; p=subprocess.run(sys.argv[2:], timeout=int(sys.argv[1]), text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT); print(p.stdout, end=""); sys.exit(p.returncode)' 180 adb install -r "$apk_path" 2>&1)"; then
       printf '%s' "$output"
@@ -25,15 +40,20 @@ install_apk() {
     else
       status=$?
       printf '%s\n' "$output"
-      if [[ "$output" != *"INSTALL_FAILED_VERIFICATION_FAILURE"* ]]; then
-        return "$status"
+      if [[ "$output" == *"INSTALL_FAILED_VERIFICATION_FAILURE"* ]]; then
+        echo "APK integrity verification timed out on install attempt $attempt; resetting verifier settings and retrying." >&2
+        sleep 3
+        continue
       fi
-      echo "APK integrity verification timed out on install attempt $attempt; resetting verifier settings and retrying." >&2
-      sleep 3
+      if [[ "$output" == *"Broken pipe"* || "$output" == *"device offline"* || "$output" == *"no devices/emulators found"* || "$output" == *"device not found"* || "$output" == *"closed"* ]]; then
+        recover_emulator_transport || return "$status"
+        continue
+      fi
+      return "$status"
     fi
   done
 
-  echo "APK installation failed after three integrity-verification retries." >&2
+  echo "APK installation failed after five attempts." >&2
   return "$status"
 }
 

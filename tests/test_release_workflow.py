@@ -225,7 +225,8 @@ def test_android_emulator_smoke_uses_action_managed_boot_and_bounded_adb_command
     assert "5 adb shell pidof com.einkxt.flutter" in smoke_script
     assert "20 adb shell dumpsys activity activities" in smoke_script
     assert "20 adb logcat -d -t 500" in smoke_script
-    assert "adb wait-for-device" not in smoke_script
+    assert "recover_emulator_transport()" in smoke_script
+    assert smoke_script.index("adb wait-for-device") > smoke_script.index("recover_emulator_transport()")
 
 def test_flutter_android_ci_enforces_the_committed_application_lockfile():
     root = Path(__file__).resolve().parents[1]

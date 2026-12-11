@@ -1287,23 +1287,31 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
       children: [
-        Card(
-          color: Theme.of(context).colorScheme.surface,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 20, 14, 14),
-            child: Column(children: [
-              Icon(Icons.note_add_outlined, size: 48, color: Theme.of(context).colorScheme.primary),
-              const SizedBox(height: 10),
-              Text(_t('Добавьте файлы или папку', 'Add files or a folder'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 6),
-              Text(_t('Поддерживаются: EPUB, FB2, MOBI, AZW3, TXT, RTF, HTML, MD, PDF и др.', 'Supported: EPUB, FB2, MOBI, AZW3, TXT, RTF, HTML, MD, PDF and more.'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-              const SizedBox(height: 16),
-              Row(children: [
-                Expanded(child: OutlinedButton.icon(onPressed: _busy ? null : _pickBooks, icon: const Icon(Icons.insert_drive_file_outlined), label: Text(_t('Добавить файл', 'Add file')))),
-                const SizedBox(width: 10),
-                Expanded(child: OutlinedButton.icon(onPressed: _busy ? null : _pickFolder, icon: const Icon(Icons.folder_outlined), label: Text(_t('Добавить папку', 'Add folder')))),
+        CustomPaint(
+          foregroundPainter: _DashedRoundedBorderPainter(
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
+          child: Card(
+            margin: EdgeInsets.zero,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            color: Theme.of(context).colorScheme.surface,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 20, 14, 14),
+              child: Column(children: [
+                Icon(Icons.note_add_outlined, size: 48, color: Theme.of(context).colorScheme.primary),
+                const SizedBox(height: 10),
+                Text(_t('Добавьте файлы или папку', 'Add files or a folder'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 6),
+                Text(_t('Поддерживаются: EPUB, FB2, MOBI, AZW3, TXT, RTF, HTML, MD, PDF и др.', 'Supported: EPUB, FB2, MOBI, AZW3, TXT, RTF, HTML, MD, PDF and more.'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                const SizedBox(height: 16),
+                Row(children: [
+                  Expanded(child: OutlinedButton.icon(onPressed: _busy ? null : _pickBooks, icon: const Icon(Icons.insert_drive_file_outlined), label: Text(_t('Добавить файл', 'Add file')))),
+                  const SizedBox(width: 10),
+                  Expanded(child: OutlinedButton.icon(onPressed: _busy ? null : _pickFolder, icon: const Icon(Icons.folder_outlined), label: Text(_t('Добавить папку', 'Add folder')))),
+                ]),
               ]),
-            ]),
+            ),
           ),
         ),
         if (_books.isNotEmpty) ...[
@@ -1568,11 +1576,12 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         const Flexible(child: Text('EInkXT Book Converter', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis)),
       ]),
       actions: [
-        IconButton(
-          tooltip: _t('Добавить папку', 'Add folder'),
-          onPressed: _busy ? null : _pickFolder,
-          icon: const Icon(Icons.folder_outlined),
-        ),
+        if (_selectedTab == 0)
+          IconButton(
+            tooltip: _t('Добавить папку', 'Add folder'),
+            onPressed: _busy ? null : _pickFolder,
+            icon: const Icon(Icons.folder_outlined),
+          ),
         PopupMenuButton<String>(
           onSelected: (value) {
             if (value == 'settings') setState(() => _selectedTab = 1);
@@ -1595,5 +1604,40 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     ),
     bottomNavigationBar: _selectedTab == 0 ? _buildConverterFooter() : null,
   );
+}
+
+/// Draws the dotted upload target used by the Android reference layout.
+class _DashedRoundedBorderPainter extends CustomPainter {
+  const _DashedRoundedBorderPainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.width <= 0 || size.height <= 0) return;
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..strokeCap = StrokeCap.round;
+    final rect = Offset.zero & size;
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius(
+        rect.deflate(1.5),
+        const Radius.circular(16),
+      ));
+    for (final metric in path.computeMetrics()) {
+      var distance = 0.0;
+      while (distance < metric.length) {
+        final end = (distance + 7.0).clamp(0.0, metric.length).toDouble();
+        canvas.drawPath(metric.extractPath(distance, end), paint);
+        distance = end + 5.0;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedRoundedBorderPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 

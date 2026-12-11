@@ -67,11 +67,18 @@ void main() {
     expect(find.text('Добавить файл'), findsOneWidget);
     expect(find.text('Конвертер'), findsOneWidget);
     expect(find.text('Конвертировать (0)'), findsOneWidget);
+    expect(find.text('Добавьте файлы или папку'), findsOneWidget);
+    expect(find.text('Добавить папку'), findsOneWidget);
+    expect(find.byWidgetPredicate(
+      (widget) => widget is CustomPaint && widget.foregroundPainter != null,
+    ), findsWidgets);
+    expect(find.byTooltip('Добавить папку'), findsOneWidget);
     expect(find.byIcon(Icons.language), findsNothing);
 
     await tester.tap(find.text('Настройки'));
     await tester.pumpAndSettle();
 
+    expect(find.byTooltip('Добавить папку'), findsNothing);
     expect(find.text('Приложение'), findsOneWidget);
     expect(find.text('Сервер'), findsOneWidget);
     expect(find.text('Язык интерфейса'), findsOneWidget);
