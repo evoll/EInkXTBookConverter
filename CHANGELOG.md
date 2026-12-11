@@ -1,3 +1,12 @@
+## Stage 4.351 — disable the Android conversion-status action when no details exist
+
+- Disable the conversion-status information button while the status message list is empty, instead of exposing an enabled control that performs no action.
+- Keep the localized tooltip and enable the action automatically whenever conversion details become available.
+- Add Flutter widget regression coverage for the disabled state in Russian and English.
+- Keep product version 0.4.256; synchronize the project stage to 4.351 and Android build number to 4351. Refresh browser cache keys and retain GitHub Pages KFX disabled.
+- Run Flutter analysis/widget tests, Android APK signing and emulator smoke, Python, browser integration, Markdown conformance, Desktop bundle and GitHub Pages validation.
+- Physical-device TalkBack verification remains outstanding.
+
 ## Stage 4.350 — label Android app-bar overflow actions for accessibility
 
 - Add localized tooltips to the Android app-bar overflow menu so its icon-only entry point has a meaningful screen-reader label in Russian and English.
