@@ -54,7 +54,9 @@ void main() {
         ]),
       ));
       final expectedTooltip = language == 'ru' ? 'Дополнительные действия' : 'More actions';
-      final overflowButton = find.byTooltip(expectedTooltip);
+      final overflowButton = find.byWidgetPredicate(
+        (widget) => widget is PopupMenuButton<String> && widget.tooltip == expectedTooltip,
+      );
       expect(overflowButton, findsOneWidget);
       expect(tester.widget<PopupMenuButton<String>>(overflowButton).tooltip, expectedTooltip);
 
