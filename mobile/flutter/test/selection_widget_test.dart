@@ -233,4 +233,23 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
   });
 
+  testWidgets('conversion status details action is disabled when there are no messages', (tester) async {
+    tester.view.physicalSize = const Size(900, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    for (final language in ['ru', 'en']) {
+      await tester.pumpWidget(MaterialApp(
+        home: ConverterHome(initialLanguage: language),
+      ));
+      final tooltip = language == 'ru' ? 'Состояние конвертации' : 'Conversion status';
+      final statusButton = find.byTooltip(tooltip);
+      expect(statusButton, findsOneWidget);
+      expect(tester.widget<IconButton>(statusButton).onPressed, isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+
 }
