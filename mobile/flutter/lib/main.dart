@@ -1341,11 +1341,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 10, 8, 6),
                 child: Row(children: [
-                  Expanded(child: Semantics(
-                    liveRegion: true,
-                    label: _t('Файлов в очереди: ${_books.length}', 'Files in queue: ${_books.length}'),
-                    child: ExcludeSemantics(child: Text(_t('Список файлов (${_books.length})', 'File list (${_books.length})'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
-                  )),
+                  Expanded(child: Text(_t('Список файлов (${_books.length})', 'File list (${_books.length})'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
                   TextButton(onPressed: _busy ? null : () => setState(() { _books.clear(); _messages.clear(); }), child: Text(_t('Очистить', 'Clear'))),
                 ]),
               ),
@@ -1574,6 +1570,12 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         border: Border(top: BorderSide(color: Theme.of(context).dividerColor.withValues(alpha: 0.45))),
       ),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Semantics(
+          container: true,
+          liveRegion: true,
+          label: _t('Файлов в очереди: ${_books.length}', 'Files in queue: ${_books.length}'),
+          child: const SizedBox.shrink(),
+        ),
         SizedBox(
           width: double.infinity,
           height: 54,
