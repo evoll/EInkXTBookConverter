@@ -36,10 +36,10 @@ void main() {
     final firstBookSemantics = tester.widget<Semantics>(find.byWidgetPredicate(
       (widget) => widget is Semantics && widget.properties.label == 'Файл first.txt',
     ));
-    expect(firstBookSemantics.properties.container, isTrue);
-    expect(firstBookSemantics.properties.explicitChildNodes, isTrue);
+    expect(firstBookSemantics.container, isTrue);
+    expect(firstBookSemantics.explicitChildNodes, isTrue);
     final liveStatus = tester.widget<Semantics>(find.byWidgetPredicate(
-      (widget) => widget is Semantics && widget.properties.liveRegion,
+      (widget) => widget is Semantics && widget.properties.liveRegion == true,
     ));
     expect(liveStatus.properties.label, 'Готово к конвертации');
 
