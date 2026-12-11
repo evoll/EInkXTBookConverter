@@ -1640,13 +1640,18 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             icon: const Icon(Icons.folder_outlined),
           ),
         PopupMenuButton<String>(
+          tooltip: _t('Дополнительные действия', 'More actions'),
           onSelected: (value) {
             if (value == 'settings') setState(() => _selectedTab = 1);
             if (value == 'clear' && !_busy) setState(() { _books.clear(); _messages.clear(); });
           },
           itemBuilder: (_) => [
             PopupMenuItem(value: 'settings', child: Text(_t('Настройки', 'Settings'))),
-            PopupMenuItem(value: 'clear', child: Text(_t('Очистить список', 'Clear list'))),
+            PopupMenuItem(
+              value: 'clear',
+              enabled: !_busy,
+              child: Text(_t('Очистить список', 'Clear list')),
+            ),
           ],
         ),
       ],
