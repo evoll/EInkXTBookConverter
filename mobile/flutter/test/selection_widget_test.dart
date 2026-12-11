@@ -18,6 +18,27 @@ void main() {
     expect(isSupportedInputName('no-extension', allowed), isFalse);
   });
 
+  testWidgets('queue actions expose descriptive localized accessibility labels', (tester) async {
+    tester.view.physicalSize = const Size(900, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+      home: ConverterHome(initialLanguage: 'ru', initialBooks: [
+        SelectedBook('first.txt', Uint8List.fromList([1, 2, 3])),
+      ]),
+    ));
+
+    final removeMenu = tester.widget<PopupMenuButton<String>>(find.byType(PopupMenuButton<String>));
+    expect(removeMenu.tooltip, 'Удалить first.txt');
+    final clearAction = tester.widget<Semantics>(find.byWidgetPredicate(
+      (widget) => widget is Semantics && widget.properties.label == 'Очистить очередь файлов',
+    ));
+    expect(clearAction.properties.button, isTrue);
+    expect(clearAction.properties.enabled, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('selected books can be removed individually and cleared', (tester) async {
     tester.view.physicalSize = const Size(900, 1800);
     tester.view.devicePixelRatio = 1;
