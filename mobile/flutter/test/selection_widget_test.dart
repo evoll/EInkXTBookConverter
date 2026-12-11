@@ -41,6 +41,36 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('app bar overflow menu exposes a localized accessible label', (tester) async {
+    tester.view.physicalSize = const Size(900, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    for (final language in ['ru', 'en']) {
+      await tester.pumpWidget(MaterialApp(
+        home: ConverterHome(initialLanguage: language, initialBooks: [
+          SelectedBook('first.txt', Uint8List.fromList([1, 2, 3])),
+        ]),
+      ));
+      final expectedTooltip = language == 'ru' ? 'Дополнительные действия' : 'More actions';
+      final overflowButton = find.byTooltip(expectedTooltip);
+      expect(overflowButton, findsOneWidget);
+      expect(tester.widget<PopupMenuButton<String>>(overflowButton).tooltip, expectedTooltip);
+
+      await tester.tap(overflowButton);
+      await tester.pumpAndSettle();
+      final clearLabel = language == 'ru' ? 'Очистить список' : 'Clear list';
+      final clearItem = find.ancestor(
+        of: find.text(clearLabel),
+        matching: find.byType(PopupMenuItem<String>),
+      );
+      expect(clearItem, findsOneWidget);
+      expect(tester.widget<PopupMenuItem<String>>(clearItem).enabled, isTrue);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
   testWidgets('selected books can be removed individually and cleared', (tester) async {
     tester.view.physicalSize = const Size(900, 1800);
     tester.view.devicePixelRatio = 1;
