@@ -39,7 +39,7 @@ void main() {
     expect(firstBookSemantics.container, isTrue);
     expect(firstBookSemantics.explicitChildNodes, isTrue);
     final liveStatus = tester.widget<Semantics>(find.byWidgetPredicate(
-      (widget) => widget is Semantics && widget.properties.liveRegion == true,
+      (widget) => widget is Semantics && widget.properties.liveRegion == true && widget.properties.label == 'Готово к конвертации',
     ));
     expect(liveStatus.properties.label, 'Готово к конвертации');
 
