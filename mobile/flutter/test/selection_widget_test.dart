@@ -68,10 +68,10 @@ void main() {
 
     expect(find.text('Добавить файл'), findsOneWidget);
     expect(find.text('Конвертер'), findsOneWidget);
-    final converterSemantics = tester.getSemantics(find.bySemanticsLabel('Конвертер'));
+    final converterSemantics = tester.getSemantics(find.byWidgetPredicate((widget) => widget is Semantics && widget.properties.label == 'Конвертер'));
     expect(converterSemantics.getSemanticsData().flagsCollection.isButton, isTrue);
     expect(converterSemantics.getSemanticsData().flagsCollection.isSelected, isTrue);
-    final settingsSemantics = tester.getSemantics(find.bySemanticsLabel('Настройки'));
+    final settingsSemantics = tester.getSemantics(find.byWidgetPredicate((widget) => widget is Semantics && widget.properties.label == 'Настройки'));
     expect(settingsSemantics.getSemanticsData().flagsCollection.isButton, isTrue);
     expect(settingsSemantics.getSemanticsData().flagsCollection.isSelected, isFalse);
     expect(find.text('Конвертировать (0)'), findsOneWidget);
@@ -85,8 +85,8 @@ void main() {
 
     await tester.tap(find.text('Настройки'));
     await tester.pumpAndSettle();
-    expect(tester.getSemantics(find.bySemanticsLabel('Настройки')).getSemanticsData().flagsCollection.isSelected, isTrue);
-    expect(tester.getSemantics(find.bySemanticsLabel('Конвертер')).getSemanticsData().flagsCollection.isSelected, isFalse);
+    expect(tester.getSemantics(find.byWidgetPredicate((widget) => widget is Semantics && widget.properties.label == 'Настройки')).getSemanticsData().flagsCollection.isSelected, isTrue);
+    expect(tester.getSemantics(find.byWidgetPredicate((widget) => widget is Semantics && widget.properties.label == 'Конвертер')).getSemanticsData().flagsCollection.isSelected, isFalse);
 
     expect(find.byTooltip('Добавить папку'), findsNothing);
     expect(find.text('Приложение'), findsOneWidget);
