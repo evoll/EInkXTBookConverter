@@ -29,9 +29,8 @@ void main() {
       ]),
     ));
 
-    final removeMenu = tester.widget<PopupMenuButton<String>>(find.ancestor(
-      of: find.byTooltip('Удалить first.txt'),
-      matching: find.byType(PopupMenuButton<String>),
+    final removeMenu = tester.widget<PopupMenuButton<String>>(find.byWidgetPredicate(
+      (widget) => widget is PopupMenuButton<String> && widget.tooltip == 'Удалить first.txt',
     ));
     expect(removeMenu.tooltip, 'Удалить first.txt');
     final clearAction = tester.widget<Semantics>(find.byWidgetPredicate(
