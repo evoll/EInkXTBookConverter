@@ -60,8 +60,8 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const MaterialApp(
-      home: ConverterHome(initialLanguage: 'ru'),
+    await tester.pumpWidget(MaterialApp(
+      home: ConverterHome(key: UniqueKey(), initialLanguage: 'ru'),
     ));
 
     expect(find.text('Добавить файл'), findsOneWidget);
@@ -96,6 +96,40 @@ void main() {
     await tester.tap(find.text('Конвертер'));
     await tester.pumpAndSettle();
     expect(find.text('Добавить файл'), findsOneWidget);
+  });
+
+  testWidgets('converter and settings remain usable on compact phone widths', (tester) async {
+    for (final size in [const Size(360, 800), const Size(320, 720)]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      await tester.pumpWidget(MaterialApp(
+        home: ConverterHome(key: UniqueKey(), initialLanguage: 'ru'),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Добавить файл'), findsOneWidget);
+      expect(find.text('Конвертировать (0)'), findsOneWidget);
+
+      final settingsTab = find.ancestor(of: find.text('Настройки'), matching: find.byType(InkWell));
+      await tester.tap(settingsTab);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Сервер'), findsOneWidget);
+      await tester.drag(find.byType(ListView).last, const Offset(0, -1200));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Профиль по умолчанию'), findsOneWidget);
+      expect(find.text('Открывать результат после конвертации'), findsOneWidget);
+
+      final converterTab = find.ancestor(of: find.text('Конвертер'), matching: find.byType(InkWell));
+      await tester.tap(converterTab);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Добавьте файлы или папку'), findsOneWidget);
+    }
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
   });
 
 }

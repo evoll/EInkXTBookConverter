@@ -1,3 +1,12 @@
+## Stage 4.343 — validate Android mockup layout on compact phone viewports
+
+- Stack the upload actions vertically when the available width is below 400 logical pixels, preventing the two-button row from overflowing on compact phones.
+- Add Flutter widget coverage for the Converter and Settings tabs at 360×800 and 320×720 logical-pixel viewports.
+- Exercise the default Converter screen, file upload target and fixed conversion action, then scroll through Server, Application and Conversion settings and return to Converter.
+- Treat any Flutter render/layout exception during these interactions as a regression.
+- Keep package version 0.4.256; synchronize the project stage to 4.343 and Android build number to 4343. GitHub Pages KFX remains disabled.
+- Physical-device layout and SAF provider validation remain outstanding; emulator/widget checks do not replace device testing.
+
 ## Stage 4.342 — refine Android mockup upload target and verify primary screen structure
 
 - Retain the Stage 4.341 Android two-tab Converter/Settings redesign and its existing server, language/theme, default profile/output, output-folder, overwrite and open-after-conversion functionality.
