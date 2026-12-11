@@ -33,6 +33,15 @@ void main() {
     expect(find.text('Список файлов (2)'), findsOneWidget);
     expect(find.text('first.txt'), findsOneWidget);
     expect(find.text('second.epub'), findsOneWidget);
+    final firstBookSemantics = tester.widget<Semantics>(find.byWidgetPredicate(
+      (widget) => widget is Semantics && widget.properties.label == 'Файл first.txt',
+    ));
+    expect(firstBookSemantics.container, isTrue);
+    expect(firstBookSemantics.explicitChildNodes, isTrue);
+    final liveStatus = tester.widget<Semantics>(find.byWidgetPredicate(
+      (widget) => widget is Semantics && widget.properties.liveRegion == true && widget.properties.label == 'Готово к конвертации',
+    ));
+    expect(liveStatus.properties.label, 'Готово к конвертации');
 
     final removeMenu = find.ancestor(
       of: find.byTooltip('Удалить first.txt'),

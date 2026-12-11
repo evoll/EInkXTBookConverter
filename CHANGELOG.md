@@ -1,3 +1,12 @@
+## Stage 4.345 — announce Android queue entries and conversion status to screen readers
+
+- Give each queued book a named semantic container while preserving independently accessible title, size, format badge and remove action.
+- Mark the conversion status as a live region so screen readers receive meaningful state changes without repeatedly reading decorative status text.
+- Add Flutter widget regression coverage for queue-item semantics and the live status announcement.
+- Keep package version 0.4.256; synchronize the project stage to 4.345 and Android build number to 4345. GitHub Pages KFX remains disabled.
+- Run Flutter analysis/unit tests, Android APK/emulator smoke, Python, browser integration, Desktop bundle and GitHub Pages validation.
+- Physical-device TalkBack verification remains outstanding.
+
 ## Stage 4.344 — expose Android tab state to accessibility services
 
 - Give the Converter and Settings tabs explicit semantic labels, button roles and selected-state announcements.
