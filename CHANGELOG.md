@@ -1,3 +1,12 @@
+## Stage 4.348 — announce Android image-processing slider units to screen readers
+
+- Add localized semantic value formatters to the JPEG quality and maximum image-side sliders so assistive technology announces meaningful units instead of bare numbers.
+- Add a localized semantic value formatter to the long-chapter target-size slider.
+- Extend Flutter widget regression coverage for Russian slider announcements and their units.
+- Keep package version 0.4.256; synchronize the project stage to 4.348 and Android build number to 4348. GitHub Pages KFX remains disabled.
+- Run Flutter analysis/unit tests, Android APK/emulator smoke, Python, browser integration, Desktop bundle and GitHub Pages validation.
+- Physical-device TalkBack verification remains outstanding.
+
 ## Stage 4.347 — keep Android queue-count announcements available when the queue is empty
 
 - Move the queue-count live region into the persistent Converter footer so it remains in the accessibility tree after the final book is removed.
