@@ -2498,7 +2498,7 @@ Remaining: complete nested-container footnote grammar and broader semantic round
 - [x] Strip matching container prefixes from indented note continuation lines.
 - [x] Keep blockquote fenced-code examples opaque.
 - [x] Add focused extraction and round-trip regression tests.
-- [ ] Full nested container grammar remains a semantic-coverage task; the upstream GFM footnote fixture suite was run and audited in Stage 4.94.
+- [x] Extend definitions through arbitrarily nested blockquote, list and mixed container paths; preserve CommonMark continuation indentation and sibling-list boundaries, scope fenced-code state to its container, and resolve reachable nested-note dependencies without recursion (Stage 4.246; focused Markdown/EPUB/FB2 round-trip tests).
 
 Stage 4 remains open for broader semantic regression review; pinned upstream fixture execution was completed in Stage 4.94.
 
