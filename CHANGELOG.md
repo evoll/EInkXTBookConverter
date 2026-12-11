@@ -1,3 +1,12 @@
+## Stage 4.349 — expose descriptive Android queue actions to accessibility services
+
+- Give the Clear queue action an explicit localized button label and enabled state, independent of its short visible caption.
+- Include the affected filename in each queue item's remove-menu action text as well as its trigger tooltip, so assistive-technology users can distinguish which file will be removed.
+- Add Flutter widget regression coverage for localized queue action labels and enabled state.
+- Keep package version 0.4.256; synchronize the project stage to 4.349 and Android build number to 4349. GitHub Pages KFX remains disabled.
+- Run Flutter analysis/unit tests, Android APK/emulator smoke, Python, browser integration, Desktop bundle and GitHub Pages validation.
+- Physical-device TalkBack verification remains outstanding.
+
 ## Stage 4.348 — announce Android image-processing slider units to screen readers
 
 - Add localized semantic value formatters to the JPEG quality and maximum image-side sliders so assistive technology announces meaningful units instead of bare numbers.
