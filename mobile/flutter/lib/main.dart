@@ -1342,7 +1342,14 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 padding: const EdgeInsets.fromLTRB(16, 10, 8, 6),
                 child: Row(children: [
                   Expanded(child: Text(_t('Список файлов (${_books.length})', 'File list (${_books.length})'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
-                  TextButton(onPressed: _busy ? null : () => setState(() { _books.clear(); _messages.clear(); }), child: Text(_t('Очистить', 'Clear'))),
+                  Semantics(
+                    button: true,
+                    enabled: !_busy,
+                    label: _t('Очистить очередь файлов', 'Clear file queue'),
+                    child: ExcludeSemantics(
+                      child: TextButton(onPressed: _busy ? null : () => setState(() { _books.clear(); _messages.clear(); }), child: Text(_t('Очистить', 'Clear'))),
+                    ),
+                  ),
                 ]),
               ),
               const Divider(height: 1),
@@ -1375,7 +1382,10 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                           onSelected: (value) {
                             if (value == 'remove') setState(() { _books.removeAt(index); _messages.clear(); });
                           },
-                          itemBuilder: (_) => [PopupMenuItem(value: 'remove', child: Text(_t('Удалить', 'Remove')))],
+                          itemBuilder: (_) => [PopupMenuItem(
+                            value: 'remove',
+                            child: Text(_t('Удалить файл ${book.name}', 'Remove ${book.name}')),
+                          )],
                         ),
                       ]),
                     ),
