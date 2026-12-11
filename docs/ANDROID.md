@@ -16,15 +16,6 @@
 - Run Flutter analysis/unit tests, Android APK/emulator smoke, Python, browser integration, Desktop bundle and GitHub Pages validation.
 - Physical-device TalkBack verification remains outstanding.
 
-## Stage 4.346 — announce Android queue-count changes to screen readers
-
-- Expose the number of queued books as a live region, with a concise localized announcement whenever the queue count changes.
-- Keep the visible file-list heading unchanged and exclude its decorative duplicate from the accessibility tree.
-- Extend Flutter widget coverage to verify the initial and updated queue-count announcement after removing a book and clearing the queue.
-- Keep package version 0.4.256; synchronize the project stage to 4.346 and Android build number to 4346. GitHub Pages KFX remains disabled.
-- Run Flutter analysis/unit tests, Android APK/emulator smoke, Python, browser integration, Desktop bundle and GitHub Pages validation.
-- Physical-device TalkBack verification remains outstanding.
-
 ## Stage 4.345 — announce Android queue entries and conversion status to screen readers
 
 - Give each queued book a named semantic container while preserving independently accessible title, size, format badge and remove action.
