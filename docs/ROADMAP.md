@@ -1,5 +1,6 @@
 ## Stage 4.343 — validate Android mockup layout on compact phone viewports
 
+- Stack the upload actions vertically when the available width is below 400 logical pixels, preventing the two-button row from overflowing on compact phones.
 - Add Flutter widget coverage for the Converter and Settings tabs at 360×800 and 320×720 logical-pixel viewports.
 - Exercise the default Converter screen, file upload target and fixed conversion action, then scroll through Server, Application and Conversion settings and return to Converter.
 - Treat any Flutter render/layout exception during these interactions as a regression.
