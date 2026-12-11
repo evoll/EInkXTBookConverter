@@ -29,7 +29,10 @@ void main() {
       ]),
     ));
 
-    final removeMenu = tester.widget<PopupMenuButton<String>>(find.byType(PopupMenuButton<String>));
+    final removeMenu = tester.widget<PopupMenuButton<String>>(find.ancestor(
+      of: find.byTooltip('Удалить first.txt'),
+      matching: find.byType(PopupMenuButton<String>),
+    ));
     expect(removeMenu.tooltip, 'Удалить first.txt');
     final clearAction = tester.widget<Semantics>(find.byWidgetPredicate(
       (widget) => widget is Semantics && widget.properties.label == 'Очистить очередь файлов',
@@ -74,7 +77,7 @@ void main() {
     await tester.ensureVisible(removeMenu);
     await tester.tap(removeMenu);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Удалить'));
+    await tester.tap(find.text('Удалить файл first.txt'));
     await tester.pumpAndSettle();
     await tester.pumpAndSettle();
 
