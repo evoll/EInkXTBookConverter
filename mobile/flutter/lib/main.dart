@@ -1614,7 +1614,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             IconButton(
               visualDensity: VisualDensity.compact,
               tooltip: _t('Состояние конвертации', 'Conversion status'),
-              onPressed: _messages.isEmpty ? null : () => _showMessage(_messages.join('\\n')),
+              onPressed: _messages.isEmpty ? null : () => _showMessage(_messages.join('\n')),
               icon: const Icon(Icons.info_outline_rounded, size: 20),
             ),
           ]),
