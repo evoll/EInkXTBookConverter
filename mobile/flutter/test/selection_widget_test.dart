@@ -56,6 +56,8 @@ void main() {
     expect(find.textContaining('Добавьте файлы или папку'), findsOneWidget);
   });
   testWidgets('converter is the default tab and settings owns language, theme and server controls', (tester) async {
+    final semantics = tester.ensureSemantics();
+    addTearDown(semantics.dispose);
     tester.view.physicalSize = const Size(900, 1800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
