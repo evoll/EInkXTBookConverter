@@ -121,7 +121,7 @@ void main() {
       expect(find.text('Профиль по умолчанию'), findsOneWidget);
       expect(find.text('Открывать результат после конвертации'), findsOneWidget);
 
-      await tester.tap(find.byIcon(Icons.sync_rounded).first);
+      await tester.tap(find.text('Конвертер'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('Добавьте файлы или папку'), findsOneWidget);
