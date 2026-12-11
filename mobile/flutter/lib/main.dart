@@ -1305,11 +1305,30 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 const SizedBox(height: 6),
                 Text(_t('Поддерживаются: EPUB, FB2, MOBI, AZW3, TXT, RTF, HTML, MD, PDF и др.', 'Supported: EPUB, FB2, MOBI, AZW3, TXT, RTF, HTML, MD, PDF and more.'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 const SizedBox(height: 16),
-                Row(children: [
-                  Expanded(child: OutlinedButton.icon(onPressed: _busy ? null : _pickBooks, icon: const Icon(Icons.insert_drive_file_outlined), label: Text(_t('Добавить файл', 'Add file')))),
-                  const SizedBox(width: 10),
-                  Expanded(child: OutlinedButton.icon(onPressed: _busy ? null : _pickFolder, icon: const Icon(Icons.folder_outlined), label: Text(_t('Добавить папку', 'Add folder')))),
-                ]),
+                LayoutBuilder(builder: (context, constraints) {
+                  final addFile = OutlinedButton.icon(
+                    onPressed: _busy ? null : _pickBooks,
+                    icon: const Icon(Icons.insert_drive_file_outlined),
+                    label: Text(_t('Добавить файл', 'Add file')),
+                  );
+                  final addFolder = OutlinedButton.icon(
+                    onPressed: _busy ? null : _pickFolder,
+                    icon: const Icon(Icons.folder_outlined),
+                    label: Text(_t('Добавить папку', 'Add folder')),
+                  );
+                  if (constraints.maxWidth < 400) {
+                    return Column(children: [
+                      SizedBox(width: double.infinity, child: addFile),
+                      const SizedBox(height: 8),
+                      SizedBox(width: double.infinity, child: addFolder),
+                    ]);
+                  }
+                  return Row(children: [
+                    Expanded(child: addFile),
+                    const SizedBox(width: 10),
+                    Expanded(child: addFolder),
+                  ]);
+                }),
               ]),
             ),
           ),
