@@ -61,7 +61,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(const MaterialApp(
-      home: ConverterHome(initialLanguage: 'ru'),
+      home: ConverterHome(key: UniqueKey(), initialLanguage: 'ru'),
     ));
 
     expect(find.text('Добавить файл'), findsOneWidget);
@@ -111,7 +111,8 @@ void main() {
       expect(find.text('Добавить файл'), findsOneWidget);
       expect(find.text('Конвертировать (0)'), findsOneWidget);
 
-      await tester.tap(find.byIcon(Icons.settings_outlined));
+      final settingsTab = find.ancestor(of: find.text('Настройки'), matching: find.byType(InkWell));
+      await tester.tap(settingsTab);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('Сервер'), findsOneWidget);
@@ -121,7 +122,8 @@ void main() {
       expect(find.text('Профиль по умолчанию'), findsOneWidget);
       expect(find.text('Открывать результат после конвертации'), findsOneWidget);
 
-      await tester.tap(find.text('Конвертер'));
+      final converterTab = find.ancestor(of: find.text('Конвертер'), matching: find.byType(InkWell));
+      await tester.tap(converterTab);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('Добавьте файлы или папку'), findsOneWidget);
