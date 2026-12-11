@@ -244,7 +244,10 @@ void main() {
         home: ConverterHome(initialLanguage: language),
       ));
       final tooltip = language == 'ru' ? 'Состояние конвертации' : 'Conversion status';
-      final statusButton = find.byTooltip(tooltip);
+      final statusButton = find.ancestor(
+        of: find.byTooltip(tooltip),
+        matching: find.byType(IconButton),
+      );
       expect(statusButton, findsOneWidget);
       expect(tester.widget<IconButton>(statusButton).onPressed, isNull);
       await tester.pumpWidget(const SizedBox.shrink());
