@@ -124,6 +124,26 @@ void main() {
     expect(find.text('Добавить файл'), findsOneWidget);
   });
 
+  testWidgets('image processing sliders announce localized units to screen readers', (tester) async {
+    tester.view.physicalSize = const Size(900, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+      home: ConverterHome(key: UniqueKey(), initialLanguage: 'ru'),
+    ));
+
+    await tester.tap(find.text('Доп. настройки'));
+    await tester.pumpAndSettle();
+    final sliders = tester.widgetList<Slider>(find.byType(Slider)).toList();
+    expect(sliders, hasLength(2));
+    expect(sliders[0].semanticFormatterCallback, isNotNull);
+    expect(sliders[0].semanticFormatterCallback!(75), 'Качество JPEG: 75 процентов');
+    expect(sliders[1].semanticFormatterCallback, isNotNull);
+    expect(sliders[1].semanticFormatterCallback!(2048), 'Максимальная сторона изображения: 2048 пикселей');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('converter and settings remain usable on compact phone widths', (tester) async {
     for (final size in [const Size(360, 800), const Size(320, 720)]) {
       tester.view.physicalSize = size;
