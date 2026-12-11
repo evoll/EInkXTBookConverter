@@ -1351,29 +1351,34 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 final book = entry.value;
                 final accent = _fileAccent(book.name);
                 return Column(children: [
-                  ListTile(
-                    dense: false,
-                    leading: Container(
-                      width: 42, height: 42,
-                      decoration: BoxDecoration(color: accent.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(10)),
-                      child: Icon(Icons.description_outlined, color: accent),
+                  Semantics(
+                    container: true,
+                    explicitChildNodes: true,
+                    label: _t('Файл ${book.name}', 'File ${book.name}'),
+                    child: ListTile(
+                      dense: false,
+                      leading: Container(
+                        width: 42, height: 42,
+                        decoration: BoxDecoration(color: accent.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(10)),
+                        child: Icon(Icons.description_outlined, color: accent),
+                      ),
+                      title: Text(book.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      subtitle: Text(_useEnglish ? '${(book.bytes.length / 1024).toStringAsFixed(1)} KB' : '${(book.bytes.length / 1024).toStringAsFixed(1)} КБ'),
+                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(color: accent.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(8)),
+                          child: Text(_formatBadge(book.name), style: TextStyle(color: accent, fontSize: 11, fontWeight: FontWeight.w700)),
+                        ),
+                        PopupMenuButton<String>(
+                          tooltip: _t('Удалить ${book.name}', 'Remove ${book.name}'),
+                          onSelected: (value) {
+                            if (value == 'remove') setState(() { _books.removeAt(index); _messages.clear(); });
+                          },
+                          itemBuilder: (_) => [PopupMenuItem(value: 'remove', child: Text(_t('Удалить', 'Remove')))],
+                        ),
+                      ]),
                     ),
-                    title: Text(book.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    subtitle: Text(_useEnglish ? '${(book.bytes.length / 1024).toStringAsFixed(1)} KB' : '${(book.bytes.length / 1024).toStringAsFixed(1)} КБ'),
-                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        decoration: BoxDecoration(color: accent.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(8)),
-                        child: Text(_formatBadge(book.name), style: TextStyle(color: accent, fontSize: 11, fontWeight: FontWeight.w700)),
-                      ),
-                      PopupMenuButton<String>(
-                        tooltip: _t('Удалить ${book.name}', 'Remove ${book.name}'),
-                        onSelected: (value) {
-                          if (value == 'remove') setState(() { _books.removeAt(index); _messages.clear(); });
-                        },
-                        itemBuilder: (_) => [PopupMenuItem(value: 'remove', child: Text(_t('Удалить', 'Remove')))],
-                      ),
-                    ]),
                   ),
                   if (index != _books.length - 1) const Divider(height: 1, indent: 64),
                 ]);
@@ -1582,9 +1587,13 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           child: Row(children: [
             Icon(_busy ? Icons.hourglass_top_rounded : Icons.note_add_outlined, size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant),
             const SizedBox(width: 8),
-            Expanded(child: Text(
-              _busy ? _t('Выполняется конвертация', 'Conversion in progress') : (_books.isEmpty ? _t('Добавьте книги для начала', 'Add books to get started') : (_canConvertAll ? _t('Готово к конвертации', 'Ready to convert') : _t('Для части файлов требуется сервер', 'A server is required for some files'))),
-              style: Theme.of(context).textTheme.bodySmall,
+            Expanded(child: Semantics(
+              liveRegion: true,
+              label: _busy ? _t('Выполняется конвертация', 'Conversion in progress') : (_books.isEmpty ? _t('Добавьте книги для начала', 'Add books to get started') : (_canConvertAll ? _t('Готово к конвертации', 'Ready to convert') : _t('Для части файлов требуется сервер', 'A server is required for some files'))),
+              child: ExcludeSemantics(child: Text(
+                _busy ? _t('Выполняется конвертация', 'Conversion in progress') : (_books.isEmpty ? _t('Добавьте книги для начала', 'Add books to get started') : (_canConvertAll ? _t('Готово к конвертации', 'Ready to convert') : _t('Для части файлов требуется сервер', 'A server is required for some files'))),
+                style: Theme.of(context).textTheme.bodySmall,
+              )),
             )),
             IconButton(
               visualDensity: VisualDensity.compact,
