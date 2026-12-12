@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.io.File
+import java.io.RandomAccessFile
 import kotlin.io.path.createTempDirectory
 
 class CacheTempPolicyTest {
@@ -33,8 +34,9 @@ class CacheTempPolicyTest {
         val cache = createTempDirectory("einkxt-output-policy-").toFile()
         val outside = File.createTempFile("einkxt-output-", ".bin")
         val oversized = File(cache, "einkxt-output-oversized-123.bin").apply {
-            writeText("x")
-            setLength(CacheTempPolicy.MAX_OUTPUT_BYTES + 1)
+            RandomAccessFile(this, "rw").use { file ->
+                file.setLength(CacheTempPolicy.MAX_OUTPUT_BYTES + 1)
+            }
         }
 
         try {
