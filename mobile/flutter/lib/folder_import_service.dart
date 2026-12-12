@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 /// Stable content-aware queue identity. Independent FNV-1a and DJB2 32-bit
 /// fingerprints distinguish same-name, same-size books with different bytes;
@@ -19,11 +18,13 @@ String bookDeduplicationKey(String name, List<int> bytes) {
 class FolderImportedBook {
   const FolderImportedBook({
     required this.name,
-    required this.bytes,
+    required this.path,
+    required this.sizeBytes,
     required this.deduplicationKey,
   });
   final String name;
-  final Uint8List bytes;
+  final String path;
+  final int sizeBytes;
   final String deduplicationKey;
 }
 
@@ -48,7 +49,6 @@ class FolderImportService {
     this.maxInputFileBytes = 128 * 1024 * 1024,
     this.maxQueuedBytes = 256 * 1024 * 1024,
     this.maxQueuedBooks = 1000,
-    this.readFileForTesting,
   }) : assert(maxInputFileBytes > 0),
        assert(maxQueuedBytes > 0),
        assert(maxQueuedBooks > 0);
@@ -57,9 +57,8 @@ class FolderImportService {
   final int maxQueuedBytes;
   final int maxQueuedBooks;
 
-  /// Optional deterministic reader override for exercising file-change races.
-  final Future<Uint8List> Function(File file, int expectedBytes)? readFileForTesting;
-
+  /// Validates native SAF handoff paths and queues references without reading
+  /// book payloads into Dart memory. The worker opens each file at conversion.
   Future<FolderImportResult> readEntries(
     List<dynamic> entries, {
     required String cacheRootPath,
@@ -80,28 +79,17 @@ class FolderImportService {
     try {
       canonicalCacheRoot = await Directory(cacheRootPath).resolveSymbolicLinks();
     } catch (_) {
-      return FolderImportResult(
-        books: books,
-        skippedUnsupported: skippedUnsupported,
-        skippedDuplicates: skippedDuplicates,
-        skippedLimits: skippedLimits,
-        readFailures: entries.length,
-      );
+      return FolderImportResult(books: books, skippedUnsupported: 0, skippedDuplicates: 0, skippedLimits: 0, readFailures: entries.length);
     }
 
     for (final entry in entries) {
-      if (entry is! Map) {
-        readFailures++;
-        continue;
-      }
+      if (entry is! Map) { readFailures++; continue; }
       final rawPath = entry['path'];
-      if (rawPath is! String || rawPath.isEmpty) {
+      final rawName = entry['name'];
+      if (rawPath is! String || rawPath.isEmpty || rawName is! String || rawName.isEmpty) {
         readFailures++;
         continue;
       }
-
-      // Only delete regular native handoff files inside the app cache. A
-      // malformed method-channel path must never become an arbitrary delete.
       late final File file;
       try {
         final candidate = File(rawPath);
@@ -112,16 +100,15 @@ class FolderImportService {
         final canonicalPath = await candidate.resolveSymbolicLinks();
         final canonicalFile = File(canonicalPath);
         final cacheName = canonicalFile.uri.pathSegments.last;
-        const cachePrefix = 'einkxt-folder-';
-        const cacheSuffix = '.bin';
-        final identity = cacheName.startsWith(cachePrefix) && cacheName.endsWith(cacheSuffix)
-            ? cacheName.substring(cachePrefix.length, cacheName.length - cacheSuffix.length)
-            : '';
+        const prefix = 'einkxt-folder-';
+        const suffix = '.bin';
+        final identity = cacheName.startsWith(prefix) && cacheName.endsWith(suffix)
+            ? cacheName.substring(prefix.length, cacheName.length - suffix.length) : '';
         final separator = identity.lastIndexOf('-');
-        final validCacheName = separator > 0 &&
+        final validName = separator > 0 &&
             int.tryParse(identity.substring(0, separator)) != null &&
             int.tryParse(identity.substring(separator + 1)) != null;
-        if (canonicalFile.parent.path != canonicalCacheRoot || !validCacheName) {
+        if (canonicalFile.parent.path != canonicalCacheRoot || !validName) {
           readFailures++;
           continue;
         }
@@ -131,55 +118,19 @@ class FolderImportService {
         continue;
       }
       try {
-        final rawName = entry['name'];
-        if (rawName is! String || rawName.isEmpty) {
-          readFailures++;
-          continue;
-        }
-        final name = rawName;
-        if (!_isSupportedName(name, allowedExtensions)) {
-          skippedUnsupported++;
-          continue;
-        }
-        final reportedLength = await file.length();
-        if (reportedLength > maxInputFileBytes) {
+        if (!_isSupportedName(rawName, allowedExtensions)) { skippedUnsupported++; continue; }
+        final length = await file.length();
+        if (length > maxInputFileBytes || queuedBooks >= maxQueuedBooks || length > maxQueuedBytes - queuedBytes) {
           skippedLimits++;
           continue;
         }
-        final remainingQueueBytes = maxQueuedBytes - queuedBytes;
-        if (queuedBooks >= maxQueuedBooks || reportedLength > remainingQueueBytes) {
-          skippedLimits++;
-          continue;
-        }
-
-        final bytes = await (readFileForTesting ?? _readBounded)(file, reportedLength);
-        if (bytes.length != reportedLength) {
-          throw const FormatException('Cached folder import changed while it was being read.');
-        }
-        if (bytes.length > maxInputFileBytes ||
-            bytes.length > remainingQueueBytes ||
-            queuedBooks >= maxQueuedBooks) {
-          skippedLimits++;
-          continue;
-        }
-
-        final actualKey = bookDeduplicationKey(name, bytes);
-        if (seen.contains(actualKey)) {
-          skippedDuplicates++;
-          continue;
-        }
-        seen.add(actualKey);
-        books.add(FolderImportedBook(name: name, bytes: bytes, deduplicationKey: actualKey));
-        queuedBytes += bytes.length;
+        final key = 'folder:${file.path}:$length';
+        if (!seen.add(key)) { skippedDuplicates++; continue; }
+        books.add(FolderImportedBook(name: rawName, path: file.path, sizeBytes: length, deduplicationKey: key));
+        queuedBytes += length;
         queuedBooks++;
       } catch (_) {
         readFailures++;
-      } finally {
-        try {
-          if (await file.exists()) await file.delete();
-        } catch (_) {
-          // The app cache is private; Android can remove leftovers later.
-        }
       }
     }
 
@@ -195,22 +146,9 @@ class FolderImportService {
   bool _isSupportedName(String name, Set<String> allowedExtensions) {
     final lower = name.toLowerCase();
     for (final extension in allowedExtensions) {
-      final normalized = extension.toLowerCase().replaceFirst(RegExp(r'^\.'), '');
+      final normalized = extension.toLowerCase().replaceFirst(RegExp(r'^\\.'), '');
       if (normalized.isNotEmpty && lower.endsWith('.$normalized')) return true;
     }
     return false;
-  }
-
-  Future<Uint8List> _readBounded(File file, int maxBytes) async {
-    final builder = BytesBuilder(copy: false);
-    var total = 0;
-    await for (final chunk in file.openRead()) {
-      if (chunk.length > maxBytes - total) {
-        throw const FormatException('Cached folder import exceeds its byte limit.');
-      }
-      total += chunk.length;
-      builder.add(chunk);
-    }
-    return builder.takeBytes();
   }
 }
