@@ -1,3 +1,8 @@
+## Stage 4.356 — Desktop memory-bounded conversion queue
+
+- The Desktop edition now schedules path-backed inputs through a bounded worker pool and persists the maximum concurrent-book setting (1–8, default 1).
+- Android still reads selected inputs into byte-backed queue entries. A path-only Android queue is intentionally not claimed yet: SAF content URIs require persisted access and a provider-aware lazy stream/copy layer before this can safely replace the current cache-backed flow.
+
 ## Stage 4.355 — restrict Android SAF output to owned cache handoffs
 
 - Validate the Android output bridge's temporary source against the canonical app cache root, requiring a top-level converter-owned `einkxt-output-*.bin` handoff and enforcing the 256 MiB transfer ceiling.
