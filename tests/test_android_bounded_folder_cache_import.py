@@ -65,3 +65,14 @@ def test_android_file_picker_retains_paths_instead_of_eagerly_loading_payloads()
     assert "final sourcePath = file.path" in picker
     assert "SelectedBook(file.name, null, sourcePath: sourcePath, sizeBytes: length)" in picker
     assert "file.readAsBytes()" in picker  # Compatibility fallback when the platform picker supplies no path.
+
+def test_android_concurrency_is_bounded_and_persisted() -> None:
+    settings = MAIN.split("Map<String, Object?> _conversionSettingsSnapshot()", 1)[1].split("Future<void> _saveConversionSettings()", 1)[0]
+    converter = MAIN.split("Future<void> _convert()", 1)[1].split("bool _canAnalyzeOffline", 1)[0]
+    assert "int _concurrentBooks = 1" in MAIN
+    assert "'concurrent_books': _concurrentBooks" in settings
+    assert "min: 1, max: 4" in MAIN
+    assert "offset += _concurrentBooks" in converter
+    assert ".take(_concurrentBooks)" in converter
+    assert "Future.wait<ConvertedBook?>" in converter
+    assert "Books loaded and converted simultaneously" in MAIN
