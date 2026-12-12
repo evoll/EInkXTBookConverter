@@ -1,3 +1,9 @@
+## Stage 4.356 — bounded concurrent path-based Desktop conversion
+
+- Desktop queue entries remain filesystem paths rather than preloaded book payloads. Each conversion worker opens its source only after acquiring one of the configured worker slots.
+- Add a persisted 1–8 concurrent-book setting (default 1), bounded execution, collision-free output naming, and per-book failure isolation.
+- Android currently retains its byte-backed queue; migrate it to durable document references and lazy reads in a dedicated follow-up so SAF provider access, permission persistence, folder imports and server uploads remain correct.
+
 ## Stage 4.355 — restrict Android SAF output to owned cache handoffs
 
 - Validate the Android output bridge's temporary source against the canonical app cache root, requiring a top-level converter-owned `einkxt-output-*.bin` handoff and enforcing the 256 MiB transfer ceiling.
