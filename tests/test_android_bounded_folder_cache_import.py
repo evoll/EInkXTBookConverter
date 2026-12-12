@@ -42,11 +42,11 @@ def test_android_folder_picker_keeps_lazy_cache_file_paths_in_the_queue() -> Non
 
 def test_android_conversion_loads_each_path_backed_book_only_when_needed() -> None:
     selected = MAIN.split("class SelectedBook", 1)[1].split("String inputExtensionForName", 1)[0]
-    converter = MAIN.split("Future<void> _convert()", 1)[1].split("bool _canAnalyzeOffline", 1)[0]
+    converter = MAIN.split("Future<ConvertedBook> _convertOneBook", 1)[1].split("Future<void> _convert()", 1)[0]
     assert "final Uint8List? bytes" in selected
     assert "final String? sourcePath" in selected
     assert "Future<Uint8List> loadBytes" in selected
-    assert "File(path).readAsBytes()" in selected
+    assert "final data = await file.readAsBytes();" in selected
     assert "final inputBytes = await book.loadBytes();" in converter
     assert "input: inputBytes" in converter
     assert "input: book.bytes" not in converter
