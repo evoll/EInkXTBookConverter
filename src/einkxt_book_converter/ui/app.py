@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import sys
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QSettings, QLocale, QTimer
@@ -213,6 +214,9 @@ class MainWindow(QMainWindow):
         advanced_form.addRow(self.output_compression_label, self.output_compression)
         self.long_section_threshold_words = QSpinBox(); self.long_section_threshold_words.setRange(100, 100000); self.long_section_threshold_words.setValue(8000)
         self.suggest_chapter_splits = QCheckBox("Suggest chapter splits / Предлагать разделение глав"); self.suggest_chapter_splits.setChecked(True)
+        self.concurrent_books = QSpinBox(); self.concurrent_books.setRange(1, 8); self.concurrent_books.setValue(1)
+        self.concurrent_books_label = QLabel("Concurrent books")
+        advanced_form.addRow(self.concurrent_books_label, self.concurrent_books)
         self.long_section_threshold_label = QLabel("Long section threshold (words)")
         advanced_form.addRow(self.long_section_threshold_label, self.long_section_threshold_words)
         advanced_form.addRow(self.suggest_chapter_splits)
@@ -235,7 +239,7 @@ class MainWindow(QMainWindow):
         self.advanced_panel.setVisible(False)
         self.advanced_toggle.toggled.connect(self.advanced_scroll.setVisible)
         settings_layout.addWidget(self.advanced_scroll, 1)
-        for widget, key in [(self.clean,"cleanup"),(self.engine,"backend"),(self.repair_resources,"repair_resources"),(self.optimize_images,"optimize_images"),(self.image_profile,"image_profile"),(self.image_max_side,"image_max_side"),(self.grayscale,"image_grayscale"),(self.jpeg_quality,"jpeg_quality"),(self.split_chapters,"split_chapters"),(self.split_target_kb,"split_target_kb"),(self.txt_encoding,"txt_encoding"),(self.txt_line_mode,"txt_line_mode"),(self.paragraph_detection,"paragraph_detection"),(self.pdf_page_size,"pdf_page_size"),(self.preserve_metadata,"preserve_metadata"),(self.preserve_styles,"preserve_styles"),(self.preserve_internal_links,"preserve_internal_links"),(self.preserve_footnotes,"preserve_footnotes"),(self.preserve_cover,"preserve_cover"),(self.embed_fonts,"embed_fonts"),(self.rebuild_toc,"rebuild_toc"),(self.output_compression,"output_compression"),(self.long_section_threshold_words,"long_section_threshold_words"),(self.suggest_chapter_splits,"suggest_chapter_splits")]:
+        for widget, key in [(self.clean,"cleanup"),(self.engine,"backend"),(self.repair_resources,"repair_resources"),(self.optimize_images,"optimize_images"),(self.image_profile,"image_profile"),(self.image_max_side,"image_max_side"),(self.grayscale,"image_grayscale"),(self.jpeg_quality,"jpeg_quality"),(self.split_chapters,"split_chapters"),(self.split_target_kb,"split_target_kb"),(self.txt_encoding,"txt_encoding"),(self.txt_line_mode,"txt_line_mode"),(self.paragraph_detection,"paragraph_detection"),(self.pdf_page_size,"pdf_page_size"),(self.preserve_metadata,"preserve_metadata"),(self.preserve_styles,"preserve_styles"),(self.preserve_internal_links,"preserve_internal_links"),(self.preserve_footnotes,"preserve_footnotes"),(self.preserve_cover,"preserve_cover"),(self.embed_fonts,"embed_fonts"),(self.rebuild_toc,"rebuild_toc"),(self.output_compression,"output_compression"),(self.long_section_threshold_words,"long_section_threshold_words"),(self.suggest_chapter_splits,"suggest_chapter_splits"),(self.concurrent_books,"concurrent_books")]:
             value = self.settings.value("conversion/"+key)
             if key == "image_profile" and value in {"x4_classic", "x4_pro", "crosspoint"}:
                 value = "x4"
@@ -326,6 +330,7 @@ class MainWindow(QMainWindow):
         self.split_target_label.setText("Размер главы (КБ)" if ru else "Target chapter size (KB)")
         self.output_compression_label.setText("Сжатие EPUB" if ru else "EPUB compression")
         self.long_section_threshold_label.setText("Порог длинной главы (слов)" if ru else "Long section threshold (words)")
+        self.concurrent_books_label.setText("Одновременно загружать и конвертировать книг" if ru else "Books loaded and converted simultaneously")
         self.grayscale.setText("Оттенки серого" if ru else "Grayscale")
         self.optimize_images.setText("Оптимизировать изображения для E-Ink" if ru else "Optimize images for E-Ink")
         self.add_files_button.setText("Добавить книги…" if ru else "Add books…")
@@ -612,55 +617,76 @@ class MainWindow(QMainWindow):
         output_dir = QFileDialog.getExistingDirectory(self, "Choose output folder")
         if not output_dir:
             return
-        selected = self.format.currentText()
-        extension, epub_version = output_spec(selected)
+
+        extension, epub_version = output_spec(self.format.currentText())
+        concurrency = max(1, min(8, self.concurrent_books.value()))
+        options = ConversionOptions(
+            cleanup=self.clean.isChecked(), backend=self.engine.currentData(),
+            repair_resources=self.repair_resources.isChecked(), output_version=epub_version,
+            optimize_images=self.optimize_images.isChecked(), image_profile=self.image_profile.currentData(),
+            image_max_side=self.image_max_side.value(), image_grayscale=self.grayscale.isChecked(),
+            atkinson_dither=self.atkinson_dither.isChecked(), jpeg_quality=self.jpeg_quality.value(),
+            split_chapters=self.split_chapters.isChecked(), split_target_kb=self.split_target_kb.value(),
+            txt_encoding=self.txt_encoding.currentData(), txt_line_mode=self.txt_line_mode.currentData(),
+            paragraph_detection=self.paragraph_detection.currentData(), pdf_page_size=self.pdf_page_size.currentData(),
+            preserve_metadata=self.preserve_metadata.isChecked(), preserve_styles=self.preserve_styles.isChecked(),
+            preserve_internal_links=self.preserve_internal_links.isChecked(), preserve_footnotes=self.preserve_footnotes.isChecked(),
+            preserve_cover=self.preserve_cover.isChecked(), embed_fonts=self.embed_fonts.isChecked(),
+            rebuild_toc=self.rebuild_toc.isChecked(), output_compression=self.output_compression.currentData(),
+            long_section_threshold_words=self.long_section_threshold_words.value(),
+            suggest_chapter_splits=self.suggest_chapter_splits.isChecked(),
+        ).validate()
+        for key, value in options.to_dict().items():
+            self.settings.setValue("conversion/" + key, value)
+        self.settings.setValue("conversion/concurrent_books", concurrency)
+
+        # Queue entries remain filesystem paths; each worker opens its own
+        # source only when a worker slot becomes available.
+        jobs: list[tuple[Path, Path]] = []
+        reserved: set[Path] = set()
+        for source in self.files:
+            source_base = source.name
+            for compound in (".fb2.zip", ".fb3.zip", ".fbz"):
+                if source_base.lower().endswith(compound):
+                    source_base = source_base[:-len(compound)]
+                    break
+            else:
+                source_base = source.stem
+            destination = Path(output_dir) / f"{source_base}.{extension}"
+            suffix = 1
+            while destination.exists() or destination in reserved:
+                suffix += 1
+                destination = Path(output_dir) / f"{source_base}_{suffix}.{extension}"
+            reserved.add(destination)
+            jobs.append((source, destination))
+
         failures: list[str] = []
+        completed = 0
         self.convert_button.setEnabled(False)
+        executor = ThreadPoolExecutor(max_workers=concurrency, thread_name_prefix="einkxt-convert")
+        pending = {
+            executor.submit(convert_file, source, destination,
+                            clean=options.cleanup, backend=options.backend, options=options): source
+            for source, destination in jobs
+        }
         try:
-            for index, source in enumerate(self.files, start=1):
-                source_base = source.name
-                for compound in (".fb2.zip", ".fb3.zip", ".fbz"):
-                    if source_base.lower().endswith(compound):
-                        source_base = source_base[:-len(compound)]
-                        break
-                else:
-                    source_base = source.stem
-                destination = Path(output_dir) / f"{source_base}.{extension}"
-                if destination.exists():
-                    destination = Path(output_dir) / f"{source_base}_converted.{extension}"
-                self.status.setText(f"Converting {index}/{len(self.files)}: {source.name}")
+            while pending:
+                done, _ = wait(tuple(pending), timeout=0.1, return_when=FIRST_COMPLETED)
+                for future in done:
+                    source = pending.pop(future)
+                    try:
+                        future.result()
+                    except Exception as exc:
+                        failures.append(f"{source.name}: {exc}")
+                    completed += 1
+                self.status.setText(
+                    f"Converting {completed}/{len(jobs)} · {len(pending)} active/queued"
+                )
                 QApplication.processEvents()
-                try:
-                    options = ConversionOptions(cleanup=self.clean.isChecked(), backend=self.engine.currentData(),
-                        repair_resources=self.repair_resources.isChecked(),
-                        output_version=epub_version,
-                        optimize_images=self.optimize_images.isChecked(), image_profile=self.image_profile.currentData(),
-                        image_max_side=self.image_max_side.value(), image_grayscale=self.grayscale.isChecked(),
-                        atkinson_dither=self.atkinson_dither.isChecked(),
-                        jpeg_quality=self.jpeg_quality.value(), split_chapters=self.split_chapters.isChecked(),
-                        split_target_kb=self.split_target_kb.value(),
-                        txt_encoding=self.txt_encoding.currentData(),
-                        txt_line_mode=self.txt_line_mode.currentData(),
-                        paragraph_detection=self.paragraph_detection.currentData(),
-                        pdf_page_size=self.pdf_page_size.currentData(),
-                        preserve_metadata=self.preserve_metadata.isChecked(),
-                        preserve_styles=self.preserve_styles.isChecked(),
-                        preserve_internal_links=self.preserve_internal_links.isChecked(),
-                        preserve_footnotes=self.preserve_footnotes.isChecked(),
-                        preserve_cover=self.preserve_cover.isChecked(),
-                        embed_fonts=self.embed_fonts.isChecked(),
-                        rebuild_toc=self.rebuild_toc.isChecked(),
-                        output_compression=self.output_compression.currentData(),
-                        long_section_threshold_words=self.long_section_threshold_words.value(),
-                        suggest_chapter_splits=self.suggest_chapter_splits.isChecked()).validate()
-                    for key, value in options.to_dict().items():
-                        self.settings.setValue("conversion/" + key, value)
-                    convert_file(source, destination, clean=self.clean.isChecked(),
-                                 backend=self.engine.currentData(), options=options)
-                except Exception as exc:
-                    failures.append(f"{source.name}: {exc}")
         finally:
+            executor.shutdown(wait=True, cancel_futures=False)
             self.convert_button.setEnabled(True)
+
         if failures:
             QMessageBox.warning(self, "Conversion completed with errors", "\n\n".join(failures))
             self.status.setText(f"Finished with {len(failures)} error(s)")
