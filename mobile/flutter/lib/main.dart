@@ -46,7 +46,7 @@ class SelectedBook {
 
   final String name;
   final Uint8List bytes;
-  /// Computed once when the immutable queue entry is created.
+  /// Computed once when the queue entry is created.
   final String deduplicationKey;
 }
 
