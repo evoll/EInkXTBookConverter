@@ -81,8 +81,8 @@ def test_folder_import_defers_payload_reads_until_conversion() -> None:
     reader = (
         ROOT / "mobile" / "flutter" / "lib" / "folder_import_service.dart"
     ).read_text(encoding="utf-8")
-    main = FLUTTER_SOURCE.split("Future<void> _convert()", 1)[1].split(
-        "bool _canAnalyzeOffline", 1
+    main = FLUTTER_SOURCE.split("Future<ConvertedBook> _convertOneBook", 1)[1].split(
+        "Future<void> _convert()", 1
     )[0]
 
     assert "FolderImportedBook(name: rawName, path: file.path, sizeBytes: length" in reader
