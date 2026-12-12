@@ -157,6 +157,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   bool _suggestChapterSplits = true;
   int _splitTargetKb = 30;
   int _longSectionThresholdWords = 8000;
+  int _concurrentBooks = 1;
   String _outputCompression = 'standard';
   String _paragraphDetection = 'auto';
   String _txtEncoding = 'auto';
@@ -236,6 +237,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     'suggest_chapter_splits': _suggestChapterSplits,
     'split_target_kb': _splitTargetKb,
     'long_section_threshold_words': _longSectionThresholdWords,
+    'concurrent_books': _concurrentBooks,
     'output_compression': _outputCompression,
     'paragraph_detection': _paragraphDetection,
     'txt_encoding': _txtEncoding,
@@ -308,6 +310,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             _suggestChapterSplits = boolValue('suggest_chapter_splits', _suggestChapterSplits);
             _splitTargetKb = intValue('split_target_kb', _splitTargetKb, min: 1, max: 5000);
             _longSectionThresholdWords = intValue('long_section_threshold_words', _longSectionThresholdWords, min: 100, max: 100000);
+            _concurrentBooks = intValue('concurrent_books', _concurrentBooks, min: 1, max: 4);
             _outputCompression = restoredChoice(
               'output_compression', _outputCompression, const {'standard', 'maximum', 'fast'});
             _paragraphDetection = restoredChoice(
@@ -702,106 +705,76 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     }
   }
 
+  Future<ConvertedBook> _convertOneBook(SelectedBook book) async {
+    final capabilities = _serverCapabilities;
+    final useServer = _canUseServer(book) && (_preferServer || !_canUseLocal(book));
+    final inputBytes = await book.loadBytes();
+    if (useServer) {
+      if (capabilities != null && inputBytes.length > capabilities.maxUploadBytes) {
+        throw FormatException(_t('Файл превышает лимит сервера ${(capabilities.maxUploadBytes / (1024 * 1024)).toStringAsFixed(0)} МБ.', 'File exceeds the server limit of ${(capabilities.maxUploadBytes / (1024 * 1024)).toStringAsFixed(0)} MiB.'));
+      }
+      return _apiService.convert(baseUrl: _serverUrlController.text.trim(), fileName: book.name, input: inputBytes, outputFormat: _output, backend: _serverBackend, options: _serverOptions());
+    }
+    if (_canUseLocal(book)) {
+      return _service.convert(fileName: book.name, input: inputBytes, outputFormat: _localOutput, optimizeImages: _optimizeImages, imageMaxSide: _imageMaxSide, grayscaleImages: _grayscaleImages, atkinsonDither: _atkinsonDither, jpegQuality: _jpegQuality.round(), txtEncoding: _txtEncoding, txtLineMode: _txtLineMode, paragraphDetection: _paragraphDetection, splitChapters: _splitChapters, splitTargetKb: _splitTargetKb);
+    }
+    throw FormatException(_t('Для этого файла или формата требуется подключить нативный сервер.', 'This file or format requires a connected native server.'));
+  }
+
   Future<void> _convert() async {
     if (_books.isEmpty || _busy || !_canConvertAll) return;
     await _saveConversionSettings();
     setState(() { _busy = true; _messages.clear(); });
     try {
       String? outputFolder = _saveToSelectedFolder ? _outputFolderLabel : null;
-      for (final book in _books) {
-        String message;
-        try {
-          final capabilities = _serverCapabilities;
-          final useServer = _canUseServer(book) && (_preferServer || !_canUseLocal(book));
-          final inputBytes = await book.loadBytes();
-          final ConvertedBook converted;
-          if (useServer) {
-            if (capabilities != null && inputBytes.length > capabilities.maxUploadBytes) {
-              throw FormatException(_t('Файл превышает лимит сервера ${(capabilities.maxUploadBytes / (1024 * 1024)).toStringAsFixed(0)} МБ.', 'File exceeds the server limit of ${(capabilities.maxUploadBytes / (1024 * 1024)).toStringAsFixed(0)} MiB.'));
-            }
-            converted = await _apiService.convert(
-              baseUrl: _serverUrlController.text.trim(),
-              fileName: book.name,
-              input: inputBytes,
-              outputFormat: _output,
-              backend: _serverBackend,
-              options: _serverOptions(),
-            );
-          } else if (_canUseLocal(book)) {
-            converted = await _service.convert(
-              fileName: book.name,
-              input: inputBytes,
-              outputFormat: _localOutput,
-              optimizeImages: _optimizeImages,
-              imageMaxSide: _imageMaxSide,
-              grayscaleImages: _grayscaleImages,
-              atkinsonDither: _atkinsonDither,
-              jpegQuality: _jpegQuality.round(),
-              txtEncoding: _txtEncoding,
-              txtLineMode: _txtLineMode,
-              paragraphDetection: _paragraphDetection,
-              splitChapters: _splitChapters,
-              splitTargetKb: _splitTargetKb,
-            );
+      for (var offset = 0; offset < _books.length; offset += _concurrentBooks) {
+        final batch = _books.skip(offset).take(_concurrentBooks).toList(growable: false);
+        final failures = <SelectedBook, Object>{};
+        final convertedBooks = await Future.wait<ConvertedBook?>(batch.map((book) async {
+          try { return await _convertOneBook(book); }
+          catch (error) { failures[book] = error; return null; }
+        }));
+        for (var index = 0; index < batch.length; index++) {
+          final book = batch[index];
+          final converted = convertedBooks[index];
+          String message;
+          if (converted == null) {
+            final error = failures[book];
+            message = error is FormatException ? '${book.name}: ${error.message}' : _t('${book.name}: ошибка конвертации: $error', '${book.name}: conversion failed: $error');
           } else {
-            throw FormatException(_t('Для этого файла или формата требуется подключить нативный сервер.', 'This file or format requires a connected native server.'));
-          }
-          String? savedPath;
-          if (outputFolder != null) {
             try {
-              final savedUri = await _batchOutputService.saveFile(
-                fileName: converted.fileName,
-                bytes: converted.bytes,
-                mimeType: converted.mimeType,
-                overwrite: _overwriteExisting,
-              );
-              if (savedUri != null) savedPath = savedUri;
+              String? savedPath;
+              if (outputFolder != null) {
+                try {
+                  savedPath = await _batchOutputService.saveFile(fileName: converted.fileName, bytes: converted.bytes, mimeType: converted.mimeType, overwrite: _overwriteExisting);
+                } catch (error) {
+                  outputFolder = null;
+                  _outputFolderLabel = null;
+                  _messages.add(_t('Не удалось сохранить ${converted.fileName} в выбранную папку: $error. Откройте диалог сохранения файла.', 'Could not save ${converted.fileName} to the selected folder: $error. The file save dialog will open.'));
+                  final savedUri = await FilePicker.saveFile(fileName: converted.fileName, bytes: converted.bytes, mimeType: converted.mimeType);
+                  savedPath = savedUri?.toString();
+                }
+              } else {
+                final savedUri = await FilePicker.saveFile(fileName: converted.fileName, bytes: converted.bytes, mimeType: converted.mimeType);
+                savedPath = savedUri?.toString();
+              }
+              if (savedPath != null && _openAfterConversion) {
+                try { await _directoryChannel.invokeMethod<void>('openOutputFile', {'uri': savedPath, 'mimeType': converted.mimeType}); }
+                catch (error) { _messages.add(_t('Файл сохранён, но открыть его не удалось: $error', 'File saved, but could not open it: $error')); }
+              }
+              message = savedPath == null ? _t('${book.name}: сохранение отменено.', '${book.name}: saving was cancelled.') : _t('${book.name} → ${converted.fileName}: готово.', '${book.name} → ${converted.fileName}: complete.');
             } catch (error) {
-              // A revoked SAF grant invalidates the batch destination for every remaining book.
-              outputFolder = null;
-              _outputFolderLabel = null;
-              _messages.add(_t('Не удалось сохранить ${converted.fileName} в выбранную папку: $error. Откройте диалог сохранения файла.', 'Could not save ${converted.fileName} to the selected folder: $error. The file save dialog will open.'));
-              final savedUri = await FilePicker.saveFile(
-                fileName: converted.fileName,
-                bytes: converted.bytes,
-                mimeType: converted.mimeType,
-              );
-              savedPath = savedUri?.toString();
-            }
-          } else {
-            final savedUri = await FilePicker.saveFile(
-              fileName: converted.fileName,
-              bytes: converted.bytes,
-              mimeType: converted.mimeType,
-            );
-            savedPath = savedUri?.toString();
-          }
-          if (savedPath != null && _openAfterConversion) {
-            try {
-              await _directoryChannel.invokeMethod<void>('openOutputFile', {
-                'uri': savedPath,
-                'mimeType': converted.mimeType,
-              });
-            } catch (error) {
-              _messages.add(_t('Файл сохранён, но открыть его не удалось: $error', 'File saved, but could not open it: $error'));
+              message = _t('${book.name}: ошибка сохранения: $error', '${book.name}: save failed: $error');
             }
           }
-          message = savedPath == null
-              ? _t('${book.name}: сохранение отменено.', '${book.name}: saving was cancelled.')
-              : _t('${book.name} → ${converted.fileName}: готово.', '${book.name} → ${converted.fileName}: complete.');
-        } on FormatException catch (error) {
-          message = '${book.name}: ${error.message}';
-        } catch (error) {
-          message = _t('${book.name}: ошибка конвертации или сохранения: $error', '${book.name}: conversion or save failed: $error');
+          _messages.add(message);
+          if (mounted) setState(() {});
         }
-        _messages.add(message);
-        if (mounted) setState(() {});
       }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
-
   bool _canAnalyzeOffline(SelectedBook book) {
     final rawExtension = _extensionOf(book.name);
     final extension = rawExtension == '.kepub.epub' || rawExtension == '.kepub'
@@ -1536,6 +1509,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Сохранять сноски', 'Preserve footnotes')), value: _preserveFootnotes, onChanged: _busy ? null : (v) { setState(() => _preserveFootnotes = v); _saveConversionSettings(); }),
             SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Сохранять обложку', 'Preserve cover')), value: _preserveCover, onChanged: _busy ? null : (v) { setState(() => _preserveCover = v); _saveConversionSettings(); }),
             SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Встраивать шрифты', 'Embed fonts')), value: _embedFonts, onChanged: _busy ? null : (v) { setState(() => _embedFonts = v); _saveConversionSettings(); }),
+             ListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Одновременно загружать и конвертировать книг', 'Books loaded and converted simultaneously')), subtitle: Text(_t('Больше потоков ускоряет пакетную обработку, но увеличивает расход памяти.', 'More workers can speed up batches but use more memory.')), trailing: DropdownButton<int>(value: _concurrentBooks, items: [1, 2, 3, 4].map((value) => DropdownMenuItem<int>(value: value, child: Text('$value'))).toList(), onChanged: _busy ? null : (value) { if (value == null) return; setState(() => _concurrentBooks = value); _saveConversionSettings(); } }),
             SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Разделять длинные главы', 'Split long chapters')), value: _splitChapters, onChanged: _busy ? null : (v) { setState(() => _splitChapters = v); _saveConversionSettings(); }),
             if (_splitChapters) Slider(value: _splitTargetKb.toDouble(), min: 1, max: 5000, divisions: 499, semanticFormatterCallback: (value) => _t('Целевой размер главы: ${value.round()} КБ', 'Chapter target size: ${value.round()} KB'), onChanged: _busy ? null : (v) => setState(() => _splitTargetKb = v.round())),
             SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Предлагать разделение длинных глав', 'Suggest long chapter splits')), value: _suggestChapterSplits, onChanged: _busy ? null : (v) { setState(() => _suggestChapterSplits = v); _saveConversionSettings(); }),
