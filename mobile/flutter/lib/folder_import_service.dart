@@ -17,9 +17,14 @@ String bookDeduplicationKey(String name, List<int> bytes) {
 }
 
 class FolderImportedBook {
-  const FolderImportedBook({required this.name, required this.bytes});
+  const FolderImportedBook({
+    required this.name,
+    required this.bytes,
+    required this.deduplicationKey,
+  });
   final String name;
   final Uint8List bytes;
+  final String deduplicationKey;
 }
 
 class FolderImportResult {
@@ -164,7 +169,7 @@ class FolderImportService {
           continue;
         }
         seen.add(actualKey);
-        books.add(FolderImportedBook(name: name, bytes: bytes));
+        books.add(FolderImportedBook(name: name, bytes: bytes, deduplicationKey: actualKey));
         queuedBytes += bytes.length;
         queuedBooks++;
       } catch (_) {
