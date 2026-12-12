@@ -863,13 +863,13 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       final repaired = offline
           ? await _service.repairEpub(
               fileName: book.name,
-              input: book.bytes,
+              input: inputBytes,
               approvals: approvals,
             )
           : await _apiService.repairEpub(
               baseUrl: _serverUrlController.text.trim(),
               fileName: book.name,
-              input: book.bytes,
+              input: inputBytes,
               approvals: approvals,
             );
       final savedPath = await FilePicker.saveFile(
