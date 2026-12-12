@@ -1,3 +1,10 @@
+## Stage 4.355 — restrict Android SAF output to owned cache handoffs
+
+- Validate the Android output bridge's temporary source against the canonical app cache root, requiring a top-level converter-owned `einkxt-output-*.bin` handoff and enforcing the 256 MiB transfer ceiling.
+- Prevent accidental or compromised method-channel callers from exporting unrelated private app-cache files through the persisted SAF output destination.
+- Add JVM regression tests for valid handoffs, unrelated/nested/outside-cache files, missing files and oversized payloads; extend Python source-contract coverage.
+- Keep product version 0.4.256; synchronize the Android build number to 4355 and web stage metadata to 4.355.
+
 ## Stage 4.354 — reserve unique Android batch-output handoff files
 
 - Replace timestamp-only temporary output names with atomically reserved names that include a random nonce. Overlapping batch-save calls can no longer overwrite one another's temporary payload before the SAF bridge reads it.
