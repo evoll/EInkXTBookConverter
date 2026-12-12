@@ -559,6 +559,42 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     });
   }
 
+  Future<void> _cleanupFolderHandoff(SelectedBook book) async {
+    final path = book.sourcePath;
+    if (path == null) return;
+    try {
+      final cacheRoot = await _directoryChannel.invokeMethod<String>('getFolderImportCacheRoot');
+      if (cacheRoot == null || cacheRoot.isEmpty) return;
+      final root = await Directory(cacheRoot).resolveSymbolicLinks();
+      final file = File(path);
+      if (await FileSystemEntity.type(path, followLinks: false) != FileSystemEntityType.file) return;
+      final canonical = await file.resolveSymbolicLinks();
+      final resolved = File(canonical);
+      final name = resolved.uri.pathSegments.last;
+      const prefix = 'einkxt-folder-';
+      const suffix = '.bin';
+      if (resolved.parent.path != root || !name.startsWith(prefix) || !name.endsWith(suffix)) return;
+      final identity = name.substring(prefix.length, name.length - suffix.length).split('-');
+      if (identity.length != 2 || identity.any((part) => int.tryParse(part) == null)) return;
+      await resolved.delete();
+    } catch (_) {
+      // Android startup cleanup removes abandoned native folder handoffs.
+    }
+  }
+
+  Future<void> _removeQueuedBook(int index) async {
+    if (_busy || index < 0 || index >= _books.length) return;
+    final book = _books[index];
+    setState(() { _books.removeAt(index); _messages.clear(); });
+    await _cleanupFolderHandoff(book);
+  }
+
+  Future<void> _clearQueue() async {
+    if (_busy || _books.isEmpty) return;
+    final queued = List<SelectedBook>.from(_books);
+    setState(() { _books.clear(); _messages.clear(); });
+    for (final book in queued) { await _cleanupFolderHandoff(book); }
+  }
   Future<void> _pickBooks() async {
     final allowed = _allowedInputExtensions.map((extension) => extension.replaceFirst('.', '')).toList()..sort();
     final files = await FilePicker.pickFiles(
@@ -1386,7 +1422,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                     enabled: !_busy,
                     label: _t('Очистить очередь файлов', 'Clear file queue'),
                     child: ExcludeSemantics(
-                      child: TextButton(onPressed: _busy ? null : () => setState(() { _books.clear(); _messages.clear(); }), child: Text(_t('Очистить', 'Clear'))),
+                      child: TextButton(onPressed: _busy ? null : _clearQueue, child: Text(_t('Очистить', 'Clear'))),
                     ),
                   ),
                 ]),
@@ -1419,7 +1455,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                         PopupMenuButton<String>(
                           tooltip: _t('Удалить ${book.name}', 'Remove ${book.name}'),
                           onSelected: (value) {
-                            if (value == 'remove') setState(() { _books.removeAt(index); _messages.clear(); });
+                            if (value == 'remove') _removeQueuedBook(index);
                           },
                           itemBuilder: (_) => [PopupMenuItem(
                             value: 'remove',
@@ -1682,7 +1718,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           tooltip: _t('Дополнительные действия', 'More actions'),
           onSelected: (value) {
             if (value == 'settings') setState(() => _selectedTab = 1);
-            if (value == 'clear' && !_busy) setState(() { _books.clear(); _messages.clear(); });
+            if (value == 'clear' && !_busy) _clearQueue();
           },
           itemBuilder: (_) => [
             PopupMenuItem(value: 'settings', child: Text(_t('Настройки', 'Settings'))),
