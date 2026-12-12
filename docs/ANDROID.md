@@ -1,3 +1,10 @@
+## Stage 4.357 — lazy source queue and bounded workers
+
+- Individual file selections retain the platform file path and measured size; Android SAF folder imports retain validated app-cache handoff paths. Neither path-backed flow loads all selected book payloads into Dart memory when books are added.
+- Each active worker reads its source immediately before conversion or analysis. The persisted concurrency setting supports 1–4 simultaneous books (default 1); conversions run in bounded batches and SAF output writes are serialized within each batch.
+- Folder cache handoffs remain available while their books stay queued. Removing a book or clearing the queue deletes only a validated `einkxt-folder-*.bin` file inside the canonical app cache; process-start orphan cleanup handles interrupted sessions.
+- Folder import still stages provider content into private cache using bounded native streaming. Physical-device provider behavior and peak-memory measurements remain to be verified on Downloads, Files, cloud-backed providers and removable storage.
+
 ## Stage 4.356 — Desktop memory-bounded conversion queue
 
 - The Desktop edition now schedules path-backed inputs through a bounded worker pool and persists the maximum concurrent-book setting (1–8, default 1).
