@@ -1,3 +1,11 @@
+## Stage 4.353 — cache Android queue content identities
+
+- Avoid repeatedly hashing every already-queued book whenever another selection is added. Each selected book now computes and stores its content-aware deduplication key once at queue-entry creation.
+- Carry the computed key from SAF folder-cache ingestion into the Flutter queue, avoiding a second full-file fingerprint pass for folder imports.
+- Add a regression test for the cached queue identity. The Stage 4.352 collision/data-loss correction remains in place.
+- Keep product version 0.4.256; synchronize the Android build number to 4353 and web stage metadata to 4.353.
+- Validate Flutter analysis/tests, Android debug and release APK builds, emulator install/launch, Python/browser/Desktop/Pages CI. Physical-device SAF and accessibility checks remain outstanding.
+
 ## Stage 4.352 — deduplicate Android imports by file content
 
 - Fix a queue-import data-loss bug: two distinct books with the same filename and byte length were previously treated as duplicates, so one could be silently omitted from file and folder imports.
