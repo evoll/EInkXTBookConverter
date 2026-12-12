@@ -506,7 +506,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         unsupported++;
         return false;
       }
-      return existing.add('${book.name}|${book.bytes.length}');
+      return existing.add(bookDeduplicationKey(book.name, book.bytes));
     }).toList();
     var queuedBytes = _books.fold<int>(0, (total, book) => total + book.bytes.length);
     final accepted = <SelectedBook>[];
