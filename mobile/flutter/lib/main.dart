@@ -748,6 +748,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 try {
                   savedPath = await _batchOutputService.saveFile(fileName: converted.fileName, bytes: converted.bytes, mimeType: converted.mimeType, overwrite: _overwriteExisting);
                 } catch (error) {
+                  // A revoked SAF grant invalidates the batch destination for every remaining book.
                   outputFolder = null;
                   _outputFolderLabel = null;
                   _messages.add(_t('Не удалось сохранить ${converted.fileName} в выбранную папку: $error. Откройте диалог сохранения файла.', 'Could not save ${converted.fileName} to the selected folder: $error. The file save dialog will open.'));
