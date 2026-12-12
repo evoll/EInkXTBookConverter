@@ -41,13 +41,34 @@ class EInkXtApp extends StatelessWidget {
 }
 
 class SelectedBook {
-  SelectedBook(this.name, this.bytes, {String? deduplicationKey})
-      : deduplicationKey = deduplicationKey ?? bookDeduplicationKey(name, bytes);
+  SelectedBook(this.name, this.bytes, {
+    this.sourcePath,
+    this.sizeBytes,
+    String? deduplicationKey,
+  }) : deduplicationKey = deduplicationKey ??
+           (bytes != null ? bookDeduplicationKey(name, bytes) : 'path:${sourcePath ?? name}');
 
   final String name;
-  final Uint8List bytes;
+  final Uint8List? bytes;
+  final String? sourcePath;
+  final int? sizeBytes;
   /// Computed once when the queue entry is created.
   final String deduplicationKey;
+
+  int get queuedSizeBytes => bytes?.length ?? sizeBytes ?? 0;
+
+  Future<Uint8List> loadBytes({int maxBytes = 128 * 1024 * 1024}) async {
+    final cached = bytes;
+    if (cached != null) return cached;
+    final path = sourcePath;
+    if (path == null || path.isEmpty) throw StateError('The selected book has no readable source path.');
+    final file = File(path);
+    final length = await file.length();
+    if (length > maxBytes) throw FormatException('The selected book exceeds the 128 MiB per-file limit.');
+    final data = await file.readAsBytes();
+    if (data.length != length || data.length > maxBytes) throw FormatException('The selected book changed while it was being read.');
+    return data;
+  }
 }
 
 String inputExtensionForName(String name) {
@@ -512,18 +533,18 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       }
       return existing.add(book.deduplicationKey);
     }).toList();
-    var queuedBytes = _books.fold<int>(0, (total, book) => total + book.bytes.length);
+    var queuedBytes = _books.fold<int>(0, (total, book) => total + book.queuedSizeBytes);
     final accepted = <SelectedBook>[];
     var rejected = 0;
     for (final book in additions) {
-      if (book.bytes.length > _maxInputFileBytes ||
+      if (book.queuedSizeBytes > _maxInputFileBytes ||
           accepted.length + _books.length >= _maxQueuedBooks ||
-          queuedBytes + book.bytes.length > _maxQueuedBytes) {
+          queuedBytes + book.queuedSizeBytes > _maxQueuedBytes) {
         rejected++;
         continue;
       }
       accepted.add(book);
-      queuedBytes += book.bytes.length;
+      queuedBytes += book.queuedSizeBytes;
     }
     if (!mounted) return;
     setState(() {
@@ -553,12 +574,22 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           _showMessage(_t('Пропущен файл ${file.name}: превышен лимит 128 МиБ.', 'Skipped ${file.name}: exceeds the 128 MiB file limit.'));
           continue;
         }
-        final bytes = await file.readAsBytes();
-        if (bytes.length > _maxInputFileBytes) {
-          _showMessage(_t('Пропущен файл ${file.name}: превышен лимит 128 МиБ.', 'Skipped ${file.name}: exceeds the 128 MiB file limit.'));
-          continue;
+        final sourcePath = file.path;
+        if (sourcePath != null && sourcePath.isNotEmpty) {
+          final length = await File(sourcePath).length();
+          if (length > _maxInputFileBytes) {
+            _showMessage(_t('Пропущен файл ${file.name}: превышен лимит 128 МиБ.', 'Skipped ${file.name}: exceeds the 128 MiB file limit.'));
+            continue;
+          }
+          picked.add(SelectedBook(file.name, null, sourcePath: sourcePath, sizeBytes: length));
+        } else {
+          final bytes = await file.readAsBytes();
+          if (bytes.length > _maxInputFileBytes) {
+            _showMessage(_t('Пропущен файл ${file.name}: превышен лимит 128 МиБ.', 'Skipped ${file.name}: exceeds the 128 MiB file limit.'));
+            continue;
+          }
+          picked.add(SelectedBook(file.name, bytes));
         }
-        picked.add(SelectedBook(file.name, bytes));
       } catch (error) {
         _showMessage(_t('Не удалось прочитать файл ${file.name}: $error', 'Could not read ${file.name}: $error'));
       }
@@ -595,7 +626,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         initialQueuedBooks: _books.length,
       );
       final picked = imported.books
-          .map((book) => SelectedBook(book.name, book.bytes, deduplicationKey: book.deduplicationKey))
+          .map((book) => SelectedBook(book.name, null, sourcePath: book.path, sizeBytes: book.sizeBytes, deduplicationKey: book.deduplicationKey))
           .toList(growable: false);
       await _addBooks(picked);
 
@@ -648,13 +679,14 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           final useServer = _canUseServer(book) && (_preferServer || !_canUseLocal(book));
           final ConvertedBook converted;
           if (useServer) {
-            if (capabilities != null && book.bytes.length > capabilities.maxUploadBytes) {
+            final inputBytes = await book.loadBytes();
+            if (capabilities != null && inputBytes.length > capabilities.maxUploadBytes) {
               throw FormatException(_t('Файл превышает лимит сервера ${(capabilities.maxUploadBytes / (1024 * 1024)).toStringAsFixed(0)} МБ.', 'File exceeds the server limit of ${(capabilities.maxUploadBytes / (1024 * 1024)).toStringAsFixed(0)} MiB.'));
             }
             converted = await _apiService.convert(
               baseUrl: _serverUrlController.text.trim(),
               fileName: book.name,
-              input: book.bytes,
+              input: inputBytes,
               outputFormat: _output,
               backend: _serverBackend,
               options: _serverOptions(),
@@ -1374,7 +1406,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                         child: Icon(Icons.description_outlined, color: accent),
                       ),
                       title: Text(book.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      subtitle: Text(_useEnglish ? '${(book.bytes.length / 1024).toStringAsFixed(1)} KB' : '${(book.bytes.length / 1024).toStringAsFixed(1)} КБ'),
+                      subtitle: Text(_useEnglish ? '${(book.queuedSizeBytes / 1024).toStringAsFixed(1)} KB' : '${(book.bytes.length / 1024).toStringAsFixed(1)} КБ'),
                       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
