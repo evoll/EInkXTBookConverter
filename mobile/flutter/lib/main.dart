@@ -610,7 +610,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       final existingKeys = _books
           .map((book) => book.deduplicationKey)
           .toSet();
-      final initialQueuedBytes = _books.fold<int>(0, (total, book) => total + book.bytes.length);
+      final initialQueuedBytes = _books.fold<int>(0, (total, book) => total + book.queuedSizeBytes);
       final cacheRootPath = await _directoryChannel.invokeMethod<String>(
         'getFolderImportCacheRoot',
       );
@@ -677,9 +677,9 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         try {
           final capabilities = _serverCapabilities;
           final useServer = _canUseServer(book) && (_preferServer || !_canUseLocal(book));
+          final inputBytes = await book.loadBytes();
           final ConvertedBook converted;
           if (useServer) {
-            final inputBytes = await book.loadBytes();
             if (capabilities != null && inputBytes.length > capabilities.maxUploadBytes) {
               throw FormatException(_t('Файл превышает лимит сервера ${(capabilities.maxUploadBytes / (1024 * 1024)).toStringAsFixed(0)} МБ.', 'File exceeds the server limit of ${(capabilities.maxUploadBytes / (1024 * 1024)).toStringAsFixed(0)} MiB.'));
             }
@@ -694,7 +694,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           } else if (_canUseLocal(book)) {
             converted = await _service.convert(
               fileName: book.name,
-              input: book.bytes,
+              input: inputBytes,
               outputFormat: _localOutput,
               optimizeImages: _optimizeImages,
               imageMaxSide: _imageMaxSide,
@@ -789,16 +789,17 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     }
     setState(() { _previewBusy = true; _chapterPreview = null; });
     try {
+      final inputBytes = await book.loadBytes();
       final report = canUseServer
           ? await _apiService.previewChapterSplit(
               baseUrl: _serverUrlController.text.trim(),
               fileName: book.name,
-              input: book.bytes,
+              input: inputBytes,
               options: _serverOptions(),
             )
           : await _service.analyzeStructure(
               fileName: book.name,
-              input: book.bytes,
+              input: inputBytes,
               targetKb: _splitTargetKb,
               longSectionThresholdWords: _longSectionThresholdWords,
             );
@@ -818,8 +819,9 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     );
     setState(() { _epubBusy = true; _epubAudit = null; _epubRepairChoices.clear(); });
     try {
+      final inputBytes = await book.loadBytes();
       final report = _serverCapabilities == null
-          ? await _service.auditEpub(fileName: book.name, input: book.bytes)
+          ? await _service.auditEpub(fileName: book.name, input: inputBytes)
           : await _apiService.auditEpub(
               baseUrl: _serverUrlController.text.trim(),
               fileName: book.name,
@@ -857,6 +859,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           'candidate': candidate,
         });
       }
+      final inputBytes = await book.loadBytes();
       final repaired = offline
           ? await _service.repairEpub(
               fileName: book.name,
@@ -1308,7 +1311,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               contentPadding: EdgeInsets.zero,
               leading: Icon(Icons.menu_book_outlined, color: _fileAccent(book.name)),
               title: Text(book.name, maxLines: 2, overflow: TextOverflow.ellipsis),
-              subtitle: Text('${_formatBadge(book.name)} · ${(book.bytes.length / (1024 * 1024)).toStringAsFixed(2)} MiB'),
+              subtitle: Text('${_formatBadge(book.name)} · ${(book.queuedSizeBytes / (1024 * 1024)).toStringAsFixed(2)} MiB'),
             )),
             const SizedBox(height: 8),
             SizedBox(width: double.infinity, child: FilledButton(onPressed: () => Navigator.pop(sheetContext), child: Text(_t('Закрыть', 'Close')))),
@@ -1406,7 +1409,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                         child: Icon(Icons.description_outlined, color: accent),
                       ),
                       title: Text(book.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      subtitle: Text(_useEnglish ? '${(book.queuedSizeBytes / 1024).toStringAsFixed(1)} KB' : '${(book.bytes.length / 1024).toStringAsFixed(1)} КБ'),
+                      subtitle: Text(_useEnglish ? '${(book.queuedSizeBytes / 1024).toStringAsFixed(1)} KB' : '${(book.queuedSizeBytes / 1024).toStringAsFixed(1)} КБ'),
                       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
