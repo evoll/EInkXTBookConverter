@@ -498,7 +498,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
 
   Future<void> _addBooks(List<SelectedBook> picked) async {
     if (picked.isEmpty) return;
-    final existing = _books.map((book) => '${book.name}|${book.bytes.length}').toSet();
+    final existing = _books.map((book) => bookDeduplicationKey(book.name, book.bytes)).toSet();
     final allowedExtensions = _allowedInputExtensions;
     var unsupported = 0;
     final additions = picked.where((book) {
@@ -573,7 +573,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       if (entries == null || entries.isEmpty) return;
 
       final existingKeys = _books
-          .map((book) => '${book.name}|${book.bytes.length}')
+          .map((book) => bookDeduplicationKey(book.name, book.bytes))
           .toSet();
       final initialQueuedBytes = _books.fold<int>(0, (total, book) => total + book.bytes.length);
       final cacheRootPath = await _directoryChannel.invokeMethod<String>(
