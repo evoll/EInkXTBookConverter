@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:einkxt_book_converter/main.dart';
@@ -15,6 +16,17 @@ void main() {
     expect(book.deduplicationKey, isNotEmpty);
   });
 
+  test('path-backed books keep only a source reference until loadBytes is called', () async {
+    final directory = await Directory.systemTemp.createTemp('einkxt-lazy-book-');
+    addTearDown(() async { if (await directory.exists()) await directory.delete(recursive: true); });
+    final source = File('${directory.path}/lazy.epub');
+    await source.writeAsBytes([1, 2, 3, 4], flush: true);
+    final book = SelectedBook('lazy.epub', null, sourcePath: source.path, sizeBytes: 4);
+    expect(book.bytes, isNull);
+    expect(book.queuedSizeBytes, 4);
+    expect(book.deduplicationKey, 'path:${source.path}');
+    expect(await book.loadBytes(), Uint8List.fromList([1, 2, 3, 4]));
+  });
   test('supported extension matching handles compound ebook suffixes', () {
     const allowed = <String>{'.fb2.zip', '.fbz', '.fb3.zip', '.kepub.epub', '.epub', '.txt'};
     expect(isSupportedInputName('novel.FB2.ZIP', allowed), isTrue);
