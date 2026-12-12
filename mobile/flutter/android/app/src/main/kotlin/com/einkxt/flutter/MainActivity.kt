@@ -325,13 +325,7 @@ class MainActivity : FlutterActivity() {
         if (safeName.isEmpty()) {
             throw IllegalArgumentException("Output file name is empty after sanitization.")
         }
-        val cacheRoot = cacheDir.canonicalFile
-        val temporary = File(tempPath).canonicalFile
-        val temporaryIsInsideCache = temporary.path.startsWith(cacheRoot.path + File.separator)
-        if (!temporaryIsInsideCache || !temporary.isFile ||
-            temporary.length() > 256L * 1024L * 1024L) {
-            throw IllegalArgumentException("Temporary output file is outside the app cache or exceeds the size limit.")
-        }
+        val temporary = CacheTempPolicy.validateOutputFile(cacheDir, tempPath)
         val rootId = DocumentsContract.getTreeDocumentId(treeUri)
         val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId)
         val existing = if (overwrite) findDocumentByName(treeUri, rootId, safeName) else null
