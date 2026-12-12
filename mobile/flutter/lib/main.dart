@@ -64,9 +64,9 @@ class SelectedBook {
     if (path == null || path.isEmpty) throw StateError('The selected book has no readable source path.');
     final file = File(path);
     final length = await file.length();
-    if (length > maxBytes) throw FormatException('The selected book exceeds the 128 MiB per-file limit.');
+    if (length > maxBytes) throw const FormatException('The selected book exceeds the 128 MiB per-file limit.');
     final data = await file.readAsBytes();
-    if (data.length != length || data.length > maxBytes) throw FormatException('The selected book changed while it was being read.');
+    if (data.length != length || data.length > maxBytes) throw const FormatException('The selected book changed while it was being read.');
     return data;
   }
 }
