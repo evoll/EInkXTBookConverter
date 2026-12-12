@@ -77,11 +77,15 @@ def test_output_name_collision_check_fails_closed_when_provider_query_is_unavail
     assert "cursor.use {" in output_names
 
 
-def test_folder_import_rejects_a_cache_file_that_changes_during_read() -> None:
+def test_folder_import_defers_payload_reads_until_conversion() -> None:
     reader = (
         ROOT / "mobile" / "flutter" / "lib" / "folder_import_service.dart"
     ).read_text(encoding="utf-8")
+    main = FLUTTER_SOURCE.split("Future<void> _convert()", 1)[1].split(
+        "bool _canAnalyzeOffline", 1
+    )[0]
 
-    assert "bytes.length != reportedLength" in reader
-    assert "Cached folder import changed while it was being read." in reader
-    assert "readFileForTesting ?? _readBounded" in reader
+    assert "FolderImportedBook(name: rawName, path: file.path, sizeBytes: length" in reader
+    assert "file.readAsBytes()" not in reader
+    assert "final inputBytes = await book.loadBytes();" in main
+    assert "input: inputBytes" in main
