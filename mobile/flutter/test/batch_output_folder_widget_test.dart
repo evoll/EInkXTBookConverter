@@ -60,4 +60,34 @@ void main() {
     expect(savedBytes, [firstBytes, secondBytes]);
     expect(overwriteFlags, [false, true]);
   });
+  test('concurrent batch saves reserve distinct temporary handoff files', () async {
+    const channel = MethodChannel('einkxt/directory');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final temporaryPaths = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method != 'saveOutputFile') return null;
+      final arguments = Map<String, Object?>.from(call.arguments as Map);
+      final path = arguments['tempPath']! as String;
+      temporaryPaths.add(path);
+      final temporary = File(path);
+      expect(await temporary.exists(), isTrue);
+      expect(await temporary.readAsBytes(), isNotEmpty);
+      return arguments['fileName'];
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    const output = BatchOutputService(channel: channel);
+    await Future.wait(List.generate(32, (index) => output.saveFile(
+      fileName: 'book-$index.fb2',
+      bytes: Uint8List.fromList([index + 1, 2, 3]),
+      mimeType: 'application/xml',
+    )));
+
+    expect(temporaryPaths, hasLength(32));
+    expect(temporaryPaths.toSet(), hasLength(32));
+    for (final path in temporaryPaths) {
+      expect(await File(path).exists(), isFalse);
+    }
+  });
+
 }
