@@ -41,9 +41,10 @@ void main() {
     final fits = await cacheEntry('fits.epub', [1, 2, 3, 4]);
     final noRoom = await cacheEntry('no-room.epub', [2]);
     final tooLarge = await cacheEntry('too-large.epub', List<int>.filled(9, 3));
-    final result = await service.readEntries([fits, noRoom, tooLarge], cacheRootPath: tempDirectory.path, allowedExtensions: {'.epub'}, existingKeys: const {}, initialQueuedBytes: 6, initialQueuedBooks: 1);
-    expect(result.books, isEmpty);
-    expect(result.skippedLimits, 3);
+    final result = await service.readEntries([fits, noRoom, tooLarge], cacheRootPath: tempDirectory.path, allowedExtensions: {'.epub'}, existingKeys: const {}, initialQueuedBytes: 8, initialQueuedBooks: 1);
+    expect(result.books, hasLength(1));
+    expect(result.books.single.name, 'no-room.epub');
+    expect(result.skippedLimits, 2);
     expect(result.readFailures, 0);
   });
 
