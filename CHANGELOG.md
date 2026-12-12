@@ -1,3 +1,9 @@
+## Stage 4.354 — reserve unique Android batch-output handoff files
+
+- Replace timestamp-only temporary output names with atomically reserved names that include a random nonce. Overlapping batch-save calls can no longer overwrite one another's temporary payload before the SAF bridge reads it.
+- Add a concurrency regression test that performs 32 simultaneous saves, verifies distinct live handoff paths and confirms cleanup after each transfer.
+- Keep product version 0.4.256; synchronize the Android build number to 4354 and web stage metadata to 4.354.
+
 ## Stage 4.353 — cache Android queue content identities
 
 - Avoid repeatedly hashing every already-queued book whenever another selection is added. Each selected book now computes and stores its content-aware deduplication key once at queue-entry creation.
