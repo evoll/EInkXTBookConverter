@@ -825,7 +825,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           : await _apiService.auditEpub(
               baseUrl: _serverUrlController.text.trim(),
               fileName: book.name,
-              input: book.bytes,
+              input: inputBytes,
             );
       if (mounted) setState(() => _epubAudit = report);
     } catch (error) {
