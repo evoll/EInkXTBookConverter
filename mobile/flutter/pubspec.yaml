@@ -1,9 +1,9 @@
 name: einkxt_book_converter
 description: Native offline ebook conversion for e-ink readers.
 publish_to: none
- # Stage 4.356 synchronizes the Android build with release version 0.4.256 and the Desktop bounded-worker setting.
+ # Stage 4.357 adds lazy Android source loading and bounded conversion workers.
  # Batch output reserves collision-safe temporary handoff files.
-version: 0.4.256+4356
+version: 0.4.256+4357
 environment:
   sdk: ">=3.13.0 <4.0.0"
 dependencies:
