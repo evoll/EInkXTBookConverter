@@ -13,6 +13,11 @@ JVM_TEST = (
     ROOT / "mobile" / "flutter" / "android" / "app" / "src" / "test"
     / "kotlin" / "com" / "einkxt" / "flutter" / "SafOutputPolicyTest.kt"
 ).read_text(encoding="utf-8")
+CACHE_POLICY = (ANDROID / "CacheTempPolicy.kt").read_text(encoding="utf-8")
+CACHE_POLICY_TEST = (
+    ROOT / "mobile" / "flutter" / "android" / "app" / "src" / "test"
+    / "kotlin" / "com" / "einkxt" / "flutter" / "CacheTempPolicyTest.kt"
+).read_text(encoding="utf-8")
 
 
 def test_saf_output_name_is_sanitized_before_document_creation() -> None:
@@ -91,3 +96,17 @@ def test_provider_output_stream_is_closed_even_when_source_open_fails() -> None:
     assert writer.index("openOutput().use") < writer.index("sourceFile.inputStream().use")
     assert "closesProviderOutputWhenTemporarySourceCannotBeOpened" in JVM_TEST
     assert "copiesTemporarySourceAndClosesProviderOutput" in JVM_TEST
+
+
+def test_saf_output_handoff_accepts_only_converter_owned_cache_files() -> None:
+    save = ACTIVITY.split("private fun saveOutputFile", 1)[1].split(
+        "private fun uniqueOutputName", 1
+    )[0]
+    assert "CacheTempPolicy.validateOutputFile(cacheDir, tempPath)" in save
+    assert 'candidate.parentFile != root' in CACHE_POLICY
+    assert 'OWNED_PREFIX = "einkxt-output-"' in CACHE_POLICY
+    assert 'OWNED_SUFFIX = ".bin"' in CACHE_POLICY
+    assert "candidate.length() > MAX_OUTPUT_BYTES" in CACHE_POLICY
+    assert "acceptsOnlyOwnedTopLevelOutputHandoffs" in CACHE_POLICY_TEST
+    assert "rejectsFilesOutsideCacheAndFilesAboveTheTransferLimit" in CACHE_POLICY_TEST
+    assert "rejectsMissingHandoffs" in CACHE_POLICY_TEST
