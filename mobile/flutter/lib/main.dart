@@ -41,9 +41,13 @@ class EInkXtApp extends StatelessWidget {
 }
 
 class SelectedBook {
-  const SelectedBook(this.name, this.bytes);
+  SelectedBook(this.name, this.bytes, {String? deduplicationKey})
+      : deduplicationKey = deduplicationKey ?? bookDeduplicationKey(name, bytes);
+
   final String name;
   final Uint8List bytes;
+  /// Computed once when the immutable queue entry is created.
+  final String deduplicationKey;
 }
 
 String inputExtensionForName(String name) {
@@ -498,7 +502,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
 
   Future<void> _addBooks(List<SelectedBook> picked) async {
     if (picked.isEmpty) return;
-    final existing = _books.map((book) => bookDeduplicationKey(book.name, book.bytes)).toSet();
+    final existing = _books.map((book) => book.deduplicationKey).toSet();
     final allowedExtensions = _allowedInputExtensions;
     var unsupported = 0;
     final additions = picked.where((book) {
@@ -506,7 +510,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         unsupported++;
         return false;
       }
-      return existing.add(bookDeduplicationKey(book.name, book.bytes));
+      return existing.add(book.deduplicationKey);
     }).toList();
     var queuedBytes = _books.fold<int>(0, (total, book) => total + book.bytes.length);
     final accepted = <SelectedBook>[];
@@ -573,7 +577,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       if (entries == null || entries.isEmpty) return;
 
       final existingKeys = _books
-          .map((book) => bookDeduplicationKey(book.name, book.bytes))
+          .map((book) => book.deduplicationKey)
           .toSet();
       final initialQueuedBytes = _books.fold<int>(0, (total, book) => total + book.bytes.length);
       final cacheRootPath = await _directoryChannel.invokeMethod<String>(
@@ -591,7 +595,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         initialQueuedBooks: _books.length,
       );
       final picked = imported.books
-          .map((book) => SelectedBook(book.name, book.bytes))
+          .map((book) => SelectedBook(book.name, book.bytes, deduplicationKey: book.deduplicationKey))
           .toList(growable: false);
       await _addBooks(picked);
 
