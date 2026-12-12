@@ -1,11 +1,20 @@
 import 'dart:typed_data';
 
 import 'package:einkxt_book_converter/main.dart';
+import 'package:einkxt_book_converter/folder_import_service.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('selected queue entries cache their content identity once', () {
+    final bytes = Uint8List.fromList([1, 2, 3, 4]);
+    final book = SelectedBook('same.epub', bytes);
+
+    expect(book.deduplicationKey, bookDeduplicationKey('same.epub', bytes));
+    expect(book.deduplicationKey, isNotEmpty);
+  });
+
   test('supported extension matching handles compound ebook suffixes', () {
     const allowed = <String>{'.fb2.zip', '.fbz', '.fb3.zip', '.kepub.epub', '.epub', '.txt'};
     expect(isSupportedInputName('novel.FB2.ZIP', allowed), isTrue);
