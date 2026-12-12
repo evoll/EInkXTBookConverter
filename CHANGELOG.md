@@ -1,3 +1,12 @@
+## Stage 4.352 — deduplicate Android imports by file content
+
+- Fix a queue-import data-loss bug: two distinct books with the same filename and byte length were previously treated as duplicates, so one could be silently omitted from file and folder imports.
+- Build queue identity from the normalized filename, byte length and two independent 32-bit content fingerprints. Folder imports now read candidate bytes before deciding whether the content is already queued; exact same-name duplicates remain filtered.
+- Add regression tests proving different same-size content is retained and identical content is skipped, including when imported through the Android folder cache.
+- Keep product version 0.4.256; synchronize the Android build number to 4352 and web stage manifest to 4.352. No web conversion behavior or KFX policy changed.
+- Run Flutter analysis, unit/widget tests, Android debug/release APK builds and emulator installation/launch smoke, plus the existing Python, browser, Desktop and Pages validation workflows.
+- Physical-device SAF provider and TalkBack verification remain outstanding.
+
 ## Stage 4.351 — disable the Android conversion-status action when no details exist
 
 - Disable the conversion-status information button while the status message list is empty, instead of exposing an enabled control that performs no action.
