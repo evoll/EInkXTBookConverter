@@ -67,7 +67,7 @@ void main() {
       [duplicate, newBook, beyondCount],
       cacheRootPath: tempDirectory.path,
       allowedExtensions: {'.fb2.zip'},
-      existingKeys: const {'same.fb2.zip|3'},
+      existingKeys: {bookDeduplicationKey('same.fb2.zip', [1, 2, 3])},
       initialQueuedBytes: 0,
       initialQueuedBooks: 2,
     );
@@ -77,6 +77,47 @@ void main() {
     expect(result.skippedDuplicates, 1);
     expect(result.skippedLimits, 1);
     expect(result.skippedUnsupported, 0);
+    expect(result.readFailures, 0);
+  });
+
+
+  test('keeps same-name same-size books when their content differs', () async {
+    final original = await cacheEntry('same.epub', [1, 2, 3, 4]);
+    final different = await cacheEntry('same.epub', [4, 3, 2, 1]);
+
+    final result = await service.readEntries(
+      [original, different],
+      cacheRootPath: tempDirectory.path,
+      allowedExtensions: {'.epub'},
+      existingKeys: const {},
+      initialQueuedBytes: 0,
+      initialQueuedBooks: 0,
+    );
+
+    expect(result.books, hasLength(2));
+    expect(result.books.map((book) => book.bytes).toList(), [
+      Uint8List.fromList([1, 2, 3, 4]),
+      Uint8List.fromList([4, 3, 2, 1]),
+    ]);
+    expect(result.skippedDuplicates, 0);
+    expect(result.readFailures, 0);
+  });
+
+  test('detects identical content after reading the cached file', () async {
+    final first = await cacheEntry('same.epub', [1, 2, 3, 4]);
+    final second = await cacheEntry('same.epub', [1, 2, 3, 4]);
+
+    final result = await service.readEntries(
+      [first, second],
+      cacheRootPath: tempDirectory.path,
+      allowedExtensions: {'.epub'},
+      existingKeys: const {},
+      initialQueuedBytes: 0,
+      initialQueuedBooks: 0,
+    );
+
+    expect(result.books, hasLength(1));
+    expect(result.skippedDuplicates, 1);
     expect(result.readFailures, 0);
   });
 
