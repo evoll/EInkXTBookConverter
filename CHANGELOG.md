@@ -1,3 +1,10 @@
+## Stage 4.357 — lazy Android source loading and bounded conversion workers
+
+- Keep Android queue entries as source paths and file sizes instead of eagerly retaining book payloads in Dart memory. File-picker and SAF folder imports defer payload reads until conversion, structure preview, EPUB audit or repair actually needs the source.
+- Validate SAF folder handoff paths inside the canonical app cache; retain accepted files while queued and remove them when queue entries are removed or cleared. Existing startup orphan cleanup remains the recovery path for abandoned handoffs.
+- Add a persisted Android concurrent-book setting (1–4, default 1). Conversion loads and processes only one bounded batch at a time; output writes remain sequential within each batch to avoid provider filename races.
+- Keep product version 0.4.256; synchronize the Android build number to 4357 and browser stage/cache metadata to 4.357.
+
 ## Stage 4.356 — bounded concurrent path-based Desktop conversion
 
 - Keep the Desktop conversion queue as filesystem paths; source files are opened by the conversion workers only when a worker slot becomes available.
