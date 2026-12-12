@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:flutter/services.dart';
 
 /// Bridges batch output folder selection and safe temporary-file transfer
@@ -19,9 +20,24 @@ class BatchOutputService {
     required String mimeType,
     bool overwrite = false,
   }) async {
-    final temporary = File(
-      '${Directory.systemTemp.path}/einkxt-output-${DateTime.now().microsecondsSinceEpoch}.bin',
-    );
+    File? temporary;
+    // The method channel may be used by overlapping saves. A timestamp alone
+    // is not a unique identifier, so reserve each handoff path atomically.
+    for (var attempt = 0; attempt < 8; attempt++) {
+      final nonce = math.Random.secure().nextInt(1 << 32).toRadixString(16);
+      final candidate = File(
+        '${Directory.systemTemp.path}/einkxt-output-${DateTime.now().microsecondsSinceEpoch}-$nonce.bin',
+      );
+      try {
+        temporary = await candidate.create(exclusive: true);
+        break;
+      } on FileSystemException {
+        if (!await candidate.exists()) rethrow;
+      }
+    }
+    if (temporary == null) {
+      throw const FileSystemException('Could not reserve a unique temporary output file.');
+    }
     try {
       await temporary.writeAsBytes(bytes, flush: true);
       return await channel.invokeMethod<String>(
