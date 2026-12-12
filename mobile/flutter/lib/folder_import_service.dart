@@ -1,6 +1,21 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+/// Stable content-aware queue identity. The two independent 32-bit rolling
+/// fingerprints distinguish same-name, same-size books with different bytes;
+/// this is for accidental duplicate detection, not cryptographic integrity.
+String bookDeduplicationKey(String name, List<int> bytes) {
+  var first = 0x811c9dc5;
+  var second = 0x9e3779b9;
+  for (final byte in bytes) {
+    first = ((first ^ byte) * 0x01000193) & 0xffffffff;
+    second = ((second ^ (byte + 0x9d)) * 0x85ebca6b) & 0xffffffff;
+  }
+  final fingerprint = '${first.toRadixString(16).padLeft(8, '0')}'
+      '${second.toRadixString(16).padLeft(8, '0')}';
+  return '${name.toLowerCase()}|${bytes.length}|$fingerprint';
+}
+
 class FolderImportedBook {
   const FolderImportedBook({required this.name, required this.bytes});
   final String name;
@@ -126,12 +141,6 @@ class FolderImportService {
           skippedLimits++;
           continue;
         }
-        final reportedKey = '$name|$reportedLength';
-        if (seen.contains(reportedKey)) {
-          skippedDuplicates++;
-          continue;
-        }
-
         final remainingQueueBytes = maxQueuedBytes - queuedBytes;
         if (queuedBooks >= maxQueuedBooks || reportedLength > remainingQueueBytes) {
           skippedLimits++;
@@ -149,7 +158,7 @@ class FolderImportService {
           continue;
         }
 
-        final actualKey = '$name|${bytes.length}';
+        final actualKey = bookDeduplicationKey(name, bytes);
         if (seen.contains(actualKey)) {
           skippedDuplicates++;
           continue;
