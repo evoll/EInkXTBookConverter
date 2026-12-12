@@ -1,3 +1,9 @@
+## Stage 4.357 — lazy Android source loading and bounded conversion workers
+
+- Android queue entries retain source paths and sizes; source bytes are loaded only for the active conversion/analysis operation. Folder-import handoffs stay in private cache while queued and are cleaned on removal/clear, with startup orphan cleanup as a crash-recovery fallback.
+- Add persisted 1–4-book conversion concurrency (default 1), bounded batches, and sequential SAF output writes.
+- Physical-device checks for Downloads, Files, Drive, removable SD storage, provider revocation and memory pressure remain open.
+
 ## Stage 4.356 — bounded concurrent path-based Desktop conversion
 
 - Desktop queue entries remain filesystem paths rather than preloaded book payloads. Each conversion worker opens its source only after acquiring one of the configured worker slots.
