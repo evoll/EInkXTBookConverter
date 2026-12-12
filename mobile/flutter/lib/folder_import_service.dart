@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-/// Stable content-aware queue identity. The two independent 32-bit rolling
+/// Stable content-aware queue identity. Independent FNV-1a and DJB2 32-bit
 /// fingerprints distinguish same-name, same-size books with different bytes;
 /// this is for accidental duplicate detection, not cryptographic integrity.
 String bookDeduplicationKey(String name, List<int> bytes) {
@@ -9,7 +9,7 @@ String bookDeduplicationKey(String name, List<int> bytes) {
   var second = 0x9e3779b9;
   for (final byte in bytes) {
     first = ((first ^ byte) * 0x01000193) & 0xffffffff;
-    second = ((second ^ (byte + 0x9d)) * 0x85ebca6b) & 0xffffffff;
+    second = ((second * 33) ^ (byte + 0x9d)) & 0xffffffff;
   }
   final fingerprint = '${first.toRadixString(16).padLeft(8, '0')}'
       '${second.toRadixString(16).padLeft(8, '0')}';
