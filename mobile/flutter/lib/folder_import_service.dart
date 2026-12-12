@@ -146,7 +146,7 @@ class FolderImportService {
   bool _isSupportedName(String name, Set<String> allowedExtensions) {
     final lower = name.toLowerCase();
     for (final extension in allowedExtensions) {
-      final normalized = extension.toLowerCase().replaceFirst(RegExp(r'^\\.'), '');
+      final normalized = extension.toLowerCase().replaceFirst('.', '');
       if (normalized.isNotEmpty && lower.endsWith('.$normalized')) return true;
     }
     return false;
