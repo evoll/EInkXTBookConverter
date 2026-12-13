@@ -1,3 +1,18 @@
+## Planned — cross-platform metadata and embedded-image editor
+
+Requested 2026-12-13. This is a new feature backlog, not an implemented stage.
+
+- [ ] Add per-book metadata inspection and editable title, authors, series and series index, language, subjects, description, publisher, date and identifiers; distinguish unchanged values from explicit clearing.
+- [ ] Apply overrides to output only, respecting target-format capabilities and reporting unsupported fields; preserve source files and unrelated metadata.
+- [ ] Add cover inspection, replacement and removal, with consistent resource references.
+- [ ] Add lazy per-book image inventory and original/processed previews for covers and embedded raster resources, including dimensions, encoded byte sizes and previous/next navigation.
+- [ ] Use the actual export image transform for preview; add brightness, contrast, background whitening, grayscale levels (2/4/16/256), Floyd–Steinberg and Atkinson, JPEG quality and size controls. Preserve alpha and explicitly report unsupported resources.
+- [ ] Add original, photo, four-level, sixteen-level, monochrome engraving, document and custom processing presets; keep existing device profiles independent.
+- [ ] Support separate cover/interior settings and per-image opt-out; retain per-book edits without retaining all source payloads in RAM.
+- [ ] Implement Desktop, browser-local Web, Android offline and optional native API paths; keep GitHub Pages independent of a server.
+- [ ] Add cross-platform fixtures for metadata round trips, preview/export equivalence, resource references, bounded memory and malformed inputs; verify UI localization and all platform builds before release.
+- [ ] Continue existing SAF URI lazy-read, queue memory, format parity and physical-device validation backlog.
+
 ## Stage 4.357 — lazy Android source loading and bounded conversion workers
 
 - Android queue entries retain source paths and sizes; source bytes are loaded only for the active conversion/analysis operation. Folder-import handoffs stay in private cache while queued and are cleaned on removal/clear, with startup orphan cleanup as a crash-recovery fallback.
