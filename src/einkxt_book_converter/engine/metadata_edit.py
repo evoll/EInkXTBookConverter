@@ -10,6 +10,7 @@ from ..xml_nodes import local_name
 EPUB_SUFFIXES = {".epub", ".epub2", ".epub3", ".kepub"}
 FB2_SUFFIXES = {".fb2"}
 FB3_SUFFIXES = {".fb3"}
+KINDLE_SUFFIXES = {".mobi", ".azw", ".azw3", ".azw8"}
 LIST_FIELDS = {"authors", "identifiers", "subjects"}
 DC_FIELDS = {
     "title": "title", "authors": "creator", "language": "language",
@@ -53,13 +54,16 @@ def supports_metadata_overrides(destination: Path, backend: str) -> bool:
         or name.endswith(".fb2.zip")
         or destination.suffix.lower() in FB3_SUFFIXES
         or name.endswith(".fb3.zip")
+        or destination.suffix.lower() in KINDLE_SUFFIXES
     )
 
 
 def unsupported_metadata_override_fields(destination: Path, fields: set[str]) -> set[str]:
     name = destination.name.lower()
-    is_fb3 = destination.suffix.lower() in FB3_SUFFIXES or name.endswith(".fb3.zip")
-    return fields & SERIES_FIELDS if is_fb3 else set()
+    suffix = destination.suffix.lower()
+    is_fb3 = suffix in FB3_SUFFIXES or name.endswith(".fb3.zip")
+    is_kindle = suffix in KINDLE_SUFFIXES
+    return fields & SERIES_FIELDS if is_fb3 or is_kindle else set()
 
 
 def _series_nodes(metadata: ContentNode) -> tuple[list[ContentNode], dict[str, str]]:

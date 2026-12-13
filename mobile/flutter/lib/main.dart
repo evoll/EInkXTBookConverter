@@ -861,8 +861,16 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
 
   Future<void> _convert() async {
     if (_books.isEmpty || _busy || !_canConvertAll) return;
-    if (_metadataEdits.isNotEmpty && !const {'epub3', 'epub2', 'kepub', 'fb2', 'fb2zip', 'fb3', 'fb3zip'}.contains(_output)) {
-      _showMessage(_t('Для применения изменений метаданных выберите EPUB, FB2 или FB3.', 'Choose EPUB, FB2 or FB3 to apply the metadata edits.'));
+    final localMetadataFormats = const {'epub3', 'epub2', 'kepub', 'fb2', 'fb2zip', 'fb3', 'fb3zip'};
+    final serverMetadataFormat = _serverBackend != 'calibre' &&
+        (_serverCapabilities?.outputFormats.containsKey(_output) ?? false);
+    if (_metadataEdits.isNotEmpty &&
+        !localMetadataFormats.contains(_output) &&
+        !serverMetadataFormat) {
+      _showMessage(_t(
+        'Для применения изменений выберите EPUB, FB2 или FB3 офлайн либо MOBI/AZW3 на подключённом сервере.',
+        'Choose EPUB, FB2 or FB3 offline, or MOBI/AZW3 through a connected server, to apply the metadata edits.',
+      ));
       return;
     }
     await _saveConversionSettings();

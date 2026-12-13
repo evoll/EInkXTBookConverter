@@ -86,8 +86,8 @@ class _MetadataEditorState extends State<MetadataEditor> {
       children: [
         Text(
           _t(
-            'Отметьте поля для изменения при экспорте в EPUB, FB2 или FB3. FB3 не поддерживает поля серии.',
-            'Select the fields to change for EPUB, FB2 or FB3 export. FB3 does not support series fields.',
+            'Отметьте поля для изменения при экспорте в EPUB, FB2, FB3, MOBI или AZW3. Серия не поддерживается FB3, MOBI и AZW3.',
+            'Select the fields to change for EPUB, FB2, FB3, MOBI or AZW3 export. FB3, MOBI and AZW3 do not support series fields.',
           ),
         ),
         for (final entry in labels.entries) ...[

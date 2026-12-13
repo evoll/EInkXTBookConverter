@@ -1,3 +1,8 @@
+## Stage 4.368 — edit metadata for MOBI and KF8 export
+
+- The metadata editor applies to MOBI, AZW, AZW3 and AZW8 when conversion uses a connected native server. Offline Android export continues to support metadata edits for EPUB, FB2 and FB3.
+- Series and series index cannot be written to MOBI or KF8 by these adapters.
+
 ## Stage 4.367 — edit metadata for FB3 export
 
 - Open a queued book’s **Edit metadata** action. Select the fields to change and export to EPUB 2, EPUB 3, KEPUB, FB2 or FB2.zip. An empty selected field clears the value where the target format permits it.

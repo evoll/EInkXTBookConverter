@@ -16,7 +16,7 @@ def convert_file(source: Path, destination: Path, *, clean: bool = True, backend
     if getattr(options, "metadata_overrides", None) and (
         backend == "calibre" or not can_convert_native(source, destination)
     ):
-        raise ValueError("Metadata edits require native EPUB, FB2 or FB3 conversion.")
+        raise ValueError("Metadata edits require native EPUB, FB2, FB3, MOBI or KF8 conversion.")
     destination.parent.mkdir(parents=True, exist_ok=True)
     # Native is the default and preferred engine. Calibre is an explicit
     # fallback/optional backend, never a mandatory dependency.

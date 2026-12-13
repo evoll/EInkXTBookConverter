@@ -1,3 +1,9 @@
+## Stage 4.368 — per-book metadata edits for MOBI and KF8
+
+- Apply title, authors, language, identifiers, subjects, description, publisher and date edits to native MOBI/AZW/AZW3/AZW8 and browser-local MOBI/AZW/AZW3/AZW8 exports. Desktop, self-hosted Web and Android server-assisted conversion use the native adapters.
+- Reject series edits because these MOBI/KF8 writers do not represent series metadata. Keep source books unchanged.
+- Synchronize product version 0.4.267, web stage 4.368 and Android build number 4368.
+
 ## Stage 4.367 — per-book metadata edits for FB3 export
 
 - Apply selected metadata edits to native FB3 and FB3.zip, browser-local FB3 and FB3.zip, and offline Android FB3 and FB3.zip. Desktop, self-hosted Web and server-assisted Android use the native FB3 adapter.

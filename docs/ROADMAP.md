@@ -1,3 +1,9 @@
+## Stage 4.368 — per-book metadata edits for MOBI and KF8
+
+- Apply metadata overrides to native MOBI, AZW, AZW3 and AZW8 output, browser-local MOBI/KF8 output and Android server-assisted native conversion.
+- Support title, authors, language, identifiers, subjects, description, publisher and date. Reject series edits because these adapters do not represent them.
+- Synchronize product version 0.4.267, web stage 4.368 and Android build number 4368.
+
 ## Stage 4.367 — per-book metadata edits for FB3 export
 
 - Apply selected metadata edits to native FB3 and FB3.zip, browser-local FB3 and FB3.zip, and offline Android FB3 and FB3.zip. Desktop, self-hosted Web and server-assisted Android use the native FB3 adapter.
@@ -76,7 +82,7 @@ Requested 2026-12-13. This is a new feature backlog, not an implemented stage.
 - [x] Support per-book EPUB metadata edits on Desktop, browser-local Web, self-hosted Web and offline Android (Stages 4.362–4.364).
 - [x] Extend output-only metadata overrides to native, browser-local and Android offline FB2/FB2.zip output, with self-hosted Web and Android native API support (Stage 4.365).
 - [x] Extend metadata edits to FB3 and FB3.zip across native, browser-local and Android offline adapters. Reject series edits on FB3 because those fields are not represented by the adapter (Stage 4.367).
-- [ ] Extend output-only metadata overrides to more formats according to each adapter’s capabilities.
+- [x] Extend output-only metadata overrides to FB3, MOBI and KF8 according to each adapter’s capabilities (Stages 4.367–4.368).
 - [ ] Add cover inspection, replacement and removal, with consistent resource references.
 - [x] Extend the image preview to Android offline and the optional native API (Stage 4.360).
 - [x] Reuse the export image transform for PNG/JPEG and report unsupported preview formats.
