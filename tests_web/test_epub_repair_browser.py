@@ -358,7 +358,7 @@ def make_kf8(path: Path) -> None:
 def make_cover_epub(path: Path) -> None:
     """Build a minimal EPUB3 package with a manifest-declared cover image."""
     container = b'<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'
-    opf = b'<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">urn:uuid:cover-fixture</dc:identifier><dc:title>Cover metadata fixture</dc:title><dc:language>en</dc:language></metadata><manifest><item id="cover" href="images/cover.png" media-type="image/png" properties="cover-image"/><item id="chapter" href="text/chapter.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="chapter"/></spine></package>'
+    opf = b'<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">urn:uuid:cover-fixture</dc:identifier><dc:title>Cover metadata fixture</dc:title><dc:language>en</dc:language><dc:creator id="author">Legacy author</dc:creator><meta refines="#author" property="role">aut</meta><dc:rights>Unrelated rights note</dc:rights></metadata><manifest><item id="cover" href="images/cover.png" media-type="image/png" properties="cover-image"/><item id="chapter" href="text/chapter.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="chapter"/></spine></package>'
     chapter = b'<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><p>Cover metadata extraction.</p></body></html>'
     image = png_rgb(80, 60)
     with zipfile.ZipFile(path, "w") as archive:
@@ -880,6 +880,25 @@ A **bold** and *italic* [link](https://example.com).
                     cover = opf.find(f".//{{*}}item[@id='{cover_meta.get('content')}']")
                     assert cover is not None
                     assert archive.read("OEBPS/" + cover.get("href")) == preview_png
+                page.locator("#output-format").select_option("epub3")
+                page.get_by_role("button", name="Edit metadata · cover-meta.epub", exact=True).click()
+                metadata = page.locator("#metadata-editor")
+                metadata.get_by_role("checkbox", name="Title", exact=True).check()
+                metadata.get_by_role("textbox", name="Title", exact=True).fill("Edited offline title")
+                metadata.get_by_role("checkbox", name="Authors", exact=True).check()
+                metadata.get_by_role("textbox", name="Authors", exact=True).fill("")
+                metadata.get_by_role("checkbox", name="Series", exact=True).check()
+                metadata.get_by_role("textbox", name="Series", exact=True).fill("Offline series")
+                metadata.get_by_role("checkbox", name="Series index", exact=True).check()
+                metadata.get_by_role("textbox", name="Series index", exact=True).fill("2.5")
+                metadata.get_by_role("button", name="Apply", exact=True).click()
+                assert metadata.is_hidden()
+                with zipfile.ZipFile(io.BytesIO(capture_local_download(page))) as archive:
+                    opf = archive.read("OEBPS/content.opf")
+                assert b"Edited offline title" in opf
+                assert b"Offline series" in opf and b'property="group-position">2.5' in opf
+                assert b"Unrelated rights note" in opf and b"urn:uuid:cover-fixture" in opf
+                assert b"Legacy author" not in opf and b'refines="#author"' not in opf
                 page.locator("#gray").uncheck()
                 page.locator("#optimize").uncheck()
                 page.locator("#preserve-cover").uncheck()

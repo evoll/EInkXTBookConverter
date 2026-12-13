@@ -1,9 +1,9 @@
 name: einkxt_book_converter
 description: Native offline ebook conversion for e-ink readers.
 publish_to: none
- # Stage 4.362: synchronized build metadata for the native EPUB metadata editor.
+ # Stage 4.363: synchronized build metadata for browser-local EPUB editing.
  # Batch output reserves collision-safe temporary handoff files.
-version: 0.4.261+4362
+version: 0.4.262+4363
 environment:
   sdk: ">=3.13.0 <4.0.0"
 dependencies:

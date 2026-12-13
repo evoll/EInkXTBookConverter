@@ -1,3 +1,9 @@
+## Stage 4.363 — browser-local EPUB metadata editing
+
+- Edit per-book metadata on GitHub Pages and export it to EPUB 2, EPUB 3 or KEPUB without uploading the source.
+- Preserve the source identifier and unrelated EPUB metadata. Remove outdated refinements when a field is replaced or cleared, and write the resulting series and index in the target EPUB format.
+- Synchronize product version 0.4.262 and Android build number 4363.
+
 ## Stage 4.362 — native EPUB metadata editing
 
 - Edit title, authors, series, series index, language, subjects, description, publisher, date and identifiers per queued book in Desktop and self-hosted Web.

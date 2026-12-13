@@ -1,6 +1,6 @@
-## Native EPUB metadata editing
+## EPUB metadata editing
 
-Use **Edit metadata** next to a queued book in self-hosted Web. Select EPUB 2, EPUB 3 or KEPUB with the native engine to apply the selected edits.
+Use **Edit metadata** next to a queued book and select EPUB 2, EPUB 3 or KEPUB. The GitHub Pages edition applies edits in the browser. Self-hosted conversion uses the native engine on its supported routes.
 
 Send the source as multipart `file` to `POST /api/book-metadata` to inspect its fields. Set `metadata_overrides` in the `options` JSON sent to `POST /api/convert`. The available fields are `title`, `authors`, `series`, `series_index`, `language`, `subjects`, `description`, `publisher`, `date` and `identifiers`. Use arrays of strings for authors, subjects and identifiers and strings for the other fields. Omit a field to retain its source value. Send an empty array or string to clear it. Clearing a required EPUB field uses a valid placeholder for title or language, or generates a new identifier.
 
