@@ -27,6 +27,24 @@ SUPPORTED_INPUT_SUFFIXES = (
     ".mobi", ".pdf", ".txt", ".md", ".markdown", ".html", ".htm",
     ".xhtml", ".docx", ".odt", ".rtf",
 )
+IMAGE_PRESETS = {
+    # Each preset applies only to tonal processing. Device profiles set size and JPEG quality.
+    "original": (False, 1.0, 1.0, 0, None, "none"),
+    "photo": (True, 1.0, 1.0, 0, None, "none"),
+    "gray4": (True, 1.0, 1.0, 0, 4, "atkinson"),
+    "gray16": (True, 1.0, 1.0, 0, 16, "atkinson"),
+    "engraving": (True, 1.0, 1.15, 0, 2, "floyd-steinberg"),
+    "document": (True, 1.0, 1.2, 65, 2, "none"),
+}
+IMAGE_PRESET_LABELS = {
+    "custom": ("Пользовательский", "Custom"),
+    "original": ("Оригинал", "Original"),
+    "photo": ("Фото", "Photo"),
+    "gray4": ("4 уровня серого", "4 gray levels"),
+    "gray16": ("16 уровней серого", "16 gray levels"),
+    "engraving": ("Монохромная гравюра", "Monochrome engraving"),
+    "document": ("Документ", "Document"),
+}
 if os.environ.get("EINKXT_ENABLE_KFX", "").strip().lower() in {"1", "true", "yes", "on"}:
     SUPPORTED_INPUT_SUFFIXES = (*SUPPORTED_INPUT_SUFFIXES, ".kfx")
 
@@ -153,6 +171,11 @@ class MainWindow(QMainWindow):
         self.repair_resources = QCheckBox("Repair unique EPUB resource paths / Исправлять однозначные пути ресурсов EPUB")
         advanced_form.addRow(self.repair_resources)
         self.optimize_images = QCheckBox("Optimize images for E-Ink / Оптимизировать изображения")
+        self.image_preset = QComboBox()
+        for key, (_ru, en) in IMAGE_PRESET_LABELS.items():
+            self.image_preset.addItem(en, key)
+        self.image_preset_label = QLabel("Image processing preset")
+        self._applying_image_preset = False
         self.image_profile = QComboBox()
         for label, key in [("Generic", "generic"), ("Xteink X4/X4C/X4 Pro", "x4"), ("Xteink X3", "xteink_x3"), ("Kobo Clara BW", "kobo_clara_bw"), ("PocketBook Era", "pocketbook_era"), ("Kindle Paperwhite", "kindle_paperwhite"), ("Custom", "custom")]:
             self.image_profile.addItem(label, key)
@@ -191,6 +214,7 @@ class MainWindow(QMainWindow):
         self.refresh_grayscale_controls()
         self.jpeg_quality = QSpinBox(); self.jpeg_quality.setRange(1, 100); self.jpeg_quality.setValue(84)
         advanced_form.addRow(self.optimize_images)
+        advanced_form.addRow(self.image_preset_label, self.image_preset)
         self.image_profile_label = QLabel("Image profile")
         advanced_form.addRow(self.image_profile_label, self.image_profile)
         self.image_max_side_label = QLabel("Maximum image side (px)")
@@ -305,6 +329,18 @@ class MainWindow(QMainWindow):
         if dither is None and legacy_atkinson:
             dither = "atkinson"
         self.image_dither.setCurrentIndex(max(0, self.image_dither.findData(dither)))
+        self.image_preset.setCurrentIndex(max(0, self.image_preset.findData(
+            self.settings.value("conversion/image_processing_preset", "custom")
+        )))
+        self.apply_image_preset()
+        self.image_preset.currentIndexChanged.connect(self.apply_image_preset)
+        for signal in (
+            self.optimize_images.toggled, self.grayscale.toggled,
+            self.image_brightness.valueChanged, self.image_contrast.valueChanged,
+            self.image_whiten_background.valueChanged, self.image_gray_levels.currentIndexChanged,
+            self.image_dither.currentIndexChanged,
+        ):
+            signal.connect(self.mark_image_preset_custom)
 
         saved_preset = self.settings.value("conversion/preset", "balanced")
         if saved_preset in {"eink_x4_classic", "eink_x4_pro", "crosspoint"}:
@@ -384,6 +420,9 @@ class MainWindow(QMainWindow):
         self.language.setItemText(0, "Авто" if ru else "Auto")
         self.preset_label.setText("Профиль настроек" if ru else "Preset")
         self.image_profile_label.setText("Профиль изображений" if ru else "Image profile")
+        self.image_preset_label.setText("Пресет обработки изображений" if ru else "Image processing preset")
+        for key, (russian, english) in IMAGE_PRESET_LABELS.items():
+            self.image_preset.setItemText(self.image_preset.findData(key), russian if ru else english)
         self.image_max_side_label.setText("Максимальная сторона (пикс.)" if ru else "Maximum image side (px)")
         self.image_brightness_label.setText("Яркость" if ru else "Brightness")
         self.image_contrast_label.setText("Контраст" if ru else "Contrast")
@@ -455,7 +494,7 @@ class MainWindow(QMainWindow):
         values = ConversionOptions.preset(name).to_dict()
         self.clean.setChecked(values["cleanup"])
         self.repair_resources.setChecked(values["repair_resources"])
-        self.optimize_images.setChecked(values["optimize_images"])
+        self.image_preset.setCurrentIndex(0)
         self.image_profile.setCurrentIndex(max(0, self.image_profile.findData(values["image_profile"])))
         self.image_max_side.setValue(values["image_max_side"])
         self.grayscale.setChecked(values["image_grayscale"])
@@ -464,6 +503,7 @@ class MainWindow(QMainWindow):
         self.image_whiten_background.setValue(values["image_whiten_background"])
         self.image_gray_levels.setCurrentIndex(max(0, self.image_gray_levels.findData(values["image_gray_levels"])))
         self.image_dither.setCurrentIndex(self.image_dither.findData(values["image_dither"] or "none"))
+        self.optimize_images.setChecked(values["optimize_images"])
         self.jpeg_quality.setValue(values["jpeg_quality"])
         self.split_chapters.setChecked(values["split_chapters"])
         self.split_target_kb.setValue(values["split_target_kb"])
@@ -487,12 +527,34 @@ class MainWindow(QMainWindow):
         if profile == "custom":
             return
         defaults = ConversionOptions.image_profile_defaults(profile)
-        self.optimize_images.setChecked(defaults["optimize_images"])
         self.image_max_side.setValue(defaults["image_max_side"])
         self.jpeg_quality.setValue(defaults["jpeg_quality"])
-        self.grayscale.setChecked(defaults["image_grayscale"])
-        self.image_gray_levels.setCurrentIndex(0)
-        self.image_dither.setCurrentIndex(0)
+        if self.image_preset.currentData() == "custom":
+            self.optimize_images.setChecked(defaults["optimize_images"])
+            self.grayscale.setChecked(defaults["image_grayscale"])
+            self.image_gray_levels.setCurrentIndex(0)
+            self.image_dither.setCurrentIndex(0)
+
+    def apply_image_preset(self) -> None:
+        values = IMAGE_PRESETS.get(self.image_preset.currentData())
+        if values is None:
+            return
+        optimize, brightness, contrast, whitening, levels, dither = values
+        self._applying_image_preset = True
+        try:
+            self.grayscale.setChecked(levels is not None)
+            self.optimize_images.setChecked(optimize)
+            self.image_brightness.setValue(brightness)
+            self.image_contrast.setValue(contrast)
+            self.image_whiten_background.setValue(whitening)
+            self.image_gray_levels.setCurrentIndex(max(0, self.image_gray_levels.findData(levels)))
+            self.image_dither.setCurrentIndex(self.image_dither.findData(dither))
+        finally:
+            self._applying_image_preset = False
+
+    def mark_image_preset_custom(self) -> None:
+        if not self._applying_image_preset:
+            self.image_preset.setCurrentIndex(0)
 
     def refresh_grayscale_controls(self) -> None:
         grayscale = self.grayscale.isChecked()
@@ -743,6 +805,7 @@ class MainWindow(QMainWindow):
         for key, value in options.to_dict().items():
             self.settings.setValue("conversion/" + key, value)
         self.settings.setValue("conversion/concurrent_books", concurrency)
+        self.settings.setValue("conversion/image_processing_preset", self.image_preset.currentData())
 
         # Queue entries remain filesystem paths; each worker opens its own
         # source only when a worker slot becomes available.

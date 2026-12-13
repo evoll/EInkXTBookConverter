@@ -156,6 +156,22 @@ def test_desktop_restores_image_controls_and_applies_them_on_conversion(desktop_
         restored.close()
 
 
+def test_desktop_image_presets_are_independent_of_device_profiles(desktop_window):
+    window = desktop_window
+    window.image_preset.setCurrentIndex(window.image_preset.findData("document"))
+    window.image_profile.setCurrentIndex(window.image_profile.findData("xteink_x3"))
+    options = window._conversion_options()
+    assert window.image_preset.currentData() == "document"
+    assert options.image_grayscale and options.image_gray_levels == 2
+    assert options.image_whiten_background == 65 and options.image_contrast == 1.2
+    assert options.image_dither == "none"
+    assert options.image_max_side == 792 and options.jpeg_quality == 86
+    window.image_contrast.setValue(1.3)
+    assert window.image_preset.currentData() == "custom"
+    window.image_preset.setCurrentIndex(window.image_preset.findData("original"))
+    assert not window._conversion_options().optimize_images
+
+
 def test_desktop_image_preview_uses_the_export_transform(desktop_window, tmp_path, monkeypatch):
     from io import BytesIO
     from zipfile import ZipFile

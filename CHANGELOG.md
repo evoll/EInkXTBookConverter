@@ -1,3 +1,10 @@
+## Stage 4.361 — image processing presets
+
+- Add Original, Photo, 4 gray levels, 16 gray levels, Monochrome engraving, Document and Custom presets to Desktop, Web and Android image settings.
+- Keep an explicit image preset when switching reader profiles, while updating image size and JPEG quality. Manual tonal adjustments select Custom.
+- Honor the native EPUB 2 output selection when the destination uses the standard `.epub` extension.
+- Synchronize product version 0.4.260 and Android build number 4361.
+
 ## Stage 4.360 — Android offline and native API image previews
 
 - Add per-book image navigation to the Android file menu. Display source dimensions, source and processed sizes, and the result of the configured offline raster transform.

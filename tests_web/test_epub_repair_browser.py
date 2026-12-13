@@ -562,6 +562,17 @@ A **bold** and *italic* [link](https://example.com).
                 assert page.locator("#image-dither").is_disabled()
                 page.locator("#gray").uncheck()
                 assert page.locator("#image-dither").is_disabled()
+                page.locator("#image-preset").select_option("engraving")
+                page.locator("#profile").select_option("xteink_x3")
+                assert page.locator("#image-preset").input_value() == "engraving"
+                assert page.locator("#profile").input_value() == "xteink_x3"
+                assert page.locator("#image-gray-levels").input_value() == "2"
+                assert page.locator("#image-dither").input_value() == "floyd-steinberg"
+                assert page.locator("#image-contrast").input_value() == "1.15"
+                assert page.locator("#max-side").input_value() == "792"
+                page.locator("#image-preset").select_option("original")
+                assert not page.locator("#optimize").is_checked()
+                page.locator("#reset-settings").click()
                 page.locator("details.settings > summary").click()
                 page.locator("#files").set_input_files({"name": "unsupported.kfx", "mimeType": "application/octet-stream", "buffer": b"not a KFX fixture"})
                 assert page.locator("#convert-books").is_disabled()

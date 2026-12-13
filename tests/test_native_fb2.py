@@ -87,7 +87,9 @@ def test_native_epub2_cover_uses_the_manifest_id_and_can_be_removed(tmp_path):
     without_cover = tmp_path / "without-cover.epub"
     options = ConversionOptions(preserve_cover=False, output_version="epub2")
     convert_file(source, without_cover, options=options)
-    assert import_epub(without_cover).cover_bytes is None
+    result = import_epub(without_cover)
+    assert result.cover_bytes is None
+    assert result.properties["epub_version"] == "2.0"
 
 
 def test_native_fb2_epub_fb2_roundtrip(tmp_path):

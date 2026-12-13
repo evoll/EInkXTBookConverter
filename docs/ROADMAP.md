@@ -1,3 +1,10 @@
+## Stage 4.361 — image processing presets
+
+- Add Original, Photo, 4 gray levels, 16 gray levels, Monochrome engraving, Document and Custom presets to Desktop, Web and Android image settings.
+- Keep an explicit image preset when switching reader profiles, while updating image size and JPEG quality. Manual tonal adjustments select Custom.
+- Honor the native EPUB 2 output selection when the destination uses the standard `.epub` extension.
+- Synchronize product version 0.4.260 and Android build number 4361.
+
 ## Stage 4.360 — Android offline and native API image previews
 
 - Add per-book image navigation to the Android file menu. Display source dimensions, source and processed sizes, and the result of the configured offline raster transform.
@@ -34,7 +41,7 @@ Requested 2026-12-13. This is a new feature backlog, not an implemented stage.
 - [ ] Add cover inspection, replacement and removal, with consistent resource references.
 - [x] Extend the image preview to Android offline and the optional native API (Stage 4.360).
 - [x] Reuse the export image transform for PNG/JPEG and report unsupported preview formats.
-- [ ] Add original, photo, four-level, sixteen-level, monochrome engraving, document and custom processing presets; keep existing device profiles independent.
+- [x] Add Original, Photo, 4 gray levels, 16 gray levels, Monochrome engraving, Document and Custom image processing presets independent of device profiles (Stage 4.361).
 - [ ] Support separate cover/interior settings and per-image opt-out; retain per-book edits without retaining all source payloads in RAM.
 - [ ] Implement Desktop, browser-local Web, Android offline and optional native API paths; keep GitHub Pages independent of a server.
 - [ ] Add cross-platform fixtures for metadata round trips, preview/export equivalence, resource references, bounded memory and malformed inputs; verify UI localization and all platform builds before release.

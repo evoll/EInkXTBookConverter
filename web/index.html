@@ -1,4 +1,4 @@
-<!-- Stage 4.360: match image preview to the browser or native export engine. -->
+<!-- Stage 4.361: add presets for book image processing. -->
 <!-- Stage 4.343: stabilize Desktop reference layout proportions. -->
 <!-- Stage 4.326: fail closed when Android SAF document providers cannot enumerate folders. -->
 <!-- Stage 4.324: enforce the advertised upload ceiling across every Android native API operation. -->
@@ -32,12 +32,12 @@
   <meta name="theme-color" content="#10141c" />
   <meta name="description" content="Offline ebook conversion, EPUB auditing, repair and local TXT-to-FB2 workflows for desktop, web and Android." />
   <meta name="application-name" content="EInkXT Book Converter" />
-  <meta name="generator" content="EInkXT Book Converter 0.4.259 · Stage 4.360" />
-  <meta name="application-version" content="0.4.259" />
-  <meta name="application-stage" content="4.360" />
+  <meta name="generator" content="EInkXT Book Converter 0.4.260 · Stage 4.361" />
+  <meta name="application-version" content="0.4.260" />
+  <meta name="application-stage" content="4.361" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <title>EInkXT Book Converter</title>
-  <link rel="stylesheet" href="style.css?v=4.360.0" />
+  <link rel="stylesheet" href="style.css?v=4.361.0" />
 </head>
 <body>
   <main class="shell">
@@ -56,6 +56,7 @@
         <div class="settings-grid">
           <label><span data-i18n="preset">Preset</span><select id="preset"><option value="balanced" data-i18n="presetBalanced">Balanced</option><option value="eink_x4" data-i18n="presetX4">Xteink X4/X4 Pro</option><option value="xteink_x3" data-i18n="presetX3">Xteink X3</option><option value="archive" data-i18n="presetArchive">Archive</option><option value="compact" data-i18n="presetCompact">Compact</option><option value="custom" data-i18n="presetCustom">Custom</option></select></label>
           <label><span data-i18n="profile">Device profile</span><select id="profile"><option value="generic" data-i18n="profileGeneric">Generic</option><option value="x4" data-i18n="profileX4">Xteink X4/X4C/X4 Pro</option><option value="xteink_x3" data-i18n="profileXteinkX3">Xteink X3</option><option value="kobo_clara_bw" data-i18n="profileKoboClara">Kobo Clara BW</option><option value="pocketbook_era" data-i18n="profilePocketBookEra">PocketBook Era</option><option value="kindle_paperwhite" data-i18n="profileKindlePaperwhite">Kindle Paperwhite</option><option value="custom" data-i18n="profileCustom">Custom</option></select></label>
+          <label><span data-i18n="imagePreset">Image processing preset</span><select id="image-preset"><option value="custom" data-i18n="profileCustom">Custom</option><option value="original" data-i18n="originalImage">Original</option><option value="photo" data-i18n="photoPreset">Photo</option><option value="gray4" data-i18n="gray4Preset">4 gray levels</option><option value="gray16" data-i18n="gray16Preset">16 gray levels</option><option value="engraving" data-i18n="engravingPreset">Monochrome engraving</option><option value="document" data-i18n="documentPreset">Document</option></select></label>
           <label><span data-i18n="maxSide">Maximum image side (px)</span><input id="max-side" type="number" min="64" max="10000" step="1" value="1200"></label>
           <label><span data-i18n="quality">JPEG quality</span><input id="quality" type="number" min="1" max="100" step="1" value="84"></label>
           <label><span data-i18n="split">Chapter split target (KB)</span><input id="split" type="number" min="1" max="5000" step="1" value="30"></label>
@@ -129,9 +130,9 @@
       </div>
       <div class="notice"><strong data-i18n="noticeTitle">Browser / self-hosted conversion</strong><br><span data-i18n="notice">GitHub Pages uses local browser conversion. A self-hosted installation automatically sends supported conversion jobs to its same-origin native API; files are not sent to any third-party server.</span></div>
     </section>
-    <footer><span>© EInkXT Book Converter</span><span data-i18n="footer">Native conversion engine · Open source</span><span id="web-version" aria-label="Web application version" title="EInkXT Book Converter 0.4.259 · Stage 4.360">Web v0.4.259</span></footer>
+    <footer><span>© EInkXT Book Converter</span><span data-i18n="footer">Native conversion engine · Open source</span><span id="web-version" aria-label="Web application version" title="EInkXT Book Converter 0.4.260 · Stage 4.361">Web v0.4.260</span></footer>
   </main>
-  <script type="module" src="app.js?v=4.360.0"></script>
+  <script type="module" src="app.js?v=4.361.0"></script>
 <!-- Stage 4.152: resource reachability and explicit prune preview -->
 </body>
 </html>

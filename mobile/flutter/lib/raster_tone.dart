@@ -11,6 +11,27 @@ enum ImageDither {
   final String id;
 }
 
+enum ImageProcessingPreset {
+  custom(false, RasterTone()),
+  original(false, RasterTone()),
+  photo(true, RasterTone()),
+  gray4(true, RasterTone(grayLevels: 4, dither: ImageDither.atkinson)),
+  gray16(true, RasterTone(grayLevels: 16, dither: ImageDither.atkinson)),
+  engraving(
+    true,
+    RasterTone(
+      contrast: 1.15,
+      grayLevels: 2,
+      dither: ImageDither.floydSteinberg,
+    ),
+  ),
+  document(true, RasterTone(contrast: 1.2, whitening: 65, grayLevels: 2));
+
+  const ImageProcessingPreset(this.optimize, this.tone);
+  final bool optimize;
+  final RasterTone tone;
+}
+
 class RasterTone {
   const RasterTone({
     this.brightness = 1.0,

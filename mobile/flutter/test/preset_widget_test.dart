@@ -104,4 +104,34 @@ void main() {
     dithering = await enableGrayscale();
     expect(tester.state<FormFieldState<ImageDither>>(dithering).value, ImageDither.none);
   });
+
+  testWidgets('an explicit image preset survives changing the reader profile', (tester) async {
+    tester.view.physicalSize = const Size(900, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(home: ConverterHome(initialLanguage: 'en')));
+    await tester.tap(find.text('Advanced'));
+    await tester.pumpAndSettle();
+    final presets = find.byType(DropdownButtonFormField<ImageProcessingPreset>);
+    await tester.tap(presets);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('4 gray levels').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Done'));
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(DropdownButtonFormField<String>).at(1));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Xteink X3').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Advanced'));
+    await tester.pumpAndSettle();
+    expect(tester.state<FormFieldState<ImageProcessingPreset>>(presets).value, ImageProcessingPreset.gray4);
+    expect(tester.state<FormFieldState<int>>(find.byType(DropdownButtonFormField<int>)).value, 4);
+    expect(tester.state<FormFieldState<ImageDither>>(find.byType(DropdownButtonFormField<ImageDither>)).value, ImageDither.atkinson);
+    expect(find.text('Maximum image side: 792 px'), findsOneWidget);
+  });
 }

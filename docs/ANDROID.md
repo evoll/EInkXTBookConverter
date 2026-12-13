@@ -1,3 +1,7 @@
+## Stage 4.361 — image processing presets
+
+- Choose an image preset in Advanced settings. Reader profile changes update the size limit and JPEG quality independently. Manual changes to brightness, contrast, whitening, grayscale or dithering select Custom.
+
 ## Stage 4.360 — offline book image previews
 
 - Open a queued book's file menu and choose **Preview images** to inspect PNG and JPEG assets without a server. Images are loaded from the selected book; only the current asset is processed for display.

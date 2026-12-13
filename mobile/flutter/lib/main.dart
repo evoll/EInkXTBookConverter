@@ -126,6 +126,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   bool _busy = false;
   bool _optimizeImages = false;
   bool _grayscaleImages = false;
+  ImageProcessingPreset _imagePreset = ImageProcessingPreset.custom;
   int _imageBrightness = 100;
   int _imageContrast = 100;
   int _imageWhitening = 0;
@@ -224,6 +225,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     'profile': _profile,
     'optimize_images': _optimizeImages,
     'grayscale_images': _grayscaleImages,
+    'image_processing_preset': _imagePreset.name,
     'image_brightness_percent': _imageBrightness,
     'image_contrast_percent': _imageContrast,
     'image_whiten_background': _imageWhitening,
@@ -309,6 +311,10 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               (algorithm) => algorithm.id == stringValue('image_dither'),
               orElse: () => boolValue('atkinson_dither', false) ? ImageDither.atkinson : ImageDither.none,
             );
+            _applyImageProcessingPreset(ImageProcessingPreset.values.firstWhere(
+              (preset) => preset.name == stringValue('image_processing_preset'),
+              orElse: () => ImageProcessingPreset.custom,
+            ));
             _jpegQuality = intValue('jpeg_quality', _jpegQuality.round(), min: 1, max: 100).toDouble();
             _imageMaxSide = intValue('image_max_side', _imageMaxSide, min: 64, max: 10000);
             _preferServer = boolValue('prefer_server', _preferServer);
@@ -765,6 +771,40 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     grayLevels: _imageGrayLevels == 0 ? null : _imageGrayLevels,
     dither: _imageDither,
   );
+
+  void _applyImageProcessingPreset(ImageProcessingPreset preset) {
+    _imagePreset = preset;
+    if (preset == ImageProcessingPreset.custom) return;
+    final tone = preset.tone;
+    _optimizeImages = preset.optimize;
+    _grayscaleImages = tone.grayLevels != null;
+    _imageBrightness = (tone.brightness * 100).round();
+    _imageContrast = (tone.contrast * 100).round();
+    _imageWhitening = tone.whitening;
+    _imageGrayLevels = tone.grayLevels ?? 0;
+    _imageDither = tone.dither ?? ImageDither.none;
+  }
+
+  void _applyReaderProfile(String value) {
+    _profile = value;
+    if (value == 'custom') return;
+    final selected = selectedProfileFor(value);
+    _jpegQuality = selected.jpegQuality.toDouble();
+    _imageMaxSide = selected.maxImageSide;
+    if (_imagePreset == ImageProcessingPreset.custom) {
+      _optimizeImages = selected.optimizeImages;
+      _grayscaleImages = false;
+      _imageGrayLevels = 0;
+      _imageDither = ImageDither.none;
+    }
+  }
+
+  void _editImageTone(VoidCallback change) {
+    setState(() {
+      change();
+      _imagePreset = ImageProcessingPreset.custom;
+    });
+  }
 
   void _showImagePreview(SelectedBook book) {
     final encoding = _txtEncoding;
@@ -1331,6 +1371,16 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   }
 
   Future<void> _showAdvancedSettings() async {
+    String presetLabel(ImageProcessingPreset preset) => switch (preset) {
+      ImageProcessingPreset.custom => _t('Пользовательский', 'Custom'),
+      ImageProcessingPreset.original => _t('Оригинал', 'Original'),
+      ImageProcessingPreset.photo => _t('Фото', 'Photo'),
+      ImageProcessingPreset.gray4 => _t('4 уровня серого', '4 gray levels'),
+      ImageProcessingPreset.gray16 => _t('16 уровней серого', '16 gray levels'),
+      ImageProcessingPreset.engraving => _t('Монохромная гравюра', 'Monochrome engraving'),
+      ImageProcessingPreset.document => _t('Документ', 'Document'),
+    };
+
     String ditherLabel(ImageDither algorithm) => switch (algorithm) {
       ImageDither.none => _t('Нет', 'None'),
       ImageDither.atkinson => _t('Аткинсон', 'Atkinson'),
@@ -1365,36 +1415,51 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             children: [
               Text(_t('Параметры обработки книги', 'Book processing parameters'), style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 12),
+              DropdownButtonFormField<ImageProcessingPreset>(
+                key: ValueKey(_imagePreset),
+                initialValue: _imagePreset,
+                isExpanded: true,
+                decoration: InputDecoration(labelText: _t('Пресет обработки изображений', 'Image processing preset')),
+                items: ImageProcessingPreset.values.map((preset) => DropdownMenuItem(
+                  value: preset, child: Text(presetLabel(preset), overflow: TextOverflow.ellipsis),
+                )).toList(),
+                onChanged: (value) {
+                  if (value == null) return;
+                  setState(() => _applyImageProcessingPreset(value));
+                  updateSheet(() {});
+                  _saveConversionSettings();
+                },
+              ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(_t('Оптимизировать изображения', 'Optimize images')),
                 value: _optimizeImages,
-                onChanged: (value) { setState(() => _optimizeImages = value); updateSheet(() {}); _saveConversionSettings(); },
+                onChanged: (value) { _editImageTone(() => _optimizeImages = value); updateSheet(() {}); _saveConversionSettings(); },
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(_t('Оттенки серого', 'Grayscale')),
                 value: _grayscaleImages,
-                onChanged: !_optimizeImages ? null : (value) { setState(() => _grayscaleImages = value); updateSheet(() {}); _saveConversionSettings(); },
+                onChanged: !_optimizeImages ? null : (value) { _editImageTone(() => _grayscaleImages = value); updateSheet(() {}); _saveConversionSettings(); },
               ),
               percentSlider(
                 _t('Яркость', 'Brightness'), _imageBrightness, 400, 80,
                 !_optimizeImages ? null : (value) {
-                  setState(() => _imageBrightness = value.round());
+                  _editImageTone(() => _imageBrightness = value.round());
                   updateSheet(() {});
                 },
               ),
               percentSlider(
                 _t('Контраст', 'Contrast'), _imageContrast, 400, 80,
                 !_optimizeImages ? null : (value) {
-                  setState(() => _imageContrast = value.round());
+                  _editImageTone(() => _imageContrast = value.round());
                   updateSheet(() {});
                 },
               ),
               percentSlider(
                 _t('Осветление фона', 'Background whitening'), _imageWhitening, 100, 100,
                 !_optimizeImages ? null : (value) {
-                  setState(() => _imageWhitening = value.round());
+                  _editImageTone(() => _imageWhitening = value.round());
                   updateSheet(() {});
                 },
               ),
@@ -1407,7 +1472,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                   )).toList(),
                   onChanged: !_optimizeImages ? null : (value) {
                     if (value == null) return;
-                    setState(() => _imageGrayLevels = value);
+                    _editImageTone(() => _imageGrayLevels = value);
                     updateSheet(() {});
                     _saveConversionSettings();
                   },
@@ -1420,7 +1485,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                   )).toList(),
                   onChanged: !_optimizeImages || _imageGrayLevels == 256 ? null : (value) {
                     if (value == null) return;
-                    setState(() => _imageDither = value);
+                    _editImageTone(() => _imageDither = value);
                     updateSheet(() {});
                     _saveConversionSettings();
                   },
@@ -1609,18 +1674,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 items: _profiles.map((profile) => DropdownMenuItem(value: profile.id, child: Text(_readerProfileName(profile), overflow: TextOverflow.ellipsis))).toList(),
                 onChanged: _busy ? null : (value) {
                   if (value == null) return;
-                  setState(() {
-                    _profile = value;
-                    if (value != 'custom') {
-                      final selected = selectedProfileFor(value);
-                      _optimizeImages = selected.optimizeImages;
-                      _jpegQuality = selected.jpegQuality.toDouble();
-                      _imageMaxSide = selected.maxImageSide;
-                      _grayscaleImages = false;
-                      _imageGrayLevels = 0;
-                      _imageDither = ImageDither.none;
-                    }
-                  });
+                  setState(() => _applyReaderProfile(value));
                   _saveConversionSettings();
                 },
               )),
@@ -1706,7 +1760,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [Icon(Icons.tune_rounded, color: Theme.of(context).colorScheme.primary), const SizedBox(width: 12), Text(_t('Конвертация', 'Conversion'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))]),
           const SizedBox(height: 10),
-          _optionDropdown(_t('Профиль по умолчанию', 'Default profile'), _profile, {for (final p in _profiles) p.id: _readerProfileName(p)}, (value) { setState(() => _profile = value); _saveConversionSettings(); }),
+          _optionDropdown(_t('Профиль по умолчанию', 'Default profile'), _profile, {for (final p in _profiles) p.id: _readerProfileName(p)}, (value) { setState(() => _applyReaderProfile(value)); _saveConversionSettings(); }),
           _optionDropdown(_t('Формат по умолчанию', 'Default format'), _output, {for (final item in _outputItems()) item.value!: (item.child as Text).data ?? item.value!}, (value) { setState(() => _output = value); _saveConversionSettings(); }),
           SwitchListTile(contentPadding: EdgeInsets.zero, secondary: const Icon(Icons.folder_outlined), title: Text(_t('Сохранять в выбранную папку', 'Save to selected folder')), value: _saveToSelectedFolder, onChanged: (value) { setState(() => _saveToSelectedFolder = value); _saveConversionSettings(); }),
           if (_saveToSelectedFolder) Padding(
