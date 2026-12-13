@@ -1,3 +1,10 @@
+## Stage 4.359 — book image previews for Desktop and Web
+
+- Inspect the cover and embedded resources of an individual queued book. Browse original and processed PNG and JPEG images with dimensions and encoded byte sizes, and identify unsupported image formats.
+- Use the actual image export transform for previews. Keep EPUB 2 cover metadata tied to the regenerated manifest ID, and preserve a standalone cover in native EPUB export.
+- Open the FBZ alias through the same importer as FB2.zip and route EPUB2/EPUB3 suffixes through the browser EPUB importer.
+- Synchronize product version 0.4.258 and Android build number 4359.
+
 ## Stage 4.358 — cross-platform tonal image settings
 
 - Add brightness, contrast, background whitening, 2/4/16/256 gray levels and optional Atkinson or Floyd–Steinberg dithering to Desktop, browser-local Web, Android offline and the native API. Preserve the previous Atkinson selection when loading preferences.

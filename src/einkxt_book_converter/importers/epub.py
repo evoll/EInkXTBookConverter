@@ -171,6 +171,7 @@ def import_epub(path: Path) -> BookDocument:
                                   'epub_manifest': [], 'epub_metadata_xml': None,
                                   'epub_toc_id': spine_el.attrib.get('toc', ''),
                                   'epub_spine_items': []})
+            legacy_cover_id = None
             if metadata_el is not None:
                 doc.properties['epub_metadata_xml'] = from_element(metadata_el)
                 doc.properties['epub_metadata_attributes'] = dict(metadata_el.attrib)
@@ -184,6 +185,9 @@ def import_epub(path: Path) -> BookDocument:
                     elif n == 'description' and value and not doc.metadata.description: doc.metadata.description = value
                     elif n == 'publisher' and value and not doc.metadata.publisher: doc.metadata.publisher = value
                     elif n == 'date' and value and not doc.metadata.date: doc.metadata.date = value
+                    elif n == 'meta' and e.get('name', '').lower() == 'cover' and legacy_cover_id is None:
+                        legacy_cover_id = e.get('content')
+            cover_priority = 0
             for item_id, item in manifest.items():
                 href = item.attrib.get('href', '')
                 resource_key = unquote(href)
@@ -197,8 +201,17 @@ def import_epub(path: Path) -> BookDocument:
                 if media.startswith('image/') or media in {'font/ttf','font/otf','application/vnd.ms-opentype','application/font-woff','font/woff','font/woff2'}:
                     data = zf.read(member)
                     doc.resources[resource_key] = (media, data)
-                    if 'cover-image' in item.attrib.get('properties', '') or item_id.lower() == 'cover':
-                        doc.cover_bytes, doc.cover_media_type = data, media
+                    if media.startswith('image/'):
+                        priority = 0
+                        if 'cover-image' in item.get('properties', '').split():
+                            priority = 3
+                        elif item_id == legacy_cover_id:
+                            priority = 2
+                        elif item_id.lower() == 'cover':
+                            priority = 1
+                        if priority > cover_priority:
+                            doc.cover_bytes, doc.cover_media_type = data, media
+                            cover_priority = priority
             spine_items = [e for e in spine_el if local_name(e.tag) == 'itemref']
             spine_resource_ids = {e.attrib.get('idref', '') for e in spine_items}
             for spine_index, spine_item in enumerate(spine_items):

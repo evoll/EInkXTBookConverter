@@ -156,6 +156,57 @@ def test_desktop_restores_image_controls_and_applies_them_on_conversion(desktop_
         restored.close()
 
 
+def test_desktop_image_preview_uses_the_export_transform(desktop_window, tmp_path, monkeypatch):
+    from io import BytesIO
+    from zipfile import ZipFile
+
+    from PIL import Image
+    from PySide6.QtWidgets import QMessageBox
+
+    from einkxt_book_converter.conversion.dispatcher import convert_file
+    from einkxt_book_converter.exporters.epub import export_epub
+    from einkxt_book_converter.importers.text import import_txt
+    from einkxt_book_converter.ui.image_preview import ImagePreviewDialog
+
+    text = tmp_path / "source.txt"
+    text.write_text("Cover preview", encoding="utf-8")
+    book = import_txt(text)
+    buffer = BytesIO()
+    Image.new("RGB", (100, 80), (80, 120, 160)).save(buffer, format="PNG")
+    original = buffer.getvalue()
+    book.cover_bytes = original
+    book.cover_media_type = "image/png"
+    book.resources["images/cover.png"] = ("image/png", original)
+    source = tmp_path / "source.epub"
+    export_epub(book, source, version="3.0")
+
+    window = desktop_window
+    window._add_paths([source])
+    assert not window.image_preview_button.isEnabled()
+    window.list.setCurrentRow(0)
+    assert window.image_preview_button.isEnabled()
+    window.grayscale.setChecked(True)
+    window.image_max_side.setValue(64)
+    rendered = []
+    display = ImagePreviewDialog._display
+
+    def observe_display(dialog, pane, data, image_format):
+        display(dialog, pane, data, image_format)
+        rendered.append(data)
+
+    monkeypatch.setattr(ImagePreviewDialog, "_display", observe_display)
+    monkeypatch.setattr(ImagePreviewDialog, "exec", lambda dialog: 0)
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: pytest.fail(str(args[-1])))
+    window.image_preview_button.click()
+    source_bytes, preview = rendered
+    assert source_bytes == original
+    destination = tmp_path / "processed.epub"
+    convert_file(source, destination, options=window._conversion_options("epub3"))
+    with ZipFile(destination) as archive:
+        image_path = next(name for name in archive.namelist() if name.endswith("/cover.png"))
+        assert archive.read(image_path) == preview
+
+
 def test_desktop_file_queue_rejects_unsupported_extensions(desktop_window, tmp_path):
     supported = tmp_path / "book.EPUB"
     unsupported = tmp_path / "video.mp4"

@@ -1,6 +1,6 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.358.0';
-import {writeKf8} from './kf8-browser.js?v=4.358.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.359.0';
+import {writeKf8} from './kf8-browser.js?v=4.359.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -227,8 +227,10 @@ async function readEpub(file){
  for(const [path,item]of items){if(spineMap.has(path)||item.properties.split(/\s+/).includes('nav')||/ncx/i.test(item.media))continue;const data=z.get(path);if(!data)continue;const rel=base&&path.startsWith(base+'/')?path.slice(base.length+1):path;book.resources.push({sourcePath:path,path:'OEBPS/'+rel,media:item.media,data});}
  for(const path of spinePaths){const data=z.get(path);if(!data)continue;const doc=new DOMParser().parseFromString(utf8.decode(data),'text/html'),body=doc.body||doc.documentElement;book.chapters.push({title:body.querySelector('h1,h2,h3')?.textContent.trim()||navLabels.get(path)||'',html:sanitize(body.innerHTML),sourcePath:path});}
  if(!book.chapters.length)throw Error('EPUB contains no readable chapters');
-  let coverPath=null;for(const [path,item]of items)if(item.properties.split(/\s+/).includes('cover-image')){coverPath=path;break;}
-  for(const m of nodes(meta||d,'meta'))if(m.getAttribute('name')==='cover'){coverPath=manifest.get(m.getAttribute('content')||'')||coverPath;break;}
+  const isAvailableImage=path=>path&&z.has(path)&&items.get(path)?.media.startsWith('image/');
+  const declaredCover=[...items].find(([path,item])=>isAvailableImage(path)&&item.properties.split(/\s+/).includes('cover-image'))?.[0];
+  const legacyCover=nodes(meta||d,'meta').find(m=>(m.getAttribute('name')||'').toLowerCase()==='cover');
+  const coverPath=[declaredCover,manifest.get(legacyCover?.getAttribute('content')),manifest.get('cover')].find(isAvailableImage);
   if(coverPath){const item=items.get(coverPath),data=z.get(coverPath);if(data){book.coverData=data;book.coverMediaType=item?.media||'application/octet-stream';}}
   return book;
 }
@@ -575,7 +577,7 @@ async function toFb3(b,opts={}){
  const core='<?xml version="1.0"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>'+esc(title)+'</dc:title><dc:creator>'+esc(authors.join(', '))+'</dc:creator><dc:description>'+esc(b.description||'')+'</dc:description></cp:coreProperties>';
  return zip([['[Content_Types].xml',types],['_rels/.rels',rootRels],['fb3/description.xml',description],['fb3/body.xml',bodyXml],['fb3/_rels/description.xml.rels',descRels],['fb3/_rels/body.xml.rels',bodyRels],['meta/core.xml',core],...imageEntries],'application/fictionbook3+zip');
 }
-async function parse(file,opts){const name=file.name.toLowerCase();if(name.endsWith('.pdf'))return readPdf(file);const b=new Uint8Array(await file.arrayBuffer());if(name.endsWith('.fb2.zip')||name.endsWith('.fbz')){const z=await unzip(b),entries=[...z.entries()].filter(([p])=>p.toLowerCase().endsWith('.fb2'));if(entries.length!==1)throw Error('FB2 ZIP must contain exactly one .fb2 file');return readFb2(utf8.decode(entries[0][1]));}if(name.endsWith('.fb3.zip')||name.endsWith('.fb3'))return readFb3(b);if(name.endsWith('.epub')||name.endsWith('.kepub')){if(opts.repair_resources){const report=await auditEpub(file);if(report.unique_repairs.length){const repaired=await repairEpub(file);file=new File([repaired],file.name,{type:file.type||'application/epub+zip'});}}return readEpub(file);}if(name.endsWith('.mobi')||name.endsWith('.azw')||name.endsWith('.azw3')||name.endsWith('.azw8'))return readMobi(file);const s=decode(b,opts.txt_encoding||'auto');if(name.endsWith('.fb2'))return readFb2(s);if(name.endsWith('.odt'))return readOdt(file);if(name.endsWith('.docx'))return readDocx(file);if(name.endsWith('.rtf'))return{title:file.name.replace(/\.[^.]+$/,''),author:'',language:'en',chapters:[{title:'',html:txtHtml(rtfToText(s),opts)}]};if(name.endsWith('.md')||name.endsWith('.markdown'))return{title:file.name.replace(/\.[^.]+$/,''),author:'',language:'en',chapters:[{title:'',html:sanitize(mdHtml(s))}]};if(name.endsWith('.html')||name.endsWith('.htm')||name.endsWith('.xhtml')){const d=new DOMParser().parseFromString(s,'text/html'),author=d.querySelector('meta[name="author"],meta[property="article:author"]')?.getAttribute('content')||'';return{title:d.title||file.name,author,language:d.documentElement.lang||'en',chapters:[{title:'',html:sanitize(d.body.innerHTML)}]};}if(name.endsWith('.txt'))return{title:file.name.replace(/\.[^.]+$/,''),author:'',language:'en',chapters:[{title:'',html:txtHtml(s,opts)}]};throw Error('Unsupported browser input format: '+file.name);}
+async function parse(file,opts){const name=file.name.toLowerCase();if(name.endsWith('.pdf'))return readPdf(file);const b=new Uint8Array(await file.arrayBuffer());if(name.endsWith('.fb2.zip')||name.endsWith('.fbz')){const z=await unzip(b),entries=[...z.entries()].filter(([p])=>p.toLowerCase().endsWith('.fb2'));if(entries.length!==1)throw Error('FB2 ZIP must contain exactly one .fb2 file');return readFb2(utf8.decode(entries[0][1]));}if(name.endsWith('.fb3.zip')||name.endsWith('.fb3'))return readFb3(b);if(/\.(?:epub[23]?|kepub)$/.test(name)){if(opts.repair_resources){const report=await auditEpub(file);if(report.unique_repairs.length){const repaired=await repairEpub(file);file=new File([repaired],file.name,{type:file.type||'application/epub+zip'});}}return readEpub(file);}if(name.endsWith('.mobi')||name.endsWith('.azw')||name.endsWith('.azw3')||name.endsWith('.azw8'))return readMobi(file);const s=decode(b,opts.txt_encoding||'auto');if(name.endsWith('.fb2'))return readFb2(s);if(name.endsWith('.odt'))return readOdt(file);if(name.endsWith('.docx'))return readDocx(file);if(name.endsWith('.rtf'))return{title:file.name.replace(/\.[^.]+$/,''),author:'',language:'en',chapters:[{title:'',html:txtHtml(rtfToText(s),opts)}]};if(name.endsWith('.md')||name.endsWith('.markdown'))return{title:file.name.replace(/\.[^.]+$/,''),author:'',language:'en',chapters:[{title:'',html:sanitize(mdHtml(s))}]};if(name.endsWith('.html')||name.endsWith('.htm')||name.endsWith('.xhtml')){const d=new DOMParser().parseFromString(s,'text/html'),author=d.querySelector('meta[name="author"],meta[property="article:author"]')?.getAttribute('content')||'';return{title:d.title||file.name,author,language:d.documentElement.lang||'en',chapters:[{title:'',html:sanitize(d.body.innerHTML)}]};}if(name.endsWith('.txt'))return{title:file.name.replace(/\.[^.]+$/,''),author:'',language:'en',chapters:[{title:'',html:txtHtml(s,opts)}]};throw Error('Unsupported browser input format: '+file.name);}
 function rewriteChapter(ch,index,b){
  const html=sanitize(ch.html);if(!ch.sourcePath||!b.resources?.length&&!b.spineMap)return html;
  const d=new DOMParser().parseFromString('<html><body>'+html+'</body></html>','text/html'),resourceMap=new Map((b.resources||[]).map(r=>[r.sourcePath,r.path]));
@@ -597,12 +599,27 @@ async function toEpub(b,version,kepub=false,opts={}){
  const navItem=version==='3.0'?'<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>':'<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>';
  const spineAttrs=version==='2.0'?' toc="ncx"':'';
  entries.push(['META-INF/container.xml',enc.encode('<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>')]);
- entries.push(['OEBPS/content.opf',enc.encode('<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="'+version+'" unique-identifier="uid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">urn:uuid:'+crypto.randomUUID()+'</dc:identifier><dc:title>'+esc(b.title)+'</dc:title><dc:language>'+esc(b.language||'en')+'</dc:language><dc:creator>'+esc(b.author||'Unknown')+'</dc:creator></metadata><manifest>'+chapManifest+resourceManifest+navItem+'</manifest><spine'+spineAttrs+'>'+spine+'</spine></package>')]);
+ entries.push(['OEBPS/content.opf',enc.encode('<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="'+version+'" unique-identifier="uid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">urn:uuid:'+crypto.randomUUID()+'</dc:identifier><dc:title>'+esc(b.title)+'</dc:title><dc:language>'+esc(b.language||'en')+'</dc:language><dc:creator>'+esc(b.author||'Unknown')+'</dc:creator>'+coverMeta+'</metadata><manifest>'+chapManifest+resourceManifest+navItem+'</manifest><spine'+spineAttrs+'>'+spine+'</spine></package>')]);
  if(version==='3.0')entries.push(['OEBPS/nav.xhtml',enc.encode('<?xml version="1.0" encoding="UTF-8"?>'+nav)]);else entries.push(['OEBPS/toc.ncx',enc.encode('<?xml version="1.0" encoding="UTF-8"?>'+ncx)]);
  b.chapters.forEach((c,i)=>entries.push(['OEBPS/text/chapter'+i+'.xhtml',enc.encode('<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>'+esc(c.title)+'</title></head><body>'+(kepub?koboWrapHtml(rewriteChapter(c,i,b),i):rewriteChapter(c,i,b))+'</body></html>')]));
  for(const r of b.resources||[])entries.push([r.path,r.data]);
  return zip(entries,'application/epub+zip',opts.output_compression||'standard');
 }
+export async function inspectBookImages(file,options={}){
+ const book=await parse(file,options);
+ const images=(book.resources||[])
+  .filter(resource=>(resource.media||'').toLowerCase().startsWith('image/'))
+  .map(({path,sourcePath,media,data})=>({path:sourcePath||path,media,data,cover:false}));
+ if(book.coverData){
+  const index=images.findIndex(image=>image.data===book.coverData);
+  const cover=index>=0?images.splice(index,1)[0]:{
+   path:'',media:book.coverMediaType||'image/jpeg',data:book.coverData
+  };
+  images.unshift({...cover,cover:true});
+ }
+ return images;
+}
+
 function isAnimatedPng(data){
  const view=new DataView(data.buffer,data.byteOffset,data.byteLength);
  for(let offset=8;offset+12<=data.length;){

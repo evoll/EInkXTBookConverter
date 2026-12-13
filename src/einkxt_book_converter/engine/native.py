@@ -1,5 +1,6 @@
 from __future__ import annotations
 from pathlib import Path
+from ..book_model import BookDocument
 from ..importers.fb2 import import_fb2
 from ..importers.fb2_archive import import_fb2_zip
 from ..importers.fb3 import import_fb3
@@ -79,7 +80,7 @@ def can_convert_native(source: Path, destination: Path) -> bool:
     destination_name = destination.name.lower()
     src = source.suffix.lower().lstrip(".")
     dst = destination.suffix.lower().lstrip(".")
-    source_fb2zip = source_name.endswith(".fb2.zip")
+    source_fb2zip = source_name.endswith((".fb2.zip", ".fbz"))
     source_fb3zip = source_name.endswith(".fb3.zip")
     destination_fb2zip = destination_name.endswith(".fb2.zip")
     destination_fb3zip = destination_name.endswith(".fb3.zip")
@@ -127,10 +128,10 @@ def _apply_unique_resource_repairs(book) -> int:
     return repaired
 
 
-def convert_native(source: Path, destination: Path, *, clean: bool = True, options=None) -> None:
+def import_native_book(source: Path, options=None) -> BookDocument:
     src = source.suffix.lower()
     source_name = source.name.lower()
-    if source_name.endswith(".fb2.zip"):
+    if source_name.endswith((".fb2.zip", ".fbz")):
         book = import_fb2_zip(source)
     elif source_name.endswith(".fb3.zip") or src == ".fb3":
         book = import_fb3(source)
@@ -162,6 +163,11 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
         book = import_epub(source)
     else:
         raise NotImplementedError(f"Native importer for {source.suffix} is not available.")
+    return book
+
+
+def convert_native(source: Path, destination: Path, *, clean: bool = True, options=None) -> None:
+    book = import_native_book(source, options)
     if options is not None:
         from .preservation import apply_preservation_options
         apply_preservation_options(book, options)
@@ -169,16 +175,8 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
         repaired = _apply_unique_resource_repairs(book)
         book.diagnostics.append(f"Applied unique resource repairs: {repaired}.")
     if options is not None and getattr(options, "optimize_images", False):
-        from .eink_optimize import optimize_document_images
-        optimize_document_images(book, profile=options.image_profile if options.image_profile != "custom" else "generic",
-                                max_side=options.image_max_side, grayscale=options.image_grayscale,
-                                atkinson_dither=options.atkinson_dither,
-                                jpeg_quality=options.jpeg_quality,
-                                brightness=getattr(options, 'image_brightness', 1.0),
-                                contrast=getattr(options, 'image_contrast', 1.0),
-                                whiten_background=getattr(options, 'image_whiten_background', 0),
-                                gray_levels=getattr(options, 'image_gray_levels', None),
-                                dither=getattr(options, 'image_dither', None))
+        from .eink_optimize import image_optimization_settings, optimize_document_images
+        optimize_document_images(book, **image_optimization_settings(options))
     if clean:
         report = clean_book(book)
         book.diagnostics.extend(report.changes)

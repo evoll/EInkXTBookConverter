@@ -11,6 +11,23 @@ PROFILES = {
     "xteink_x3": (792, 528),
 }
 
+
+def image_optimization_settings(options) -> dict:
+    """Translate conversion options for both image export and preview."""
+    return {
+        "profile": options.image_profile if options.image_profile != "custom" else "generic",
+        "max_side": options.image_max_side,
+        "grayscale": options.image_grayscale,
+        "atkinson_dither": options.atkinson_dither,
+        "jpeg_quality": options.jpeg_quality,
+        "brightness": getattr(options, "image_brightness", 1.0),
+        "contrast": getattr(options, "image_contrast", 1.0),
+        "whiten_background": getattr(options, "image_whiten_background", 0),
+        "gray_levels": getattr(options, "image_gray_levels", None),
+        "dither": getattr(options, "image_dither", None),
+    }
+
+
 def optimize_image(data: bytes, media_type: str, profile: Profile = "generic", *,
                   max_side: int | None = None, grayscale: bool = False,
                   atkinson_dither: bool = False, jpeg_quality: int = 84,

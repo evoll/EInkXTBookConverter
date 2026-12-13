@@ -310,6 +310,8 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None, c
                 continue
             if version == '3.0' and child_name == 'meta' and child.attrib.get('property') == 'dcterms:modified':
                 continue  # Emit one fresh EPUB 3 modified timestamp below.
+            if child_name == 'meta' and child.get('name', '').lower() == 'cover':
+                continue  # The manifest resource ID is regenerated below.
             if version == '2.0' and child_name == 'meta' and ('property' in child.attrib or 'refines' in child.attrib):
                 continue  # EPUB 3 refinement syntax is not valid in an EPUB 2 package.
             metadata.append(child)
@@ -353,6 +355,7 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None, c
         if source_item and source_item.get('id'):
             source_id_to_new[source_item['id']] = f'res{index}'
     used = {'nav.xhtml', 'toc.ncx', 'styles/book.css'} | {href for _cid, href, _index in chapter_files}
+    cover_id = None
     for index, (href, (media, data)) in enumerate(book.resources.items(), 1):
         clean = href.replace('\\', '/')
         clean = posixpath.normpath(clean)
@@ -366,15 +369,18 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None, c
         resource_map[href] = '../' + encoded_clean
         resource_map[href.lstrip('#')] = '../' + encoded_clean
         attrs = {'id':f'res{index}', 'href':encoded_clean, 'media-type':media}
+        is_cover = cover_id is None and book.cover_bytes is data and media.startswith('image/')
+        if is_cover:
+            cover_id = attrs['id']
         source_item = source_item_by_href.get(href)
         if source_item and version == '3.0':
             properties = [token for token in source_item.get('properties', '').split()
-                          if token not in {'nav'}]
-            if book.cover_bytes is data and 'cover-image' not in properties:
+                          if token not in {'nav', 'cover-image'}]
+            if is_cover:
                 properties.append('cover-image')
             if properties:
                 attrs['properties'] = ' '.join(properties)
-        elif book.cover_bytes is data and version == '3.0':
+        elif is_cover and version == '3.0':
             attrs['properties'] = 'cover-image'
         if source_item:
             fallback = source_item.get('fallback', '')
@@ -382,6 +388,23 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None, c
             if mapped_fallback:
                 attrs['fallback'] = mapped_fallback
         ET.SubElement(manifest, f'{{{OPF_NS}}}item', attrs)
+    if cover_id is None and book.cover_bytes and (book.cover_media_type or '').startswith('image/'):
+        media = book.cover_media_type
+        suffix = {'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif',
+                  'image/svg+xml': 'svg', 'image/webp': 'webp'}.get(media, 'bin')
+        cover_href = f'images/cover.{suffix}'
+        index = 2
+        while cover_href in used:
+            cover_href = f'images/cover-{index}.{suffix}'
+            index += 1
+        cover_id = f'res{len(resource_entries) + 1}'
+        resource_entries.append((cover_href, media, book.cover_bytes, cover_id))
+        attrs = {'id': cover_id, 'href': cover_href, 'media-type': media}
+        if version == '3.0':
+            attrs['properties'] = 'cover-image'
+        ET.SubElement(manifest, f'{{{OPF_NS}}}item', attrs)
+    if version == '2.0' and cover_id:
+        ET.SubElement(metadata, f'{{{OPF_NS}}}meta', {'name': 'cover', 'content': cover_id})
     if version == '3.0':
         nav = ET.SubElement(manifest, f'{{{OPF_NS}}}item', {'id':'nav', 'href':'nav.xhtml', 'media-type':'application/xhtml+xml', 'properties':'nav'})
     else:

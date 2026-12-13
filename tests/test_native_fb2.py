@@ -36,6 +36,60 @@ def test_native_fb2_roundtrip_original_user_book(tmp_path):
 
 
 
+def test_native_convert_accepts_fbz_sources(tmp_path):
+    from zipfile import ZipFile
+
+    from einkxt_book_converter.conversion.dispatcher import convert_file
+
+    source = tmp_path / "input.fbz"
+    with ZipFile(source, "w") as archive:
+        archive.writestr(
+            "book.fb2",
+            '<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">'
+            '<description><title-info><book-title>Archive title</book-title>'
+            '<lang>en</lang></title-info></description>'
+            '<body><section><p>Archived chapter.</p></section></body></FictionBook>',
+        )
+    destination = tmp_path / "output.fb2"
+    convert_file(source, destination)
+    restored = import_fb2(destination)
+    assert restored.metadata.title == "Archive title"
+    assert any(node.text == "Archived chapter." for node in restored.walk())
+
+
+def test_native_epub2_cover_uses_the_manifest_id_and_can_be_removed(tmp_path):
+    from zipfile import ZipFile
+
+    from einkxt_book_converter.conversion.dispatcher import convert_file
+    from einkxt_book_converter.conversion_options import ConversionOptions
+    from einkxt_book_converter.exporters.epub import export_epub
+    from einkxt_book_converter.importers.epub import import_epub
+    from einkxt_book_converter.importers.text import import_txt
+
+    text = tmp_path / "source.txt"
+    text.write_text("Cover metadata", encoding="utf-8")
+    book = import_txt(text)
+    book.cover_media_type = "image/png"
+    book.cover_bytes = b"standalone cover data"
+    book.resources["images/cover.png"] = ("image/png", b"unrelated interior image")
+    source = tmp_path / "source.epub"
+    export_epub(book, source, version="2.0")
+    restored = import_epub(source)
+    assert restored.cover_bytes == book.cover_bytes
+    assert restored.resources["images/cover.png"][1] == b"unrelated interior image"
+    with ZipFile(source) as archive:
+        opf = ET.fromstring(archive.read("OEBPS/content.opf"))
+        cover_meta = opf.find(".//{*}meta[@name='cover']")
+        assert cover_meta is not None
+        cover = opf.find(f".//{{*}}item[@id='{cover_meta.get('content')}']")
+        assert cover is not None and cover.get("href") != "images/cover.png"
+
+    without_cover = tmp_path / "without-cover.epub"
+    options = ConversionOptions(preserve_cover=False, output_version="epub2")
+    convert_file(source, without_cover, options=options)
+    assert import_epub(without_cover).cover_bytes is None
+
+
 def test_native_fb2_epub_fb2_roundtrip(tmp_path):
     source = tmp_path / "input.fb2"
     source.write_text(f"""<?xml version='1.0' encoding='utf-8'?>

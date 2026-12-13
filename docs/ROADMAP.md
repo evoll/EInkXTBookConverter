@@ -1,3 +1,10 @@
+## Stage 4.359 — book image previews for Desktop and Web
+
+- Inspect the cover and embedded resources of an individual queued book. Browse original and processed PNG and JPEG images with dimensions and encoded byte sizes, and identify unsupported image formats.
+- Use the actual image export transform for previews. Keep EPUB 2 cover metadata tied to the regenerated manifest ID, and preserve a standalone cover in native EPUB export.
+- Open the FBZ alias through the same importer as FB2.zip and route EPUB2/EPUB3 suffixes through the browser EPUB importer.
+- Synchronize product version 0.4.258 and Android build number 4359.
+
 ## Stage 4.358 — cross-platform tonal image settings
 
 - Add brightness, contrast, background whitening, 2/4/16/256 gray levels and optional Atkinson or Floyd–Steinberg dithering to Desktop, browser-local Web, Android offline and the native API. Preserve the previous Atkinson selection when loading preferences.
@@ -18,8 +25,8 @@ Requested 2026-12-13. This is a new feature backlog, not an implemented stage.
 - [ ] Add per-book metadata inspection and editable title, authors, series and series index, language, subjects, description, publisher, date and identifiers; distinguish unchanged values from explicit clearing.
 - [ ] Apply overrides to output only, respecting target-format capabilities and reporting unsupported fields; preserve source files and unrelated metadata.
 - [ ] Add cover inspection, replacement and removal, with consistent resource references.
-- [ ] Add lazy per-book image inventory and original/processed previews for covers and embedded raster resources, including dimensions, encoded byte sizes and previous/next navigation.
-- [ ] Use the actual export image transform for preview; connect brightness, contrast, background whitening, gray levels, dithering, JPEG quality and size settings from Stage 4.358 to the preview. Report unsupported resources.
+- [ ] Extend the Desktop and browser-local Web image previews from Stage 4.359 to Android and the optional native API.
+- [ ] Use the actual export image transform and report unsupported resources in the Android and native API preview paths.
 - [ ] Add original, photo, four-level, sixteen-level, monochrome engraving, document and custom processing presets; keep existing device profiles independent.
 - [ ] Support separate cover/interior settings and per-image opt-out; retain per-book edits without retaining all source payloads in RAM.
 - [ ] Implement Desktop, browser-local Web, Android offline and optional native API paths; keep GitHub Pages independent of a server.

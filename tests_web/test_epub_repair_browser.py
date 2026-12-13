@@ -360,7 +360,7 @@ def make_cover_epub(path: Path) -> None:
     container = b'<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'
     opf = b'<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">urn:uuid:cover-fixture</dc:identifier><dc:title>Cover metadata fixture</dc:title><dc:language>en</dc:language></metadata><manifest><item id="cover" href="images/cover.png" media-type="image/png" properties="cover-image"/><item id="chapter" href="text/chapter.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="chapter"/></spine></package>'
     chapter = b'<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><body><p>Cover metadata extraction.</p></body></html>'
-    image = base64.b64decode("iVBORw0KGgo=")
+    image = png_rgb(80, 60)
     with zipfile.ZipFile(path, "w") as archive:
         archive.writestr("mimetype", "application/epub+zip", compress_type=zipfile.ZIP_STORED)
         archive.writestr("META-INF/container.xml", container)
@@ -843,10 +843,34 @@ A **bold** and *italic* [link](https://example.com).
                 page.locator("#files").set_input_files(str(cover_epub_fixture))
                 page.locator("#output-format").select_option("epub3")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                page.locator("#gray").check()
+                page.get_by_role("button", name="Preview images · cover-meta.epub", exact=True).click()
+                page.locator("#image-preview-processed").wait_for(state="visible")
+                assert page.locator("#image-preview-name").inner_text() == "1 / 1 · Cover"
+                assert "80 × 60" in page.locator("#image-preview-original-size").inner_text()
+                assert page.locator("#image-preview-next").is_disabled()
+                preview_png = base64.b64decode(page.eval_on_selector("#image-preview-processed", """async image => {
+                    const bytes = new Uint8Array(await (await fetch(image.src)).arrayBuffer());
+                    return btoa(String.fromCharCode(...bytes));
+                }"""))
+                page.locator("#image-preview").get_by_role("button", name="Close", exact=True).click()
+                assert page.locator("#image-preview").is_hidden()
                 cover_preserved_epub = tmp_path / "cover-preserved.epub"
                 cover_preserved_epub.write_bytes(capture_local_download(page))
                 with zipfile.ZipFile(cover_preserved_epub) as archive:
                     assert b'properties="cover-image"' in archive.read("OEBPS/content.opf")
+                    exported_cover = next(name for name in archive.namelist() if name.endswith("/cover.png"))
+                    assert archive.read(exported_cover) == preview_png
+                page.locator("#output-format").select_option("epub2")
+                with zipfile.ZipFile(io.BytesIO(capture_local_download(page))) as archive:
+                    opf = ET.fromstring(archive.read("OEBPS/content.opf"))
+                    cover_meta = opf.find(".//{*}meta[@name='cover']")
+                    assert cover_meta is not None
+                    cover = opf.find(f".//{{*}}item[@id='{cover_meta.get('content')}']")
+                    assert cover is not None
+                    assert archive.read("OEBPS/" + cover.get("href")) == preview_png
+                page.locator("#gray").uncheck()
+                page.locator("#optimize").uncheck()
                 page.locator("#preserve-cover").uncheck()
                 page.locator("#files").set_input_files(str(cover_epub_fixture))
                 page.locator("#output-format").select_option("epub3")
