@@ -10,6 +10,7 @@ import 'batch_output_service.dart';
 import 'folder_import_service.dart';
 import 'native_api_service.dart';
 import 'preference_values.dart';
+import 'raster_tone.dart';
 
 final ValueNotifier<ThemeMode> appThemeMode = ValueNotifier<ThemeMode>(ThemeMode.system);
 
@@ -124,7 +125,11 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   bool _busy = false;
   bool _optimizeImages = false;
   bool _grayscaleImages = false;
-  bool _atkinsonDither = false;
+  int _imageBrightness = 100;
+  int _imageContrast = 100;
+  int _imageWhitening = 0;
+  int _imageGrayLevels = 0;
+  ImageDither _imageDither = ImageDither.none;
   double _jpegQuality = 84;
   int _imageMaxSide = 1200;
   Map<String, dynamic>? _epubAudit;
@@ -218,7 +223,11 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     'profile': _profile,
     'optimize_images': _optimizeImages,
     'grayscale_images': _grayscaleImages,
-    'atkinson_dither': _atkinsonDither,
+    'image_brightness_percent': _imageBrightness,
+    'image_contrast_percent': _imageContrast,
+    'image_whiten_background': _imageWhitening,
+    'image_gray_levels': _imageGrayLevels,
+    'image_dither': _imageDither.id,
     'jpeg_quality': _jpegQuality.round(),
     'image_max_side': _imageMaxSide,
     'prefer_server': _preferServer,
@@ -290,7 +299,15 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             );
             _optimizeImages = boolValue('optimize_images', _optimizeImages);
             _grayscaleImages = boolValue('grayscale_images', _grayscaleImages);
-            _atkinsonDither = boolValue('atkinson_dither', _atkinsonDither);
+            _imageBrightness = intValue('image_brightness_percent', 100, min: 0, max: 400);
+            _imageContrast = intValue('image_contrast_percent', 100, min: 0, max: 400);
+            _imageWhitening = intValue('image_whiten_background', 0, min: 0, max: 100);
+            final levels = intValue('image_gray_levels', 0, min: 0, max: 256);
+            _imageGrayLevels = const {2, 4, 16, 256}.contains(levels) ? levels : 0;
+            _imageDither = ImageDither.values.firstWhere(
+              (algorithm) => algorithm.id == stringValue('image_dither'),
+              orElse: () => boolValue('atkinson_dither', false) ? ImageDither.atkinson : ImageDither.none,
+            );
             _jpegQuality = intValue('jpeg_quality', _jpegQuality.round(), min: 1, max: 100).toDouble();
             _imageMaxSide = intValue('image_max_side', _imageMaxSide, min: 64, max: 10000);
             _preferServer = boolValue('prefer_server', _preferServer);
@@ -510,7 +527,12 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     'image_profile': _profile,
     'image_max_side': _imageMaxSide,
     'image_grayscale': _grayscaleImages,
-    'atkinson_dither': _atkinsonDither,
+    'atkinson_dither': _imageDither == ImageDither.atkinson,
+    'image_brightness': _imageBrightness / 100,
+    'image_contrast': _imageContrast / 100,
+    'image_whiten_background': _imageWhitening,
+    'image_gray_levels': _imageGrayLevels == 0 ? null : _imageGrayLevels,
+    'image_dither': _imageDither.id,
     'jpeg_quality': _jpegQuality.round(),
     'split_chapters': _splitChapters,
     'split_target_kb': _splitTargetKb,
@@ -716,7 +738,27 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       return _apiService.convert(baseUrl: _serverUrlController.text.trim(), fileName: book.name, input: inputBytes, outputFormat: _output, backend: _serverBackend, options: _serverOptions());
     }
     if (_canUseLocal(book)) {
-      return _service.convert(fileName: book.name, input: inputBytes, outputFormat: _localOutput, optimizeImages: _optimizeImages, imageMaxSide: _imageMaxSide, grayscaleImages: _grayscaleImages, atkinsonDither: _atkinsonDither, jpegQuality: _jpegQuality.round(), txtEncoding: _txtEncoding, txtLineMode: _txtLineMode, paragraphDetection: _paragraphDetection, splitChapters: _splitChapters, splitTargetKb: _splitTargetKb);
+      return _service.convert(
+        fileName: book.name,
+        input: inputBytes,
+        outputFormat: _localOutput,
+        optimizeImages: _optimizeImages,
+        imageMaxSide: _imageMaxSide,
+        grayscaleImages: _grayscaleImages,
+        rasterTone: RasterTone(
+          brightness: _imageBrightness / 100,
+          contrast: _imageContrast / 100,
+          whitening: _imageWhitening,
+          grayLevels: _imageGrayLevels == 0 ? null : _imageGrayLevels,
+          dither: _imageDither,
+        ),
+        jpegQuality: _jpegQuality.round(),
+        txtEncoding: _txtEncoding,
+        txtLineMode: _txtLineMode,
+        paragraphDetection: _paragraphDetection,
+        splitChapters: _splitChapters,
+        splitTargetKb: _splitTargetKb,
+      );
     }
     throw FormatException(_t('Для этого файла или формата требуется подключить нативный сервер.', 'This file or format requires a connected native server.'));
   }
@@ -1262,6 +1304,27 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   }
 
   Future<void> _showAdvancedSettings() async {
+    String ditherLabel(ImageDither algorithm) => switch (algorithm) {
+      ImageDither.none => _t('Нет', 'None'),
+      ImageDither.atkinson => _t('Аткинсон', 'Atkinson'),
+      ImageDither.floydSteinberg => _t('Флойд — Стейнберг', 'Floyd–Steinberg'),
+    };
+
+    Widget percentSlider(String label, int value, int max, int divisions, ValueChanged<double>? onChanged) =>
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('$label: $value%'),
+            Slider(
+              value: value.toDouble(),
+              max: max.toDouble(),
+              divisions: divisions,
+              semanticFormatterCallback: (value) => _t('$label: ${value.round()} процентов', '$label: ${value.round()} percent'),
+              onChanged: onChanged,
+            ),
+          ],
+        );
+
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -1287,12 +1350,55 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 value: _grayscaleImages,
                 onChanged: !_optimizeImages ? null : (value) { setState(() => _grayscaleImages = value); updateSheet(() {}); _saveConversionSettings(); },
               ),
-              if (_grayscaleImages) SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Atkinson dithering'),
-                value: _atkinsonDither,
-                onChanged: (value) { setState(() => _atkinsonDither = value); updateSheet(() {}); _saveConversionSettings(); },
+              percentSlider(
+                _t('Яркость', 'Brightness'), _imageBrightness, 400, 80,
+                !_optimizeImages ? null : (value) {
+                  setState(() => _imageBrightness = value.round());
+                  updateSheet(() {});
+                },
               ),
+              percentSlider(
+                _t('Контраст', 'Contrast'), _imageContrast, 400, 80,
+                !_optimizeImages ? null : (value) {
+                  setState(() => _imageContrast = value.round());
+                  updateSheet(() {});
+                },
+              ),
+              percentSlider(
+                _t('Осветление фона', 'Background whitening'), _imageWhitening, 100, 100,
+                !_optimizeImages ? null : (value) {
+                  setState(() => _imageWhitening = value.round());
+                  updateSheet(() {});
+                },
+              ),
+              if (_grayscaleImages) ...[
+                DropdownButtonFormField<int>(
+                  initialValue: _imageGrayLevels,
+                  decoration: InputDecoration(labelText: _t('Уровни серого', 'Gray levels')),
+                  items: [0, 2, 4, 16, 256].map((levels) => DropdownMenuItem(
+                    value: levels, child: Text(levels == 0 ? _t('Авто', 'Automatic') : '$levels'),
+                  )).toList(),
+                  onChanged: !_optimizeImages ? null : (value) {
+                    if (value == null) return;
+                    setState(() => _imageGrayLevels = value);
+                    updateSheet(() {});
+                    _saveConversionSettings();
+                  },
+                ),
+                DropdownButtonFormField<ImageDither>(
+                  initialValue: _imageDither,
+                  decoration: InputDecoration(labelText: _t('Дизеринг', 'Dithering')),
+                  items: ImageDither.values.map((algorithm) => DropdownMenuItem(
+                    value: algorithm, child: Text(ditherLabel(algorithm)),
+                  )).toList(),
+                  onChanged: !_optimizeImages || _imageGrayLevels == 256 ? null : (value) {
+                    if (value == null) return;
+                    setState(() => _imageDither = value);
+                    updateSheet(() {});
+                    _saveConversionSettings();
+                  },
+                ),
+              ],
               Text(_t('Качество JPEG: ${_jpegQuality.round()}', 'JPEG quality: ${_jpegQuality.round()}')),
               Slider(value: _jpegQuality, min: 1, max: 100, divisions: 99, semanticFormatterCallback: (value) => _t('Качество JPEG: ${value.round()} процентов', 'JPEG quality: ${value.round()} percent'), onChanged: (value) { setState(() => _jpegQuality = value); updateSheet(() {}); }),
               Text(_t('Максимальная сторона изображения: $_imageMaxSide px', 'Maximum image side: $_imageMaxSide px')),
@@ -1477,7 +1583,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                       _jpegQuality = selected.jpegQuality.toDouble();
                       _imageMaxSide = selected.maxImageSide;
                       _grayscaleImages = false;
-                      _atkinsonDither = false;
+                      _imageGrayLevels = 0;
+                      _imageDither = ImageDither.none;
                     }
                   });
                   _saveConversionSettings();

@@ -122,6 +122,40 @@ def test_desktop_language_selector_uses_single_localized_label(
 
 
 
+def test_desktop_restores_image_controls_and_applies_them_on_conversion(desktop_window, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QFileDialog, QMessageBox
+    from einkxt_book_converter.ui import app as desktop
+
+    settings = desktop_window.settings
+    settings.setValue("conversion/optimize_images", True)
+    settings.setValue("conversion/image_grayscale", True)
+    settings.setValue("conversion/atkinson_dither", True)
+    settings.setValue("conversion/image_brightness", 1.25)
+    settings.setValue("conversion/image_contrast", 0.8)
+    settings.setValue("conversion/image_whiten_background", 30)
+    settings.setValue("conversion/image_gray_levels", 4)
+    settings.sync()
+    observed = []
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *args: str(tmp_path))
+    monkeypatch.setattr(QMessageBox, "information", lambda *args: None)
+    monkeypatch.setattr(desktop, "convert_file", lambda *args, **kwargs: observed.append(kwargs["options"]))
+    restored = MainWindow()
+    try:
+        assert restored.image_dither.currentData() == "atkinson"
+        restored.files.append(tmp_path / "source.txt")
+        restored.convert()
+        options, = observed
+        assert options.optimize_images and options.image_grayscale
+        assert options.image_dither == "atkinson"
+        assert options.image_gray_levels == 4
+        assert options.image_brightness == 1.25
+        assert options.image_contrast == 0.8
+        assert options.image_whiten_background == 30
+        assert settings.value("conversion/image_dither") == "atkinson"
+    finally:
+        restored.close()
+
+
 def test_desktop_file_queue_rejects_unsupported_extensions(desktop_window, tmp_path):
     supported = tmp_path / "book.EPUB"
     unsupported = tmp_path / "video.mp4"

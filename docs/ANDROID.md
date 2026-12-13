@@ -1,3 +1,8 @@
+## Stage 4.358 — offline tonal image controls
+
+- Advanced settings provide brightness, contrast, background whitening, 2/4/16/256 grayscale levels and optional Atkinson or Floyd–Steinberg dithering. Existing Atkinson preferences carry over.
+- Offline conversion runs in worker isolates and applies image settings to EPUB 2 as well as EPUB 3, KEPUB, FictionBook and supported office exports. The optional native API receives the same settings.
+
 ## Stage 4.357 — lazy source queue and bounded workers
 
 - Individual file selections retain the platform file path and measured size; Android SAF folder imports retain validated app-cache handoff paths. Neither path-backed flow loads all selected book payloads into Dart memory when books are added.

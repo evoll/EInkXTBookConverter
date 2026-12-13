@@ -1,6 +1,6 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.357.0';
-import {writeKf8} from './kf8-browser.js?v=4.357.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.358.0';
+import {writeKf8} from './kf8-browser.js?v=4.358.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -603,39 +603,107 @@ async function toEpub(b,version,kepub=false,opts={}){
  for(const r of b.resources||[])entries.push([r.path,r.data]);
  return zip(entries,'application/epub+zip',opts.output_compression||'standard');
 }
+function isAnimatedPng(data){
+ const view=new DataView(data.buffer,data.byteOffset,data.byteLength);
+ for(let offset=8;offset+12<=data.length;){
+  const length=view.getUint32(offset),type=view.getUint32(offset+4);
+  if(length>data.length-offset-12||type===0x49444154)return false;
+  if(type===0x6163544c)return true; // acTL, before the first IDAT
+  offset+=length+12;
+ }
+ return false;
+}
+
+const clampByte=value=>Math.max(0,Math.min(255,value));
+const luminance=(red,green,blue)=>Math.round(red*.299+green*.587+blue*.114);
+
+function processRasterPixels(pixels,width,height,options){
+ const {brightness,contrast,whitening,grayscale,levels,dither}=options;
+ if(brightness!==1){
+  for(let i=0;i<pixels.length;i+=4){
+   for(let channel=0;channel<3;channel++)pixels[i+channel]=Math.trunc(clampByte(pixels[i+channel]*brightness));
+  }
+ }
+ if(contrast!==1){
+  let sum=0;
+  for(let i=0;i<pixels.length;i+=4)sum+=luminance(pixels[i],pixels[i+1],pixels[i+2]);
+  const mean=Math.round(sum/(width*height));
+  for(let i=0;i<pixels.length;i+=4){
+   for(let channel=0;channel<3;channel++){
+    pixels[i+channel]=Math.trunc(clampByte(mean+(pixels[i+channel]-mean)*contrast));
+   }
+  }
+ }
+ if(whitening){
+  const threshold=255-Math.round(127*whitening/100);
+  for(let i=0;i<pixels.length;i+=4){
+   for(let channel=0;channel<3;channel++)if(pixels[i+channel]>=threshold)pixels[i+channel]=255;
+  }
+ }
+ if(!grayscale)return;
+ const step=255/(levels-1);
+ if(dither==='none'||levels===256){
+  for(let i=0;i<pixels.length;i+=4){
+   const value=Math.round(luminance(pixels[i],pixels[i+1],pixels[i+2])/step)*step;
+   pixels[i]=pixels[i+1]=pixels[i+2]=value;
+  }
+  return;
+ }
+ const kernel=dither==='floyd-steinberg'
+  ?[[1,0,7/16],[-1,1,3/16],[0,1,5/16],[1,1,1/16]]
+  :[[1,0,1/8],[2,0,1/8],[-1,1,1/8],[0,1,1/8],[1,1,1/8],[0,2,1/8]];
+ const errors=Array.from({length:3},()=>new Float64Array(width));
+ for(let y=0;y<height;y++){
+  const current=errors[0];
+  for(let x=0;x<width;x++){
+   const index=(y*width+x)*4;
+   const old=clampByte(luminance(pixels[index],pixels[index+1],pixels[index+2])+current[x]);
+   const value=Math.round(old/step)*step;
+   pixels[index]=pixels[index+1]=pixels[index+2]=value;
+   const error=old-value;
+   if(!error)continue;
+   for(const [dx,dy,weight] of kernel){
+    const target=x+dx;
+    if(target>=0&&target<width)errors[dy][target]+=error*weight;
+   }
+  }
+  current.fill(0);
+  errors.push(errors.shift());
+ }
+}
+
 export async function optimizeBrowserImage(data,media,opts){
- if(!['image/png','image/jpeg'].includes((media||'').toLowerCase().split(';')[0].trim()))return{data,media};
- if(typeof createImageBitmap!=='function')return{data,media};
- let bitmap;try{bitmap=await createImageBitmap(new Blob([data],{type:media}));}catch{return{data,media};}
- const max=Math.max(64,Math.min(10000,Number(opts.image_max_side)||1200));
+ const type=(media||'').toLowerCase().split(';')[0].trim();
+ if(!['image/png','image/jpeg'].includes(type)||typeof createImageBitmap!=='function')return{data,media};
+ if(type==='image/png'&&isAnimatedPng(data))return{data,media};
+ let bitmap;
+ try{bitmap=await createImageBitmap(new Blob([data],{type}));}catch{return{data,media};}
+ const bounded=(value,min,max,fallback)=>Number.isFinite(value)?Math.min(max,Math.max(min,value)):fallback;
+ const brightness=bounded(opts.image_brightness,0,4,1);
+ const contrast=bounded(opts.image_contrast,0,4,1);
+ const whitening=bounded(opts.image_whiten_background,0,100,0);
+ const dither=['none','atkinson','floyd-steinberg'].includes(opts.image_dither)
+  ?opts.image_dither:opts.atkinson_dither?'atkinson':'none';
+ const levels=[2,4,16,256].includes(opts.image_gray_levels)?opts.image_gray_levels:dither==='none'?256:16;
+ const max=bounded(opts.image_max_side,64,10000,1200);
  const scale=Math.min(1,max/Math.max(bitmap.width,bitmap.height));
  const width=Math.max(1,Math.round(bitmap.width*scale)),height=Math.max(1,Math.round(bitmap.height*scale));
- if(scale===1&&!opts.image_grayscale){bitmap.close();return{data,media};}
- const canvas=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(width,height):Object.assign(document.createElement('canvas'),{width,height});
- const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx){bitmap.close();return{data,media};}
- ctx.drawImage(bitmap,0,0,width,height);bitmap.close();
- const imageData=ctx.getImageData(0,0,width,height),pixels=imageData.data;
- if(opts.image_grayscale&&opts.atkinson_dither){
-  const count=width*height,work=new Float32Array(count);
-  for(let i=0,p=0;i<count;i++,p+=4)work[i]=pixels[p]*.299+pixels[p+1]*.587+pixels[p+2]*.114;
-  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
-   const index=y*width+x,old=Math.max(0,Math.min(255,work[index]));
-   const next=Math.round(old/17)*17;work[index]=next;
-   const error=(old-next)/8;if(!error)continue;
-   if(x+1<width)work[index+1]+=error;
-   if(x+2<width)work[index+2]+=error;
-   if(y+1<height){if(x>0)work[index+width-1]+=error;work[index+width]+=error;if(x+1<width)work[index+width+1]+=error;}
-   if(y+2<height)work[index+2*width]+=error;
-  }
-  for(let i=0,p=0;i<count;i++,p+=4){const value=Math.max(0,Math.min(255,Math.round(work[i])));pixels[p]=pixels[p+1]=pixels[p+2]=value;}
- }else if(opts.image_grayscale){
-  for(let i=0;i<pixels.length;i+=4){const value=Math.round(pixels[i]*.299+pixels[i+1]*.587+pixels[i+2]*.114);pixels[i]=pixels[i+1]=pixels[i+2]=value;}
+ const adjust=brightness!==1||contrast!==1||whitening!==0||opts.image_grayscale;
+ let canvas,ctx;
+ try{
+  if(scale===1&&!adjust&&type==='image/png')return{data,media};
+  canvas=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(width,height):Object.assign(document.createElement('canvas'),{width,height});
+  ctx=canvas.getContext('2d',{willReadFrequently:Boolean(adjust)});
+  if(!ctx)return{data,media};
+  ctx.drawImage(bitmap,0,0,width,height);
+ }finally{bitmap.close();}
+ if(adjust){
+  const imageData=ctx.getImageData(0,0,width,height);
+  processRasterPixels(imageData.data,width,height,{brightness,contrast,whitening,grayscale:opts.image_grayscale,levels,dither});
+  ctx.putImageData(imageData,0,0);
  }
- ctx.putImageData(imageData,0,0);
- let alpha=false;
- for(let i=3;i<pixels.length;i+=4){if(pixels[i]!==255){alpha=true;break;}}
- const type=(alpha||media.toLowerCase().startsWith('image/png'))?'image/png':'image/jpeg';
- const blob=canvas.convertToBlob?await canvas.convertToBlob({type,quality:Math.max(.01,Math.min(1,(Number(opts.jpeg_quality)||84)/100))}):await new Promise(resolve=>canvas.toBlob(resolve,type,Math.max(.01,Math.min(1,(Number(opts.jpeg_quality)||84)/100))));
+ const quality=bounded(opts.jpeg_quality,1,100,84)/100;
+ const blob=canvas.convertToBlob?await canvas.convertToBlob({type,quality}):await new Promise(resolve=>canvas.toBlob(resolve,type,quality));
  if(!blob)throw new Error('Browser image optimization failed to encode an image.');
  return{data:new Uint8Array(await blob.arrayBuffer()),media:type};
 }

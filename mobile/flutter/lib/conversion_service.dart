@@ -8,6 +8,8 @@ import 'package:html/dom.dart' as html_dom;
 import 'package:html/parser.dart' as html_parser;
 import 'package:image/image.dart' as img;
 
+import 'raster_tone.dart';
+
 Map<String, Object?> _auditEpubInIsolate(String fileName, Uint8List input) =>
     const ConversionService()._auditEpubSync(fileName, input);
 
@@ -1106,13 +1108,14 @@ class ConversionService {
     int imageMaxSide = 0,
     bool grayscaleImages = false,
     bool atkinsonDither = false,
+    RasterTone rasterTone = const RasterTone(),
     int jpegQuality = 84,
     String txtEncoding = 'auto',
     String txtLineMode = 'paragraphs',
     String paragraphDetection = 'auto',
     bool splitChapters = false,
     int splitTargetKb = 30,
-  }) async {
+  }) => Isolate.run(() {
     final sourceExtension = _extension(fileName);
     final target = outputFormat.toLowerCase().replaceFirst('.', '');
     if (!supportedInputs.contains(sourceExtension)) {
@@ -1124,6 +1127,7 @@ class ConversionService {
     if (splitTargetKb < 1 || splitTargetKb > 5000) {
       throw const FormatException('splitTargetKb must be between 1 and 5000.');
     }
+    rasterTone.validate();
     final splitEpubChapters = splitChapters && const {'epub', 'epub2', 'kepub'}.contains(target);
     final isEpub = sourceExtension == 'epub' || sourceExtension == 'kepub';
     final isFb3 = sourceExtension == 'fb3' || sourceExtension == 'fb3zip';
@@ -1165,12 +1169,13 @@ class ConversionService {
                                 lineMode: txtLineMode,
                                 paragraphDetection: paragraphDetection,
                               );
-    final outputBook = optimizeImages && const {'fb2', 'fb2zip', 'fb3', 'fb3zip', 'epub', 'kepub', 'docx', 'odt'}.contains(target)
+    final outputBook = optimizeImages && const {'fb2', 'fb2zip', 'fb3', 'fb3zip', 'epub', 'epub2', 'kepub', 'docx', 'odt'}.contains(target)
         ? _processBookImages(
             book,
             maxSide: imageMaxSide,
             grayscale: grayscaleImages,
             atkinsonDither: atkinsonDither,
+            rasterTone: rasterTone,
             jpegQuality: jpegQuality,
           )
         : book;
@@ -1211,7 +1216,7 @@ class ConversionService {
         _ => 'text/plain',
       },
     );
-  }
+  });
 
   static const int _maxImagePixels = 16 * 1024 * 1024;
 
@@ -1234,6 +1239,7 @@ class ConversionService {
     required int maxSide,
     required bool grayscale,
     required bool atkinsonDither,
+    required RasterTone rasterTone,
     required int jpegQuality,
   }) {
     if (book.assets.isEmpty) return book;
@@ -1256,7 +1262,7 @@ class ConversionService {
           (image.width > maxSide || image.height > maxSide);
       // Avoid rewriting PNG files when no visual transformation is requested;
       // this retains ancillary chunks and source metadata.
-      if (isPng && !shouldResize && !grayscale) return asset;
+      if (isPng && !shouldResize && !grayscale && !rasterTone.adjustsColor) return asset;
       if (shouldResize) {
         final scale = maxSide / (image.width > image.height ? image.width : image.height);
         final width = (image.width * scale).round().clamp(1, maxSide).toInt();
@@ -1268,16 +1274,7 @@ class ConversionService {
           interpolation: img.Interpolation.average,
         );
       }
-      if (grayscale) {
-        image = img.grayscale(image);
-        if (atkinsonDither) {
-          image = img.quantize(
-            image,
-            numberOfColors: 16,
-            dither: img.DitherKernel.atkinson,
-          );
-        }
-      }
+      image = rasterTone.apply(image, grayscale: grayscale, legacyAtkinson: atkinsonDither);
       final processed = isJpeg
           ? img.encodeJpg(image, quality: jpegQuality.clamp(1, 100).toInt())
           : img.encodePng(image);

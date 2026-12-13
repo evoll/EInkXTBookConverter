@@ -1,3 +1,10 @@
+## Stage 4.358 — cross-platform tonal image settings
+
+- Add brightness, contrast, background whitening, 2/4/16/256 gray levels and optional Atkinson or Floyd–Steinberg dithering to Desktop, browser-local Web, Android offline and the native API. Preserve the previous Atkinson selection when loading preferences.
+- Keep animated PNGs intact and preserve PNG transparency. Apply JPEG quality even when an image fits its size limit.
+- Run Android offline conversion in worker isolates and apply image processing to EPUB 2 exports. Keep server-side input and output in separate paths so books can be re-exported in the same format. Regenerate the browser format policy from its checked-in WAT source.
+- Synchronize product version 0.4.257, browser stage and Android build number 4358.
+
 ## Stage 4.357 — lazy Android source loading and bounded conversion workers
 
 - Keep Android queue entries as source paths and file sizes instead of eagerly retaining book payloads in Dart memory. File-picker and SAF folder imports defer payload reads until conversion, structure preview, EPUB audit or repair actually needs the source.

@@ -125,6 +125,25 @@ def test_tonal_controls_preserve_alpha():
     assert Image.open(BytesIO(raw)).getpixel((0, 0)) == (255, 255, 255, 77)
 
 
+def test_optimization_keeps_rgb_png_transparency():
+    source = Image.new("RGB", (2, 1))
+    source.putdata([(220, 220, 220), (40, 100, 160)])
+    buffer = BytesIO()
+    source.save(buffer, format="PNG", transparency=(220, 220, 220))
+    raw, _ = optimize_image(buffer.getvalue(), "image/png", brightness=0.5)
+    with Image.open(BytesIO(raw)) as result:
+        assert list(result.getdata()) == [(110, 110, 110, 0), (20, 50, 80, 255)]
+
+
+def test_animated_png_is_kept_intact():
+    source = Image.new("RGB", (2, 2), "red")
+    next_frame = Image.new("RGB", (2, 2), "green")
+    buffer = BytesIO()
+    source.save(buffer, format="PNG", save_all=True, append_images=[next_frame], duration=100)
+    raw = buffer.getvalue()
+    assert optimize_image(raw, "image/png", grayscale=True) == (raw, "image/png")
+
+
 @pytest.mark.parametrize("options", [
     {"brightness": float("nan")}, {"contrast": -1},
     {"whiten_background": 101}, {"gray_levels": 3}, {"dither": "unknown"},

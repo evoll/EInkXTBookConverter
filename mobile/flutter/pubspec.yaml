@@ -1,9 +1,9 @@
 name: einkxt_book_converter
 description: Native offline ebook conversion for e-ink readers.
 publish_to: none
- # Stage 4.357: lazy path-backed inputs and bounded 1–4-book Android conversion workers.
+ # Stage 4.358: tonal raster controls for offline and native API conversion.
  # Batch output reserves collision-safe temporary handoff files.
-version: 0.4.256+4357
+version: 0.4.257+4358
 environment:
   sdk: ">=3.13.0 <4.0.0"
 dependencies:

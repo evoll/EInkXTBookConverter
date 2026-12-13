@@ -536,7 +536,7 @@ async def convert(
     output_base = re.sub(r"\.(?:fb2|fb3)\.zip$|\.fbz$", "", source_name, flags=re.IGNORECASE)
     output_base = Path(output_base).stem or "book"
     output_name = f"{output_base}.{extension}"
-    destination = workdir / output_name
+    destination = workdir / "output" / output_name
     size = 0
     limit = _max_upload_bytes()
     try:
@@ -553,6 +553,7 @@ async def convert(
         if size == 0:
             raise HTTPException(status_code=400, detail="Uploaded file is empty.")
         try:
+            destination.parent.mkdir()
             convert_file(
                 source_path,
                 destination,

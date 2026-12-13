@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'package:einkxt_book_converter/main.dart';
+import 'package:einkxt_book_converter/raster_tone.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -87,10 +88,7 @@ void main() {
       await tester.ensureVisible(grayscale);
       await tester.tap(grayscale);
       await tester.pumpAndSettle();
-      return find.ancestor(
-        of: find.text('Atkinson dithering'),
-        matching: find.byType(SwitchListTile),
-      );
+      return find.byType(DropdownButtonFormField<ImageDither>);
     }
 
     await chooseProfile('Xteink X4/X4C/X4 Pro');
@@ -98,10 +96,12 @@ void main() {
     await tester.ensureVisible(dithering);
     await tester.tap(dithering);
     await tester.pumpAndSettle();
-    expect(tester.widget<SwitchListTile>(dithering).value, isTrue);
+    await tester.tap(find.text('Аткинсон').last);
+    await tester.pumpAndSettle();
+    expect(tester.state<FormFieldState<ImageDither>>(dithering).value, ImageDither.atkinson);
 
     await chooseProfile('Xteink X3');
     dithering = await enableGrayscale();
-    expect(tester.widget<SwitchListTile>(dithering).value, isFalse);
+    expect(tester.state<FormFieldState<ImageDither>>(dithering).value, ImageDither.none);
   });
 }

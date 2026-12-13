@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import sys
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from math import isfinite
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QSettings, QLocale, QTimer
@@ -10,7 +11,7 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication, QFileDialog, QHBoxLayout, QLabel, QListWidget, QMainWindow,
     QMessageBox, QInputDialog, QPushButton, QComboBox, QCheckBox, QVBoxLayout, QWidget, QSpinBox, QFormLayout, QToolButton,
-    QScrollArea, QSplitter, QSizePolicy, QLayout,
+    QScrollArea, QSplitter, QSizePolicy, QLayout, QDoubleSpinBox,
 )
 
 from ..conversion.dispatcher import convert_file
@@ -152,17 +153,47 @@ class MainWindow(QMainWindow):
         self.image_max_side = QSpinBox(); self.image_max_side.setRange(64, 10000); self.image_max_side.setValue(1200)
         self.grayscale = QCheckBox("Grayscale")
         self.grayscale.toggled.connect(lambda checked: self.optimize_images.setChecked(True) if checked else None)
-        self.atkinson_dither = QCheckBox("Atkinson dithering (16 gray levels) / Дизеринг Аткинсона (16 уровней серого)")
-        self.atkinson_dither.setEnabled(False)
-        self.grayscale.toggled.connect(self.atkinson_dither.setEnabled)
+        self.image_brightness = QDoubleSpinBox()
+        self.image_contrast = QDoubleSpinBox()
+        for control in (self.image_brightness, self.image_contrast):
+            control.setRange(0, 4)
+            control.setSingleStep(0.05)
+            control.setValue(1)
+            control.setEnabled(False)
+            self.optimize_images.toggled.connect(control.setEnabled)
+        self.image_whiten_background = QSpinBox()
+        self.image_whiten_background.setRange(0, 100)
+        self.image_whiten_background.setSuffix(" %")
+        self.image_whiten_background.setEnabled(False)
+        self.optimize_images.toggled.connect(self.image_whiten_background.setEnabled)
+        self.image_gray_levels = QComboBox()
+        self.image_gray_levels.addItem("Automatic", None)
+        for levels in (2, 4, 16, 256):
+            self.image_gray_levels.addItem(str(levels), levels)
+        self.image_dither = QComboBox()
+        self.image_dither.addItem("None", "none")
+        self.image_dither.addItem("Atkinson", "atkinson")
+        self.image_dither.addItem("Floyd–Steinberg", "floyd-steinberg")
+        self.image_brightness_label = QLabel("Brightness")
+        self.image_contrast_label = QLabel("Contrast")
+        self.image_whiten_background_label = QLabel("Background whitening")
+        self.image_gray_levels_label = QLabel("Gray levels")
+        self.image_dither_label = QLabel("Dithering")
+        self.grayscale.toggled.connect(self.refresh_grayscale_controls)
+        self.image_gray_levels.currentIndexChanged.connect(self.refresh_grayscale_controls)
+        self.refresh_grayscale_controls()
         self.jpeg_quality = QSpinBox(); self.jpeg_quality.setRange(1, 100); self.jpeg_quality.setValue(84)
         advanced_form.addRow(self.optimize_images)
         self.image_profile_label = QLabel("Image profile")
         advanced_form.addRow(self.image_profile_label, self.image_profile)
         self.image_max_side_label = QLabel("Maximum image side (px)")
         advanced_form.addRow(self.image_max_side_label, self.image_max_side)
+        advanced_form.addRow(self.image_brightness_label, self.image_brightness)
+        advanced_form.addRow(self.image_contrast_label, self.image_contrast)
+        advanced_form.addRow(self.image_whiten_background_label, self.image_whiten_background)
         advanced_form.addRow(self.grayscale)
-        advanced_form.addRow(self.atkinson_dither)
+        advanced_form.addRow(self.image_gray_levels_label, self.image_gray_levels)
+        advanced_form.addRow(self.image_dither_label, self.image_dither)
         self.jpeg_quality_label = QLabel("JPEG quality")
         advanced_form.addRow(self.jpeg_quality_label, self.jpeg_quality)
         self.split_chapters = QCheckBox("Split EPUB at existing chapter headings / Разделять EPUB по существующим заголовкам")
@@ -239,7 +270,7 @@ class MainWindow(QMainWindow):
         self.advanced_panel.setVisible(False)
         self.advanced_toggle.toggled.connect(self.advanced_scroll.setVisible)
         settings_layout.addWidget(self.advanced_scroll, 1)
-        for widget, key in [(self.clean,"cleanup"),(self.engine,"backend"),(self.repair_resources,"repair_resources"),(self.optimize_images,"optimize_images"),(self.image_profile,"image_profile"),(self.image_max_side,"image_max_side"),(self.grayscale,"image_grayscale"),(self.jpeg_quality,"jpeg_quality"),(self.split_chapters,"split_chapters"),(self.split_target_kb,"split_target_kb"),(self.txt_encoding,"txt_encoding"),(self.txt_line_mode,"txt_line_mode"),(self.paragraph_detection,"paragraph_detection"),(self.pdf_page_size,"pdf_page_size"),(self.preserve_metadata,"preserve_metadata"),(self.preserve_styles,"preserve_styles"),(self.preserve_internal_links,"preserve_internal_links"),(self.preserve_footnotes,"preserve_footnotes"),(self.preserve_cover,"preserve_cover"),(self.embed_fonts,"embed_fonts"),(self.rebuild_toc,"rebuild_toc"),(self.output_compression,"output_compression"),(self.long_section_threshold_words,"long_section_threshold_words"),(self.suggest_chapter_splits,"suggest_chapter_splits"),(self.concurrent_books,"concurrent_books")]:
+        for widget, key in [(self.clean,"cleanup"),(self.engine,"backend"),(self.repair_resources,"repair_resources"),(self.image_profile,"image_profile"),(self.image_max_side,"image_max_side"),(self.grayscale,"image_grayscale"),(self.optimize_images,"optimize_images"),(self.jpeg_quality,"jpeg_quality"),(self.split_chapters,"split_chapters"),(self.split_target_kb,"split_target_kb"),(self.txt_encoding,"txt_encoding"),(self.txt_line_mode,"txt_line_mode"),(self.paragraph_detection,"paragraph_detection"),(self.pdf_page_size,"pdf_page_size"),(self.preserve_metadata,"preserve_metadata"),(self.preserve_styles,"preserve_styles"),(self.preserve_internal_links,"preserve_internal_links"),(self.preserve_footnotes,"preserve_footnotes"),(self.preserve_cover,"preserve_cover"),(self.embed_fonts,"embed_fonts"),(self.rebuild_toc,"rebuild_toc"),(self.output_compression,"output_compression"),(self.long_section_threshold_words,"long_section_threshold_words"),(self.suggest_chapter_splits,"suggest_chapter_splits"),(self.concurrent_books,"concurrent_books")]:
             value = self.settings.value("conversion/"+key)
             if key == "image_profile" and value in {"x4_classic", "x4_pro", "crosspoint"}:
                 value = "x4"
@@ -247,6 +278,26 @@ class MainWindow(QMainWindow):
                 if isinstance(widget, QCheckBox): widget.setChecked(str(value).lower() in ("true","1"))
                 elif isinstance(widget, QComboBox): widget.setCurrentIndex(max(0,widget.findData(value)))
                 else: widget.setValue(int(value))
+        for control, key, default, cast in (
+            (self.image_brightness, "image_brightness", 1.0, float),
+            (self.image_contrast, "image_contrast", 1.0, float),
+            (self.image_whiten_background, "image_whiten_background", 0, int),
+        ):
+            try:
+                value = cast(self.settings.value("conversion/" + key, default))
+            except (TypeError, ValueError):
+                value = default
+            control.setValue(value if isfinite(value) else default)
+        levels = self.settings.value("conversion/image_gray_levels")
+        for index in range(1, self.image_gray_levels.count()):
+            if str(levels) == str(self.image_gray_levels.itemData(index)):
+                self.image_gray_levels.setCurrentIndex(index)
+                break
+        legacy_atkinson = self.settings.value("conversion/atkinson_dither", False, type=bool)
+        dither = self.settings.value("conversion/image_dither")
+        if dither is None and legacy_atkinson:
+            dither = "atkinson"
+        self.image_dither.setCurrentIndex(max(0, self.image_dither.findData(dither)))
 
         saved_preset = self.settings.value("conversion/preset", "balanced")
         if saved_preset in {"eink_x4_classic", "eink_x4_pro", "crosspoint"}:
@@ -326,6 +377,15 @@ class MainWindow(QMainWindow):
         self.preset_label.setText("Профиль настроек" if ru else "Preset")
         self.image_profile_label.setText("Профиль изображений" if ru else "Image profile")
         self.image_max_side_label.setText("Максимальная сторона (пикс.)" if ru else "Maximum image side (px)")
+        self.image_brightness_label.setText("Яркость" if ru else "Brightness")
+        self.image_contrast_label.setText("Контраст" if ru else "Contrast")
+        self.image_whiten_background_label.setText("Осветление фона" if ru else "Background whitening")
+        self.image_gray_levels_label.setText("Уровни серого" if ru else "Gray levels")
+        self.image_dither_label.setText("Дизеринг" if ru else "Dithering")
+        self.image_gray_levels.setItemText(0, "Авто" if ru else "Automatic")
+        self.image_dither.setItemText(0, "Нет" if ru else "None")
+        self.image_dither.setItemText(1, "Аткинсон" if ru else "Atkinson")
+        self.image_dither.setItemText(2, "Флойд — Стейнберг" if ru else "Floyd–Steinberg")
         self.jpeg_quality_label.setText("Качество JPEG" if ru else "JPEG quality")
         self.split_target_label.setText("Размер главы (КБ)" if ru else "Target chapter size (KB)")
         self.output_compression_label.setText("Сжатие EPUB" if ru else "EPUB compression")
@@ -365,9 +425,8 @@ class MainWindow(QMainWindow):
         preset_labels = [("Сбалансированный", "Balanced"), ("Xteink X4–X4 Pro", "Xteink X4-X4 Pro"), ("Xteink X3", "Xteink X3"), ("Архив", "Archive"), ("Компактный", "Compact")]
         for index, (ru_label, en_label) in enumerate(preset_labels):
             self.preset.setItemText(index, ru_label if ru else en_label)
-        image_labels = [("Универсальный", "Generic"), ("X4 Classic / X4 Pro", "X4 Classic / X4 Pro"), ("Xteink X3", "Xteink X3"), ("Пользовательский", "Custom")]
-        for index, (ru_label, en_label) in enumerate(image_labels):
-            self.image_profile.setItemText(index, ru_label if ru else en_label)
+        self.image_profile.setItemText(self.image_profile.findData("generic"), "Универсальный" if ru else "Generic")
+        self.image_profile.setItemText(self.image_profile.findData("custom"), "Пользовательский" if ru else "Custom")
         self.txt_encoding.setItemText(0, "Автоопределение" if ru else "Auto detect")
         self.txt_encoding.setItemText(2, "UTF-8 с BOM" if ru else "UTF-8 with BOM")
         self.txt_encoding.setItemText(3, "Windows-1251 (кириллица)" if ru else "Windows-1251 (Cyrillic)")
@@ -391,6 +450,11 @@ class MainWindow(QMainWindow):
         self.image_profile.setCurrentIndex(max(0, self.image_profile.findData(values["image_profile"])))
         self.image_max_side.setValue(values["image_max_side"])
         self.grayscale.setChecked(values["image_grayscale"])
+        self.image_brightness.setValue(values["image_brightness"])
+        self.image_contrast.setValue(values["image_contrast"])
+        self.image_whiten_background.setValue(values["image_whiten_background"])
+        self.image_gray_levels.setCurrentIndex(max(0, self.image_gray_levels.findData(values["image_gray_levels"])))
+        self.image_dither.setCurrentIndex(self.image_dither.findData(values["image_dither"] or "none"))
         self.jpeg_quality.setValue(values["jpeg_quality"])
         self.split_chapters.setChecked(values["split_chapters"])
         self.split_target_kb.setValue(values["split_target_kb"])
@@ -418,7 +482,13 @@ class MainWindow(QMainWindow):
         self.image_max_side.setValue(defaults["image_max_side"])
         self.jpeg_quality.setValue(defaults["jpeg_quality"])
         self.grayscale.setChecked(defaults["image_grayscale"])
-        self.atkinson_dither.setChecked(defaults["atkinson_dither"])
+        self.image_gray_levels.setCurrentIndex(0)
+        self.image_dither.setCurrentIndex(0)
+
+    def refresh_grayscale_controls(self) -> None:
+        grayscale = self.grayscale.isChecked()
+        self.image_gray_levels.setEnabled(grayscale)
+        self.image_dither.setEnabled(grayscale and self.image_gray_levels.currentData() != 256)
 
     def add_files(self) -> None:
         names, _ = QFileDialog.getOpenFileNames(
@@ -625,7 +695,9 @@ class MainWindow(QMainWindow):
             repair_resources=self.repair_resources.isChecked(), output_version=epub_version,
             optimize_images=self.optimize_images.isChecked(), image_profile=self.image_profile.currentData(),
             image_max_side=self.image_max_side.value(), image_grayscale=self.grayscale.isChecked(),
-            atkinson_dither=self.atkinson_dither.isChecked(), jpeg_quality=self.jpeg_quality.value(),
+            jpeg_quality=self.jpeg_quality.value(), image_brightness=self.image_brightness.value(),
+            image_contrast=self.image_contrast.value(), image_whiten_background=self.image_whiten_background.value(),
+            image_gray_levels=self.image_gray_levels.currentData(), image_dither=self.image_dither.currentData(),
             split_chapters=self.split_chapters.isChecked(), split_target_kb=self.split_target_kb.value(),
             txt_encoding=self.txt_encoding.currentData(), txt_line_mode=self.txt_line_mode.currentData(),
             paragraph_detection=self.paragraph_detection.currentData(), pdf_page_size=self.pdf_page_size.currentData(),

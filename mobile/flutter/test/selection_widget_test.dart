@@ -212,11 +212,12 @@ void main() {
     await tester.tap(find.text('Доп. настройки'));
     await tester.pumpAndSettle();
     final sliders = tester.widgetList<Slider>(find.byType(Slider)).toList();
-    expect(sliders, hasLength(2));
-    expect(sliders[0].semanticFormatterCallback, isNotNull);
-    expect(sliders[0].semanticFormatterCallback!(75), 'Качество JPEG: 75 процентов');
-    expect(sliders[1].semanticFormatterCallback, isNotNull);
-    expect(sliders[1].semanticFormatterCallback!(2048), 'Максимальная сторона изображения: 2048 пикселей');
+    expect(sliders, hasLength(5));
+    expect(sliders[0].semanticFormatterCallback!(125), 'Яркость: 125 процентов');
+    expect(sliders[1].semanticFormatterCallback!(80), 'Контраст: 80 процентов');
+    expect(sliders[2].semanticFormatterCallback!(35), 'Осветление фона: 35 процентов');
+    expect(sliders[3].semanticFormatterCallback!(75), 'Качество JPEG: 75 процентов');
+    expect(sliders[4].semanticFormatterCallback!(2048), 'Максимальная сторона изображения: 2048 пикселей');
     expect(tester.takeException(), isNull);
   });
 

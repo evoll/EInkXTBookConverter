@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:einkxt_book_converter/conversion_service.dart';
+import 'package:einkxt_book_converter/raster_tone.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:archive/archive.dart';
 import 'package:image/image.dart' as img;
@@ -325,6 +326,37 @@ void main() {
     for (final pixel in converted) {
       expect(pixel.r, pixel.g);
       expect(pixel.g, pixel.b);
+    }
+  });
+
+  test('applies brightness, whitening and fixed gray levels to EPUB 2 images', () async {
+    final png = img.Image(width: 4, height: 1, numChannels: 4)
+      ..setPixelRgba(0, 0, 30, 30, 30, 70)
+      ..setPixelRgba(1, 0, 65, 65, 65, 100)
+      ..setPixelRgba(2, 0, 140, 140, 140, 150)
+      ..setPixelRgba(3, 0, 220, 220, 220, 255);
+    final source = _testEpub(withImage: true, imageBytes: img.encodePng(png));
+    final result = await service.convert(
+      fileName: 'illustrated.epub',
+      input: source,
+      outputFormat: 'epub2',
+      optimizeImages: true,
+      grayscaleImages: true,
+      rasterTone: const RasterTone(
+        brightness: 1.2,
+        whitening: 30,
+        grayLevels: 4,
+        dither: ImageDither.floydSteinberg,
+      ),
+    );
+    final entry = ZipDecoder().decodeBytes(result.bytes).files.singleWhere((file) => file.name.endsWith('.png'));
+    final output = img.decodePng(entry.content)!;
+    expect(output.map((pixel) => pixel.a), [70, 100, 150, 255]);
+    expect(output.getPixel(3, 0).r, 255);
+    for (final pixel in output) {
+      expect(const {0, 85, 170, 255}, contains(pixel.r));
+      expect(pixel.r, pixel.g);
+      expect(pixel.r, pixel.b);
     }
   });
 

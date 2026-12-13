@@ -1,4 +1,4 @@
-"""Optional image optimization for e-ink readers (Pillow required)."""
+"""Raster image optimization for e-ink readers."""
 from __future__ import annotations
 from io import BytesIO
 from typing import Literal
@@ -25,21 +25,22 @@ def optimize_image(data: bytes, media_type: str, profile: Profile = "generic", *
     mt = (media_type or "").lower().split(";", 1)[0].strip()
     if mt not in {"image/png", "image/jpeg"}:
         return data, media_type
-    try:
-        from PIL import Image, ImageOps, ImageEnhance
-    except ImportError as exc:
-        raise RuntimeError("Image optimization requires Pillow: pip install Pillow") from exc
+    from PIL import Image, ImageOps, ImageEnhance
+
     try:
         image = Image.open(BytesIO(data))
+        if getattr(image, "is_animated", False):
+            return data, media_type
         image.load()
     except Exception as exc:
         raise ValueError(f"Unsupported or damaged image: {exc}") from exc
     bound = max_side or max(PROFILES.get(profile, PROFILES["generic"]))
     if bound <= 0:
         raise ValueError("max_side must be positive")
+    has_alpha = "A" in image.getbands() or "transparency" in image.info
+    if has_alpha:
+        image = image.convert("RGBA")
     image.thumbnail((bound, bound), Image.Resampling.LANCZOS)
-    has_alpha = image.mode in ("RGBA", "LA") or (image.mode == "P" and "transparency" in image.info)
-    alpha = image.convert("RGBA").getchannel("A") if has_alpha else None
     if not all(isfinite(v) and 0 <= v <= 4 for v in (brightness, contrast)):
         raise ValueError("Brightness and contrast must be between 0 and 4")
     if not isinstance(whiten_background, int) or not 0 <= whiten_background <= 100:
@@ -49,6 +50,7 @@ def optimize_image(data: bytes, media_type: str, profile: Profile = "generic", *
     if dither not in (None, "none", "atkinson", "floyd-steinberg"):
         raise ValueError("Unsupported dithering algorithm")
     if brightness != 1 or contrast != 1 or whiten_background or grayscale:
+        alpha = image.getchannel("A") if has_alpha else None
         image = image.convert("RGB")
         image = ImageEnhance.Brightness(image).enhance(brightness)
         image = ImageEnhance.Contrast(image).enhance(contrast)
@@ -63,7 +65,6 @@ def optimize_image(data: bytes, media_type: str, profile: Profile = "generic", *
                 image = _quantize_gray(image, levels, algorithm)
         if alpha is not None:
             image.putalpha(alpha)
-    has_alpha = image.mode in ("RGBA", "LA") or (image.mode == "P" and "transparency" in image.info)
     output = BytesIO()
     if has_alpha or mt == "image/png":
         image.convert("RGBA" if has_alpha else "RGB").save(output, format="PNG", optimize=True)
@@ -72,39 +73,39 @@ def optimize_image(data: bytes, media_type: str, profile: Profile = "generic", *
     return output.getvalue(), "image/jpeg"
 
 
-def _atkinson_dither(image):
-    """Quantize grayscale pixels to 16 levels using the Atkinson error kernel."""
-    return _quantize_gray(image, 16, "atkinson")
-
-
 def _quantize_gray(image, levels, algorithm):
     from PIL import Image
 
-    gray = image.convert("L")
-    width, height = gray.size
+    width, height = image.size
     step = 255 / (levels - 1)
     if algorithm == "none":
-        return gray.point([round(round(v / step) * step) for v in range(256)])
-    from array import array
-    values = array("f", gray.getdata())
+        return image.point([round(round(v / step) * step) for v in range(256)])
+    if algorithm == "floyd-steinberg":
+        kernel = ((1, 0, 7/16), (-1, 1, 3/16), (0, 1, 5/16), (1, 1, 1/16))
+    else:
+        kernel = ((1, 0, 1/8), (2, 0, 1/8), (-1, 1, 1/8),
+                  (0, 1, 1/8), (1, 1, 1/8), (0, 2, 1/8))
+    values = bytearray(image.tobytes())
+    # Both kernels diffuse only as far as the second following scanline.
+    errors = [[0.0] * width for _ in range(3)]
     for y in range(height):
         row = y * width
+        current = errors[0]
         for x in range(width):
             index = row + x
-            old = max(0.0, min(255.0, values[index]))
-            new = round(old / step) * step
+            old = max(0.0, min(255.0, values[index] + current[x]))
+            new = round(round(old / step) * step)
             values[index] = new
             error = old - new
             if error == 0:
                 continue
-            kernel = ((1, 0, 7/16), (-1, 1, 3/16), (0, 1, 5/16), (1, 1, 1/16)) if algorithm == "floyd-steinberg" else ((1, 0, 1/8), (2, 0, 1/8), (-1, 1, 1/8), (0, 1, 1/8), (1, 1, 1/8), (0, 2, 1/8))
             for dx, dy, weight in kernel:
-                nx, ny = x + dx, y + dy
-                if 0 <= nx < width and ny < height:
-                    values[ny * width + nx] += error * weight
-    result = Image.new("L", (width, height))
-    result.putdata([max(0, min(255, round(value))) for value in values])
-    return result
+                nx = x + dx
+                if 0 <= nx < width:
+                    errors[dy][nx] += error * weight
+        errors.append([0.0] * width)
+        errors.pop(0)
+    return Image.frombytes("L", image.size, bytes(values))
 
 
 def optimize_document_images(document, profile: Profile = "generic", **options) -> int:

@@ -1,4 +1,4 @@
-<!-- Stage 4.357: keep Android book queues path-backed and bound concurrent conversion workers. -->
+<!-- Stage 4.358: provide cross-platform tonal image settings. -->
 <!-- Stage 4.343: stabilize Desktop reference layout proportions. -->
 <!-- Stage 4.326: fail closed when Android SAF document providers cannot enumerate folders. -->
 <!-- Stage 4.324: enforce the advertised upload ceiling across every Android native API operation. -->
@@ -32,12 +32,12 @@
   <meta name="theme-color" content="#10141c" />
   <meta name="description" content="Offline ebook conversion, EPUB auditing, repair and local TXT-to-FB2 workflows for desktop, web and Android." />
   <meta name="application-name" content="EInkXT Book Converter" />
-  <meta name="generator" content="EInkXT Book Converter 0.4.256 · Stage 4.357" />
-  <meta name="application-version" content="0.4.256" />
-  <meta name="application-stage" content="4.357" />
+  <meta name="generator" content="EInkXT Book Converter 0.4.257 · Stage 4.358" />
+  <meta name="application-version" content="0.4.257" />
+  <meta name="application-stage" content="4.358" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <title>EInkXT Book Converter</title>
-  <link rel="stylesheet" href="style.css?v=4.357.0" />
+  <link rel="stylesheet" href="style.css?v=4.358.0" />
 </head>
 <body>
   <main class="shell">
@@ -68,7 +68,11 @@
           <label class="check"><input id="repair-resources" type="checkbox"><span data-i18n="repairResources">Repair unique EPUB resource paths</span></label>
           <label class="check"><input id="optimize" type="checkbox"><span data-i18n="optimize">Optimize images</span></label>
           <label class="check"><input id="gray" type="checkbox"><span data-i18n="gray">Convert raster images to grayscale</span></label>
-          <label class="check"><input id="atkinson-dither" type="checkbox" disabled><span data-i18n="atkinsonDither">Atkinson dithering (16 gray levels)</span></label>
+          <label><span data-i18n="imageBrightness">Brightness</span><input id="image-brightness" type="number" min="0" max="4" step="0.05" value="1"></label>
+          <label><span data-i18n="imageContrast">Contrast</span><input id="image-contrast" type="number" min="0" max="4" step="0.05" value="1"></label>
+          <label><span data-i18n="imageWhitening">Background whitening (%)</span><input id="image-whitening" type="number" min="0" max="100" step="1" value="0"></label>
+          <label><span data-i18n="imageGrayLevels">Gray levels</span><select id="image-gray-levels" disabled><option value="" data-i18n="paragraphAuto">Auto</option><option value="2">2</option><option value="4">4</option><option value="16">16</option><option value="256">256</option></select></label>
+          <label><span data-i18n="imageDithering">Dithering</span><select id="image-dither" disabled><option value="none" data-i18n="paragraphNone">None</option><option value="atkinson" data-i18n="imageAtkinson">Atkinson</option><option value="floyd-steinberg" data-i18n="imageFloydSteinberg">Floyd–Steinberg</option></select></label>
           <label class="check"><input id="split-enabled" type="checkbox"><span data-i18n="splitEnabled">Split long chapters at existing headings</span></label>
           <label class="check"><input id="preserve-metadata" type="checkbox" checked><span data-i18n="preserveMetadata">Preserve metadata</span></label>
           <label class="check"><input id="preserve-styles" type="checkbox" checked><span data-i18n="preserveStyles">Preserve stylesheets</span></label>
@@ -111,9 +115,9 @@
       </div>
       <div class="notice"><strong data-i18n="noticeTitle">Browser / self-hosted conversion</strong><br><span data-i18n="notice">GitHub Pages uses local browser conversion. A self-hosted installation automatically sends supported conversion jobs to its same-origin native API; files are not sent to any third-party server.</span></div>
     </section>
-    <footer><span>© EInkXT Book Converter</span><span data-i18n="footer">Native conversion engine · Open source</span><span id="web-version" aria-label="Web application version" title="EInkXT Book Converter 0.4.256 · Stage 4.357">Web v0.4.256</span></footer>
+    <footer><span>© EInkXT Book Converter</span><span data-i18n="footer">Native conversion engine · Open source</span><span id="web-version" aria-label="Web application version" title="EInkXT Book Converter 0.4.257 · Stage 4.358">Web v0.4.257</span></footer>
   </main>
-  <script type="module" src="app.js?v=4.357.0"></script>
+  <script type="module" src="app.js?v=4.358.0"></script>
 <!-- Stage 4.152: resource reachability and explicit prune preview -->
 </body>
 </html>

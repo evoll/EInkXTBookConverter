@@ -181,6 +181,42 @@ def test_web_api_rejects_unknown_output_and_invalid_options():
     assert invalid_options.status_code == 400
 
 
+def test_web_api_applies_tonal_options_to_embedded_images(tmp_path):
+    from PIL import Image
+
+    from einkxt_book_converter.exporters.epub import export_epub
+    from einkxt_book_converter.importers.text import import_txt
+
+    pixels = io.BytesIO()
+    Image.new("RGBA", (8, 8), (160, 160, 160, 100)).save(pixels, format="PNG")
+    book = import_txt(_write_text_fixture(tmp_path, "Image processing"))
+    book.resources["OEBPS/images/example.png"] = ("image/png", pixels.getvalue())
+    source = tmp_path / "source.epub"
+    export_epub(book, source, version="3.0")
+    response = client.post(
+        "/api/convert",
+        files={"file": (source.name, source.read_bytes(), "application/epub+zip")},
+        data={
+            "output_format": "epub3",
+            "backend": "native",
+            "options": json.dumps({
+                "optimize_images": True,
+                "image_brightness": 1.5,
+                "image_contrast": 1.15,
+                "image_whiten_background": 50,
+                "image_grayscale": True,
+                "image_gray_levels": 4,
+                "image_dither": "floyd-steinberg",
+            }),
+        },
+    )
+    assert response.status_code == 200, response.text
+    with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+        path = next(name for name in archive.namelist() if name.endswith("/example.png"))
+        with Image.open(io.BytesIO(archive.read(path))) as result:
+            assert result.getpixel((0, 0)) == (255, 255, 255, 100)
+
+
 def test_web_api_enforces_upload_limit_and_rejects_unsupported_input(tmp_path, monkeypatch):
     monkeypatch.setenv("EINKXT_MAX_UPLOAD_MB", "1")
     oversized = client.post(

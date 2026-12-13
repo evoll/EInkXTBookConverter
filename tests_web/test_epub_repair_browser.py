@@ -518,11 +518,12 @@ A **bold** and *italic* [link](https://example.com).
                 page.goto(base_url, wait_until="networkidle")
                 page.wait_for_function("document.querySelector('#api-status').textContent.includes('ready')")
                 page.locator("details.settings > summary").click()
-                assert page.locator("#atkinson-dither").is_disabled()
+                assert page.locator("#image-dither").is_disabled()
                 page.locator("#gray").check()
-                assert not page.locator("#atkinson-dither").is_disabled()
+                page.locator("#image-gray-levels").select_option("4")
+                page.locator("#image-dither").select_option("floyd-steinberg")
                 dither_levels = page.evaluate("""async () => {
-                    const { optimizeBrowserImage } = await import(new URL('local-converter.js?v=4.273.0', location.href).href);
+                    const { optimizeBrowserImage } = await import(new URL('local-converter.js', location.href).href);
                     const canvas = document.createElement('canvas');
                     canvas.width = 64; canvas.height = 32;
                     const context = canvas.getContext('2d');
@@ -534,24 +535,33 @@ A **bold** and *italic* [link](https://example.com).
                     }
                     context.putImageData(pixels, 0, 0);
                     const source = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-                    const converted = await optimizeBrowserImage(
-                        new Uint8Array(await source.arrayBuffer()), 'image/png',
-                        { image_max_side: 1200, image_grayscale: true, atkinson_dither: true, jpeg_quality: 90 }
-                    );
-                    const bitmap = await createImageBitmap(new Blob([converted.data], { type: converted.media }));
-                    const output = document.createElement('canvas');
-                    output.width = bitmap.width; output.height = bitmap.height;
-                    const outputContext = output.getContext('2d');
-                    outputContext.drawImage(bitmap, 0, 0);
-                    bitmap.close();
-                    const data = outputContext.getImageData(0, 0, output.width, output.height).data;
-                    const levels = new Set();
-                    for (let i = 0; i < data.length; i += 4) levels.add(data[i]);
-                    return levels.size;
+                    const input = new Uint8Array(await source.arrayBuffer());
+                    async function readLevels(options) {
+                        const converted = await optimizeBrowserImage(input, 'image/png', options);
+                        const bitmap = await createImageBitmap(new Blob([converted.data], { type: converted.media }));
+                        context.drawImage(bitmap, 0, 0);
+                        bitmap.close();
+                        const data = context.getImageData(0, 0, canvas.width, canvas.height).data;
+                        const levels = new Set();
+                        for (let i = 0; i < data.length; i += 4) levels.add(data[i]);
+                        return Array.from(levels).sort((a, b) => a - b);
+                    }
+                    const legacy = await readLevels({ image_grayscale: true, atkinson_dither: true });
+                    const explicit = await readLevels({
+                        image_grayscale: true,
+                        image_gray_levels: Number(document.querySelector('#image-gray-levels').value),
+                        image_dither: document.querySelector('#image-dither').value,
+                        image_brightness: 1.15,
+                        image_whiten_background: 50
+                    });
+                    return { legacy, explicit };
                 }""")
-                assert dither_levels <= 16, f"Atkinson output should contain at most 16 gray levels, got {dither_levels}"
+                assert dither_levels["explicit"] == [0, 85, 170, 255]
+                assert dither_levels["legacy"] == list(range(0, 256, 17))
+                page.locator("#image-gray-levels").select_option("256")
+                assert page.locator("#image-dither").is_disabled()
                 page.locator("#gray").uncheck()
-                assert page.locator("#atkinson-dither").is_disabled()
+                assert page.locator("#image-dither").is_disabled()
                 page.locator("details.settings > summary").click()
                 page.locator("#files").set_input_files({"name": "unsupported.kfx", "mimeType": "application/octet-stream", "buffer": b"not a KFX fixture"})
                 assert page.locator("#convert-books").is_disabled()
