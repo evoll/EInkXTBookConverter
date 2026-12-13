@@ -101,3 +101,36 @@ def test_atkinson_dither_preserves_png_alpha():
     assert media == "image/png"
     assert image.mode == "RGBA"
     assert image.getchannel("A").getextrema() == (100, 100)
+
+
+@pytest.mark.parametrize("levels", [2, 4, 16, 256])
+@pytest.mark.parametrize("algorithm", ["none", "atkinson", "floyd-steinberg"])
+def test_explicit_gray_levels(levels, algorithm):
+    image = Image.new("L", (256, 8))
+    image.putdata(list(range(256)) * 8)
+    buffer = BytesIO()
+    image.save(buffer, format="PNG")
+    raw, _ = optimize_image(buffer.getvalue(), "image/png", grayscale=True,
+                            gray_levels=levels, dither=algorithm)
+    actual = set(Image.open(BytesIO(raw)).convert("L").getdata())
+    assert actual <= {round(i * 255 / (levels - 1)) for i in range(levels)}
+    assert len(actual) == levels
+
+
+def test_tonal_controls_preserve_alpha():
+    image = Image.new("RGBA", (4, 4), (220, 220, 220, 77))
+    buffer = BytesIO()
+    image.save(buffer, format="PNG")
+    raw, _ = optimize_image(buffer.getvalue(), "image/png", whiten_background=50)
+    assert Image.open(BytesIO(raw)).getpixel((0, 0)) == (255, 255, 255, 77)
+
+
+@pytest.mark.parametrize("options", [
+    {"brightness": float("nan")}, {"contrast": -1},
+    {"whiten_background": 101}, {"gray_levels": 3}, {"dither": "unknown"},
+])
+def test_invalid_tonal_options(options):
+    buffer = BytesIO()
+    Image.new("RGB", (4, 4)).save(buffer, format="PNG")
+    with pytest.raises(ValueError):
+        optimize_image(buffer.getvalue(), "image/png", **options)
