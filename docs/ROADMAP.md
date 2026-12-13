@@ -1,3 +1,9 @@
+## Stage 4.357 — lazy Android source loading and bounded conversion workers
+
+- Android queue entries retain source paths and sizes; source bytes are loaded only for the active conversion/analysis operation. Folder-import handoffs stay in private cache while queued and are cleaned on removal/clear, with startup orphan cleanup as a crash-recovery fallback.
+- Add persisted 1–4-book conversion concurrency (default 1), bounded batches, and sequential SAF output writes.
+- Physical-device checks for Downloads, Files, Drive, removable SD storage, provider revocation and memory pressure remain open.
+
 ## Planned — cross-platform metadata and embedded-image editor
 
 Requested 2026-12-13. This is a new feature backlog, not an implemented stage.
@@ -12,12 +18,6 @@ Requested 2026-12-13. This is a new feature backlog, not an implemented stage.
 - [ ] Implement Desktop, browser-local Web, Android offline and optional native API paths; keep GitHub Pages independent of a server.
 - [ ] Add cross-platform fixtures for metadata round trips, preview/export equivalence, resource references, bounded memory and malformed inputs; verify UI localization and all platform builds before release.
 - [ ] Continue existing SAF URI lazy-read, queue memory, format parity and physical-device validation backlog.
-
-## Stage 4.357 — lazy Android source loading and bounded conversion workers
-
-- Android queue entries retain source paths and sizes; source bytes are loaded only for the active conversion/analysis operation. Folder-import handoffs stay in private cache while queued and are cleaned on removal/clear, with startup orphan cleanup as a crash-recovery fallback.
-- Add persisted 1–4-book conversion concurrency (default 1), bounded batches, and sequential SAF output writes.
-- Physical-device checks for Downloads, Files, Drive, removable SD storage, provider revocation and memory pressure remain open.
 
 ## Stage 4.356 — bounded concurrent path-based Desktop conversion
 
