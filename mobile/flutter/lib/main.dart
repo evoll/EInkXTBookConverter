@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
@@ -62,15 +63,30 @@ class SelectedBook {
 
   Future<Uint8List> loadBytes({int maxBytes = 128 * 1024 * 1024}) async {
     final cached = bytes;
-    if (cached != null) return cached;
+    if (cached != null) {
+      if (cached.length > maxBytes) {
+        throw const FormatException('The selected book exceeds the 128 MiB per-file limit.');
+      }
+      return cached;
+    }
     final path = sourcePath;
     if (path == null || path.isEmpty) throw StateError('The selected book has no readable source path.');
     final file = File(path);
     final length = await file.length();
     if (length > maxBytes) throw const FormatException('The selected book exceeds the 128 MiB per-file limit.');
-    final data = await file.readAsBytes();
-    if (data.length != length || data.length > maxBytes) throw const FormatException('The selected book changed while it was being read.');
-    return data;
+    final builder = BytesBuilder(copy: false);
+    var total = 0;
+    await for (final chunk in file.openRead()) {
+      if (chunk.length > maxBytes - total) {
+        throw const FormatException('The selected book exceeds the 128 MiB per-file limit.');
+      }
+      builder.add(chunk);
+      total += chunk.length;
+    }
+    if (total != length) {
+      throw const FormatException('The selected book changed while it was being read.');
+    }
+    return builder.takeBytes();
   }
 }
 

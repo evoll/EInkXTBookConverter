@@ -1,3 +1,9 @@
+## Stage 4.366 — bound Android lazy source reads
+
+- Stream path-backed queued books into a bounded buffer. Stop immediately if a source grows beyond the configured per-file ceiling, and reject it if the byte count no longer matches the original size.
+- Apply the same size ceiling to byte-backed selections passed through the shared loader. This keeps changes between queueing and conversion from causing an oversized in-memory read.
+- Synchronize product version 0.4.265, web stage 4.366 and Android build number 4366.
+
 ## Stage 4.365 — per-book metadata edits for FB2 export
 
 - Apply selected metadata edits to native FB2 and FB2.zip output, browser-local FB2 and FB2.zip, and offline Android FB2 and FB2.zip. Self-hosted Web and Android can pass the same edits through the native API.

@@ -1,7 +1,9 @@
-## Stage 4.365 — edit metadata for FB2 offline export
+## Stage 4.366 — bound Android lazy source reads
 
 - Open a queued book’s **Edit metadata** action. Select the fields to change and export to EPUB 2, EPUB 3, KEPUB, FB2 or FB2.zip. An empty selected field clears the value where the target format permits it.
 - Metadata changes remain associated with the selected book and apply to the exported copy.
+
+- Path-backed books are read as a stream with a hard per-file ceiling; truncation or growth after queueing is reported as a changed source.
 
 ## Stage 4.361 — image processing presets
 
