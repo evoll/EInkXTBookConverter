@@ -1,6 +1,7 @@
 """User-adjustable conversion settings shared by desktop, web and CLI layers."""
 from __future__ import annotations
 from dataclasses import dataclass, asdict
+from math import isfinite
 
 @dataclass
 class ConversionOptions:
@@ -30,6 +31,11 @@ class ConversionOptions:
     preserve_cover: bool = True
     embed_fonts: bool = False
     output_compression: str = "standard"
+    image_brightness: float = 1.0
+    image_contrast: float = 1.0
+    image_whiten_background: int = 0
+    image_gray_levels: int | None = None
+    image_dither: str | None = None
 
     def validate(self) -> "ConversionOptions":
         # Canonicalize profiles saved by earlier versions. CrossPoint shared
@@ -45,6 +51,15 @@ class ConversionOptions:
             raise ValueError("Image maximum side must be between 64 and 10000 px")
         if not isinstance(self.atkinson_dither, bool):
             raise ValueError('Atkinson dithering must be a boolean')
+        for value in (self.image_brightness, self.image_contrast):
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(value) or not 0 <= value <= 4:
+                raise ValueError("Invalid image brightness or contrast")
+        if type(self.image_whiten_background) is not int or not 0 <= self.image_whiten_background <= 100:
+            raise ValueError("Invalid image background whitening")
+        if self.image_gray_levels is not None and (type(self.image_gray_levels) is not int or self.image_gray_levels not in (2, 4, 16, 256)):
+            raise ValueError("Invalid image grayscale levels")
+        if self.image_dither not in (None, "none", "atkinson", "floyd-steinberg"):
+            raise ValueError("Invalid image dithering algorithm")
         if not 1 <= int(self.jpeg_quality) <= 100:
             raise ValueError("JPEG quality must be between 1 and 100")
         if not 1 <= int(self.split_target_kb) <= 5000:
