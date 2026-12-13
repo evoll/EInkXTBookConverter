@@ -1,0 +1,82 @@
+from pathlib import Path
+from zipfile import ZipFile
+from xml.etree import ElementTree as ET
+
+import pytest
+
+from einkxt_book_converter.conversion.dispatcher import convert_file
+from einkxt_book_converter.conversion_options import ConversionOptions
+from einkxt_book_converter.exporters.epub import export_epub
+from einkxt_book_converter.importers.epub import import_epub
+from einkxt_book_converter.importers.text import import_txt
+from einkxt_book_converter.xml_nodes import from_element
+
+
+@pytest.fixture
+def source_epub(tmp_path: Path) -> Path:
+    text = tmp_path / "source.txt"
+    text.write_text("Body remains unchanged.", encoding="utf-8")
+    book = import_txt(text)
+    book.metadata.title = "Original Title"
+    book.metadata.authors = ["Original Author"]
+    book.metadata.language = "en"
+    book.metadata.identifiers = ["urn:example:original"]
+    book.metadata.description = "Original description"
+    book.metadata.publisher = "Original publisher"
+    book.metadata.series = "Original series"
+    book.metadata.series_index = "1"
+    book.properties["epub_metadata_xml"] = from_element(ET.fromstring(
+        '<metadata xmlns="http://www.idpf.org/2007/opf" xmlns:dc="http://purl.org/dc/elements/1.1/">'
+        '<dc:creator id="author">Original Author</dc:creator>'
+        '<meta refines="#author" property="role">aut</meta>'
+        '<dc:rights>Retain this note.</dc:rights>'
+        '<meta id="collection" property="belongs-to-collection">Unrelated set</meta>'
+        '<meta refines="#collection" property="collection-type">set</meta>'
+        '</metadata>'
+    ))
+    destination = tmp_path / "source.epub"
+    export_epub(book, destination, version="3.0")
+    return destination
+
+
+@pytest.mark.parametrize("version", ["epub2", "epub3"])
+def test_native_epub_metadata_edits_preserve_source_and_unedited_fields(source_epub, tmp_path, version):
+    source_bytes = source_epub.read_bytes()
+    destination = tmp_path / "edited.epub"
+    options = ConversionOptions.from_dict({
+        "output_version": version,
+        "metadata_overrides": {
+            "title": "New title",
+            "authors": ["New author", "Second author"],
+            "identifiers": ["urn:example:new"],
+            "description": "",
+            "language": "",
+            "series": "New series",
+            "series_index": "2.5",
+        },
+    })
+    convert_file(source_epub, destination, options=options)
+    assert source_epub.read_bytes() == source_bytes
+    result = import_epub(destination)
+    assert result.metadata.title == "New title"
+    assert result.metadata.authors == ["New author", "Second author"]
+    assert result.metadata.identifiers == ["urn:example:new"]
+    assert result.metadata.description == ""
+    assert result.metadata.language == "und"
+    assert result.metadata.publisher == "Original publisher"
+    assert (result.metadata.series, result.metadata.series_index) == ("New series", "2.5")
+    with ZipFile(destination) as archive:
+        opf = archive.read("OEBPS/content.opf")
+    assert b"Retain this note." in opf and b' refines="#author"' not in opf
+    if version == "epub3":
+        assert b"Unrelated set" in opf
+
+
+def test_metadata_edits_reject_unsupported_output_and_invalid_values(source_epub, tmp_path):
+    for fields in ({"authors": "a single string"}, {"unknown": "a value"}, {"title": "\x00"}, {"series_index": "second"}):
+        with pytest.raises(ValueError):
+            ConversionOptions.from_dict({"metadata_overrides": fields})
+    output = tmp_path / "output.fb2"
+    with pytest.raises(ValueError, match="native EPUB"):
+        convert_file(source_epub, output, options=ConversionOptions(metadata_overrides={"title": "Unused"}))
+    assert not output.exists()

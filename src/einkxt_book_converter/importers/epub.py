@@ -7,6 +7,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 from ..book_model import BookDocument
+from ..engine.metadata_edit import read_epub_series
 from ..xml_nodes import from_element, local_name
 
 class EPUBImportError(ValueError):
@@ -174,6 +175,7 @@ def import_epub(path: Path) -> BookDocument:
             legacy_cover_id = None
             if metadata_el is not None:
                 doc.properties['epub_metadata_xml'] = from_element(metadata_el)
+                doc.metadata.series, doc.metadata.series_index = read_epub_series(doc.properties['epub_metadata_xml'])
                 doc.properties['epub_metadata_attributes'] = dict(metadata_el.attrib)
                 for e in metadata_el.iter():
                     n = local_name(e.tag); value = ''.join(e.itertext()).strip()

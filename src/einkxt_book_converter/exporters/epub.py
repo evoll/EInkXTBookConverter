@@ -10,7 +10,8 @@ from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 from urllib.parse import quote, unquote
 from ..book_model import BookDocument, ContentNode
-from ..xml_nodes import to_element, local_name
+from ..engine.metadata_edit import read_epub_series
+from ..xml_nodes import from_element, to_element, local_name
 
 CONTAINER_NS = 'urn:oasis:names:tc:opendocument:xmlns:container'
 OPF_NS = 'http://www.idpf.org/2007/opf'
@@ -315,6 +316,28 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None, c
             if version == '2.0' and child_name == 'meta' and ('property' in child.attrib or 'refines' in child.attrib):
                 continue  # EPUB 3 refinement syntax is not valid in an EPUB 2 package.
             metadata.append(child)
+    if book.metadata.series and not read_epub_series(from_element(metadata))[0]:
+        if version == '2.0':
+            ET.SubElement(metadata, f'{{{OPF_NS}}}meta',
+                          {'name': 'calibre:series', 'content': book.metadata.series})
+            if book.metadata.series_index:
+                ET.SubElement(metadata, f'{{{OPF_NS}}}meta',
+                              {'name': 'calibre:series_index', 'content': book.metadata.series_index})
+        else:
+            ids = {node.get('id') for node in metadata.iter()}
+            collection_id = 'einkxt-series'
+            index = 2
+            while collection_id in ids:
+                collection_id = f'einkxt-series-{index}'
+                index += 1
+            ET.SubElement(metadata, f'{{{OPF_NS}}}meta',
+                          {'id': collection_id, 'property': 'belongs-to-collection'}).text = book.metadata.series
+            refines = '#' + collection_id
+            ET.SubElement(metadata, f'{{{OPF_NS}}}meta',
+                          {'refines': refines, 'property': 'collection-type'}).text = 'series'
+            if book.metadata.series_index:
+                ET.SubElement(metadata, f'{{{OPF_NS}}}meta',
+                              {'refines': refines, 'property': 'group-position'}).text = book.metadata.series_index
     if version == '3.0':
         ET.SubElement(metadata, f'{{{OPF_NS}}}meta', {'property':'dcterms:modified'}).text = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     manifest = ET.SubElement(opf, f'{{{OPF_NS}}}manifest')

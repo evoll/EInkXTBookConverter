@@ -7,6 +7,7 @@ import re
 import tempfile
 import zipfile
 import unicodedata
+from dataclasses import asdict
 from io import BytesIO
 from pathlib import Path, PureWindowsPath
 
@@ -113,7 +114,7 @@ app = FastAPI(title="EInkXT Book Converter API", version=__version__)
 
 @app.middleware("http")
 async def enforce_upload_content_length(request: Request, call_next):
-    if request.url.path in {"/api/convert", "/api/chapter-split/preview", "/api/book-images"} or request.url.path.startswith("/api/epub/"):
+    if request.url.path in {"/api/convert", "/api/chapter-split/preview", "/api/book-images", "/api/book-metadata"} or request.url.path.startswith("/api/epub/"):
         length = request.headers.get("content-length")
         if length:
             try:
@@ -126,7 +127,8 @@ async def enforce_upload_content_length(request: Request, call_next):
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "version": app.version, "features": {"kfx": _kfx_enabled(), "book_images": True}}
+    return {"status": "ok", "version": app.version,
+            "features": {"kfx": _kfx_enabled(), "book_images": True, "book_metadata": True}}
 
 
 @app.get("/api/formats")
@@ -178,6 +180,36 @@ async def _save_upload(file: UploadFile, target: Path, *, empty_message: str = "
     return target
 
 
+async def _preview_request(file: UploadFile, options: str) -> tuple[str, ConversionOptions]:
+    name = _safe_filename(file.filename)
+    suffix = Path(name).suffix.lower()
+    if (suffix not in _INPUT_EXTENSIONS and not name.lower().endswith((".fb2.zip", ".fb3.zip", ".fbz"))
+            and not (suffix == ".kfx" and _kfx_enabled())):
+        await file.close()
+        raise HTTPException(status_code=415, detail="Unsupported preview input.")
+    try:
+        settings = json.loads(options)
+        if not isinstance(settings, dict):
+            raise ValueError("Options must be a JSON object.")
+        return name, ConversionOptions.from_dict(settings)
+    except (TypeError, ValueError) as error:
+        await file.close()
+        raise HTTPException(status_code=400, detail=f"Invalid conversion options: {error}") from error
+
+
+@app.post("/api/book-metadata")
+async def inspect_metadata_upload(file: UploadFile = File(...), options: str = Form("{}")):
+    """Read normalized source metadata for a single uploaded book."""
+    name, selected = await _preview_request(file, options)
+    with tempfile.TemporaryDirectory(prefix="einkxt-metadata-", dir=_temporary_root()) as directory:
+        source = await _save_upload(file, Path(directory) / name)
+        try:
+            book = await run_in_threadpool(import_native_book, source, selected)
+        except (OSError, RuntimeError, ValueError, zipfile.BadZipFile) as error:
+            raise HTTPException(status_code=422, detail=f"Metadata inspection failed: {error}") from error
+        return {"file": source.name, "metadata": asdict(book.metadata)}
+
+
 def _render_book_image_preview(
     source: Path, options: ConversionOptions, index: int | None, processed: bool,
 ) -> Response:
@@ -222,20 +254,7 @@ async def inspect_images_upload(
     processed: bool = Form(False),
 ):
     """Inspect an uploaded book's images or render one native raster preview."""
-    name = _safe_filename(file.filename)
-    suffix = Path(name).suffix.lower()
-    if (suffix not in _INPUT_EXTENSIONS and not name.lower().endswith((".fb2.zip", ".fb3.zip", ".fbz"))
-            and not (suffix == ".kfx" and _kfx_enabled())):
-        await file.close()
-        raise HTTPException(status_code=415, detail="Unsupported image preview input.")
-    try:
-        settings = json.loads(options)
-        if not isinstance(settings, dict):
-            raise ValueError("Options must be a JSON object.")
-        selected = ConversionOptions.from_dict(settings)
-    except (TypeError, ValueError) as error:
-        await file.close()
-        raise HTTPException(status_code=400, detail=f"Invalid conversion options: {error}") from error
+    name, selected = await _preview_request(file, options)
     with tempfile.TemporaryDirectory(prefix="einkxt-images-", dir=_temporary_root()) as directory:
         source = await _save_upload(file, Path(directory) / name)
         try:

@@ -1,3 +1,10 @@
+## Stage 4.362 — native EPUB metadata editing
+
+- Edit title, authors, series, series index, language, subjects, description, publisher, date and identifiers per queued book in Desktop and self-hosted Web.
+- Apply changes only to native EPUB export, including EPUB 2, EPUB 3 and KEPUB. Preserve the source book and unrelated package metadata. Omit a field to retain its value or select it and leave it blank to clear it.
+- Expose the source metadata through the native API and accept validated `metadata_overrides` in conversion options.
+- Synchronize product version 0.4.261 and Android build number 4362.
+
 ## Stage 4.361 — image processing presets
 
 - Add Original, Photo, 4 gray levels, 16 gray levels, Monochrome engraving, Document and Custom presets to Desktop, Web and Android image settings.

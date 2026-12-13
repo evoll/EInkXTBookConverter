@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import sys
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from dataclasses import replace
 from math import isfinite
 from pathlib import Path
 
@@ -16,8 +17,10 @@ from PySide6.QtWidgets import (
 
 from ..conversion.dispatcher import convert_file
 from ..conversion_options import ConversionOptions
+from ..engine.metadata_edit import supports_metadata_overrides
 from .format_options import output_spec
 from .image_preview import ImagePreviewDialog
+from .metadata_editor import MetadataEditor
 
 SUPPORTED_OUTPUTS = ["EPUB 3", "EPUB 2", "KEPUB", "FB2", "FB2.zip", "FB3", "FB3.zip", "TXT", "Markdown", "AZW3 (Native)", "AZW8 (Native)", "MOBI (Native)", "AZW (Native MOBI6-compatible)", "PDF (Native)", "RTF (Native)", "ODT (Native)", "DOCX (Native)", "KFX (Native)"]
 
@@ -73,6 +76,7 @@ class MainWindow(QMainWindow):
         self.resize(1200, 800)
         self.setWindowState(self.windowState() | Qt.WindowState.WindowMaximized)
         self.files: list[Path] = []
+        self._metadata_edits: dict[Path, dict] = {}
         self.settings = QSettings("EInkXT", "BookConverter")
 
         root = QWidget()
@@ -105,19 +109,20 @@ class MainWindow(QMainWindow):
         self.audit_resources_button = QPushButton("Audit EPUB resources…")
         self.image_preview_button = QPushButton("Preview images…")
         self.image_preview_button.setEnabled(False)
+        self.metadata_button = QPushButton("Edit metadata…")
+        self.metadata_button.setEnabled(False)
         toolbar.addWidget(add_files)
         toolbar.addWidget(add_folder)
         toolbar.addWidget(remove)
         toolbar.addWidget(self.audit_resources_button)
         toolbar.addWidget(self.image_preview_button)
+        toolbar.addWidget(self.metadata_button)
         toolbar.addStretch(1)
         layout.addLayout(toolbar)
 
         self.list = QListWidget()
         self.list.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
-        self.list.itemSelectionChanged.connect(
-            lambda: self.image_preview_button.setEnabled(len(self.list.selectedItems()) == 1)
-        )
+        self.list.itemSelectionChanged.connect(self._refresh_book_actions)
         self.list.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.main_splitter = QSplitter(Qt.Orientation.Vertical)
@@ -375,6 +380,7 @@ class MainWindow(QMainWindow):
         remove.clicked.connect(self.remove_selected)
         self.audit_resources_button.clicked.connect(self.audit_resources)
         self.image_preview_button.clicked.connect(self.preview_images)
+        self.metadata_button.clicked.connect(self.edit_metadata)
         self.convert_button.clicked.connect(self.convert)
         self.preview_split_button.clicked.connect(self.preview_chapter_split)
 
@@ -454,6 +460,7 @@ class MainWindow(QMainWindow):
         self.preview_split_button.setText("Предпросмотр разделения" if ru else "Preview chapter split")
         self.audit_resources_button.setText("Проверить ресурсы EPUB…" if ru else "Audit EPUB resources…")
         self.image_preview_button.setText("Предпросмотр изображений…" if ru else "Preview images…")
+        self.metadata_button.setText("Изменить метаданные…" if ru else "Edit metadata…")
         self.txt_encoding_label.setText("Кодировка TXT / Markdown" if ru else "TXT / Markdown encoding")
         self.txt_line_mode_label.setText("Обработка строк TXT" if ru else "TXT line handling")
         self.paragraph_detection_label.setText("Определение абзацев" if ru else "Paragraph detection")
@@ -591,7 +598,7 @@ class MainWindow(QMainWindow):
         rows = sorted((self.list.row(item) for item in self.list.selectedItems()), reverse=True)
         for row in rows:
             self.list.takeItem(row)
-            self.files.pop(row)
+            self._metadata_edits.pop(self.files.pop(row), None)
         self.status.setText(f"{len(self.files)} file(s) in queue")
 
     def preview_chapter_split(self) -> None:
@@ -751,13 +758,41 @@ class MainWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.warning(self, "Ошибка аудита" if self.current_language == "ru" else "Audit failed", str(exc))
 
-    def preview_images(self) -> None:
+    def _selected_book(self) -> Path | None:
         selected = self.list.selectedItems()
         if len(selected) != 1:
+            return None
+        return self.files[self.list.row(selected[0])]
+
+    def _refresh_book_actions(self) -> None:
+        one_selected = len(self.list.selectedItems()) == 1
+        self.image_preview_button.setEnabled(one_selected)
+        self.metadata_button.setEnabled(one_selected)
+
+    def edit_metadata(self) -> None:
+        source = self._selected_book()
+        if source is None:
             return
         from ..engine.native import import_native_book
 
-        source = self.files[self.list.row(selected[0])]
+        russian = self.current_language == "ru"
+        try:
+            metadata = import_native_book(source, self._conversion_options()).metadata
+            dialog = MetadataEditor(self, metadata, self._metadata_edits.get(source, {}), russian=russian)
+            if dialog.exec():
+                if dialog.edits:
+                    self._metadata_edits[source] = dialog.edits
+                else:
+                    self._metadata_edits.pop(source, None)
+        except Exception as error:
+            QMessageBox.warning(self, "Метаданные книги" if russian else "Book metadata", str(error))
+
+    def preview_images(self) -> None:
+        source = self._selected_book()
+        if source is None:
+            return
+        from ..engine.native import import_native_book
+
         russian = self.current_language == "ru"
         try:
             options = self._conversion_options()
@@ -795,15 +830,24 @@ class MainWindow(QMainWindow):
         if not self.files:
             QMessageBox.information(self, "No books", "Add one or more books first.")
             return
+        extension, epub_version = output_spec(self.format.currentText())
+        options = self._conversion_options(epub_version)
+        if self._metadata_edits and not supports_metadata_overrides(Path(f"book.{extension}"), options.backend):
+            russian = self.current_language == "ru"
+            QMessageBox.information(
+                self, "Метаданные книги" if russian else "Book metadata",
+                "Для применения изменений выберите EPUB и встроенный движок."
+                if russian else "Choose EPUB and the native engine to apply the metadata edits.",
+            )
+            return
         output_dir = QFileDialog.getExistingDirectory(self, "Choose output folder")
         if not output_dir:
             return
 
-        extension, epub_version = output_spec(self.format.currentText())
         concurrency = max(1, min(8, self.concurrent_books.value()))
-        options = self._conversion_options(epub_version)
         for key, value in options.to_dict().items():
-            self.settings.setValue("conversion/" + key, value)
+            if key != "metadata_overrides":
+                self.settings.setValue("conversion/" + key, value)
         self.settings.setValue("conversion/concurrent_books", concurrency)
         self.settings.setValue("conversion/image_processing_preset", self.image_preset.currentData())
 
@@ -833,7 +877,8 @@ class MainWindow(QMainWindow):
         executor = ThreadPoolExecutor(max_workers=concurrency, thread_name_prefix="einkxt-convert")
         pending = {
             executor.submit(convert_file, source, destination,
-                            clean=options.cleanup, backend=options.backend, options=options): source
+                            clean=options.cleanup, backend=options.backend,
+                            options=replace(options, metadata_overrides=self._metadata_edits.get(source, {}))): source
             for source, destination in jobs
         }
         try:

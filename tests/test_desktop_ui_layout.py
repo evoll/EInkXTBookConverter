@@ -223,6 +223,41 @@ def test_desktop_image_preview_uses_the_export_transform(desktop_window, tmp_pat
         assert archive.read(image_path) == preview
 
 
+def test_desktop_metadata_edits_are_applied_to_the_selected_book_only(desktop_window, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QFileDialog, QMessageBox
+
+    from einkxt_book_converter.ui import app as desktop
+    from einkxt_book_converter.ui.metadata_editor import MetadataEditor
+
+    window = desktop_window
+    paths = [tmp_path / "first.txt", tmp_path / "second.txt"]
+    for path in paths:
+        path.write_text(f"Contents of {path.name}.", encoding="utf-8")
+    window._add_paths(paths)
+    window.list.setCurrentRow(0)
+    assert window.metadata_button.isEnabled()
+
+    def edit(dialog):
+        chosen, editor = dialog._rows["title"]
+        chosen.setChecked(True)
+        editor.setText("Edited title")
+        dialog.accept()
+        return dialog.result()
+
+    observed = {}
+    monkeypatch.setattr(MetadataEditor, "exec", edit)
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *args: str(tmp_path))
+    monkeypatch.setattr(QMessageBox, "information", lambda *args: None)
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: pytest.fail(str(args[-1])))
+    monkeypatch.setattr(desktop, "convert_file", lambda source, *args, **kwargs: observed.update(
+        {source.name: kwargs["options"].metadata_overrides}
+    ))
+    window.metadata_button.click()
+    window.convert()
+    assert observed == {"first.txt": {"title": "Edited title"}, "second.txt": {}}
+    assert "Contents of first.txt." == paths[0].read_text(encoding="utf-8")
+
+
 def test_desktop_file_queue_rejects_unsupported_extensions(desktop_window, tmp_path):
     supported = tmp_path / "book.EPUB"
     unsupported = tmp_path / "video.mp4"

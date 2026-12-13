@@ -1,3 +1,10 @@
+## Stage 4.362 — native EPUB metadata editing
+
+- Edit title, authors, series, series index, language, subjects, description, publisher, date and identifiers per queued book in Desktop and self-hosted Web.
+- Apply changes only to native EPUB export, including EPUB 2, EPUB 3 and KEPUB. Preserve the source book and unrelated package metadata. Omit a field to retain its value or select it and leave it blank to clear it.
+- Expose the source metadata through the native API and accept validated `metadata_overrides` in conversion options.
+- Synchronize product version 0.4.261 and Android build number 4362.
+
 ## Stage 4.361 — image processing presets
 
 - Add Original, Photo, 4 gray levels, 16 gray levels, Monochrome engraving, Document and Custom presets to Desktop, Web and Android image settings.
@@ -36,8 +43,8 @@
 
 Requested 2026-12-13. This is a new feature backlog, not an implemented stage.
 
-- [ ] Add per-book metadata inspection and editable title, authors, series and series index, language, subjects, description, publisher, date and identifiers; distinguish unchanged values from explicit clearing.
-- [ ] Apply overrides to output only, respecting target-format capabilities and reporting unsupported fields; preserve source files and unrelated metadata.
+- [ ] Extend the native Desktop and self-hosted EPUB metadata editor from Stage 4.362 to browser-local Web and Android offline.
+- [ ] Extend output-only metadata overrides to additional formats according to each adapter’s capabilities.
 - [ ] Add cover inspection, replacement and removal, with consistent resource references.
 - [x] Extend the image preview to Android offline and the optional native API (Stage 4.360).
 - [x] Reuse the export image transform for PNG/JPEG and report unsupported preview formats.

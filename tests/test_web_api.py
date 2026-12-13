@@ -181,6 +181,22 @@ def test_web_api_rejects_unknown_output_and_invalid_options():
     assert invalid_options.status_code == 400
 
 
+def test_web_api_inspects_source_metadata_and_edits_epub_output(tmp_path):
+    from einkxt_book_converter.importers.epub import import_epub
+
+    file = {"file": ("source.txt", b"Original text.", "text/plain")}
+    inspect = client.post("/api/book-metadata", files=file)
+    assert inspect.status_code == 200 and inspect.json()["metadata"]["title"] == "source"
+    response = client.post(
+        "/api/convert", files=file,
+        data={"output_format": "epub3", "options": json.dumps({"metadata_overrides": {"title": "New title"}})},
+    )
+    assert response.status_code == 200, response.text
+    path = tmp_path / "edited.epub"
+    path.write_bytes(response.content)
+    assert import_epub(path).metadata.title == "New title"
+
+
 def test_web_api_applies_tonal_options_to_embedded_images(tmp_path):
     from PIL import Image
 
