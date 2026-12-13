@@ -298,6 +298,35 @@ Uint8List _testOdt({
 void main() {
   const service = ConversionService();
 
+  test('inspects source metadata and updates only the exported EPUB', () async {
+    final input = _testEpub();
+    final source = await service.inspectBookMetadata(fileName: 'book.epub', input: input);
+    expect(source['title'], 'Книга EPUB');
+    expect(source['authors'], ['Автор EPUB']);
+    final output = await service.convert(
+      fileName: 'book.epub',
+      input: input,
+      outputFormat: 'epub',
+      metadataEdits: const {
+        'title': 'Updated title',
+        'authors': <String>[],
+        'identifiers': ['urn:example:updated'],
+        'series': 'Updated series',
+        'series_index': '2.5',
+        'language': '',
+      },
+    );
+    final edited = await service.inspectBookMetadata(fileName: output.fileName, input: output.bytes);
+    expect(edited['title'], 'Updated title');
+    expect(edited['authors'], isEmpty);
+    expect(edited['language'], 'und');
+    expect(edited['identifiers'], ['urn:example:updated']);
+    expect(edited['series'], 'Updated series');
+    expect(edited['series_index'], '2.5');
+    expect(edited['rights'], 'All rights reserved');
+    expect((await service.inspectBookMetadata(fileName: 'book.epub', input: input))['title'], 'Книга EPUB');
+  });
+
   test('applies device image limits and Atkinson grayscale to EPUB assets', () async {
     final sourceImage = img.Image(width: 8, height: 4);
     for (final pixel in sourceImage) {

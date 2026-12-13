@@ -8,6 +8,7 @@ import 'package:html/dom.dart' as html_dom;
 import 'package:html/parser.dart' as html_parser;
 import 'package:image/image.dart' as img;
 
+import 'epub_metadata.dart';
 import 'raster_tone.dart';
 
 Map<String, Object?> _auditEpubInIsolate(String fileName, Uint8List input) =>
@@ -230,6 +231,9 @@ class BookContent {
     this.identifier = '',
     this.date = '',
     this.rights = '',
+    this.epubMetadata,
+    this.series = '',
+    this.seriesIndex = '',
   });
   final String title;
   final String author;
@@ -244,6 +248,9 @@ class BookContent {
   final String identifier;
   final String date;
   final String rights;
+  final EpubSourceMetadata? epubMetadata;
+  final String series;
+  final String seriesIndex;
 }
 
 class ConvertedBook {
@@ -1127,6 +1134,7 @@ class ConversionService {
     String paragraphDetection = 'auto',
     bool splitChapters = false,
     int splitTargetKb = 30,
+    Map<String, Object> metadataEdits = const {},
   }) => Isolate.run(() {
     final sourceExtension = _extension(fileName);
     final target = outputFormat.toLowerCase().replaceFirst('.', '');
@@ -1140,6 +1148,10 @@ class ConversionService {
       throw const FormatException('splitTargetKb must be between 1 and 5000.');
     }
     rasterTone.validate();
+    final edits = validateMetadataEdits(metadataEdits);
+    if (edits.isNotEmpty && !const {'epub', 'epub2', 'kepub'}.contains(target)) {
+      throw const FormatException('Metadata edits require EPUB conversion.');
+    }
     final splitEpubChapters = splitChapters && const {'epub', 'epub2', 'kepub'}.contains(target);
     final isEpub = sourceExtension == 'epub' || sourceExtension == 'kepub';
     final isMarkdown = sourceExtension == 'md' || sourceExtension == 'markdown';
@@ -1160,7 +1172,7 @@ class ConversionService {
             jpegQuality: jpegQuality,
           )
         : book;
-    final bytes = (isMarkdown && target == 'md') || (isEpub && target == 'epub' && !optimizeImages && !splitEpubChapters)
+    final bytes = (isMarkdown && target == 'md') || (isEpub && target == 'epub' && !optimizeImages && !splitEpubChapters && edits.isEmpty)
         ? Uint8List.fromList(input)
         : switch (target) {
             'fb2' => Uint8List.fromList(utf8.encode(_writeFb2(outputBook))),
@@ -1168,8 +1180,8 @@ class ConversionService {
             'fb3' => _writeFb3Package(outputBook),
             'fb3zip' => _writeFb3Zip(outputBook, fileName),
             'md' => Uint8List.fromList(utf8.encode(_writeText(outputBook, markdown: true))),
-            'epub' || 'kepub' => _writeEpub(outputBook),
-            'epub2' => _writeEpub(outputBook, epub2: true),
+            'epub' || 'kepub' => _writeEpub(outputBook, edits: edits),
+            'epub2' => _writeEpub(outputBook, epub2: true, edits: edits),
             'docx' => _writeDocx(_flattenLinksForOffice(outputBook)),
             'odt' => _writeOdt(_flattenLinksForOffice(outputBook)),
             'rtf' => Uint8List.fromList(utf8.encode(_writeRtf(outputBook))),
@@ -1233,6 +1245,27 @@ class ConversionService {
       _ => throw FormatException('Формат .$extension пока не поддерживается Flutter-движком.'),
     };
   }
+
+  Future<Map<String, Object>> inspectBookMetadata({
+    required String fileName,
+    required Uint8List input,
+    String txtEncoding = 'auto',
+  }) => Isolate.run(() => _bookMetadata(_importBook(fileName, input, _extension(fileName), txtEncoding: txtEncoding)));
+
+  Map<String, Object> _bookMetadata(BookContent book) => {
+    'title': book.title,
+    'language': book.language,
+    'authors': book.author.isEmpty ? <String>[] : [book.author],
+    'identifiers': book.identifier.isEmpty ? <String>[] : [book.identifier],
+    'subjects': book.subjects,
+    'description': book.description,
+    'publisher': book.publisher,
+    'date': book.date,
+    'rights': book.rights,
+    'series': book.series,
+    'series_index': book.seriesIndex,
+    ...?book.epubMetadata?.inspect(),
+  };
 
   Future<List<BookAsset>> inspectBookImages({
     required String fileName,
@@ -1326,6 +1359,9 @@ class ConversionService {
       identifier: book.identifier,
       date: book.date,
       rights: book.rights,
+      epubMetadata: book.epubMetadata,
+      series: book.series,
+      seriesIndex: book.seriesIndex,
     );
   }
   BookAsset _processImageAsset(BookAsset asset, {
@@ -1382,6 +1418,7 @@ class ConversionService {
     final lower = name.toLowerCase();
     if (lower.endsWith('.fb2.zip') || lower.endsWith('.fbz')) return 'fb2zip';
     if (lower.endsWith('.fb3.zip')) return 'fb3zip';
+    if (lower.endsWith('.epub2') || lower.endsWith('.epub3')) return 'epub';
     if (lower.endsWith('.kepub.epub') || lower.endsWith('.kepub')) return 'kepub';
     final index = lower.lastIndexOf('.');
     return index < 0 ? '' : lower.substring(index + 1);
@@ -2806,6 +2843,8 @@ class ConversionService {
       identifier: identifier,
       date: date,
       rights: rights,
+      epubMetadata: EpubSourceMetadata(metadataElement, uidId: uniqueIdentifierId,
+        prefix: opf.rootElement.getAttribute('prefix')),
     );
   }
 
@@ -2951,7 +2990,7 @@ class ConversionService {
     return output.toString();
   }
 
-  Uint8List _writeEpub(BookContent book, {bool epub2 = false}) {
+  Uint8List _writeEpub(BookContent book, {bool epub2 = false, Map<String, Object> edits = const {}}) {
     final archive = Archive();
     final mime = utf8.encode('application/epub+zip');
     archive.add(ArchiveFile.noCompress('mimetype', mime.length, mime));
@@ -2960,21 +2999,6 @@ class ConversionService {
         '<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
         '<rootfiles><rootfile full-path="EPUB/package.opf" media-type="application/oebps-package+xml"/>'
         '</rootfiles></container>'));
-    final identifier = book.identifier.isEmpty
-        ? 'urn:einkxt:${DateTime.now().toUtc().microsecondsSinceEpoch}'
-        : book.identifier;
-    final modified = DateTime.now().toUtc().toIso8601String();
-    final creator = book.author.isEmpty ? '' : '<dc:creator>${_escapeXml(book.author)}</dc:creator>';
-    final description = book.description.isEmpty
-        ? ''
-        : '<dc:description>${_escapeXml(book.description)}</dc:description>';
-    final publisher = book.publisher.isEmpty
-        ? ''
-        : '<dc:publisher>${_escapeXml(book.publisher)}</dc:publisher>';
-    final subjects = book.subjects.map((subject) =>
-        '<dc:subject>${_escapeXml(subject)}</dc:subject>').join();
-    final date = book.date.isEmpty ? '' : '<dc:date>${_escapeXml(book.date)}</dc:date>';
-    final rights = book.rights.isEmpty ? '' : '<dc:rights>${_escapeXml(book.rights)}</dc:rights>';
     final sections = book.sections.isEmpty
         ? <BookSection>[BookSection(title: '', paragraphs: book.paragraphs)]
         : book.sections;
@@ -3000,6 +3024,10 @@ class ConversionService {
       );
       archive.add(ArchiveFile('EPUB/$href', asset.bytes.length, asset.bytes));
     }
+    final metadata = buildEpubMetadata(
+      source: _bookMetadata(book), edits: edits, epub: book.epubMetadata,
+      epub2: epub2, coverId: coverId, escape: _escapeXml,
+    );
     String renderEpubInline(String value) {
       final output = StringBuffer();
       var cursor = 0;
@@ -3078,8 +3106,8 @@ class ConversionService {
       final headingLevel = section.level.clamp(1, 6);
       final chapterHeading = section.title.isEmpty ? '' : '<h$headingLevel>${renderEpubInline(section.title)}</h$headingLevel>';
       final languageAttribute = epub2
-          ? 'xml:lang="${_escapeXml(book.language)}"'
-          : 'xml:lang="${_escapeXml(book.language)}" lang="${_escapeXml(book.language)}"';
+          ? 'xml:lang="${_escapeXml(metadata.language)}"'
+          : 'xml:lang="${_escapeXml(metadata.language)}" lang="${_escapeXml(metadata.language)}"';
       final documentType = epub2
           ? '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN" "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">'
           : '';
@@ -3098,17 +3126,13 @@ class ConversionService {
         ? '<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>'
         : '<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>';
     final epubVersion = epub2 ? '2.0' : '3.0';
-    final modifiedMetadata = epub2 ? '' : '<meta property="dcterms:modified">$modified</meta>';
-    final coverMetadata = epub2 && coverId != null ? '<meta name="cover" content="$coverId"/>' : '';
     final spineToc = epub2 ? ' toc="ncx"' : '';
     archive.add(ArchiveFile.string('EPUB/package.opf',
         '<?xml version="1.0" encoding="UTF-8"?>'
         '<package xmlns="http://www.idpf.org/2007/opf" xmlns:dc="http://purl.org/dc/elements/1.1/" '
-        'xmlns:dcterms="http://purl.org/dc/terms/" version="$epubVersion" unique-identifier="pub-id">'
-        '<metadata><dc:identifier id="pub-id">${_escapeXml(identifier)}</dc:identifier>'
-        '<dc:title>${_escapeXml(book.title)}</dc:title>$creator$description$publisher$subjects$date$rights'
-        '<dc:language>${_escapeXml(book.language.isEmpty ? 'und' : book.language)}</dc:language>'
-        '$modifiedMetadata$coverMetadata</metadata>'
+        'xmlns:dcterms="http://purl.org/dc/terms/" version="$epubVersion" '
+        'unique-identifier="${_escapeXml(metadata.uidId)}"${metadata.declarations}>'
+        '<metadata>${metadata.elements}</metadata>'
         '<manifest>$ncxManifest'
         '${chapterItems.join()}${assetManifestItems.join()}<item id="style" href="style.css" media-type="text/css"/></manifest>'
         '<spine$spineToc>${spineItems.join()}</spine></package>'));
@@ -3137,10 +3161,10 @@ class ConversionService {
       archive.add(ArchiveFile.string('EPUB/toc.ncx',
           '<?xml version="1.0" encoding="UTF-8"?>'
           '<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">'
-          '<head><meta name="dtb:uid" content="${_escapeXml(identifier)}"/>'
+          '<head><meta name="dtb:uid" content="${_escapeXml(metadata.uid)}"/>'
           '<meta name="dtb:depth" content="1"/><meta name="dtb:totalPageCount" content="0"/>'
           '<meta name="dtb:maxPageNumber" content="0"/></head>'
-          '<docTitle><text>${_escapeXml(book.title)}</text></docTitle>'
+          '<docTitle><text>${_escapeXml(metadata.title)}</text></docTitle>'
           '<navMap>$navPoints</navMap></ncx>'));
     } else {
       archive.add(ArchiveFile.string('EPUB/nav.xhtml',
@@ -5073,6 +5097,7 @@ class ConversionService {
         }
       }
     }
+    final sequence = titleInfo?.childElements.where((element) => element.name.local == 'sequence').firstOrNull;
     final cover = titleInfo?.childElements
         .where((element) => element.name.local == 'coverpage').firstOrNull;
     final coverId = cover?.descendants.whereType<XmlElement>()
@@ -5259,6 +5284,8 @@ class ConversionService {
       identifier: identifier,
       date: date,
       rights: rights,
+      series: sequence?.getAttribute('name') ?? '',
+      seriesIndex: sequence?.getAttribute('number') ?? '',
     );
   }
 

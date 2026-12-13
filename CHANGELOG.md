@@ -1,3 +1,9 @@
+## Stage 4.364 — offline Android EPUB metadata editing
+
+- Edit title, authors, language, series, series index, subjects, description, publisher, date and identifiers from a queued book’s file menu.
+- Apply selected changes during offline EPUB 2, EPUB 3 and KEPUB export, or pass them to the connected native API. Keep the source file untouched and preserve unrelated EPUB metadata.
+- Recognize the explicit EPUB2 and EPUB3 filename extensions as EPUB inputs. Synchronize product version 0.4.263 and Android build number 4364.
+
 ## Stage 4.363 — browser-local EPUB metadata editing
 
 - Edit per-book metadata on GitHub Pages and export it to EPUB 2, EPUB 3 or KEPUB without uploading the source.

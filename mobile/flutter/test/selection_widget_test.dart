@@ -3,11 +3,48 @@ import 'dart:typed_data';
 
 import 'package:einkxt_book_converter/main.dart';
 import 'package:einkxt_book_converter/folder_import_service.dart';
+import 'package:einkxt_book_converter/metadata_editor_sheet.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('the metadata form returns only selected fields and allows clearing one', (tester) async {
+    tester.view.physicalSize = const Size(900, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    Map<String, Object>? result;
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(builder: (context) => TextButton(
+        onPressed: () async {
+          result = await showDialog<Map<String, Object>>(
+            context: context,
+            builder: (context) => const MetadataEditor(
+              source: {'title': 'Source title', 'authors': ['Source author']},
+              edits: {},
+              english: true,
+            ),
+          );
+        },
+        child: const Text('Open metadata'),
+      )),
+    ));
+    await tester.tap(find.text('Open metadata'));
+    await tester.pumpAndSettle();
+    final checkbox = find.widgetWithText(CheckboxListTile, 'Authors');
+    final authors = find.byWidgetPredicate(
+      (widget) => widget is TextField && widget.decoration?.labelText == 'Authors',
+    );
+    expect(tester.widget<TextField>(authors).enabled, isFalse);
+    await tester.tap(checkbox);
+    await tester.pumpAndSettle();
+    await tester.enterText(authors, '');
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+    expect(result, {'authors': <String>[]});
+  });
+
   test('selected queue entries cache their content identity once', () {
     final bytes = Uint8List.fromList([1, 2, 3, 4]);
     final book = SelectedBook('same.epub', bytes);

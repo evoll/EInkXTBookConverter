@@ -1,3 +1,9 @@
+## Stage 4.364 — offline Android EPUB metadata editing
+
+- Edit title, authors, language, series, series index, subjects, description, publisher, date and identifiers from a queued book’s file menu.
+- Apply selected changes during offline EPUB 2, EPUB 3 and KEPUB export, or pass them to the connected native API. Keep the source file untouched and preserve unrelated EPUB metadata.
+- Recognize the explicit EPUB2 and EPUB3 filename extensions as EPUB inputs. Synchronize product version 0.4.263 and Android build number 4364.
+
 ## Stage 4.363 — browser-local EPUB metadata editing
 
 - Edit per-book metadata on GitHub Pages and export it to EPUB 2, EPUB 3 or KEPUB without uploading the source.
@@ -49,7 +55,7 @@
 
 Requested 2026-12-13. This is a new feature backlog, not an implemented stage.
 
-- [ ] Extend the Desktop and Web EPUB metadata editor from Stages 4.362–4.363 to Android offline.
+- [x] Support per-book EPUB metadata edits on Desktop, browser-local Web, self-hosted Web and offline Android (Stages 4.362–4.364).
 - [ ] Extend output-only metadata overrides to additional formats according to each adapter’s capabilities.
 - [ ] Add cover inspection, replacement and removal, with consistent resource references.
 - [x] Extend the image preview to Android offline and the optional native API (Stage 4.360).

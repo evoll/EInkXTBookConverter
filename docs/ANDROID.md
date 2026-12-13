@@ -1,3 +1,8 @@
+## Stage 4.364 — edit EPUB metadata offline
+
+- Open a queued book’s **Edit metadata** action. Select the fields to change and export to EPUB 2, EPUB 3 or KEPUB. An empty selected field clears the value where the target format permits it.
+- Metadata changes remain associated with the selected book and apply to the exported copy.
+
 ## Stage 4.361 — image processing presets
 
 - Choose an image preset in Advanced settings. Reader profile changes update the size limit and JPEG quality independently. Manual changes to brightness, contrast, whitening, grayscale or dithering select Custom.

@@ -9,6 +9,7 @@ import 'conversion_service.dart';
 import 'batch_output_service.dart';
 import 'folder_import_service.dart';
 import 'image_preview_sheet.dart';
+import 'metadata_editor_sheet.dart';
 import 'native_api_service.dart';
 import 'preference_values.dart';
 import 'raster_tone.dart';
@@ -114,6 +115,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   static const _settingsChannel = MethodChannel('einkxt/settings');
   static const _directoryChannel = MethodChannel('einkxt/directory');
   final List<SelectedBook> _books = [];
+  final Map<SelectedBook, Map<String, Object>> _metadataEdits = {};
   final List<String> _messages = [];
   static const int _maxInputFileBytes = 128 * 1024 * 1024;
   static const int _maxQueuedBytes = 256 * 1024 * 1024;
@@ -456,7 +458,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   }
 
   static const _localInputExtensions = <String>{
-    '.txt', '.md', '.markdown', '.fb2', '.fb2.zip', '.fbz', '.fb3', '.fb3.zip', '.epub', '.kepub', '.kepub.epub', '.docx', '.odt', '.rtf', '.html', '.htm', '.xhtml',
+    '.txt', '.md', '.markdown', '.fb2', '.fb2.zip', '.fbz', '.fb3', '.fb3.zip', '.epub', '.epub2', '.epub3', '.kepub', '.kepub.epub', '.docx', '.odt', '.rtf', '.html', '.htm', '.xhtml',
   };
 
   String _extensionOf(String name) => inputExtensionForName(name);
@@ -500,6 +502,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       extension = 'fb2zip';
     } else if (rawExtension == '.fb3.zip') {
       extension = 'fb3zip';
+    } else if (rawExtension == '.epub2' || rawExtension == '.epub3') {
+      extension = 'epub';
     } else {
       extension = rawExtension.replaceFirst('.', '');
     }
@@ -617,14 +621,14 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   Future<void> _removeQueuedBook(int index) async {
     if (_busy || index < 0 || index >= _books.length) return;
     final book = _books[index];
-    setState(() { _books.removeAt(index); _messages.clear(); });
+    setState(() { _books.removeAt(index); _metadataEdits.remove(book); _messages.clear(); });
     await _cleanupFolderHandoff(book);
   }
 
   Future<void> _clearQueue() async {
     if (_busy || _books.isEmpty) return;
     final queued = List<SelectedBook>.from(_books);
-    setState(() { _books.clear(); _messages.clear(); });
+    setState(() { _books.clear(); _metadataEdits.clear(); _messages.clear(); });
     for (final book in queued) { await _cleanupFolderHandoff(book); }
   }
   Future<void> _pickBooks() async {
@@ -737,12 +741,20 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   Future<ConvertedBook> _convertOneBook(SelectedBook book) async {
     final capabilities = _serverCapabilities;
     final useServer = _canUseServer(book) && (_preferServer || !_canUseLocal(book));
+    final metadataEdits = _metadataEdits[book] ?? const <String, Object>{};
+    if (metadataEdits.isNotEmpty && useServer && _serverBackend == 'calibre') {
+      throw FormatException(_t('Для изменения метаданных выберите встроенный движок.', 'Choose the native engine to apply the metadata edits.'));
+    }
     final inputBytes = await book.loadBytes();
     if (useServer) {
       if (capabilities != null && inputBytes.length > capabilities.maxUploadBytes) {
         throw FormatException(_t('Файл превышает лимит сервера ${(capabilities.maxUploadBytes / (1024 * 1024)).toStringAsFixed(0)} МБ.', 'File exceeds the server limit of ${(capabilities.maxUploadBytes / (1024 * 1024)).toStringAsFixed(0)} MiB.'));
       }
-      return _apiService.convert(baseUrl: _serverUrlController.text.trim(), fileName: book.name, input: inputBytes, outputFormat: _output, backend: _serverBackend, options: _serverOptions());
+      return _apiService.convert(
+        baseUrl: _serverUrlController.text.trim(), fileName: book.name, input: inputBytes,
+        outputFormat: _output, backend: _serverBackend,
+        options: {..._serverOptions(), if (metadataEdits.isNotEmpty) 'metadata_overrides': metadataEdits},
+      );
     }
     if (_canUseLocal(book)) {
       return _service.convert(
@@ -759,6 +771,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         paragraphDetection: _paragraphDetection,
         splitChapters: _splitChapters,
         splitTargetKb: _splitTargetKb,
+        metadataEdits: metadataEdits,
       );
     }
     throw FormatException(_t('Для этого файла или формата требуется подключить нативный сервер.', 'This file or format requires a connected native server.'));
@@ -832,6 +845,10 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
 
   Future<void> _convert() async {
     if (_books.isEmpty || _busy || !_canConvertAll) return;
+    if (_metadataEdits.isNotEmpty && !const {'epub3', 'epub2', 'kepub'}.contains(_output)) {
+      _showMessage(_t('Для применения изменений метаданных выберите EPUB.', 'Choose EPUB to apply the metadata edits.'));
+      return;
+    }
     await _saveConversionSettings();
     setState(() { _busy = true; _messages.clear(); });
     try {
@@ -885,6 +902,40 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  Future<void> _editMetadata(SelectedBook book) async {
+    final encoding = _txtEncoding;
+    late final metadataRequest = _readMetadata(book, encoding);
+    final changes = await showDialog<Map<String, Object>>(
+      context: context,
+      builder: (context) => FutureBuilder<Map<String, Object>>(
+        future: metadataRequest,
+        builder: (context, snapshot) {
+          if (snapshot.data case final metadata?) {
+            return MetadataEditor(source: metadata, edits: _metadataEdits[book] ?? {}, english: _useEnglish);
+          }
+          if (snapshot.hasError) {
+            return AlertDialog(
+              content: Text(_t('Не удалось прочитать метаданные: ${snapshot.error}', 'Unable to read metadata: ${snapshot.error}')),
+              actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(_t('Закрыть', 'Close')))],
+            );
+          }
+          return AlertDialog(content: Text(_t('Чтение метаданных…', 'Reading book metadata…')));
+        },
+      ),
+    );
+    if (changes == null || !mounted || !_books.contains(book)) return;
+    setState(() {
+      if (changes.isEmpty) {
+        _metadataEdits.remove(book);
+      } else {
+        _metadataEdits[book] = changes;
+      }
+    });
+  }
+
+  Future<Map<String, Object>> _readMetadata(SelectedBook book, String encoding) async =>
+      _service.inspectBookMetadata(fileName: book.name, input: await book.loadBytes(), txtEncoding: encoding);
   bool _canAnalyzeOffline(SelectedBook book) {
     final rawExtension = _extensionOf(book.name);
     final extension = rawExtension == '.kepub.epub' || rawExtension == '.kepub'
@@ -1629,12 +1680,18 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                           onSelected: (value) {
                             if (value == 'remove') _removeQueuedBook(index);
                             if (value == 'images') _showImagePreview(book);
+                            if (value == 'metadata') _editMetadata(book);
                           },
                           itemBuilder: (_) => [
                             if (!_busy && isSupportedInputName(book.name, _localInputExtensions))
                               PopupMenuItem(
                                 value: 'images',
                                 child: Text(_t('Предпросмотр изображений', 'Preview images')),
+                              ),
+                            if (!_busy && isSupportedInputName(book.name, _localInputExtensions))
+                              PopupMenuItem(
+                                value: 'metadata',
+                                child: Text(_t('Изменить метаданные', 'Edit metadata')),
                               ),
                             PopupMenuItem(
                             value: 'remove',
