@@ -1,3 +1,9 @@
+## Stage 4.367 — per-book metadata edits for FB3 export
+
+- Apply selected metadata edits to native FB3 and FB3.zip, browser-local FB3 and FB3.zip, and offline Android FB3 and FB3.zip. Desktop, self-hosted Web and server-assisted Android use the native FB3 adapter.
+- Support title, authors, language, subjects, description, publisher, date and identifiers; reject series fields because the FB3 adapter does not currently represent them. Keep source books unchanged.
+- Synchronize product version 0.4.266, web stage 4.367 and Android build number 4367.
+
 ## Stage 4.366 — bound Android lazy source reads
 
 - Stream path-backed queued books into a bounded buffer. Stop immediately if a source grows beyond the configured per-file ceiling, and reject it if the byte count no longer matches the original size.
@@ -69,6 +75,7 @@ Requested 2026-12-13. This is a new feature backlog, not an implemented stage.
 
 - [x] Support per-book EPUB metadata edits on Desktop, browser-local Web, self-hosted Web and offline Android (Stages 4.362–4.364).
 - [x] Extend output-only metadata overrides to native, browser-local and Android offline FB2/FB2.zip output, with self-hosted Web and Android native API support (Stage 4.365).
+- [x] Extend metadata edits to FB3 and FB3.zip across native, browser-local and Android offline adapters. Reject series edits on FB3 because those fields are not represented by the adapter (Stage 4.367).
 - [ ] Extend output-only metadata overrides to more formats according to each adapter’s capabilities.
 - [ ] Add cover inspection, replacement and removal, with consistent resource references.
 - [x] Extend the image preview to Android offline and the optional native API (Stage 4.360).

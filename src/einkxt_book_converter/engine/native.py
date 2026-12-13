@@ -172,10 +172,16 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
         from .preservation import apply_preservation_options
         apply_preservation_options(book, options)
     if overrides := getattr(options, "metadata_overrides", None):
-        from .metadata_edit import apply_metadata_overrides, supports_metadata_overrides, validate_metadata_overrides
+        from .metadata_edit import (
+            apply_metadata_overrides, supports_metadata_overrides,
+            unsupported_metadata_override_fields, validate_metadata_overrides,
+        )
         if not supports_metadata_overrides(destination, "native"):
-            raise ValueError("Metadata edits require native EPUB or FB2 conversion.")
-        apply_metadata_overrides(book, validate_metadata_overrides(overrides))
+            raise ValueError("Metadata edits require native EPUB, FB2 or FB3 conversion.")
+        edits = validate_metadata_overrides(overrides)
+        if unsupported := unsupported_metadata_override_fields(destination, set(edits)):
+            raise ValueError(f"FB3 does not support these metadata fields: {', '.join(sorted(unsupported))}.")
+        apply_metadata_overrides(book, edits)
     if options is not None and getattr(options, "repair_resources", False):
         repaired = _apply_unique_resource_repairs(book)
         book.diagnostics.append(f"Applied unique resource repairs: {repaired}.")

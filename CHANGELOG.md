@@ -1,3 +1,9 @@
+## Stage 4.367 — per-book metadata edits for FB3 export
+
+- Apply selected metadata edits to native FB3 and FB3.zip, browser-local FB3 and FB3.zip, and offline Android FB3 and FB3.zip. Desktop, self-hosted Web and server-assisted Android use the native FB3 adapter.
+- Support title, authors, language, subjects, description, publisher, date and identifiers; reject series fields because the FB3 adapter does not currently represent them. Keep source books unchanged.
+- Synchronize product version 0.4.266, web stage 4.367 and Android build number 4367.
+
 ## Stage 4.366 — bound Android lazy source reads
 
 - Stream path-backed queued books into a bounded buffer. Stop immediately if a source grows beyond the configured per-file ceiling, and reject it if the byte count no longer matches the original size.

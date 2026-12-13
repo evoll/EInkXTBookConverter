@@ -1119,7 +1119,7 @@ class ConversionService {
   int _countWords(String text) =>
       RegExp(r'[\p{L}\p{N}]+', unicode: true).allMatches(text).length;
 
-  BookContent _applyFb2MetadataEdits(BookContent book, Map<String, Object> edits) => BookContent(
+  BookContent _applyBookMetadataEdits(BookContent book, Map<String, Object> edits) => BookContent(
     title: edits['title'] as String? ?? book.title,
     author: edits.containsKey('authors')
         ? (edits['authors'] as List<String>).join('; ')
@@ -1172,8 +1172,12 @@ class ConversionService {
     }
     rasterTone.validate();
     final edits = validateMetadataEdits(metadataEdits);
-    if (edits.isNotEmpty && !const {'epub', 'epub2', 'kepub', 'fb2', 'fb2zip'}.contains(target)) {
-      throw const FormatException('Metadata edits require EPUB or FB2 conversion.');
+    if (edits.isNotEmpty && !const {'epub', 'epub2', 'kepub', 'fb2', 'fb2zip', 'fb3', 'fb3zip'}.contains(target)) {
+      throw const FormatException('Metadata edits require EPUB, FB2 or FB3 conversion.');
+    }
+    if (const {'fb3', 'fb3zip'}.contains(target) &&
+        (edits.containsKey('series') || edits.containsKey('series_index'))) {
+      throw const FormatException('FB3 does not support series metadata edits.');
     }
     final splitEpubChapters = splitChapters && const {'epub', 'epub2', 'kepub'}.contains(target);
     final isEpub = sourceExtension == 'epub' || sourceExtension == 'kepub';
@@ -1185,8 +1189,8 @@ class ConversionService {
       txtLineMode: txtLineMode,
       paragraphDetection: paragraphDetection,
     );
-    final metadataBook = const {'fb2', 'fb2zip'}.contains(target)
-        ? _applyFb2MetadataEdits(book, edits)
+    final metadataBook = const {'fb2', 'fb2zip', 'fb3', 'fb3zip'}.contains(target)
+        ? _applyBookMetadataEdits(book, edits)
         : book;
     final outputBook = optimizeImages && const {'fb2', 'fb2zip', 'fb3', 'fb3zip', 'epub', 'epub2', 'kepub', 'docx', 'odt'}.contains(target)
         ? _processBookImages(
@@ -2184,10 +2188,12 @@ class ConversionService {
       '<description><title-info><genre>other</genre>',
     );
     if (authorNames.isNotEmpty) {
-      final combinedAuthor = authorNames.join('; ');
-      final parts = combinedAuthor.split(RegExp(r'\s+'));
-      fb2.write('<author><first-name>${_escapeXml(parts.first)}</first-name>'
-          '<last-name>${_escapeXml(parts.skip(1).join(' '))}</last-name></author>');
+      for (final name in authorNames) {
+        final parts = name.trim().split(RegExp(r'\s+'));
+        if (parts.isEmpty || parts.first.isEmpty) continue;
+        fb2.write('<author><first-name>${_escapeXml(parts.first)}</first-name>'
+            '<last-name>${_escapeXml(parts.skip(1).join(' '))}</last-name></author>');
+      }
     }
     fb2.write('<book-title>${_escapeXml(title.isEmpty ? _stem(fileName) : title)}</book-title>');
     if (description.isNotEmpty) fb2.write('<annotation><p>${_escapeXml(description)}</p></annotation>');
@@ -2284,12 +2290,13 @@ class ConversionService {
     }
 
     final bodyContent = sourceBody?.children.map(convertNode).join() ?? '';
-    final authorParts = book.author.trim().split(RegExp(r'\s+'));
-    final authorXml = book.author.trim().isEmpty
-        ? ''
-        : '<subject id="einkxt-author-1" link="author"><title><main>${_escapeXml(book.author)}</main></title>'
-          '<first-name>${_escapeXml(authorParts.first)}</first-name>'
-          '<last-name>${_escapeXml(authorParts.skip(1).join(' '))}</last-name></subject>';
+    final authorXml = _splitAuthors(book.author).asMap().entries.map((entry) {
+      final parts = entry.value.split(RegExp(r'\s+'));
+      return '<subject id="einkxt-author-${entry.key + 1}" link="author">'
+          '<title><main>${_escapeXml(entry.value)}</main></title>'
+          '<first-name>${_escapeXml(parts.first)}</first-name>'
+          '<last-name>${_escapeXml(parts.skip(1).join(' '))}</last-name></subject>';
+    }).join();
     final annotationXml = book.description.isEmpty
         ? ''
         : '<annotation><p>${_escapeXml(book.description)}</p></annotation>';
@@ -5452,6 +5459,12 @@ class ConversionService {
       .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
       .replaceAll('"', '&quot;').replaceAll("'", '&apos;');
 
+  List<String> _splitAuthors(String value) => value
+      .split(RegExp(r'\s*[;,]\s*'))
+      .map((author) => author.trim())
+      .where((author) => author.isNotEmpty)
+      .toList(growable: false);
+
   Uint8List _writeFb2Zip(BookContent book, String fileName) {
     final fb2Bytes = Uint8List.fromList(utf8.encode(_writeFb2(book)));
     final archive = Archive()
@@ -5532,10 +5545,11 @@ class ConversionService {
     final binaries = book.assets.map((asset) =>
         '<binary id="${_escapeXml(asset.id)}" content-type="${_escapeXml(asset.mediaType)}">'
         '${base64.encode(asset.bytes)}</binary>').join();
-    final authorParts = book.author.trim().split(RegExp(r'\s+'));
-    final author = book.author.isEmpty ? '' :
-        '<author><first-name>${_escapeXml(authorParts.first)}</first-name>'
-        '<last-name>${_escapeXml(authorParts.length < 2 ? '' : authorParts.skip(1).join(' '))}</last-name></author>';
+    final author = _splitAuthors(book.author).map((name) {
+      final parts = name.split(RegExp(r'\s+'));
+      return '<author><first-name>${_escapeXml(parts.first)}</first-name>'
+          '<last-name>${_escapeXml(parts.skip(1).join(' '))}</last-name></author>';
+    }).join();
     final annotation = book.description.isEmpty
         ? ''
         : '<annotation><p>${_escapeXml(book.description)}</p></annotation>';

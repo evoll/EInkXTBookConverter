@@ -1,9 +1,9 @@
 name: einkxt_book_converter
 description: Native offline ebook conversion for e-ink readers.
 publish_to: none
- # Stage 4.366: cap Android lazy reads when a source file changes.
+ # Stage 4.367: apply per-book metadata edits to offline FB3 export.
  # Batch output reserves collision-safe temporary handoff files.
-version: 0.4.265+4366
+version: 0.4.266+4367
 environment:
   sdk: ">=3.13.0 <4.0.0"
 dependencies:
