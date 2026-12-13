@@ -173,7 +173,12 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
         optimize_document_images(book, profile=options.image_profile if options.image_profile != "custom" else "generic",
                                 max_side=options.image_max_side, grayscale=options.image_grayscale,
                                 atkinson_dither=options.atkinson_dither,
-                                jpeg_quality=options.jpeg_quality)
+                                jpeg_quality=options.jpeg_quality,
+                                brightness=getattr(options, 'image_brightness', 1.0),
+                                contrast=getattr(options, 'image_contrast', 1.0),
+                                whiten_background=getattr(options, 'image_whiten_background', 0),
+                                gray_levels=getattr(options, 'image_gray_levels', None),
+                                dither=getattr(options, 'image_dither', None))
     if clean:
         report = clean_book(book)
         book.diagnostics.extend(report.changes)
