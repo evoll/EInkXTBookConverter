@@ -1119,6 +1119,29 @@ class ConversionService {
   int _countWords(String text) =>
       RegExp(r'[\p{L}\p{N}]+', unicode: true).allMatches(text).length;
 
+  BookContent _applyFb2MetadataEdits(BookContent book, Map<String, Object> edits) => BookContent(
+    title: edits['title'] as String? ?? book.title,
+    author: edits.containsKey('authors')
+        ? (edits['authors'] as List<String>).join('; ')
+        : book.author,
+    paragraphs: book.paragraphs,
+    language: edits['language'] as String? ?? book.language,
+    sections: book.sections,
+    assets: book.assets,
+    links: book.links,
+    description: edits['description'] as String? ?? book.description,
+    publisher: edits['publisher'] as String? ?? book.publisher,
+    subjects: edits['subjects'] as List<String>? ?? book.subjects,
+    identifier: edits.containsKey('identifiers')
+        ? ((edits['identifiers'] as List<String>).firstOrNull ?? '')
+        : book.identifier,
+    date: edits['date'] as String? ?? book.date,
+    rights: book.rights,
+    epubMetadata: book.epubMetadata,
+    series: edits['series'] as String? ?? book.series,
+    seriesIndex: edits['series_index'] as String? ?? book.seriesIndex,
+  );
+
   Future<ConvertedBook> convert({
     required String fileName,
     required Uint8List input,
@@ -1149,8 +1172,8 @@ class ConversionService {
     }
     rasterTone.validate();
     final edits = validateMetadataEdits(metadataEdits);
-    if (edits.isNotEmpty && !const {'epub', 'epub2', 'kepub'}.contains(target)) {
-      throw const FormatException('Metadata edits require EPUB conversion.');
+    if (edits.isNotEmpty && !const {'epub', 'epub2', 'kepub', 'fb2', 'fb2zip'}.contains(target)) {
+      throw const FormatException('Metadata edits require EPUB or FB2 conversion.');
     }
     final splitEpubChapters = splitChapters && const {'epub', 'epub2', 'kepub'}.contains(target);
     final isEpub = sourceExtension == 'epub' || sourceExtension == 'kepub';
@@ -1162,16 +1185,19 @@ class ConversionService {
       txtLineMode: txtLineMode,
       paragraphDetection: paragraphDetection,
     );
+    final metadataBook = const {'fb2', 'fb2zip'}.contains(target)
+        ? _applyFb2MetadataEdits(book, edits)
+        : book;
     final outputBook = optimizeImages && const {'fb2', 'fb2zip', 'fb3', 'fb3zip', 'epub', 'epub2', 'kepub', 'docx', 'odt'}.contains(target)
         ? _processBookImages(
-            book,
+            metadataBook,
             maxSide: imageMaxSide,
             grayscale: grayscaleImages,
             atkinsonDither: atkinsonDither,
             rasterTone: rasterTone,
             jpegQuality: jpegQuality,
           )
-        : book;
+        : metadataBook;
     final bytes = (isMarkdown && target == 'md') || (isEpub && target == 'epub' && !optimizeImages && !splitEpubChapters && edits.isEmpty)
         ? Uint8List.fromList(input)
         : switch (target) {
@@ -5523,6 +5549,9 @@ class ConversionService {
     final publishInfo = book.publisher.isEmpty
         ? ''
         : '<publish-info><publisher>${_escapeXml(book.publisher)}</publisher></publish-info>';
+    final series = book.series.isEmpty
+        ? ''
+        : '<sequence name="${_escapeXml(book.series)}"${book.seriesIndex.isEmpty ? '' : ' number="${_escapeXml(book.seriesIndex)}"'}/>';
     final documentIdentifier = book.identifier.isEmpty
         ? 'urn:einkxt:${DateTime.now().toUtc().microsecondsSinceEpoch}'
         : book.identifier;
@@ -5530,7 +5559,7 @@ class ConversionService {
         '<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">'
         '<description><title-info><genre>other</genre>$author'
         '<book-title>${_escapeXml(book.title)}</book-title>$annotation$keywords$date$coverPage$copyright'
-        '<lang>${_escapeXml(book.language)}</lang></title-info>$publishInfo'
+        '<lang>${_escapeXml(book.language)}</lang>$series</title-info>$publishInfo'
         '<document-info><id>${_escapeXml(documentIdentifier)}</id><program-used>EInkXT Flutter</program-used></document-info></description>'
         '<body>$sections</body>$binaries</FictionBook>';
   }

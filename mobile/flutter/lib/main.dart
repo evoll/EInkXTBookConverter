@@ -845,8 +845,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
 
   Future<void> _convert() async {
     if (_books.isEmpty || _busy || !_canConvertAll) return;
-    if (_metadataEdits.isNotEmpty && !const {'epub3', 'epub2', 'kepub'}.contains(_output)) {
-      _showMessage(_t('Для применения изменений метаданных выберите EPUB.', 'Choose EPUB to apply the metadata edits.'));
+    if (_metadataEdits.isNotEmpty && !const {'epub3', 'epub2', 'kepub', 'fb2', 'fb2zip'}.contains(_output)) {
+      _showMessage(_t('Для применения изменений метаданных выберите EPUB или FB2.', 'Choose EPUB or FB2 to apply the metadata edits.'));
       return;
     }
     await _saveConversionSettings();

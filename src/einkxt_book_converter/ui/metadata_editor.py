@@ -36,9 +36,9 @@ class MetadataEditor(QDialog):
         self.resize(540, 620)
         layout = QVBoxLayout(self)
         help_label = QLabel(self._label(
-            "Изменения применяются при экспорте во встроенном движке EPUB. "
+            "Изменения применяются при экспорте EPUB или FB2 во встроенном движке. "
             "Отметьте нужные поля. Пустое отмеченное поле очищает значение.",
-            "Edits apply to native EPUB export. Select the fields to change. "
+            "Edits apply to native EPUB or FB2 export. Select the fields to change. "
             "Leave a selected field empty to clear its value.",
         ))
         help_label.setWordWrap(True)

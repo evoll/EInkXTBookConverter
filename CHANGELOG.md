@@ -1,3 +1,9 @@
+## Stage 4.365 — per-book metadata edits for FB2 export
+
+- Apply selected metadata edits to native FB2 and FB2.zip output, browser-local FB2 and FB2.zip, and offline Android FB2 and FB2.zip. Self-hosted Web and Android can pass the same edits through the native API.
+- Preserve source books; write title, authors, language, series and index, subjects, description, publisher, date and identifiers through each FB2 adapter. Keep unrelated EPUB behavior unchanged.
+- Synchronize product version 0.4.264, web stage 4.365 and Android build number 4365.
+
 ## Stage 4.364 — offline Android EPUB metadata editing
 
 - Edit title, authors, language, series, series index, subjects, description, publisher, date and identifiers from a queued book’s file menu.

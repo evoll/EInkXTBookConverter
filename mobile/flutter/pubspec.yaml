@@ -1,9 +1,9 @@
 name: einkxt_book_converter
 description: Native offline ebook conversion for e-ink readers.
 publish_to: none
- # Stage 4.364: per-book metadata edits for offline EPUB export.
+ # Stage 4.365: per-book metadata edits apply to offline FB2 export.
  # Batch output reserves collision-safe temporary handoff files.
-version: 0.4.263+4364
+version: 0.4.264+4365
 environment:
   sdk: ">=3.13.0 <4.0.0"
 dependencies:

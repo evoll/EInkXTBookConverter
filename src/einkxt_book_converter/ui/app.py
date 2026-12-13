@@ -836,8 +836,8 @@ class MainWindow(QMainWindow):
             russian = self.current_language == "ru"
             QMessageBox.information(
                 self, "Метаданные книги" if russian else "Book metadata",
-                "Для применения изменений выберите EPUB и встроенный движок."
-                if russian else "Choose EPUB and the native engine to apply the metadata edits.",
+                "Для применения изменений выберите EPUB или FB2 и встроенный движок."
+                if russian else "Choose EPUB or FB2 and the native engine to apply the metadata edits.",
             )
             return
         output_dir = QFileDialog.getExistingDirectory(self, "Choose output folder")

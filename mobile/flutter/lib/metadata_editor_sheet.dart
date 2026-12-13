@@ -86,8 +86,8 @@ class _MetadataEditorState extends State<MetadataEditor> {
       children: [
         Text(
           _t(
-            'Отметьте поля для изменения при экспорте в EPUB. Пустое отмеченное поле очищает значение.',
-            'Select the fields to change for EPUB export. An empty selected field clears its value.',
+            'Отметьте поля для изменения при экспорте в EPUB или FB2. Пустое отмеченное поле очищает значение.',
+            'Select the fields to change for EPUB or FB2 export. An empty selected field clears its value.',
           ),
         ),
         for (final entry in labels.entries) ...[

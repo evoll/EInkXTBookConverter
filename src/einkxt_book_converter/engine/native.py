@@ -174,7 +174,7 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
     if overrides := getattr(options, "metadata_overrides", None):
         from .metadata_edit import apply_metadata_overrides, supports_metadata_overrides, validate_metadata_overrides
         if not supports_metadata_overrides(destination, "native"):
-            raise ValueError("Metadata edits require native EPUB conversion.")
+            raise ValueError("Metadata edits require native EPUB or FB2 conversion.")
         apply_metadata_overrides(book, validate_metadata_overrides(overrides))
     if options is not None and getattr(options, "repair_resources", False):
         repaired = _apply_unique_resource_repairs(book)

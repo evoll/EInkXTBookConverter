@@ -1,3 +1,9 @@
+## Stage 4.365 — per-book metadata edits for FB2 export
+
+- Apply selected metadata edits to native FB2 and FB2.zip output, browser-local FB2 and FB2.zip, and offline Android FB2 and FB2.zip. Self-hosted Web and Android can pass the same edits through the native API.
+- Preserve source books; write title, authors, language, series and index, subjects, description, publisher, date and identifiers through each FB2 adapter. Keep unrelated EPUB behavior unchanged.
+- Synchronize product version 0.4.264, web stage 4.365 and Android build number 4365.
+
 ## Stage 4.364 — offline Android EPUB metadata editing
 
 - Edit title, authors, language, series, series index, subjects, description, publisher, date and identifiers from a queued book’s file menu.
@@ -56,7 +62,8 @@
 Requested 2026-12-13. This is a new feature backlog, not an implemented stage.
 
 - [x] Support per-book EPUB metadata edits on Desktop, browser-local Web, self-hosted Web and offline Android (Stages 4.362–4.364).
-- [ ] Extend output-only metadata overrides to additional formats according to each adapter’s capabilities.
+- [x] Extend output-only metadata overrides to native, browser-local and Android offline FB2/FB2.zip output, with self-hosted Web and Android native API support (Stage 4.365).
+- [ ] Extend output-only metadata overrides to more formats according to each adapter’s capabilities.
 - [ ] Add cover inspection, replacement and removal, with consistent resource references.
 - [x] Extend the image preview to Android offline and the optional native API (Stage 4.360).
 - [x] Reuse the export image transform for PNG/JPEG and report unsupported preview formats.

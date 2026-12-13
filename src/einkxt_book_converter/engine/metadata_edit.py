@@ -8,6 +8,7 @@ from ..xml_nodes import local_name
 
 
 EPUB_SUFFIXES = {".epub", ".epub2", ".epub3", ".kepub"}
+FB2_SUFFIXES = {".fb2"}
 LIST_FIELDS = {"authors", "identifiers", "subjects"}
 DC_FIELDS = {
     "title": "title", "authors": "creator", "language": "language",
@@ -44,7 +45,12 @@ def validate_metadata_overrides(values: object) -> dict[str, str | list[str]]:
 
 
 def supports_metadata_overrides(destination: Path, backend: str) -> bool:
-    return backend != "calibre" and destination.suffix.lower() in EPUB_SUFFIXES
+    name = destination.name.lower()
+    return backend != "calibre" and (
+        destination.suffix.lower() in EPUB_SUFFIXES
+        or destination.suffix.lower() in FB2_SUFFIXES
+        or name.endswith(".fb2.zip")
+    )
 
 
 def _series_nodes(metadata: ContentNode) -> tuple[list[ContentNode], dict[str, str]]:
@@ -123,3 +129,7 @@ def apply_metadata_overrides(book: BookDocument, overrides: dict[str, str | list
         book.metadata.language = "und"
     if metadata := book.properties.get("epub_metadata_xml"):
         _remove_epub_metadata(metadata, overrides)
+    # FB2 export otherwise reuses its lossless source <description> subtree,
+    # which would silently discard edits held in the normalized metadata model.
+    if book.source_format.lower().startswith("fb2"):
+        book.source_metadata_tree = None

@@ -76,7 +76,7 @@ def test_metadata_edits_reject_unsupported_output_and_invalid_values(source_epub
     for fields in ({"authors": "a single string"}, {"unknown": "a value"}, {"title": "\x00"}, {"series_index": "second"}):
         with pytest.raises(ValueError):
             ConversionOptions.from_dict({"metadata_overrides": fields})
-    output = tmp_path / "output.fb2"
+    output = tmp_path / "output.txt"
     with pytest.raises(ValueError, match="native EPUB"):
         convert_file(source_epub, output, options=ConversionOptions(metadata_overrides={"title": "Unused"}))
     assert not output.exists()
