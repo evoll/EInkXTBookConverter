@@ -1,3 +1,10 @@
+## Stage 4.360 — Android offline and native API image previews
+
+- Add per-book image navigation to the Android file menu. Display source dimensions, source and processed sizes, and the result of the configured offline raster transform.
+- Recognize declared EPUB covers even when omitted from the reading order. Preserve supported EPUB and FB2 cover references during Android export.
+- Add a native API image inventory and preview endpoint. Self-hosted Web uses the connected native engine for previews on its conversion routes. GitHub Pages continues to process previews locally.
+- Synchronize product version 0.4.259 and Android build number 4360.
+
 ## Stage 4.359 — book image previews for Desktop and Web
 
 - Inspect the cover and embedded resources of an individual queued book. Browse original and processed PNG and JPEG images with dimensions and encoded byte sizes, and identify unsupported image formats.

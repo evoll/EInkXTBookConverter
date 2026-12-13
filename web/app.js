@@ -1,4 +1,4 @@
-import {convertBook,auditEpub,repairEpub,verifyEpub,previewChapterSplit,inspectBookImages,optimizeBrowserImage} from './local-converter.js?v=4.359.0';
+import {convertBook,auditEpub,repairEpub,verifyEpub,previewChapterSplit,inspectBookImages,optimizeBrowserImage} from './local-converter.js?v=4.360.0';
 'use strict';
 
 // Narrow, query-gated hook used only by the Android instrumentation suite.
@@ -29,7 +29,7 @@ const repairButton=$('#repair-epub'),verifyButton=$('#verify-epub'),repairChoice
 const convertButton=$('#convert-books'),convertReport=$('#convert-report'),outputSelect=$('#output-format'),previewButton=$('#preview-split');
 const chooseOutputFolderButton=$('#choose-output-folder'),clearOutputFolderButton=$('#clear-output-folder'),outputFolderStatus=$('#output-folder-status');
 const apiStatus=$('#api-status'),webVersionBadge=$('#web-version'),backendControl=$('#backend-control'),backendSelect=$('#backend');
-let webVersion=null,serverVersion=null,kfxConfigured=false,kfxEnabled=false,serverInputExtensions=new Set();
+let webVersion=null,serverVersion=null,serverImagePreview=false,kfxConfigured=false,kfxEnabled=false,serverInputExtensions=new Set();
 async function loadWebVersion(){try{const response=await fetch(new URL('version.json',document.baseURI),{cache:'no-store'});if(!response.ok)throw new Error('version manifest unavailable');const manifest=await response.json();if(typeof manifest.version!=='string'||typeof manifest.stage!=='string')throw new Error('invalid version manifest');webVersion=manifest.version;kfxConfigured=manifest.features?.kfx===true;webVersionBadge.textContent='Web v'+manifest.version;webVersionBadge.title='Stage '+manifest.stage;if(serverVersion)compareWebAndServerVersion(serverVersion);refreshKfxFeature(kfxConfigured&&serverFormats.has('kfx'));return manifest;}catch(error){refreshKfxFeature(false);webVersionBadge.textContent='Web version unavailable';webVersionBadge.title=error.message;webVersionBadge.dataset.versionError='true';return null;}}
 const localInputExtensions=new Set(['.fb2','.fb2.zip','.fbz','.fb3','.fb3.zip','.epub','.kepub','.kepub.epub','.mobi','.azw','.azw3','.azw8','.txt','.md','.markdown','.html','.htm','.xhtml','.docx','.odt','.rtf','.pdf']);
 function inputExtension(fileName){const name=String(fileName||'').toLowerCase();for(const suffix of ['.fb2.zip','.fb3.zip','.kepub.epub','.fbz'])if(name.endsWith(suffix))return suffix;const dot=name.lastIndexOf('.');return dot<0?'':name.slice(dot);}
@@ -153,7 +153,7 @@ outputSelect.addEventListener('change',()=>refreshConvertButton());
 function syncInputFiles(){const transfer=new DataTransfer();selectedFiles.forEach(file=>transfer.items.add(file));input.files=transfer.files;}
 function showFiles(files){const incoming=Array.from(files||[]),rejected=incoming.filter(file=>!supportedInput(file));selectedFiles=incoming.filter(supportedInput);syncInputFiles();clearFilesButton.hidden=selectedFiles.length===0;const fileArray=selectedFiles;selectedEpubs=fileArray.filter(file=>/\.(?:epub|kepub)(?:\.epub)?$/i.test(file.name));epubTools.hidden=selectedEpubs.length===0;lastAudit=[];lastRepaired=[];repairButton.disabled=true;verifyButton.disabled=true;auditReport.hidden=true;repairChoices.replaceChildren();repairChoices.hidden=true;
  list.replaceChildren();fileArray.forEach((file,index)=>{const row=document.createElement('div');row.className='file-item';const name=document.createElement('span');name.textContent=file.name;const size=document.createElement('small');size.textContent=(file.size/1048576).toFixed(2)+' MB';const remove=document.createElement('button');remove.type='button';remove.className='file-remove';remove.dataset.fileIndex=String(index);remove.setAttribute('aria-label',t().removeFile+': '+file.name);remove.title=t().removeFile;remove.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 3v7m4-7v7"/></svg>';row.append(name,size);
- if(inputExtension(file.name)!=='.kfx'){
+ if(inputExtension(file.name)!=='.kfx'||serverImagePreview){
   const inspect=document.createElement('button');
   inspect.type='button';inspect.className='file-inspect';inspect.dataset.fileIndex=String(index);
   inspect.textContent=t().inspectImages;inspect.setAttribute('aria-label',t().inspectImages+' · '+file.name);
@@ -169,7 +169,7 @@ const previewPanes={
  processed:[$('#image-preview-processed'),$('#image-preview-processed-size')]
 };
 const imagePreviewTypes=new Set(['image/png','image/jpeg']);
-let imageInventory=[],imageIndex=0,previewRevision=0,previewOptions=null;
+let imageInventory=[],imageIndex=0,previewRevision=0,previewOptions=null,previewFile=null,previewRequest=null;
 const bytesLabel=count=>new Intl.NumberFormat(resolvedLanguage()).format(count)+' '+t().imageBytes;
 function resetPreviewPanes(){
  for(const [image,details] of Object.values(previewPanes)){
@@ -179,16 +179,31 @@ function resetPreviewPanes(){
   details.textContent='';
  }
 }
-async function showPreviewImage(pane,data,media,revision){
+async function showPreviewImage(pane,blob,revision){
+ if(revision!==previewRevision)return;
  const [image,details]=previewPanes[pane];
- image.src=URL.createObjectURL(new Blob([data],{type:media}));
+ image.src=URL.createObjectURL(blob);
  await image.decode();
  if(revision!==previewRevision)return;
  image.hidden=false;
- details.textContent=image.naturalWidth+' × '+image.naturalHeight+' · '+bytesLabel(data.byteLength);
+ details.textContent=image.naturalWidth+' × '+image.naturalHeight+' · '+bytesLabel(blob.size);
+}
+async function requestNativePreview(formFields={}){
+ const form=new FormData();
+ form.append('file',previewFile,previewFile.name);
+ form.append('options',JSON.stringify(previewOptions));
+ for(const [key,value] of Object.entries(formFields))form.append(key,String(value));
+ const response=await fetch('/api/book-images',{method:'POST',body:form,signal:previewRequest.signal});
+ if(!response.ok){
+  const payload=await response.json().catch(()=>({}));
+  throw new Error(payload.detail||response.statusText);
+ }
+ return response;
 }
 async function renderImagePreview(){
  const revision=++previewRevision;
+ previewRequest?.abort();
+ previewRequest=new AbortController();
  resetPreviewPanes();
  prevImage.disabled=imageIndex===0;
  nextImage.disabled=imageIndex+1>=imageInventory.length;
@@ -201,20 +216,28 @@ async function renderImagePreview(){
  imageName.textContent=(imageIndex+1)+' / '+imageInventory.length+' · '+name;
  const type=asset.media.toLowerCase().split(';')[0].trim();
  if(!imagePreviewTypes.has(type)){
-  imageStatus.textContent=t().previewUnsupported+' '+asset.media+' · '+bytesLabel(asset.data.byteLength);
+  imageStatus.textContent=t().previewUnsupported+' '+asset.media+' · '+bytesLabel(asset.data?.byteLength??asset.size_bytes);
   return;
  }
  imageStatus.textContent=t().previewLoading;
  try{
-  await showPreviewImage('original',asset.data,type,revision);
+  const original=previewFile
+   ?await (await requestNativePreview({index:asset.index})).blob()
+   :new Blob([asset.data],{type});
+  await showPreviewImage('original',original,revision);
   if(revision!==previewRevision)return;
   if(!previewOptions.optimize_images){
    imageStatus.textContent=t().previewDisabled;
    return;
   }
-  const processed=await optimizeBrowserImage(asset.data,type,previewOptions);
-  if(revision!==previewRevision)return;
-  await showPreviewImage('processed',processed.data,processed.media,revision);
+  let processed;
+  if(previewFile){
+   processed=await (await requestNativePreview({index:asset.index,processed:true})).blob();
+  }else{
+   const result=await optimizeBrowserImage(asset.data,type,previewOptions);
+   processed=new Blob([result.data],{type:result.media});
+  }
+  await showPreviewImage('processed',processed,revision);
   if(revision===previewRevision)imageStatus.textContent='';
  }catch(error){
   if(revision===previewRevision)imageStatus.textContent=t().previewError+' · '+error.message;
@@ -223,6 +246,11 @@ async function renderImagePreview(){
 async function openImagePreview(file){
  const revision=++previewRevision;
  previewOptions=optionsPayload();
+ const useNative=serverImagePreview&&serverFormats.has(outputSelect.value)&&serverInputExtensions.has(inputExtension(file.name));
+ previewFile=useNative?file:null;
+ if(useNative&&backendSelect.value==='calibre')previewOptions.optimize_images=false;
+ previewRequest?.abort();
+ previewRequest=new AbortController();
  imageIndex=0;
  imageInventory=[];
  resetPreviewPanes();
@@ -231,7 +259,9 @@ async function openImagePreview(file){
  prevImage.disabled=nextImage.disabled=true;
  imagePreview.showModal();
  try{
-  const images=await inspectBookImages(file,previewOptions);
+  const images=useNative
+   ?(await (await requestNativePreview()).json()).images.map(item=>({...item,media:item.media_type}))
+   :await inspectBookImages(file,previewOptions);
   if(revision!==previewRevision)return;
   imageInventory=images;
   await renderImagePreview();
@@ -243,6 +273,9 @@ prevImage.addEventListener('click',()=>{imageIndex--;renderImagePreview();});
 nextImage.addEventListener('click',()=>{imageIndex++;renderImagePreview();});
 imagePreview.addEventListener('close',()=>{
  previewRevision++;
+ previewRequest?.abort();
+ previewRequest=null;
+ previewFile=null;
  imageInventory=[];
  previewOptions=null;
  resetPreviewPanes();
@@ -343,5 +376,5 @@ repairButton.addEventListener('click',async()=>{if(!lastAudit.length)return;repa
 verifyButton.addEventListener('click',async()=>{if(!lastRepaired.length)return;verifyButton.disabled=true;try{const results=[];for(const file of lastRepaired){const report=await verifyEpub(file);results.push(renderAudit(file.name,report)+'\n\n'+(report.zip_crc_verified?'ZIP CRC: OK':'ZIP CRC: failed'));}auditReport.textContent=results.join('\n\n'+'='.repeat(50)+'\n\n');}catch(error){auditReport.textContent=t().auditFailed+': '+error.message;}finally{verifyButton.disabled=false;}});
 loadSettings();applyLanguage();
 loadWebVersion();
-(async()=>{try{const response=await fetch('/api/health',{cache:'no-store'});if(response.ok){const health=await response.json();if(health.status==='ok'){compareWebAndServerVersion(health.version);const formatsResponse=await fetch('/api/formats',{cache:'no-store'});if(formatsResponse.ok){const payload=await formatsResponse.json();serverFormats=new Set((payload.formats||[]).map(item=>item.id));serverInputExtensions=new Set((payload.input_extensions||[]).map(value=>String(value).toLowerCase()));serverBackends=new Set(Array.isArray(payload.available_backends)?payload.available_backends:['native']);serverAvailable=serverFormats.size>0;refreshKfxFeature(kfxConfigured&&health.features?.kfx===true&&serverFormats.has('kfx'));}}}}catch{}refreshBackend();})();
-(async()=>{try{const response=await fetch(new URL('wasm/format_core.wasm.b64?v=4.359.0',document.baseURI));if(!response.ok)throw new Error('WASM fetch failed');const bytes=Uint8Array.from(atob((await response.text()).trim()),c=>c.charCodeAt(0));const {instance}=await WebAssembly.instantiate(bytes);wasmCore=instance.exports;if(!wasmCore.supports_input||!wasmCore.conversion_route)throw new Error('WASM ABI mismatch');refreshBackend();}catch(error){apiStatus.textContent=t().wasmUnavailable+': '+error.message;convertReport.hidden=false;convertReport.textContent=t().wasmUnavailable+': '+error.message;}})();
+(async()=>{try{const response=await fetch('/api/health',{cache:'no-store'});if(response.ok){const health=await response.json();if(health.status==='ok'){compareWebAndServerVersion(health.version);const formatsResponse=await fetch('/api/formats',{cache:'no-store'});if(formatsResponse.ok){const payload=await formatsResponse.json();serverFormats=new Set((payload.formats||[]).map(item=>item.id));serverInputExtensions=new Set((payload.input_extensions||[]).map(value=>String(value).toLowerCase()));serverBackends=new Set(Array.isArray(payload.available_backends)?payload.available_backends:['native']);serverAvailable=serverFormats.size>0;serverImagePreview=serverAvailable&&health.features?.book_images===true;refreshKfxFeature(kfxConfigured&&health.features?.kfx===true&&serverFormats.has('kfx'));}}}}catch{}refreshBackend();})();
+(async()=>{try{const response=await fetch(new URL('wasm/format_core.wasm.b64?v=4.360.0',document.baseURI));if(!response.ok)throw new Error('WASM fetch failed');const bytes=Uint8Array.from(atob((await response.text()).trim()),c=>c.charCodeAt(0));const {instance}=await WebAssembly.instantiate(bytes);wasmCore=instance.exports;if(!wasmCore.supports_input||!wasmCore.conversion_route)throw new Error('WASM ABI mismatch');refreshBackend();}catch(error){apiStatus.textContent=t().wasmUnavailable+': '+error.message;convertReport.hidden=false;convertReport.textContent=t().wasmUnavailable+': '+error.message;}})();

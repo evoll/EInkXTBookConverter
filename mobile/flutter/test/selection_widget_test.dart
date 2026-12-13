@@ -51,9 +51,9 @@ void main() {
     ));
 
     final removeMenu = tester.widget<PopupMenuButton<String>>(find.byWidgetPredicate(
-      (widget) => widget is PopupMenuButton<String> && widget.tooltip == 'Удалить first.txt',
+      (widget) => widget is PopupMenuButton<String> && widget.tooltip == 'Действия с файлом first.txt',
     ));
-    expect(removeMenu.tooltip, 'Удалить first.txt');
+    expect(removeMenu.tooltip, 'Действия с файлом first.txt');
     final clearAction = tester.widget<Semantics>(find.byWidgetPredicate(
       (widget) => widget is Semantics && widget.properties.label == 'Очистить очередь файлов',
     ));
@@ -123,7 +123,7 @@ void main() {
     expect(liveStatus.properties.label, 'Готово к конвертации');
 
     final removeMenu = find.ancestor(
-      of: find.byTooltip('Удалить first.txt'),
+      of: find.byTooltip('Действия с файлом first.txt'),
       matching: find.byType(PopupMenuButton<String>),
     );
     await tester.ensureVisible(removeMenu);

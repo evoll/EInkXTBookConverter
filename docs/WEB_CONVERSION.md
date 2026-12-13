@@ -1,3 +1,9 @@
+## Book image previews
+
+The per-file **Preview images** action in GitHub Pages uses the browser's image transform. Self-hosted Web uses the same-origin native preview on routes served by the native API.
+
+Send `file` as a multipart upload to `POST /api/book-images`. An inventory response contains image indices, package paths, media types, encoded sizes and cover flags. To request one PNG or JPEG as binary data, include its zero-based `index`. Set `processed=true` and provide the same `options` JSON used by `/api/convert` to apply the export transform. The binary response includes `X-Image-Width` and `X-Image-Height` headers.
+
 ## Stage 4.275 — FB3 OPC package compatibility
 
 The GitHub Pages browser converter now follows FB3 OPC relationships instead of relying only on fixed `fb3/body.xml` and `fb3/description.xml` locations. It resolves the root Book relationship, the description-to-body relationship and image relationships relative to the source part, supports bounded nested `.fb3` packages inside `.fb3.zip`, and validates relationship IDs/targets. Import/export retains annotation, publisher, date, classification subjects, document identifier, rights, authors and cover/image resources. Browser ZIP safety limits remain in force; unsupported ZIP64, encrypted entries and unsafe paths are rejected.

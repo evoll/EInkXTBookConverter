@@ -186,6 +186,8 @@ class BookAsset {
     required this.mediaType,
     required this.bytes,
     required this.altText,
+    this.sourcePath,
+    this.isCover = false,
   });
 
   final String id;
@@ -193,6 +195,16 @@ class BookAsset {
   final String mediaType;
   final Uint8List bytes;
   final String altText;
+  final String? sourcePath;
+  final bool isCover;
+}
+
+class BookImagePreview {
+  const BookImagePreview({this.originalSize, this.processed, this.processedSize});
+
+  final (int, int)? originalSize;
+  final BookAsset? processed;
+  final (int, int)? processedSize;
 }
 
 class BookLink {
@@ -1130,45 +1142,14 @@ class ConversionService {
     rasterTone.validate();
     final splitEpubChapters = splitChapters && const {'epub', 'epub2', 'kepub'}.contains(target);
     final isEpub = sourceExtension == 'epub' || sourceExtension == 'kepub';
-    final isFb3 = sourceExtension == 'fb3' || sourceExtension == 'fb3zip';
-    final isFb2Zip = sourceExtension == 'fb2zip';
-    final isOffice = sourceExtension == 'docx' || sourceExtension == 'odt';
-    final isRtf = sourceExtension == 'rtf';
     final isMarkdown = sourceExtension == 'md' || sourceExtension == 'markdown';
-    final isHtml = sourceExtension == 'html' || sourceExtension == 'htm' || sourceExtension == 'xhtml';
-    if ((isHtml || isRtf) && input.length > 32 * 1024 * 1024) {
-      throw FormatException(isRtf ? 'RTF document exceeds the 32 MiB import limit.' : 'HTML/XHTML document exceeds the 32 MiB import limit.');
-    }
-    final usesTextEncoding = sourceExtension == 'txt' || isMarkdown;
-    final source = isEpub || isOffice || isFb3 || isFb2Zip
-        ? null
-        : usesTextEncoding
-            ? _decodeWithEncoding(input, txtEncoding)
-            : _decode(input);
-    final book = isFb3
-        ? _parseFb3(input, fileName)
-        : isFb2Zip
-            ? _parseFb2Zip(input, fileName)
-            : isEpub
-        ? _parseEpub(input, fileName, splitChapters: splitEpubChapters)
-        : sourceExtension == 'docx'
-            ? _parseDocx(input, fileName)
-            : sourceExtension == 'odt'
-                ? _parseOdt(input, fileName)
-                : isRtf
-                    ? _parseRtf(source!, fileName)
-                    : sourceExtension == 'fb2'
-                    ? _parseFb2(source!, fileName)
-                    : isHtml
-                        ? _parseHtml(source!, fileName)
-                        : isMarkdown
-                            ? _parseMarkdown(source!, fileName)
-                            : _parseText(
-                                source!,
-                                fileName,
-                                lineMode: txtLineMode,
-                                paragraphDetection: paragraphDetection,
-                              );
+    final book = _importBook(
+      fileName, input, sourceExtension,
+      splitEpubChapters: splitEpubChapters,
+      txtEncoding: txtEncoding,
+      txtLineMode: txtLineMode,
+      paragraphDetection: paragraphDetection,
+    );
     final outputBook = optimizeImages && const {'fb2', 'fb2zip', 'fb3', 'fb3zip', 'epub', 'epub2', 'kepub', 'docx', 'odt'}.contains(target)
         ? _processBookImages(
             book,
@@ -1218,6 +1199,90 @@ class ConversionService {
     );
   });
 
+  BookContent _importBook(
+    String fileName, Uint8List input, String extension, {
+    bool splitEpubChapters = false,
+    bool inspectImages = false,
+    String txtEncoding = 'auto',
+    String txtLineMode = 'paragraphs',
+    String paragraphDetection = 'auto',
+  }) {
+    if (input.length > 32 * 1024 * 1024) {
+      switch (extension) {
+        case 'rtf':
+          throw const FormatException('RTF document exceeds the 32 MiB import limit.');
+        case 'html' || 'htm' || 'xhtml':
+          throw const FormatException('HTML/XHTML document exceeds the 32 MiB import limit.');
+      }
+    }
+    return switch (extension) {
+      'fb3' || 'fb3zip' => _parseFb3(input, fileName),
+      'fb2zip' => _parseFb2Zip(input, fileName),
+      'epub' || 'kepub' => _parseEpub(input, fileName,
+          splitChapters: splitEpubChapters, inspectImages: inspectImages),
+      'docx' => _parseDocx(input, fileName),
+      'odt' => _parseOdt(input, fileName),
+      'rtf' => _parseRtf(_decode(input), fileName),
+      'fb2' => _parseFb2(_decode(input), fileName),
+      'html' || 'htm' || 'xhtml' => _parseHtml(_decode(input), fileName),
+      'md' || 'markdown' => _parseMarkdown(_decodeWithEncoding(input, txtEncoding), fileName),
+      'txt' => _parseText(
+        _decodeWithEncoding(input, txtEncoding), fileName,
+        lineMode: txtLineMode, paragraphDetection: paragraphDetection,
+      ),
+      _ => throw FormatException('Формат .$extension пока не поддерживается Flutter-движком.'),
+    };
+  }
+
+  Future<List<BookAsset>> inspectBookImages({
+    required String fileName,
+    required Uint8List input,
+    String txtEncoding = 'auto',
+  }) => Isolate.run(() {
+    final book = _importBook(fileName, input, _extension(fileName),
+        inspectImages: true, txtEncoding: txtEncoding);
+    return [
+      ...book.assets.where((asset) => asset.isCover),
+      ...book.assets.where((asset) => !asset.isCover),
+    ];
+  });
+
+  Future<BookImagePreview> previewImage(BookAsset asset, {
+    required bool optimize,
+    required int maxSide,
+    required bool grayscale,
+    required RasterTone rasterTone,
+    required int jpegQuality,
+  }) => Isolate.run(() {
+    final decoder = _rasterDecoder(asset);
+    if (decoder == null) return const BookImagePreview();
+    final size = _rasterSize(asset, decoder);
+    if (!optimize) return BookImagePreview(originalSize: size);
+    rasterTone.validate();
+    final processed = _processImageAsset(asset,
+        maxSide: maxSide, grayscale: grayscale, atkinsonDither: false,
+        rasterTone: rasterTone, jpegQuality: jpegQuality);
+    return BookImagePreview(
+      originalSize: size,
+      processed: processed,
+      processedSize: identical(asset, processed)
+          ? size
+          : _rasterSize(processed, _rasterDecoder(processed)!),
+    );
+  });
+
+  img.Decoder? _rasterDecoder(BookAsset asset) => switch (asset.mediaType) {
+    'image/png' => img.PngDecoder(maxPixels: _maxImagePixels),
+    'image/jpeg' => img.JpegDecoder(maxPixels: _maxImagePixels),
+    _ => null,
+  };
+
+  (int, int) _rasterSize(BookAsset asset, img.Decoder decoder) {
+    final info = decoder.startDecode(asset.bytes);
+    if (info == null) throw FormatException('Unable to decode image ${asset.id}.');
+    return (info.width, info.height);
+  }
+
   static const int _maxImagePixels = 16 * 1024 * 1024;
 
   bool _isAnimatedPng(Uint8List bytes) {
@@ -1243,49 +1308,10 @@ class ConversionService {
     required int jpegQuality,
   }) {
     if (book.assets.isEmpty) return book;
-    final assets = book.assets.map((asset) {
-      final isPng = asset.mediaType == 'image/png';
-      final isJpeg = asset.mediaType == 'image/jpeg';
-      // Preserve animated GIF/WebP and APNG resources exactly as supplied.
-      if ((!isPng && !isJpeg) || (isPng && _isAnimatedPng(asset.bytes))) {
-        return asset;
-      }
-      final decoder = isPng
-          ? img.PngDecoder(maxPixels: _maxImagePixels)
-          : img.JpegDecoder(maxPixels: _maxImagePixels);
-      var image = decoder.decode(asset.bytes);
-      if (image == null) {
-        throw FormatException('Не удалось декодировать изображение ${asset.id}.');
-      }
-      image = img.bakeOrientation(image);
-      final shouldResize = maxSide > 0 &&
-          (image.width > maxSide || image.height > maxSide);
-      // Avoid rewriting PNG files when no visual transformation is requested;
-      // this retains ancillary chunks and source metadata.
-      if (isPng && !shouldResize && !grayscale && !rasterTone.adjustsColor) return asset;
-      if (shouldResize) {
-        final scale = maxSide / (image.width > image.height ? image.width : image.height);
-        final width = (image.width * scale).round().clamp(1, maxSide).toInt();
-        final height = (image.height * scale).round().clamp(1, maxSide).toInt();
-        image = img.copyResize(
-          image,
-          width: width,
-          height: height,
-          interpolation: img.Interpolation.average,
-        );
-      }
-      image = rasterTone.apply(image, grayscale: grayscale, legacyAtkinson: atkinsonDither);
-      final processed = isJpeg
-          ? img.encodeJpg(image, quality: jpegQuality.clamp(1, 100).toInt())
-          : img.encodePng(image);
-      return BookAsset(
-        id: asset.id,
-        marker: asset.marker,
-        mediaType: asset.mediaType,
-        bytes: processed,
-        altText: asset.altText,
-      );
-    }).toList(growable: false);
+    final assets = book.assets.map((asset) => _processImageAsset(
+      asset, maxSide: maxSide, grayscale: grayscale, atkinsonDither: atkinsonDither,
+      rasterTone: rasterTone, jpegQuality: jpegQuality,
+    )).toList(growable: false);
     return BookContent(
       title: book.title,
       author: book.author,
@@ -1302,6 +1328,56 @@ class ConversionService {
       rights: book.rights,
     );
   }
+  BookAsset _processImageAsset(BookAsset asset, {
+    required int maxSide,
+    required bool grayscale,
+    required bool atkinsonDither,
+    required RasterTone rasterTone,
+    required int jpegQuality,
+  }) {
+    final isPng = asset.mediaType == 'image/png';
+    final isJpeg = asset.mediaType == 'image/jpeg';
+    // Preserve animated GIF/WebP and APNG resources exactly as supplied.
+    if ((!isPng && !isJpeg) || (isPng && _isAnimatedPng(asset.bytes))) {
+      return asset;
+    }
+    final decoder = _rasterDecoder(asset)!;
+    var image = decoder.decode(asset.bytes);
+    if (image == null) {
+      throw FormatException('Не удалось декодировать изображение ${asset.id}.');
+    }
+    image = img.bakeOrientation(image);
+    final shouldResize = maxSide > 0 &&
+        (image.width > maxSide || image.height > maxSide);
+    // Avoid rewriting PNG files when no visual transformation is requested;
+    // this retains ancillary chunks and source metadata.
+    if (isPng && !shouldResize && !grayscale && !rasterTone.adjustsColor) return asset;
+    if (shouldResize) {
+      final scale = maxSide / (image.width > image.height ? image.width : image.height);
+      final width = (image.width * scale).round().clamp(1, maxSide).toInt();
+      final height = (image.height * scale).round().clamp(1, maxSide).toInt();
+      image = img.copyResize(
+        image,
+        width: width,
+        height: height,
+        interpolation: img.Interpolation.average,
+      );
+    }
+    image = rasterTone.apply(image, grayscale: grayscale, legacyAtkinson: atkinsonDither);
+    final processed = isJpeg
+        ? img.encodeJpg(image, quality: jpegQuality.clamp(1, 100).toInt())
+        : img.encodePng(image);
+    return BookAsset(
+      id: asset.id,
+      marker: asset.marker,
+      mediaType: asset.mediaType,
+      bytes: processed,
+      altText: asset.altText,
+      sourcePath: asset.sourcePath,
+      isCover: asset.isCover,
+    );
+  }
+
   String _extension(String name) {
     final lower = name.toLowerCase();
     if (lower.endsWith('.fb2.zip') || lower.endsWith('.fbz')) return 'fb2zip';
@@ -2246,7 +2322,10 @@ class ConversionService {
     return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
   }
 
-  BookContent _parseEpub(Uint8List bytes, String fileName, {bool splitChapters = false}) {
+  BookContent _parseEpub(Uint8List bytes, String fileName, {
+    bool splitChapters = false,
+    bool inspectImages = false,
+  }) {
     if (bytes.isEmpty || bytes.length > _maxEpubInputBytes) {
       throw const FormatException('Размер EPUB пуст или превышает лимит 128 МиБ.');
     }
@@ -2354,15 +2433,30 @@ class ConversionService {
       items[id] = item;
     }
     final imageManifestPaths = <String, String>{};
-    for (final item in items.values) {
+    final legacyCoverId = metadataElement.childElements
+        .where((node) => node.name.local == 'meta' && node.getAttribute('name')?.toLowerCase() == 'cover')
+        .firstOrNull?.getAttribute('content');
+    String? coverPath;
+    var coverPriority = 0;
+    for (final entry in items.entries) {
+      final item = entry.value;
       final mediaType = (item.getAttribute('media-type') ?? '').toLowerCase();
       final href = item.getAttribute('href');
-      if (!_supportedRasterImageMediaTypes.contains(mediaType) ||
+      final supported = _supportedRasterImageMediaTypes.contains(mediaType);
+      if ((!supported && !(inspectImages && mediaType.startsWith('image/'))) ||
           href == null || href.isEmpty) {
         continue;
       }
       try {
-        imageManifestPaths[_resolveEpubPath(opfPath, href)] = mediaType;
+        final path = _resolveEpubPath(opfPath, href);
+        imageManifestPaths[path] = mediaType;
+        final properties = (item.getAttribute('properties') ?? '').split(RegExp(r'\s+'));
+        final priority = properties.contains('cover-image') ? 3
+            : entry.key == legacyCoverId ? 2 : entry.key.toLowerCase() == 'cover' ? 1 : 0;
+        if (priority > coverPriority && archive.find(path)?.isFile == true) {
+          coverPath = path;
+          coverPriority = priority;
+        }
       } on FormatException {
         // Unsafe or external image references are ignored; they are never fetched.
       }
@@ -2443,6 +2537,38 @@ class ConversionService {
     final links = <BookLink>[];
     final assetsByPath = <String, BookAsset>{};
     var totalImageAssetBytes = 0;
+    BookAsset? imageAsset(String imagePath, String altText) {
+      final mediaType = imageManifestPaths[imagePath];
+      if (mediaType == null) return null;
+      final existing = assetsByPath[imagePath];
+      if (existing != null) return existing;
+      final imageFile = archive.find(imagePath);
+      if (imageFile == null || !imageFile.isFile || imageFile.isSymbolicLink ||
+          imageFile.size <= 0 || imageFile.size > _maxEpubEntryBytes ||
+          imageFile.size > _maxEpubImageAssetsBytes - totalImageAssetBytes) {
+        return null;
+      }
+      final decoded = imageFile.content;
+      if (decoded.length != imageFile.size) {
+        throw FormatException('Размер изображения EPUB не совпадает с ZIP-записью: $imagePath');
+      }
+      final id = 'epub-image-${(assets.length + 1).toString().padLeft(3, '0')}';
+      final asset = BookAsset(
+        id: id,
+        marker: '\uE000EINKXT_ASSET:$id\uE001',
+        mediaType: mediaType,
+        bytes: Uint8List.fromList(decoded),
+        altText: altText,
+        sourcePath: imagePath,
+        isCover: imagePath == coverPath,
+      );
+      assets.add(asset);
+      assetsByPath[imagePath] = asset;
+      totalImageAssetBytes += decoded.length;
+      imageFile.clear();
+      return asset;
+    }
+
     String? safeEpubHref(String rawHref) {
       final href = rawHref.trim();
       if (href.isEmpty || href.length > 2048 || RegExp(r'[\x00-\x20\x7f]').hasMatch(href)) return null;
@@ -2476,33 +2602,7 @@ class ConversionService {
         } on FormatException {
           return altText;
         }
-        final mediaType = imageManifestPaths[imagePath];
-        if (mediaType == null) return altText;
-        final existing = assetsByPath[imagePath];
-        if (existing != null) return existing.marker;
-        final imageFile = archive.find(imagePath);
-        if (imageFile == null || !imageFile.isFile || imageFile.isSymbolicLink ||
-            imageFile.size <= 0 || imageFile.size > _maxEpubEntryBytes ||
-            imageFile.size > _maxEpubImageAssetsBytes - totalImageAssetBytes) {
-          return altText;
-        }
-        final decoded = imageFile.content;
-        if (decoded.length != imageFile.size) {
-          throw FormatException('Размер изображения EPUB не совпадает с ZIP-записью: $imagePath');
-        }
-        final id = 'epub-image-${(assets.length + 1).toString().padLeft(3, '0')}';
-        final asset = BookAsset(
-          id: id,
-          marker: '\uE000EINKXT_ASSET:$id\uE001',
-          mediaType: mediaType,
-          bytes: Uint8List.fromList(decoded),
-          altText: altText,
-        );
-        assets.add(asset);
-        assetsByPath[imagePath] = asset;
-        totalImageAssetBytes += decoded.length;
-        imageFile.clear();
-        return asset.marker;
+        return imageAsset(imagePath, altText)?.marker ?? altText;
       }
       if (tag == 'a') {
         final label = node.children
@@ -2669,6 +2769,12 @@ class ConversionService {
       }
     }
     if (paragraphs.isEmpty) throw const FormatException('В EPUB не найден читаемый текст в документах spine.');
+    if (coverPath != null) imageAsset(coverPath, '');
+    if (inspectImages) {
+      for (final imagePath in imageManifestPaths.keys) {
+        imageAsset(imagePath, '');
+      }
+    }
     final parsedPaths = <String>{
       'mimetype',
       'META-INF/container.xml',
@@ -2879,14 +2985,18 @@ class ConversionService {
       'image/webp': 'webp',
     };
     final epubAssets = <BookAsset, String>{};
+    String? coverId;
     final assetManifestItems = <String>[];
     for (final asset in book.assets) {
       final extension = imageExtensions[asset.mediaType];
       if (extension == null || asset.bytes.isEmpty) continue;
       final href = 'images/${asset.id}.$extension';
       epubAssets[asset] = href;
+      final isCover = asset.isCover && coverId == null;
+      if (isCover) coverId = _escapeXml(asset.id);
+      final coverProperties = isCover && !epub2 ? ' properties="cover-image"' : '';
       assetManifestItems.add(
-        '<item id="${_escapeXml(asset.id)}" href="$href" media-type="${_escapeXml(asset.mediaType)}"/>',
+        '<item id="${_escapeXml(asset.id)}" href="$href" media-type="${_escapeXml(asset.mediaType)}"$coverProperties/>',
       );
       archive.add(ArchiveFile('EPUB/$href', asset.bytes.length, asset.bytes));
     }
@@ -2989,6 +3099,7 @@ class ConversionService {
         : '<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>';
     final epubVersion = epub2 ? '2.0' : '3.0';
     final modifiedMetadata = epub2 ? '' : '<meta property="dcterms:modified">$modified</meta>';
+    final coverMetadata = epub2 && coverId != null ? '<meta name="cover" content="$coverId"/>' : '';
     final spineToc = epub2 ? ' toc="ncx"' : '';
     archive.add(ArchiveFile.string('EPUB/package.opf',
         '<?xml version="1.0" encoding="UTF-8"?>'
@@ -2997,7 +3108,7 @@ class ConversionService {
         '<metadata><dc:identifier id="pub-id">${_escapeXml(identifier)}</dc:identifier>'
         '<dc:title>${_escapeXml(book.title)}</dc:title>$creator$description$publisher$subjects$date$rights'
         '<dc:language>${_escapeXml(book.language.isEmpty ? 'und' : book.language)}</dc:language>'
-        '$modifiedMetadata</metadata>'
+        '$modifiedMetadata$coverMetadata</metadata>'
         '<manifest>$ncxManifest'
         '${chapterItems.join()}${assetManifestItems.join()}<item id="style" href="style.css" media-type="text/css"/></manifest>'
         '<spine$spineToc>${spineItems.join()}</spine></package>'));
@@ -4962,6 +5073,12 @@ class ConversionService {
         }
       }
     }
+    final cover = titleInfo?.childElements
+        .where((element) => element.name.local == 'coverpage').firstOrNull;
+    final coverId = cover?.descendants.whereType<XmlElement>()
+        .where((element) => element.name.local == 'image').firstOrNull
+        ?.attributes.where((attribute) => attribute.name.local == 'href').firstOrNull
+        ?.value;
     final assets = <BookAsset>[];
     final links = <BookLink>[];
     final assetsById = <String, BookAsset>{};
@@ -4993,6 +5110,8 @@ class ConversionService {
           mediaType: mediaType,
           bytes: Uint8List.fromList(bytes),
           altText: '',
+          sourcePath: id,
+          isCover: coverId == '#$id',
         );
         assets.add(asset);
         assetsById[id] = asset;
@@ -5352,6 +5471,8 @@ class ConversionService {
       return roots.map(renderNode).join();
     }
 
+    final cover = book.assets.where((asset) => asset.isCover).firstOrNull;
+    final coverPage = cover == null ? '' : '<coverpage><image l:href="#${_escapeXml(cover.id)}"/></coverpage>';
     final sections = book.sections.isEmpty
         ? '<section>${book.paragraphs.map(renderFb2Paragraph).join()}</section>'
         : renderHierarchy(book.sections);
@@ -5381,7 +5502,7 @@ class ConversionService {
     return '<?xml version="1.0" encoding="UTF-8"?>'
         '<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">'
         '<description><title-info><genre>other</genre>$author'
-        '<book-title>${_escapeXml(book.title)}</book-title>$annotation$keywords$date$copyright'
+        '<book-title>${_escapeXml(book.title)}</book-title>$annotation$keywords$date$coverPage$copyright'
         '<lang>${_escapeXml(book.language)}</lang></title-info>$publishInfo'
         '<document-info><id>${_escapeXml(documentIdentifier)}</id><program-used>EInkXT Flutter</program-used></document-info></description>'
         '<body>$sections</body>$binaries</FictionBook>';

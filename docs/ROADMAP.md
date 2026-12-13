@@ -1,3 +1,10 @@
+## Stage 4.360 — Android offline and native API image previews
+
+- Add per-book image navigation to the Android file menu. Display source dimensions, source and processed sizes, and the result of the configured offline raster transform.
+- Recognize declared EPUB covers even when omitted from the reading order. Preserve supported EPUB and FB2 cover references during Android export.
+- Add a native API image inventory and preview endpoint. Self-hosted Web uses the connected native engine for previews on its conversion routes. GitHub Pages continues to process previews locally.
+- Synchronize product version 0.4.259 and Android build number 4360.
+
 ## Stage 4.359 — book image previews for Desktop and Web
 
 - Inspect the cover and embedded resources of an individual queued book. Browse original and processed PNG and JPEG images with dimensions and encoded byte sizes, and identify unsupported image formats.
@@ -25,8 +32,8 @@ Requested 2026-12-13. This is a new feature backlog, not an implemented stage.
 - [ ] Add per-book metadata inspection and editable title, authors, series and series index, language, subjects, description, publisher, date and identifiers; distinguish unchanged values from explicit clearing.
 - [ ] Apply overrides to output only, respecting target-format capabilities and reporting unsupported fields; preserve source files and unrelated metadata.
 - [ ] Add cover inspection, replacement and removal, with consistent resource references.
-- [ ] Extend the Desktop and browser-local Web image previews from Stage 4.359 to Android and the optional native API.
-- [ ] Use the actual export image transform and report unsupported resources in the Android and native API preview paths.
+- [x] Extend the image preview to Android offline and the optional native API (Stage 4.360).
+- [x] Reuse the export image transform for PNG/JPEG and report unsupported preview formats.
 - [ ] Add original, photo, four-level, sixteen-level, monochrome engraving, document and custom processing presets; keep existing device profiles independent.
 - [ ] Support separate cover/interior settings and per-image opt-out; retain per-book edits without retaining all source payloads in RAM.
 - [ ] Implement Desktop, browser-local Web, Android offline and optional native API paths; keep GitHub Pages independent of a server.

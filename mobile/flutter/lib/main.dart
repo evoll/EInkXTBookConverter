@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'conversion_service.dart';
 import 'batch_output_service.dart';
 import 'folder_import_service.dart';
+import 'image_preview_sheet.dart';
 import 'native_api_service.dart';
 import 'preference_values.dart';
 import 'raster_tone.dart';
@@ -745,13 +746,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         optimizeImages: _optimizeImages,
         imageMaxSide: _imageMaxSide,
         grayscaleImages: _grayscaleImages,
-        rasterTone: RasterTone(
-          brightness: _imageBrightness / 100,
-          contrast: _imageContrast / 100,
-          whitening: _imageWhitening,
-          grayLevels: _imageGrayLevels == 0 ? null : _imageGrayLevels,
-          dither: _imageDither,
-        ),
+        rasterTone: _rasterTone,
         jpegQuality: _jpegQuality.round(),
         txtEncoding: _txtEncoding,
         txtLineMode: _txtLineMode,
@@ -761,6 +756,38 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       );
     }
     throw FormatException(_t('Для этого файла или формата требуется подключить нативный сервер.', 'This file or format requires a connected native server.'));
+  }
+
+  RasterTone get _rasterTone => RasterTone(
+    brightness: _imageBrightness / 100,
+    contrast: _imageContrast / 100,
+    whitening: _imageWhitening,
+    grayLevels: _imageGrayLevels == 0 ? null : _imageGrayLevels,
+    dither: _imageDither,
+  );
+
+  void _showImagePreview(SelectedBook book) {
+    final encoding = _txtEncoding;
+    final optimize = _optimizeImages;
+    final maxSide = _imageMaxSide;
+    final grayscale = _grayscaleImages;
+    final tone = _rasterTone;
+    final quality = _jpegQuality.round();
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => ImagePreviewSheet(
+        load: () async => _service.inspectBookImages(
+          fileName: book.name, input: await book.loadBytes(), txtEncoding: encoding,
+        ),
+        english: _useEnglish,
+        render: (asset) => _service.previewImage(
+          asset, optimize: optimize, maxSide: maxSide, grayscale: grayscale,
+          rasterTone: tone, jpegQuality: quality,
+        ),
+      ),
+    );
   }
 
   Future<void> _convert() async {
@@ -1533,11 +1560,18 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                           child: Text(_formatBadge(book.name), style: TextStyle(color: accent, fontSize: 11, fontWeight: FontWeight.w700)),
                         ),
                         PopupMenuButton<String>(
-                          tooltip: _t('Удалить ${book.name}', 'Remove ${book.name}'),
+                          tooltip: _t('Действия с файлом ${book.name}', 'Actions for ${book.name}'),
                           onSelected: (value) {
                             if (value == 'remove') _removeQueuedBook(index);
+                            if (value == 'images') _showImagePreview(book);
                           },
-                          itemBuilder: (_) => [PopupMenuItem(
+                          itemBuilder: (_) => [
+                            if (!_busy && isSupportedInputName(book.name, _localInputExtensions))
+                              PopupMenuItem(
+                                value: 'images',
+                                child: Text(_t('Предпросмотр изображений', 'Preview images')),
+                              ),
+                            PopupMenuItem(
                             value: 'remove',
                             child: Text(_t('Удалить файл ${book.name}', 'Remove ${book.name}')),
                           )],

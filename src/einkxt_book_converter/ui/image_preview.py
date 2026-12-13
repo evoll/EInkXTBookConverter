@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
 
 from ..book_model import BookDocument
 from ..conversion_options import ConversionOptions
+from ..engine.book_images import book_images
 from ..engine.eink_optimize import image_optimization_settings, optimize_image
 
 
@@ -37,18 +38,7 @@ class ImagePreviewDialog(QDialog):
         self._russian = russian
         self._options = options
         self._index = 0
-        self._images = [
-            (path, media, payload)
-            for path, (media, payload) in book.resources.items()
-            if media.lower().startswith("image/")
-        ]
-        if book.cover_bytes is not None:
-            cover = next((entry for entry in self._images if entry[2] is book.cover_bytes), None)
-            if cover is not None:
-                self._images.remove(cover)
-            else:
-                cover = ("", book.cover_media_type or "application/octet-stream", book.cover_bytes)
-            self._images.insert(0, (self._label("Обложка", "Cover"), cover[1], cover[2]))
+        self._images = book_images(book)
 
         self.setWindowTitle(self._label("Изображения книги", "Book images"))
         layout = QVBoxLayout(self)
@@ -117,7 +107,9 @@ class ImagePreviewDialog(QDialog):
         if not self._images:
             self._name.setText(self._label("В книге нет встроенных изображений.", "This book has no embedded images."))
             return
-        path, media, data = self._images[self._index]
+        asset = self._images[self._index]
+        path = self._label("Обложка", "Cover") if asset.cover else asset.path
+        media, data = asset.media_type, asset.data
         self._name.setText(f"{self._index + 1} / {len(self._images)} · {path}")
         image_format = _FORMATS.get(media.lower().split(";", 1)[0].strip())
         if image_format is None:

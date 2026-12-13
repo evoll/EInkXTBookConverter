@@ -7,7 +7,7 @@ import 'package:archive/archive.dart';
 import 'package:image/image.dart' as img;
 import 'package:xml/xml.dart';
 
-Uint8List _testEpub({String chapterOne = 'Первая глава.', String chapterTwo = 'Вторая глава.', String? extraName, bool withNavigation = false, bool withFootnotes = false, bool withBrokenResource = false, bool withBrokenManifestResource = false, bool withBrokenSrcset = false, bool withImage = false, bool withExternalImage = false, bool omitSecondChapter = false, bool withInternalHeading = false, String? listMarkup, Uint8List? imageBytes}) {
+Uint8List _testEpub({String chapterOne = 'Первая глава.', String chapterTwo = 'Вторая глава.', String? extraName, bool withNavigation = false, bool withFootnotes = false, bool withBrokenResource = false, bool withBrokenManifestResource = false, bool withBrokenSrcset = false, bool withImage = false, bool coverOnly = false, bool withExternalImage = false, bool omitSecondChapter = false, bool withInternalHeading = false, String? listMarkup, Uint8List? imageBytes}) {
   final archive = Archive();
   final mime = utf8.encode('application/epub+zip');
   archive.add(ArchiveFile.noCompress('mimetype', mime.length, mime));
@@ -25,7 +25,7 @@ Uint8List _testEpub({String chapterOne = 'Первая глава.', String chap
       '<dc:language>ru</dc:language></metadata>'
       '<manifest><item id="one" href="text/one.xhtml" media-type="application/xhtml+xml"/>'
       '<item id="two" href="text/two.xhtml" media-type="application/xhtml+xml"/>'
-      '${withImage ? '<item id="image" href="images/pixel.png" media-type="image/png"/>' : ''}'
+      '${coverOnly ? '<item id="front-art" href="images/pixel.png" media-type="image/png" properties="cover-image"/>' : withImage ? '<item id="image" href="images/pixel.png" media-type="image/png"/>' : ''}'
       '${withBrokenManifestResource ? '<item id="missing-resource" href="images/missing.png" media-type="image/png"/>' : ''}'
       '${withNavigation ? '<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>' : ''}</manifest>'
       '<spine><itemref idref="one"/><itemref idref="two"/></spine></package>'));
@@ -48,7 +48,7 @@ Uint8List _testEpub({String chapterOne = 'Первая глава.', String chap
   if (withBrokenResource) {
     archive.add(ArchiveFile.string('OEBPS/assets/missing.png', 'placeholder image payload'));
   }
-  if (withImage) {
+  if (withImage || coverOnly) {
     final pixel = imageBytes ?? base64.decode(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII=',
     );
@@ -358,6 +358,29 @@ void main() {
       expect(pixel.r, pixel.g);
       expect(pixel.r, pixel.b);
     }
+  });
+
+  test('inspects an unreferenced EPUB cover and reuses the export image transform', () async {
+    final image = img.Image(width: 8, height: 4);
+    final source = _testEpub(coverOnly: true, imageBytes: img.encodePng(image));
+    final assets = await service.inspectBookImages(fileName: 'covered.epub', input: source);
+    expect(assets.single.isCover, isTrue);
+    expect(assets.single.sourcePath, 'OEBPS/images/pixel.png');
+    const tone = RasterTone(grayLevels: 4, dither: ImageDither.floydSteinberg);
+    final preview = await service.previewImage(
+      assets.single, optimize: true, maxSide: 4, grayscale: true, rasterTone: tone, jpegQuality: 84,
+    );
+    expect(preview.originalSize, (8, 4));
+    expect(preview.processedSize, (4, 2));
+    final output = await service.convert(
+      fileName: 'covered.epub', input: source, outputFormat: 'epub2',
+      optimizeImages: true, imageMaxSide: 4, grayscaleImages: true, rasterTone: tone,
+    );
+    final zip = ZipDecoder().decodeBytes(output.bytes);
+    final cover = zip.files.singleWhere((entry) => entry.name.endsWith('.png'));
+    expect(cover.content, orderedEquals(preview.processed!.bytes));
+    expect(utf8.decode(zip.find('EPUB/package.opf')!.content),
+        contains('<meta name="cover" content="epub-image-001"/>'));
   });
 
   test('optimizes embedded images in offline DOCX and ODT exports', () async {

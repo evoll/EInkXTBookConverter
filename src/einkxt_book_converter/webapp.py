@@ -7,12 +7,14 @@ import re
 import tempfile
 import zipfile
 import unicodedata
+from io import BytesIO
 from pathlib import Path, PureWindowsPath
 
 from . import __version__
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.background import BackgroundTask
 
@@ -22,8 +24,11 @@ from .engine.resource_audit import (
     apply_content_resource_repairs,
 )
 from .engine.navigation_audit import audit_navigation
+from .engine.book_images import book_images
 from .engine.chapter_split import preview_chapter_splits
 from .engine.cleanup import clean_book
+from .engine.eink_optimize import image_optimization_settings, optimize_image
+from .engine.native import import_native_book
 from .engine.preservation import apply_preservation_options
 from .importers.fb2 import import_fb2
 from .importers.fb2_archive import import_fb2_zip
@@ -61,7 +66,7 @@ _NATIVE_FORMATS = {
     "docx": ("docx", "Microsoft Word DOCX (native)"),
 }
 _INPUT_EXTENSIONS = {
-    ".fb2", ".fb3", ".epub", ".kepub", ".azw3", ".azw8", ".azw", ".mobi",
+    ".fb2", ".fb3", ".epub", ".epub2", ".epub3", ".kepub", ".azw3", ".azw8", ".azw", ".mobi",
     ".pdf", ".txt", ".md", ".markdown", ".html", ".htm", ".xhtml", ".docx", ".odt", ".rtf",
 }
 
@@ -108,7 +113,7 @@ app = FastAPI(title="EInkXT Book Converter API", version=__version__)
 
 @app.middleware("http")
 async def enforce_upload_content_length(request: Request, call_next):
-    if request.url.path in {"/api/convert", "/api/chapter-split/preview"} or request.url.path.startswith("/api/epub/"):
+    if request.url.path in {"/api/convert", "/api/chapter-split/preview", "/api/book-images"} or request.url.path.startswith("/api/epub/"):
         length = request.headers.get("content-length")
         if length:
             try:
@@ -121,7 +126,7 @@ async def enforce_upload_content_length(request: Request, call_next):
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "version": app.version, "features": {"kfx": _kfx_enabled()}}
+    return {"status": "ok", "version": app.version, "features": {"kfx": _kfx_enabled(), "book_images": True}}
 
 
 @app.get("/api/formats")
@@ -153,20 +158,90 @@ def _epub_upload_name(file: UploadFile) -> str:
 
 async def _save_epub_upload(file: UploadFile, workdir: Path) -> Path:
     name = _epub_upload_name(file)
-    target = workdir / name
+    return await _save_upload(file, workdir / name, empty_message="Uploaded EPUB is empty.")
+
+
+async def _save_upload(file: UploadFile, target: Path, *, empty_message: str = "Uploaded book is empty.") -> Path:
     size = 0
+    limit = _max_upload_bytes()
     try:
         with target.open("wb") as stream:
             while chunk := await file.read(1024 * 1024):
                 size += len(chunk)
-                if size > _max_upload_bytes():
+                if size > limit:
                     raise HTTPException(status_code=413, detail="Upload exceeds the configured size limit.")
                 stream.write(chunk)
     finally:
         await file.close()
     if size == 0:
-        raise HTTPException(status_code=400, detail="Uploaded EPUB is empty.")
+        raise HTTPException(status_code=400, detail=empty_message)
     return target
+
+
+def _render_book_image_preview(
+    source: Path, options: ConversionOptions, index: int | None, processed: bool,
+) -> Response:
+    from PIL import Image
+
+    assets = book_images(import_native_book(source, options))
+    raster_mime_types = {"image/png", "image/jpeg"}
+    if index is None:
+        images = [
+            {"index": position, "path": asset.path, "media_type": asset.media_type,
+             "size_bytes": len(asset.data), "cover": asset.cover,
+             "previewable": asset.media_type.lower().split(";", 1)[0].strip() in raster_mime_types}
+            for position, asset in enumerate(assets)
+        ]
+        return JSONResponse({"file": source.name, "images": images})
+    if not 0 <= index < len(assets):
+        raise HTTPException(status_code=404, detail="Image index is out of range.")
+    asset = assets[index]
+    media = asset.media_type.lower().split(";", 1)[0].strip()
+    if media not in raster_mime_types:
+        raise HTTPException(status_code=415, detail="Only PNG and JPEG support image preview.")
+    data = asset.data
+    if processed and options.optimize_images:
+        data, media = optimize_image(data, media, **image_optimization_settings(options))
+    try:
+        with Image.open(BytesIO(data), formats=["PNG" if media == "image/png" else "JPEG"]) as image:
+            width, height = image.size
+    except (OSError, Image.DecompressionBombError) as error:
+        raise ValueError(f"Unable to read image: {error}") from error
+    return Response(
+        data, media_type=media,
+        headers={"X-Image-Width": str(width), "X-Image-Height": str(height),
+                 "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"},
+    )
+
+
+@app.post("/api/book-images")
+async def inspect_images_upload(
+    file: UploadFile = File(...),
+    options: str = Form("{}"),
+    index: int | None = Form(None),
+    processed: bool = Form(False),
+):
+    """Inspect an uploaded book's images or render one native raster preview."""
+    name = _safe_filename(file.filename)
+    suffix = Path(name).suffix.lower()
+    if (suffix not in _INPUT_EXTENSIONS and not name.lower().endswith((".fb2.zip", ".fb3.zip", ".fbz"))
+            and not (suffix == ".kfx" and _kfx_enabled())):
+        await file.close()
+        raise HTTPException(status_code=415, detail="Unsupported image preview input.")
+    try:
+        settings = json.loads(options)
+        if not isinstance(settings, dict):
+            raise ValueError("Options must be a JSON object.")
+        selected = ConversionOptions.from_dict(settings)
+    except (TypeError, ValueError) as error:
+        await file.close()
+        raise HTTPException(status_code=400, detail=f"Invalid conversion options: {error}") from error
+    with tempfile.TemporaryDirectory(prefix="einkxt-images-", dir=_temporary_root()) as directory:
+        source = await _save_upload(file, Path(directory) / name)
+        try:
+            return await run_in_threadpool(_render_book_image_preview, source, selected, index, processed)
+        except (OSError, RuntimeError, ValueError, zipfile.BadZipFile) as error:
+            raise HTTPException(status_code=422, detail=f"Image preview failed: {error}") from error
 
 
 def _navigation_audit_payload(book) -> dict:

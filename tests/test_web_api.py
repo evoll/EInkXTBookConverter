@@ -193,27 +193,38 @@ def test_web_api_applies_tonal_options_to_embedded_images(tmp_path):
     book.resources["OEBPS/images/example.png"] = ("image/png", pixels.getvalue())
     source = tmp_path / "source.epub"
     export_epub(book, source, version="3.0")
+    file = {"file": (source.name, source.read_bytes(), "application/epub+zip")}
+    options = json.dumps({
+        "optimize_images": True,
+        "image_brightness": 1.5,
+        "image_contrast": 1.15,
+        "image_whiten_background": 50,
+        "image_grayscale": True,
+        "image_gray_levels": 4,
+        "image_dither": "floyd-steinberg",
+    })
+    inventory = client.post("/api/book-images", files=file)
+    assert inventory.status_code == 200, inventory.text
+    asset, = inventory.json()["images"]
+    assert asset["previewable"] and asset["size_bytes"] == len(pixels.getvalue())
+    assert client.post("/api/book-images", files=file, data={"index": 1}).status_code == 404
+    preview = client.post(
+        "/api/book-images", files=file,
+        data={"index": 0, "processed": True, "options": options},
+    )
+    assert preview.status_code == 200, preview.text
+    assert preview.headers["content-type"] == "image/png"
+    assert preview.headers["x-image-width"] == preview.headers["x-image-height"] == "8"
     response = client.post(
         "/api/convert",
-        files={"file": (source.name, source.read_bytes(), "application/epub+zip")},
-        data={
-            "output_format": "epub3",
-            "backend": "native",
-            "options": json.dumps({
-                "optimize_images": True,
-                "image_brightness": 1.5,
-                "image_contrast": 1.15,
-                "image_whiten_background": 50,
-                "image_grayscale": True,
-                "image_gray_levels": 4,
-                "image_dither": "floyd-steinberg",
-            }),
-        },
+        files=file,
+        data={"output_format": "epub3", "backend": "native", "options": options},
     )
     assert response.status_code == 200, response.text
     with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
         path = next(name for name in archive.namelist() if name.endswith("/example.png"))
-        with Image.open(io.BytesIO(archive.read(path))) as result:
+        assert archive.read(path) == preview.content
+        with Image.open(io.BytesIO(preview.content)) as result:
             assert result.getpixel((0, 0)) == (255, 255, 255, 100)
 
 

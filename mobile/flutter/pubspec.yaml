@@ -1,9 +1,9 @@
 name: einkxt_book_converter
 description: Native offline ebook conversion for e-ink readers.
 publish_to: none
- # Stage 4.359: synchronized build metadata for book image preview.
+ # Stage 4.360: offline per-book image inventory and preview.
  # Batch output reserves collision-safe temporary handoff files.
-version: 0.4.258+4359
+version: 0.4.259+4360
 environment:
   sdk: ">=3.13.0 <4.0.0"
 dependencies:

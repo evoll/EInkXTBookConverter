@@ -1,3 +1,8 @@
+## Stage 4.360 — offline book image previews
+
+- Open a queued book's file menu and choose **Preview images** to inspect PNG and JPEG assets without a server. Images are loaded from the selected book; only the current asset is processed for display.
+- Compare dimensions and encoded byte sizes under the current image settings. EPUB and FB2 covers are identified where the package declares them.
+
 ## Stage 4.358 — offline tonal image controls
 
 - Advanced settings provide brightness, contrast, background whitening, 2/4/16/256 grayscale levels and optional Atkinson or Floyd–Steinberg dithering. Existing Atkinson preferences carry over.
