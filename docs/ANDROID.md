@@ -1,7 +1,9 @@
-## Stage 4.375 — cover-output capability guard
+## Stage 4.376 — per-image optimization exclusions
 
-- Product version: 0.4.274; web stage: 4.375; Android build: 4375.
-- Cover-edit validation is documented as output-limited in offline Android. EPUB, FB2 and FB3 can be produced offline; server-only formats are not enabled for these per-book edits.
+- Product version: 0.4.275; web stage: 4.376; Android build: 4376.
+- The image preview can retain or exclude each embedded resource from optimization. Offline conversion skips excluded paths while preserving the original image bytes; per-book state stores paths only.
+- Native API conversion accepts the same exclusion list. Calibre does not implement these native image controls; offline supported jobs use the Flutter engine.
+- The Android cover edit boundary from Stage 4.375 remains: offline cover edits apply to EPUB, FB2 and FB3; server-only formats do not.
 
 ## Stage 4.374 — offline Android cover controls
 

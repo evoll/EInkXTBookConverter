@@ -133,6 +133,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   final List<SelectedBook> _books = [];
   final Map<SelectedBook, Map<String, Object>> _metadataEdits = {};
   final Map<SelectedBook, Map<String, Object>> _coverEdits = {};
+  final Map<SelectedBook, Set<String>> _imageOptimizationEdits = {};
   final List<String> _messages = [];
   static const int _maxInputFileBytes = 128 * 1024 * 1024;
   static const int _maxQueuedBytes = 256 * 1024 * 1024;
@@ -638,14 +639,14 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   Future<void> _removeQueuedBook(int index) async {
     if (_busy || index < 0 || index >= _books.length) return;
     final book = _books[index];
-    setState(() { _books.removeAt(index); _metadataEdits.remove(book); _coverEdits.remove(book); _messages.clear(); });
+    setState(() { _books.removeAt(index); _metadataEdits.remove(book); _coverEdits.remove(book); _imageOptimizationEdits.remove(book); _messages.clear(); });
     await _cleanupFolderHandoff(book);
   }
 
   Future<void> _clearQueue() async {
     if (_busy || _books.isEmpty) return;
     final queued = List<SelectedBook>.from(_books);
-    setState(() { _books.clear(); _metadataEdits.clear(); _coverEdits.clear(); _messages.clear(); });
+    setState(() { _books.clear(); _metadataEdits.clear(); _coverEdits.clear(); _imageOptimizationEdits.clear(); _messages.clear(); });
     for (final book in queued) { await _cleanupFolderHandoff(book); }
   }
   Future<void> _pickBooks() async {
@@ -759,7 +760,10 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     final capabilities = _serverCapabilities;
     final metadataEdits = _metadataEdits[book] ?? const <String, Object>{};
     final coverEdits = _coverEdits[book] ?? const <String, Object>{};
-    final useServer = coverEdits.isEmpty && _canUseServer(book) && (_preferServer || !_canUseLocal(book));
+    final imageExclusions = _imageOptimizationEdits[book] ?? const <String>{};
+    final useServer = coverEdits.isEmpty &&
+        !(imageExclusions.isNotEmpty && _serverBackend == 'calibre' && _canUseLocal(book)) &&
+        _canUseServer(book) && (_preferServer || !_canUseLocal(book));
     if (metadataEdits.isNotEmpty && useServer && _serverBackend == 'calibre') {
       throw FormatException(_t('Для изменения метаданных выберите встроенный движок.', 'Choose the native engine to apply the metadata edits.'));
     }
@@ -771,7 +775,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       return _apiService.convert(
         baseUrl: _serverUrlController.text.trim(), fileName: book.name, input: inputBytes,
         outputFormat: _output, backend: _serverBackend,
-        options: {..._serverOptions(), if (metadataEdits.isNotEmpty) 'metadata_overrides': metadataEdits},
+        options: {..._serverOptions(), if (metadataEdits.isNotEmpty) 'metadata_overrides': metadataEdits,
+          if (imageExclusions.isNotEmpty) 'image_optimization_exclusions': imageExclusions.toList()},
       );
     }
     if (_canUseLocal(book)) {
@@ -791,6 +796,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         splitTargetKb: _splitTargetKb,
         metadataEdits: metadataEdits,
         coverOverride: coverEdits,
+        imageOptimizationExclusions: imageExclusions.toList(),
       );
     }
     throw FormatException(_t('Для этого файла или формата требуется подключить нативный сервер.', 'This file or format requires a connected native server.'));
@@ -845,7 +851,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     final grayscale = _grayscaleImages;
     final tone = _rasterTone;
     final quality = _jpegQuality.round();
-    final edits = await showModalBottomSheet<Map<String, Object>>(
+    final edits = await showModalBottomSheet<Map<String, Object?>>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
@@ -854,20 +860,26 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           fileName: book.name, input: await book.loadBytes(), txtEncoding: encoding,
         ),
         english: _useEnglish,
+        optimizationEnabled: optimize,
         coverOverride: _coverEdits[book] ?? const <String, Object>{},
-        render: (asset) => _service.previewImage(
-          asset, optimize: optimize, maxSide: maxSide, grayscale: grayscale,
+        imageOptimizationExclusions: _imageOptimizationEdits[book] ?? const <String>{},
+        render: (asset, optimizeAsset) => _service.previewImage(
+          asset, optimize: optimize && optimizeAsset, maxSide: maxSide, grayscale: grayscale,
           rasterTone: tone, jpegQuality: quality,
         ),
       ),
     );
     if (!mounted || edits == null) return;
     setState(() {
-      if (edits.isEmpty) {
+      final cover = (edits['coverOverride'] as Map?)?.cast<String, Object>() ?? const <String, Object>{};
+      if (cover.isEmpty) {
         _coverEdits.remove(book);
       } else {
-        _coverEdits[book] = edits;
+        _coverEdits[book] = cover;
       }
+      final exclusions = (edits['imageOptimizationExclusions'] as List?)?.whereType<String>().toSet() ?? <String>{};
+      if (exclusions.isEmpty) { _imageOptimizationEdits.remove(book); }
+      else { _imageOptimizationEdits[book] = exclusions; }
     });
   }
 
@@ -890,6 +902,14 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       _showMessage(_t(
         'В офлайн-режиме изменение обложки доступно для EPUB, FB2 и FB3.',
         'Offline cover editing is available for EPUB, FB2 and FB3 outputs.',
+      ));
+      return;
+    }
+    if (_serverBackend == 'calibre' && _books.any((book) =>
+        (_imageOptimizationEdits[book]?.isNotEmpty ?? false) && !_canUseLocal(book))) {
+      _showMessage(_t(
+        'Исключения обработки изображений требуют офлайн- или встроенного движка.',
+        'Per-image optimization exclusions require the offline or native engine.',
       ));
       return;
     }

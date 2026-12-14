@@ -56,6 +56,24 @@ def validate_cover_override(values: object) -> dict[str, str]:
     return {"action": "set", "path": path}
 
 
+def validate_image_optimization_exclusions(values: object) -> list[str]:
+    """Validate the per-book resource keys skipped by image optimization."""
+    if values is None:
+        return []
+    if not isinstance(values, (list, tuple)) or len(values) > 5000:
+        raise ValueError("Image optimization exclusions must be a list of resource paths.")
+    output = []
+    seen = set()
+    for path in values:
+        if (not isinstance(path, str) or not path or len(path) > 2048
+                or any(ord(char) < 32 or ord(char) == 127 for char in path)):
+            raise ValueError("An image optimization exclusion path is invalid.")
+        if path not in seen:
+            seen.add(path)
+            output.append(path)
+    return output
+
+
 def apply_cover_override(book: BookDocument, values: object) -> None:
     """Apply a validated per-export cover change without mutating source bytes."""
     override = validate_cover_override(values)

@@ -190,7 +190,11 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
         book.diagnostics.append(f"Applied unique resource repairs: {repaired}.")
     if options is not None and getattr(options, "optimize_images", False):
         from .eink_optimize import image_optimization_settings, optimize_document_images
-        optimize_document_images(book, **image_optimization_settings(options))
+        optimize_document_images(
+            book,
+            excluded_paths=getattr(options, "image_optimization_exclusions", ()),
+            **image_optimization_settings(options),
+        )
     if clean:
         report = clean_book(book)
         book.diagnostics.extend(report.changes)

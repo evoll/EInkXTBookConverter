@@ -1,3 +1,10 @@
+## Stage 4.376 — per-image optimization controls
+
+- Add a per-book image preview toggle to opt individual embedded images out of export optimization in Desktop, browser-local Web, self-hosted native conversion and offline Android.
+- Preserve excluded resource bytes and show the original instead of a misleading processed preview. Keep exclusions keyed to source resources and store only paths, not image payloads.
+- Reject the native-only exclusion option when Calibre is explicitly selected; keep GitHub Pages conversion local.
+- Synchronize product version 0.4.275, web stage 4.376 and Android build number 4376.
+
 ## Stage 4.375 — format-aware cover edit controls
 
 - Disable browser cover selection/removal when the selected output cannot embed a cover, and show a localized explanation while retaining the ability to clear a pending edit.

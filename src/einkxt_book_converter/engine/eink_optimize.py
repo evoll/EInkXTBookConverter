@@ -127,6 +127,7 @@ def _quantize_gray(image, levels, algorithm):
 
 def optimize_document_images(document, profile: Profile = "generic", **options) -> int:
     """Optimize embedded raster resources and cover in-place; return changed count."""
+    excluded_paths = set(options.pop("excluded_paths", ()) or ())
     changed = 0
     cover_resource_key = next(
         (key for key, (_, payload) in document.resources.items()
@@ -134,13 +135,15 @@ def optimize_document_images(document, profile: Profile = "generic", **options) 
         None,
     )
     for key, (media_type, payload) in list(document.resources.items()):
+        if key in excluded_paths:
+            continue
         result, result_type = optimize_image(payload, media_type, profile, **options)
         if result != payload or result_type != media_type:
             document.resources[key] = (result_type, result)
             changed += 1
     if cover_resource_key is not None:
         document.cover_media_type, document.cover_bytes = document.resources[cover_resource_key]
-    elif document.cover_bytes and document.cover_media_type:
+    elif document.cover_bytes and document.cover_media_type and "@cover" not in excluded_paths:
         result, result_type = optimize_image(document.cover_bytes, document.cover_media_type, profile, **options)
         if result != document.cover_bytes or result_type != document.cover_media_type:
             document.cover_bytes, document.cover_media_type = result, result_type

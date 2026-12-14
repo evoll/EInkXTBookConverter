@@ -60,6 +60,28 @@ def test_cover_payload_stays_synchronized_with_optimized_resource():
     assert max(Image.open(BytesIO(book.cover_bytes)).size) == 800
 
 
+def test_image_optimization_exclusions_preserve_selected_resources_and_cover():
+    from einkxt_book_converter.book_model import BookDocument
+    from einkxt_book_converter.engine.eink_optimize import optimize_document_images
+
+    excluded = make_image("RGB")
+    included = make_image("RGB")
+    standalone_cover = make_image("RGB")
+    book = BookDocument(
+        cover_bytes=standalone_cover,
+        cover_media_type="image/png",
+        resources={
+            "images/keep.png": ("image/png", excluded),
+            "images/resize.png": ("image/png", included),
+        },
+    )
+    optimize_document_images(book, profile="x4", excluded_paths=["images/keep.png", "@cover"])
+    assert book.resources["images/keep.png"] == ("image/png", excluded)
+    resized = Image.open(BytesIO(book.resources["images/resize.png"][1]))
+    assert max(resized.size) == 800
+    assert book.cover_bytes is standalone_cover
+
+
 def test_atkinson_dither_quantizes_grayscale_to_sixteen_levels():
     from einkxt_book_converter.engine.eink_optimize import optimize_image
 

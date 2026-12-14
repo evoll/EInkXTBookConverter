@@ -79,6 +79,7 @@ class MainWindow(QMainWindow):
         self.files: list[Path] = []
         self._metadata_edits: dict[Path, dict] = {}
         self._cover_edits: dict[Path, dict] = {}
+        self._image_optimization_edits: dict[Path, list[str]] = {}
         self.settings = QSettings("EInkXT", "BookConverter")
 
         root = QWidget()
@@ -603,6 +604,7 @@ class MainWindow(QMainWindow):
             removed = self.files.pop(row)
             self._metadata_edits.pop(removed, None)
             self._cover_edits.pop(removed, None)
+            self._image_optimization_edits.pop(removed, None)
         self.status.setText(f"{len(self.files)} file(s) in queue")
 
     def preview_chapter_split(self) -> None:
@@ -806,6 +808,7 @@ class MainWindow(QMainWindow):
                 dialog = ImagePreviewDialog(
                     self, book, options, russian=russian,
                     cover_override=self._cover_edits.get(source, {}),
+                    optimization_exclusions=self._image_optimization_edits.get(source, []),
                 )
             finally:
                 QApplication.restoreOverrideCursor()
@@ -814,6 +817,10 @@ class MainWindow(QMainWindow):
                 self._cover_edits[source] = dialog.cover_override
             else:
                 self._cover_edits.pop(source, None)
+            if dialog.optimization_exclusions:
+                self._image_optimization_edits[source] = sorted(dialog.optimization_exclusions)
+            else:
+                self._image_optimization_edits.pop(source, None)
         except Exception as error:
             QMessageBox.warning(self, "Предпросмотр изображений" if russian else "Image preview", str(error))
 
@@ -859,6 +866,14 @@ class MainWindow(QMainWindow):
                 if russian else "Choose EPUB, FB2, FB3, MOBI or KF8 and the native engine to edit the cover.",
             )
             return
+        if self._image_optimization_edits and options.backend == "calibre":
+            russian = self.current_language == "ru"
+            QMessageBox.information(
+                self, "Изображения книги" if russian else "Book images",
+                "Исключения обработки изображений требуют встроенного движка."
+                if russian else "Per-image optimization exclusions require the native engine.",
+            )
+            return
         output_dir = QFileDialog.getExistingDirectory(self, "Choose output folder")
         if not output_dir:
             return
@@ -898,7 +913,8 @@ class MainWindow(QMainWindow):
             executor.submit(convert_file, source, destination,
                             clean=options.cleanup, backend=options.backend,
                             options=replace(options, metadata_overrides=self._metadata_edits.get(source, {}),
-                                            cover_override=self._cover_edits.get(source, {}))): source
+                                            cover_override=self._cover_edits.get(source, {}),
+                                            image_optimization_exclusions=self._image_optimization_edits.get(source, []))): source
             for source, destination in jobs
         }
         try:

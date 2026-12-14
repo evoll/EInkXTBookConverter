@@ -232,7 +232,9 @@ def _render_book_image_preview(
     if media not in raster_mime_types:
         raise HTTPException(status_code=415, detail="Only PNG and JPEG support image preview.")
     data = asset.data
-    if processed and options.optimize_images:
+    excluded = set(options.image_optimization_exclusions)
+    excluded_key = asset.path or "@cover"
+    if processed and options.optimize_images and excluded_key not in excluded:
         data, media = optimize_image(data, media, **image_optimization_settings(options))
     try:
         with Image.open(BytesIO(data), formats=["PNG" if media == "image/png" else "JPEG"]) as image:

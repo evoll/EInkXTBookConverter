@@ -9,13 +9,17 @@ class ImagePreviewSheet extends StatefulWidget {
     required this.load,
     required this.render,
     required this.english,
+    required this.optimizationEnabled,
     this.coverOverride = const {},
+    this.imageOptimizationExclusions = const {},
   });
 
   final Future<List<BookAsset>> Function() load;
-  final Future<BookImagePreview> Function(BookAsset) render;
+  final Future<BookImagePreview> Function(BookAsset, bool optimize) render;
   final bool english;
+  final bool optimizationEnabled;
   final Map<String, Object> coverOverride;
+  final Set<String> imageOptimizationExclusions;
 
   @override
   State<ImagePreviewSheet> createState() => _ImagePreviewSheetState();
@@ -26,6 +30,7 @@ class _ImagePreviewSheetState extends State<ImagePreviewSheet> {
   Future<BookImagePreview>? _preview;
   var _index = 0;
   late Map<String, Object> _coverOverride;
+  late Set<String> _imageOptimizationExclusions;
   var _coverEditCleared = false;
 
   String _t(String ru, String en) => widget.english ? en : ru;
@@ -35,14 +40,20 @@ class _ImagePreviewSheetState extends State<ImagePreviewSheet> {
     super.initState();
     _images = widget.load();
     _coverOverride = Map.of(widget.coverOverride);
+    _imageOptimizationExclusions = Set.of(widget.imageOptimizationExclusions);
   }
 
-  void _close() => Navigator.pop(context, _coverOverride);
+  void _close() => Navigator.pop(context, {
+    'coverOverride': _coverOverride,
+    'imageOptimizationExclusions': _imageOptimizationExclusions.toList()..sort(),
+  });
+
+  String _imageKey(BookAsset asset) => asset.sourcePath ?? (asset.isCover ? '@cover' : asset.id);
 
   void _move(List<BookAsset> images, int delta) {
     setState(() {
       _index += delta;
-      _preview = widget.render(images[_index]);
+      _preview = widget.render(images[_index], !_imageOptimizationExclusions.contains(_imageKey(images[_index])));
     });
   }
 
@@ -104,7 +115,7 @@ class _ImagePreviewSheetState extends State<ImagePreviewSheet> {
 
   Widget _buildPreview(List<BookAsset> images) {
     final asset = images[_index];
-    _preview ??= widget.render(asset);
+    _preview ??= widget.render(asset, !_imageOptimizationExclusions.contains(_imageKey(asset)));
     final name = asset.isCover
         ? _t('Обложка', 'Cover')
         : asset.sourcePath ?? asset.id;
@@ -196,6 +207,21 @@ class _ImagePreviewSheetState extends State<ImagePreviewSheet> {
                     child: Text(_t('Оставить исходную', 'Keep original')),
                   ),
                 ],
+              ),
+              CheckboxListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                value: !_imageOptimizationExclusions.contains(_imageKey(asset)),
+                title: Text(_t('Оптимизировать это изображение при экспорте', 'Optimize this image on export')),
+                onChanged: widget.optimizationEnabled ? (enabled) => setState(() {
+                  final key = _imageKey(asset);
+                  if (enabled == true) {
+                    _imageOptimizationExclusions.remove(key);
+                  } else {
+                    _imageOptimizationExclusions.add(key);
+                  }
+                  _preview = widget.render(asset, enabled == true);
+                }) : null,
               ),
             ],
           ),

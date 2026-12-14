@@ -3,7 +3,7 @@ from __future__ import annotations
 from PySide6.QtCore import QByteArray, QBuffer, QIODevice, QSize, Qt
 from PySide6.QtGui import QImageReader, QPixmap
 from PySide6.QtWidgets import (
-    QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget,
+    QCheckBox, QDialog, QDialogButtonBox, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget,
 )
 
 from ..book_model import BookDocument
@@ -34,6 +34,7 @@ class ImagePreviewDialog(QDialog):
     def __init__(
         self, parent: QWidget, book: BookDocument, options: ConversionOptions, *, russian: bool,
         cover_override: dict[str, str] | None = None,
+        optimization_exclusions: list[str] | None = None,
     ) -> None:
         super().__init__(parent)
         self._russian = russian
@@ -41,6 +42,7 @@ class ImagePreviewDialog(QDialog):
         self._index = 0
         self._images = book_images(book)
         self.cover_override = dict(cover_override or {})
+        self.optimization_exclusions = set(optimization_exclusions or [])
 
         self.setWindowTitle(self._label("Изображения книги", "Book images"))
         layout = QVBoxLayout(self)
@@ -56,6 +58,12 @@ class ImagePreviewDialog(QDialog):
         self._status.setTextFormat(Qt.TextFormat.PlainText)
         self._status.setWordWrap(True)
         layout.addWidget(self._status)
+        self._optimize_this_image = QCheckBox(self._label(
+            "Оптимизировать это изображение при экспорте",
+            "Optimize this image on export",
+        ))
+        self._optimize_this_image.toggled.connect(self._set_optimization_exclusion)
+        layout.addWidget(self._optimize_this_image)
         cover_actions = QHBoxLayout()
         self._use_cover = QPushButton(self._label("Использовать как обложку", "Use as cover"))
         self._remove_cover = QPushButton(self._label("Удалить обложку", "Remove cover"))
@@ -107,6 +115,16 @@ class ImagePreviewDialog(QDialog):
         self._cover_status.setText(self._label("Будет применена настройка исходной обложки.", "The source cover setting will be used."))
         self._reset_cover.setEnabled(False)
 
+    def _set_optimization_exclusion(self, enabled: bool) -> None:
+        if not self._images:
+            return
+        asset = self._images[self._index]
+        key = asset.path or "@cover"
+        if enabled:
+            self.optimization_exclusions.discard(key)
+        else:
+            self.optimization_exclusions.add(key)
+
     def _label(self, ru: str, en: str) -> str:
         return ru if self._russian else en
 
@@ -155,6 +173,11 @@ class ImagePreviewDialog(QDialog):
             self._name.setText(self._label("В книге нет встроенных изображений.", "This book has no embedded images."))
             return
         asset = self._images[self._index]
+        key = asset.path or "@cover"
+        self._optimize_this_image.blockSignals(True)
+        self._optimize_this_image.setChecked(key not in self.optimization_exclusions)
+        self._optimize_this_image.setEnabled(bool(self._options.optimize_images))
+        self._optimize_this_image.blockSignals(False)
         path = self._label("Обложка", "Cover") if asset.cover else asset.path
         media, data = asset.media_type, asset.data
         self._name.setText(f"{self._index + 1} / {len(self._images)} · {path}")
@@ -172,9 +195,14 @@ class ImagePreviewDialog(QDialog):
                     "Обработка изображений доступна во встроенном движке.",
                     "Image processing is available in the native engine.",
                 ))
-            elif self._options.optimize_images:
+            elif self._options.optimize_images and key not in self.optimization_exclusions:
                 result, output_media = optimize_image(data, media, **image_optimization_settings(self._options))
                 self._display(self._processed, result, _FORMATS[output_media.split(";", 1)[0].strip().lower()])
+            elif self._options.optimize_images:
+                self._status.setText(self._label(
+                    "Для этого изображения оптимизация отключена.",
+                    "Image optimization is disabled for this image.",
+                ))
             else:
                 self._status.setText(self._label(
                     "Включите оптимизацию изображений, чтобы увидеть результат.",

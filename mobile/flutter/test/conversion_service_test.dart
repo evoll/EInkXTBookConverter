@@ -412,6 +412,19 @@ void main() {
         contains('<meta name="cover" content="epub-image-001"/>'));
   });
 
+  test('per-book image exclusions preserve selected EPUB assets during export', () async {
+    final image = img.Image(width: 8, height: 4);
+    final source = _testEpub(coverOnly: true, imageBytes: img.encodePng(image));
+    final output = await service.convert(
+      fileName: 'covered.epub', input: source, outputFormat: 'epub2',
+      optimizeImages: true, imageMaxSide: 4,
+      imageOptimizationExclusions: const ['OEBPS/images/pixel.png'],
+    );
+    final zip = ZipDecoder().decodeBytes(output.bytes);
+    final cover = zip.files.singleWhere((entry) => entry.name.endsWith('.png'));
+    expect(cover.content, orderedEquals(img.encodePng(image)));
+  });
+
   test('optimizes embedded images in offline DOCX and ODT exports', () async {
     final sourceImage = img.Image(width: 8, height: 4);
     for (final pixel in sourceImage) {

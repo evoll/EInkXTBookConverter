@@ -1203,6 +1203,7 @@ class ConversionService {
     int splitTargetKb = 30,
     Map<String, Object> metadataEdits = const {},
     Map<String, Object> coverOverride = const {},
+    List<String> imageOptimizationExclusions = const [],
   }) => Isolate.run(() {
     final sourceExtension = _extension(fileName);
     final target = outputFormat.toLowerCase().replaceFirst('.', '');
@@ -1250,6 +1251,7 @@ class ConversionService {
             atkinsonDither: atkinsonDither,
             rasterTone: rasterTone,
             jpegQuality: jpegQuality,
+            excludedPaths: imageOptimizationExclusions.toSet(),
           )
         : metadataBook;
     final bytes = (isMarkdown && target == 'md') || (isEpub && target == 'epub' && !optimizeImages && !splitEpubChapters && edits.isEmpty && coverOverride.isEmpty)
@@ -1419,9 +1421,12 @@ class ConversionService {
     required bool atkinsonDither,
     required RasterTone rasterTone,
     required int jpegQuality,
+    required Set<String> excludedPaths,
   }) {
     if (book.assets.isEmpty) return book;
-    final assets = book.assets.map((asset) => _processImageAsset(
+    final assets = book.assets.map((asset) => excludedPaths.contains(asset.sourcePath ?? (asset.isCover ? '@cover' : asset.id))
+        ? asset
+        : _processImageAsset(
       asset, maxSide: maxSide, grayscale: grayscale, atkinsonDither: atkinsonDither,
       rasterTone: rasterTone, jpegQuality: jpegQuality,
     )).toList(growable: false);

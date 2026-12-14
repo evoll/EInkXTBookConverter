@@ -31,6 +31,10 @@ def test_extended_options_roundtrip_and_validation():
         ConversionOptions(output_compression='invalid').validate()
     with pytest.raises(ValueError):
         ConversionOptions(long_section_threshold_words=50).validate()
+    excluded = ConversionOptions.from_dict({"image_optimization_exclusions": ["OEBPS/images/a.png", "OEBPS/images/a.png"]})
+    assert excluded.image_optimization_exclusions == ["OEBPS/images/a.png"]
+    with pytest.raises(ValueError):
+        ConversionOptions(image_optimization_exclusions=["bad\npath"]).validate()
 
 def test_unknown_preset_rejected():
     with pytest.raises(ValueError):
