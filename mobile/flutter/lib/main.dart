@@ -998,7 +998,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 savedPath = savedUri?.toString();
               }
               var savedFileName = converted.fileName;
-              if (outputFolder != null && savedPath != null) {
+              if (savedPath != null) {
                 try {
                   final actualName = await _directoryChannel.invokeMethod<String>(
                     'queryOutputFileName',

@@ -1,3 +1,8 @@
+## Stage 4.386 — query actual names for Android save destinations
+
+- Query a saved content URI from both batch-folder output and the Android save dialog, so completion status reflects the provider’s final document name. Keep the requested filename as fallback for non-content paths and providers without queryable names.
+- Synchronize product version 0.4.285, web stage 4.386 and Android build number 4386.
+
 ## Stage 4.385 — report actual Android batch output names
 
 - After saving into a selected SAF output folder, query the created document's display name and show it in the per-book completion status.

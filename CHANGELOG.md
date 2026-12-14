@@ -1,3 +1,9 @@
+## Stage 4.386 — report Android picker-selected output names
+
+- Query the created content document after saving through either the selected output folder or Android save picker, and display the provider’s actual filename in conversion status.
+- Fall back to the requested filename when the picker returns a non-content path or the provider cannot report a name.
+- Synchronize product version 0.4.285, web stage 4.386 and Android build number 4386.
+
 ## Stage 4.385 — show the actual Android batch output filename
 
 - Query the created SAF document name after a successful batch-folder save so completion status reflects provider-generated unique names.

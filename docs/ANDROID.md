@@ -1,3 +1,8 @@
+## Stage 4.386 — show actual names from Android save pickers
+
+- Product version: 0.4.285; web stage: 4.386; Android build: 4386.
+- After both folder saves and individual Android save dialogs, use the saved content document’s display name in the completion message when available.
+
 ## Stage 4.385 — report saved SAF output names
 
 - Product version: 0.4.284; web stage: 4.385; Android build: 4385.
