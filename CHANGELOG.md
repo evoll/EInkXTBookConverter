@@ -1,3 +1,9 @@
+## Stage 4.378 — register independent cover payloads in browser EPUB exports
+
+- Add a collision-safe EPUB resource when browser-local cover processing produces bytes that differ from the shared inline image resource.
+- Keep EPUB 2 cover metadata and EPUB 3 cover-image properties aligned with the actual processed cover payload.
+- Synchronize product version 0.4.277, web stage 4.378 and Android build number 4378.
+
 ## Stage 4.377 — separate cover and interior image optimization
 
 - Add independent cover and interior image optimization switches to Desktop, browser-local Web, self-hosted native conversion and offline Android.

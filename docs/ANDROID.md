@@ -1,3 +1,8 @@
+## Stage 4.378 — browser EPUB cover resource alignment
+
+- Product version: 0.4.277; web stage: 4.378; Android build: 4378.
+- The browser-local EPUB exporter receives a distinct manifest resource when cover and inline optimization scopes create separate payloads. Android continues to use the Stage 4.377 Flutter implementation.
+
 ## Stage 4.377 — separate cover and interior image optimization
 
 - Add independent cover and interior image optimization switches to Desktop, browser-local Web, self-hosted native conversion and offline Android.
