@@ -962,6 +962,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     setState(() { _busy = true; _messages.clear(); });
     try {
       String? outputFolder = _saveToSelectedFolder ? _outputFolderLabel : null;
+      final writtenOutputNames = <String>{};
       for (var offset = 0; offset < _books.length; offset += _concurrentBooks) {
         final batch = _books.skip(offset).take(_concurrentBooks).toList(growable: false);
         final failures = <SelectedBook, Object>{};
@@ -979,9 +980,11 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           } else {
             try {
               String? savedPath;
+              final overwriteExisting = _overwriteExisting &&
+                  writtenOutputNames.add(converted.fileName.toLowerCase());
               if (outputFolder != null) {
                 try {
-                  savedPath = await _batchOutputService.saveFile(fileName: converted.fileName, bytes: converted.bytes, mimeType: converted.mimeType, overwrite: _overwriteExisting);
+                  savedPath = await _batchOutputService.saveFile(fileName: converted.fileName, bytes: converted.bytes, mimeType: converted.mimeType, overwrite: overwriteExisting);
                 } catch (error) {
                   // A revoked SAF grant invalidates the batch destination for every remaining book.
                   outputFolder = null;

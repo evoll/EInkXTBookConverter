@@ -1,3 +1,8 @@
+## Stage 4.384 — prevent duplicate outputs from overwriting within one Android batch
+
+- When overwrite-existing is enabled, overwrite a pre-existing destination only for the first output with a given name in the current conversion run; subsequent same-name results get a unique filename.
+- Synchronize product version 0.4.283, web stage 4.384 and Android build number 4384.
+
 ## Stage 4.383 — show source paths for Android folder imports
 
 - Retain the original folder-relative path as a queue display label while continuing to use the safe flattened filename for conversion output.

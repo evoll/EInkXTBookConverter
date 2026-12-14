@@ -1,3 +1,8 @@
+## Stage 4.384 — keep same-run outputs distinct
+
+- Product version: 0.4.283; web stage: 4.384; Android build: 4384.
+- With overwrite-existing enabled, the first same-name result may replace a file from an earlier run; later same-name results in the current run receive unique names.
+
 ## Stage 4.383 — display original folder paths
 
 - Product version: 0.4.282; web stage: 4.383; Android build: 4383.

@@ -1,3 +1,8 @@
+## Stage 4.384 — prevent output collisions within Android batches
+
+- Track output basenames during each conversion run. Preserve the user’s overwrite choice for the first result and route later case-insensitive duplicates through the existing unique-name path.
+- Synchronize product version 0.4.283, web stage 4.384 and Android build number 4384.
+
 ## Stage 4.383 — show source paths for Android folder imports
 
 - Carry the source-relative label separately from the safe output base name in Android queue entries.
