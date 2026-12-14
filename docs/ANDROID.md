@@ -1,3 +1,8 @@
+## Stage 4.372 — mobile workflow assertion alignment
+
+- Align the mobile browser integration's layout assertion with the conversion card's vertical stack.
+- Product version: 0.4.271; web stage: 4.372; Android build: 4372.
+
 ## Stage 4.371 — grouped settings integration alignment
 
 - Align the browser integration workflow with the task-based collapsible settings.

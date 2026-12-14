@@ -1,3 +1,8 @@
+## Stage 4.372 — mobile workflow assertion alignment
+
+- Update browser integration to verify the conversion controls use a vertical flex stack on mobile, matching the new workflow card layout.
+- Synchronize product version 0.4.271, web stage 4.372 and Android build number 4372.
+
 ## Stage 4.371 — grouped settings integration alignment
 
 - Update browser integration setup to expand visible grouped settings before manipulating their controls. Preserve the collapsed-by-default production layout.

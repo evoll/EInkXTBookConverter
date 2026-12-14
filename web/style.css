@@ -196,7 +196,7 @@
 @media(max-width:480px){.metadata-field{grid-template-columns:1fr;gap:.25rem}}
 @media(max-width:480px){.image-preview-panels{gap:.5rem}.file-item:has(.file-inspect){flex-wrap:wrap}}
 
-/* Stage 4.371: arrange the browser workflow around source, output and optional settings. */
+/* Stage 4.372: arrange the browser workflow around source, output and optional settings. */
 .shell{max-width:1320px;padding:24px 30px 24px}
 header{padding-bottom:18px}
 .hero{max-width:760px;margin:28px auto 26px}

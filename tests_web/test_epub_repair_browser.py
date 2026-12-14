@@ -739,7 +739,7 @@ A **bold** and *italic* [link](https://example.com).
                 assert "Локальный движок конвертации готов" in page.locator("#api-status").inner_text()
                 assert page.locator(".notice").evaluate("(e) => getComputedStyle(e).textAlign") == "center"
                 panel = page.locator(".convert-panel")
-                assert panel.evaluate("(e) => getComputedStyle(e).gridTemplateColumns.split(' ').length") == 1
+                assert panel.evaluate("(e) => getComputedStyle(e).display === 'flex' && getComputedStyle(e).flexDirection === 'column'")
                 select_width = page.locator("#output-format").evaluate("(e) => e.getBoundingClientRect().width")
                 button_width = page.locator("#convert-books").evaluate("(e) => e.getBoundingClientRect().width")
                 panel_width = panel.evaluate("(e) => e.getBoundingClientRect().width")
