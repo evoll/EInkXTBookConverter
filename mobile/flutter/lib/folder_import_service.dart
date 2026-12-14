@@ -143,13 +143,7 @@ class FolderImportService {
         final displayName = nativeDisplayName is String && nativeDisplayName.isNotEmpty
             ? nativeDisplayName
             : rawName;
-        books.add(FolderImportedBook(
-          name: rawName,
-          displayName: displayName,
-          path: file.path,
-          sizeBytes: length,
-          deduplicationKey: key,
-        ));
+        books.add(FolderImportedBook(name: rawName, path: file.path, sizeBytes: length, deduplicationKey: key, displayName: displayName));
         queuedBytes += length;
         queuedBooks++;
       } catch (_) {
