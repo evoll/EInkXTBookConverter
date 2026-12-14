@@ -452,7 +452,7 @@ class MainActivity : FlutterActivity() {
                 if (fileCount[0] >= 1000) throw IllegalStateException("Selected folder contains more than 1000 supported books.")
                 val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId)
                 val target = File(cacheDir, "einkxt-folder-${System.nanoTime()}-${fileCount[0]}.bin")
-                var copiedBytes = 0L
+                var fileBytes = 0L
                 var firstFingerprint = 0x811c9dc5L
                 var secondFingerprint = 0x9e3779b9L
                 try {
@@ -462,9 +462,9 @@ class MainActivity : FlutterActivity() {
                             while (true) {
                                 val read = input.read(buffer)
                                 if (read < 0) break
-                                copiedBytes += read
+                                fileBytes += read
                                 totalBytes[0] += read
-                                if (copiedBytes > 128L * 1024L * 1024L) {
+                                if (fileBytes > 128L * 1024L * 1024L) {
                                     throw IllegalStateException("A selected book exceeds the 128 MiB per-file import limit.")
                                 }
                                 if (totalBytes[0] > 256L * 1024L * 1024L) {
@@ -491,7 +491,7 @@ class MainActivity : FlutterActivity() {
                     mapOf(
                         "name" to queuedName,
                         "path" to target.absolutePath,
-                        "deduplicationKey" to "${queuedName.lowercase(Locale.ROOT)}|$copiedBytes|$fingerprint"
+                        "deduplicationKey" to "${queuedName.lowercase(Locale.ROOT)}|$fileBytes|$fingerprint"
                     )
                 )
             }

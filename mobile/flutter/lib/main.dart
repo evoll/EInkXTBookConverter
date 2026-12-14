@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'conversion_service.dart';
 import 'batch_output_service.dart';
+import 'folder_cache_handoff.dart';
 import 'folder_import_service.dart';
 import 'image_preview_sheet.dart';
 import 'metadata_editor_sheet.dart';
@@ -60,6 +61,14 @@ class SelectedBook {
   final String deduplicationKey;
 
   int get queuedSizeBytes => bytes?.length ?? sizeBytes ?? 0;
+
+  SelectedBook withDeduplicationKey(String value) => SelectedBook(
+    name,
+    bytes,
+    sourcePath: sourcePath,
+    sizeBytes: sizeBytes,
+    deduplicationKey: value,
+  );
 
   Future<Uint8List> loadBytes({int maxBytes = 128 * 1024 * 1024}) async {
     final cached = bytes;
@@ -124,6 +133,7 @@ class ConverterHome extends StatefulWidget {
 class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserver {
   final _service = const ConversionService();
   final _batchOutputService = const BatchOutputService();
+  final _folderCacheHandoff = const FolderCacheHandoffService();
   final _folderImportService = const FolderImportService();
   final _apiService = NativeApiService();
   final _serverUrlController = TextEditingController();
@@ -679,19 +689,14 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             _showMessage(_t('Пропущен файл ${file.name}: превышен лимит 128 МиБ.', 'Skipped ${file.name}: exceeds the 128 MiB file limit.'));
             continue;
           }
+          final selectedBook = SelectedBook(file.name, null, sourcePath: sourcePath, sizeBytes: length);
           final deduplicationKey = await bookDeduplicationKeyForFile(
             file.name,
             File(sourcePath),
             expectedLength: length,
             maxBytes: _maxInputFileBytes,
           );
-          picked.add(SelectedBook(
-            file.name,
-            null,
-            sourcePath: sourcePath,
-            sizeBytes: length,
-            deduplicationKey: deduplicationKey,
-          ));
+          picked.add(selectedBook.withDeduplicationKey(deduplicationKey));
         } else {
           final bytes = await file.readAsBytes();
           if (bytes.length > _maxInputFileBytes) {
@@ -739,7 +744,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           .map((book) => SelectedBook(book.name, null, sourcePath: book.path, sizeBytes: book.sizeBytes, deduplicationKey: book.deduplicationKey))
           .toList(growable: false);
       await _addBooks(picked);
-      await _folderImportService.cleanupUnusedEntries(
+      await _folderCacheHandoff.cleanupUnusedEntries(
         entries,
         cacheRootPath: cacheRootPath,
         retainedPaths: _books.map((book) => book.sourcePath).whereType<String>().toSet(),
