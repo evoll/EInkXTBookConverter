@@ -1441,6 +1441,18 @@ class ConversionService {
   }) {
     if (book.assets.isEmpty) return book;
     final assets = <BookAsset>[];
+    final usedIds = book.assets.map((asset) => asset.id).toSet();
+    final usedMarkers = book.assets.map((asset) => asset.marker).toSet();
+    String uniqueValue(String base, Set<String> used) {
+      var value = base;
+      var suffix = 2;
+      while (used.contains(value)) {
+        value = '${base}_$suffix';
+        suffix++;
+      }
+      used.add(value);
+      return value;
+    }
     for (final asset in book.assets) {
       final path = asset.sourcePath ?? (asset.isCover ? '@cover' : asset.id);
       final excluded = excludedPaths.contains(path) || (asset.isCover && excludedPaths.contains('@cover'));
@@ -1450,7 +1462,10 @@ class ConversionService {
             ? _processImageAsset(interior, maxSide: maxSide, grayscale: grayscale,
                 atkinsonDither: atkinsonDither, rasterTone: rasterTone, jpegQuality: jpegQuality)
             : interior);
-        final cover = asset.copyWith(id: '${asset.id}__cover', marker: '${asset.marker}__cover');
+        final cover = asset.copyWith(
+          id: uniqueValue('${asset.id}__cover', usedIds),
+          marker: uniqueValue('${asset.marker}__cover', usedMarkers),
+        );
         assets.add(optimizeCover && !excluded
             ? _processImageAsset(cover, maxSide: maxSide, grayscale: grayscale,
                 atkinsonDither: atkinsonDither, rasterTone: rasterTone, jpegQuality: jpegQuality)

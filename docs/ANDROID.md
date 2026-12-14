@@ -1,3 +1,8 @@
+## Stage 4.379 — collision-safe cover assets
+
+- Product version: 0.4.278; web stage: 4.379; Android build: 4379.
+- Cover copies now use unique resource IDs and markers even when source books already contain matching values.
+
 ## Stage 4.378 — browser EPUB cover resource alignment
 
 - Product version: 0.4.277; web stage: 4.378; Android build: 4378.

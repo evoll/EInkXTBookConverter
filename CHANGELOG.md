@@ -1,3 +1,9 @@
+## Stage 4.379 — collision-safe cover assets in Android exports
+
+- Generate distinct identifiers for the cover-specific copy of a shared image, avoiding collisions with source asset IDs and inline markers.
+- Preserve the original marker for chapter references and apply the cover transform only to the uniquely identified cover asset.
+- Synchronize product version 0.4.278, web stage 4.379 and Android build number 4379.
+
 ## Stage 4.378 — register independent cover payloads in browser EPUB exports
 
 - Add a collision-safe EPUB resource when browser-local cover processing produces bytes that differ from the shared inline image resource.
