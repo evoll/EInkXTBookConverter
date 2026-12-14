@@ -1,3 +1,9 @@
+## Stage 4.382 — retain folder paths in Android queue identities
+
+- Use the original relative SAF path for folder-import identity, separate from the flattened filename displayed and exported by the queue.
+- Preserve cross-import deduplication for root-level files while distinguishing nested paths that share the same flattened display name.
+- Synchronize product version 0.4.281, web stage 4.382 and Android build number 4382.
+
 ## Stage 4.381 — stream content identities for Android file selections
 
 - Calculate path-backed file identities in bounded chunks and cache each key when the file is queued.

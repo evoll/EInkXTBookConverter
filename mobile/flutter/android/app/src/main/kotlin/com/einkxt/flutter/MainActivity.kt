@@ -485,13 +485,15 @@ class MainActivity : FlutterActivity() {
                 }
                 fileCount[0]++
                 val queuedName = relative.replace("/", "__")
+                val identityName = relative.lowercase(Locale.ROOT)
                 val fingerprint = firstFingerprint.toString(16).padStart(8, '0') +
                     secondFingerprint.toString(16).padStart(8, '0')
                 output.add(
                     mapOf(
                         "name" to queuedName,
                         "path" to target.absolutePath,
-                        "deduplicationKey" to "${queuedName.lowercase(Locale.ROOT)}|$fileBytes|$fingerprint"
+                        "deduplicationName" to identityName,
+                        "deduplicationKey" to "$identityName|$fileBytes|$fingerprint"
                     )
                 )
             }

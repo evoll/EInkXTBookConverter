@@ -1,3 +1,8 @@
+## Stage 4.382 — preserve SAF paths in deduplication
+
+- Product version: 0.4.281; web stage: 4.382; Android build: 4382.
+- Folder-import identities use the source-relative path rather than the flattened queue label, so paths such as `a/b.epub` and `a__b.epub` remain distinct even when their bytes match.
+
 ## Stage 4.381 — stream identities for file selections
 
 - Product version: 0.4.280; web stage: 4.381; Android build: 4381.

@@ -125,7 +125,11 @@ class FolderImportService {
           continue;
         }
         final nativeKey = entry['deduplicationKey'];
-        final expectedPrefix = '${rawName.toLowerCase()}|$length|';
+        final nativeIdentityName = entry['deduplicationName'];
+        final identityName = nativeIdentityName is String && nativeIdentityName.isNotEmpty
+            ? nativeIdentityName
+            : rawName;
+        final expectedPrefix = '${identityName.toLowerCase()}|$length|';
         final suppliedFingerprint = nativeKey is String && nativeKey.startsWith(expectedPrefix)
             ? nativeKey.substring(expectedPrefix.length)
             : '';
