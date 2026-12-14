@@ -1,3 +1,9 @@
+## Stage 4.375 — format-aware cover edit controls
+
+- Disable browser cover selection/removal when the selected output cannot embed a cover, and show a localized explanation while retaining the ability to clear a pending edit.
+- Mark per-book cover inspection/replacement/removal and the Desktop, browser-local, native API and Android offline paths complete in the project checklist. Record the current Android offline output boundary.
+- Synchronize product version 0.4.274, web stage 4.375 and Android build number 4375.
+
 ## Stage 4.374 — offline Android cover controls
 
 - Add per-book cover selection, removal and reset to the Android image preview sheet. Keep edits in the queue item and apply them to offline EPUB, FB2 and FB3 exports without copying image payloads.

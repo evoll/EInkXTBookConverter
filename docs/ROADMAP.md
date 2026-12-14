@@ -1,3 +1,9 @@
+## Stage 4.375 — format-aware cover edit controls
+
+- Disable browser cover selection/removal when the selected output cannot embed a cover, and show a localized explanation while retaining the ability to clear a pending edit.
+- Mark per-book cover inspection/replacement/removal and the Desktop, browser-local, native API and Android offline paths complete in the project checklist. Record the current Android offline output boundary.
+- Synchronize product version 0.4.274, web stage 4.375 and Android build number 4375.
+
 ## Stage 4.374 — offline Android cover controls
 
 - Add per-book cover selection, removal and reset to the Android image preview sheet. Keep edits in the queue item and apply them to offline EPUB, FB2 and FB3 exports without copying image payloads.
@@ -117,12 +123,12 @@ Requested 2026-12-13. This is a new feature backlog, not an implemented stage.
 - [x] Extend output-only metadata overrides to native, browser-local and Android offline FB2/FB2.zip output, with self-hosted Web and Android native API support (Stage 4.365).
 - [x] Extend metadata edits to FB3 and FB3.zip across native, browser-local and Android offline adapters. Reject series edits on FB3 because those fields are not represented by the adapter (Stage 4.367).
 - [x] Extend output-only metadata overrides to FB3, MOBI and KF8 according to each adapter’s capabilities (Stages 4.367–4.368).
-- [ ] Add cover inspection, replacement and removal, with consistent resource references.
+- [x] Add per-book cover inspection, replacement, removal and reset with consistent resource references (Stages 4.373–4.374).
 - [x] Extend the image preview to Android offline and the optional native API (Stage 4.360).
 - [x] Reuse the export image transform for PNG/JPEG and report unsupported preview formats.
 - [x] Add Original, Photo, 4 gray levels, 16 gray levels, Monochrome engraving, Document and Custom image processing presets independent of device profiles (Stage 4.361).
 - [ ] Support separate cover/interior settings and per-image opt-out; retain per-book edits without retaining all source payloads in RAM.
-- [ ] Implement Desktop, browser-local Web, Android offline and optional native API paths; keep GitHub Pages independent of a server.
+- [x] Implement Desktop, browser-local Web, Android offline and optional native API paths; keep GitHub Pages independent of a server (Stages 4.373–4.374). Offline Android cover edits currently apply to EPUB, FB2 and FB3; server-only formats remain unsupported there.
 - [ ] Add cross-platform fixtures for metadata round trips, preview/export equivalence, resource references, bounded memory and malformed inputs; verify UI localization and all platform builds before release.
 - [ ] Continue existing SAF URI lazy-read, queue memory, format parity and physical-device validation backlog.
 

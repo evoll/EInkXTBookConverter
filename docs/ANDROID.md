@@ -1,3 +1,8 @@
+## Stage 4.375 — cover-output capability guard
+
+- Product version: 0.4.274; web stage: 4.375; Android build: 4375.
+- Cover-edit validation is documented as output-limited in offline Android. EPUB, FB2 and FB3 can be produced offline; server-only formats are not enabled for these per-book edits.
+
 ## Stage 4.374 — offline Android cover controls
 
 - Product version: 0.4.273; web stage: 4.374; Android build: 4374.
