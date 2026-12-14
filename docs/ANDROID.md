@@ -1,3 +1,8 @@
+## Stage 4.383 — display original folder paths
+
+- Product version: 0.4.282; web stage: 4.383; Android build: 4383.
+- Folder-import items show their source-relative paths in the queue and conversion results, while conversion output keeps the flattened filename.
+
 ## Stage 4.382 — preserve SAF paths in deduplication
 
 - Product version: 0.4.281; web stage: 4.382; Android build: 4382.

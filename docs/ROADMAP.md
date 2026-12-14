@@ -1,3 +1,9 @@
+## Stage 4.383 — show source paths for Android folder imports
+
+- Carry the source-relative label separately from the safe output base name in Android queue entries.
+- Display source paths in the queue, screen-reader labels and per-book conversion status so duplicate flattened names are distinguishable.
+- Synchronize product version 0.4.282, web stage 4.383 and Android build number 4383.
+
 ## Stage 4.382 — retain folder paths in Android queue identities
 
 - Use the original relative SAF path for folder-import identity, separate from the flattened filename displayed and exported by the queue.

@@ -18,11 +18,13 @@ String bookDeduplicationKey(String name, List<int> bytes) {
 class FolderImportedBook {
   const FolderImportedBook({
     required this.name,
+    this.displayName,
     required this.path,
     required this.sizeBytes,
     required this.deduplicationKey,
   });
   final String name;
+  final String? displayName;
   final String path;
   final int sizeBytes;
   final String deduplicationKey;
@@ -137,7 +139,17 @@ class FolderImportService {
             ? nativeKey as String
             : 'folder:${file.path}:$length';
         if (!seen.add(key)) { skippedDuplicates++; continue; }
-        books.add(FolderImportedBook(name: rawName, path: file.path, sizeBytes: length, deduplicationKey: key));
+        final nativeDisplayName = entry['displayName'];
+        final displayName = nativeDisplayName is String && nativeDisplayName.isNotEmpty
+            ? nativeDisplayName
+            : rawName;
+        books.add(FolderImportedBook(
+          name: rawName,
+          displayName: displayName,
+          path: file.path,
+          sizeBytes: length,
+          deduplicationKey: key,
+        ));
         queuedBytes += length;
         queuedBooks++;
       } catch (_) {

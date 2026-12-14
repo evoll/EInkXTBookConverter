@@ -491,6 +491,7 @@ class MainActivity : FlutterActivity() {
                 output.add(
                     mapOf(
                         "name" to queuedName,
+                        "displayName" to relative,
                         "path" to target.absolutePath,
                         "deduplicationName" to identityName,
                         "deduplicationKey" to "$identityName|$fileBytes|$fingerprint"

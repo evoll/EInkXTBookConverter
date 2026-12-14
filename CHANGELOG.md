@@ -1,3 +1,9 @@
+## Stage 4.383 — show source paths for Android folder imports
+
+- Retain the original folder-relative path as a queue display label while continuing to use the safe flattened filename for conversion output.
+- Show distinct nested books with the same flattened name separately in the Android queue, accessibility labels and conversion status.
+- Synchronize product version 0.4.282, web stage 4.383 and Android build number 4383.
+
 ## Stage 4.382 — retain folder paths in Android queue identities
 
 - Include the original relative SAF path in each folder-import content identity while keeping the flattened display filename used by the conversion queue.

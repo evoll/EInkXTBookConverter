@@ -47,6 +47,7 @@ class EInkXtApp extends StatelessWidget {
 
 class SelectedBook {
   SelectedBook(this.name, this.bytes, {
+    this.displayName,
     this.sourcePath,
     this.sizeBytes,
     String? deduplicationKey,
@@ -54,6 +55,8 @@ class SelectedBook {
            (bytes != null ? bookDeduplicationKey(name, bytes) : 'path:${sourcePath ?? name}');
 
   final String name;
+  final String? displayName;
+  String get queueLabel => displayName ?? name;
   final Uint8List? bytes;
   final String? sourcePath;
   final int? sizeBytes;
@@ -65,6 +68,7 @@ class SelectedBook {
   SelectedBook withDeduplicationKey(String value) => SelectedBook(
     name,
     bytes,
+    displayName: displayName,
     sourcePath: sourcePath,
     sizeBytes: sizeBytes,
     deduplicationKey: value,
@@ -741,7 +745,14 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         initialQueuedBooks: _books.length,
       );
       final picked = imported.books
-          .map((book) => SelectedBook(book.name, null, sourcePath: book.path, sizeBytes: book.sizeBytes, deduplicationKey: book.deduplicationKey))
+          .map((book) => SelectedBook(
+                book.name,
+                null,
+                displayName: book.displayName,
+                sourcePath: book.path,
+                sizeBytes: book.sizeBytes,
+                deduplicationKey: book.deduplicationKey,
+              ))
           .toList(growable: false);
       await _addBooks(picked);
       await _folderCacheHandoff.cleanupUnusedEntries(
@@ -964,7 +975,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           String message;
           if (converted == null) {
             final error = failures[book];
-            message = error is FormatException ? '${book.name}: ${error.message}' : _t('${book.name}: ошибка конвертации: $error', '${book.name}: conversion failed: $error');
+            message = error is FormatException ? '${book.queueLabel}: ${error.message}' : _t('${book.queueLabel}: ошибка конвертации: $error', '${book.queueLabel}: conversion failed: $error');
           } else {
             try {
               String? savedPath;
@@ -987,9 +998,9 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 try { await _directoryChannel.invokeMethod<void>('openOutputFile', {'uri': savedPath, 'mimeType': converted.mimeType}); }
                 catch (error) { _messages.add(_t('Файл сохранён, но открыть его не удалось: $error', 'File saved, but could not open it: $error')); }
               }
-              message = savedPath == null ? _t('${book.name}: сохранение отменено.', '${book.name}: saving was cancelled.') : _t('${book.name} → ${converted.fileName}: готово.', '${book.name} → ${converted.fileName}: complete.');
+              message = savedPath == null ? _t('${book.queueLabel}: сохранение отменено.', '${book.queueLabel}: saving was cancelled.') : _t('${book.queueLabel} → ${converted.fileName}: готово.', '${book.queueLabel} → ${converted.fileName}: complete.');
             } catch (error) {
-              message = _t('${book.name}: ошибка сохранения: $error', '${book.name}: save failed: $error');
+              message = _t('${book.queueLabel}: ошибка сохранения: $error', '${book.queueLabel}: save failed: $error');
             }
           }
           _messages.add(message);
@@ -1679,7 +1690,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             else ..._books.map((book) => ListTile(
               contentPadding: EdgeInsets.zero,
               leading: Icon(Icons.menu_book_outlined, color: _fileAccent(book.name)),
-              title: Text(book.name, maxLines: 2, overflow: TextOverflow.ellipsis),
+              title: Text(book.queueLabel, maxLines: 2, overflow: TextOverflow.ellipsis),
               subtitle: Text('${_formatBadge(book.name)} · ${(book.queuedSizeBytes / (1024 * 1024)).toStringAsFixed(2)} MiB'),
             )),
             const SizedBox(height: 8),
@@ -1769,7 +1780,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                   Semantics(
                     container: true,
                     explicitChildNodes: true,
-                    label: _t('Файл ${book.name}', 'File ${book.name}'),
+                    label: _t('Файл ${book.queueLabel}', 'File ${book.queueLabel}'),
                     child: ListTile(
                       dense: false,
                       leading: Container(
@@ -1777,7 +1788,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                         decoration: BoxDecoration(color: accent.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(10)),
                         child: Icon(Icons.description_outlined, color: accent),
                       ),
-                      title: Text(book.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      title: Text(book.queueLabel, maxLines: 1, overflow: TextOverflow.ellipsis),
                       subtitle: Text(_useEnglish ? '${(book.queuedSizeBytes / 1024).toStringAsFixed(1)} KB' : '${(book.queuedSizeBytes / 1024).toStringAsFixed(1)} КБ'),
                       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                         Container(
@@ -1786,7 +1797,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                           child: Text(_formatBadge(book.name), style: TextStyle(color: accent, fontSize: 11, fontWeight: FontWeight.w700)),
                         ),
                         PopupMenuButton<String>(
-                          tooltip: _t('Действия с файлом ${book.name}', 'Actions for ${book.name}'),
+                          tooltip: _t('Действия с файлом ${book.queueLabel}', 'Actions for ${book.queueLabel}'),
                           onSelected: (value) {
                             if (value == 'remove') _removeQueuedBook(index);
                             if (value == 'images') _showImagePreview(book);
@@ -1805,7 +1816,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                               ),
                             PopupMenuItem(
                             value: 'remove',
-                            child: Text(_t('Удалить файл ${book.name}', 'Remove ${book.name}')),
+                            child: Text(_t('Удалить файл ${book.queueLabel}', 'Remove ${book.queueLabel}')),
                           )],
                         ),
                       ]),
