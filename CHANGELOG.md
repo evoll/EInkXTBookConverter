@@ -1,3 +1,9 @@
+## Stage 4.381 — stream content identities for Android file selections
+
+- Calculate the same filename, size and dual-fingerprint queue identity for path-backed file selections using bounded streaming, without loading book contents into memory.
+- Deduplicate individual-file selections against Android SAF folder imports and existing queued books while retaining same-name, same-size books with different bytes.
+- Synchronize product version 0.4.280, web stage 4.381 and Android build number 4381.
+
 ## Stage 4.380 — content-aware Android folder deduplication
 
 - Compute the same two-fingerprint content identity used by file selections while Android streams SAF folder entries into its bounded cache.

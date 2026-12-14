@@ -679,7 +679,19 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             _showMessage(_t('Пропущен файл ${file.name}: превышен лимит 128 МиБ.', 'Skipped ${file.name}: exceeds the 128 MiB file limit.'));
             continue;
           }
-          picked.add(SelectedBook(file.name, null, sourcePath: sourcePath, sizeBytes: length));
+          final deduplicationKey = await bookDeduplicationKeyForFile(
+            file.name,
+            File(sourcePath),
+            expectedLength: length,
+            maxBytes: _maxInputFileBytes,
+          );
+          picked.add(SelectedBook(
+            file.name,
+            null,
+            sourcePath: sourcePath,
+            sizeBytes: length,
+            deduplicationKey: deduplicationKey,
+          ));
         } else {
           final bytes = await file.readAsBytes();
           if (bytes.length > _maxInputFileBytes) {

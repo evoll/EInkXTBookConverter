@@ -1,3 +1,8 @@
+## Stage 4.381 — stream identities for file selections
+
+- Product version: 0.4.280; web stage: 4.381; Android build: 4381.
+- Path-backed file picks compute the same content key as SAF folder copies in bounded chunks. Queue deduplication now works across file and folder selection without retaining another copy of a book in memory.
+
 ## Stage 4.380 — content-aware folder imports
 
 - Product version: 0.4.279; web stage: 4.380; Android build: 4380.

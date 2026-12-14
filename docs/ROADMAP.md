@@ -1,3 +1,9 @@
+## Stage 4.381 — stream content identities for Android file selections
+
+- Calculate path-backed file identities in bounded chunks and cache each key when the file is queued.
+- Reuse the identity format from SAF folder imports and byte-backed selections, so repeat picks deduplicate across both Android import paths without buffering the file.
+- Synchronize product version 0.4.280, web stage 4.381 and Android build number 4381.
+
 ## Stage 4.380 — content-aware Android folder deduplication
 
 - Hash folder-import payloads during the existing bounded SAF-to-cache copy and pass the content identity to Flutter with the cached path.
