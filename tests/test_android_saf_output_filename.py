@@ -26,7 +26,8 @@ def test_saf_output_name_is_sanitized_before_document_creation() -> None:
     )[0]
     assert "SafOutputPolicy.sanitizeOutputFileName(fileName)" in save
     assert "DocumentsContract.createDocument(" in save
-    assert "uniqueOutputName(treeUri, rootId, safeName)" in save
+    assert "ensureOutputDirectories(treeUri, rootId, relativeDirectory)" in save
+    assert "uniqueOutputName(treeUri, parentId, safeName)" in save
     assert "SafOutputPolicy.outputMimeType(safeName)" in save
 
 
@@ -78,7 +79,8 @@ def test_untrusted_method_channel_mime_argument_is_not_used_for_saf_creation() -
     )[0]
     assert "call.argument<String>(\"mimeType\")" not in handler
     assert "val overwrite = call.argument<Boolean>(\"overwrite\") ?: false" in handler
-    assert "saveOutputFile(fileName, tempPath, overwrite)" in handler
+    assert "val relativeDirectory = call.argument<String>(\"relativeDirectory\") ?: \"\"" in handler
+    assert "saveOutputFile(fileName, tempPath, overwrite, relativeDirectory)" in handler
 
 
 def test_provider_output_stream_is_closed_even_when_source_open_fails() -> None:
