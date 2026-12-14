@@ -453,9 +453,9 @@ class MainActivity : FlutterActivity() {
                 val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId)
                 val target = File(cacheDir, "einkxt-folder-${System.nanoTime()}-${fileCount[0]}.bin")
                 var copiedBytes = 0L
+                var firstFingerprint = 0x811c9dc5L
+                var secondFingerprint = 0x9e3779b9L
                 try {
-                    var firstFingerprint = 0x811c9dc5L
-                    var secondFingerprint = 0x9e3779b9L
                     contentResolver.openInputStream(uri)?.use { input ->
                         FileOutputStream(target).use { outputStream ->
                             val buffer = ByteArray(64 * 1024)
