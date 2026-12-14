@@ -1,3 +1,13 @@
+## Stage 4.377 — separate cover and interior image optimization
+
+- Add independent cover and interior image optimization switches to Desktop, browser-local Web, self-hosted native conversion and offline Android.
+- Preserve source image resources when cover and inline uses need different transforms; retain per-image exclusions and let each format exporter emit a distinct cover payload where required.
+- Keep both scopes enabled by default and persist the scope choices in Desktop, Web and Android settings.
+- Synchronize product version 0.4.276, web stage 4.377 and Android build number 4377.
+
+- Product version: 0.4.276; web stage: 4.377; Android build: 4377.
+- Android stores independent cover/interior optimization switches and applies a cover-specific transformed asset while preserving the original inline image payload when the selected scopes differ.
+
 ## Stage 4.376 — per-image optimization exclusions
 
 - Product version: 0.4.275; web stage: 4.376; Android build: 4376.

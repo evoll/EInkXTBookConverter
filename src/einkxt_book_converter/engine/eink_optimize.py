@@ -125,25 +125,94 @@ def _quantize_gray(image, levels, algorithm):
     return Image.frombytes("L", image.size, bytes(values))
 
 
+def _set_coverpage_resource(document, old_key: str, new_key: str) -> None:
+    """Point FictionBook coverpage images at the cover-specific resource copy."""
+    def visit(node, in_coverpage=False):
+        tag = node.tag.rsplit("}", 1)[-1].lower()
+        current = in_coverpage or tag == "coverpage"
+        if current and tag == "image":
+            for attribute in ("href", "{http://www.w3.org/1999/xlink}href"):
+                value = node.attributes.get(attribute)
+                if value == old_key:
+                    node.attributes[attribute] = new_key
+                elif value == "#" + old_key:
+                    node.attributes[attribute] = "#" + new_key
+        for child in node.children:
+            visit(child, current)
+    roots = list(document.bodies)
+    if document.source_metadata_tree is not None:
+        roots.append(document.source_metadata_tree)
+    for root in roots:
+        visit(root)
+
+
 def optimize_document_images(document, profile: Profile = "generic", **options) -> int:
     """Optimize embedded raster resources and cover in-place; return changed count."""
     excluded_paths = set(options.pop("excluded_paths", ()) or ())
+    optimize_cover = options.pop("optimize_cover", True)
+    optimize_interior = options.pop("optimize_interior", True)
     changed = 0
     cover_resource_key = next(
         (key for key, (_, payload) in document.resources.items()
          if document.cover_bytes is not None and payload is document.cover_bytes),
         None,
     )
+    # A shared cover resource can appear both in the cover metadata and in the
+    # reading order. Split it before applying unequal scopes so each use keeps
+    # its own bytes. Exporters already support an independent cover payload.
+    if cover_resource_key is not None and optimize_cover != optimize_interior:
+        media_type, original = document.resources[cover_resource_key]
+        if cover_resource_key not in excluded_paths:
+            interior, interior_type = original, media_type
+            if optimize_interior:
+                interior, interior_type = optimize_image(original, media_type, profile, **options)
+            cover, cover_type = original, media_type
+            cover_excluded = "@cover" in excluded_paths
+            if optimize_cover and not cover_excluded:
+                cover, cover_type = optimize_image(original, media_type, profile, **options)
+            document.resources[cover_resource_key] = (interior_type, interior)
+            if interior != original or interior_type != media_type:
+                changed += 1
+            clone_key = cover_resource_key + ".einkxt-cover"
+            suffix = 2
+            while clone_key in document.resources:
+                clone_key = f"{cover_resource_key}.einkxt-cover-{suffix}"
+                suffix += 1
+            document.resources[clone_key] = (cover_type, cover)
+            document.cover_media_type, document.cover_bytes = cover_type, cover
+            _set_coverpage_resource(document, cover_resource_key, clone_key)
+            if cover != original or cover_type != media_type:
+                changed += 1
+            if optimize_interior:
+                for key, (resource_type, payload) in list(document.resources.items()):
+                    if key in {cover_resource_key, clone_key} or key in excluded_paths:
+                        continue
+                    result, result_type = optimize_image(payload, resource_type, profile, **options)
+                    if result != payload or result_type != resource_type:
+                        document.resources[key] = (result_type, result)
+                        changed += 1
+        elif optimize_interior:
+            for key, (resource_type, payload) in list(document.resources.items()):
+                if key == cover_resource_key or key in excluded_paths:
+                    continue
+                result, result_type = optimize_image(payload, resource_type, profile, **options)
+                if result != payload or result_type != resource_type:
+                    document.resources[key] = (result_type, result)
+                    changed += 1
+        return changed
+
     for key, (media_type, payload) in list(document.resources.items()):
-        if key in excluded_paths:
+        if not optimize_interior or key in excluded_paths:
             continue
         result, result_type = optimize_image(payload, media_type, profile, **options)
         if result != payload or result_type != media_type:
             document.resources[key] = (result_type, result)
             changed += 1
-    if cover_resource_key is not None:
+    if cover_resource_key is not None and optimize_cover and optimize_interior:
         document.cover_media_type, document.cover_bytes = document.resources[cover_resource_key]
-    elif document.cover_bytes and document.cover_media_type and "@cover" not in excluded_paths:
+    elif (optimize_cover and document.cover_bytes and document.cover_media_type
+          and "@cover" not in excluded_paths
+          and cover_resource_key not in excluded_paths):
         result, result_type = optimize_image(document.cover_bytes, document.cover_media_type, profile, **options)
         if result != document.cover_bytes or result_type != document.cover_media_type:
             document.cover_bytes, document.cover_media_type = result, result_type

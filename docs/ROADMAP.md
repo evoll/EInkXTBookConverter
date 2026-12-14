@@ -1,3 +1,10 @@
+## Stage 4.377 — separate cover and interior image optimization
+
+- Add independent cover and interior image optimization switches to Desktop, browser-local Web, self-hosted native conversion and offline Android.
+- Preserve source image resources when cover and inline uses need different transforms; retain per-image exclusions and let each format exporter emit a distinct cover payload where required.
+- Keep both scopes enabled by default and persist the scope choices in Desktop, Web and Android settings.
+- Synchronize product version 0.4.276, web stage 4.377 and Android build number 4377.
+
 ## Stage 4.376 — per-image optimization controls
 
 - Add a per-book image preview toggle to opt individual embedded images out of export optimization in Desktop, browser-local Web, self-hosted native conversion and offline Android.
@@ -134,7 +141,7 @@ Requested 2026-12-13. This is a new feature backlog, not an implemented stage.
 - [x] Extend the image preview to Android offline and the optional native API (Stage 4.360).
 - [x] Reuse the export image transform for PNG/JPEG and report unsupported preview formats.
 - [x] Add Original, Photo, 4 gray levels, 16 gray levels, Monochrome engraving, Document and Custom image processing presets independent of device profiles (Stage 4.361).
-- [ ] Support separate cover/interior settings. Per-image opt-out and path-only per-book state are implemented in Stage 4.376.
+- [x] Support independent cover and interior image settings across Desktop, browser-local Web, self-hosted API and offline Android (Stage 4.377); per-image opt-out applies within the enabled scope.
 - [x] Implement Desktop, browser-local Web, Android offline and optional native API paths; keep GitHub Pages independent of a server (Stages 4.373–4.374). Offline Android cover edits currently apply to EPUB, FB2 and FB3; server-only formats remain unsupported there.
 - [ ] Add broader cross-platform fixtures for metadata round trips, preview/export equivalence, resource references, bounded memory and malformed inputs; verify UI localization and all platform builds before release.
 - [ ] Continue existing SAF URI lazy-read, queue memory, format parity and physical-device validation backlog.

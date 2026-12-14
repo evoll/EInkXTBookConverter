@@ -1,6 +1,6 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.376.0';
-import {writeKf8} from './kf8-browser.js?v=4.376.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.377.0';
+import {writeKf8} from './kf8-browser.js?v=4.377.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -979,10 +979,13 @@ async function applyBrowserOptions(book,opts){
  applyBrowserPreservation(book,opts);
  if(opts.optimize_images){
   const excluded=new Set(Array.isArray(opts.image_optimization_exclusions)?opts.image_optimization_exclusions:[]);
+  const optimizeCover=opts.optimize_cover_images!==false,optimizeInterior=opts.optimize_interior_images!==false;
   const originalCover=book.coverData,coverResource=(book.resources||[]).find(resource=>originalCover&&resource.data===originalCover);
-  for(const resource of book.resources||[]){if(excluded.has(resource.sourcePath||resource.path))continue;const result=await optimizeBrowserImage(resource.data,resource.media,opts);resource.data=result.data;resource.media=result.media;}
-  if(coverResource){book.coverData=coverResource.data;book.coverMediaType=coverResource.media;}
-  else if(book.coverData&&!excluded.has('@cover')){const result=await optimizeBrowserImage(book.coverData,book.coverMediaType||'image/jpeg',opts);book.coverData=result.data;book.coverMediaType=result.media;}
+  for(const resource of book.resources||[]){if(!optimizeInterior||excluded.has(resource.sourcePath||resource.path))continue;const result=await optimizeBrowserImage(resource.data,resource.media,opts);resource.data=result.data;resource.media=result.media;}
+  const coverKey=coverResource&&(coverResource.sourcePath||coverResource.path);
+  const coverExcluded=excluded.has('@cover')||(coverKey&&excluded.has(coverKey));
+  if(coverResource&&optimizeCover&&optimizeInterior){book.coverData=coverResource.data;book.coverMediaType=coverResource.media;}
+  else if(book.coverData&&optimizeCover&&!coverExcluded){const result=await optimizeBrowserImage(book.coverData,book.coverMediaType||'image/jpeg',opts);book.coverData=result.data;book.coverMediaType=result.media;}
  }
  if(opts.split_chapters){
   const expanded=[];

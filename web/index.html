@@ -32,12 +32,12 @@
   <meta name="theme-color" content="#10141c" />
   <meta name="description" content="Offline ebook conversion, EPUB auditing, repair and local TXT-to-FB2 workflows for desktop, web and Android." />
   <meta name="application-name" content="EInkXT Book Converter" />
-  <meta name="generator" content="EInkXT Book Converter 0.4.275 · Stage 4.376" />
-  <meta name="application-version" content="0.4.275" />
-  <meta name="application-stage" content="4.376" />
+  <meta name="generator" content="EInkXT Book Converter 0.4.276 · Stage 4.377" />
+  <meta name="application-version" content="0.4.276" />
+  <meta name="application-stage" content="4.377" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <title>EInkXT Book Converter</title>
-  <link rel="stylesheet" href="style.css?v=4.376.0" />
+  <link rel="stylesheet" href="style.css?v=4.377.0" />
 </head>
 <body>
   <main class="shell">
@@ -104,6 +104,8 @@
               <label><span data-i18n="maxSide">Maximum image side (px)</span><input id="max-side" type="number" min="64" max="10000" step="1" value="1200"></label>
               <label><span data-i18n="quality">JPEG quality</span><input id="quality" type="number" min="1" max="100" step="1" value="84"></label>
               <label class="check"><input id="optimize" type="checkbox"><span data-i18n="optimize">Optimize images</span></label>
+              <label class="check"><input id="optimize-cover" type="checkbox" checked><span data-i18n="optimizeCoverImages">Optimize cover</span></label>
+              <label class="check"><input id="optimize-interior" type="checkbox" checked><span data-i18n="optimizeInteriorImages">Optimize interior images</span></label>
               <label class="check"><input id="gray" type="checkbox"><span data-i18n="gray">Convert raster images to grayscale</span></label>
               <label><span data-i18n="imageBrightness">Brightness</span><input id="image-brightness" type="number" min="0" max="4" step="0.05" value="1"></label>
               <label><span data-i18n="imageContrast">Contrast</span><input id="image-contrast" type="number" min="0" max="4" step="0.05" value="1"></label>
@@ -190,9 +192,9 @@
           </div>
         </form>
       </dialog>
-    <footer><span>© EInkXT Book Converter</span><span data-i18n="footer">Native conversion engine · Open source</span><span id="web-version" aria-label="Web application version" title="EInkXT Book Converter 0.4.275 · Stage 4.376">Web v0.4.275</span></footer>
+    <footer><span>© EInkXT Book Converter</span><span data-i18n="footer">Native conversion engine · Open source</span><span id="web-version" aria-label="Web application version" title="EInkXT Book Converter 0.4.276 · Stage 4.377">Web v0.4.276</span></footer>
   </main>
-  <script type="module" src="app.js?v=4.376.0"></script>
+  <script type="module" src="app.js?v=4.377.0"></script>
 <!-- Stage 4.152: resource reachability and explicit prune preview -->
 </body>
 </html>

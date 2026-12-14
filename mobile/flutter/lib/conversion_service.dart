@@ -198,6 +198,16 @@ class BookAsset {
   final String altText;
   final String? sourcePath;
   final bool isCover;
+
+  BookAsset copyWith({String? id, String? marker, bool? isCover}) => BookAsset(
+    id: id ?? this.id,
+    marker: marker ?? this.marker,
+    mediaType: mediaType,
+    bytes: bytes,
+    altText: altText,
+    sourcePath: sourcePath,
+    isCover: isCover ?? this.isCover,
+  );
 }
 
 class BookImagePreview {
@@ -1191,6 +1201,8 @@ class ConversionService {
     required Uint8List input,
     required String outputFormat,
     bool optimizeImages = false,
+    bool optimizeCoverImages = true,
+    bool optimizeInteriorImages = true,
     int imageMaxSide = 0,
     bool grayscaleImages = false,
     bool atkinsonDither = false,
@@ -1252,6 +1264,8 @@ class ConversionService {
             rasterTone: rasterTone,
             jpegQuality: jpegQuality,
             excludedPaths: imageOptimizationExclusions.toSet(),
+            optimizeCover: optimizeCoverImages,
+            optimizeInterior: optimizeInteriorImages,
           )
         : metadataBook;
     final bytes = (isMarkdown && target == 'md') || (isEpub && target == 'epub' && !optimizeImages && !splitEpubChapters && edits.isEmpty && coverOverride.isEmpty)
@@ -1422,14 +1436,33 @@ class ConversionService {
     required RasterTone rasterTone,
     required int jpegQuality,
     required Set<String> excludedPaths,
+    required bool optimizeCover,
+    required bool optimizeInterior,
   }) {
     if (book.assets.isEmpty) return book;
-    final assets = book.assets.map((asset) => excludedPaths.contains(asset.sourcePath ?? (asset.isCover ? '@cover' : asset.id))
-        ? asset
-        : _processImageAsset(
-      asset, maxSide: maxSide, grayscale: grayscale, atkinsonDither: atkinsonDither,
-      rasterTone: rasterTone, jpegQuality: jpegQuality,
-    )).toList(growable: false);
+    final assets = <BookAsset>[];
+    for (final asset in book.assets) {
+      final path = asset.sourcePath ?? (asset.isCover ? '@cover' : asset.id);
+      final excluded = excludedPaths.contains(path) || (asset.isCover && excludedPaths.contains('@cover'));
+      if (asset.isCover && optimizeCover != optimizeInterior) {
+        final interior = asset.copyWith(isCover: false);
+        assets.add(optimizeInterior && !excluded
+            ? _processImageAsset(interior, maxSide: maxSide, grayscale: grayscale,
+                atkinsonDither: atkinsonDither, rasterTone: rasterTone, jpegQuality: jpegQuality)
+            : interior);
+        final cover = asset.copyWith(id: '${asset.id}__cover', marker: '${asset.marker}__cover');
+        assets.add(optimizeCover && !excluded
+            ? _processImageAsset(cover, maxSide: maxSide, grayscale: grayscale,
+                atkinsonDither: atkinsonDither, rasterTone: rasterTone, jpegQuality: jpegQuality)
+            : cover);
+      } else {
+        final enabled = asset.isCover ? optimizeCover : optimizeInterior;
+        assets.add(enabled && !excluded
+            ? _processImageAsset(asset, maxSide: maxSide, grayscale: grayscale,
+                atkinsonDither: atkinsonDither, rasterTone: rasterTone, jpegQuality: jpegQuality)
+            : asset);
+      }
+    }
     return BookContent(
       title: book.title,
       author: book.author,

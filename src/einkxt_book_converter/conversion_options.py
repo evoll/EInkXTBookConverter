@@ -13,6 +13,8 @@ class ConversionOptions:
     rebuild_toc: bool = True
     preserve_metadata: bool = True
     optimize_images: bool = False
+    optimize_cover_images: bool = True
+    optimize_interior_images: bool = True
     image_profile: str = "generic"
     image_max_side: int = 1200
     image_grayscale: bool = False
@@ -57,6 +59,8 @@ class ConversionOptions:
             raise ValueError("Image maximum side must be between 64 and 10000 px")
         if not isinstance(self.atkinson_dither, bool):
             raise ValueError('Atkinson dithering must be a boolean')
+        if type(self.optimize_cover_images) is not bool or type(self.optimize_interior_images) is not bool:
+            raise ValueError("Cover and interior image optimization settings must be booleans")
         for value in (self.image_brightness, self.image_contrast):
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(value) or not 0 <= value <= 4:
                 raise ValueError("Invalid image brightness or contrast")

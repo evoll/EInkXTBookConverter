@@ -179,6 +179,12 @@ class MainWindow(QMainWindow):
         self.repair_resources = QCheckBox("Repair unique EPUB resource paths / Исправлять однозначные пути ресурсов EPUB")
         advanced_form.addRow(self.repair_resources)
         self.optimize_images = QCheckBox("Optimize images for E-Ink / Оптимизировать изображения")
+        self.optimize_cover_images = QCheckBox()
+        self.optimize_interior_images = QCheckBox()
+        for control in (self.optimize_cover_images, self.optimize_interior_images):
+            control.setChecked(True)
+            control.setEnabled(False)
+            self.optimize_images.toggled.connect(control.setEnabled)
         self.image_preset = QComboBox()
         for key, (_ru, en) in IMAGE_PRESET_LABELS.items():
             self.image_preset.addItem(en, key)
@@ -222,6 +228,8 @@ class MainWindow(QMainWindow):
         self.refresh_grayscale_controls()
         self.jpeg_quality = QSpinBox(); self.jpeg_quality.setRange(1, 100); self.jpeg_quality.setValue(84)
         advanced_form.addRow(self.optimize_images)
+        advanced_form.addRow(self.optimize_cover_images)
+        advanced_form.addRow(self.optimize_interior_images)
         advanced_form.addRow(self.image_preset_label, self.image_preset)
         self.image_profile_label = QLabel("Image profile")
         advanced_form.addRow(self.image_profile_label, self.image_profile)
@@ -309,7 +317,7 @@ class MainWindow(QMainWindow):
         self.advanced_panel.setVisible(False)
         self.advanced_toggle.toggled.connect(self.advanced_scroll.setVisible)
         settings_layout.addWidget(self.advanced_scroll, 1)
-        for widget, key in [(self.clean,"cleanup"),(self.engine,"backend"),(self.repair_resources,"repair_resources"),(self.image_profile,"image_profile"),(self.image_max_side,"image_max_side"),(self.grayscale,"image_grayscale"),(self.optimize_images,"optimize_images"),(self.jpeg_quality,"jpeg_quality"),(self.split_chapters,"split_chapters"),(self.split_target_kb,"split_target_kb"),(self.txt_encoding,"txt_encoding"),(self.txt_line_mode,"txt_line_mode"),(self.paragraph_detection,"paragraph_detection"),(self.pdf_page_size,"pdf_page_size"),(self.preserve_metadata,"preserve_metadata"),(self.preserve_styles,"preserve_styles"),(self.preserve_internal_links,"preserve_internal_links"),(self.preserve_footnotes,"preserve_footnotes"),(self.preserve_cover,"preserve_cover"),(self.embed_fonts,"embed_fonts"),(self.rebuild_toc,"rebuild_toc"),(self.output_compression,"output_compression"),(self.long_section_threshold_words,"long_section_threshold_words"),(self.suggest_chapter_splits,"suggest_chapter_splits"),(self.concurrent_books,"concurrent_books")]:
+        for widget, key in [(self.clean,"cleanup"),(self.engine,"backend"),(self.repair_resources,"repair_resources"),(self.image_profile,"image_profile"),(self.image_max_side,"image_max_side"),(self.grayscale,"image_grayscale"),(self.optimize_images,"optimize_images"),(self.optimize_cover_images,"optimize_cover_images"),(self.optimize_interior_images,"optimize_interior_images"),(self.jpeg_quality,"jpeg_quality"),(self.split_chapters,"split_chapters"),(self.split_target_kb,"split_target_kb"),(self.txt_encoding,"txt_encoding"),(self.txt_line_mode,"txt_line_mode"),(self.paragraph_detection,"paragraph_detection"),(self.pdf_page_size,"pdf_page_size"),(self.preserve_metadata,"preserve_metadata"),(self.preserve_styles,"preserve_styles"),(self.preserve_internal_links,"preserve_internal_links"),(self.preserve_footnotes,"preserve_footnotes"),(self.preserve_cover,"preserve_cover"),(self.embed_fonts,"embed_fonts"),(self.rebuild_toc,"rebuild_toc"),(self.output_compression,"output_compression"),(self.long_section_threshold_words,"long_section_threshold_words"),(self.suggest_chapter_splits,"suggest_chapter_splits"),(self.concurrent_books,"concurrent_books")]:
             value = self.settings.value("conversion/"+key)
             if key == "image_profile" and value in {"x4_classic", "x4_pro", "crosspoint"}:
                 value = "x4"
@@ -449,6 +457,8 @@ class MainWindow(QMainWindow):
         self.concurrent_books_label.setText("Одновременно загружать и конвертировать книг" if ru else "Books loaded and converted simultaneously")
         self.grayscale.setText("Оттенки серого" if ru else "Grayscale")
         self.optimize_images.setText("Оптимизировать изображения для E-Ink" if ru else "Optimize images for E-Ink")
+        self.optimize_cover_images.setText("Оптимизировать обложку" if ru else "Optimize cover")
+        self.optimize_interior_images.setText("Оптимизировать изображения внутри книги" if ru else "Optimize interior images")
         self.add_files_button.setText("Добавить книги…" if ru else "Add books…")
         self.add_folder_button.setText("Добавить папку…" if ru else "Add folder…")
         self.remove_button.setText("Удалить выбранное" if ru else "Remove selected")
@@ -828,7 +838,8 @@ class MainWindow(QMainWindow):
         return ConversionOptions(
             cleanup=self.clean.isChecked(), backend=self.engine.currentData(),
             repair_resources=self.repair_resources.isChecked(), output_version=epub_version,
-            optimize_images=self.optimize_images.isChecked(), image_profile=self.image_profile.currentData(),
+            optimize_images=self.optimize_images.isChecked(), optimize_cover_images=self.optimize_cover_images.isChecked(),
+            optimize_interior_images=self.optimize_interior_images.isChecked(), image_profile=self.image_profile.currentData(),
             image_max_side=self.image_max_side.value(), image_grayscale=self.grayscale.isChecked(),
             jpeg_quality=self.jpeg_quality.value(), image_brightness=self.image_brightness.value(),
             image_contrast=self.image_contrast.value(), image_whiten_background=self.image_whiten_background.value(),

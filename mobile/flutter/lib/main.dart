@@ -145,6 +145,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   String _profile = 'generic';
   bool _busy = false;
   bool _optimizeImages = false;
+  bool _optimizeCoverImages = true;
+  bool _optimizeInteriorImages = true;
   bool _grayscaleImages = false;
   ImageProcessingPreset _imagePreset = ImageProcessingPreset.custom;
   int _imageBrightness = 100;
@@ -244,6 +246,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     'output': _output,
     'profile': _profile,
     'optimize_images': _optimizeImages,
+    'optimize_cover_images': _optimizeCoverImages,
+    'optimize_interior_images': _optimizeInteriorImages,
     'grayscale_images': _grayscaleImages,
     'image_processing_preset': _imagePreset.name,
     'image_brightness_percent': _imageBrightness,
@@ -321,6 +325,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               localFormats: _localOutputIds.toSet(),
             );
             _optimizeImages = boolValue('optimize_images', _optimizeImages);
+            _optimizeCoverImages = boolValue('optimize_cover_images', true);
+            _optimizeInteriorImages = boolValue('optimize_interior_images', true);
             _grayscaleImages = boolValue('grayscale_images', _grayscaleImages);
             _imageBrightness = intValue('image_brightness_percent', 100, min: 0, max: 400);
             _imageContrast = intValue('image_contrast_percent', 100, min: 0, max: 400);
@@ -553,6 +559,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     'preserve_cover': _preserveCover,
     'embed_fonts': _embedFonts,
     'optimize_images': _optimizeImages,
+    'optimize_cover_images': _optimizeCoverImages,
+    'optimize_interior_images': _optimizeInteriorImages,
     'image_profile': _profile,
     'image_max_side': _imageMaxSide,
     'image_grayscale': _grayscaleImages,
@@ -785,6 +793,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         input: inputBytes,
         outputFormat: _localOutput,
         optimizeImages: _optimizeImages,
+        optimizeCoverImages: _optimizeCoverImages,
+        optimizeInteriorImages: _optimizeInteriorImages,
         imageMaxSide: _imageMaxSide,
         grayscaleImages: _grayscaleImages,
         rasterTone: _rasterTone,
@@ -861,6 +871,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         ),
         english: _useEnglish,
         optimizationEnabled: optimize,
+        optimizeCoverImages: _optimizeCoverImages,
+        optimizeInteriorImages: _optimizeInteriorImages,
         coverOverride: _coverEdits[book] ?? const <String, Object>{},
         imageOptimizationExclusions: _imageOptimizationEdits[book] ?? const <String>{},
         render: (asset, optimizeAsset) => _service.previewImage(
@@ -1550,6 +1562,18 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 title: Text(_t('Оптимизировать изображения', 'Optimize images')),
                 value: _optimizeImages,
                 onChanged: (value) { _editImageTone(() => _optimizeImages = value); updateSheet(() {}); _saveConversionSettings(); },
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(_t('Оптимизировать обложку', 'Optimize cover')),
+                value: _optimizeCoverImages,
+                onChanged: !_optimizeImages ? null : (value) { setState(() => _optimizeCoverImages = value); updateSheet(() {}); _saveConversionSettings(); },
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(_t('Оптимизировать изображения внутри книги', 'Optimize interior images')),
+                value: _optimizeInteriorImages,
+                onChanged: !_optimizeImages ? null : (value) { setState(() => _optimizeInteriorImages = value); updateSheet(() {}); _saveConversionSettings(); },
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,

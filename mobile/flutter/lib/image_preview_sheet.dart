@@ -10,6 +10,8 @@ class ImagePreviewSheet extends StatefulWidget {
     required this.render,
     required this.english,
     required this.optimizationEnabled,
+    this.optimizeCoverImages = true,
+    this.optimizeInteriorImages = true,
     this.coverOverride = const {},
     this.imageOptimizationExclusions = const {},
   });
@@ -18,6 +20,8 @@ class ImagePreviewSheet extends StatefulWidget {
   final Future<BookImagePreview> Function(BookAsset, bool optimize) render;
   final bool english;
   final bool optimizationEnabled;
+  final bool optimizeCoverImages;
+  final bool optimizeInteriorImages;
   final Map<String, Object> coverOverride;
   final Set<String> imageOptimizationExclusions;
 
@@ -34,6 +38,10 @@ class _ImagePreviewSheetState extends State<ImagePreviewSheet> {
   var _coverEditCleared = false;
 
   String _t(String ru, String en) => widget.english ? en : ru;
+
+  bool _scopeEnabled(BookAsset asset) => asset.isCover
+      ? widget.optimizeCoverImages
+      : widget.optimizeInteriorImages;
 
   @override
   void initState() {
@@ -53,7 +61,7 @@ class _ImagePreviewSheetState extends State<ImagePreviewSheet> {
   void _move(List<BookAsset> images, int delta) {
     setState(() {
       _index += delta;
-      _preview = widget.render(images[_index], !_imageOptimizationExclusions.contains(_imageKey(images[_index])));
+      _preview = widget.render(images[_index], _scopeEnabled(images[_index]) && !_imageOptimizationExclusions.contains(_imageKey(images[_index])));
     });
   }
 
@@ -115,7 +123,7 @@ class _ImagePreviewSheetState extends State<ImagePreviewSheet> {
 
   Widget _buildPreview(List<BookAsset> images) {
     final asset = images[_index];
-    _preview ??= widget.render(asset, !_imageOptimizationExclusions.contains(_imageKey(asset)));
+    _preview ??= widget.render(asset, _scopeEnabled(asset) && !_imageOptimizationExclusions.contains(_imageKey(asset)));
     final name = asset.isCover
         ? _t('Обложка', 'Cover')
         : asset.sourcePath ?? asset.id;
@@ -213,7 +221,7 @@ class _ImagePreviewSheetState extends State<ImagePreviewSheet> {
                 contentPadding: EdgeInsets.zero,
                 value: !_imageOptimizationExclusions.contains(_imageKey(asset)),
                 title: Text(_t('Оптимизировать это изображение при экспорте', 'Optimize this image on export')),
-                onChanged: widget.optimizationEnabled ? (enabled) => setState(() {
+                onChanged: widget.optimizationEnabled && _scopeEnabled(asset) ? (enabled) => setState(() {
                   final key = _imageKey(asset);
                   if (enabled == true) {
                     _imageOptimizationExclusions.remove(key);

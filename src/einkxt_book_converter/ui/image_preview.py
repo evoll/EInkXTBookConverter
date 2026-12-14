@@ -176,7 +176,8 @@ class ImagePreviewDialog(QDialog):
         key = asset.path or "@cover"
         self._optimize_this_image.blockSignals(True)
         self._optimize_this_image.setChecked(key not in self.optimization_exclusions)
-        self._optimize_this_image.setEnabled(bool(self._options.optimize_images))
+        scope_enabled = self._options.optimize_cover_images if asset.cover else self._options.optimize_interior_images
+        self._optimize_this_image.setEnabled(bool(self._options.optimize_images and scope_enabled))
         self._optimize_this_image.blockSignals(False)
         path = self._label("Обложка", "Cover") if asset.cover else asset.path
         media, data = asset.media_type, asset.data
@@ -195,7 +196,7 @@ class ImagePreviewDialog(QDialog):
                     "Обработка изображений доступна во встроенном движке.",
                     "Image processing is available in the native engine.",
                 ))
-            elif self._options.optimize_images and key not in self.optimization_exclusions:
+            elif self._options.optimize_images and scope_enabled and key not in self.optimization_exclusions:
                 result, output_media = optimize_image(data, media, **image_optimization_settings(self._options))
                 self._display(self._processed, result, _FORMATS[output_media.split(";", 1)[0].strip().lower()])
             elif self._options.optimize_images:

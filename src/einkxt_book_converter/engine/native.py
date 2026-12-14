@@ -193,6 +193,8 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
         optimize_document_images(
             book,
             excluded_paths=getattr(options, "image_optimization_exclusions", ()),
+            optimize_cover=getattr(options, "optimize_cover_images", True),
+            optimize_interior=getattr(options, "optimize_interior_images", True),
             **image_optimization_settings(options),
         )
     if clean:

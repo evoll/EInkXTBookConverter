@@ -234,7 +234,8 @@ def _render_book_image_preview(
     data = asset.data
     excluded = set(options.image_optimization_exclusions)
     excluded_key = asset.path or "@cover"
-    if processed and options.optimize_images and excluded_key not in excluded:
+    scope_enabled = options.optimize_cover_images if asset.cover else options.optimize_interior_images
+    if processed and options.optimize_images and scope_enabled and excluded_key not in excluded:
         data, media = optimize_image(data, media, **image_optimization_settings(options))
     try:
         with Image.open(BytesIO(data), formats=["PNG" if media == "image/png" else "JPEG"]) as image:
