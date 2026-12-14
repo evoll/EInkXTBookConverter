@@ -1013,7 +1013,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 try { await _directoryChannel.invokeMethod<void>('openOutputFile', {'uri': savedPath, 'mimeType': converted.mimeType}); }
                 catch (error) { _messages.add(_t('Файл сохранён, но открыть его не удалось: $error', 'File saved, but could not open it: $error')); }
               }
-              message = savedPath == null ? _t('${book.queueLabel}: сохранение отменено.', '${book.queueLabel}: saving was cancelled.') : _t('${book.queueLabel} → ${savedFileName}: готово.', '${book.queueLabel} → ${savedFileName}: complete.');
+              message = savedPath == null ? _t('${book.queueLabel}: сохранение отменено.', '${book.queueLabel}: saving was cancelled.') : _t('${book.queueLabel} → $savedFileName: готово.', '${book.queueLabel} → $savedFileName: complete.');
             } catch (error) {
               message = _t('${book.queueLabel}: ошибка сохранения: $error', '${book.queueLabel}: save failed: $error');
             }
