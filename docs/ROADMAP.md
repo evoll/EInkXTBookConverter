@@ -1,3 +1,9 @@
+## Stage 4.369 — workflow-first browser layout
+
+- Reorganize the web workflow into a source queue, output panel and task-based collapsible settings, retaining the current dark navy and lime visual style. The layout places the primary conversion action next to the queue on desktop and stacks the panels on mobile.
+- Add RU/EN labels for workflow steps, queue count and the empty state. All conversion options remain available in grouped settings.
+- Synchronize product version 0.4.268, web stage 4.369 and Android build number 4369.
+
 ## Stage 4.368 — per-book metadata edits for MOBI and KF8
 
 - Apply metadata overrides to native MOBI, AZW, AZW3 and AZW8 output, browser-local MOBI/KF8 output and Android server-assisted native conversion.

@@ -1,4 +1,4 @@
-<!-- Stage 4.368: apply per-book metadata edits to MOBI and KF8 exports. -->
+<!-- Stage 4.369: apply per-book metadata edits to MOBI and KF8 exports. -->
 <!-- Stage 4.343: stabilize Desktop reference layout proportions. -->
 <!-- Stage 4.326: fail closed when Android SAF document providers cannot enumerate folders. -->
 <!-- Stage 4.324: enforce the advertised upload ceiling across every Android native API operation. -->
@@ -32,12 +32,12 @@
   <meta name="theme-color" content="#10141c" />
   <meta name="description" content="Offline ebook conversion, EPUB auditing, repair and local TXT-to-FB2 workflows for desktop, web and Android." />
   <meta name="application-name" content="EInkXT Book Converter" />
-  <meta name="generator" content="EInkXT Book Converter 0.4.267 · Stage 4.368" />
-  <meta name="application-version" content="0.4.267" />
-  <meta name="application-stage" content="4.368" />
+  <meta name="generator" content="EInkXT Book Converter 0.4.268 · Stage 4.369" />
+  <meta name="application-version" content="0.4.268" />
+  <meta name="application-stage" content="4.369" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <title>EInkXT Book Converter</title>
-  <link rel="stylesheet" href="style.css?v=4.368.0" />
+  <link rel="stylesheet" href="style.css?v=4.369.0" />
 </head>
 <body>
   <main class="shell">
@@ -46,50 +46,119 @@
       <div class="eyebrow" data-i18n="eyebrow">EBOOK TOOLKIT</div>
       <h1 id="headline" data-i18n="headline">Convert. Clean.<br><em>Read beautifully.</em></h1>
       <p data-i18n="intro">Convert ebook formats and prepare clean, well-structured books for your reader.</p>
+    </section>
+    <div class="workbench">
+      <section class="source-panel" aria-labelledby="queue-title">
+        <div class="panel-heading">
+          <div><span class="panel-kicker" data-i18n="booksStep">01 · Books</span><h2 id="queue-title" data-i18n="queueTitle">Select books</h2></div>
+          <span id="queue-count" class="queue-count" aria-live="polite">0</span>
+        </div>
       <div class="drop" id="dropzone" tabindex="0" role="button" aria-label="Select ebook files">
         <div class="file-icon">↥</div><strong data-i18n="drop">Drop your books here</strong><span data-i18n="browse">or click to browse files</span>
         <input id="files" type="file" multiple hidden accept=".fb2,.fb2.zip,.fbz,.fb3,.fb3.zip,.epub,.epub2,.epub3,.kepub,.kepub.epub,.mobi,.azw,.azw3,.azw8,.txt,.md,.markdown,.html,.htm,.xhtml,.docx,.odt,.rtf,.pdf" />
       </div>
       <div class="file-actions"><button id="add-folder" type="button" data-i18n="addFolder">Add folder…</button><button id="clear-files" type="button" data-i18n="clearSelection" hidden>Clear selection</button><input id="folder-files" type="file" webkitdirectory directory multiple hidden accept=".fb2,.fb2.zip,.fbz,.fb3,.fb3.zip,.epub,.kepub,.mobi,.azw,.azw3,.azw8,.txt,.md,.markdown,.html,.htm,.xhtml,.docx,.odt,.rtf,.pdf"></div>
+      <div class="file-list" id="filelist" aria-live="polite"></div>
+      <div id="epub-tools" class="browser-audit" hidden>
+        <div class="audit-actions"><button id="audit-epub" type="button" data-i18n="auditButton">Проверить EPUB локально</button>
+          <button id="repair-epub" type="button" data-i18n="repairButton" disabled>Исправить и скачать</button>
+          <button id="verify-epub" type="button" data-i18n="verifyButton" disabled>Повторная проверка</button></div>
+        <p data-i18n="auditHelp">Проверка EPUB, исправление и повторная проверка выполняются локально в браузере.</p>
+        <pre id="audit-report" aria-live="polite" hidden></pre>
+        <div id="repair-choices" class="repair-choices" aria-label="Ambiguous resource repair choices" hidden></div>
+      </div>
+      </section>
+      <aside class="workflow-side" aria-label="Output and settings">
+        <div class="workflow-step"><span class="panel-kicker" data-i18n="outputStep">02 · Output</span></div>
+      <section class="convert-panel" aria-labelledby="convert-title">
+        <h2 id="convert-title" data-i18n="convertTitle">Convert books</h2>
+        <label for="output-format" data-i18n="outputFormat">Output format</label>
+        <select id="output-format">
+          <option value="epub3" data-i18n="outputEpub3">EPUB 3</option><option value="kepub">KEPUB</option><option value="epub2" data-i18n="outputEpub2">EPUB 2</option><option value="fb2" data-i18n="outputFb2">FB2</option><option value="fb2zip" data-i18n="outputFb2zip">FB2.zip</option><option value="fb3" data-i18n="outputFb3">FB3</option><option value="fb3zip" data-i18n="outputFb3zip">FB3.zip</option><option value="mobi" data-i18n="outputMobi">MOBI6 (native)</option><option value="azw" data-i18n="outputAzw">AZW (MOBI6-compatible)</option><option value="azw3" data-i18n="outputAzw3">AZW3 (native KF8)</option><option value="azw8">AZW8 (native KF8)</option><option value="kfx" data-i18n="outputKfx" hidden disabled>KFX (native, opt-in)</option>
+          <option value="txt" data-i18n="outputTxt">TXT</option><option value="md" data-i18n="outputMarkdown">Markdown</option><option value="pdf">PDF</option><option value="html">HTML</option><option value="docx">DOCX</option><option value="odt">ODT</option><option value="rtf">RTF</option>
+        </select>
+        <div class="file-actions output-actions">
+          <button id="choose-output-folder" type="button" data-i18n="chooseOutputFolder">Choose output folder…</button>
+          <button id="clear-output-folder" type="button" data-i18n="clearOutputFolder" hidden>Use browser downloads</button>
+        </div>
+        <p id="output-folder-status" role="status" aria-live="polite"></p>
+        <button id="convert-books" type="button" data-i18n="convertButton" disabled>Convert and download</button>
+        <p data-i18n="convertHelp">On GitHub Pages, conversion runs locally in your browser. When self-hosted, the app automatically uses your own conversion server.</p>
+        <p id="api-status" role="status" aria-live="polite"></p>
+        <pre id="convert-report" aria-live="polite" hidden></pre>
+      </section>
       <details class="settings">
         <summary data-i18n="settingsTitle">Conversion settings</summary>
-        <div class="settings-grid">
-          <label><span data-i18n="preset">Preset</span><select id="preset"><option value="balanced" data-i18n="presetBalanced">Balanced</option><option value="eink_x4" data-i18n="presetX4">Xteink X4/X4 Pro</option><option value="xteink_x3" data-i18n="presetX3">Xteink X3</option><option value="archive" data-i18n="presetArchive">Archive</option><option value="compact" data-i18n="presetCompact">Compact</option><option value="custom" data-i18n="presetCustom">Custom</option></select></label>
-          <label><span data-i18n="profile">Device profile</span><select id="profile"><option value="generic" data-i18n="profileGeneric">Generic</option><option value="x4" data-i18n="profileX4">Xteink X4/X4C/X4 Pro</option><option value="xteink_x3" data-i18n="profileXteinkX3">Xteink X3</option><option value="kobo_clara_bw" data-i18n="profileKoboClara">Kobo Clara BW</option><option value="pocketbook_era" data-i18n="profilePocketBookEra">PocketBook Era</option><option value="kindle_paperwhite" data-i18n="profileKindlePaperwhite">Kindle Paperwhite</option><option value="custom" data-i18n="profileCustom">Custom</option></select></label>
-          <label><span data-i18n="imagePreset">Image processing preset</span><select id="image-preset"><option value="custom" data-i18n="profileCustom">Custom</option><option value="original" data-i18n="originalImage">Original</option><option value="photo" data-i18n="photoPreset">Photo</option><option value="gray4" data-i18n="gray4Preset">4 gray levels</option><option value="gray16" data-i18n="gray16Preset">16 gray levels</option><option value="engraving" data-i18n="engravingPreset">Monochrome engraving</option><option value="document" data-i18n="documentPreset">Document</option></select></label>
-          <label><span data-i18n="maxSide">Maximum image side (px)</span><input id="max-side" type="number" min="64" max="10000" step="1" value="1200"></label>
-          <label><span data-i18n="quality">JPEG quality</span><input id="quality" type="number" min="1" max="100" step="1" value="84"></label>
-          <label><span data-i18n="split">Chapter split target (KB)</span><input id="split" type="number" min="1" max="5000" step="1" value="30"></label>
-          <label><span data-i18n="longSectionThreshold">Long chapter threshold (words)</span><input id="long-section-threshold" type="number" min="100" max="100000" step="100" value="8000"></label>
-          <label class="check"><input id="suggest-chapter-splits" type="checkbox" checked><span data-i18n="suggestChapterSplits">Suggest chapter split points</span></label>
-          <label><span data-i18n="pdfPageSize">PDF page size</span><select id="pdf-page-size"><option value="A4">A4</option><option value="A5">A5</option><option value="A6">A6</option><option value="LETTER">US Letter</option><option value="LEGAL">US Legal</option></select></label>
-          <label class="check"><input id="cleanup" type="checkbox" checked><span data-i18n="cleanup">Clean/normalize markup</span></label>
-          <label><span data-i18n="outputCompression">EPUB compression</span><select id="output-compression"><option value="standard" data-i18n="compressionStandard">Standard</option><option value="maximum" data-i18n="compressionMaximum">Maximum</option><option value="fast" data-i18n="compressionFast">Fast</option></select></label>
-          <label id="backend-control" hidden><span data-i18n="backend">Conversion engine</span><select id="backend" disabled><option value="native" data-i18n="backendNative">EInkXT Native</option><option value="calibre" data-i18n="backendCalibre" hidden disabled>Calibre (optional)</option><option value="auto" data-i18n="backendAuto" hidden disabled>Auto (native first)</option></select></label>
-          <label class="check"><input id="repair-resources" type="checkbox"><span data-i18n="repairResources">Repair unique EPUB resource paths</span></label>
-          <label class="check"><input id="optimize" type="checkbox"><span data-i18n="optimize">Optimize images</span></label>
-          <label class="check"><input id="gray" type="checkbox"><span data-i18n="gray">Convert raster images to grayscale</span></label>
-          <label><span data-i18n="imageBrightness">Brightness</span><input id="image-brightness" type="number" min="0" max="4" step="0.05" value="1"></label>
-          <label><span data-i18n="imageContrast">Contrast</span><input id="image-contrast" type="number" min="0" max="4" step="0.05" value="1"></label>
-          <label><span data-i18n="imageWhitening">Background whitening (%)</span><input id="image-whitening" type="number" min="0" max="100" step="1" value="0"></label>
-          <label><span data-i18n="imageGrayLevels">Gray levels</span><select id="image-gray-levels" disabled><option value="" data-i18n="paragraphAuto">Auto</option><option value="2">2</option><option value="4">4</option><option value="16">16</option><option value="256">256</option></select></label>
-          <label><span data-i18n="imageDithering">Dithering</span><select id="image-dither" disabled><option value="none" data-i18n="paragraphNone">None</option><option value="atkinson" data-i18n="imageAtkinson">Atkinson</option><option value="floyd-steinberg" data-i18n="imageFloydSteinberg">Floyd–Steinberg</option></select></label>
-          <label class="check"><input id="split-enabled" type="checkbox"><span data-i18n="splitEnabled">Split long chapters at existing headings</span></label>
-          <label class="check"><input id="preserve-metadata" type="checkbox" checked><span data-i18n="preserveMetadata">Preserve metadata</span></label>
-          <label class="check"><input id="preserve-styles" type="checkbox" checked><span data-i18n="preserveStyles">Preserve stylesheets</span></label>
-          <label class="check"><input id="preserve-links" type="checkbox" checked><span data-i18n="preserveLinks">Preserve internal links</span></label>
-          <label class="check"><input id="preserve-footnotes" type="checkbox" checked><span data-i18n="preserveFootnotes">Preserve footnotes</span></label>
-          <label class="check"><input id="preserve-cover" type="checkbox" checked><span data-i18n="preserveCover">Preserve cover</span></label>
-          <label class="check"><input id="embed-fonts" type="checkbox"><span data-i18n="embedFonts">Embed source fonts</span></label>
-          <label class="check"><input id="rebuild-toc" type="checkbox" checked><span data-i18n="rebuildToc">Rebuild TOC from headings</span></label>
-          <label><span data-i18n="paragraphs">Paragraph detection</span><select id="paragraphs"><option value="auto" data-i18n="paragraphAuto">Auto</option><option value="blank-lines" data-i18n="paragraphBlank">Blank lines</option><option value="single-line" data-i18n="paragraphSingle">Single line</option><option value="none" data-i18n="paragraphNone">None</option></select></label>
-          <label><span data-i18n="txtEncoding">TXT / Markdown encoding</span><select id="txt-encoding"><option value="auto" data-i18n="paragraphAuto">Auto</option><option value="utf-8">UTF-8</option><option value="utf-8-sig">UTF-8 BOM</option><option value="cp1251">Windows-1251</option><option value="cp1252">Windows-1252</option><option value="latin-1">ISO-8859-1</option><option value="utf-16">UTF-16</option><option value="utf-16-le">UTF-16 LE</option><option value="utf-16-be">UTF-16 BE</option><option value="utf-32">UTF-32</option><option value="utf-32-le">UTF-32 LE</option><option value="utf-32-be">UTF-32 BE</option></select></label>
-          <label><span data-i18n="txtLineMode">TXT line handling</span><select id="txt-line-mode"><option value="paragraphs" data-i18n="txtLineParagraphs">Join wrapped lines into paragraphs</option><option value="lines" data-i18n="txtLineLines">Keep each line as a paragraph</option></select></label>
-          <button id="preview-split" type="button" data-i18n="previewSplit">Preview chapter split</button>
-        </div><p id="server-options-help" data-i18n="serverOnlyOptions">Cleanup and EPUB compression require a self-hosted conversion server.</p><button id="reset-settings" type="button" data-i18n="reset">Reset settings</button><span id="settings-saved" aria-live="polite"></span>
-
+        <div class="setting-groups">
+          <details class="setting-group">
+            <summary data-i18n="settingsDevice">settingsDevice</summary>
+            <div class="settings-grid">
+              <label><span data-i18n="preset">Preset</span><select id="preset"><option value="balanced" data-i18n="presetBalanced">Balanced</option><option value="eink_x4" data-i18n="presetX4">Xteink X4/X4 Pro</option><option value="xteink_x3" data-i18n="presetX3">Xteink X3</option><option value="archive" data-i18n="presetArchive">Archive</option><option value="compact" data-i18n="presetCompact">Compact</option><option value="custom" data-i18n="presetCustom">Custom</option></select></label>
+              <label><span data-i18n="profile">Device profile</span><select id="profile"><option value="generic" data-i18n="profileGeneric">Generic</option><option value="x4" data-i18n="profileX4">Xteink X4/X4C/X4 Pro</option><option value="xteink_x3" data-i18n="profileXteinkX3">Xteink X3</option><option value="kobo_clara_bw" data-i18n="profileKoboClara">Kobo Clara BW</option><option value="pocketbook_era" data-i18n="profilePocketBookEra">PocketBook Era</option><option value="kindle_paperwhite" data-i18n="profileKindlePaperwhite">Kindle Paperwhite</option><option value="custom" data-i18n="profileCustom">Custom</option></select></label>
+            </div>
+          </details>
+          <details class="setting-group">
+            <summary data-i18n="settingsImages">settingsImages</summary>
+            <div class="settings-grid">
+              <label><span data-i18n="imagePreset">Image processing preset</span><select id="image-preset"><option value="custom" data-i18n="profileCustom">Custom</option><option value="original" data-i18n="originalImage">Original</option><option value="photo" data-i18n="photoPreset">Photo</option><option value="gray4" data-i18n="gray4Preset">4 gray levels</option><option value="gray16" data-i18n="gray16Preset">16 gray levels</option><option value="engraving" data-i18n="engravingPreset">Monochrome engraving</option><option value="document" data-i18n="documentPreset">Document</option></select></label>
+              <label><span data-i18n="maxSide">Maximum image side (px)</span><input id="max-side" type="number" min="64" max="10000" step="1" value="1200"></label>
+              <label><span data-i18n="quality">JPEG quality</span><input id="quality" type="number" min="1" max="100" step="1" value="84"></label>
+              <label class="check"><input id="optimize" type="checkbox"><span data-i18n="optimize">Optimize images</span></label>
+              <label class="check"><input id="gray" type="checkbox"><span data-i18n="gray">Convert raster images to grayscale</span></label>
+              <label><span data-i18n="imageBrightness">Brightness</span><input id="image-brightness" type="number" min="0" max="4" step="0.05" value="1"></label>
+              <label><span data-i18n="imageContrast">Contrast</span><input id="image-contrast" type="number" min="0" max="4" step="0.05" value="1"></label>
+              <label><span data-i18n="imageWhitening">Background whitening (%)</span><input id="image-whitening" type="number" min="0" max="100" step="1" value="0"></label>
+              <label><span data-i18n="imageGrayLevels">Gray levels</span><select id="image-gray-levels" disabled><option value="" data-i18n="paragraphAuto">Auto</option><option value="2">2</option><option value="4">4</option><option value="16">16</option><option value="256">256</option></select></label>
+              <label><span data-i18n="imageDithering">Dithering</span><select id="image-dither" disabled><option value="none" data-i18n="paragraphNone">None</option><option value="atkinson" data-i18n="imageAtkinson">Atkinson</option><option value="floyd-steinberg" data-i18n="imageFloydSteinberg">Floyd–Steinberg</option></select></label>
+            </div>
+          </details>
+          <details class="setting-group">
+            <summary data-i18n="settingsStructure">settingsStructure</summary>
+            <div class="settings-grid">
+              <label><span data-i18n="split">Chapter split target (KB)</span><input id="split" type="number" min="1" max="5000" step="1" value="30"></label>
+              <label><span data-i18n="longSectionThreshold">Long chapter threshold (words)</span><input id="long-section-threshold" type="number" min="100" max="100000" step="100" value="8000"></label>
+              <label class="check"><input id="suggest-chapter-splits" type="checkbox" checked><span data-i18n="suggestChapterSplits">Suggest chapter split points</span></label>
+              <label class="check"><input id="split-enabled" type="checkbox"><span data-i18n="splitEnabled">Split long chapters at existing headings</span></label>
+              <button id="preview-split" type="button" data-i18n="previewSplit">Preview chapter split</button>
+            </div>
+          </details>
+          <details class="setting-group">
+            <summary data-i18n="settingsPreservation">settingsPreservation</summary>
+            <div class="settings-grid">
+              <label class="check"><input id="preserve-metadata" type="checkbox" checked><span data-i18n="preserveMetadata">Preserve metadata</span></label>
+              <label class="check"><input id="preserve-styles" type="checkbox" checked><span data-i18n="preserveStyles">Preserve stylesheets</span></label>
+              <label class="check"><input id="preserve-links" type="checkbox" checked><span data-i18n="preserveLinks">Preserve internal links</span></label>
+              <label class="check"><input id="preserve-footnotes" type="checkbox" checked><span data-i18n="preserveFootnotes">Preserve footnotes</span></label>
+              <label class="check"><input id="preserve-cover" type="checkbox" checked><span data-i18n="preserveCover">Preserve cover</span></label>
+              <label class="check"><input id="embed-fonts" type="checkbox"><span data-i18n="embedFonts">Embed source fonts</span></label>
+              <label class="check"><input id="rebuild-toc" type="checkbox" checked><span data-i18n="rebuildToc">Rebuild TOC from headings</span></label>
+            </div>
+          </details>
+          <details class="setting-group">
+            <summary data-i18n="settingsFormats">settingsFormats</summary>
+            <div class="settings-grid">
+              <label><span data-i18n="pdfPageSize">PDF page size</span><select id="pdf-page-size"><option value="A4">A4</option><option value="A5">A5</option><option value="A6">A6</option><option value="LETTER">US Letter</option><option value="LEGAL">US Legal</option></select></label>
+              <label class="check"><input id="cleanup" type="checkbox" checked><span data-i18n="cleanup">Clean/normalize markup</span></label>
+              <label><span data-i18n="outputCompression">EPUB compression</span><select id="output-compression"><option value="standard" data-i18n="compressionStandard">Standard</option><option value="maximum" data-i18n="compressionMaximum">Maximum</option><option value="fast" data-i18n="compressionFast">Fast</option></select></label>
+              <label class="check"><input id="repair-resources" type="checkbox"><span data-i18n="repairResources">Repair unique EPUB resource paths</span></label>
+              <label><span data-i18n="paragraphs">Paragraph detection</span><select id="paragraphs"><option value="auto" data-i18n="paragraphAuto">Auto</option><option value="blank-lines" data-i18n="paragraphBlank">Blank lines</option><option value="single-line" data-i18n="paragraphSingle">Single line</option><option value="none" data-i18n="paragraphNone">None</option></select></label>
+              <label><span data-i18n="txtEncoding">TXT / Markdown encoding</span><select id="txt-encoding"><option value="auto" data-i18n="paragraphAuto">Auto</option><option value="utf-8">UTF-8</option><option value="utf-8-sig">UTF-8 BOM</option><option value="cp1251">Windows-1251</option><option value="cp1252">Windows-1252</option><option value="latin-1">ISO-8859-1</option><option value="utf-16">UTF-16</option><option value="utf-16-le">UTF-16 LE</option><option value="utf-16-be">UTF-16 BE</option><option value="utf-32">UTF-32</option><option value="utf-32-le">UTF-32 LE</option><option value="utf-32-be">UTF-32 BE</option></select></label>
+              <label><span data-i18n="txtLineMode">TXT line handling</span><select id="txt-line-mode"><option value="paragraphs" data-i18n="txtLineParagraphs">Join wrapped lines into paragraphs</option><option value="lines" data-i18n="txtLineLines">Keep each line as a paragraph</option></select></label>
+            </div>
+          </details>
+          <details class="setting-group">
+            <summary data-i18n="settingsEngine">settingsEngine</summary>
+            <div class="settings-grid">
+              <label id="backend-control" hidden><span data-i18n="backend">Conversion engine</span><select id="backend" disabled><option value="native" data-i18n="backendNative">EInkXT Native</option><option value="calibre" data-i18n="backendCalibre" hidden disabled>Calibre (optional)</option><option value="auto" data-i18n="backendAuto" hidden disabled>Auto (native first)</option></select></label>
+            </div>
+          </details>
+        </div>
+        <p id="server-options-help" data-i18n="serverOnlyOptions">Cleanup and EPUB compression require a self-hosted conversion server.</p>
+        <div class="settings-footer"><button id="reset-settings" type="button" data-i18n="reset">Reset settings</button><span id="settings-saved" aria-live="polite"></span></div>
       </details>
-      <div class="file-list" id="filelist" aria-live="polite"></div>
+      </aside>
+    </div>
+      <div class="notice"><strong data-i18n="noticeTitle">Browser / self-hosted conversion</strong><br><span data-i18n="notice">GitHub Pages uses local browser conversion. A self-hosted installation automatically sends supported conversion jobs to its same-origin native API; files are not sent to any third-party server.</span></div>
       <dialog id="image-preview" aria-labelledby="image-preview-title">
         <h2 id="image-preview-title" data-i18n="inspectImages">Preview images</h2>
         <p id="image-preview-name"></p>
@@ -116,35 +185,9 @@
           </div>
         </form>
       </dialog>
-      <section class="convert-panel" aria-label="Book conversion">
-        <label for="output-format" data-i18n="outputFormat">Output format</label>
-        <select id="output-format">
-          <option value="epub3" data-i18n="outputEpub3">EPUB 3</option><option value="kepub">KEPUB</option><option value="epub2" data-i18n="outputEpub2">EPUB 2</option><option value="fb2" data-i18n="outputFb2">FB2</option><option value="fb2zip" data-i18n="outputFb2zip">FB2.zip</option><option value="fb3" data-i18n="outputFb3">FB3</option><option value="fb3zip" data-i18n="outputFb3zip">FB3.zip</option><option value="mobi" data-i18n="outputMobi">MOBI6 (native)</option><option value="azw" data-i18n="outputAzw">AZW (MOBI6-compatible)</option><option value="azw3" data-i18n="outputAzw3">AZW3 (native KF8)</option><option value="azw8">AZW8 (native KF8)</option><option value="kfx" data-i18n="outputKfx" hidden disabled>KFX (native, opt-in)</option>
-          <option value="txt" data-i18n="outputTxt">TXT</option><option value="md" data-i18n="outputMarkdown">Markdown</option><option value="pdf">PDF</option><option value="html">HTML</option><option value="docx">DOCX</option><option value="odt">ODT</option><option value="rtf">RTF</option>
-        </select>
-        <div class="file-actions output-actions">
-          <button id="choose-output-folder" type="button" data-i18n="chooseOutputFolder">Choose output folder…</button>
-          <button id="clear-output-folder" type="button" data-i18n="clearOutputFolder" hidden>Use browser downloads</button>
-        </div>
-        <p id="output-folder-status" role="status" aria-live="polite"></p>
-        <button id="convert-books" type="button" data-i18n="convertButton" disabled>Convert and download</button>
-        <p data-i18n="convertHelp">On GitHub Pages, conversion runs locally in your browser. When self-hosted, the app automatically uses your own conversion server.</p>
-        <p id="api-status" role="status" aria-live="polite"></p>
-        <pre id="convert-report" aria-live="polite" hidden></pre>
-      </section>
-      <div id="epub-tools" class="browser-audit" hidden>
-        <div class="audit-actions"><button id="audit-epub" type="button" data-i18n="auditButton">Проверить EPUB локально</button>
-          <button id="repair-epub" type="button" data-i18n="repairButton" disabled>Исправить и скачать</button>
-          <button id="verify-epub" type="button" data-i18n="verifyButton" disabled>Повторная проверка</button></div>
-        <p data-i18n="auditHelp">Проверка EPUB, исправление и повторная проверка выполняются локально в браузере.</p>
-        <pre id="audit-report" aria-live="polite" hidden></pre>
-        <div id="repair-choices" class="repair-choices" aria-label="Ambiguous resource repair choices" hidden></div>
-      </div>
-      <div class="notice"><strong data-i18n="noticeTitle">Browser / self-hosted conversion</strong><br><span data-i18n="notice">GitHub Pages uses local browser conversion. A self-hosted installation automatically sends supported conversion jobs to its same-origin native API; files are not sent to any third-party server.</span></div>
-    </section>
-    <footer><span>© EInkXT Book Converter</span><span data-i18n="footer">Native conversion engine · Open source</span><span id="web-version" aria-label="Web application version" title="EInkXT Book Converter 0.4.267 · Stage 4.368">Web v0.4.267</span></footer>
+    <footer><span>© EInkXT Book Converter</span><span data-i18n="footer">Native conversion engine · Open source</span><span id="web-version" aria-label="Web application version" title="EInkXT Book Converter 0.4.268 · Stage 4.369">Web v0.4.268</span></footer>
   </main>
-  <script type="module" src="app.js?v=4.368.0"></script>
+  <script type="module" src="app.js?v=4.369.0"></script>
 <!-- Stage 4.152: resource reachability and explicit prune preview -->
 </body>
 </html>

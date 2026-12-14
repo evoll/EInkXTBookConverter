@@ -1,3 +1,9 @@
+## Stage 4.369 — workflow-first browser layout
+
+- GitHub Pages groups book selection, output format and conversion into a visible workflow, with advanced settings grouped by task. The dark navy and lime visual language is retained, and the same controls stack for mobile screens.
+- Queue steps, empty state and item count are localized in Russian and English.
+- Product version: 0.4.268; web stage: 4.369; Android build: 4369.
+
 ## Stage 4.368 — edit metadata for MOBI and KF8 export
 
 - The metadata editor applies to MOBI, AZW, AZW3 and AZW8 when conversion uses a connected native server. Offline Android export continues to support metadata edits for EPUB, FB2 and FB3.
