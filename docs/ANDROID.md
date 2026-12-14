@@ -1,3 +1,9 @@
+## Stage 4.374 — offline Android cover controls
+
+- Product version: 0.4.273; web stage: 4.374; Android build: 4374.
+- The image preview can set an embedded image as the cover, remove the cover, or clear a pending edit. Offline EPUB, FB2 and FB3 exports apply the change to the queued book copy; the original file and image payloads remain unchanged.
+- Cover-edited jobs use the Flutter converter where this output is supported. Server-only output formats remain unavailable for offline cover edits.
+
 ## Stage 4.373 — native API cover overrides
 
 - Product version: 0.4.272; web stage: 4.373; Android build: 4373.

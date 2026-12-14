@@ -1142,6 +1142,50 @@ class ConversionService {
     seriesIndex: edits['series_index'] as String? ?? book.seriesIndex,
   );
 
+  BookContent _applyCoverOverride(BookContent book, Map<String, Object> override) {
+    if (override.isEmpty) return book;
+    final action = override['action'];
+    if (action == 'remove' && override.length == 1) {
+      return _withCoverAsset(book, null);
+    }
+    final path = override['path'];
+    if (action != 'set' || override.length != 2 || path is! String || path.isEmpty) {
+      throw const FormatException('Некорректное действие с обложкой.');
+    }
+    final selected = book.assets.where((asset) => asset.id == path || asset.sourcePath == path).firstOrNull;
+    if (selected == null || !selected.mediaType.startsWith('image/')) {
+      throw const FormatException('Выбранное изображение не найдено среди ресурсов книги.');
+    }
+    return _withCoverAsset(book, selected.id);
+  }
+
+  BookContent _withCoverAsset(BookContent book, String? coverId) => BookContent(
+    title: book.title,
+    author: book.author,
+    paragraphs: book.paragraphs,
+    language: book.language,
+    sections: book.sections,
+    assets: book.assets.map((asset) => BookAsset(
+      id: asset.id,
+      marker: asset.marker,
+      mediaType: asset.mediaType,
+      bytes: asset.bytes,
+      altText: asset.altText,
+      sourcePath: asset.sourcePath,
+      isCover: coverId != null && asset.id == coverId,
+    )).toList(growable: false),
+    links: book.links,
+    description: book.description,
+    publisher: book.publisher,
+    subjects: book.subjects,
+    identifier: book.identifier,
+    date: book.date,
+    rights: book.rights,
+    epubMetadata: book.epubMetadata,
+    series: book.series,
+    seriesIndex: book.seriesIndex,
+  );
+
   Future<ConvertedBook> convert({
     required String fileName,
     required Uint8List input,
@@ -1158,6 +1202,7 @@ class ConversionService {
     bool splitChapters = false,
     int splitTargetKb = 30,
     Map<String, Object> metadataEdits = const {},
+    Map<String, Object> coverOverride = const {},
   }) => Isolate.run(() {
     final sourceExtension = _extension(fileName);
     final target = outputFormat.toLowerCase().replaceFirst('.', '');
@@ -1179,16 +1224,21 @@ class ConversionService {
         (edits.containsKey('series') || edits.containsKey('series_index'))) {
       throw const FormatException('FB3 does not support series metadata edits.');
     }
+    if (coverOverride.isNotEmpty &&
+        !const {'epub', 'epub2', 'kepub', 'fb2', 'fb2zip', 'fb3', 'fb3zip'}.contains(target)) {
+      throw const FormatException('Изменение обложки требует вывода в EPUB, FB2 или FB3.');
+    }
     final splitEpubChapters = splitChapters && const {'epub', 'epub2', 'kepub'}.contains(target);
     final isEpub = sourceExtension == 'epub' || sourceExtension == 'kepub';
     final isMarkdown = sourceExtension == 'md' || sourceExtension == 'markdown';
-    final book = _importBook(
+    final importedBook = _importBook(
       fileName, input, sourceExtension,
       splitEpubChapters: splitEpubChapters,
       txtEncoding: txtEncoding,
       txtLineMode: txtLineMode,
       paragraphDetection: paragraphDetection,
     );
+    final book = _applyCoverOverride(importedBook, coverOverride);
     final metadataBook = const {'fb2', 'fb2zip', 'fb3', 'fb3zip'}.contains(target)
         ? _applyBookMetadataEdits(book, edits)
         : book;
@@ -1202,7 +1252,7 @@ class ConversionService {
             jpegQuality: jpegQuality,
           )
         : metadataBook;
-    final bytes = (isMarkdown && target == 'md') || (isEpub && target == 'epub' && !optimizeImages && !splitEpubChapters && edits.isEmpty)
+    final bytes = (isMarkdown && target == 'md') || (isEpub && target == 'epub' && !optimizeImages && !splitEpubChapters && edits.isEmpty && coverOverride.isEmpty)
         ? Uint8List.fromList(input)
         : switch (target) {
             'fb2' => Uint8List.fromList(utf8.encode(_writeFb2(outputBook))),

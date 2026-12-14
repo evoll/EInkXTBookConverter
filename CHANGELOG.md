@@ -1,3 +1,9 @@
+## Stage 4.374 — offline Android cover controls
+
+- Add per-book cover selection, removal and reset to the Android image preview sheet. Keep edits in the queue item and apply them to offline EPUB, FB2 and FB3 exports without copying image payloads.
+- Use offline conversion for edited covers so source asset identities remain consistent and never send a mismatched path to the native API.
+- Synchronize product version 0.4.273, web stage 4.374 and Android build number 4374.
+
 ## Stage 4.373 — per-book cover selection and removal
 
 - Add output-only per-book cover replacement/removal by selecting an embedded image. Native/Desktop, browser-local conversion and the self-hosted API resolve the selection against the imported image resource path; source book bytes remain unchanged.

@@ -9,11 +9,13 @@ class ImagePreviewSheet extends StatefulWidget {
     required this.load,
     required this.render,
     required this.english,
+    this.coverOverride = const {},
   });
 
   final Future<List<BookAsset>> Function() load;
   final Future<BookImagePreview> Function(BookAsset) render;
   final bool english;
+  final Map<String, Object> coverOverride;
 
   @override
   State<ImagePreviewSheet> createState() => _ImagePreviewSheetState();
@@ -23,6 +25,8 @@ class _ImagePreviewSheetState extends State<ImagePreviewSheet> {
   late final Future<List<BookAsset>> _images;
   Future<BookImagePreview>? _preview;
   var _index = 0;
+  late Map<String, Object> _coverOverride;
+  var _coverEditCleared = false;
 
   String _t(String ru, String en) => widget.english ? en : ru;
 
@@ -30,7 +34,10 @@ class _ImagePreviewSheetState extends State<ImagePreviewSheet> {
   void initState() {
     super.initState();
     _images = widget.load();
+    _coverOverride = Map.of(widget.coverOverride);
   }
+
+  void _close() => Navigator.pop(context, _coverOverride);
 
   void _move(List<BookAsset> images, int delta) {
     setState(() {
@@ -57,7 +64,7 @@ class _ImagePreviewSheetState extends State<ImagePreviewSheet> {
                 ),
                 IconButton(
                   tooltip: _t('Закрыть', 'Close'),
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: _close,
                   icon: const Icon(Icons.close),
                 ),
               ],
@@ -150,6 +157,47 @@ class _ImagePreviewSheetState extends State<ImagePreviewSheet> {
                 ],
               );
             },
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            children: [
+              if (_coverOverride['action'] == 'set')
+                Text(_t('Это изображение станет обложкой при экспорте.', 'This image will be used as the cover on export.'))
+              else if (_coverOverride['action'] == 'remove')
+                Text(_t('Обложка будет удалена при экспорте.', 'The cover will be removed on export.'))
+              else if (_coverEditCleared)
+                Text(_t('Изменение обложки отменено.', 'The selected cover edit was cleared.')),
+              OverflowBar(
+                alignment: MainAxisAlignment.center,
+                children: [
+                  TextButton.icon(
+                    onPressed: asset.id.isEmpty ? null : () => setState(() {
+                      _coverOverride = {'action': 'set', 'path': asset.sourcePath ?? asset.id};
+                      _coverEditCleared = false;
+                    }),
+                    icon: const Icon(Icons.image_outlined),
+                    label: Text(_t('Использовать как обложку', 'Use as cover')),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => setState(() {
+                      _coverOverride = {'action': 'remove'};
+                      _coverEditCleared = false;
+                    }),
+                    icon: const Icon(Icons.hide_image_outlined),
+                    label: Text(_t('Удалить обложку', 'Remove cover')),
+                  ),
+                  TextButton(
+                    onPressed: _coverOverride.isEmpty ? null : () => setState(() {
+                      _coverOverride = {};
+                      _coverEditCleared = true;
+                    }),
+                    child: Text(_t('Оставить исходную', 'Keep original')),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
         OverflowBar(

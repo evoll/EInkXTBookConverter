@@ -132,6 +132,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   static const _directoryChannel = MethodChannel('einkxt/directory');
   final List<SelectedBook> _books = [];
   final Map<SelectedBook, Map<String, Object>> _metadataEdits = {};
+  final Map<SelectedBook, Map<String, Object>> _coverEdits = {};
   final List<String> _messages = [];
   static const int _maxInputFileBytes = 128 * 1024 * 1024;
   static const int _maxQueuedBytes = 256 * 1024 * 1024;
@@ -637,14 +638,14 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   Future<void> _removeQueuedBook(int index) async {
     if (_busy || index < 0 || index >= _books.length) return;
     final book = _books[index];
-    setState(() { _books.removeAt(index); _metadataEdits.remove(book); _messages.clear(); });
+    setState(() { _books.removeAt(index); _metadataEdits.remove(book); _coverEdits.remove(book); _messages.clear(); });
     await _cleanupFolderHandoff(book);
   }
 
   Future<void> _clearQueue() async {
     if (_busy || _books.isEmpty) return;
     final queued = List<SelectedBook>.from(_books);
-    setState(() { _books.clear(); _metadataEdits.clear(); _messages.clear(); });
+    setState(() { _books.clear(); _metadataEdits.clear(); _coverEdits.clear(); _messages.clear(); });
     for (final book in queued) { await _cleanupFolderHandoff(book); }
   }
   Future<void> _pickBooks() async {
@@ -756,8 +757,9 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
 
   Future<ConvertedBook> _convertOneBook(SelectedBook book) async {
     final capabilities = _serverCapabilities;
-    final useServer = _canUseServer(book) && (_preferServer || !_canUseLocal(book));
     final metadataEdits = _metadataEdits[book] ?? const <String, Object>{};
+    final coverEdits = _coverEdits[book] ?? const <String, Object>{};
+    final useServer = coverEdits.isEmpty && _canUseServer(book) && (_preferServer || !_canUseLocal(book));
     if (metadataEdits.isNotEmpty && useServer && _serverBackend == 'calibre') {
       throw FormatException(_t('Для изменения метаданных выберите встроенный движок.', 'Choose the native engine to apply the metadata edits.'));
     }
@@ -788,6 +790,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         splitChapters: _splitChapters,
         splitTargetKb: _splitTargetKb,
         metadataEdits: metadataEdits,
+        coverOverride: coverEdits,
       );
     }
     throw FormatException(_t('Для этого файла или формата требуется подключить нативный сервер.', 'This file or format requires a connected native server.'));
@@ -835,14 +838,14 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     });
   }
 
-  void _showImagePreview(SelectedBook book) {
+  Future<void> _showImagePreview(SelectedBook book) async {
     final encoding = _txtEncoding;
     final optimize = _optimizeImages;
     final maxSide = _imageMaxSide;
     final grayscale = _grayscaleImages;
     final tone = _rasterTone;
     final quality = _jpegQuality.round();
-    showModalBottomSheet<void>(
+    final edits = await showModalBottomSheet<Map<String, Object>>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
@@ -851,12 +854,21 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           fileName: book.name, input: await book.loadBytes(), txtEncoding: encoding,
         ),
         english: _useEnglish,
+        coverOverride: _coverEdits[book] ?? const <String, Object>{},
         render: (asset) => _service.previewImage(
           asset, optimize: optimize, maxSide: maxSide, grayscale: grayscale,
           rasterTone: tone, jpegQuality: quality,
         ),
       ),
     );
+    if (!mounted || edits == null) return;
+    setState(() {
+      if (edits.isEmpty) {
+        _coverEdits.remove(book);
+      } else {
+        _coverEdits[book] = edits;
+      }
+    });
   }
 
   Future<void> _convert() async {
@@ -870,6 +882,14 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       _showMessage(_t(
         'Для применения изменений выберите EPUB, FB2 или FB3 офлайн либо MOBI/AZW3 на подключённом сервере.',
         'Choose EPUB, FB2 or FB3 offline, or MOBI/AZW3 through a connected server, to apply the metadata edits.',
+      ));
+      return;
+    }
+    final localCoverFormats = localMetadataFormats;
+    if (_coverEdits.isNotEmpty && !localCoverFormats.contains(_output)) {
+      _showMessage(_t(
+        'В офлайн-режиме изменение обложки доступно для EPUB, FB2 и FB3.',
+        'Offline cover editing is available for EPUB, FB2 and FB3 outputs.',
       ));
       return;
     }
