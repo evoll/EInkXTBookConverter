@@ -1,3 +1,9 @@
+## Stage 4.373 — native API cover overrides
+
+- Product version: 0.4.272; web stage: 4.373; Android build: 4373.
+- The native conversion API accepts a per-book cover action referencing an imported image resource, so API-connected clients can select or remove the exported cover.
+- The offline Flutter UI still needs controls for selecting an embedded image and removing the cover; no Android offline cover-parity claim is made for this stage.
+
 ## Stage 4.372 — mobile workflow assertion alignment
 
 - Align the mobile browser integration's layout assertion with the conversion card's vertical stack.

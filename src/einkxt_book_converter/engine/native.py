@@ -171,6 +171,9 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
     if options is not None:
         from .preservation import apply_preservation_options
         apply_preservation_options(book, options)
+    if cover_override := getattr(options, "cover_override", None):
+        from .book_images import apply_cover_override
+        apply_cover_override(book, cover_override)
     if overrides := getattr(options, "metadata_overrides", None):
         from .metadata_edit import (
             apply_metadata_overrides, supports_metadata_overrides,

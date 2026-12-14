@@ -4,6 +4,7 @@ from uuid import uuid4
 import shutil
 from .calibre import convert_file as convert_with_calibre
 from ..engine.native import can_convert_native, convert_native
+from ..engine.book_images import supports_cover_override
 
 def convert_file(source: Path, destination: Path, *, clean: bool = True, backend: str = "native", options=None) -> None:
     source, destination = Path(source), Path(destination)
@@ -13,6 +14,12 @@ def convert_file(source: Path, destination: Path, *, clean: bool = True, backend
         raise ValueError("Output path must differ from the source path.")
     if backend not in {"native", "calibre", "auto"}:
         raise ValueError(f"Unknown conversion backend: {backend}")
+    if getattr(options, "cover_override", None) and not supports_cover_override(destination):
+        raise ValueError("Cover edits require EPUB, FB2, FB3, MOBI or KF8 output.")
+    if getattr(options, "cover_override", None) and (
+        backend == "calibre" or not can_convert_native(source, destination)
+    ):
+        raise ValueError("Cover edits require native conversion for the selected formats.")
     if getattr(options, "metadata_overrides", None) and (
         backend == "calibre" or not can_convert_native(source, destination)
     ):

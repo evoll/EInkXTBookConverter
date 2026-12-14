@@ -4,6 +4,7 @@ from dataclasses import dataclass, asdict, field
 from math import isfinite
 
 from .engine.metadata_edit import validate_metadata_overrides
+from .engine.book_images import validate_cover_override
 
 @dataclass
 class ConversionOptions:
@@ -39,6 +40,7 @@ class ConversionOptions:
     image_gray_levels: int | None = None
     image_dither: str | None = None
     metadata_overrides: dict[str, str | list[str]] = field(default_factory=dict)
+    cover_override: dict[str, str] = field(default_factory=dict)
 
     def validate(self) -> "ConversionOptions":
         # Canonicalize profiles saved by earlier versions. CrossPoint shared
@@ -84,6 +86,7 @@ class ConversionOptions:
         if self.output_compression not in {"standard", "maximum", "fast"}:
             raise ValueError("Invalid output compression mode")
         self.metadata_overrides = validate_metadata_overrides(self.metadata_overrides)
+        self.cover_override = validate_cover_override(self.cover_override)
         return self
 
     @staticmethod

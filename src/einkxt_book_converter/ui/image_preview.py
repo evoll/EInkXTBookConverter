@@ -33,12 +33,14 @@ def _thumbnail(data: bytes, image_format: bytes) -> tuple[QPixmap, QSize]:
 class ImagePreviewDialog(QDialog):
     def __init__(
         self, parent: QWidget, book: BookDocument, options: ConversionOptions, *, russian: bool,
+        cover_override: dict[str, str] | None = None,
     ) -> None:
         super().__init__(parent)
         self._russian = russian
         self._options = options
         self._index = 0
         self._images = book_images(book)
+        self.cover_override = dict(cover_override or {})
 
         self.setWindowTitle(self._label("Изображения книги", "Book images"))
         layout = QVBoxLayout(self)
@@ -54,6 +56,24 @@ class ImagePreviewDialog(QDialog):
         self._status.setTextFormat(Qt.TextFormat.PlainText)
         self._status.setWordWrap(True)
         layout.addWidget(self._status)
+        cover_actions = QHBoxLayout()
+        self._use_cover = QPushButton(self._label("Использовать как обложку", "Use as cover"))
+        self._remove_cover = QPushButton(self._label("Удалить обложку", "Remove cover"))
+        self._reset_cover = QPushButton(self._label("Оставить исходную", "Keep original"))
+        self._cover_status = QLabel()
+        self._cover_status.setWordWrap(True)
+        self._use_cover.clicked.connect(self._select_cover)
+        self._remove_cover.clicked.connect(self._clear_cover)
+        self._reset_cover.clicked.connect(self._reset_cover_override)
+        cover_actions.addWidget(self._use_cover)
+        cover_actions.addWidget(self._remove_cover)
+        cover_actions.addWidget(self._reset_cover)
+        cover_actions.addWidget(self._cover_status, 1)
+        layout.addLayout(cover_actions)
+        if self.cover_override.get("action") == "remove":
+            self._cover_status.setText(self._label("Обложка будет удалена при экспорте.", "The cover will be removed on export."))
+        elif self.cover_override.get("action") == "set":
+            self._cover_status.setText(self._label("Обложка будет заменена при экспорте.", "The cover will be replaced on export."))
         navigation = QHBoxLayout()
         self._previous = QPushButton(self._label("Предыдущее", "Previous"))
         self._next = QPushButton(self._label("Следующее", "Next"))
@@ -68,6 +88,24 @@ class ImagePreviewDialog(QDialog):
         navigation.addWidget(buttons)
         layout.addLayout(navigation)
         self._refresh()
+
+    def _select_cover(self) -> None:
+        asset = self._images[self._index]
+        if not asset.path:
+            return
+        self.cover_override = {"action": "set", "path": asset.path}
+        self._cover_status.setText(self._label("Обложка будет заменена при экспорте.", "The cover will be replaced on export."))
+        self._reset_cover.setEnabled(True)
+
+    def _clear_cover(self) -> None:
+        self.cover_override = {"action": "remove"}
+        self._cover_status.setText(self._label("Обложка будет удалена при экспорте.", "The cover will be removed on export."))
+        self._reset_cover.setEnabled(True)
+
+    def _reset_cover_override(self) -> None:
+        self.cover_override = {}
+        self._cover_status.setText(self._label("Будет применена настройка исходной обложки.", "The source cover setting will be used."))
+        self._reset_cover.setEnabled(False)
 
     def _label(self, ru: str, en: str) -> str:
         return ru if self._russian else en
@@ -104,6 +142,15 @@ class ImagePreviewDialog(QDialog):
         self._status.clear()
         self._previous.setEnabled(self._index > 0)
         self._next.setEnabled(self._index + 1 < len(self._images))
+        can_edit = self._options.backend != "calibre"
+        self._use_cover.setEnabled(can_edit and bool(self._images) and bool(self._images[self._index].path))
+        self._remove_cover.setEnabled(can_edit and bool(self._images))
+        self._reset_cover.setEnabled(can_edit and bool(self.cover_override))
+        if not can_edit:
+            self._cover_status.setText(self._label(
+                "Изменение обложки требует встроенного движка.",
+                "Cover edits require the native conversion engine.",
+            ))
         if not self._images:
             self._name.setText(self._label("В книге нет встроенных изображений.", "This book has no embedded images."))
             return

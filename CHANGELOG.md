@@ -1,3 +1,9 @@
+## Stage 4.373 — per-book cover selection and removal
+
+- Add output-only per-book cover replacement/removal by selecting an embedded image. Native/Desktop, browser-local conversion and the self-hosted API resolve the selection against the imported image resource path; source book bytes remain unchanged.
+- Keep the existing browser image dialog and navy/lime visual style, with RU/EN controls and clear native-engine/output-format constraints.
+- Synchronize product version 0.4.272, web stage 4.373 and Android build number 4373. Android offline UI parity remains on the roadmap.
+
 ## Stage 4.372 — mobile workflow assertion alignment
 
 - Update browser integration to verify the conversion controls use a vertical flex stack on mobile, matching the new workflow card layout.

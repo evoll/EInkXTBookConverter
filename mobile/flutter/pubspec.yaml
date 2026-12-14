@@ -3,7 +3,7 @@ description: Native offline ebook conversion for e-ink readers.
 publish_to: none
  # Stage 4.368: apply metadata edits to MOBI and KF8 exports.
  # Batch output reserves collision-safe temporary handoff files.
-version: 0.4.271+4372
+version: 0.4.272+4373
 environment:
   sdk: ">=3.13.0 <4.0.0"
 dependencies:

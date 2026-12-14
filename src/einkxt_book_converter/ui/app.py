@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 from ..conversion.dispatcher import convert_file
 from ..conversion_options import ConversionOptions
 from ..engine.metadata_edit import supports_metadata_overrides
+from ..engine.book_images import supports_cover_override
 from .format_options import output_spec
 from .image_preview import ImagePreviewDialog
 from .metadata_editor import MetadataEditor
@@ -77,6 +78,7 @@ class MainWindow(QMainWindow):
         self.setWindowState(self.windowState() | Qt.WindowState.WindowMaximized)
         self.files: list[Path] = []
         self._metadata_edits: dict[Path, dict] = {}
+        self._cover_edits: dict[Path, dict] = {}
         self.settings = QSettings("EInkXT", "BookConverter")
 
         root = QWidget()
@@ -598,7 +600,9 @@ class MainWindow(QMainWindow):
         rows = sorted((self.list.row(item) for item in self.list.selectedItems()), reverse=True)
         for row in rows:
             self.list.takeItem(row)
-            self._metadata_edits.pop(self.files.pop(row), None)
+            removed = self.files.pop(row)
+            self._metadata_edits.pop(removed, None)
+            self._cover_edits.pop(removed, None)
         self.status.setText(f"{len(self.files)} file(s) in queue")
 
     def preview_chapter_split(self) -> None:
@@ -799,10 +803,17 @@ class MainWindow(QMainWindow):
             QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
             try:
                 book = import_native_book(source, options)
-                dialog = ImagePreviewDialog(self, book, options, russian=russian)
+                dialog = ImagePreviewDialog(
+                    self, book, options, russian=russian,
+                    cover_override=self._cover_edits.get(source, {}),
+                )
             finally:
                 QApplication.restoreOverrideCursor()
             dialog.exec()
+            if dialog.cover_override:
+                self._cover_edits[source] = dialog.cover_override
+            else:
+                self._cover_edits.pop(source, None)
         except Exception as error:
             QMessageBox.warning(self, "Предпросмотр изображений" if russian else "Image preview", str(error))
 
@@ -838,6 +849,14 @@ class MainWindow(QMainWindow):
                 self, "Метаданные книги" if russian else "Book metadata",
                 "Для применения изменений выберите EPUB, FB2, FB3, MOBI или AZW3 и встроенный движок."
                 if russian else "Choose EPUB, FB2, FB3, MOBI or AZW3 and the native engine to apply the metadata edits.",
+            )
+            return
+        if self._cover_edits and (not supports_cover_override(Path(f"book.{extension}")) or options.backend == "calibre"):
+            russian = self.current_language == "ru"
+            QMessageBox.information(
+                self, "Обложка книги" if russian else "Book cover",
+                "Для изменения обложки выберите EPUB, FB2, FB3, MOBI или KF8 и встроенный движок."
+                if russian else "Choose EPUB, FB2, FB3, MOBI or KF8 and the native engine to edit the cover.",
             )
             return
         output_dir = QFileDialog.getExistingDirectory(self, "Choose output folder")
@@ -878,7 +897,8 @@ class MainWindow(QMainWindow):
         pending = {
             executor.submit(convert_file, source, destination,
                             clean=options.cleanup, backend=options.backend,
-                            options=replace(options, metadata_overrides=self._metadata_edits.get(source, {}))): source
+                            options=replace(options, metadata_overrides=self._metadata_edits.get(source, {}),
+                                            cover_override=self._cover_edits.get(source, {}))): source
             for source, destination in jobs
         }
         try:
