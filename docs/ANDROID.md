@@ -1,3 +1,9 @@
+## Stage 4.380 — content-aware folder imports
+
+- Product version: 0.4.279; web stage: 4.380; Android build: 4380.
+- SAF folder copies now carry a dual-fingerprint identity computed while streaming. Flutter can deduplicate against queued file selections without reading the cached book again.
+- Validated temporary copies that are skipped or rejected are removed immediately; queued cache paths are preserved.
+
 ## Stage 4.379 — collision-safe cover assets
 
 - Product version: 0.4.278; web stage: 4.379; Android build: 4379.

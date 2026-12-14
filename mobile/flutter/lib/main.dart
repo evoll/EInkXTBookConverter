@@ -1,2095 +1,8 @@
-import 'dart:convert';
-import 'dart:io';
-import 'dart:typed_data';
-
-import 'package:file_picker/file_picker.dart';
-import 'package:flutter/services.dart';
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
-import 'conversion_service.dart';
-import 'batch_output_service.dart';
-import 'folder_import_service.dart';
-import 'image_preview_sheet.dart';
-import 'metadata_editor_sheet.dart';
-import 'native_api_service.dart';
-import 'preference_values.dart';
-import 'raster_tone.dart';
-
-final ValueNotifier<ThemeMode> appThemeMode = ValueNotifier<ThemeMode>(ThemeMode.system);
-
-void main() => runApp(const EInkXtApp());
-
-class EInkXtApp extends StatelessWidget {
-  const EInkXtApp({super.key});
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<ThemeMode>(
-    valueListenable: appThemeMode,
-    builder: (context, themeMode, _) => MaterialApp(
-      title: 'EInkXT Book Converter',
-      debugShowCheckedModeBanner: false,
-      themeMode: themeMode,
-      theme: ThemeData(
-        brightness: Brightness.light,
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF5144C7), brightness: Brightness.light),
-        useMaterial3: true,
-      ),
-      darkTheme: ThemeData(
-        brightness: Brightness.dark,
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF8C82F2), brightness: Brightness.dark),
-        scaffoldBackgroundColor: const Color(0xFF10141C),
-        useMaterial3: true,
-      ),
-      home: const ConverterHome(),
-    ),
-  );
-}
-
-class SelectedBook {
-  SelectedBook(this.name, this.bytes, {
-    this.sourcePath,
-    this.sizeBytes,
-    String? deduplicationKey,
-  }) : deduplicationKey = deduplicationKey ??
-           (bytes != null ? bookDeduplicationKey(name, bytes) : 'path:${sourcePath ?? name}');
-
-  final String name;
-  final Uint8List? bytes;
-  final String? sourcePath;
-  final int? sizeBytes;
-  /// Computed once when the queue entry is created.
-  final String deduplicationKey;
-
-  int get queuedSizeBytes => bytes?.length ?? sizeBytes ?? 0;
-
-  Future<Uint8List> loadBytes({int maxBytes = 128 * 1024 * 1024}) async {
-    final cached = bytes;
-    if (cached != null) {
-      if (cached.length > maxBytes) {
-        throw const FormatException('The selected book exceeds the 128 MiB per-file limit.');
-      }
-      return cached;
-    }
-    final path = sourcePath;
-    if (path == null || path.isEmpty) throw StateError('The selected book has no readable source path.');
-    final file = File(path);
-    final length = await file.length();
-    if (length > maxBytes) throw const FormatException('The selected book exceeds the 128 MiB per-file limit.');
-    final builder = BytesBuilder(copy: false);
-    var total = 0;
-    await for (final chunk in file.openRead()) {
-      if (chunk.length > maxBytes - total) {
-        throw const FormatException('The selected book exceeds the 128 MiB per-file limit.');
-      }
-      builder.add(chunk);
-      total += chunk.length;
-    }
-    if (total != length) {
-      throw const FormatException('The selected book changed while it was being read.');
-    }
-    return builder.takeBytes();
-  }
-}
-
-String inputExtensionForName(String name) {
-  final lower = name.toLowerCase();
-  for (final compound in ['.fb2.zip', '.fb3.zip', '.kepub.epub', '.fbz']) {
-    if (lower.endsWith(compound)) return compound;
-  }
-  final dot = lower.lastIndexOf('.');
-  return dot < 0 ? '' : lower.substring(dot);
-}
-
-bool isSupportedInputName(String name, Set<String> allowedExtensions) =>
-    allowedExtensions.contains(inputExtensionForName(name));
-
-
-class _ReaderProfile {
-  const _ReaderProfile(this.id, this.name, this.screen, this.maxImageSide, this.jpegQuality, this.optimizeImages);
-  final String id;
-  final String name;
-  final String screen;
-  final int maxImageSide;
-  final int jpegQuality;
-  final bool optimizeImages;
-}
-
-class ConverterHome extends StatefulWidget {
-  const ConverterHome({super.key, this.initialBooks = const <SelectedBook>[], this.initialLanguage = 'system'});
-  final List<SelectedBook> initialBooks;
-  final String initialLanguage;
-  @override
-  State<ConverterHome> createState() => _ConverterHomeState();
-}
-
-class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserver {
-  final _service = const ConversionService();
-  final _batchOutputService = const BatchOutputService();
-  final _folderImportService = const FolderImportService();
-  final _apiService = NativeApiService();
-  final _serverUrlController = TextEditingController();
-  final _apiKeyController = TextEditingController();
-  static const _settingsChannel = MethodChannel('einkxt/settings');
-  static const _directoryChannel = MethodChannel('einkxt/directory');
-  final List<SelectedBook> _books = [];
-  final Map<SelectedBook, Map<String, Object>> _metadataEdits = {};
-  final Map<SelectedBook, Map<String, Object>> _coverEdits = {};
-  final Map<SelectedBook, Set<String>> _imageOptimizationEdits = {};
-  final List<String> _messages = [];
-  static const int _maxInputFileBytes = 128 * 1024 * 1024;
-  static const int _maxQueuedBytes = 256 * 1024 * 1024;
-  static const int _maxQueuedBooks = 1000;
-  String _language = 'system';
-  String _themeMode = 'system';
-  int _selectedTab = 0;
-  String _output = 'epub3';
-  String _profile = 'generic';
-  bool _busy = false;
-  bool _optimizeImages = false;
-  bool _optimizeCoverImages = true;
-  bool _optimizeInteriorImages = true;
-  bool _grayscaleImages = false;
-  ImageProcessingPreset _imagePreset = ImageProcessingPreset.custom;
-  int _imageBrightness = 100;
-  int _imageContrast = 100;
-  int _imageWhitening = 0;
-  int _imageGrayLevels = 0;
-  ImageDither _imageDither = ImageDither.none;
-  double _jpegQuality = 84;
-  int _imageMaxSide = 1200;
-  Map<String, dynamic>? _epubAudit;
-  Map<String, dynamic>? _chapterPreview;
-  bool _previewBusy = false;
-  final Map<String, String> _epubRepairChoices = {};
-  bool _epubBusy = false;
-  NativeApiCapabilities? _serverCapabilities;
-  bool _serverBusy = false;
-  bool _serverEnabled = true;
-  bool _showApiKey = false;
-  bool _saveToSelectedFolder = true;
-  bool _overwriteExisting = false;
-  bool _openAfterConversion = true;
-  String? _outputFolderLabel;
-  bool _preferServer = true;
-  String _serverBackend = 'native';
-  String _serverStatus = 'ĞĞµ Ğ¿Ğ¾Ğ´ĞºĞ»ÑÑ‡Ñ‘Ğ½';
-  String _preset = 'balanced';
-  bool _cleanup = true;
-  bool _repairResources = false;
-  bool _rebuildToc = true;
-  bool _preserveMetadata = true;
-  bool _preserveStyles = true;
-  bool _preserveInternalLinks = true;
-  bool _preserveFootnotes = true;
-  bool _preserveCover = true;
-  bool _embedFonts = false;
-  bool _splitChapters = false;
-  bool _suggestChapterSplits = true;
-  int _splitTargetKb = 30;
-  int _longSectionThresholdWords = 8000;
-  int _concurrentBooks = 1;
-  String _outputCompression = 'standard';
-  String _paragraphDetection = 'auto';
-  String _txtEncoding = 'auto';
-  String _txtLineMode = 'paragraphs';
-  String _pdfPageSize = 'A4';
-
-  @override
-  void initState() {
-    super.initState();
-    _books.addAll(widget.initialBooks);
-    _language = const {'system', 'ru', 'en'}.contains(widget.initialLanguage) ? widget.initialLanguage : 'system';
-    WidgetsBinding.instance.addObserver(this);
-    _restorePreferences();
-    _restoreOutputFolder();
-  }
-
-  static const _profiles = <_ReaderProfile>[
-    _ReaderProfile('generic', 'Ğ£Ğ½Ğ¸Ğ²ĞµÑ€ÑĞ°Ğ»ÑŒĞ½Ñ‹Ğ¹', 'ĞœĞ°ĞºÑĞ¸Ğ¼Ğ°Ğ»ÑŒĞ½Ğ°Ñ ÑÑ‚Ğ¾Ñ€Ğ¾Ğ½Ğ° 1200 px', 1200, 84, false),
-    _ReaderProfile('x4', 'Xteink X4/X4C/X4 Pro', '800 Ã— 480', 800, 88, true),
-    _ReaderProfile('xteink_x3', 'Xteink X3', '792 Ã— 528', 792, 86, true),
-    _ReaderProfile('kobo_clara_bw', 'Kobo Clara BW', '1072 Ã— 1448', 1448, 90, true),
-    _ReaderProfile('pocketbook_era', 'PocketBook Era', '1264 Ã— 1680', 1680, 90, true),
-    _ReaderProfile('kindle_paperwhite', 'Kindle Paperwhite', '1236 Ã— 1648', 1648, 88, true),
-    _ReaderProfile('custom', 'ĞŸĞ¾Ğ»ÑŒĞ·Ğ¾Ğ²Ğ°Ñ‚ĞµĞ»ÑŒÑĞºĞ¸Ğ¹', 'Ğ ÑƒÑ‡Ğ½Ñ‹Ğµ Ğ¿Ğ°Ñ€Ğ°Ğ¼ĞµÑ‚Ñ€Ñ‹', 0, 84, false),
-  ];
-
-  _ReaderProfile selectedProfileFor(String id) => _profiles.firstWhere((profile) => profile.id == id);
-
-  bool get _useEnglish => _language == 'en' ||
-      (_language == 'system' && !Platform.localeName.toLowerCase().startsWith('ru'));
-
-  String _t(String russian, String english) => _useEnglish ? english : russian;
-
-  String _readerProfileName(_ReaderProfile profile) {
-    if (!_useEnglish) return profile.name;
-    switch (profile.id) {
-      case 'generic': return 'Generic';
-      case 'x4': return 'Xteink X4 / X4 Classic / X4 Pro';
-      case 'xteink_x3': return 'Xteink X3';
-      case 'kobo_clara_bw': return 'Kobo Clara BW';
-      case 'pocketbook_era': return 'PocketBook Era';
-      case 'kindle_paperwhite': return 'Kindle Paperwhite';
-      case 'custom': return 'Custom';
-      default: return profile.name;
-    }
-  }
-
-
-  Map<String, Object?> _conversionSettingsSnapshot() => {
-    'language': _language,
-    'theme_mode': _themeMode,
-    'api_key': _apiKeyController.text,
-    'server_enabled': _serverEnabled,
-    'save_to_selected_folder': _saveToSelectedFolder,
-    'overwrite_existing': _overwriteExisting,
-    'open_after_conversion': _openAfterConversion,
-    'output': _output,
-    'profile': _profile,
-    'optimize_images': _optimizeImages,
-    'optimize_cover_images': _optimizeCoverImages,
-    'optimize_interior_images': _optimizeInteriorImages,
-    'grayscale_images': _grayscaleImages,
-    'image_processing_preset': _imagePreset.name,
-    'image_brightness_percent': _imageBrightness,
-    'image_contrast_percent': _imageContrast,
-    'image_whiten_background': _imageWhitening,
-    'image_gray_levels': _imageGrayLevels,
-    'image_dither': _imageDither.id,
-    'jpeg_quality': _jpegQuality.round(),
-    'image_max_side': _imageMaxSide,
-    'prefer_server': _preferServer,
-    'server_backend': _serverBackend,
-    'preset': _preset,
-    'cleanup': _cleanup,
-    'repair_resources': _repairResources,
-    'rebuild_toc': _rebuildToc,
-    'preserve_metadata': _preserveMetadata,
-    'preserve_styles': _preserveStyles,
-    'preserve_internal_links': _preserveInternalLinks,
-    'preserve_footnotes': _preserveFootnotes,
-    'preserve_cover': _preserveCover,
-    'embed_fonts': _embedFonts,
-    'split_chapters': _splitChapters,
-    'suggest_chapter_splits': _suggestChapterSplits,
-    'split_target_kb': _splitTargetKb,
-    'long_section_threshold_words': _longSectionThresholdWords,
-    'concurrent_books': _concurrentBooks,
-    'output_compression': _outputCompression,
-    'paragraph_detection': _paragraphDetection,
-    'txt_encoding': _txtEncoding,
-    'txt_line_mode': _txtLineMode,
-    'pdf_page_size': _pdfPageSize,
-  };
-
-  Future<void> _saveConversionSettings() async {
-    try {
-      await _settingsChannel.invokeMethod<void>(
-        'setConversionSettings',
-        {'settings': jsonEncode(_conversionSettingsSnapshot())},
-      );
-    } catch (_) {
-      // Settings persistence is supplied by the Android host.
-    }
-  }
-
-  Future<void> _restorePreferences() async {
-    String? restoredOutput;
-    try {
-      final raw = await _settingsChannel.invokeMethod<String>('getConversionSettings');
-      if (raw != null && raw.isNotEmpty) {
-        final decoded = jsonDecode(raw);
-        if (decoded is Map<String, dynamic> && mounted) {
-          setState(() {
-            String? stringValue(String key) => decoded[key] is String ? decoded[key] as String : null;
-            bool boolValue(String key, bool fallback) => restoreBoolValue(decoded[key], fallback);
-            int intValue(String key, int fallback, {required int min, required int max}) =>
-                restoreIntValue(decoded[key], fallback, min: min, max: max);
-            String restoredChoice(String key, String fallback, Set<String> allowed) =>
-                restoreChoiceValue(decoded[key], fallback, allowed);
-            _language = stringValue('language') ?? _language;
-            _themeMode = stringValue('theme_mode') ?? _themeMode;
-            _apiKeyController.text = stringValue('api_key') ?? '';
-            _serverEnabled = boolValue('server_enabled', _serverEnabled);
-            _saveToSelectedFolder = boolValue('save_to_selected_folder', _saveToSelectedFolder);
-            _overwriteExisting = boolValue('overwrite_existing', _overwriteExisting);
-            _openAfterConversion = boolValue('open_after_conversion', _openAfterConversion);
-            if (!const {'system', 'light', 'dark'}.contains(_themeMode)) _themeMode = 'system';
-            appThemeMode.value = switch (_themeMode) { 'light' => ThemeMode.light, 'dark' => ThemeMode.dark, _ => ThemeMode.system };
-            if (!const {'system', 'ru', 'en'}.contains(_language)) _language = 'system';
-            final profile = stringValue('profile');
-            if (profile != null && _profiles.any((item) => item.id == profile)) _profile = profile;
-            restoredOutput = stringValue('output');
-            _output = restoreOutputFormat(
-              restoredOutput,
-              _output,
-              localFormats: _localOutputIds.toSet(),
-            );
-            _optimizeImages = boolValue('optimize_images', _optimizeImages);
-            _optimizeCoverImages = boolValue('optimize_cover_images', true);
-            _optimizeInteriorImages = boolValue('optimize_interior_images', true);
-            _grayscaleImages = boolValue('grayscale_images', _grayscaleImages);
-            _imageBrightness = intValue('image_brightness_percent', 100, min: 0, max: 400);
-            _imageContrast = intValue('image_contrast_percent', 100, min: 0, max: 400);
-            _imageWhitening = intValue('image_whiten_background', 0, min: 0, max: 100);
-            final levels = intValue('image_gray_levels', 0, min: 0, max: 256);
-            _imageGrayLevels = const {2, 4, 16, 256}.contains(levels) ? levels : 0;
-            _imageDither = ImageDither.values.firstWhere(
-              (algorithm) => algorithm.id == stringValue('image_dither'),
-              orElse: () => boolValue('atkinson_dither', false) ? ImageDither.atkinson : ImageDither.none,
-            );
-            _applyImageProcessingPreset(ImageProcessingPreset.values.firstWhere(
-              (preset) => preset.name == stringValue('image_processing_preset'),
-              orElse: () => ImageProcessingPreset.custom,
-            ));
-            _jpegQuality = intValue('jpeg_quality', _jpegQuality.round(), min: 1, max: 100).toDouble();
-            _imageMaxSide = intValue('image_max_side', _imageMaxSide, min: 64, max: 10000);
-            _preferServer = boolValue('prefer_server', _preferServer);
-            _serverBackend = stringValue('server_backend') ?? _serverBackend;
-            if (!const {'native', 'calibre', 'auto'}.contains(_serverBackend)) _serverBackend = 'native';
-            _preset = restoredChoice('preset', _preset, const {'balanced', 'eink_x4', 'xteink_x3', 'archive', 'compact'});
-            _cleanup = boolValue('cleanup', _cleanup);
-            _repairResources = boolValue('repair_resources', _repairResources);
-            _rebuildToc = boolValue('rebuild_toc', _rebuildToc);
-            _preserveMetadata = boolValue('preserve_metadata', _preserveMetadata);
-            _preserveStyles = boolValue('preserve_styles', _preserveStyles);
-            _preserveInternalLinks = boolValue('preserve_internal_links', _preserveInternalLinks);
-            _preserveFootnotes = boolValue('preserve_footnotes', _preserveFootnotes);
-            _preserveCover = boolValue('preserve_cover', _preserveCover);
-            _embedFonts = boolValue('embed_fonts', _embedFonts);
-            _splitChapters = boolValue('split_chapters', _splitChapters);
-            _suggestChapterSplits = boolValue('suggest_chapter_splits', _suggestChapterSplits);
-            _splitTargetKb = intValue('split_target_kb', _splitTargetKb, min: 1, max: 5000);
-            _longSectionThresholdWords = intValue('long_section_threshold_words', _longSectionThresholdWords, min: 100, max: 100000);
-            _concurrentBooks = intValue('concurrent_books', _concurrentBooks, min: 1, max: 4);
-            _outputCompression = restoredChoice(
-              'output_compression', _outputCompression, const {'standard', 'maximum', 'fast'});
-            _paragraphDetection = restoredChoice(
-              'paragraph_detection', _paragraphDetection, const {'auto', 'blank-lines', 'single-line', 'none'});
-            _txtEncoding = restoredChoice(
-              'txt_encoding', _txtEncoding, const {
-                'auto', 'utf-8', 'utf-8-sig', 'cp1251', 'cp1252', 'latin-1',
-                'utf-16', 'utf-16-le', 'utf-16-be', 'utf-32', 'utf-32-le', 'utf-32-be',
-              });
-            _txtLineMode = restoredChoice(
-              'txt_line_mode', _txtLineMode, const {'paragraphs', 'lines'});
-            _pdfPageSize = restoredChoice(
-              'pdf_page_size', _pdfPageSize, const {'A4', 'A5', 'A6', 'LETTER', 'LEGAL'});
-          });
-        }
-      }
-    } catch (_) {
-      // Corrupt or unavailable preferences fall back to safe defaults.
-    }
-    await _restoreServerUrl();
-    if (mounted && restoredOutput != null) {
-      final validatedOutput = restoreOutputFormat(
-        restoredOutput,
-        _output,
-        localFormats: _localOutputIds.toSet(),
-        serverFormats: _serverCapabilities?.outputFormats.keys.toSet() ?? const {},
-      );
-      if (validatedOutput != _output) setState(() => _output = validatedOutput);
-    }
-    if (mounted && _serverCapabilities == null && !_localOutputIds.contains(_output)) {
-      setState(() => _output = 'fb2');
-    }
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused) {
-      _saveConversionSettings();
-    }
-  }
-
-  Future<void> _restoreOutputFolder() async {
-    try {
-      final label = await _settingsChannel.invokeMethod<String>('getOutputDirectoryName');
-      if (mounted && label != null && label.isNotEmpty) setState(() => _outputFolderLabel = label);
-    } catch (_) {
-      // Output-folder access is provided by the Android host.
-    }
-  }
-
-  Future<void> _restoreServerUrl() async {
-    try {
-      final saved = await _settingsChannel.invokeMethod<String>('getServerUrl');
-      if (!mounted || saved == null || saved.trim().isEmpty) return;
-      _serverUrlController.text = saved.trim();
-      if (_serverEnabled) await _connectServer(silent: true);
-    } catch (_) {
-      // The settings channel is only installed in the Android host application.
-    }
-  }
-
-  Future<void> _saveServerUrl(String value) async {
-    try {
-      await _settingsChannel.invokeMethod<void>('setServerUrl', {'url': value});
-    } catch (_) {
-      // Widget tests and non-Android hosts may not install the Android channel.
-    }
-  }
-
-  Future<void> _connectServer({bool silent = false}) async {
-    final url = _serverUrlController.text.trim();
-    if (!_serverEnabled || url.isEmpty || _serverBusy || _busy) return;
-    setState(() {
-      _serverBusy = true;
-      _serverStatus = _t('ĞŸĞ¾Ğ´ĞºĞ»ÑÑ‡ĞµĞ½Ğ¸Ğµâ€¦', 'Connectingâ€¦');
-    });
-    try {
-      final capabilities = await _apiService.connect(url, apiKey: _apiKeyController.text);
-      if (!mounted) return;
-      setState(() {
-        _serverCapabilities = capabilities;
-        if (!capabilities.availableBackends.contains(_serverBackend)) _serverBackend = 'native';
-        _serverBusy = false;
-        _serverStatus = _useEnglish ? 'Connected Â· v${capabilities.version} Â· ${(capabilities.maxUploadBytes / (1024 * 1024)).toStringAsFixed(0)} MB' : 'ĞŸĞ¾Ğ´ĞºĞ»ÑÑ‡Ñ‘Ğ½ Â· v${capabilities.version} Â· ${(capabilities.maxUploadBytes / (1024 * 1024)).toStringAsFixed(0)} ĞœĞ‘';
-        if (!_outputItems().any((item) => item.value == _output)) _output = 'fb2';
-      });
-      await _saveServerUrl(url);
-      if (!silent) _showMessage(_useEnglish ? 'Conversion server connected. Available formats: ${capabilities.outputFormats.length}.' : 'ĞŸĞ¾Ğ´ĞºĞ»ÑÑ‡Ñ‘Ğ½ ÑĞµÑ€Ğ²ĞµÑ€ ĞºĞ¾Ğ½Ğ²ĞµÑ€Ñ‚Ğ°Ñ†Ğ¸Ğ¸. Ğ”Ğ¾ÑÑ‚ÑƒĞ¿Ğ½Ğ¾ Ñ„Ğ¾Ñ€Ğ¼Ğ°Ñ‚Ğ¾Ğ²: ${capabilities.outputFormats.length}.');
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _serverCapabilities = null;
-        _serverBusy = false;
-        _serverStatus = _useEnglish ? 'Connection error: $error' : 'ĞÑˆĞ¸Ğ±ĞºĞ° Ğ¿Ğ¾Ğ´ĞºĞ»ÑÑ‡ĞµĞ½Ğ¸Ñ: $error';
-        if (!_localOutputIds.contains(_output)) _output = 'fb2';
-      });
-    }
-  }
-
-  Future<void> _disconnectServer({bool clearSavedUrl = true}) async {
-    if (_busy || _serverBusy) return;
-    setState(() {
-      _serverCapabilities = null;
-      _serverBackend = 'native';
-      _serverStatus = _t('ĞĞµ Ğ¿Ğ¾Ğ´ĞºĞ»ÑÑ‡Ñ‘Ğ½', 'Not connected');
-      if (!_localOutputIds.contains(_output)) _output = 'fb2';
-    });
-    if (clearSavedUrl) await _saveServerUrl('');
-  }
-
-  Future<void> _toggleServer(bool enabled) async {
-    setState(() => _serverEnabled = enabled);
-    await _saveConversionSettings();
-    if (enabled) {
-      await _connectServer();
-    } else {
-      await _disconnectServer(clearSavedUrl: false);
-    }
-  }
-
-  static const _localInputExtensions = <String>{
-    '.txt', '.md', '.markdown', '.fb2', '.fb2.zip', '.fbz', '.fb3', '.fb3.zip', '.epub', '.epub2', '.epub3', '.kepub', '.kepub.epub', '.docx', '.odt', '.rtf', '.html', '.htm', '.xhtml',
-  };
-
-  String _extensionOf(String name) => inputExtensionForName(name);
-
-  Set<String> get _allowedInputExtensions =>
-      {..._localInputExtensions, ...?_serverCapabilities?.inputExtensions};
-
-  List<String> get _localOutputIds => const ['fb2', 'fb2zip', 'fb3', 'fb3zip', 'epub3', 'epub2', 'kepub', 'txt', 'md', 'html', 'docx', 'odt', 'rtf'];
-
-  List<DropdownMenuItem<String>> _outputItems() {
-    final labels = <String, String>{
-      'fb2': 'FB2',
-      'fb2zip': 'FB2.zip',
-      'fb3': 'FB3',
-      'fb3zip': 'FB3.zip',
-      'epub3': 'EPUB 3',
-      'epub2': 'EPUB 2',
-      'kepub': 'KEPUB (Kobo)',
-      'txt': 'TXT',
-      'md': 'Markdown',
-      'html': 'HTML',
-      'docx': 'DOCX',
-      'odt': 'ODT',
-      'rtf': 'RTF',
-    };
-    labels.addAll(_serverCapabilities?.outputFormats ?? const {});
-    return labels.entries.map((entry) => DropdownMenuItem(
-      value: entry.key,
-      child: Text(entry.value),
-    )).toList();
-  }
-
-  String get _localOutput => _output == 'epub3' ? 'epub' : _output;
-
-  bool _canUseLocal(SelectedBook book) {
-    final rawExtension = _extensionOf(book.name);
-    final String extension;
-    if (rawExtension == '.kepub.epub' || rawExtension == '.kepub') {
-      extension = 'kepub';
-    } else if (rawExtension == '.fb2.zip' || rawExtension == '.fbz') {
-      extension = 'fb2zip';
-    } else if (rawExtension == '.fb3.zip') {
-      extension = 'fb3zip';
-    } else if (rawExtension == '.epub2' || rawExtension == '.epub3') {
-      extension = 'epub';
-    } else {
-      extension = rawExtension.replaceFirst('.', '');
-    }
-    return ConversionService.supportedInputs.contains(extension) &&
-        ConversionService.supportedOutputs.contains(_localOutput);
-  }
-
-  bool _canUseServer(SelectedBook book) {
-    final capabilities = _serverCapabilities;
-    final kfxRoute = _output == 'kfx' || _extensionOf(book.name) == '.kfx';
-    return capabilities != null &&
-        capabilities.inputExtensions.contains(_extensionOf(book.name)) &&
-        capabilities.outputFormats.containsKey(_output) &&
-        (!kfxRoute || _serverBackend == 'native') &&
-        capabilities.availableBackends.contains(_serverBackend);
-  }
-
-  bool get _canConvertAll =>
-      _books.isNotEmpty && _books.every((book) => _canUseServer(book) || _canUseLocal(book));
-
-  Map<String, Object?> _serverOptions() => {
-    'cleanup': _cleanup,
-    'repair_resources': _repairResources,
-    'rebuild_toc': _rebuildToc,
-    'preserve_metadata': _preserveMetadata,
-    'preserve_styles': _preserveStyles,
-    'preserve_internal_links': _preserveInternalLinks,
-    'preserve_footnotes': _preserveFootnotes,
-    'preserve_cover': _preserveCover,
-    'embed_fonts': _embedFonts,
-    'optimize_images': _optimizeImages,
-    'optimize_cover_images': _optimizeCoverImages,
-    'optimize_interior_images': _optimizeInteriorImages,
-    'image_profile': _profile,
-    'image_max_side': _imageMaxSide,
-    'image_grayscale': _grayscaleImages,
-    'atkinson_dither': _imageDither == ImageDither.atkinson,
-    'image_brightness': _imageBrightness / 100,
-    'image_contrast': _imageContrast / 100,
-    'image_whiten_background': _imageWhitening,
-    'image_gray_levels': _imageGrayLevels == 0 ? null : _imageGrayLevels,
-    'image_dither': _imageDither.id,
-    'jpeg_quality': _jpegQuality.round(),
-    'split_chapters': _splitChapters,
-    'split_target_kb': _splitTargetKb,
-    'long_section_threshold_words': _longSectionThresholdWords,
-    'suggest_chapter_splits': _suggestChapterSplits,
-    'paragraph_detection': _paragraphDetection,
-    'txt_encoding': _txtEncoding,
-    'txt_line_mode': _txtLineMode,
-    'pdf_page_size': _pdfPageSize,
-    'output_version': _output == 'epub2' ? 'epub2' : 'epub3',
-    'output_compression': _outputCompression,
-  };
-
-  Future<void> _addBooks(List<SelectedBook> picked) async {
-    if (picked.isEmpty) return;
-    final existing = _books.map((book) => book.deduplicationKey).toSet();
-    final allowedExtensions = _allowedInputExtensions;
-    var unsupported = 0;
-    final additions = picked.where((book) {
-      if (!isSupportedInputName(book.name, allowedExtensions)) {
-        unsupported++;
-        return false;
-      }
-      return existing.add(book.deduplicationKey);
-    }).toList();
-    var queuedBytes = _books.fold<int>(0, (total, book) => total + book.queuedSizeBytes);
-    final accepted = <SelectedBook>[];
-    var rejected = 0;
-    for (final book in additions) {
-      if (book.queuedSizeBytes > _maxInputFileBytes ||
-          accepted.length + _books.length >= _maxQueuedBooks ||
-          queuedBytes + book.queuedSizeBytes > _maxQueuedBytes) {
-        rejected++;
-        continue;
-      }
-      accepted.add(book);
-      queuedBytes += book.queuedSizeBytes;
-    }
-    if (!mounted) return;
-    setState(() {
-      _books.addAll(accepted);
-      _messages.clear();
-      if (unsupported > 0) {
-        _messages.add(_t('ĞŸÑ€Ğ¾Ğ¿ÑƒÑ‰ĞµĞ½Ğ¾ Ğ½ĞµĞ¿Ğ¾Ğ´Ğ´ĞµÑ€Ğ¶Ğ¸Ğ²Ğ°ĞµĞ¼Ñ‹Ñ… Ñ„Ğ°Ğ¹Ğ»Ğ¾Ğ²: $unsupported.', 'Skipped unsupported files: $unsupported.'));
-      }
-      if (rejected > 0) {
-        _messages.add(_t('ĞŸÑ€Ğ¾Ğ¿ÑƒÑ‰ĞµĞ½Ğ¾ Ñ„Ğ°Ğ¹Ğ»Ğ¾Ğ²: $rejected. Ğ›Ğ¸Ğ¼Ğ¸Ñ‚: 128 ĞœĞ¸Ğ‘ Ğ½Ğ° Ñ„Ğ°Ğ¹Ğ», 256 ĞœĞ¸Ğ‘ Ğ¸ 1000 ĞºĞ½Ğ¸Ğ³ Ğ² Ğ¾Ñ‡ĞµÑ€ĞµĞ´Ğ¸.', 'Skipped files: $rejected. Limits: 128 MiB per file, 256 MiB and 1,000 queued books.'));
-      }
-    });
-  }
-
-  Future<void> _cleanupFolderHandoff(SelectedBook book) async {
-    final path = book.sourcePath;
-    if (path == null) return;
-    try {
-      final cacheRoot = await _directoryChannel.invokeMethod<String>('getFolderImportCacheRoot');
-      if (cacheRoot == null || cacheRoot.isEmpty) return;
-      final root = await Directory(cacheRoot).resolveSymbolicLinks();
-      final file = File(path);
-      if (await FileSystemEntity.type(path, followLinks: false) != FileSystemEntityType.file) return;
-      final canonical = await file.resolveSymbolicLinks();
-      final resolved = File(canonical);
-      final name = resolved.uri.pathSegments.last;
-      const prefix = 'einkxt-folder-';
-      const suffix = '.bin';
-      if (resolved.parent.path != root || !name.startsWith(prefix) || !name.endsWith(suffix)) return;
-      final identity = name.substring(prefix.length, name.length - suffix.length).split('-');
-      if (identity.length != 2 || identity.any((part) => int.tryParse(part) == null)) return;
-      await resolved.delete();
-    } catch (_) {
-      // Android startup cleanup removes abandoned native folder handoffs.
-    }
-  }
-
-  Future<void> _removeQueuedBook(int index) async {
-    if (_busy || index < 0 || index >= _books.length) return;
-    final book = _books[index];
-    setState(() { _books.removeAt(index); _metadataEdits.remove(book); _coverEdits.remove(book); _imageOptimizationEdits.remove(book); _messages.clear(); });
-    await _cleanupFolderHandoff(book);
-  }
-
-  Future<void> _clearQueue() async {
-    if (_busy || _books.isEmpty) return;
-    final queued = List<SelectedBook>.from(_books);
-    setState(() { _books.clear(); _metadataEdits.clear(); _coverEdits.clear(); _imageOptimizationEdits.clear(); _messages.clear(); });
-    for (final book in queued) { await _cleanupFolderHandoff(book); }
-  }
-  Future<void> _pickBooks() async {
-    final allowed = _allowedInputExtensions.map((extension) => extension.replaceFirst('.', '')).toList()..sort();
-    final files = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: allowed,
-    );
-    if (files.isEmpty) return;
-    final picked = <SelectedBook>[];
-    for (final file in files) {
-      try {
-        final reportedLength = file.lengthSync();
-        if (reportedLength != null && reportedLength > _maxInputFileBytes) {
-          _showMessage(_t('ĞŸÑ€Ğ¾Ğ¿ÑƒÑ‰ĞµĞ½ Ñ„Ğ°Ğ¹Ğ» ${file.name}: Ğ¿Ñ€ĞµĞ²Ñ‹ÑˆĞµĞ½ Ğ»Ğ¸Ğ¼Ğ¸Ñ‚ 128 ĞœĞ¸Ğ‘.', 'Skipped ${file.name}: exceeds the 128 MiB file limit.'));
-          continue;
-        }
-        final sourcePath = file.path;
-        if (sourcePath != null && sourcePath.isNotEmpty) {
-          final length = await File(sourcePath).length();
-          if (length > _maxInputFileBytes) {
-            _showMessage(_t('ĞŸÑ€Ğ¾Ğ¿ÑƒÑ‰ĞµĞ½ Ñ„Ğ°Ğ¹Ğ» ${file.name}: Ğ¿Ñ€ĞµĞ²Ñ‹ÑˆĞµĞ½ Ğ»Ğ¸Ğ¼Ğ¸Ñ‚ 128 ĞœĞ¸Ğ‘.', 'Skipped ${file.name}: exceeds the 128 MiB file limit.'));
-            continue;
-          }
-          picked.add(SelectedBook(file.name, null, sourcePath: sourcePath, sizeBytes: length));
-        } else {
-          final bytes = await file.readAsBytes();
-          if (bytes.length > _maxInputFileBytes) {
-            _showMessage(_t('ĞŸÑ€Ğ¾Ğ¿ÑƒÑ‰ĞµĞ½ Ñ„Ğ°Ğ¹Ğ» ${file.name}: Ğ¿Ñ€ĞµĞ²Ñ‹ÑˆĞµĞ½ Ğ»Ğ¸Ğ¼Ğ¸Ñ‚ 128 ĞœĞ¸Ğ‘.', 'Skipped ${file.name}: exceeds the 128 MiB file limit.'));
-            continue;
-          }
-          picked.add(SelectedBook(file.name, bytes));
-        }
-      } catch (error) {
-        _showMessage(_t('ĞĞµ ÑƒĞ´Ğ°Ğ»Ğ¾ÑÑŒ Ğ¿Ñ€Ğ¾Ñ‡Ğ¸Ñ‚Ğ°Ñ‚ÑŒ Ñ„Ğ°Ğ¹Ğ» ${file.name}: $error', 'Could not read ${file.name}: $error'));
-      }
-    }
-    await _addBooks(picked);
-  }
-
-  Future<void> _pickFolder() async {
-    if (_busy || _serverBusy) return;
-    try {
-      final allowed = _allowedInputExtensions.map((extension) => extension.replaceFirst('.', '')).toList()..sort();
-      final entries = await _directoryChannel.invokeMethod<List<dynamic>>(
-        'pickBooks',
-        {'extensions': allowed},
-      );
-      if (entries == null || entries.isEmpty) return;
-
-      final existingKeys = _books
-          .map((book) => book.deduplicationKey)
-          .toSet();
-      final initialQueuedBytes = _books.fold<int>(0, (total, book) => total + book.queuedSizeBytes);
-      final cacheRootPath = await _directoryChannel.invokeMethod<String>(
-        'getFolderImportCacheRoot',
-      );
-      if (cacheRootPath == null || cacheRootPath.isEmpty) {
-        throw StateError('Android folder-import cache root is unavailable.');
-      }
-      final imported = await _folderImportService.readEntries(
-        entries,
-        cacheRootPath: cacheRootPath,
-        allowedExtensions: _allowedInputExtensions,
-        existingKeys: existingKeys,
-        initialQueuedBytes: initialQueuedBytes,
-        initialQueuedBooks: _books.length,
-      );
-      final picked = imported.books
-          .map((book) => SelectedBook(book.name, null, sourcePath: book.path, sizeBytes: book.sizeBytes, deduplicationKey: book.deduplicationKey))
-          .toList(growable: false);
-      await _addBooks(picked);
-
-      if (imported.skippedUnsupported > 0) {
-        _showMessage(_t(
-          'ĞŸÑ€Ğ¾Ğ¿ÑƒÑ‰ĞµĞ½Ğ¾ Ğ½ĞµĞ¿Ğ¾Ğ´Ğ´ĞµÑ€Ğ¶Ğ¸Ğ²Ğ°ĞµĞ¼Ñ‹Ñ… Ñ„Ğ°Ğ¹Ğ»Ğ¾Ğ² Ğ² Ğ¿Ğ°Ğ¿ĞºĞµ: ${imported.skippedUnsupported}.',
-          'Skipped unsupported files in folder: ${imported.skippedUnsupported}.',
-        ));
-      }
-      if (imported.skippedDuplicates > 0) {
-        _showMessage(_t(
-          'ĞŸÑ€Ğ¾Ğ¿ÑƒÑ‰ĞµĞ½Ğ¾ Ğ¿Ğ¾Ğ²Ñ‚Ğ¾Ñ€ÑÑÑ‰Ğ¸Ñ…ÑÑ Ñ„Ğ°Ğ¹Ğ»Ğ¾Ğ²: ${imported.skippedDuplicates}.',
-          'Skipped duplicate files: ${imported.skippedDuplicates}.',
-        ));
-      }
-      if (imported.skippedLimits > 0) {
-        _showMessage(_t(
-          'ĞŸÑ€Ğ¾Ğ¿ÑƒÑ‰ĞµĞ½Ğ¾ Ñ„Ğ°Ğ¹Ğ»Ğ¾Ğ² Ğ¸Ğ·-Ğ·Ğ° Ğ»Ğ¸Ğ¼Ğ¸Ñ‚Ğ¾Ğ² Ğ¾Ñ‡ĞµÑ€ĞµĞ´Ğ¸ Ğ¸Ğ»Ğ¸ Ñ€Ğ°Ğ·Ğ¼ĞµÑ€Ğ°: ${imported.skippedLimits}.',
-          'Skipped files due to queue or file-size limits: ${imported.skippedLimits}.',
-        ));
-      }
-      if (imported.readFailures > 0) {
-        _showMessage(_t(
-          'ĞĞµ ÑƒĞ´Ğ°Ğ»Ğ¾ÑÑŒ Ğ¿Ñ€Ğ¾Ñ‡Ğ¸Ñ‚Ğ°Ñ‚ÑŒ Ñ„Ğ°Ğ¹Ğ»Ğ¾Ğ² Ğ¸Ğ· Ğ¿Ğ°Ğ¿ĞºĞ¸: ${imported.readFailures}.',
-          'Could not read files from folder: ${imported.readFailures}.',
-        ));
-      }
-      if (picked.isEmpty &&
-          imported.skippedUnsupported == 0 &&
-          imported.skippedDuplicates == 0 &&
-          imported.skippedLimits == 0 &&
-          imported.readFailures == 0) {
-        _showMessage(_t('Ğ’ Ğ¿Ğ°Ğ¿ĞºĞµ Ğ½Ğµ Ğ½Ğ°Ğ¹Ğ´ĞµĞ½Ğ¾ Ğ¿Ğ¾Ğ´Ğ´ĞµÑ€Ğ¶Ğ¸Ğ²Ğ°ĞµĞ¼Ñ‹Ñ… ĞºĞ½Ğ¸Ğ³.', 'No supported books were found in the folder.'));
-      }
-    } catch (error) {
-      _showMessage(_t('ĞĞµ ÑƒĞ´Ğ°Ğ»Ğ¾ÑÑŒ Ğ¾Ñ‚ĞºÑ€Ñ‹Ñ‚ÑŒ Ğ¿Ğ°Ğ¿ĞºÑƒ: $error', 'Could not open folder: $error'));
-    }
-  }
-
-  Future<ConvertedBook> _convertOneBook(SelectedBook book) async {
-    final capabilities = _serverCapabilities;
-    final metadataEdits = _metadataEdits[book] ?? const <String, Object>{};
-    final coverEdits = _coverEdits[book] ?? const <String, Object>{};
-    final imageExclusions = _imageOptimizationEdits[book] ?? const <String>{};
-    final useServer = coverEdits.isEmpty &&
-        !(imageExclusions.isNotEmpty && _serverBackend == 'calibre' && _canUseLocal(book)) &&
-        _canUseServer(book) && (_preferServer || !_canUseLocal(book));
-    if (metadataEdits.isNotEmpty && useServer && _serverBackend == 'calibre') {
-      throw FormatException(_t('Ğ”Ğ»Ñ Ğ¸Ğ·Ğ¼ĞµĞ½ĞµĞ½Ğ¸Ñ Ğ¼ĞµÑ‚Ğ°Ğ´Ğ°Ğ½Ğ½Ñ‹Ñ… Ğ²Ñ‹Ğ±ĞµÑ€Ğ¸Ñ‚Ğµ Ğ²ÑÑ‚Ñ€Ğ¾ĞµĞ½Ğ½Ñ‹Ğ¹ Ğ´Ğ²Ğ¸Ğ¶Ğ¾Ğº.', 'Choose the native engine to apply the metadata edits.'));
-    }
-    final inputBytes = await book.loadBytes();
-    if (useServer) {
-      if (capabilities != null && inputBytes.length > capabilities.maxUploadBytes) {
-        throw FormatException(_t('Ğ¤Ğ°Ğ¹Ğ» Ğ¿Ñ€ĞµĞ²Ñ‹ÑˆĞ°ĞµÑ‚ Ğ»Ğ¸Ğ¼Ğ¸Ñ‚ ÑĞµÑ€Ğ²ĞµÑ€Ğ° ${(capabilities.maxUploadBytes / (1024 * 1024)).toStringAsFixed(0)} ĞœĞ‘.', 'File exceeds the server limit of ${(capabilities.maxUploadBytes / (1024 * 1024)).toStringAsFixed(0)} MiB.'));
-      }
-      return _apiService.convert(
-        baseUrl: _serverUrlController.text.trim(), fileName: book.name, input: inputBytes,
-        outputFormat: _output, backend: _serverBackend,
-        options: {..._serverOptions(), if (metadataEdits.isNotEmpty) 'metadata_overrides': metadataEdits,
-          if (imageExclusions.isNotEmpty) 'image_optimization_exclusions': imageExclusions.toList()},
-      );
-    }
-    if (_canUseLocal(book)) {
-      return _service.convert(
-        fileName: book.name,
-        input: inputBytes,
-        outputFormat: _localOutput,
-        optimizeImages: _optimizeImages,
-        optimizeCoverImages: _optimizeCoverImages,
-        optimizeInteriorImages: _optimizeInteriorImages,
-        imageMaxSide: _imageMaxSide,
-        grayscaleImages: _grayscaleImages,
-        rasterTone: _rasterTone,
-        jpegQuality: _jpegQuality.round(),
-        txtEncoding: _txtEncoding,
-        txtLineMode: _txtLineMode,
-        paragraphDetection: _paragraphDetection,
-        splitChapters: _splitChapters,
-        splitTargetKb: _splitTargetKb,
-        metadataEdits: metadataEdits,
-        coverOverride: coverEdits,
-        imageOptimizationExclusions: imageExclusions.toList(),
-      );
-    }
-    throw FormatException(_t('Ğ”Ğ»Ñ ÑÑ‚Ğ¾Ğ³Ğ¾ Ñ„Ğ°Ğ¹Ğ»Ğ° Ğ¸Ğ»Ğ¸ Ñ„Ğ¾Ñ€Ğ¼Ğ°Ñ‚Ğ° Ñ‚Ñ€ĞµĞ±ÑƒĞµÑ‚ÑÑ Ğ¿Ğ¾Ğ´ĞºĞ»ÑÑ‡Ğ¸Ñ‚ÑŒ Ğ½Ğ°Ñ‚Ğ¸Ğ²Ğ½Ñ‹Ğ¹ ÑĞµÑ€Ğ²ĞµÑ€.', 'This file or format requires a connected native server.'));
-  }
-
-  RasterTone get _rasterTone => RasterTone(
-    brightness: _imageBrightness / 100,
-    contrast: _imageContrast / 100,
-    whitening: _imageWhitening,
-    grayLevels: _imageGrayLevels == 0 ? null : _imageGrayLevels,
-    dither: _imageDither,
-  );
-
-  void _applyImageProcessingPreset(ImageProcessingPreset preset) {
-    _imagePreset = preset;
-    if (preset == ImageProcessingPreset.custom) return;
-    final tone = preset.tone;
-    _optimizeImages = preset.optimize;
-    _grayscaleImages = tone.grayLevels != null;
-    _imageBrightness = (tone.brightness * 100).round();
-    _imageContrast = (tone.contrast * 100).round();
-    _imageWhitening = tone.whitening;
-    _imageGrayLevels = tone.grayLevels ?? 0;
-    _imageDither = tone.dither ?? ImageDither.none;
-  }
-
-  void _applyReaderProfile(String value) {
-    _profile = value;
-    if (value == 'custom') return;
-    final selected = selectedProfileFor(value);
-    _jpegQuality = selected.jpegQuality.toDouble();
-    _imageMaxSide = selected.maxImageSide;
-    if (_imagePreset == ImageProcessingPreset.custom) {
-      _optimizeImages = selected.optimizeImages;
-      _grayscaleImages = false;
-      _imageGrayLevels = 0;
-      _imageDither = ImageDither.none;
-    }
-  }
-
-  void _editImageTone(VoidCallback change) {
-    setState(() {
-      change();
-      _imagePreset = ImageProcessingPreset.custom;
-    });
-  }
-
-  Future<void> _showImagePreview(SelectedBook book) async {
-    final encoding = _txtEncoding;
-    final optimize = _optimizeImages;
-    final maxSide = _imageMaxSide;
-    final grayscale = _grayscaleImages;
-    final tone = _rasterTone;
-    final quality = _jpegQuality.round();
-    final edits = await showModalBottomSheet<Map<String, Object?>>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (context) => ImagePreviewSheet(
-        load: () async => _service.inspectBookImages(
-          fileName: book.name, input: await book.loadBytes(), txtEncoding: encoding,
-        ),
-        english: _useEnglish,
-        optimizationEnabled: optimize,
-        optimizeCoverImages: _optimizeCoverImages,
-        optimizeInteriorImages: _optimizeInteriorImages,
-        coverOverride: _coverEdits[book] ?? const <String, Object>{},
-        imageOptimizationExclusions: _imageOptimizationEdits[book] ?? const <String>{},
-        render: (asset, optimizeAsset) => _service.previewImage(
-          asset, optimize: optimize && optimizeAsset, maxSide: maxSide, grayscale: grayscale,
-          rasterTone: tone, jpegQuality: quality,
-        ),
-      ),
-    );
-    if (!mounted || edits == null) return;
-    setState(() {
-      final cover = (edits['coverOverride'] as Map?)?.cast<String, Object>() ?? const <String, Object>{};
-      if (cover.isEmpty) {
-        _coverEdits.remove(book);
-      } else {
-        _coverEdits[book] = cover;
-      }
-      final exclusions = (edits['imageOptimizationExclusions'] as List?)?.whereType<String>().toSet() ?? <String>{};
-      if (exclusions.isEmpty) { _imageOptimizationEdits.remove(book); }
-      else { _imageOptimizationEdits[book] = exclusions; }
-    });
-  }
-
-  Future<void> _convert() async {
-    if (_books.isEmpty || _busy || !_canConvertAll) return;
-    final localMetadataFormats = const {'epub3', 'epub2', 'kepub', 'fb2', 'fb2zip', 'fb3', 'fb3zip'};
-    final serverMetadataFormat = _serverBackend != 'calibre' &&
-        (_serverCapabilities?.outputFormats.containsKey(_output) ?? false);
-    if (_metadataEdits.isNotEmpty &&
-        !localMetadataFormats.contains(_output) &&
-        !serverMetadataFormat) {
-      _showMessage(_t(
-        'Ğ”Ğ»Ñ Ğ¿Ñ€Ğ¸Ğ¼ĞµĞ½ĞµĞ½Ğ¸Ñ Ğ¸Ğ·Ğ¼ĞµĞ½ĞµĞ½Ğ¸Ğ¹ Ğ²Ñ‹Ğ±ĞµÑ€Ğ¸Ñ‚Ğµ EPUB, FB2 Ğ¸Ğ»Ğ¸ FB3 Ğ¾Ñ„Ğ»Ğ°Ğ¹Ğ½ Ğ»Ğ¸Ğ±Ğ¾ MOBI/AZW3 Ğ½Ğ° Ğ¿Ğ¾Ğ´ĞºĞ»ÑÑ‡Ñ‘Ğ½Ğ½Ğ¾Ğ¼ ÑĞµÑ€Ğ²ĞµÑ€Ğµ.',
-        'Choose EPUB, FB2 or FB3 offline, or MOBI/AZW3 through a connected server, to apply the metadata edits.',
-      ));
-      return;
-    }
-    final localCoverFormats = localMetadataFormats;
-    if (_coverEdits.isNotEmpty && !localCoverFormats.contains(_output)) {
-      _showMessage(_t(
-        'Ğ’ Ğ¾Ñ„Ğ»Ğ°Ğ¹Ğ½-Ñ€ĞµĞ¶Ğ¸Ğ¼Ğµ Ğ¸Ğ·Ğ¼ĞµĞ½ĞµĞ½Ğ¸Ğµ Ğ¾Ğ±Ğ»Ğ¾Ğ¶ĞºĞ¸ Ğ´Ğ¾ÑÑ‚ÑƒĞ¿Ğ½Ğ¾ Ğ´Ğ»Ñ EPUB, FB2 Ğ¸ FB3.',
-        'Offline cover editing is available for EPUB, FB2 and FB3 outputs.',
-      ));
-      return;
-    }
-    if (_serverBackend == 'calibre' && _books.any((book) =>
-        (_imageOptimizationEdits[book]?.isNotEmpty ?? false) && !_canUseLocal(book))) {
-      _showMessage(_t(
-        'Ğ˜ÑĞºĞ»ÑÑ‡ĞµĞ½Ğ¸Ñ Ğ¾Ğ±Ñ€Ğ°Ğ±Ğ¾Ñ‚ĞºĞ¸ Ğ¸Ğ·Ğ¾Ğ±Ñ€Ğ°Ğ¶ĞµĞ½Ğ¸Ğ¹ Ñ‚Ñ€ĞµĞ±ÑƒÑÑ‚ Ğ¾Ñ„Ğ»Ğ°Ğ¹Ğ½- Ğ¸Ğ»Ğ¸ Ğ²ÑÑ‚Ñ€Ğ¾ĞµĞ½Ğ½Ğ¾Ğ³Ğ¾ Ğ´Ğ²Ğ¸Ğ¶ĞºĞ°.',
-        'Per-image optimization exclusions require the offline or native engine.',
-      ));
-      return;
-    }
-    await _saveConversionSettings();
-    setState(() { _busy = true; _messages.clear(); });
-    try {
-      String? outputFolder = _saveToSelectedFolder ? _outputFolderLabel : null;
-      for (var offset = 0; offset < _books.length; offset += _concurrentBooks) {
-        final batch = _books.skip(offset).take(_concurrentBooks).toList(growable: false);
-        final failures = <SelectedBook, Object>{};
-        final convertedBooks = await Future.wait<ConvertedBook?>(batch.map((book) async {
-          try { return await _convertOneBook(book); }
-          catch (error) { failures[book] = error; return null; }
-        }));
-        for (var index = 0; index < batch.length; index++) {
-          final book = batch[index];
-          final converted = convertedBooks[index];
-          String message;
-          if (converted == null) {
-            final error = failures[book];
-            message = error is FormatException ? '${book.name}: ${error.message}' : _t('${book.name}: Ğ¾ÑˆĞ¸Ğ±ĞºĞ° ĞºĞ¾Ğ½Ğ²ĞµÑ€Ñ‚Ğ°Ñ†Ğ¸Ğ¸: $error', '${book.name}: conversion failed: $error');
-          } else {
-            try {
-              String? savedPath;
-              if (outputFolder != null) {
-                try {
-                  savedPath = await _batchOutputService.saveFile(fileName: converted.fileName, bytes: converted.bytes, mimeType: converted.mimeType, overwrite: _overwriteExisting);
-                } catch (error) {
-                  // A revoked SAF grant invalidates the batch destination for every remaining book.
-                  outputFolder = null;
-                  _outputFolderLabel = null;
-                  _messages.add(_t('ĞĞµ ÑƒĞ´Ğ°Ğ»Ğ¾ÑÑŒ ÑĞ¾Ñ…Ñ€Ğ°Ğ½Ğ¸Ñ‚ÑŒ ${converted.fileName} Ğ² Ğ²Ñ‹Ğ±Ñ€Ğ°Ğ½Ğ½ÑƒÑ Ğ¿Ğ°Ğ¿ĞºÑƒ: $error. ĞÑ‚ĞºÑ€Ğ¾Ğ¹Ñ‚Ğµ Ğ´Ğ¸Ğ°Ğ»Ğ¾Ğ³ ÑĞ¾Ñ…Ñ€Ğ°Ğ½ĞµĞ½Ğ¸Ñ Ñ„Ğ°Ğ¹Ğ»Ğ°.', 'Could not save ${converted.fileName} to the selected folder: $error. The file save dialog will open.'));
-                  final savedUri = await FilePicker.saveFile(fileName: converted.fileName, bytes: converted.bytes, mimeType: converted.mimeType);
-                  savedPath = savedUri?.toString();
-                }
-              } else {
-                final savedUri = await FilePicker.saveFile(fileName: converted.fileName, bytes: converted.bytes, mimeType: converted.mimeType);
-                savedPath = savedUri?.toString();
-              }
-              if (savedPath != null && _openAfterConversion) {
-                try { await _directoryChannel.invokeMethod<void>('openOutputFile', {'uri': savedPath, 'mimeType': converted.mimeType}); }
-                catch (error) { _messages.add(_t('Ğ¤Ğ°Ğ¹Ğ» ÑĞ¾Ñ…Ñ€Ğ°Ğ½Ñ‘Ğ½, Ğ½Ğ¾ Ğ¾Ñ‚ĞºÑ€Ñ‹Ñ‚ÑŒ ĞµĞ³Ğ¾ Ğ½Ğµ ÑƒĞ´Ğ°Ğ»Ğ¾ÑÑŒ: $error', 'File saved, but could not open it: $error')); }
-              }
-              message = savedPath == null ? _t('${book.name}: ÑĞ¾Ñ…Ñ€Ğ°Ğ½ĞµĞ½Ğ¸Ğµ Ğ¾Ñ‚Ğ¼ĞµĞ½ĞµĞ½Ğ¾.', '${book.name}: saving was cancelled.') : _t('${book.name} â†’ ${converted.fileName}: Ğ³Ğ¾Ñ‚Ğ¾Ğ²Ğ¾.', '${book.name} â†’ ${converted.fileName}: complete.');
-            } catch (error) {
-              message = _t('${book.name}: Ğ¾ÑˆĞ¸Ğ±ĞºĞ° ÑĞ¾Ñ…Ñ€Ğ°Ğ½ĞµĞ½Ğ¸Ñ: $error', '${book.name}: save failed: $error');
-            }
-          }
-          _messages.add(message);
-          if (mounted) setState(() {});
-        }
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _editMetadata(SelectedBook book) async {
-    final encoding = _txtEncoding;
-    late final metadataRequest = _readMetadata(book, encoding);
-    final changes = await showDialog<Map<String, Object>>(
-      context: context,
-      builder: (context) => FutureBuilder<Map<String, Object>>(
-        future: metadataRequest,
-        builder: (context, snapshot) {
-          if (snapshot.data case final metadata?) {
-            return MetadataEditor(source: metadata, edits: _metadataEdits[book] ?? {}, english: _useEnglish);
-          }
-          if (snapshot.hasError) {
-            return AlertDialog(
-              content: Text(_t('ĞĞµ ÑƒĞ´Ğ°Ğ»Ğ¾ÑÑŒ Ğ¿Ñ€Ğ¾Ñ‡Ğ¸Ñ‚Ğ°Ñ‚ÑŒ Ğ¼ĞµÑ‚Ğ°Ğ´Ğ°Ğ½Ğ½Ñ‹Ğµ: ${snapshot.error}', 'Unable to read metadata: ${snapshot.error}')),
-              actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(_t('Ğ—Ğ°ĞºÑ€Ñ‹Ñ‚ÑŒ', 'Close')))],
-            );
-          }
-          return AlertDialog(content: Text(_t('Ğ§Ñ‚ĞµĞ½Ğ¸Ğµ Ğ¼ĞµÑ‚Ğ°Ğ´Ğ°Ğ½Ğ½Ñ‹Ñ…â€¦', 'Reading book metadataâ€¦')));
-        },
-      ),
-    );
-    if (changes == null || !mounted || !_books.contains(book)) return;
-    setState(() {
-      if (changes.isEmpty) {
-        _metadataEdits.remove(book);
-      } else {
-        _metadataEdits[book] = changes;
-      }
-    });
-  }
-
-  Future<Map<String, Object>> _readMetadata(SelectedBook book, String encoding) async =>
-      _service.inspectBookMetadata(fileName: book.name, input: await book.loadBytes(), txtEncoding: encoding);
-  bool _canAnalyzeOffline(SelectedBook book) {
-    final rawExtension = _extensionOf(book.name);
-    final extension = rawExtension == '.kepub.epub' || rawExtension == '.kepub'
-        ? 'kepub'
-        : rawExtension == '.fb3.zip'
-            ? 'fb3zip'
-            : rawExtension.replaceFirst('.', '');
-    return ConversionService.supportedInputs.contains(extension);
-  }
-
-  Future<void> _previewSelectedBook() async {
-    if (_previewBusy || _busy || _books.isEmpty) return;
-    final book = _books.first;
-    final extension = _extensionOf(book.name);
-    final canUseServer = _serverCapabilities != null &&
-        _serverCapabilities!.inputExtensions.contains(extension);
-    final canUseOffline = _canAnalyzeOffline(book);
-    if (!canUseServer && !canUseOffline) {
-      _showMessage(_t('Ğ”Ğ»Ñ Ğ°Ğ½Ğ°Ğ»Ğ¸Ğ·Ğ° ÑÑ‚Ğ¾Ğ³Ğ¾ Ñ„Ğ¾Ñ€Ğ¼Ğ°Ñ‚Ğ° Ğ¿Ğ¾Ğ´ĞºĞ»ÑÑ‡Ğ¸Ñ‚Ğµ Ğ½Ğ°Ñ‚Ğ¸Ğ²Ğ½Ñ‹Ğ¹ ÑĞµÑ€Ğ²ĞµÑ€.', 'Connect a native server to analyze this format.'));
-      return;
-    }
-    setState(() { _previewBusy = true; _chapterPreview = null; });
-    try {
-      final inputBytes = await book.loadBytes();
-      final report = canUseServer
-          ? await _apiService.previewChapterSplit(
-              baseUrl: _serverUrlController.text.trim(),
-              fileName: book.name,
-              input: inputBytes,
-              options: _serverOptions(),
-            )
-          : await _service.analyzeStructure(
-              fileName: book.name,
-              input: inputBytes,
-              targetKb: _splitTargetKb,
-              longSectionThresholdWords: _longSectionThresholdWords,
-            );
-      if (mounted) setState(() => _chapterPreview = report);
-    } catch (error) {
-      if (mounted) setState(() => _messages.add(_t('ĞŸÑ€ĞµĞ´Ğ¿Ñ€Ğ¾ÑĞ¼Ğ¾Ñ‚Ñ€ ÑÑ‚Ñ€ÑƒĞºÑ‚ÑƒÑ€Ñ‹: $error', 'Structure preview: $error')));
-    } finally {
-      if (mounted) setState(() => _previewBusy = false);
-    }
-  }
-
-  Future<void> _auditSelectedEpub() async {
-    if (_epubBusy || _busy) return;
-    final book = _books.firstWhere(
-      (item) => item.name.toLowerCase().endsWith('.epub') || item.name.toLowerCase().endsWith('.kepub'),
-      orElse: () => throw FormatException(_t('Ğ’Ñ‹Ğ±ĞµÑ€Ğ¸Ñ‚Ğµ EPUB-Ñ„Ğ°Ğ¹Ğ».', 'Select an EPUB file.')),
-    );
-    setState(() { _epubBusy = true; _epubAudit = null; _epubRepairChoices.clear(); });
-    try {
-      final inputBytes = await book.loadBytes();
-      final report = _serverCapabilities == null
-          ? await _service.auditEpub(fileName: book.name, input: inputBytes)
-          : await _apiService.auditEpub(
-              baseUrl: _serverUrlController.text.trim(),
-              fileName: book.name,
-              input: inputBytes,
-            );
-      if (mounted) setState(() => _epubAudit = report);
-    } catch (error) {
-      if (mounted) setState(() => _messages.add(_t('ĞŸÑ€Ğ¾Ğ²ĞµÑ€ĞºĞ° EPUB: $error', 'EPUB audit: $error')));
-    } finally {
-      if (mounted) setState(() => _epubBusy = false);
-    }
-  }
-
-  Future<void> _repairSelectedEpub() async {
-    if (_epubBusy || _busy) return;
-    final book = _books.firstWhere(
-      (item) => item.name.toLowerCase().endsWith('.epub') || item.name.toLowerCase().endsWith('.kepub'),
-      orElse: () => throw FormatException(_t('Ğ’Ñ‹Ğ±ĞµÑ€Ğ¸Ñ‚Ğµ EPUB-Ñ„Ğ°Ğ¹Ğ».', 'Select an EPUB file.')),
-    );
-    final offline = _serverCapabilities == null;
-    setState(() => _epubBusy = true);
-    try {
-      final ambiguous = (_epubAudit?['ambiguous_repairs'] as List?) ?? const [];
-      final approvals = <Map<String, Object?>>[];
-      for (var index = 0; index < ambiguous.length; index++) {
-        final issue = ambiguous[index];
-        final candidate = _epubRepairChoices['$index'];
-        if (issue is! Map || candidate == null) continue;
-        approvals.add({
-          'source': issue['source'],
-          'target': issue['target'],
-          'kind': issue['kind'],
-          'attribute': issue['attribute'],
-          'body_index': issue['body_index'],
-          'candidate': candidate,
-        });
-      }
-      final inputBytes = await book.loadBytes();
-      final repaired = offline
-          ? await _service.repairEpub(
-              fileName: book.name,
-              input: inputBytes,
-              approvals: approvals,
-            )
-          : await _apiService.repairEpub(
-              baseUrl: _serverUrlController.text.trim(),
-              fileName: book.name,
-              input: inputBytes,
-              approvals: approvals,
-            );
-      final savedPath = await FilePicker.saveFile(
-        fileName: repaired.fileName,
-        bytes: repaired.bytes,
-        mimeType: repaired.mimeType,
-      );
-      final report = offline
-          ? await _service.auditEpub(fileName: repaired.fileName, input: repaired.bytes)
-          : await _apiService.verifyEpub(
-              baseUrl: _serverUrlController.text.trim(),
-              fileName: repaired.fileName,
-              input: repaired.bytes,
-            );
-      if (mounted) {
-        setState(() {
-          _epubAudit = report;
-          _epubRepairChoices.clear();
-          _messages.add(savedPath == null
-              ? _t('EPUB Ğ¸ÑĞ¿Ñ€Ğ°Ğ²Ğ»ĞµĞ½ Ğ¸ Ğ¿Ñ€Ğ¾Ğ²ĞµÑ€ĞµĞ½, Ğ½Ğ¾ ÑĞ¾Ñ…Ñ€Ğ°Ğ½ĞµĞ½Ğ¸Ğµ Ğ¾Ñ‚Ğ¼ĞµĞ½ĞµĞ½Ğ¾.', 'The EPUB was repaired and verified, but saving was cancelled.')
-              : _t('EPUB Ğ¸ÑĞ¿Ñ€Ğ°Ğ²Ğ»ĞµĞ½ Ğ¸ Ğ¿Ğ¾Ğ²Ñ‚Ğ¾Ñ€Ğ½Ğ¾ Ğ¿Ñ€Ğ¾Ğ²ĞµÑ€ĞµĞ½: ${repaired.fileName}', 'EPUB repaired and re-audited: ${repaired.fileName}'));
-        });
-      }
-    } catch (error) {
-      if (mounted) setState(() => _messages.add(_t('Ğ˜ÑĞ¿Ñ€Ğ°Ğ²Ğ»ĞµĞ½Ğ¸Ğµ EPUB: $error', 'EPUB repair: $error')));
-    } finally {
-      if (mounted) setState(() => _epubBusy = false);
-    }
-  }
-
-  bool get _canRepairAuditedEpub {
-    final unique = (_epubAudit?['unique_repairs'] as List?) ?? const [];
-    return unique.isNotEmpty || _epubRepairChoices.isNotEmpty;
-  }
-
-  Widget _buildEpubAuditReport() {
-    final report = _epubAudit ?? const <String, dynamic>{};
-    final navigation = report['navigation'] is Map
-        ? Map<String, dynamic>.from(report['navigation'] as Map)
-        : <String, dynamic>{};
-    int count(Object? value) => value is List ? value.length : value is num ? value.toInt() : 0;
-    final issues = (navigation['issues'] as List?) ?? const [];
-    final resourceMissing = count(report['missing']);
-    final manifestMissing = count(report['missing_manifest']);
-    final spineMissing = count(report['missing_spine']);
-    final unique = count(report['unique_repairs']);
-    final ambiguous = count(report['ambiguous_repairs']);
-    final navMissing = count(navigation['missing_fragments']);
-    final duplicateIds = count(navigation['duplicate_ids']);
-    final orphanNotes = count(navigation['orphan_footnotes']);
-    final missingBacklinks = count(navigation['missing_backlinks']);
-    final brokenBacklinks = count(navigation['broken_backlinks']);
-    final navHealthy = navigation['healthy'] == true;
-    final offlineAudit = report['analysis_mode'] == 'offline_flutter';
-    Widget metric(String value, String label) => Expanded(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(value, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
-        Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11)),
-      ]),
-    );
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 10),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Icon(
-              resourceMissing == 0 && manifestMissing == 0 && spineMissing == 0 && (navigation.isEmpty || navHealthy)
-                  ? Icons.verified_outlined
-                  : Icons.warning_amber_rounded,
-              color: resourceMissing == 0 && manifestMissing == 0 && (navigation.isEmpty || navHealthy)
-                  ? const Color(0xFFA8E063)
-                  : Colors.orangeAccent,
-            ),
-            const SizedBox(width: 8),
-            Expanded(child: Text(_t('Ğ ĞµĞ·ÑƒĞ»ÑŒÑ‚Ğ°Ñ‚ Ğ¿Ñ€Ğ¾Ğ²ĞµÑ€ĞºĞ¸ EPUB', 'EPUB audit result'), style: const TextStyle(fontWeight: FontWeight.w700))),
-          ]),
-          const SizedBox(height: 10),
-          Row(children: [
-            metric('$resourceMissing', _t('Ğ±Ğ¸Ñ‚Ñ‹Ñ… Ñ€ĞµÑÑƒÑ€ÑĞ¾Ğ²', 'broken resources')),
-            metric('$manifestMissing', _t('Ğ¾Ñ‚ÑÑƒÑ‚ÑÑ‚Ğ²ÑƒĞµÑ‚ Ğ² manifest', 'missing from manifest')),
-            metric('$unique', _t('Ğ¾Ğ´Ğ½Ğ¾Ğ·Ğ½Ğ°Ñ‡Ğ½Ñ‹Ñ… Ğ¸ÑĞ¿Ñ€Ğ°Ğ²Ğ»ĞµĞ½Ğ¸Ğ¹', 'unique repair suggestions')),
-          ]),
-          const Divider(height: 20),
-          if (offlineAudit) ...[
-            Text(
-              report['offline_scope']?.toString() ?? _t('Ğ’Ñ‹Ğ¿Ğ¾Ğ»Ğ½ĞµĞ½Ğ° Ğ¾Ğ³Ñ€Ğ°Ğ½Ğ¸Ñ‡ĞµĞ½Ğ½Ğ°Ñ Ğ¾Ñ„Ğ»Ğ°Ğ¹Ğ½-Ğ¿Ñ€Ğ¾Ğ²ĞµÑ€ĞºĞ°.', 'A limited offline audit was performed.'),
-              style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
-            ),
-            const SizedBox(height: 8),
-            Row(children: [
-              metric('${navigation['internal_links'] ?? 0}', _t(_t('Ğ²Ğ½ÑƒÑ‚Ñ€ĞµĞ½Ğ½Ğ¸Ñ… ÑÑÑ‹Ğ»Ğ¾Ğº', 'internal links'), 'internal links')),
-              metric('${navigation['footnotes'] ?? 0}', _t(_t('ÑĞ½Ğ¾ÑĞ¾Ğº', 'footnotes'), 'footnotes')),
-              metric('${navigation['note_backlinks'] ?? 0}', _t(_t('Ğ¾Ğ±Ñ€Ğ°Ñ‚Ğ½Ñ‹Ñ… ÑÑÑ‹Ğ»Ğ¾Ğº', 'backlinks'), 'backlinks')),
-            ]),
-            const SizedBox(height: 8),
-            Wrap(spacing: 8, runSpacing: 6, children: [
-              _auditBadge(_t('ĞŸÑ€Ğ¾Ğ±Ğ»ĞµĞ¼Ñ‹ spine: $spineMissing', 'Spine issues: $spineMissing'), spineMissing == 0),
-              _auditBadge(_t(_t('Ğ‘Ğ¸Ñ‚Ñ‹Ğµ Ñ„Ñ€Ğ°Ğ³Ğ¼ĞµĞ½Ñ‚Ñ‹: $navMissing', 'Broken fragments: $navMissing'), 'Broken fragments: $navMissing'), navMissing == 0),
-              _auditBadge(_t(_t('Ğ”ÑƒĞ±Ğ»Ğ¸ ID: $duplicateIds', 'Duplicate IDs: $duplicateIds'), 'Duplicate IDs: $duplicateIds'), duplicateIds == 0),
-              _auditBadge(_t(_t('Ğ¡Ğ¸Ñ€Ğ¾Ñ‚ÑĞºĞ¸Ğµ ÑĞ½Ğ¾ÑĞºĞ¸: $orphanNotes', 'Orphaned footnotes: $orphanNotes'), 'Orphaned footnotes: $orphanNotes'), orphanNotes == 0),
-              _auditBadge(_t(_t('ĞĞµÑ‚ Ğ¾Ğ±Ñ€Ğ°Ñ‚Ğ½Ñ‹Ñ… ÑÑÑ‹Ğ»Ğ¾Ğº: $missingBacklinks', 'Missing backlinks: $missingBacklinks'), 'Missing backlinks: $missingBacklinks'), missingBacklinks == 0),
-            ]),
-          ]
-          else ...[
-            Text(_t('ĞĞ°Ğ²Ğ¸Ğ³Ğ°Ñ†Ğ¸Ñ Ğ¸ ÑĞ½Ğ¾ÑĞºĞ¸', 'Navigation and footnotes'), style: const TextStyle(fontWeight: FontWeight.w600)),
-            const SizedBox(height: 8),
-            Row(children: [
-              metric('${navigation['internal_links'] ?? 0}', _t('Ğ²Ğ½ÑƒÑ‚Ñ€ĞµĞ½Ğ½Ğ¸Ñ… ÑÑÑ‹Ğ»Ğ¾Ğº', 'internal links')),
-              metric('${navigation['footnotes'] ?? 0}', _t('ÑĞ½Ğ¾ÑĞ¾Ğº', 'footnotes')),
-              metric('${navigation['note_backlinks'] ?? 0}', _t('Ğ¾Ğ±Ñ€Ğ°Ñ‚Ğ½Ñ‹Ñ… ÑÑÑ‹Ğ»Ğ¾Ğº', 'backlinks')),
-            ]),
-            const SizedBox(height: 8),
-            Wrap(spacing: 8, runSpacing: 6, children: [
-              _auditBadge(_t('Ğ‘Ğ¸Ñ‚Ñ‹Ğµ Ñ„Ñ€Ğ°Ğ³Ğ¼ĞµĞ½Ñ‚Ñ‹: $navMissing', 'Broken fragments: $navMissing'), navMissing == 0),
-              _auditBadge(_t('Ğ”ÑƒĞ±Ğ»Ğ¸ ID: $duplicateIds', 'Duplicate IDs: $duplicateIds'), duplicateIds == 0),
-              _auditBadge(_t('Ğ¡Ğ¸Ñ€Ğ¾Ñ‚ÑĞºĞ¸Ğµ ÑĞ½Ğ¾ÑĞºĞ¸: $orphanNotes', 'Orphaned footnotes: $orphanNotes'), orphanNotes == 0),
-              _auditBadge(_t('ĞĞµÑ‚ Ğ¾Ğ±Ñ€Ğ°Ñ‚Ğ½Ñ‹Ñ… ÑÑÑ‹Ğ»Ğ¾Ğº: $missingBacklinks', 'Missing backlinks: $missingBacklinks'), missingBacklinks == 0),
-              _auditBadge(_t('ĞÑˆĞ¸Ğ±Ğ¾Ñ‡Ğ½Ñ‹Ğµ Ğ¾Ğ±Ñ€Ğ°Ñ‚Ğ½Ñ‹Ğµ ÑÑÑ‹Ğ»ĞºĞ¸: $brokenBacklinks', 'Invalid backlinks: $brokenBacklinks'), brokenBacklinks == 0),
-              _auditBadge(_t('ĞĞµĞ¾Ğ´Ğ½Ğ¾Ğ·Ğ½Ğ°Ñ‡Ğ½Ñ‹Ğµ Ñ€ĞµÑÑƒÑ€ÑÑ‹: $ambiguous', 'Ambiguous resources: $ambiguous'), ambiguous == 0),
-            ]),
-          ],
-          if (issues.isNotEmpty) ...[
-            const Divider(height: 20),
-            Text(_t('ĞŸÑ€Ğ¾Ğ±Ğ»ĞµĞ¼Ñ‹ Ğ½Ğ°Ğ²Ğ¸Ğ³Ğ°Ñ†Ğ¸Ğ¸', 'Navigation issues'), style: const TextStyle(fontWeight: FontWeight.w600)),
-            ...issues.take(12).map((issue) {
-              if (issue is! Map) return const SizedBox.shrink();
-              return Padding(
-                padding: const EdgeInsets.only(top: 5),
-                child: Text(
-                  'â€¢ ${issue['kind'] ?? 'issue'}: ${issue['message'] ?? issue['target'] ?? ''}',
-                  style: const TextStyle(color: Colors.orangeAccent, fontSize: 12),
-                ),
-              );
-            }),
-            if (issues.length > 12)
-              Text(_t('Ğ˜ ĞµÑ‰Ñ‘ ${issues.length - 12} Ğ¿Ñ€Ğ¾Ğ±Ğ»ĞµĞ¼â€¦', 'And ${issues.length - 12} more issuesâ€¦'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11)),
-          ],
-          ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            title: Text(_t('ĞŸĞ¾Ğ»Ğ½Ñ‹Ğ¹ JSON-Ğ¾Ñ‚Ñ‡Ñ‘Ñ‚', 'Full JSON report')),
-            children: [
-              SelectableText(const JsonEncoder.withIndent('  ').convert(report)),
-            ],
-          ),
-        ]),
-      ),
-    );
-  }
-
-  Widget _auditBadge(String label, bool healthy) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(14),
-      color: healthy ? const Color(0x1FA8E063) : const Color(0x1FFFAB40),
-    ),
-    child: Text(label, style: TextStyle(
-      fontSize: 11,
-      color: healthy ? const Color(0xFFA8E063) : Colors.orangeAccent,
-    )),
-  );
-
-  Widget _buildChapterPreview() {
-    final report = _chapterPreview;
-    if (report == null) return const SizedBox.shrink();
-    final chapters = (report['proposed_splits'] as List?) ?? const [];
-    final longSections = (report['long_sections'] as List?) ?? const [];
-    final targetKb = report['target_kb'];
-    Widget metric(String value, String label) => Expanded(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(value, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-        Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11)),
-      ]),
-    );
-    return Card(
-      margin: const EdgeInsets.only(top: 10),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(_t('Ğ ĞµĞ·ÑƒĞ»ÑŒÑ‚Ğ°Ñ‚ Ğ°Ğ½Ğ°Ğ»Ğ¸Ğ·Ğ°', 'Analysis result'), style: Theme.of(context).textTheme.titleSmall),
-          if (report['analysis_mode'] == 'offline_flutter')
-            Text(_t('Ğ›Ğ¾ĞºĞ°Ğ»ÑŒĞ½Ñ‹Ğ¹ Ğ°Ğ½Ğ°Ğ»Ğ¸Ğ·Ğ°Ñ‚Ğ¾Ñ€ Flutter Â· Ğ±ĞµĞ· Ğ¾Ñ‚Ğ¿Ñ€Ğ°Ğ²ĞºĞ¸ Ñ„Ğ°Ğ¹Ğ»Ğ° Ğ½Ğ° ÑĞµÑ€Ğ²ĞµÑ€', 'Local Flutter analyzer Â· file is not uploaded to a server'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11)),
-          const SizedBox(height: 8),
-          Row(children: [
-            metric('${report['chapter_count'] ?? chapters.length}', _t('Ñ€Ğ°Ğ·Ğ´ĞµĞ»Ğ¾Ğ²', 'sections')),
-            metric(targetKb == null ? 'â€”' : (_useEnglish ? '$targetKb KB' : '$targetKb ĞšĞ‘'), _t('Ñ†ĞµĞ»ĞµĞ²Ğ¾Ğ¹ Ñ€Ğ°Ğ·Ğ¼ĞµÑ€', 'target size')),
-            metric('${longSections.length}', _t('Ğ´Ğ»Ğ¸Ğ½Ğ½Ñ‹Ñ… Ñ€Ğ°Ğ·Ğ´ĞµĞ»Ğ¾Ğ²', 'long sections')),
-          ]),
-          const SizedBox(height: 8),
-          Text(_useEnglish ? 'Words: ${report['word_count'] ?? 'â€”'} Â· Paragraphs: ${report['paragraph_count'] ?? 'â€”'} Â· Top-level headings: ${report['top_level_heading_count'] ?? 'â€”'} Â· Resources: ${report['asset_count'] ?? 'â€”'} Â· Links: ${report['link_count'] ?? 'â€”'}' : 'Ğ¡Ğ»Ğ¾Ğ²: ${report['word_count'] ?? 'â€”'} Â· ĞĞ±Ğ·Ğ°Ñ†ĞµĞ²: ${report['paragraph_count'] ?? 'â€”'} Â· Ğ—Ğ°Ğ³Ğ¾Ğ»Ğ¾Ğ²ĞºĞ¾Ğ² Ğ²ĞµÑ€Ñ…Ğ½ĞµĞ³Ğ¾ ÑƒÑ€Ğ¾Ğ²Ğ½Ñ: ${report['top_level_heading_count'] ?? 'â€”'} Â· Ğ ĞµÑÑƒÑ€ÑĞ¾Ğ²: ${report['asset_count'] ?? 'â€”'} Â· Ğ¡ÑÑ‹Ğ»Ğ¾Ğº: ${report['link_count'] ?? 'â€”'}', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 11)),
-          const Divider(height: 20),
-          if (chapters.isEmpty)
-            Text(_t('Ğ—Ğ°Ğ³Ğ¾Ğ»Ğ¾Ğ²ĞºĞ¸ Ğ´Ğ»Ñ Ñ€Ğ°Ğ·Ğ´ĞµĞ»ĞµĞ½Ğ¸Ñ Ğ½Ğµ Ğ½Ğ°Ğ¹Ğ´ĞµĞ½Ñ‹.', 'No split headings found.'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))
-          else
-            ...chapters.asMap().entries.map((entry) {
-              final item = entry.value;
-              if (item is! Map) return const SizedBox.shrink();
-              final title = item['title'] is String && (item['title'] as String).isNotEmpty
-                  ? item['title'] as String
-                  : _t('Ğ Ğ°Ğ·Ğ´ĞµĞ» ${entry.key + 1}', 'Section ${entry.key + 1}');
-              final kb = item['estimated_kb'] is num
-                  ? (item['estimated_kb'] as num).toStringAsFixed(1)
-                  : item['estimated_text_bytes'] is num
-                      ? ((item['estimated_text_bytes'] as num) / 1024).toStringAsFixed(1)
-                      : 'â€”';
-              final words = item['words'] is num ? item['words'].toString() : 'â€”';
-              final first = item['first_node_index'];
-              final last = item['last_node_index'];
-              final boundary = first is num && last is num
-                  ? _t('Ğ£Ğ·Ğ»Ñ‹ ${first + 1}â€“${last + 1}', 'Nodes ${first + 1}â€“${last + 1}')
-                  : _t('Ğ“Ñ€Ğ°Ğ½Ğ¸Ñ†Ğ° Ğ³Ğ»Ğ°Ğ²Ñ‹ Ğ¿Ğ¾ Ğ·Ğ°Ğ³Ğ¾Ğ»Ğ¾Ğ²ĞºÑƒ', 'Chapter boundary by heading');
-              final oversized = item['exceeds_target'] == true || item['exceeds_long_section_threshold'] == true;
-              return ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                leading: CircleAvatar(
-                  radius: 15,
-                  child: Text('${entry.key + 1}', style: const TextStyle(fontSize: 12)),
-                ),
-                title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
-                subtitle: Text(_useEnglish ? '$boundary Â· $kb KB Â· $words words' : '$boundary Â· $kb ĞšĞ‘ Â· $words ÑĞ»Ğ¾Ğ²'),
-                trailing: oversized
-                    ? Tooltip(message: _t('ĞŸÑ€ĞµĞ²Ñ‹ÑˆĞ°ĞµÑ‚ Ñ†ĞµĞ»ĞµĞ²Ğ¾Ğ¹ Ñ€Ğ°Ğ·Ğ¼ĞµÑ€ Ğ¸Ğ»Ğ¸ Ğ¿Ğ¾Ñ€Ğ¾Ğ³ ÑĞ»Ğ¾Ğ²', 'Exceeds target size or word threshold'), child: const Icon(Icons.warning_amber_rounded, color: Colors.orangeAccent))
-                    : const Icon(Icons.check_circle_outline, color: Color(0xFFA8E063)),
-              );
-            }),
-          if ((report['warnings'] as List?)?.isNotEmpty == true) ...[
-            const Divider(height: 20),
-            ...((report['warnings'] as List).whereType<String>().map((warning) => Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Text('â€¢ $warning', style: const TextStyle(color: Colors.orangeAccent, fontSize: 12)),
-            ))),
-          ],
-          if (longSections.isNotEmpty) ...[
-            const Divider(height: 20),
-            Text(_t('Ğ”Ğ»Ğ¸Ğ½Ğ½Ñ‹Ğµ Ñ€Ğ°Ğ·Ğ´ĞµĞ»Ñ‹', 'Long sections'), style: const TextStyle(fontWeight: FontWeight.w600)),
-            ...longSections.map((item) {
-              if (item is! Map) return const SizedBox.shrink();
-              final title = item['title'] ?? _t('Ğ‘ĞµĞ· Ğ½Ğ°Ğ·Ğ²Ğ°Ğ½Ğ¸Ñ', 'Untitled');
-              final kb = item['estimated_kb'] is num ? item['estimated_kb'] : 'â€”';
-              return Padding(
-                padding: const EdgeInsets.only(top: 5),
-                child: Text(_useEnglish ? 'â€¢ $title â€” $kb KB' : 'â€¢ $title â€” $kb ĞšĞ‘', style: const TextStyle(color: Colors.orangeAccent)),
-              );
-            }),
-          ],
-        ]),
-      ),
-    );
-  }
-
-  Widget _buildServerCard() => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Icon(Icons.dns_rounded, color: Theme.of(context).colorScheme.primary),
-          const SizedBox(width: 12),
-          Expanded(child: Text(_t('Ğ¡ĞµÑ€Ğ²ĞµÑ€', 'Server'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
-        ]),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(_t('Ğ˜ÑĞ¿Ğ¾Ğ»ÑŒĞ·Ğ¾Ğ²Ğ°Ñ‚ÑŒ ÑĞµÑ€Ğ²ĞµÑ€', 'Use server')),
-          secondary: const Icon(Icons.storage_rounded),
-          value: _serverEnabled,
-          onChanged: _busy || _serverBusy ? null : _toggleServer,
-        ),
-        TextField(
-          controller: _serverUrlController,
-          enabled: _serverEnabled && !_busy && !_serverBusy,
-          keyboardType: TextInputType.url,
-          decoration: InputDecoration(
-            labelText: _t('ĞĞ´Ñ€ĞµÑ ÑĞµÑ€Ğ²ĞµÑ€Ğ°', 'Server address'),
-            hintText: 'https://converter.example.com',
-            prefixIcon: const Icon(Icons.link_rounded),
-          ),
-          onSubmitted: (_) => _connectServer(),
-        ),
-        const SizedBox(height: 10),
-        TextField(
-          controller: _apiKeyController,
-          enabled: _serverEnabled && !_busy && !_serverBusy,
-          obscureText: !_showApiKey,
-          decoration: InputDecoration(
-            labelText: _t('ĞšĞ»ÑÑ‡ API (Ğ¾Ğ¿Ñ†Ğ¸Ğ¾Ğ½Ğ°Ğ»ÑŒĞ½Ğ¾)', 'API key (optional)'),
-            prefixIcon: const Icon(Icons.lock_outline_rounded),
-            suffixIcon: IconButton(
-              tooltip: _showApiKey ? _t('Ğ¡ĞºÑ€Ñ‹Ñ‚ÑŒ ĞºĞ»ÑÑ‡', 'Hide key') : _t('ĞŸĞ¾ĞºĞ°Ğ·Ğ°Ñ‚ÑŒ ĞºĞ»ÑÑ‡', 'Show key'),
-              icon: Icon(_showApiKey ? Icons.visibility_off_outlined : Icons.visibility_outlined),
-              onPressed: () => setState(() => _showApiKey = !_showApiKey),
-            ),
-          ),
-          onChanged: (value) { _apiService.apiKey = value.trim(); _saveConversionSettings(); },
-        ),
-        const SizedBox(height: 12),
-        Wrap(spacing: 10, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          OutlinedButton.icon(
-            onPressed: !_serverEnabled || _busy || _serverBusy ? null : _connectServer,
-            icon: _serverBusy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.link_rounded),
-            label: Text(_serverBusy ? _t('ĞŸÑ€Ğ¾Ğ²ĞµÑ€ĞºĞ°â€¦', 'Checkingâ€¦') : _t('ĞŸÑ€Ğ¾Ğ²ĞµÑ€Ğ¸Ñ‚ÑŒ ÑĞ¾ĞµĞ´Ğ¸Ğ½ĞµĞ½Ğ¸Ğµ', 'Test connection')),
-          ),
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(_serverCapabilities == null ? Icons.info_outline : Icons.check_circle, color: _serverCapabilities == null ? Theme.of(context).colorScheme.onSurfaceVariant : const Color(0xFF16833B), size: 20),
-            const SizedBox(width: 6),
-            Text(_serverStatus, style: TextStyle(color: _serverCapabilities == null ? Theme.of(context).colorScheme.onSurfaceVariant : const Color(0xFF16833B), fontWeight: FontWeight.w600)),
-          ]),
-        ]),
-        if (_serverCapabilities != null && _serverCapabilities!.availableBackends.length > 1)
-          _optionDropdown(_t('Ğ”Ğ²Ğ¸Ğ¶Ğ¾Ğº ĞºĞ¾Ğ½Ğ²ĞµÑ€Ñ‚Ğ°Ñ†Ğ¸Ğ¸', 'Conversion engine'), _serverBackend, {
-            'native': 'EInkXT Native',
-            'calibre': 'Calibre',
-            'auto': _t('ĞĞ²Ñ‚Ğ¾ (ÑĞ½Ğ°Ñ‡Ğ°Ğ»Ğ° Native)', 'Auto (Native first)'),
-          }, (value) { setState(() => _serverBackend = value); _saveConversionSettings(); }),
-        if (_serverCapabilities != null)
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(_t('ĞŸÑ€ĞµĞ´Ğ¿Ğ¾Ñ‡Ğ¸Ñ‚Ğ°Ñ‚ÑŒ ÑĞµÑ€Ğ²ĞµÑ€Ğ½ÑƒÑ ĞºĞ¾Ğ½Ğ²ĞµÑ€Ñ‚Ğ°Ñ†Ğ¸Ñ', 'Prefer server conversion')),
-            value: _preferServer,
-            onChanged: _busy ? null : (value) { setState(() => _preferServer = value); _saveConversionSettings(); },
-          ),
-        Text(_t('Ğ”Ğ»Ñ Ğ¿ÑƒĞ±Ğ»Ğ¸Ñ‡Ğ½Ñ‹Ñ… Ğ°Ğ´Ñ€ĞµÑĞ¾Ğ² Ğ¸ÑĞ¿Ğ¾Ğ»ÑŒĞ·ÑƒĞ¹Ñ‚Ğµ HTTPS. API-ĞºĞ»ÑÑ‡ Ğ¾Ñ‚Ğ¿Ñ€Ğ°Ğ²Ğ»ÑĞµÑ‚ÑÑ Ğ² Ğ·Ğ°Ğ³Ğ¾Ğ»Ğ¾Ğ²ĞºĞµ X-API-Key.', 'Use HTTPS for public addresses. The API key is sent in the X-API-Key header.'), style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-      ]),
-    ),
-  );
-
-  Widget _optionDropdown(
-    String label,
-    String value,
-    Map<String, String> options,
-    ValueChanged<String> onChanged,
-  ) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 6),
-    child: DropdownButtonFormField<String>(
-      initialValue: value,
-      isExpanded: true,
-      decoration: InputDecoration(labelText: label),
-      items: options.entries.map((entry) => DropdownMenuItem(value: entry.key, child: Text(entry.value))).toList(),
-      onChanged: _busy ? null : (next) { if (next != null) onChanged(next); },
-    ),
-  );
-
-  void _showMessage(String message) {
-    if (mounted) setState(() => _messages.add(message));
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _serverUrlController.dispose();
-    _apiKeyController.dispose();
-    _apiService.close();
-    super.dispose();
-  }
-
-  String _formatBadge(String fileName) {
-    final extension = _extensionOf(fileName);
-    if (extension == '.fb2.zip' || extension == '.fbz') return 'FB2.ZIP';
-    if (extension == '.fb3.zip') return 'FB3.ZIP';
-    if (extension == '.kepub.epub' || extension == '.kepub') return 'KEPUB';
-    return extension.replaceFirst('.', '').toUpperCase();
-  }
-
-  Color _fileAccent(String fileName) {
-    final extension = _extensionOf(fileName);
-    if (extension == '.pdf') return const Color(0xFFD94343);
-    if (extension == '.md' || extension == '.markdown' || extension == '.txt') return const Color(0xFF65738A);
-    if (extension.contains('fb')) return const Color(0xFF5948D1);
-    return Theme.of(context).colorScheme.primary;
-  }
-
-  Future<void> _chooseOutputFolder() async {
-    try {
-      final label = await _batchOutputService.pickOutputDirectory();
-      if (!mounted || label == null || label.isEmpty) return;
-      setState(() => _outputFolderLabel = label);
-      await _saveConversionSettings();
-    } catch (error) {
-      _showMessage(_t('ĞĞµ ÑƒĞ´Ğ°Ğ»Ğ¾ÑÑŒ Ğ²Ñ‹Ğ±Ñ€Ğ°Ñ‚ÑŒ Ğ¿Ğ°Ğ¿ĞºÑƒ Ğ²Ñ‹Ğ²Ğ¾Ğ´Ğ°: $error', 'Could not select output folder: $error'));
-    }
-  }
-
-  Future<void> _showAdvancedSettings() async {
-    String presetLabel(ImageProcessingPreset preset) => switch (preset) {
-      ImageProcessingPreset.custom => _t('ĞŸĞ¾Ğ»ÑŒĞ·Ğ¾Ğ²Ğ°Ñ‚ĞµĞ»ÑŒÑĞºĞ¸Ğ¹', 'Custom'),
-      ImageProcessingPreset.original => _t('ĞÑ€Ğ¸Ğ³Ğ¸Ğ½Ğ°Ğ»', 'Original'),
-      ImageProcessingPreset.photo => _t('Ğ¤Ğ¾Ñ‚Ğ¾', 'Photo'),
-      ImageProcessingPreset.gray4 => _t('4 ÑƒÑ€Ğ¾Ğ²Ğ½Ñ ÑĞµÑ€Ğ¾Ğ³Ğ¾', '4 gray levels'),
-      ImageProcessingPreset.gray16 => _t('16 ÑƒÑ€Ğ¾Ğ²Ğ½ĞµĞ¹ ÑĞµÑ€Ğ¾Ğ³Ğ¾', '16 gray levels'),
-      ImageProcessingPreset.engraving => _t('ĞœĞ¾Ğ½Ğ¾Ñ…Ñ€Ğ¾Ğ¼Ğ½Ğ°Ñ Ğ³Ñ€Ğ°Ğ²ÑÑ€Ğ°', 'Monochrome engraving'),
-      ImageProcessingPreset.document => _t('Ğ”Ğ¾ĞºÑƒĞ¼ĞµĞ½Ñ‚', 'Document'),
-    };
-
-    String ditherLabel(ImageDither algorithm) => switch (algorithm) {
-      ImageDither.none => _t('ĞĞµÑ‚', 'None'),
-      ImageDither.atkinson => _t('ĞÑ‚ĞºĞ¸Ğ½ÑĞ¾Ğ½', 'Atkinson'),
-      ImageDither.floydSteinberg => _t('Ğ¤Ğ»Ğ¾Ğ¹Ğ´ â€” Ğ¡Ñ‚ĞµĞ¹Ğ½Ğ±ĞµÑ€Ğ³', 'Floydâ€“Steinberg'),
-    };
-
-    Widget percentSlider(String label, int value, int max, int divisions, ValueChanged<double>? onChanged) =>
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('$label: $value%'),
-            Slider(
-              value: value.toDouble(),
-              max: max.toDouble(),
-              divisions: divisions,
-              semanticFormatterCallback: (value) => _t('$label: ${value.round()} Ğ¿Ñ€Ğ¾Ñ†ĞµĞ½Ñ‚Ğ¾Ğ²', '$label: ${value.round()} percent'),
-              onChanged: onChanged,
-            ),
-          ],
-        );
-
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (context, updateSheet) => Padding(
-          padding: EdgeInsets.fromLTRB(20, 8, 20, MediaQuery.of(context).viewInsets.bottom + 24),
-          child: SingleChildScrollView(child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(_t('ĞŸĞ°Ñ€Ğ°Ğ¼ĞµÑ‚Ñ€Ñ‹ Ğ¾Ğ±Ñ€Ğ°Ğ±Ğ¾Ñ‚ĞºĞ¸ ĞºĞ½Ğ¸Ğ³Ğ¸', 'Book processing parameters'), style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<ImageProcessingPreset>(
-                key: ValueKey(_imagePreset),
-                initialValue: _imagePreset,
-                isExpanded: true,
-                decoration: InputDecoration(labelText: _t('ĞŸÑ€ĞµÑĞµÑ‚ Ğ¾Ğ±Ñ€Ğ°Ğ±Ğ¾Ñ‚ĞºĞ¸ Ğ¸Ğ·Ğ¾Ğ±Ñ€Ğ°Ğ¶ĞµĞ½Ğ¸Ğ¹', 'Image processing preset')),
-                items: ImageProcessingPreset.values.map((preset) => DropdownMenuItem(
-                  value: preset, child: Text(presetLabel(preset), overflow: TextOverflow.ellipsis),
-                )).toList(),
-                onChanged: (value) {
-                  if (value == null) return;
-                  setState(() => _applyImageProcessingPreset(value));
-                  updateSheet(() {});
-                  _saveConversionSettings();
-                },
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(_t('ĞĞ¿Ñ‚Ğ¸Ğ¼Ğ¸Ğ·Ğ¸Ñ€Ğ¾Ğ²Ğ°Ñ‚ÑŒ Ğ¸Ğ·Ğ¾Ğ±Ñ€Ğ°Ğ¶ĞµĞ½Ğ¸Ñ', 'Optimize images')),
-                value: _optimizeImages,
-                onChanged: (value) { _editImageTone(() => _optimizeImages = value); updateSheet(() {}); _saveConversionSettings(); },
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(_t('ĞĞ¿Ñ‚Ğ¸Ğ¼Ğ¸Ğ·Ğ¸Ñ€Ğ¾Ğ²Ğ°Ñ‚ÑŒ Ğ¾Ğ±Ğ»Ğ¾Ğ¶ĞºÑƒ', 'Optimize cover')),
-                value: _optimizeCoverImages,
-                onChanged: !_optimizeImages ? null : (value) { setState(() => _optimizeCoverImages = value); updateSheet(() {}); _saveConversionSettings(); },
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(_t('ĞĞ¿Ñ‚Ğ¸Ğ¼Ğ¸Ğ·Ğ¸Ñ€Ğ¾Ğ²Ğ°Ñ‚ÑŒ Ğ¸Ğ·Ğ¾Ğ±Ñ€Ğ°Ğ¶ĞµĞ½Ğ¸Ñ Ğ²Ğ½ÑƒÑ‚Ñ€Ğ¸ ĞºĞ½Ğ¸Ğ³Ğ¸', 'Optimize interior images')),
-                value: _optimizeInteriorImages,
-                onChanged: !_optimizeImages ? null : (value) { setState(() => _optimizeInteriorImages = value); updateSheet(() {}); _saveConversionSettings(); },
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(_t('ĞÑ‚Ñ‚ĞµĞ½ĞºĞ¸ ÑĞµÑ€Ğ¾Ğ³Ğ¾', 'Grayscale')),
-                value: _grayscaleImages,
-                onChanged: !_optimizeImages ? null : (value) { _editImageTone(() => _grayscaleImages = value); updateSheet(() {}); _saveConversionSettings(); },
-              ),
-              percentSlider(
-                _t('Ğ¯Ñ€ĞºĞ¾ÑÑ‚ÑŒ', 'Brightness'), _imageBrightness, 400, 80,
-                !_optimizeImages ? null : (value) {
-                  _editImageTone(() => _imageBrightness = value.round());
-                  updateSheet(() {});
-                },
-              ),
-              percentSlider(
-                _t('ĞšĞ¾Ğ½Ñ‚Ñ€Ğ°ÑÑ‚', 'Contrast'), _imageContrast, 400, 80,
-                !_optimizeImages ? null : (value) {
-                  _editImageTone(() => _imageContrast = value.round());
-                  updateSheet(() {});
-                },
-              ),
-              percentSlider(
-                _t('ĞÑĞ²ĞµÑ‚Ğ»ĞµĞ½Ğ¸Ğµ Ñ„Ğ¾Ğ½Ğ°', 'Background whitening'), _imageWhitening, 100, 100,
-                !_optimizeImages ? null : (value) {
-                  _editImageTone(() => _imageWhitening = value.round());
-                  updateSheet(() {});
-                },
-              ),
-              if (_grayscaleImages) ...[
-                DropdownButtonFormField<int>(
-                  initialValue: _imageGrayLevels,
-                  decoration: InputDecoration(labelText: _t('Ğ£Ñ€Ğ¾Ğ²Ğ½Ğ¸ ÑĞµÑ€Ğ¾Ğ³Ğ¾', 'Gray levels')),
-                  items: [0, 2, 4, 16, 256].map((levels) => DropdownMenuItem(
-                    value: levels, child: Text(levels == 0 ? _t('ĞĞ²Ñ‚Ğ¾', 'Automatic') : '$levels'),
-                  )).toList(),
-                  onChanged: !_optimizeImages ? null : (value) {
-                    if (value == null) return;
-                    _editImageTone(() => _imageGrayLevels = value);
-                    updateSheet(() {});
-                    _saveConversionSettings();
-                  },
-                ),
-                DropdownButtonFormField<ImageDither>(
-                  initialValue: _imageDither,
-                  decoration: InputDecoration(labelText: _t('Ğ”Ğ¸Ğ·ĞµÑ€Ğ¸Ğ½Ğ³', 'Dithering')),
-                  items: ImageDither.values.map((algorithm) => DropdownMenuItem(
-                    value: algorithm, child: Text(ditherLabel(algorithm)),
-                  )).toList(),
-                  onChanged: !_optimizeImages || _imageGrayLevels == 256 ? null : (value) {
-                    if (value == null) return;
-                    _editImageTone(() => _imageDither = value);
-                    updateSheet(() {});
-                    _saveConversionSettings();
-                  },
-                ),
-              ],
-              Text(_t('ĞšĞ°Ñ‡ĞµÑÑ‚Ğ²Ğ¾ JPEG: ${_jpegQuality.round()}', 'JPEG quality: ${_jpegQuality.round()}')),
-              Slider(value: _jpegQuality, min: 1, max: 100, divisions: 99, semanticFormatterCallback: (value) => _t('ĞšĞ°Ñ‡ĞµÑÑ‚Ğ²Ğ¾ JPEG: ${value.round()} Ğ¿Ñ€Ğ¾Ñ†ĞµĞ½Ñ‚Ğ¾Ğ²', 'JPEG quality: ${value.round()} percent'), onChanged: (value) { setState(() => _jpegQuality = value); updateSheet(() {}); }),
-              Text(_t('ĞœĞ°ĞºÑĞ¸Ğ¼Ğ°Ğ»ÑŒĞ½Ğ°Ñ ÑÑ‚Ğ¾Ñ€Ğ¾Ğ½Ğ° Ğ¸Ğ·Ğ¾Ğ±Ñ€Ğ°Ğ¶ĞµĞ½Ğ¸Ñ: $_imageMaxSide px', 'Maximum image side: $_imageMaxSide px')),
-              Slider(value: _imageMaxSide.toDouble().clamp(64, 10000).toDouble(), min: 64, max: 10000, divisions: 248, semanticFormatterCallback: (value) => _t('ĞœĞ°ĞºÑĞ¸Ğ¼Ğ°Ğ»ÑŒĞ½Ğ°Ñ ÑÑ‚Ğ¾Ñ€Ğ¾Ğ½Ğ° Ğ¸Ğ·Ğ¾Ğ±Ñ€Ğ°Ğ¶ĞµĞ½Ğ¸Ñ: ${value.round()} Ğ¿Ğ¸ĞºÑĞµĞ»ĞµĞ¹', 'Maximum image side: ${value.round()} pixels'), onChanged: (value) { setState(() { _imageMaxSide = value.round(); _profile = 'custom'; }); updateSheet(() {}); }),
-              const SizedBox(height: 12),
-              SizedBox(width: double.infinity, child: FilledButton(onPressed: () { _saveConversionSettings(); Navigator.pop(sheetContext); }, child: Text(_t('Ğ“Ğ¾Ñ‚Ğ¾Ğ²Ğ¾', 'Done')))),
-            ],
-          )),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _showBookParameters() async {
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(_t('ĞŸĞ°Ñ€Ğ°Ğ¼ĞµÑ‚Ñ€Ñ‹ ĞºĞ½Ğ¸Ğ³Ğ¸', 'Book information'), style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 8),
-            if (_books.isEmpty) Text(_t('Ğ¡Ğ½Ğ°Ñ‡Ğ°Ğ»Ğ° Ğ´Ğ¾Ğ±Ğ°Ğ²ÑŒÑ‚Ğµ ĞºĞ½Ğ¸Ğ³Ğ¸ Ğ² Ğ¾Ñ‡ĞµÑ€ĞµĞ´ÑŒ.', 'Add books to the queue first.'))
-            else ..._books.map((book) => ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(Icons.menu_book_outlined, color: _fileAccent(book.name)),
-              title: Text(book.name, maxLines: 2, overflow: TextOverflow.ellipsis),
-              subtitle: Text('${_formatBadge(book.name)} Â· ${(book.queuedSizeBytes / (1024 * 1024)).toStringAsFixed(2)} MiB'),
-            )),
-            const SizedBox(height: 8),
-            SizedBox(width: double.infinity, child: FilledButton(onPressed: () => Navigator.pop(sheetContext), child: Text(_t('Ğ—Ğ°ĞºÑ€Ñ‹Ñ‚ÑŒ', 'Close')))),
-          ]),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildConverterPage(BuildContext context) {
-    final selectedProfile = _profiles.firstWhere((profile) => profile.id == _profile);
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-      children: [
-        CustomPaint(
-          foregroundPainter: _DashedRoundedBorderPainter(
-            color: Theme.of(context).colorScheme.outlineVariant,
-          ),
-          child: Card(
-            margin: EdgeInsets.zero,
-            clipBehavior: Clip.antiAlias,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            color: Theme.of(context).colorScheme.surface,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 20, 14, 14),
-              child: Column(children: [
-                Icon(Icons.note_add_outlined, size: 48, color: Theme.of(context).colorScheme.primary),
-                const SizedBox(height: 10),
-                Text(_t('Ğ”Ğ¾Ğ±Ğ°Ğ²ÑŒÑ‚Ğµ Ñ„Ğ°Ğ¹Ğ»Ñ‹ Ğ¸Ğ»Ğ¸ Ğ¿Ğ°Ğ¿ĞºÑƒ', 'Add files or a folder'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-                const SizedBox(height: 6),
-                Text(_t('ĞŸĞ¾Ğ´Ğ´ĞµÑ€Ğ¶Ğ¸Ğ²Ğ°ÑÑ‚ÑÑ: EPUB, FB2, MOBI, AZW3, TXT, RTF, HTML, MD, PDF Ğ¸ Ğ´Ñ€.', 'Supported: EPUB, FB2, MOBI, AZW3, TXT, RTF, HTML, MD, PDF and more.'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                const SizedBox(height: 16),
-                LayoutBuilder(builder: (context, constraints) {
-                  final addFile = OutlinedButton.icon(
-                    onPressed: _busy ? null : _pickBooks,
-                    icon: const Icon(Icons.insert_drive_file_outlined),
-                    label: Text(_t('Ğ”Ğ¾Ğ±Ğ°Ğ²Ğ¸Ñ‚ÑŒ Ñ„Ğ°Ğ¹Ğ»', 'Add file')),
-                  );
-                  final addFolder = OutlinedButton.icon(
-                    onPressed: _busy ? null : _pickFolder,
-                    icon: const Icon(Icons.folder_outlined),
-                    label: Text(_t('Ğ”Ğ¾Ğ±Ğ°Ğ²Ğ¸Ñ‚ÑŒ Ğ¿Ğ°Ğ¿ĞºÑƒ', 'Add folder')),
-                  );
-                  if (constraints.maxWidth < 400) {
-                    return Column(children: [
-                      SizedBox(width: double.infinity, child: addFile),
-                      const SizedBox(height: 8),
-                      SizedBox(width: double.infinity, child: addFolder),
-                    ]);
-                  }
-                  return Row(children: [
-                    Expanded(child: addFile),
-                    const SizedBox(width: 10),
-                    Expanded(child: addFolder),
-                  ]);
-                }),
-              ]),
-            ),
-          ),
-        ),
-        if (_books.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Card(
-            clipBehavior: Clip.antiAlias,
-            child: Column(children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 8, 6),
-                child: Row(children: [
-                  Expanded(child: Text(_t('Ğ¡Ğ¿Ğ¸ÑĞ¾Ğº Ñ„Ğ°Ğ¹Ğ»Ğ¾Ğ² (${_books.length})', 'File list (${_books.length})'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
-                  Semantics(
-                    button: true,
-                    enabled: !_busy,
-                    label: _t('ĞÑ‡Ğ¸ÑÑ‚Ğ¸Ñ‚ÑŒ Ğ¾Ñ‡ĞµÑ€ĞµĞ´ÑŒ Ñ„Ğ°Ğ¹Ğ»Ğ¾Ğ²', 'Clear file queue'),
-                    child: ExcludeSemantics(
-                      child: TextButton(onPressed: _busy ? null : _clearQueue, child: Text(_t('ĞÑ‡Ğ¸ÑÑ‚Ğ¸Ñ‚ÑŒ', 'Clear'))),
-                    ),
-                  ),
-                ]),
-              ),
-              const Divider(height: 1),
-              ..._books.asMap().entries.map((entry) {
-                final index = entry.key;
-                final book = entry.value;
-                final accent = _fileAccent(book.name);
-                return Column(children: [
-                  Semantics(
-                    container: true,
-                    explicitChildNodes: true,
-                    label: _t('Ğ¤Ğ°Ğ¹Ğ» ${book.name}', 'File ${book.name}'),
-                    child: ListTile(
-                      dense: false,
-                      leading: Container(
-                        width: 42, height: 42,
-                        decoration: BoxDecoration(color: accent.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(10)),
-                        child: Icon(Icons.description_outlined, color: accent),
-                      ),
-                      title: Text(book.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      subtitle: Text(_useEnglish ? '${(book.queuedSizeBytes / 1024).toStringAsFixed(1)} KB' : '${(book.queuedSizeBytes / 1024).toStringAsFixed(1)} ĞšĞ‘'),
-                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(color: accent.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(8)),
-                          child: Text(_formatBadge(book.name), style: TextStyle(color: accent, fontSize: 11, fontWeight: FontWeight.w700)),
-                        ),
-                        PopupMenuButton<String>(
-                          tooltip: _t('Ğ”ĞµĞ¹ÑÑ‚Ğ²Ğ¸Ñ Ñ Ñ„Ğ°Ğ¹Ğ»Ğ¾Ğ¼ ${book.name}', 'Actions for ${book.name}'),
-                          onSelected: (value) {
-                            if (value == 'remove') _removeQueuedBook(index);
-                            if (value == 'images') _showImagePreview(book);
-                            if (value == 'metadata') _editMetadata(book);
-                          },
-                          itemBuilder: (_) => [
-                            if (!_busy && isSupportedInputName(book.name, _localInputExtensions))
-                              PopupMenuItem(
-                                value: 'images',
-                                child: Text(_t('ĞŸÑ€ĞµĞ´Ğ¿Ñ€Ğ¾ÑĞ¼Ğ¾Ñ‚Ñ€ Ğ¸Ğ·Ğ¾Ğ±Ñ€Ğ°Ğ¶ĞµĞ½Ğ¸Ğ¹', 'Preview images')),
-                              ),
-                            if (!_busy && isSupportedInputName(book.name, _localInputExtensions))
-                              PopupMenuItem(
-                                value: 'metadata',
-                                child: Text(_t('Ğ˜Ğ·Ğ¼ĞµĞ½Ğ¸Ñ‚ÑŒ Ğ¼ĞµÑ‚Ğ°Ğ´Ğ°Ğ½Ğ½Ñ‹Ğµ', 'Edit metadata')),
-                              ),
-                            PopupMenuItem(
-                            value: 'remove',
-                            child: Text(_t('Ğ£Ğ´Ğ°Ğ»Ğ¸Ñ‚ÑŒ Ñ„Ğ°Ğ¹Ğ» ${book.name}', 'Remove ${book.name}')),
-                          )],
-                        ),
-                      ]),
-                    ),
-                  ),
-                  if (index != _books.length - 1) const Divider(height: 1, indent: 64),
-                ]);
-              }),
-            ]),
-          ),
-        ],
-        const SizedBox(height: 12),
-        Card(child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(_t('ĞŸĞ°Ñ€Ğ°Ğ¼ĞµÑ‚Ñ€Ñ‹ ĞºĞ¾Ğ½Ğ²ĞµÑ€Ñ‚Ğ°Ñ†Ğ¸Ğ¸', 'Conversion settings'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-            const SizedBox(height: 10),
-            Row(children: [
-              Expanded(child: DropdownButtonFormField<String>(
-                key: ValueKey('output-$_output'),
-                initialValue: _output,
-                isExpanded: true,
-                decoration: InputDecoration(labelText: _t('Ğ¤Ğ¾Ñ€Ğ¼Ğ°Ñ‚ Ğ²Ñ‹Ğ²Ğ¾Ğ´Ğ°', 'Output format')),
-                items: _outputItems(),
-                onChanged: _busy ? null : (value) { if (value != null) { setState(() => _output = value); _saveConversionSettings(); } },
-              )),
-              const SizedBox(width: 10),
-              Expanded(child: DropdownButtonFormField<String>(
-                key: ValueKey('profile-$_profile'),
-                initialValue: _profile,
-                isExpanded: true,
-                decoration: InputDecoration(labelText: _t('ĞŸÑ€Ğ¾Ñ„Ğ¸Ğ»ÑŒ', 'Profile')),
-                items: _profiles.map((profile) => DropdownMenuItem(value: profile.id, child: Text(_readerProfileName(profile), overflow: TextOverflow.ellipsis))).toList(),
-                onChanged: _busy ? null : (value) {
-                  if (value == null) return;
-                  setState(() => _applyReaderProfile(value));
-                  _saveConversionSettings();
-                },
-              )),
-            ]),
-            const SizedBox(height: 10),
-            Row(children: [
-              Expanded(child: OutlinedButton.icon(onPressed: _busy ? null : _showAdvancedSettings, icon: const Icon(Icons.tune_rounded), label: Text(_t('Ğ”Ğ¾Ğ¿. Ğ½Ğ°ÑÑ‚Ñ€Ğ¾Ğ¹ĞºĞ¸', 'Advanced')))),
-              const SizedBox(width: 10),
-              Expanded(child: OutlinedButton.icon(onPressed: _busy ? null : _showBookParameters, icon: const Icon(Icons.menu_book_outlined), label: Text(_t('ĞŸĞ°Ñ€Ğ°Ğ¼ĞµÑ‚Ñ€Ñ‹ ĞºĞ½Ğ¸Ğ³Ğ¸', 'Book options')))),
-            ]),
-            const SizedBox(height: 8),
-            Text(_t('Ğ­ĞºÑ€Ğ°Ğ½: ${selectedProfile.screen}', 'Screen: ${selectedProfile.screen}'), style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-          ]),
-        )),
-        const SizedBox(height: 12),
-        Card(child: ExpansionTile(
-          leading: Icon(Icons.tune_rounded, color: Theme.of(context).colorScheme.primary),
-          title: Text(_t('Ğ Ğ°ÑÑˆĞ¸Ñ€ĞµĞ½Ğ½Ñ‹Ğµ Ğ¿Ğ°Ñ€Ğ°Ğ¼ĞµÑ‚Ñ€Ñ‹', 'Advanced conversion options')),
-          subtitle: Text(_t('Ğ¡Ñ‚Ñ€ÑƒĞºÑ‚ÑƒÑ€Ğ°, Ñ€ĞµÑÑƒÑ€ÑÑ‹, EPUB Ğ¸ Ñ‚ĞµĞºÑÑ‚Ğ¾Ğ²Ñ‹Ğµ Ğ¿Ğ°Ñ€Ğ°Ğ¼ĞµÑ‚Ñ€Ñ‹', 'Structure, resources, EPUB and text options')),
-          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          children: [
-            SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('ĞÑ‡Ğ¸ÑÑ‚ĞºĞ° Ğ¸ Ğ½Ğ¾Ñ€Ğ¼Ğ°Ğ»Ğ¸Ğ·Ğ°Ñ†Ğ¸Ñ', 'Cleanup and normalization')), value: _cleanup, onChanged: _busy ? null : (v) { setState(() => _cleanup = v); _saveConversionSettings(); }),
-            SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Ğ˜ÑĞ¿Ñ€Ğ°Ğ²Ğ»ÑÑ‚ÑŒ Ğ¾Ğ´Ğ½Ğ¾Ğ·Ğ½Ğ°Ñ‡Ğ½Ñ‹Ğµ Ñ€ĞµÑÑƒÑ€ÑÑ‹ EPUB', 'Repair unambiguous EPUB resources')), value: _repairResources, onChanged: _busy ? null : (v) { setState(() => _repairResources = v); _saveConversionSettings(); }),
-            SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('ĞŸĞµÑ€ĞµÑÑ‚Ñ€Ğ¾Ğ¸Ñ‚ÑŒ Ğ¾Ğ³Ğ»Ğ°Ğ²Ğ»ĞµĞ½Ğ¸Ğµ', 'Rebuild table of contents')), value: _rebuildToc, onChanged: _busy ? null : (v) { setState(() => _rebuildToc = v); _saveConversionSettings(); }),
-            SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Ğ¡Ğ¾Ñ…Ñ€Ğ°Ğ½ÑÑ‚ÑŒ Ğ¼ĞµÑ‚Ğ°Ğ´Ğ°Ğ½Ğ½Ñ‹Ğµ', 'Preserve metadata')), value: _preserveMetadata, onChanged: _busy ? null : (v) { setState(() => _preserveMetadata = v); _saveConversionSettings(); }),
-            SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Ğ¡Ğ¾Ñ…Ñ€Ğ°Ğ½ÑÑ‚ÑŒ ÑÑ‚Ğ¸Ğ»Ğ¸', 'Preserve styles')), value: _preserveStyles, onChanged: _busy ? null : (v) { setState(() => _preserveStyles = v); _saveConversionSettings(); }),
-            SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Ğ¡Ğ¾Ñ…Ñ€Ğ°Ğ½ÑÑ‚ÑŒ Ğ²Ğ½ÑƒÑ‚Ñ€ĞµĞ½Ğ½Ğ¸Ğµ ÑÑÑ‹Ğ»ĞºĞ¸', 'Preserve internal links')), value: _preserveInternalLinks, onChanged: _busy ? null : (v) { setState(() => _preserveInternalLinks = v); _saveConversionSettings(); }),
-            SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Ğ¡Ğ¾Ñ…Ñ€Ğ°Ğ½ÑÑ‚ÑŒ ÑĞ½Ğ¾ÑĞºĞ¸', 'Preserve footnotes')), value: _preserveFootnotes, onChanged: _busy ? null : (v) { setState(() => _preserveFootnotes = v); _saveConversionSettings(); }),
-            SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Ğ¡Ğ¾Ñ…Ñ€Ğ°Ğ½ÑÑ‚ÑŒ Ğ¾Ğ±Ğ»Ğ¾Ğ¶ĞºÑƒ', 'Preserve cover')), value: _preserveCover, onChanged: _busy ? null : (v) { setState(() => _preserveCover = v); _saveConversionSettings(); }),
-            SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Ğ’ÑÑ‚Ñ€Ğ°Ğ¸Ğ²Ğ°Ñ‚ÑŒ ÑˆÑ€Ğ¸Ñ„Ñ‚Ñ‹', 'Embed fonts')), value: _embedFonts, onChanged: _busy ? null : (v) { setState(() => _embedFonts = v); _saveConversionSettings(); }),
-             ListTile(contentPadding: EdgeInsets.zero, title: Text(_t('ĞĞ´Ğ½Ğ¾Ğ²Ñ€ĞµĞ¼ĞµĞ½Ğ½Ğ¾ Ğ·Ğ°Ğ³Ñ€ÑƒĞ¶Ğ°Ñ‚ÑŒ Ğ¸ ĞºĞ¾Ğ½Ğ²ĞµÑ€Ñ‚Ğ¸Ñ€Ğ¾Ğ²Ğ°Ñ‚ÑŒ ĞºĞ½Ğ¸Ğ³', 'Books loaded and converted simultaneously')), subtitle: Text(_t('Ğ‘Ğ¾Ğ»ÑŒÑˆĞµ Ğ¿Ğ¾Ñ‚Ğ¾ĞºĞ¾Ğ² ÑƒÑĞºĞ¾Ñ€ÑĞµÑ‚ Ğ¿Ğ°ĞºĞµÑ‚Ğ½ÑƒÑ Ğ¾Ğ±Ñ€Ğ°Ğ±Ğ¾Ñ‚ĞºÑƒ, Ğ½Ğ¾ ÑƒĞ²ĞµĞ»Ğ¸Ñ‡Ğ¸Ğ²Ğ°ĞµÑ‚ Ñ€Ğ°ÑÑ…Ğ¾Ğ´ Ğ¿Ğ°Ğ¼ÑÑ‚Ğ¸.', 'More workers can speed up batches but use more memory.')), trailing: DropdownButton<int>(value: _concurrentBooks, items: [1, 2, 3, 4].map((value) => DropdownMenuItem<int>(value: value, child: Text('$value'))).toList(), onChanged: _busy ? null : (value) { if (value == null) return; setState(() => _concurrentBooks = value); _saveConversionSettings(); })),
-            SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Ğ Ğ°Ğ·Ğ´ĞµĞ»ÑÑ‚ÑŒ Ğ´Ğ»Ğ¸Ğ½Ğ½Ñ‹Ğµ Ğ³Ğ»Ğ°Ğ²Ñ‹', 'Split long chapters')), value: _splitChapters, onChanged: _busy ? null : (v) { setState(() => _splitChapters = v); _saveConversionSettings(); }),
-            if (_splitChapters) Slider(value: _splitTargetKb.toDouble(), min: 1, max: 5000, divisions: 499, semanticFormatterCallback: (value) => _t('Ğ¦ĞµĞ»ĞµĞ²Ğ¾Ğ¹ Ñ€Ğ°Ğ·Ğ¼ĞµÑ€ Ğ³Ğ»Ğ°Ğ²Ñ‹: ${value.round()} ĞšĞ‘', 'Chapter target size: ${value.round()} KB'), onChanged: _busy ? null : (v) => setState(() => _splitTargetKb = v.round())),
-            SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('ĞŸÑ€ĞµĞ´Ğ»Ğ°Ğ³Ğ°Ñ‚ÑŒ Ñ€Ğ°Ğ·Ğ´ĞµĞ»ĞµĞ½Ğ¸Ğµ Ğ´Ğ»Ğ¸Ğ½Ğ½Ñ‹Ñ… Ğ³Ğ»Ğ°Ğ²', 'Suggest long chapter splits')), value: _suggestChapterSplits, onChanged: _busy ? null : (v) { setState(() => _suggestChapterSplits = v); _saveConversionSettings(); }),
-            _optionDropdown(_t('Ğ¡Ğ¶Ğ°Ñ‚Ğ¸Ğµ EPUB', 'EPUB compression'), _outputCompression, {'standard': _t('Ğ¡Ñ‚Ğ°Ğ½Ğ´Ğ°Ñ€Ñ‚Ğ½Ğ¾Ğµ', 'Standard'), 'maximum': _t('ĞœĞ°ĞºÑĞ¸Ğ¼Ğ°Ğ»ÑŒĞ½Ğ¾Ğµ', 'Maximum'), 'fast': _t('Ğ‘Ñ‹ÑÑ‚Ñ€Ğ¾Ğµ', 'Fast')}, (v) { setState(() => _outputCompression = v); _saveConversionSettings(); }),
-            _optionDropdown(_t('ĞšĞ¾Ğ´Ğ¸Ñ€Ğ¾Ğ²ĞºĞ° TXT/Markdown', 'TXT/Markdown encoding'), _txtEncoding, {'auto': 'Auto', 'utf-8': 'UTF-8', 'utf-8-sig': 'UTF-8 BOM', 'cp1251': 'Windows-1251', 'cp1252': 'Windows-1252', 'latin-1': 'Latin-1', 'utf-16': 'UTF-16', 'utf-16-le': 'UTF-16 LE', 'utf-16-be': 'UTF-16 BE', 'utf-32': 'UTF-32', 'utf-32-le': 'UTF-32 LE', 'utf-32-be': 'UTF-32 BE'}, (v) { setState(() => _txtEncoding = v); _saveConversionSettings(); }),
-            if (_books.isNotEmpty) OutlinedButton.icon(onPressed: _previewBusy || _busy ? null : _previewSelectedBook, icon: const Icon(Icons.preview_outlined), label: Text(_previewBusy ? _t('ĞĞ½Ğ°Ğ»Ğ¸Ğ·â€¦', 'Analyzingâ€¦') : _t('ĞŸÑ€ĞµĞ´Ğ¿Ñ€Ğ¾ÑĞ¼Ğ¾Ñ‚Ñ€ ÑÑ‚Ñ€ÑƒĞºÑ‚ÑƒÑ€Ñ‹', 'Preview structure'))),
-            if (_chapterPreview != null) _buildChapterPreview(),
-          ],
-        )),
-        if (_books.any((book) => book.name.toLowerCase().endsWith('.epub') || book.name.toLowerCase().endsWith('.kepub')))
-          Card(child: ExpansionTile(
-            leading: Icon(Icons.fact_check_outlined, color: Theme.of(context).colorScheme.primary),
-            title: Text(_t('ĞÑƒĞ´Ğ¸Ñ‚ Ğ¸ Ğ¸ÑĞ¿Ñ€Ğ°Ğ²Ğ»ĞµĞ½Ğ¸Ğµ EPUB', 'EPUB audit and repair')),
-            children: [
-              Wrap(spacing: 8, children: [
-                OutlinedButton.icon(onPressed: _epubBusy || _busy ? null : _auditSelectedEpub, icon: const Icon(Icons.fact_check_outlined), label: Text(_t('ĞŸÑ€Ğ¾Ğ²ĞµÑ€Ğ¸Ñ‚ÑŒ EPUB', 'Audit EPUB'))),
-                FilledButton.tonalIcon(onPressed: _epubBusy || _busy || !_canRepairAuditedEpub ? null : _repairSelectedEpub, icon: const Icon(Icons.build_circle_outlined), label: Text(_t('Ğ˜ÑĞ¿Ñ€Ğ°Ğ²Ğ¸Ñ‚ÑŒ', 'Repair'))),
-              ]),
-              if (_epubAudit != null) Padding(padding: const EdgeInsets.all(12), child: _buildEpubAuditReport()),
-            ],
-          )),
-        if (_messages.isNotEmpty)
-          Card(child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: _messages.map((message) => Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(message))).toList()),
-          )),
-      ],
-    );
-  }
-
-  Widget _buildSettingsPage(BuildContext context) => ListView(
-    padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-    children: [
-      _buildServerCard(),
-      const SizedBox(height: 12),
-      Card(child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [Icon(Icons.phone_android_rounded, color: Theme.of(context).colorScheme.primary), const SizedBox(width: 12), Text(_t('ĞŸÑ€Ğ¸Ğ»Ğ¾Ğ¶ĞµĞ½Ğ¸Ğµ', 'Application'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))]),
-          const SizedBox(height: 10),
-          _optionDropdown(_t('Ğ¯Ğ·Ñ‹Ğº Ğ¸Ğ½Ñ‚ĞµÑ€Ñ„ĞµĞ¹ÑĞ°', 'Interface language'), _language, {'system': _t('Ğ¡Ğ¸ÑÑ‚ĞµĞ¼Ğ°', 'System'), 'ru': _t('Ğ ÑƒÑÑĞºĞ¸Ğ¹', 'Russian'), 'en': 'English'}, (value) { setState(() => _language = value); _saveConversionSettings(); }),
-          _optionDropdown(_t('Ğ¢ĞµĞ¼Ğ° Ğ¾Ñ„Ğ¾Ñ€Ğ¼Ğ»ĞµĞ½Ğ¸Ñ', 'Appearance'), _themeMode, {'system': _t('ĞšĞ°Ğº Ğ² ÑĞ¸ÑÑ‚ĞµĞ¼Ğµ', 'System default'), 'light': _t('Ğ¡Ğ²ĞµÑ‚Ğ»Ğ°Ñ', 'Light'), 'dark': _t('Ğ¢Ñ‘Ğ¼Ğ½Ğ°Ñ', 'Dark')}, (value) {
-            setState(() => _themeMode = value);
-            appThemeMode.value = switch (value) { 'light' => ThemeMode.light, 'dark' => ThemeMode.dark, _ => ThemeMode.system };
-            _saveConversionSettings();
-          }),
-        ]),
-      )),
-      const SizedBox(height: 12),
-      Card(child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [Icon(Icons.tune_rounded, color: Theme.of(context).colorScheme.primary), const SizedBox(width: 12), Text(_t('ĞšĞ¾Ğ½Ğ²ĞµÑ€Ñ‚Ğ°Ñ†Ğ¸Ñ', 'Conversion'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))]),
-          const SizedBox(height: 10),
-          _optionDropdown(_t('ĞŸÑ€Ğ¾Ñ„Ğ¸Ğ»ÑŒ Ğ¿Ğ¾ ÑƒĞ¼Ğ¾Ğ»Ñ‡Ğ°Ğ½Ğ¸Ñ', 'Default profile'), _profile, {for (final p in _profiles) p.id: _readerProfileName(p)}, (value) { setState(() => _applyReaderProfile(value)); _saveConversionSettings(); }),
-          _optionDropdown(_t('Ğ¤Ğ¾Ñ€Ğ¼Ğ°Ñ‚ Ğ¿Ğ¾ ÑƒĞ¼Ğ¾Ğ»Ñ‡Ğ°Ğ½Ğ¸Ñ', 'Default format'), _output, {for (final item in _outputItems()) item.value!: (item.child as Text).data ?? item.value!}, (value) { setState(() => _output = value); _saveConversionSettings(); }),
-          SwitchListTile(contentPadding: EdgeInsets.zero, secondary: const Icon(Icons.folder_outlined), title: Text(_t('Ğ¡Ğ¾Ñ…Ñ€Ğ°Ğ½ÑÑ‚ÑŒ Ğ² Ğ²Ñ‹Ğ±Ñ€Ğ°Ğ½Ğ½ÑƒÑ Ğ¿Ğ°Ğ¿ĞºÑƒ', 'Save to selected folder')), value: _saveToSelectedFolder, onChanged: (value) { setState(() => _saveToSelectedFolder = value); _saveConversionSettings(); }),
-          if (_saveToSelectedFolder) Padding(
-            padding: const EdgeInsets.only(left: 44, bottom: 8),
-            child: OutlinedButton.icon(onPressed: _busy ? null : _chooseOutputFolder, icon: const Icon(Icons.folder_open_outlined), label: Text(_outputFolderLabel ?? _t('Ğ’Ñ‹Ğ±Ñ€Ğ°Ñ‚ÑŒ Ğ¿Ğ°Ğ¿ĞºÑƒ', 'Choose folder'))),
-          ),
-          SwitchListTile(contentPadding: EdgeInsets.zero, secondary: const Icon(Icons.sync_rounded), title: Text(_t('ĞŸĞµÑ€ĞµĞ·Ğ°Ğ¿Ğ¸ÑÑ‹Ğ²Ğ°Ñ‚ÑŒ ÑÑƒÑ‰ĞµÑÑ‚Ğ²ÑƒÑÑ‰Ğ¸Ğµ Ñ„Ğ°Ğ¹Ğ»Ñ‹', 'Overwrite existing files')), value: _overwriteExisting, onChanged: (value) { setState(() => _overwriteExisting = value); _saveConversionSettings(); }),
-          Padding(padding: const EdgeInsets.only(left: 44, bottom: 8), child: Text(_t('Ğ Ğ°Ğ±Ğ¾Ñ‚Ğ°ĞµÑ‚ Ğ¿Ñ€Ğ¸ ÑĞ¾Ñ…Ñ€Ğ°Ğ½ĞµĞ½Ğ¸Ğ¸ Ğ² Ğ²Ñ‹Ğ±Ñ€Ğ°Ğ½Ğ½ÑƒÑ Ğ¿Ğ°Ğ¿ĞºÑƒ. Ğ•ÑĞ»Ğ¸ Ğ¿Ğ°Ğ¿ĞºĞ° Ğ½Ğµ Ğ²Ñ‹Ğ±Ñ€Ğ°Ğ½Ğ°, Android Ğ¿Ñ€ĞµĞ´Ğ»Ğ¾Ğ¶Ğ¸Ñ‚ ÑĞ¾Ñ…Ñ€Ğ°Ğ½Ğ¸Ñ‚ÑŒ ĞºĞ°Ğ¶Ğ´Ñ‹Ğ¹ Ñ„Ğ°Ğ¹Ğ» Ğ¾Ñ‚Ğ´ĞµĞ»ÑŒĞ½Ğ¾.', 'Applies when saving to the selected folder. Without a selected folder, Android asks where to save each file.'), style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant))),
-          SwitchListTile(contentPadding: EdgeInsets.zero, secondary: const Icon(Icons.open_in_new_rounded), title: Text(_t('ĞÑ‚ĞºÑ€Ñ‹Ğ²Ğ°Ñ‚ÑŒ Ñ€ĞµĞ·ÑƒĞ»ÑŒÑ‚Ğ°Ñ‚ Ğ¿Ğ¾ÑĞ»Ğµ ĞºĞ¾Ğ½Ğ²ĞµÑ€Ñ‚Ğ°Ñ†Ğ¸Ğ¸', 'Open result after conversion')), value: _openAfterConversion, onChanged: (value) { setState(() => _openAfterConversion = value); _saveConversionSettings(); }),
-        ]),
-      )),
-    ],
-  );
-
-  Widget _buildTopTabs() => Container(
-    decoration: BoxDecoration(
-      color: Theme.of(context).colorScheme.surface,
-      border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor.withValues(alpha: 0.45))),
-    ),
-    child: Row(children: [
-      _topTab(0, Icons.sync_rounded, _t('ĞšĞ¾Ğ½Ğ²ĞµÑ€Ñ‚ĞµÑ€', 'Converter')),
-      _topTab(1, Icons.settings_outlined, _t('ĞĞ°ÑÑ‚Ñ€Ğ¾Ğ¹ĞºĞ¸', 'Settings')),
-    ]),
-  );
-
-  Widget _topTab(int index, IconData icon, String label) {
-    final selected = _selectedTab == index;
-    final primary = Theme.of(context).colorScheme.primary;
-    return Expanded(child: Semantics(
-      container: true,
-      button: true,
-      selected: selected,
-      label: label,
-      child: InkWell(
-      excludeFromSemantics: true,
-      onTap: () => setState(() => _selectedTab = index),
-      child: Container(
-        height: 56,
-        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: selected ? primary : Colors.transparent, width: 3))),
-        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Icon(icon, size: 22, color: selected ? primary : Theme.of(context).colorScheme.onSurfaceVariant),
-          const SizedBox(width: 6),
-          Flexible(child: Text(
-            label,
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: selected ? primary : Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: selected ? FontWeight.w700 : FontWeight.w500),
-          )),
-        ]),
-      ),
-      ),
-    ));
-  }
-
-  Widget _buildConverterFooter() => SafeArea(
-    top: false,
-    child: Container(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        border: Border(top: BorderSide(color: Theme.of(context).dividerColor.withValues(alpha: 0.45))),
-      ),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Semantics(
-          container: true,
-          liveRegion: true,
-          label: _t('Ğ¤Ğ°Ğ¹Ğ»Ğ¾Ğ² Ğ² Ğ¾Ñ‡ĞµÑ€ĞµĞ´Ğ¸: ${_books.length}', 'Files in queue: ${_books.length}'),
-          child: const SizedBox.shrink(),
-        ),
-        SizedBox(
-          width: double.infinity,
-          height: 54,
-          child: FilledButton.icon(
-            onPressed: _books.isEmpty || _busy || !_canConvertAll ? null : _convert,
-            icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.sync_rounded),
-            label: Text(_busy ? _t('ĞšĞ¾Ğ½Ğ²ĞµÑ€Ñ‚Ğ°Ñ†Ğ¸Ñâ€¦', 'Convertingâ€¦') : _t('ĞšĞ¾Ğ½Ğ²ĞµÑ€Ñ‚Ğ¸Ñ€Ğ¾Ğ²Ğ°Ñ‚ÑŒ (${_books.length})', 'Convert (${_books.length})'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-          decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(12)),
-          child: Row(children: [
-            Icon(_busy ? Icons.hourglass_top_rounded : Icons.note_add_outlined, size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant),
-            const SizedBox(width: 8),
-            Expanded(child: Semantics(
-              liveRegion: true,
-              label: _busy ? _t('Ğ’Ñ‹Ğ¿Ğ¾Ğ»Ğ½ÑĞµÑ‚ÑÑ ĞºĞ¾Ğ½Ğ²ĞµÑ€Ñ‚Ğ°Ñ†Ğ¸Ñ', 'Conversion in progress') : (_books.isEmpty ? _t('Ğ”Ğ¾Ğ±Ğ°Ğ²ÑŒÑ‚Ğµ ĞºĞ½Ğ¸Ğ³Ğ¸ Ğ´Ğ»Ñ Ğ½Ğ°Ñ‡Ğ°Ğ»Ğ°', 'Add books to get started') : (_canConvertAll ? _t('Ğ“Ğ¾Ñ‚Ğ¾Ğ²Ğ¾ Ğº ĞºĞ¾Ğ½Ğ²ĞµÑ€Ñ‚Ğ°Ñ†Ğ¸Ğ¸', 'Ready to convert') : _t('Ğ”Ğ»Ñ Ñ‡Ğ°ÑÑ‚Ğ¸ Ñ„Ğ°Ğ¹Ğ»Ğ¾Ğ² Ñ‚Ñ€ĞµĞ±ÑƒĞµÑ‚ÑÑ ÑĞµÑ€Ğ²ĞµÑ€', 'A server is required for some files'))),
-              child: ExcludeSemantics(child: Text(
-                _busy ? _t('Ğ’Ñ‹Ğ¿Ğ¾Ğ»Ğ½ÑĞµÑ‚ÑÑ ĞºĞ¾Ğ½Ğ²ĞµÑ€Ñ‚Ğ°Ñ†Ğ¸Ñ', 'Conversion in progress') : (_books.isEmpty ? _t('Ğ”Ğ¾Ğ±Ğ°Ğ²ÑŒÑ‚Ğµ ĞºĞ½Ğ¸Ğ³Ğ¸ Ğ´Ğ»Ñ Ğ½Ğ°Ñ‡Ğ°Ğ»Ğ°', 'Add books to get started') : (_canConvertAll ? _t('Ğ“Ğ¾Ñ‚Ğ¾Ğ²Ğ¾ Ğº ĞºĞ¾Ğ½Ğ²ĞµÑ€Ñ‚Ğ°Ñ†Ğ¸Ğ¸', 'Ready to convert') : _t('Ğ”Ğ»Ñ Ñ‡Ğ°ÑÑ‚Ğ¸ Ñ„Ğ°Ğ¹Ğ»Ğ¾Ğ² Ñ‚Ñ€ĞµĞ±ÑƒĞµÑ‚ÑÑ ÑĞµÑ€Ğ²ĞµÑ€', 'A server is required for some files'))),
-                style: Theme.of(context).textTheme.bodySmall,
-              )),
-            )),
-            IconButton(
-              visualDensity: VisualDensity.compact,
-              tooltip: _t('Ğ¡Ğ¾ÑÑ‚Ğ¾ÑĞ½Ğ¸Ğµ ĞºĞ¾Ğ½Ğ²ĞµÑ€Ñ‚Ğ°Ñ†Ğ¸Ğ¸', 'Conversion status'),
-              onPressed: _messages.isEmpty ? null : () => _showMessage(_messages.join('\n')),
-              icon: const Icon(Icons.info_outline_rounded, size: 20),
-            ),
-          ]),
-        ),
-      ]),
-    ),
-  );
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      titleSpacing: 16,
-      title: Row(children: [
-        Icon(Icons.menu_book_rounded, color: Theme.of(context).colorScheme.primary, size: 30),
-        const SizedBox(width: 10),
-        const Flexible(child: Text('EInkXT Book Converter', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis)),
-      ]),
-      actions: [
-        if (_selectedTab == 0)
-          IconButton(
-            tooltip: _t('Ğ”Ğ¾Ğ±Ğ°Ğ²Ğ¸Ñ‚ÑŒ Ğ¿Ğ°Ğ¿ĞºÑƒ', 'Add folder'),
-            onPressed: _busy ? null : _pickFolder,
-            icon: const Icon(Icons.folder_outlined),
-          ),
-        PopupMenuButton<String>(
-          tooltip: _t('Ğ”Ğ¾Ğ¿Ğ¾Ğ»Ğ½Ğ¸Ñ‚ĞµĞ»ÑŒĞ½Ñ‹Ğµ Ğ´ĞµĞ¹ÑÑ‚Ğ²Ğ¸Ñ', 'More actions'),
-          onSelected: (value) {
-            if (value == 'settings') setState(() => _selectedTab = 1);
-            if (value == 'clear' && !_busy) _clearQueue();
-          },
-          itemBuilder: (_) => [
-            PopupMenuItem(value: 'settings', child: Text(_t('ĞĞ°ÑÑ‚Ñ€Ğ¾Ğ¹ĞºĞ¸', 'Settings'))),
-            PopupMenuItem(
-              value: 'clear',
-              enabled: !_busy,
-              child: Text(_t('ĞÑ‡Ğ¸ÑÑ‚Ğ¸Ñ‚ÑŒ ÑĞ¿Ğ¸ÑĞ¾Ğº', 'Clear list')),
-            ),
-          ],
-        ),
-      ],
-      bottom: PreferredSize(preferredSize: const Size.fromHeight(56), child: _buildTopTabs()),
-    ),
-    body: SafeArea(
-      top: false,
-      child: IndexedStack(
-        index: _selectedTab,
-        children: [_buildConverterPage(context), _buildSettingsPage(context)],
-      ),
-    ),
-    bottomNavigationBar: _selectedTab == 0 ? _buildConverterFooter() : null,
-  );
-}
-
-/// Draws the dotted upload target used by the Android reference layout.
-class _DashedRoundedBorderPainter extends CustomPainter {
-  const _DashedRoundedBorderPainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (size.width <= 0 || size.height <= 0) return;
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5
-      ..strokeCap = StrokeCap.round;
-    final rect = Offset.zero & size;
-    final path = Path()
-      ..addRRect(RRect.fromRectAndRadius(
-        rect.deflate(1.5),
-        const Radius.circular(16),
-      ));
-    for (final metric in path.computeMetrics()) {
-      var distance = 0.0;
-      while (distance < metric.length) {
-        final end = (distance + 7.0).clamp(0.0, metric.length).toDouble();
-        canvas.drawPath(metric.extractPath(distance, end), paint);
-        distance = end + 5.0;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _DashedRoundedBorderPainter oldDelegate) =>
-      oldDelegate.color != color;
-}
-
+YªçŠx-®éÜj×¢ëiºÚ+Š§j[h‘éÜ¢éíß®÷í:-jZ.¶›­–)Ş³V–×÷'BvF'C¦6öçfW'Bs°¦–×÷'BvF'C¦–òs°¦–×÷'BvF'C§G—VEöFFs° ¦–×÷'Bw6¶vS¦f–ÆU÷–6¶W"öf–ÆU÷–6¶W"æF'Bs°¦–×÷'Bw6¶vS¦fÇWGFW"÷6W'f–6W2æF'Bs°¢òò–væ÷&S¢FW&V6FVEöÖVÖ&W%÷W6P¦–×÷'Bw6¶vS¦fÇWGFW"öÖFW&–ÂæF'Bs°¦–×÷'Bv6öçfW'6–öå÷6W'f–6RæF'Bs°¦–×÷'Bv&F6…ö÷WGWE÷6W'f–6RæF'Bs°¦–×÷'BvföÆFW%ö–×÷'E÷6W'f–6RæF'Bs°¦–×÷'Bv–ÖvU÷&Wf–Wu÷6†VWBæF'Bs°¦–×÷'BvÖWFFFöVF—F÷%÷6†VWBæF'Bs°¦–×÷'BvæF—fUö•÷6W'f–6RæF'Bs°¦–×÷'Bw&VfW&Væ6U÷fÇVW2æF'Bs°¦–×÷'Bw&7FW%÷FöæRæF'Bs° ¦f–æÂfÇVTæ÷F–f–W#ÅF†VÖTÖöFSâF†VÖTÖöFRÒfÇVTæ÷F–f–W#ÅF†VÖTÖöFSâ…F†VÖTÖöFRç7—7FVÒ“° §fö–BÖ–â‚’Óâ'Vä†6öç7BT–æµ‡D‚’“° ¦6Æ72T–æµ‡DW‡FVæG27FFVÆW75v–FvWB°¢6öç7BT–æµ‡D‡·7WW"æ¶W—Ò“°¢÷fW'&–FP¢v–FvWB'V–ÆB„'V–ÆD6öçFW‡B6öçFW‡B’ÓâfÇVTÆ—7FVæ&ÆT'V–ÆFW#ÅF†VÖTÖöFSâ€¢fÇVTÆ—7FVæ&ÆS¢F†VÖTÖöFRÀ¢'V–ÆFW#¢†6öçFW‡BÂF†VÖTÖöFRÂò’ÓâÖFW&–Ä€¢F—FÆS¢tT–æµ…B&öö²6öçfW'FW"rÀ¢FV'Vu6†÷t6†V6¶VDÖöFT&ææW#¢fÇ6RÀ¢F†VÖTÖöFS¢F†VÖTÖöFRÀ¢F†VÖS¢F†VÖTFF€¢'&–v‡FæW73¢'&–v‡FæW72æÆ–v‡BÀ¢6öÆ÷%66†VÖS¢6öÆ÷%66†VÖRæg&öÕ6VVB‡6VVD6öÆ÷#¢6öç7B6öÆ÷"ƒ„dcSCD3r’Â'&–v‡FæW73¢'&–v‡FæW72æÆ–v‡B’À¢W6TÖFW&–Ã3¢G'VRÀ¢’À¢F&µF†VÖS¢F†VÖTFF€¢'&–v‡FæW73¢'&–v‡FæW72æF&²À¢6öÆ÷%66†VÖS¢6öÆ÷%66†VÖRæg&öÕ6VVB‡6VVD6öÆ÷#¢6öç7B6öÆ÷"ƒ„dc„3ƒ$c"’Â'&–v‡FæW73¢'&–v‡FæW72æF&²’À¢66fföÆD&6¶w&÷VæD6öÆ÷#¢6öç7B6öÆ÷"ƒ„dcC2’À¢W6TÖFW&–Ã3¢G'VRÀ¢’À¢†öÖS¢6öç7B6öçfW'FW$†öÖR‚’À¢’À¢“°§Ğ ¦6Æ726VÆV7FVD&öö²°¢6VÆV7FVD&öö²‡F†—2ææÖRÂF†—2æ'—FW2Â°¢F†—2ç6÷W&6UF‚À¢F†—2ç6—¦T'—FW2À¢7G&–æsòFVGWÆ–6F–öä¶W’À¢Ò’¢FVGWÆ–6F–öä¶W’ÒFVGWÆ–6F–öä¶W’óğ¢†'—FW2ÒçVÆÂò&öö´FVGWÆ–6F–öä¶W’†æÖRÂ'—FW2’¢wFƒ¢G·6÷W&6UF‚óòæÖWÒr“° ¢f–æÂ7G&–æræÖS°¢f–æÂV–çC„Æ—7Cò'—FW3°¢f–æÂ7G&–æsò6÷W&6UFƒ°¢f–æÂ–çCò6—¦T'—FW3°¢òòò6ö×WFVBöæ6Rv†VâF†RVWVRVçG'’—27&VFVBà¢f–æÂ7G&–ærFVGWÆ–6F–öä¶W“° ¢–çBvWBVWVVE6—¦T'—FW2Óâ'—FW3òæÆVæwF‚óò6—¦T'—FW2óò° ¢gWGW&SÅV–çC„Æ—7CâÆöD'—FW2‡¶–çBÖ„'—FW2Ò#‚¢#B¢#GÒ’7–æ2°¢f–æÂ66†VBÒ'—FW3°¢–b†66†VBÒçVÆÂ’°¢–b†66†VBæÆVæwF‚âÖ„'—FW2’°¢F‡&÷r6öç7Bf÷&ÖDW†6WF–öâ‚uF†R6VÆV7FVB&öö²W†6VVG2F†R#‚Ö”"W"Öf–ÆRÆ–Ö—Bâr“°¢Ğ¢&WGW&â66†VC°¢Ğ¢f–æÂF‚Ò6÷W&6UFƒ°¢–b‡F‚ÓÒçVÆÂÇÂF‚æ—4V×G’’F‡&÷r7FFTW'&÷"‚uF†R6VÆV7FVB&öö²†2æò&VF&ÆR6÷W&6RF‚âr“°¢f–æÂf–ÆRÒf–ÆR‡F‚“°¢f–æÂÆVæwF‚Òv—Bf–ÆRæÆVæwF‚‚“°¢–b†ÆVæwF‚âÖ„'—FW2’F‡&÷r6öç7Bf÷&ÖDW†6WF–öâ‚uF†R6VÆV7FVB&öö²W†6VVG2F†R#‚Ö”"W"Öf–ÆRÆ–Ö—Bâr“°¢f–æÂ'V–ÆFW"Ò'—FW4'V–ÆFW"†6÷“¢fÇ6R“°¢f"F÷FÂÒ°¢v—Bf÷"†f–æÂ6‡Væ²–âf–ÆRæ÷Vå&VB‚’’°¢–b†6‡Væ²æÆVæwF‚âÖ„'—FW2ÒF÷FÂ’°¢F‡&÷r6öç7Bf÷&ÖDW†6WF–öâ‚uF†R6VÆV7FVB&öö²W†6VVG2F†R#‚Ö”"W"Öf–ÆRÆ–Ö—Bâr“°¢Ğ¢'V–ÆFW"æFB†6‡Væ²“°¢F÷FÂ³Ò6‡Væ²æÆVæwFƒ°¢Ğ¢–b‡F÷FÂÒÆVæwF‚’°¢F‡&÷r6öç7Bf÷&ÖDW†6WF–öâ‚uF†R6VÆV7FVB&öö²6†ævVBv†–ÆR—Bv2&V–ær&VBâr“°¢Ğ¢&WGW&â'V–ÆFW"çF¶T'—FW2‚“°¢Ğ§Ğ ¥7G&–ær–çWDW‡FVç6–öäf÷$æÖR…7G&–æræÖR’°¢f–æÂÆ÷vW"ÒæÖRçFôÆ÷vW$66R‚“°¢f÷"†f–æÂ6ö×÷VæB–â²ræf#"ç¦—rÂræf#2ç¦—rÂræ¶WV"æWV"rÂræf'¢uÒ’°¢–b†Æ÷vW"æVæG5v—F‚†6ö×÷VæB’’&WGW&â6ö×÷VæC°¢Ğ¢f–æÂF÷BÒÆ÷vW"æÆ7D–æFW„öb‚râr“°¢&WGW&âF÷BÂòrr¢Æ÷vW"ç7V'7G&–ær†F÷B“°§Ğ ¦&ööÂ—57W÷'FVD–çWDæÖR…7G&–æræÖRÂ6WCÅ7G&–æsâÆÆ÷vVDW‡FVç6–öç2’Óà¢ÆÆ÷vVDW‡FVç6–öç2æ6öçF–ç2†–çWDW‡FVç6–öäf÷$æÖR†æÖR’“°  ¦6Æ72õ&VFW%&öf–ÆR°¢6öç7Bõ&VFW%&öf–ÆR‡F†—2æ–BÂF†—2ææÖRÂF†—2ç67&VVâÂF†—2æÖ„–ÖvU6–FRÂF†—2æ§VuVÆ—G’ÂF†—2æ÷F–Ö—¦T–ÖvW2“°¢f–æÂ7G&–ær–C°¢f–æÂ7G&–æræÖS°¢f–æÂ7G&–ær67&VVã°¢f–æÂ–çBÖ„–ÖvU6–FS°¢f–æÂ–çB§VuVÆ—G“°¢f–æÂ&ööÂ÷F–Ö—¦T–ÖvW3°§Ğ ¦6Æ726öçfW'FW$†öÖRW‡FVæG27FFVgVÅv–FvWB°¢6öç7B6öçfW'FW$†öÖR‡·7WW"æ¶W’ÂF†—2æ–æ—F–Ä&öö·2Ò6öç7BÅ6VÆV7FVD&öö³åµÒÂF†—2æ–æ—F–ÄÆæwVvRÒw7—7FVÒwÒ“°¢f–æÂÆ—7CÅ6VÆV7FVD&öö³â–æ—F–Ä&öö·3°¢f–æÂ7G&–ær–æ—F–ÄÆæwVvS°¢÷fW'&–FP¢7FFSÄ6öçfW'FW$†öÖSâ7&VFU7FFR‚’Óâô6öçfW'FW$†öÖU7FFR‚“°§Ğ ¦6Æ72ô6öçfW'FW$†öÖU7FFRW‡FVæG27FFSÄ6öçfW'FW$†öÖSâv—F‚v–FvWG4&–æF–ætö'6W'fW"°¢f–æÂ÷6W'f–6RÒ6öç7B6öçfW'6–öå6W'f–6R‚“°¢f–æÂö&F6„÷WGWE6W'f–6RÒ6öç7B&F6„÷WGWE6W'f–6R‚“°¢f–æÂöföÆFW$–×÷'E6W'f–6RÒ6öç7BföÆFW$–×÷'E6W'f–6R‚“°¢f–æÂö•6W'f–6RÒæF—fT•6W'f–6R‚“°¢f–æÂ÷6W'fW%W&Ä6öçG&öÆÆW"ÒFW‡DVF—F–æt6öçG&öÆÆW"‚“°¢f–æÂö”¶W”6öçG&öÆÆW"ÒFW‡DVF—F–æt6öçG&öÆÆW"‚“°¢7FF–26öç7B÷6WGF–æw46†ææVÂÒÖWF†öD6†ææVÂ‚vV–æ·‡B÷6WGF–æw2r“°¢7FF–26öç7BöF—&V7F÷'”6†ææVÂÒÖWF†öD6†ææVÂ‚vV–æ·‡BöF—&V7F÷'’r“°¢f–æÂÆ—7CÅ6VÆV7FVD&öö³âö&öö·2ÒµÓ°¢f–æÂÖÅ6VÆV7FVD&öö²ÂÖÅ7G&–ærÂö&¦V7CãâöÖWFFFVF—G2Ò·Ó°¢f–æÂÖÅ6VÆV7FVD&öö²ÂÖÅ7G&–ærÂö&¦V7Cãâö6÷fW$VF—G2Ò·Ó°¢f–æÂÖÅ6VÆV7FVD&öö²Â6WCÅ7G&–æsãâö–ÖvT÷F–Ö—¦F–öäVF—G2Ò·Ó°¢f–æÂÆ—7CÅ7G&–æsâöÖW76vW2ÒµÓ°¢7FF–26öç7B–çBöÖ„–çWDf–ÆT'—FW2Ò#‚¢#B¢#C°¢7FF–26öç7B–çBöÖ…VWVVD'—FW2Ò#Sb¢#B¢#C°¢7FF–26öç7B–çBöÖ…VWVVD&öö·2Ò°¢7G&–æröÆæwVvRÒw7—7FVÒs°¢7G&–ær÷F†VÖTÖöFRÒw7—7FVÒs°¢–çB÷6VÆV7FVEF"Ò°¢7G&–ærö÷WGWBÒvWV#2s°¢7G&–ær÷&öf–ÆRÒvvVæW&–2s°¢&ööÂö'W7’ÒfÇ6S°¢&ööÂö÷F–Ö—¦T–ÖvW2ÒfÇ6S°¢&ööÂö÷F–Ö—¦T6÷fW$–ÖvW2ÒG'VS°¢&ööÂö÷F–Ö—¦T–çFW&–÷$–ÖvW2ÒG'VS°¢&ööÂöw&—66ÆT–ÖvW2ÒfÇ6S°¢–ÖvU&ö6W76–æu&W6WBö–ÖvU&W6WBÒ–ÖvU&ö6W76–æu&W6WBæ7W7FöÓ°¢–çBö–ÖvT'&–v‡FæW72Ò°¢–çBö–ÖvT6öçG&7BÒ°¢–çBö–ÖvUv†—FVæ–ærÒ°¢–çBö–ÖvTw&”ÆWfVÇ2Ò°¢–ÖvTF—F†W"ö–ÖvTF—F†W"Ò–ÖvTF—F†W"ææöæS°¢F÷V&ÆRö§VuVÆ—G’ÒƒC°¢–çBö–ÖvTÖ…6–FRÒ#°¢ÖÅ7G&–ærÂG–æÖ–3ãòöWV$VF—C°¢ÖÅ7G&–ærÂG–æÖ–3ãòö6†FW%&Wf–Ws°¢&ööÂ÷&Wf–Wt'W7’ÒfÇ6S°¢f–æÂÖÅ7G&–ærÂ7G&–æsâöWV%&W—$6†ö–6W2Ò·Ó°¢&ööÂöWV$'W7’ÒfÇ6S°¢æF—fT”6&–Æ—F–W3ò÷6W'fW$6&–Æ—F–W3°¢&ööÂ÷6W'fW$'W7’ÒfÇ6S°¢&ööÂ÷6W'fW$Væ&ÆVBÒG'VS°¢&ööÂ÷6†÷t”¶W’ÒfÇ6S°¢&ööÂ÷6fUFõ6VÆV7FVDföÆFW"ÒG'VS°¢&ööÂö÷fW'w&—FTW†—7F–ærÒfÇ6S°¢&ööÂö÷VägFW$6öçfW'6–öâÒG'VS°¢7G&–æsòö÷WGWDföÆFW$Æ&VÃ°¢&ööÂ÷&VfW%6W'fW"ÒG'VS°¢7G&–ær÷6W'fW$&6¶VæBÒvæF—fRs°¢7G&–ær÷6W'fW%7FGW2Ò}	İRıíM­½í}Òs°¢7G&–ær÷&W6WBÒv&Ææ6VBs°¢&ööÂö6ÆVçWÒG'VS°¢&ööÂ÷&W—%&W6÷W&6W2ÒfÇ6S°¢&ööÂ÷&V'V–ÆEFö2ÒG'VS°¢&ööÂ÷&W6W'fTÖWFFFÒG'VS°¢&ööÂ÷&W6W'fU7G–ÆW2ÒG'VS°¢&ööÂ÷&W6W'fT–çFW&æÄÆ–æ·2ÒG'VS°¢&ööÂ÷&W6W'fTfö÷Fæ÷FW2ÒG'VS°¢&ööÂ÷&W6W'fT6÷fW"ÒG'VS°¢&ööÂöVÖ&VDföçG2ÒfÇ6S°¢&ööÂ÷7Æ—D6†FW'2ÒfÇ6S°¢&ööÂ÷7VvvW7D6†FW%7Æ—G2ÒG'VS°¢–çB÷7Æ—EF&vWD¶"Ò3°¢–çBöÆöæu6V7F–öåF‡&W6†öÆEv÷&G2Òƒ°¢–çBö6öæ7W'&VçD&öö·2Ò°¢7G&–ærö÷WGWD6ö×&W76–öâÒw7FæF&Bs°¢7G&–ær÷&w&„FWFV7F–öâÒvWFòs°¢7G&–ær÷G‡DVæ6öF–ærÒvWFòs°¢7G&–ær÷G‡DÆ–æTÖöFRÒw&w&‡2s°¢7G&–ær÷FevU6—¦RÒtBs° ¢÷fW'&–FP¢fö–B–æ—E7FFR‚’°¢7WW"æ–æ—E7FFR‚“°¢ö&öö·2æFDÆÂ‡v–FvWBæ–æ—F–Ä&öö·2“°¢öÆæwVvRÒ6öç7B²w7—7FVÒrÂw'RrÂvVâwÒæ6öçF–ç2‡v–FvWBæ–æ—F–ÄÆæwVvR’òv–FvWBæ–æ—F–ÄÆæwVvR¢w7—7FVÒs°¢v–FvWG4&–æF–æræ–ç7Fæ6RæFDö'6W'fW"‡F†—2“°¢÷&W7F÷&U&VfW&Væ6W2‚“°¢÷&W7F÷&T÷WGWDföÆFW"‚“°¢Ğ ¢7FF–26öç7B÷&öf–ÆW2ÒÅõ&VFW%&öf–ÆSå°¢õ&VFW%&öf–ÆR‚vvVæW&–2rÂ}
+=İ-]½Íİ½’rÂ}	Í­Í½Íİò-ííİ#‚rÂ#ÂƒBÂfÇ6R’À¢õ&VFW%&öf–ÆR‚wƒBrÂu‡FV–æ²ƒBõƒD2õƒB&òrÂsƒ9rCƒrÂƒÂƒ‚ÂG'VR’À¢õ&VFW%&öf–ÆR‚w‡FV–æµ÷ƒ2rÂu‡FV–æ²ƒ2rÂss“"9rS#‚rÂs“"ÂƒbÂG'VR’À¢õ&VFW%&öf–ÆR‚v¶ö&õö6Æ&ö'rrÂt¶ö&ò6Æ&%rrÂss"9rCC‚rÂCC‚Â“ÂG'VR’À¢õ&VFW%&öf–ÆR‚wö6¶WF&ööµöW&rÂuö6¶WD&öö²W&rÂs#cB9rcƒrÂcƒÂ“ÂG'VR’À¢õ&VFW%&öf–ÆR‚v¶–æFÆU÷W'v†—FRrÂt¶–æFÆRW'v†—FRrÂs#3b9rcC‚rÂcC‚Âƒ‚ÂG'VR’À¢õ&VFW%&öf–ÆR‚v7W7FöÒrÂ}	ıí½Í}í--]½Í­’rÂ}
+=}İ½RıÍ]-²rÂÂƒBÂfÇ6R’À¢Ó° ¢õ&VFW%&öf–ÆR6VÆV7FVE&öf–ÆTf÷"…7G&–ær–B’Óâ÷&öf–ÆW2æf—'7Ev†W&R‚‡&öf–ÆR’Óâ&öf–ÆRæ–BÓÒ–B“° ¢&ööÂvWB÷W6TVævÆ—6‚ÓâöÆæwVvRÓÒvVârÇÀ¢…öÆæwVvRÓÒw7—7FVÒrbbÆFf÷&ÒæÆö6ÆTæÖRçFôÆ÷vW$66R‚’ç7F'G5v—F‚‚w'Rr’“° ¢7G&–ær÷B…7G&–ær'W76–âÂ7G&–ærVævÆ—6‚’Óâ÷W6TVævÆ—6‚òVævÆ—6‚¢'W76–ã° ¢7G&–ær÷&VFW%&öf–ÆTæÖR…õ&VFW%&öf–ÆR&öf–ÆR’°¢–b‚÷W6TVævÆ—6‚’&WGW&â&öf–ÆRææÖS°¢7v—F6‚‡&öf–ÆRæ–B’°¢66RvvVæW&–2s¢&WGW&âtvVæW&–2s°¢66RwƒBs¢&WGW&âu‡FV–æ²ƒBòƒB6Æ76–2òƒB&òs°¢66Rw‡FV–æµ÷ƒ2s¢&WGW&âu‡FV–æ²ƒ2s°¢66Rv¶ö&õö6Æ&ö'rs¢&WGW&ât¶ö&ò6Æ&%rs°¢66Rwö6¶WF&ööµöW&s¢&WGW&âuö6¶WD&öö²W&s°¢66Rv¶–æFÆU÷W'v†—FRs¢&WGW&ât¶–æFÆRW'v†—FRs°¢66Rv7W7FöÒs¢&WGW&ât7W7FöÒs°¢FVfVÇC¢&WGW&â&öf–ÆRææÖS°¢Ğ¢Ğ  ¢ÖÅ7G&–ærÂö&¦V7Cóâö6öçfW'6–öå6WGF–æw56æ6†÷B‚’Óâ°¢vÆæwVvRs¢öÆæwVvRÀ¢wF†VÖUöÖöFRs¢÷F†VÖTÖöFRÀ¢v•ö¶W’s¢ö”¶W”6öçG&öÆÆW"çFW‡BÀ¢w6W'fW%öVæ&ÆVBs¢÷6W'fW$Væ&ÆVBÀ¢w6fU÷Fõ÷6VÆV7FVEöföÆFW"s¢÷6fUFõ6VÆV7FVDföÆFW"À¢v÷fW'w&—FUöW†—7F–ærs¢ö÷fW'w&—FTW†—7F–ærÀ¢v÷VåögFW%ö6öçfW'6–öâs¢ö÷VägFW$6öçfW'6–öâÀ¢v÷WGWBs¢ö÷WGWBÀ¢w&öf–ÆRs¢÷&öf–ÆRÀ¢v÷F–Ö—¦Uö–ÖvW2s¢ö÷F–Ö—¦T–ÖvW2À¢v÷F–Ö—¦Uö6÷fW%ö–ÖvW2s¢ö÷F–Ö—¦T6÷fW$–ÖvW2À¢v÷F–Ö—¦Uö–çFW&–÷%ö–ÖvW2s¢ö÷F–Ö—¦T–çFW&–÷$–ÖvW2À¢vw&—66ÆUö–ÖvW2s¢öw&—66ÆT–ÖvW2À¢v–ÖvU÷&ö6W76–æu÷&W6WBs¢ö–ÖvU&W6WBææÖRÀ¢v–ÖvUö'&–v‡FæW75÷W&6VçBs¢ö–ÖvT'&–v‡FæW72À¢v–ÖvUö6öçG&7E÷W&6VçBs¢ö–ÖvT6öçG&7BÀ¢v–ÖvU÷v†—FVåö&6¶w&÷VæBs¢ö–ÖvUv†—FVæ–ærÀ¢v–ÖvUöw&•öÆWfVÇ2s¢ö–ÖvTw&”ÆWfVÇ2À¢v–ÖvUöF—F†W"s¢ö–ÖvTF—F†W"æ–BÀ¢v§Vu÷VÆ—G’s¢ö§VuVÆ—G’ç&÷VæB‚’À¢v–ÖvUöÖ…÷6–FRs¢ö–ÖvTÖ…6–FRÀ¢w&VfW%÷6W'fW"s¢÷&VfW%6W'fW"À¢w6W'fW%ö&6¶VæBs¢÷6W'fW$&6¶VæBÀ¢w&W6WBs¢÷&W6WBÀ¢v6ÆVçWs¢ö6ÆVçWÀ¢w&W—%÷&W6÷W&6W2s¢÷&W—%&W6÷W&6W2À¢w&V'V–ÆE÷Fö2s¢÷&V'V–ÆEFö2À¢w&W6W'fUöÖWFFFs¢÷&W6W'fTÖWFFFÀ¢w&W6W'fU÷7G–ÆW2s¢÷&W6W'fU7G–ÆW2À¢w&W6W'fUö–çFW&æÅöÆ–æ·2s¢÷&W6W'fT–çFW&æÄÆ–æ·2À¢w&W6W'fUöfö÷Fæ÷FW2s¢÷&W6W'fTfö÷Fæ÷FW2À¢w&W6W'fUö6÷fW"s¢÷&W6W'fT6÷fW"À¢vVÖ&VEöföçG2s¢öVÖ&VDföçG2À¢w7Æ—Eö6†FW'2s¢÷7Æ—D6†FW'2À¢w7VvvW7Eö6†FW%÷7Æ—G2s¢÷7VvvW7D6†FW%7Æ—G2À¢w7Æ—E÷F&vWEö¶"s¢÷7Æ—EF&vWD¶"À¢vÆöæu÷6V7F–öå÷F‡&W6†öÆE÷v÷&G2s¢öÆöæu6V7F–öåF‡&W6†öÆEv÷&G2À¢v6öæ7W'&VçEö&öö·2s¢ö6öæ7W'&VçD&öö·2À¢v÷WGWEö6ö×&W76–öâs¢ö÷WGWD6ö×&W76–öâÀ¢w&w&…öFWFV7F–öâs¢÷&w&„FWFV7F–öâÀ¢wG‡EöVæ6öF–ærs¢÷G‡DVæ6öF–ærÀ¢wG‡EöÆ–æUöÖöFRs¢÷G‡DÆ–æTÖöFRÀ¢wFe÷vU÷6—¦Rs¢÷FevU6—¦RÀ¢Ó° ¢gWGW&SÇfö–Câ÷6fT6öçfW'6–öå6WGF–æw2‚’7–æ2°¢G'’°¢v—B÷6WGF–æw46†ææVÂæ–çfö¶TÖWF†öCÇfö–Câ€¢w6WD6öçfW'6–öå6WGF–æw2rÀ¢²w6WGF–æw2s¢§6öäVæ6öFR…ö6öçfW'6–öå6WGF–æw56æ6†÷B‚’—ÒÀ¢“°¢Ò6F6‚…ò’°¢òò6WGF–æw2W'6—7FVæ6R—27WÆ–VB'’F†RæG&ö–B†÷7Bà¢Ğ¢Ğ ¢gWGW&SÇfö–Câ÷&W7F÷&U&VfW&Væ6W2‚’7–æ2°¢7G&–æsò&W7F÷&VD÷WGWC°¢G'’°¢f–æÂ&rÒv—B÷6WGF–æw46†ææVÂæ–çfö¶TÖWF†öCÅ7G&–æsâ‚vvWD6öçfW'6–öå6WGF–æw2r“°¢–b‡&rÒçVÆÂbb&ræ—4æ÷DV×G’’°¢f–æÂFV6öFVBÒ§6öäFV6öFR‡&r“°¢–b†FV6öFVB—2ÖÅ7G&–ærÂG–æÖ–3âbbÖ÷VçFVB’°¢6WE7FFR‚‚’°¢7G&–æsò7G&–æufÇVR…7G&–ær¶W’’ÓâFV6öFVE¶¶W•Ò—27G&–æròFV6öFVE¶¶W•Ò27G&–ær¢çVÆÃ°¢&ööÂ&ööÅfÇVR…7G&–ær¶W’Â&ööÂfÆÆ&6²’Óâ&W7F÷&T&ööÅfÇVR†FV6öFVE¶¶W•ÒÂfÆÆ&6²“°¢–çB–çEfÇVR…7G&–ær¶W’Â–çBfÆÆ&6²Â·&WV—&VB–çBÖ–âÂ&WV—&VB–çBÖ‡Ò’Óà¢&W7F÷&T–çEfÇVR†FV6öFVE¶¶W•ÒÂfÆÆ&6²ÂÖ–ã¢Ö–âÂÖƒ¢Ö‚“°¢7G&–ær&W7F÷&VD6†ö–6R…7G&–ær¶W’Â7G&–ærfÆÆ&6²Â6WCÅ7G&–æsâÆÆ÷vVB’Óà¢&W7F÷&T6†ö–6UfÇVR†FV6öFVE¶¶W•ÒÂfÆÆ&6²ÂÆÆ÷vVB“°¢öÆæwVvRÒ7G&–æufÇVR‚vÆæwVvRr’óòöÆæwVvS°¢÷F†VÖTÖöFRÒ7G&–æufÇVR‚wF†VÖUöÖöFRr’óò÷F†VÖTÖöFS°¢ö”¶W”6öçG&öÆÆW"çFW‡BÒ7G&–æufÇVR‚v•ö¶W’r’óòrs°¢÷6W'fW$Væ&ÆVBÒ&ööÅfÇVR‚w6W'fW%öVæ&ÆVBrÂ÷6W'fW$Væ&ÆVB“°¢÷6fUFõ6VÆV7FVDföÆFW"Ò&ööÅfÇVR‚w6fU÷Fõ÷6VÆV7FVEöföÆFW"rÂ÷6fUFõ6VÆV7FVDföÆFW"“°¢ö÷fW'w&—FTW†—7F–ærÒ&ööÅfÇVR‚v÷fW'w&—FUöW†—7F–ærrÂö÷fW'w&—FTW†—7F–ær“°¢ö÷VägFW$6öçfW'6–öâÒ&ööÅfÇVR‚v÷VåögFW%ö6öçfW'6–öârÂö÷VägFW$6öçfW'6–öâ“°¢–b‚6öç7B²w7—7FVÒrÂvÆ–v‡BrÂvF&²wÒæ6öçF–ç2…÷F†VÖTÖöFR’’÷F†VÖTÖöFRÒw7—7FVÒs°¢F†VÖTÖöFRçfÇVRÒ7v—F6‚…÷F†VÖTÖöFR’²vÆ–v‡BrÓâF†VÖTÖöFRæÆ–v‡BÂvF&²rÓâF†VÖTÖöFRæF&²ÂòÓâF†VÖTÖöFRç7—7FVÒÓ°¢–b‚6öç7B²w7—7FVÒrÂw'RrÂvVâwÒæ6öçF–ç2…öÆæwVvR’’öÆæwVvRÒw7—7FVÒs°¢f–æÂ&öf–ÆRÒ7G&–æufÇVR‚w&öf–ÆRr“°¢–b‡&öf–ÆRÒçVÆÂbb÷&öf–ÆW2æç’‚†—FVÒ’Óâ—FVÒæ–BÓÒ&öf–ÆR’’÷&öf–ÆRÒ&öf–ÆS°¢&W7F÷&VD÷WGWBÒ7G&–æufÇVR‚v÷WGWBr“°¢ö÷WGWBÒ&W7F÷&T÷WGWDf÷&ÖB€¢&W7F÷&VD÷WGWBÀ¢ö÷WGWBÀ¢Æö6Äf÷&ÖG3¢öÆö6Ä÷WGWD–G2çFõ6WB‚’À¢“°¢ö÷F–Ö—¦T–ÖvW2Ò&ööÅfÇVR‚v÷F–Ö—¦Uö–ÖvW2rÂö÷F–Ö—¦T–ÖvW2“°¢ö÷F–Ö—¦T6÷fW$–ÖvW2Ò&ööÅfÇVR‚v÷F–Ö—¦Uö6÷fW%ö–ÖvW2rÂG'VR“°¢ö÷F–Ö—¦T–çFW&–÷$–ÖvW2Ò&ööÅfÇVR‚v÷F–Ö—¦Uö–çFW&–÷%ö–ÖvW2rÂG'VR“°¢öw&—66ÆT–ÖvW2Ò&ööÅfÇVR‚vw&—66ÆUö–ÖvW2rÂöw&—66ÆT–ÖvW2“°¢ö–ÖvT'&–v‡FæW72Ò–çEfÇVR‚v–ÖvUö'&–v‡FæW75÷W&6VçBrÂÂÖ–ã¢ÂÖƒ¢C“°¢ö–ÖvT6öçG&7BÒ–çEfÇVR‚v–ÖvUö6öçG&7E÷W&6VçBrÂÂÖ–ã¢ÂÖƒ¢C“°¢ö–ÖvUv†—FVæ–ærÒ–çEfÇVR‚v–ÖvU÷v†—FVåö&6¶w&÷VæBrÂÂÖ–ã¢ÂÖƒ¢“°¢f–æÂÆWfVÇ2Ò–çEfÇVR‚v–ÖvUöw&•öÆWfVÇ2rÂÂÖ–ã¢ÂÖƒ¢#Sb“°¢ö–ÖvTw&”ÆWfVÇ2Ò6öç7B³"ÂBÂbÂ#SgÒæ6öçF–ç2†ÆWfVÇ2’òÆWfVÇ2¢°¢ö–ÖvTF—F†W"Ò–ÖvTF—F†W"çfÇVW2æf—'7Ev†W&R€¢†Æv÷&—F†Ò’ÓâÆv÷&—F†Òæ–BÓÒ7G&–æufÇVR‚v–ÖvUöF—F†W"r’À¢÷$VÇ6S¢‚’Óâ&ööÅfÇVR‚vF¶–ç6öåöF—F†W"rÂfÇ6R’ò–ÖvTF—F†W"æF¶–ç6öâ¢–ÖvTF—F†W"ææöæRÀ¢“°¢öÇ”–ÖvU&ö6W76–æu&W6WB„–ÖvU&ö6W76–æu&W6WBçfÇVW2æf—'7Ev†W&R€¢‡&W6WB’Óâ&W6WBææÖRÓÒ7G&–æufÇVR‚v–ÖvU÷&ö6W76–æu÷&W6WBr’À¢÷$VÇ6S¢‚’Óâ–ÖvU&ö6W76–æu&W6WBæ7W7FöÒÀ¢’“°¢ö§VuVÆ—G’Ò–çEfÇVR‚v§Vu÷VÆ—G’rÂö§VuVÆ—G’ç&÷VæB‚’ÂÖ–ã¢ÂÖƒ¢’çFôF÷V&ÆR‚“°¢ö–ÖvTÖ…6–FRÒ–çEfÇVR‚v–ÖvUöÖ…÷6–FRrÂö–ÖvTÖ…6–FRÂÖ–ã¢cBÂÖƒ¢“°¢÷&VfW%6W'fW"Ò&ööÅfÇVR‚w&VfW%÷6W'fW"rÂ÷&VfW%6W'fW"“°¢÷6W'fW$&6¶VæBÒ7G&–æufÇVR‚w6W'fW%ö&6¶VæBr’óò÷6W'fW$&6¶VæC°¢–b‚6öç7B²væF—fRrÂv6Æ–'&RrÂvWFòwÒæ6öçF–ç2…÷6W'fW$&6¶VæB’’÷6W'fW$&6¶VæBÒvæF—fRs°¢÷&W6WBÒ&W7F÷&VD6†ö–6R‚w&W6WBrÂ÷&W6WBÂ6öç7B²v&Ææ6VBrÂvV–æµ÷ƒBrÂw‡FV–æµ÷ƒ2rÂv&6†—fRrÂv6ö×7BwÒ“°¢ö6ÆVçWÒ&ööÅfÇVR‚v6ÆVçWrÂö6ÆVçW“°¢÷&W—%&W6÷W&6W2Ò&ööÅfÇVR‚w&W—%÷&W6÷W&6W2rÂ÷&W—%&W6÷W&6W2“°¢÷&V'V–ÆEFö2Ò&ööÅfÇVR‚w&V'V–ÆE÷Fö2rÂ÷&V'V–ÆEFö2“°¢÷&W6W'fTÖWFFFÒ&ööÅfÇVR‚w&W6W'fUöÖWFFFrÂ÷&W6W'fTÖWFFF“°¢÷&W6W'fU7G–ÆW2Ò&ööÅfÇVR‚w&W6W'fU÷7G–ÆW2rÂ÷&W6W'fU7G–ÆW2“°¢÷&W6W'fT–çFW&æÄÆ–æ·2Ò&ööÅfÇVR‚w&W6W'fUö–çFW&æÅöÆ–æ·2rÂ÷&W6W'fT–çFW&æÄÆ–æ·2“°¢÷&W6W'fTfö÷Fæ÷FW2Ò&ööÅfÇVR‚w&W6W'fUöfö÷Fæ÷FW2rÂ÷&W6W'fTfö÷Fæ÷FW2“°¢÷&W6W'fT6÷fW"Ò&ööÅfÇVR‚w&W6W'fUö6÷fW"rÂ÷&W6W'fT6÷fW"“°¢öVÖ&VDföçG2Ò&ööÅfÇVR‚vVÖ&VEöföçG2rÂöVÖ&VDföçG2“°¢÷7Æ—D6†FW'2Ò&ööÅfÇVR‚w7Æ—Eö6†FW'2rÂ÷7Æ—D6†FW'2“°¢÷7VvvW7D6†FW%7Æ—G2Ò&ööÅfÇVR‚w7VvvW7Eö6†FW%÷7Æ—G2rÂ÷7VvvW7D6†FW%7Æ—G2“°¢÷7Æ—EF&vWD¶"Ò–çEfÇVR‚w7Æ—E÷F&vWEö¶"rÂ÷7Æ—EF&vWD¶"ÂÖ–ã¢ÂÖƒ¢S“°¢öÆöæu6V7F–öåF‡&W6†öÆEv÷&G2Ò–çEfÇVR‚vÆöæu÷6V7F–öå÷F‡&W6†öÆE÷v÷&G2rÂöÆöæu6V7F–öåF‡&W6†öÆEv÷&G2ÂÖ–ã¢ÂÖƒ¢“°¢ö6öæ7W'&VçD&öö·2Ò–çEfÇVR‚v6öæ7W'&VçEö&öö·2rÂö6öæ7W'&VçD&öö·2ÂÖ–ã¢ÂÖƒ¢B“°¢ö÷WGWD6ö×&W76–öâÒ&W7F÷&VD6†ö–6R€¢v÷WGWEö6ö×&W76–öârÂö÷WGWD6ö×&W76–öâÂ6öç7B²w7FæF&BrÂvÖ†–×VÒrÂvf7BwÒ“°¢÷&w&„FWFV7F–öâÒ&W7F÷&VD6†ö–6R€¢w&w&…öFWFV7F–öârÂ÷&w&„FWFV7F–öâÂ6öç7B²vWFòrÂv&Ææ²ÖÆ–æW2rÂw6–ævÆRÖÆ–æRrÂvæöæRwÒ“°¢÷G‡DVæ6öF–ærÒ&W7F÷&VD6†ö–6R€¢wG‡EöVæ6öF–ærrÂ÷G‡DVæ6öF–ærÂ6öç7B°¢vWFòrÂwWFbÓ‚rÂwWFbÓ‚×6–rrÂv7#SrÂv7#S"rÂvÆF–âÓrÀ¢wWFbÓbrÂwWFbÓbÖÆRrÂwWFbÓbÖ&RrÂwWFbÓ3"rÂwWFbÓ3"ÖÆRrÂwWFbÓ3"Ö&RrÀ¢Ò“°¢÷G‡DÆ–æTÖöFRÒ&W7F÷&VD6†ö–6R€¢wG‡EöÆ–æUöÖöFRrÂ÷G‡DÆ–æTÖöFRÂ6öç7B²w&w&‡2rÂvÆ–æW2wÒ“°¢÷FevU6—¦RÒ&W7F÷&VD6†ö–6R€¢wFe÷vU÷6—¦RrÂ÷FevU6—¦RÂ6öç7B²tBrÂtRrÂtbrÂtÄUEDU"rÂtÄTtÂwÒ“°¢Ò“°¢Ğ¢Ğ¢Ò6F6‚…ò’°¢òò6÷''WB÷"Væf–Æ&ÆR&VfW&Væ6W2fÆÂ&6²Fò6fRFVfVÇG2à¢Ğ¢v—B÷&W7F÷&U6W'fW%W&Â‚“°¢–b†Ö÷VçFVBbb&W7F÷&VD÷WGWBÒçVÆÂ’°¢f–æÂfÆ–FFVD÷WGWBÒ&W7F÷&T÷WGWDf÷&ÖB€¢&W7F÷&VD÷WGWBÀ¢ö÷WGWBÀ¢Æö6Äf÷&ÖG3¢öÆö6Ä÷WGWD–G2çFõ6WB‚’À¢6W'fW$f÷&ÖG3¢÷6W'fW$6&–Æ—F–W3òæ÷WGWDf÷&ÖG2æ¶W—2çFõ6WB‚’óò6öç7B·ÒÀ¢“°¢–b‡fÆ–FFVD÷WGWBÒö÷WGWB’6WE7FFR‚‚’Óâö÷WGWBÒfÆ–FFVD÷WGWB“°¢Ğ¢–b†Ö÷VçFVBbb÷6W'fW$6&–Æ—F–W2ÓÒçVÆÂbböÆö6Ä÷WGWD–G2æ6öçF–ç2…ö÷WGWB’’°¢6WE7FFR‚‚’Óâö÷WGWBÒvf#"r“°¢Ğ¢Ğ ¢÷fW'&–FP¢fö–BF–D6†ævTÆ–fV7–6ÆU7FFR„Æ–fV7–6ÆU7FFR7FFR’°¢–b‡7FFRÓÒÆ–fV7–6ÆU7FFRæ–æ7F—fRÇÂ7FFRÓÒÆ–fV7–6ÆU7FFRçW6VB’°¢÷6fT6öçfW'6–öå6WGF–æw2‚“°¢Ğ¢Ğ ¢gWGW&SÇfö–Câ÷&W7F÷&T÷WGWDföÆFW"‚’7–æ2°¢G'’°¢f–æÂÆ&VÂÒv—B÷6WGF–æw46†ææVÂæ–çfö¶TÖWF†öCÅ7G&–æsâ‚vvWD÷WGWDF—&V7F÷'”æÖRr“°¢–b†Ö÷VçFVBbbÆ&VÂÒçVÆÂbbÆ&VÂæ—4æ÷DV×G’’6WE7FFR‚‚’Óâö÷WGWDföÆFW$Æ&VÂÒÆ&VÂ“°¢Ò6F6‚…ò’°¢òò÷WGWBÖföÆFW"66W72—2&÷f–FVB'’F†RæG&ö–B†÷7Bà¢Ğ¢Ğ ¢gWGW&SÇfö–Câ÷&W7F÷&U6W'fW%W&Â‚’7–æ2°¢G'’°¢f–æÂ6fVBÒv—B÷6WGF–æw46†ææVÂæ–çfö¶TÖWF†öCÅ7G&–æsâ‚vvWE6W'fW%W&Âr“°¢–b‚Ö÷VçFVBÇÂ6fVBÓÒçVÆÂÇÂ6fVBçG&–Ò‚’æ—4V×G’’&WGW&ã°¢÷6W'fW%W&Ä6öçG&öÆÆW"çFW‡BÒ6fVBçG&–Ò‚“°¢–b…÷6W'fW$Væ&ÆVB’v—Bö6öææV7E6W'fW"‡6–ÆVçC¢G'VR“°¢Ò6F6‚…ò’°¢òòF†R6WGF–æw26†ææVÂ—2öæÇ’–ç7FÆÆVB–âF†RæG&ö–B†÷7BÆ–6F–öâà¢Ğ¢Ğ ¢gWGW&SÇfö–Câ÷6fU6W'fW%W&Â…7G&–ærfÇVR’7–æ2°¢G'’°¢v—B÷6WGF–æw46†ææVÂæ–çfö¶TÖWF†öCÇfö–Câ‚w6WE6W'fW%W&ÂrÂ²wW&Âs¢fÇVWÒ“°¢Ò6F6‚…ò’°¢òòv–FvWBFW7G2æBæöâÔæG&ö–B†÷7G2Ö’æ÷B–ç7FÆÂF†RæG&ö–B6†ææVÂà¢Ğ¢Ğ ¢gWGW&SÇfö–Câö6öææV7E6W'fW"‡¶&ööÂ6–ÆVçBÒfÇ6WÒ’7–æ2°¢f–æÂW&ÂÒ÷6W'fW%W&Ä6öçG&öÆÆW"çFW‡BçG&–Ò‚“°¢–b‚÷6W'fW$Væ&ÆVBÇÂW&Âæ—4V×G’ÇÂ÷6W'fW$'W7’ÇÂö'W7’’&WGW&ã°¢6WE7FFR‚‚’°¢÷6W'fW$'W7’ÒG'VS°¢÷6W'fW%7FGW2Ò÷B‚}	ıíM­½í}]İ^(
+brÂt6öææV7F–æ~(
+br“°¢Ò“°¢G'’°¢f–æÂ6&–Æ—F–W2Òv—Bö•6W'f–6Ræ6öææV7B‡W&ÂÂ”¶W“¢ö”¶W”6öçG&öÆÆW"çFW‡B“°¢–b‚Ö÷VçFVB’&WGW&ã°¢6WE7FFR‚‚’°¢÷6W'fW$6&–Æ—F–W2Ò6&–Æ—F–W3°¢–b‚6&–Æ—F–W2æf–Æ&ÆT&6¶VæG2æ6öçF–ç2…÷6W'fW$&6¶VæB’’÷6W'fW$&6¶VæBÒvæF—fRs°¢÷6W'fW$'W7’ÒfÇ6S°¢÷6W'fW%7FGW2Ò÷W6TVævÆ—6‚òt6öææV7FVB+rbG¶6&–Æ—F–W2çfW'6–öçÒ+rG²†6&–Æ—F–W2æÖ…WÆöD'—FW2òƒ#B¢#B’’çFõ7G&–æt4f—†VBƒ—ÒÔ"r¢}	ıíM­½í}Ò+rbG¶6&–Æ—F–W2çfW'6–öçÒ+rG²†6&–Æ—F–W2æÖ…WÆöD'—FW2òƒ#B¢#B’’çFõ7G&–æt4f—†VBƒ—Ò	Í	s°¢–b‚ö÷WGWD—FV×2‚’æç’‚†—FVÒ’Óâ—FVÒçfÇVRÓÒö÷WGWB’’ö÷WGWBÒvf#"s°¢Ò“°¢v—B÷6fU6W'fW%W&Â‡W&Â“°¢–b‚6–ÆVçB’÷6†÷tÖW76vR…÷W6TVævÆ—6‚òt6öçfW'6–öâ6W'fW"6öææV7FVBâf–Æ&ÆRf÷&ÖG3¢G¶6&–Æ—F–W2æ÷WGWDf÷&ÖG2æÆVæwF‡Òâr¢}	ıíM­½í}Ò]-]­íİ-]-m‚â	Mí-=ıİâMíÍ-í#¢G¶6&–Æ—F–W2æ÷WGWDf÷&ÖG2æÆVæwF‡Òâr“°¢Ò6F6‚†W'&÷"’°¢–b‚Ö÷VçFVB’&WGW&ã°¢6WE7FFR‚‚’°¢÷6W'fW$6&–Æ—F–W2ÒçVÆÃ°¢÷6W'fW$'W7’ÒfÇ6S°¢÷6W'fW%7FGW2Ò÷W6TVævÆ—6‚òt6öææV7F–öâW'&÷#¢FW'&÷"r¢}	í­ıíM­½í}]İó¢FW'&÷"s°¢–b‚öÆö6Ä÷WGWD–G2æ6öçF–ç2…ö÷WGWB’’ö÷WGWBÒvf#"s°¢Ò“°¢Ğ¢Ğ ¢gWGW&SÇfö–CâöF—66öææV7E6W'fW"‡¶&ööÂ6ÆV%6fVEW&ÂÒG'VWÒ’7–æ2°¢–b…ö'W7’ÇÂ÷6W'fW$'W7’’&WGW&ã°¢6WE7FFR‚‚’°¢÷6W'fW$6&–Æ—F–W2ÒçVÆÃ°¢÷6W'fW$&6¶VæBÒvæF—fRs°¢÷6W'fW%7FGW2Ò÷B‚}	İRıíM­½í}ÒrÂtæ÷B6öææV7FVBr“°¢–b‚öÆö6Ä÷WGWD–G2æ6öçF–ç2…ö÷WGWB’’ö÷WGWBÒvf#"s°¢Ò“°¢–b†6ÆV%6fVEW&Â’v—B÷6fU6W'fW%W&Â‚rr“°¢Ğ ¢gWGW&SÇfö–Câ÷FövvÆU6W'fW"†&ööÂVæ&ÆVB’7–æ2°¢6WE7FFR‚‚’Óâ÷6W'fW$Væ&ÆVBÒVæ&ÆVB“°¢v—B÷6fT6öçfW'6–öå6WGF–æw2‚“°¢–b†Væ&ÆVB’°¢v—Bö6öææV7E6W'fW"‚“°¢ÒVÇ6R°¢v—BöF—66öææV7E6W'fW"†6ÆV%6fVEW&Ã¢fÇ6R“°¢Ğ¢Ğ ¢7FF–26öç7BöÆö6Ä–çWDW‡FVç6–öç2ÒÅ7G&–æsç°¢rçG‡BrÂræÖBrÂræÖ&¶F÷vârÂræf#"rÂræf#"ç¦—rÂræf'¢rÂræf#2rÂræf#2ç¦—rÂræWV"rÂræWV#"rÂræWV#2rÂræ¶WV"rÂræ¶WV"æWV"rÂræFö7‚rÂræöGBrÂrç'FbrÂræ‡FÖÂrÂræ‡FÒrÂrç†‡FÖÂrÀ¢Ó° ¢7G&–æröW‡FVç6–öäöb…7G&–æræÖR’Óâ–çWDW‡FVç6–öäf÷$æÖR†æÖR“° ¢6WCÅ7G&–æsâvWBöÆÆ÷vVD–çWDW‡FVç6–öç2Óà¢²ââåöÆö6Ä–çWDW‡FVç6–öç2Âââãõ÷6W'fW$6&–Æ—F–W3òæ–çWDW‡FVç6–öç7Ó° ¢Æ—7CÅ7G&–æsâvWBöÆö6Ä÷WGWD–G2Óâ6öç7B²vf#"rÂvf#'¦—rÂvf#2rÂvf#7¦—rÂvWV#2rÂvWV#"rÂv¶WV"rÂwG‡BrÂvÖBrÂv‡FÖÂrÂvFö7‚rÂvöGBrÂw'FbuÓ° ¢Æ—7CÄG&÷F÷väÖVçT—FVÓÅ7G&–æsãâö÷WGWD—FV×2‚’°¢f–æÂÆ&VÇ2ÒÅ7G&–ærÂ7G&–æsç°¢vf#"s¢td#"rÀ¢vf#'¦—s¢td#"ç¦—rÀ¢vf#2s¢td#2rÀ¢vf#7¦—s¢td#2ç¦—rÀ¢vWV#2s¢tUT"2rÀ¢vWV#"s¢tUT""rÀ¢v¶WV"s¢t´UT"„¶ö&ò’rÀ¢wG‡Bs¢uE…BrÀ¢vÖBs¢tÖ&¶F÷vârÀ¢v‡FÖÂs¢t…DÔÂrÀ¢vFö7‚s¢tDô5‚rÀ¢vöGBs¢tôEBrÀ¢w'Fbs¢u%DbrÀ¢Ó°¢Æ&VÇ2æFDÆÂ…÷6W'fW$6&–Æ—F–W3òæ÷WGWDf÷&ÖG2óò6öç7B·Ò“°¢&WGW&âÆ&VÇ2æVçG&–W2æÖ‚†VçG'’’ÓâG&÷F÷väÖVçT—FVÒ€¢fÇVS¢VçG'’æ¶W’À¢6†–ÆC¢FW‡B†VçG'’çfÇVR’À¢’’çFôÆ—7B‚“°¢Ğ ¢7G&–ærvWBöÆö6Ä÷WGWBÓâö÷WGWBÓÒvWV#2ròvWV"r¢ö÷WGWC° ¢&ööÂö6åW6TÆö6Â…6VÆV7FVD&öö²&öö²’°¢f–æÂ&tW‡FVç6–öâÒöW‡FVç6–öäöb†&öö²ææÖR“°¢f–æÂ7G&–ærW‡FVç6–öã°¢–b‡&tW‡FVç6–öâÓÒræ¶WV"æWV"rÇÂ&tW‡FVç6–öâÓÒræ¶WV"r’°¢W‡FVç6–öâÒv¶WV"s°¢ÒVÇ6R–b‡&tW‡FVç6–öâÓÒræf#"ç¦—rÇÂ&tW‡FVç6–öâÓÒræf'¢r’°¢W‡FVç6–öâÒvf#'¦—s°¢ÒVÇ6R–b‡&tW‡FVç6–öâÓÒræf#2ç¦—r’°¢W‡FVç6–öâÒvf#7¦—s°¢ÒVÇ6R–b‡&tW‡FVç6–öâÓÒræWV#"rÇÂ&tW‡FVç6–öâÓÒræWV#2r’°¢W‡FVç6–öâÒvWV"s°¢ÒVÇ6R°¢W‡FVç6–öâÒ&tW‡FVç6–öâç&WÆ6Tf—'7B‚rârÂrr“°¢Ğ¢&WGW&â6öçfW'6–öå6W'f–6Rç7W÷'FVD–çWG2æ6öçF–ç2†W‡FVç6–öâ’b`¢6öçfW'6–öå6W'f–6Rç7W÷'FVD÷WGWG2æ6öçF–ç2…öÆö6Ä÷WGWB“°¢Ğ ¢&ööÂö6åW6U6W'fW"…6VÆV7FVD&öö²&öö²’°¢f–æÂ6&–Æ—F–W2Ò÷6W'fW$6&–Æ—F–W3°¢f–æÂ¶g…&÷WFRÒö÷WGWBÓÒv¶g‚rÇÂöW‡FVç6–öäöb†&öö²ææÖR’ÓÒræ¶g‚s°¢&WGW&â6&–Æ—F–W2ÒçVÆÂb`¢6&–Æ—F–W2æ–çWDW‡FVç6–öç2æ6öçF–ç2…öW‡FVç6–öäöb†&öö²ææÖR’’b`¢6&–Æ—F–W2æ÷WGWDf÷&ÖG2æ6öçF–ç4¶W’…ö÷WGWB’b`¢‚¶g…&÷WFRÇÂ÷6W'fW$&6¶VæBÓÒvæF—fRr’b`¢6&–Æ—F–W2æf–Æ&ÆT&6¶VæG2æ6öçF–ç2…÷6W'fW$&6¶VæB“°¢Ğ ¢&ööÂvWBö6ä6öçfW'DÆÂÓà¢ö&öö·2æ—4æ÷DV×G’bbö&öö·2æWfW'’‚†&öö²’Óâö6åW6U6W'fW"†&öö²’ÇÂö6åW6TÆö6Â†&öö²’“° ¢ÖÅ7G&–ærÂö&¦V7Cóâ÷6W'fW$÷F–öç2‚’Óâ°¢v6ÆVçWs¢ö6ÆVçWÀ¢w&W—%÷&W6÷W&6W2s¢÷&W—%&W6÷W&6W2À¢w&V'V–ÆE÷Fö2s¢÷&V'V–ÆEFö2À¢w&W6W'fUöÖWFFFs¢÷&W6W'fTÖWFFFÀ¢w&W6W'fU÷7G–ÆW2s¢÷&W6W'fU7G–ÆW2À¢w&W6W'fUö–çFW&æÅöÆ–æ·2s¢÷&W6W'fT–çFW&æÄÆ–æ·2À¢w&W6W'fUöfö÷Fæ÷FW2s¢÷&W6W'fTfö÷Fæ÷FW2À¢w&W6W'fUö6÷fW"s¢÷&W6W'fT6÷fW"À¢vVÖ&VEöföçG2s¢öVÖ&VDföçG2À¢v÷F–Ö—¦Uö–ÖvW2s¢ö÷F–Ö—¦T–ÖvW2À¢v÷F–Ö—¦Uö6÷fW%ö–ÖvW2s¢ö÷F–Ö—¦T6÷fW$–ÖvW2À¢v÷F–Ö—¦Uö–çFW&–÷%ö–ÖvW2s¢ö÷F–Ö—¦T–çFW&–÷$–ÖvW2À¢v–ÖvU÷&öf–ÆRs¢÷&öf–ÆRÀ¢v–ÖvUöÖ…÷6–FRs¢ö–ÖvTÖ…6–FRÀ¢v–ÖvUöw&—66ÆRs¢öw&—66ÆT–ÖvW2À¢vF¶–ç6öåöF—F†W"s¢ö–ÖvTF—F†W"ÓÒ–ÖvTF—F†W"æF¶–ç6öâÀ¢v–ÖvUö'&–v‡FæW72s¢ö–ÖvT'&–v‡FæW72òÀ¢v–ÖvUö6öçG&7Bs¢ö–ÖvT6öçG&7BòÀ¢v–ÖvU÷v†—FVåö&6¶w&÷VæBs¢ö–ÖvUv†—FVæ–ærÀ¢v–ÖvUöw&•öÆWfVÇ2s¢ö–ÖvTw&”ÆWfVÇ2ÓÒòçVÆÂ¢ö–ÖvTw&”ÆWfVÇ2À¢v–ÖvUöF—F†W"s¢ö–ÖvTF—F†W"æ–BÀ¢v§Vu÷VÆ—G’s¢ö§VuVÆ—G’ç&÷VæB‚’À¢w7Æ—Eö6†FW'2s¢÷7Æ—D6†FW'2À¢w7Æ—E÷F&vWEö¶"s¢÷7Æ—EF&vWD¶"À¢vÆöæu÷6V7F–öå÷F‡&W6†öÆE÷v÷&G2s¢öÆöæu6V7F–öåF‡&W6†öÆEv÷&G2À¢w7VvvW7Eö6†FW%÷7Æ—G2s¢÷7VvvW7D6†FW%7Æ—G2À¢w&w&…öFWFV7F–öâs¢÷&w&„FWFV7F–öâÀ¢wG‡EöVæ6öF–ærs¢÷G‡DVæ6öF–ærÀ¢wG‡EöÆ–æUöÖöFRs¢÷G‡DÆ–æTÖöFRÀ¢wFe÷vU÷6—¦Rs¢÷FevU6—¦RÀ¢v÷WGWE÷fW'6–öâs¢ö÷WGWBÓÒvWV#"ròvWV#"r¢vWV#2rÀ¢v÷WGWEö6ö×&W76–öâs¢ö÷WGWD6ö×&W76–öâÀ¢Ó° ¢gWGW&SÇfö–CâöFD&öö·2„Æ—7CÅ6VÆV7FVD&öö³â–6¶VB’7–æ2°¢–b‡–6¶VBæ—4V×G’’&WGW&ã°¢f–æÂW†—7F–ærÒö&öö·2æÖ‚†&öö²’Óâ&öö²æFVGWÆ–6F–öä¶W’’çFõ6WB‚“°¢f–æÂÆÆ÷vVDW‡FVç6–öç2ÒöÆÆ÷vVD–çWDW‡FVç6–öç3°¢f"Vç7W÷'FVBÒ°¢f–æÂFF—F–öç2Ò–6¶VBçv†W&R‚†&öö²’°¢–b‚—57W÷'FVD–çWDæÖR†&öö²ææÖRÂÆÆ÷vVDW‡FVç6–öç2’’°¢Vç7W÷'FVB²³°¢&WGW&âfÇ6S°¢Ğ¢&WGW&âW†—7F–æræFB†&öö²æFVGWÆ–6F–öä¶W’“°¢Ò’çFôÆ—7B‚“°¢f"VWVVD'—FW2Òö&öö·2æföÆCÆ–çCâƒÂ‡F÷FÂÂ&öö²’ÓâF÷FÂ²&öö²çVWVVE6—¦T'—FW2“°¢f–æÂ66WFVBÒÅ6VÆV7FVD&öö³åµÓ°¢f"&V¦V7FVBÒ°¢f÷"†f–æÂ&öö²–âFF—F–öç2’°¢–b†&öö²çVWVVE6—¦T'—FW2âöÖ„–çWDf–ÆT'—FW2ÇÀ¢66WFVBæÆVæwF‚²ö&öö·2æÆVæwF‚ãÒöÖ…VWVVD&öö·2ÇÀ¢VWVVD'—FW2²&öö²çVWVVE6—¦T'—FW2âöÖ…VWVVD'—FW2’°¢&V¦V7FVB²³°¢6öçF–çVS°¢Ğ¢66WFVBæFB†&öö²“°¢VWVVD'—FW2³Ò&öö²çVWVVE6—¦T'—FW3°¢Ğ¢–b‚Ö÷VçFVB’&WGW&ã°¢6WE7FFR‚‚’°¢ö&öö·2æFDÆÂ†66WFVB“°¢öÖW76vW2æ6ÆV"‚“°¢–b‡Vç7W÷'FVBâ’°¢öÖW76vW2æFB…÷B‚}	ıíı=]İâİ]ıíMM]m-]Í½RM½í#¢GVç7W÷'FVBârÂu6¶—VBVç7W÷'FVBf–ÆW3¢GVç7W÷'FVBâr’“°¢Ğ¢–b‡&V¦V7FVBâ’°¢öÖW76vW2æFB…÷B‚}	ıíı=]İâM½í#¢G&V¦V7FVBâ	½Í#¢#‚	Í	İM²Â#Sb	Í	‚­İ2"í}]]M‚ârÂu6¶—VBf–ÆW3¢G&V¦V7FVBâÆ–Ö—G3¢#‚Ö”"W"f–ÆRÂ#SbÖ”"æBÃVWVVB&öö·2âr’“°¢Ğ¢Ò“°¢Ğ ¢gWGW&SÇfö–Câö6ÆVçWföÆFW$†æFöfb…6VÆV7FVD&öö²&öö²’7–æ2°¢f–æÂF‚Ò&öö²ç6÷W&6UFƒ°¢–b‡F‚ÓÒçVÆÂ’&WGW&ã°¢G'’°¢f–æÂ66†U&ö÷BÒv—BöF—&V7F÷'”6†ææVÂæ–çfö¶TÖWF†öCÅ7G&–æsâ‚vvWDföÆFW$–×÷'D66†U&ö÷Br“°¢–b†66†U&ö÷BÓÒçVÆÂÇÂ66†U&ö÷Bæ—4V×G’’&WGW&ã°¢f–æÂ&ö÷BÒv—BF—&V7F÷'’†66†U&ö÷B’ç&W6öÇfU7–Ö&öÆ–4Æ–æ·2‚“°¢f–æÂf–ÆRÒf–ÆR‡F‚“°¢–b†v—Bf–ÆU7—7FVÔVçF—G’çG—R‡F‚ÂföÆÆ÷tÆ–æ·3¢fÇ6R’Òf–ÆU7—7FVÔVçF—G•G—Ræf–ÆR’&WGW&ã°¢f–æÂ6æöæ–6ÂÒv—Bf–ÆRç&W6öÇfU7–Ö&öÆ–4Æ–æ·2‚“°¢f–æÂ&W6öÇfVBÒf–ÆR†6æöæ–6Â“°¢f–æÂæÖRÒ&W6öÇfVBçW&’çF…6VvÖVçG2æÆ7C°¢6öç7B&Vf—‚ÒvV–æ·‡BÖföÆFW"Òs°¢6öç7B7Vff—‚Òræ&–âs°¢–b‡&W6öÇfVBç&VçBçF‚Ò&ö÷BÇÂæÖRç7F'G5v—F‚‡&Vf—‚’ÇÂæÖRæVæG5v—F‚‡7Vff—‚’’&WGW&ã°¢f–æÂ–FVçF—G’ÒæÖRç7V'7G&–ær‡&Vf—‚æÆVæwF‚ÂæÖRæÆVæwF‚Ò7Vff—‚æÆVæwF‚’ç7Æ—B‚rÒr“°¢–b†–FVçF—G’æÆVæwF‚Ò"ÇÂ–FVçF—G’æç’‚‡'B’Óâ–çBçG'•'6R‡'B’ÓÒçVÆÂ’’&WGW&ã°¢v—B&W6öÇfVBæFVÆWFR‚“°¢Ò6F6‚…ò’°¢òòæG&ö–B7F'GW6ÆVçW&VÖ÷fW2&æFöæVBæF—fRföÆFW"†æFöfg2à¢Ğ¢Ğ ¢gWGW&SÇfö–Câ÷&VÖ÷fUVWVVD&öö²†–çB–æFW‚’7–æ2°¢–b…ö'W7’ÇÂ–æFW‚ÂÇÂ–æFW‚ãÒö&öö·2æÆVæwF‚’&WGW&ã°¢f–æÂ&öö²Òö&öö·5¶–æFW…Ó°¢6WE7FFR‚‚’²ö&öö·2ç&VÖ÷fTB†–æFW‚“²öÖWFFFVF—G2ç&VÖ÷fR†&öö²“²ö6÷fW$VF—G2ç&VÖ÷fR†&öö²“²ö–ÖvT÷F–Ö—¦F–öäVF—G2ç&VÖ÷fR†&öö²“²öÖW76vW2æ6ÆV"‚“²Ò“°¢v—Bö6ÆVçWföÆFW$†æFöfb†&öö²“°¢Ğ ¢gWGW&SÇfö–Câö6ÆV%VWVR‚’7–æ2°¢–b…ö'W7’ÇÂö&öö·2æ—4V×G’’&WGW&ã°¢f–æÂVWVVBÒÆ—7CÅ6VÆV7FVD&öö³âæg&öÒ…ö&öö·2“°¢6WE7FFR‚‚’²ö&öö·2æ6ÆV"‚“²öÖWFFFVF—G2æ6ÆV"‚“²ö6÷fW$VF—G2æ6ÆV"‚“²ö–ÖvT÷F–Ö—¦F–öäVF—G2æ6ÆV"‚“²öÖW76vW2æ6ÆV"‚“²Ò“°¢f÷"†f–æÂ&öö²–âVWVVB’²v—Bö6ÆVçWföÆFW$†æFöfb†&öö²“²Ğ¢Ğ¢gWGW&SÇfö–Câ÷–6´&öö·2‚’7–æ2°¢f–æÂÆÆ÷vVBÒöÆÆ÷vVD–çWDW‡FVç6–öç2æÖ‚†W‡FVç6–öâ’ÓâW‡FVç6–öâç&WÆ6Tf—'7B‚rârÂrr’’çFôÆ—7B‚’âç6÷'B‚“°¢f–æÂf–ÆW2Òv—Bf–ÆU–6¶W"ç–6´f–ÆW2€¢G—S¢f–ÆUG—Ræ7W7FöÒÀ¢ÆÆ÷vVDW‡FVç6–öç3¢ÆÆ÷vVBÀ¢“°¢–b†f–ÆW2æ—4V×G’’&WGW&ã°¢f–æÂ–6¶VBÒÅ6VÆV7FVD&öö³åµÓ°¢f÷"†f–æÂf–ÆR–âf–ÆW2’°¢G'’°¢f–æÂ&W÷'FVDÆVæwF‚Òf–ÆRæÆVæwF…7–æ2‚“°¢–b‡&W÷'FVDÆVæwF‚ÒçVÆÂbb&W÷'FVDÆVæwF‚âöÖ„–çWDf–ÆT'—FW2’°¢÷6†÷tÖW76vR…÷B‚}	ıíı=]ÒM²G¶f–ÆRææÖWÓ¢ı]-½]Ò½Í"#‚	Í	ârÂu6¶—VBG¶f–ÆRææÖWÓ¢W†6VVG2F†R#‚Ö”"f–ÆRÆ–Ö—Bâr’“°¢6öçF–çVS°¢Ğ¢f–æÂ6÷W&6UF‚Òf–ÆRçFƒ°¢–b‡6÷W&6UF‚ÒçVÆÂbb6÷W&6UF‚æ—4æ÷DV×G’’°¢f–æÂÆVæwF‚Òv—Bf–ÆR‡6÷W&6UF‚’æÆVæwF‚‚“°¢–b†ÆVæwF‚âöÖ„–çWDf–ÆT'—FW2’°¢÷6†÷tÖW76vR…÷B‚}	ıíı=]ÒM²G¶f–ÆRææÖWÓ¢ı]-½]Ò½Í"#‚	Í	ârÂu6¶—VBG¶f–ÆRææÖWÓ¢W†6VVG2F†R#‚Ö”"f–ÆRÆ–Ö—Bâr’“°¢6öçF–çVS°¢Ğ¢–6¶VBæFB…6VÆV7FVD&öö²†f–ÆRææÖRÂçVÆÂÂ6÷W&6UFƒ¢6÷W&6UF‚Â6—¦T'—FW3¢ÆVæwF‚’“°¢ÒVÇ6R°¢f–æÂ'—FW2Òv—Bf–ÆRç&VD4'—FW2‚“°¢–b†'—FW2æÆVæwF‚âöÖ„–çWDf–ÆT'—FW2’°¢÷6†÷tÖW76vR…÷B‚}	ıíı=]ÒM²G¶f–ÆRææÖWÓ¢ı]-½]Ò½Í"#‚	Í	ârÂu6¶—VBG¶f–ÆRææÖWÓ¢W†6VVG2F†R#‚Ö”"f–ÆRÆ–Ö—Bâr’“°¢6öçF–çVS°¢Ğ¢–6¶VBæFB…6VÆV7FVD&öö²†f–ÆRææÖRÂ'—FW2’“°¢Ğ¢Ò6F6‚†W'&÷"’°¢÷6†÷tÖW76vR…÷B‚}	İR=M½íÂıí}--ÂM²G¶f–ÆRææÖWÓ¢FW'&÷"rÂt6÷VÆBæ÷B&VBG¶f–ÆRææÖWÓ¢FW'&÷"r’“°¢Ğ¢Ğ¢v—BöFD&öö·2‡–6¶VB“°¢Ğ ¢gWGW&SÇfö–Câ÷–6´föÆFW"‚’7–æ2°¢–b…ö'W7’ÇÂ÷6W'fW$'W7’’&WGW&ã°¢G'’°¢f–æÂÆÆ÷vVBÒöÆÆ÷vVD–çWDW‡FVç6–öç2æÖ‚†W‡FVç6–öâ’ÓâW‡FVç6–öâç&WÆ6Tf—'7B‚rârÂrr’’çFôÆ—7B‚’âç6÷'B‚“°¢f–æÂVçG&–W2Òv—BöF—&V7F÷'”6†ææVÂæ–çfö¶TÖWF†öCÄÆ—7CÆG–æÖ–3ãâ€¢w–6´&öö·2rÀ¢²vW‡FVç6–öç2s¢ÆÆ÷vVGÒÀ¢“°¢–b†VçG&–W2ÓÒçVÆÂÇÂVçG&–W2æ—4V×G’’&WGW&ã° ¢f–æÂW†—7F–æt¶W—2Òö&öö·0¢æÖ‚†&öö²’Óâ&öö²æFVGWÆ–6F–öä¶W’¢çFõ6WB‚“°¢f–æÂ–æ—F–ÅVWVVD'—FW2Òö&öö·2æföÆCÆ–çCâƒÂ‡F÷FÂÂ&öö²’ÓâF÷FÂ²&öö²çVWVVE6—¦T'—FW2“°¢f–æÂ66†U&ö÷EF‚Òv—BöF—&V7F÷'”6†ææVÂæ–çfö¶TÖWF†öCÅ7G&–æsâ€¢vvWDföÆFW$–×÷'D66†U&ö÷BrÀ¢“°¢–b†66†U&ö÷EF‚ÓÒçVÆÂÇÂ66†U&ö÷EF‚æ—4V×G’’°¢F‡&÷r7FFTW'&÷"‚tæG&ö–BföÆFW"Ö–×÷'B66†R&ö÷B—2Væf–Æ&ÆRâr“°¢Ğ¢f–æÂ–×÷'FVBÒv—BöföÆFW$–×÷'E6W'f–6Rç&VDVçG&–W2€¢VçG&–W2À¢66†U&ö÷EFƒ¢66†U&ö÷EF‚À¢ÆÆ÷vVDW‡FVç6–öç3¢öÆÆ÷vVD–çWDW‡FVç6–öç2À¢W†—7F–æt¶W—3¢W†—7F–æt¶W—2À¢–æ—F–ÅVWVVD'—FW3¢–æ—F–ÅVWVVD'—FW2À¢–æ—F–ÅVWVVD&öö·3¢ö&öö·2æÆVæwF‚À¢“°¢f–æÂ–6¶VBÒ–×÷'FVBæ&öö·0¢æÖ‚†&öö²’Óâ6VÆV7FVD&öö²†&öö²ææÖRÂçVÆÂÂ6÷W&6UFƒ¢&öö²çF‚Â6—¦T'—FW3¢&öö²ç6—¦T'—FW2ÂFVGWÆ–6F–öä¶W“¢&öö²æFVGWÆ–6F–öä¶W’’¢çFôÆ—7B†w&÷v&ÆS¢fÇ6R“°¢v—BöFD&öö·2‡–6¶VB“°¢v—BöföÆFW$–×÷'E6W'f–6Ræ6ÆVçWVçW6VDVçG&–W2€¢VçG&–W2À¢66†U&ö÷EFƒ¢66†U&ö÷EF‚À¢&WF–æVEF‡3¢ö&öö·2æÖ‚†&öö²’Óâ&öö²ç6÷W&6UF‚’çv†W&UG—SÅ7G&–æsâ‚’çFõ6WB‚’À¢“° ¢–b†–×÷'FVBç6¶—VEVç7W÷'FVBâ’°¢÷6†÷tÖW76vR…÷B€¢}	ıíı=]İâİ]ıíMM]m-]Í½RM½í""ıı­S¢G¶–×÷'FVBç6¶—VEVç7W÷'FVGÒârÀ¢u6¶—VBVç7W÷'FVBf–ÆW2–âföÆFW#¢G¶–×÷'FVBç6¶—VEVç7W÷'FVGÒârÀ¢’“°¢Ğ¢–b†–×÷'FVBç6¶—VDGWÆ–6FW2â’°¢÷6†÷tÖW76vR…÷B€¢}	ıíı=]İâıí--íıí]òM½í#¢G¶–×÷'FVBç6¶—VDGWÆ–6FW7ÒârÀ¢u6¶—VBGWÆ–6FRf–ÆW3¢G¶–×÷'FVBç6¶—VDGWÆ–6FW7ÒârÀ¢’“°¢Ğ¢–b†–×÷'FVBç6¶—VDÆ–Ö—G2â’°¢÷6†÷tÖW76vR…÷B€¢}	ıíı=]İâM½í"rİ}½Í-í"í}]]M‚½‚}Í]¢G¶–×÷'FVBç6¶—VDÆ–Ö—G7ÒârÀ¢u6¶—VBf–ÆW2GVRFòVWVR÷"f–ÆR×6—¦RÆ–Ö—G3¢G¶–×÷'FVBç6¶—VDÆ–Ö—G7ÒârÀ¢’“°¢Ğ¢–b†–×÷'FVBç&VDf–ÇW&W2â’°¢÷6†÷tÖW76vR…÷B€¢}	İR=M½íÂıí}--ÂM½í"rıı­ƒ¢G¶–×÷'FVBç&VDf–ÇW&W7ÒârÀ¢t6÷VÆBæ÷B&VBf–ÆW2g&öÒföÆFW#¢G¶–×÷'FVBç&VDf–ÇW&W7ÒârÀ¢’“°¢Ğ¢–b‡–6¶VBæ—4V×G’b`¢–×÷'FVBç6¶—VEVç7W÷'FVBÓÒb`¢–×÷'FVBç6¶—VDGWÆ–6FW2ÓÒb`¢–×÷'FVBç6¶—VDÆ–Ö—G2ÓÒb`¢–×÷'FVBç&VDf–ÇW&W2ÓÒ’°¢÷6†÷tÖW76vR…÷B‚}	"ıı­RİRİM]İâıíMM]m-]Í½R­İ2ârÂtæò7W÷'FVB&öö·2vW&Rf÷VæB–âF†RföÆFW"âr’“°¢Ğ¢Ò6F6‚†W'&÷"’°¢÷6†÷tÖW76vR…÷B‚}	İR=M½íÂí-­½-Âıı­3¢FW'&÷"rÂt6÷VÆBæ÷B÷VâföÆFW#¢FW'&÷"r’“°¢Ğ¢Ğ ¢gWGW&SÄ6öçfW'FVD&öö³âö6öçfW'DöæT&öö²…6VÆV7FVD&öö²&öö²’7–æ2°¢f–æÂ6&–Æ—F–W2Ò÷6W'fW$6&–Æ—F–W3°¢f–æÂÖWFFFVF—G2ÒöÖWFFFVF—G5¶&ööµÒóò6öç7BÅ7G&–ærÂö&¦V7Cç·Ó°¢f–æÂ6÷fW$VF—G2Òö6÷fW$VF—G5¶&ööµÒóò6öç7BÅ7G&–ærÂö&¦V7Cç·Ó°¢f–æÂ–ÖvTW†6ÇW6–öç2Òö–ÖvT÷F–Ö—¦F–öäVF—G5¶&ööµÒóò6öç7BÅ7G&–æsç·Ó°¢f–æÂW6U6W'fW"Ò6÷fW$VF—G2æ—4V×G’b`¢†–ÖvTW†6ÇW6–öç2æ—4æ÷DV×G’bb÷6W'fW$&6¶VæBÓÒv6Æ–'&Rrbbö6åW6TÆö6Â†&öö²’’b`¢ö6åW6U6W'fW"†&öö²’bb…÷&VfW%6W'fW"ÇÂö6åW6TÆö6Â†&öö²’“°¢–b†ÖWFFFVF—G2æ—4æ÷DV×G’bbW6U6W'fW"bb÷6W'fW$&6¶VæBÓÒv6Æ–'&Rr’°¢F‡&÷rf÷&ÖDW†6WF–öâ…÷B‚}	M½ò}Í]İ]İòÍ]-Mİİ½R-½]-R--í]İİ½’M-mí¢ârÂt6†ö÷6RF†RæF—fRVæv–æRFòÇ’F†RÖWFFFVF—G2âr’“°¢Ğ¢f–æÂ–çWD'—FW2Òv—B&öö²æÆöD'—FW2‚“°¢–b‡W6U6W'fW"’°¢–b†6&–Æ—F–W2ÒçVÆÂbb–çWD'—FW2æÆVæwF‚â6&–Æ—F–W2æÖ…WÆöD'—FW2’°¢F‡&÷rf÷&ÖDW†6WF–öâ…÷B‚}
+M²ı]-½]"½Í"]-]G²†6&–Æ—F–W2æÖ…WÆöD'—FW2òƒ#B¢#B’’çFõ7G&–æt4f—†VBƒ—Ò	Í	ârÂtf–ÆRW†6VVG2F†R6W'fW"Æ–Ö—BöbG²†6&–Æ—F–W2æÖ…WÆöD'—FW2òƒ#B¢#B’’çFõ7G&–æt4f—†VBƒ—ÒÖ”"âr’“°¢Ğ¢&WGW&âö•6W'f–6Ræ6öçfW'B€¢&6UW&Ã¢÷6W'fW%W&Ä6öçG&öÆÆW"çFW‡BçG&–Ò‚’Âf–ÆTæÖS¢&öö²ææÖRÂ–çWC¢–çWD'—FW2À¢÷WGWDf÷&ÖC¢ö÷WGWBÂ&6¶VæC¢÷6W'fW$&6¶VæBÀ¢÷F–öç3¢²ââå÷6W'fW$÷F–öç2‚’Â–b†ÖWFFFVF—G2æ—4æ÷DV×G’’vÖWFFFö÷fW'&–FW2s¢ÖWFFFVF—G2À¢–b†–ÖvTW†6ÇW6–öç2æ—4æ÷DV×G’’v–ÖvUö÷F–Ö—¦F–öåöW†6ÇW6–öç2s¢–ÖvTW†6ÇW6–öç2çFôÆ—7B‚—ÒÀ¢“°¢Ğ¢–b…ö6åW6TÆö6Â†&öö²’’°¢&WGW&â÷6W'f–6Ræ6öçfW'B€¢f–ÆTæÖS¢&öö²ææÖRÀ¢–çWC¢–çWD'—FW2À¢÷WGWDf÷&ÖC¢öÆö6Ä÷WGWBÀ¢÷F–Ö—¦T–ÖvW3¢ö÷F–Ö—¦T–ÖvW2À¢÷F–Ö—¦T6÷fW$–ÖvW3¢ö÷F–Ö—¦T6÷fW$–ÖvW2À¢÷F–Ö—¦T–çFW&–÷$–ÖvW3¢ö÷F–Ö—¦T–çFW&–÷$–ÖvW2À¢–ÖvTÖ…6–FS¢ö–ÖvTÖ…6–FRÀ¢w&—66ÆT–ÖvW3¢öw&—66ÆT–ÖvW2À¢&7FW%FöæS¢÷&7FW%FöæRÀ¢§VuVÆ—G“¢ö§VuVÆ—G’ç&÷VæB‚’À¢G‡DVæ6öF–æs¢÷G‡DVæ6öF–ærÀ¢G‡DÆ–æTÖöFS¢÷G‡DÆ–æTÖöFRÀ¢&w&„FWFV7F–öã¢÷&w&„FWFV7F–öâÀ¢7Æ—D6†FW'3¢÷7Æ—D6†FW'2À¢7Æ—EF&vWD¶#¢÷7Æ—EF&vWD¶"À¢ÖWFFFVF—G3¢ÖWFFFVF—G2À¢6÷fW$÷fW'&–FS¢6÷fW$VF—G2À¢–ÖvT÷F–Ö—¦F–öäW†6ÇW6–öç3¢–ÖvTW†6ÇW6–öç2çFôÆ—7B‚’À¢“°¢Ğ¢F‡&÷rf÷&ÖDW†6WF–öâ…÷B‚}	M½òİ-í=âM½½‚MíÍ--]=]-òıíM­½í}-Âİ--İ½’]-]ârÂuF†—2f–ÆR÷"f÷&ÖB&WV—&W26öææV7FVBæF—fR6W'fW"âr’“°¢Ğ ¢&7FW%FöæRvWB÷&7FW%FöæRÓâ&7FW%FöæR€¢'&–v‡FæW73¢ö–ÖvT'&–v‡FæW72òÀ¢6öçG&7C¢ö–ÖvT6öçG&7BòÀ¢v†—FVæ–æs¢ö–ÖvUv†—FVæ–ærÀ¢w&”ÆWfVÇ3¢ö–ÖvTw&”ÆWfVÇ2ÓÒòçVÆÂ¢ö–ÖvTw&”ÆWfVÇ2À¢F—F†W#¢ö–ÖvTF—F†W"À¢“° ¢fö–BöÇ”–ÖvU&ö6W76–æu&W6WB„–ÖvU&ö6W76–æu&W6WB&W6WB’°¢ö–ÖvU&W6WBÒ&W6WC°¢–b‡&W6WBÓÒ–ÖvU&ö6W76–æu&W6WBæ7W7FöÒ’&WGW&ã°¢f–æÂFöæRÒ&W6WBçFöæS°¢ö÷F–Ö—¦T–ÖvW2Ò&W6WBæ÷F–Ö—¦S°¢öw&—66ÆT–ÖvW2ÒFöæRæw&”ÆWfVÇ2ÒçVÆÃ°¢ö–ÖvT'&–v‡FæW72Ò‡FöæRæ'&–v‡FæW72¢’ç&÷VæB‚“°¢ö–ÖvT6öçG&7BÒ‡FöæRæ6öçG&7B¢’ç&÷VæB‚“°¢ö–ÖvUv†—FVæ–ærÒFöæRçv†—FVæ–æs°¢ö–ÖvTw&”ÆWfVÇ2ÒFöæRæw&”ÆWfVÇ2óò°¢ö–ÖvTF—F†W"ÒFöæRæF—F†W"óò–ÖvTF—F†W"ææöæS°¢Ğ ¢fö–BöÇ•&VFW%&öf–ÆR…7G&–ærfÇVR’°¢÷&öf–ÆRÒfÇVS°¢–b‡fÇVRÓÒv7W7FöÒr’&WGW&ã°¢f–æÂ6VÆV7FVBÒ6VÆV7FVE&öf–ÆTf÷"‡fÇVR“°¢ö§VuVÆ—G’Ò6VÆV7FVBæ§VuVÆ—G’çFôF÷V&ÆR‚“°¢ö–ÖvTÖ…6–FRÒ6VÆV7FVBæÖ„–ÖvU6–FS°¢–b…ö–ÖvU&W6WBÓÒ–ÖvU&ö6W76–æu&W6WBæ7W7FöÒ’°¢ö÷F–Ö—¦T–ÖvW2Ò6VÆV7FVBæ÷F–Ö—¦T–ÖvW3°¢öw&—66ÆT–ÖvW2ÒfÇ6S°¢ö–ÖvTw&”ÆWfVÇ2Ò°¢ö–ÖvTF—F†W"Ò–ÖvTF—F†W"ææöæS°¢Ğ¢Ğ ¢fö–BöVF—D–ÖvUFöæR…fö–D6ÆÆ&6²6†ævR’°¢6WE7FFR‚‚’°¢6†ævR‚“°¢ö–ÖvU&W6WBÒ–ÖvU&ö6W76–æu&W6WBæ7W7FöÓ°¢Ò“°¢Ğ ¢gWGW&SÇfö–Câ÷6†÷t–ÖvU&Wf–Wr…6VÆV7FVD&öö²&öö²’7–æ2°¢f–æÂVæ6öF–ærÒ÷G‡DVæ6öF–æs°¢f–æÂ÷F–Ö—¦RÒö÷F–Ö—¦T–ÖvW3°¢f–æÂÖ…6–FRÒö–ÖvTÖ…6–FS°¢f–æÂw&—66ÆRÒöw&—66ÆT–ÖvW3°¢f–æÂFöæRÒ÷&7FW%FöæS°¢f–æÂVÆ—G’Òö§VuVÆ—G’ç&÷VæB‚“°¢f–æÂVF—G2Òv—B6†÷tÖöFÄ&÷GFöÕ6†VWCÄÖÅ7G&–ærÂö&¦V7Cóãâ€¢6öçFW‡C¢6öçFW‡BÀ¢6†÷tG&t†æFÆS¢G'VRÀ¢—567&öÆÄ6öçG&öÆÆVC¢G'VRÀ¢'V–ÆFW#¢†6öçFW‡B’Óâ–ÖvU&Wf–Wu6†VWB€¢ÆöC¢‚’7–æ2Óâ÷6W'f–6Ræ–ç7V7D&öö´–ÖvW2€¢f–ÆTæÖS¢&öö²ææÖRÂ–çWC¢v—B&öö²æÆöD'—FW2‚’ÂG‡DVæ6öF–æs¢Væ6öF–ærÀ¢’À¢VævÆ—6ƒ¢÷W6TVævÆ—6‚À¢÷F–Ö—¦F–öäVæ&ÆVC¢÷F–Ö—¦RÀ¢÷F–Ö—¦T6÷fW$–ÖvW3¢ö÷F–Ö—¦T6÷fW$–ÖvW2À¢÷F–Ö—¦T–çFW&–÷$–ÖvW3¢ö÷F–Ö—¦T–çFW&–÷$–ÖvW2À¢6÷fW$÷fW'&–FS¢ö6÷fW$VF—G5¶&ööµÒóò6öç7BÅ7G&–ærÂö&¦V7Cç·ÒÀ¢–ÖvT÷F–Ö—¦F–öäW†6ÇW6–öç3¢ö–ÖvT÷F–Ö—¦F–öäVF—G5¶&ööµÒóò6öç7BÅ7G&–æsç·ÒÀ¢&VæFW#¢†76WBÂ÷F–Ö—¦T76WB’Óâ÷6W'f–6Rç&Wf–Wt–ÖvR€¢76WBÂ÷F–Ö—¦S¢÷F–Ö—¦Rbb÷F–Ö—¦T76WBÂÖ…6–FS¢Ö…6–FRÂw&—66ÆS¢w&—66ÆRÀ¢&7FW%FöæS¢FöæRÂ§VuVÆ—G“¢VÆ—G’À¢’À¢’À¢“°¢–b‚Ö÷VçFVBÇÂVF—G2ÓÒçVÆÂ’&WGW&ã°¢6WE7FFR‚‚’°¢f–æÂ6÷fW"Ò†VF—G5²v6÷fW$÷fW'&–FRuÒ2Öò“òæ67CÅ7G&–ærÂö&¦V7Câ‚’óò6öç7BÅ7G&–ærÂö&¦V7Cç·Ó°¢–b†6÷fW"æ—4V×G’’°¢ö6÷fW$VF—G2ç&VÖ÷fR†&öö²“°¢ÒVÇ6R°¢ö6÷fW$VF—G5¶&ööµÒÒ6÷fW#°¢Ğ¢f–æÂW†6ÇW6–öç2Ò†VF—G5²v–ÖvT÷F–Ö—¦F–öäW†6ÇW6–öç2uÒ2Æ—7Cò“òçv†W&UG—SÅ7G&–æsâ‚’çFõ6WB‚’óòÅ7G&–æsç·Ó°¢–b†W†6ÇW6–öç2æ—4V×G’’²ö–ÖvT÷F–Ö—¦F–öäVF—G2ç&VÖ÷fR†&öö²“²Ğ¢VÇ6R²ö–ÖvT÷F–Ö—¦F–öäVF—G5¶&ööµÒÒW†6ÇW6–öç3²Ğ¢Ò“°¢Ğ ¢gWGW&SÇfö–Câö6öçfW'B‚’7–æ2°¢–b…ö&öö·2æ—4V×G’ÇÂö'W7’ÇÂö6ä6öçfW'DÆÂ’&WGW&ã°¢f–æÂÆö6ÄÖWFFFf÷&ÖG2Ò6öç7B²vWV#2rÂvWV#"rÂv¶WV"rÂvf#"rÂvf#'¦—rÂvf#2rÂvf#7¦—wÓ°¢f–æÂ6W'fW$ÖWFFFf÷&ÖBÒ÷6W'fW$&6¶VæBÒv6Æ–'&Rrb`¢…÷6W'fW$6&–Æ—F–W3òæ÷WGWDf÷&ÖG2æ6öçF–ç4¶W’…ö÷WGWB’óòfÇ6R“°¢–b…öÖWFFFVF—G2æ—4æ÷DV×G’b`¢Æö6ÄÖWFFFf÷&ÖG2æ6öçF–ç2…ö÷WGWB’b`¢6W'fW$ÖWFFFf÷&ÖB’°¢÷6†÷tÖW76vR…÷B€¢}	M½òıÍ]İ]İò}Í]İ]İ’-½]-RUT"Âd#"½‚d#2íM½Ò½âÔô$’ô¥s2İıíM­½í}İİíÂ]-]RârÀ¢t6†ö÷6RUT"Âd#"÷"d#2öffÆ–æRÂ÷"Ôô$’ô¥s2F‡&÷Vv‚6öææV7FVB6W'fW"ÂFòÇ’F†RÖWFFFVF—G2ârÀ¢’“°¢&WGW&ã°¢Ğ¢f–æÂÆö6Ä6÷fW$f÷&ÖG2ÒÆö6ÄÖWFFFf÷&ÖG3°¢–b…ö6÷fW$VF—G2æ—4æ÷DV×G’bbÆö6Ä6÷fW$f÷&ÖG2æ6öçF–ç2…ö÷WGWB’’°¢÷6†÷tÖW76vR…÷B€¢}	"íM½Òİ]mÍR}Í]İ]İRí½ím­‚Mí-=ıİâM½òUT"Âd#"‚d#2ârÀ¢töffÆ–æR6÷fW"VF—F–ær—2f–Æ&ÆRf÷"UT"Âd#"æBd#2÷WGWG2ârÀ¢’“°¢&WGW&ã°¢Ğ¢–b…÷6W'fW$&6¶VæBÓÒv6Æ–'&Rrbbö&öö·2æç’‚†&öö²’Óà¢…ö–ÖvT÷F–Ö—¦F–öäVF—G5¶&ööµÓòæ—4æ÷DV×G’óòfÇ6R’bbö6åW6TÆö6Â†&öö²’’’°¢÷6†÷tÖW76vR…÷B€¢}	­½í}]İòíí-­‚}ím]İ’-]=í"íM½ÒÒ½‚--í]İİí=âM-m­ârÀ¢uW"Ö–ÖvR÷F–Ö—¦F–öâW†6ÇW6–öç2&WV—&RF†RöffÆ–æR÷"æF—fRVæv–æRârÀ¢’“°¢&WGW&ã°¢Ğ¢v—B÷6fT6öçfW'6–öå6WGF–æw2‚“°¢6WE7FFR‚‚’²ö'W7’ÒG'VS²öÖW76vW2æ6ÆV"‚“²Ò“°¢G'’°¢7G&–æsò÷WGWDföÆFW"Ò÷6fUFõ6VÆV7FVDföÆFW"òö÷WGWDföÆFW$Æ&VÂ¢çVÆÃ°¢f÷"‡f"öfg6WBÒ²öfg6WBÂö&öö·2æÆVæwFƒ²öfg6WB³Òö6öæ7W'&VçD&öö·2’°¢f–æÂ&F6‚Òö&öö·2ç6¶—†öfg6WB’çF¶R…ö6öæ7W'&VçD&öö·2’çFôÆ—7B†w&÷v&ÆS¢fÇ6R“°¢f–æÂf–ÇW&W2ÒÅ6VÆV7FVD&öö²Âö&¦V7Cç·Ó°¢f–æÂ6öçfW'FVD&öö·2Òv—BgWGW&Rçv—CÄ6öçfW'FVD&öö³óâ†&F6‚æÖ‚†&öö²’7–æ2°¢G'’²&WGW&âv—Bö6öçfW'DöæT&öö²†&öö²“²Ğ¢6F6‚†W'&÷"’²f–ÇW&W5¶&ööµÒÒW'&÷#²&WGW&âçVÆÃ²Ğ¢Ò’“°¢f÷"‡f"–æFW‚Ò²–æFW‚Â&F6‚æÆVæwFƒ²–æFW‚²²’°¢f–æÂ&öö²Ò&F6…¶–æFW…Ó°¢f–æÂ6öçfW'FVBÒ6öçfW'FVD&öö·5¶–æFW…Ó°¢7G&–ærÖW76vS°¢–b†6öçfW'FVBÓÒçVÆÂ’°¢f–æÂW'&÷"Òf–ÇW&W5¶&ööµÓ°¢ÖW76vRÒW'&÷"—2f÷&ÖDW†6WF–öâòrG¶&öö²ææÖWÓ¢G¶W'&÷"æÖW76vWÒr¢÷B‚rG¶&öö²ææÖWÓ¢í­­íİ-]-mƒ¢FW'&÷"rÂrG¶&öö²ææÖWÓ¢6öçfW'6–öâf–ÆVC¢FW'&÷"r“°¢ÒVÇ6R°¢G'’°¢7G&–æsò6fVEFƒ°¢–b†÷WGWDföÆFW"ÒçVÆÂ’°¢G'’°¢6fVEF‚Òv—Bö&F6„÷WGWE6W'f–6Rç6fTf–ÆR†f–ÆTæÖS¢6öçfW'FVBæf–ÆTæÖRÂ'—FW3¢6öçfW'FVBæ'—FW2ÂÖ–ÖUG—S¢6öçfW'FVBæÖ–ÖUG—RÂ÷fW'w&—FS¢ö÷fW'w&—FTW†—7F–ær“°¢Ò6F6‚†W'&÷"’°¢òò&Wfö¶VB4bw&çB–çfÆ–FFW2F†R&F6‚FW7F–æF–öâf÷"WfW'’&VÖ–æ–ær&öö²à¢÷WGWDföÆFW"ÒçVÆÃ°¢ö÷WGWDföÆFW$Æ&VÂÒçVÆÃ°¢öÖW76vW2æFB…÷B‚}	İR=M½íÂí]İ-ÂG¶6öçfW'FVBæf–ÆTæÖWÒ"-½İİ=âıı­3¢FW'&÷"â	í-­í-RM½í2í]İ]İòM½ârÂt6÷VÆBæ÷B6fRG¶6öçfW'FVBæf–ÆTæÖWÒFòF†R6VÆV7FVBföÆFW#¢FW'&÷"âF†Rf–ÆR6fRF–Æörv–ÆÂ÷Vââr’“°¢f–æÂ6fVEW&’Òv—Bf–ÆU–6¶W"ç6fTf–ÆR†f–ÆTæÖS¢6öçfW'FVBæf–ÆTæÖRÂ'—FW3¢6öçfW'FVBæ'—FW2ÂÖ–ÖUG—S¢6öçfW'FVBæÖ–ÖUG—R“°¢6fVEF‚Ò6fVEW&“òçFõ7G&–ær‚“°¢Ğ¢ÒVÇ6R°¢f–æÂ6fVEW&’Òv—Bf–ÆU–6¶W"ç6fTf–ÆR†f–ÆTæÖS¢6öçfW'FVBæf–ÆTæÖRÂ'—FW3¢6öçfW'FVBæ'—FW2ÂÖ–ÖUG—S¢6öçfW'FVBæÖ–ÖUG—R“°¢6fVEF‚Ò6fVEW&“òçFõ7G&–ær‚“°¢Ğ¢–b‡6fVEF‚ÒçVÆÂbbö÷VägFW$6öçfW'6–öâ’°¢G'’²v—BöF—&V7F÷'”6†ææVÂæ–çfö¶TÖWF†öCÇfö–Câ‚v÷Vä÷WGWDf–ÆRrÂ²wW&’s¢6fVEF‚ÂvÖ–ÖUG—Rs¢6öçfW'FVBæÖ–ÖUG—WÒ“²Ğ¢6F6‚†W'&÷"’²öÖW76vW2æFB…÷B‚}
+M²í]İÒÂİâí-­½-Â]=âİR=M½íÃ¢FW'&÷"rÂtf–ÆR6fVBÂ'WB6÷VÆBæ÷B÷Vâ—C¢FW'&÷"r’“²Ğ¢Ğ¢ÖW76vRÒ6fVEF‚ÓÒçVÆÂò÷B‚rG¶&öö²ææÖWÓ¢í]İ]İRí-Í]İ]İâârÂrG¶&öö²ææÖWÓ¢6f–ærv26æ6VÆÆVBâr’¢÷B‚rG¶&öö²ææÖWÒ(i"G¶6öçfW'FVBæf–ÆTæÖWÓ¢=í-í-âârÂrG¶&öö²ææÖWÒ(i"G¶6öçfW'FVBæf–ÆTæÖWÓ¢6ö×ÆWFRâr“°¢Ò6F6‚†W'&÷"’°¢ÖW76vRÒ÷B‚rG¶&öö²ææÖWÓ¢í­í]İ]İó¢FW'&÷"rÂrG¶&öö²ææÖWÓ¢6fRf–ÆVC¢FW'&÷"r“°¢Ğ¢Ğ¢öÖW76vW2æFB†ÖW76vR“°¢–b†Ö÷VçFVB’6WE7FFR‚‚’·Ò“°¢Ğ¢Ğ¢Òf–æÆÇ’°¢–b†Ö÷VçFVB’6WE7FFR‚‚’Óâö'W7’ÒfÇ6R“°¢Ğ¢Ğ ¢gWGW&SÇfö–CâöVF—DÖWFFF…6VÆV7FVD&öö²&öö²’7–æ2°¢f–æÂVæ6öF–ærÒ÷G‡DVæ6öF–æs°¢ÆFRf–æÂÖWFFF&WVW7BÒ÷&VDÖWFFF†&öö²ÂVæ6öF–ær“°¢f–æÂ6†ævW2Òv—B6†÷tF–ÆösÄÖÅ7G&–ærÂö&¦V7Cãâ€¢6öçFW‡C¢6öçFW‡BÀ¢'V–ÆFW#¢†6öçFW‡B’ÓâgWGW&T'V–ÆFW#ÄÖÅ7G&–ærÂö&¦V7Cãâ€¢gWGW&S¢ÖWFFF&WVW7BÀ¢'V–ÆFW#¢†6öçFW‡BÂ6æ6†÷B’°¢–b‡6æ6†÷BæFF66Rf–æÂÖWFFFò’°¢&WGW&âÖWFFFVF—F÷"‡6÷W&6S¢ÖWFFFÂVF—G3¢öÖWFFFVF—G5¶&ööµÒóò·ÒÂVævÆ—6ƒ¢÷W6TVævÆ—6‚“°¢Ğ¢–b‡6æ6†÷Bæ†4W'&÷"’°¢&WGW&âÆW'DF–Æör€¢6öçFVçC¢FW‡B…÷B‚}	İR=M½íÂıí}--ÂÍ]-Mİİ½S¢G·6æ6†÷BæW'&÷'ÒrÂuVæ&ÆRFò.»ß»h‘éì¶»§q«^t€Ô¤°(€€€€€€€€€€€€€€€¡¥±èQ•áĞ¡}ÕÍ•¹±¥Í €ü€ŸŠˆ€‘Ñ¥Ñ±”ƒŠP€‘­ˆ-œ€è€ŸŠˆ€‘Ñ¥Ñ±”ƒŠP€‘­ˆƒBkBDœ°ÍÑå±”è½¹ÍĞQ•áÑMÑå±”¡½±½Èè½±½ÉÌ¹½É…¹••¹Ğ¤¤°(€€€€€€€€€€€€€€¤ì(€€€€€€€€€€€ô¤°(€€€€€€€€€t°(€€€€€€€t¤°(€€€€€€¤°(€€€€¤ì(€ô((€]¥‘•Ğ}‰Õ¥±‘M•ÉÙ•É…É ¤€ôø…É (€€€¡¥±èA…‘‘¥¹œ (€€€€€Á…‘‘¥¹œè½¹ÍĞ‘•%¹Í•ÑÌ¹…±° ÄØ¤°(€€€€€¡¥±è½±Õµ¸¡É½ÍÍá¥Í±¥¹µ•¹ĞèÉ½ÍÍá¥Í±¥¹µ•¹Ğ¹ÍÑ…ÉĞ°¡¥±‘É•¸èl(€€€€€€€I½Ü¡¡¥±‘É•¸èl(€€€€€€€€€%½¸¡%½¹Ì¹‘¹Í}É½Õ¹‘•°½±½ÈèQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹½±½ÉM¡•µ”¹ÁÉ¥µ…Éä¤°(€€€€€€€€€½¹ÍĞM¥é•‘	½à¡İ¥‘Ñ è€ÄÈ¤°(€€€€€€€€€áÁ…¹‘•¡¡¥±èQ•áĞ¡}Ğ ŸB‡B×FBËB×F œ°€M•ÉÙ•Èœ¤°ÍÑå±”èQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹Ñ•áÑQ¡•µ”¹Ñ¥Ñ±•5•‘¥Õ´ü¹½Áå]¥Ñ ¡™½¹Ñ]•¥¡Ğè½¹Ñ]•¥¡Ğ¹ÜÜÀÀ¤¤¤°(€€€€€€€t¤°(€€€€€€€Mİ¥Ñ¡1¥ÍÑQ¥±” (€€€€€€€€€½¹Ñ•¹ÑA…‘‘¥¹œè‘•%¹Í•ÑÌ¹é•É¼°(€€€€€€€€€Ñ¥Ñ±”èQ•áĞ¡}Ğ ŸBcFBÿBûBïF3BßBûBËBÃFF0ƒFB×FBËB×F œ°€UÍ”Í•ÉÙ•Èœ¤¤°(€€€€€€€€€Í•½¹‘…Éäè½¹ÍĞ%½¸¡%½¹Ì¹ÍÑ½É…•}É½Õ¹‘•¤°(€€€€€€€€€Ù…±Õ”è}Í•ÉÙ•É¹…‰±•°(€€€€€€€€€½¹¡…¹•è}‰ÕÍäñğ}Í•ÉÙ•É	ÕÍä€ü¹Õ±°€è}Ñ½±•M•ÉÙ•È°(€€€€€€€€¤°(€€€€€€€Q•áÑ¥•± (€€€€€€€€€½¹ÑÉ½±±•Èè}Í•ÉÙ•ÉUÉ±½¹ÑÉ½±±•È°(€€€€€€€€€•¹…‰±•è}Í•ÉÙ•É¹…‰±•€˜˜€…}‰ÕÍä€˜˜€…}Í•ÉÙ•É	ÕÍä°(€€€€€€€€€­•å‰½…É‘QåÁ”èQ•áÑ%¹ÁÕÑQåÁ”¹ÕÉ°°(€€€€€€€€€‘•½É…Ñ¥½¸è%¹ÁÕÑ•½É…Ñ¥½¸ (€€€€€€€€€€€±…‰•±Q•áĞè}Ğ ŸBCBÓFB×FƒFB×FBËB×FBÀœ°€M•ÉÙ•È…‘‘É•ÍÌœ¤°(€€€€€€€€€€€¡¥¹ÑQ•áĞè€¡ÑÑÁÌè¼½½¹Ù•ÉÑ•È¹•á…µÁ±”¹½´œ°(€€€€€€€€€€€ÁÉ•™¥á%½¸è½¹ÍĞ%½¸¡%½¹Ì¹±¥¹­}É½Õ¹‘•¤°(€€€€€€€€€€¤°(€€€€€€€€€½¹MÕ‰µ¥ÑÑ•è€¡|¤€ôø}½¹¹•ÑM•ÉÙ•È ¤°(€€€€€€€€¤°(€€€€€€€½¹ÍĞM¥é•‘	½à¡¡•¥¡Ğè€ÄÀ¤°(€€€€€€€Q•áÑ¥•± (€€€€€€€€€½¹ÑÉ½±±•Èè}…Á¥-•å½¹ÑÉ½±±•È°(€€€€€€€€€•¹…‰±•è}Í•ÉÙ•É¹…‰±•€˜˜€…}‰ÕÍä€˜˜€…}Í•ÉÙ•É	ÕÍä°(€€€€€€€€€½‰ÍÕÉ•Q•áĞè€…}Í¡½İÁ¥-•ä°(€€€€€€€€€‘•½É…Ñ¥½¸è%¹ÁÕÑ•½É…Ñ¥½¸ (€€€€€€€€€€€±…‰•±Q•áĞè}Ğ ŸBkBïF;FA$€£BûBÿFBãBûB÷BÃBïF3B÷Bø¤œ°€A$­•ä€¡½ÁÑ¥½¹…°¤œ¤°(€€€€€€€€€€€ÁÉ•™¥á%½¸è½¹ÍĞ%½¸¡%½¹Ì¹±½­}½ÕÑ±¥¹•}É½Õ¹‘•¤°(€€€€€€€€€€€ÍÕ™™¥á%½¸è%½¹	ÕÑÑ½¸ (€€€€€€€€€€€€€Ñ½½±Ñ¥Àè}Í¡½İÁ¥-•ä€ü}Ğ ŸB‡BëFF/FF0ƒBëBïF;Fœ°€!¥‘”­•äœ¤€è}Ğ ŸBBûBëBÃBßBÃFF0ƒBëBïF;Fœ°€M¡½Ü­•äœ¤°(€€€€€€€€€€€€€¥½¸è%½¸¡}Í¡½İÁ¥-•ä€ü%½¹Ì¹Ù¥Í¥‰¥±¥Ñå}½™™}½ÕÑ±¥¹•€è%½¹Ì¹Ù¥Í¥‰¥±¥Ñå}½ÕÑ±¥¹•¤°(€€€€€€€€€€€€€½¹AÉ•ÍÍ•è€ ¤€ôøÍ•ÑMÑ…Ñ”  ¤€ôø}Í¡½İÁ¥-•ä€ô€…}Í¡½İÁ¥-•ä¤°(€€€€€€€€€€€€¤°(€€€€€€€€€€¤°(€€€€€€€€€½¹¡…¹•è€¡Ù…±Õ”¤ì}…Á¥M•ÉÙ¥”¹…Á¥-•ä€ôÙ…±Õ”¹ÑÉ¥´ ¤ì}Í…Ù•½¹Ù•ÉÍ¥½¹M•ÑÑ¥¹Ì ¤ìô°(€€€€€€€€¤°(€€€€€€€½¹ÍĞM¥é•‘	½à¡¡•¥¡Ğè€ÄÈ¤°(€€€€€€€]É…À¡ÍÁ…¥¹œè€ÄÀ°ÉÕ¹MÁ…¥¹œè€à°É½ÍÍá¥Í±¥¹µ•¹Ğè]É…ÁÉ½ÍÍ±¥¹µ•¹Ğ¹•¹Ñ•È°¡¥±‘É•¸èl(€€€€€€€€€=ÕÑ±¥¹•‘	ÕÑÑ½¸¹¥½¸ (€€€€€€€€€€€½¹AÉ•ÍÍ•è€…}Í•ÉÙ•É¹…‰±•ñğ}‰ÕÍäñğ}Í•ÉÙ•É	ÕÍä€ü¹Õ±°€è}½¹¹•ÑM•ÉÙ•È°(€€€€€€€€€€€¥½¸è}Í•ÉÙ•É	ÕÍä€ü½¹ÍĞM¥é•‘	½à¡İ¥‘Ñ è€ÄØ°¡•¥¡Ğè€ÄØ°¡¥±è¥ÉÕ±…ÉAÉ½É•ÍÍ%¹‘¥…Ñ½È¡ÍÑÉ½­•]¥‘Ñ è€È¤¤€è½¹ÍĞ%½¸¡%½¹Ì¹±¥¹­}É½Õ¹‘•¤°(€€€€€€€€€€€±…‰•°èQ•áĞ¡}Í•ÉÙ•É	ÕÍä€ü}Ğ ŸBFBûBËB×FBëBÃŠ˜œ°€¡•­¥¹ŸŠ˜œ¤€è}Ğ ŸBFBûBËB×FBãFF0ƒFBûB×BÓBãB÷B×B÷BãBÔœ°€Q•ÍĞ½¹¹•Ñ¥½¸œ¤¤°(€€€€€€€€€€¤°(€€€€€€€€€I½Ü¡µ…¥¹á¥ÍM¥é”è5…¥¹á¥ÍM¥é”¹µ¥¸°¡¥±‘É•¸èl(€€€€€€€€€€€%½¸¡}Í•ÉÙ•É…Á…‰¥±¥Ñ¥•Ì€ôô¹Õ±°€ü%½¹Ì¹¥¹™½}½ÕÑ±¥¹”€è%½¹Ì¹¡•­}¥É±”°½±½Èè}Í•ÉÙ•É…Á…‰¥±¥Ñ¥•Ì€ôô¹Õ±°€üQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹½±½ÉM¡•µ”¹½¹MÕÉ™…•Y…É¥…¹Ğ€è½¹ÍĞ½±½È ÁáÄØàÌÍ¤°Í¥é”è€ÈÀ¤°(€€€€€€€€€€€½¹ÍĞM¥é•‘	½à¡İ¥‘Ñ è€Ø¤°(€€€€€€€€€€€Q•áĞ¡}Í•ÉÙ•ÉMÑ…ÑÕÌ°ÍÑå±”èQ•áÑMÑå±”¡½±½Èè}Í•ÉÙ•É…Á…‰¥±¥Ñ¥•Ì€ôô¹Õ±°€üQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹½±½ÉM¡•µ”¹½¹MÕÉ™…•Y…É¥…¹Ğ€è½¹ÍĞ½±½È ÁáÄØàÌÍ¤°™½¹Ñ]•¥¡Ğè½¹Ñ]•¥¡Ğ¹ÜØÀÀ¤¤°(€€€€€€€€€t¤°(€€€€€€€t¤°(€€€€€€€¥˜€¡}Í•ÉÙ•É…Á…‰¥±¥Ñ¥•Ì€„ô¹Õ±°€˜˜}Í•ÉÙ•É…Á…‰¥±¥Ñ¥•Ì„¹…Ù…¥±…‰±•	…­•¹‘Ì¹±•¹Ñ €ø€Ä¤(€€€€€€€€€}½ÁÑ¥½¹É½Á‘½İ¸¡}Ğ ŸBSBËBãBÛBûBèƒBëBûB÷BËB×FFBÃFBãBàœ°€½¹Ù•ÉÍ¥½¸•¹¥¹”œ¤°}Í•ÉÙ•É	…­•¹°ì(€€€€€€€€€€€€¹…Ñ¥Ù”œè€%¹­aP9…Ñ¥Ù”œ°(€€€€€€€€€€€€…±¥‰É”œè€…±¥‰É”œ°(€€€€€€€€€€€€…ÕÑ¼œè}Ğ ŸBCBËFBø€£FB÷BÃFBÃBïBÀ9…Ñ¥Ù”¤œ°€ÕÑ¼€¡9…Ñ¥Ù”™¥ÉÍĞ¤œ¤°(€€€€€€€€€ô°€¡Ù…±Õ”¤ìÍ•ÑMÑ…Ñ”  ¤€ôø}Í•ÉÙ•É	…­•¹€ôÙ…±Õ”¤ì}Í…Ù•½¹Ù•ÉÍ¥½¹M•ÑÑ¥¹Ì ¤ìô¤°(€€€€€€€¥˜€¡}Í•ÉÙ•É…Á…‰¥±¥Ñ¥•Ì€„ô¹Õ±°¤(€€€€€€€€€Mİ¥Ñ¡1¥ÍÑQ¥±” (€€€€€€€€€€€½¹Ñ•¹ÑA…‘‘¥¹œè‘•%¹Í•ÑÌ¹é•É¼°(€€€€€€€€€€€Ñ¥Ñ±”èQ•áĞ¡}Ğ ŸBFB×BÓBÿBûFBãFBÃFF0ƒFB×FBËB×FB÷FF8ƒBëBûB÷BËB×FFBÃFBãF8œ°€AÉ•™•ÈÍ•ÉÙ•È½¹Ù•ÉÍ¥½¸œ¤¤°(€€€€€€€€€€€Ù…±Õ”è}ÁÉ•™•ÉM•ÉÙ•È°(€€€€€€€€€€€½¹¡…¹•è}‰ÕÍä€ü¹Õ±°€è€¡Ù…±Õ”¤ìÍ•ÑMÑ…Ñ”  ¤€ôø}ÁÉ•™•ÉM•ÉÙ•È€ôÙ…±Õ”¤ì}Í…Ù•½¹Ù•ÉÍ¥½¹M•ÑÑ¥¹Ì ¤ìô°(€€€€€€€€€€¤°(€€€€€€€Q•áĞ¡}Ğ ŸBSBïF<ƒBÿFBÇBïBãFB÷F/FƒBÃBÓFB×FBûBÈƒBãFBÿBûBïF3BßFBçFBÔ!QQAL¸A$·BëBïF;FƒBûFBÿFBÃBËBïF?B×FFF<ƒBÈƒBßBÃBÏBûBïBûBËBëBÔ`µA$µ-•ä¸œ°€UÍ”!QQAL™½ÈÁÕ‰±¥Œ…‘‘É•ÍÍ•Ì¸Q¡”A$­•ä¥ÌÍ•¹Ğ¥¸Ñ¡”`µA$µ-•ä¡•…‘•È¸œ¤°ÍÑå±”èQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹Ñ•áÑQ¡•µ”¹‰½‘åMµ…±°ü¹½Áå]¥Ñ ¡½±½ÈèQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹½±½ÉM¡•µ”¹½¹MÕÉ™…•Y…É¥…¹Ğ¤¤°(€€€€€t¤°(€€€€¤°(€€¤ì((€]¥‘•Ğ}½ÁÑ¥½¹É½Á‘½İ¸ (€€€MÑÉ¥¹œ±…‰•°°(€€€MÑÉ¥¹œÙ…±Õ”°(€€€5…ÀñMÑÉ¥¹œ°MÑÉ¥¹œø½ÁÑ¥½¹Ì°(€€€Y…±Õ•¡…¹•ñMÑÉ¥¹œø½¹¡…¹•°(€€¤€ôøA…‘‘¥¹œ (€€€Á…‘‘¥¹œè½¹ÍĞ‘•%¹Í•ÑÌ¹Íåµµ•ÑÉ¥Œ¡Ù•ÉÑ¥…°è€Ø¤°(€€€¡¥±èÉ½Á‘½İ¹	ÕÑÑ½¹½Éµ¥•±ñMÑÉ¥¹œø (€€€€€¥¹¥Ñ¥…±Y…±Õ”èÙ…±Õ”°(€€€€€¥ÍáÁ…¹‘•èÑÉÕ”°(€€€€€‘•½É…Ñ¥½¸è%¹ÁÕÑ•½É…Ñ¥½¸¡±…‰•±Q•áĞè±…‰•°¤°(€€€€€¥Ñ•µÌè½ÁÑ¥½¹Ì¹•¹ÑÉ¥•Ì¹µ…À ¡•¹ÑÉä¤€ôøÉ½Á‘½İ¹5•¹Õ%Ñ•´¡Ù…±Õ”è•¹ÑÉä¹­•ä°¡¥±èQ•áĞ¡•¹ÑÉä¹Ù…±Õ”¤¤¤¹Ñ½1¥ÍĞ ¤°(€€€€€½¹¡…¹•è}‰ÕÍä€ü¹Õ±°€è€¡¹•áĞ¤ì¥˜€¡¹•áĞ€„ô¹Õ±°¤½¹¡…¹•¡¹•áĞ¤ìô°(€€€€¤°(€€¤ì((€Ù½¥}Í¡½İ5•ÍÍ…”¡MÑÉ¥¹œµ•ÍÍ…”¤ì(€€€¥˜€¡µ½Õ¹Ñ•¤Í•ÑMÑ…Ñ”  ¤€ôø}µ•ÍÍ…•Ì¹…‘¡µ•ÍÍ…”¤¤ì(€ô((€½Ù•ÉÉ¥‘”(€Ù½¥‘¥ÍÁ½Í” ¤ì(€€€]¥‘•ÑÍ	¥¹‘¥¹œ¹¥¹ÍÑ…¹”¹É•µ½Ù•=‰Í•ÉÙ•È¡Ñ¡¥Ì¤ì(€€€}Í•ÉÙ•ÉUÉ±½¹ÑÉ½±±•È¹‘¥ÍÁ½Í” ¤ì(€€€}…Á¥-•å½¹ÑÉ½±±•È¹‘¥ÍÁ½Í” ¤ì(€€€}…Á¥M•ÉÙ¥”¹±½Í” ¤ì(€€€ÍÕÁ•È¹‘¥ÍÁ½Í” ¤ì(€ô((€MÑÉ¥¹œ}™½Éµ…Ñ	…‘”¡MÑÉ¥¹œ™¥±•9…µ”¤ì(€€€™¥¹…°•áÑ•¹Í¥½¸€ô}•áÑ•¹Í¥½¹=˜¡™¥±•9…µ”¤ì(€€€¥˜€¡•áÑ•¹Í¥½¸€ôô€œ¹™ˆÈ¹é¥Àœñğ•áÑ•¹Í¥½¸€ôô€œ¹™‰èœ¤É•ÑÕÉ¸€È¹i%@œì(€€€¥˜€¡•áÑ•¹Í¥½¸€ôô€œ¹™ˆÌ¹é¥Àœ¤É•ÑÕÉ¸€Ì¹i%@œì(€€€¥˜€¡•áÑ•¹Í¥½¸€ôô€œ¹­•ÁÕˆ¹•ÁÕˆœñğ•áÑ•¹Í¥½¸€ôô€œ¹­•ÁÕˆœ¤É•ÑÕÉ¸€-AUœì(€€€É•ÑÕÉ¸•áÑ•¹Í¥½¸¹É•Á±…•¥ÉÍĞ œ¸œ°€œœ¤¹Ñ½UÁÁ•É…Í” ¤ì(€ô((€½±½È}™¥±••¹Ğ¡MÑÉ¥¹œ™¥±•9…µ”¤ì(€€€™¥¹…°•áÑ•¹Í¥½¸€ô}•áÑ•¹Í¥½¹=˜¡™¥±•9…µ”¤ì(€€€¥˜€¡•áÑ•¹Í¥½¸€ôô€œ¹Á‘˜œ¤É•ÑÕÉ¸½¹ÍĞ½±½È ÁáäĞÌĞÌ¤ì(€€€¥˜€¡•áÑ•¹Í¥½¸€ôô€œ¹µœñğ•áÑ•¹Í¥½¸€ôô€œ¹µ…É­‘½İ¸œñğ•áÑ•¹Í¥½¸€ôô€œ¹ÑáĞœ¤É•ÑÕÉ¸½¹ÍĞ½±½È ÁáØÔÜÌá¤ì(€€€¥˜€¡•áÑ•¹Í¥½¸¹½¹Ñ…¥¹Ì ™ˆœ¤¤É•ÑÕÉ¸½¹ÍĞ½±½È ÁáÔäĞáÄ¤ì(€€€É•ÑÕÉ¸Q¡•µ”¹½˜¡½¹Ñ•áĞ¤¹½±½ÉM¡•µ”¹ÁÉ¥µ…Éäì(€ô((€ÕÑÕÉ”ñÙ½¥ø}¡½½Í•=ÕÑÁÕÑ½±‘•È ¤…Íå¹Œì(€€€ÑÉäì(€€€€€™¥¹…°±…‰•°€ô…İ…¥Ğ}‰…Ñ¡=ÕÑÁÕÑM•ÉÙ¥”¹Á¥­=ÕÑÁÕÑ¥É•Ñ½Éä ¤ì(€€€€€¥˜€ …µ½Õ¹Ñ•ñğ±…‰•°€ôô¹Õ±°ñğ±…‰•°¹¥ÍµÁÑä¤É•ÑÕÉ¸ì(€€€€€Í•ÑMÑ…Ñ”  ¤€ôø}½ÕÑÁÕÑ½±‘•É1…‰•°€ô±…‰•°¤ì(€€€€€…İ…¥Ğ}Í…Ù•½¹Ù•ÉÍ¥½¹M•ÑÑ¥¹Ì ¤ì(€€€ô…Ñ €¡•ÉÉ½È¤ì(€€€€€}Í¡½İ5•ÍÍ…”¡}Ğ ŸBwBÔƒFBÓBÃBïBûFF0ƒBËF/BÇFBÃFF0ƒBÿBÃBÿBëFƒBËF/BËBûBÓBÀè€‘•ÉÉ½Èœ°€½Õ±¹½ĞÍ•±•Ğ½ÕÑÁÕĞ™½±‘•Èè€‘•ÉÉ½Èœ¤¤ì(€€€ô(€ô((€ÕÑÕÉ”ñÙ½¥ø}Í¡½İ‘Ù…¹•‘M•ÑÑ¥¹Ì ¤…Íå¹Œì(€€€MÑÉ¥¹œÁÉ•Í•Ñ1…‰•°¡%µ…•AÉ½•ÍÍ¥¹AÉ•Í•ĞÁÉ•Í•Ğ¤€ôøÍİ¥Ñ €¡ÁÉ•Í•Ğ¤ì(€€€€€%µ…•AÉ½•ÍÍ¥¹AÉ•Í•Ğ¹ÕÍÑ½´€ôø}Ğ ŸBBûBïF3BßBûBËBÃFB×BïF3FBëBãBäœ°€ÕÍÑ½´œ¤°(€€€€€%µ…•AÉ½•ÍÍ¥¹AÉ•Í•Ğ¹½É¥¥¹…°€ôø}Ğ ŸB{FBãBÏBãB÷BÃBìœ°€=É¥¥¹…°œ¤°(€€€€€%µ…•AÉ½•ÍÍ¥¹AÉ•Í•Ğ¹Á¡½Ñ¼€ôø}Ğ ŸB“BûFBøœ°€A¡½Ñ¼œ¤°(€€€€€%µ…•AÉ½•ÍÍ¥¹AÉ•Í•Ğ¹É…äĞ€ôø}Ğ œĞƒFFBûBËB÷F<ƒFB×FBûBÏBøœ°€œĞÉ…ä±•Ù•±Ìœ¤°(€€€€€%µ…•AÉ½•ÍÍ¥¹AÉ•Í•Ğ¹É…äÄØ€ôø}Ğ œÄØƒFFBûBËB÷B×BäƒFB×FBûBÏBøœ°€œÄØÉ…ä±•Ù•±Ìœ¤°(€€€€€%µ…•AÉ½•ÍÍ¥¹AÉ•Í•Ğ¹•¹É…Ù¥¹œ€ôø}Ğ ŸBsBûB÷BûFFBûBóB÷BÃF<ƒBÏFBÃBËF;FBÀœ°€5½¹½¡É½µ”•¹É…Ù¥¹œœ¤°(€€€€€%µ…•AÉ½•ÍÍ¥¹AÉ•Í•Ğ¹‘½Õµ•¹Ğ€ôø}Ğ ŸBSBûBëFBóB×B÷Fœ°€½Õµ•¹Ğœ¤°(€€€ôì((€€€MÑÉ¥¹œ‘¥Ñ¡•É1…‰•°¡%µ…•¥Ñ¡•È…±½É¥Ñ¡´¤€ôøÍİ¥Ñ €¡…±½É¥Ñ¡´¤ì(€€€€€%µ…•¥Ñ¡•È¹¹½¹”€ôø}Ğ ŸBwB×Fœ°€9½¹”œ¤°(€€€€€%µ…•¥Ñ¡•È¹…Ñ­¥¹Í½¸€ôø}Ğ ŸBCFBëBãB÷FBûBôœ°€Ñ­¥¹Í½¸œ¤°(€€€€€%µ…•¥Ñ¡•È¹™±½å‘MÑ•¥¹‰•Éœ€ôø}Ğ ŸB“BïBûBçBĞƒŠPƒB‡FB×BçB÷BÇB×FBÌœ°€±½å“ŠMMÑ•¥¹‰•Éœœ¤°(€€€ôì((€€€]¥‘•ĞÁ•É•¹ÑM±¥‘•È¡MÑÉ¥¹œ±…‰•°°¥¹ĞÙ…±Õ”°¥¹Ğµ…à°¥¹Ğ‘¥Ù¥Í¥½¹Ì°Y…±Õ•¡…¹•ñ‘½Õ‰±”øü½¹¡…¹•¤€ôø(€€€€€€€½±Õµ¸ (€€€€€€€€€É½ÍÍá¥Í±¥¹µ•¹ĞèÉ½ÍÍá¥Í±¥¹µ•¹Ğ¹ÍÑ…ÉĞ°(€€€€€€€€€¡¥±‘É•¸èl(€€€€€€€€€€€Q•áĞ œ‘±…‰•°è€‘Ù…±Õ””œ¤°(€€€€€€€€€€€M±¥‘•È (€€€€€€€€€€€€€Ù…±Õ”èÙ…±Õ”¹Ñ½½Õ‰±” ¤°(€€€€€€€€€€€€€µ…àèµ…à¹Ñ½½Õ‰±” ¤°(€€€€€€€€€€€€€‘¥Ù¥Í¥½¹Ìè‘¥Ù¥Í¥½¹Ì°(€€€€€€€€€€€€€Í•µ…¹Ñ¥½Éµ…ÑÑ•É…±±‰…¬è€¡Ù…±Õ”¤€ôø}Ğ œ‘±…‰•°è€‘íÙ…±Õ”¹É½Õ¹ ¥ôƒBÿFBûFB×B÷FBûBÈœ°€œ‘±…‰•°è€‘íÙ…±Õ”¹É½Õ¹ ¥ôÁ•É•¹Ğœ¤°(€€€€€€€€€€€€€½¹¡…¹•è½¹¡…¹•°(€€€€€€€€€€€€¤°(€€€€€€€€€t°(€€€€€€€€¤ì((€€€…İ…¥ĞÍ¡½İ5½‘…±	½ÑÑ½µM¡••ĞñÙ½¥ø (€€€€€½¹Ñ•áĞè½¹Ñ•áĞ°(€€€€€¥ÍMÉ½±±½¹ÑÉ½±±•èÑÉÕ”°(€€€€€Í¡½İÉ…!…¹‘±”èÑÉÕ”°(€€€€€‰Õ¥±‘•Èè€¡Í¡••Ñ½¹Ñ•áĞ¤€ôøMÑ…Ñ•™Õ±	Õ¥±‘•È (€€€€€€€‰Õ¥±‘•Èè€¡½¹Ñ•áĞ°ÕÁ‘…Ñ•M¡••Ğ¤€ôøA…‘‘¥¹œ (€€€€€€€€€Á…‘‘¥¹œè‘•%¹Í•ÑÌ¹™É½µ1QI ÈÀ°€à°€ÈÀ°5•‘¥…EÕ•Éä¹½˜¡½¹Ñ•áĞ¤¹Ù¥•İ%¹Í•ÑÌ¹‰½ÑÑ½´€¬€ÈĞ¤°(€€€€€€€€€¡¥±èM¥¹±•¡¥±‘MÉ½±±Y¥•Ü¡¡¥±è½±Õµ¸ (€€€€€€€€€€€µ…¥¹á¥ÍM¥é”è5…¥¹á¥ÍM¥é”¹µ¥¸°(€€€€€€€€€€€É½ÍÍá¥Í±¥¹µ•¹ĞèÉ½ÍÍá¥Í±¥¹µ•¹Ğ¹ÍÑ…ÉĞ°(€€€€€€€€€€€¡¥±‘É•¸èl(€€€€€€€€€€€€€Q•áĞ¡}Ğ ŸBBÃFBÃBóB×FFF,ƒBûBÇFBÃBÇBûFBëBàƒBëB÷BãBÏBàœ°€	½½¬ÁÉ½•ÍÍ¥¹œÁ…É…µ•Ñ•ÉÌœ¤°ÍÑå±”èQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹Ñ•áÑQ¡•µ”¹Ñ¥Ñ±•1…É”¤°(€€€€€€€€€€€€€½¹ÍĞM¥é•‘	½à¡¡•¥¡Ğè€ÄÈ¤°(€€€€€€€€€€€€€É½Á‘½İ¹	ÕÑÑ½¹½Éµ¥•±ñ%µ…•AÉ½•ÍÍ¥¹AÉ•Í•Ğø (€€€€€€€€€€€€€€€­•äèY…±Õ•-•ä¡}¥µ…•AÉ•Í•Ğ¤°(€€€€€€€€€€€€€€€¥¹¥Ñ¥…±Y…±Õ”è}¥µ…•AÉ•Í•Ğ°(€€€€€€€€€€€€€€€¥ÍáÁ…¹‘•èÑÉÕ”°(€€€€€€€€€€€€€€€‘•½É…Ñ¥½¸è%¹ÁÕÑ•½É…Ñ¥½¸¡±…‰•±Q•áĞè}Ğ ŸBFB×FB×FƒBûBÇFBÃBÇBûFBëBàƒBãBßBûBÇFBÃBÛB×B÷BãBäœ°€%µ…”ÁÉ½•ÍÍ¥¹œÁÉ•Í•Ğœ¤¤°(€€€€€€€€€€€€€€€¥Ñ•µÌè%µ…•AÉ½•ÍÍ¥¹AÉ•Í•Ğ¹Ù…±Õ•Ì¹µ…À ¡ÁÉ•Í•Ğ¤€ôøÉ½Á‘½İ¹5•¹Õ%Ñ•´ (€€€€€€€€€€€€€€€€€Ù…±Õ”èÁÉ•Í•Ğ°¡¥±èQ•áĞ¡ÁÉ•Í•Ñ1…‰•°¡ÁÉ•Í•Ğ¤°½Ù•É™±½ÜèQ•áÑ=Ù•É™±½Ü¹•±±¥ÁÍ¥Ì¤°(€€€€€€€€€€€€€€€€¤¤¹Ñ½1¥ÍĞ ¤°(€€€€€€€€€€€€€€€½¹¡…¹•è€¡Ù…±Õ”¤ì(€€€€€€€€€€€€€€€€€¥˜€¡Ù…±Õ”€ôô¹Õ±°¤É•ÑÕÉ¸ì(€€€€€€€€€€€€€€€€€Í•ÑMÑ…Ñ”  ¤€ôø}…ÁÁ±å%µ…•AÉ½•ÍÍ¥¹AÉ•Í•Ğ¡Ù…±Õ”¤¤ì(€€€€€€€€€€€€€€€€€ÕÁ‘…Ñ•M¡••Ğ  ¤íô¤ì(€€€€€€€€€€€€€€€€€}Í…Ù•½¹Ù•ÉÍ¥½¹M•ÑÑ¥¹Ì ¤ì(€€€€€€€€€€€€€€€ô°(€€€€€€€€€€€€€€¤°(€€€€€€€€€€€€€Mİ¥Ñ¡1¥ÍÑQ¥±” (€€€€€€€€€€€€€€€½¹Ñ•¹ÑA…‘‘¥¹œè‘•%¹Í•ÑÌ¹é•É¼°(€€€€€€€€€€€€€€€Ñ¥Ñ±”èQ•áĞ¡}Ğ ŸB{BÿFBãBóBãBßBãFBûBËBÃFF0ƒBãBßBûBÇFBÃBÛB×B÷BãF<œ°€=ÁÑ¥µ¥é”¥µ…•Ìœ¤¤°(€€€€€€€€€€€€€€€Ù…±Õ”è}½ÁÑ¥µ¥é•%µ…•Ì°(€€€€€€€€€€€€€€€½¹¡…¹•è€¡Ù…±Õ”¤ì}•‘¥Ñ%µ…•Q½¹”  ¤€ôø}½ÁÑ¥µ¥é•%µ…•Ì€ôÙ…±Õ”¤ìÕÁ‘…Ñ•M¡••Ğ  ¤íô¤ì}Í…Ù•½¹Ù•ÉÍ¥½¹M•ÑÑ¥¹Ì ¤ìô°(€€€€€€€€€€€€€€¤°(€€€€€€€€€€€€€Mİ¥Ñ¡1¥ÍÑQ¥±” (€€€€€€€€€€€€€€€½¹Ñ•¹ÑA…‘‘¥¹œè‘•%¹Í•ÑÌ¹é•É¼°(€€€€€€€€€€€€€€€Ñ¥Ñ±”èQ•áĞ¡}Ğ ŸB{BÿFBãBóBãBßBãFBûBËBÃFF0ƒBûBÇBïBûBÛBëFœ°€=ÁÑ¥µ¥é”½Ù•Èœ¤¤°(€€€€€€€€€€€€€€€Ù…±Õ”è}½ÁÑ¥µ¥é•½Ù•É%µ…•Ì°(€€€€€€€€€€€€€€€½¹¡…¹•è€…}½ÁÑ¥µ¥é•%µ…•Ì€ü¹Õ±°€è€¡Ù…±Õ”¤ìÍ•ÑMÑ…Ñ”  ¤€ôø}½ÁÑ¥µ¥é•½Ù•É%µ…•Ì€ôÙ…±Õ”¤ìÕÁ‘…Ñ•M¡••Ğ  ¤íô¤ì}Í…Ù•½¹Ù•ÉÍ¥½¹M•ÑÑ¥¹Ì ¤ìô°(€€€€€€€€€€€€€€¤°(€€€€€€€€€€€€€Mİ¥Ñ¡1¥ÍÑQ¥±” (€€€€€€€€€€€€€€€½¹Ñ•¹ÑA…‘‘¥¹œè‘•%¹Í•ÑÌ¹é•É¼°(€€€€€€€€€€€€€€€Ñ¥Ñ±”èQ•áĞ¡}Ğ ŸB{BÿFBãBóBãBßBãFBûBËBÃFF0ƒBãBßBûBÇFBÃBÛB×B÷BãF<ƒBËB÷FFFBàƒBëB÷BãBÏBàœ°€=ÁÑ¥µ¥é”¥¹Ñ•É¥½È¥µ…•Ìœ¤¤°(€€€€€€€€€€€€€€€Ù…±Õ”è}½ÁÑ¥µ¥é•%¹Ñ•É¥½É%µ…•Ì°(€€€€€€€€€€€€€€€½¹¡…¹•è€…}½ÁÑ¥µ¥é•%µ…•Ì€ü¹Õ±°€è€¡Ù…±Õ”¤ìÍ•ÑMÑ…Ñ”  ¤€ôø}½ÁÑ¥µ¥é•%¹Ñ•É¥½É%µ…•Ì€ôÙ…±Õ”¤ìÕÁ‘…Ñ•M¡••Ğ  ¤íô¤ì}Í…Ù•½¹Ù•ÉÍ¥½¹M•ÑÑ¥¹Ì ¤ìô°(€€€€€€€€€€€€€€¤°(€€€€€€€€€€€€€Mİ¥Ñ¡1¥ÍÑQ¥±” (€€€€€€€€€€€€€€€½¹Ñ•¹ÑA…‘‘¥¹œè‘•%¹Í•ÑÌ¹é•É¼°(€€€€€€€€€€€€€€€Ñ¥Ñ±”èQ•áĞ¡}Ğ ŸB{FFB×B÷BëBàƒFB×FBûBÏBøœ°€É…åÍ…±”œ¤¤°(€€€€€€€€€€€€€€€Ù…±Õ”è}É…åÍ…±•%µ…•Ì°(€€€€€€€€€€€€€€€½¹¡…¹•è€…}½ÁÑ¥µ¥é•%µ…•Ì€ü¹Õ±°€è€¡Ù…±Õ”¤ì}•‘¥Ñ%µ…•Q½¹”  ¤€ôø}É…åÍ…±•%µ…•Ì€ôÙ…±Õ”¤ìÕÁ‘…Ñ•M¡••Ğ  ¤íô¤ì}Í…Ù•½¹Ù•ÉÍ¥½¹M•ÑÑ¥¹Ì ¤ìô°(€€€€€€€€€€€€€€¤°(€€€€€€€€€€€€€Á•É•¹ÑM±¥‘•È (€€€€€€€€€€€€€€€}Ğ ŸB¿FBëBûFFF0œ°€	É¥¡Ñ¹•ÍÌœ¤°}¥µ…•	É¥¡Ñ¹•ÍÌ°€ĞÀÀ°€àÀ°(€€€€€€€€€€€€€€€€…}½ÁÑ¥µ¥é•%µ…•Ì€ü¹Õ±°€è€¡Ù…±Õ”¤ì(€€€€€€€€€€€€€€€€€}•‘¥Ñ%µ…•Q½¹”  ¤€ôø}¥µ…•	É¥¡Ñ¹•ÍÌ€ôÙ…±Õ”¹É½Õ¹ ¤¤ì(€€€€€€€€€€€€€€€€€ÕÁ‘…Ñ•M¡••Ğ  ¤íô¤ì(€€€€€€€€€€€€€€€ô°(€€€€€€€€€€€€€€¤°(€€€€€€€€€€€€€Á•É•¹ÑM±¥‘•È (€€€€€€€€€€€€€€€}Ğ ŸBkBûB÷FFBÃFFœ°€½¹ÑÉ…ÍĞœ¤°}¥µ…•½¹ÑÉ…ÍĞ°€ĞÀÀ°€àÀ°(€€€€€€€€€€€€€€€€…}½ÁÑ¥µ¥é•%µ…•Ì€ü¹Õ±°€è€¡Ù…±Õ”¤ì(€€€€€€€€€€€€€€€€€}•‘¥Ñ%µ…•Q½¹”  ¤€ôø}¥µ…•½¹ÑÉ…ÍĞ€ôÙ…±Õ”¹É½Õ¹ ¤¤ì(€€€€€€€€€€€€€€€€€ÕÁ‘…Ñ•M¡••Ğ  ¤íô¤ì(€€€€€€€€€€€€€€€ô°(€€€€€€€€€€€€€€¤°(€€€€€€€€€€€€€Á•É•¹ÑM±¥‘•È (€€€€€€€€€€€€€€€}Ğ ŸB{FBËB×FBïB×B÷BãBÔƒFBûB÷BÀœ°€	…­É½Õ¹İ¡¥Ñ•¹¥¹œœ¤°}¥µ…•]¡¥Ñ•¹¥¹œ°€ÄÀÀ°€ÄÀÀ°(€€€€€€€€€€€€€€€€…}½ÁÑ¥µ¥é•%µ…•Ì€ü¹Õ±°€è€¡Ù…±Õ”¤ì(€€€€€€€€€€€€€€€€€}•‘¥Ñ%µ…•Q½¹”  ¤€ôø}¥µ…•]¡¥Ñ•¹¥¹œ€ôÙ…±Õ”¹É½Õ¹ ¤¤ì(€€€€€€€€€€€€€€€€€ÕÁ‘…Ñ•M¡••Ğ  ¤íô¤ì(€€€€€€€€€€€€€€€ô°(€€€€€€€€€€€€€€¤°(€€€€€€€€€€€€€¥˜€¡}É…åÍ…±•%µ…•Ì¤€¸¸¹l(€€€€€€€€€€€€€€€É½Á‘½İ¹	ÕÑÑ½¹½Éµ¥•±ñ¥¹Ğø (€€€€€€€€€€€€€€€€€¥¹¥Ñ¥…±Y…±Õ”è}¥µ…•É…å1•Ù•±Ì°(€€€€€€€€€€€€€€€€€‘•½É…Ñ¥½¸è%¹ÁÕÑ•½É…Ñ¥½¸¡±…‰•±Q•áĞè}Ğ ŸBFBûBËB÷BàƒFB×FBûBÏBøœ°€É…ä±•Ù•±Ìœ¤¤°(€€€€€€€€€€€€€€€€€¥Ñ•µÌèlÀ°€È°€Ğ°€ÄØ°€ÈÔÙt¹µ…À ¡±•Ù•±Ì¤€ôøÉ½Á‘½İ¹5•¹Õ%Ñ•´ (€€€€€€€€€€€€€€€€€€€Ù…±Õ”è±•Ù•±Ì°¡¥±èQ•áĞ¡±•Ù•±Ì€ôô€À€ü}Ğ ŸBCBËFBøœ°€ÕÑ½µ…Ñ¥Œœ¤€è€œ‘±•Ù•±Ìœ¤°(€€€€€€€€€€€€€€€€€€¤¤¹Ñ½1¥ÍĞ ¤°(€€€€€€€€€€€€€€€€€½¹¡…¹•è€…}½ÁÑ¥µ¥é•%µ…•Ì€ü¹Õ±°€è€¡Ù…±Õ”¤ì(€€€€€€€€€€€€€€€€€€€¥˜€¡Ù…±Õ”€ôô¹Õ±°¤É•ÑÕÉ¸ì(€€€€€€€€€€€€€€€€€€€}•‘¥Ñ%µ…•Q½¹”  ¤€ôø}¥µ…•É…å1•Ù•±Ì€ôÙ…±Õ”¤ì(€€€€€€€€€€€€€€€€€€€ÕÁ‘…Ñ•M¡••Ğ  ¤íô¤ì(€€€€€€€€€€€€€€€€€€€}Í…Ù•½¹Ù•ÉÍ¥½¹M•ÑÑ¥¹Ì ¤ì(€€€€€€€€€€€€€€€€€ô°(€€€€€€€€€€€€€€€€¤°(€€€€€€€€€€€€€€€É½Á‘½İ¹	ÕÑÑ½¹½Éµ¥•±ñ%µ…•¥Ñ¡•Èø (€€€€€€€€€€€€€€€€€¥¹¥Ñ¥…±Y…±Õ”è}¥µ…•¥Ñ¡•È°(€€€€€€€€€€€€€€€€€‘•½É…Ñ¥½¸è%¹ÁÕÑ•½É…Ñ¥½¸¡±…‰•±Q•áĞè}Ğ ŸBSBãBßB×FBãB÷BÌœ°€¥Ñ¡•É¥¹œœ¤¤°(€€€€€€€€€€€€€€€€€¥Ñ•µÌè%µ…•¥Ñ¡•È¹Ù…±Õ•Ì¹µ…À ¡…±½É¥Ñ¡´¤€ôøÉ½Á‘½İ¹5•¹Õ%Ñ•´ (€€€€€€€€€€€€€€€€€€€Ù…±Õ”è…±½É¥Ñ¡´°¡¥±èQ•áĞ¡‘¥Ñ¡•É1…‰•°¡…±½É¥Ñ¡´¤¤°(€€€€€€€€€€€€€€€€€€¤¤¹Ñ½1¥ÍĞ ¤°(€€€€€€€€€€€€€€€€€½¹¡…¹•è€…}½ÁÑ¥µ¥é•%µ…•Ìñğ}¥µ…•É…å1•Ù•±Ì€ôô€ÈÔØ€ü¹Õ±°€è€¡Ù…±Õ”¤ì(€€€€€€€€€€€€€€€€€€€¥˜€¡Ù…±Õ”€ôô¹Õ±°¤É•ÑÕÉ¸ì(€€€€€€€€€€€€€€€€€€€}•‘¥Ñ%µ…•Q½¹”  ¤€ôø}¥µ…•¥Ñ¡•È€ôÙ…±Õ”¤ì(€€€€€€€€€€€€€€€€€€€ÕÁ‘…Ñ•M¡••Ğ  ¤íô¤ì(€€€€€€€€€€€€€€€€€€€}Í…Ù•½¹Ù•ÉÍ¥½¹M•ÑÑ¥¹Ì ¤ì(€€€€€€€€€€€€€€€€€ô°(€€€€€€€€€€€€€€€€¤°(€€€€€€€€€€€€€t°(€€€€€€€€€€€€€Q•áĞ¡}Ğ ŸBkBÃFB×FFBËBø)Aè€‘í}©Á•EÕ…±¥Ñä¹É½Õ¹ ¥ôœ°€)AÅÕ…±¥Ñäè€‘í}©Á•EÕ…±¥Ñä¹É½Õ¹ ¥ôœ¤¤°(€€€€€€€€€€€€€M±¥‘•È¡Ù…±Õ”è}©Á•EÕ…±¥Ñä°µ¥¸è€Ä°µ…àè€ÄÀÀ°‘¥Ù¥Í¥½¹Ìè€ää°Í•µ…¹Ñ¥½Éµ…ÑÑ•É…±±‰…¬è€¡Ù…±Õ”¤€ôø}Ğ ŸBkBÃFB×FFBËBø)Aè€‘íÙ…±Õ”¹É½Õ¹ ¥ôƒBÿFBûFB×B÷FBûBÈœ°€)AÅÕ…±¥Ñäè€‘íÙ…±Õ”¹É½Õ¹ ¥ôÁ•É•¹Ğœ¤°½¹¡…¹•è€¡Ù…±Õ”¤ìÍ•ÑMÑ…Ñ”  ¤€ôø}©Á•EÕ…±¥Ñä€ôÙ…±Õ”¤ìÕÁ‘…Ñ•M¡••Ğ  ¤íô¤ìô¤°(€€€€€€€€€€€€€Q•áĞ¡}Ğ ŸBsBÃBëFBãBóBÃBïF3B÷BÃF<ƒFFBûFBûB÷BÀƒBãBßBûBÇFBÃBÛB×B÷BãF<è€‘}¥µ…•5…áM¥‘”Áàœ°€5…á¥µÕ´¥µ…”Í¥‘”è€‘}¥µ…•5…áM¥‘”Áàœ¤¤°(€€€€€€€€€€€€€M±¥‘•È¡Ù…±Õ”è}¥µ…•5…áM¥‘”¹Ñ½½Õ‰±” ¤¹±…µÀ ØĞ°€ÄÀÀÀÀ¤¹Ñ½½Õ‰±” ¤°µ¥¸è€ØĞ°µ…àè€ÄÀÀÀÀ°‘¥Ù¥Í¥½¹Ìè€ÈĞà°Í•µ…¹Ñ¥½Éµ…ÑÑ•É…±±‰…¬è€¡Ù…±Õ”¤€ôø}Ğ ŸBsBÃBëFBãBóBÃBïF3B÷BÃF<ƒFFBûFBûB÷BÀƒBãBßBûBÇFBÃBÛB×B÷BãF<è€‘íÙ…±Õ”¹É½Õ¹ ¥ôƒBÿBãBëFB×BïB×Bäœ°€5…á¥µÕ´¥µ…”Í¥‘”è€‘íÙ…±Õ”¹É½Õ¹ ¥ôÁ¥á•±Ìœ¤°½¹¡…¹•è€¡Ù…±Õ”¤ìÍ•ÑMÑ…Ñ”  ¤ì}¥µ…•5…áM¥‘”€ôÙ…±Õ”¹É½Õ¹ ¤ì}ÁÉ½™¥±”€ô€ÕÍÑ½´œìô¤ìÕÁ‘…Ñ•M¡••Ğ  ¤íô¤ìô¤°(€€€€€€€€€€€€€½¹ÍĞM¥é•‘	½à¡¡•¥¡Ğè€ÄÈ¤°(€€€€€€€€€€€€€M¥é•‘	½à¡İ¥‘Ñ è‘½Õ‰±”¹¥¹™¥¹¥Ñä°¡¥±è¥±±•‘	ÕÑÑ½¸¡½¹AÉ•ÍÍ•è€ ¤ì}Í…Ù•½¹Ù•ÉÍ¥½¹M•ÑÑ¥¹Ì ¤ì9…Ù¥…Ñ½È¹Á½À¡Í¡••Ñ½¹Ñ•áĞ¤ìô°¡¥±èQ•áĞ¡}Ğ ŸBOBûFBûBËBøœ°€½¹”œ¤¤¤¤°(€€€€€€€€€€€t°(€€€€€€€€€€¤¤°(€€€€€€€€¤°(€€€€€€¤°(€€€€¤ì(€ô((€ÕÑÕÉ”ñÙ½¥ø}Í¡½İ	½½­A…É…µ•Ñ•ÉÌ ¤…Íå¹Œì(€€€…İ…¥ĞÍ¡½İ5½‘…±	½ÑÑ½µM¡••ĞñÙ½¥ø (€€€€€½¹Ñ•áĞè½¹Ñ•áĞ°(€€€€€Í¡½İÉ…!…¹‘±”èÑÉÕ”°(€€€€€‰Õ¥±‘•Èè€¡Í¡••Ñ½¹Ñ•áĞ¤€ôøM…™•É•„ (€€€€€€€¡¥±èA…‘‘¥¹œ (€€€€€€€€€Á…‘‘¥¹œè½¹ÍĞ‘•%¹Í•ÑÌ¹™É½µ1QI ÈÀ°€à°€ÈÀ°€ÈĞ¤°(€€€€€€€€€¡¥±è½±Õµ¸¡µ…¥¹á¥ÍM¥é”è5…¥¹á¥ÍM¥é”¹µ¥¸°É½ÍÍá¥Í±¥¹µ•¹ĞèÉ½ÍÍá¥Í±¥¹µ•¹Ğ¹ÍÑ…ÉĞ°¡¥±‘É•¸èl(€€€€€€€€€€€Q•áĞ¡}Ğ ŸBBÃFBÃBóB×FFF,ƒBëB÷BãBÏBàœ°€	½½¬¥¹™½Éµ…Ñ¥½¸œ¤°ÍÑå±”èQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹Ñ•áÑQ¡•µ”¹Ñ¥Ñ±•1…É”¤°(€€€€€€€€€€€½¹ÍĞM¥é•‘	½à¡¡•¥¡Ğè€à¤°(€€€€€€€€€€€¥˜€¡}‰½½­Ì¹¥ÍµÁÑä¤Q•áĞ¡}Ğ ŸB‡B÷BÃFBÃBïBÀƒBÓBûBÇBÃBËF3FBÔƒBëB÷BãBÏBàƒBÈƒBûFB×FB×BÓF0¸œ°€‘‰½½­ÌÑ¼Ñ¡”ÅÕ•Õ”™¥ÉÍĞ¸œ¤¤(€€€€€€€€€€€•±Í”€¸¸¹}‰½½­Ì¹µ…À ¡‰½½¬¤€ôø1¥ÍÑQ¥±” (€€€€€€€€€€€€€½¹Ñ•¹ÑA…‘‘¥¹œè‘•%¹Í•ÑÌ¹é•É¼°(€€€€€€€€€€€€€±•…‘¥¹œè%½¸¡%½¹Ì¹µ•¹Õ}‰½½­}½ÕÑ±¥¹•°½±½Èè}™¥±••¹Ğ¡‰½½¬¹¹…µ”¤¤°(€€€€€€€€€€€€€Ñ¥Ñ±”èQ•áĞ¡‰½½¬¹¹…µ”°µ…á1¥¹•Ìè€È°½Ù•É™±½ÜèQ•áÑ=Ù•É™±½Ü¹•±±¥ÁÍ¥Ì¤°(€€€€€€€€€€€€€ÍÕ‰Ñ¥Ñ±”èQ•áĞ œ‘í}™½Éµ…Ñ	…‘”¡‰½½¬¹¹…µ”¥ôƒ
+Ü€‘ì¡‰½½¬¹ÅÕ•Õ•‘M¥é•	åÑ•Ì€¼€ ÄÀÈĞ€¨€ÄÀÈĞ¤¤¹Ñ½MÑÉ¥¹Í¥á• È¥ô5¥œ¤°(€€€€€€€€€€€€¤¤°(€€€€€€€€€€€½¹ÍĞM¥é•‘	½à¡¡•¥¡Ğè€à¤°(€€€€€€€€€€€M¥é•‘	½à¡İ¥‘Ñ è‘½Õ‰±”¹¥¹™¥¹¥Ñä°¡¥±è¥±±•‘	ÕÑÑ½¸¡½¹AÉ•ÍÍ•è€ ¤€ôø9…Ù¥…Ñ½È¹Á½À¡Í¡••Ñ½¹Ñ•áĞ¤°¡¥±èQ•áĞ¡}Ğ ŸB_BÃBëFF/FF0œ°€±½Í”œ¤¤¤¤°(€€€€€€€€€t¤°(€€€€€€€€¤°(€€€€€€¤°(€€€€¤ì(€ô((€]¥‘•Ğ}‰Õ¥±‘½¹Ù•ÉÑ•ÉA…”¡	Õ¥±‘½¹Ñ•áĞ½¹Ñ•áĞ¤ì(€€€™¥¹…°Í•±•Ñ•‘AÉ½™¥±”€ô}ÁÉ½™¥±•Ì¹™¥ÉÍÑ]¡•É” ¡ÁÉ½™¥±”¤€ôøÁÉ½™¥±”¹¥€ôô}ÁÉ½™¥±”¤ì(€€€É•ÑÕÉ¸1¥ÍÑY¥•Ü (€€€€€Á…‘‘¥¹œè½¹ÍĞ‘•%¹Í•ÑÌ¹™É½µ1QI ÄØ°€ÄĞ°€ÄØ°€ÈĞ¤°(€€€€€¡¥±‘É•¸èl(€€€€€€€ÕÍÑ½µA…¥¹Ğ (€€€€€€€€€™½É•É½Õ¹‘A…¥¹Ñ•Èè}…Í¡•‘I½Õ¹‘•‘	½É‘•ÉA…¥¹Ñ•È (€€€€€€€€€€€½±½ÈèQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹½±½ÉM¡•µ”¹½ÕÑ±¥¹•Y…É¥…¹Ğ°(€€€€€€€€€€¤°(€€€€€€€€€¡¥±è…É (€€€€€€€€€€€µ…É¥¸è‘•%¹Í•ÑÌ¹é•É¼°(€€€€€€€€€€€±¥Á	•¡…Ù¥½Èè±¥À¹…¹Ñ¥±¥…Ì°(€€€€€€€€€€€Í¡…Á”èI½Õ¹‘•‘I•Ñ…¹±•	½É‘•È¡‰½É‘•ÉI…‘¥ÕÌè	½É‘•ÉI…‘¥ÕÌ¹¥ÉÕ±…È ÄØ¤¤°(€€€€€€€€€€€½±½ÈèQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹½±½ÉM¡•µ”¹ÍÕÉ™…”°(€€€€€€€€€€€¡¥±èA…‘‘¥¹œ (€€€€€€€€€€€€€Á…‘‘¥¹œè½¹ÍĞ‘•%¹Í•ÑÌ¹™É½µ1QI ÄĞ°€ÈÀ°€ÄĞ°€ÄĞ¤°(€€€€€€€€€€€€€¡¥±è½±Õµ¸¡¡¥±‘É•¸èl(€€€€€€€€€€€€€€€%½¸¡%½¹Ì¹¹½Ñ•}…‘‘}½ÕÑ±¥¹•°Í¥é”è€Ğà°½±½ÈèQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹½±½ÉM¡•µ”¹ÁÉ¥µ…Éä¤°(€€€€€€€€€€€€€€€½¹ÍĞM¥é•‘	½à¡¡•¥¡Ğè€ÄÀ¤°(€€€€€€€€€€€€€€€Q•áĞ¡}Ğ ŸBSBûBÇBÃBËF3FBÔƒFBÃBçBïF,ƒBãBïBàƒBÿBÃBÿBëFœ°€‘™¥±•Ì½È„™½±‘•Èœ¤°ÍÑå±”èQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹Ñ•áÑQ¡•µ”¹Ñ¥Ñ±•5•‘¥Õ´ü¹½Áå]¥Ñ ¡™½¹Ñ]•¥¡Ğè½¹Ñ]•¥¡Ğ¹ÜÜÀÀ¤¤°(€€€€€€€€€€€€€€€½¹ÍĞM¥é•‘	½à¡¡•¥¡Ğè€Ø¤°(€€€€€€€€€€€€€€€Q•áĞ¡}Ğ ŸBBûBÓBÓB×FBÛBãBËBÃF;FFF<èAU°È°5=	$°i\Ì°QaP°IQ°!Q50°5°AƒBàƒBÓF ¸œ°€MÕÁÁ½ÉÑ•èAU°È°5=	$°i\Ì°QaP°IQ°!Q50°5°A…¹µ½É”¸œ¤°Ñ•áÑ±¥¸èQ•áÑ±¥¸¹•¹Ñ•È°ÍÑå±”èQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹Ñ•áÑQ¡•µ”¹‰½‘åMµ…±°ü¹½Áå]¥Ñ ¡½±½ÈèQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹½±½ÉM¡•µ”¹½¹MÕÉ™…•Y…É¥…¹Ğ¤¤°(€€€€€€€€€€€€€€€½¹ÍĞM¥é•‘	½à¡¡•¥¡Ğè€ÄØ¤°(€€€€€€€€€€€€€€€1…å½ÕÑ	Õ¥±‘•È¡‰Õ¥±‘•Èè€¡½¹Ñ•áĞ°½¹ÍÑÉ…¥¹ÑÌ¤ì(€€€€€€€€€€€€€€€€€™¥¹…°…‘‘¥±”€ô=ÕÑ±¥¹•‘	ÕÑÑ½¸¹¥½¸ (€€€€€€€€€€€€€€€€€€€½¹AÉ•ÍÍ•è}‰ÕÍä€ü¹Õ±°€è}Á¥­	½½­Ì°(€€€€€€€€€€€€€€€€€€€¥½¸è½¹ÍĞ%½¸¡%½¹Ì¹¥¹Í•ÉÑ}‘É¥Ù•}™¥±•}½ÕÑ±¥¹•¤°(€€€€€€€€€€€€€€€€€€€±…‰•°èQ•áĞ¡}Ğ ŸBSBûBÇBÃBËBãFF0ƒFBÃBçBìœ°€‘™¥±”œ¤¤°(€€€€€€€€€€€€€€€€€€¤ì(€€€€€€€€€€€€€€€€€™¥¹…°…‘‘½±‘•È€ô=ÕÑ±¥¹•‘	ÕÑÑ½¸¹¥½¸ (€€€€€€€€€€€€€€€€€€€½¹AÉ•ÍÍ•è}‰ÕÍä€ü¹Õ±°€è}Á¥­½±‘•È°(€€€€€€€€€€€€€€€€€€€¥½¸è½¹ÍĞ%½¸¡%½¹Ì¹™½±‘•É}½ÕÑ±¥¹•¤°(€€€€€€€€€€€€€€€€€€€±…‰•°èQ•áĞ¡}Ğ ŸBSBûBÇBÃBËBãFF0ƒBÿBÃBÿBëFœ°€‘™½±‘•Èœ¤¤°(€€€€€€€€€€€€€€€€€€¤ì(€€€€€€€€€€€€€€€€€¥˜€¡½¹ÍÑÉ…¥¹ÑÌ¹µ…á]¥‘Ñ €ğ€ĞÀÀ¤ì(€€€€€€€€€€€€€€€€€€€É•ÑÕÉ¸½±Õµ¸¡¡¥±‘É•¸èl(€€€€€€€€€€€€€€€€€€€€€M¥é•‘	½à¡İ¥‘Ñ è‘½Õ‰±”¹¥¹™¥¹¥Ñä°¡¥±è…‘‘¥±”¤°(€€€€€€€€€€€€€€€€€€€€€½¹ÍĞM¥é•‘	½à¡¡•¥¡Ğè€à¤°(€€€€€€€€€€€€€€€€€€€€€M¥é•‘	½à¡İ¥‘Ñ è‘½Õ‰±”¹¥¹™¥¹¥Ñä°¡¥±è…‘‘½±‘•È¤°(€€€€€€€€€€€€€€€€€€€t¤ì(€€€€€€€€€€€€€€€€€ô(€€€€€€€€€€€€€€€€€É•ÑÕÉ¸I½Ü¡¡¥±‘É•¸èl(€€€€€€€€€€€€€€€€€€€áÁ…¹‘•¡¡¥±è…‘‘¥±”¤°(€€€€€€€€€€€€€€€€€€€½¹ÍĞM¥é•‘	½à¡İ¥‘Ñ è€ÄÀ¤°(€€€€€€€€€€€€€€€€€€€áÁ…¹‘•¡¡¥±è…‘‘½±‘•È¤°(€€€€€€€€€€€€€€€€€t¤ì(€€€€€€€€€€€€€€€ô¤°(€€€€€€€€€€€€€t¤°(€€€€€€€€€€€€¤°(€€€€€€€€€€¤°(€€€€€€€€¤°(€€€€€€€¥˜€¡}‰½½­Ì¹¥Í9½ÑµÁÑä¤€¸¸¹l(€€€€€€€€€½¹ÍĞM¥é•‘	½à¡¡•¥¡Ğè€ÄÈ¤°(€€€€€€€€€…É (€€€€€€€€€€€±¥Á	•¡…Ù¥½Èè±¥À¹…¹Ñ¥±¥…Ì°(€€€€€€€€€€€¡¥±è½±Õµ¸¡¡¥±‘É•¸èl(€€€€€€€€€€€€€A…‘‘¥¹œ (€€€€€€€€€€€€€€€Á…‘‘¥¹œè½¹ÍĞ‘•%¹Í•ÑÌ¹™É½µ1QI ÄØ°€ÄÀ°€à°€Ø¤°(€€€€€€€€€€€€€€€¡¥±èI½Ü¡¡¥±‘É•¸èl(€€€€€€€€€€€€€€€€€áÁ…¹‘•¡¡¥±èQ•áĞ¡}Ğ ŸB‡BÿBãFBûBèƒFBÃBçBïBûBÈ€ ‘í}‰½½­Ì¹±•¹Ñ¡ô¤œ°€¥±”±¥ÍĞ€ ‘í}‰½½­Ì¹±•¹Ñ¡ô¤œ¤°ÍÑå±”èQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹Ñ•áÑQ¡•µ”¹Ñ¥Ñ±•5•‘¥Õ´ü¹½Áå]¥Ñ ¡™½¹Ñ]•¥¡Ğè½¹Ñ]•¥¡Ğ¹ÜÜÀÀ¤¤¤°(€€€€€€€€€€€€€€€€€M•µ…¹Ñ¥Ì (€€€€€€€€€€€€€€€€€€€‰ÕÑÑ½¸èÑÉÕ”°(€€€€€€€€€€€€€€€€€€€•¹…‰±•è€…}‰ÕÍä°(€€€€€€€€€€€€€€€€€€€±…‰•°è}Ğ ŸB{FBãFFBãFF0ƒBûFB×FB×BÓF0ƒFBÃBçBïBûBÈœ°€±•…È™¥±”ÅÕ•Õ”œ¤°(€€€€€€€€€€€€€€€€€€€¡¥±èá±Õ‘•M•µ…¹Ñ¥Ì (€€€€€€€€€€€€€€€€€€€€€¡¥±èQ•áÑ	ÕÑÑ½¸¡½¹AÉ•ÍÍ•è}‰ÕÍä€ü¹Õ±°€è}±•…ÉEÕ•Õ”°¡¥±èQ•áĞ¡}Ğ ŸB{FBãFFBãFF0œ°€±•…Èœ¤¤¤°(€€€€€€€€€€€€€€€€€€€€¤°(€€€€€€€€€€€€€€€€€€¤°(€€€€€€€€€€€€€€€t¤°(€€€€€€€€€€€€€€¤°(€€€€€€€€€€€€€½¹ÍĞ¥Ù¥‘•È¡¡•¥¡Ğè€Ä¤°(€€€€€€€€€€€€€€¸¸¹}‰½½­Ì¹…Í5…À ¤¹•¹ÑÉ¥•Ì¹µ…À ¡•¹ÑÉä¤ì(€€€€€€€€€€€€€€€™¥¹…°¥¹‘•à€ô•¹ÑÉä¹­•äì(€€€€€€€€€€€€€€€™¥¹…°‰½½¬€ô•¹ÑÉä¹Ù…±Õ”ì(€€€€€€€€€€€€€€€™¥¹…°…•¹Ğ€ô}™¥±••¹Ğ¡‰½½¬¹¹…µ”¤ì(€€€€€€€€€€€€€€€É•ÑÕÉ¸½±Õµ¸¡¡¥±‘É•¸èl(€€€€€€€€€€€€€€€€€M•µ…¹Ñ¥Ì (€€€€€€€€€€€€€€€€€€€½¹Ñ…¥¹•ÈèÑÉÕ”°(€€€€€€€€€€€€€€€€€€€•áÁ±¥¥Ñ¡¥±‘9½‘•ÌèÑÉÕ”°(€€€€€€€€€€€€€€€€€€€±…‰•°è}Ğ ŸB“BÃBçBì€‘í‰½½¬¹¹…µ•ôœ°€¥±”€‘í‰½½¬¹¹…µ•ôœ¤°(€€€€€€€€€€€€€€€€€€€¡¥±è1¥ÍÑQ¥±” (€€€€€€€€€€€€€€€€€€€€€‘•¹Í”è™…±Í”°(€€€€€€€€€€€€€€€€€€€€€±•…‘¥¹œè½¹Ñ…¥¹•È (€€€€€€€€€€€€€€€€€€€€€€€İ¥‘Ñ è€ĞÈ°¡•¥¡Ğè€ĞÈ°(€€€€€€€€€€€€€€€€€€€€€€€‘•½É…Ñ¥½¸è	½á•½É…Ñ¥½¸¡½±½Èè…•¹Ğ¹İ¥Ñ¡Y…±Õ•Ì¡…±Á¡„è€À¸ÄÀ¤°‰½É‘•ÉI…‘¥ÕÌè	½É‘•ÉI…‘¥ÕÌ¹¥ÉÕ±…È ÄÀ¤¤°(€€€€€€€€€€€€€€€€€€€€€€€¡¥±è%½¸¡%½¹Ì¹‘•ÍÉ¥ÁÑ¥½¹}½ÕÑ±¥¹•°½±½Èè…•¹Ğ¤°(€€€€€€€€€€€€€€€€€€€€€€¤°(€€€€€€€€€€€€€€€€€€€€€Ñ¥Ñ±”èQ•áĞ¡‰½½¬¹¹…µ”°µ…á1¥¹•Ìè€Ä°½Ù•É™±½ÜèQ•áÑ=Ù•É™±½Ü¹•±±¥ÁÍ¥Ì¤°(€€€€€€€€€€€€€€€€€€€€€ÍÕ‰Ñ¥Ñ±”èQ•áĞ¡}ÕÍ•¹±¥Í €ü€œ‘ì¡‰½½¬¹ÅÕ•Õ•‘M¥é•	åÑ•Ì€¼€ÄÀÈĞ¤¹Ñ½MÑÉ¥¹Í¥á• Ä¥ô-œ€è€œ‘ì¡‰½½¬¹ÅÕ•Õ•‘M¥é•	åÑ•Ì€¼€ÄÀÈĞ¤¹Ñ½MÑÉ¥¹Í¥á• Ä¥ôƒBkBDœ¤°(€€€€€€€€€€€€€€€€€€€€€ÑÉ…¥±¥¹œèI½Ü¡µ…¥¹á¥ÍM¥é”è5…¥¹á¥ÍM¥é”¹µ¥¸°¡¥±‘É•¸èl(€€€€€€€€€€€€€€€€€€€€€€€½¹Ñ…¥¹•È (€€€€€€€€€€€€€€€€€€€€€€€€€Á…‘‘¥¹œè½¹ÍĞ‘•%¹Í•ÑÌ¹Íåµµ•ÑÉ¥Œ¡¡½É¥é½¹Ñ…°è€ÄÀ°Ù•ÉÑ¥…°è€Ø¤°(€€€€€€€€€€€€€€€€€€€€€€€€€‘•½É…Ñ¥½¸è	½á•½É…Ñ¥½¸¡½±½Èè…•¹Ğ¹İ¥Ñ¡Y…±Õ•Ì¡…±Á¡„è€À¸ÄÌ¤°‰½É‘•ÉI…‘¥ÕÌè	½É‘•ÉI…‘¥ÕÌ¹¥ÉÕ±…È à¤¤°(€€€€€€€€€€€€€€€€€€€€€€€€€¡¥±èQ•áĞ¡}™½Éµ…Ñ	…‘”¡‰½½¬¹¹…µ”¤°ÍÑå±”èQ•áÑMÑå±”¡½±½Èè…•¹Ğ°™½¹ÑM¥é”è€ÄÄ°™½¹Ñ]•¥¡Ğè½¹Ñ]•¥¡Ğ¹ÜÜÀÀ¤¤°(€€€€€€€€€€€€€€€€€€€€€€€€¤°(€€€€€€€€€€€€€€€€€€€€€€€A½ÁÕÁ5•¹Õ	ÕÑÑ½¸ñMÑÉ¥¹œø (€€€€€€€€€€€€€€€€€€€€€€€€€Ñ½½±Ñ¥Àè}Ğ ŸBSB×BçFFBËBãF<ƒFƒFBÃBçBïBûBğ€‘í‰½½¬¹¹…µ•ôœ°€Ñ¥½¹Ì™½È€‘í‰½½¬¹¹…µ•ôœ¤°(€€€€€€€€€€€€€€€€€€€€€€€€€½¹M•±•Ñ•è€¡Ù…±Õ”¤ì(€€€€€€€€€€€€€€€€€€€€€€€€€€€¥˜€¡Ù…±Õ”€ôô€É•µ½Ù”œ¤}É•µ½Ù•EÕ•Õ•‘	½½¬¡¥¹‘•à¤ì(€€€€€€€€€€€€€€€€€€€€€€€€€€€¥˜€¡Ù…±Õ”€ôô€¥µ…•Ìœ¤}Í¡½İ%µ…•AÉ•Ù¥•Ü¡‰½½¬¤ì(€€€€€€€€€€€€€€€€€€€€€€€€€€€¥˜€¡Ù…±Õ”€ôô€µ•Ñ…‘…Ñ„œ¤}•‘¥Ñ5•Ñ…‘…Ñ„¡‰½½¬¤ì(€€€€€€€€€€€€€€€€€€€€€€€€€ô°(€€€€€€€€€€€€€€€€€€€€€€€€€¥Ñ•µ	Õ¥±‘•Èè€¡|¤€ôøl(€€€€€€€€€€€€€€€€€€€€€€€€€€€¥˜€ …}‰ÕÍä€˜˜¥ÍMÕÁÁ½ÉÑ•‘%¹ÁÕÑ9…µ”¡‰½½¬¹¹…µ”°}±½…±%¹ÁÕÑáÑ•¹Í¥½¹Ì¤¤(€€€€€€€€€€€€€€€€€€€€€€€€€€€€€A½ÁÕÁ5•¹Õ%Ñ•´ (€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€Ù…±Õ”è€¥µ…•Ìœ°(€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€¡¥±èQ•áĞ¡}Ğ ŸBFB×BÓBÿFBûFBóBûFF ƒBãBßBûBÇFBÃBÛB×B÷BãBäœ°€AÉ•Ù¥•Ü¥µ…•Ìœ¤¤°(€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€¤°(€€€€€€€€€€€€€€€€€€€€€€€€€€€¥˜€ …}‰ÕÍä€˜˜¥ÍMÕÁÁ½ÉÑ•‘%¹ÁÕÑ9…µ”¡‰½½¬¹¹…µ”°}±½…±%¹ÁÕÑáÑ•¹Í¥½¹Ì¤¤(€€€€€€€€€€€€€€€€€€€€€€€€€€€€€A½ÁÕÁ5•¹Õ%Ñ•´ (€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€Ù…±Õ”è€µ•Ñ…‘…Ñ„œ°(€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€¡¥±èQ•áĞ¡}Ğ ŸBcBßBóB×B÷BãFF0ƒBóB×FBÃBÓBÃB÷B÷F/BÔœ°€‘¥Ğµ•Ñ…‘…Ñ„œ¤¤°(€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€¤°(€€€€€€€€€€€€€€€€€€€€€€€€€€€A½ÁÕÁ5•¹Õ%Ñ•´ (€€€€€€€€€€€€€€€€€€€€€€€€€€€Ù…±Õ”è€É•µ½Ù”œ°(€€€€€€€€€€€€€€€€€€€€€€€€€€€¡¥±èQ•áĞ¡}Ğ ŸBBÓBÃBïBãFF0ƒFBÃBçBì€‘í‰½½¬¹¹…µ•ôœ°€I•µ½Ù”€‘í‰½½¬¹¹…µ•ôœ¤¤°(€€€€€€€€€€€€€€€€€€€€€€€€€€¥t°(€€€€€€€€€€€€€€€€€€€€€€€€¤°(€€€€€€€€€€€€€€€€€€€€€t¤°(€€€€€€€€€€€€€€€€€€€€¤°(€€€€€€€€€€€€€€€€€€¤°(€€€€€€€€€€€€€€€€€¥˜€¡¥¹‘•à€„ô}‰½½­Ì¹±•¹Ñ €´€Ä¤½¹ÍĞ¥Ù¥‘•È¡¡•¥¡Ğè€Ä°¥¹‘•¹Ğè€ØĞ¤°(€€€€€€€€€€€€€€€t¤ì(€€€€€€€€€€€€€ô¤°(€€€€€€€€€€€t¤°(€€€€€€€€€€¤°(€€€€€€€t°(€€€€€€€½¹ÍĞM¥é•‘	½à¡¡•¥¡Ğè€ÄÈ¤°(€€€€€€€…É¡¡¥±èA…‘‘¥¹œ (€€€€€€€€€Á…‘‘¥¹œè½¹ÍĞ‘•%¹Í•ÑÌ¹…±° ÄĞ¤°(€€€€€€€€€¡¥±è½±Õµ¸¡É½ÍÍá¥Í±¥¹µ•¹ĞèÉ½ÍÍá¥Í±¥¹µ•¹Ğ¹ÍÑ…ÉĞ°¡¥±‘É•¸èl(€€€€€€€€€€€Q•áĞ¡}Ğ ŸBBÃFBÃBóB×FFF,ƒBëBûB÷BËB×FFBÃFBãBàœ°€½¹Ù•ÉÍ¥½¸Í•ÑÑ¥¹Ìœ¤°ÍÑå±”èQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹Ñ•áÑQ¡•µ”¹Ñ¥Ñ±•5•‘¥Õ´ü¹½Áå]¥Ñ ¡™½¹Ñ]•¥¡Ğè½¹Ñ]•¥¡Ğ¹ÜÜÀÀ¤¤°(€€€€€€€€€€€½¹ÍĞM¥é•‘	½à¡¡•¥¡Ğè€ÄÀ¤°(€€€€€€€€€€€I½Ü¡¡¥±‘É•¸èl(€€€€€€€€€€€€€áÁ…¹‘•¡¡¥±èÉ½Á‘½İ¹	ÕÑÑ½¹½Éµ¥•±ñMÑÉ¥¹œø (€€€€€€€€€€€€€€€­•äèY…±Õ•-•ä ½ÕÑÁÕĞ´‘}½ÕÑÁÕĞœ¤°(€€€€€€€€€€€€€€€¥¹¥Ñ¥…±Y…±Õ”è}½ÕÑÁÕĞ°(€€€€€€€€€€€€€€€¥ÍáÁ…¹‘•èÑÉÕ”°(€€€€€€€€€€€€€€€‘•½É…Ñ¥½¸è%¹ÁÕÑ•½É…Ñ¥½¸¡±…‰•±Q•áĞè}Ğ ŸB“BûFBóBÃFƒBËF/BËBûBÓBÀœ°€=ÕÑÁÕĞ™½Éµ…Ğœ¤¤°(€€€€€€€€€€€€€€€¥Ñ•µÌè}½ÕÑÁÕÑ%Ñ•µÌ ¤°(€€€€€€€€€€€€€€€½¹¡…¹•è}‰ÕÍä€ü¹Õ±°€è€¡Ù…±Õ”¤ì¥˜€¡Ù…±Õ”€„ô¹Õ±°¤ìÍ•ÑMÑ…Ñ”  ¤€ôø}½ÕÑÁÕĞ€ôÙ…±Õ”¤ì}Í…Ù•½¹Ù•ÉÍ¥½¹M•ÑÑ¥¹Ì ¤ìôô°(€€€€€€€€€€€€€€¤¤°(€€€€€€€€€€€€€½¹ÍĞM¥é•‘	½à¡İ¥‘Ñ è€ÄÀ¤°(€€€€€€€€€€€€€áÁ…¹‘•¡¡¥±èÉ½Á‘½İ¹	ÕÑÑ½¹½Éµ¥•±ñMÑÉ¥¹œø (€€€€€€€€€€€€€€€­•äèY…±Õ•-•ä ÁÉ½™¥±”´‘}ÁÉ½™¥±”œ¤°(€€€€€€€€€€€€€€€¥¹¥Ñ¥…±Y…±Õ”è}ÁÉ½™¥±”°(€€€€€€€€€€€€€€€¥ÍáÁ…¹‘•èÑÉÕ”°(€€€€€€€€€€€€€€€‘•½É…Ñ¥½¸è%¹ÁÕÑ•½É…Ñ¥½¸¡±…‰•±Q•áĞè}Ğ ŸBFBûFBãBïF0œ°€AÉ½™¥±”œ¤¤°(€€€€€€€€€€€€€€€¥Ñ•µÌè}ÁÉ½™¥±•Ì¹µ…À ¡ÁÉ½™¥±”¤€ôøÉ½Á‘½İ¹5•¹Õ%Ñ•´¡Ù…±Õ”èÁÉ½™¥±”¹¥°¡¥±èQ•áĞ¡}É•…‘•ÉAÉ½™¥±•9…µ”¡ÁÉ½™¥±”¤°½Ù•É™±½ÜèQ•áÑ=Ù•É™±½Ü¹•±±¥ÁÍ¥Ì¤¤¤¹Ñ½1¥ÍĞ ¤°(€€€€€€€€€€€€€€€½¹¡…¹•è}‰ÕÍä€ü¹Õ±°€è€¡Ù…±Õ”¤ì(€€€€€€€€€€€€€€€€€¥˜€¡Ù…±Õ”€ôô¹Õ±°¤É•ÑÕÉ¸ì(€€€€€€€€€€€€€€€€€Í•ÑMÑ…Ñ”  ¤€ôø}…ÁÁ±åI•…‘•ÉAÉ½™¥±”¡Ù…±Õ”¤¤ì(€€€€€€€€€€€€€€€€€}Í…Ù•½¹Ù•ÉÍ¥½¹M•ÑÑ¥¹Ì ¤ì(€€€€€€€€€€€€€€€ô°(€€€€€€€€€€€€€€¤¤°(€€€€€€€€€€€t¤°(€€€€€€€€€€€½¹ÍĞM¥é•‘	½à¡¡•¥¡Ğè€ÄÀ¤°(€€€€€€€€€€€I½Ü¡¡¥±‘É•¸èl(€€€€€€€€€€€€€áÁ…¹‘•¡¡¥±è=ÕÑ±¥¹•‘	ÕÑÑ½¸¹¥½¸¡½¹AÉ•ÍÍ•è}‰ÕÍä€ü¹Õ±°€è}Í¡½İ‘Ù…¹•‘M•ÑÑ¥¹Ì°¥½¸è½¹ÍĞ%½¸¡%½¹Ì¹ÑÕ¹•}É½Õ¹‘•¤°±…‰•°èQ•áĞ¡}Ğ ŸBSBûBü¸ƒB÷BÃFFFBûBçBëBàœ°€‘Ù…¹•œ¤¤¤¤°(€€€€€€€€€€€€€½¹ÍĞM¥é•‘	½à¡İ¥‘Ñ è€ÄÀ¤°(€€€€€€€€€€€€€áÁ…¹‘•¡¡¥±è=ÕÑ±¥¹•‘	ÕÑÑ½¸¹¥½¸¡½¹AÉ•ÍÍ•è}‰ÕÍä€ü¹Õ±°€è}Í¡½İ	½½­A…É…µ•Ñ•ÉÌ°¥½¸è½¹ÍĞ%½¸¡%½¹Ì¹µ•¹Õ}‰½½­}½ÕÑ±¥¹•¤°±…‰•°èQ•áĞ¡}Ğ ŸBBÃFBÃBóB×FFF,ƒBëB÷BãBÏBàœ°€	½½¬½ÁÑ¥½¹Ìœ¤¤¤¤°(€€€€€€€€€€€t¤°(€€€€€€€€€€€½¹ÍĞM¥é•‘	½à¡¡•¥¡Ğè€à¤°(€€€€€€€€€€€Q•áĞ¡}Ğ ŸB·BëFBÃBôè€‘íÍ•±•Ñ•‘AÉ½™¥±”¹ÍÉ••¹ôœ°€MÉ••¸è€‘íÍ•±•Ñ•‘AÉ½™¥±”¹ÍÉ••¹ôœ¤°ÍÑå±”èQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹Ñ•áÑQ¡•µ”¹‰½‘åMµ…±°ü¹½Áå]¥Ñ ¡½±½ÈèQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹½±½ÉM¡•µ”¹½¹MÕÉ™…•Y…É¥…¹Ğ¤¤°(€€€€€€€€€t¤°(€€€€€€€€¤¤°(€€€€€€€½¹ÍĞM¥é•‘	½à¡¡•¥¡Ğè€ÄÈ¤°(€€€€€€€…É¡¡¥±èáÁ…¹Í¥½¹Q¥±” (€€€€€€€€€±•…‘¥¹œè%½¸¡%½¹Ì¹ÑÕ¹•}É½Õ¹‘•°½±½ÈèQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹½±½ÉM¡•µ”¹ÁÉ¥µ…Éä¤°(€€€€€€€€€Ñ¥Ñ±”èQ•áĞ¡}Ğ ŸBƒBÃFF#BãFB×B÷B÷F/BÔƒBÿBÃFBÃBóB×FFF,œ°€‘Ù…¹•½¹Ù•ÉÍ¥½¸½ÁÑ¥½¹Ìœ¤¤°(€€€€€€€€€ÍÕ‰Ñ¥Ñ±”èQ•áĞ¡}Ğ ŸB‡FFFBëFFFBÀ°ƒFB×FFFFF,°AUƒBàƒFB×BëFFBûBËF/BÔƒBÿBÃFBÃBóB×FFF,œ°€MÑÉÕÑÕÉ”°É•Í½ÕÉ•Ì°AU…¹Ñ•áĞ½ÁÑ¥½¹Ìœ¤¤°(€€€€€€€€€¡¥±‘É•¹A…‘‘¥¹œè½¹ÍĞ‘•%¹Í•ÑÌ¹™É½µ1QI ÄØ°€À°€ÄØ°€ÄØ¤°(€€€€€€€€€¡¥±‘É•¸èl(€€€€€€€€€€€Mİ¥Ñ¡1¥ÍÑQ¥±”¡½¹Ñ•¹ÑA…‘‘¥¹œè‘•%¹Í•ÑÌ¹é•É¼°Ñ¥Ñ±”èQ•áĞ¡}Ğ ŸB{FBãFFBëBÀƒBàƒB÷BûFBóBÃBïBãBßBÃFBãF<œ°€±•…¹ÕÀ…¹¹½Éµ…±¥é…Ñ¥½¸œ¤¤°Ù…±Õ”è}±•…¹ÕÀ°½¹¡…¹•è}‰ÕÍä€ü¹Õ±°€è€¡Ø¤ìÍ•ÑMÑ…Ñ”  ¤€ôø}±•…¹ÕÀ€ôØ¤ì}Í…Ù•½¹Ù•ÉÍ¥½¹M•ÑÑ¥¹Ì ¤ìô¤°(€€€€€€€€€€€Mİ¥Ñ¡1¥ÍÑQ¥±”¡½¹Ñ•¹ÑA…‘‘¥¹œè‘•%¹Í•ÑÌ¹é•É¼°Ñ¥Ñ±”èQ•áĞ¡}Ğ ŸBcFBÿFBÃBËBïF?FF0ƒBûBÓB÷BûBßB÷BÃFB÷F/BÔƒFB×FFFFF,AUœ°€I•Á…¥ÈÕ¹…µ‰¥Õ½ÕÌAUÉ•Í½ÕÉ•Ìœ¤¤°Ù…±Õ”è}É•Á…¥ÉI•Í½ÕÉ•Ì°½¹¡…¹•è}‰ÕÍä€ü¹Õ±°€è€¡Ø¤ìÍ•ÑMÑ…Ñ”  ¤€ôø}É•Á…¥ÉI•Í½ÕÉ•Ì€ôØ¤ì}Í…Ù•½¹Ù•ÉÍ¥½¹M•ÑÑ¥¹Ì ¤ìô¤°(€€€€€€€€€€€Mİ¥Ñ¡1¥ÍÑQ¥±”¡½¹Ñ•¹ÑA…‘‘¥¹œè‘•%¹Í•ÑÌ¹é•É¼°Ñ¥Ñ±”èQ•áĞ¡}Ğ ŸBB×FB×FFFBûBãFF0ƒBûBÏBïBÃBËBïB×B÷BãBÔœ°€I•‰Õ¥±Ñ…‰±”½˜½¹Ñ•¹ÑÌœ¤¤°Ù…±Õ”è}É•‰Õ¥±‘Q½Œ°½¹¡…¹•è}‰ÕÍä€ü¹Õ±°€è€¡Ø¤ìÍ•ÑMÑ…Ñ”  ¤€ôø}É•‰Õ¥±‘Q½Œ€ôØ¤ì}Í…Ù•½¹Ù•ÉÍ¥½¹M•ÑÑ¥¹Ì ¤ìô¤°(€€€€€€€€€€€Mİ¥Ñ¡1¥ÍÑQ¥±”¡½¹Ñ•¹ÑA…‘‘¥¹œè‘•%¹Í•ÑÌ¹é•É¼°Ñ¥Ñ±”èQ•áĞ¡}Ğ ŸB‡BûFFBÃB÷F?FF0ƒBóB×FBÃBÓBÃB÷B÷F/BÔœ°€AÉ•Í•ÉÙ”µ•Ñ…‘…Ñ„œ¤¤°Ù…±Õ”è}ÁÉ•Í•ÉÙ•5•Ñ…‘…Ñ„°½¹¡…¹•è}‰ÕÍä€ü¹Õ±°€è€¡Ø¤ìÍ•ÑMÑ…Ñ”  ¤€ôø}ÁÉ•Í•ÉÙ•5•Ñ…‘…Ñ„€ôØ¤ì}Í…Ù•½¹Ù•ÉÍ¥½¹M•ÑÑ¥¹Ì ¤ìô¤°(€€€€€€€€€€€Mİ¥Ñ¡1¥ÍÑQ¥±”¡½¹Ñ•¹ÑA…‘‘¥¹œè‘•%¹Í•ÑÌ¹é•É¼°Ñ¥Ñ±”èQ•áĞ¡}Ğ ŸB‡BûFFBÃB÷F?FF0ƒFFBãBïBàœ°€AÉ•Í•ÉÙ”ÍÑå±•Ìœ¤¤°Ù…±Õ”è}ÁÉ•Í•ÉÙ•MÑå±•Ì°½¹¡…¹•è}‰ÕÍä€ü¹Õ±°€è€¡Ø¤ìÍ•ÑMÑ…Ñ”  ¤€ôø}ÁÉ•Í•ÉÙ•MÑå±•Ì€ôØ¤ì}Í…Ù•½¹Ù•ÉÍ¥½¹M•ÑÑ¥¹Ì ¤ìô¤°(€€€€€€€€€€€Mİ¥Ñ¡1¥ÍÑQ¥±”¡½¹Ñ•¹ÑA…‘‘¥¹œè‘•%¹Í•ÑÌ¹é•É¼°Ñ¥Ñ±”èQ•áĞ¡}Ğ ŸB‡BûFFBÃB÷F?FF0ƒBËB÷FFFB×B÷B÷BãBÔƒFFF/BïBëBàœ°€AÉ•Í•ÉÙ”¥¹Ñ•É¹…°±¥¹­Ìœ¤¤°Ù…±Õ”è}ÁÉ•Í•ÉÙ•%¹Ñ•É¹…±1¥¹­Ì°½¹¡…¹•è}‰ÕÍä€ü¹Õ±°€è€¡Ø¤ìÍ•ÑMÑ…Ñ”  ¤€ôø}ÁÉ•Í•ÉÙ•%¹Ñ•É¹…±1¥¹­Ì€ôØ¤ì}Í…Ù•½¹Ù•ÉÍ¥½¹M•ÑÑ¥¹Ì ¤ìô¤°(€€€€€€€€€€€Mİ¥Ñ¡1¥ÍÑQ¥±”¡½¹Ñ•¹ÑA…‘‘¥¹œè‘•%¹Í•ÑÌ¹é•É¼°Ñ¥Ñ±”èQ•áĞ¡}Ğ ŸB‡BûFFBÃB÷F?FF0ƒFB÷BûFBëBàœ°€AÉ•Í•ÉÙ”™½½Ñ¹½Ñ•Ìœ¤¤°Ù…±Õ”è}ÁÉ•Í•ÉÙ•½½Ñ¹½Ñ•Ì°½¹¡…¹•è}‰ÕÍä€ü¹Õ±°€è€¡Ø¤ìÍ•ÑMÑ…Ñ”  ¤€ôø}ÁÉ•Í•ÉÙ•½½Ñ¹½Ñ•Ì€ôØ¤ì}Í…Ù•½¹Ù•ÉÍ¥½¹M•ÑÑ¥¹Ì ¤ìô¤°(€€€€€€€€€€€Mİ¥Ñ¡1¥ÍÑQ¥±”¡½¹Ñ•¹ÑA…‘‘¥¹œè‘•%¹Í•ÑÌ¹é•É¼°Ñ¥Ñ±”èQ•áĞ¡}Ğ ŸB‡BûFFBÃB÷F?FF0ƒBûBÇBïBûBÛBëFœ°€AÉ•Í•ÉÙ”½Ù•Èœ¤¤°Ù…±Õ”è}ÁÉ•Í•ÉÙ•½Ù•È°½¹¡…¹•è}‰ÕÍä€ü¹Õ±°€è€¡Ø¤ìÍ•ÑMÑ…Ñ”  ¤€ôø}ÁÉ•Í•ÉÙ•½Ù•È€ôØ¤ì}Í…Ù•½¹Ù•ÉÍ¥½¹M•ÑÑ¥¹Ì ¤ìô¤°(€€€€€€€€€€€Mİ¥Ñ¡1¥ÍÑQ¥±”¡½¹Ñ•¹ÑA…‘‘¥¹œè‘•%¹Í•ÑÌ¹é•É¼°Ñ¥Ñ±”èQ•áĞ¡}Ğ ŸBKFFFBÃBãBËBÃFF0ƒF#FBãFFF,œ°€µ‰•™½¹ÑÌœ¤¤°Ù…±Õ”è}•µ‰•‘½¹ÑÌ°½¹¡…¹•è}‰ÕÍä€ü¹Õ±°€è€¡Ø¤ìÍ•ÑMÑ…Ñ”  ¤€ôø}•µ‰•‘½¹ÑÌ€ôØ¤ì}Í…Ù•½¹Ù•ÉÍ¥½¹M•ÑÑ¥¹Ì ¤ìô¤°(€€€€€€€€€€€€1¥ÍÑQ¥±”¡½¹Ñ•¹ÑA…‘‘¥¹œè‘•%¹Í•ÑÌ¹é•É¼°Ñ¥Ñ±”èQ•áĞ¡}Ğ ŸB{BÓB÷BûBËFB×BóB×B÷B÷BøƒBßBÃBÏFFBÛBÃFF0ƒBàƒBëBûB÷BËB×FFBãFBûBËBÃFF0ƒBëB÷BãBÌœ°€	½½­Ì±½…‘•…¹½¹Ù•ÉÑ•Í¥µÕ±Ñ…¹•½ÕÍ±äœ¤¤°ÍÕ‰Ñ¥Ñ±”èQ•áĞ¡}Ğ ŸBGBûBïF3F#BÔƒBÿBûFBûBëBûBÈƒFFBëBûFF?B×FƒBÿBÃBëB×FB÷FF8ƒBûBÇFBÃBÇBûFBëF°ƒB÷BøƒFBËB×BïBãFBãBËBÃB×FƒFBÃFFBûBĞƒBÿBÃBóF?FBà¸œ°€5½É”İ½É­•ÉÌ…¸ÍÁ••ÕÀ‰…Ñ¡•Ì‰ÕĞÕÍ”µ½É”µ•µ½Éä¸œ¤¤°ÑÉ…¥±¥¹œèÉ½Á‘½İ¹	ÕÑÑ½¸ñ¥¹Ğø¡Ù…±Õ”è}½¹ÕÉÉ•¹Ñ	½½­Ì°¥Ñ•µÌèlÄ°€È°€Ì°€Ñt¹µ…À ¡Ù…±Õ”¤€ôøÉ½Á‘½İ¹5•¹Õ%Ñ•´ñ¥¹Ğø¡Ù…±Õ”èÙ…±Õ”°¡¥±èQ•áĞ œ‘Ù…±Õ”œ¤¤¤¹Ñ½1¥ÍĞ ¤°½¹¡…¹•è}‰ÕÍä€ü¹Õ±°€è€¡Ù…±Õ”¤ì¥˜€¡Ù…±Õ”€ôô¹Õ±°¤É•ÑÕÉ¸ìÍ•ÑMÑ…Ñ”  ¤€ôø}½¹ÕÉÉ•¹Ñ	½½­Ì€ôÙ…±Õ”¤ì}Í…Ù•½¹Ù•ÉÍ¥½¹M•ÑÑ¥¹Ì ¤ìô¤¤°(€€€€€€€€€€€Mİ¥Ñ¡1¥ÍÑQ¥±”¡½¹Ñ•¹ÑA…‘‘¥¹œè‘•%¹Í•ÑÌ¹é•É¼°Ñ¥Ñ±”èQ•áĞ¡}Ğ ŸBƒBÃBßBÓB×BïF?FF0ƒBÓBïBãB÷B÷F/BÔƒBÏBïBÃBËF,œ°€MÁ±¥Ğ±½¹œ¡…ÁÑ•ÉÌœ¤¤°Ù…±Õ”è}ÍÁ±¥Ñ¡…ÁÑ•ÉÌ°½¹¡…¹•è}‰ÕÍä€ü¹Õ±°€è€¡Ø¤ìÍ•ÑMÑ…Ñ”  ¤€ôø}ÍÁ±¥Ñ¡…ÁÑ•ÉÌ€ôØ¤ì}Í…Ù•½¹Ù•ÉÍ¥½¹M•ÑÑ¥¹Ì ¤ìô¤°(€€€€€€€€€€€¥˜€¡}ÍÁ±¥Ñ¡…ÁÑ•ÉÌ¤M±¥‘•È¡Ù…±Õ”è}ÍÁ±¥ÑQ…É•Ñ-ˆ¹Ñ½½Õ‰±” ¤°µ¥¸è€Ä°µ…àè€ÔÀÀÀ°‘¥Ù¥Í¥½¹Ìè€Ğää°Í•µ…¹Ñ¥½Éµ…ÑÑ•É…±±‰…¬è€¡Ù…±Õ”¤€ôø}Ğ ŸB›B×BïB×BËBûBäƒFBÃBßBóB×F ƒBÏBïBÃBËF,è€‘íÙ…±Õ”¹É½Õ¹ ¥ôƒBkBDœ°€¡…ÁÑ•ÈÑ…É•ĞÍ¥é”è€‘íÙ…±Õ”¹É½Õ¹ ¥ô-œ¤°½¹¡…¹•è}‰ÕÍä€ü¹Õ±°€è€¡Ø¤€ôøÍ•ÑMÑ…Ñ”  ¤€ôø}ÍÁ±¥ÑQ…É•Ñ-ˆ€ôØ¹É½Õ¹ ¤¤¤°(€€€€€€€€€€€Mİ¥Ñ¡1¥ÍÑQ¥±”¡½¹Ñ•¹ÑA…‘‘¥¹œè‘•%¹Í•ÑÌ¹é•É¼°Ñ¥Ñ±”èQ•áĞ¡}Ğ ŸBFB×BÓBïBÃBÏBÃFF0ƒFBÃBßBÓB×BïB×B÷BãBÔƒBÓBïBãB÷B÷F/FƒBÏBïBÃBÈœ°€MÕ•ÍĞ±½¹œ¡…ÁÑ•ÈÍÁ±¥ÑÌœ¤¤°Ù…±Õ”è}ÍÕ•ÍÑ¡…ÁÑ•ÉMÁ±¥ÑÌ°½¹¡…¹•è}‰ÕÍä€ü¹Õ±°€è€¡Ø¤ìÍ•ÑMÑ…Ñ”  ¤€ôø}ÍÕ•ÍÑ¡…ÁÑ•ÉMÁ±¥ÑÌ€ôØ¤ì}Í…Ù•½¹Ù•ÉÍ¥½¹M•ÑÑ¥¹Ì ¤ìô¤°(€€€€€€€€€€€}½ÁÑ¥½¹É½Á‘½İ¸¡}Ğ ŸB‡BÛBÃFBãBÔAUœ°€AU½µÁÉ•ÍÍ¥½¸œ¤°}½ÕÑÁÕÑ½µÁÉ•ÍÍ¥½¸°ìÍÑ…¹‘…Éœè}Ğ ŸB‡FBÃB÷BÓBÃFFB÷BûBÔœ°€MÑ…¹‘…Éœ¤°€µ…á¥µÕ´œè}Ğ ŸBsBÃBëFBãBóBÃBïF3B÷BûBÔœ°€5…á¥µÕ´œ¤°€™…ÍĞœè}Ğ ŸBGF/FFFBûBÔœ°€…ÍĞœ¥ô°€¡Ø¤ìÍ•ÑMÑ…Ñ”  ¤€ôø}½ÕÑÁÕÑ½µÁÉ•ÍÍ¥½¸€ôØ¤ì}Í…Ù•½¹Ù•ÉÍ¥½¹M•ÑÑ¥¹Ì ¤ìô¤°(€€€€€€€€€€€}½ÁÑ¥½¹É½Á‘½İ¸¡}Ğ ŸBkBûBÓBãFBûBËBëBÀQaP½5…É­‘½İ¸œ°€QaP½5…É­‘½İ¸•¹½‘¥¹œœ¤°}ÑáÑ¹½‘¥¹œ°ì…ÕÑ¼œè€ÕÑ¼œ°€ÕÑ˜´àœè€UQ´àœ°€ÕÑ˜´àµÍ¥œœè€UQ´à	=4œ°€ÀÄÈÔÄœè€]¥¹‘½İÌ´ÄÈÔÄœ°€ÀÄÈÔÈœè€]¥¹‘½İÌ´ÄÈÔÈœ°€±…Ñ¥¸´Äœè€1…Ñ¥¸´Äœ°€ÕÑ˜´ÄØœè€UQ´ÄØœ°€ÕÑ˜´ÄØµ±”œè€UQ´ÄØ1œ°€ÕÑ˜´ÄØµ‰”œè€UQ´ÄØ	œ°€ÕÑ˜´ÌÈœè€UQ´ÌÈœ°€ÕÑ˜´ÌÈµ±”œè€UQ´ÌÈ1œ°€ÕÑ˜´ÌÈµ‰”œè€UQ´ÌÈ	ô°€¡Ø¤ìÍ•ÑMÑ…Ñ”  ¤€ôø}ÑáÑ¹½‘¥¹œ€ôØ¤ì}Í…Ù•½¹Ù•ÉÍ¥½¹M•ÑÑ¥¹Ì ¤ìô¤°(€€€€€€€€€€€¥˜€¡}‰½½­Ì¹¥Í9½ÑµÁÑä¤=ÕÑ±¥¹•‘	ÕÑÑ½¸¹¥½¸¡½¹AÉ•ÍÍ•è}ÁÉ•Ù¥•İ	ÕÍäñğ}‰ÕÍä€ü¹Õ±°€è}ÁÉ•Ù¥•İM•±•Ñ•‘	½½¬°¥½¸è½¹ÍĞ%½¸¡%½¹Ì¹ÁÉ•Ù¥•İ}½ÕÑ±¥¹•¤°±…‰•°èQ•áĞ¡}ÁÉ•Ù¥•İ	ÕÍä€ü}Ğ ŸBCB÷BÃBïBãBßŠ˜œ°€¹…±åé¥¹ŸŠ˜œ¤€è}Ğ ŸBFB×BÓBÿFBûFBóBûFF ƒFFFFBëFFFF,œ°€AÉ•Ù¥•ÜÍÑÉÕÑÕÉ”œ¤¤¤°(€€€€€€€€€€€¥˜€¡}¡…ÁÑ•ÉAÉ•Ù¥•Ü€„ô¹Õ±°¤}‰Õ¥±‘¡…ÁÑ•ÉAÉ•Ù¥•Ü ¤°(€€€€€€€€€t°(€€€€€€€€¤¤°(€€€€€€€¥˜€¡}‰½½­Ì¹…¹ä ¡‰½½¬¤€ôø‰½½¬¹¹…µ”¹Ñ½1½İ•É…Í” ¤¹•¹‘Í]¥Ñ  œ¹•ÁÕˆœ¤ñğ‰½½¬¹¹…µ”¹Ñ½1½İ•É…Í” ¤¹•¹‘Í]¥Ñ  œ¹­•ÁÕˆœ¤¤¤(€€€€€€€€€…É¡¡¥±èáÁ…¹Í¥½¹Q¥±” (€€€€€€€€€€€±•…‘¥¹œè%½¸¡%½¹Ì¹™…Ñ}¡•­}½ÕÑ±¥¹•°½±½ÈèQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹½±½ÉM¡•µ”¹ÁÉ¥µ…Éä¤°(€€€€€€€€€€€Ñ¥Ñ±”èQ•áĞ¡}Ğ ŸBCFBÓBãFƒBàƒBãFBÿFBÃBËBïB×B÷BãBÔAUœ°€AU…Õ‘¥Ğ…¹É•Á…¥Èœ¤¤°(€€€€€€€€€€€¡¥±‘É•¸èl(€€€€€€€€€€€€€]É…À¡ÍÁ…¥¹œè€à°¡¥±‘É•¸èl(€€€€€€€€€€€€€€€=ÕÑ±¥¹•‘	ÕÑÑ½¸¹¥½¸¡½¹AÉ•ÍÍ•è}•ÁÕ‰	ÕÍäñğ}‰ÕÍä€ü¹Õ±°€è}…Õ‘¥ÑM•±•Ñ•‘ÁÕˆ°¥½¸è½¹ÍĞ%½¸¡%½¹Ì¹™…Ñ}¡•­}½ÕÑ±¥¹•¤°±…‰•°èQ•áĞ¡}Ğ ŸBFBûBËB×FBãFF0AUœ°€Õ‘¥ĞAUœ¤¤¤°(€€€€€€€€€€€€€€€¥±±•‘	ÕÑÑ½¸¹Ñ½¹…±%½¸¡½¹AÉ•ÍÍ•è}•ÁÕ‰	ÕÍäñğ}‰ÕÍäñğ€…}…¹I•Á…¥ÉÕ‘¥Ñ•‘ÁÕˆ€ü¹Õ±°€è}É•Á…¥ÉM•±•Ñ•‘ÁÕˆ°¥½¸è½¹ÍĞ%½¸¡%½¹Ì¹‰Õ¥±‘}¥É±•}½ÕÑ±¥¹•¤°±…‰•°èQ•áĞ¡}Ğ ŸBcFBÿFBÃBËBãFF0œ°€I•Á…¥Èœ¤¤¤°(€€€€€€€€€€€€€t¤°(€€€€€€€€€€€€€¥˜€¡}•ÁÕ‰Õ‘¥Ğ€„ô¹Õ±°¤A…‘‘¥¹œ¡Á…‘‘¥¹œè½¹ÍĞ‘•%¹Í•ÑÌ¹…±° ÄÈ¤°¡¥±è}‰Õ¥±‘ÁÕ‰Õ‘¥ÑI•Á½ÉĞ ¤¤°(€€€€€€€€€€€t°(€€€€€€€€€€¤¤°(€€€€€€€¥˜€¡}µ•ÍÍ…•Ì¹¥Í9½ÑµÁÑä¤(€€€€€€€€€…É¡¡¥±èA…‘‘¥¹œ (€€€€€€€€€€€Á…‘‘¥¹œè½¹ÍĞ‘•%¹Í•ÑÌ¹…±° ÄĞ¤°(€€€€€€€€€€€¡¥±è½±Õµ¸¡É½ÍÍá¥Í±¥¹µ•¹ĞèÉ½ÍÍá¥Í±¥¹µ•¹Ğ¹ÍÑ…ÉĞ°¡¥±‘É•¸è}µ•ÍÍ…•Ì¹µ…À ¡µ•ÍÍ…”¤€ôøA…‘‘¥¹œ¡Á…‘‘¥¹œè½¹ÍĞ‘•%¹Í•ÑÌ¹Íåµµ•ÑÉ¥Œ¡Ù•ÉÑ¥…°è€Ğ¤°¡¥±èQ•áĞ¡µ•ÍÍ…”¤¤¤¹Ñ½1¥ÍĞ ¤¤°(€€€€€€€€€€¤¤°(€€€€€t°(€€€€¤ì(€ô((€]¥‘•Ğ}‰Õ¥±‘M•ÑÑ¥¹ÍA…”¡	Õ¥±‘½¹Ñ•áĞ½¹Ñ•áĞ¤€ôø1¥ÍÑY¥•Ü (€€€Á…‘‘¥¹œè½¹ÍĞ‘•%¹Í•ÑÌ¹™É½µ1QI ÄØ°€ÄĞ°€ÄØ°€Èà¤°(€€€¡¥±‘É•¸èl(€€€€€}‰Õ¥±‘M•ÉÙ•É…É ¤°(€€€€€½¹ÍĞM¥é•‘	½à¡¡•¥¡Ğè€ÄÈ¤°(€€€€€…É¡¡¥±èA…‘‘¥¹œ (€€€€€€€Á…‘‘¥¹œè½¹ÍĞ‘•%¹Í•ÑÌ¹…±° ÄØ¤°(€€€€€€€¡¥±è½±Õµ¸¡É½ÍÍá¥Í±¥¹µ•¹ĞèÉ½ÍÍá¥Í±¥¹µ•¹Ğ¹ÍÑ…ÉĞ°¡¥±‘É•¸èl(€€€€€€€€€I½Ü¡¡¥±‘É•¸èm%½¸¡%½¹Ì¹Á¡½¹•}…¹‘É½¥‘}É½Õ¹‘•°½±½ÈèQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹½±½ÉM¡•µ”¹ÁÉ¥µ…Éä¤°½¹ÍĞM¥é•‘	½à¡İ¥‘Ñ è€ÄÈ¤°Q•áĞ¡}Ğ ŸBFBãBïBûBÛB×B÷BãBÔœ°€ÁÁ±¥…Ñ¥½¸œ¤°ÍÑå±”èQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹Ñ•áÑQ¡•µ”¹Ñ¥Ñ±•5•‘¥Õ´ü¹½Áå]¥Ñ ¡™½¹Ñ]•¥¡Ğè½¹Ñ]•¥¡Ğ¹ÜÜÀÀ¤¥t¤°(€€€€€€€€€½¹ÍĞM¥é•‘	½à¡¡•¥¡Ğè€ÄÀ¤°(€€€€€€€€€}½ÁÑ¥½¹É½Á‘½İ¸¡}Ğ ŸB¿BßF/BèƒBãB÷FB×FFB×BçFBÀœ°€%¹Ñ•É™…”±…¹Õ…”œ¤°}±…¹Õ…”°ìÍåÍÑ•´œè}Ğ ŸB‡BãFFB×BóBÀœ°€MåÍÑ•´œ¤°€ÉÔœè}Ğ ŸBƒFFFBëBãBäœ°€IÕÍÍ¥…¸œ¤°€•¸œè€¹±¥Í ô°€¡Ù…±Õ”¤ìÍ•ÑMÑ…Ñ”  ¤€ôø}±…¹Õ…”€ôÙ…±Õ”¤ì}Í…Ù•½¹Ù•ÉÍ¥½¹M•ÑÑ¥¹Ì ¤ìô¤°(€€€€€€€€€}½ÁÑ¥½¹É½Á‘½İ¸¡}Ğ ŸB‹B×BóBÀƒBûFBûFBóBïB×B÷BãF<œ°€ÁÁ•…É…¹”œ¤°}Ñ¡•µ•5½‘”°ìÍåÍÑ•´œè}Ğ ŸBkBÃBèƒBÈƒFBãFFB×BóBÔœ°€MåÍÑ•´‘•™…Õ±Ğœ¤°€±¥¡Ğœè}Ğ ŸB‡BËB×FBïBÃF<œ°€1¥¡Ğœ¤°€‘…É¬œè}Ğ ŸB‹FGBóB÷BÃF<œ°€…É¬œ¥ô°€¡Ù…±Õ”¤ì(€€€€€€€€€€€Í•ÑMÑ…Ñ”  ¤€ôø}Ñ¡•µ•5½‘”€ôÙ…±Õ”¤ì(€€€€€€€€€€€…ÁÁQ¡•µ•5½‘”¹Ù…±Õ”€ôÍİ¥Ñ €¡Ù…±Õ”¤ì€±¥¡Ğœ€ôøQ¡•µ•5½‘”¹±¥¡Ğ°€‘…É¬œ€ôøQ¡•µ•5½‘”¹‘…É¬°|€ôøQ¡•µ•5½‘”¹ÍåÍÑ•´ôì(€€€€€€€€€€€}Í…Ù•½¹Ù•ÉÍ¥½¹M•ÑÑ¥¹Ì ¤ì(€€€€€€€€€ô¤°(€€€€€€€t¤°(€€€€€€¤¤°(€€€€€½¹ÍĞM¥é•‘	½à¡¡•¥¡Ğè€ÄÈ¤°(€€€€€…É¡¡¥±èA…‘‘¥¹œ (€€€€€€€Á…‘‘¥¹œè½¹ÍĞ‘•%¹Í•ÑÌ¹…±° ÄØ¤°(€€€€€€€¡¥±è½±Õµ¸¡É½ÍÍá¥Í±¥¹µ•¹ĞèÉ½ÍÍá¥Í±¥¹µ•¹Ğ¹ÍÑ…ÉĞ°¡¥±‘É•¸èl(€€€€€€€€€I½Ü¡¡¥±‘É•¸èm%½¸¡%½¹Ì¹ÑÕ¹•}É½Õ¹‘•°½±½ÈèQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹½±½ÉM¡•µ”¹ÁÉ¥µ…Éä¤°½¹ÍĞM¥é•‘	½à¡İ¥‘Ñ è€ÄÈ¤°Q•áĞ¡}Ğ ŸBkBûB÷BËB×FFBÃFBãF<œ°€½¹Ù•ÉÍ¥½¸œ¤°ÍÑå±”èQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹Ñ•áÑQ¡•µ”¹Ñ¥Ñ±•5•‘¥Õ´ü¹½Áå]¥Ñ ¡™½¹Ñ]•¥¡Ğè½¹Ñ]•¥¡Ğ¹ÜÜÀÀ¤¥t¤°(€€€€€€€€€½¹ÍĞM¥é•‘	½à¡¡•¥¡Ğè€ÄÀ¤°(€€€€€€€€€}½ÁÑ¥½¹É½Á‘½İ¸¡}Ğ ŸBFBûFBãBïF0ƒBÿBøƒFBóBûBïFBÃB÷BãF8œ°€•™…Õ±ĞÁÉ½™¥±”œ¤°}ÁÉ½™¥±”°í™½È€¡™¥¹…°À¥¸}ÁÉ½™¥±•Ì¤À¹¥è}É•…‘•ÉAÉ½™¥±•9…µ”¡À¥ô°€¡Ù…±Õ”¤ìÍ•ÑMÑ…Ñ”  ¤€ôø}…ÁÁ±åI•…‘•ÉAÉ½™¥±”¡Ù…±Õ”¤¤ì}Í…Ù•½¹Ù•ÉÍ¥½¹M•ÑÑ¥¹Ì ¤ìô¤°(€€€€€€€€€}½ÁÑ¥½¹É½Á‘½İ¸¡}Ğ ŸB“BûFBóBÃFƒBÿBøƒFBóBûBïFBÃB÷BãF8œ°€•™…Õ±Ğ™½Éµ…Ğœ¤°}½ÕÑÁÕĞ°í™½È€¡™¥¹…°¥Ñ•´¥¸}½ÕÑÁÕÑ%Ñ•µÌ ¤¤¥Ñ•´¹Ù…±Õ”„è€¡¥Ñ•´¹¡¥±…ÌQ•áĞ¤¹‘…Ñ„€üü¥Ñ•´¹Ù…±Õ”…ô°€¡Ù…±Õ”¤ìÍ•ÑMÑ…Ñ”  ¤€ôø}½ÕÑÁÕĞ€ôÙ…±Õ”¤ì}Í…Ù•½¹Ù•ÉÍ¥½¹M•ÑÑ¥¹Ì ¤ìô¤°(€€€€€€€€€Mİ¥Ñ¡1¥ÍÑQ¥±”¡½¹Ñ•¹ÑA…‘‘¥¹œè‘•%¹Í•ÑÌ¹é•É¼°Í•½¹‘…Éäè½¹ÍĞ%½¸¡%½¹Ì¹™½±‘•É}½ÕÑ±¥¹•¤°Ñ¥Ñ±”èQ•áĞ¡}Ğ ŸB‡BûFFBÃB÷F?FF0ƒBÈƒBËF/BÇFBÃB÷B÷FF8ƒBÿBÃBÿBëFœ°€M…Ù”Ñ¼Í•±•Ñ•™½±‘•Èœ¤¤°Ù…±Õ”è}Í…Ù•Q½M•±•Ñ•‘½±‘•È°½¹¡…¹•è€¡Ù…±Õ”¤ìÍ•ÑMÑ…Ñ”  ¤€ôø}Í…Ù•Q½M•±•Ñ•‘½±‘•È€ôÙ…±Õ”¤ì}Í…Ù•½¹Ù•ÉÍ¥½¹M•ÑÑ¥¹Ì ¤ìô¤°(€€€€€€€€€¥˜€¡}Í…Ù•Q½M•±•Ñ•‘½±‘•È¤A…‘‘¥¹œ (€€€€€€€€€€€Á…‘‘¥¹œè½¹ÍĞ‘•%¹Í•ÑÌ¹½¹±ä¡±•™Ğè€ĞĞ°‰½ÑÑ½´è€à¤°(€€€€€€€€€€€¡¥±è=ÕÑ±¥¹•‘	ÕÑÑ½¸¹¥½¸¡½¹AÉ•ÍÍ•è}‰ÕÍä€ü¹Õ±°€è}¡½½Í•=ÕÑÁÕÑ½±‘•È°¥½¸è½¹ÍĞ%½¸¡%½¹Ì¹™½±‘•É}½Á•¹}½ÕÑ±¥¹•¤°±…‰•°èQ•áĞ¡}½ÕÑÁÕÑ½±‘•É1…‰•°€üü}Ğ ŸBKF/BÇFBÃFF0ƒBÿBÃBÿBëFœ°€¡½½Í”™½±‘•Èœ¤¤¤°(€€€€€€€€€€¤°(€€€€€€€€€Mİ¥Ñ¡1¥ÍÑQ¥±”¡½¹Ñ•¹ÑA…‘‘¥¹œè‘•%¹Í•ÑÌ¹é•É¼°Í•½¹‘…Éäè½¹ÍĞ%½¸¡%½¹Ì¹Íå¹}É½Õ¹‘•¤°Ñ¥Ñ±”èQ•áĞ¡}Ğ ŸBB×FB×BßBÃBÿBãFF/BËBÃFF0ƒFFF'B×FFBËFF;F'BãBÔƒFBÃBçBïF,œ°€=Ù•ÉİÉ¥Ñ”•á¥ÍÑ¥¹œ™¥±•Ìœ¤¤°Ù…±Õ”è}½Ù•ÉİÉ¥Ñ•á¥ÍÑ¥¹œ°½¹¡…¹•è€¡Ù…±Õ”¤ìÍ•ÑMÑ…Ñ”  ¤€ôø}½Ù•ÉİÉ¥Ñ•á¥ÍÑ¥¹œ€ôÙ…±Õ”¤ì}Í…Ù•½¹Ù•ÉÍ¥½¹M•ÑÑ¥¹Ì ¤ìô¤°(€€€€€€€€€A…‘‘¥¹œ¡Á…‘‘¥¹œè½¹ÍĞ‘•%¹Í•ÑÌ¹½¹±ä¡±•™Ğè€ĞĞ°‰½ÑÑ½´è€à¤°¡¥±èQ•áĞ¡}Ğ ŸBƒBÃBÇBûFBÃB×FƒBÿFBàƒFBûFFBÃB÷B×B÷BãBàƒBÈƒBËF/BÇFBÃB÷B÷FF8ƒBÿBÃBÿBëF¸ƒBWFBïBàƒBÿBÃBÿBëBÀƒB÷BÔƒBËF/BÇFBÃB÷BÀ°¹‘É½¥ƒBÿFB×BÓBïBûBÛBãFƒFBûFFBÃB÷BãFF0ƒBëBÃBÛBÓF/BäƒFBÃBçBìƒBûFBÓB×BïF3B÷Bø¸œ°€ÁÁ±¥•Ìİ¡•¸Í…Ù¥¹œÑ¼Ñ¡”Í•±•Ñ•™½±‘•È¸]¥Ñ¡½ÕĞ„Í•±•Ñ•™½±‘•È°¹‘É½¥…Í­Ìİ¡•É”Ñ¼Í…Ù”•… ™¥±”¸œ¤°ÍÑå±”èQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹Ñ•áÑQ¡•µ”¹‰½‘åMµ…±°ü¹½Áå]¥Ñ ¡½±½ÈèQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹½±½ÉM¡•µ”¹½¹MÕÉ™…•Y…É¥…¹Ğ¤¤¤°(€€€€€€€€€Mİ¥Ñ¡1¥ÍÑQ¥±”¡½¹Ñ•¹ÑA…‘‘¥¹œè‘•%¹Í•ÑÌ¹é•É¼°Í•½¹‘…Éäè½¹ÍĞ%½¸¡%½¹Ì¹½Á•¹}¥¹}¹•İ}É½Õ¹‘•¤°Ñ¥Ñ±”èQ•áĞ¡}Ğ ŸB{FBëFF/BËBÃFF0ƒFB×BßFBïF3FBÃFƒBÿBûFBïBÔƒBëBûB÷BËB×FFBÃFBãBàœ°€=Á•¸É•ÍÕ±Ğ…™Ñ•È½¹Ù•ÉÍ¥½¸œ¤¤°Ù…±Õ”è}½Á•¹™Ñ•É½¹Ù•ÉÍ¥½¸°½¹¡…¹•è€¡Ù…±Õ”¤ìÍ•ÑMÑ…Ñ”  ¤€ôø}½Á•¹™Ñ•É½¹Ù•ÉÍ¥½¸€ôÙ…±Õ”¤ì}Í…Ù•½¹Ù•ÉÍ¥½¹M•ÑÑ¥¹Ì ¤ìô¤°(€€€€€€€t¤°(€€€€€€¤¤°(€€€t°(€€¤ì((€]¥‘•Ğ}‰Õ¥±‘Q½ÁQ…‰Ì ¤€ôø½¹Ñ…¥¹•È (€€€‘•½É…Ñ¥½¸è	½á•½É…Ñ¥½¸ (€€€€€½±½ÈèQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹½±½ÉM¡•µ”¹ÍÕÉ™…”°(€€€€€‰½É‘•Èè	½É‘•È¡‰½ÑÑ½´è	½É‘•ÉM¥‘”¡½±½ÈèQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹‘¥Ù¥‘•É½±½È¹İ¥Ñ¡Y…±Õ•Ì¡…±Á¡„è€À¸ĞÔ¤¤¤°(€€€€¤°(€€€¡¥±èI½Ü¡¡¥±‘É•¸èl(€€€€€}Ñ½ÁQ…ˆ À°%½¹Ì¹Íå¹}É½Õ¹‘•°}Ğ ŸBkBûB÷BËB×FFB×F œ°€½¹Ù•ÉÑ•Èœ¤¤°(€€€€€}Ñ½ÁQ…ˆ Ä°%½¹Ì¹Í•ÑÑ¥¹Í}½ÕÑ±¥¹•°}Ğ ŸBwBÃFFFBûBçBëBàœ°€M•ÑÑ¥¹Ìœ¤¤°(€€€t¤°(€€¤ì((€]¥‘•Ğ}Ñ½ÁQ…ˆ¡¥¹Ğ¥¹‘•à°%½¹…Ñ„¥½¸°MÑÉ¥¹œ±…‰•°¤ì(€€€™¥¹…°Í•±•Ñ•€ô}Í•±•Ñ•‘Q…ˆ€ôô¥¹‘•àì(€€€™¥¹…°ÁÉ¥µ…Éä€ôQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹½±½ÉM¡•µ”¹ÁÉ¥µ…Éäì(€€€É•ÑÕÉ¸áÁ…¹‘•¡¡¥±èM•µ…¹Ñ¥Ì (€€€€€½¹Ñ…¥¹•ÈèÑÉÕ”°(€€€€€‰ÕÑÑ½¸èÑÉÕ”°(€€€€€Í•±•Ñ•èÍ•±•Ñ•°(€€€€€±…‰•°è±…‰•°°(€€€€€¡¥±è%¹­]•±° (€€€€€•á±Õ‘•É½µM•µ…¹Ñ¥ÌèÑÉÕ”°(€€€€€½¹Q…Àè€ ¤€ôøÍ•ÑMÑ…Ñ”  ¤€ôø}Í•±•Ñ•‘Q…ˆ€ô¥¹‘•à¤°(€€€€€¡¥±è½¹Ñ…¥¹•È (€€€€€€€¡•¥¡Ğè€ÔØ°(€€€€€€€‘•½É…Ñ¥½¸è	½á•½É…Ñ¥½¸¡‰½É‘•Èè	½É‘•È¡‰½ÑÑ½´è	½É‘•ÉM¥‘”¡½±½ÈèÍ•±•Ñ•€üÁÉ¥µ…Éä€è½±½ÉÌ¹ÑÉ…¹ÍÁ…É•¹Ğ°İ¥‘Ñ è€Ì¤¤¤°(€€€€€€€¡¥±èI½Ü¡µ…¥¹á¥Í±¥¹µ•¹Ğè5…¥¹á¥Í±¥¹µ•¹Ğ¹•¹Ñ•È°¡¥±‘É•¸èl(€€€€€€€€€%½¸¡¥½¸°Í¥é”è€ÈÈ°½±½ÈèÍ•±•Ñ•€üÁÉ¥µ…Éä€èQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹½±½ÉM¡•µ”¹½¹MÕÉ™…•Y…É¥…¹Ğ¤°(€€€€€€€€€½¹ÍĞM¥é•‘	½à¡İ¥‘Ñ è€Ø¤°(€€€€€€€€€±•á¥‰±”¡¡¥±èQ•áĞ (€€€€€€€€€€€±…‰•°°(€€€€€€€€€€€µ…á1¥¹•Ìè€Ä°(€€€€€€€€€€€Í½™Ñ]É…Àè™…±Í”°(€€€€€€€€€€€½Ù•É™±½ÜèQ•áÑ=Ù•É™±½Ü¹•±±¥ÁÍ¥Ì°(€€€€€€€€€€€ÍÑå±”èQ•áÑMÑå±”¡½±½ÈèÍ•±•Ñ•€üÁÉ¥µ…Éä€èQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹½±½ÉM¡•µ”¹½¹MÕÉ™…•Y…É¥…¹Ğ°™½¹Ñ]•¥¡ĞèÍ•±•Ñ•€ü½¹Ñ]•¥¡Ğ¹ÜÜÀÀ€è½¹Ñ]•¥¡Ğ¹ÜÔÀÀ¤°(€€€€€€€€€€¤¤°(€€€€€€€t¤°(€€€€€€¤°(€€€€€€¤°(€€€€¤¤ì(€ô((€]¥‘•Ğ}‰Õ¥±‘½¹Ù•ÉÑ•É½½Ñ•È ¤€ôøM…™•É•„ (€€€Ñ½Àè™…±Í”°(€€€¡¥±è½¹Ñ…¥¹•È (€€€€€Á…‘‘¥¹œè½¹ÍĞ‘•%¹Í•ÑÌ¹™É½µ1QI ÄØ°€à°€ÄØ°€ÄÀ¤°(€€€€€‘•½É…Ñ¥½¸è	½á•½É…Ñ¥½¸ (€€€€€€€½±½ÈèQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹½±½ÉM¡•µ”¹ÍÕÉ™…”°(€€€€€€€‰½É‘•Èè	½É‘•È¡Ñ½Àè	½É‘•ÉM¥‘”¡½±½ÈèQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹‘¥Ù¥‘•É½±½È¹İ¥Ñ¡Y…±Õ•Ì¡…±Á¡„è€À¸ĞÔ¤¤¤°(€€€€€€¤°(€€€€€¡¥±è½±Õµ¸¡µ…¥¹á¥ÍM¥é”è5…¥¹á¥ÍM¥é”¹µ¥¸°¡¥±‘É•¸èl(€€€€€€€M•µ…¹Ñ¥Ì (€€€€€€€€€½¹Ñ…¥¹•ÈèÑÉÕ”°(€€€€€€€€€±¥Ù•I•¥½¸èÑÉÕ”°(€€€€€€€€€±…‰•°è}Ğ ŸB“BÃBçBïBûBÈƒBÈƒBûFB×FB×BÓBàè€‘í}‰½½­Ì¹±•¹Ñ¡ôœ°€¥±•Ì¥¸ÅÕ•Õ”è€‘í}‰½½­Ì¹±•¹Ñ¡ôœ¤°(€€€€€€€€€¡¥±è½¹ÍĞM¥é•‘	½à¹Í¡É¥¹¬ ¤°(€€€€€€€€¤°(€€€€€€€M¥é•‘	½à (€€€€€€€€€İ¥‘Ñ è‘½Õ‰±”¹¥¹™¥¹¥Ñä°(€€€€€€€€€¡•¥¡Ğè€ÔĞ°(€€€€€€€€€¡¥±è¥±±•‘	ÕÑÑ½¸¹¥½¸ (€€€€€€€€€€€½¹AÉ•ÍÍ•è}‰½½­Ì¹¥ÍµÁÑäñğ}‰ÕÍäñğ€…}…¹½¹Ù•ÉÑ±°€ü¹Õ±°€è}½¹Ù•ÉĞ°(€€€€€€€€€€€¥½¸è}‰ÕÍä€ü½¹ÍĞM¥é•‘	½à¡İ¥‘Ñ è€Äà°¡•¥¡Ğè€Äà°¡¥±è¥ÉÕ±…ÉAÉ½É•ÍÍ%¹‘¥…Ñ½È¡ÍÑÉ½­•]¥‘Ñ è€È°½±½Èè½±½ÉÌ¹İ¡¥Ñ”¤¤€è½¹ÍĞ%½¸¡%½¹Ì¹Íå¹}É½Õ¹‘•¤°(€€€€€€€€€€€±…‰•°èQ•áĞ¡}‰ÕÍä€ü}Ğ ŸBkBûB÷BËB×FFBÃFBãF?Š˜œ°€½¹Ù•ÉÑ¥¹ŸŠ˜œ¤€è}Ğ ŸBkBûB÷BËB×FFBãFBûBËBÃFF0€ ‘í}‰½½­Ì¹±•¹Ñ¡ô¤œ°€½¹Ù•ÉĞ€ ‘í}‰½½­Ì¹±•¹Ñ¡ô¤œ¤°ÍÑå±”è½¹ÍĞQ•áÑMÑå±”¡™½¹ÑM¥é”è€ÄØ°™½¹Ñ]•¥¡Ğè½¹Ñ]•¥¡Ğ¹ÜÜÀÀ¤¤°(€€€€€€€€€€¤°(€€€€€€€€¤°(€€€€€€€½¹ÍĞM¥é•‘	½à¡¡•¥¡Ğè€à¤°(€€€€€€€½¹Ñ…¥¹•È (€€€€€€€€€İ¥‘Ñ è‘½Õ‰±”¹¥¹™¥¹¥Ñä°(€€€€€€€€€Á…‘‘¥¹œè½¹ÍĞ‘•%¹Í•ÑÌ¹Íåµµ•ÑÉ¥Œ¡¡½É¥é½¹Ñ…°è€ÄÈ°Ù•ÉÑ¥…°è€ä¤°(€€€€€€€€€‘•½É…Ñ¥½¸è	½á•½É…Ñ¥½¸¡½±½ÈèQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹½±½ÉM¡•µ”¹ÍÕÉ™…•½¹Ñ…¥¹•É!¥¡•ÍĞ°‰½É‘•ÉI…‘¥ÕÌè	½É‘•ÉI…‘¥ÕÌ¹¥ÉÕ±…È ÄÈ¤¤°(€€€€€€€€€¡¥±èI½Ü¡¡¥±‘É•¸èl(€€€€€€€€€€€%½¸¡}‰ÕÍä€ü%½¹Ì¹¡½ÕÉ±…ÍÍ}Ñ½Á}É½Õ¹‘•€è%½¹Ì¹¹½Ñ•}…‘‘}½ÕÑ±¥¹•°Í¥é”è€ÈÀ°½±½ÈèQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹½±½ÉM¡•µ”¹½¹MÕÉ™…•Y…É¥…¹Ğ¤°(€€€€€€€€€€€½¹ÍĞM¥é•‘	½à¡İ¥‘Ñ è€à¤°(€€€€€€€€€€€áÁ…¹‘•¡¡¥±èM•µ…¹Ñ¥Ì (€€€€€€€€€€€€€±¥Ù•I•¥½¸èÑÉÕ”°(€€€€€€€€€€€€€±…‰•°è}‰ÕÍä€ü}Ğ ŸBKF/BÿBûBïB÷F?B×FFF<ƒBëBûB÷BËB×FFBÃFBãF<œ°€½¹Ù•ÉÍ¥½¸¥¸ÁÉ½É•ÍÌœ¤€è€¡}‰½½­Ì¹¥ÍµÁÑä€ü}Ğ ŸBSBûBÇBÃBËF3FBÔƒBëB÷BãBÏBàƒBÓBïF<ƒB÷BÃFBÃBïBÀœ°€‘‰½½­ÌÑ¼•ĞÍÑ…ÉÑ•œ¤€è€¡}…¹½¹Ù•ÉÑ±°€ü}Ğ ŸBOBûFBûBËBøƒBèƒBëBûB÷BËB×FFBÃFBãBàœ°€I•…‘äÑ¼½¹Ù•ÉĞœ¤€è}Ğ ŸBSBïF<ƒFBÃFFBàƒFBÃBçBïBûBÈƒFFB×BÇFB×FFF<ƒFB×FBËB×F œ°€Í•ÉÙ•È¥ÌÉ•ÅÕ¥É•™½ÈÍ½µ”™¥±•Ìœ¤¤¤°(€€€€€€€€€€€€€¡¥±èá±Õ‘•M•µ…¹Ñ¥Ì¡¡¥±èQ•áĞ (€€€€€€€€€€€€€€€}‰ÕÍä€ü}Ğ ŸBKF/BÿBûBïB÷F?B×FFF<ƒBëBûB÷BËB×FFBÃFBãF<œ°€½¹Ù•ÉÍ¥½¸¥¸ÁÉ½É•ÍÌœ¤€è€¡}‰½½­Ì¹¥ÍµÁÑä€ü}Ğ ŸBSBûBÇBÃBËF3FBÔƒBëB÷BãBÏBàƒBÓBïF<ƒB÷BÃFBÃBïBÀœ°€‘‰½½­ÌÑ¼•ĞÍÑ…ÉÑ•œ¤€è€¡}…¹½¹Ù•ÉÑ±°€ü}Ğ ŸBOBûFBûBËBøƒBèƒBëBûB÷BËB×FFBÃFBãBàœ°€I•…‘äÑ¼½¹Ù•ÉĞœ¤€è}Ğ ŸBSBïF<ƒFBÃFFBàƒFBÃBçBïBûBÈƒFFB×BÇFB×FFF<ƒFB×FBËB×F œ°€Í•ÉÙ•È¥ÌÉ•ÅÕ¥É•™½ÈÍ½µ”™¥±•Ìœ¤¤¤°(€€€€€€€€€€€€€€€ÍÑå±”èQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹Ñ•áÑQ¡•µ”¹‰½‘åMµ…±°°(€€€€€€€€€€€€€€¤¤°(€€€€€€€€€€€€¤¤°(€€€€€€€€€€€%½¹	ÕÑÑ½¸ (€€€€€€€€€€€€€Ù¥ÍÕ…±•¹Í¥ÑäèY¥ÍÕ…±•¹Í¥Ñä¹½µÁ…Ğ°(€€€€€€€€€€€€€Ñ½½±Ñ¥Àè}Ğ ŸB‡BûFFBûF?B÷BãBÔƒBëBûB÷BËB×FFBÃFBãBàœ°€½¹Ù•ÉÍ¥½¸ÍÑ…ÑÕÌœ¤°(€€€€€€€€€€€€€½¹AÉ•ÍÍ•è}µ•ÍÍ…•Ì¹¥ÍµÁÑä€ü¹Õ±°€è€ ¤€ôø}Í¡½İ5•ÍÍ…”¡}µ•ÍÍ…•Ì¹©½¥¸ q¸œ¤¤°(€€€€€€€€€€€€€¥½¸è½¹ÍĞ%½¸¡%½¹Ì¹¥¹™½}½ÕÑ±¥¹•}É½Õ¹‘•°Í¥é”è€ÈÀ¤°(€€€€€€€€€€€€¤°(€€€€€€€€€t¤°(€€€€€€€€¤°(€€€€€t¤°(€€€€¤°(€€¤ì((€½Ù•ÉÉ¥‘”(€]¥‘•Ğ‰Õ¥±¡	Õ¥±‘½¹Ñ•áĞ½¹Ñ•áĞ¤€ôøM…™™½± (€€€…ÁÁ	…ÈèÁÁ	…È (€€€€€Ñ¥Ñ±•MÁ…¥¹œè€ÄØ°(€€€€€Ñ¥Ñ±”èI½Ü¡¡¥±‘É•¸èl(€€€€€€€%½¸¡%½¹Ì¹µ•¹Õ}‰½½­}É½Õ¹‘•°½±½ÈèQ¡•µ”¹½˜¡½¹Ñ•áĞ¤¹½±½ÉM¡•µ”¹ÁÉ¥µ…Éä°Í¥é”è€ÌÀ¤°(€€€€€€€½¹ÍĞM¥é•‘	½à¡İ¥‘Ñ è€ÄÀ¤°(€€€€€€€½¹ÍĞ±•á¥‰±”¡¡¥±èQ•áĞ %¹­aP	½½¬½¹Ù•ÉÑ•Èœ°ÍÑå±”èQ•áÑMÑå±”¡™½¹ÑM¥é”è€ÈÀ°™½¹Ñ]•¥¡Ğè½¹Ñ]•¥¡Ğ¹ÜÜÀÀ¤°½Ù•É™±½ÜèQ•áÑ=Ù•É™±½Ü¹•±±¥ÁÍ¥Ì¤¤°(€€€€€t¤°(€€€€€…Ñ¥½¹Ìèl(€€€€€€€¥˜€¡}Í•±•Ñ•‘Q…ˆ€ôô€À¤(€€€€€€€€€%½¹	ÕÑÑ½¸ (€€€€€€€€€€€Ñ½½±Ñ¥Àè}Ğ ŸBSBûBÇBÃBËBãFF0ƒBÿBÃBÿBëFœ°€‘™½±‘•Èœ¤°(€€€€€€€€€€€½¹AÉ•ÍÍ•è}‰ÕÍä€ü¹Õ±°€è}Á¥­½±‘•È°(€€€€€€€€€€€¥½¸è½¹ÍĞ%½¸¡%½¹Ì¹™½±‘•É}½ÕÑ±¥¹•¤°(€€€€€€€€€€¤°(€€€€€€€A½ÁÕÁ5•¹Õ	ÕÑÑ½¸ñMÑÉ¥¹œø (€€€€€€€€€Ñ½½±Ñ¥Àè}Ğ ŸBSBûBÿBûBïB÷BãFB×BïF3B÷F/BÔƒBÓB×BçFFBËBãF<œ°€5½É”…Ñ¥½¹Ìœ¤°(€€€€€€€€€½¹M•±•Ñ•è€¡Ù…±Õ”¤ì(€€€€€€€€€€€¥˜€¡Ù…±Õ”€ôô€Í•ÑÑ¥¹Ìœ¤Í•ÑMÑ…Ñ”  ¤€ôø}Í•±•Ñ•‘Q…ˆ€ô€Ä¤ì(€€€€€€€€€€€¥˜€¡Ù…±Õ”€ôô€±•…Èœ€˜˜€…}‰ÕÍä¤}±•…ÉEÕ•Õ” ¤ì(€€€€€€€€€ô°(€€€€€€€€€¥Ñ•µ	Õ¥±‘•Èè€¡|¤€ôøl(€€€€€€€€€€€A½ÁÕÁ5•¹Õ%Ñ•´¡Ù…±Õ”è€Í•ÑÑ¥¹Ìœ°¡¥±èQ•áĞ¡}Ğ ŸBwBÃFFFBûBçBëBàœ°€M•ÑÑ¥¹Ìœ¤¤¤°(€€€€€€€€€€€A½ÁÕÁ5•¹Õ%Ñ•´ (€€€€€€€€€€€€€Ù…±Õ”è€±•…Èœ°(€€€€€€€€€€€€€•¹…‰±•è€…}‰ÕÍä°(€€€€€€€€€€€€€¡¥±èQ•áĞ¡}Ğ ŸB{FBãFFBãFF0ƒFBÿBãFBûBèœ°€±•…È±¥ÍĞœ¤¤°(€€€€€€€€€€€€¤°(€€€€€€€€€t°(€€€€€€€€¤°(€€€€€t°(€€€€€‰½ÑÑ½´èAÉ•™•ÉÉ•‘M¥é”¡ÁÉ•™•ÉÉ•‘M¥é”è½¹ÍĞM¥é”¹™É½µ!•¥¡Ğ ÔØ¤°¡¥±è}‰Õ¥±‘Q½ÁQ…‰Ì ¤¤°(€€€€¤°(€€€‰½‘äèM…™•É•„ (€€€€€Ñ½Àè™…±Í”°(€€€€€¡¥±è%¹‘•á•‘MÑ…¬ (€€€€€€€¥¹‘•àè}Í•±•Ñ•‘Q…ˆ°(€€€€€€€¡¥±‘É•¸èm}‰Õ¥±‘½¹Ù•ÉÑ•ÉA…”¡½¹Ñ•áĞ¤°}‰Õ¥±‘M•ÑÑ¥¹ÍA…”¡½¹Ñ•áĞ¥t°(€€€€€€¤°(€€€€¤°(€€€‰½ÑÑ½µ9…Ù¥…Ñ¥½¹	…Èè}Í•±•Ñ•‘Q…ˆ€ôô€À€ü}‰Õ¥±‘½¹Ù•ÉÑ•É½½Ñ•È ¤€è¹Õ±°°(€€¤ì)ô((¼¼¼É…İÌÑ¡”‘½ÑÑ•ÕÁ±½…Ñ…É•ĞÕÍ•‰äÑ¡”¹‘É½¥É•™•É•¹”±…å½ÕĞ¸)±…ÍÌ}…Í¡•‘I½Õ¹‘•‘	½É‘•ÉA…¥¹Ñ•È•áÑ•¹‘ÌÕÍÑ½µA…¥¹Ñ•Èì(€½¹ÍĞ}…Í¡•‘I½Õ¹‘•‘	½É‘•ÉA…¥¹Ñ•È¡íÉ•ÅÕ¥É•Ñ¡¥Ì¹½±½Éô¤ì((€™¥¹…°½±½È½±½Èì((€½Ù•ÉÉ¥‘”(€Ù½¥Á…¥¹Ğ¡…¹Ù…Ì…¹Ù…Ì°M¥é”Í¥é”¤ì(€€€¥˜€¡Í¥é”¹İ¥‘Ñ €ğô€ÀñğÍ¥é”¹¡•¥¡Ğ€ğô€À¤É•ÑÕÉ¸ì(€€€™¥¹…°Á…¥¹Ğ€ôA…¥¹Ğ ¤(€€€€€€¸¹½±½È€ô½±½È(€€€€€€¸¹ÍÑå±”€ôA…¥¹Ñ¥¹MÑå±”¹ÍÑÉ½­”(€€€€€€¸¹ÍÑÉ½­•]¥‘Ñ €ô€Ä¸Ô(€€€€€€¸¹ÍÑÉ½­•…À€ôMÑÉ½­•…À¹É½Õ¹ì(€€€™¥¹…°É•Ğ€ô=™™Í•Ğ¹é•É¼€˜Í¥é”ì(€€€™¥¹…°Á…Ñ €ôA…Ñ  ¤(€€€€€€¸¹…‘‘II•Ğ¡II•Ğ¹™É½µI•Ñ¹‘I…‘¥ÕÌ (€€€€€€€É•Ğ¹‘•™±…Ñ” Ä¸Ô¤°(€€€€€€€½¹ÍĞI…‘¥ÕÌ¹¥ÉÕ±…È ÄØ¤°(€€€€€€¤¤ì(€€€™½È€¡™¥¹…°µ•ÑÉ¥Œ¥¸Á…Ñ ¹½µÁÕÑ•5•ÑÉ¥Ì ¤¤ì(€€€€€Ù…È‘¥ÍÑ…¹”€ô€À¸Àì(€€€€€İ¡¥±”€¡‘¥ÍÑ…¹”€ğµ•ÑÉ¥Œ¹±•¹Ñ ¤ì(€€€€€€€™¥¹…°•¹€ô€¡‘¥ÍÑ…¹”€¬€Ü¸À¤¹±…µÀ À¸À°µ•ÑÉ¥Œ¹±•¹Ñ ¤¹Ñ½½Õ‰±” ¤ì(€€€€€€€…¹Ù…Ì¹‘É…İA…Ñ ¡µ•ÑÉ¥Œ¹•áÑÉ…ÑA…Ñ ¡‘¥ÍÑ…¹”°•¹¤°Á…¥¹Ğ¤ì(€€€€€€€‘¥ÍÑ…¹”€ô•¹€¬€Ô¸Àì(€€€€€ô(€€€ô(€ô((€½Ù•ÉÉ¥‘”(€‰½½°Í¡½Õ±‘I•Á…¥¹Ğ¡½Ù…É¥…¹Ğ}…Í¡•‘I½Õ¹‘•‘	½É‘•ÉA…¥¹Ñ•È½±‘•±•…Ñ”¤€ôø(€€€€€½±‘•±•…Ñ”¹½±½È€„ô½±½Èì)ô((

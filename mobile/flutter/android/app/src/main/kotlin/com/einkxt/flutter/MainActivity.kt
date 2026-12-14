@@ -452,21 +452,28 @@ class MainActivity : FlutterActivity() {
                 if (fileCount[0] >= 1000) throw IllegalStateException("Selected folder contains more than 1000 supported books.")
                 val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId)
                 val target = File(cacheDir, "einkxt-folder-${System.nanoTime()}-${fileCount[0]}.bin")
+                var copiedBytes = 0L
                 try {
+                    var firstFingerprint = 0x811c9dc5L
+                    var secondFingerprint = 0x9e3779b9L
                     contentResolver.openInputStream(uri)?.use { input ->
                         FileOutputStream(target).use { outputStream ->
-                            var fileBytes = 0L
                             val buffer = ByteArray(64 * 1024)
                             while (true) {
                                 val read = input.read(buffer)
                                 if (read < 0) break
-                                fileBytes += read
+                                copiedBytes += read
                                 totalBytes[0] += read
-                                if (fileBytes > 128L * 1024L * 1024L) {
+                                if (copiedBytes > 128L * 1024L * 1024L) {
                                     throw IllegalStateException("A selected book exceeds the 128 MiB per-file import limit.")
                                 }
                                 if (totalBytes[0] > 256L * 1024L * 1024L) {
                                     throw IllegalStateException("Selected folder exceeds the 256 MiB aggregate import limit.")
+                                }
+                                for (index in 0 until read) {
+                                    val value = (buffer[index].toInt() and 0xff).toLong()
+                                    firstFingerprint = ((firstFingerprint xor value) * 0x01000193L) and 0xffffffffL
+                                    secondFingerprint = ((secondFingerprint * 33L) xor (value + 0x9dL)) and 0xffffffffL
                                 }
                                 outputStream.write(buffer, 0, read)
                             }
@@ -477,10 +484,14 @@ class MainActivity : FlutterActivity() {
                     throw error
                 }
                 fileCount[0]++
+                val queuedName = relative.replace("/", "__")
+                val fingerprint = firstFingerprint.toString(16).padStart(8, '0') +
+                    secondFingerprint.toString(16).padStart(8, '0')
                 output.add(
                     mapOf(
-                        "name" to relative.replace("/", "__"),
-                        "path" to target.absolutePath
+                        "name" to queuedName,
+                        "path" to target.absolutePath,
+                        "deduplicationKey" to "${queuedName.lowercase(Locale.ROOT)}|$copiedBytes|$fingerprint"
                     )
                 )
             }

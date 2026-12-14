@@ -57,6 +57,43 @@ class FolderImportService {
   final int maxQueuedBytes;
   final int maxQueuedBooks;
 
+  /// Removes only native folder handoffs that did not remain in the queue.
+  Future<void> cleanupUnusedEntries(
+    List<dynamic> entries, {
+    required String cacheRootPath,
+    required Set<String> retainedPaths,
+  }) async {
+    late final String canonicalCacheRoot;
+    try {
+      canonicalCacheRoot = await Directory(cacheRootPath).resolveSymbolicLinks();
+    } catch (_) {
+      return;
+    }
+    for (final entry in entries) {
+      if (entry is! Map || entry['path'] is! String) continue;
+      final path = entry['path'] as String;
+      if (retainedPaths.contains(path)) continue;
+      try {
+        if (await FileSystemEntity.type(path, followLinks: false) != FileSystemEntityType.file) continue;
+        final canonicalPath = await File(path).resolveSymbolicLinks();
+        final file = File(canonicalPath);
+        final name = file.uri.pathSegments.last;
+        const prefix = 'einkxt-folder-';
+        const suffix = '.bin';
+        final identity = name.startsWith(prefix) && name.endsWith(suffix)
+            ? name.substring(prefix.length, name.length - suffix.length)
+            : '';
+        final separator = identity.lastIndexOf('-');
+        final validName = separator > 0 &&
+            int.tryParse(identity.substring(0, separator)) != null &&
+            int.tryParse(identity.substring(separator + 1)) != null;
+        if (file.parent.path == canonicalCacheRoot && validName) await file.delete();
+      } catch (_) {
+        // A provider or cache cleanup race must not interrupt queue import.
+      }
+    }
+  }
+
   /// Validates native SAF handoff paths and queues references without reading
   /// book payloads into Dart memory. The worker opens each file at conversion.
   Future<FolderImportResult> readEntries(
@@ -124,7 +161,14 @@ class FolderImportService {
           skippedLimits++;
           continue;
         }
-        final key = 'folder:${file.path}:$length';
+        final nativeKey = entry['deduplicationKey'];
+        final expectedPrefix = '${rawName.toLowerCase()}|$length|';
+        final suppliedFingerprint = nativeKey is String && nativeKey.startsWith(expectedPrefix)
+            ? nativeKey.substring(expectedPrefix.length)
+            : '';
+        final key = RegExp(r'^[0-9a-f]{16}$').hasMatch(suppliedFingerprint)
+            ? nativeKey as String
+            : 'folder:${file.path}:$length';
         if (!seen.add(key)) { skippedDuplicates++; continue; }
         books.add(FolderImportedBook(name: rawName, path: file.path, sizeBytes: length, deduplicationKey: key));
         queuedBytes += length;

@@ -1,1165 +1,4 @@
-/* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.379.0';
-import {writeKf8} from './kf8-browser.js?v=4.379.0';
-const enc=new TextEncoder(),utf8=new TextDecoder();
-const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
-const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
-const r16=(b,o)=>b[o]|b[o+1]<<8,r32=(b,o)=>(r16(b,o)+r16(b,o+2)*65536)>>>0;
-const w16=(b,o,v)=>{b[o]=v&255;b[o+1]=v>>>8&255;},w32=(b,o,v)=>{w16(b,o,v);w16(b,o+2,v>>>16);};
-const cleanPath=p=>{const a=[];for(const x of p.replace(/\\/g,'/').split('/')){if(!x||x==='.')continue;if(x==='..'){if(!a.length)throw Error('Path escapes package root');a.pop();}else a.push(x);}return a.join('/');};
-const zipPath=p=>{if(p.startsWith('/')||p.includes('\\')||/^[a-z]:/i.test(p))throw Error('Unsafe absolute/backslash ZIP path');const parts=p.split('/');if(parts.some(x=>x==='..'))throw Error('ZIP path traversal is forbidden');return parts.filter(x=>x&&x!=='.').join('/');};
-function validateExtraFields(bytes,start,length,name){const end=start+length;if(start<0||end>bytes.length)throw Error('Truncated ZIP extra fields: '+name);let p=start;while(p<end){if(p+4>end)throw Error('Malformed ZIP extra field: '+name);const size=r16(bytes,p+2);p+=4;if(p+size>end)throw Error('Malformed ZIP extra field: '+name);p+=size;}}
-async function inflate(b){if(!('DecompressionStream'in globalThis))throw Error('This browser cannot decompress deflated ZIP entries.');return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());}
-async function unzip(input){
- const b=input instanceof Uint8Array?input:new Uint8Array(await input.arrayBuffer());
- let e=-1;for(let i=b.length-22;i>=Math.max(0,b.length-65557);i--)if(r32(b,i)===0x06054b50&&i+22+r16(b,i+20)===b.length){e=i;break;}
- if(e<0)throw Error('Invalid ZIP: end directory not found');
- const disk=r16(b,e+4),cdDisk=r16(b,e+6),diskCount=r16(b,e+8),n=r16(b,e+10),cdSize=r32(b,e+12),off=r32(b,e+16),comment=r16(b,e+20);
- if(disk||cdDisk||diskCount!==n)throw Error('Multi-disk ZIP archives are unsupported');
- if(e+22+comment!==b.length)throw Error('ZIP end directory comment length mismatch');
- if(n===65535||cdSize===0xffffffff||off===0xffffffff)throw Error('ZIP64 is not supported');
- if(n>10000||off+cdSize>e||off+cdSize>b.length)throw Error('ZIP directory bounds or entry count is invalid');
- const m=new Map(),ranges=[];let p=off,total=0;
- for(let i=0;i<n;i++){
-  if(p+46>off+cdSize||r32(b,p)!==0x02014b50)throw Error('Invalid ZIP central directory');
-  const flags=r16(b,p+8),method=r16(b,p+10),crc=r32(b,p+16),cs=r32(b,p+20),us=r32(b,p+24),nl=r16(b,p+28),el=r16(b,p+30),cl=r16(b,p+32),lo=r32(b,p+42);
-  if(p+46+nl+el+cl>off+cdSize)throw Error('Truncated ZIP directory entry');validateExtraFields(b,p+46+nl,el,'central directory');
-  if(flags&1)throw Error('Encrypted ZIP entries are unsupported');
-  if(flags&~0x080e)throw Error('Unsupported ZIP general-purpose flags');
-  if(method!==0&&method!==8)throw Error('Unsupported ZIP compression method '+method);
-  if(us>134217728||cs>134217728)throw Error('ZIP member exceeds the 128 MiB browser limit');
-  total+=us;if(total>536870912)throw Error('EPUB exceeds the 512 MiB expanded-size limit');
-  if(us&&(!cs||us/cs>300))throw Error('ZIP member exceeds the 300:1 expansion-ratio limit');
-  if(method===0&&cs!==us)throw Error('Stored ZIP entry has inconsistent sizes');
-  const nameBytes=b.slice(p+46,p+46+nl),name=zipPath(new TextDecoder(flags&0x800?'utf-8':'utf-8').decode(nameBytes));
-  if(!name||m.has(name))throw Error('Empty or duplicate normalized ZIP entry: '+name);
-  if(lo+30>b.length||r32(b,lo)!==0x04034b50)throw Error('Invalid ZIP local header: '+name);
-  const localFlags=r16(b,lo+6),localMethod=r16(b,lo+8),localNameLen=r16(b,lo+26),localExtraLen=r16(b,lo+28),localName=b.slice(lo+30,lo+30+localNameLen);validateExtraFields(b,lo+30+localNameLen,localExtraLen,name);
-  if(localFlags!==flags||localMethod!==method||localNameLen!==nl||localName.some((v,j)=>v!==nameBytes[j]))throw Error('ZIP local/central header mismatch: '+name);
-  const start=lo+30+localNameLen+localExtraLen,end=start+cs;
-  if(start>b.length||end>off||end>b.length)throw Error('Truncated or overlapping ZIP data: '+name);
-  const packed=b.slice(start,end),data=method===0?packed:await inflate(packed);
-  if(data.length!==us||crc32(data)!==crc)throw Error('ZIP CRC/size verification failed: '+name);
-  ranges.push([lo,end,name]);m.set(name,data);p+=46+nl+el+cl;
- }
- if(p!==off+cdSize)throw Error('ZIP central directory size mismatch');
- ranges.sort((x,y)=>x[0]-y[0]);for(let i=1;i<ranges.length;i++)if(ranges[i][0]<ranges[i-1][1])throw Error('Overlapping ZIP entries: '+ranges[i-1][2]+' and '+ranges[i][2]);
- return m;
-}
-async function deflateRawBytes(data){if(typeof CompressionStream!=='function')return null;try{const stream=new Blob([data]).stream().pipeThrough(new CompressionStream('deflate-raw'));return new Uint8Array(await new Response(stream).arrayBuffer());}catch{return null;}}
-async function zip(entries,mime='application/epub+zip',compressionMode='standard'){const locals=[],centrals=[];let offset=0;for(const [name0,data0]of entries){const name=cleanPath(name0),nb=enc.encode(name),data=data0 instanceof Uint8Array?data0:enc.encode(data0),crc=crc32(data),alreadyCompressed=/\.(?:jpe?g|png|gif|webp|avif|bmp|woff2?|zip|gz|bz2|xz|7z|pdf|mp3|m4a|mp4|webm|ogg)$/i.test(name);let packed=data,method=0;if(compressionMode!=='fast'&&name!=='mimetype'&&!alreadyCompressed&&data.length>=128){const candidate=await deflateRawBytes(data);const minimumSaving=compressionMode==='maximum'?0:8;if(candidate&&candidate.length+minimumSaving<data.length){packed=candidate;method=8;}}const l=new Uint8Array(30+nb.length+packed.length);w32(l,0,0x04034b50);w16(l,4,20);w16(l,6,0x800);w16(l,8,method);w32(l,14,crc);w32(l,18,packed.length);w32(l,22,data.length);w16(l,26,nb.length);l.set(nb,30);l.set(packed,30+nb.length);locals.push(l);const c=new Uint8Array(46+nb.length);w32(c,0,0x02014b50);w16(c,4,20);w16(c,6,20);w16(c,8,0x800);w16(c,10,method);w32(c,16,crc);w32(c,20,packed.length);w32(c,24,data.length);w16(c,28,nb.length);w32(c,42,offset);c.set(nb,46);centrals.push(c);offset+=l.length;}const cd=centrals.reduce((a,x)=>a+x.length,0),e=new Uint8Array(22);w32(e,0,0x06054b50);w16(e,8,entries.length);w16(e,10,entries.length);w32(e,12,cd);w32(e,16,offset);return new Blob([...locals,...centrals,e],{type:mime});}
-function xml(s){const d=new DOMParser().parseFromString(s,'application/xml');if(d.querySelector('parsererror'))throw Error('Malformed XML');return d;}
-const nodes=(d,n)=>[...d.getElementsByTagName('*')].filter(x=>x.localName===n),node=(d,n)=>nodes(d,n)[0],val=(d,n)=>node(d,n)?.textContent.trim()||'';
-const pathBase=p=>p.includes('/')?p.slice(0,p.lastIndexOf('/')):'';
-function relativePath(from,to){const a=pathBase(from).split('/').filter(Boolean),b=to.split('/').filter(Boolean);while(a.length&&b.length&&a[0]===b[0]){a.shift();b.shift();}return [...a.map(()=> '..'),...b].join('/')||basenamePath(to);}
-const basenamePath=p=>p.split('/').pop();
-const pathResolve=(base,href)=>cleanPath((base?base+'/':'')+decodeURIComponent((href||'').split('#')[0].split('?')[0]));
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function sanitize(html){const d=new DOMParser().parseFromString('<html><body>'+html+'</body></html>','text/html');d.querySelectorAll('script,iframe,object,embed,form,base').forEach(x=>x.remove());for(const e of d.body.querySelectorAll('*'))for(const a of [...e.attributes])if(/^on/i.test(a.name)||((a.name==='src'||a.name==='href')&&/^\s*javascript:/i.test(a.value)))e.removeAttribute(a.name);return d.body.innerHTML;}
-const plain=h=>{const body=new DOMParser().parseFromString(sanitize(h),'text/html').body,blocks=[...body.querySelectorAll('p,h1,h2,h3,h4,h5,h6,li,blockquote,pre')].map(x=>x.textContent.replace(/\u00a0/g,' ').trim()).filter(Boolean);return(blocks.length?blocks.join('\n\n'):body.textContent.replace(/\u00a0/g,' ')).trim();};
-function decode(b,encoding='auto'){if(encoding!=='auto')try{return new TextDecoder(encoding).decode(b);}catch{}if(b[0]===255&&b[1]===254)return new TextDecoder('utf-16le').decode(b);if(b[0]===254&&b[1]===255)return new TextDecoder('utf-16be').decode(b);try{return new TextDecoder('utf-8',{fatal:true}).decode(b);}catch{return new TextDecoder('windows-1251').decode(b);}}
-function rtfToText(rtf){
- if(!/^\s*\{\\rtf/i.test(rtf))throw Error('Invalid RTF document');
- const stack=[{skip:false,uc:1}],out=[];let i=0,skipFallback=0,codepage='windows-1252';
- const destinations=new Set(['fonttbl','colortbl','stylesheet','info','pict','object','header','footer','headerl','headerr','footerl','footerr','generator','listtable','listoverridetable','themedata','datastore','xmlnstbl','colorschememapping']);
- while(i<rtf.length){const c=rtf[i],state=stack[stack.length-1];if(c==='{'){stack.push({...state});i++;continue;}if(c==='}'){if(stack.length>1)stack.pop();i++;continue;}if(c!=='\\'){if(!state.skip){if(skipFallback>0)skipFallback--;else out.push(c);}i++;continue;}i++;if(i>=rtf.length)break;const next=rtf[i];if(next==='\\'||next==='{'||next==='}'){if(!state.skip){if(skipFallback>0)skipFallback--;else out.push(next);}i++;continue;}if(next==="'"){const hex=rtf.slice(i+1,i+3);if(/^[0-9a-f]{2}$/i.test(hex)&&!state.skip){if(skipFallback>0)skipFallback--;else try{out.push(new TextDecoder(codepage).decode(Uint8Array.of(parseInt(hex,16))));}catch{out.push(String.fromCharCode(parseInt(hex,16)));}}i+=3;continue;}if(next==='*'){state.skip=true;i++;continue;}if(next==='~'){if(!state.skip)out.push('\u00a0');i++;continue;}if(next==='_'){if(!state.skip)out.push('\u2011');i++;continue;}if(next==='-'){i++;continue;}if(!/[a-z]/i.test(next)){i++;continue;}let j=i;while(/[a-z]/i.test(rtf[j]||''))j++;const word=rtf.slice(i,j).toLowerCase();let k=j,sign=1;if(rtf[k]==='-'){sign=-1;k++;}let num='';while(/[0-9]/.test(rtf[k]||''))num+=rtf[k++];const value=num?sign*Number(num):null;if(rtf[k]===' ')k++;i=k;if(destinations.has(word))state.skip=true;if(word==='ansicpg'&&value)codepage='windows-'+value;if(word==='uc'&&value!==null)state.uc=Math.max(0,Math.min(16,value));if(state.skip)continue;if(word==='par'||word==='line'){out.push('\n');skipFallback=0;}else if(word==='tab')out.push('\t');else if(word==='u'&&value!==null){out.push(String.fromCharCode((value+65536)%65536));skipFallback=state.uc;}else if(word==='emdash')out.push('\u2014');else if(word==='endash')out.push('\u2013');else if(word==='bullet')out.push('\u2022');else if(word==='lquote')out.push('\u2018');else if(word==='rquote')out.push('\u2019');else if(word==='ldblquote')out.push('\u201c');else if(word==='rdblquote')out.push('\u201d');}
- return out.join('').replace(/\n{3,}/g,'\n\n').trim();
-}
-function resourceForHref(ch,href,b){if(!href||/^(https?:|data:|mailto:|#|\/\/)/i.test(href))return null;let target;try{target=ch.sourcePath?pathResolve(pathBase(ch.sourcePath),href):pathResolve('OEBPS/text',href);}catch{return null;}return(b.resources||[]).find(r=>r.sourcePath===target||r.path===target)||null;}
-function toDataUri(resource){return'data:'+(resource.media||'application/octet-stream')+';base64,'+bytesB64(resource.data);}
-function htmlForOutput(ch,b){const d=new DOMParser().parseFromString('<html><body>'+sanitize(ch.html)+'</body></html>','text/html');for(const img of d.body.querySelectorAll('img[src]')){const r=resourceForHref(ch,img.getAttribute('src'),b);if(r)img.setAttribute('src',toDataUri(r));}for(const link of [...d.body.querySelectorAll('link[href]')]){const r=resourceForHref(ch,link.getAttribute('href'),b);if(r&&r.media==='text/css'){let css=utf8.decode(r.data);css=css.replace(/url\((?:['"])?([^'")]+)(?:['"])?\)/gi,(m,href)=>{const asset=resourceForHref({sourcePath:r.sourcePath},href,b);return asset?'url("'+toDataUri(asset)+'")':m;});const style=d.createElement('style');style.textContent=css;link.replaceWith(style);}}return d.body.innerHTML;}
-function toHtml(b){const chapters=b.chapters.map((c,i)=>'<section>'+(c.title?'<h2>'+esc(c.title)+'</h2>':'')+htmlForOutput(c,b)+'</section>').join('');return'<!doctype html><html lang="'+esc(b.language||'en')+'"><head><meta charset="utf-8"/><meta name="author" content="'+esc(b.author||'')+'"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>'+esc(b.title)+'</title><style>body{max-width:48rem;margin:2rem auto;padding:0 1rem;line-height:1.6;font-family:serif}img{max-width:100%;height:auto}table{border-collapse:collapse}td,th{border:1px solid;padding:.4rem}pre{white-space:pre-wrap}</style></head><body><h1>'+esc(b.title)+'</h1>'+chapters+'</body></html>';}
-function toTxt(b){return [b.title,...b.chapters.map((c,i)=>[c.title||'Chapter '+(i+1),plain(c.html)].filter(Boolean).join('\n\n'))].filter(Boolean).join('\n\n')+'\n';}
-function rtfEscape(value){
- let out='';
- for(const char of String(value??'')){
-  const cp=char.codePointAt(0);
-  if(char==='\\')out+='\\\\';
-  else if(char==='{')out+='\\{';
-  else if(char==='}')out+='\\}';
-  else if(char==='\n')out+='\\line ';
-  else if(char==='\r')continue;
-  else if(char==='\t')out+='\\tab ';
-  else if(cp<32||cp===127)continue;
-  else if(cp<128)out+=char;
-  else{
-   const units=cp>0xffff?[0xd800+((cp-0x10000)>>10),0xdc00+((cp-0x10000)&0x3ff)]:[cp];
-   for(const unit of units)out+='\\u'+(unit>32767?unit-65536:unit)+'?';
-  }
- }
- return out;
-}
-function rtfFieldTarget(href){
- const value=String(href||'').trim();
- if(!value||/[\x00-\x1f\x7f\\]/.test(value)||/%(?![0-9a-f]{2})/i.test(value))return'';
- let encoded;
- try{encoded=encodeURI(value).replace(/"/g,'%22');}catch{return'';}
- if(value.startsWith('#'))return value.length>1?'HYPERLINK \\l "'+encoded.slice(1)+'"':'';
- let parsed;
- try{parsed=new URL(value);}catch{return'';}
- if(parsed.protocol==='http:'||parsed.protocol==='https:'){
-  if(!/^https?:\/\//i.test(value)||!parsed.hostname||parsed.username||parsed.password)return'';
- }else if(parsed.protocol==='mailto:'){
-  const address=parsed.pathname;
-  if(!address||!address.includes('@')||/[\s<>]/.test(address))return'';
- }else return'';
- return'HYPERLINK "'+encoded+'"';
-}
-function htmlToRtf(html){
- const d=new DOMParser().parseFromString('<html><body>'+sanitize(html)+'</body></html>','text/html');
- const render=(node)=>{
-  if(node.nodeType===3)return rtfEscape(node.nodeValue||'');
-  if(node.nodeType!==1)return'';
-  const tag=node.localName,children=[...node.childNodes].map(render).join('');
-  if(tag==='p')return'{\\pard\\sa120 '+children+'\\par}';
-  if(/^h[1-6]$/.test(tag)){const size=Math.max(24,40-(Number(tag.slice(1))-1)*3);return'{\\pard\\sb240\\sa120\\b\\fs'+size+' '+children+'\\b0\\fs24\\par}';}
-  if(tag==='blockquote')return'{\\pard\\li720\\ri360 '+children+'\\par}';
-  if(tag==='strong'||tag==='b')return'{\\b '+children+'}';
-  if(tag==='em'||tag==='i')return'{\\i '+children+'}';
-  if(tag==='del'||tag==='s'||tag==='strike')return'{\\strike '+children+'}';
-  if(tag==='sup')return'{\\super '+children+'}';
-  if(tag==='sub')return'{\\sub '+children+'}';
-  if(tag==='code'||tag==='pre')return'{\\f1 '+children+'}';
-  if(tag==='br')return'\\line ';
-  if(tag==='hr')return'\\par\\brdrb\\brdrs\\brdrw10\\par ';
-  if(tag==='a'){
-   const target=rtfFieldTarget(node.getAttribute('href'));
-   return target?'{\\field{\\*\\fldinst '+target+'}{\\fldrslt '+children+'}}':children;
-  }
-  if(tag==='ul'||tag==='ol'){
-   let number=Math.max(1,Number.parseInt(node.getAttribute('start')||'1',10)||1);
-   return [...node.children].map(child=>{
-    if(child.localName!=='li')return render(child);
-    const marker=tag==='ol'?rtfEscape(number++)+'.\\tab ':'\\u8226?\\tab ';
-    return'{\\pard\\fi-360\\li720 '+marker+[...child.childNodes].map(render).join('')+'\\par}';
-   }).join('');
-  }
-  if(tag==='li')return'{\\pard\\fi-360\\li720 \\u8226?\\tab '+children+'\\par}';
-  if(tag==='table'||tag==='thead'||tag==='tbody')return children;
-  if(tag==='tr')return'{\\pard '+[...node.children].map(render).join('\\tab ')+'\\par}';
-  if(tag==='td'||tag==='th')return children;
-  if(tag==='img'){const alt=(node.getAttribute('alt')||'').trim();return rtfEscape(alt?'[Image: '+alt+']':'[Image]');}
-  if(tag==='aside'||tag==='footnote')return'{\\pard\\li360\\fs20\\i '+children+'\\i0\\fs24\\par}';
-  return children;
- };
- return [...d.body.childNodes].map(render).join('');
-}
-function toRtf(book){
- const title=rtfEscape(book.title||'');
- const author=rtfEscape(book.author||'');
- const body=(book.chapters||[]).map(ch=>{
-  const chapterTitle=String(ch.title||'').trim();
-  let html=ch.html||'';
-  if(chapterTitle){
-   const doc=new DOMParser().parseFromString('<html><body>'+sanitize(html)+'</body></html>','text/html');
-   const first=doc.body.firstElementChild;
-   const alreadyHeading=first&&/^h[1-6]$/.test(first.localName)&&first.textContent.replace(/\s+/g,' ').trim()===chapterTitle.replace(/\s+/g,' ');
-   if(!alreadyHeading)html='<h2>'+esc(chapterTitle)+'</h2>'+html;
-  }
-  return htmlToRtf(html);
- }).join('');
- const info='{\\info'+(title?'{\\title '+title+'}':'')+(author?'{\\author '+author+'}':'')+'}';
- return '{\\rtf1\\ansi\\ansicpg1252\\deff0\\uc1{\\fonttbl{\\f0\\fnil Arial;}{\\f1\\fmodern Courier New;}}'+info+'\\viewkind4\\pard\\f0\\fs24 '+body+'}';
-}
-function mdInline(s){
- const tokens=[];const keep=x=>{const id=tokens.length;tokens.push(x);return '\uE000'+id+'\uE001';};
- s = s.replace(/!\[([^\]]*)\]\(([^)]+)\)/g,(m,alt,url)=>keep('<img alt="'+esc(alt)+'" src="'+esc(url.trim().replace(/^<|>$/g,''))+'"/>'));
- s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g,(m,label,url)=>keep('<a href="'+esc(url.trim().replace(/^<|>$/g,''))+'">'+esc(label)+'</a>'));
- s = s.replace(/\x60([^\x60]+)\x60/g,(m,code)=>keep('<code>'+esc(code)+'</code>'));
- s = esc(s).replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/__([^_]+)__/g,'<strong>$1</strong>').replace(/\*([^*]+)\*/g,'<em>$1</em>').replace(/_([^_]+)_/g,'<em>$1</em>').replace(/~~([^~]+)~~/g,'<del>$1</del>');
- return s.replace(/\uE000(\d+)\uE001/g,(m,i)=>tokens[Number(i)]);
-}
-function mdHtml(s){
- const lines=s.replace(/\r\n?/g,'\n').split('\n'),out=[];let i=0,para=[];
- const flush=()=>{if(para.length){out.push('<p>'+mdInline(para.join(' '))+'</p>');para=[];}};
- while(i<lines.length){const line=lines[i];if(!line.trim()){flush();i++;continue;}
- const fence=line.match(/^\s*(\x60{3,}|~~~+)\s*([^\s]*)/);if(fence){flush();const marker=fence[1][0],code=[];i++;while(i<lines.length&&!new RegExp('^\\s*'+marker+'{3,}\\s*$').test(lines[i]))code.push(lines[i++]);if(i<lines.length)i++;out.push('<pre><code>'+esc(code.join('\n'))+'</code></pre>');continue;}
- const heading=line.match(/^(#{1,6})\s+(.+?)\s*#*\s*$/);if(heading){flush();const n=heading[1].length;out.push('<h'+n+'>'+mdInline(heading[2])+'</h'+n+'>');i++;continue;}
- if(/^\s*(\*\s*){3,}$|^\s*(-\s*){3,}$|^\s*(_\s*){3,}$/.test(line)){flush();out.push('<hr/>');i++;continue;}
- if(/^\s*>/.test(line)){flush();const q=[];while(i<lines.length&&/^\s*>/.test(lines[i]))q.push(lines[i++].replace(/^\s*> ?/,''));out.push('<blockquote>'+mdHtml(q.join('\n'))+'</blockquote>');continue;}
- const list=line.match(/^(\s*)([-+*]|\d+[.)])\s+(.+)$/);if(list){flush();const ordered=/^\d/.test(list[2]),tag=ordered?'ol':'ul',items=[];while(i<lines.length){const m=lines[i].match(/^(\s*)([-+*]|\d+[.)])\s+(.+)$/);if(!m||/^\d/.test(m[2])!==ordered)break;items.push('<li>'+mdInline(m[3])+'</li>');i++;}out.push('<'+tag+'>'+items.join('')+'</'+tag+'>');continue;}
- if(i+1<lines.length&&line.includes('|')&&/^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(lines[i+1])){flush();const cells=x=>x.trim().replace(/^\||\|$/g,'').split('|').map(v=>v.trim());const head=cells(line);i+=2;const rows=[];while(i<lines.length&&lines[i].includes('|')&&lines[i].trim()){rows.push(cells(lines[i++]));}out.push('<table><thead><tr>'+head.map(x=>'<th>'+mdInline(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(x=>'<td>'+mdInline(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>');continue;}
- para.push(line.trim());i++;
- }
- flush();return out.join('');
-}
-function htmlToMarkdown(html){
- const d=new DOMParser().parseFromString(sanitize(html),'text/html'),tick=String.fromCharCode(96);
- const render=n=>{if(n.nodeType===3)return n.nodeValue||'';if(n.nodeType!==1)return'';const tag=n.localName,children=[...n.childNodes].map(render).join('');if(/^h[1-6]$/.test(tag))return '#'.repeat(Number(tag.slice(1)))+' '+children.trim()+'\n\n';if(tag==='p')return children.trim()+'\n\n';if(tag==='strong'||tag==='b')return'**'+children+'**';if(tag==='em'||tag==='i')return'*'+children+'*';if(tag==='del'||tag==='s')return'~~'+children+'~~';if(tag==='code')return tick+children+tick;if(tag==='pre')return tick.repeat(3)+'\n'+n.textContent+'\n'+tick.repeat(3)+'\n\n';if(tag==='a')return'['+children+']('+ (n.getAttribute('href')||'') +')';if(tag==='img')return'!['+(n.getAttribute('alt')||'')+']('+(n.getAttribute('src')||'')+')';if(tag==='br')return'\n';if(tag==='li')return'- '+children.trim()+'\n';if(tag==='ul'||tag==='ol')return children+'\n';if(tag==='blockquote')return children.split('\n').filter(Boolean).map(x=>'> '+x).join('\n')+'\n\n';if(tag==='table')return children+'\n';if(tag==='tr')return'| '+[...n.children].map(x=>x.textContent.trim()).join(' | ')+' |\n';if(tag==='td'||tag==='th')return children;return children;};
- return [...d.body.childNodes].map(render).join('').replace(/\n{3,}/g,'\n\n').trim();
-}
-function txtHtml(s,opts={}){const lines=s.replace(/\r\n?/g,'\n');let chunks;if(opts.txt_line_mode==='lines'||opts.paragraph_detection==='single-line')chunks=lines.split('\n').filter(x=>x.trim());else if(opts.paragraph_detection==='none')chunks=[lines];else chunks=lines.split(/\n[ \t]*\n+/).filter(x=>x.trim());return chunks.map(x=>'<p>'+esc(opts.txt_line_mode==='lines'||opts.paragraph_detection==='single-line'?x.trim():x.trim().replace(/[ \t]*\n[ \t]*/g,' '))+'</p>').join('');}
-async function readEpub(file){
- const z=await unzip(file),container=z.get('META-INF/container.xml');if(!container)throw Error('EPUB container.xml is missing');
- const opfRel=node(xml(utf8.decode(container)),'rootfile')?.getAttribute('full-path');if(!opfRel)throw Error('EPUB OPF path missing');
- const opfPath=cleanPath(opfRel),opf=z.get(opfPath);if(!opf)throw Error('EPUB OPF file missing');
- const d=xml(utf8.decode(opf)),base=pathBase(opfPath),manifest=new Map(),items=new Map();
- for(const it of nodes(d,'item')){const id=it.getAttribute('id'),href=it.getAttribute('href'),media=it.getAttribute('media-type')||'';if(id&&href){const path=pathResolve(base,href);manifest.set(id,path);items.set(path,{media,properties:it.getAttribute('properties')||'',id});}}
- const spinePaths=nodes(node(d,'spine')||d,'itemref').map(ref=>manifest.get(ref.getAttribute('idref'))).filter(Boolean),spineMap=new Map(spinePaths.map((p,i)=>[p,i])),navLabels=new Map(),navTocEntries=[],ncxTocEntries=[];
- for(const [path,item]of items){
-  if(item.properties.split(/\s+/).includes('nav')){
-   const navDoc=xml(utf8.decode(z.get(path)||new Uint8Array()));
-   const tocNav=nodes(navDoc,'nav').find(n=>(n.getAttribute('epub:type')||n.getAttribute('type')||'').toLowerCase()==='toc');
-   const links=tocNav?nodes(tocNav,'a'):[];
-   for(const link of links){
-    const href=link.getAttribute('href')||'',parts=href.split('#'),target=pathResolve(pathBase(path),parts[0]);
-    if(spineMap.has(target)){
-     const label=link.textContent.trim();navLabels.set(target,label);
-     let level=1,parent=link.parentElement;
-     while(parent&&parent!==tocNav){if(parent.localName==='ol')level++;parent=parent.parentElement;}
-     navTocEntries.push({bodyIndex:spineMap.get(target),fragment:parts[1]||'',label,level});
-    }
-   }
-  }else if(/ncx/i.test(item.media)){
-   const ncx=xml(utf8.decode(z.get(path)||new Uint8Array()));
-   for(const point of nodes(ncx,'navPoint')){
-    const src=node(point,'content')?.getAttribute('src')||'',parts=src.split('#'),label=node(point,'text')?.textContent.trim()||'',target=pathResolve(pathBase(path),parts[0]);
-    if(spineMap.has(target)&&label){
-     if(!navTocEntries.length)navLabels.set(target,label);let level=1,parent=point.parentElement;
-     while(parent){if(parent.localName?.toLowerCase()==='navpoint')level++;parent=parent.parentElement;}
-     ncxTocEntries.push({bodyIndex:spineMap.get(target),fragment:parts[1]||'',label,level});
-    }
-   }
-  }
- }
- const tocEntries=navTocEntries.length?navTocEntries:ncxTocEntries;
- const meta=node(d,'metadata'),book={title:val(meta||d,'title')||file.name,author:val(meta||d,'creator'),language:val(meta||d,'language')||'en',chapters:[],resources:[],spineMap,packageBase:base,tocEntries,epubMetadata:meta,epubUidId:d.documentElement.getAttribute('unique-identifier'),epubPrefix:d.documentElement.getAttribute('prefix')};
- for(const [path,item]of items){if(spineMap.has(path)||item.properties.split(/\s+/).includes('nav')||/ncx/i.test(item.media))continue;const data=z.get(path);if(!data)continue;const rel=base&&path.startsWith(base+'/')?path.slice(base.length+1):path;book.resources.push({sourcePath:path,path:'OEBPS/'+rel,media:item.media,data});}
- for(const path of spinePaths){const data=z.get(path);if(!data)continue;const doc=new DOMParser().parseFromString(utf8.decode(data),'text/html'),body=doc.body||doc.documentElement;book.chapters.push({title:body.querySelector('h1,h2,h3')?.textContent.trim()||navLabels.get(path)||'',html:sanitize(body.innerHTML),sourcePath:path});}
- if(!book.chapters.length)throw Error('EPUB contains no readable chapters');
-  const isAvailableImage=path=>path&&z.has(path)&&items.get(path)?.media.startsWith('image/');
-  const declaredCover=[...items].find(([path,item])=>isAvailableImage(path)&&item.properties.split(/\s+/).includes('cover-image'))?.[0];
-  const legacyCover=nodes(meta||d,'meta').find(m=>(m.getAttribute('name')||'').toLowerCase()==='cover');
-  const coverPath=[declaredCover,manifest.get(legacyCover?.getAttribute('content')),manifest.get('cover')].find(isAvailableImage);
-  if(coverPath){const item=items.get(coverPath),data=z.get(coverPath);if(data){book.coverData=data;book.coverMediaType=item?.media||'application/octet-stream';}}
-  return book;
-}
-function b64bytes(text){const raw=atob(text.replace(/\s+/g,'')),out=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);return out;}
-function bytesB64(bytes){let raw='';for(let i=0;i<bytes.length;i+=0x8000)raw+=String.fromCharCode(...bytes.subarray(i,Math.min(i+0x8000,bytes.length)));return btoa(raw);}
-function fb2ImageHref(el){return el.getAttributeNS('http://www.w3.org/1999/xlink','href')||el.getAttribute('l:href')||el.getAttribute('href')||'';}
-function readFb2(s){
- const d=xml(s),title=val(d,'book-title'),author=nodes(d,'author').map(a=>['first-name','middle-name','last-name'].map(n=>val(a,n)).filter(Boolean).join(' ')).find(Boolean)||'',resources=[],imageMap=new Map();
- for(const bin of nodes(d,'binary')){const id=bin.getAttribute('id');if(!id)continue;const media=bin.getAttribute('content-type')||'application/octet-stream',ext=({'image/jpeg':'jpg','image/png':'png','image/gif':'gif','image/svg+xml':'svg','image/webp':'webp'})[media]||'bin',safeId=id.replace(/[^a-zA-Z0-9._-]/g,'_'),path='OEBPS/images/'+safeId+'.'+ext;try{const data=b64bytes(bin.textContent);resources.push({sourcePath:path,path,media,data});imageMap.set(id,path);}catch{continue;}}
- const render=n=>{if(n.nodeType===3)return esc(n.nodeValue||'');if(n.nodeType!==1)return'';const tag=n.localName,children=[...n.childNodes].map(render).join('');if(tag==='image'){const ref=fb2ImageHref(n).replace(/^#/,'');const path=imageMap.get(ref);return path?'<img src="../images/'+path.split('/').pop()+'"/>':'';}if(tag==='p')return'<p>'+children+'</p>';if(tag==='emphasis')return'<em>'+children+'</em>';if(tag==='strong')return'<strong>'+children+'</strong>';if(tag==='strikethrough')return'<del>'+children+'</del>';if(tag==='title')return'<h2>'+children+'</h2>';if(tag==='subtitle')return'<h3>'+children+'</h3>';if(tag==='empty-line')return'<br/>';if(tag==='a'){const href=n.getAttributeNS('http://www.w3.org/1999/xlink','href')||n.getAttribute('l:href')||'';return'<a href="'+esc(href)+'">'+children+'</a>';}return children;};
- const chapters=[];for(const sec of nodes(d,'body').flatMap(body=>[...body.children].filter(x=>x.localName==='section'))){const titleNode=[...sec.children].find(x=>x.localName==='title'),titleText=titleNode?.textContent.trim()||'';chapters.push({title:titleText,html:sanitize([...sec.children].filter(x=>x!==titleNode).map(render).join(''))});}
- const book={title:title||'Untitled',author,language:val(d,'lang')||'en',chapters:chapters.length?chapters:[{title:'',html:'<p>'+esc(d.documentElement.textContent)+'</p>'}],resources};
- const coverNode=nodes(d,'coverpage')[0],coverImage=coverNode?nodes(d,'image')[0]:null,coverId=coverImage?fb2ImageHref(coverImage).replace(/^#/,''):'',coverPath=imageMap.get(coverId),coverResource=resources.find(r=>r.path===coverPath);
- if(coverResource){book.coverData=coverResource.data;book.coverMediaType=coverResource.media;}
- return book;
-}
-function htmlToFb2(ch,index,b,imageIds){
- const d=new DOMParser().parseFromString('<html><body>'+sanitize(ch.html)+'</body></html>','text/html');
- const render=n=>{if(n.nodeType===3)return esc(n.nodeValue||'');if(n.nodeType!==1)return'';const tag=n.localName,children=[...n.childNodes].map(render).join('');if(tag==='img'){const href=n.getAttribute('src')||'';let target;try{target=ch.sourcePath?pathResolve(pathBase(ch.sourcePath),href):pathResolve('OEBPS/text',href);}catch{return'';}const id=imageIds.get(target);return id?'<image l:href="#'+esc(id)+'"/>':'';}if(tag==='p')return'<p>'+children+'</p>';if(tag==='strong')return'<strong>'+children+'</strong>';if(tag==='em')return'<emphasis>'+children+'</emphasis>';if(tag==='del')return'<strikethrough>'+children+'</strikethrough>';if(/^h[1-6]$/.test(tag))return'<subtitle><p>'+children+'</p></subtitle>';if(tag==='br')return'<empty-line/>';if(tag==='a'){const href=n.getAttribute('href')||'';return'<a l:href="'+esc(href)+'">'+children+'</a>';}if(tag==='li')return'<p>â€¢ '+children+'</p>';return children;};
- return [...d.body.childNodes].map(render).join('');
-}
-function toFb2(b,opts={}){
- const images=(b.resources||[]).filter(r=>/^image\//i.test(r.media||'')),imageIds=new Map(),binaries=[];
- images.forEach((r,i)=>{const id='img'+(i+1);imageIds.set(r.sourcePath||r.path,id);imageIds.set(r.path,id);binaries.push('<binary id="'+id+'" content-type="'+esc(r.media)+'">'+bytesB64(r.data)+'</binary>');});
- const body=b.chapters.map((c,i)=>'<section>'+(c.title?'<title><p>'+esc(c.title)+'</p></title>':'')+htmlToFb2(c,i,b,imageIds)+'</section>').join('');
- const coverResource=images.find(r=>r.data===b.coverData),coverId=coverResource?imageIds.get(coverResource.sourcePath||coverResource.path):null,coverXml=coverId?'<coverpage><image l:href="#'+esc(coverId)+'"/></coverpage>':'';
- const edits=metadataOverrides(opts.metadata_overrides),authors=Object.hasOwn(edits,'authors')?edits.authors:(b.author?[b.author]:[]),authorsXml=opts.preserve_metadata===false?'':(authors.length?authors:['Unknown']).map(author=>'<author><nickname>'+esc(author)+'</nickname></author>').join(''),
-  description=Object.hasOwn(edits,'description')?edits.description:(b.description||''),subjects=Object.hasOwn(edits,'subjects')?edits.subjects:(b.subjects||[]),date=Object.hasOwn(edits,'date')?edits.date:(b.date||''),publisher=Object.hasOwn(edits,'publisher')?edits.publisher:(b.publisher||''),series=Object.hasOwn(edits,'series')?edits.series:(b.series||''),seriesIndex=Object.hasOwn(edits,'series_index')?edits.series_index:(b.series_index||''),
-  identifiers=Object.hasOwn(edits,'identifiers')?edits.identifiers:(b.identifier?[b.identifier]:[]),identifier=identifiers.find(value=>!/\s/.test(value))||crypto.randomUUID(),
-  annotation=description?'<annotation><p>'+esc(description)+'</p></annotation>':'',keywords=subjects.length?'<keywords>'+esc(subjects.join(', '))+'</keywords>':'',dateXml=date?'<date>'+esc(date)+'</date>':'',sequence=series?'<sequence name="'+esc(series)+'"'+(seriesIndex?' number="'+esc(seriesIndex)+'"':'')+'/>' : '',publishInfo=publisher?'<publish-info><publisher>'+esc(publisher)+'</publisher></publish-info>':'';
- return '<?xml version="1.0" encoding="UTF-8"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink"><description><title-info><genre match="0">unrecognised</genre>'+authorsXml+'<book-title>'+esc(b.title)+'</book-title>'+annotation+keywords+dateXml+coverXml+'<lang>'+esc(b.language||'en')+'</lang>'+sequence+'</title-info>'+publishInfo+'<document-info><id>'+esc(identifier)+'</id><version>1.0</version></document-info></description><body>'+body+'</body>'+binaries.join('')+'</FictionBook>';
-}
-function odtStyleMap(styleSources){const map=new Map(),definitions=new Map(),sources=Array.isArray(styleSources)?styleSources:[styleSources];for(const bytes of sources){if(!bytes)continue;const d=xml(utf8.decode(bytes));for(const st of nodes(d,'style')){const name=st.getAttribute('name')||st.getAttribute('style:name'),family=st.getAttribute('family')||st.getAttribute('style:family');if(!name||(family&&family!=='text'))continue;const p=node(st,'text-properties'),read=(plain,qualified)=>p?(p.hasAttribute(qualified)?p.getAttribute(qualified):p.hasAttribute(plain)?p.getAttribute(plain):null):null;definitions.set(name,{parent:st.getAttribute('parent-style-name')||st.getAttribute('style:parent-style-name')||'',bold:read('font-weight','fo:font-weight'),italic:read('font-style','fo:font-style'),strike:read('text-line-through-style','style:text-line-through-style'),position:read('text-position','style:text-position')});}}const resolve=(name,seen=new Set())=>{if(map.has(name))return map.get(name);if(seen.has(name))return{};const def=definitions.get(name);if(!def)return{};const next=new Set(seen);next.add(name);const f={...resolve(def.parent,next)};if(def.bold!==null)f.bold=['bold','700','800','900'].includes(def.bold.toLowerCase());if(def.italic!==null)f.italic=['italic','oblique'].includes(def.italic.toLowerCase());if(def.strike!==null)f.strike=def.strike!==''&&def.strike.toLowerCase()!=='none';if(def.position!==null){const value=def.position.toLowerCase();f.sup=value.startsWith('super');f.sub=value.startsWith('sub');}map.set(name,f);return f;};for(const name of definitions.keys())resolve(name);return map;}
-function odtRender(n,styles,imagePaths){if(n.nodeType===3)return esc(n.nodeValue||'');if(n.nodeType!==1)return'';const tag=n.localName,children=[...n.childNodes].map(x=>odtRender(x,styles,imagePaths)).join('');if(tag==='p')return'<p>'+children+'</p>';if(tag==='h'){const level=Math.max(1,Math.min(6,Number(n.getAttribute('outline-level')||1)));return'<h'+level+'>'+children+'</h'+level+'>';}if(tag==='bookmark'||tag==='bookmark-start'){const name=n.getAttributeNS('urn:oasis:names:tc:opendocument:xmlns:text:1.0','name')||n.getAttribute('text:name')||n.getAttribute('name')||'';return name?'<span id="'+esc(name)+'"></span>':'';}if(tag==='bookmark-end')return '';if(tag==='span'){const style=n.getAttribute('style-name')||n.getAttribute('text:style-name'),f=styles.get(style),tags=[['strong',f?.bold],['em',f?.italic],['del',f?.strike],['sup',f?.sup],['sub',f?.sub]].filter(x=>x[1]).map(x=>x[0]);return tags.map(t=>'<'+t+'>').join('')+children+tags.slice().reverse().map(t=>'</'+t+'>').join('');}if(tag==='a'){const href=n.getAttributeNS('http://www.w3.org/1999/xlink','href')||n.getAttribute('xlink:href')||'';return'<a href="'+esc(href)+'">'+children+'</a>';}if(tag==='list')return'<ul>'+children+'</ul>';if(tag==='list-item')return'<li>'+children+'</li>';if(tag==='table')return'<table>'+children+'</table>';if(tag==='table-row')return'<tr>'+children+'</tr>';if(tag==='table-cell'||tag==='table-header-cell')return'<td>'+children+'</td>';if(tag==='s')return' '.repeat(Math.max(1,Math.min(100,Number(n.getAttribute('c')||n.getAttribute('text:c')||1))));if(tag==='tab')return'\\t';if(tag==='line-break')return'<br/>';if(tag==='image'){const href=n.getAttributeNS('http://www.w3.org/1999/xlink','href')||n.getAttribute('xlink:href')||'',path=cleanPath(href),out=imagePaths.get(path);return out?'<img src="../images/'+out.split('/').pop()+'"/>':'';}if(tag==='frame')return children;return children;}
-async function readOdt(file){const z=await unzip(file),mime=z.get('mimetype');if(!mime||utf8.decode(mime).trim()!=='application/vnd.oasis.opendocument.text')throw Error('Invalid ODT mimetype');const content=z.get('content.xml');if(!content)throw Error('ODT content.xml is missing');const d=xml(utf8.decode(content)),body=node(d,'text');if(!body)throw Error('ODT office:text body is missing');const styles=odtStyleMap([content,z.get('styles.xml')]),resources=[],imagePaths=new Map();for(const path of z.keys()){if(!path.startsWith('Pictures/'))continue;const data=z.get(path);if(!data)continue;const name=path.split('/').pop(),out='OEBPS/images/'+name;resources.push({sourcePath:out,path:out,media:({'png':'image/png','jpg':'image/jpeg','jpeg':'image/jpeg','gif':'image/gif','svg':'image/svg+xml','webp':'image/webp'})[name.split('.').pop().toLowerCase()]||'application/octet-stream',data});imagePaths.set(path,out);}const meta=z.get('meta.xml'),md=meta?xml(utf8.decode(meta)):null;const chapters=[{title:'',html:sanitize([...body.childNodes].map(n=>odtRender(n,styles,imagePaths)).join(''))}];return{title:val(md||d,'title')||file.name.replace(/\\.odt$/i,''),author:val(md||d,'creator'),language:val(md||d,'language')||'en',chapters,resources};}
-function htmlToOdt(ch,b,imageIds){
- const d=new DOMParser().parseFromString('<html><body>'+sanitize(ch.html)+'</body></html>','text/html');
- const marks=(id,content)=>id?'<text:bookmark-start text:name="'+esc(id)+'"/>'+content+'<text:bookmark-end text:name="'+esc(id)+'"/>':content;
- const render=n=>{
-  if(n.nodeType===3)return esc(n.nodeValue||'');
-  if(n.nodeType!==1)return'';
-  const tag=n.localName,children=[...n.childNodes].map(render).join(''),id=n.getAttribute('id')||'';
-  if(tag==='p')return'<text:p>'+marks(id,children)+'</text:p>';
-  if(/^h[1-6]$/.test(tag))return'<text:h text:outline-level="'+tag.slice(1)+'">'+marks(id,children)+'</text:h>';
-  if(tag==='strong')return marks(id,'<text:span text:style-name="Strong">'+children+'</text:span>');
-  if(tag==='em')return marks(id,'<text:span text:style-name="Emphasis">'+children+'</text:span>');
-  if(tag==='del')return marks(id,'<text:span text:style-name="Strike">'+children+'</text:span>');
-  if(tag==='sup')return marks(id,'<text:span text:style-name="Superscript">'+children+'</text:span>');
-  if(tag==='sub')return marks(id,'<text:span text:style-name="Subscript">'+children+'</text:span>');
-  if(tag==='br')return marks(id,'<text:line-break/>');
-  if(tag==='a')return marks(id,'<text:a xlink:href="'+esc(n.getAttribute('href')||'')+'">'+children+'</text:a>');
-  if(tag==='img'){
-   const href=n.getAttribute('src')||'';let target;
-   try{target=ch.sourcePath?pathResolve(pathBase(ch.sourcePath),href):pathResolve('OEBPS/text',href);}catch{return'';}
-   const imageId=imageIds.get(target);
-   const frame=imageId?'<draw:frame draw:style-name="Graphics" draw:name="'+imageId+'" text:anchor-type="as-char"><draw:image xlink:href="Pictures/'+imageId.split('/').pop()+'" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/></draw:frame>':'';
-   return marks(id,frame);
-  }
-  if(tag==='li')return marks(id,'<text:list-item><text:p>'+children+'</text:p></text:list-item>');
-  if(tag==='ul'||tag==='ol')return marks(id,'<text:list>'+children+'</text:list>');
-  if(tag==='table')return marks(id,'<table:table>'+children+'</table:table>');
-  if(tag==='tr')return marks(id,'<table:table-row>'+children+'</table:table-row>');
-  if(tag==='td'||tag==='th')return marks(id,'<table:table-cell><text:p>'+children+'</text:p></table:table-cell>');
-  return marks(id,children);
- };
- return [...d.body.childNodes].map(render).join('');
-}
-async function toOdt(b){const entries=[['mimetype',enc.encode('application/vnd.oasis.opendocument.text')]],images=(b.resources||[]).filter(r=>/^image\//i.test(r.media||'')),imageIds=new Map(),pictureEntries=[],manifestItems=[];images.forEach((r,i)=>{const ext=(r.path.split('.').pop()||'bin').toLowerCase(),name='img'+(i+1)+'.'+ext,path='Pictures/'+name;imageIds.set(r.sourcePath||r.path,name);imageIds.set(r.path,name);pictureEntries.push([path,r.data]);manifestItems.push('<manifest:file-entry manifest:full-path="'+path+'" manifest:media-type="'+esc(r.media)+'"/>');});const content='<?xml version="1.0" encoding="UTF-8"?><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.2"><office:automatic-styles><style:style style:name="Emphasis" style:family="text"><style:text-properties fo:font-style="italic"/></style:style><style:style style:name="Strong" style:family="text"><style:text-properties fo:font-weight="bold"/></style:style><style:style style:name="Strike" style:family="text"><style:text-properties style:text-line-through-style="solid"/></style:style><style:style style:name="Superscript" style:family="text"><style:text-properties style:text-position="super 58%"/></style:style><style:style style:name="Subscript" style:family="text"><style:text-properties style:text-position="sub 58%"/></style:style></office:automatic-styles><office:body><office:text><text:h text:outline-level="1">'+esc(b.title)+'</text:h>'+b.chapters.map(c=>htmlToOdt(c,b,imageIds)).join('')+'</office:text></office:body></office:document-content>';const meta='<?xml version="1.0" encoding="UTF-8"?><office:document-meta xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" office:version="1.2"><office:meta><dc:title>'+esc(b.title)+'</dc:title><dc:creator>'+esc(b.author||'')+'</dc:creator><dc:language>'+esc(b.language||'en')+'</dc:language></office:meta></office:document-meta>';const styles='<?xml version="1.0" encoding="UTF-8"?><office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" office:version="1.2"><office:styles><style:default-style style:family="paragraph"><style:paragraph-properties/></style:default-style></office:styles></office:document-styles>';entries.push(['content.xml',enc.encode(content)],['meta.xml',enc.encode(meta)],['styles.xml',enc.encode(styles)],['META-INF/manifest.xml',enc.encode('<?xml version="1.0" encoding="UTF-8"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2"><manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>'+manifestItems.join('')+'</manifest:manifest>')]);entries.push(...pictureEntries);return zip(entries,'application/vnd.oasis.opendocument.text');}
-function docxRels(bytes){const map=new Map();if(!bytes)return map;const d=xml(utf8.decode(bytes));for(const r of nodes(d,'Relationship')){const id=r.getAttribute('Id'),target=r.getAttribute('Target'),type=r.getAttribute('Type')||'';if(id&&target)map.set(id,{target,type});}return map;}
-function docxStyles(bytes){const map=new Map();if(!bytes)return map;const d=xml(utf8.decode(bytes));for(const st of nodes(d,'style')){const id=st.getAttribute('w:styleId')||st.getAttribute('styleId'),name=node(st,'name')?.getAttribute('w:val')||'',type=st.getAttribute('w:type')||'';if(id)map.set(id,{name,type});}return map;}
-function docxMediaType(path){const ext=path.split('.').pop().toLowerCase();return({'png':'image/png','jpg':'image/jpeg','jpeg':'image/jpeg','gif':'image/gif','svg':'image/svg+xml','bmp':'image/bmp','webp':'image/webp'})[ext]||'application/octet-stream';}
-function docxRender(n,styles,rels,images){if(n.nodeType===3)return esc(n.nodeValue||'');if(n.nodeType!==1)return'';const tag=n.localName,children=[...n.childNodes].map(x=>docxRender(x,styles,rels,images)).join('');if(tag==='t')return esc(n.textContent||'');if(tag==='tab')return'\\t';if(tag==='br'||tag==='cr')return'<br/>';if(tag==='p'){const style=node(n,'pPr')&&node(node(n,'pPr'),'pStyle'),id=style?.getAttribute('w:val')||'',name=styles.get(id)?.name||'',m=id.match(/Heading([1-6])/i)||name.match(/Heading\\s*([1-6])/i);return m?'<h'+m[1]+'>'+children+'</h'+m[1]+'>':'<p>'+children+'</p>';}if(tag==='r'){const rp=node(n,'rPr'),bold=!!node(rp||n,'b'),italic=!!node(rp||n,'i'),strike=!!node(rp||n,'strike');return(bold?'<strong>':'')+(italic?'<em>':'')+(strike?'<del>':'')+children+(strike?'</del>':'')+(italic?'</em>':'')+(bold?'</strong>':'');}if(tag==='hyperlink'){const id=n.getAttribute('r:id'),rel=rels.get(id),anchor=n.getAttributeNS('http://schemas.openxmlformats.org/wordprocessingml/2006/main','anchor')||n.getAttribute('w:anchor')||n.getAttribute('anchor')||'',href=anchor?'#'+anchor:rel?.target||'';return href?'<a href="'+esc(href)+'">'+children+'</a>':children;}if(tag==='tbl')return'<table>'+children+'</table>';if(tag==='tr')return'<tr>'+children+'</tr>';if(tag==='tc')return'<td>'+children+'</td>';if(tag==='drawing'){const blip=node(n,'blip'),id=blip?.getAttribute('r:embed'),path=images.get(id);return path?'<img src="../images/'+path.split('/').pop()+'"/>':'';}if(tag==='bookmarkStart'){const name=n.getAttributeNS('http://schemas.openxmlformats.org/wordprocessingml/2006/main','name')||n.getAttribute('w:name')||n.getAttribute('name')||'';return name?'<span id="'+esc(name)+'"></span>':'';}if(tag==='body'||tag==='document'||tag==='tblGrid'||tag==='pPr'||tag==='rPr'||tag==='sectPr'||tag==='bookmarkEnd'||tag==='proofErr')return children;if(tag==='sdt'||tag==='sdtContent'||tag==='smartTag')return children;return children;}
-async function readDocx(file){const z=await unzip(file),doc=z.get('word/document.xml');if(!doc)throw Error('DOCX word/document.xml is missing');const rels=docxRels(z.get('word/_rels/document.xml.rels')),styles=docxStyles(z.get('word/styles.xml')),resources=[],images=new Map();for(const [id,rel]of rels){if(!/image/i.test(rel.type))continue;const path=pathResolve('word',rel.target),data=z.get(path);if(!data)continue;const name=path.split('/').pop(),out='OEBPS/images/'+name;resources.push({sourcePath:out,path:out,media:docxMediaType(path),data});images.set(id,out);}const d=xml(utf8.decode(doc)),body=node(d,'body');if(!body)throw Error('DOCX document body is missing');const core=z.get('docProps/core.xml'),meta=core?xml(utf8.decode(core)):null;return{title:val(meta||d,'title')||file.name.replace(/\\.docx$/i,''),author:val(meta||d,'creator'),language:val(meta||d,'language')||'en',chapters:[{title:'',html:sanitize([...body.childNodes].map(n=>docxRender(n,styles,rels,images)).join(''))}],resources};}
-function htmlToDocx(ch,b,imageIds,imageSizes,drawingIds,linkIds,bookmarkIds,chapterIndex){const d=new DOMParser().parseFromString('<html><body>'+sanitize(ch.html)+'</body></html>','text/html');const run=(text,style={})=>{const props=(style.bold?'<w:b/>':'')+(style.italic?'<w:i/>':'')+(style.strike?'<w:strike/>':'');return'<w:r>'+(props?'<w:rPr>'+props+'</w:rPr>':'')+'<w:t xml:space="preserve">'+esc(text)+'</w:t></w:r>';},renderElement=(n,style={})=>{if(n.nodeType===3)return run(n.nodeValue||'',style);if(n.nodeType!==1)return'';const tag=n.localName;if(tag==='td'||tag==='th'){const cellStyle=tag==='th'?{...style,bold:true}:style,hasBlocks=[...n.childNodes].some(x=>x.nodeType===1&&(/^(p|h[1-6]|ul|ol|table)$/.test(x.localName))),cellContent=hasBlocks?[...n.childNodes].map(x=>render(x,cellStyle)).join(''):'<w:p>'+[...n.childNodes].map(x=>render(x,cellStyle)).join('')+'</w:p>';return'<w:tc>'+(cellContent||'<w:p></w:p>')+'</w:tc>';}const children=[...n.childNodes].map(x=>render(x,style)).join('');if(tag==='p')return'<w:p>'+children+'</w:p>';if(/^h[1-6]$/.test(tag))return'<w:p><w:pPr><w:pStyle w:val="Heading'+tag.slice(1)+'"/></w:pPr>'+children+'</w:p>';if(tag==='strong')return [...n.childNodes].map(x=>render(x,{...style,bold:true})).join('');if(tag==='em')return [...n.childNodes].map(x=>render(x,{...style,italic:true})).join('');if(tag==='del')return [...n.childNodes].map(x=>render(x,{...style,strike:true})).join('');if(tag==='br')return'<w:r><w:br/></w:r>';if(tag==='a'){const href=n.getAttribute('href')||'',rel=linkIds.get(chapterIndex+'\0'+href)||linkIds.get('external:'+href);if(typeof rel==='string')return'<w:hyperlink r:id="'+rel+'">'+children+'</w:hyperlink>';if(rel&&rel.anchor)return'<w:hyperlink w:anchor="'+esc(rel.anchor)+'">'+children+'</w:hyperlink>';return children;}if(tag==='li')return'<w:p>'+run('â€¢ ')+children+'</w:p>';if(tag==='img'){const href=n.getAttribute('src')||'';let target;try{target=ch.sourcePath?pathResolve(pathBase(ch.sourcePath),href):pathResolve('OEBPS/text',href);}catch{return'';}const rid=imageIds.get(target);if(!rid)return '';const drawingId=drawingIds.next++,size=imageSizes.get(rid)||{width:96,height:96},scale=Math.min(1,5486400/(size.width*9525),7772400/(size.height*9525)),cx=Math.max(1,Math.round(size.width*9525*scale)),cy=Math.max(1,Math.round(size.height*9525*scale));return'<w:p><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="'+cx+'" cy="'+cy+'"/><wp:docPr id="'+drawingId+'" name="Image"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="'+drawingId+'" name="image"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="'+rid+'"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';}if(tag==='ul'||tag==='ol')return children;if(tag==='table')return'<w:tbl>'+children+'</w:tbl>';if(tag==='tr')return'<w:tr>'+children+'</w:tr>';return children;};const render=(n,style={})=>{if(n.nodeType!==1)return renderElement(n,style);const rawId=n.getAttribute('id')||'',bookmark=bookmarkIds.get(rawId);let content=renderElement(n,style);if(!bookmark)return content;const start='<w:bookmarkStart w:id="'+bookmark.id+'" w:name="'+esc(bookmark.name)+'"/>',end='<w:bookmarkEnd w:id="'+bookmark.id+'"/>';if(content.startsWith('<w:p')){content=content.replace(/^(<w:p[^>]*>)(<w:pPr>[\s\S]*?<\/w:pPr>)?/,'$1$2'+start);const last=content.lastIndexOf('</w:p>');if(last>=0)return content.slice(0,last)+end+content.slice(last);}return start+content+end;};return[...d.body.childNodes].map(render).join('');}
-async function toDocx(b){const entries=[],images=(b.resources||[]).filter(r=>/^image\//i.test(r.media||'')),imageIds=new Map(),imageRels=[],mediaEntries=[],contentTypes=new Set();images.forEach((r,i)=>{const ext=(r.path.split('.').pop()||'bin').toLowerCase(),name='image'+(i+1)+'.'+ext,rid='rId'+(i+2),target='media/'+name;imageIds.set(r.sourcePath||r.path,rid);imageIds.set(r.path,rid);imageRels.push('<Relationship Id="'+rid+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="'+target+'"/>');mediaEntries.push(['word/'+target,r.data]);contentTypes.add(ext);});const imageSizes=new Map();for(const resource of images){const rid=imageIds.get(resource.sourcePath||resource.path);try{const bitmap=await createImageBitmap(new Blob([resource.data],{type:resource.media||'application/octet-stream'}));imageSizes.set(rid,{width:bitmap.width,height:bitmap.height});bitmap.close();}catch{}}const drawingIds={next:1},linkIds=new Map(),bookmarkMaps=b.chapters.map(()=>new Map()),linkRels=[],usedBookmarkNames=new Set();let nextRel=images.length+2,bookmarkSeq=1;for(let chapterIndex=0;chapterIndex<b.chapters.length;chapterIndex++){const chapter=b.chapters[chapterIndex],doc=new DOMParser().parseFromString('<html><body>'+sanitize(chapter.html)+'</body></html>','text/html'),bookmarkIds=bookmarkMaps[chapterIndex];for(const el of doc.body.querySelectorAll('[id]')){const raw=el.getAttribute('id')||'';if(!raw||bookmarkIds.has(raw))continue;let name=raw.replace(/[^A-Za-z0-9_]/g,'_');if(!/^[A-Za-z]/.test(name))name='b_'+name;name=name.slice(0,40);if(usedBookmarkNames.has(name)){const suffix='_'+bookmarkSeq;name=name.slice(0,40-suffix.length)+suffix;}usedBookmarkNames.add(name);bookmarkIds.set(raw,{id:bookmarkSeq++,name});}}for(let chapterIndex=0;chapterIndex<b.chapters.length;chapterIndex++){const chapter=b.chapters[chapterIndex],doc=new DOMParser().parseFromString('<html><body>'+sanitize(chapter.html)+'</body></html>','text/html');for(const a of doc.body.querySelectorAll('a[href]')){const href=a.getAttribute('href')||'';if(/^https?:|mailto:/i.test(href)){const key='external:'+href;if(!linkIds.has(key)){const rid='rId'+nextRel++;linkIds.set(key,rid);linkRels.push('<Relationship Id="'+rid+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="'+esc(href)+'" TargetMode="External"/>');}continue;}let targetIndex=chapterIndex,fragment='',ref=href;const hash=href.indexOf('#');if(hash>=0){ref=href.slice(0,hash);fragment=href.slice(hash+1);try{fragment=decodeURIComponent(fragment);}catch{}}if(ref){if(!chapter.sourcePath||!b.spineMap)continue;let resolved;try{resolved=pathResolve(pathBase(chapter.sourcePath),ref);}catch{continue;}const found=b.spineMap.get(resolved);if(found===undefined)continue;targetIndex=found;}if(!fragment)continue;const bookmark=bookmarkMaps[targetIndex]?.get(fragment);if(bookmark)linkIds.set(chapterIndex+'\0'+href,{anchor:bookmark.name});}}const documentXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body><w:p><w:pPr><w:pStyle w:val="Title"/></w:pPr><w:r><w:t>'+esc(b.title)+'</w:t></w:r></w:p>'+b.chapters.map((c,i)=>htmlToDocx(c,b,imageIds,imageSizes,drawingIds,linkIds,bookmarkMaps[i],i)).join('')+'<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>';
-const rels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'+imageRels.join('')+linkRels.join('')+'</Relationships>';
-const rootRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>';
-const styles='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style><w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/></w:style>'+[1,2,3,4,5,6].map(i=>'<w:style w:type="paragraph" w:styleId="Heading'+i+'"><w:name w:val="heading '+i+'"/><w:basedOn w:val="Normal"/></w:style>').join('')+'</w:styles>';
-const core='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>'+esc(b.title)+'</dc:title><dc:creator>'+esc(b.author||'')+'</dc:creator></cp:coreProperties>';
-const defaults=[['rels','application/vnd.openxmlformats-package.relationships+xml'],['xml','application/xml'],...([...contentTypes].map(ext=>[ext,docxMediaType('x.'+ext)]))].map(([ext,type])=>'<Default Extension="'+ext+'" ContentType="'+type+'"/>').join('');
-const ct='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'+defaults+'<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>';
-entries.push(['[Content_Types].xml',enc.encode(ct)],['_rels/.rels',enc.encode(rootRels)],['word/document.xml',enc.encode(documentXml)],['word/_rels/document.xml.rels',enc.encode(rels)],['word/styles.xml',enc.encode(styles)],['docProps/core.xml',enc.encode(core)]);entries.push(...mediaEntries);return zip(entries,'application/vnd.openxmlformats-officedocument.wordprocessingml.document');}
-async function readPdf(file){
- const localBase=new URL('./vendor/pdfjs/',import.meta.url);
- let assetBase=localBase,pdfjs;
- try{pdfjs=await import(new URL('build/pdf.mjs',localBase));}
- catch(localError){
-  assetBase=new URL('https://cdn.jsdelivr.net/npm/pdfjs-dist@6.5.438/');
-  try{pdfjs=await import(new URL('build/pdf.mjs',assetBase));}
-  catch(remoteError){throw Error('PDF.js could not be loaded from bundled assets or the pinned CDN fallback. Local: '+localError.message+'; CDN: '+remoteError.message);}
- }
- pdfjs.GlobalWorkerOptions.workerSrc=new URL('build/pdf.worker.mjs',assetBase).href;
- pdfjs.GlobalWorkerOptions.cMapUrl=new URL('cmaps/',assetBase).href;
- pdfjs.GlobalWorkerOptions.cMapPacked=true;
- pdfjs.GlobalWorkerOptions.standardFontDataUrl=new URL('standard_fonts/',assetBase).href;
- pdfjs.GlobalWorkerOptions.wasmUrl=new URL('wasm/',assetBase).href;
- const task=pdfjs.getDocument({data:await file.arrayBuffer()}),doc=await task.promise,meta=await doc.getMetadata().catch(()=>({info:{}})),info=meta.info||{},chapters=[];let hasText=false;
- for(let i=1;i<=doc.numPages;i++){const page=await doc.getPage(i),content=await page.getTextContent(),lines=[];let line='',lastY=null;for(const item of content.items){if(!item.str)continue;const y=item.transform?.[5]??lastY;if(lastY!==null&&y!==null&&Math.abs(y-lastY)>4){if(line.trim())lines.push(line.trim());line='';}line+=(line?' ':'')+item.str;if(item.hasEOL){if(line.trim())lines.push(line.trim());line='';}lastY=y;}if(line.trim())lines.push(line.trim());const text=lines.join('\n');if(text.trim())hasText=true;chapters.push({title:'Page '+i,html:txtHtml(text,{txt_line_mode:'lines'})});}
- await task.destroy();if(!hasText)throw Error('This PDF has no selectable text. Scanned-page OCR is not yet available in browser mode.');
- return{title:info.title||file.name.replace(/\\.pdf$/i,''),author:info.author||'',language:info.language||'en',chapters};
-}
-async function canvasJpeg(canvas){const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.86));if(!blob)throw Error('Could not encode PDF page image');return new Uint8Array(await blob.arrayBuffer());}
-function concatBytes(parts){const length=parts.reduce((n,p)=>n+p.length,0),out=new Uint8Array(length);let offset=0;for(const p of parts){out.set(p,offset);offset+=p.length;}return out;}
-async function renderPdfPages(b,pageSize='A4'){
- const pageSizes={A4:[595,842],A5:[420,595],A6:[298,420],LETTER:[612,792],LEGAL:[612,1008]};const points=pageSizes[pageSize]||pageSizes.A4;const W=Math.round(points[0]*2),H=Math.round(points[1]*2),M=Math.round(Math.min(W,H)*0.084),pages=[];let canvas,ctx,y,pageHasContent=false;
- const newCanvas=()=>{canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.fillStyle='#111';y=M;pageHasContent=false;};
- const finish=async()=>{if(pageHasContent)pages.push(await canvasJpeg(canvas));};
- const nextPage=async()=>{await finish();newCanvas();};
- const writeText=async(text,size=32,bold=false,italic=false)=>{ctx.font=(italic?'italic ':'')+(bold?'bold ':'')+size+'px serif';const max=W-M*2,lineHeight=Math.round(size*1.45),words=String(text).split(/\s+/);let line='';for(const word of words){if(!word)continue;const test=line?line+' '+word:word;if(ctx.measureText(test).width>max&&line){if(y>H-M)await nextPage();ctx.fillText(line,M,y);y+=lineHeight;line=word;}else line=test;}if(line){if(y>H-M)await nextPage();ctx.fillText(line,M,y);y+=lineHeight;}pageHasContent=true;};
- const renderNode=async(n,ch,book,style={})=>{if(n.nodeType===3){await writeText(n.nodeValue||'',style.size||32,!!style.bold,!!style.italic);return;}if(n.nodeType!==1)return;const tag=n.localName;if(/^h[1-6]$/.test(tag)){y+=18;await writeText(n.textContent.trim(),Math.max(34,52-Number(tag.slice(1))*2),true);y+=18;return;}if(tag==='img'){const resource=resourceForHref(ch,n.getAttribute('src')||'',book);if(resource){try{const image=new Image();image.src=toDataUri(resource);await image.decode();const max=W-M*2,maxH=H-M*2,width=Math.min(max,image.width),height=Math.min(maxH,width*image.height/image.width);if(y+height>H-M)await nextPage();ctx.drawImage(image,M,y,width,height);y+=height+20;pageHasContent=true;}catch{}}return;}if(tag==='br'){y+=44;return;}if(tag==='p'){for(const child of n.childNodes)await renderNode(child,ch,book,style);y+=18;return;}if(tag==='strong'||tag==='b'){for(const child of n.childNodes)await renderNode(child,ch,book,{...style,bold:true});return;}if(tag==='em'||tag==='i'){for(const child of n.childNodes)await renderNode(child,ch,book,{...style,italic:true});return;}if(tag==='li'){await writeText('â€¢ ',32,true);for(const child of n.childNodes)await renderNode(child,ch,book,style);y+=10;return;}if(tag==='ul'||tag==='ol'||tag==='section'||tag==='div'||tag==='blockquote'||tag==='td'||tag==='th'||tag==='tr'||tag==='table'){for(const child of n.childNodes)await renderNode(child,ch,book,style);if(tag==='blockquote')y+=16;return;}if(tag==='pre'){await writeText(n.textContent,28);y+=18;return;}for(const child of n.childNodes)await renderNode(child,ch,book,style);};
- newCanvas();await writeText(b.title,58,true);y+=30;
- for(let i=0;i<b.chapters.length;i++){const ch=b.chapters[i];if(ch.title){if(y>H-M)await nextPage();await writeText(ch.title,44,true);y+=20;}const d=new DOMParser().parseFromString('<html><body>'+sanitize(ch.html)+'</body></html>','text/html');for(const child of d.body.childNodes)await renderNode(child,ch,b,{});y+=24;}
- await finish();if(!pages.length)throw Error('PDF output has no pages');return pages;
-}
-function makePdf(pages,pageSize='A4'){
- const pageSizes={A4:[595,842],A5:[420,595],A6:[298,420],LETTER:[612,792],LEGAL:[612,1008]};const points=pageSizes[pageSize]||pageSizes.A4;const [pageW,pageH]=points;const pixelW=Math.round(pageW*2),pixelH=Math.round(pageH*2);
- const objects=[];objects[1]=enc.encode('<< /Type /Catalog /Pages 2 0 R >>');
- const kids=pages.map((_,i)=>(3+i*3)+' 0 R').join(' ');objects[2]=enc.encode('<< /Type /Pages /Kids ['+kids+'] /Count '+pages.length+' >>');
- for(let i=0;i<pages.length;i++){const pageId=3+i*3,imageId=pageId+1,contentId=pageId+2,image=pages[i],stream=enc.encode('q '+pageW+' 0 0 '+pageH+' 0 0 cm /Im0 Do Q');
-  objects[pageId]=enc.encode('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+pageW+' '+pageH+'] /Resources << /XObject << /Im0 '+imageId+' 0 R >> >> /Contents '+contentId+' 0 R >>');
-  objects[imageId]=concatBytes([enc.encode('<< /Type /XObject /Subtype /Image /Width '+pixelW+' /Height '+pixelH+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+image.length+' >>\nstream\n'),image,enc.encode('\nendstream')]);
-  objects[contentId]=concatBytes([enc.encode('<< /Length '+stream.length+' >>\nstream\n'),stream,enc.encode('\nendstream')]);
- }
- const parts=[new Uint8Array([37,80,68,70,45,49,46,52,10,37,226,227,207,211,10])],offsets=[0];let offset=parts[0].length;
- for(let id=1;id<objects.length;id++){offsets[id]=offset;const head=enc.encode(id+' 0 obj\n'),tail=enc.encode('\nendobj\n');parts.push(head,objects[id],tail);offset+=head.length+objects[id].length+tail.length;}
- const xrefOffset=offset,xref='xref\n0 '+objects.length+'\n0000000000 65535 f \n'+offsets.slice(1).map(v=>String(v).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size '+objects.length+' /Root 1 0 R >>\nstartxref\n'+xrefOffset+'\n%%EOF\n';parts.push(enc.encode(xref));return new Blob([concatBytes(parts)],{type:'application/pdf'});
-}
-async function toPdf(b,pageSize='A4'){return makePdf(await renderPdfPages(b,pageSize),pageSize);}
-function fb3FindPart(packageMap,suffix){
- const found=[...packageMap.keys()].filter(path=>path.toLowerCase().endsWith(suffix.toLowerCase()));
- const canonical=found.filter(path=>path.toLowerCase()===suffix.toLowerCase());
- if(canonical.length===1)return canonical[0];
- if(found.length===1)return found[0];
- if(!found.length)return null;
- throw Error('FB3 package has ambiguous '+suffix+' parts');
-}
-function fb3RelationshipPart(sourcePath){
- return (pathBase(sourcePath)?pathBase(sourcePath)+'/':'')+'_rels/'+basenamePath(sourcePath)+'.rels';
-}
-function fb3ResolveTarget(sourcePath,target){
- const raw=String(target||'').trim();
- if(!raw||raw.includes('\\')||/[\x00-\x1f\x7f]/.test(raw)||/^[a-z][a-z0-9+.-]*:/i.test(raw)||raw.startsWith('//'))throw Error('Unsafe FB3 relationship target');
- const path=raw.split(/[?#]/,1)[0];
- let decoded;
- try{decoded=decodeURIComponent(path);}catch{throw Error('Invalid FB3 relationship target encoding');}
- return cleanPath((decoded.startsWith('/')?'':(pathBase(sourcePath)?pathBase(sourcePath)+'/':''))+decoded);
-}
-function fb3ReadRelationships(packageMap,relsPath){
- if(!packageMap.has(relsPath))return[];
- const document=xml(utf8.decode(packageMap.get(relsPath)));
- if(document.documentElement.localName!=='Relationships')throw Error('Invalid FB3 relationships root: '+relsPath);
- const seen=new Set(),relationships=[];
- for(const rel of nodes(document,'Relationship')){
-  const id=rel.getAttribute('Id')||'',type=rel.getAttribute('Type')||'',target=rel.getAttribute('Target')||'';
-  const mode=(rel.getAttribute('TargetMode')||'Internal').toLowerCase();
-  if(!id||seen.has(id)||!type||!target)throw Error('FB3 relationship is missing or duplicates Id, Type or Target: '+relsPath);
-  if(mode!=='internal'&&mode!=='external')throw Error('Invalid FB3 relationship TargetMode: '+relsPath);
-  seen.add(id);
-  relationships.push({id,type,target,mode});
- }
- return relationships;
-}
-async function readFb3(input,depth=0){
- if(depth>=3)throw Error('FB3 nested package depth exceeds the limit');
- const packageMap=await unzip(input);
- let bodyPath=fb3FindPart(packageMap,'fb3/body.xml'),descPath=fb3FindPart(packageMap,'fb3/description.xml');
- if(!bodyPath||!descPath){
-  const nested=[...packageMap.entries()].filter(([path])=>path.toLowerCase().endsWith('.fb3'));
-  if(nested.length!==1)throw Error('FB3 ZIP must contain one FB3 package');
-  return readFb3(nested[0][1],depth+1);
- }
- const rootRelationships=fb3ReadRelationships(packageMap,'_rels/.rels');
- const bookRelationship=rootRelationships.find(rel=>rel.type.toLowerCase().includes('/book')&&rel.mode==='internal');
- if(bookRelationship){
-  const target=fb3ResolveTarget('',bookRelationship.target);
-  if(!packageMap.has(target))throw Error('FB3 Book relationship target is missing: '+target);
-  descPath=target;
- }
- const descriptionRelationships=fb3ReadRelationships(packageMap,fb3RelationshipPart(descPath));
- const bodyRelationship=descriptionRelationships.find(rel=>rel.type.toLowerCase().includes('/body')&&rel.mode==='internal');
- if(bodyRelationship){
-  const target=fb3ResolveTarget(descPath,bodyRelationship.target);
-  if(!packageMap.has(target))throw Error('FB3 body relationship target is missing: '+target);
-  bodyPath=target;
- }
- const bodyDoc=xml(utf8.decode(packageMap.get(bodyPath)));
- const descDoc=xml(utf8.decode(packageMap.get(descPath)));
- const body=bodyDoc.documentElement;
- if(body.localName!=='fb3-body'||descDoc.documentElement.localName!=='fb3-description')throw Error('Invalid FB3 body or description root element');
- const imageRelationships=fb3ReadRelationships(packageMap,fb3RelationshipPart(bodyPath));
- const imageRelations=new Map();
- for(const rel of imageRelationships){
-  if(!rel.type.toLowerCase().includes('/image')||rel.mode!=='internal')continue;
-  const target=fb3ResolveTarget(bodyPath,rel.target);
-  if(!packageMap.has(target))throw Error('FB3 image relationship target is missing: '+target);
-  imageRelations.set(rel.id,target);
- }
- const contentTypes=new Map(),defaultTypes=new Map();
- if(packageMap.has('[Content_Types].xml')){
-  const types=xml(utf8.decode(packageMap.get('[Content_Types].xml')));
-  for(const item of nodes(types,'Override')){
-   const part=(item.getAttribute('PartName')||'').replace(/^\/+/,'');
-   const type=item.getAttribute('ContentType')||'';
-   if(part&&type)contentTypes.set(cleanPath(part),type);
-  }
-  for(const item of nodes(types,'Default')){
-   const ext=(item.getAttribute('Extension')||'').toLowerCase(),type=item.getAttribute('ContentType')||'';
-   if(ext&&type)defaultTypes.set(ext,type);
-  }
- }
- const mediaFor=path=>{
-  if(contentTypes.has(path))return contentTypes.get(path);
-  const ext=(path.split('.').pop()||'').toLowerCase();
-  return defaultTypes.get(ext)||({'jpg':'image/jpeg','jpeg':'image/jpeg','png':'image/png','gif':'image/gif','svg':'image/svg+xml','webp':'image/webp','avif':'image/avif'})[ext]||'application/octet-stream';
- };
- const resources=[],resourceByTarget=new Map(),resourceById=new Map();
- function addImageResource(target,id){
-  if(resourceByTarget.has(target)){
-   const existing=resourceByTarget.get(target);
-   if(id)resourceById.set(id,existing);
-   return existing;
-  }
-  const data=packageMap.get(target);
-  if(!data)throw Error('FB3 image resource is missing: '+target);
-  const media=mediaFor(target),ext=(target.split('.').pop()||'bin').toLowerCase();
-  const outputPath='OEBPS/images/fb3-image-'+(resources.length+1)+'.'+ext;
-  const resource={sourcePath:outputPath,path:outputPath,media,data};
-  resources.push(resource);
-  resourceByTarget.set(target,resource);
-  resourceById.set(target,resource);
-  if(id)resourceById.set(id,resource);
-  return resource;
- }
- for(const [id,target] of imageRelations)addImageResource(target,id);
- const titleNode=node(descDoc,'title');
- const title=node(titleNode||descDoc,'main')?.textContent.trim()||'Untitled';
- const language=val(descDoc,'lang')||'und';
- const authors=nodes(descDoc,'subject').filter(item=>item.getAttribute('link')==='author')
-  .map(item=>['first-name','middle-name','last-name'].map(name=>val(item,name)).filter(Boolean).join(' ').trim()||val(item,'main'))
-  .filter(Boolean);
- const annotationNode=node(descDoc,'annotation');
- const description=annotationNode?.textContent.trim()||'';
- const publisherInfo=node(descDoc,'paper-publish-info');
- const publisher=publisherInfo?node(publisherInfo,'title')?.textContent.trim()||'':'';
- const writtenInfo=node(descDoc,'written');
- const writtenDate=writtenInfo?node(writtenInfo,'date'):null;
- const date=writtenDate?.getAttribute('value')||writtenDate?.textContent.trim()||'';
- const classification=node(descDoc,'fb3-classification');
- const subjects=classification?nodes(classification,'subject').map(item=>item.textContent.trim()).filter(Boolean):[];
- const documentInfo=node(descDoc,'document-info');
- const identifier=documentInfo?.getAttribute('id')||(documentInfo?val(documentInfo,'id'):'');
- const rights=val(descDoc,'rights');
- const render=n=>{
-  if(n.nodeType===3)return esc(n.nodeValue||'');
-  if(n.nodeType!==1)return'';
-  const tag=n.localName.toLowerCase();
-  if(tag==='img'||tag==='image'){
-   const raw=n.getAttribute('src')||n.getAttribute('href')||n.getAttributeNS('http://www.w3.org/1999/xlink','href')||n.getAttribute('id')||'';
-   const key=raw.replace(/^#/,'').trim();
-   const target=imageRelations.get(key)||(packageMap.has(key)?key:fb3ResolveTarget(bodyPath,key));
-   let resource=resourceById.get(key)||resourceByTarget.get(target);
-   if(!resource&&packageMap.has(target))resource=addImageResource(target,key);
-   if(!resource)return esc(n.getAttribute('alt')||'');
-   const alt=n.getAttribute('alt')||n.getAttribute('title')||'';
-   return'<img src="../images/'+esc(basenamePath(resource.path))+'" alt="'+esc(alt)+'"/>';
-  }
-  const children=[...n.childNodes].map(render).join('');
-  if(tag==='p')return'<p>'+children+'</p>';
-  if(tag==='strong'||tag==='b')return'<strong>'+children+'</strong>';
-  if(tag==='em'||tag==='emphasis'||tag==='i')return'<em>'+children+'</em>';
-  if(tag==='del'||tag==='strikethrough')return'<del>'+children+'</del>';
-  if(tag==='subtitle')return'<h3>'+children+'</h3>';
-  if(tag==='title')return'<h2>'+children+'</h2>';
-  if(tag==='br')return'<br/>';
-  if(tag==='a'){
-   const href=n.getAttribute('href')||n.getAttribute('src')||'';
-   return href?'<a href="'+esc(href)+'">'+children+'</a>':children;
-  }
-  if(tag==='section'||tag==='div'||tag==='body'||tag==='fb3-body')return children;
-  return children;
- };
- const sections=[...body.children].filter(element=>element.localName.toLowerCase()==='section');
- const chapters=sections.length
-  ?sections.map(section=>({title:'',html:sanitize([...section.childNodes].map(render).join(''))}))
-  :[{title:'',html:sanitize([...body.childNodes].map(render).join(''))}];
- const book={title,author:authors.join(', '),language,chapters,resources};
- if(description)book.description=description;
- if(publisher)book.publisher=publisher;
- if(subjects.length)book.subjects=subjects;
- if(identifier)book.identifier=identifier;
- if(date)book.date=date;
- if(rights)book.rights=rights;
- const cover=nodes(descDoc,'object').find(item=>(item.getAttribute('link')||'').toLowerCase().includes('cover'));
- const coverId=cover?.getAttribute('id')||'';
- const coverResource=resourceById.get(coverId)||resourceByTarget.get(imageRelations.get(coverId)||coverId);
- if(coverResource){book.coverData=coverResource.data;book.coverMediaType=coverResource.media;}
- return book;
-}
-async function toFb3(b,opts={}){
- const fb2Doc=xml(toFb2(b,opts)),fb2Body=nodes(fb2Doc,'body')[0],binaryMap=new Map(nodes(fb2Doc,'binary').map(item=>[item.getAttribute('id'),item])),imageEntries=[],imageRels=[],contentDefaults=new Map([['rels','application/vnd.openxmlformats-package.relationships+xml'],['xml','application/xml']]);let imageIndex=0,coverRelationId='';
- const coverImage=nodes(fb2Doc,'coverpage')[0]?.getElementsByTagNameNS('http://www.gribuser.ru/xml/fictionbook/2.0','image')[0];
- const coverBinaryId=(coverImage?.getAttributeNS('http://www.w3.org/1999/xlink','href')||'').replace(/^#/,'');
- const serializeNode=n=>{
-  if(n.nodeType===3)return esc(n.nodeValue||'');
-  if(n.nodeType!==1)return'';
-  const tag=n.localName,attrObject={};
-  for(const attribute of [...n.attributes]){
-   if(attribute.name.startsWith('xmlns'))continue;
-   if(attribute.localName==='href'&&attribute.namespaceURI==='http://www.w3.org/1999/xlink')attrObject.href=attribute.value;
-   else attrObject[attribute.localName]=attribute.value;
-  }
-  if(tag==='image'){
-   const href=n.getAttributeNS('http://www.w3.org/1999/xlink','href')||'',id=href.replace(/^#/,'').trim(),binary=binaryMap.get(id);
-   if(binary?.textContent){
-    try{
-     const data=b64bytes(binary.textContent),media=binary.getAttribute('content-type')||'application/octet-stream',ext=({'image/jpeg':'jpg','image/png':'png','image/gif':'gif','image/svg+xml':'svg','image/webp':'webp'})[media]||'bin';
-     imageIndex++;const target='fb3/img/image_'+imageIndex+'.'+ext,relationId='image_'+imageIndex;
-     imageEntries.push([target,data]);
-     imageRels.push('<Relationship Id="'+relationId+'" Type="http://www.fictionbook.org/FictionBook3/relationships/image" Target="/'+target+'"/>');
-     if(id===coverBinaryId)coverRelationId=relationId;
-     contentDefaults.set(ext,media);attrObject.src=relationId;
-     return'<img'+Object.entries(attrObject).map(([key,value])=>' '+key+'="'+esc(value)+'"').join('')+'/>';
-    }catch{}
-   }
-   return'';
-  }
-  const attributes=Object.entries(attrObject).map(([key,value])=>' '+key+'="'+esc(value)+'"').join('');
-  const children=[...n.childNodes].map(serializeNode).join('');
-  return children?'<'+tag+attributes+'>'+children+'</'+tag+'>':'<'+tag+attributes+'/>';
- };
- const bodyXml='<?xml version="1.0" encoding="UTF-8"?><fb3-body xmlns="http://www.fictionbook.org/FictionBook3/body" xmlns:xlink="http://www.w3.org/1999/xlink">'+[...fb2Body.childNodes].map(serializeNode).join('')+'</fb3-body>';
- const title=val(fb2Doc,'book-title')||b.title||'Untitled',language=val(fb2Doc,'lang')||b.language||'und';
- const fb2Authors=nodes(fb2Doc,'author').map(author=>['first-name','middle-name','last-name'].map(name=>val(author,name)).filter(Boolean).join(' ').trim()).filter(Boolean);
- const authors=fb2Authors.length?fb2Authors:String(b.author||'').split(/\s*[;,]\s*/).map(author=>author.trim()).filter(Boolean);
- const subjects=Array.isArray(b.subjects)?b.subjects:[];
- const annotation=b.description?'<annotation><p>'+esc(b.description)+'</p></annotation>':'';
- const publisher=b.publisher?'<paper-publish-info><title>'+esc(b.publisher)+'</title></paper-publish-info>':'';
- const date=b.date?'<written><date value="'+esc(String(b.date).slice(0,10))+'">'+esc(b.date)+'</date></written>':'';
- const rights=b.rights?'<rights>'+esc(b.rights)+'</rights>':'';
- const identifier=b.identifier?'<document-info id="'+esc(b.identifier)+'"/>':'<document-info/>';
- const classification='<fb3-classification><class contents="standalone">novel</class>'+subjects.map(subject=>'<subject>'+esc(subject)+'</subject>').join('')+'</fb3-classification>';
- const relationMetadata=authors.map((author,index)=>{const parts=author.trim().split(/\s+/),first=parts.length>1?parts.shift():'',last=parts.join(' ')||author;return'<subject id="einkxt-author-'+(index+1)+'" link="author"><title><main>'+esc(author)+'</main></title>'+(first?'<first-name>'+esc(first)+'</first-name>':'')+'<last-name>'+esc(last)+'</last-name></subject>';}).join('')+(coverRelationId?'<object id="'+coverRelationId+'" link="cover"/>':'');
- const description='<?xml version="1.0" encoding="UTF-8"?><fb3-description xmlns="http://www.fictionbook.org/FictionBook3/description" version="1.0"><title><main>'+esc(title)+'</main></title><fb3-relations>'+relationMetadata+'</fb3-relations>'+classification+'<lang>'+esc(language)+'</lang>'+annotation+publisher+date+rights+identifier+'</fb3-description>';
- const types='<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'+[...contentDefaults].map(([extension,media])=>'<Default Extension="'+extension+'" ContentType="'+media+'"/>').join('')+'<Override PartName="/fb3/description.xml" ContentType="application/fb3-description+xml"/><Override PartName="/fb3/body.xml" ContentType="application/fb3-body+xml"/></Types>';
- const rootRels='<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="meta/core.xml"/><Relationship Id="rId2" Type="http://www.fictionbook.org/FictionBook3/relationships/Book" Target="fb3/description.xml"/></Relationships>';
- const descRels='<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://www.fictionbook.org/FictionBook3/relationships/body" Target="body.xml"/></Relationships>';
- const bodyRels='<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+imageRels.join('')+'</Relationships>';
- const core='<?xml version="1.0"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>'+esc(title)+'</dc:title><dc:creator>'+esc(authors.join(', '))+'</dc:creator><dc:description>'+esc(b.description||'')+'</dc:description></cp:coreProperties>';
- return zip([['[Content_Types].xml',types],['_rels/.rels',rootRels],['fb3/description.xml',description],['fb3/body.xml',bodyXml],['fb3/_rels/description.xml.rels',descRels],['fb3/_rels/body.xml.rels',bodyRels],['meta/core.xml',core],...imageEntries],'application/fictionbook3+zip');
-}
-async function parse(file,opts){const name=file.name.toLowerCase();if(name.endsWith('.pdf'))return readPdf(file);const b=new Uint8Array(await file.arrayBuffer());if(name.endsWith('.fb2.zip')||name.endsWith('.fbz')){const z=await unzip(b),entries=[...z.entries()].filter(([p])=>p.toLowerCase().endsWith('.fb2'));if(entries.length!==1)throw Error('FB2 ZIP must contain exactly one .fb2 file');return readFb2(utf8.decode(entries[0][1]));}if(name.endsWith('.fb3.zip')||name.endsWith('.fb3'))return readFb3(b);if(/\.(?:epub[23]?|kepub)$/.test(name)){if(opts.repair_resources){const report=await auditEpub(file);if(report.unique_repairs.length){const repaired=await repairEpub(file);file=new File([repaired],file.name,{type:file.type||'application/epub+zip'});}}return readEpub(file);}if(name.endsWith('.mobi')||name.endsWith('.azw')||name.endsWith('.azw3')||name.endsWith('.azw8'))return readMobi(file);const s=decode(b,opts.txt_encoding||'auto');if(name.endsWith('.fb2'))return readFb2(s);if(name.endsWith('.odt'))return readOdt(file);if(name.endsWith('.docx'))return readDocx(file);if(name.endsWith('.rtf'))return{title:file.name.replace(/\.[^.]+$/,''),author:'',language:'en',chapters:[{title:'',html:txtHtml(rtfToText(s),opts)}]};if(name.endsWith('.md')||name.endsWith('.markdown'))return{title:file.name.replace(/\.[^.]+$/,''),author:'',language:'en',chapters:[{title:'',html:sanitize(mdHtml(s))}]};if(name.endsWith('.html')||name.endsWith('.htm')||name.endsWith('.xhtml')){const d=new DOMParser().parseFromString(s,'text/html'),author=d.querySelector('meta[name="author"],meta[property="article:author"]')?.getAttribute('content')||'';return{title:d.title||file.name,author,language:d.documentElement.lang||'en',chapters:[{title:'',html:sanitize(d.body.innerHTML)}]};}if(name.endsWith('.txt'))return{title:file.name.replace(/\.[^.]+$/,''),author:'',language:'en',chapters:[{title:'',html:txtHtml(s,opts)}]};throw Error('Unsupported browser input format: '+file.name);}
-function rewriteChapter(ch,index,b){
- const html=sanitize(ch.html);if(!ch.sourcePath||!b.resources?.length&&!b.spineMap)return html;
- const d=new DOMParser().parseFromString('<html><body>'+html+'</body></html>','text/html'),resourceMap=new Map((b.resources||[]).map(r=>[r.sourcePath,r.path]));
- for(const el of d.body.querySelectorAll('[src],[href]'))for(const attr of ['src','href']){if(!el.hasAttribute(attr))continue;const href=el.getAttribute(attr)||'';if(!href||/^(https?:|data:|mailto:|#|\/\/)/i.test(href))continue;const match=href.match(/^([^?#]*)([?#].*)?$/),ref=match?.[1]||'',suffix=match?.[2]||'';if(!ref)continue;let target;try{target=pathResolve(pathBase(ch.sourcePath),ref);}catch{continue;}let out;if(b.spineMap?.has(target))out='OEBPS/text/chapter'+b.spineMap.get(target)+'.xhtml';else if(resourceMap.has(target))out=resourceMap.get(target);else continue;el.setAttribute(attr,relativePath('OEBPS/text/chapter'+index+'.xhtml',out)+suffix);}
- return d.body.innerHTML;
-}
-function koboWrapHtml(html,chapterIndex){const d=new DOMParser().parseFromString('<html><body>'+sanitize(html)+'</body></html>','text/html'),walker=d.createTreeWalker(d.body,NodeFilter.SHOW_TEXT),texts=[];let n,count=0;while((n=walker.nextNode()))if(n.nodeValue.trim()&&!/^(script|style)$/i.test(n.parentElement?.tagName||''))texts.push(n);for(const textNode of texts){const span=d.createElement('span');span.className='koboSpan';span.id='kobo.'+(chapterIndex+1)+'.'+(++count);span.textContent=textNode.nodeValue;textNode.replaceWith(span);}return d.body.innerHTML;}
-const DC_METADATA='http://purl.org/dc/elements/1.1/';
-const OPF_METADATA='http://www.idpf.org/2007/opf';
-const metadataTerms={
- title:'title',authors:'creator',language:'language',identifiers:'identifier',
- subjects:'subject',description:'description',publisher:'publisher',date:'date'
-};
-const listMetadata=new Set(['authors','identifiers','subjects']);
-const epubOutputs=new Set(['epub2','epub3','kepub']);
-const metadataText=node=>(node?.textContent||'').trim();
-const propertyIs=(node,name)=>node.localName==='meta'&&node.getAttribute('property')===name;
-const legacyMetaIs=(node,name)=>node.localName==='meta'&&node.getAttribute('name')===name;
-
-function collectionIds(entries){
- return new Set(entries.filter(node=>propertyIs(node,'collection-type')&&metadataText(node)==='series')
-  .map(node=>node.getAttribute('refines')).filter(value=>value?.startsWith('#')).map(value=>value.slice(1)));
-}
-function sourceBookMetadata(book){
- const entries=[...(book.epubMetadata?.children||[])];
- const dcValues=term=>entries.filter(node=>node.namespaceURI===DC_METADATA&&node.localName===term)
-  .map(metadataText).filter(Boolean);
- const seriesIds=collectionIds(entries);
- const series=entries.find(node=>propertyIs(node,'belongs-to-collection')&&seriesIds.has(node.id));
- const seriesIndex=series&&entries.find(node=>propertyIs(node,'group-position')
-  &&node.getAttribute('refines')==='#'+series.id);
- const legacy=name=>entries.find(node=>legacyMetaIs(node,name))?.getAttribute('content')||'';
- const identifiers=dcValues('identifier'),authors=dcValues('creator'),subjects=dcValues('subject');
- if(book.epubUidId){
-  const primary=metadataText(entries.find(node=>node.namespaceURI===DC_METADATA
-   &&node.localName==='identifier'&&node.id===book.epubUidId));
-  const position=identifiers.indexOf(primary);
-  if(position>0)identifiers.unshift(identifiers.splice(position,1)[0]);
- }
- return {
-  title:book.title||'',language:book.language||'',
-  authors:authors.length?authors:book.authors?.length?book.authors:book.author?[book.author]:[],
-  identifiers:identifiers.length?identifiers:book.identifiers?.length?book.identifiers:book.identifier?[book.identifier]:[],
-  subjects:subjects.length?subjects:book.subjects||[],
-  description:dcValues('description')[0]||book.description||'',
-  publisher:dcValues('publisher')[0]||book.publisher||'',
-  date:dcValues('date')[0]||book.date||'',
-  series:metadataText(series)||legacy('calibre:series')||book.series||'',
-  series_index:metadataText(seriesIndex)||legacy('calibre:series_index')||book.series_index||''
- };
-}
-
-export async function inspectBookMetadata(file,opts={}){
- return sourceBookMetadata(await parse(file,opts));
-}
-
-function metadataOverrides(values){
- if(values==null)return {};
- if(typeof values!=='object'||Array.isArray(values))throw Error('Invalid metadata overrides.');
- const readText=(value,limit)=>{
-  if(typeof value!=='string'||value.length>limit||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/u.test(value)){
-   throw Error('Invalid metadata value.');
-  }
-  return value.trim();
- };
- const overrides={};
- for(const [field,value] of Object.entries(values)){
-  if(!Object.hasOwn(metadataTerms,field)&&field!=='series'&&field!=='series_index')throw Error('Invalid metadata field.');
-  if(listMetadata.has(field)){
-   if(!Array.isArray(value)||value.length>100)throw Error('Invalid metadata list.');
-   overrides[field]=value.map(item=>readText(item,2048)).filter(Boolean);
-  }else{
-   overrides[field]=readText(value,field==='description'?20000:2048);
-  }
- }
- if(overrides.series_index&&!/^[+-]?[0-9]+(?:\.[0-9]+)?$/.test(overrides.series_index)){
-  throw Error('The series index must be a number.');
- }
- return overrides;
-}
-
-function keptEpubMetadata(entries,overrides,version){
- const otherSeries=collectionIds(entries);
- const changed=new Set(Object.keys(overrides).map(field=>metadataTerms[field]));
- const editSeries=Object.hasOwn(overrides,'series')||Object.hasOwn(overrides,'series_index');
- const dropped=new Set(entries.filter(node=>
-  (node.namespaceURI===DC_METADATA&&changed.has(node.localName))
-  ||(editSeries&&(otherSeries.has(node.id)&&propertyIs(node,'belongs-to-collection')
-      ||legacyMetaIs(node,'calibre:series')||legacyMetaIs(node,'calibre:series_index')))
-  ||legacyMetaIs(node,'cover')||propertyIs(node,'dcterms:modified')
-  ||(version==='2.0'&&node.namespaceURI===OPF_METADATA
-      &&((node.localName==='meta'&&node.hasAttribute('property'))||node.hasAttribute('refines')))
- ));
- const byTarget=new Map();
- for(const node of entries){
-  const target=node.getAttribute('refines');
-  if(!target)continue;
-  if(!byTarget.has(target))byTarget.set(target,[]);
-  byTarget.get(target).push(node);
- }
- const removed=[...dropped];
- while(removed.length){
-  const {id}=removed.pop();
-  if(!id)continue;
-  for(const node of byTarget.get('#'+id)||[]){
-   if(!dropped.has(node)){dropped.add(node);removed.push(node);}
-  }
- }
- return entries.filter(node=>!dropped.has(node));
-}
-
-function epubMetadataXml(book,version,opts,coverMeta){
- const overrides=metadataOverrides(opts.metadata_overrides);
- const source=sourceBookMetadata(book);
- const preserve=opts.preserve_metadata!==false;
- const metadata=preserve?{...source,...overrides}:{title:source.title,language:source.language,...overrides};
- if(overrides.series_index&&!metadata.series)throw Error('A series index requires a series name.');
- const entries=preserve?keptEpubMetadata([...(book.epubMetadata?.children||[])],overrides,version)
-  .filter(node=>node.namespaceURI===DC_METADATA||node.namespaceURI===OPF_METADATA&&['meta','link'].includes(node.localName))
-  .map(node=>node.cloneNode(true)):[];
- const ids=new Set(entries.map(node=>node.id).filter(Boolean));
- const uniqueId=base=>{
-  let key=base,index=2;
-  while(ids.has(key))key=base+'-'+index++;
-  ids.add(key);
-  return key;
- };
- const dcNodes=term=>entries.filter(node=>node.namespaceURI===DC_METADATA&&node.localName===term&&metadataText(node));
- const declaredIds=dcNodes('identifier');
- const primary=declaredIds.find(node=>node.id===book.epubUidId)||declaredIds[0];
- const uid=metadataText(primary)||metadata.identifiers?.[0]||'urn:uuid:'+crypto.randomUUID();
- const uidId=primary?.getAttribute('id')||uniqueId('einkxt-uid');
- if(primary&&!primary.id)primary.setAttribute('id',uidId);
- const fields=[];
- const add=(name,value)=>fields.push('<dc:'+name+'>'+esc(value)+'</dc:'+name+'>');
- if(!primary){
-  fields.push('<dc:identifier id="'+esc(uidId)+'">'+esc(uid)+'</dc:identifier>');
-  for(const alternate of metadata.identifiers?.slice(1)||[])add('identifier',alternate);
- }
- const title=metadata.title||'Untitled';
- const language=metadata.language||'und';
- if(!dcNodes('title').length)add('title',title);
- if(!dcNodes('language').length)add('language',language);
- for(const field of ['authors','subjects','description','publisher','date']){
-  const term=metadataTerms[field];
-  if(dcNodes(term).length||!metadata[field])continue;
-  for(const value of Array.isArray(metadata[field])?metadata[field]:[metadata[field]])add(term,value);
- }
- const hasSeries=entries.some(node=>legacyMetaIs(node,'calibre:series'))||collectionIds(entries).size>0;
- if(metadata.series&&!hasSeries){
-  if(version==='2.0'){
-   fields.push('<meta name="calibre:series" content="'+esc(metadata.series)+'"/>');
-   if(metadata.series_index)fields.push('<meta name="calibre:series_index" content="'+esc(metadata.series_index)+'"/>');
-  }else{
-   const id=uniqueId('einkxt-series');
-   fields.push('<meta id="'+id+'" property="belongs-to-collection">'+esc(metadata.series)+'</meta>');
-   fields.push('<meta refines="#'+id+'" property="collection-type">series</meta>');
-   if(metadata.series_index)fields.push('<meta refines="#'+id+'" property="group-position">'+esc(metadata.series_index)+'</meta>');
-  }
- }
- const serializer=new XMLSerializer();
- const retained=entries.map(node=>serializer.serializeToString(node)).join('');
- const modified=version==='3.0'?'<meta property="dcterms:modified">'+new Date().toISOString().replace(/\.\d+Z$/,'Z')+'</meta>':'';
- return {xml:'<metadata xmlns:dc="'+DC_METADATA+'">'+fields.join('')+retained+coverMeta+modified+'</metadata>',uid,uidId,title};
-}
-
-async function toEpub(b,version,kepub=false,opts={}){
- const entries=[['mimetype',enc.encode('application/epub+zip')]],ids=b.chapters.map((_,i)=>'c'+i),chapManifest=b.chapters.map((_,i)=>'<item id="c'+i+'" href="text/chapter'+i+'.xhtml" media-type="application/xhtml+xml"/>').join(''),coverIndex=(b.resources||[]).findIndex(r=>b.coverData&&r.data===b.coverData),resourceManifest=(b.resources||[]).map((r,i)=>'<item id="r'+i+'" href="'+esc(r.path.slice('OEBPS/'.length))+'" media-type="'+esc(r.media||'application/octet-stream')+'"'+(version==='3.0'&&i===coverIndex?' properties="cover-image"':'')+'/>').join(''),coverMeta=version==='2.0'&&coverIndex>=0?'<meta name="cover" content="r'+coverIndex+'"/>':'',spine=ids.map(id=>'<itemref idref="'+id+'"/>').join('');
- const metadata=epubMetadataXml(b,version,opts,coverMeta);
- const preserveSourceToc=opts.rebuild_toc===false&&!opts.split_chapters&&Array.isArray(b.tocEntries)&&b.tocEntries.length>0;
- const tocEntries=preserveSourceToc?b.tocEntries.map(entry=>({bodyIndex:Number(entry.bodyIndex)||0,fragment:entry.fragment||'',label:entry.label||'',level:Number(entry.level)||1})).filter(entry=>entry.bodyIndex>=0&&entry.bodyIndex<b.chapters.length&&entry.label).map(entry=>({...entry,href:'text/chapter'+entry.bodyIndex+'.xhtml'+(entry.fragment?'#'+entry.fragment:'')})):b.chapters.map((chapter,index)=>({bodyIndex:index,fragment:'',label:chapter.title||'Chapter '+(index+1),level:1,href:'text/chapter'+index+'.xhtml'}));
- const tocTree=[],tocStack=[{level:0,children:tocTree}];
- for(const entry of tocEntries){const level=Math.max(1,Math.min(6,entry.level||1));while(tocStack.length>1&&tocStack[tocStack.length-1].level>=level)tocStack.pop();const item={level,label:entry.label,href:entry.href,children:[]};tocStack[tocStack.length-1].children.push(item);tocStack.push({level,children:item.children});}
- const renderNavList=items=>'<ol>'+items.map(item=>'<li><a href="'+esc(item.href)+'">'+esc(item.label)+'</a>'+(item.children.length?renderNavList(item.children):'')+'</li>').join('')+'</ol>';
- let playOrder=0;const renderNcx=items=>items.map(item=>{playOrder++;return '<navPoint id="nav'+playOrder+'" playOrder="'+playOrder+'"><navLabel><text>'+esc(item.label)+'</text></navLabel><content src="'+esc(item.href)+'"/>'+renderNcx(item.children)+'</navPoint>';}).join('');
- const nav='<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>Contents</title></head><body><nav epub:type="toc"><h1>Contents</h1>'+renderNavList(tocTree)+'</nav></body></html>';
- const ncx='<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><head><meta name="dtb:uid" content="'+esc(metadata.uid)+'"/></head><docTitle><text>'+esc(metadata.title)+'</text></docTitle><navMap>'+renderNcx(tocTree)+'</navMap></ncx>';
- const navItem=version==='3.0'?'<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>':'<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>';
- const spineAttrs=version==='2.0'?' toc="ncx"':'';
- entries.push(['META-INF/container.xml',enc.encode('<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>')]);
- const prefix=version==='3.0'&&b.epubPrefix?' prefix="'+esc(b.epubPrefix)+'"':'';
- entries.push(['OEBPS/content.opf',enc.encode('<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="'+version+'" unique-identifier="'+esc(metadata.uidId)+'"'+prefix+'>'+metadata.xml+'<manifest>'+chapManifest+resourceManifest+navItem+'</manifest><spine'+spineAttrs+'>'+spine+'</spine></package>')]);
- if(version==='3.0')entries.push(['OEBPS/nav.xhtml',enc.encode('<?xml version="1.0" encoding="UTF-8"?>'+nav)]);else entries.push(['OEBPS/toc.ncx',enc.encode('<?xml version="1.0" encoding="UTF-8"?>'+ncx)]);
- b.chapters.forEach((c,i)=>entries.push(['OEBPS/text/chapter'+i+'.xhtml',enc.encode('<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>'+esc(c.title)+'</title></head><body>'+(kepub?koboWrapHtml(rewriteChapter(c,i,b),i):rewriteChapter(c,i,b))+'</body></html>')]));
- for(const r of b.resources||[])entries.push([r.path,r.data]);
- return zip(entries,'application/epub+zip',opts.output_compression||'standard');
-}
-export async function inspectBookImages(file,options={}){
- const book=await parse(file,options);
- const images=(book.resources||[])
-  .filter(resource=>(resource.media||'').toLowerCase().startsWith('image/'))
-  .map(({path,sourcePath,media,data})=>({path:sourcePath||path,media,data,cover:false}));
- if(book.coverData){
-  const index=images.findIndex(image=>image.data===book.coverData);
-  const cover=index>=0?images.splice(index,1)[0]:{
-   path:'',media:book.coverMediaType||'image/jpeg',data:book.coverData
-  };
-  images.unshift({...cover,cover:true});
- }
- return images;
-}
-
-function isAnimatedPng(data){
- const view=new DataView(data.buffer,data.byteOffset,data.byteLength);
- for(let offset=8;offset+12<=data.length;){
-  const length=view.getUint32(offset),type=view.getUint32(offset+4);
-  if(length>data.length-offset-12||type===0x49444154)return false;
-  if(type===0x6163544c)return true; // acTL, before the first IDAT
-  offset+=length+12;
- }
- return false;
-}
-
-const clampByte=value=>Math.max(0,Math.min(255,value));
-const luminance=(red,green,blue)=>Math.round(red*.299+green*.587+blue*.114);
-
-function processRasterPixels(pixels,width,height,options){
- const {brightness,contrast,whitening,grayscale,levels,dither}=options;
- if(brightness!==1){
-  for(let i=0;i<pixels.length;i+=4){
-   for(let channel=0;channel<3;channel++)pixels[i+channel]=Math.trunc(clampByte(pixels[i+channel]*brightness));
-  }
- }
- if(contrast!==1){
-  let sum=0;
-  for(let i=0;i<pixels.length;i+=4)sum+=luminance(pixels[i],pixels[i+1],pixels[i+2]);
-  const mean=Math.round(sum/(width*height));
-  for(let i=0;i<pixels.length;i+=4){
-   for(let channel=0;channel<3;channel++){
-    pixels[i+channel]=Math.trunc(clampByte(mean+(pixels[i+channel]-mean)*contrast));
-   }
-  }
- }
- if(whitening){
-  const threshold=255-Math.round(127*whitening/100);
-  for(let i=0;i<pixels.length;i+=4){
-   for(let channel=0;channel<3;channel++)if(pixels[i+channel]>=threshold)pixels[i+channel]=255;
-  }
- }
- if(!grayscale)return;
- const step=255/(levels-1);
- if(dither==='none'||levels===256){
-  for(let i=0;i<pixels.length;i+=4){
-   const value=Math.round(luminance(pixels[i],pixels[i+1],pixels[i+2])/step)*step;
-   pixels[i]=pixels[i+1]=pixels[i+2]=value;
-  }
-  return;
- }
- const kernel=dither==='floyd-steinberg'
-  ?[[1,0,7/16],[-1,1,3/16],[0,1,5/16],[1,1,1/16]]
-  :[[1,0,1/8],[2,0,1/8],[-1,1,1/8],[0,1,1/8],[1,1,1/8],[0,2,1/8]];
- const errors=Array.from({length:3},()=>new Float64Array(width));
- for(let y=0;y<height;y++){
-  const current=errors[0];
-  for(let x=0;x<width;x++){
-   const index=(y*width+x)*4;
-   const old=clampByte(luminance(pixels[index],pixels[index+1],pixels[index+2])+current[x]);
-   const value=Math.round(old/step)*step;
-   pixels[index]=pixels[index+1]=pixels[index+2]=value;
-   const error=old-value;
-   if(!error)continue;
-   for(const [dx,dy,weight] of kernel){
-    const target=x+dx;
-    if(target>=0&&target<width)errors[dy][target]+=error*weight;
-   }
-  }
-  current.fill(0);
-  errors.push(errors.shift());
- }
-}
-
-export async function optimizeBrowserImage(data,media,opts){
- const type=(media||'').toLowerCase().split(';')[0].trim();
- if(!['image/png','image/jpeg'].includes(type)||typeof createImageBitmap!=='function')return{data,media};
- if(type==='image/png'&&isAnimatedPng(data))return{data,media};
- let bitmap;
- try{bitmap=await createImageBitmap(new Blob([data],{type}));}catch{return{data,media};}
- const bounded=(value,min,max,fallback)=>Number.isFinite(value)?Math.min(max,Math.max(min,value)):fallback;
- const brightness=bounded(opts.image_brightness,0,4,1);
- const contrast=bounded(opts.image_contrast,0,4,1);
- const whitening=bounded(opts.image_whiten_background,0,100,0);
- const dither=['none','atkinson','floyd-steinberg'].includes(opts.image_dither)
-  ?opts.image_dither:opts.atkinson_dither?'atkinson':'none';
- const levels=[2,4,16,256].includes(opts.image_gray_levels)?opts.image_gray_levels:dither==='none'?256:16;
- const max=bounded(opts.image_max_side,64,10000,1200);
- const scale=Math.min(1,max/Math.max(bitmap.width,bitmap.height));
- const width=Math.max(1,Math.round(bitmap.width*scale)),height=Math.max(1,Math.round(bitmap.height*scale));
- const adjust=brightness!==1||contrast!==1||whitening!==0||opts.image_grayscale;
- let canvas,ctx;
- try{
-  if(scale===1&&!adjust&&type==='image/png')return{data,media};
-  canvas=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(width,height):Object.assign(document.createElement('canvas'),{width,height});
-  ctx=canvas.getContext('2d',{willReadFrequently:Boolean(adjust)});
-  if(!ctx)return{data,media};
-  ctx.drawImage(bitmap,0,0,width,height);
- }finally{bitmap.close();}
- if(adjust){
-  const imageData=ctx.getImageData(0,0,width,height);
-  processRasterPixels(imageData.data,width,height,{brightness,contrast,whitening,grayscale:opts.image_grayscale,levels,dither});
-  ctx.putImageData(imageData,0,0);
- }
- const quality=bounded(opts.jpeg_quality,1,100,84)/100;
- const blob=canvas.convertToBlob?await canvas.convertToBlob({type,quality}):await new Promise(resolve=>canvas.toBlob(resolve,type,quality));
- if(!blob)throw new Error('Browser image optimization failed to encode an image.');
- return{data:new Uint8Array(await blob.arrayBuffer()),media:type};
-}
-function applyBrowserPreservation(book,opts){
- const preserveMetadata=opts.preserve_metadata!==false,preserveCover=opts.preserve_cover!==false;
- const preserveStyles=opts.preserve_styles!==false,preserveFootnotes=opts.preserve_footnotes!==false;
- const preserveInternalLinks=opts.preserve_internal_links!==false,embedFonts=opts.embed_fonts===true;
- if(!preserveMetadata)book.author='';
- if(!preserveCover){book.coverData=null;book.coverMediaType=null;}
- const isFont=r=>/^(?:font\/|application\/(?:font-woff2?|vnd\.ms-opentype|vnd\.ms-fontobject|font-sfnt|x-font-))/i.test(r.media||'')||/\.(?:ttf|otf|woff2?|eot|pfa|pfb)(?:[?#]|$)/i.test(r.path||'');
- book.resources=(book.resources||[]).filter(r=>{
-  if(!preserveStyles&&((r.media||'').toLowerCase().split(';')[0].trim()==='text/css'||/\.css(?:[?#]|$)/i.test(r.path||'')))return false;
-  if(!embedFonts&&isFont(r))return false;
-  if(!embedFonts&&(r.media||'').toLowerCase().split(';')[0].trim()==='text/css'){
-   const css=typeof r.data==='string'?r.data:new TextDecoder().decode(r.data);
-   r.data=new TextEncoder().encode(css.replace(/@font-face\s*\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}/gi,''));
-  }
-  return true;
- });
- const resourcePaths=new Set((book.resources||[]).flatMap(r=>[r.path,r.sourcePath].filter(Boolean).map(p=>p.replace(/^OEBPS\//,''))));
- for(const chapter of book.chapters||[]){
-  const doc=new DOMParser().parseFromString('<html><body>'+sanitize(chapter.html)+'</body></html>','text/html'),body=doc.body;
-  if(!preserveStyles){body.querySelectorAll('style').forEach(el=>el.remove());body.querySelectorAll('[style]').forEach(el=>el.removeAttribute('style'));}
-  if(!preserveFootnotes){
-   const noteEls=[...body.querySelectorAll('*')].filter(el=>{
-    const semantic=[el.getAttribute('epub:type'),el.getAttribute('role'),el.getAttribute('type')].join(' ').toLowerCase();
-    return /(?:^|\s)(?:doc-)?(?:footnote|endnote)(?:\s|$)/.test(semantic);
-   });
-   const noteIds=new Set(noteEls.map(el=>el.id).filter(Boolean));
-   noteEls.forEach(el=>el.remove());
-   body.querySelectorAll('a').forEach(a=>{
-    const semantic=[a.getAttribute('epub:type'),a.getAttribute('role'),a.getAttribute('rel')].join(' ').toLowerCase();
-    const target=(a.getAttribute('href')||'').replace(/^#/,'');
-    if(/noteref|backlink/.test(semantic)||noteIds.has(target)){
-     a.replaceWith(...a.childNodes);
-    }
-   });
-  }
-  if(!preserveInternalLinks){
-   body.querySelectorAll('a[href]').forEach(a=>{
-    const href=(a.getAttribute('href')||'').trim(),semantic=[a.getAttribute('epub:type'),a.getAttribute('role'),a.getAttribute('rel')].join(' ').toLowerCase();
-    if(preserveFootnotes&&/noteref|backlink/.test(semantic))return;
-    if(/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(href))return;
-    const resolved=pathResolve(chapter.sourcePath||'',href),target=resolved.replace(/^OEBPS\//,'');
-    if(resourcePaths.has(resolved)||resourcePaths.has(target))return;
-    const ext=target.includes('.')?target.split('.').pop().toLowerCase():'';
-    if(ext&&!['xhtml','html','htm'].includes(ext))return;
-    a.removeAttribute('href');
-   });
-  }
-  chapter.html=body.innerHTML;
- }
-}
-function applyBrowserCoverOverride(book,override){
- if(!override||!Object.keys(override).length)return;
- if(override.action==='remove'&&Object.keys(override).length===1){book.coverData=null;book.coverMediaType=null;return;}
- if(override.action!=='set'||Object.keys(override).length!==2||typeof override.path!=='string'||!override.path)throw new Error('Invalid cover edit.');
- const resource=(book.resources||[]).find(item=>item.path===override.path||item.sourcePath===override.path);
- if(!resource||!/^image\//i.test(resource.media||''))throw new Error('The selected cover does not match an embedded image resource.');
- book.coverData=resource.data;
- book.coverMediaType=resource.media;
-}
-function ensureEpubCoverResource(book){
- if(!book.coverData||(book.resources||[]).some(resource=>resource.data===book.coverData))return;
- const media=book.coverMediaType||'image/jpeg',extension=({'image/png':'png','image/jpeg':'jpg','image/gif':'gif','image/svg+xml':'svg','image/webp':'webp'})[media]||'bin';
- const paths=new Set((book.resources||[]).map(resource=>resource.path));
- let path='OEBPS/images/einkxt-cover.'+extension,index=2;
- while(paths.has(path)){const suffix=index++;path='OEBPS/images/einkxt-cover-'+suffix+'.'+extension;}
- book.resources??=[];
- book.resources.push({path,sourcePath:path,media,data:book.coverData});
-}
-function cleanBrowserMarkup(book){
- for(const chapter of book.chapters||[]){
-  const doc=new DOMParser().parseFromString('<html><body>'+sanitize(chapter.html)+'</body></html>','text/html');
-  for(const element of [...doc.body.querySelectorAll('style,span')].reverse()){
-   if(!(element.textContent||'').trim()&&element.children.length===0&&element.attributes.length===0)element.remove();
-  }
-  chapter.html=doc.body.innerHTML;
- }
-}
-function browserChapterBlocks(html){
- const doc=new DOMParser().parseFromString('<html><body>'+sanitize(html)+'</body></html>','text/html');
- return [...doc.body.childNodes].filter(node=>node.nodeType===Node.ELEMENT_NODE||(node.nodeType===Node.TEXT_NODE&&(node.nodeValue||'').trim())).map(node=>{
-  if(node.nodeType===Node.ELEMENT_NODE)return node.cloneNode(true);
-  const paragraph=doc.createElement('p');paragraph.textContent=node.nodeValue||'';return paragraph;
- });
-}
-function browserHasHeading(node){
- return /^(?:H[1-6]|TITLE)$/.test(node.tagName)||Boolean(node.querySelector('h1,h2,h3,h4,h5,h6,title'));
-}
-function browserHeadingTitle(nodes,fallback){
- for(const node of nodes){
-  const heading=node.matches?.('h1,h2,h3,h4,h5,h6,title')?node:node.querySelector?.('h1,h2,h3,h4,h5,h6,title');
-  const title=(heading?.textContent||'').replace(/\s+/g,' ').trim();
-  if(title)return title.slice(0,160);
- }
- return fallback;
-}
-async function applyBrowserOptions(book,opts){
- if(opts.cleanup!==false)cleanBrowserMarkup(book);
- applyBrowserPreservation(book,opts);
- if(opts.optimize_images){
-  const excluded=new Set(Array.isArray(opts.image_optimization_exclusions)?opts.image_optimization_exclusions:[]);
-  const optimizeCover=opts.optimize_cover_images!==false,optimizeInterior=opts.optimize_interior_images!==false;
-  const originalCover=book.coverData,coverResource=(book.resources||[]).find(resource=>originalCover&&resource.data===originalCover);
-  for(const resource of book.resources||[]){if(!optimizeInterior||excluded.has(resource.sourcePath||resource.path))continue;const result=await optimizeBrowserImage(resource.data,resource.media,opts);resource.data=result.data;resource.media=result.media;}
-  const coverKey=coverResource&&(coverResource.sourcePath||coverResource.path);
-  const coverExcluded=excluded.has('@cover')||(coverKey&&excluded.has(coverKey));
-  if(coverResource&&optimizeCover&&optimizeInterior){book.coverData=coverResource.data;book.coverMediaType=coverResource.media;}
-  else if(book.coverData&&optimizeCover&&!coverExcluded){const result=await optimizeBrowserImage(book.coverData,book.coverMediaType||'image/jpeg',opts);book.coverData=result.data;book.coverMediaType=result.media;}
- }
- if(opts.split_chapters){
-  const expanded=[];
-  for(const chapter of book.chapters||[]){
-   const blocks=browserChapterBlocks(chapter.html),candidates=blocks.map((node,index)=>browserHasHeading(node)?index:-1).filter(index=>index>=0);
-   const starts=[0,...candidates.slice(1)],groups=[];
-   for(let index=0;index<starts.length;index++){
-    const start=starts[index],end=index+1<starts.length?starts[index+1]:blocks.length;
-    const group=blocks.slice(start,end);
-    if(group.length)groups.push(group);
-   }
-   if(groups.length>1){
-    for(const group of groups)expanded.push({title:browserHeadingTitle(group,chapter.title||''),html:group.map(node=>node.outerHTML).join(''),sourcePath:chapter.sourcePath});
-   }else expanded.push(chapter);
-  }
-  book.chapters=expanded;
- }
- return book;
-}
-export async function previewChapterSplit(file,opts={}){
- const book=await parse(file,opts),targetBytes=Math.max(1,Math.min(5000,Number(opts.split_target_kb)||30))*1024,proposed_splits=[],chapter_entries=[];
- for(const [chapterIndex,chapter] of (book.chapters||[]).entries()){
-  const blocks=browserChapterBlocks(chapter.html),candidates=blocks.map((node,index)=>browserHasHeading(node)?index:-1).filter(index=>index>=0);
-  const starts=[0,...candidates.slice(1)];
-  for(let index=0;index<starts.length;index++){
-   const start=starts[index],end=index+1<starts.length?starts[index+1]:blocks.length,group=blocks.slice(start,end);
-   const text=group.map(node=>node.textContent||'').join(' '),bytes=enc.encode(text).length;
-   const title=browserHeadingTitle(group,chapter.title||('Chapter '+(chapterIndex+1)));
-   chapter_entries.push({source_body_index:chapterIndex,first_node_index:start,last_node_index:Math.max(start,end-1),title,estimated_text_bytes:bytes,exceeds_target:bytes>targetBytes});
-  }
-  let currentBytes=0,currentCount=0;
-  for(const child of blocks){
-   if(browserHasHeading(child)&&currentCount>0&&currentBytes>=targetBytes){
-    proposed_splits.push({chapter:chapter.title||('Chapter '+(chapterIndex+1)),before:(child.textContent||'').trim(),bytes_before:currentBytes});
-    currentBytes=0;currentCount=0;
-   }
-   currentBytes+=enc.encode(child.outerHTML).length;currentCount++;
-  }
- }
- return {...analyzeBrowserStructure(book,opts),chapter_entries,proposed_splits};
-}
-function analyzeBrowserStructure(book,opts){
- const headingTags=new Set(['H1','H2','H3','H4','H5','H6','TITLE']);
- const wordCount=value=>(String(value||'').match(/[\p{L}\p{N}]+(?:[â€™'â€™-][\p{L}\p{N}]+)*/gu)||[]).length;
- const threshold=Math.max(100,Number(opts.long_section_threshold_words)||8000);
- const splitTargetWords=3500,longSections=[],issues=[],splitProposals=[];
- let headingCount=0,sectionCount=0;
- for(const [bodyIndex,chapter] of (book.chapters||[]).entries()){
-  const doc=new DOMParser().parseFromString('<html><body>'+sanitize(chapter.html)+'</body></html>','text/html');
-  const children=[...doc.body.children],headings=children.filter(node=>headingTags.has(node.tagName)&&(node.textContent||'').trim());
-  const chapterWords=wordCount(doc.body.textContent||'');
-  const chapterHeadings=[...doc.body.querySelectorAll('h1,h2,h3,h4,h5,h6,title')].map(node=>(node.textContent||'').replace(/\s+/g,' ').trim()).filter(Boolean);
-  headingCount+=headings.length;sectionCount+=children.length;
-  if(children.length&&!headings.length)issues.push({kind:'missing-heading',location:'body['+bodyIndex+']',message:'ĞĞµ Ğ½Ğ°Ğ¹Ğ´ĞµĞ½ ÑĞ²Ğ½Ñ‹Ğ¹ Ğ·Ğ°Ğ³Ğ¾Ğ»Ğ¾Ğ²Ğ¾Ğº Ğ²ĞµÑ€Ñ…Ğ½ĞµĞ³Ğ¾ ÑƒÑ€Ğ¾Ğ²Ğ½Ñ.',severity:'warning'});
-  for(const [nodeIndex,node] of children.entries()){
-   const title=(node.textContent||'').replace(/\s+/g,' ').trim(),count=wordCount(title);
-   const hasNestedHeading=[...node.children].some(child=>headingTags.has(child.tagName)&&(child.textContent||'').trim());
-   if(!headingTags.has(node.tagName)&&!hasNestedHeading)issues.push({kind:'heading-check',location:'body['+bodyIndex+']/node['+nodeIndex+']',message:'Ğ£ ÑƒĞ·Ğ»Ğ° Ğ½ĞµÑ‚ ÑĞ²Ğ½Ğ¾Ğ³Ğ¾ Ğ·Ğ°Ğ³Ğ¾Ğ»Ğ¾Ğ²ĞºĞ°; Ğ¿Ñ€Ğ¾Ğ²ĞµÑ€ÑŒÑ‚Ğµ, ÑĞ²Ğ»ÑĞµÑ‚ÑÑ Ğ»Ğ¸ Ğ¾Ğ½ Ğ¾Ñ‚Ğ´ĞµĞ»ÑŒĞ½Ğ¾Ğ¹ Ğ³Ğ»Ğ°Ğ²Ğ¾Ğ¹.',severity:'info'});
-   if(count<threshold)continue;
-   issues.push({kind:'long-section',location:'body['+bodyIndex+']/node['+nodeIndex+']',message:'Ğ”Ğ»Ğ¸Ğ½Ğ½Ñ‹Ğ¹ ÑƒĞ·ĞµĞ»: Ğ¿Ñ€Ğ¸Ğ¼ĞµÑ€Ğ½Ğ¾ '+count+' ÑĞ»Ğ¾Ğ².',severity:'warning'});
-   const sectionTitle=title.slice(0,100)||chapter.title||'Ğ Ğ°Ğ·Ğ´ĞµĞ» '+(nodeIndex+1);
-   const candidates=[];let running=0,elementIndex=0;
-   for(const childNode of [...node.childNodes]){
-    if(childNode.nodeType===Node.TEXT_NODE){running+=wordCount(childNode.nodeValue);continue;}
-    if(childNode.nodeType!==Node.ELEMENT_NODE)continue;
-    const child=childNode,childTitle=(child.textContent||'').replace(/\s+/g,' ').trim();
-    if(headingTags.has(child.tagName)&&childTitle&&running>0&&running<count)candidates.push({index:elementIndex,title:childTitle.slice(0,100),words:running});
-    running+=wordCount(child.textContent);elementIndex++;
-   }
-   const selected=[];let startWords=0,minSegment=Math.max(1,Math.floor(splitTargetWords/3));
-   while(count-startWords>splitTargetWords*1.5){
-    const eligible=candidates.filter(item=>item.words>=startWords+minSegment&&item.words<=count-minSegment&&!selected.some(chosen=>chosen.index===item.index));
-    if(!eligible.length)break;
-    const chosen=eligible.sort((a,b)=>Math.abs(a.words-(startWords+splitTargetWords))-Math.abs(b.words-(startWords+splitTargetWords))||a.index-b.index)[0];
-    selected.push(chosen);startWords=chosen.words;
-   }
-   selected.sort((a,b)=>a.index-b.index);
-   const segmentCounts=[];let previousWords=0;
-   for(const item of selected){segmentCounts.push(Math.max(0,item.words-previousWords));previousWords=item.words;}
-   segmentCounts.push(Math.max(0,count-previousWords));
-   const reason=selected.length?'ĞŸÑ€ĞµĞ´Ğ»Ğ¾Ğ¶ĞµĞ½Ñ‹ ÑÑƒÑ‰ĞµÑÑ‚Ğ²ÑƒÑÑ‰Ğ¸Ğµ Ğ´Ğ¾Ñ‡ĞµÑ€Ğ½Ğ¸Ğµ Ğ·Ğ°Ğ³Ğ¾Ğ»Ğ¾Ğ²ĞºĞ¸; Ğ°Ğ²Ñ‚Ğ¾Ğ¼Ğ°Ñ‚Ğ¸Ñ‡ĞµÑĞºĞ¾Ğµ Ğ¸Ğ·Ğ¼ĞµĞ½ĞµĞ½Ğ¸Ğµ Ğ½Ğµ Ğ²Ñ‹Ğ¿Ğ¾Ğ»Ğ½ĞµĞ½Ğ¾.':'Ğ‘ĞµĞ·Ğ¾Ğ¿Ğ°ÑĞ½Ñ‹Ñ… Ğ´Ğ¾Ñ‡ĞµÑ€Ğ½Ğ¸Ñ… Ğ·Ğ°Ğ³Ğ¾Ğ»Ğ¾Ğ²ĞºĞ¾Ğ² Ğ´Ğ»Ñ Ñ€Ğ°Ğ·Ğ´ĞµĞ»ĞµĞ½Ğ¸Ñ Ğ½Ğµ Ğ½Ğ°Ğ¹Ğ´ĞµĞ½Ğ¾; Ñ‚Ñ€ĞµĞ±ÑƒĞµÑ‚ÑÑ Ñ€ÑƒÑ‡Ğ½Ğ°Ñ Ğ¿Ñ€Ğ¾Ğ²ĞµÑ€ĞºĞ°.';
-   splitProposals.push({body_index:bodyIndex,node_index:nodeIndex,title:sectionTitle,reason,estimated_words:count,boundary_indices:selected.map(x=>x.index),boundary_titles:selected.map(x=>x.title),segment_word_counts:segmentCounts});
-  }
-  if(chapterWords>=threshold){
-   longSections.push({title:chapter.title||chapterHeadings[0]||'Chapter '+(bodyIndex+1),words:chapterWords,candidates:chapterHeadings.slice(1)});
-  }
- }
- return {chapter_count:(book.chapters||[]).length,heading_count:headingCount,section_count:sectionCount,issues,split_proposals:opts.suggest_chapter_splits===false?[]:splitProposals,long_sections:opts.suggest_chapter_splits===false?[]:longSections};
-}
-function applyBookMetadata(book,values){
- const edits=metadataOverrides(values);
- if(Object.hasOwn(edits,'title'))book.title=edits.title;
- if(Object.hasOwn(edits,'authors')){book.authors=edits.authors;book.author=edits.authors.join('; ');}
- for(const field of ['language','description','publisher','date','series','series_index'])if(Object.hasOwn(edits,field))book[field]=edits[field];
- if(Object.hasOwn(edits,'subjects'))book.subjects=edits.subjects;
- if(Object.hasOwn(edits,'identifiers')){book.identifiers=edits.identifiers;book.identifier=edits.identifiers[0]||'';}
- return book;
-}
-export async function convertBook(file,output,opts={}){const edits=metadataOverrides(opts.metadata_overrides);if(edits&&Object.keys(edits).length&&!epubOutputs.has(output)&&!['fb2','fb2zip','fb3','fb3zip','mobi','azw','azw3','azw8'].includes(output))throw Error('Metadata edits require EPUB, FB2, FB3, MOBI or AZW3 conversion.');if(['fb3','fb3zip','mobi','azw','azw3','azw8'].includes(output)&&(Object.hasOwn(edits,'series')||Object.hasOwn(edits,'series_index')))throw Error('This output format does not support series metadata edits.');if(opts.cover_override&&Object.keys(opts.cover_override).length&&!['epub2','epub3','kepub','fb2','fb2zip','fb3','fb3zip','mobi','azw','azw3','azw8'].includes(output))throw Error('Cover edits require EPUB, FB2, FB3, MOBI or KF8 output.');let b=await applyBrowserOptions(await parse(file,opts),opts);applyBrowserCoverOverride(b,opts.cover_override);if(epubOutputs.has(output))ensureEpubCoverResource(b);if(!epubOutputs.has(output)&&['fb2','fb2zip','fb3','fb3zip','mobi','azw','azw3','azw8'].includes(output))b=applyBookMetadata(b,edits);const structure=analyzeBrowserStructure(b,opts);let blob,ext;if(output==='fb2zip'){blob=await zip([['book.fb2',enc.encode(toFb2(b,opts))]],'application/zip',opts.output_compression||'standard');ext='fb2.zip';}else if(output==='fb3'||output==='fb3zip'){const inner=await toFb3(b,opts),bytes=new Uint8Array(await inner.arrayBuffer());if(output==='fb3zip'){blob=await zip([['book.fb3',bytes]],'application/zip',opts.output_compression||'standard');ext='fb3.zip';}else{blob=inner;ext='fb3';}}else if(output==='epub3'||output==='epub2'){blob=await toEpub(b,output==='epub2'?'2.0':'3.0',false,opts);ext='epub';}else if(output==='kepub'){blob=await toEpub(b,'3.0',true,opts);ext='kepub.epub';}else if(output==='fb2'){blob=new Blob([toFb2(b,opts)],{type:'application/xml'});ext='fb2';}else if(output==='txt'){blob=new Blob([toTxt(b)],{type:'text/plain;charset=utf-8'});ext='txt';}else if(output==='md'){blob=new Blob(['# '+b.title+'\n\n'+b.chapters.map(c=>(c.title?'## '+c.title+'\n\n':'')+htmlToMarkdown(c.html)).join('\n\n')+'\n'],{type:'text/markdown;charset=utf-8'});ext='md';}else if(output==='rtf'){blob=new Blob([toRtf(b)],{type:'application/rtf'});ext='rtf';}else if(output==='odt'){blob=await toOdt(b);ext='odt';}else if(output==='docx'){blob=await toDocx(b);ext='docx';}else if(output==='html'){blob=new Blob([toHtml(b)],{type:'text/html;charset=utf-8'});ext='html';}else if(output==='mobi'||output==='azw'){blob=new Blob([writeMobi(b)],{type:'application/x-mobipocket-ebook'});ext=output;}else if(output==='azw3'){blob=new Blob([writeKf8(b)],{type:'application/vnd.amazon.ebook'});ext='azw3';}else if(output==='azw8'){blob=new Blob([writeKf8(b)],{type:'application/vnd.amazon.ebook'});ext='azw8';}else if(output==='pdf'){blob=await toPdf(b,opts.pdf_page_size||'A4');ext='pdf';}else throw Error('This output format is not yet available in browser mode: '+output);return{blob,filename:file.name.replace(/\.(?:fb2\.zip|fb3\.zip|fbz|[^.]+)$/i,'')+'.'+ext,structure};}
-function isExternalEpubUrl(value){const s=String(value||"").trim();return !s||s.startsWith("#")||/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(s);}
-function epubReferencePath(value){const s=String(value||"").trim(),path=s.split("#")[0].split("?")[0];try{return decodeURIComponent(path);}catch{return path;}}
-function srcsetTokens(value){const tokens=[];let index=0;while(index<value.length){while(index<value.length&&(value[index]===","||/\s/.test(value[index])))index++;const start=index;while(index<value.length&&!/\s/.test(value[index]))index++;const raw=value.slice(start,index),url=raw.replace(/,+$/,"");if(url)tokens.push({url,start,end:start+url.length});if(raw.endsWith(","))continue;while(index<value.length&&value[index]!==",")index++;if(index<value.length)index++;}return tokens;}
-function replaceSrcsetResource(value,target,replacement){const spans=srcsetTokens(value).filter(token=>token.url===target);for(const token of spans.reverse())value=value.slice(0,token.start)+replacement+value.slice(token.end);return{text:value,count:spans.length};}
-function cssResourceReferences(text){const refs=[];for(const m of text.matchAll(/url\(\s*(?:[\'"])?([^\'")]+)(?:[\'"])?\s*\)/gi))refs.push(m[1].trim());for(const m of text.matchAll(/@import\s+(?:url\(\s*)?[\'"]?([^\'"\s);]+)[\'"]?\s*\)?/gi))refs.push(m[1].trim());return [...new Set(refs)];}
-function replaceCssResource(text,target,replacement){
- let count=0;
- text=text.replace(/url\(\s*(?:"([^"]+)"|\'([^\']+)\'|([^\'")]*?))\s*\)/gi,(whole,doubleQuoted,singleQuoted,unquoted)=>{const value=(doubleQuoted??singleQuoted??unquoted??"").trim();if(value!==target)return whole;count++;const quote=doubleQuoted!==undefined?"\"":singleQuoted!==undefined?"\'":"";return "url("+quote+replacement+quote+")";});
- text=text.replace(/(@import\s+)(?:"([^"]+)"|\'([^\']+)\'|([^\s;]+))/gi,(whole,prefix,doubleQuoted,singleQuoted,unquoted)=>{const value=doubleQuoted??singleQuoted??unquoted??"";if(value.toLowerCase().startsWith("url(")||value!==target)return whole;count++;const quote=doubleQuoted!==undefined?"\"":singleQuoted!==undefined?"\'":"";return prefix+quote+replacement+quote;});
- return {text,count};
-}
-const EPUB_OPS_NS="http://www.idpf.org/2007/ops";
-function epubTypeTokens(element){let value="";for(const attribute of [...element.attributes])if((attribute.localName||attribute.name.split(":").pop()).toLowerCase()==="type"&&(attribute.namespaceURI===EPUB_OPS_NS||attribute.name.toLowerCase()==="epub:type"))value=attribute.value;return value.toLowerCase().split(/\s+/).filter(Boolean);}
-function isFootnoteElement(element){const rel=(element.getAttribute("rel")||"").toLowerCase().split(/\s+/),types=epubTypeTokens(element);return ["footnote","endnote"].some(token=>rel.includes(token)||types.includes(token));}
-function noteAncestor(element){for(let current=element;current&&current.nodeType===1;current=current.parentElement)if(isFootnoteElement(current))return current.getAttribute("id")||"";return "";}
-function localFragment(value){if(value===null||value===undefined)return null;const text=String(value).trim();if(!text.startsWith("#"))return null;try{return decodeURIComponent(text.slice(1));}catch{return text.slice(1);}}
-function auditEpubNavigation(z,manifest){
- const result={footnotes:0,note_backlinks:0,orphan_footnotes:[],missing_backlinks:[],broken_backlinks:[],missing_fragments:[],duplicate_ids:[],issues:[]};
- for(const [path,item] of manifest){const media=(item.getAttribute("media-type")||"").toLowerCase();if(!/(?:html|xml|ncx)/.test(media))continue;const raw=z.get(path);if(!raw)continue;const content=xml(utf8.decode(raw)),elements=[...content.getElementsByTagName("*")],ids=new Map(),notes=new Map(),noterefTargets=new Map(),backlinksByNote=new Map(),links=[];
-  for(const element of elements){const id=element.getAttribute("id")||"",rel=(element.getAttribute("rel")||"").toLowerCase().split(/\s+/),types=epubTypeTokens(element),isNote=isFootnoteElement(element),isNoteref=rel.includes("noteref")||types.includes("noteref"),isBacklink=rel.includes("backlink")||types.includes("backlink");
-   if(id)ids.set(id,(ids.get(id)||0)+1);
-   if(isNote){result.footnotes++;if(id)notes.set(id,element);else result.issues.push({kind:"footnote-without-id",source:path,target:"",message:"Footnote/endnote container has no ID."});}
-   const href=element.getAttribute("href"),fragment=localFragment(href);
-   if(fragment!==null){if(!fragment){result.issues.push({kind:"empty-fragment",source:path,target:href,message:"Internal link has an empty fragment."});continue;}links.push({source:path,target:fragment});
-    if(isNoteref){if(id){if(!noterefTargets.has(fragment))noterefTargets.set(fragment,new Set());noterefTargets.get(fragment).add(id);}else result.issues.push({kind:"noteref-without-id",source:path,target:fragment,message:"Noteref link has no ID for its backlink."});}
-    if(isBacklink){const noteId=noteAncestor(element);if(noteId){if(!backlinksByNote.has(noteId))backlinksByNote.set(noteId,new Set());backlinksByNote.get(noteId).add(fragment);result.note_backlinks++;}else result.broken_backlinks.push({source:path,note:"",target:fragment});}
-   }
-  }
-  for(const [id,count] of ids)if(count>1){result.duplicate_ids.push({source:path,id,count});result.issues.push({kind:"duplicate-id",source:path,target:id,message:"ID occurs "+count+" times in this XHTML document."});}
-  for(const link of links){if(!ids.has(link.target)){result.missing_fragments.push(link);result.issues.push({kind:"missing-fragment",source:path,target:link.target,message:"Internal fragment target does not exist."});}else if(ids.get(link.target)>1)result.issues.push({kind:"ambiguous-fragment",source:path,target:link.target,message:"Internal fragment target is duplicated."});}
-  for(const [noteId] of noterefTargets)if(!notes.has(noteId))result.issues.push({kind:"noteref-target",source:path,target:noteId,message:"Noteref does not target a recognized footnote/endnote."});
-  for(const [noteId] of notes){const expected=noterefTargets.get(noteId);if(!expected){result.orphan_footnotes.push({source:path,id:noteId});result.issues.push({kind:"orphan-footnote",source:path,target:noteId,message:"Footnote/endnote has no incoming noteref."});continue;}const actual=backlinksByNote.get(noteId)||new Set(),missing=[...expected].filter(id=>!actual.has(id)),broken=[...actual].filter(id=>!expected.has(id));if(missing.length){result.missing_backlinks.push({source:path,id:noteId,missing});result.issues.push({kind:"missing-backlink",source:path,target:noteId,message:"Missing backlink(s) for noteref ID(s): "+missing.join(", ")});}for(const target of broken){result.broken_backlinks.push({source:path,note:noteId,target});result.issues.push({kind:"broken-backlink",source:path,target:noteId+" -> "+target,message:"Backlink points to an unrelated noteref ID."});}}
-  for(const broken of result.broken_backlinks.filter(item=>item.source===path&&item.note===""))result.issues.push({kind:"broken-backlink",source:path,target:broken.target,message:"Backlink is outside a footnote/endnote container."});
- }
- return result;
-}
-export async function auditEpub(file){
- const z=await unzip(file),container=z.get("META-INF/container.xml");
- if(!container)throw Error("EPUB container.xml is missing");
- const opf=cleanPath(node(xml(utf8.decode(container)),"rootfile")?.getAttribute("full-path")||"");
- if(!opf||!z.has(opf))throw Error("EPUB package document is missing");
- const doc=xml(utf8.decode(z.get(opf))),base=pathBase(opf),manifest=new Map(),missing=[],missing_manifest=[],unique=[],ambiguous=[];
- for(const item of nodes(doc,"item")){const path=pathResolve(base,item.getAttribute("href")||"");manifest.set(path,item);if(!z.has(path))missing_manifest.push(path);}
- let checked=0;
- for(const [path,item] of manifest){const data=z.get(path),media=(item.getAttribute("media-type")||"").toLowerCase();if(!data)continue;
-  if(/(?:html|xml|ncx)/.test(media)){const content=xml(utf8.decode(data));for(const element of [...content.getElementsByTagName("*")])for(const attribute of [...element.attributes]){const name=(attribute.localName||attribute.name).toLowerCase();if(name==="style"){for(const href of cssResourceReferences(attribute.value)){if(isExternalEpubUrl(href))continue;let target;try{target=pathResolve(pathBase(path),href);}catch{continue;}checked++;if(!z.has(target))missing.push({source:path,target:href,kind:"inline-css",attribute:attribute.name});}continue;}if(name==="srcset"){for(const token of srcsetTokens(attribute.value)){const href=token.url;if(isExternalEpubUrl(href))continue;let target;try{target=pathResolve(pathBase(path),href);}catch{continue;}checked++;if(!z.has(target))missing.push({source:path,target:href,kind:"srcset",attribute:attribute.name});}continue;}if(!["src","href","poster","data"].includes(name))continue;const href=attribute.value.trim();if(isExternalEpubUrl(href))continue;let target;try{target=pathResolve(pathBase(path),href);}catch{continue;}checked++;if(!z.has(target))missing.push({source:path,target:href,kind:"content",attribute:attribute.name});}}
-  else if(media==="text/css"){const css=utf8.decode(data);for(const href of cssResourceReferences(css)){if(isExternalEpubUrl(href))continue;let target;try{target=pathResolve(pathBase(path),href);}catch{continue;}checked++;if(!z.has(target))missing.push({source:path,target:href,kind:"css"});}}
- }
- const deduped=[...new Map(missing.map(item=>[item.source+"\0"+item.kind+"\0"+(item.attribute||"")+"\0"+item.target,item])).values()];
- for(const issue of deduped){const targetPath=epubReferencePath(issue.target),baseName=targetPath.split("/").pop().toLowerCase(),candidates=[...z.keys()].filter(path=>path.split("/").pop().toLowerCase()===baseName),suffix=(issue.target.match(/[?#].*$/)||[""])[0];if(candidates.length===1)unique.push({...issue,replacement:relativePath(issue.source,candidates[0])+suffix});else if(candidates.length>1)ambiguous.push({...issue,candidates});}
- const navigation=auditEpubNavigation(z,manifest);
- return{checked,missing:deduped,missing_manifest,unique_repairs:unique,ambiguous_repairs:ambiguous,navigation,zip_crc_verified:true};
-}
-export async function verifyEpub(file){const z=await unzip(file),r=await auditEpub(file);return{...r,zip_crc_verified:true,entries:z.size};}
-export async function repairEpub(file,ambiguousApprovals=[]){
- const z=await unzip(file),report=await auditEpub(file);
- const selected=[];
- for(const approval of ambiguousApprovals){const issue=report.ambiguous_repairs.find(item=>item.source===approval.source&&item.target===approval.target&&item.kind===approval.kind&&(item.attribute||"")===(approval.attribute||""));if(!issue)throw Error("Ambiguous resource suggestion is stale or unknown: "+approval.source+" -> "+approval.target);if(!issue.candidates.includes(approval.candidate))throw Error("Selected resource is not an audited candidate: "+approval.candidate);const suffix=(issue.target.match(/[?#].*$/)||[""])[0];selected.push({...issue,replacement:relativePath(issue.source,approval.candidate)+suffix});}
- const repairs=[...report.unique_repairs,...selected];if(!repairs.length)throw Error("No approved resource repairs available");
- let applied=0;
- for(const issue of repairs){const raw=z.get(issue.source);if(!raw)throw Error("Repair source disappeared: "+issue.source);let changed=0;
-  if(issue.kind==="css"){const result=replaceCssResource(utf8.decode(raw),issue.target,issue.replacement);changed=result.count;if(changed)z.set(issue.source,enc.encode(result.text));}
-  else if(issue.kind==="inline-css"){const content=xml(utf8.decode(raw));for(const element of [...content.getElementsByTagName("*")]){const value=element.getAttribute(issue.attribute);if(value===null)continue;const result=replaceCssResource(value,issue.target,issue.replacement);if(result.count){element.setAttribute(issue.attribute,result.text);changed+=result.count;}}if(changed)z.set(issue.source,enc.encode(new XMLSerializer().serializeToString(content)));}
-  else if(issue.kind==="srcset"){const content=xml(utf8.decode(raw));for(const element of [...content.getElementsByTagName("*")]){const value=element.getAttribute(issue.attribute);if(value===null)continue;const result=replaceSrcsetResource(value,issue.target,issue.replacement);if(result.count){element.setAttribute(issue.attribute,result.text);changed+=result.count;}}if(changed)z.set(issue.source,enc.encode(new XMLSerializer().serializeToString(content)));}
-  else{const content=xml(utf8.decode(raw));for(const element of [...content.getElementsByTagName("*")])for(const attribute of [...element.attributes])if(attribute.name===issue.attribute){const value=attribute.value,trimmed=value.trim();if(trimmed!==issue.target)continue;const leading=value.match(/^\s*/)?.[0]||"",trailing=value.match(/\s*$/)?.[0]||"";element.setAttributeNS(attribute.namespaceURI,attribute.name,leading+issue.replacement+trailing);changed++;}if(changed)z.set(issue.source,enc.encode(new XMLSerializer().serializeToString(content)));}
-  if(!changed)throw Error("Audited resource reference changed before repair: "+issue.source+" -> "+issue.target);applied+=changed;
- }
- if(!applied)throw Error("No audited resource references were repaired");const entries=[...z.entries()].sort((a,b)=>a[0]==="mimetype"?-1:b[0]==="mimetype"?1:0);return zip(entries);
-}
+YªçŠx-®éÜj×¢ëiºÚ+Š§j[h‘éÜ¢éíã5é:-jZ.¶›­–)Ş³Rò¢Æö6Â'&÷w6W"V&öö²6öçfW'6–öââæòWÆöB÷"’VæGö–çB—2W6VBâ¢ğ¦–×÷'B·&VDÖö&’Çw&—FTÖö&—Òg&öÒrâöÖö&’Ö'&÷w6W"æ§3÷cÓBã3ƒãs°¦–×÷'B·w&—FT¶c‡Òg&öÒrâö¶c‚Ö'&÷w6W"æ§3÷cÓBã3ƒãs°¦6öç7BVæ3ÖæWrFW‡DVæ6öFW"‚’ÇWFcƒÖæWrFW‡DFV6öFW"‚“°¦6öç7B7&5F&ÆSÒ‚‚“Óç¶6öç7BCÖæWrV–çC3$'&’ƒ#Sb“¶f÷"†ÆWBãÓ¶ãÃ#Sc¶â²²—¶ÆWB3Öã¶f÷"†ÆWB³Ó¶³Ãƒ¶²²²–3Ö2có†VF#ƒƒ3#â†3ããã“¦3ããã·E¶åÓÖ3ããã·×&WGW&âC·Ò’‚“°¦6öç7B7&33#Ö#Óç¶ÆWB3Ó†fffffffc¶f÷"†6öç7B‚öb"–3Ö7&5F&ÆU²†5ç‚’c#SUÕâ†3ããã‚“·&WGW&â†5ã†fffffffb“ããã·Ó°¦6öç7B#cÒ†"Æò“Óæ%¶õ×Æ%¶ò³ÓÃÃ‚Ç#3#Ò†"Æò“Óâ‡#b†"Æò’·#b†"Æò³"’£cSS3b“ããã°¦6öç7BscÒ†"ÆòÇb“Óç¶%¶õÓ×bc#SS¶%¶ò³Ó×cããã‚c#SS·ÒÇs3#Ò†"ÆòÇb“Óç·sb†"ÆòÇb“·sb†"Æò³"Çcãããb“·Ó°¦6öç7B6ÆVåFƒ×Óç¶6öç7BÕµÓ¶f÷"†6öç7B‚öbç&WÆ6R‚õÅÂörÂròr’ç7Æ—B‚ròr’—¶–b‚‡ÇÇƒÓÓÒrâr–6öçF–çVS¶–b‡ƒÓÓÒrââr—¶–b‚æÆVæwF‚—F‡&÷rW'&÷"‚uF‚W66W26¶vR&ö÷Br“¶ç÷‚“·ÖVÇ6RçW6‚‡‚“·×&WGW&âæ¦ö–â‚ròr“·Ó°¦6öç7B¦—Fƒ×Óç¶–b‡ç7F'G5v—F‚‚ròr—ÇÇæ–æ6ÇVFW2‚uÅÂr—ÇÂõå¶×¥Ó¢ö’çFW7B‡’—F‡&÷rW'&÷"‚uVç6fR'6öÇWFRö&6·6Æ6‚¤•F‚r“¶6öç7B'G3×ç7Æ—B‚ròr“¶–b‡'G2ç6öÖR‡ƒÓçƒÓÓÒrââr’—F‡&÷rW'&÷"‚u¤•F‚G&fW'6Â—2f÷&&–FFVâr“·&WGW&â'G2æf–ÇFW"‡ƒÓç‚bg‚ÓÒrâr’æ¦ö–â‚ròr“·Ó°¦gVæ7F–öâfÆ–FFTW‡G&f–VÆG2†'—FW2Ç7F'BÆÆVæwF‚ÆæÖR—¶6öç7BVæC×7F'B¶ÆVæwFƒ¶–b‡7F'CÃÇÆVæCæ'—FW2æÆVæwF‚—F‡&÷rW'&÷"‚uG'Væ6FVB¤•W‡G&f–VÆG3¢r¶æÖR“¶ÆWB×7F'C·v†–ÆR‡ÆVæB—¶–b‡³CæVæB—F‡&÷rW'&÷"‚tÖÆf÷&ÖVB¤•W‡G&f–VÆC¢r¶æÖR“¶6öç7B6—¦S×#b†'—FW2Ç³"“·³ÓC¶–b‡·6—¦SæVæB—F‡&÷rW'&÷"‚tÖÆf÷&ÖVB¤•W‡G&f–VÆC¢r¶æÖR“·³×6—¦S·×Ğ¦7–æ2gVæ7F–öâ–æfÆFR†"—¶–b‚‚tFV6ö×&W76–öå7G&VÒv–âvÆö&ÅF†—2’—F‡&÷rW'&÷"‚uF†—2'&÷w6W"6ææ÷BFV6ö×&W72FVfÆFVB¤•VçG&–W2âr“·&WGW&âæWrV–çC„'&’†v—BæWr&W7öç6R†æWr&Æö"…¶%Ò’ç7G&VÒ‚’ç—UF‡&÷Vv‚†æWrFV6ö×&W76–öå7G&VÒ‚vFVfÆFR×&rr’’’æ'&”'VffW"‚’“·Ğ¦7–æ2gVæ7F–öâVç¦—†–çWB—°¢6öç7B#Ö–çWB–ç7Fæ6VöbV–çC„'&“ö–çWC¦æWrV–çC„'&’†v—B–çWBæ'&”'VffW"‚’“°¢ÆWBSÒÓ¶f÷"†ÆWB“Ö"æÆVæwF‚Ó##¶“ãÔÖF‚æÖ‚ƒÆ"æÆVæwF‚ÓcSSSr“¶’ÒÒ––b‡#3"†"Æ’“ÓÓÓƒcSF#Sbf’³#"·#b†"Æ’³#“ÓÓÖ"æÆVæwF‚—¶SÖ“¶'&V³·Ğ¢–b†SÃ—F‡&÷rW'&÷"‚t–çfÆ–B¤•¢VæBF—&V7F÷'’æ÷Bf÷VæBr“°¢6öç7BF—6³×#b†"ÆR³B’Æ6DF—6³×#b†"ÆR³b’ÆF—6´6÷VçC×#b†"ÆR³‚’Æã×#b†"ÆR³’Æ6E6—¦S×#3"†"ÆR³"’Æöfc×#3"†"ÆR³b’Æ6öÖÖVçC×#b†"ÆR³#“°¢–b†F—6·ÇÆ6DF—6·ÇÆF—6´6÷VçBÓÖâ—F‡&÷rW'&÷"‚t×VÇF’ÖF—6²¤•&6†—fW2&RVç7W÷'FVBr“°¢–b†R³#"¶6öÖÖVçBÓÖ"æÆVæwF‚—F‡&÷rW'&÷"‚u¤•VæBF—&V7F÷'’6öÖÖVçBÆVæwF‚Ö—6ÖF6‚r“°¢–b†ãÓÓÓcSS3WÇÆ6E6—¦SÓÓÓ†fffffffgÇÆöfcÓÓÓ†fffffffb—F‡&÷rW'&÷"‚u¤•cB—2æ÷B7W÷'FVBr“°¢–b†ããÇÆöfb¶6E6—¦SæWÇÆöfb¶6E6—¦Sæ"æÆVæwF‚—F‡&÷rW'&÷"‚u¤•F—&V7F÷'’&÷VæG2÷"VçG'’6÷VçB—2–çfÆ–Br“°¢6öç7BÓÖæWrÖ‚’Ç&ævW3ÕµÓ¶ÆWBÖöfbÇF÷FÃÓ°¢f÷"†ÆWB“Ó¶“Æã¶’²²—°¢–b‡³Ccæöfb¶6E6—¦WÇÇ#3"†"Ç’ÓÓƒ#F#S—F‡&÷rW'&÷"‚t–çfÆ–B¤•6VçG&ÂF—&V7F÷'’r“°¢6öç7BfÆw3×#b†"Ç³‚’ÆÖWF†öC×#b†"Ç³’Æ7&3×#3"†"Ç³b’Æ73×#3"†"Ç³#’ÇW3×#3"†"Ç³#B’ÆæÃ×#b†"Ç³#‚’ÆVÃ×#b†"Ç³3’Æ6Ã×#b†"Ç³3"’ÆÆó×#3"†"Ç³C"“°¢–b‡³Cb¶æÂ¶VÂ¶6Ãæöfb¶6E6—¦R—F‡&÷rW'&÷"‚uG'Væ6FVB¤•F—&V7F÷'’VçG'’r“·fÆ–FFTW‡G&f–VÆG2†"Ç³Cb¶æÂÆVÂÂv6VçG&ÂF—&V7F÷'’r“°¢–b†fÆw2c—F‡&÷rW'&÷"‚tVæ7'—FVB¤•VçG&–W2&RVç7W÷'FVBr“°¢–b†fÆw2gãƒƒR—F‡&÷rW'&÷"‚uVç7W÷'FVB¤•vVæW&Â×W'÷6RfÆw2r“°¢–b†ÖWF†öBÓÓbfÖWF†öBÓÓ‚—F‡&÷rW'&÷"‚uVç7W÷'FVB¤•6ö×&W76–öâÖWF†öBr¶ÖWF†öB“°¢–b‡W3ã3C#ss#‡ÇÆ73ã3C#ss#‚—F‡&÷rW'&÷"‚u¤•ÖVÖ&W"W†6VVG2F†R#‚Ö”"'&÷w6W"Æ–Ö—Br“°¢F÷FÂ³×W3¶–b‡F÷FÃãS3cƒs“"—F‡&÷rW'&÷"‚tUT"W†6VVG2F†RS"Ö”"W‡æFVB×6—¦RÆ–Ö—Br“°¢–b‡W2bb‚77ÇÇW2ö73ã3’—F‡&÷rW'&÷"‚u¤•ÖVÖ&W"W†6VVG2F†R3£W‡ç6–öâ×&F–òÆ–Ö—Br“°¢–b†ÖWF†öCÓÓÓbf72Ó×W2—F‡&÷rW'&÷"‚u7F÷&VB¤•VçG'’†2–æ6öç6—7FVçB6—¦W2r“°¢6öç7BæÖT'—FW3Ö"ç6Æ–6R‡³CbÇ³Cb¶æÂ’ÆæÖS×¦—F‚†æWrFW‡DFV6öFW"†fÆw2cƒƒòwWFbÓ‚s¢wWFbÓ‚r’æFV6öFR†æÖT'—FW2’“°¢–b‚æÖWÇÆÒæ†2†æÖR’—F‡&÷rW'&÷"‚tV×G’÷"GWÆ–6FRæ÷&ÖÆ—¦VB¤•VçG'“¢r¶æÖR“°¢–b†Æò³3æ"æÆVæwF‡ÇÇ#3"†"ÆÆò’ÓÓƒC3F#S—F‡&÷rW'&÷"‚t–çfÆ–B¤•Æö6Â†VFW#¢r¶æÖR“°¢6öç7BÆö6ÄfÆw3×#b†"ÆÆò³b’ÆÆö6ÄÖWF†öC×#b†"ÆÆò³‚’ÆÆö6ÄæÖTÆVã×#b†"ÆÆò³#b’ÆÆö6ÄW‡G&ÆVã×#b†"ÆÆò³#‚’ÆÆö6ÄæÖSÖ"ç6Æ–6R†Æò³3ÆÆò³3¶Æö6ÄæÖTÆVâ“·fÆ–FFTW‡G&f–VÆG2†"ÆÆò³3¶Æö6ÄæÖTÆVâÆÆö6ÄW‡G&ÆVâÆæÖR“°¢–b†Æö6ÄfÆw2ÓÖfÆw7ÇÆÆö6ÄÖWF†öBÓÖÖWF†öGÇÆÆö6ÄæÖTÆVâÓÖæÇÇÆÆö6ÄæÖRç6öÖR‚‡bÆ¢“ÓçbÓÖæÖT'—FW5¶¥Ò’—F‡&÷rW'&÷"‚u¤•Æö6Âö6VçG&Â†VFW"Ö—6ÖF6ƒ¢r¶æÖR“°¢6öç7B7F'CÖÆò³3¶Æö6ÄæÖTÆVâ¶Æö6ÄW‡G&ÆVâÆVæC×7F'B¶73°¢–b‡7F'Cæ"æÆVæwF‡ÇÆVæCæöfgÇÆVæCæ"æÆVæwF‚—F‡&÷rW'&÷"‚uG'Væ6FVB÷"÷fW&Æ–ær¤•FF¢r¶æÖR“°¢6öç7B6¶VCÖ"ç6Æ–6R‡7F'BÆVæB’ÆFFÖÖWF†öCÓÓÓ÷6¶VC¦v—B–æfÆFR‡6¶VB“°¢–b†FFæÆVæwF‚Ó×W7ÇÆ7&33"†FF’ÓÖ7&2—F‡&÷rW'&÷"‚u¤•5$2÷6—¦RfW&–f–6F–öâf–ÆVC¢r¶æÖR“°¢&ævW2çW6‚…¶ÆòÆVæBÆæÖUÒ“¶Òç6WB†æÖRÆFF“·³ÓCb¶æÂ¶VÂ¶6Ã°¢Ğ¢–b‡ÓÖöfb¶6E6—¦R—F‡&÷rW'&÷"‚u¤•6VçG&ÂF—&V7F÷'’6—¦RÖ—6ÖF6‚r“°¢&ævW2ç6÷'B‚‡‚Ç’“Óç…³Ò×•³Ò“¶f÷"†ÆWB“Ó¶“Ç&ævW2æÆVæwFƒ¶’²²––b‡&ævW5¶•Õ³ÓÇ&ævW5¶’ÓÕ³Ò—F‡&÷rW'&÷"‚t÷fW&Æ–ær¤•VçG&–W3¢r·&ævW5¶’ÓÕ³%Ò²ræBr·&ævW5¶•Õ³%Ò“°¢&WGW&âÓ°§Ğ¦7–æ2gVæ7F–öâFVfÆFU&t'—FW2†FF—¶–b‡G—Vöb6ö×&W76–öå7G&VÒÓÒvgVæ7F–öâr—&WGW&âçVÆÃ·G'—¶6öç7B7G&VÓÖæWr&Æö"…¶FFÒ’ç7G&VÒ‚’ç—UF‡&÷Vv‚†æWr6ö×&W76–öå7G&VÒ‚vFVfÆFR×&rr’“·&WGW&âæWrV–çC„'&’†v—BæWr&W7öç6R‡7G&VÒ’æ'&”'VffW"‚’“·Ö6F6‡·&WGW&âçVÆÃ·×Ğ¦7–æ2gVæ7F–öâ¦—†VçG&–W2ÆÖ–ÖSÒvÆ–6F–öâöWV"·¦—rÆ6ö×&W76–öäÖöFSÒw7FæF&Br—¶6öç7BÆö6Ç3ÕµÒÆ6VçG&Ç3ÕµÓ¶ÆWBöfg6WCÓ¶f÷"†6öç7B¶æÖSÆFFÖöbVçG&–W2—¶6öç7BæÖSÖ6ÆVåF‚†æÖS’Ææ#ÖVæ2æVæ6öFR†æÖR’ÆFFÖFF–ç7Fæ6VöbV–çC„'&“öFF¦Væ2æVæ6öFR†FF’Æ7&3Ö7&33"†FF’ÆÇ&VG”6ö×&W76VCÒõÂâƒó¦§SöwÇæwÆv–gÇvV'Æf–gÆ&×Çvöfc#÷Ç¦—Æw§Æ'£'Ç‡§Ãw§ÇFgÆ×7ÆÓFÆ×GÇvV&×Æövr’Bö’çFW7B†æÖR“¶ÆWB6¶VCÖFFÆÖWF†öCÓ¶–b†6ö×&W76–öäÖöFRÓÒvf7BrbfæÖRÓÒvÖ–ÖWG—RrbbÇ&VG”6ö×&W76VBbfFFæÆVæwFƒãÓ#‚—¶6öç7B6æF–FFSÖv—BFVfÆFU&t'—FW2†FF“¶6öç7BÖ–æ–×VÕ6f–æsÖ6ö×&W76–öäÖöFSÓÓÒvÖ†–×VÒsó£ƒ¶–b†6æF–FFRbf6æF–FFRæÆVæwF‚¶Ö–æ–×VÕ6f–æsÆFFæÆVæwF‚—·6¶VCÖ6æF–FFS¶ÖWF†öCÓƒ·×Ö6öç7BÃÖæWrV–çC„'&’ƒ3¶æ"æÆVæwF‚·6¶VBæÆVæwF‚“·s3"†ÂÃÃƒC3F#S“·sb†ÂÃBÃ#“·sb†ÂÃbÃƒƒ“·sb†ÂÃ‚ÆÖWF†öB“·s3"†ÂÃBÆ7&2“·s3"†ÂÃ‚Ç6¶VBæÆVæwF‚“·s3"†ÂÃ#"ÆFFæÆVæwF‚“·sb†ÂÃ#bÆæ"æÆVæwF‚“¶Âç6WB†æ"Ã3“¶Âç6WB‡6¶VBÃ3¶æ"æÆVæwF‚“¶Æö6Ç2çW6‚†Â“¶6öç7B3ÖæWrV–çC„'&’ƒCb¶æ"æÆVæwF‚“·s3"†2ÃÃƒ#F#S“·sb†2ÃBÃ#“·sb†2ÃbÃ#“·sb†2Ã‚Ãƒƒ“·sb†2ÃÆÖWF†öB“·s3"†2ÃbÆ7&2“·s3"†2Ã#Ç6¶VBæÆVæwF‚“·s3"†2Ã#BÆFFæÆVæwF‚“·sb†2Ã#‚Ææ"æÆVæwF‚“·s3"†2ÃC"Æöfg6WB“¶2ç6WB†æ"ÃCb“¶6VçG&Ç2çW6‚†2“¶öfg6WB³ÖÂæÆVæwFƒ·Ö6öç7B6CÖ6VçG&Ç2ç&VGV6R‚†Ç‚“Óæ·‚æÆVæwF‚Ã’ÆSÖæWrV–çC„'&’ƒ#"“·s3"†RÃÃƒcSF#S“·sb†RÃ‚ÆVçG&–W2æÆVæwF‚“·sb†RÃÆVçG&–W2æÆVæwF‚“·s3"†RÃ"Æ6B“·s3"†RÃbÆöfg6WB“·&WGW&âæWr&Æö"…²ââæÆö6Ç2Âââæ6VçG&Ç2ÆUÒÇ·G—S¦Ö–ÖWÒ“·Ğ¦gVæ7F–öâ†ÖÂ‡2—¶6öç7BCÖæWrDôÕ'6W"‚’ç'6Tg&öÕ7G&–ær‡2ÂvÆ–6F–öâ÷†ÖÂr“¶–b†BçVW'•6VÆV7F÷"‚w'6W&W'&÷"r’—F‡&÷rW'&÷"‚tÖÆf÷&ÖVB„ÔÂr“·&WGW&âC·Ğ¦6öç7BæöFW3Ò†BÆâ“Óå²ââæBævWDVÆVÖVçG4'•FtæÖR‚r¢r•Òæf–ÇFW"‡ƒÓç‚æÆö6ÄæÖSÓÓÖâ’ÆæöFSÒ†BÆâ“ÓææöFW2†BÆâ•³ÒÇfÃÒ†BÆâ“ÓææöFR†BÆâ“òçFW‡D6öçFVçBçG&–Ò‚—ÇÂrs°¦6öç7BF„&6S×Óçæ–æ6ÇVFW2‚ròr“÷ç6Æ–6RƒÇæÆ7D–æFW„öb‚ròr’“¢rs°¦gVæ7F–öâ&VÆF—fUF‚†g&öÒÇFò—¶6öç7B×F„&6R†g&öÒ’ç7Æ—B‚ròr’æf–ÇFW"„&ööÆVâ’Æ#×Fòç7Æ—B‚ròr’æf–ÇFW"„&ööÆVâ“·v†–ÆR†æÆVæwF‚bf"æÆVæwF‚bf³ÓÓÓÖ%³Ò—¶ç6†–gB‚“¶"ç6†–gB‚“·×&WGW&â²ââææÖ‚‚“Óârââr’Âââæ%Òæ¦ö–â‚ròr—ÇÆ&6VæÖUF‚‡Fò“·Ğ¦6öç7B&6VæÖUFƒ×Óçç7Æ—B‚ròr’ç÷‚“°¦6öç7BF…&W6öÇfSÒ†&6RÆ‡&Vb“Óæ6ÆVåF‚‚†&6Sö&6R²ròs¢rr’¶FV6öFUU$”6ö×öæVçB‚†‡&VgÇÂrr’ç7Æ—B‚r2r•³Òç7Æ—B‚sòr•³Ò’“°¦6öç7BW63×3Óå7G&–ær‡2’ç&WÆ6R‚õ²cÃâ%ÒörÆ3Óâ‡²rbs¢rf×²rÂsÂs¢rfÇC²rÂsâs¢rfwC²rÂr"s¢rgV÷C²wÕ¶5Ò’“°¦gVæ7F–öâ6æ—F—¦R†‡FÖÂ—¶6öç7BCÖæWrDôÕ'6W"‚’ç'6Tg&öÕ7G&–ær‚sÆ‡FÖÃãÆ&öG“âr¶‡FÖÂ²sÂö&öG“ãÂö‡FÖÃârÂwFW‡Bö‡FÖÂr“¶BçVW'•6VÆV7F÷$ÆÂ‚w67&—BÆ–g&ÖRÆö&¦V7BÆVÖ&VBÆf÷&ÒÆ&6Rr’æf÷$V6‚‡ƒÓç‚ç&VÖ÷fR‚’“¶f÷"†6öç7BRöbBæ&öG’çVW'•6VÆV7F÷$ÆÂ‚r¢r’–f÷"†6öç7Böb²ââæRæGG&–'WFW5Ò––b‚õæöâö’çFW7B†ææÖR—ÇÂ‚†ææÖSÓÓÒw7&2wÇÆææÖSÓÓÒv‡&Vbr’bbõåÇ2¦¦f67&—C¢ö’çFW7B†çfÇVR’’–Rç&VÖ÷fTGG&–'WFR†ææÖR“·&WGW&âBæ&öG’æ–ææW$…DÔÃ·Ğ¦6öç7BÆ–ãÖƒÓç¶6öç7B&öG“ÖæWrDôÕ'6W"‚’ç'6Tg&öÕ7G&–ær‡6æ—F—¦R†‚’ÂwFW‡Bö‡FÖÂr’æ&öG’Æ&Æö6·3Õ²ââæ&öG’çVW'•6VÆV7F÷$ÆÂ‚wÆƒÆƒ"Æƒ2ÆƒBÆƒRÆƒbÆÆ’Æ&Æö6·V÷FRÇ&Rr•ÒæÖ‡ƒÓç‚çFW‡D6öçFVçBç&WÆ6R‚õÇSörÂrr’çG&–Ò‚’’æf–ÇFW"„&ööÆVâ“·&WGW&â†&Æö6·2æÆVæwFƒö&Æö6·2æ¦ö–â‚uÆåÆâr“¦&öG’çFW‡D6öçFVçBç&WÆ6R‚õÇSörÂrr’’çG&–Ò‚“·Ó°¦gVæ7F–öâFV6öFR†"ÆVæ6öF–æsÒvWFòr—¶–b†Væ6öF–ærÓÒvWFòr—G'—·&WGW&âæWrFW‡DFV6öFW"†Væ6öF–ær’æFV6öFR†"“·Ö6F6‡·Ö–b†%³ÓÓÓÓ#SRbf%³ÓÓÓÓ#SB—&WGW&âæWrFW‡DFV6öFW"‚wWFbÓfÆRr’æFV6öFR†"“¶–b†%³ÓÓÓÓ#SBbf%³ÓÓÓÓ#SR—&WGW&âæWrFW‡DFV6öFW"‚wWFbÓf&Rr’æFV6öFR†"“·G'—·&WGW&âæWrFW‡DFV6öFW"‚wWFbÓ‚rÇ¶fFÃ§G'VWÒ’æFV6öFR†"“·Ö6F6‡·&WGW&âæWrFW‡DFV6öFW"‚wv–æF÷w2Ó#Sr’æFV6öFR†"“·×Ğ¦gVæ7F–öâ'FeFõFW‡B‡'Fb—°¢–b‚õåÇ2¥ÇµÅÇ'Fbö’çFW7B‡'Fb’—F‡&÷rW'&÷"‚t–çfÆ–B%DbFö7VÖVçBr“°¢6öç7B7F6³Õ··6¶—¦fÇ6RÇV3£ÕÒÆ÷WCÕµÓ¶ÆWB“ÓÇ6¶—fÆÆ&6³ÓÆ6öFWvSÒwv–æF÷w2Ó#S"s°¢6öç7BFW7F–æF–öç3ÖæWr6WB…²vföçGF&ÂrÂv6öÆ÷'F&ÂrÂw7G–ÆW6†VWBrÂv–æfòrÂw–7BrÂvö&¦V7BrÂv†VFW"rÂvfö÷FW"rÂv†VFW&ÂrÂv†VFW'"rÂvfö÷FW&ÂrÂvfö÷FW'"rÂvvVæW&F÷"rÂvÆ—7GF&ÆRrÂvÆ—7F÷fW'&–FWF&ÆRrÂwF†VÖVFFrÂvFF7F÷&RrÂw†ÖÆç7F&ÂrÂv6öÆ÷'66†VÖVÖ–æruÒ“°¢v†–ÆR†“Ç'FbæÆVæwF‚—¶6öç7B3×'Fe¶•ÒÇ7FFS×7F6µ·7F6²æÆVæwF‚ÓÓ¶–b†3ÓÓÒw²r—·7F6²çW6‚‡²ââç7FFWÒ“¶’²³¶6öçF–çVS·Ö–b†3ÓÓÒwÒr—¶–b‡7F6²æÆVæwFƒã—7F6²ç÷‚“¶’²³¶6öçF–çVS·Ö–b†2ÓÒuÅÂr—¶–b‚7FFRç6¶——¶–b‡6¶—fÆÆ&6³ã—6¶—fÆÆ&6²ÒÓ¶VÇ6R÷WBçW6‚†2“·Ö’²³¶6öçF–çVS·Ö’²³¶–b†“ã×'FbæÆVæwF‚–'&V³¶6öç7BæW‡C×'Fe¶•Ó¶–b†æW‡CÓÓÒuÅÂwÇÆæW‡CÓÓÒw²wÇÆæW‡CÓÓÒwÒr—¶–b‚7FFRç6¶——¶–b‡6¶—fÆÆ&6³ã—6¶—fÆÆ&6²ÒÓ¶VÇ6R÷WBçW6‚†æW‡B“·Ö’²³¶6öçF–çVS·Ö–b†æW‡CÓÓÒ"r"—¶6öç7B†Wƒ×'Fbç6Æ–6R†’³Æ’³2“¶–b‚õå³Ó–Öe×³'ÒBö’çFW7B††W‚’bb7FFRç6¶——¶–b‡6¶—fÆÆ&6³ã—6¶—fÆÆ&6²ÒÓ¶VÇ6RG'—¶÷WBçW6‚†æWrFW‡DFV6öFW"†6öFWvR’æFV6öFR…V–çC„'&’æöb‡'6T–çB††W‚Ãb’’’“·Ö6F6‡¶÷WBçW6‚…7G&–æræg&öÔ6†$6öFR‡'6T–çB††W‚Ãb’’“·×Ö’³Ó3¶6öçF–çVS·Ö–b†æW‡CÓÓÒr¢r—·7FFRç6¶—×G'VS¶’²³¶6öçF–çVS·Ö–b†æW‡CÓÓÒwâr—¶–b‚7FFRç6¶—–÷WBçW6‚‚uÇSr“¶’²³¶6öçF–çVS·Ö–b†æW‡CÓÓÒuòr—¶–b‚7FFRç6¶—–÷WBçW6‚‚uÇS#r“¶’²³¶6öçF–çVS·Ö–b†æW‡CÓÓÒrÒr—¶’²³¶6öçF–çVS·Ö–b‚õ¶×¥Òö’çFW7B†æW‡B’—¶’²³¶6öçF–çVS·ÖÆWB£Ö“·v†–ÆR‚õ¶×¥Òö’çFW7B‡'Fe¶¥×ÇÂrr’–¢²³¶6öç7Bv÷&C×'Fbç6Æ–6R†’Æ¢’çFôÆ÷vW$66R‚“¶ÆWB³Ö¢Ç6–vãÓ¶–b‡'Fe¶µÓÓÓÒrÒr—·6–vãÒÓ¶²²³·ÖÆWBçVÓÒrs·v†–ÆR‚õ³Ó•ÒòçFW7B‡'Fe¶µ×ÇÂrr’–çVÒ³×'Fe¶²²µÓ¶6öç7BfÇVSÖçVÓ÷6–vâ¤çVÖ&W"†çVÒ“¦çVÆÃ¶–b‡'Fe¶µÓÓÓÒrr–²²³¶“Ö³¶–b†FW7F–æF–öç2æ†2‡v÷&B’—7FFRç6¶—×G'VS¶–b‡v÷&CÓÓÒvç6–7rrbgfÇVR–6öFWvSÒwv–æF÷w2Òr·fÇVS¶–b‡v÷&CÓÓÒwV2rbgfÇVRÓÖçVÆÂ—7FFRçV3ÔÖF‚æÖ‚ƒÄÖF‚æÖ–âƒbÇfÇVR’“¶–b‡7FFRç6¶—–6öçF–çVS¶–b‡v÷&CÓÓÒw"wÇÇv÷&CÓÓÒvÆ–æRr—¶÷WBçW6‚‚uÆâr“·6¶—fÆÆ&6³Ó·ÖVÇ6R–b‡v÷&CÓÓÒwF"r–÷WBçW6‚‚uÇBr“¶VÇ6R–b‡v÷&CÓÓÒwRrbgfÇVRÓÖçVÆÂ—¶÷WBçW6‚…7G&–æræg&öÔ6†$6öFR‚‡fÇVR³cSS3b’ScSS3b’“·6¶—fÆÆ&6³×7FFRçV3·ÖVÇ6R–b‡v÷&CÓÓÒvVÖF6‚r–÷WBçW6‚‚uÇS#Br“¶VÇ6R–b‡v÷&CÓÓÒvVæF6‚r–÷WBçW6‚‚uÇS#2r“¶VÇ6R–b‡v÷&CÓÓÒv'VÆÆWBr–÷WBçW6‚‚uÇS##"r“¶VÇ6R–b‡v÷&CÓÓÒvÇV÷FRr–÷WBçW6‚‚uÇS#‚r“¶VÇ6R–b‡v÷&CÓÓÒw'V÷FRr–÷WBçW6‚‚uÇS#’r“¶VÇ6R–b‡v÷&CÓÓÒvÆF&ÇV÷FRr–÷WBçW6‚‚uÇS#2r“¶VÇ6R–b‡v÷&CÓÓÒw&F&ÇV÷FRr–÷WBçW6‚‚uÇS#Br“·Ğ¢&WGW&â÷WBæ¦ö–â‚rr’ç&WÆ6R‚õÆç³2ÇÒörÂuÆåÆâr’çG&–Ò‚“°§Ğ¦gVæ7F–öâ&W6÷W&6Tf÷$‡&Vb†6‚Æ‡&VbÆ"—¶–b‚‡&VgÇÂõâ†‡GG3ó§ÆFF§ÆÖ–ÇFó§Â7ÅÂõÂò’ö’çFW7B†‡&Vb’—&WGW&âçVÆÃ¶ÆWBF&vWC·G'—·F&vWCÖ6‚ç6÷W&6UFƒ÷F…&W6öÇfR‡F„&6R†6‚ç6÷W&6UF‚’Æ‡&Vb“§F…&W6öÇfR‚tôT%2÷FW‡BrÆ‡&Vb“·Ö6F6‡·&WGW&âçVÆÃ·×&WGW&â†"ç&W6÷W&6W7ÇÅµÒ’æf–æB‡#Óç"ç6÷W&6UFƒÓÓ×F&vWGÇÇ"çFƒÓÓ×F&vWB—ÇÆçVÆÃ·Ğ¦gVæ7F–öâFôFFW&’‡&W6÷W&6R—·&WGW&âvFF¢r²‡&W6÷W&6RæÖVF–ÇÂvÆ–6F–öâöö7FWB×7G&VÒr’²s¶&6ScBÂr¶'—FW4#cB‡&W6÷W&6RæFF“·Ğ¦gVæ7F–öâ‡FÖÄf÷$÷WGWB†6‚Æ"—¶6öç7BCÖæWrDôÕ'6W"‚’ç'6Tg&öÕ7G&–ær‚sÆ‡FÖÃãÆ&öG“âr·6æ—F—¦R†6‚æ‡FÖÂ’²sÂö&öG“ãÂö‡FÖÃârÂwFW‡Bö‡FÖÂr“¶f÷"†6öç7B–ÖröbBæ&öG’çVW'•6VÆV7F÷$ÆÂ‚v–Öu·7&5Òr’—¶6öç7B#×&W6÷W&6Tf÷$‡&Vb†6‚Æ–ÖrævWDGG&–'WFR‚w7&2r’Æ"“¶–b‡"––Örç6WDGG&–'WFR‚w7&2rÇFôFFW&’‡"’“·Öf÷"†6öç7BÆ–æ²öb²ââæBæ&öG’çVW'•6VÆV7F÷$ÆÂ‚vÆ–æµ¶‡&VeÒr•Ò—¶6öç7B#×&W6÷W&6Tf÷$‡&Vb†6‚ÆÆ–æ²ævWDGG&–'WFR‚v‡&Vbr’Æ"“¶–b‡"bg"æÖVF–ÓÓÒwFW‡Bö772r—¶ÆWB773×WFc‚æFV6öFR‡"æFF“¶773Ö772ç&WÆ6R‚÷W&ÅÂ‚ƒó¥²r%Ò“ò…µâr"•Ò²’ƒó¥²r%Ò“õÂ’öv’Â†ÒÆ‡&Vb“Óç¶6öç7B76WC×&W6÷W&6Tf÷$‡&Vb‡·6÷W&6UFƒ§"ç6÷W&6UF‡ÒÆ‡&VbÆ"“·&WGW&â76WCòwW&Â‚"r·FôFFW&’†76WB’²r"’s¦Ó·Ò“¶6öç7B7G–ÆSÖBæ7&VFTVÆVÖVçB‚w7G–ÆRr“·7G–ÆRçFW‡D6öçFVçCÖ773¶Æ–æ²ç&WÆ6Uv—F‚‡7G–ÆR“·××&WGW&âBæ&öG’æ–ææW$…DÔÃ·Ğ¦gVæ7F–öâFô‡FÖÂ†"—¶6öç7B6†FW'3Ö"æ6†FW'2æÖ‚†2Æ’“ÓâsÇ6V7F–öãâr²†2çF—FÆSòsÆƒ#âr¶W62†2çF—FÆR’²sÂöƒ#âs¢rr’¶‡FÖÄf÷$÷WGWB†2Æ"’²sÂ÷6V7F–öãâr’æ¦ö–â‚rr“·&WGW&âsÂFö7G—R‡FÖÃãÆ‡FÖÂÆæsÒ"r¶W62†"æÆæwVvWÇÂvVâr’²r#ãÆ†VCãÆÖWF6†'6WCÒ'WFbÓ‚"óãÆÖWFæÖSÒ&WF†÷""6öçFVçCÒ"r¶W62†"æWF†÷'ÇÂrr’²r"óãÆÖWFæÖSÒ'f–Ww÷'B"6öçFVçCÒ'v–GFƒÖFWf–6R×v–GF‚Æ–æ—F–Â×66ÆSÓ"óãÇF—FÆSâr¶W62†"çF—FÆR’²sÂ÷F—FÆSãÇ7G–ÆSæ&öG—¶Ö‚×v–GFƒ£C‡&VÓ¶Ö&v–ã£'&VÒWFó·FF–æs£&VÓ¶Æ–æRÖ†V–v‡C£ãc¶föçBÖfÖ–Ç“§6W&–gÖ–Öw¶Ö‚×v–GFƒ£S¶†V–v‡C¦WF÷×F&ÆW¶&÷&FW"Ö6öÆÆ6S¦6öÆÆ6W×FBÇF‡¶&÷&FW#£‚6öÆ–C·FF–æs¢ãG&V××&W·v†—FR×76S§&R×w&ÓÂ÷7G–ÆSãÂö†VCãÆ&öG“ãÆƒâr¶W62†"çF—FÆR’²sÂöƒâr¶6†FW'2²sÂö&öG“ãÂö‡FÖÃâs·Ğ¦gVæ7F–öâFõG‡B†"—·&WGW&â¶"çF—FÆRÂââæ"æ6†FW'2æÖ‚†2Æ’“Óå¶2çF—FÆWÇÂt6†FW"r²†’³’ÇÆ–â†2æ‡FÖÂ•Òæf–ÇFW"„&ööÆVâ’æ¦ö–â‚uÆåÆâr’•Òæf–ÇFW"„&ööÆVâ’æ¦ö–â‚uÆåÆâr’²uÆâs·Ğ¦gVæ7F–öâ'FdW66R‡fÇVR—°¢ÆWB÷WCÒrs°¢f÷"†6öç7B6†"öb7G&–ær‡fÇVSóòrr’—°¢6öç7B7Ö6†"æ6öFUö–çDBƒ“°¢–b†6†#ÓÓÒuÅÂr–÷WB³ÒuÅÅÅÂs°¢VÇ6R–b†6†#ÓÓÒw²r–÷WB³ÒuÅÇ²s°¢VÇ6R–b†6†#ÓÓÒwÒr–÷WB³ÒuÅÇÒs°¢VÇ6R–b†6†#ÓÓÒuÆâr–÷WB³ÒuÅÆÆ–æRs°¢VÇ6R–b†6†#ÓÓÒuÇ"r–6öçF–çVS°¢VÇ6R–b†6†#ÓÓÒuÇBr–÷WB³ÒuÅÇF"s°¢VÇ6R–b†7Ã3'ÇÆ7ÓÓÓ#r–6öçF–çVS°¢VÇ6R–b†7Ã#‚–÷WB³Ö6†#°¢VÇ6W°¢6öç7BVæ—G3Ö7ã†fffcõ³†Cƒ²‚†7Óƒ“ãã’Ã†F3²‚†7Óƒ’cƒ6fb•Ó¥¶7Ó°¢f÷"†6öç7BVæ—BöbVæ—G2–÷WB³ÒuÅÇRr²‡Væ—Cã3#scs÷Væ—BÓcSS3c§Væ—B’²sòs°¢Ğ¢Ğ¢&WGW&â÷WC°§Ğ¦gVæ7F–öâ'Fdf–VÆEF&vWB†‡&Vb—°¢6öç7BfÇVSÕ7G&–ær†‡&VgÇÂrr’çG&–Ò‚“°¢–b‚fÇVWÇÂõµÇƒÕÇƒeÇƒveÅÅÒòçFW7B‡fÇVR—ÇÂòRƒò³Ó–Öe×³'Ò’ö’çFW7B‡fÇVR’—&WGW&ârs°¢ÆWBVæ6öFVC°¢G'—¶Væ6öFVCÖVæ6öFUU$’‡fÇVR’ç&WÆ6R‚ò"örÂrS#"r“·Ö6F6‡·&WGW&ârs·Ğ¢–b‡fÇVRç7F'G5v—F‚‚r2r’—&WGW&âfÇVRæÆVæwFƒãòt…•U$Ä”ä²ÅÆÂ"r¶Væ6öFVBç6Æ–6Rƒ’²r"s¢rs°¢ÆWB'6VC°¢G'—·'6VCÖæWrU$Â‡fÇVR“·Ö6F6‡·&WGW&ârs·Ğ¢–b‡'6VBç&÷Fö6öÃÓÓÒv‡GG¢wÇÇ'6VBç&÷Fö6öÃÓÓÒv‡GG3¢r—°¢–b‚õæ‡GG3ó¥ÂõÂòö’çFW7B‡fÇVR—ÇÂ'6VBæ†÷7FæÖWÇÇ'6VBçW6W&æÖWÇÇ'6VBç77v÷&B—&WGW&ârs°¢ÖVÇ6R–b‡'6VBç&÷Fö6öÃÓÓÒvÖ–ÇFó¢r—°¢6öç7BFG&W73×'6VBçF†æÖS°¢–b‚FG&W77ÇÂFG&W72æ–æ6ÇVFW2‚tr—ÇÂõµÇ3ÃåÒòçFW7B†FG&W72’—&WGW&ârs°¢ÖVÇ6R&WGW&ârs°¢&WGW&ât…•U$Ä”ä²"r¶Væ6öFVB²r"s°§Ğ¦gVæ7F–öâ‡FÖÅFõ'Fb†‡FÖÂ—°¢6öç7BCÖæWrDôÕ'6W"‚’ç'6Tg&öÕ7G&–ær‚sÆ‡FÖÃãÆ&öG“âr·6æ—F—¦R†‡FÖÂ’²sÂö&öG“ãÂö‡FÖÃârÂwFW‡Bö‡FÖÂr“°¢6öç7B&VæFW#Ò†æöFR“Óç°¢–b†æöFRææöFUG—SÓÓÓ2—&WGW&â'FdW66R†æöFRææöFUfÇVWÇÂrr“°¢–b†æöFRææöFUG—RÓÓ—&WGW&ârs°¢6öç7BFsÖæöFRæÆö6ÄæÖRÆ6†–ÆG&VãÕ²ââææöFRæ6†–ÆDæöFW5ÒæÖ‡&VæFW"’æ¦ö–â‚rr“°¢–b‡FsÓÓÒwr—&WGW&âwµÅÇ&EÅÇ6#r¶6†–ÆG&Vâ²uÅÇ'Òs°¢–b‚õæ…³ÓeÒBòçFW7B‡Fr’—¶6öç7B6—¦SÔÖF‚æÖ‚ƒ#BÃCÒ„çVÖ&W"‡Frç6Æ–6Rƒ’’Ó’£2“·&WGW&âwµÅÇ&EÅÇ6##CÅÇ6#ÅÆ%ÅÆg2r·6—¦R²rr¶6†–ÆG&Vâ²uÅÆ#ÅÆg3#EÅÇ'Òs·Ğ¢–b‡FsÓÓÒv&Æö6·V÷FRr—&WGW&âwµÅÇ&EÅÆÆ“s#ÅÇ&“3cr¶6†–ÆG&Vâ²uÅÇ'Òs°¢–b‡FsÓÓÒw7G&öærwÇÇFsÓÓÒv"r—&WGW&âwµÅÆ"r¶6†–ÆG&Vâ²wÒs°¢–b‡FsÓÓÒvVÒwÇÇFsÓÓÒv’r—&WGW&âwµÅÆ’r¶6†–ÆG&Vâ²wÒs°¢–b‡FsÓÓÒvFVÂwÇÇFsÓÓÒw2wÇÇFsÓÓÒw7G&–¶Rr—&WGW&âwµÅÇ7G&–¶Rr¶6†–ÆG&Vâ²wÒs°¢–b‡FsÓÓÒw7Wr—&WGW&âwµÅÇ7WW"r¶6†–ÆG&Vâ²wÒs°¢–b‡FsÓÓÒw7V"r—&WGW&âwµÅÇ7V"r¶6†–ÆG&Vâ²wÒs°¢–b‡FsÓÓÒv6öFRwÇÇFsÓÓÒw&Rr—&WGW&âwµÅÆcr¶6†–ÆG&Vâ²wÒs°¢–b‡FsÓÓÒv'"r—&WGW&âuÅÆÆ–æRs°¢–b‡FsÓÓÒv‡"r—&WGW&âuÅÇ%ÅÆ'&G&%ÅÆ'&G'5ÅÆ'&G'sÅÇ"s°¢–b‡FsÓÓÒvr—°¢6öç7BF&vWC×'Fdf–VÆEF&vWB†æöFRævWDGG&–'WFR‚v‡&Vbr’“°¢&WGW&âF&vWCòwµÅÆf–VÆGµÅÂ¥ÅÆfÆF–ç7Br·F&vWB²w×µÅÆfÆG'6ÇBr¶6†–ÆG&Vâ²w×Òs¦6†–ÆG&Vã°¢Ğ¢–b‡FsÓÓÒwVÂwÇÇFsÓÓÒvöÂr—°¢ÆWBçVÖ&W#ÔÖF‚æÖ‚ƒÄçVÖ&W"ç'6T–çB†æöFRævWDGG&–'WFR‚w7F'Br—ÇÂsrÃ—ÇÃ“°¢&WGW&â²ââææöFRæ6†–ÆG&VåÒæÖ†6†–ÆCÓç°¢–b†6†–ÆBæÆö6ÄæÖRÓÒvÆ’r—&WGW&â&VæFW"†6†–ÆB“°¢6öç7BÖ&¶W#×FsÓÓÒvöÂs÷'FdW66R†çVÖ&W"²²’²råÅÇF"s¢uÅÇSƒ##cõÅÇF"s°¢&WGW&âwµÅÇ&EÅÆf’Ó3cÅÆÆ“s#r¶Ö&¶W"µ²ââæ6†–ÆBæ6†–ÆDæöFW5ÒæÖ‡&VæFW"’æ¦ö–â‚rr’²uÅÇ'Òs°¢Ò’æ¦ö–â‚rr“°¢Ğ¢–b‡FsÓÓÒvÆ’r—&WGW&âwµÅÇ&EÅÆf’Ó3cÅÆÆ“s#ÅÇSƒ##cõÅÇF"r¶6†–ÆG&Vâ²uÅÇ'Òs°¢–b‡FsÓÓÒwF&ÆRwÇÇFsÓÓÒwF†VBwÇÇFsÓÓÒwF&öG’r—&WGW&â6†–ÆG&Vã°¢–b‡FsÓÓÒwG"r—&WGW&âwµÅÇ&Brµ²ââææöFRæ6†–ÆG&VåÒæÖ‡&VæFW"’æ¦ö–â‚uÅÇF"r’²uÅÇ'Òs°¢–b‡FsÓÓÒwFBwÇÇFsÓÓÒwF‚r—&WGW&â6†–ÆG&Vã°¢–b‡FsÓÓÒv–Örr—¶6öç7BÇCÒ†æöFRævWDGG&–'WFR‚vÇBr—ÇÂrr’çG&–Ò‚“·&WGW&â'FdW66R†ÇCòu´–ÖvS¢r¶ÇB²uÒs¢u´–ÖvUÒr“·Ğ¢–b‡FsÓÓÒv6–FRwÇÇFsÓÓÒvfö÷Fæ÷FRr—&WGW&âwµÅÇ&EÅÆÆ“3cÅÆg3#ÅÆ’r¶6†–ÆG&Vâ²uÅÆ“ÅÆg3#EÅÇ'Òs°¢&WGW&â6†–ÆG&Vã°¢Ó°¢&WGW&â²ââæBæ&öG’æ6†–ÆDæöFW5ÒæÖ‡&VæFW"’æ¦ö–â‚rr“°§Ğ¦gVæ7F–öâFõ'Fb†&öö²—°¢6öç7BF—FÆS×'FdW66R†&öö²çF—FÆWÇÂrr“°¢6öç7BWF†÷#×'FdW66R†&öö²æWF†÷'ÇÂrr“°¢6öç7B&öG“Ò†&öö²æ6†FW'7ÇÅµÒ’æÖ†6ƒÓç°¢6öç7B6†FW%F—FÆSÕ7G&–ær†6‚çF—FÆWÇÂrr’çG&–Ò‚“°¢ÆWB‡FÖÃÖ6‚æ‡FÖÇÇÂrs°¢–b†6†FW%F—FÆR—°¢6öç7BFö3ÖæWrDôÕ'6W"‚’ç'6Tg&öÕ7G&–ær‚sÆ‡FÖÃãÆ&öG“âr·6æ—F—¦R†‡FÖÂ’²sÂö&öG“ãÂö‡FÖÃârÂwFW‡Bö‡FÖÂr“°¢6öç7Bf—'7CÖFö2æ&öG’æf—'7DVÆVÖVçD6†–ÆC°¢6öç7BÇ&VG”†VF–æsÖf—'7Bbbõæ…³ÓeÒBòçFW7B†f—'7BæÆö6ÄæÖR’bff—'7BçFW‡D6öçFVçBç&WÆ6R‚õÇ2²örÂrr’çG&–Ò‚“ÓÓÖ6†FW%F—FÆRç&WÆ6R‚õÇ2²örÂrr“°¢–b‚Ç&VG”†VF–ær–‡FÖÃÒsÆƒ#âr¶W62†6†FW%F—FÆR’²sÂöƒ#âr¶‡FÖÃ°¢Ğ¢&WGW&â‡FÖÅFõ'Fb†‡FÖÂ“°¢Ò’æ¦ö–â‚rr“°¢6öç7B–æfóÒwµÅÆ–æfòr²‡F—FÆSòwµÅÇF—FÆRr·F—FÆR²wÒs¢rr’²†WF†÷#òwµÅÆWF†÷"r¶WF†÷"²wÒs¢rr’²wÒs°¢&WGW&âwµÅÇ'FcÅÆç6•ÅÆç6–7s#S%ÅÆFVfcÅÇV3µÅÆföçGF&ÇµÅÆcÅÆfæ–Â&–Ã·×µÅÆcÅÆfÖöFW&â6÷W&–W"æWs·×Òr¶–æfò²uÅÇf–Wv¶–æCEÅÇ&EÅÆcÅÆg3#Br¶&öG’²wÒs°§Ğ¦gVæ7F–öâÖD–æÆ–æR‡2—°¢6öç7BFö¶Vç3ÕµÓ¶6öç7B¶VW×ƒÓç¶6öç7B–C×Fö¶Vç2æÆVæwFƒ·Fö¶Vç2çW6‚‡‚“·&WGW&âuÇTSr¶–B²uÇTSs·Ó°¢2Ò2ç&WÆ6R‚òÅ²…µåÅÕÒ¢•ÅÕÂ‚…µâ•Ò²•Â’örÂ†ÒÆÇBÇW&Â“Óæ¶VW‚sÆ–ÖrÇCÒ"r¶W62†ÇB’²r"7&3Ò"r¶W62‡W&ÂçG&–Ò‚’ç&WÆ6R‚õãÇÃâBörÂrr’’²r"óâr’“°¢2Ò2ç&WÆ6R‚õÅ²…µåÅÕÒ²•ÅÕÂ‚…µâ•Ò²•Â’örÂ†ÒÆÆ&VÂÇW&Â“Óæ¶VW‚sÆ‡&VcÒ"r¶W62‡W&ÂçG&–Ò‚’ç&WÆ6R‚õãÇÃâBörÂrr’’²r#âr¶W62†Æ&VÂ’²sÂöâr’“°¢2Ò2ç&WÆ6R‚õÇƒc…µåÇƒcÒ²•ÇƒcörÂ†ÒÆ6öFR“Óæ¶VW‚sÆ6öFSâr¶W62†6öFR’²sÂö6öFSâr’“°¢2ÒW62‡2’ç&WÆ6R‚õÂ¥Â¢…µâ¥Ò²•Â¥Â¢örÂsÇ7G&öæsâCÂ÷7G&öæsâr’ç&WÆ6R‚õõò…µåõÒ²•õòörÂsÇ7G&öæsâCÂ÷7G&öæsâr’ç&WÆ6R‚õÂ¢…µâ¥Ò²•Â¢örÂsÆVÓâCÂöVÓâr’ç&WÆ6R‚õò…µåõÒ²•òörÂsÆVÓâCÂöVÓâr’ç&WÆ6R‚÷çâ…µçåÒ²—çâörÂsÆFVÃâCÂöFVÃâr“°¢&WGW&â2ç&WÆ6R‚õÇTS…ÆB²•ÇTSörÂ†ÒÆ’“ÓçFö¶Vç5´çVÖ&W"†’•Ò“°§Ğ¦gVæ7F–öâÖD‡FÖÂ‡2—°¢6öç7BÆ–æW3×2ç&WÆ6R‚õÇ%ÆãòörÂuÆâr’ç7Æ—B‚uÆâr’Æ÷WCÕµÓ¶ÆWB“ÓÇ&ÕµÓ°¢6öç7BfÇW6ƒÒ‚“Óç¶–b‡&æÆVæwF‚—¶÷WBçW6‚‚sÇâr¶ÖD–æÆ–æR‡&æ¦ö–â‚rr’’²sÂ÷âr“·&ÕµÓ·×Ó°¢v†–ÆR†“ÆÆ–æW2æÆVæwF‚—¶6öç7BÆ–æSÖÆ–æW5¶•Ó¶–b‚Æ–æRçG&–Ò‚’—¶fÇW6‚‚“¶’²³¶6öçF–çVS·Ğ¢6öç7BfVæ6SÖÆ–æRæÖF6‚‚õåÇ2¢…Çƒc³2Ç×Çççâ²•Ç2¢…µåÇ5Ò¢’ò“¶–b†fVæ6R—¶fÇW6‚‚“¶6öç7BÖ&¶W#ÖfVæ6U³Õ³ÒÆ6öFSÕµÓ¶’²³·v†–ÆR†“ÆÆ–æW2æÆVæwF‚bbæWr&VtW‡‚uåÅÇ2¢r¶Ö&¶W"²w³2ÇÕÅÇ2¢Br’çFW7B†Æ–æW5¶•Ò’–6öFRçW6‚†Æ–æW5¶’²µÒ“¶–b†“ÆÆ–æW2æÆVæwF‚–’²³¶÷WBçW6‚‚sÇ&SãÆ6öFSâr¶W62†6öFRæ¦ö–â‚uÆâr’’²sÂö6öFSãÂ÷&Sâr“¶6öçF–çVS·Ğ¢6öç7B†VF–æsÖÆ–æRæÖF6‚‚õâ‚7³ÃgÒ•Ç2²‚â³ò•Ç2¢2¥Ç2¢Bò“¶–b††VF–ær—¶fÇW6‚‚“¶6öç7BãÖ†VF–æu³ÒæÆVæwFƒ¶÷WBçW6‚‚sÆ‚r¶â²sâr¶ÖD–æÆ–æR††VF–æu³%Ò’²sÂö‚r¶â²sâr“¶’²³¶6öçF–çVS·Ğ¢–b‚õåÇ2¢…Â¥Ç2¢—³2ÇÒGÅåÇ2¢‚ÕÇ2¢—³2ÇÒGÅåÇ2¢…õÇ2¢—³2ÇÒBòçFW7B†Æ–æR’—¶fÇW6‚‚“¶÷WBçW6‚‚sÆ‡"óâr“¶’²³¶6öçF–çVS·Ğ¢–b‚õåÇ2£âòçFW7B†Æ–æR’—¶fÇW6‚‚“¶6öç7BÕµÓ·v†–ÆR†“ÆÆ–æW2æÆVæwF‚bbõåÇ2£âòçFW7B†Æ–æW5¶•Ò’—çW6‚†Æ–æW5¶’²µÒç&WÆ6R‚õåÇ2£âòòÂrr’“¶÷WBçW6‚‚sÆ&Æö6·V÷FSâr¶ÖD‡FÖÂ‡æ¦ö–â‚uÆâr’’²sÂö&Æö6·V÷FSâr“¶6öçF–çVS·Ğ¢6öç7BÆ—7CÖÆ–æRæÖF6‚‚õâ…Ç2¢’…²Ò²¥×ÅÆBµ²â•Ò•Ç2²‚â²’Bò“¶–b†Æ—7B—¶fÇW6‚‚“¶6öç7B÷&FW&VCÒõåÆBòçFW7B†Æ—7E³%Ò’ÇFsÖ÷&FW&VCòvöÂs¢wVÂrÆ—FV×3ÕµÓ·v†–ÆR†“ÆÆ–æW2æÆVæwF‚—¶6öç7BÓÖÆ–æW5¶•ÒæÖF6‚‚õâ…Ç2¢’…²Ò²¥×ÅÆBµ²â•Ò•Ç2²‚â²’Bò“¶–b‚×ÇÂõåÆBòçFW7B†Õ³%Ò’ÓÖ÷&FW&VB–'&V³¶—FV×2çW6‚‚sÆÆ“âr¶ÖD–æÆ–æR†Õ³5Ò’²sÂöÆ“âr“¶’²³·Ö÷WBçW6‚‚sÂr·Fr²sâr¶—FV×2æ¦ö–â‚rr’²sÂòr·Fr²sâr“¶6öçF–çVS·Ğ¢–b†’³ÆÆ–æW2æÆVæwF‚bfÆ–æRæ–æ6ÇVFW2‚wÂr’bbõåÇ2¥ÇÃõÇ2££ò×³2ÇÓ£õÇ2¢…ÇÅÇ2££ò×³2ÇÓ£õÇ2¢’µÇÃõÇ2¢BòçFW7B†Æ–æW5¶’³Ò’—¶fÇW6‚‚“¶6öç7B6VÆÇ3×ƒÓç‚çG&–Ò‚’ç&WÆ6R‚õåÇÇÅÇÂBörÂrr’ç7Æ—B‚wÂr’æÖ‡cÓçbçG&–Ò‚’“¶6öç7B†VCÖ6VÆÇ2†Æ–æR“¶’³Ó#¶6öç7B&÷w3ÕµÓ·v†–ÆR†“ÆÆ–æW2æÆVæwF‚bfÆ–æW5¶•Òæ–æ6ÇVFW2‚wÂr’bfÆ–æW5¶•ÒçG&–Ò‚’—·&÷w2çW6‚†6VÆÇ2†Æ–æW5¶’²µÒ’“·Ö÷WBçW6‚‚sÇF&ÆSãÇF†VCãÇG#âr¶†VBæÖ‡ƒÓâsÇFƒâr¶ÖD–æÆ–æR‡‚’²sÂ÷Fƒâr’æ¦ö–â‚rr’²sÂ÷G#ãÂ÷F†VCãÇF&öG“âr·&÷w2æÖ‡&÷sÓâsÇG#âr·&÷ræÖ‡ƒÓâsÇFCâr¶ÖD–æÆ–æR‡‚’²sÂ÷FCâr’æ¦ö–â‚rr’²sÂ÷G#âr’æ¦ö–â‚rr’²sÂ÷F&öG“ãÂ÷F&ÆSâr“¶6öçF–çVS·Ğ¢&çW6‚†Æ–æRçG&–Ò‚’“¶’²³°¢Ğ¢fÇW6‚‚“·&WGW&â÷WBæ¦ö–â‚rr“°§Ğ¦gVæ7F–öâ‡FÖÅFôÖ&¶F÷vâ†‡FÖÂ—°¢6öç7BCÖæWrDôÕ'6W"‚’ç'6Tg&öÕ7G&–ær‡6æ—F—¦R†‡FÖÂ’ÂwFW‡Bö‡FÖÂr’ÇF–6³Õ7G&–æræg&öÔ6†$6öFRƒ“b“°¢6öç7B&VæFW#ÖãÓç¶–b†âææöFUG—SÓÓÓ2—&WGW&ââææöFUfÇVWÇÂrs¶–b†âææöFUG—RÓÓ—&WGW&ârs¶6öç7BFsÖâæÆö6ÄæÖRÆ6†–ÆG&VãÕ²ââæâæ6†–ÆDæöFW5ÒæÖ‡&VæFW"’æ¦ö–â‚rr“¶–b‚õæ…³ÓeÒBòçFW7B‡Fr’—&WGW&âr2rç&WVB„çVÖ&W"‡Frç6Æ–6Rƒ’’’²rr¶6†–ÆG&VâçG&–Ò‚’²uÆåÆâs¶–b‡FsÓÓÒwr—&WGW&â6†–ÆG&VâçG&–Ò‚’²uÆåÆâs¶–b‡FsÓÓÒw7G&öærwÇÇFsÓÓÒv"r—&WGW&âr¢¢r¶6†–ÆG&Vâ²r¢¢s¶–b‡FsÓÓÒvVÒwÇÇFsÓÓÒv’r—&WGW&âr¢r¶6†–ÆG&Vâ²r¢s¶–b‡FsÓÓÒvFVÂwÇÇFsÓÓÒw2r—&WGW&âwçâr¶6†–ÆG&Vâ²wçâs¶–b‡FsÓÓÒv6öFRr—&WGW&âF–6²¶6†–ÆG&Vâ·F–6³¶–b‡FsÓÓÒw&Rr—&WGW&âF–6²ç&WVBƒ2’²uÆâr¶âçFW‡D6öçFVçB²uÆâr·F–6²ç&WVBƒ2’²uÆåÆâs¶–b‡FsÓÓÒvr—&WGW&âu²r¶6†–ÆG&Vâ²uÒ‚r²†âævWDGG&–'WFR‚v‡&Vbr—ÇÂrr’²r’s¶–b‡FsÓÓÒv–Örr—&WGW&âr²r²†âævWDGG&–'WFR‚vÇBr—ÇÂrr’²uÒ‚r²†âævWDGG&–'WFR‚w7&2r—ÇÂrr’²r’s¶–b‡FsÓÓÒv'"r—&WGW&âuÆâs¶–b‡FsÓÓÒvÆ’r—&WGW&ârÒr¶6†–ÆG&VâçG&–Ò‚’²uÆâs¶–b‡FsÓÓÒwVÂwÇÇFsÓÓÒvöÂr—&WGW&â6†–ÆG&Vâ²uÆâs¶–b‡FsÓÓÒv&Æö6·V÷FRr—&WGW&â6†–ÆG&Vâç7Æ—B‚uÆâr’æf–ÇFW"„&ööÆVâ’æÖ‡ƒÓâsâr·‚’æ¦ö–â‚uÆâr’²uÆåÆâs¶–b‡FsÓÓÒwF&ÆRr—&WGW&â6†–ÆG&Vâ²uÆâs¶–b‡FsÓÓÒwG"r—&WGW&âwÂrµ²ââæâæ6†–ÆG&VåÒæÖ‡ƒÓç‚çFW‡D6öçFVçBçG&–Ò‚’’æ¦ö–â‚rÂr’²rÅÆâs¶–b‡FsÓÓÒwFBwÇÇFsÓÓÒwF‚r—&WGW&â6†–ÆG&Vã·&WGW&â6†–ÆG&Vã·Ó°¢&WGW&â²ââæBæ&öG’æ6†–ÆDæöFW5ÒæÖ‡&VæFW"’æ¦ö–â‚rr’ç&WÆ6R‚õÆç³2ÇÒörÂuÆåÆâr’çG&–Ò‚“°§Ğ¦gVæ7F–öâG‡D‡FÖÂ‡2Æ÷G3×·Ò—¶6öç7BÆ–æW3×2ç&WÆ6R‚õÇ%ÆãòörÂuÆâr“¶ÆWB6‡Væ·3¶–b†÷G2çG‡EöÆ–æUöÖöFSÓÓÒvÆ–æW2wÇÆ÷G2ç&w&…öFWFV7F–öãÓÓÒw6–ævÆRÖÆ–æRr–6‡Væ·3ÖÆ–æW2ç7Æ—B‚uÆâr’æf–ÇFW"‡ƒÓç‚çG&–Ò‚’“¶VÇ6R–b†÷G2ç&w&…öFWFV7F–öãÓÓÒvæöæRr–6‡Væ·3Õ¶Æ–æW5Ó¶VÇ6R6‡Væ·3ÖÆ–æW2ç7Æ—B‚õÆå²ÇEÒ¥Æâ²ò’æf–ÇFW"‡ƒÓç‚çG&–Ò‚’“·&WGW&â6‡Væ·2æÖ‡ƒÓâsÇâr¶W62†÷G2çG‡EöÆ–æUöÖöFSÓÓÒvÆ–æW2wÇÆ÷G2ç&w&…öFWFV7F–öãÓÓÒw6–ævÆRÖÆ–æRs÷‚çG&–Ò‚“§‚çG&–Ò‚’ç&WÆ6R‚õ²ÇEÒ¥Æå²ÇEÒ¢örÂrr’’²sÂ÷âr’æ¦ö–â‚rr“·Ğ¦7–æ2gVæ7F–öâ&VDWV"†f–ÆR—°¢6öç7B£Öv—BVç¦—†f–ÆR’Æ6öçF–æW#×¢ævWB‚tÔUDÔ”äbö6öçF–æW"ç†ÖÂr“¶–b‚6öçF–æW"—F‡&÷rW'&÷"‚tUT"6öçF–æW"ç†ÖÂ—2Ö—76–ærr“°¢6öç7B÷e&VÃÖæöFR‡†ÖÂ‡WFc‚æFV6öFR†6öçF–æW"’’Âw&ö÷Ff–ÆRr“òævWDGG&–'WFR‚vgVÆÂ×F‚r“¶–b‚÷e&VÂ—F‡&÷rW'&÷"‚tUT"õbF‚Ö—76–ærr“°¢6öç7B÷eFƒÖ6ÆVåF‚†÷e&VÂ’Æ÷c×¢ævWB†÷eF‚“¶–b‚÷b—F‡&÷rW'&÷"‚tUT"õbf–ÆRÖ—76–ærr“°¢6öç7BC×†ÖÂ‡WFc‚æFV6öFR†÷b’’Æ&6S×F„&6R†÷eF‚’ÆÖæ–fW7CÖæWrÖ‚’Æ—FV×3ÖæWrÖ‚“°¢f÷"†6öç7B—BöbæöFW2†BÂv—FVÒr’—¶6öç7B–CÖ—BævWDGG&–'WFR‚v–Br’Æ‡&VcÖ—BævWDGG&–'WFR‚v‡&Vbr’ÆÖVF–Ö—BævWDGG&–'WFR‚vÖVF–×G—Rr—ÇÂrs¶–b†–Bbf‡&Vb—¶6öç7BFƒ×F…&W6öÇfR†&6RÆ‡&Vb“¶Öæ–fW7Bç6WB†–BÇF‚“¶—FV×2ç6WB‡F‚Ç¶ÖVF–Ç&÷W'F–W3¦—BævWDGG&–'WFR‚w&÷W'F–W2r—ÇÂrrÆ–GÒ“·×Ğ¢6öç7B7–æUF‡3ÖæöFW2†æöFR†BÂw7–æRr—ÇÆBÂv—FV×&Vbr’æÖ‡&VcÓæÖæ–fW7BævWB‡&VbævWDGG&–'WFR‚v–G&Vbr’’’æf–ÇFW"„&ööÆVâ’Ç7–æTÖÖæWrÖ‡7–æUF‡2æÖ‚‡Æ’“Óå·Æ•Ò’’ÆædÆ&VÇ3ÖæWrÖ‚’ÆæeFö4VçG&–W3ÕµÒÆæ7…Fö4VçG&–W3ÕµÓ°¢f÷"†6öç7B·F‚Æ—FVÕÖöb—FV×2—°¢–b†—FVÒç&÷W'F–W2ç7Æ—B‚õÇ2²ò’æ–æ6ÇVFW2‚væbr’—°¢6öç7BædFö3×†ÖÂ‡WFc‚æFV6öFR‡¢ævWB‡F‚—ÇÆæWrV–çC„'&’‚’’“°¢6öç7BFö4æcÖæöFW2†ædFö2Âvæbr’æf–æB†ãÓâ†âævWDGG&–'WFR‚vWV#§G—Rr—ÇÆâævWDGG&–'WFR‚wG—Rr—ÇÂrr’çFôÆ÷vW$66R‚“ÓÓÒwFö2r“°¢6öç7BÆ–æ·3×Fö4æcöæöFW2‡Fö4æbÂvr“¥µÓ°¢f÷"†6öç7BÆ–æ²öbÆ–æ·2—°¢6öç7B‡&VcÖÆ–æ²ævWDGG&–'WFR‚v‡&Vbr—ÇÂrrÇ'G3Ö‡&Vbç7Æ—B‚r2r’ÇF&vWC×F…&W6öÇfR‡F„&6R‡F‚’Ç'G5³Ò“°¢–b‡7–æTÖæ†2‡F&vWB’—°¢6öç7BÆ&VÃÖÆ–æ²çFW‡D6öçFVçBçG&–Ò‚“¶ædÆ&VÇ2ç6WB‡F&vWBÆÆ&VÂ“°¢ÆWBÆWfVÃÓÇ&VçCÖÆ–æ²ç&VçDVÆVÖVçC°¢v†–ÆR‡&VçBbg&VçBÓ×Fö4æb—¶–b‡&VçBæÆö6ÄæÖSÓÓÒvöÂr–ÆWfVÂ²³·&VçC×&VçBç&VçDVÆVÖVçC·Ğ¢æeFö4VçG&–W2çW6‚‡¶&öG”–æFWƒ§7–æTÖævWB‡F&vWB’Æg&vÖVçC§'G5³×ÇÂrrÆÆ&VÂÆÆWfVÇÒ“°¢Ğ¢Ğ¢ÖVÇ6R–b‚öæ7‚ö’çFW7B†—FVÒæÖVF–’—°¢6öç7Bæ7ƒ×†ÖÂ‡WFc‚æFV6öFR‡¢ævWB‡F‚—ÇÆæWrV–çC„'&’‚’’“°¢f÷"†6öç7Bö–çBöbæöFW2†æ7‚Âvæeö–çBr’—°¢6öç7B7&3ÖæöFR‡ö–çBÂv6öçFVçBr“òævWDGG&–'WFR‚w7&2r—ÇÂrrÇ'G3×7&2ç7Æ—B‚r2r’ÆÆ&VÃÖæöFR‡ö–çBÂwFW‡Br“òçFW‡D6öçFVçBçG&–Ò‚—ÇÂrrÇF&vWC×F…&W6öÇfR‡F„&6R‡F‚’Ç'G5³Ò“°¢–b‡7–æTÖæ†2‡F&vWB’bfÆ&VÂ—°¢–b‚æeFö4VçG&–W2æÆVæwF‚–ædÆ&VÇ2ç6WB‡F&vWBÆÆ&VÂ“¶ÆWBÆWfVÃÓÇ&VçC×ö–çBç&VçDVÆVÖVçC°¢v†–ÆR‡&VçB—¶–b‡&VçBæÆö6ÄæÖSòçFôÆ÷vW$66R‚“ÓÓÒvægö–çBr–ÆWfVÂ²³·&VçC×&VçBç&VçDVÆVÖVçC·Ğ¢æ7…Fö4VçG&–W2çW6‚‡¶&öG”–æFWƒ§7–æTÖævWB‡F&vWB’Æg&vÖVçC§'G5³×ÇÂrrÆÆ&VÂÆÆWfVÇÒ“°¢Ğ¢Ğ¢Ğ¢Ğ¢6öç7BFö4VçG&–W3ÖæeFö4VçG&–W2æÆVæwFƒöæeFö4VçG&–W3¦æ7…Fö4VçG&–W3°¢6öç7BÖWFÖæöFR†BÂvÖWFFFr’Æ&öö³×·F—FÆS§fÂ†ÖWFÇÆBÂwF—FÆRr—ÇÆf–ÆRææÖRÆWF†÷#§fÂ†ÖWFÇÆBÂv7&VF÷"r’ÆÆæwVvS§fÂ†ÖWFÇÆBÂvÆæwVvRr—ÇÂvVârÆ6†FW'3¥µÒÇ&W6÷W&6W3¥µÒÇ7–æTÖÇ6¶vT&6S¦&6RÇFö4VçG&–W2ÆWV$ÖWFFF¦ÖWFÆWV%V–D–C¦BæFö7VÖVçDVÆVÖVçBævWDGG&–'WFR‚wVæ—VRÖ–FVçF–f–W"r’ÆWV%&Vf—ƒ¦BæFö7VÖVçDVÆVÖVçBævWDGG&–'WFR‚w&Vf—‚r—Ó°¢f÷"†6öç7B·F‚Æ—FVÕÖöb—FV×2—¶–b‡7–æTÖæ†2‡F‚—ÇÆ—FVÒç&÷W'F–W2ç7Æ—B‚õÇ2²ò’æ–æ6ÇVFW2‚væbr—ÇÂöæ7‚ö’çFW7B†—FVÒæÖVF–’–6öçF–çVS¶6öç7BFF×¢ævWB‡F‚“¶–b‚FF–6öçF–çVS¶6öç7B&VÃÖ&6RbgF‚ç7F'G5v—F‚†&6R²ròr“÷F‚ç6Æ–6R†&6RæÆVæwF‚³“§Fƒ¶&öö²ç&W6÷W&6W2çW6‚‡·6÷W&6UFƒ§F‚ÇFƒ¢tôT%2òr·&VÂÆÖVF–¦—FVÒæÖVF–ÆFFÒ“·Ğ¢f÷"†6öç7BF‚öb7–æUF‡2—¶6öç7BFF×¢ævWB‡F‚“¶–b‚FF–6öçF–çVS¶6öç7BFö3ÖæWrDôÕ'6W"‚’ç'6Tg&öÕ7G&–ær‡WFc‚æFV6öFR†FF’ÂwFW‡Bö‡FÖÂr’Æ&öG“ÖFö2æ&öG—ÇÆFö2æFö7VÖVçDVÆVÖVçC¶&öö²æ6†FW'2çW6‚‡·F—FÆS¦&öG’çVW'•6VÆV7F÷"‚vƒÆƒ"Æƒ2r“òçFW‡D6öçFVçBçG&–Ò‚—ÇÆædÆ&VÇ2ævWB‡F‚—ÇÂrrÆ‡FÖÃ§6æ—F—¦R†&öG’æ–ææW$…DÔÂ’Ç6÷W&6UFƒ§F‡Ò“·Ğ¢–b‚&öö²æ6†FW'2æÆVæwF‚—F‡&÷rW'&÷"‚tUT"6öçF–ç2æò&VF&ÆR6†FW'2r“°¢6öç7B—4f–Æ&ÆT–ÖvS×FƒÓçF‚bg¢æ†2‡F‚’bf—FV×2ævWB‡F‚“òæÖVF–ç7F'G5v—F‚‚v–ÖvRòr“°¢6öç7BFV6Æ&VD6÷fW#Õ²ââæ—FV×5Òæf–æB‚…·F‚Æ—FVÕÒ“Óæ—4f–Æ&ÆT–ÖvR‡F‚’bf—FVÒç&÷W'F–W2ç7Æ—B‚õÇ2²ò’æ–æ6ÇVFW2‚v6÷fW"Ö–ÖvRr’“òå³Ó°¢6öç7BÆVv7”6÷fW#ÖæöFW2†ÖWFÇÆBÂvÖWFr’æf–æB†ÓÓâ†ÒævWDGG&–'WFR‚væÖRr—ÇÂrr’çFôÆ÷vW$66R‚“ÓÓÒv6÷fW"r“°¢6öç7B6÷fW%FƒÕ¶FV6Æ&VD6÷fW"ÆÖæ–fW7BævWB†ÆVv7”6÷fW#òævWDGG&–'WFR‚v6öçFVçBr’’ÆÖæ–fW7BævWB‚v6÷fW"r•Òæf–æB†—4f–Æ&ÆT–ÖvR“°¢–b†6÷fW%F‚—¶6öç7B—FVÓÖ—FV×2ævWB†6÷fW%F‚’ÆFF×¢ævWB†6÷fW%F‚“¶–b†FF—¶&öö²æ6÷fW$FFÖFF¶&öö²æ6÷fW$ÖVF–G—SÖ—FVÓòæÖVF–ÇÂvÆ–6F–öâöö7FWB×7G&VÒs·×Ğ¢&WGW&â&öö³°§Ğ¦gVæ7F–öâ#cF'—FW2‡FW‡B—¶6öç7B&sÖFö"‡FW‡Bç&WÆ6R‚õÇ2²örÂrr’’Æ÷WCÖæWrV–çC„'&’‡&ræÆVæwF‚“¶f÷"†ÆWB“Ó¶“Ç&ræÆVæwFƒ¶’²²–÷WE¶•Ó×&ræ6†$6öFTB†’“·&WGW&â÷WC·Ğ¦gVæ7F–öâ'—FW4#cB†'—FW2—¶ÆWB&sÒrs¶f÷"†ÆWB“Ó¶“Æ'—FW2æÆVæwFƒ¶’³Óƒƒ—&r³Õ7G&–æræg&öÔ6†$6öFR‚ââæ'—FW2ç7V&'&’†’ÄÖF‚æÖ–â†’³ƒƒÆ'—FW2æÆVæwF‚’’“·&WGW&â'Fö‡&r“·Ğ¦gVæ7F–öâf#$–ÖvT‡&Vb†VÂ—·&WGW&âVÂævWDGG&–'WFTå2‚v‡GG¢ò÷wwrçs2æ÷&ró““’÷†Æ–æ²rÂv‡&Vbr—ÇÆVÂævWDGG&–'WFR‚vÃ¦‡&Vbr—ÇÆVÂævWDGG&–'WFR‚v‡&Vbr—ÇÂrs·Ğ¦gVæ7F–öâ&VDf#"‡2—°¢6öç7BC×†ÖÂ‡2’ÇF—FÆS×fÂ†BÂv&öö²×F—FÆRr’ÆWF†÷#ÖæöFW2†BÂvWF†÷"r’æÖ†Óå²vf—'7BÖæÖRrÂvÖ–FFÆRÖæÖRrÂvÆ7BÖæÖRuÒæÖ†ãÓçfÂ†Æâ’’æf–ÇFW"„&ööÆVâ’æ¦ö–â‚rr’’æf–æB„&ööÆVâ—ÇÂrrÇ&W6÷W&6W3ÕµÒÆ–ÖvTÖÖæWrÖ‚“°¢f÷"†6öç7B&–âöbæöFW2†BÂv&–æ'’r’—¶6öç7B–CÖ&–âævWDGG&–'WFR‚v–Br“¶–b‚–B–6öçF–çVS¶6öç7BÖVF–Ö&–âævWDGG&–'WFR‚v6öçFVçB×G—Rr—ÇÂvÆ–6F–öâöö7FWB×7G&VÒrÆW‡CÒ‡²v–ÖvRö§Vrs¢v§rrÂv–ÖvR÷ærs¢wærrÂv–ÖvRöv–bs¢vv–brÂv–ÖvR÷7fr·†ÖÂs¢w7frrÂv–ÖvR÷vV's¢wvV'wÒ•¶ÖVF–×ÇÂv&–ârÇ6fT–CÖ–Bç&WÆ6R‚õµæ×¤Õ£Ó’åòÕÒörÂuòr’ÇFƒÒtôT%2ö–ÖvW2òr·6fT–B²râr¶W‡C·G'—¶6öç7BFFÖ#cF'—FW2†&–âçFW‡D6öçFVçB“·&W6÷W&6W2çW6‚‡·6÷W&6UFƒ§F‚ÇF‚ÆÖVF–ÆFFÒ“¶–ÖvTÖç6WB†–BÇF‚“·Ö6F6‡¶6öçF–çVS·×Ğ¢6öç7B&VæFW#ÖãÓç¶–b†âææöFUG—SÓÓÓ2—&WGW&âW62†âææöFUfÇVWÇÂrr“¶–b†âææöFUG—RÓÓ—&WGW&ârs¶6öç7BFsÖâæÆö6ÄæÖRÆ6†–ÆG&VãÕ²ââæâæ6†–ÆDæöFW5ÒæÖ‡&VæFW"’æ¦ö–â‚rr“¶–b‡FsÓÓÒv–ÖvRr—¶6öç7B&VcÖf#$–ÖvT‡&Vb†â’ç&WÆ6R‚õâ2òÂrr“¶6öç7BFƒÖ–ÖvTÖævWB‡&Vb“·&WGW&âFƒòsÆ–Ör7&3Ò"ââö–ÖvW2òr·F‚ç7Æ—B‚ròr’ç÷‚’²r"óâs¢rs·Ö–b‡FsÓÓÒwr—&WGW&âsÇâr¶6†–ÆG&Vâ²sÂ÷âs¶–b‡FsÓÓÒvV×†6—2r—&WGW&âsÆVÓâr¶6†–ÆG&Vâ²sÂöVÓâs¶–b‡FsÓÓÒw7G&öærr—&WGW&âsÇ7G&öæsâr¶6†–ÆG&Vâ²sÂ÷7G&öæsâs¶–b‡FsÓÓÒw7G&–¶WF‡&÷Vv‚r—&WGW&âsÆFVÃâr¶6†–ÆG&Vâ²sÂöFVÃâs¶–b‡FsÓÓÒwF—FÆRr—&WGW&âsÆƒ#âr¶6†–ÆG&Vâ²sÂöƒ#âs¶–b‡FsÓÓÒw7V'F—FÆRr—&WGW&âsÆƒ3âr¶6†–ÆG&Vâ²sÂöƒ3âs¶–b‡FsÓÓÒvV×G’ÖÆ–æRr—&WGW&âsÆ'"óâs¶–b‡FsÓÓÒvr—¶6öç7B‡&VcÖâævWDGG&–'WFTå2‚v‡GG¢ò÷wwrçs2æ÷&ró““’÷†Æ–æ²rÂv‡&Vbr—ÇÆâævWDGG&–'WFR‚vÃ¦‡&Vbr—ÇÂrs·&WGW&âsÆ‡&VcÒ"r¶W62†‡&Vb’²r#âr¶6†–ÆG&Vâ²sÂöâs·×&WGW&â6†–ÆG&Vã·Ó°¢6öç7B6†FW'3ÕµÓ¶f÷"†6öç7B6V2öbæöFW2†BÂv&öG’r’æfÆDÖ†&öG“Óå²ââæ&öG’æ6†–ÆG&VåÒæf–ÇFW"‡ƒÓç‚æÆö6ÄæÖSÓÓÒw6V7F–öâr’’—¶6öç7BF—FÆTæöFSÕ²ââç6V2æ6†–ÆG&VåÒæf–æB‡ƒÓç‚æÆö6ÄæÖSÓÓÒwF—FÆRr’ÇF—FÆUFW‡C×F—FÆTæöFSòçFW‡D6öçFVçBçG&–Ò‚—ÇÂrs¶6†FW'2çW6‚‡·F—FÆS§F—FÆUFW‡BÆ‡FÖÃ§6æ—F—¦R…²ââç6V2æ6†–ÆG&VåÒæf–ÇFW"‡ƒÓç‚Ó×F—FÆTæöFR’æÖ‡&VæFW"’æ¦ö–â‚rr’—Ò“·Ğ¢6öç7B&öö³×·F—FÆS§F—FÆWÇÂuVçF—FÆVBrÆWF†÷"ÆÆæwVvS§fÂ†BÂvÆærr—ÇÂvVârÆ6†FW'3¦6†FW'2æÆVæwFƒö6†FW'3¥··F—FÆS¢rrÆ‡FÖÃ¢sÇâr¶W62†BæFö7VÖVçDVÆVÖVçBçFW‡D6öçFVçB’²sÂ÷âwÕÒÇ&W6÷W&6W7Ó°¢6öç7B6÷fW$æöFSÖæöFW2†BÂv6÷fW'vRr•³ÒÆ6÷fW$–ÖvSÖ6÷fW$æöFSöæöFW2†BÂv–ÖvRr•³Ó¦çVÆÂÆ6÷fW$–CÖ6÷fW$–ÖvSöf#$–ÖvT‡&Vb†6÷fW$–ÖvR’ç&WÆ6R‚õâ2òÂrr“¢rrÆ6÷fW%FƒÖ–ÖvTÖævWB†6÷fW$–B’Æ6÷fW%&W6÷W&6S×&W6÷W&6W2æf–æB‡#Óç"çFƒÓÓÖ6÷fW%F‚“°¢–b†6÷fW%&W6÷W&6R—¶&öö²æ6÷fW$FFÖ6÷fW%&W6÷W&6RæFF¶&öö²æ6÷fW$ÖVF–G—SÖ6÷fW%&W6÷W&6RæÖVF–·Ğ¢&WGW&â&öö³°§Ğ¦gVæ7F–öâ‡FÖÅFôf#"†6‚Æ–æFW‚Æ"Æ–ÖvT–G2—°¢6öç7BCÖæWrDôÕ'6W"‚’ç'6Tg&öÕ7G&–ær‚sÆ‡FÖÃãÆ&öG“âr·6æ—F—¦R†6‚æ‡FÖÂ’²sÂö&öG“ãÂö‡FÖÃârÂwFW‡Bö‡FÖÂr“°¢6öç7B&VæFW#ÖãÓç¶–b†âææöFUG—SÓÓÓ2—&WGW&âW62†âææöFUfÇVWÇÂrr“¶–b†âææöFUG—RÓÓ—&WGW&ârs¶6öç7BFsÖâæÆö6ÄæÖRÆ6†–ÆG&VãÕ²ââæâæ6†–ÆDæöFW5ÒæÖ‡&VæFW"’æ¦ö–â‚rr“¶–b‡FsÓÓÒv–Örr—¶6öç7B‡&VcÖâævWDGG&–'WFR‚w7&2r—ÇÂrs¶ÆWBF&vWC·G'—·F&vWCÖ6‚ç6÷W&6UFƒ÷F…&W6öÇfR‡F„&6R†6‚ç6÷W&6UF‚’Æ‡&Vb“§F…&W6öÇfR‚tôT%2÷FW‡BrÆ‡&Vb“·Ö6F6‡·&WGW&ârs·Ö6öç7B–CÖ–ÖvT–G2ævWB‡F&vWB“·&WGW&â–CòsÆ–ÖvRÃ¦‡&VcÒ"2r¶W62†–B’²r"óâs¢rs·Ö–b‡FsÓÓÒwr—&WGW&âsÇâr¶6†–ÆG&Vâ²sÂ÷âs¶–b‡FsÓÓÒw7G&öærr—&WGW&âsÇ7G&öæsâr¶6†–ÆG&Vâ²sÂ÷7G&öæsâs¶–b‡FsÓÓÒvVÒr—&WGW&âsÆV×†6—3âr¶6†–ÆG&Vâ²sÂöV×†6—3âs¶–b‡FsÓÓÒvFVÂr—&WGW&âsÇ7G&–¶WF‡&÷Vvƒâr¶6†–ÆG&Vâ²sÂ÷7G&–¶WF‡&÷Vvƒâs¶–b‚õæ…³ÓeÒBòçFW7B‡Fr’—&WGW&âsÇ7V'F—FÆSãÇâr¶6†–ÆG&Vâ²sÂ÷ãÂ÷7V'F—FÆSâs¶–b‡FsÓÓÒv'"r—&WGW&âsÆV×G’ÖÆ–æRóâs¶–b‡FsÓÓÒvr—¶6öç7B‡&VcÖâævWDGG&–'WFR‚v‡&Vbr—ÇÂrs·&WGW&âsÆÃ¦‡&VcÒ"r¶W62†‡&Vb’²r#âr¶6†–ÆG&Vâ²sÂöâs·Ö–b‡FsÓÓÒvÆ’r—&WGW&âsÇî(
+"r¶6†–ÆG&Vâ²sÂ÷âs·&WGW&â6†–ÆG&Vã·Ó°¢&WGW&â²ââæBæ&öG’æ6†–ÆDæöFW5ÒæÖ‡&VæFW"’æ¦ö–â‚rr“°§Ğ¦gVæ7F–öâFôf#"†"Æ÷G3×·Ò—°¢6öç7B–ÖvW3Ò†"ç&W6÷W&6W7ÇÅµÒ’æf–ÇFW"‡#Óâõæ–ÖvUÂòö’çFW7B‡"æÖVF–ÇÂrr’’Æ–ÖvT–G3ÖæWrÖ‚’Æ&–æ&–W3ÕµÓ°¢–ÖvW2æf÷$V6‚‚‡"Æ’“Óç¶6öç7B–CÒv–Örr²†’³“¶–ÖvT–G2ç6WB‡"ç6÷W&6UF‡ÇÇ"çF‚Æ–B“¶–ÖvT–G2ç6WB‡"çF‚Æ–B“¶&–æ&–W2çW6‚‚sÆ&–æ'’–CÒ"r¶–B²r"6öçFVçB×G—SÒ"r¶W62‡"æÖVF–’²r#âr¶'—FW4#cB‡"æFF’²sÂö&–æ'“âr“·Ò“°¢6öç7B&öG“Ö"æ6†FW'2æÖ‚†2Æ’“ÓâsÇ6V7F–öãâr²†2çF—FÆSòsÇF—FÆSãÇâr¶W62†2çF—FÆR’²sÂ÷ãÂ÷F—FÆSâs¢rr’¶‡FÖÅFôf#"†2Æ’Æ"Æ–ÖvT–G2’²sÂ÷6V7F–öãâr’æ¦ö–â‚rr“°¢6öç7B6÷fW%&W6÷W&6SÖ–ÖvW2æf–æB‡#Óç"æFFÓÓÖ"æ6÷fW$FF’Æ6÷fW$–CÖ6÷fW%&W6÷W&6Sö–ÖvT–G2ævWB†6÷fW%&W6÷W&6Rç6÷W&6UF‡ÇÆ6÷fW%&W6÷W&6RçF‚“¦çVÆÂÆ6÷fW%†ÖÃÖ6÷fW$–CòsÆ6÷fW'vSãÆ–ÖvRÃ¦‡&VcÒ"2r¶W62†6÷fW$–B’²r"óãÂö6÷fW'vSâs¢rs°¢6öç7BVF—G3ÖÖWFFF÷fW'&–FW2†÷G2æÖWFFFö÷fW'&–FW2’ÆWF†÷'3Ôö&¦V7Bæ†4÷vâ†VF—G2ÂvWF†÷'2r“öVF—G2æWF†÷'3¢†"æWF†÷#õ¶"æWF†÷%Ó¥µÒ’ÆWF†÷'5†ÖÃÖ÷G2ç&W6W'fUöÖWFFFÓÓÖfÇ6Sòrs¢†WF†÷'2æÆVæwFƒöWF†÷'3¥²uVæ¶æ÷vâuÒ’æÖ†WF†÷#ÓâsÆWF†÷#ãÆæ–6¶æÖSâr¶W62†WF†÷"’²sÂöæ–6¶æÖSãÂöWF†÷#âr’æ¦ö–â‚rr’À¢FW67&—F–öãÔö&¦V7Bæ†4÷vâ†VF—G2ÂvFW67&—F–öâr“öVF—G2æFW67&—F–öã¢†"æFW67&—F–öçÇÂrr’Ç7V&¦V7G3Ôö&¦V7Bæ†4÷vâ†VF—G2Âw7V&¦V7G2r“öVF—G2ç7V&¦V7G3¢†"ç7V&¦V7G7ÇÅµÒ’ÆFFSÔö&¦V7Bæ†4÷vâ†VF—G2ÂvFFRr“öVF—G2æFFS¢†"æFFWÇÂrr’ÇV&Æ—6†W#Ôö&¦V7Bæ†4÷vâ†VF—G2ÂwV&Æ—6†W"r“öVF—G2çV&Æ—6†W#¢†"çV&Æ—6†W'ÇÂrr’Ç6W&–W3Ôö&¦V7Bæ†4÷vâ†VF—G2Âw6W&–W2r“öVF—G2ç6W&–W3¢†"ç6W&–W7ÇÂrr’Ç6W&–W4–æFWƒÔö&¦V7Bæ†4÷vâ†VF—G2Âw6W&–W5ö–æFW‚r“öVF—G2ç6W&–W5ö–æFWƒ¢†"ç6W&–W5ö–æFW‡ÇÂrr’À¢–FVçF–f–W'3Ôö&¦V7Bæ†4÷vâ†VF—G2Âv–FVçF–f–W'2r“öVF—G2æ–FVçF–f–W'3¢†"æ–FVçF–f–W#õ¶"æ–FVçF–f–W%Ó¥µÒ’Æ–FVçF–f–W#Ö–FVçF–f–W'2æf–æB‡fÇVSÓâõÇ2òçFW7B‡fÇVR’—ÇÆ7'—Fòç&æFöÕUT”B‚’À¢ææ÷FF–öãÖFW67&—F–öãòsÆææ÷FF–öããÇâr¶W62†FW67&—F–öâ’²sÂ÷ãÂöææ÷FF–öãâs¢rrÆ¶W—v÷&G3×7V&¦V7G2æÆVæwFƒòsÆ¶W—v÷&G3âr¶W62‡7V&¦V7G2æ¦ö–â‚rÂr’’²sÂö¶W—v÷&G3âs¢rrÆFFU†ÖÃÖFFSòsÆFFSâr¶W62†FFR’²sÂöFFSâs¢rrÇ6WVVæ6S×6W&–W3òsÇ6WVVæ6RæÖSÒ"r¶W62‡6W&–W2’²r"r²‡6W&–W4–æFWƒòrçVÖ&W#Ò"r¶W62‡6W&–W4–æFW‚’²r"s¢rr’²róâr¢rrÇV&Æ—6„–æfó×V&Æ—6†W#òsÇV&Æ—6‚Ö–æfóãÇV&Æ—6†W#âr¶W62‡V&Æ—6†W"’²sÂ÷V&Æ—6†W#ãÂ÷V&Æ—6‚Ö–æfóâs¢rs°¢&WGW&âsÃ÷†ÖÂfW'6–öãÒ#ã"Væ6öF–æsÒ%UDbÓ‚#óãÄf–7F–öä&öö²†ÖÆç3Ò&‡GG¢ò÷wwræw&–'W6W"ç'R÷†ÖÂöf–7F–öæ&öö²ó"ã"†ÖÆç3¦ÃÒ&‡GG¢ò÷wwrçs2æ÷&ró““’÷†Æ–æ²#ãÆFW67&—F–öããÇF—FÆRÖ–æfóãÆvVç&RÖF6ƒÒ##çVç&V6övæ—6VCÂövVç&Sâr¶WF†÷'5†ÖÂ²sÆ&öö²×F—FÆSâr¶W62†"çF—FÆR’²sÂö&öö²×F—FÆSâr¶ææ÷FF–öâ¶¶W—v÷&G2¶FFU†ÖÂ¶6÷fW%†ÖÂ²sÆÆæsâr¶W62†"æÆæwVvWÇÂvVâr’²sÂöÆæsâr·6WVVæ6R²sÂ÷F—FÆRÖ–æfóâr·V&Æ—6„–æfò²sÆFö7VÖVçBÖ–æfóãÆ–Câr¶W62†–FVçF–f–W"’²sÂö–CãÇfW'6–öãããÂ÷fW'6–öããÂöFö7VÖVçBÖ–æfóãÂöFW67&—F–öããÆ&öG“âr¶&öG’²sÂö&öG“âr¶&–æ&–W2æ¦ö–â‚rr’²sÂôf–7F–öä&öö³âs°§Ğ¦gVæ7F–öâöGE7G–ÆTÖ‡7G–ÆU6÷W&6W2—¶6öç7BÖÖæWrÖ‚’ÆFVf–æ—F–öç3ÖæWrÖ‚’Ç6÷W&6W3Ô'&’æ—4'&’‡7G–ÆU6÷W&6W2“÷7G–ÆU6÷W&6W3¥·7G–ÆU6÷W&6W5Ó¶f÷"†6öç7B'—FW2öb6÷W&6W2—¶–b‚'—FW2–6öçF–çVS¶6öç7BC×†ÖÂ‡WFc‚æFV6öFR†'—FW2’“¶f÷"†6öç7B7BöbæöFW2†BÂw7G–ÆRr’—¶6öç7BæÖS×7BævWDGG&–'WFR‚væÖRr—ÇÇ7BævWDGG&–'WFR‚w7G–ÆS¦æÖRr’ÆfÖ–Ç“×7BævWDGG&–'WFR‚vfÖ–Ç’r—ÇÇ7BævWDGG&–'WFR‚w7G–ÆS¦fÖ–Ç’r“¶–b‚æÖWÇÂ†fÖ–Ç’bffÖ–Ç’ÓÒwFW‡Br’–6öçF–çVS¶6öç7BÖæöFR‡7BÂwFW‡B×&÷W'F–W2r’Ç&VCÒ‡Æ–âÇVÆ–f–VB“Óçò‡æ†4GG&–'WFR‡VÆ–f–VB“÷ævWDGG&–'WFR‡VÆ–f–VB“§æ†4GG&–'WFR‡Æ–â“÷ævWDGG&–'WFR‡Æ–â“¦çVÆÂ“¦çVÆÃ¶FVf–æ—F–öç2ç6WB†æÖRÇ·&VçC§7BævWDGG&–'WFR‚w&VçB×7G–ÆRÖæÖRr—ÇÇ7BævWDGG&–'WFR‚w7G–ÆS§&VçB×7G–ÆRÖæÖRr—ÇÂrrÆ&öÆC§&VB‚vföçB×vV–v‡BrÂvfó¦föçB×vV–v‡Br’Æ—FÆ–3§&VB‚vföçB×7G–ÆRrÂvfó¦föçB×7G–ÆRr’Ç7G&–¶S§&VB‚wFW‡BÖÆ–æR×F‡&÷Vv‚×7G–ÆRrÂw7G–ÆS§FW‡BÖÆ–æR×F‡&÷Vv‚×7G–ÆRr’Ç÷6—F–öã§&VB‚wFW‡B×÷6—F–öârÂw7G–ÆS§FW‡B×÷6—F–öâr—Ò“·×Ö6öç7B&W6öÇfSÒ†æÖRÇ6VVãÖæWr6WB‚’“Óç¶–b†Öæ†2†æÖR’—&WGW&âÖævWB†æÖR“¶–b‡6VVâæ†2†æÖR’—&WGW&ç·Ó¶6öç7BFVcÖFVf–æ—F–öç2ævWB†æÖR“¶–b‚FVb—&WGW&ç·Ó¶6öç7BæW‡CÖæWr6WB‡6VVâ“¶æW‡BæFB†æÖR“¶6öç7Bc×²ââç&W6öÇfR†FVbç&VçBÆæW‡B—Ó¶–b†FVbæ&öÆBÓÖçVÆÂ–bæ&öÆCÕ²v&öÆBrÂssrÂsƒrÂs“uÒæ–æ6ÇVFW2†FVbæ&öÆBçFôÆ÷vW$66R‚’“¶–b†FVbæ—FÆ–2ÓÖçVÆÂ–bæ—FÆ–3Õ²v—FÆ–2rÂvö&Æ—VRuÒæ–æ6ÇVFW2†FVbæ—FÆ–2çFôÆ÷vW$66R‚’“¶–b†FVbç7G&–¶RÓÖçVÆÂ–bç7G&–¶SÖFVbç7G&–¶RÓÒrrbfFVbç7G&–¶RçFôÆ÷vW$66R‚’ÓÒvæöæRs¶–b†FVbç÷6—F–öâÓÖçVÆÂ—¶6öç7BfÇVSÖFVbç÷6—F–öâçFôÆ÷vW$66R‚“¶bç7W×fÇVRç7F'G5v—F‚‚w7WW"r“¶bç7V#×fÇVRç7F'G5v—F‚‚w7V"r“·ÖÖç6WB†æÖRÆb“·&WGW&âc·Ó¶f÷"†6öç7BæÖRöbFVf–æ—F–öç2æ¶W—2‚’—&W6öÇfR†æÖR“·&WGW&âÖ·Ğ¦gVæ7F–öâöGE&VæFW"†âÇ7G–ÆW2Æ–ÖvUF‡2—¶–b†âææöFUG—SÓÓÓ2—&WGW&âW62†âææöFUfÇVWÇÂrr“¶–b†âææöFUG—RÓÓ—&WGW&ârs¶6öç7BFsÖâæÆö6ÄæÖRÆ6†–ÆG&VãÕ²ââæâæ6†–ÆDæöFW5ÒæÖ‡ƒÓæöGE&VæFW"‡‚Ç7G–ÆW2Æ–ÖvUF‡2’’æ¦ö–â‚rr“¶–b‡FsÓÓÒwr—&WGW&âsÇâr¶6†–ÆG&Vâ²sÂ÷âs¶–b‡FsÓÓÒv‚r—¶6öç7BÆWfVÃÔÖF‚æÖ‚ƒÄÖF‚æÖ–âƒbÄçVÖ&W"†âævWDGG&–'WFR‚v÷WFÆ–æRÖÆWfVÂr—ÇÃ’’“·&WGW&âsÆ‚r¶ÆWfVÂ²sâr¶6†–ÆG&Vâ²sÂö‚r¶ÆWfVÂ²sâs·Ö–b‡FsÓÓÒv&öö¶Ö&²wÇÇFsÓÓÒv&öö¶Ö&²×7F'Br—¶6öç7BæÖSÖâævWDGG&–'WFTå2‚wW&ã¦ö6—3¦æÖW3§F3¦÷VæFö7VÖVçC§†ÖÆç3§FW‡C£ãrÂvæÖRr—ÇÆâævWDGG&–'WFR‚wFW‡C¦æÖRr—ÇÆâævWDGG&–'WFR‚væÖRr—ÇÂrs·&WGW&âæÖSòsÇ7â–CÒ"r¶W62†æÖR’²r#ãÂ÷7ãâs¢rs·Ö–b‡FsÓÓÒv&öö¶Ö&²ÖVæBr—&WGW&ârs¶–b‡FsÓÓÒw7âr—¶6öç7B7G–ÆSÖâævWDGG&–'WFR‚w7G–ÆRÖæÖRr—ÇÆâævWDGG&–'WFR‚wFW‡C§7G–ÆRÖæÖRr’Æc×7G–ÆW2ævWB‡7G–ÆR’ÇFw3Õµ²w7G&öærrÆcòæ&öÆEÒÅ²vVÒrÆcòæ—FÆ–5ÒÅ²vFVÂrÆcòç7G&–¶UÒÅ²w7WrÆcòç7WÒÅ²w7V"rÆcòç7V%ÕÒæf–ÇFW"‡ƒÓç…³Ò’æÖ‡ƒÓç…³Ò“·&WGW&âFw2æÖ‡CÓâsÂr·B²sâr’æ¦ö–â‚rr’¶6†–ÆG&Vâ·Fw2ç6Æ–6R‚’ç&WfW'6R‚’æÖ‡CÓâsÂòr·B²sâr’æ¦ö–â‚rr“·Ö–b‡FsÓÓÒvr—¶6öç7B‡&VcÖâævWDGG&–'WFTå2‚v‡GG¢ò÷wwrçs2æ÷&ró““’÷†Æ–æ²rÂv‡&Vbr—ÇÆâævWDGG&–'WFR‚w†Æ–æ³¦‡&Vbr—ÇÂrs·&WGW&âsÆ‡&VcÒ"r¶W62†‡&Vb’²r#âr¶6†–ÆG&Vâ²sÂöâs·Ö–b‡FsÓÓÒvÆ—7Br—&WGW&âsÇVÃâr¶6†–ÆG&Vâ²sÂ÷VÃâs¶–b‡FsÓÓÒvÆ—7BÖ—FVÒr—&WGW&âsÆÆ“âr¶6†–ÆG&Vâ²sÂöÆ“âs¶–b‡FsÓÓÒwF&ÆRr—&WGW&âsÇF&ÆSâr¶6†–ÆG&Vâ²sÂ÷F&ÆSâs¶–b‡FsÓÓÒwF&ÆR×&÷rr—&WGW&âsÇG#âr¶6†–ÆG&Vâ²sÂ÷G#âs¶–b‡FsÓÓÒwF&ÆRÖ6VÆÂwÇÇFsÓÓÒwF&ÆRÖ†VFW"Ö6VÆÂr—&WGW&âsÇFCâr¶6†–ÆG&Vâ²sÂ÷FCâs¶–b‡FsÓÓÒw2r—&WGW&ârrç&WVB„ÖF‚æÖ‚ƒÄÖF‚æÖ–âƒÄçVÖ&W"†âævWDGG&–'WFR‚v2r—ÇÆâævWDGG&–'WFR‚wFW‡C¦2r—ÇÃ’’’“¶–b‡FsÓÓÒwF"r—&WGW&âuÅÇBs¶–b‡FsÓÓÒvÆ–æRÖ'&V²r—&WGW&âsÆ'"óâs¶–b‡FsÓÓÒv–ÖvRr—¶6öç7B‡&VcÖâævWDGG&–'WFTå2‚v‡GG¢ò÷wwrçs2æ÷&ró““’÷†Æ–æ²rÂv‡&Vbr—ÇÆâævWDGG&–'WFR‚w†Æ–æ³¦‡&Vbr—ÇÂrrÇFƒÖ6ÆVåF‚†‡&Vb’Æ÷WCÖ–ÖvUF‡2ævWB‡F‚“·&WGW&â÷WCòsÆ–Ör7&3Ò"ââö–ÖvW2òr¶÷WBç7Æ—B‚ròr’ç÷‚’²r"óâs¢rs·Ö–b‡FsÓÓÒvg&ÖRr—&WGW&â6†–ÆG&Vã·&WGW&â6†–ÆG&Vã·Ğ¦7–æ2gVæ7F–öâ&VDöGB†f–ÆR—¶6öç7B£Öv—BVç¦—†f–ÆR’ÆÖ–ÖS×¢ævWB‚vÖ–ÖWG—Rr“¶–b‚Ö–ÖWÇÇWFc‚æFV6öFR†Ö–ÖR’çG&–Ò‚’ÓÒvÆ–6F–öâ÷fæBæö6—2æ÷VæFö7VÖVçBçFW‡Br—F‡&÷rW'&÷"‚t–çfÆ–BôEBÖ–ÖWG—Rr“¶6öç7B6öçFVçC×¢ævWB‚v6öçFVçBç†ÖÂr“¶–b‚6öçFVçB—F‡&÷rW'&÷"‚tôEB6öçFVçBç†ÖÂ—2Ö—76–ærr“¶6öç7BC×†ÖÂ‡WFc‚æFV6öFR†6öçFVçB’’Æ&öG“ÖæöFR†BÂwFW‡Br“¶–b‚&öG’—F‡&÷rW'&÷"‚tôEBöff–6S§FW‡B&öG’—2Ö—76–ærr“¶6öç7B7G–ÆW3ÖöGE7G–ÆTÖ…¶6öçFVçBÇ¢ævWB‚w7G–ÆW2ç†ÖÂr•Ò’Ç&W6÷W&6W3ÕµÒÆ–ÖvUF‡3ÖæWrÖ‚“¶f÷"†6öç7BF‚öb¢æ¶W—2‚’—¶–b‚F‚ç7F'G5v—F‚‚u–7GW&W2òr’–6öçF–çVS¶6öç7BFF×¢ævWB‡F‚“¶–b‚FF–6öçF–çVS¶6öç7BæÖS×F‚ç7Æ—B‚ròr’ç÷‚’Æ÷WCÒtôT%2ö–ÖvW2òr¶æÖS·&W6÷W&6W2çW6‚‡·6÷W&6UFƒ¦÷WBÇFƒ¦÷WBÆÖVF–¢‡²wærs¢v–ÖvR÷ærrÂv§rs¢v–ÖvRö§VrrÂv§Vrs¢v–ÖvRö§VrrÂvv–bs¢v–ÖvRöv–brÂw7frs¢v–ÖvR÷7fr·†ÖÂrÂwvV's¢v–ÖvR÷vV'wÒ•¶æÖRç7Æ—B‚râr’ç÷‚’çFôÆ÷vW$66R‚•×ÇÂvÆ–6F–öâöö7FWB×7G&VÒrÆFFÒ“¶–ÖvUF‡2ç6WB‡F‚Æ÷WB“·Ö6öç7BÖWF×¢ævWB‚vÖWFç†ÖÂr’ÆÖCÖÖWF÷†ÖÂ‡WFc‚æFV6öFR†ÖWF’“¦çVÆÃ¶6öç7B6†FW'3Õ··F—FÆS¢rrÆ‡FÖÃ§6æ—F—¦R…²ââæ&öG’æ6†–ÆDæöFW5ÒæÖ†ãÓæöGE&VæFW"†âÇ7G–ÆW2Æ–ÖvUF‡2’’æ¦ö–â‚rr’—ÕÓ·&WGW&ç·F—FÆS§fÂ†ÖGÇÆBÂwF—FÆRr—ÇÆf–ÆRææÖRç&WÆ6R‚õÅÂæöGBBö’Ârr’ÆWF†÷#§fÂ†ÖGÇÆBÂv7&VF÷"r’ÆÆæwVvS§fÂ†ÖGÇÆBÂvÆæwVvRr—ÇÂvVârÆ6†FW'2Ç&W6÷W&6W7Ó·Ğ¦gVæ7F–öâ‡FÖÅFôöGB†6‚Æ"Æ–ÖvT–G2—°¢6öç7BCÖæWrDôÕ'6W"‚’ç'6Tg&öÕ7G&–ær‚sÆ‡FÖÃãÆ&öG“âr·6æ—F—¦R†6‚æ‡FÖÂ’²sÂö&öG“ãÂö‡FÖÃârÂwFW‡Bö‡FÖÂr“°¢6öç7BÖ&·3Ò†–BÆ6öçFVçB“Óæ–CòsÇFW‡C¦&öö¶Ö&²×7F'BFW‡C¦æÖSÒ"r¶W62†–B’²r"óâr¶6öçFVçB²sÇFW‡C¦&öö¶Ö&²ÖVæBFW‡C¦æÖSÒ"r¶W62†–B’²r"óâs¦6öçFVçC°¢6öç7B&VæFW#ÖãÓç°¢–b†âææöFUG—SÓÓÓ2—&WGW&âW62†âææöFUfÇVWÇÂrr“°¢–b†âææöFUG—RÓÓ—&WGW&ârs°¢6öç7BFsÖâæÆö6ÄæÖRÆ6†–ÆG&VãÕ²ââæâæ6†–ÆDæöFW5ÒæÖ‡&VæFW"’æ¦ö–â‚rr’Æ–CÖâævWDGG&–'WFR‚v–Br—ÇÂrs°¢–b‡FsÓÓÒwr—&WGW&âsÇFW‡C§âr¶Ö&·2†–BÆ6†–ÆG&Vâ’²sÂ÷FW‡C§âs°¢–b‚õæ…³ÓeÒBòçFW7B‡Fr’—&WGW&âsÇFW‡C¦‚FW‡C¦÷WFÆ–æRÖÆWfVÃÒ"r·Frç6Æ–6Rƒ’²r#âr¶Ö&·2†–BÆ6†–ÆG&Vâ’²sÂ÷FW‡C¦ƒâs°¢–b‡FsÓÓÒw7G&öærr—&WGW&âÖ&·2†–BÂsÇFW‡C§7âFW‡C§7G–ÆRÖæÖSÒ%7G&öær#âr¶6†–ÆG&Vâ²sÂ÷FW‡C§7ãâr“°¢–b‡FsÓÓÒvVÒr—&WGW&âÖ&·2†–BÂsÇFW‡C§7âFW‡C§7G–ÆRÖæÖSÒ$V×†6—2#âr¶6†–ÆG&Vâ²sÂ÷FW‡C§7ãâr“°¢–b‡FsÓÓÒvFVÂr—&WGW&âÖ&·2†–BÂsÇFW‡C§7âFW‡C§7G–ÆRÖæÖSÒ%7G&–¶R#âr¶6†–ÆG&Vâ²sÂ÷FW‡C§7ãâr“°¢–b‡FsÓÓÒw7Wr—&WGW&âÖ&·2†–BÂsÇFW‡C§7âFW‡C§7G–ÆRÖæÖSÒ%7WW'67&—B#âr¶6†–ÆG&Vâ²sÂ÷FW‡C§7ãâr“°¢–b‡FsÓÓÒw7V"r—&WGW&âÖ&·2†–BÂsÇFW‡C§7âFW‡C§7G–ÆRÖæÖSÒ%7V'67&—B#âr¶6†–ÆG&Vâ²sÂ÷FW‡C§7ãâr“°¢–b‡FsÓÓÒv'"r—&WGW&âÖ&·2†–BÂsÇFW‡C¦Æ–æRÖ'&V²óâr“°¢–b‡FsÓÓÒvr—&WGW&âÖ&·2†–BÂsÇFW‡C¦†Æ–æ³¦‡&VcÒ"r¶W62†âævWDGG&–'WFR‚v‡&Vbr—ÇÂrr’²r#âr¶6†–ÆG&Vâ²sÂ÷FW‡C¦âr“°¢–b‡FsÓÓÒv–Örr—°¢6öç7B‡&VcÖâævWDGG&–'WFR‚w7&2r—ÇÂrs¶ÆWBF&vWC°¢G'—·F&vWCÖ6‚ç6÷W&6UFƒ÷F…&W6öÇfR‡F„&6R†6‚ç6÷W&6UF‚’Æ‡&Vb“§F…&W6öÇfR‚tôT%2÷FW‡BrÆ‡&Vb“·Ö6F6‡·&WGW&ârs·Ğ¢6öç7B–ÖvT–CÖ–ÖvT–G2ævWB‡F&vWB“°¢6öç7Bg&ÖSÖ–ÖvT–CòsÆG&s¦g&ÖRG&s§7G–ÆRÖæÖSÒ$w&†–72"G&s¦æÖSÒ"r¶–ÖvT–B²r"FW‡C¦æ6†÷"×G—SÒ&2Ö6†"#ãÆG&s¦–ÖvR†Æ–æ³¦‡&VcÒ%–7GW&W2òr¶–ÖvT–Bç7Æ—B‚ròr’ç÷‚’²r"†Æ–æ³§G—SÒ'6–×ÆR"†Æ–æ³§6†÷sÒ&VÖ&VB"†Æ–æ³¦7GVFSÒ&öäÆöB"óãÂöG&s¦g&ÖSâs¢rs°¢&WGW&âÖ&·2†–BÆg&ÖR“°¢Ğ¢–b‡FsÓÓÒvÆ’r—&WGW&âÖ&·2†–BÂsÇFW‡C¦Æ—7BÖ—FVÓãÇFW‡C§âr¶6†–ÆG&Vâ²sÂ÷FW‡C§ãÂ÷FW‡C¦Æ—7BÖ—FVÓâr“°¢–b‡FsÓÓÒwVÂwÇÇFsÓÓÒvöÂr—&WGW&âÖ&·2†–BÂsÇFW‡C¦Æ—7Câr¶6†–ÆG&Vâ²sÂ÷FW‡C¦Æ—7Câr“°¢–b‡FsÓÓÒwF&ÆRr—&WGW&âÖ&·2†–BÂsÇF&ÆS§F&ÆSâr¶6†–ÆG&Vâ²sÂ÷F&ÆS§F&ÆSâr“°¢–b‡FsÓÓÒwG"r—&WGW&âÖ&·2†–BÂsÇF&ÆS§F&ÆR×&÷sâr¶6†–ÆG&Vâ²sÂ÷F&ÆS§F&ÆR×&÷sâr“°¢–b‡FsÓÓÒwFBwÇÇFsÓÓÒwF‚r—&WGW&âÖ&·2†–BÂsÇF&ÆS§F&ÆRÖ6VÆÃãÇFW‡C§âr¶6†–ÆG&Vâ²sÂ÷FW‡C§ãÂ÷F&ÆS§F&ÆRÖ6VÆÃâr“°¢&WGW&âÖ&·2†–BÆ6†–ÆG&Vâ“°¢Ó°¢&WGW&â²ââæBæ&öG’æ6†–ÆDæöFW5ÒæÖ‡&VæFW"’æ¦ö–â‚rr“°§Ğ¦7–æ2gVæ7F–öâFôöGB†"—¶6öç7BVçG&–W3Õµ²vÖ–ÖWG—RrÆVæ2æVæ6öFR‚vÆ–6F–öâ÷fæBæö6—2æ÷VæFö7VÖVçBçFW‡Br•ÕÒÆ–ÖvW3Ò†"ç&W6÷W&6W7ÇÅµÒ’æf–ÇFW"‡#Óâõæ–ÖvUÂòö’çFW7B‡"æÖVF–ÇÂrr’’Æ–ÖvT–G3ÖæWrÖ‚’Ç–7GW&TVçG&–W3ÕµÒÆÖæ–fW7D—FV×3ÕµÓ¶–ÖvW2æf÷$V6‚‚‡"Æ’“Óç¶6öç7BW‡CÒ‡"çF‚ç7Æ—B‚râr’ç÷‚—ÇÂv&–âr’çFôÆ÷vW$66R‚’ÆæÖSÒv–Örr²†’³’²râr¶W‡BÇFƒÒu–7GW&W2òr¶æÖS¶–ÖvT–G2ç6WB‡"ç6÷W&6UF‡ÇÇ"çF‚ÆæÖR“¶–ÖvT–G2ç6WB‡"çF‚ÆæÖR“·–7GW&TVçG&–W2çW6‚…·F‚Ç"æFFÒ“¶Öæ–fW7D—FV×2çW6‚‚sÆÖæ–fW7C¦f–ÆRÖVçG'’Öæ–fW7C¦gVÆÂ×FƒÒ"r·F‚²r"Öæ–fW7C¦ÖVF–×G—SÒ"r¶W62‡"æÖVF–’²r"óâr“·Ò“¶6öç7B6öçFVçCÒsÃ÷†ÖÂfW'6–öãÒ#ã"Væ6öF–æsÒ%UDbÓ‚#óãÆöff–6S¦Fö7VÖVçBÖ6öçFVçB†ÖÆç3¦öff–6SÒ'W&ã¦ö6—3¦æÖW3§F3¦÷VæFö7VÖVçC§†ÖÆç3¦öff–6S£ã"†ÖÆç3§FW‡CÒ'W&ã¦ö6—3¦æÖW3§F3¦÷VæFö7VÖVçC§†ÖÆç3§FW‡C£ã"†ÖÆç3§7G–ÆSÒ'W&ã¦ö6—3¦æÖW3§F3¦÷VæFö7VÖVçC§†ÖÆç3§7G–ÆS£ã"†ÖÆç3¦fóÒ'W&ã¦ö6—3¦æÖW3§F3¦÷VæFö7VÖVçC§†ÖÆç3§‡6ÂÖfòÖ6ö×F–&ÆS£ã"†ÖÆç3¦G&sÒ'W&ã¦ö6—3¦æÖW3§F3¦÷VæFö7VÖVçC§†ÖÆç3¦G&v–æs£ã"†ÖÆç3§†Æ–æ³Ò&‡GG¢ò÷wwrçs2æ÷&ró““’÷†Æ–æ²"†ÖÆç3§F&ÆSÒ'W&ã¦ö6—3¦æÖW3§F3¦÷VæFö7VÖVçC§†ÖÆç3§F&ÆS£ã"†ÖÆç3§7fsÒ'W&ã¦ö6—3¦æÖW3§F3¦÷VæFö7VÖVçC§†ÖÆç3§7frÖ6ö×F–&ÆS£ã"öff–6S§fW'6–öãÒ#ã"#ãÆöff–6S¦WFöÖF–2×7G–ÆW3ãÇ7G–ÆS§7G–ÆR7G–ÆS¦æÖSÒ$V×†6—2"7G–ÆS¦fÖ–Ç“Ò'FW‡B#ãÇ7G–ÆS§FW‡B×&÷W'F–W2fó¦föçB×7G–ÆSÒ&—FÆ–2"óãÂ÷7G–ÆS§7G–ÆSãÇ7G–ÆS§7G–ÆR7G–ÆS¦æÖSÒ%7G&öær"7G–ÆS¦fÖ–Ç“Ò'FW‡B#ãÇ7G–ÆS§FW‡B×&÷W'F–W2fó¦föçB×vV–v‡CÒ&&öÆB"óãÂ÷7G–ÆS§7G–ÆSãÇ7G–ÆS§7G–ÆR7G–ÆS¦æÖSÒ%7G&–¶R"7G–ÆS¦fÖ–Ç“Ò'FW‡B#ãÇ7G–ÆS§FW‡B×&÷W'F–W27G–ÆS§FW‡BÖÆ–æR×F‡&÷Vv‚×7G–ÆSÒ'6öÆ–B"óãÂ÷7G–ÆS§7G–ÆSãÇ7G–ÆS§7G–ÆR7G–ÆS¦æÖSÒ%7WW'67&—B"7G–ÆS¦fÖ–Ç“Ò'FW‡B#ãÇ7G–ÆS§FW‡B×&÷W'F–W27G–ÆS§FW‡B×÷6—F–öãÒ'7WW"S‚R"óãÂ÷7G–ÆS§7G–ÆSãÇ7G–ÆS§7G–ÆR7G–ÆS¦æÖSÒ%7V'67&—B"7G–ÆS¦fÖ–Ç“Ò'FW‡B#ãÇ7G–ÆS§FW‡B×&÷W'F–W27G–ÆS§FW‡B×÷6—F–öãÒ'7V"S‚R"óãÂ÷7G–ÆS§7G–ÆSãÂööff–6S¦WFöÖF–2×7G–ÆW3ãÆöff–6S¦&öG“ãÆöff–6S§FW‡CãÇFW‡C¦‚FW‡C¦÷WFÆ–æRÖÆWfVÃÒ##âr¶W62†"çF—FÆR’²sÂ÷FW‡C¦ƒâr¶"æ6†FW'2æÖ†3Óæ‡FÖÅFôöGB†2Æ"Æ–ÖvT–G2’’æ¦ö–â‚rr’²sÂööff–6S§FW‡CãÂööff–6S¦&öG“ãÂööff–6S¦Fö7VÖVçBÖ6öçFVçCâs¶6öç7BÖWFÒsÃ÷†ÖÂfW'6–öãÒ#ã"Væ6öF–æsÒ%UDbÓ‚#óãÆöff–6S¦Fö7VÖVçBÖÖWF†ÖÆç3¦öff–6SÒ'W&ã¦ö6—3¦æÖW3§F3¦÷VæFö7VÖVçC§†ÖÆç3¦öff–6S£ã"†ÖÆç3¦F3Ò&‡GG¢ò÷W&Âæ÷&röF2öVÆVÖVçG2óãò"öff–6S§fW'6–öãÒ#ã"#ãÆöff–6S¦ÖWFãÆF3§F—FÆSâr¶W62†"çF—FÆR’²sÂöF3§F—FÆSãÆF3¦7&VF÷#âr¶W62†"æWF†÷'ÇÂrr’²sÂöF3¦7&VF÷#ãÆF3¦ÆæwVvSâr¶W62†"æÆæwVvWÇÂvVâr’²sÂöF3¦ÆæwVvSãÂööff–6S¦ÖWFãÂööff–6S¦Fö7VÖVçBÖÖWFâs¶6öç7B7G–ÆW3ÒsÃ÷†ÖÂfW'6–öãÒ#ã"Væ6öF–æsÒ%UDbÓ‚#óãÆöff–6S¦Fö7VÖVçB×7G–ÆW2†ÖÆç3¦öff–6SÒ'W&ã¦ö6—3¦æÖW3§F3¦÷VæFö7VÖVçC§†ÖÆç3¦öff–6S£ã"†ÖÆç3§7G–ÆSÒ'W&ã¦ö6—3¦æÖW3§F3¦÷VæFö7VÖVçC§†ÖÆç3§7G–ÆS£ã"öff–6S§fW'6–öãÒ#ã"#ãÆöff–6S§7G–ÆW3ãÇ7G–ÆS¦FVfVÇB×7G–ÆR7G–ÆS¦fÖ–Ç“Ò'&w&‚#ãÇ7G–ÆS§&w&‚×&÷W'F–W2óãÂ÷7G–ÆS¦FVfVÇB×7G–ÆSãÂööff–6S§7G–ÆW3ãÂööff–6S¦Fö7VÖVçB×7G–ÆW3âs¶VçG&–W2çW6‚…²v6öçFVçBç†ÖÂrÆVæ2æVæ6öFR†6öçFVçB•ÒÅ²vÖWFç†ÖÂrÆVæ2æVæ6öFR†ÖWF•ÒÅ²w7G–ÆW2ç†ÖÂrÆVæ2æVæ6öFR‡7G–ÆW2•ÒÅ²tÔUDÔ”äböÖæ–fW7Bç†ÖÂrÆVæ2æVæ6öFR‚sÃ÷†ÖÂfW'6–öãÒ#ã"Væ6öF–æsÒ%UDbÓ‚#óãÆÖæ–fW7C¦Öæ–fW7B†ÖÆç3¦Öæ–fW7CÒ'W&ã¦ö6—3¦æÖW3§F3¦÷VæFö7VÖVçC§†ÖÆç3¦Öæ–fW7C£ã"Öæ–fW7C§fW'6–öãÒ#ã"#ãÆÖæ–fW7C¦f–ÆRÖVçG'’Öæ–fW7C¦gVÆÂ×FƒÒ"ò"Öæ–fW7C¦ÖVF–×G—SÒ&Æ–6F–öâ÷fæBæö6—2æ÷VæFö7VÖVçBçFW‡B"óãÆÖæ–fW7C¦f–ÆRÖVçG'’Öæ–fW7C¦gVÆÂ×FƒÒ&6öçFVçBç†ÖÂ"Öæ–fW7C¦ÖVF–×G—SÒ'FW‡B÷†ÖÂ"óãÆÖæ–fW7C¦f–ÆRÖVçG'’Öæ–fW7C¦gVÆÂ×FƒÒ&ÖWFç†ÖÂ"Öæ–fW7C¦ÖVF–×G—SÒ'FW‡B÷†ÖÂ"óãÆÖæ–fW7C¦f–ÆRÖVçG'’Öæ–fW7C¦gVÆÂ×FƒÒ'7G–ÆW2ç†ÖÂ"Öæ–fW7C¦ÖVF–×G—SÒ'FW‡B÷†ÖÂ"óâr¶Öæ–fW7D—FV×2æ¦ö–â‚rr’²sÂöÖæ–fW7C¦Öæ–fW7Câr•Ò“¶VçG&–W2çW6‚‚ââç–7GW&TVçG&–W2“·&WGW&â¦—†VçG&–W2ÂvÆ–6F–öâ÷fæBæö6—2æ÷VæFö7VÖVçBçFW‡Br“·Ğ¦gVæ7F–öâFö7…&VÇ2†'—FW2—¶6öç7BÖÖæWrÖ‚“¶–b‚'—FW2—&WGW&âÖ¶6öç7BC×†ÖÂ‡WFc‚æFV6öFR†'—FW2’“¶f÷"†6öç7B"öbæöFW2†BÂu&VÆF–öç6†—r’—¶6öç7B–C×"ævWDGG&–'WFR‚t–Br’ÇF&vWC×"ævWDGG&–'WFR‚uF&vWBr’ÇG—S×"ævWDGG&–'WFR‚uG—Rr—ÇÂrs¶–b†–BbgF&vWB–Öç6WB†–BÇ·F&vWBÇG—WÒ“·×&WGW&âÖ·Ğ¦gVæ7F–öâFö7…7G–ÆW2†'—FW2—¶6öç7BÖÖæWrÖ‚“¶–b‚'—FW2—&WGW&âÖ¶6öç7BC×†ÖÂ‡WFc‚æFV6öFR†'—FW2’“¶f÷"†6öç7B7BöbæöFW2†BÂw7G–ÆRr’—¶6öç7B–C×7BævWDGG&–'WFR‚ws§7G–ÆT–Br—ÇÇ7BævWDGG&–'WFR‚w7G–ÆT–Br’ÆæÖSÖæöFR‡7BÂvæÖRr“òævWDGG&–'WFR‚ws§fÂr—ÇÂrrÇG—S×7BævWDGG&–'WFR‚ws§G—Rr—ÇÂrs¶–b†–B–Öç6WB†–BÇ¶æÖRÇG—WÒ“·×&WGW&âÖ·Ğ¦gVæ7F–öâFö7„ÖVF–G—R‡F‚—¶6öç7BW‡C×F‚ç7Æ—B‚râr’ç÷‚’çFôÆ÷vW$66R‚“·&WGW&â‡²wærs¢v–ÖvR÷ærrÂv§rs¢v–ÖvRö§VrrÂv§Vrs¢v–ÖvRö§VrrÂvv–bs¢v–ÖvRöv–brÂw7frs¢v–ÖvR÷7fr·†ÖÂrÂv&×s¢v–ÖvRö&×rÂwvV's¢v–ÖvR÷vV'wÒ•¶W‡E×ÇÂvÆ–6F–öâöö7FWB×7G&VÒs·Ğ¦gVæ7F–öâFö7…&VæFW"†âÇ7G–ÆW2Ç&VÇ2Æ–ÖvW2—¶–b†âææöFUG—SÓÓÓ2—&WGW&âW62†âææöFUfÇVWÇÂrr“¶–b†âææöFUG—RÓÓ—&WGW&ârs¶6öç7BFsÖâæÆö6ÄæÖRÆ6†–ÆG&VãÕ²ââæâæ6†–ÆDæöFW5ÒæÖ‡ƒÓæFö7…&VæFW"‡‚Ç7G–ÆW2Ç&VÇ2Æ–ÖvW2’’æ¦ö–â‚rr“¶–b‡FsÓÓÒwBr—&WGW&âW62†âçFW‡D6öçFVçGÇÂrr“¶–b‡FsÓÓÒwF"r—&WGW&âuÅÇBs¶–b‡FsÓÓÒv'"wÇÇFsÓÓÒv7"r—&WGW&âsÆ'"óâs¶–b‡FsÓÓÒwr—¶6öç7B7G–ÆSÖæöFR†âÂw"r’bfæöFR†æöFR†âÂw"r’Âw7G–Íxã^­¢G§²ÚîÆ­yÖVEFW‡B‡fÇVRÆf–VÆCÓÓÒvFW67&—F–öâsó#£#C‚“°¢Ğ¢Ğ¢–b†÷fW'&–FW2ç6W&–W5ö–æFW‚bbõå²²ÕÓõ³Ó•Ò²ƒó¥Âå³Ó•Ò²“òBòçFW7B†÷fW'&–FW2ç6W&–W5ö–æFW‚’—°¢F‡&÷rW'&÷"‚uF†R6W&–W2–æFW‚×W7B&RçVÖ&W"âr“°¢Ğ¢&WGW&â÷fW'&–FW3°§Ğ ¦gVæ7F–öâ¶WDWV$ÖWFFF†VçG&–W2Æ÷fW'&–FW2ÇfW'6–öâ—°¢6öç7B÷F†W%6W&–W3Ö6öÆÆV7F–öä–G2†VçG&–W2“°¢6öç7B6†ævVCÖæWr6WB„ö&¦V7Bæ¶W—2†÷fW'&–FW2’æÖ†f–VÆCÓæÖWFFFFW&×5¶f–VÆEÒ’“°¢6öç7BVF—E6W&–W3Ôö&¦V7Bæ†4÷vâ†÷fW'&–FW2Âw6W&–W2r—ÇÄö&¦V7Bæ†4÷vâ†÷fW'&–FW2Âw6W&–W5ö–æFW‚r“°¢6öç7BG&÷VCÖæWr6WB†VçG&–W2æf–ÇFW"†æöFSÓà¢†æöFRææÖW76UU$“ÓÓÔD5ôÔUDDDbf6†ævVBæ†2†æöFRæÆö6ÄæÖR’¢ÇÂ†VF—E6W&–W2bb†÷F†W%6W&–W2æ†2†æöFRæ–B’bg&÷W'G”—2†æöFRÂv&VÆöæw2×FòÖ6öÆÆV7F–öâr¢ÇÆÆVv7”ÖWF—2†æöFRÂv6Æ–'&S§6W&–W2r—ÇÆÆVv7”ÖWF—2†æöFRÂv6Æ–'&S§6W&–W5ö–æFW‚r’’¢ÇÆÆVv7”ÖWF—2†æöFRÂv6÷fW"r—ÇÇ&÷W'G”—2†æöFRÂvF7FW&×3¦ÖöF–f–VBr¢ÇÂ‡fW'6–öãÓÓÒs"ãrbfæöFRææÖW76UU$“ÓÓÔõeôÔUDDD¢bb‚†æöFRæÆö6ÄæÖSÓÓÒvÖWFrbfæöFRæ†4GG&–'WFR‚w&÷W'G’r’—ÇÆæöFRæ†4GG&–'WFR‚w&Vf–æW2r’’¢’“°¢6öç7B'•F&vWCÖæWrÖ‚“°¢f÷"†6öç7BæöFRöbVçG&–W2—°¢6öç7BF&vWCÖæöFRævWDGG&–'WFR‚w&Vf–æW2r“°¢–b‚F&vWB–6öçF–çVS°¢–b‚'•F&vWBæ†2‡F&vWB’–'•F&vWBç6WB‡F&vWBÅµÒ“°¢'•F&vWBævWB‡F&vWB’çW6‚†æöFR“°¢Ğ¢6öç7B&VÖ÷fVCÕ²ââæG&÷VEÓ°¢v†–ÆR‡&VÖ÷fVBæÆVæwF‚—°¢6öç7B¶–GÓ×&VÖ÷fVBç÷‚“°¢–b‚–B–6öçF–çVS°¢f÷"†6öç7BæöFRöb'•F&vWBævWB‚r2r¶–B—ÇÅµÒ—°¢–b‚G&÷VBæ†2†æöFR’—¶G&÷VBæFB†æöFR“·&VÖ÷fVBçW6‚†æöFR“·Ğ¢Ğ¢Ğ¢&WGW&âVçG&–W2æf–ÇFW"†æöFSÓâG&÷VBæ†2†æöFR’“°§Ğ ¦gVæ7F–öâWV$ÖWFFF†ÖÂ†&öö²ÇfW'6–öâÆ÷G2Æ6÷fW$ÖWF—°¢6öç7B÷fW'&–FW3ÖÖWFFF÷fW'&–FW2†÷G2æÖWFFFö÷fW'&–FW2“°¢6öç7B6÷W&6S×6÷W&6T&öö´ÖWFFF†&öö²“°¢6öç7B&W6W'fSÖ÷G2ç&W6W'fUöÖWFFFÓÖfÇ6S°¢6öç7BÖWFFF×&W6W'fS÷²ââç6÷W&6RÂââæ÷fW'&–FW7Ó§·F—FÆS§6÷W&6RçF—FÆRÆÆæwVvS§6÷W&6RæÆæwVvRÂââæ÷fW'&–FW7Ó°¢–b†÷fW'&–FW2ç6W&–W5ö–æFW‚bbÖWFFFç6W&–W2—F‡&÷rW'&÷"‚t6W&–W2–æFW‚&WV—&W26W&–W2æÖRâr“°¢6öç7BVçG&–W3×&W6W'fSö¶WDWV$ÖWFFF…²âââ†&öö²æWV$ÖWFFFòæ6†–ÆG&VçÇÅµÒ•ÒÆ÷fW'&–FW2ÇfW'6–öâ¢æf–ÇFW"†æöFSÓææöFRææÖW76UU$“ÓÓÔD5ôÔUDDDÇÆæöFRææÖW76UU$“ÓÓÔõeôÔUDDDbe²vÖWFrÂvÆ–æ²uÒæ–æ6ÇVFW2†æöFRæÆö6ÄæÖR’¢æÖ†æöFSÓææöFRæ6ÆöæTæöFR‡G'VR’“¥µÓ°¢6öç7B–G3ÖæWr6WB†VçG&–W2æÖ†æöFSÓææöFRæ–B’æf–ÇFW"„&ööÆVâ’“°¢6öç7BVæ—VT–CÖ&6SÓç°¢ÆWB¶W“Ö&6RÆ–æFWƒÓ#°¢v†–ÆR†–G2æ†2†¶W’’–¶W“Ö&6R²rÒr¶–æFW‚²³°¢–G2æFB†¶W’“°¢&WGW&â¶W“°¢Ó°¢6öç7BF4æöFW3×FW&ÓÓæVçG&–W2æf–ÇFW"†æöFSÓææöFRææÖW76UU$“ÓÓÔD5ôÔUDDDbfæöFRæÆö6ÄæÖSÓÓ×FW&ÒbfÖWFFFFW‡B†æöFR’“°¢6öç7BFV6Æ&VD–G3ÖF4æöFW2‚v–FVçF–f–W"r“°¢6öç7B&–Ö'“ÖFV6Æ&VD–G2æf–æB†æöFSÓææöFRæ–CÓÓÖ&öö²æWV%V–D–B—ÇÆFV6Æ&VD–G5³Ó°¢6öç7BV–CÖÖWFFFFW‡B‡&–Ö'’—ÇÆÖWFFFæ–FVçF–f–W'3òå³×ÇÂwW&ã§WV–C¢r¶7'—Fòç&æFöÕUT”B‚“°¢6öç7BV–D–C×&–Ö'“òævWDGG&–'WFR‚v–Br—ÇÇVæ—VT–B‚vV–æ·‡B×V–Br“°¢–b‡&–Ö'’bb&–Ö'’æ–B—&–Ö'’ç6WDGG&–'WFR‚v–BrÇV–D–B“°¢6öç7Bf–VÆG3ÕµÓ°¢6öç7BFCÒ†æÖRÇfÇVR“Óæf–VÆG2çW6‚‚sÆF3¢r¶æÖR²sâr¶W62‡fÇVR’²sÂöF3¢r¶æÖR²sâr“°¢–b‚&–Ö'’—°¢f–VÆG2çW6‚‚sÆF3¦–FVçF–f–W"–CÒ"r¶W62‡V–D–B’²r#âr¶W62‡V–B’²sÂöF3¦–FVçF–f–W#âr“°¢f÷"†6öç7BÇFW&æFRöbÖWFFFæ–FVçF–f–W'3òç6Æ–6Rƒ—ÇÅµÒ–FB‚v–FVçF–f–W"rÆÇFW&æFR“°¢Ğ¢6öç7BF—FÆSÖÖWFFFçF—FÆWÇÂuVçF—FÆVBs°¢6öç7BÆæwVvSÖÖWFFFæÆæwVvWÇÂwVæBs°¢–b‚F4æöFW2‚wF—FÆRr’æÆVæwF‚–FB‚wF—FÆRrÇF—FÆR“°¢–b‚F4æöFW2‚vÆæwVvRr’æÆVæwF‚–FB‚vÆæwVvRrÆÆæwVvR“°¢f÷"†6öç7Bf–VÆBöb²vWF†÷'2rÂw7V&¦V7G2rÂvFW67&—F–öârÂwV&Æ—6†W"rÂvFFRuÒ—°¢6öç7BFW&ÓÖÖWFFFFW&×5¶f–VÆEÓ°¢–b†F4æöFW2‡FW&Ò’æÆVæwF‡ÇÂÖWFFF¶f–VÆEÒ–6öçF–çVS°¢f÷"†6öç7BfÇVRöb'&’æ—4'&’†ÖWFFF¶f–VÆEÒ“öÖWFFF¶f–VÆEÓ¥¶ÖWFFF¶f–VÆEÕÒ–FB‡FW&ÒÇfÇVR“°¢Ğ¢6öç7B†56W&–W3ÖVçG&–W2ç6öÖR†æöFSÓæÆVv7”ÖWF—2†æöFRÂv6Æ–'&S§6W&–W2r’—ÇÆ6öÆÆV7F–öä–G2†VçG&–W2’ç6—¦Sã°¢–b†ÖWFFFç6W&–W2bb†56W&–W2—°¢–b‡fW'6–öãÓÓÒs"ãr—°¢f–VÆG2çW6‚‚sÆÖWFæÖSÒ&6Æ–'&S§6W&–W2"6öçFVçCÒ"r¶W62†ÖWFFFç6W&–W2’²r"óâr“°¢–b†ÖWFFFç6W&–W5ö–æFW‚–f–VÆG2çW6‚‚sÆÖWFæÖSÒ&6Æ–'&S§6W&–W5ö–æFW‚"6öçFVçCÒ"r¶W62†ÖWFFFç6W&–W5ö–æFW‚’²r"óâr“°¢ÖVÇ6W°¢6öç7B–C×Væ—VT–B‚vV–æ·‡B×6W&–W2r“°¢f–VÆG2çW6‚‚sÆÖWF–CÒ"r¶–B²r"&÷W'G“Ò&&VÆöæw2×FòÖ6öÆÆV7F–öâ#âr¶W62†ÖWFFFç6W&–W2’²sÂöÖWFâr“°¢f–VÆG2çW6‚‚sÆÖWF&Vf–æW3Ò"2r¶–B²r"&÷W'G“Ò&6öÆÆV7F–öâ×G—R#ç6W&–W3ÂöÖWFâr“°¢–b†ÖWFFFç6W&–W5ö–æFW‚–f–VÆG2çW6‚‚sÆÖWF&Vf–æW3Ò"2r¶–B²r"&÷W'G“Ò&w&÷W×÷6—F–öâ#âr¶W62†ÖWFFFç6W&–W5ö–æFW‚’²sÂöÖWFâr“°¢Ğ¢Ğ¢6öç7B6W&–Æ—¦W#ÖæWr„ÔÅ6W&–Æ—¦W"‚“°¢6öç7B&WF–æVCÖVçG&–W2æÖ†æöFSÓç6W&–Æ—¦W"ç6W&–Æ—¦UFõ7G&–ær†æöFR’’æ¦ö–â‚rr“°¢6öç7BÖöF–f–VC×fW'6–öãÓÓÒs2ãsòsÆÖWF&÷W'G“Ò&F7FW&×3¦ÖöF–f–VB#âr¶æWrFFR‚’çFô•4õ7G&–ær‚’ç&WÆ6R‚õÂåÆBµ¢BòÂu¢r’²sÂöÖWFâs¢rs°¢&WGW&â·†ÖÃ¢sÆÖWFFF†ÖÆç3¦F3Ò"r´D5ôÔUDDD²r#âr¶f–VÆG2æ¦ö–â‚rr’·&WF–æVB¶6÷fW$ÖWF¶ÖöF–f–VB²sÂöÖWFFFârÇV–BÇV–D–BÇF—FÆWÓ°§Ğ ¦7–æ2gVæ7F–öâFôWV"†"ÇfW'6–öâÆ¶WV#ÖfÇ6RÆ÷G3×·Ò—°¢6öç7BVçG&–W3Õµ²vÖ–ÖWG—RrÆVæ2æVæ6öFR‚vÆ–6F–öâöWV"·¦—r•ÕÒÆ–G3Ö"æ6†FW'2æÖ‚…òÆ’“Óâv2r¶’’Æ6†Öæ–fW7CÖ"æ6†FW'2æÖ‚…òÆ’“ÓâsÆ—FVÒ–CÒ&2r¶’²r"‡&VcÒ'FW‡Bö6†FW"r¶’²rç†‡FÖÂ"ÖVF–×G—SÒ&Æ–6F–öâ÷†‡FÖÂ·†ÖÂ"óâr’æ¦ö–â‚rr’Æ6÷fW$–æFWƒÒ†"ç&W6÷W&6W7ÇÅµÒ’æf–æD–æFW‚‡#Óæ"æ6÷fW$FFbg"æFFÓÓÖ"æ6÷fW$FF’Ç&W6÷W&6TÖæ–fW7CÒ†"ç&W6÷W&6W7ÇÅµÒ’æÖ‚‡"Æ’“ÓâsÆ—FVÒ–CÒ'"r¶’²r"‡&VcÒ"r¶W62‡"çF‚ç6Æ–6R‚tôT%2òræÆVæwF‚’’²r"ÖVF–×G—SÒ"r¶W62‡"æÖVF–ÇÂvÆ–6F–öâöö7FWB×7G&VÒr’²r"r²‡fW'6–öãÓÓÒs2ãrbf“ÓÓÖ6÷fW$–æFWƒòr&÷W'F–W3Ò&6÷fW"Ö–ÖvR"s¢rr’²róâr’æ¦ö–â‚rr’Æ6÷fW$ÖWF×fW'6–öãÓÓÒs"ãrbf6÷fW$–æFWƒãÓòsÆÖWFæÖSÒ&6÷fW""6öçFVçCÒ'"r¶6÷fW$–æFW‚²r"óâs¢rrÇ7–æSÖ–G2æÖ†–CÓâsÆ—FV×&Vb–G&VcÒ"r¶–B²r"óâr’æ¦ö–â‚rr“°¢6öç7BÖWFFFÖWV$ÖWFFF†ÖÂ†"ÇfW'6–öâÆ÷G2Æ6÷fW$ÖWF“°¢6öç7B&W6W'fU6÷W&6UFö3Ö÷G2ç&V'V–ÆE÷Fö3ÓÓÖfÇ6Rbb÷G2ç7Æ—Eö6†FW'2bd'&’æ—4'&’†"çFö4VçG&–W2’bf"çFö4VçG&–W2æÆVæwFƒã°¢6öç7BFö4VçG&–W3×&W6W'fU6÷W&6UFö3ö"çFö4VçG&–W2æÖ†VçG'“Óâ‡¶&öG”–æFWƒ¤çVÖ&W"†VçG'’æ&öG”–æFW‚—ÇÃÆg&vÖVçC¦VçG'’æg&vÖVçGÇÂrrÆÆ&VÃ¦VçG'’æÆ&VÇÇÂrrÆÆWfVÃ¤çVÖ&W"†VçG'’æÆWfVÂ—ÇÃÒ’’æf–ÇFW"†VçG'“ÓæVçG'’æ&öG”–æFWƒãÓbfVçG'’æ&öG”–æFWƒÆ"æ6†FW'2æÆVæwF‚bfVçG'’æÆ&VÂ’æÖ†VçG'“Óâ‡²ââæVçG'’Æ‡&Vc¢wFW‡Bö6†FW"r¶VçG'’æ&öG”–æFW‚²rç†‡FÖÂr²†VçG'’æg&vÖVçCòr2r¶VçG'’æg&vÖVçC¢rr—Ò’“¦"æ6†FW'2æÖ‚†6†FW"Æ–æFW‚“Óâ‡¶&öG”–æFWƒ¦–æFW‚Æg&vÖVçC¢rrÆÆ&VÃ¦6†FW"çF—FÆWÇÂt6†FW"r²†–æFW‚³’ÆÆWfVÃ£Æ‡&Vc¢wFW‡Bö6†FW"r¶–æFW‚²rç†‡FÖÂwÒ’“°¢6öç7BFö5G&VSÕµÒÇFö57F6³Õ·¶ÆWfVÃ£Æ6†–ÆG&Vã§Fö5G&VWÕÓ°¢f÷"†6öç7BVçG'’öbFö4VçG&–W2—¶6öç7BÆWfVÃÔÖF‚æÖ‚ƒÄÖF‚æÖ–âƒbÆVçG'’æÆWfVÇÇÃ’“·v†–ÆR‡Fö57F6²æÆVæwFƒãbgFö57F6µ·Fö57F6²æÆVæwF‚ÓÒæÆWfVÃãÖÆWfVÂ—Fö57F6²ç÷‚“¶6öç7B—FVÓ×¶ÆWfVÂÆÆ&VÃ¦VçG'’æÆ&VÂÆ‡&Vc¦VçG'’æ‡&VbÆ6†–ÆG&Vã¥µ×Ó·Fö57F6µ·Fö57F6²æÆVæwF‚ÓÒæ6†–ÆG&VâçW6‚†—FVÒ“·Fö57F6²çW6‚‡¶ÆWfVÂÆ6†–ÆG&Vã¦—FVÒæ6†–ÆG&VçÒ“·Ğ¢6öç7B&VæFW$ædÆ—7CÖ—FV×3ÓâsÆöÃâr¶—FV×2æÖ†—FVÓÓâsÆÆ“ãÆ‡&VcÒ"r¶W62†—FVÒæ‡&Vb’²r#âr¶W62†—FVÒæÆ&VÂ’²sÂöâr²†—FVÒæ6†–ÆG&VâæÆVæwFƒ÷&VæFW$ædÆ—7B†—FVÒæ6†–ÆG&Vâ“¢rr’²sÂöÆ“âr’æ¦ö–â‚rr’²sÂööÃâs°¢ÆWBÆ”÷&FW#Ó¶6öç7B&VæFW$æ7ƒÖ—FV×3Óæ—FV×2æÖ†—FVÓÓç·Æ”÷&FW"²³·&WGW&âsÆæeö–çB–CÒ&æbr·Æ”÷&FW"²r"Æ”÷&FW#Ò"r·Æ”÷&FW"²r#ãÆædÆ&VÃãÇFW‡Câr¶W62†—FVÒæÆ&VÂ’²sÂ÷FW‡CãÂöædÆ&VÃãÆ6öçFVçB7&3Ò"r¶W62†—FVÒæ‡&Vb’²r"óâr·&VæFW$æ7‚†—FVÒæ6†–ÆG&Vâ’²sÂöæeö–çCâs·Ò’æ¦ö–â‚rr“°¢6öç7BæcÒsÆ‡FÖÂ†ÖÆç3Ò&‡GG¢ò÷wwrçs2æ÷&ró““’÷†‡FÖÂ"†ÖÆç3¦WV#Ò&‡GG¢ò÷wwræ–Gbæ÷&ró#rö÷2#ãÆ†VCãÇF—FÆSä6öçFVçG3Â÷F—FÆSãÂö†VCãÆ&öG“ãÆæbWV#§G—SÒ'Fö2#ãÆƒä6öçFVçG3Âöƒâr·&VæFW$ædÆ—7B‡Fö5G&VR’²sÂöæcãÂö&öG“ãÂö‡FÖÃâs°¢6öç7Bæ7ƒÒsÆæ7‚†ÖÆç3Ò&‡GG¢ò÷wwræF—7’æ÷&r÷£3“ƒbó#Röæ7‚ò"fW'6–öãÒ##RÓ#ãÆ†VCãÆÖWFæÖSÒ&GF#§V–B"6öçFVçCÒ"r¶W62†ÖWFFFçV–B’²r"óãÂö†VCãÆFö5F—FÆSãÇFW‡Câr¶W62†ÖWFFFçF—FÆR’²sÂ÷FW‡CãÂöFö5F—FÆSãÆædÖâr·&VæFW$æ7‚‡Fö5G&VR’²sÂöædÖãÂöæ7ƒâs°¢6öç7Bæd—FVÓ×fW'6–öãÓÓÒs2ãsòsÆ—FVÒ–CÒ&æb"‡&VcÒ&æbç†‡FÖÂ"ÖVF–×G—SÒ&Æ–6F–öâ÷†‡FÖÂ·†ÖÂ"&÷W'F–W3Ò&æb"óâs¢sÆ—FVÒ–CÒ&æ7‚"‡&VcÒ'Fö2ææ7‚"ÖVF–×G—SÒ&Æ–6F–öâ÷‚ÖGF&æ7‚·†ÖÂ"óâs°¢6öç7B7–æTGG'3×fW'6–öãÓÓÒs"ãsòrFö3Ò&æ7‚"s¢rs°¢VçG&–W2çW6‚…²tÔUDÔ”äbö6öçF–æW"ç†ÖÂrÆVæ2æVæ6öFR‚sÃ÷†ÖÂfW'6–öãÒ#ã#óãÆ6öçF–æW"†ÖÆç3Ò'W&ã¦ö6—3¦æÖW3§F3¦÷VæFö7VÖVçC§†ÖÆç3¦6öçF–æW"#ãÇ&ö÷Ff–ÆW3ãÇ&ö÷Ff–ÆRgVÆÂ×FƒÒ$ôT%2ö6öçFVçBæ÷b"ÖVF–×G—SÒ&Æ–6F–öâööV'2×6¶vR·†ÖÂ"óãÂ÷&ö÷Ff–ÆW3ãÂö6öçF–æW#âr•Ò“°¢6öç7B&Vf—ƒ×fW'6–öãÓÓÒs2ãrbf"æWV%&Vf—ƒòr&Vf—ƒÒ"r¶W62†"æWV%&Vf—‚’²r"s¢rs°¢VçG&–W2çW6‚…²tôT%2ö6öçFVçBæ÷brÆVæ2æVæ6öFR‚sÃ÷†ÖÂfW'6–öãÒ#ã#óãÇ6¶vR†ÖÆç3Ò&‡GG¢ò÷wwræ–Gbæ÷&ró#rö÷b"fW'6–öãÒ"r·fW'6–öâ²r"Væ—VRÖ–FVçF–f–W#Ò"r¶W62†ÖWFFFçV–D–B’²r"r·&Vf—‚²sâr¶ÖWFFFç†ÖÂ²sÆÖæ–fW7Câr¶6†Öæ–fW7B·&W6÷W&6TÖæ–fW7B¶æd—FVÒ²sÂöÖæ–fW7CãÇ7–æRr·7–æTGG'2²sâr·7–æR²sÂ÷7–æSãÂ÷6¶vSâr•Ò“°¢–b‡fW'6–öãÓÓÒs2ãr–VçG&–W2çW6‚…²tôT%2öæbç†‡FÖÂrÆVæ2æVæ6öFR‚sÃ÷†ÖÂfW'6–öãÒ#ã"Væ6öF–æsÒ%UDbÓ‚#óâr¶æb•Ò“¶VÇ6RVçG&–W2çW6‚…²tôT%2÷Fö2ææ7‚rÆVæ2æVæ6öFR‚sÃ÷†ÖÂfW'6–öãÒ#ã"Væ6öF–æsÒ%UDbÓ‚#óâr¶æ7‚•Ò“°¢"æ6†FW'2æf÷$V6‚‚†2Æ’“ÓæVçG&–W2çW6‚…²tôT%2÷FW‡Bö6†FW"r¶’²rç†‡FÖÂrÆVæ2æVæ6öFR‚sÃ÷†ÖÂfW'6–öãÒ#ã"Væ6öF–æsÒ%UDbÓ‚#óãÆ‡FÖÂ†ÖÆç3Ò&‡GG¢ò÷wwrçs2æ÷&ró““’÷†‡FÖÂ#ãÆ†VCãÇF—FÆSâr¶W62†2çF—FÆR’²sÂ÷F—FÆSãÂö†VCãÆ&öG“âr²†¶WV#ö¶ö&õw&‡FÖÂ‡&Ww&—FT6†FW"†2Æ’Æ"’Æ’“§&Ww&—FT6†FW"†2Æ’Æ"’’²sÂö&öG“ãÂö‡FÖÃâr•Ò’“°¢f÷"†6öç7B"öb"ç&W6÷W&6W7ÇÅµÒ–VçG&–W2çW6‚…·"çF‚Ç"æFFÒ“°¢&WGW&â¦—†VçG&–W2ÂvÆ–6F–öâöWV"·¦—rÆ÷G2æ÷WGWEö6ö×&W76–öçÇÂw7FæF&Br“°§Ğ¦W‡÷'B7–æ2gVæ7F–öâ–ç7V7D&öö´–ÖvW2†f–ÆRÆ÷F–öç3×·Ò—°¢6öç7B&öö³Öv—B'6R†f–ÆRÆ÷F–öç2“°¢6öç7B–ÖvW3Ò†&öö²ç&W6÷W&6W7ÇÅµÒ¢æf–ÇFW"‡&W6÷W&6SÓâ‡&W6÷W&6RæÖVF–ÇÂrr’çFôÆ÷vW$66R‚’ç7F'G5v—F‚‚v–ÖvRòr’¢æÖ‚‡·F‚Ç6÷W&6UF‚ÆÖVF–ÆFFÒ“Óâ‡·Fƒ§6÷W&6UF‡ÇÇF‚ÆÖVF–ÆFFÆ6÷fW#¦fÇ6WÒ’“°¢–b†&öö²æ6÷fW$FF—°¢6öç7B–æFWƒÖ–ÖvW2æf–æD–æFW‚†–ÖvSÓæ–ÖvRæFFÓÓÖ&öö²æ6÷fW$FF“°¢6öç7B6÷fW#Ö–æFWƒãÓö–ÖvW2ç7Æ–6R†–æFW‚Ã•³Ó§°¢Fƒ¢rrÆÖVF–¦&öö²æ6÷fW$ÖVF–G—WÇÂv–ÖvRö§VrrÆFF¦&öö²æ6÷fW$FF¢Ó°¢–ÖvW2çVç6†–gB‡²ââæ6÷fW"Æ6÷fW#§G'VWÒ“°¢Ğ¢&WGW&â–ÖvW3°§Ğ ¦gVæ7F–öâ—4æ–ÖFVEær†FF—°¢6öç7Bf–WsÖæWrFFf–Wr†FFæ'VffW"ÆFFæ'—FTöfg6WBÆFFæ'—FTÆVæwF‚“°¢f÷"†ÆWBöfg6WCÓƒ¶öfg6WB³#ÃÖFFæÆVæwFƒ²—°¢6öç7BÆVæwFƒ×f–WrævWEV–çC3"†öfg6WB’ÇG—S×f–WrævWEV–çC3"†öfg6WB³B“°¢–b†ÆVæwFƒæFFæÆVæwF‚Ööfg6WBÓ'ÇÇG—SÓÓÓƒC“CCCSB—&WGW&âfÇ6S°¢–b‡G—SÓÓÓƒcc3SCF2—&WGW&âG'VS²òò5DÂÂ&Vf÷&RF†Rf—'7B”D@¢öfg6WB³ÖÆVæwF‚³#°¢Ğ¢&WGW&âfÇ6S°§Ğ ¦6öç7B6Æ×'—FS×fÇVSÓäÖF‚æÖ‚ƒÄÖF‚æÖ–âƒ#SRÇfÇVR’“°¦6öç7BÇVÖ–ææ6SÒ‡&VBÆw&VVâÆ&ÇVR“ÓäÖF‚ç&÷VæB‡&VB¢ã#“’¶w&VVâ¢ãSƒr¶&ÇVR¢ãB“° ¦gVæ7F–öâ&ö6W75&7FW%—†VÇ2‡—†VÇ2Çv–GF‚Æ†V–v‡BÆ÷F–öç2—°¢6öç7B¶'&–v‡FæW72Æ6öçG&7BÇv†—FVæ–ærÆw&—66ÆRÆÆWfVÇ2ÆF—F†W'ÓÖ÷F–öç3°¢–b†'&–v‡FæW72ÓÓ—°¢f÷"†ÆWB“Ó¶“Ç—†VÇ2æÆVæwFƒ¶’³ÓB—°¢f÷"†ÆWB6†ææVÃÓ¶6†ææVÃÃ3¶6†ææVÂ²²——†VÇ5¶’¶6†ææVÅÓÔÖF‚çG'Væ2†6Æ×'—FR‡—†VÇ5¶’¶6†ææVÅÒ¦'&–v‡FæW72’“°¢Ğ¢Ğ¢–b†6öçG&7BÓÓ—°¢ÆWB7VÓÓ°¢f÷"†ÆWB“Ó¶“Ç—†VÇ2æÆVæwFƒ¶’³ÓB—7VÒ³ÖÇVÖ–ææ6R‡—†VÇ5¶•ÒÇ—†VÇ5¶’³ÒÇ—†VÇ5¶’³%Ò“°¢6öç7BÖVãÔÖF‚ç&÷VæB‡7VÒò‡v–GF‚¦†V–v‡B’“°¢f÷"†ÆWB“Ó¶“Ç—†VÇ2æÆVæwFƒ¶’³ÓB—°¢f÷"†ÆWB6†ææVÃÓ¶6†ææVÃÃ3¶6†ææVÂ²²—°¢—†VÇ5¶’¶6†ææVÅÓÔÖF‚çG'Væ2†6Æ×'—FR†ÖVâ²‡—†VÇ5¶’¶6†ææVÅÒÖÖVâ’¦6öçG&7B’“°¢Ğ¢Ğ¢Ğ¢–b‡v†—FVæ–ær—°¢6öç7BF‡&W6†öÆCÓ#SRÔÖF‚ç&÷VæBƒ#r§v†—FVæ–æró“°¢f÷"†ÆWB“Ó¶“Ç—†VÇ2æÆVæwFƒ¶’³ÓB—°¢f÷"†ÆWB6†ææVÃÓ¶6†ææVÃÃ3¶6†ææVÂ²²––b‡—†VÇ5¶’¶6†ææVÅÓã×F‡&W6†öÆB——†VÇ5¶’¶6†ææVÅÓÓ#SS°¢Ğ¢Ğ¢–b‚w&—66ÆR—&WGW&ã°¢6öç7B7FWÓ#SRò†ÆWfVÇ2Ó“°¢–b†F—F†W#ÓÓÒvæöæRwÇÆÆWfVÇ3ÓÓÓ#Sb—°¢f÷"†ÆWB“Ó¶“Ç—†VÇ2æÆVæwFƒ¶’³ÓB—°¢6öç7BfÇVSÔÖF‚ç&÷VæB†ÇVÖ–ææ6R‡—†VÇ5¶•ÒÇ—†VÇ5¶’³ÒÇ—†VÇ5¶’³%Ò’÷7FW’§7FW°¢—†VÇ5¶•Ó×—†VÇ5¶’³Ó×—†VÇ5¶’³%Ó×fÇVS°¢Ğ¢&WGW&ã°¢Ğ¢6öç7B¶W&æVÃÖF—F†W#ÓÓÒvfÆ÷–B×7FV–æ&W&rp¢õµ³ÃÃróeÒÅ²ÓÃÃ2óeÒÅ³ÃÃRóeÒÅ³ÃÃóeÕĞ¢¥µ³ÃÃó…ÒÅ³"ÃÃó…ÒÅ²ÓÃÃó…ÒÅ³ÃÃó…ÒÅ³ÃÃó…ÒÅ³Ã"Ãó…ÕÓ°¢6öç7BW'&÷'3Ô'&’æg&öÒ‡¶ÆVæwFƒ£7ÒÂ‚“ÓææWrfÆöCcD'&’‡v–GF‚’“°¢f÷"†ÆWB“Ó·“Æ†V–v‡C·’²²—°¢6öç7B7W'&VçCÖW'&÷'5³Ó°¢f÷"†ÆWBƒÓ·ƒÇv–GFƒ·‚²²—°¢6öç7B–æFWƒÒ‡’§v–GF‚·‚’£C°¢6öç7BöÆCÖ6Æ×'—FR†ÇVÖ–ææ6R‡—†VÇ5¶–æFW…ÒÇ—†VÇ5¶–æFW‚³ÒÇ—†VÇ5¶–æFW‚³%Ò’¶7W'&VçE·…Ò“°¢6öç7BfÇVSÔÖF‚ç&÷VæB†öÆB÷7FW’§7FW°¢—†VÇ5¶–æFW…Ó×—†VÇ5¶–æFW‚³Ó×—†VÇ5¶–æFW‚³%Ó×fÇVS°¢6öç7BW'&÷#ÖöÆB×fÇVS°¢–b‚W'&÷"–6öçF–çVS°¢f÷"†6öç7B¶G‚ÆG’ÇvV–v‡EÒöb¶W&æVÂ—°¢6öç7BF&vWC×‚¶Gƒ°¢–b‡F&vWCãÓbgF&vWCÇv–GF‚–W'&÷'5¶G•Õ·F&vWEÒ³ÖW'&÷"§vV–v‡C°¢Ğ¢Ğ¢7W'&VçBæf–ÆÂƒ“°¢W'&÷'2çW6‚†W'&÷'2ç6†–gB‚’“°¢Ğ§Ğ ¦W‡÷'B7–æ2gVæ7F–öâ÷F–Ö—¦T'&÷w6W$–ÖvR†FFÆÖVF–Æ÷G2—°¢6öç7BG—SÒ†ÖVF–ÇÂrr’çFôÆ÷vW$66R‚’ç7Æ—B‚s²r•³ÒçG&–Ò‚“°¢–b‚²v–ÖvR÷ærrÂv–ÖvRö§VruÒæ–æ6ÇVFW2‡G—R—ÇÇG—Vöb7&VFT–ÖvT&—FÖÓÒvgVæ7F–öâr—&WGW&ç¶FFÆÖVF–Ó°¢–b‡G—SÓÓÒv–ÖvR÷ærrbf—4æ–ÖFVEær†FF’—&WGW&ç¶FFÆÖVF–Ó°¢ÆWB&—FÖ°¢G'—¶&—FÖÖv—B7&VFT–ÖvT&—FÖ†æWr&Æö"…¶FFÒÇ·G—WÒ’“·Ö6F6‡·&WGW&ç¶FFÆÖVF–Ó·Ğ¢6öç7B&÷VæFVCÒ‡fÇVRÆÖ–âÆÖ‚ÆfÆÆ&6²“ÓäçVÖ&W"æ—4f–æ—FR‡fÇVR“ôÖF‚æÖ–â†Ö‚ÄÖF‚æÖ‚†Ö–âÇfÇVR’“¦fÆÆ&6³°¢6öç7B'&–v‡FæW73Ö&÷VæFVB†÷G2æ–ÖvUö'&–v‡FæW72ÃÃBÃ“°¢6öç7B6öçG&7CÖ&÷VæFVB†÷G2æ–ÖvUö6öçG&7BÃÃBÃ“°¢6öç7Bv†—FVæ–æsÖ&÷VæFVB†÷G2æ–ÖvU÷v†—FVåö&6¶w&÷VæBÃÃÃ“°¢6öç7BF—F†W#Õ²væöæRrÂvF¶–ç6öârÂvfÆ÷–B×7FV–æ&W&ruÒæ–æ6ÇVFW2†÷G2æ–ÖvUöF—F†W"¢ö÷G2æ–ÖvUöF—F†W#¦÷G2æF¶–ç6öåöF—F†W#òvF¶–ç6öâs¢væöæRs°¢6öç7BÆWfVÇ3Õ³"ÃBÃbÃ#SeÒæ–æ6ÇVFW2†÷G2æ–ÖvUöw&•öÆWfVÇ2“ö÷G2æ–ÖvUöw&•öÆWfVÇ3¦F—F†W#ÓÓÒvæöæRsó#Sc£c°¢6öç7BÖƒÖ&÷VæFVB†÷G2æ–ÖvUöÖ…÷6–FRÃcBÃÃ#“°¢6öç7B66ÆSÔÖF‚æÖ–âƒÆÖ‚ôÖF‚æÖ‚†&—FÖçv–GF‚Æ&—FÖæ†V–v‡B’“°¢6öç7Bv–GFƒÔÖF‚æÖ‚ƒÄÖF‚ç&÷VæB†&—FÖçv–GF‚§66ÆR’’Æ†V–v‡CÔÖF‚æÖ‚ƒÄÖF‚ç&÷VæB†&—FÖæ†V–v‡B§66ÆR’“°¢6öç7BF§W7CÖ'&–v‡FæW72ÓÓÇÆ6öçG&7BÓÓÇÇv†—FVæ–ærÓÓÇÆ÷G2æ–ÖvUöw&—66ÆS°¢ÆWB6çf2Æ7Gƒ°¢G'—°¢–b‡66ÆSÓÓÓbbF§W7BbgG—SÓÓÒv–ÖvR÷ærr—&WGW&ç¶FFÆÖVF–Ó°¢6çf3×G—Vöböfg67&VVä6çf2ÓÒwVæFVf–æVBsöæWröfg67&VVä6çf2‡v–GF‚Æ†V–v‡B“¤ö&¦V7Bæ76–vâ†Fö7VÖVçBæ7&VFTVÆVÖVçB‚v6çf2r’Ç·v–GF‚Æ†V–v‡GÒ“°¢7GƒÖ6çf2ævWD6öçFW‡B‚s&BrÇ·v–ÆÅ&VDg&WVVçFÇ“¤&ööÆVâ†F§W7B—Ò“°¢–b‚7G‚—&WGW&ç¶FFÆÖVF–Ó°¢7G‚æG&t–ÖvR†&—FÖÃÃÇv–GF‚Æ†V–v‡B“°¢Öf–æÆÇ—¶&—FÖæ6Æ÷6R‚“·Ğ¢–b†F§W7B—°¢6öç7B–ÖvTFFÖ7G‚ævWD–ÖvTFFƒÃÇv–GF‚Æ†V–v‡B“°¢&ö6W75&7FW%—†VÇ2†–ÖvTFFæFFÇv–GF‚Æ†V–v‡BÇ¶'&–v‡FæW72Æ6öçG&7BÇv†—FVæ–ærÆw&—66ÆS¦÷G2æ–ÖvUöw&—66ÆRÆÆWfVÇ2ÆF—F†W'Ò“°¢7G‚çWD–ÖvTFF†–ÖvTFFÃÃ“°¢Ğ¢6öç7BVÆ—G“Ö&÷VæFVB†÷G2æ§Vu÷VÆ—G’ÃÃÃƒB’ó°¢6öç7B&Æö#Ö6çf2æ6öçfW'EFô&Æö#öv—B6çf2æ6öçfW'EFô&Æö"‡·G—RÇVÆ—G—Ò“¦v—BæWr&öÖ—6R‡&W6öÇfSÓæ6çf2çFô&Æö"‡&W6öÇfRÇG—RÇVÆ—G’’“°¢–b‚&Æö"—F‡&÷ræWrW'&÷"‚t'&÷w6W"–ÖvR÷F–Ö—¦F–öâf–ÆVBFòVæ6öFRâ–ÖvRâr“°¢&WGW&ç¶FF¦æWrV–çC„'&’†v—B&Æö"æ'&”'VffW"‚’’ÆÖVF–§G—WÓ°§Ğ¦gVæ7F–öâÇ”'&÷w6W%&W6W'fF–öâ†&öö²Æ÷G2—°¢6öç7B&W6W'fTÖWFFFÖ÷G2ç&W6W'fUöÖWFFFÓÖfÇ6RÇ&W6W'fT6÷fW#Ö÷G2ç&W6W'fUö6÷fW"ÓÖfÇ6S°¢6öç7B&W6W'fU7G–ÆW3Ö÷G2ç&W6W'fU÷7G–ÆW2ÓÖfÇ6RÇ&W6W'fTfö÷Fæ÷FW3Ö÷G2ç&W6W'fUöfö÷Fæ÷FW2ÓÖfÇ6S°¢6öç7B&W6W'fT–çFW&æÄÆ–æ·3Ö÷G2ç&W6W'fUö–çFW&æÅöÆ–æ·2ÓÖfÇ6RÆVÖ&VDföçG3Ö÷G2æVÖ&VEöföçG3ÓÓ×G'VS°¢–b‚&W6W'fTÖWFFF–&öö²æWF†÷#Òrs°¢–b‚&W6W'fT6÷fW"—¶&öö²æ6÷fW$FFÖçVÆÃ¶&öö²æ6÷fW$ÖVF–G—SÖçVÆÃ·Ğ¢6öç7B—4föçC×#Óâõâƒó¦föçEÂ÷ÆÆ–6F–öåÂòƒó¦föçB×vöfc#÷ÇfæEÂæ×2Ö÷VçG—WÇfæEÂæ×2ÖföçFö&¦V7GÆföçB×6fçGÇ‚ÖföçBÒ’’ö’çFW7B‡"æÖVF–ÇÂrr—ÇÂõÂâƒó§GFgÆ÷FgÇvöfc#÷ÆV÷GÇfÇf"’ƒó¥³ò5×ÂB’ö’çFW7B‡"çF‡ÇÂrr“°¢&öö²ç&W6÷W&6W3Ò†&öö²ç&W6÷W&6W7ÇÅµÒ’æf–ÇFW"‡#Óç°¢–b‚&W6W'fU7G–ÆW2bb‚‡"æÖVF–ÇÂrr’çFôÆ÷vW$66R‚’ç7Æ—B‚s²r•³ÒçG&–Ò‚“ÓÓÒwFW‡Bö772wÇÂõÂæ772ƒó¥³ò5×ÂB’ö’çFW7B‡"çF‡ÇÂrr’’—&WGW&âfÇ6S°¢–b‚VÖ&VDföçG2bf—4föçB‡"’—&WGW&âfÇ6S°¢–b‚VÖ&VDföçG2bb‡"æÖVF–ÇÂrr’çFôÆ÷vW$66R‚’ç7Æ—B‚s²r•³ÒçG&–Ò‚“ÓÓÒwFW‡Bö772r—°¢6öç7B773×G—Vöb"æFFÓÓÒw7G&–ærs÷"æFF¦æWrFW‡DFV6öFW"‚’æFV6öFR‡"æFF“°¢"æFFÖæWrFW‡DVæ6öFW"‚’æVæ6öFR†772ç&WÆ6R‚ôföçBÖf6UÇ2¥Çµµç·ÕÒ¢ƒó¥Çµµç·ÕÒ¥ÇÕµç·ÕÒ¢’¥ÇÒöv’Ârr’“°¢Ğ¢&WGW&âG'VS°¢Ò“°¢6öç7B&W6÷W&6UF‡3ÖæWr6WB‚†&öö²ç&W6÷W&6W7ÇÅµÒ’æfÆDÖ‡#Óå·"çF‚Ç"ç6÷W&6UF…Òæf–ÇFW"„&ööÆVâ’æÖ‡Óçç&WÆ6R‚õäôT%5ÂòòÂrr’’’“°¢f÷"†6öç7B6†FW"öb&öö²æ6†FW'7ÇÅµÒ—°¢6öç7BFö3ÖæWrDôÕ'6W"‚’ç'6Tg&öÕ7G&–ær‚sÆ‡FÖÃãÆ&öG“âr·6æ—F—¦R†6†FW"æ‡FÖÂ’²sÂö&öG“ãÂö‡FÖÃârÂwFW‡Bö‡FÖÂr’Æ&öG“ÖFö2æ&öG“°¢–b‚&W6W'fU7G–ÆW2—¶&öG’çVW'•6VÆV7F÷$ÆÂ‚w7G–ÆRr’æf÷$V6‚†VÃÓæVÂç&VÖ÷fR‚’“¶&öG’çVW'•6VÆV7F÷$ÆÂ‚u·7G–ÆUÒr’æf÷$V6‚†VÃÓæVÂç&VÖ÷fTGG&–'WFR‚w7G–ÆRr’“·Ğ¢–b‚&W6W'fTfö÷Fæ÷FW2—°¢6öç7Bæ÷FTVÇ3Õ²ââæ&öG’çVW'•6VÆV7F÷$ÆÂ‚r¢r•Òæf–ÇFW"†VÃÓç°¢6öç7B6VÖçF–3Õ¶VÂævWDGG&–'WFR‚vWV#§G—Rr’ÆVÂævWDGG&–'WFR‚w&öÆRr’ÆVÂævWDGG&–'WFR‚wG—Rr•Òæ¦ö–â‚rr’çFôÆ÷vW$66R‚“°¢&WGW&âòƒó¥çÅÇ2’ƒó¦Fö2Ò“òƒó¦fö÷Fæ÷FWÆVæFæ÷FR’ƒó¥Ç7ÂB’òçFW7B‡6VÖçF–2“°¢Ò“°¢6öç7Bæ÷FT–G3ÖæWr6WB†æ÷FTVÇ2æÖ†VÃÓæVÂæ–B’æf–ÇFW"„&ööÆVâ’“°¢æ÷FTVÇ2æf÷$V6‚†VÃÓæVÂç&VÖ÷fR‚’“°¢&öG’çVW'•6VÆV7F÷$ÆÂ‚vr’æf÷$V6‚†Óç°¢6öç7B6VÖçF–3Õ¶ævWDGG&–'WFR‚vWV#§G—Rr’ÆævWDGG&–'WFR‚w&öÆRr’ÆævWDGG&–'WFR‚w&VÂr•Òæ¦ö–â‚rr’çFôÆ÷vW$66R‚“°¢6öç7BF&vWCÒ†ævWDGG&–'WFR‚v‡&Vbr—ÇÂrr’ç&WÆ6R‚õâ2òÂrr“°¢–b‚öæ÷FW&VgÆ&6¶Æ–æ²òçFW7B‡6VÖçF–2—ÇÆæ÷FT–G2æ†2‡F&vWB’—°¢ç&WÆ6Uv—F‚‚ââææ6†–ÆDæöFW2“°¢Ğ¢Ò“°¢Ğ¢–b‚&W6W'fT–çFW&æÄÆ–æ·2—°¢&öG’çVW'•6VÆV7F÷$ÆÂ‚v¶‡&VeÒr’æf÷$V6‚†Óç°¢6öç7B‡&VcÒ†ævWDGG&–'WFR‚v‡&Vbr—ÇÂrr’çG&–Ò‚’Ç6VÖçF–3Õ¶ævWDGG&–'WFR‚vWV#§G—Rr’ÆævWDGG&–'WFR‚w&öÆRr’ÆævWDGG&–'WFR‚w&VÂr•Òæ¦ö–â‚rr’çFôÆ÷vW$66R‚“°¢–b‡&W6W'fTfö÷Fæ÷FW2bböæ÷FW&VgÆ&6¶Æ–æ²òçFW7B‡6VÖçF–2’—&WGW&ã°¢–b‚õâƒó¥¶×¥Õ¶×£Ó’²âÕÒ£§ÅÂõÂò’ö’çFW7B†‡&Vb’—&WGW&ã°¢6öç7B&W6öÇfVC×F…&W6öÇfR†6†FW"ç6÷W&6UF‡ÇÂrrÆ‡&Vb’ÇF&vWC×&W6öÇfVBç&WÆ6R‚õäôT%5ÂòòÂrr“°¢–b‡&W6÷W&6UF‡2æ†2‡&W6öÇfVB—ÇÇ&W6÷W&6UF‡2æ†2‡F&vWB’—&WGW&ã°¢6öç7BW‡C×F&vWBæ–æ6ÇVFW2‚râr“÷F&vWBç7Æ—B‚râr’ç÷‚’çFôÆ÷vW$66R‚“¢rs°¢–b†W‡Bbb²w†‡FÖÂrÂv‡FÖÂrÂv‡FÒuÒæ–æ6ÇVFW2†W‡B’—&WGW&ã°¢ç&VÖ÷fTGG&–'WFR‚v‡&Vbr“°¢Ò“°¢Ğ¢6†FW"æ‡FÖÃÖ&öG’æ–ææW$…DÔÃ°¢Ğ§Ğ¦gVæ7F–öâÇ”'&÷w6W$6÷fW$÷fW'&–FR†&öö²Æ÷fW'&–FR—°¢–b‚÷fW'&–FWÇÂö&¦V7Bæ¶W—2†÷fW'&–FR’æÆVæwF‚—&WGW&ã°¢–b†÷fW'&–FRæ7F–öãÓÓÒw&VÖ÷fRrbdö&¦V7Bæ¶W—2†÷fW'&–FR’æÆVæwFƒÓÓÓ—¶&öö²æ6÷fW$FFÖçVÆÃ¶&öö²æ6÷fW$ÖVF–G—SÖçVÆÃ·&WGW&ã·Ğ¢–b†÷fW'&–FRæ7F–öâÓÒw6WBwÇÄö&¦V7Bæ¶W—2†÷fW'&–FR’æÆVæwF‚ÓÓ'ÇÇG—Vöb÷fW'&–FRçF‚ÓÒw7G&–ærwÇÂ÷fW'&–FRçF‚—F‡&÷ræWrW'&÷"‚t–çfÆ–B6÷fW"VF—Bâr“°¢6öç7B&W6÷W&6SÒ†&öö²ç&W6÷W&6W7ÇÅµÒ’æf–æB†—FVÓÓæ—FVÒçFƒÓÓÖ÷fW'&–FRçF‡ÇÆ—FVÒç6÷W&6UFƒÓÓÖ÷fW'&–FRçF‚“°¢–b‚&W6÷W&6WÇÂõæ–ÖvUÂòö’çFW7B‡&W6÷W&6RæÖVF–ÇÂrr’—F‡&÷ræWrW'&÷"‚uF†R6VÆV7FVB6÷fW"FöW2æ÷BÖF6‚âVÖ&VFFVB–ÖvR&W6÷W&6Râr“°¢&öö²æ6÷fW$FF×&W6÷W&6RæFF°¢&öö²æ6÷fW$ÖVF–G—S×&W6÷W&6RæÖVF–°§Ğ¦gVæ7F–öâVç7W&TWV$6÷fW%&W6÷W&6R†&öö²—°¢–b‚&öö²æ6÷fW$FFÇÂ†&öö²ç&W6÷W&6W7ÇÅµÒ’ç6öÖR‡&W6÷W&6SÓç&W6÷W&6RæFFÓÓÖ&öö²æ6÷fW$FF’—&WGW&ã°¢6öç7BÖVF–Ö&öö²æ6÷fW$ÖVF–G—WÇÂv–ÖvRö§VrrÆW‡FVç6–öãÒ‡²v–ÖvR÷ærs¢wærrÂv–ÖvRö§Vrs¢v§rrÂv–ÖvRöv–bs¢vv–brÂv–ÖvR÷7fr·†ÖÂs¢w7frrÂv–ÖvR÷vV's¢wvV'wÒ•¶ÖVF–×ÇÂv&–âs°¢6öç7BF‡3ÖæWr6WB‚†&öö²ç&W6÷W&6W7ÇÅµÒ’æÖ‡&W6÷W&6SÓç&W6÷W&6RçF‚’“°¢ÆWBFƒÒtôT%2ö–ÖvW2öV–æ·‡BÖ6÷fW"âr¶W‡FVç6–öâÆ–æFWƒÓ#°¢v†–ÆR‡F‡2æ†2‡F‚’—¶6öç7B7Vff—ƒÖ–æFW‚²³·FƒÒtôT%2ö–ÖvW2öV–æ·‡BÖ6÷fW"Òr·7Vff—‚²râr¶W‡FVç6–öã·Ğ¢&öö²ç&W6÷W&6W3óóÕµÓ°¢&öö²ç&W6÷W&6W2çW6‚‡·F‚Ç6÷W&6UFƒ§F‚ÆÖVF–ÆFF¦&öö²æ6÷fW$FFÒ“°§Ğ¦gVæ7F–öâ6ÆVä'&÷w6W$Ö&·W†&öö²—°¢f÷"†6öç7B6†FW"öb&öö²æ6†FW'7ÇÅµÒ—°¢6öç7BFö3ÖæWrDôÕ'6W"‚’ç'6Tg&öÕ7G&–ær‚sÆ‡FÖÃãÆ&öG“âr·6æ—F—¦R†6†FW"æ‡FÖÂ’²sÂö&öG“ãÂö‡FÖÃârÂwFW‡Bö‡FÖÂr“°¢f÷"†6öç7BVÆVÖVçBöb²ââæFö2æ&öG’çVW'•6VÆV7F÷$ÆÂ‚w7G–ÆRÇ7âr•Òç&WfW'6R‚’—°¢–b‚†VÆVÖVçBçFW‡D6öçFVçGÇÂrr’çG&–Ò‚’bfVÆVÖVçBæ6†–ÆG&VâæÆVæwFƒÓÓÓbfVÆVÖVçBæGG&–'WFW2æÆVæwFƒÓÓÓ–VÆVÖVçBç&VÖ÷fR‚“°¢Ğ¢6†FW"æ‡FÖÃÖFö2æ&öG’æ–ææW$…DÔÃ°¢Ğ§Ğ¦gVæ7F–öâ'&÷w6W$6†FW$&Æö6·2†‡FÖÂ—°¢6öç7BFö3ÖæWrDôÕ'6W"‚’ç'6Tg&öÕ7G&–ær‚sÆ‡FÖÃãÆ&öG“âr·6æ—F—¦R†‡FÖÂ’²sÂö&öG“ãÂö‡FÖÃârÂwFW‡Bö‡FÖÂr“°¢&WGW&â²ââæFö2æ&öG’æ6†–ÆDæöFW5Òæf–ÇFW"†æöFSÓææöFRææöFUG—SÓÓÔæöFRäTÄTÔTåEôäôDWÇÂ†æöFRææöFUG—SÓÓÔæöFRåDU…EôäôDRbb†æöFRææöFUfÇVWÇÂrr’çG&–Ò‚’’’æÖ†æöFSÓç°¢–b†æöFRææöFUG—SÓÓÔæöFRäTÄTÔTåEôäôDR—&WGW&âæöFRæ6ÆöæTæöFR‡G'VR“°¢6öç7B&w&ƒÖFö2æ7&VFTVÆVÖVçB‚wr“·&w&‚çFW‡D6öçFVçCÖæöFRææöFUfÇVWÇÂrs·&WGW&â&w&ƒ°¢Ò“°§Ğ¦gVæ7F–öâ'&÷w6W$†4†VF–ær†æöFR—°¢&WGW&âõâƒó¤…³Óe×ÅD•DÄR’BòçFW7B†æöFRçFtæÖR—ÇÄ&ööÆVâ†æöFRçVW'•6VÆV7F÷"‚vƒÆƒ"Æƒ2ÆƒBÆƒRÆƒbÇF—FÆRr’“°§Ğ¦gVæ7F–öâ'&÷w6W$†VF–æuF—FÆR†æöFW2ÆfÆÆ&6²—°¢f÷"†6öç7BæöFRöbæöFW2—°¢6öç7B†VF–æsÖæöFRæÖF6†W3òâ‚vƒÆƒ"Æƒ2ÆƒBÆƒRÆƒbÇF—FÆRr“öæöFS¦æöFRçVW'•6VÆV7F÷#òâ‚vƒÆƒ"Æƒ2ÆƒBÆƒRÆƒbÇF—FÆRr“°¢6öç7BF—FÆSÒ††VF–æsòçFW‡D6öçFVçGÇÂrr’ç&WÆ6R‚õÇ2²örÂrr’çG&–Ò‚“°¢–b‡F—FÆR—&WGW&âF—FÆRç6Æ–6RƒÃc“°¢Ğ¢&WGW&âfÆÆ&6³°§Ğ¦7–æ2gVæ7F–öâÇ”'&÷w6W$÷F–öç2†&öö²Æ÷G2—°¢–b†÷G2æ6ÆVçWÓÖfÇ6R–6ÆVä'&÷w6W$Ö&·W†&öö²“°¢Ç”'&÷w6W%&W6W'fF–öâ†&öö²Æ÷G2“°¢–b†÷G2æ÷F–Ö—¦Uö–ÖvW2—°¢6öç7BW†6ÇVFVCÖæWr6WB„'&’æ—4'&’†÷G2æ–ÖvUö÷F–Ö—¦F–öåöW†6ÇW6–öç2“ö÷G2æ–ÖvUö÷F–Ö—¦F–öåöW†6ÇW6–öç3¥µÒ“°¢6öç7B÷F–Ö—¦T6÷fW#Ö÷G2æ÷F–Ö—¦Uö6÷fW%ö–ÖvW2ÓÖfÇ6RÆ÷F–Ö—¦T–çFW&–÷#Ö÷G2æ÷F–Ö—¦Uö–çFW&–÷%ö–ÖvW2ÓÖfÇ6S°¢6öç7B÷&–v–æÄ6÷fW#Ö&öö²æ6÷fW$FFÆ6÷fW%&W6÷W&6SÒ†&öö²ç&W6÷W&6W7ÇÅµÒ’æf–æB‡&W6÷W&6SÓæ÷&–v–æÄ6÷fW"bg&W6÷W&6RæFFÓÓÖ÷&–v–æÄ6÷fW"“°¢f÷"†6öç7B&W6÷W&6Röb&öö²ç&W6÷W&6W7ÇÅµÒ—¶–b‚÷F–Ö—¦T–çFW&–÷'ÇÆW†6ÇVFVBæ†2‡&W6÷W&6Rç6÷W&6UF‡ÇÇ&W6÷W&6RçF‚’–6öçF–çVS¶6öç7B&W7VÇCÖv—B÷F–Ö—¦T'&÷w6W$–ÖvR‡&W6÷W&6RæFFÇ&W6÷W&6RæÖVF–Æ÷G2“·&W6÷W&6RæFF×&W7VÇBæFF·&W6÷W&6RæÖVF–×&W7VÇBæÖVF–·Ğ¢6öç7B6÷fW$¶W“Ö6÷fW%&W6÷W&6Rbb†6÷fW%&W6÷W&6Rç6÷W&6UF‡ÇÆ6÷fW%&W6÷W&6RçF‚“°¢6öç7B6÷fW$W†6ÇVFVCÖW†6ÇVFVBæ†2‚t6÷fW"r—ÇÂ†6÷fW$¶W’bfW†6ÇVFVBæ†2†6÷fW$¶W’’“°¢–b†6÷fW%&W6÷W&6Rbf÷F–Ö—¦T6÷fW"bf÷F–Ö—¦T–çFW&–÷"—¶&öö²æ6÷fW$FFÖ6÷fW%&W6÷W&6RæFF¶&öö²æ6÷fW$ÖVF–G—SÖ6÷fW%&W6÷W&6RæÖVF–·Ğ¢VÇ6R–b†&öö²æ6÷fW$FFbf÷F–Ö—¦T6÷fW"bb6÷fW$W†6ÇVFVB—¶6öç7B&W7VÇCÖv—B÷F–Ö—¦T'&÷w6W$–ÖvR†&öö²æ6÷fW$FFÆ&öö²æ6÷fW$ÖVF–G—WÇÂv–ÖvRö§VrrÆ÷G2“¶&öö²æ6÷fW$FF×&W7VÇBæFF¶&öö²æ6÷fW$ÖVF–G—S×&W7VÇBæÖVF–·Ğ¢Ğ¢–b†÷G2ç7Æ—Eö6†FW'2—°¢6öç7BW‡æFVCÕµÓ°¢f÷"†6öç7B6†FW"öb&öö²æ6†FW'7ÇÅµÒ—°¢6öç7B&Æö6·3Ö'&÷w6W$6†FW$&Æö6·2†6†FW"æ‡FÖÂ’Æ6æF–FFW3Ö&Æö6·2æÖ‚†æöFRÆ–æFW‚“Óæ'&÷w6W$†4†VF–ær†æöFR“ö–æFWƒ¢Ó’æf–ÇFW"†–æFWƒÓæ–æFWƒãÓ“°¢6öç7B7F'G3Õ³Âââæ6æF–FFW2ç6Æ–6Rƒ•ÒÆw&÷W3ÕµÓ°¢f÷"†ÆWB–æFWƒÓ¶–æFWƒÇ7F'G2æÆVæwFƒ¶–æFW‚²²—°¢6öç7B7F'C×7F'G5¶–æFW…ÒÆVæCÖ–æFW‚³Ç7F'G2æÆVæwFƒ÷7F'G5¶–æFW‚³Ó¦&Æö6·2æÆVæwFƒ°¢6öç7Bw&÷WÖ&Æö6·2ç6Æ–6R‡7F'BÆVæB“°¢–b†w&÷WæÆVæwF‚–w&÷W2çW6‚†w&÷W“°¢Ğ¢–b†w&÷W2æÆVæwFƒã—°¢f÷"†6öç7Bw&÷Wöbw&÷W2–W‡æFVBçW6‚‡·F—FÆS¦'&÷w6W$†VF–æuF—FÆR†w&÷WÆ6†FW"çF—FÆWÇÂrr’Æ‡FÖÃ¦w&÷WæÖ†æöFSÓææöFRæ÷WFW$…DÔÂ’æ¦ö–â‚rr’Ç6÷W&6UFƒ¦6†FW"ç6÷W&6UF‡Ò“°¢ÖVÇ6RW‡æFVBçW6‚†6†FW"“°¢Ğ¢&öö²æ6†FW'3ÖW‡æFVC°¢Ğ¢&WGW&â&öö³°§Ğ¦W‡÷'B7–æ2gVæ7F–öâ&Wf–Wt6†FW%7Æ—B†f–ÆRÆ÷G3×·Ò—°¢6öç7B&öö³Öv—B'6R†f–ÆRÆ÷G2’ÇF&vWD'—FW3ÔÖF‚æÖ‚ƒÄÖF‚æÖ–âƒSÄçVÖ&W"†÷G2ç7Æ—E÷F&vWEö¶"—ÇÃ3’’£#BÇ&÷÷6VE÷7Æ—G3ÕµÒÆ6†FW%öVçG&–W3ÕµÓ°¢f÷"†6öç7B¶6†FW$–æFW‚Æ6†FW%Òöb†&öö²æ6†FW'7ÇÅµÒ’æVçG&–W2‚’—°¢6öç7B&Æö6·3Ö'&÷w6W$6†FW$&Æö6·2†6†FW"æ‡FÖÂ’Æ6æF–FFW3Ö&Æö6·2æÖ‚†æöFRÆ–æFW‚“Óæ'&÷w6W$†4†VF–ær†æöFR“ö–æFWƒ¢Ó’æf–ÇFW"†–æFWƒÓæ–æFWƒãÓ“°¢6öç7B7F'G3Õ³Âââæ6æF–FFW2ç6Æ–6Rƒ•Ó°¢f÷"†ÆWB–æFWƒÓ¶–æFWƒÇ7F'G2æÆVæwFƒ¶–æFW‚²²—°¢6öç7B7F'C×7F'G5¶–æFW…ÒÆVæCÖ–æFW‚³Ç7F'G2æÆVæwFƒ÷7F'G5¶–æFW‚³Ó¦&Æö6·2æÆVæwF‚Æw&÷WÖ&Æö6·2ç6Æ–6R‡7F'BÆVæB“°¢6öç7BFW‡CÖw&÷WæÖ†æöFSÓææöFRçFW‡D6öçFVçGÇÂrr’æ¦ö–â‚rr’Æ'—FW3ÖVæ2æVæ6öFR‡FW‡B’æÆVæwFƒ°¢6öç7BF—FÆSÖ'&÷w6W$†VF–æuF—FÆR†w&÷WÆ6†FW"çF—FÆWÇÂ‚t6†FW"r²†6†FW$–æFW‚³’’“°¢6†FW%öVçG&–W2çW6‚‡·6÷W&6Uö&öG•ö–æFWƒ¦6†FW$–æFW‚Æf—'7EöæöFUö–æFWƒ§7F'BÆÆ7EöæöFUö–æFWƒ¤ÖF‚æÖ‚‡7F'BÆVæBÓ’ÇF—FÆRÆW7F–ÖFVE÷FW‡Eö'—FW3¦'—FW2ÆW†6VVG5÷F&vWC¦'—FW3çF&vWD'—FW7Ò“°¢Ğ¢ÆWB7W'&VçD'—FW3ÓÆ7W'&VçD6÷VçCÓ°¢f÷"†6öç7B6†–ÆBöb&Æö6·2—°¢–b†'&÷w6W$†4†VF–ær†6†–ÆB’bf7W'&VçD6÷VçCãbf7W'&VçD'—FW3ã×F&vWD'—FW2—°¢&÷÷6VE÷7Æ—G2çW6‚‡¶6†FW#¦6†FW"çF—FÆWÇÂ‚t6†FW"r²†6†FW$–æFW‚³’’Æ&Vf÷&S¢†6†–ÆBçFW‡D6öçFVçGÇÂrr’çG&–Ò‚’Æ'—FW5ö&Vf÷&S¦7W'&VçD'—FW7Ò“°¢7W'&VçD'—FW3Ó¶7W'&VçD6÷VçCÓ°¢Ğ¢7W'&VçD'—FW2³ÖVæ2æVæ6öFR†6†–ÆBæ÷WFW$…DÔÂ’æÆVæwFƒ¶7W'&VçD6÷VçB²³°¢Ğ¢Ğ¢&WGW&â²ââææÇ—¦T'&÷w6W%7G'V7GW&R†&öö²Æ÷G2’Æ6†FW%öVçG&–W2Ç&÷÷6VE÷7Æ—G7Ó°§Ğ¦gVæ7F–öâæÇ—¦T'&÷w6W%7G'V7GW&R†&öö²Æ÷G2—°¢6öç7B†VF–æuFw3ÖæWr6WB…²tƒrÂtƒ"rÂtƒ2rÂtƒBrÂtƒRrÂtƒbrÂuD•DÄRuÒ“°¢6öç7Bv÷&D6÷VçC×fÇVSÓâ…7G&–ær‡fÇVWÇÂrr’æÖF6‚‚õµÇ´ÇÕÇ´çÕÒ²ƒó¥¾(	’~(	’ÕÕµÇ´ÇÕÇ´çÕÒ²’¢öwR—ÇÅµÒ’æÆVæwFƒ°¢6öç7BF‡&W6†öÆCÔÖF‚æÖ‚ƒÄçVÖ&W"†÷G2æÆöæu÷6V7F–öå÷F‡&W6†öÆE÷v÷&G2—ÇÃƒ“°¢6öç7B7Æ—EF&vWEv÷&G3Ó3SÆÆöæu6V7F–öç3ÕµÒÆ—77VW3ÕµÒÇ7Æ—E&÷÷6Ç3ÕµÓ°¢ÆWB†VF–æt6÷VçCÓÇ6V7F–öä6÷VçCÓ°¢f÷"†6öç7B¶&öG”–æFW‚Æ6†FW%Òöb†&öö²æ6†FW'7ÇÅµÒ’æVçG&–W2‚’—°¢6öç7BFö3ÖæWrDôÕ'6W"‚’ç'6Tg&öÕ7G&–ær‚sÆ‡FÖÃãÆ&öG“âr·6æ—F—¦R†6†FW"æ‡FÖÂ’²sÂö&öG“ãÂö‡FÖÃârÂwFW‡Bö‡FÖÂr“°¢6öç7B6†–ÆG&VãÕ²ââæFö2æ&öG’æ6†–ÆG&VåÒÆ†VF–æw3Ö6†–ÆG&Vâæf–ÇFW"†æöFSÓæ†VF–æuFw2æ†2†æöFRçFtæÖR’bb†æöFRçFW‡D6öçFVçGÇÂrr’çG&–Ò‚’“°¢6öç7B6†FW%v÷&G3×v÷&D6÷VçB†Fö2æ&öG’çFW‡D6öçFVçGÇÂrr“°¢6öç7B6†FW$†VF–æw3Õ²ââæFö2æ&öG’çVW'•6VÆV7F÷$ÆÂ‚vƒÆƒ"Æƒ2ÆƒBÆƒRÆƒbÇF—FÆRr•ÒæÖ†æöFSÓâ†æöFRçFW‡D6öçFVçGÇÂrr’ç&WÆ6R‚õÇ2²örÂrr’çG&–Ò‚’’æf–ÇFW"„&ööÆVâ“°¢†VF–æt6÷VçB³Ö†VF–æw2æÆVæwFƒ·6V7F–öä6÷VçB³Ö6†–ÆG&VâæÆVæwFƒ°¢–b†6†–ÆG&VâæÆVæwF‚bb†VF–æw2æÆVæwF‚–—77VW2çW6‚‡¶¶–æC¢vÖ—76–ærÖ†VF–ærrÆÆö6F–öã¢v&öG•²r¶&öG”–æFW‚²uÒrÆÖW76vS¢}	İRİM]Òı-İ½’}=í½í-í¢-]]İ]=â=í-İòârÇ6WfW&—G“¢wv&æ–ærwÒ“°¢f÷"†6öç7B¶æöFT–æFW‚ÆæöFUÒöb6†–ÆG&VâæVçG&–W2‚’—°¢6öç7BF—FÆSÒ†æöFRçFW‡D6öçFVçGÇÂrr’ç&WÆ6R‚õÇ2²örÂrr’çG&–Ò‚’Æ6÷VçC×v÷&D6÷VçB‡F—FÆR“°¢6öç7B†4æW7FVD†VF–æsÕ²ââææöFRæ6†–ÆG&VåÒç6öÖR†6†–ÆCÓæ†VF–æuFw2æ†2†6†–ÆBçFtæÖR’bb†6†–ÆBçFW‡D6öçFVçGÇÂrr’çG&–Ò‚’“°¢–b‚†VF–æuFw2æ†2†æöFRçFtæÖR’bb†4æW7FVD†VF–ær–—77VW2çW6‚‡¶¶–æC¢v†VF–ærÖ6†V6²rÆÆö6F–öã¢v&öG•²r¶&öG”–æFW‚²uÒöæöFU²r¶æöFT–æFW‚²uÒrÆÖW76vS¢}
+2=}½İ]"ı-İí=â}=í½í-­²ıí-]Í-RÂı-½ı]-ò½‚íÒí-M]½Íİí’=½-í’ârÇ6WfW&—G“¢v–æfòwÒ“°¢–b†6÷VçCÇF‡&W6†öÆB–6öçF–çVS°¢—77VW2çW6‚‡¶¶–æC¢vÆöær×6V7F–öârÆÆö6F–öã¢v&öG•²r¶&öG”–æFW‚²uÒöæöFU²r¶æöFT–æFW‚²uÒrÆÖW76vS¢}	M½İİ½’=}]³¢ıÍ]İâr¶6÷VçB²r½í"ârÇ6WfW&—G“¢wv&æ–ærwÒ“°¢6öç7B6V7F–öåF—FÆS×F—FÆRç6Æ–6RƒÃ—ÇÆ6†FW"çF—FÆWÇÂ}
+}M]²r²†æöFT–æFW‚³“°¢6öç7B6æF–FFW3ÕµÓ¶ÆWB'Vææ–æsÓÆVÆVÖVçD–æFWƒÓ°¢f÷"†6öç7B6†–ÆDæöFRöb²ââææöFRæ6†–ÆDæöFW5Ò—°¢–b†6†–ÆDæöFRææöFUG—SÓÓÔæöFRåDU…EôäôDR—·'Vææ–ær³×v÷&D6÷VçB†6†–ÆDæöFRææöFUfÇVR“¶6öçF–çVS·Ğ¢–b†6†–ÆDæöFRææöFUG—RÓÔæöFRäTÄTÔTåEôäôDR–6öçF–çVS°¢6öç7B6†–ÆCÖ6†–ÆDæöFRÆ6†–ÆEF—FÆSÒ†6†–ÆBçFW‡D6öçFVçGÇÂrr’ç&WÆ6R‚õÇ2²örÂrr’çG&–Ò‚“°¢–b††VF–æuFw2æ†2†6†–ÆBçFtæÖR’bf6†–ÆEF—FÆRbg'Vææ–æsãbg'Vææ–æsÆ6÷VçB–6æF–FFW2çW6‚‡¶–æFWƒ¦VÆVÖVçD–æFW‚ÇF—FÆS¦6†–ÆEF—FÆRç6Æ–6RƒÃ’Çv÷&G3§'Vææ–æwÒ“°¢'Vææ–ær³×v÷&D6÷VçB†6†–ÆBçFW‡D6öçFVçB“¶VÆVÖVçD–æFW‚²³°¢Ğ¢6öç7B6VÆV7FVCÕµÓ¶ÆWB7F'Ev÷&G3ÓÆÖ–å6VvÖVçCÔÖF‚æÖ‚ƒÄÖF‚æfÆö÷"‡7Æ—EF&vWEv÷&G2ó2’“°¢v†–ÆR†6÷VçB×7F'Ev÷&G3ç7Æ—EF&vWEv÷&G2£ãR—°¢6öç7BVÆ–v–&ÆSÖ6æF–FFW2æf–ÇFW"†—FVÓÓæ—FVÒçv÷&G3ã×7F'Ev÷&G2¶Ö–å6VvÖVçBbf—FVÒçv÷&G3ÃÖ6÷VçBÖÖ–å6VvÖVçBbb6VÆV7FVBç6öÖR†6†÷6VãÓæ6†÷6Vâæ–æFWƒÓÓÖ—FVÒæ–æFW‚’“°¢–b‚VÆ–v–&ÆRæÆVæwF‚–'&V³°¢6öç7B6†÷6VãÖVÆ–v–&ÆRç6÷'B‚†Æ"“ÓäÖF‚æ'2†çv÷&G2Ò‡7F'Ev÷&G2·7Æ—EF&vWEv÷&G2’’ÔÖF‚æ'2†"çv÷&G2Ò‡7F'Ev÷&G2·7Æ—EF&vWEv÷&G2’—ÇÆæ–æFW‚Ö"æ–æFW‚•³Ó°¢6VÆV7FVBçW6‚†6†÷6Vâ“·7F'Ev÷&G3Ö6†÷6Vâçv÷&G3°¢Ğ¢6VÆV7FVBç6÷'B‚†Æ"“Óææ–æFW‚Ö"æ–æFW‚“°¢6öç7B6VvÖVçD6÷VçG3ÕµÓ¶ÆWB&Wf–÷W5v÷&G3Ó°¢f÷"†6öç7B—FVÒöb6VÆV7FVB—·6VvÖVçD6÷VçG2çW6‚„ÖF‚æÖ‚ƒÆ—FVÒçv÷&G2×&Wf–÷W5v÷&G2’“·&Wf–÷W5v÷&G3Ö—FVÒçv÷&G3·Ğ¢6VvÖVçD6÷VçG2çW6‚„ÖF‚æÖ‚ƒÆ6÷VçB×&Wf–÷W5v÷&G2’“°¢6öç7B&V6öã×6VÆV7FVBæÆVæwFƒò}	ı]M½ím]İ²=]--=íRMí}]İR}=í½í-­ƒ²--íÍ-}]­íR}Í]İ]İRİR-½ıí½İ]İââs¢}	]}íıİ½RMí}]İR}=í½í-­í"M½ò}M]½]İòİRİM]İã²-]=]-ò=}İòıí-]­âs°¢7Æ—E&÷÷6Ç2çW6‚‡¶&öG•ö–æFWƒ¦&öG”–æFW‚ÆæöFUö–æFWƒ¦æöFT–æFW‚ÇF—FÆS§6V7F–öåF—FÆRÇ&V6öâÆW7F–ÖFVE÷v÷&G3¦6÷VçBÆ&÷VæF'•ö–æF–6W3§6VÆV7FVBæÖ‡ƒÓç‚æ–æFW‚’Æ&÷VæF'•÷F—FÆW3§6VÆV7FVBæÖ‡ƒÓç‚çF—FÆR’Ç6VvÖVçE÷v÷&Eö6÷VçG3§6VvÖVçD6÷VçG7Ò“°¢Ğ¢–b†6†FW%v÷&G3ã×F‡&W6†öÆB—°¢Æöæu6V7F–öç2çW6‚‡·F—FÆS¦6†FW"çF—FÆWÇÆ6†FW$†VF–æw5³×ÇÂt6†FW"r²†&öG”–æFW‚³’Çv÷&G3¦6†FW%v÷&G2Æ6æF–FFW3¦6†FW$†VF–æw2ç6Æ–6Rƒ—Ò“°¢Ğ¢Ğ¢&WGW&â¶6†FW%ö6÷VçC¢†&öö²æ6†FW'7ÇÅµÒ’æÆVæwF‚Æ†VF–æuö6÷VçC¦†VF–æt6÷VçBÇ6V7F–öåö6÷VçC§6V7F–öä6÷VçBÆ—77VW2Ç7Æ—E÷&÷÷6Ç3¦÷G2ç7VvvW7Eö6†FW%÷7Æ—G3ÓÓÖfÇ6SõµÓ§7Æ—E&÷÷6Ç2ÆÆöæu÷6V7F–öç3¦÷G2ç7VvvW7Eö6†FW%÷7Æ—G3ÓÓÖfÇ6SõµÓ¦Æöæu6V7F–öç7Ó°§Ğ¦gVæ7F–öâÇ”&öö´ÖWFFF†&öö²ÇfÇVW2—°¢6öç7BVF—G3ÖÖWFFF÷fW'&–FW2‡fÇVW2“°¢–b„ö&¦V7Bæ†4÷vâ†VF—G2ÂwF—FÆRr’–&öö²çF—FÆSÖVF—G2çF—FÆS°¢–b„ö&¦V7Bæ†4÷vâ†VF—G2ÂvWF†÷'2r’—¶&öö²æWF†÷'3ÖVF—G2æWF†÷'3¶&öö²æWF†÷#ÖVF—G2æWF†÷'2æ¦ö–â‚s²r“·Ğ¢f÷"†6öç7Bf–VÆBöb²vÆæwVvRrÂvFW67&—F–öârÂwV&Æ—6†W"rÂvFFRrÂw6W&–W2rÂw6W&–W5ö–æFW‚uÒ––b„ö&¦V7Bæ†4÷vâ†VF—G2Æf–VÆB’–&ööµ¶f–VÆEÓÖVF—G5¶f–VÆEÓ°¢–b„ö&¦V7Bæ†4÷vâ†VF—G2Âw7V&¦V7G2r’–&öö²ç7V&¦V7G3ÖVF—G2ç7V&¦V7G3°¢–b„ö&¦V7Bæ†4÷vâ†VF—G2Âv–FVçF–f–W'2r’—¶&öö²æ–FVçF–f–W'3ÖVF—G2æ–FVçF–f–W'3¶&öö²æ–FVçF–f–W#ÖVF—G2æ–FVçF–f–W'5³×ÇÂrs·Ğ¢&WGW&â&öö³°§Ğ¦W‡÷'B7–æ2gVæ7F–öâ6öçfW'D&öö²†f–ÆRÆ÷WGWBÆ÷G3×·Ò—¶6öç7BVF—G3ÖÖWFFF÷fW'&–FW2†÷G2æÖWFFFö÷fW'&–FW2“¶–b†VF—G2bdö&¦V7Bæ¶W—2†VF—G2’æÆVæwF‚bbWV$÷WGWG2æ†2†÷WGWB’bb²vf#"rÂvf#'¦—rÂvf#2rÂvf#7¦—rÂvÖö&’rÂv§rrÂv§s2rÂv§s‚uÒæ–æ6ÇVFW2†÷WGWB’—F‡&÷rW'&÷"‚tÖWFFFVF—G2&WV—&RUT"Âd#"Âd#2ÂÔô$’÷"¥s26öçfW'6–öââr“¶–b…²vf#2rÂvf#7¦—rÂvÖö&’rÂv§rrÂv§s2rÂv§s‚uÒæ–æ6ÇVFW2†÷WGWB’bb„ö&¦V7Bæ†4÷vâ†VF—G2Âw6W&–W2r—ÇÄö&¦V7Bæ†4÷vâ†VF—G2Âw6W&–W5ö–æFW‚r’’—F‡&÷rW'&÷"‚uF†—2÷WGWBf÷&ÖBFöW2æ÷B7W÷'B6W&–W2ÖWFFFVF—G2âr“¶–b†÷G2æ6÷fW%ö÷fW'&–FRbdö&¦V7Bæ¶W—2†÷G2æ6÷fW%ö÷fW'&–FR’æÆVæwF‚bb²vWV#"rÂvWV#2rÂv¶WV"rÂvf#"rÂvf#'¦—rÂvf#2rÂvf#7¦—rÂvÖö&’rÂv§rrÂv§s2rÂv§s‚uÒæ–æ6ÇVFW2†÷WGWB’—F‡&÷rW'&÷"‚t6÷fW"VF—G2&WV—&RUT"Âd#"Âd#2ÂÔô$’÷"´c‚÷WGWBâr“¶ÆWB#Öv—BÇ”'&÷w6W$÷F–öç2†v—B'6R†f–ÆRÆ÷G2’Æ÷G2“¶Ç”'&÷w6W$6÷fW$÷fW'&–FR†"Æ÷G2æ6÷fW%ö÷fW'&–FR“¶–b†WV$÷WGWG2æ†2†÷WGWB’–Vç7W&TWV$6÷fW%&W6÷W&6R†"“¶–b‚WV$÷WGWG2æ†2†÷WGWB’be²vf#"rÂvf#'¦—rÂvf#2rÂvf#7¦—rÂvÖö&’rÂv§rrÂv§s2rÂv§s‚uÒæ–æ6ÇVFW2†÷WGWB’–#ÖÇ”&öö´ÖWFFF†"ÆVF—G2“¶6öç7B7G'V7GW&SÖæÇ—¦T'&÷w6W%7G'V7GW&R†"Æ÷G2“¶ÆWB&Æö"ÆW‡C¶–b†÷WGWCÓÓÒvf#'¦—r—¶&Æö#Öv—B¦—…µ²v&öö²æf#"rÆVæ2æVæ6öFR‡Fôf#"†"Æ÷G2’•ÕÒÂvÆ–6F–öâ÷¦—rÆ÷G2æ÷WGWEö6ö×&W76–öçÇÂw7FæF&Br“¶W‡CÒvf#"ç¦—s·ÖVÇ6R–b†÷WGWCÓÓÒvf#2wÇÆ÷WGWCÓÓÒvf#7¦—r—¶6öç7B–ææW#Öv—BFôf#2†"Æ÷G2’Æ'—FW3ÖæWrV–çC„'&’†v—B–ææW"æ'&”'VffW"‚’“¶–b†÷WGWCÓÓÒvf#7¦—r—¶&Æö#Öv—B¦—…µ²v&öö²æf#2rÆ'—FW5ÕÒÂvÆ–6F–öâ÷¦—rÆ÷G2æ÷WGWEö6ö×&W76–öçÇÂw7FæF&Br“¶W‡CÒvf#2ç¦—s·ÖVÇ6W¶&Æö#Ö–ææW#¶W‡CÒvf#2s·×ÖVÇ6R–b†÷WGWCÓÓÒvWV#2wÇÆ÷WGWCÓÓÒvWV#"r—¶&Æö#Öv—BFôWV"†"Æ÷WGWCÓÓÒvWV#"sòs"ãs¢s2ãrÆfÇ6RÆ÷G2“¶W‡CÒvWV"s·ÖVÇ6R–b†÷WGWCÓÓÒv¶WV"r—¶&Æö#Öv—BFôWV"†"Âs2ãrÇG'VRÆ÷G2“¶W‡CÒv¶WV"æWV"s·ÖVÇ6R–b†÷WGWCÓÓÒvf#"r—¶&Æö#ÖæWr&Æö"…·Fôf#"†"Æ÷G2•ÒÇ·G—S¢vÆ–6F–öâ÷†ÖÂwÒ“¶W‡CÒvf#"s·ÖVÇ6R–b†÷WGWCÓÓÒwG‡Br—¶&Æö#ÖæWr&Æö"…·FõG‡B†"•ÒÇ·G—S¢wFW‡B÷Æ–ã¶6†'6WC×WFbÓ‚wÒ“¶W‡CÒwG‡Bs·ÖVÇ6R–b†÷WGWCÓÓÒvÖBr—¶&Æö#ÖæWr&Æö"…²r2r¶"çF—FÆR²uÆåÆâr¶"æ6†FW'2æÖ†3Óâ†2çF—FÆSòr22r¶2çF—FÆR²uÆåÆâs¢rr’¶‡FÖÅFôÖ&¶F÷vâ†2æ‡FÖÂ’’æ¦ö–â‚uÆåÆâr’²uÆâuÒÇ·G—S¢wFW‡BöÖ&¶F÷vã¶6†'6WC×WFbÓ‚wÒ“¶W‡CÒvÖBs·ÖVÇ6R–b†÷WGWCÓÓÒw'Fbr—¶&Æö#ÖæWr&Æö"…·Fõ'Fb†"•ÒÇ·G—S¢vÆ–6F–öâ÷'FbwÒ“¶W‡CÒw'Fbs·ÖVÇ6R–b†÷WGWCÓÓÒvöGBr—¶&Æö#Öv—BFôöGB†"“¶W‡CÒvöGBs·ÖVÇ6R–b†÷WGWCÓÓÒvFö7‚r—¶&Æö#Öv—BFôFö7‚†"“¶W‡CÒvFö7‚s·ÖVÇ6R–b†÷WGWCÓÓÒv‡FÖÂr—¶&Æö#ÖæWr&Æö"…·Fô‡FÖÂ†"•ÒÇ·G—S¢wFW‡Bö‡FÖÃ¶6†'6WC×WFbÓ‚wÒ“¶W‡CÒv‡FÖÂs·ÖVÇ6R–b†÷WGWCÓÓÒvÖö&’wÇÆ÷WGWCÓÓÒv§rr—¶&Æö#ÖæWr&Æö"…·w&—FTÖö&’†"•ÒÇ·G—S¢vÆ–6F–öâ÷‚ÖÖö&—ö6¶WBÖV&öö²wÒ“¶W‡CÖ÷WGWC·ÖVÇ6R–b†÷WGWCÓÓÒv§s2r—¶&Æö#ÖæWr&Æö"…·w&—FT¶c‚†"•ÒÇ·G—S¢vÆ–6F–öâ÷fæBæÖ¦öâæV&öö²wÒ“¶W‡CÒv§s2s·ÖVÇ6R–b†÷WGWCÓÓÒv§s‚r—¶&Æö#ÖæWr&Æö"…·w&—FT¶c‚†"•ÒÇ·G—S¢vÆ–6F–öâ÷fæBæÖ¦öâæV&öö²wÒ“¶W‡CÒv§s‚s·ÖVÇ6R–b†÷WGWCÓÓÒwFbr—¶&Æö#Öv—BFõFb†"Æ÷G2çFe÷vU÷6—¦WÇÂtBr“¶W‡CÒwFbs·ÖVÇ6RF‡&÷rW'&÷"‚uF†—2÷WGWBf÷&ÖB—2æ÷B–WBf–Æ&ÆR–â'&÷w6W"ÖöFS¢r¶÷WGWB“·&WGW&ç¶&Æö"Æf–ÆVæÖS¦f–ÆRææÖRç&WÆ6R‚õÂâƒó¦f#%Âç¦—Æf#5Âç¦—Æf'§ÅµâåÒ²’Bö’Ârr’²râr¶W‡BÇ7G'V7GW&WÓ·Ğ¦gVæ7F–öâ—4W‡FW&æÄWV%W&Â‡fÇVR—¶6öç7B3Õ7G&–ær‡fÇVWÇÂ""’çG&–Ò‚“·&WGW&â7ÇÇ2ç7F'G5v—F‚‚"2"—ÇÂõâƒó¥¶×¥Õ¶×£Ó’²âÕÒ£§ÅÂõÂò’ö’çFW7B‡2“·Ğ¦gVæ7F–öâWV%&VfW&Væ6UF‚‡fÇVR—¶6öç7B3Õ7G&–ær‡fÇVWÇÂ""’çG&–Ò‚’ÇFƒ×2ç7Æ—B‚"2"•³Òç7Æ—B‚#ò"•³Ó·G'—·&WGW&âFV6öFUU$”6ö×öæVçB‡F‚“·Ö6F6‡·&WGW&âFƒ·×Ğ¦gVæ7F–öâ7&76WEFö¶Vç2‡fÇVR—¶6öç7BFö¶Vç3ÕµÓ¶ÆWB–æFWƒÓ·v†–ÆR†–æFWƒÇfÇVRæÆVæwF‚—·v†–ÆR†–æFWƒÇfÇVRæÆVæwF‚bb‡fÇVU¶–æFW…ÓÓÓÒ"Â'ÇÂõÇ2òçFW7B‡fÇVU¶–æFW…Ò’’––æFW‚²³¶6öç7B7F'CÖ–æFWƒ·v†–ÆR†–æFWƒÇfÇVRæÆVæwF‚bbõÇ2òçFW7B‡fÇVU¶–æFW…Ò’––æFW‚²³¶6öç7B&s×fÇVRç6Æ–6R‡7F'BÆ–æFW‚’ÇW&Ã×&rç&WÆ6R‚òÂ²BòÂ""“¶–b‡W&Â—Fö¶Vç2çW6‚‡·W&ÂÇ7F'BÆVæC§7F'B·W&ÂæÆVæwF‡Ò“¶–b‡&ræVæG5v—F‚‚"Â"’–6öçF–çVS·v†–ÆR†–æFWƒÇfÇVRæÆVæwF‚bgfÇVU¶–æFW…ÒÓÒ"Â"––æFW‚²³¶–b†–æFWƒÇfÇVRæÆVæwF‚––æFW‚²³·×&WGW&âFö¶Vç3·Ğ¦gVæ7F–öâ&WÆ6U7&76WE&W6÷W&6R‡fÇVRÇF&vWBÇ&WÆ6VÖVçB—¶6öç7B7ç3×7&76WEFö¶Vç2‡fÇVR’æf–ÇFW"‡Fö¶VãÓçFö¶VâçW&ÃÓÓ×F&vWB“¶f÷"†6öç7BFö¶Vâöb7ç2ç&WfW'6R‚’—fÇVS×fÇVRç6Æ–6RƒÇFö¶Vâç7F'B’·&WÆ6VÖVçB·fÇVRç6Æ–6R‡Fö¶VâæVæB“·&WGW&ç·FW‡C§fÇVRÆ6÷VçC§7ç2æÆVæwF‡Ó·Ğ¦gVæ7F–öâ775&W6÷W&6U&VfW&Væ6W2‡FW‡B—¶6öç7B&Vg3ÕµÓ¶f÷"†6öç7BÒöbFW‡BæÖF6„ÆÂ‚÷W&ÅÂ…Ç2¢ƒó¥µÂr%Ò“ò…µåÂr"•Ò²’ƒó¥µÂr%Ò“õÇ2¥Â’öv’’—&Vg2çW6‚†Õ³ÒçG&–Ò‚’“¶f÷"†6öç7BÒöbFW‡BæÖF6„ÆÂ‚ô–×÷'EÇ2²ƒó§W&ÅÂ…Ç2¢“õµÂr%Óò…µåÂr%Ç2“µÒ²•µÂr%ÓõÇ2¥Â“òöv’’—&Vg2çW6‚†Õ³ÒçG&–Ò‚’“·&WGW&â²ââææWr6WB‡&Vg2•Ó·Ğ¦gVæ7F–öâ&WÆ6T775&W6÷W&6R‡FW‡BÇF&vWBÇ&WÆ6VÖVçB—°¢ÆWB6÷VçCÓ°¢FW‡C×FW‡Bç&WÆ6R‚÷W&ÅÂ…Ç2¢ƒó¢"…µâ%Ò²’'ÅÂr…µåÂuÒ²•ÂwÂ…µåÂr"•Ò£ò’•Ç2¥Â’öv’Â‡v†öÆRÆF÷V&ÆUV÷FVBÇ6–ævÆUV÷FVBÇVçV÷FVB“Óç¶6öç7BfÇVSÒ†F÷V&ÆUV÷FVCó÷6–ævÆUV÷FVCó÷VçV÷FVCóò""’çG&–Ò‚“¶–b‡fÇVRÓ×F&vWB—&WGW&âv†öÆS¶6÷VçB²³¶6öç7BV÷FSÖF÷V&ÆUV÷FVBÓ×VæFVf–æVCò%Â"#§6–ævÆUV÷FVBÓ×VæFVf–æVCò%Âr#¢"#·&WGW&â'W&Â‚"·V÷FR·&WÆ6VÖVçB·V÷FR²"’#·Ò“°¢FW‡C×FW‡Bç&WÆ6R‚ò„–×÷'EÇ2²’ƒó¢"…µâ%Ò²’'ÅÂr…µåÂuÒ²•ÂwÂ…µåÇ3µÒ²’’öv’Â‡v†öÆRÇ&Vf—‚ÆF÷V&ÆUV÷FVBÇ6–ævÆUV÷FVBÇVçV÷FVB“Óç¶6öç7BfÇVSÖF÷V&ÆUV÷FVCó÷6–ævÆUV÷FVCó÷VçV÷FVCóò"#¶–b‡fÇVRçFôÆ÷vW$66R‚’ç7F'G5v—F‚‚'W&Â‚"—ÇÇfÇVRÓ×F&vWB—&WGW&âv†öÆS¶6÷VçB²³¶6öç7BV÷FSÖF÷V&ÆUV÷FVBÓ×VæFVf–æVCò%Â"#§6–ævÆUV÷FVBÓ×VæFVf–æVCò%Âr#¢"#·&WGW&â&Vf—‚·V÷FR·&WÆ6VÖVçB·V÷FS·Ò“°¢&WGW&â·FW‡BÆ6÷VçGÓ°§Ğ¦6öç7BUT%ôõ5ôå3Ò&‡GG¢ò÷wwræ–Gbæ÷&ró#rö÷2#°¦gVæ7F–öâWV%G—UFö¶Vç2†VÆVÖVçB—¶ÆWBfÇVSÒ"#¶f÷"†6öç7BGG&–'WFRöb²ââæVÆVÖVçBæGG&–'WFW5Ò––b‚†GG&–'WFRæÆö6ÄæÖWÇÆGG&–'WFRææÖRç7Æ—B‚#¢"’ç÷‚’’çFôÆ÷vW$66R‚“ÓÓÒ'G—R"bb†GG&–'WFRææÖW76UU$“ÓÓÔUT%ôõ5ôå7ÇÆGG&–'WFRææÖRçFôÆ÷vW$66R‚“ÓÓÒ&WV#§G—R"’—fÇVSÖGG&–'WFRçfÇVS·&WGW&âfÇVRçFôÆ÷vW$66R‚’ç7Æ—B‚õÇ2²ò’æf–ÇFW"„&ööÆVâ“·Ğ¦gVæ7F–öâ—4fö÷Fæ÷FTVÆVÖVçB†VÆVÖVçB—¶6öç7B&VÃÒ†VÆVÖVçBævWDGG&–'WFR‚'&VÂ"—ÇÂ""’çFôÆ÷vW$66R‚’ç7Æ—B‚õÇ2²ò’ÇG—W3ÖWV%G—UFö¶Vç2†VÆVÖVçB“·&WGW&â²&fö÷Fæ÷FR"Â&VæFæ÷FR%Òç6öÖR‡Fö¶VãÓç&VÂæ–æ6ÇVFW2‡Fö¶Vâ—ÇÇG—W2æ–æ6ÇVFW2‡Fö¶Vâ’“·Ğ¦gVæ7F–öâæ÷FTæ6W7F÷"†VÆVÖVçB—¶f÷"†ÆWB7W'&VçCÖVÆVÖVçC¶7W'&VçBbf7W'&VçBææöFUG—SÓÓÓ¶7W'&VçCÖ7W'&VçBç&VçDVÆVÖVçB––b†—4fö÷Fæ÷FTVÆVÖVçB†7W'&VçB’—&WGW&â7W'&VçBævWDGG&–'WFR‚&–B"—ÇÂ"#·&WGW&â"#·Ğ¦gVæ7F–öâÆö6Äg&vÖVçB‡fÇVR—¶–b‡fÇVSÓÓÖçVÆÇÇÇfÇVSÓÓ×VæFVf–æVB—&WGW&âçVÆÃ¶6öç7BFW‡CÕ7G&–ær‡fÇVR’çG&–Ò‚“¶–b‚FW‡Bç7F'G5v—F‚‚"2"’—&WGW&âçVÆÃ·G'—·&WGW&âFV6öFUU$”6ö×öæVçB‡FW‡Bç6Æ–6Rƒ’“·Ö6F6‡·&WGW&âFW‡Bç6Æ–6Rƒ“·×Ğ¦gVæ7F–öâVF—DWV$æf–vF–öâ‡¢ÆÖæ–fW7B—°¢6öç7B&W7VÇC×¶fö÷Fæ÷FW3£Ææ÷FUö&6¶Æ–æ·3£Æ÷'†åöfö÷Fæ÷FW3¥µÒÆÖ—76–æuö&6¶Æ–æ·3¥µÒÆ'&ö¶Våö&6¶Æ–æ·3¥µÒÆÖ—76–æuög&vÖVçG3¥µÒÆGWÆ–6FUö–G3¥µÒÆ—77VW3¥µ×Ó°¢f÷"†6öç7B·F‚Æ—FVÕÒöbÖæ–fW7B—¶6öç7BÖVF–Ò†—FVÒævWDGG&–'WFR‚&ÖVF–×G—R"—ÇÂ""’çFôÆ÷vW$66R‚“¶–b‚òƒó¦‡FÖÇÇ†ÖÇÆæ7‚’òçFW7B†ÖVF–’–6öçF–çVS¶6öç7B&s×¢ævWB‡F‚“¶–b‚&r–6öçF–çVS¶6öç7B6öçFVçC×†ÖÂ‡WFc‚æFV6öFR‡&r’’ÆVÆVÖVçG3Õ²ââæ6öçFVçBævWDVÆVÖVçG4'•FtæÖR‚"¢"•ÒÆ–G3ÖæWrÖ‚’Ææ÷FW3ÖæWrÖ‚’Ææ÷FW&VeF&vWG3ÖæWrÖ‚’Æ&6¶Æ–æ·4'”æ÷FSÖæWrÖ‚’ÆÆ–æ·3ÕµÓ°¢f÷"†6öç7BVÆVÖVçBöbVÆVÖVçG2—¶6öç7B–CÖVÆVÖVçBævWDGG&–'WFR‚&–B"—ÇÂ""Ç&VÃÒ†VÆVÖVçBævWDGG&–'WFR‚'&VÂ"—ÇÂ""’çFôÆ÷vW$66R‚’ç7Æ—B‚õÇ2²ò’ÇG—W3ÖWV%G—UFö¶Vç2†VÆVÖVçB’Æ—4æ÷FSÖ—4fö÷Fæ÷FTVÆVÖVçB†VÆVÖVçB’Æ—4æ÷FW&Vc×&VÂæ–æ6ÇVFW2‚&æ÷FW&Vb"—ÇÇG—W2æ–æ6ÇVFW2‚&æ÷FW&Vb"’Æ—4&6¶Æ–æ³×&VÂæ–æ6ÇVFW2‚&&6¶Æ–æ²"—ÇÇG—W2æ–æ6ÇVFW2‚&&6¶Æ–æ²"“°¢–b†–B––G2ç6WB†–BÂ†–G2ævWB†–B—ÇÃ’³“°¢–b†—4æ÷FR—·&W7VÇBæfö÷Fæ÷FW2²³¶–b†–B–æ÷FW2ç6WB†–BÆVÆVÖVçB“¶VÇ6R&W7VÇBæ—77VW2çW6‚‡¶¶–æC¢&fö÷Fæ÷FR×v—F†÷WBÖ–B"Ç6÷W&6S§F‚ÇF&vWC¢""ÆÖW76vS¢$fö÷Fæ÷FRöVæFæ÷FR6öçF–æW"†2æò”Bâ'Ò“·Ğ¢6öç7B‡&VcÖVÆVÖVçBævWDGG&–'WFR‚&‡&Vb"’Æg&vÖVçCÖÆö6Äg&vÖVçB†‡&Vb“°¢–b†g&vÖVçBÓÖçVÆÂ—¶–b‚g&vÖVçB—·&W7VÇBæ—77VW2çW6‚‡¶¶–æC¢&V×G’Ög&vÖVçB"Ç6÷W&6S§F‚ÇF&vWC¦‡&VbÆÖW76vS¢$–çFW&æÂÆ–æ²†2âV×G’g&vÖVçBâ'Ò“¶6öçF–çVS·ÖÆ–æ·2çW6‚‡·6÷W&6S§F‚ÇF&vWC¦g&vÖVçGÒ“°¢–b†—4æ÷FW&Vb—¶–b†–B—¶–b‚æ÷FW&VeF&vWG2æ†2†g&vÖVçB’–æ÷FW&VeF&vWG2ç6WB†g&vÖVçBÆæWr6WB‚’“¶æ÷FW&VeF&vWG2ævWB†g&vÖVçB’æFB†–B“·ÖVÇ6R&W7VÇBæ—77VW2çW6‚‡¶¶–æC¢&æ÷FW&Vb×v—F†÷WBÖ–B"Ç6÷W&6S§F‚ÇF&vWC¦g&vÖVçBÆÖW76vS¢$æ÷FW&VbÆ–æ²†2æò”Bf÷"—G2&6¶Æ–æ²â'Ò“·Ğ¢–b†—4&6¶Æ–æ²—¶6öç7Bæ÷FT–CÖæ÷FTæ6W7F÷"†VÆVÖVçB“¶–b†æ÷FT–B—¶–b‚&6¶Æ–æ·4'”æ÷FRæ†2†æ÷FT–B’–&6¶Æ–æ·4'”æ÷FRç6WB†æ÷FT–BÆæWr6WB‚’“¶&6¶Æ–æ·4'”æ÷FRævWB†æ÷FT–B’æFB†g&vÖVçB“·&W7VÇBææ÷FUö&6¶Æ–æ·2²³·ÖVÇ6R&W7VÇBæ'&ö¶Våö&6¶Æ–æ·2çW6‚‡·6÷W&6S§F‚Ææ÷FS¢""ÇF&vWC¦g&vÖVçGÒ“·Ğ¢Ğ¢Ğ¢f÷"†6öç7B¶–BÆ6÷VçEÒöb–G2––b†6÷VçCã—·&W7VÇBæGWÆ–6FUö–G2çW6‚‡·6÷W&6S§F‚Æ–BÆ6÷VçGÒ“·&W7VÇBæ—77VW2çW6‚‡¶¶–æC¢&GWÆ–6FRÖ–B"Ç6÷W&6S§F‚ÇF&vWC¦–BÆÖW76vS¢$”Bö67W'2"¶6÷VçB²"F–ÖW2–âF†—2„…DÔÂFö7VÖVçBâ'Ò“·Ğ¢f÷"†6öç7BÆ–æ²öbÆ–æ·2—¶–b‚–G2æ†2†Æ–æ²çF&vWB’—·&W7VÇBæÖ—76–æuög&vÖVçG2çW6‚†Æ–æ²“·&W7VÇBæ—77VW2çW6‚‡¶¶–æC¢&Ö—76–ærÖg&vÖVçB"Ç6÷W&6S§F‚ÇF&vWC¦Æ–æ²çF&vWBÆÖW76vS¢$–çFW&æÂg&vÖVçBF&vWBFöW2æ÷BW†—7Bâ'Ò“·ÖVÇ6R–b†–G2ævWB†Æ–æ²çF&vWB“ã—&W7VÇBæ—77VW2çW6‚‡¶¶–æC¢&Ö&–wV÷W2Ög&vÖVçB"Ç6÷W&6S§F‚ÇF&vWC¦Æ–æ²çF&vWBÆÖW76vS¢$–çFW&æÂg&vÖVçBF&vWB—2GWÆ–6FVBâ'Ò“·Ğ¢f÷"†6öç7B¶æ÷FT–EÒöbæ÷FW&VeF&vWG2––b‚æ÷FW2æ†2†æ÷FT–B’—&W7VÇBæ—77VW2çW6‚‡¶¶–æC¢&æ÷FW&Vb×F&vWB"Ç6÷W&6S§F‚ÇF&vWC¦æ÷FT–BÆÖW76vS¢$æ÷FW&VbFöW2æ÷BF&vWB&V6övæ—¦VBfö÷Fæ÷FRöVæFæ÷FRâ'Ò“°¢f÷"†6öç7B¶æ÷FT–EÒöbæ÷FW2—¶6öç7BW‡V7FVCÖæ÷FW&VeF&vWG2ævWB†æ÷FT–B“¶–b‚W‡V7FVB—·&W7VÇBæ÷'†åöfö÷Fæ÷FW2çW6‚‡·6÷W&6S§F‚Æ–C¦æ÷FT–GÒ“·&W7VÇBæ—77VW2çW6‚‡¶¶–æC¢&÷'†âÖfö÷Fæ÷FR"Ç6÷W&6S§F‚ÇF&vWC¦æ÷FT–BÆÖW76vS¢$fö÷Fæ÷FRöVæFæ÷FR†2æò–æ6öÖ–æræ÷FW&Vbâ'Ò“¶6öçF–çVS·Ö6öç7B7GVÃÖ&6¶Æ–æ·4'”æ÷FRævWB†æ÷FT–B—ÇÆæWr6WB‚’ÆÖ—76–æsÕ²ââæW‡V7FVEÒæf–ÇFW"†–CÓâ7GVÂæ†2†–B’’Æ'&ö¶VãÕ²ââæ7GVÅÒæf–ÇFW"†–CÓâW‡V7FVBæ†2†–B’“¶–b†Ö—76–æræÆVæwF‚—·&W7VÇBæÖ—76–æuö&6¶Æ–æ·2çW6‚‡·6÷W&6S§F‚Æ–C¦æ÷FT–BÆÖ—76–æwÒ“·&W7VÇBæ—77VW2çW6‚‡¶¶–æC¢&Ö—76–ærÖ&6¶Æ–æ²"Ç6÷W&6S§F‚ÇF&vWC¦æ÷FT–BÆÖW76vS¢$Ö—76–ær&6¶Æ–æ²‡2’f÷"æ÷FW&Vb”B‡2“¢"¶Ö—76–æræ¦ö–â‚"Â"—Ò“·Öf÷"†6öç7BF&vWBöb'&ö¶Vâ—·&W7VÇBæ'&ö¶Våö&6¶Æ–æ·2çW6‚‡·6÷W&6S§F‚Ææ÷FS¦æ÷FT–BÇF&vWGÒ“·&W7VÇBæ—77VW2çW6‚‡¶¶–æC¢&'&ö¶VâÖ&6¶Æ–æ²"Ç6÷W&6S§F‚ÇF&vWC¦æ÷FT–B²"Óâ"·F&vWBÆÖW76vS¢$&6¶Æ–æ²ö–çG2FòâVç&VÆFVBæ÷FW&Vb”Bâ'Ò“·×Ğ¢f÷"†6öç7B'&ö¶Vâöb&W7VÇBæ'&ö¶Våö&6¶Æ–æ·2æf–ÇFW"†—FVÓÓæ—FVÒç6÷W&6SÓÓ×F‚bf—FVÒææ÷FSÓÓÒ""’—&W7VÇBæ—77VW2çW6‚‡¶¶–æC¢&'&ö¶VâÖ&6¶Æ–æ²"Ç6÷W&6S§F‚ÇF&vWC¦'&ö¶VâçF&vWBÆÖW76vS¢$&6¶Æ–æ²—2÷WG6–FRfö÷Fæ÷FRöVæFæ÷FR6öçF–æW"â'Ò“°¢Ğ¢&WGW&â&W7VÇC°§Ğ¦W‡÷'B7–æ2gVæ7F–öâVF—DWV"†f–ÆR—°¢6öç7B£Öv—BVç¦—†f–ÆR’Æ6öçF–æW#×¢ævWB‚$ÔUDÔ”äbö6öçF–æW"ç†ÖÂ"“°¢–b‚6öçF–æW"—F‡&÷rW'&÷"‚$UT"6öçF–æW"ç†ÖÂ—2Ö—76–ær"“°¢6öç7B÷cÖ6ÆVåF‚†æöFR‡†ÖÂ‡WFc‚æFV6öFR†6öçF–æW"’’Â'&ö÷Ff–ÆR"“òævWDGG&–'WFR‚&gVÆÂ×F‚"—ÇÂ""“°¢–b‚÷gÇÂ¢æ†2†÷b’—F‡&÷rW'&÷"‚$UT"6¶vRFö7VÖVçB—2Ö—76–ær"“°¢6öç7BFö3×†ÖÂ‡WFc‚æFV6öFR‡¢ævWB†÷b’’’Æ&6S×F„&6R†÷b’ÆÖæ–fW7CÖæWrÖ‚’ÆÖ—76–æsÕµÒÆÖ—76–æuöÖæ–fW7CÕµÒÇVæ—VSÕµÒÆÖ&–wV÷W3ÕµÓ°¢f÷"†6öç7B—FVÒöbæöFW2†Fö2Â&—FVÒ"’—¶6öç7BFƒ×F…&W6öÇfR†&6RÆ—FVÒævWDGG&–'WFR‚&‡&Vb"—ÇÂ""“¶Öæ–fW7Bç6WB‡F‚Æ—FVÒ“¶–b‚¢æ†2‡F‚’–Ö—76–æuöÖæ–fW7BçW6‚‡F‚“·Ğ¢ÆWB6†V6¶VCÓ°¢f÷"†6öç7B·F‚Æ—FVÕÒöbÖæ–fW7B—¶6öç7BFF×¢ævWB‡F‚’ÆÖVF–Ò†—FVÒævWDGG&–'WFR‚&ÖVF–×G—R"—ÇÂ""’çFôÆ÷vW$66R‚“¶–b‚FF–6öçF–çVS°¢–b‚òƒó¦‡FÖÇÇ†ÖÇÆæ7‚’òçFW7B†ÖVF–’—¶6öç7B6öçFVçC×†ÖÂ‡WFc‚æFV6öFR†FF’“¶f÷"†6öç7BVÆVÖVçBöb²ââæ6öçFVçBævWDVÆVÖVçG4'•FtæÖR‚"¢"•Ò–f÷"†6öç7BGG&–'WFRöb²ââæVÆVÖVçBæGG&–'WFW5Ò—¶6öç7BæÖSÒ†GG&–'WFRæÆö6ÄæÖWÇÆGG&–'WFRææÖR’çFôÆ÷vW$66R‚“¶–b†æÖSÓÓÒ'7G–ÆR"—¶f÷"†6öç7B‡&Vböb775&W6÷W&6U&VfW&Væ6W2†GG&–'WFRçfÇVR’—¶–b†—4W‡FW&æÄWV%W&Â†‡&Vb’–6öçF–çVS¶ÆWBF&vWC·G'—·F&vWC×F…&W6öÇfR‡F„&6R‡F‚’Æ‡&Vb“·Ö6F6‡¶6öçF–çVS·Ö6†V6¶VB²³¶–b‚¢æ†2‡F&vWB’–Ö—76–ærçW6‚‡·6÷W&6S§F‚ÇF&vWC¦‡&VbÆ¶–æC¢&–æÆ–æRÖ772"ÆGG&–'WFS¦GG&–'WFRææÖWÒ“·Ö6öçF–çVS·Ö–b†æÖSÓÓÒ'7&76WB"—¶f÷"†6öç7BFö¶Vâöb7&76WEFö¶Vç2†GG&–'WFRçfÇVR’—¶6öç7B‡&Vc×Fö¶VâçW&Ã¶–b†—4W‡FW&æÄWV%W&Â†‡&Vb’–6öçF–çVS¶ÆWBF&vWC·G'—·F&vWC×F…&W6öÇfR‡F„&6R‡F‚’Æ‡&Vb“·Ö6F6‡¶6öçF–çVS·Ö6†V6¶VB²³¶–b‚¢æ†2‡F&vWB’–Ö—76–ærçW6‚‡·6÷W&6S§F‚ÇF&vWC¦‡&VbÆ¶–æC¢'7&76WB"ÆGG&–'WFS¦GG&–'WFRææÖWÒ“·Ö6öçF–çVS·Ö–b‚²'7&2"Â&‡&Vb"Â'÷7FW""Â&FF%Òæ–æ6ÇVFW2†æÖR’–6öçF–çVS¶6öç7B‡&VcÖGG&–'WFRçfÇVRçG&–Ò‚“¶–b†—4W‡FW&æÄWV%W&Â†‡&Vb’–6öçF–çVS¶ÆWBF&vWC·G'—·F&vWC×F…&W6öÇfR‡F„&6R‡F‚’Æ‡&Vb“·Ö6F6‡¶6öçF–çVS·Ö6†V6¶VB²³¶–b‚¢æ†2‡F&vWB’–Ö—76–ærçW6‚‡·6÷W&6S§F‚ÇF&vWC¦‡&VbÆ¶–æC¢&6öçFVçB"ÆGG&–'WFS¦GG&–'WFRææÖWÒ“·×Ğ¢VÇ6R–b†ÖVF–ÓÓÒ'FW‡Bö772"—¶6öç7B773×WFc‚æFV6öFR†FF“¶f÷"†6öç7B‡&Vböb775&W6÷W&6U&VfW&Væ6W2†772’—¶–b†—4W‡FW&æÄWV%W&Â†‡&Vb’–6öçF–çVS¶ÆWBF&vWC·G'—·F&vWC×F…&W6öÇfR‡F„&6R‡F‚’Æ‡&Vb“·Ö6F6‡¶6öçF–çVS·Ö6†V6¶VB²³¶–b‚¢æ†2‡F&vWB’–Ö—76–ærçW6‚‡·6÷W&6S§F‚ÇF&vWC¦‡&VbÆ¶–æC¢&772'Ò“·×Ğ¢Ğ¢6öç7BFVGWVCÕ²ââææWrÖ†Ö—76–æræÖ†—FVÓÓå¶—FVÒç6÷W&6R²%Ã"¶—FVÒæ¶–æB²%Ã"²†—FVÒæGG&–'WFWÇÂ""’²%Ã"¶—FVÒçF&vWBÆ—FVÕÒ’’çfÇVW2‚•Ó°¢f÷"†6öç7B—77VRöbFVGWVB—¶6öç7BF&vWEFƒÖWV%&VfW&Væ6UF‚†—77VRçF&vWB’Æ&6TæÖS×F&vWEF‚ç7Æ—B‚"ò"’ç÷‚’çFôÆ÷vW$66R‚’Æ6æF–FFW3Õ²ââç¢æ¶W—2‚•Òæf–ÇFW"‡FƒÓçF‚ç7Æ—B‚"ò"’ç÷‚’çFôÆ÷vW$66R‚“ÓÓÖ&6TæÖR’Ç7Vff—ƒÒ†—77VRçF&vWBæÖF6‚‚õ³ò5Òâ¢Bò—ÇÅ²"%Ò•³Ó¶–b†6æF–FFW2æÆVæwFƒÓÓÓ—Væ—VRçW6‚‡²ââæ—77VRÇ&WÆ6VÖVçC§&VÆF—fUF‚†—77VRç6÷W&6RÆ6æF–FFW5³Ò’·7Vff—‡Ò“¶VÇ6R–b†6æF–FFW2æÆVæwFƒã–Ö&–wV÷W2çW6‚‡²ââæ—77VRÆ6æF–FFW7Ò“·Ğ¢6öç7Bæf–vF–öãÖVF—DWV$æf–vF–öâ‡¢ÆÖæ–fW7B“°¢&WGW&ç¶6†V6¶VBÆÖ—76–æs¦FVGWVBÆÖ—76–æuöÖæ–fW7BÇVæ—VU÷&W—'3§Væ—VRÆÖ&–wV÷W5÷&W—'3¦Ö&–wV÷W2Ææf–vF–öâÇ¦—ö7&5÷fW&–f–VC§G'VWÓ°§Ğ¦W‡÷'B7–æ2gVæ7F–öâfW&–g”WV"†f–ÆR—¶6öç7B£Öv—BVç¦—†f–ÆR’Ç#Öv—BVF—DWV"†f–ÆR“·&WGW&ç²ââç"Ç¦—ö7&5÷fW&–f–VC§G'VRÆVçG&–W3§¢ç6—¦WÓ·Ğ¦W‡÷'B7–æ2gVæ7F–öâ&W—$WV"†f–ÆRÆÖ&–wV÷W4&÷fÇ3ÕµÒ—°¢6öç7B£Öv—BVç¦—†f–ÆR’Ç&W÷'CÖv—BVF—DWV"†f–ÆR“°¢6öç7B6VÆV7FVCÕµÓ°¢f÷"†6öç7B&÷fÂöbÖ&–wV÷W4&÷fÇ2—¶6öç7B—77VS×&W÷'BæÖ&–wV÷W5÷&W—'2æf–æB†—FVÓÓæ—FVÒç6÷W&6SÓÓÖ&÷fÂç6÷W&6Rbf—FVÒçF&vWCÓÓÖ&÷fÂçF&vWBbf—FVÒæ¶–æCÓÓÖ&÷fÂæ¶–æBbb†—FVÒæGG&–'WFWÇÂ""“ÓÓÒ†&÷fÂæGG&–'WFWÇÂ""’“¶–b‚—77VR—F‡&÷rW'&÷"‚$Ö&–wV÷W2&W6÷W&6R7VvvW7F–öâ—27FÆR÷"Væ¶æ÷vã¢"¶&÷fÂç6÷W&6R²"Óâ"¶&÷fÂçF&vWB“¶–b‚—77VRæ6æF–FFW2æ–æ6ÇVFW2†&÷fÂæ6æF–FFR’—F‡&÷rW'&÷"‚%6VÆV7FVB&W6÷W&6R—2æ÷BâVF—FVB6æF–FFS¢"¶&÷fÂæ6æF–FFR“¶6öç7B7Vff—ƒÒ†—77VRçF&vWBæÖF6‚‚õ³ò5Òâ¢Bò—ÇÅ²"%Ò•³Ó·6VÆV7FVBçW6‚‡²ââæ—77VRÇ&WÆ6VÖVçC§&VÆF—fUF‚†—77VRç6÷W&6RÆ&÷fÂæ6æF–FFR’·7Vff—‡Ò“·Ğ¢6öç7B&W—'3Õ²ââç&W÷'BçVæ—VU÷&W—'2Âââç6VÆV7FVEÓ¶–b‚&W—'2æÆVæwF‚—F‡&÷rW'&÷"‚$æò&÷fVB&W6÷W&6R&W—'2f–Æ&ÆR"“°¢ÆWBÆ–VCÓ°¢f÷"†6öç7B—77VRöb&W—'2—¶6öç7B&s×¢ævWB†—77VRç6÷W&6R“¶–b‚&r—F‡&÷rW'&÷"‚%&W—"6÷W&6RF—6V&VC¢"¶—77VRç6÷W&6R“¶ÆWB6†ævVCÓ°¢–b†—77VRæ¶–æCÓÓÒ&772"—¶6öç7B&W7VÇC×&WÆ6T775&W6÷W&6R‡WFc‚æFV6öFR‡&r’Æ—77VRçF&vWBÆ—77VRç&WÆ6VÖVçB“¶6†ævVC×&W7VÇBæ6÷VçC¶–b†6†ævVB—¢ç6WB†—77VRç6÷W&6RÆVæ2æVæ6öFR‡&W7VÇBçFW‡B’“·Ğ¢VÇ6R–b†—77VRæ¶–æCÓÓÒ&–æÆ–æRÖ772"—¶6öç7B6öçFVçC×†ÖÂ‡WFc‚æFV6öFR‡&r’“¶f÷"†6öç7BVÆVÖVçBöb²ââæ6öçFVçBævWDVÆVÖVçG4'•FtæÖR‚"¢"•Ò—¶6öç7BfÇVSÖVÆVÖVçBævWDGG&–'WFR†—77VRæGG&–'WFR“¶–b‡fÇVSÓÓÖçVÆÂ–6öçF–çVS¶6öç7B&W7VÇC×&WÆ6T775&W6÷W&6R‡fÇVRÆ—77VRçF&vWBÆ—77VRç&WÆ6VÖVçB“¶–b‡&W7VÇBæ6÷VçB—¶VÆVÖVçBç6WDGG&–'WFR†—77VRæGG&–'WFRÇ&W7VÇBçFW‡B“¶6†ævVB³×&W7VÇBæ6÷VçC·×Ö–b†6†ævVB—¢ç6WB†—77VRç6÷W&6RÆVæ2æVæ6öFR†æWr„ÔÅ6W&–Æ—¦W"‚’ç6W&–Æ—¦UFõ7G&–ær†6öçFVçB’’“·Ğ¢VÇ6R–b†—77VRæ¶–æCÓÓÒ'7&76WB"—¶6öç7B6öçFVçC×†ÖÂ‡WFc‚æFV6öFR‡&r’“¶f÷"†6öç7BVÆVÖVçBöb²ââæ6öçFVçBævWDVÆVÖVçG4'•FtæÖR‚"¢"•Ò—¶6öç7BfÇVSÖVÆVÖVçBævWDGG&–'WFR†—77VRæGG&–'WFR“¶–b‡fÇVSÓÓÖçVÆÂ–6öçF–çVS¶6öç7B&W7VÇC×&WÆ6U7&76WE&W6÷W&6R‡fÇVRÆ—77VRçF&vWBÆ—77VRç&WÆ6VÖVçB“¶–b‡&W7VÇBæ6÷VçB—¶VÆVÖVçBç6WDGG&–'WFR†—77VRæGG&–'WFRÇ&W7VÇBçFW‡B“¶6†ævVB³×&W7VÇBæ6÷VçC·×Ö–b†6†ævVB—¢ç6WB†—77VRç6÷W&6RÆVæ2æVæ6öFR†æWr„ÔÅ6W&–Æ—¦W"‚’ç6W&–Æ—¦UFõ7G&–ær†6öçFVçB’’“·Ğ¢VÇ6W¶6öç7B6öçFVçC×†ÖÂ‡WFc‚æFV6öFR‡&r’“¶f÷"†6öç7BVÆVÖVçBöb²ââæ6öçFVçBævWDVÆVÖVçG4'•FtæÖR‚"¢"•Ò–f÷"†6öç7BGG&–'WFRöb²ââæVÆVÖVçBæGG&–'WFW5Ò––b†GG&–'WFRææÖSÓÓÖ—77VRæGG&–'WFR—¶6öç7BfÇVSÖGG&–'WFRçfÇVRÇG&–ÖÖVC×fÇVRçG&–Ò‚“¶–b‡G&–ÖÖVBÓÖ—77VRçF&vWB–6öçF–çVS¶6öç7BÆVF–æs×fÇVRæÖF6‚‚õåÇ2¢ò“òå³×ÇÂ""ÇG&–Æ–æs×fÇVRæÖF6‚‚õÇ2¢Bò“òå³×ÇÂ"#¶VÆVÖVçBç6WDGG&–'WFTå2†GG&–'WFRææÖW76UU$’ÆGG&–'WFRææÖRÆÆVF–ær¶—77VRç&WÆ6VÖVçB·G&–Æ–ær“¶6†ævVB²³·Ö–b†6†ævVB—¢ç6WB†—77VRç6÷W&6RÆVæ2æVæ6öFR†æWr„ÔÅ6W&–Æ—¦W"‚’ç6W&–Æ—¦UFõ7G&–ær†6öçFVçB’’“·Ğ¢–b‚6†ævVB—F‡&÷rW'&÷"‚$VF—FVB&W6÷W&6R&VfW&Væ6R6†ævVB&Vf÷&R&W—#¢"¶—77VRç6÷W&6R²"Óâ"¶—77VRçF&vWB“¶Æ–VB³Ö6†ævVC°¢Ğ¢–b‚Æ–VB—F‡&÷rW'&÷"‚$æòVF—FVB&W6÷W&6R&VfW&Væ6W2vW&R&W—&VB"“¶6öç7BVçG&–W3Õ²ââç¢æVçG&–W2‚•Òç6÷'B‚†Æ"“Óæ³ÓÓÓÒ&Ö–ÖWG—R#òÓ¦%³ÓÓÓÒ&Ö–ÖWG—R#ó£“·&WGW&â¦—†VçG&–W2“°§Ğ 
