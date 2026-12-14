@@ -1,3 +1,2727 @@
-YªçŠx-®éÜj×¢ëiºÚ+Š§j[h‘éÜ¢éíóM´é:-jZ.¶›­–)Ş³R227FvRBã3ƒ(	B6öçFVçBÖv&RæG&ö–BföÆFW"FVGWÆ–6F–öà ¢Ò6ö×WFRF†R6ÖRGvòÖf–ævW'&–çB6öçFVçB–FVçF—G’W6VB'’f–ÆR6VÆV7F–öç2v†–ÆRæG&ö–B7G&V×24bföÆFW"VçG&–W2–çFò—G2&÷VæFVB66†Rà¢ÒFVGWÆ–6FR&WVFVB6ÖRÖæÖRÂ6ÖRÖ6öçFVçB&öö·27&÷72föÆFW"–×÷'G2æBF†RW†—7F–ærVWVRv—F†÷WB&W&VF–ær66†VB–ÆöG2–âfÇWGFW"â&W6W'fR6ÖRÖæÖRÂ6ÖR×6—¦R&öö·2v†VâF†V—"6öçFVçBF–ffW'2à¢Ò&VÖ÷fRfÆ–FFVB4b66†R6÷–W2F†BvW&R6¶—VB2GWÆ–6FW2÷"&V¦V7FVB'’VWVRÆ–Ö—G2Âv†–ÆR&WF–æ–ærWfW'’F‚7F–ÆÂ&VfW&Væ6VB'’F†RVWVRà¢Ò7–æ6‡&öæ—¦R&öGV7BfW'6–öâãBã#s’ÂvV"7FvRBã3ƒæBæG&ö–B'V–ÆBçVÖ&W"C3ƒà ¢227FvRBã3s’(	B6öÆÆ—6–öâ×6fR6÷fW"76WG2–âæG&ö–BW‡÷'G0 ¢ÒvVæW&FRF—7F–æ7B–FVçF–f–W'2f÷"F†R6÷fW"×7V6–f–26÷’öb6†&VB–ÖvRÂfö–F–ær6öÆÆ—6–öç2v—F‚6÷W&6R76WB”G2æB–æÆ–æRÖ&¶W'2à¢Ò&W6W'fRF†R÷&–v–æÂÖ&¶W"f÷"6†FW"&VfW&Væ6W2æBÇ’F†R6÷fW"G&ç6f÷&ÒöæÇ’FòF†RVæ—VVÇ’–FVçF–f–VB6÷fW"76WBà¢Ò7–æ6‡&öæ—¦R&öGV7BfW'6–öâãBã#s‚ÂvV"7FvRBã3s’æBæG&ö–B'V–ÆBçVÖ&W"C3s’à ¢227FvRBã3s‚(	B&Vv—7FW"–æFWVæFVçB6÷fW"–ÆöG2–â'&÷w6W"UT"W‡÷'G0 ¢ÒFB6öÆÆ—6–öâ×6fRUT"&W6÷W&6Rv†Vâ'&÷w6W"ÖÆö6Â6÷fW"&ö6W76–ær&öGV6W2'—FW2F†BF–ffW"g&öÒF†R6†&VB–æÆ–æR–ÖvR&W6÷W&6Rà¢Ò¶VWUT""6÷fW"ÖWFFFæBUT"26÷fW"Ö–ÖvR&÷W'F–W2Æ–væVBv—F‚F†R7GVÂ&ö6W76VB6÷fW"–ÆöBà¢Ò7–æ6‡&öæ—¦R&öGV7BfW'6–öâãBã#srÂvV"7FvRBã3s‚æBæG&ö–B'V–ÆBçVÖ&W"C3s‚à ¢227FvRBã3sr(	B6W&FR6÷fW"æB–çFW&–÷"–ÖvR÷F–Ö—¦F–öà ¢ÒFB–æFWVæFVçB6÷fW"æB–çFW&–÷"–ÖvR÷F–Ö—¦F–öâ7v—F6†W2FòFW6·F÷Â'&÷w6W"ÖÆö6ÂvV"Â6VÆbÖ†÷7FVBæF—fR6öçfW'6–öâæBöffÆ–æRæG&ö–Bà¢Ò&W6W'fR6÷W&6R–ÖvR&W6÷W&6W2v†Vâ6÷fW"æB–æÆ–æRW6W2æVVBF–ffW&VçBG&ç6f÷&×3²&WF–âW"Ö–ÖvRW†6ÇW6–öç2æBÆWBV6‚f÷&ÖBW‡÷'FW"VÖ—BF—7F–æ7B6÷fW"–ÆöBv†W&R&WV—&VBà¢Ò¶VW&÷F‚66÷W2Væ&ÆVB'’FVfVÇBæBW'6—7BF†R66÷R6†ö–6W2–âFW6·F÷ÂvV"æBæG&ö–B6WGF–æw2à¢Ò7–æ6‡&öæ—¦R&öGV7BfW'6–öâãBã#sbÂvV"7FvRBã3sræBæG&ö–B'V–ÆBçVÖ&W"C3srà ¢227FvRBã3sb(	BW"Ö–ÖvR÷F–Ö—¦F–öâ6öçG&öÇ0 ¢ÒFBW"Ö&öö²–ÖvR&Wf–WrFövvÆRFò÷B–æF—f–GVÂVÖ&VFFVB–ÖvW2÷WBöbW‡÷'B÷F–Ö—¦F–öâ–âFW6·F÷Â'&÷w6W"ÖÆö6ÂvV"Â6VÆbÖ†÷7FVBæF—fR6öçfW'6–öâæBöffÆ–æRæG&ö–Bà¢Ò&W6W'fRW†6ÇVFVB&W6÷W&6R'—FW2æB6†÷rF†R÷&–v–æÂ–ç7FVBöbÖ—6ÆVF–ær&ö6W76VB&Wf–Wrâ¶VWW†6ÇW6–öç2¶W–VBFò6÷W&6R&W6÷W&6W2æB7F÷&RöæÇ’F‡2Âæ÷B–ÖvR–ÆöG2à¢Ò&V¦V7BF†RæF—fRÖöæÇ’W†6ÇW6–öâ÷F–öâv†Vâ6Æ–'&R—2W‡Æ–6—FÇ’6VÆV7FVC²¶VWv—D‡V"vW26öçfW'6–öâÆö6Âà¢Ò7–æ6‡&öæ—¦R&öGV7BfW'6–öâãBã#sRÂvV"7FvRBã3sbæBæG&ö–B'V–ÆBçVÖ&W"C3sbà ¢227FvRBã3sR(	Bf÷&ÖBÖv&R6÷fW"VF—B6öçG&öÇ0 ¢ÒF—6&ÆR'&÷w6W"6÷fW"6VÆV7F–öâ÷&VÖ÷fÂv†VâF†R6VÆV7FVB÷WGWB6ææ÷BVÖ&VB6÷fW"ÂæB6†÷rÆö6Æ—¦VBW‡ÆæF–öâv†–ÆR&WF–æ–ærF†R&–Æ—G’Fò6ÆV"VæF–ærVF—Bà¢ÒÖ&²W"Ö&öö²6÷fW"–ç7V7F–öâ÷&WÆ6VÖVçB÷&VÖ÷fÂæBF†RFW6·F÷Â'&÷w6W"ÖÆö6ÂÂæF—fR’æBæG&ö–BöffÆ–æRF‡26ö×ÆWFR–âF†R&ö¦V7B6†V6¶Æ—7Bâ&V6÷&BF†R7W'&VçBæG&ö–BöffÆ–æR÷WGWB&÷VæF'’à¢Ò7–æ6‡&öæ—¦R&öGV7BfW'6–öâãBã#sBÂvV"7FvRBã3sRæBæG&ö–B'V–ÆBçVÖ&W"C3sRà ¢227FvRBã3sB(	BöffÆ–æRæG&ö–B6÷fW"6öçG&öÇ0 ¢ÒFBW"Ö&öö²6÷fW"6VÆV7F–öâÂ&VÖ÷fÂæB&W6WBFòF†RæG&ö–B–ÖvR&Wf–Wr6†VWBâ¶VWVF—G2–âF†RVWVR—FVÒæBÇ’F†VÒFòöffÆ–æRUT"Âd#"æBd#2W‡÷'G2v—F†÷WB6÷––ær–ÖvR–ÆöG2à¢ÒW6RöffÆ–æR6öçfW'6–öâf÷"VF—FVB6÷fW'26ò6÷W&6R76WB–FVçF—F–W2&VÖ–â6öç6—7FVçBæBæWfW"6VæBÖ—6ÖF6†VBF‚FòF†RæF—fR’à¢Ò7–æ6‡&öæ—¦R&öGV7BfW'6–öâãBã#s2ÂvV"7FvRBã3sBæBæG&ö–B'V–ÆBçVÖ&W"C3sBà ¢227FvRBã3s2(	BW"Ö&öö²6÷fW"6VÆV7F–öâæB&VÖ÷fÀ ¢ÒFB÷WGWBÖöæÇ’W"Ö&öö²6÷fW"&WÆ6VÖVçB÷&VÖ÷fÂ'’6VÆV7F–ærâVÖ&VFFVB–ÖvRâæF—fRôFW6·F÷Â'&÷w6W"ÖÆö6Â6öçfW'6–öâæBF†R6VÆbÖ†÷7FVB’&W6öÇfRF†R6VÆV7F–öâv–ç7BF†R–×÷'FVB–ÖvR&W6÷W&6RFƒ²6÷W&6R&öö²'—FW2&VÖ–âVæ6†ævVBà¢Ò¶VWF†RW†—7F–ær'&÷w6W"–ÖvRF–ÆöræBæg’öÆ–ÖRf—7VÂ7G–ÆRÂv—F‚%RôTâ6öçG&öÇ2æB6ÆV"æF—fRÖVæv–æRö÷WGWBÖf÷&ÖB6öç7G&–çG2à¢Ò7–æ6‡&öæ—¦R&öGV7BfW'6–öâãBã#s"ÂvV"7FvRBã3s2æBæG&ö–B'V–ÆBçVÖ&W"C3s2âæG&ö–BöffÆ–æRT’&—G’&VÖ–ç2öâF†R&öFÖà ¢227FvRBã3s"(	BÖö&–ÆRv÷&¶fÆ÷r76W'F–öâÆ–væÖVç@ ¢ÒWFFR'&÷w6W"–çFVw&F–öâFòfW&–g’F†R6öçfW'6–öâ6öçG&öÇ2W6RfW'F–6ÂfÆW‚7F6²öâÖö&–ÆRÂÖF6†–ærF†RæWrv÷&¶fÆ÷r6&BÆ–÷WBà¢Ò7–æ6‡&öæ—¦R&öGV7BfW'6–öâãBã#sÂvV"7FvRBã3s"æBæG&ö–B'V–ÆBçVÖ&W"C3s"à ¢227FvRBã3s(	Bw&÷WVB6WGF–æw2–çFVw&F–öâÆ–væÖVç@ ¢ÒWFFR'&÷w6W"–çFVw&F–öâ6WGWFòW‡æBf—6–&ÆRw&÷WVB6WGF–æw2&Vf÷&RÖæ—VÆF–ærF†V—"6öçG&öÇ2â&W6W'fRF†R6öÆÆ6VBÖ'’ÖFVfVÇB&öGV7F–öâÆ–÷WBà¢Ò7–æ6‡&öæ—¦R&öGV7BfW'6–öâãBã#sÂvV"7FvRBã3sæBæG&ö–B'V–ÆBçVÖ&W"C3sà ¢227FvRBã3s(	BVWVR6Æ&—G’æBÆö6Æ—¦VBv÷&¶fÆ÷rÆ&VÇ0 ¢Ò6†÷rF†RV×G’×VWVRwV–Fæ6R&Vf÷&Rç’f–ÆR–çFW&7F–öâæB&WF–â—BgFW"6ÆV&–ærF†RVWVRâ6VçFW"F†RVæv–æR×&VG’7FGW2v—F†–âF†R6öçfW'6–öâæVÂà¢ÒÆö6Æ—¦RF†R÷WGWB÷6WGF–æw2&Vv–öâÆ&VÂæB¥s‚÷WGWBæÖR–â'W76–âæBVævÆ—6‚à¢Ò7–æ6‡&öæ—¦R&öGV7BfW'6–öâãBã#c’ÂvV"7FvRBã3sæBæG&ö–B'V–ÆBçVÖ&W"C3sà ¢227FvRBã3c’(	Bv÷&¶fÆ÷rÖf—'7B'&÷w6W"Æ–÷W@ ¢Ò&V÷&væ—¦RF†RvV"v÷&·76R–çFò6ÆV"&öö²VWVRÂ÷WGWBö6öçfW'6–öâæVÂæBw&÷WVB÷F–öæÂ6WGF–æw2v†–ÆR&WF–æ–ærF†RW†—7F–æræg’ÖæBÖÆ–ÖRf—7VÂ–FVçF—G’âÖ¶RF†R&–Ö'’÷WGWB7F–öâf—6–&ÆR&W6–FRF†RVWVRöâFW6·F÷æB7F6²F†R6ÖRv÷&¶fÆ÷röâÖö&–ÆRà¢ÒFBÆö6Æ—¦VB7FWÆ&VÇ2ÂVWVR6÷VçBæBâV×G’7FFS²&WF–âÆÂW†—7F–ær6öçfW'6–öâ6öçG&öÇ2æB66W76–&ÆRÆ—fR7FGW2à¢Ò7–æ6‡&öæ—¦R&öGV7BfW'6–öâãBã#c‚ÂvV"7FvRBã3c’æBæG&ö–B'V–ÆBçVÖ&W"C3c’à ¢227FvRBã3c‚(	BW"Ö&öö²ÖWFFFVF—G2f÷"Ôô$’æB´c€ ¢ÒÇ’F—FÆRÂWF†÷'2ÂÆæwVvRÂ–FVçF–f–W'2Â7V&¦V7G2ÂFW67&—F–öâÂV&Æ—6†W"æBFFRVF—G2FòæF—fRÔô$’ô¥rô¥s2ô¥s‚æB'&÷w6W"ÖÆö6ÂÔô$’ô¥rô¥s2ô¥s‚W‡÷'G2âFW6·F÷Â6VÆbÖ†÷7FVBvV"æBæG&ö–B6W'fW"Ö76—7FVB6öçfW'6–öâW6RF†RæF—fRFFW'2à¢Ò&V¦V7B6W&–W2VF—G2&V6W6RF†W6RÔô$’ô´c‚w&—FW'2Fòæ÷B&W&W6VçB6W&–W2ÖWFFFâ¶VW6÷W&6R&öö·2Væ6†ævVBà¢Ò7–æ6‡&öæ—¦R&öGV7BfW'6–öâãBã#crÂvV"7FvRBã3c‚æBæG&ö–B'V–ÆBçVÖ&W"C3c‚à ¢227FvRBã3cr(	BW"Ö&öö²ÖWFFFVF—G2f÷"d#2W‡÷'@ ¢ÒÇ’6VÆV7FVBÖWFFFVF—G2FòæF—fRd#2æBd#2ç¦—Â'&÷w6W"ÖÆö6Âd#2æBd#2ç¦—ÂæBöffÆ–æRæG&ö–Bd#2æBd#2ç¦—âFW6·F÷Â6VÆbÖ†÷7FVBvV"æB6W'fW"Ö76—7FVBæG&ö–BW6RF†RæF—fRd#2FFW"à¢Ò7W÷'BF—FÆRÂWF†÷'2ÂÆæwVvRÂ7V&¦V7G2ÂFW67&—F–öâÂV&Æ—6†W"ÂFFRæB–FVçF–f–W'3²&V¦V7B6W&–W2f–VÆG2&V6W6RF†Rd#2FFW"FöW2æ÷B7W'&VçFÇ’&W&W6VçBF†VÒâ¶VW6÷W&6R&öö·2Væ6†ævVBà¢Ò7–æ6‡&öæ—¦R&öGV7BfW'6–öâãBã#cbÂvV"7FvRBã3cræBæG&ö–B'V–ÆBçVÖ&W"C3crà ¢227FvRBã3cb(	B&÷VæBæG&ö–BÆ§’6÷W&6R&VG0 ¢Ò7G&VÒF‚Ö&6¶VBVWVVB&öö·2–çFò&÷VæFVB'VffW"â7F÷–ÖÖVF–FVÇ’–b6÷W&6Rw&÷w2&W–öæBF†R6öæf–wW&VBW"Öf–ÆR6V–Æ–ærÂæB&V¦V7B—B–bF†R'—FR6÷VçBæòÆöævW"ÖF6†W2F†R÷&–v–æÂ6—¦Rà¢ÒÇ’F†R6ÖR6—¦R6V–Æ–ærFò'—FRÖ&6¶VB6VÆV7F–öç276VBF‡&÷Vv‚F†R6†&VBÆöFW"âF†—2¶VW26†ævW2&WGvVVâVWVV–æræB6öçfW'6–öâg&öÒ6W6–ærâ÷fW'6—¦VB–âÖÖVÖ÷'’&VBà¢Ò7–æ6‡&öæ—¦R&öGV7BfW'6–öâãBã#cRÂvV"7FvRBã3cbæBæG&ö–B'V–ÆBçVÖ&W"C3cbà ¢227FvRBã3cR(	BW"Ö&öö²ÖWFFFVF—G2f÷"d#"W‡÷'@ ¢ÒÇ’6VÆV7FVBÖWFFFVF—G2FòæF—fRd#"æBd#"ç¦—÷WGWBÂ'&÷w6W"ÖÆö6Âd#"æBd#"ç¦—ÂæBöffÆ–æRæG&ö–Bd#"æBd#"ç¦—â6VÆbÖ†÷7FVBvV"æBæG&ö–B6â72F†R6ÖRVF—G2F‡&÷Vv‚F†RæF—fR’à¢Ò&W6W'fR6÷W&6R&öö·3²w&—FRF—FÆRÂWF†÷'2ÂÆæwVvRÂ6W&–W2æB–æFW‚Â7V&¦V7G2ÂFW67&—F–öâÂV&Æ—6†W"ÂFFRæB–FVçF–f–W'2F‡&÷Vv‚V6‚d#"FFW"â¶VWVç&VÆFVBUT"&V†f–÷"Væ6†ævVBà¢Ò7–æ6‡&öæ—¦R&öGV7BfW'6–öâãBã#cBÂvV"7FvRBã3cRæBæG&ö–B'V–ÆBçVÖ&W"C3cRà ¢227FvRBã3cB(	BöffÆ–æRæG&ö–BUT"ÖWFFFVF—F–æp ¢ÒVF—BF—FÆRÂWF†÷'2ÂÆæwVvRÂ6W&–W2Â6W&–W2–æFW‚Â7V&¦V7G2ÂFW67&—F–öâÂV&Æ—6†W"ÂFFRæB–FVçF–f–W'2g&öÒVWVVB&öö¾(	—2f–ÆRÖVçRà¢ÒÇ’6VÆV7FVB6†ævW2GW&–æröffÆ–æRUT""ÂUT"2æB´UT"W‡÷'BÂ÷"72F†VÒFòF†R6öææV7FVBæF—fR’â¶VWF†R6÷W&6Rf–ÆRVçF÷V6†VBæB&W6W'fRVç&VÆFVBUT"ÖWFFFà¢Ò&V6övæ—¦RF†RW‡Æ–6—BUT#"æBUT#2f–ÆVæÖRW‡FVç6–öç22UT"–çWG2â7–æ6‡&öæ—¦R&öGV7BfW'6–öâãBã#c2æBæG&ö–B'V–ÆBçVÖ&W"C3cBà ¢227FvRBã3c2(	B'&÷w6W"ÖÆö6ÂUT"ÖWFFFVF—F–æp ¢ÒVF—BW"Ö&öö²ÖWFFFöâv—D‡V"vW2æBW‡÷'B—BFòUT""ÂUT"2÷"´UT"v—F†÷WBWÆöF–ærF†R6÷W&6Rà¢Ò&W6W'fRF†R6÷W&6R–FVçF–f–W"æBVç&VÆFVBUT"ÖWFFFâ&VÖ÷fR÷WFFFVB&Vf–æVÖVçG2v†Vâf–VÆB—2&WÆ6VB÷"6ÆV&VBÂæBw&—FRF†R&W7VÇF–ær6W&–W2æB–æFW‚–âF†RF&vWBUT"f÷&ÖBà¢Ò7–æ6‡&öæ—¦R&öGV7BfW'6–öâãBã#c"æBæG&ö–B'V–ÆBçVÖ&W"C3c2à ¢227FvRBã3c"(	BæF—fRUT"ÖWFFFVF—F–æp ¢ÒVF—BF—FÆRÂWF†÷'2Â6W&–W2Â6W&–W2–æFW‚ÂÆæwVvRÂ7V&¦V7G2ÂFW67&—F–öâÂV&Æ—6†W"ÂFFRæB–FVçF–f–W'2W"VWVVB&öö²–âFW6·F÷æB6VÆbÖ†÷7FVBvV"à¢ÒÇ’6†ævW2öæÇ’FòæF—fRUT"W‡÷'BÂ–æ6ÇVF–ærUT""ÂUT"2æB´UT"â&W6W'fRF†R6÷W&6R&öö²æBVç&VÆFVB6¶vRÖWFFFâöÖ—Bf–VÆBFò&WF–â—G2fÇVR÷"6VÆV7B—BæBÆVfR—B&Ææ²Fò6ÆV"—Bà¢ÒW‡÷6RF†R6÷W&6RÖWFFFF‡&÷Vv‚F†RæF—fR’æB66WBfÆ–FFVBÖWFFFö÷fW'&–FW6–â6öçfW'6–öâ÷F–öç2à¢Ò7–æ6‡&öæ—¦R&öGV7BfW'6–öâãBã#cæBæG&ö–B'V–ÆBçVÖ&W"C3c"à ¢227FvRBã3c(	B–ÖvR&ö6W76–ær&W6WG0 ¢ÒFB÷&–v–æÂÂ†÷FòÂBw&’ÆWfVÇ2Âbw&’ÆWfVÇ2ÂÖöæö6‡&öÖRVæw&f–ærÂFö7VÖVçBæB7W7FöÒ&W6WG2FòFW6·F÷ÂvV"æBæG&ö–B–ÖvR6WGF–æw2à¢Ò¶VWâW‡Æ–6—B–ÖvR&W6WBv†Vâ7v—F6†–ær&VFW"&öf–ÆW2Âv†–ÆRWFF–ær–ÖvR6—¦RæB¥TrVÆ—G’âÖçVÂFöæÂF§W7FÖVçG26VÆV7B7W7FöÒà¢Ò†öæ÷"F†RæF—fRUT""÷WGWB6VÆV7F–öâv†VâF†RFW7F–æF–öâW6W2F†R7FæF&BæWV&W‡FVç6–öâà¢Ò7–æ6‡&öæ—¦R&öGV7BfW'6–öâãBã#cæBæG&ö–B'V–ÆBçVÖ&W"C3cà ¢227FvRBã3c(	BæG&ö–BöffÆ–æRæBæF—fR’–ÖvR&Wf–Ww0 ¢ÒFBW"Ö&öö²–ÖvRæf–vF–öâFòF†RæG&ö–Bf–ÆRÖVçRâF—7Æ’6÷W&6RF–ÖVç6–öç2Â6÷W&6RæB&ö6W76VB6—¦W2ÂæBF†R&W7VÇBöbF†R6öæf–wW&VBöffÆ–æR&7FW"G&ç6f÷&Òà¢Ò&V6övæ—¦RFV6Æ&VBUT"6÷fW'2WfVâv†VâöÖ—GFVBg&öÒF†R&VF–ær÷&FW"â&W6W'fR7W÷'FVBUT"æBd#"6÷fW"&VfW&Væ6W2GW&–æræG&ö–BW‡÷'Bà¢ÒFBæF—fR’–ÖvR–çfVçF÷'’æB&Wf–WrVæGö–çBâ6VÆbÖ†÷7FVBvV"W6W2F†R6öææV7FVBæF—fRVæv–æRf÷"&Wf–Ww2öâ—G26öçfW'6–öâ&÷WFW2âv—D‡V"vW26öçF–çVW2Fò&ö6W72&Wf–Ww2Æö6ÆÇ’à¢Ò7–æ6‡&öæ—¦R&öGV7BfW'6–öâãBã#S’æBæG&ö–B'V–ÆBçVÖ&W"C3cà ¢227FvRBã3S’(	B&öö²–ÖvR&Wf–Ww2f÷"FW6·F÷æBvV  ¢Ò–ç7V7BF†R6÷fW"æBVÖ&VFFVB&W6÷W&6W2öbâ–æF—f–GVÂVWVVB&öö²â'&÷w6R÷&–v–æÂæB&ö6W76VBäræB¥Tr–ÖvW2v—F‚F–ÖVç6–öç2æBVæ6öFVB'—FR6—¦W2ÂæB–FVçF–g’Vç7W÷'FVB–ÖvRf÷&ÖG2à¢ÒW6RF†R7GVÂ–ÖvRW‡÷'BG&ç6f÷&Òf÷"&Wf–Ww2â¶VWUT""6÷fW"ÖWFFFF–VBFòF†R&VvVæW&FVBÖæ–fW7B”BÂæB&W6W'fR7FæFÆöæR6÷fW"–âæF—fRUT"W‡÷'Bà¢Ò÷VâF†Rd%¢Æ–2F‡&÷Vv‚F†R6ÖR–×÷'FW"2d#"ç¦—æB&÷WFRUT#"ôUT#27Vff—†W2F‡&÷Vv‚F†R'&÷w6W"UT"–×÷'FW"à¢Ò7–æ6‡&öæ—¦R&öGV7BfW'6–öâãBã#S‚æBæG&ö–B'V–ÆBçVÖ&W"C3S’à ¢227FvRBã3S‚(	B7&÷72×ÆFf÷&ÒFöæÂ–ÖvR6WGF–æw0 ¢ÒFB'&–v‡FæW72Â6öçG&7BÂ&6¶w&÷VæBv†—FVæ–ærÂ"óBóbó#Sbw&’ÆWfVÇ2æB÷F–öæÂF¶–ç6öâ÷"fÆ÷–N(	57FV–æ&W&rF—F†W&–ærFòFW6·F÷Â'&÷w6W"ÖÆö6ÂvV"ÂæG&ö–BöffÆ–æRæBF†RæF—fR’â&W6W'fRF†R&Wf–÷W2F¶–ç6öâ6VÆV7F–öâv†VâÆöF–ær&VfW&Væ6W2à¢Ò¶VWæ–ÖFVBäw2–çF7BæB&W6W'fRärG&ç7&Væ7’âÇ’¥TrVÆ—G’WfVâv†Vââ–ÖvRf—G2—G26—¦RÆ–Ö—Bà¢Ò'VâæG&ö–BöffÆ–æR6öçfW'6–öâ–âv÷&¶W"—6öÆFW2æBÇ’–ÖvR&ö6W76–ærFòUT""W‡÷'G2â¶VW6W'fW"×6–FR–çWBæB÷WGWB–â6W&FRF‡26ò&öö·26â&R&RÖW‡÷'FVB–âF†R6ÖRf÷&ÖBâ&VvVæW&FRF†R'&÷w6W"f÷&ÖBöÆ–7’g&öÒ—G26†V6¶VBÖ–âtB6÷W&6Rà¢Ò7–æ6‡&öæ—¦R&öGV7BfW'6–öâãBã#SrÂ'&÷w6W"7FvRæBæG&ö–B'V–ÆBçVÖ&W"C3S‚à ¢227FvRBã3Sr(	BÆ§’æG&ö–B6÷W&6RÆöF–æræB&÷VæFVB6öçfW'6–öâv÷&¶W'0 ¢Ò¶VWæG&ö–BVWVRVçG&–W226÷W&6RF‡2æBf–ÆR6—¦W2–ç7FVBöbVvW&Ç’&WF–æ–ær&öö²–ÆöG2–âF'BÖVÖ÷'’âf–ÆR×–6¶W"æB4bföÆFW"–×÷'G2FVfW"–ÆöB&VG2VçF–Â6öçfW'6–öâÂ7G'V7GW&R&Wf–WrÂUT"VF—B÷"&W—"7GVÆÇ’æVVG2F†R6÷W&6Rà¢ÒfÆ–FFR4bföÆFW"†æFöfbF‡2–ç6–FRF†R6æöæ–6Â66†S²&WF–â66WFVBf–ÆW2v†–ÆRVWVVBæB&VÖ÷fRF†VÒv†VâVWVRVçG&–W2&R&VÖ÷fVB÷"6ÆV&VBâW†—7F–ær7F'GW÷'†â6ÆVçW&VÖ–ç2F†R&V6÷fW'’F‚f÷"&æFöæVB†æFöfg2à¢ÒFBW'6—7FVBæG&ö–B6öæ7W'&VçBÖ&öö²6WGF–ærƒ(	3BÂFVfVÇB’â6öçfW'6–öâÆöG2æB&ö6W76W2öæÇ’öæR&÷VæFVB&F6‚BF–ÖS²÷WGWBw&—FW2&VÖ–â6WVVçF–Âv—F†–âV6‚&F6‚Fòfö–B&÷f–FW"f–ÆVæÖR&6W2à¢Ò¶VW&öGV7BfW'6–öâãBã#Sc²7–æ6‡&öæ—¦RF†RæG&ö–B'V–ÆBçVÖ&W"FòC3SræB'&÷w6W"7FvRö66†RÖWFFFFòBã3Srà ¢227FvRBã3Sb(	B&÷VæFVB6öæ7W'&VçBF‚Ö&6VBFW6·F÷6öçfW'6–öà ¢Ò¶VWF†RFW6·F÷6öçfW'6–öâVWVR2f–ÆW7—7FVÒF‡3²6÷W&6Rf–ÆW2&R÷VæVB'’F†R6öçfW'6–öâv÷&¶W'2öæÇ’v†Vâv÷&¶W"6Æ÷B&V6öÖW2f–Æ&ÆRà¢ÒFBW'6—7FVçB6öæ7W'&Væ7’6WGF–ærƒ(	3‚&öö·2ÂFVfVÇB’æB&÷VæFVBv÷&¶W"W†V7WF–öâ6òÆ&vRVWVW2Fòæ÷B&VÆöBWfW'’&öö²–çFòÆ–6F–öâÖVÖ÷'’à¢Ò&W6W'fRF—7F–æ7B÷WGWBF‡2f÷"6ÖRÖæÖR–çWG2æB&W÷'BW"Ö&öö²f–ÇW&W2v—F†÷WB&÷'F–ærF†R&VÖ–æ–ærVWVRà ¢227FvRBã3Sb(	B&W7G&–7BæG&ö–B4b÷WGWBFò÷væVB66†R†æFöfg0 ¢ÒfÆ–FFRF†RæG&ö–B÷WGWB'&–FvRw2FV×÷&'’6÷W&6Rv–ç7BF†R6æöæ–6Â66†R&ö÷BÂ&WV—&–ærF÷ÖÆWfVÂ6öçfW'FW"Ö÷væVBV–æ·‡BÖ÷WGWBÒ¢æ&–æ†æFöfbæBVæf÷&6–ærF†R#SbÖ”"G&ç6fW"6V–Æ–ærà¢Ò&WfVçB66–FVçFÂ÷"6ö×&öÖ—6VBÖWF†öBÖ6†ææVÂ6ÆÆW'2g&öÒW‡÷'F–ærVç&VÆFVB&—fFRÖ66†Rf–ÆW2F‡&÷Vv‚F†RW'6—7FVB4b÷WGWBFW7F–æF–öâà¢ÒFB¥dÒ&Vw&W76–öâFW7G2f÷"fÆ–B†æFöfg2ÂVç&VÆFVBöæW7FVBö÷WG6–FRÖ66†Rf–ÆW2ÂÖ—76–ærf–ÆW2æB÷fW'6—¦VB–ÆöG3²W‡FVæB—F†öâ6÷W&6RÖ6öçG&7B6÷fW&vRà¢Ò¶VW&öGV7BfW'6–öâãBã#Sc²7–æ6‡&öæ—¦RF†RæG&ö–B'V–ÆBçVÖ&W"FòC3SRæBvV"7FvRÖWFFFFòBã3SRà ¢227FvRBã3SB(	B&W6W'fRVæ—VRæG&ö–B&F6‚Ö÷WGWB†æFöfbf–ÆW0 ¢Ò&WÆ6RF–ÖW7F×ÖöæÇ’FV×÷&'’÷WGWBæÖW2v—F‚FöÖ–6ÆÇ’&W6W'fVBæÖW2F†B–æ6ÇVFR&æFöÒæöæ6Râ÷fW&Æ–ær&F6‚×6fR6ÆÇ26âæòÆöævW"÷fW'w&—FRöæRæ÷F†W"w2FV×÷&'’–ÆöB&Vf÷&RF†R4b'&–FvR&VG2—Bà¢ÒFB6öæ7W'&Væ7’&Vw&W76–öâFW7BF†BW&f÷&×23"6–×VÇFæV÷W26fW2ÂfW&–f–W2F—7F–æ7BÆ—fR†æFöfbF‡2æB6öæf—&×26ÆVçWgFW"V6‚G&ç6fW"à¢Ò¶VW&öGV7BfW'6–öâãBã#Sc²7–æ6‡&öæ—¦RF†RæG&ö–B'V–ÆBçVÖ&W"FòC3SBæBvV"7FvRÖWFFFFòBã3SBà ¢227FvRBã3S2(	B66†RæG&ö–BVWVR6öçFVçB–FVçF—F–W0 ¢Òfö–B&WVFVFÇ’†6†–ærWfW'’Ç&VG’×VWVVB&öö²v†VæWfW"æ÷F†W"6VÆV7F–öâ—2FFVBâV6‚6VÆV7FVB&öö²æ÷r6ö×WFW2æB7F÷&W2—G26öçFVçBÖv&RFVGWÆ–6F–öâ¶W’öæ6RBVWVRÖVçG'’7&VF–öâà¢Ò6''’F†R6ö×WFVB¶W’g&öÒ4bföÆFW"Ö66†R–ævW7F–öâ–çFòF†RfÇWGFW"VWVRÂfö–F–ær6V6öæBgVÆÂÖf–ÆRf–ævW'&–çB72f÷"föÆFW"–×÷'G2à¢ÒFB&Vw&W76–öâFW7Bf÷"F†R66†VBVWVR–FVçF—G’âF†R7FvRBã3S"6öÆÆ—6–öâöFFÖÆ÷726÷'&V7F–öâ&VÖ–ç2–âÆ6Rà¢Ò¶VW&öGV7BfW'6–öâãBã#Sc²7–æ6‡&öæ—¦RF†RæG&ö–B'V–ÆBçVÖ&W"FòC3S2æBvV"7FvRÖWFFFFòBã3S2à¢ÒfÆ–FFRfÇWGFW"æÇ—6—2÷FW7G2ÂæG&ö–BFV'VræB&VÆV6R²'V–ÆG2ÂV×VÆF÷"–ç7FÆÂöÆVæ6‚Â—F†öâö'&÷w6W"ôFW6·F÷õvW24’â‡—6–6ÂÖFWf–6R4bæB66W76–&–Æ—G’6†V6·2&VÖ–â÷WG7FæF–ærà ¢227FvRBã3S"(	BFVGWÆ–6FRæG&ö–B–×÷'G2'’f–ÆR6öçFVç@ ¢Òf—‚VWVRÖ–×÷'BFFÖÆ÷72'Vs¢GvòF—7F–æ7B&öö·2v—F‚F†R6ÖRf–ÆVæÖRæB'—FRÆVæwF‚vW&R&Wf–÷W6Ç’G&VFVB2GWÆ–6FW2Â6òöæR6÷VÆB&R6–ÆVçFÇ’öÖ—GFVBg&öÒf–ÆRæBföÆFW"–×÷'G2à¢Ò'V–ÆBVWVR–FVçF—G’g&öÒF†Ræ÷&ÖÆ—¦VBf–ÆVæÖRÂ'—FRÆVæwF‚æBGvò–æFWVæFVçB3"Ö&—B6öçFVçBf–ævW'&–çG2âföÆFW"–×÷'G2æ÷r&VB6æF–FFR'—FW2&Vf÷&RFV6–F–ærv†WF†W"F†R6öçFVçB—2Ç&VG’VWVVC²W†7B6ÖRÖæÖRGWÆ–6FW2&VÖ–âf–ÇFW&VBà¢ÒFB&Vw&W76–öâFW7G2&÷f–ærF–ffW&VçB6ÖR×6—¦R6öçFVçB—2&WF–æVBæB–FVçF–6Â6öçFVçB—26¶—VBÂ–æ6ÇVF–ærv†Vâ–×÷'FVBF‡&÷Vv‚F†RæG&ö–BföÆFW"66†Rà¢Ò¶VW&öGV7BfW'6–öâãBã#Sc²7–æ6‡&öæ—¦RF†RæG&ö–B'V–ÆBçVÖ&W"FòC3S"æBvV"7FvRÖæ–fW7BFòBã3S"âæòvV"6öçfW'6–öâ&V†f–÷"÷"´e‚öÆ–7’6†ævVBà¢Ò'VâfÇWGFW"æÇ—6—2ÂVæ—B÷v–FvWBFW7G2ÂæG&ö–BFV'Vr÷&VÆV6R²'V–ÆG2æBV×VÆF÷"–ç7FÆÆF–öâöÆVæ6‚6Öö¶RÂÇW2F†RW†—7F–ær—F†öâÂ'&÷w6W"ÂFW6·F÷æBvW2fÆ–FF–öâv÷&¶fÆ÷w2à¢Ò‡—6–6ÂÖFWf–6R4b&÷f–FW"æBFÆ´&6²fW&–f–6F–öâ&VÖ–â÷WG7FæF–ærà ¢227FvRBã3S(	BF—6&ÆRF†RæG&ö–B6öçfW'6–öâ×7FGW27F–öâv†VâæòFWF–Ç2W†—7@ ¢ÒF—6&ÆRF†R6öçfW'6–öâ×7FGW2–æf÷&ÖF–öâ'WGFöâv†–ÆRF†R7FGW2ÖW76vRÆ—7B—2V×G’Â–ç7FVBöbW‡÷6–ærâVæ&ÆVB6öçG&öÂF†BW&f÷&×2æò7F–öâà¢Ò¶VWF†RÆö6Æ—¦VBFööÇF—æBVæ&ÆRF†R7F–öâWFöÖF–6ÆÇ’v†VæWfW"6öçfW'6–öâFWF–Ç2&V6öÖRf–Æ&ÆRà¢ÒFBfÇWGFW"v–FvWB&Vw&W76–öâ6÷fW&vRf÷"F†RF—6&ÆVB7FFR–â'W76–âæBVævÆ—6‚à¢Ò¶VW&öGV7BfW'6–öâãBã#Sc²7–æ6‡&öæ—¦RF†R&ö¦V7B7FvRFòBã3SæBæG&ö–B'V–ÆBçVÖ&W"FòC3Sâ&Vg&W6‚'&÷w6W"66†R¶W—2æB&WF–âv—D‡V"vW2´e‚F—6&ÆVBà¢Ò'VâfÇWGFW"æÇ—6—2÷v–FvWBFW7G2ÂæG&ö–B²6–væ–æræBV×VÆF÷"6Öö¶RÂ—F†öâÂ'&÷w6W"–çFVw&F–öâÂÖ&¶F÷vâ6öæf÷&Öæ6RÂFW6·F÷'VæFÆRæBv—D‡V"vW2fÆ–FF–öâà¢Ò‡—6–6ÂÖFWf–6RFÆ´&6²fW&–f–6F–öâ&VÖ–ç2÷WG7FæF–ærà ¢227FvRBã3S(	BÆ&VÂæG&ö–BÖ&"÷fW&fÆ÷r7F–öç2f÷"66W76–&–Æ—G ¢ÒFBÆö6Æ—¦VBFööÇF—2FòF†RæG&ö–BÖ&"÷fW&fÆ÷rÖVçR6ò—G2–6öâÖöæÇ’VçG'’ö–çB†2ÖVæ–ævgVÂ67&VVâ×&VFW"Æ&VÂ–â'W76–âæBVævÆ—6‚à¢ÒF—6&ÆRF†R÷fW&fÆ÷rÖVçRw26ÆV"Æ—7B—FVÒv†–ÆR6öçfW'6–öâ—2'Vææ–ærÂÖF6†–ærF†R7F–öâw2W†—7F–ær'W7’×7FFRwV&B–ç7FVBöb&W6VçF–ærÖ—6ÆVF–ærVæ&ÆVB6öÖÖæBà¢ÒFBfÇWGFW"v–FvWB&Vw&W76–öâ6÷fW&vRf÷"F†RÆö6Æ—¦VB÷fW&fÆ÷rÖÖVçRFööÇF—æBÖVçRÖ—FVÒVæ&ÆVB7FFRà¢Ò¶VW6¶vRfW'6–öâãBã#Sc²7–æ6‡&öæ—¦RF†R&ö¦V7B7FvRFòBã3SæBæG&ö–B'V–ÆBçVÖ&W"FòC3Sâ&Vg&W6‚'&÷w6W"66†R¶W—2æB&WF–âv—D‡V"vW2´e‚F—6&ÆVBà¢Ò'VâfÇWGFW"æÇ—6—2÷Væ—BFW7G2ÂæG&ö–B²6–væ–æræBV×VÆF÷"6Öö¶RÂ—F†öâÂ'&÷w6W"–çFVw&F–öâÂFW6·F÷'VæFÆRÂÖ&¶F÷vâ6öæf÷&Öæ6RæBv—D‡V"vW2fÆ–FF–öâà¢Ò‡—6–6ÂÖFWf–6RFÆ´&6²fW&–f–6F–öâ&VÖ–ç2÷WG7FæF–ærà ¢227FvRBã3C’(	BW‡÷6RFW67&—F—fRæG&ö–BVWVR7F–öç2Fò66W76–&–Æ—G’6W'f–6W0 ¢Òv—fRF†R6ÆV"VWVR7F–öââW‡Æ–6—BÆö6Æ—¦VB'WGFöâÆ&VÂæBVæ&ÆVB7FFRÂ–æFWVæFVçBöb—G26†÷'Bf—6–&ÆR6F–öâà¢Ò–æ6ÇVFRF†RffV7FVBf–ÆVæÖR–âV6‚VWVR—FVÒw2&VÖ÷fRÖÖVçR7F–öâFW‡B2vVÆÂ2—G2G&–vvW"FööÇF—Â6ò76—7F—fR×FV6†æöÆöw’W6W'26âF—7F–æwV—6‚v†–6‚f–ÆRv–ÆÂ&R&VÖ÷fVBà¢ÒFBfÇWGFW"v–FvWB&Vw&W76–öâ6÷fW&vRf÷"Æö6Æ—¦VBVWVR7F–öâÆ&VÇ2æBVæ&ÆVB7FFRà¢Ò¶VW6¶vRfW'6–öâãBã#Sc²7–æ6‡&öæ—¦RF†R&ö¦V7B7FvRFòBã3C’æBæG&ö–B'V–ÆBçVÖ&W"FòC3C’âv—D‡V"vW2´e‚&VÖ–ç2F—6&ÆVBà¢Ò'VâfÇWGFW"æÇ—6—2÷Væ—BFW7G2ÂæG&ö–B²öV×VÆF÷"6Öö¶RÂ—F†öâÂ'&÷w6W"–çFVw&F–öâÂFW6·F÷'VæFÆRæBv—D‡V"vW2fÆ–FF–öâà¢Ò‡—6–6ÂÖFWf–6RFÆ´&6²fW&–f–6F–öâ&VÖ–ç2÷WG7FæF–ærà ¢227FvRBã3C‚(	Bææ÷Væ6RæG&ö–B–ÖvR×&ö6W76–ær6Æ–FW"Væ—G2Fò67&VVâ&VFW'0 ¢ÒFBÆö6Æ—¦VB6VÖçF–2fÇVRf÷&ÖGFW'2FòF†R¥TrVÆ—G’æBÖ†–×VÒ–ÖvR×6–FR6Æ–FW'26ò76—7F—fRFV6†æöÆöw’ææ÷Væ6W2ÖVæ–ævgVÂVæ—G2–ç7FVBöb&&RçVÖ&W'2à¢ÒFBÆö6Æ—¦VB6VÖçF–2fÇVRf÷&ÖGFW"FòF†RÆöærÖ6†FW"F&vWB×6—¦R6Æ–FW"à¢ÒW‡FVæBfÇWGFW"v–FvWB&Vw&W76–öâ6÷fW&vRf÷"'W76–â6Æ–FW"ææ÷Væ6VÖVçG2æBF†V—"Væ—G2à¢Ò¶VW6¶vRfW'6–öâãBã#Sc²7–æ6‡&öæ—¦RF†R&ö¦V7B7FvRFòBã3C‚æBæG&ö–B'V–ÆBçVÖ&W"FòC3C‚âv—D‡V"vW2´e‚&VÖ–ç2F—6&ÆVBà¢Ò'VâfÇWGFW"æÇ—6—2÷Væ—BFW7G2ÂæG&ö–B²öV×VÆF÷"6Öö¶RÂ—F†öâÂ'&÷w6W"–çFVw&F–öâÂFW6·F÷'VæFÆRæBv—D‡V"vW2fÆ–FF–öâà¢Ò‡—6–6ÂÖFWf–6RFÆ´&6²fW&–f–6F–öâ&VÖ–ç2÷WG7FæF–ærà ¢227FvRBã3Cr(	B¶VWæG&ö–BVWVRÖ6÷VçBææ÷Væ6VÖVçG2f–Æ&ÆRv†VâF†RVWVR—2V×G ¢ÒÖ÷fRF†RVWVRÖ6÷VçBÆ—fR&Vv–öâ–çFòF†RW'6—7FVçB6öçfW'FW"fö÷FW"6ò—B&VÖ–ç2–âF†R66W76–&–Æ—G’G&VRgFW"F†Rf–æÂ&öö²—2&VÖ÷fVBà¢Ò¶VWF†Rf—6–&ÆRf–ÆRÖÆ—7B†VF–ærVæ6†ævVBæBfö–BGWÆ–6FRÆ—fRææ÷Væ6VÖVçG2v†–ÆRF†RVWVR6&B—26†÷vâà¢ÒW‡FVæBfÇWGFW"v–FvWB6÷fW&vRFòfW&–g’VWVRÖ6÷VçBææ÷Væ6VÖVçG2f÷"Gvò&öö·2ÂöæR&öö²æBâV×G’VWVRgFW"6ÆV"à¢Ò¶VW6¶vRfW'6–öâãBã#Sc²7–æ6‡&öæ—¦RF†R&ö¦V7B7FvRFòBã3CræBæG&ö–B'V–ÆBçVÖ&W"FòC3Crâv—D‡V"vW2´e‚&VÖ–ç2F—6&ÆVBà¢Ò'VâfÇWGFW"æÇ—6—2÷Væ—BFW7G2ÂæG&ö–B²öV×VÆF÷"6Öö¶RÂ—F†öâÂ'&÷w6W"–çFVw&F–öâÂFW6·F÷'VæFÆRæBv—D‡V"vW2fÆ–FF–öâà¢Ò‡—6–6ÂÖFWf–6RFÆ´&6²fW&–f–6F–öâ&VÖ–ç2÷WG7FæF–ærà ¢227FvRBã3Cb(	Bææ÷Væ6RæG&ö–BVWVRÖ6÷VçB6†ævW2Fò67&VVâ&VFW'0 ¢ÒW‡÷6RF†RçVÖ&W"öbVWVVB&öö·22Æ—fR&Vv–öâÂv—F‚6öæ6—6RÆö6Æ—¦VBææ÷Væ6VÖVçBv†VæWfW"F†RVWVR6÷VçB6†ævW2à¢Ò¶VWF†Rf—6–&ÆRf–ÆRÖÆ—7B†VF–ærVæ6†ævVBæBW†6ÇVFR—G2FV6÷&F—fRGWÆ–6FRg&öÒF†R66W76–&–Æ—G’G&VRà¢ÒW‡FVæBfÇWGFW"v–FvWB6÷fW&vRFòfW&–g’F†R–æ—F–ÂæBWFFVBVWVRÖ6÷VçBææ÷Væ6VÖVçBgFW"&VÖ÷f–ær&öö²æB6ÆV&–ærF†RVWVRà¢Ò¶VW6¶vRfW'6–öâãBã#Sc²7–æ6‡&öæ—¦RF†R&ö¦V7B7FvRFòBã3CbæBæG&ö–B'V–ÆBçVÖ&W"FòC3Cbâv—D‡V"vW2´e‚&VÖ–ç2F—6&ÆVBà¢Ò'VâfÇWGFW"æÇ—6—2÷Væ—BFW7G2ÂæG&ö–B²öV×VÆF÷"6Öö¶RÂ—F†öâÂ'&÷w6W"–çFVw&F–öâÂFW6·F÷'VæFÆRæBv—D‡V"vW2fÆ–FF–öâà¢Ò‡—6–6ÂÖFWf–6RFÆ´&6²fW&–f–6F–öâ&VÖ–ç2÷WG7FæF–ærà ¢227FvRBã3CR(	Bææ÷Væ6RæG&ö–BVWVRVçG&–W2æB6öçfW'6–öâ7FGW2Fò67&VVâ&VFW'0 ¢Òv—fRV6‚VWVVB&öö²æÖVB6VÖçF–26öçF–æW"v†–ÆR&W6W'f–ær–æFWVæFVçFÇ’66W76–&ÆRF—FÆRÂ6—¦RÂf÷&ÖB&FvRæB&VÖ÷fR7F–öâà¢ÒÖ&²F†R6öçfW'6–öâ7FGW22Æ—fR&Vv–öâ6ò67&VVâ&VFW'2&V6V—fRÖVæ–ævgVÂ7FFR6†ævW2v—F†÷WB&WVFVFÇ’&VF–ærFV6÷&F—fR7FGW2FW‡Bà¢ÒFBfÇWGFW"v–FvWB&Vw&W76–öâ6÷fW&vRf÷"VWVRÖ—FVÒ6VÖçF–72æBF†RÆ—fR7FGW2ææ÷Væ6VÖVçBà¢Ò¶VW6¶vRfW'6–öâãBã#Sc²7–æ6‡&öæ—¦RF†R&ö¦V7B7FvRFòBã3CRæBæG&ö–B'V–ÆBçVÖ&W"FòC3CRâv—D‡V"vW2´e‚&VÖ–ç2F—6&ÆVBà¢Ò'VâfÇWGFW"æÇ—6—2÷Væ—BFW7G2ÂæG&ö–B²öV×VÆF÷"6Öö¶RÂ—F†öâÂ'&÷w6W"–çFVw&F–öâÂFW6·F÷'VæFÆRæBv—D‡V"vW2fÆ–FF–öâà¢Ò‡—6–6ÂÖFWf–6RFÆ´&6²fW&–f–6F–öâ&VÖ–ç2÷WG7FæF–ærà ¢227FvRBã3CB(	BW‡÷6RæG&ö–BF"7FFRFò66W76–&–Æ—G’6W'f–6W0 ¢Òv—fRF†R6öçfW'FW"æB6WGF–æw2F'2W‡Æ–6—B6VÖçF–2Æ&VÇ2Â'WGFöâ&öÆW2æB6VÆV7FVB×7FFRææ÷Væ6VÖVçG2à¢Ò¶VWF†Rf—6–&ÆRF"Æ–÷WBæBF÷V6‚&V†f–÷"Væ6†ævVC²fö–BGWÆ–6FR6VÖçF–72g&öÒæW7FVB–æµvVÆÂÆ&VÇ2à¢ÒW‡FVæBfÇWGFW"v–FvWB6÷fW&vRFò76W'BF†R–æ—F–Â6VÆV7FVB6öçfW'FW"F"æBF†R6VÆV7FVB×7FFRG&ç6—F–öâv†Vâ÷Væ–ær6WGF–æw2à¢Ò¶VW6¶vRfW'6–öâãBã#Sc²7–æ6‡&öæ—¦RF†R&ö¦V7B7FvRFòBã3CBæBæG&ö–B'V–ÆBçVÖ&W"FòC3CBâv—D‡V"vW2´e‚&VÖ–ç2F—6&ÆVBà¢Ò'VâfÇWGFW"æÇ—6—2÷Væ—BFW7G2ÂæG&ö–B²öV×VÆF÷"6Öö¶RÂ—F†öâÂ'&÷w6W"–çFVw&F–öâÂFW6·F÷'VæFÆRæBv—D‡V"vW2fÆ–FF–öâà¢Ò‡—6–6ÂÖFWf–6RFÆ´&6²fW&–f–6F–öâ&VÖ–ç2÷WG7FæF–ærà ¢227FvRBã3C2(	BfÆ–FFRæG&ö–BÖö6·WÆ–÷WBöâ6ö×7B†öæRf–Ww÷'G0 ¢Ò7F6²F†RWÆöB7F–öç2fW'F–6ÆÇ’v†VâF†Rf–Æ&ÆRv–GF‚—2&VÆ÷rCÆöv–6Â—†VÇ2Â&WfVçF–ærF†RGvòÖ'WGFöâ&÷rg&öÒ÷fW&fÆ÷v–æröâ6ö×7B†öæW2à¢ÒFBfÇWGFW"v–FvWB6÷fW&vRf÷"F†R6öçfW'FW"æB6WGF–æw2F'2B3c9sƒæB3#9ss#Æöv–6Â×—†VÂf–Ww÷'G2à¢ÒW†W&6—6RF†RFVfVÇB6öçfW'FW"67&VVâÂf–ÆRWÆöBF&vWBæBf—†VB6öçfW'6–öâ7F–öâÂF†Vâ67&öÆÂF‡&÷Vv‚6W'fW"ÂÆ–6F–öâæB6öçfW'6–öâ6WGF–æw2æB&WGW&âFò6öçfW'FW"à¢ÒG&VBç’fÇWGFW"&VæFW"öÆ–÷WBW†6WF–öâGW&–ærF†W6R–çFW&7F–öç22&Vw&W76–öâà¢Ò¶VW6¶vRfW'6–öâãBã#Sc²7–æ6‡&öæ—¦RF†R&ö¦V7B7FvRFòBã3C2æBæG&ö–B'V–ÆBçVÖ&W"FòC3C2âv—D‡V"vW2´e‚&VÖ–ç2F—6&ÆVBà¢Ò‡—6–6ÂÖFWf–6RÆ–÷WBæB4b&÷f–FW"fÆ–FF–öâ&VÖ–â÷WG7FæF–æs²V×VÆF÷"÷v–FvWB6†V6·2Fòæ÷B&WÆ6RFWf–6RFW7F–ærà ¢227FvRBã3C"(	B&Vf–æRæG&ö–BÖö6·WWÆöBF&vWBæBfW&–g’&–Ö'’67&VVâ7G'V7GW&P ¢Ò&WF–âF†R7FvRBã3CæG&ö–BGvò×F"6öçfW'FW"õ6WGF–æw2&VFW6–vâæB—G2W†—7F–ær6W'fW"ÂÆæwVvR÷F†VÖRÂFVfVÇB&öf–ÆRö÷WGWBÂ÷WGWBÖföÆFW"Â÷fW'w&—FRæB÷VâÖgFW"Ö6öçfW'6–öâgVæ7F–öæÆ—G’à¢ÒÖF6‚F†R7WÆ–VBÖö6·WÖ÷&R6Æ÷6VÇ’'’&VæFW&–ærF†Rf–ÆRöföÆFW"WÆöBF&vWBv—F‚&÷VæFVBF6†VB÷WFÆ–æRÂv†–ÆR&W6W'f–ærF†RW†—7F–ær7W÷'FVBÖf–ÆR–6¶W'2æBf–ÆRVWVRà¢ÒFBv–FvWB&Vw&W76–öâ6÷fW&vRf÷"F†RF6†VBWÆöBF&vWBÂf–ÆRöföÆFW"7F–öç2ÂFVfVÇB6öçfW'FW"F"Âf—†VB6öçfW'6–öâ7F–öâæB6WGF–æw2æf–vF–öâà¢Ò¶VW6¶vRfW'6–öâãBã#Sc²7–æ6‡&öæ—¦RF†R&ö¦V7B7FvRFòBã3C"æBæG&ö–B'V–ÆBçVÖ&W"FòC3C"âv—D‡V"vW2´e‚&VÖ–ç2F—6&ÆVBà¢Ò'VâF†R—F†öâÂfÇWGFW"æÇ—6—2÷Væ—BÂæG&ö–B4b¥dÒô²öV×VÆF÷"Â'&÷w6W"–çFVw&F–öâÂFW6·F÷'VæFÆRæBvW2v÷&¶fÆ÷w2&Vf÷&RÖW&vRà¢Ò†&FVâF†RæG&ö–BV×VÆF÷"6Öö¶RFW7BFò&V6÷fW"G&ç6–VçBD"G&ç7÷'BF—66öææV7G2†–æ6ÇVF–ær6¶vR×6W'f–6R'&ö¶Vâ—W2’&Vf÷&R&WG'––ær²–ç7FÆÆF–öâà¢Ò‡—6–6ÂÖFWf–6RÆ–÷WBfW&–f–6F–öâ7&÷726ö×7BæBÆ&vRæG&ö–B67&VVç2&VÖ–ç2÷WG7FæF–ærà ¢227FvRBã3C(	BæG&ö–B–çFW&f6R&V'V–ÇBg&öÒF†R7WÆ–VBGvò×67&VVâÖö6·W  ¢Ò&WÆ6RF†RæG&ö–B&÷GFöÒæf–vF–öâv—F‚F†RÖö6·Ww2F÷6öçfW'FW"ò6WGF–æw2F'2æB¶VW6öçfW'FW"6VÆV7FVBBÆVæ6‚à¢Ò&V'V–ÆBF†R6öçfW'FW"67&VVâ&÷VæBf–ÆRöföÆFW"G&÷&VÂ7W÷'FVBÖf–ÆRVWVRv—F‚f÷&ÖB&FvW2æBW"Öf–ÆR&VÖ÷fÂÂ÷WGWB÷&öf–ÆR6VÆV7F÷'2ÂGfæ6VB6öçG&öÇ2ÂæBf—†VB6öçfW'6–öâ7F–öâ÷7FGW2fö÷FW"à¢Ò&V'V–ÆB6WGF–æw2–çFò6W'fW"ÂÆ–6F–öâæB6öçfW'6–öâ6&G2âFB6W'fW"Væ&ÆRöF—6&ÆRÂVæGö–çBFW7F–ærÂ÷F–öæÂ’¶W’Â–çFW&f6RÆæwVvRæBV&æ6R6VÆV7F÷'2ÂFVfVÇB&VFW"ö÷WGWB&VfW&Væ6W2Â÷WGWBÖföÆFW"6VÆV7F–öâÂ÷fW'w&—FRæB÷VâÖgFW"Ö6öçfW'6–öâ6öçG&öÇ2à¢ÒW6RF†RFW6·F÷f–öÆWB'&æBÆWGFR–ç7FVBöbw&VVâæG&ö–B66VçG2à¢ÒW'6—7B’¶W’æBæWr6öçfW'6–öâ&VfW&Væ6W2–â×&—fFR6WGF–æw2â6VæBâ÷F–öæÂ¶W’2‚Ô’Ô¶W’öâ6W'fW"6&–Æ—G’æB÷W&F–öâ&WVW7G2à¢Ò&W7F÷&RF†RW'6—7FVB4b÷WGWBföÆFW"gFW"&W7F'Bâ7W÷'B6f–æröæR÷"×VÇF—ÆR÷WGWG2F†W&RÂ÷F–öæÂ&WÆ6VÖVçBöb6ÖRÖæÖRf–ÆW2W6–ær7FvVB4b&VæÖRÂæB÷Væ–ær6fVB&W7VÇG2v—F‚Ô”ÔRÖv&RæG&ö–Bd”Ur–çFVçBâW"Öf–ÆR6fRF–Æöw2&VÖ–âF†RfÆÆ&6²v†Vâæò÷WGWBföÆFW"—26VÆV7FVB÷"—G2w&çB—2&Wfö¶VBà¢Ò¶VW6¶vRfW'6–öâãBã#Sc²7–æ6‡&öæ—¦RF†R&ö¦V7B7FvRFòBã3CæBæG&ö–B'V–ÆBçVÖ&W"FòC3Câv—D‡V"vW2´e‚&VÖ–ç2F—6&ÆVBà¢ÒFBfÇWGFW"v–FvWBæBæF—fR’FW7G2f÷"F†R&VFW6–væVB67&VVç2æB÷F–öæÂ’Ö¶W’G&ç7÷'Bâ4’×W7B72—F†öâÂfÇWGFW"æÇ—6—2÷Væ—BFW7G2ÂæG&ö–B4b¥dÒFW7G2ÂV×VÆF÷"6Öö¶RÂFW6·F÷æBvW2fÆ–FF–öâà¢ÒÖçVÂ‡—6–6ÂÖFWf–6Rf—7VÂfW&–f–6F–öâæB&÷f–FW"×7V6–f–2÷fW'w&—FRö÷Vâ–çFVçB6†V6·2&VÖ–â÷WG7FæF–ærà ¢227FvRBã3C(	B7F&–Æ—¦RFW6·F÷&VfW&Væ6R&÷÷'F–öç2–â6öÆÆ6VBæBW‡æFVB6WGF–æw0 ¢Ò¶VWF†RFW6·F÷&öö²VWVRæBÆ÷vW"6WGF–æw2&Vv–öâ6Æ÷6RFòF†R7WÆ–VB&VfW&Væ6Rw2C£2fW'F–6Â7Æ—BB7F'GWæB6öÖÖöâv–æF÷r6—¦W2à¢Ò&WfVçBF†R†–FFVâGfæ6VB×6WGF–æw2f÷&Òg&öÒ–æfÆF–ærF†R6öÆÆ6VB6WGF–æw2æRF‡&÷Vv‚F†R67&öÆÄ&V6öçFVçBÖFW&—fVB6—¦R†–çB'’W6–ærâ–væ÷&VBfW'F–6Â6—¦RöÆ–7’à¢Ò–ç7FÆÂF†R6VçG&Âv–FvWB&Vf÷&RÇ––ær–æ—F–Â7Æ—GFW"6—¦W26òF†R&F–ò—2Æ–VBv–ç7Bâ7F—fRÆ–÷WBà¢Ò&W6W'fRW6W"G&r×&W6—¦–ærÂF†R“‚6WGF–æw2Ö–æ–×VÒÂ67&öÆÆ&ÆRGfæ6VB÷F–öç2æBF†Rf—†VB÷WGWBöGfæ6VB×FövvÆRöfö÷FW"÷6—F–öç2–â&÷F‚6öÆÆ6VBæBW‡æFVB7FFW2à¢ÒFBB&Vw&W76–öâ6†V6·2f÷"F†RC£2æR&F–òÂ6öÆÆ6VBGfæ6VB×67&öÆÂ6—¦RöÆ–7’æB6öÖÖöâv–æF÷rvVöÖWG&–W2à¢Ò¶VW6¶vRfW'6–öâãBã#Sc²7–æ6‡&öæ—¦RF†R&ö¦V7B7FvRFòBã3CæBæG&ö–B'V–ÆBçVÖ&W"FòC3Câv—D‡V"vW2´e‚&VÖ–ç2F—6&ÆVBà¢ÒWFöÖFVB—F†öâÂFW6·F÷BÂfÇWGFW"æÇ—6—2÷Væ—BÂæG&ö–B²öV×VÆF÷"Â'&÷w6W"–çFVw&F–öâÂFW6·F÷'VæFÆRæBvW2fÆ–FF–öâ—2&WV—&VB&Vf÷&RÖW&vRà¢ÒÖçVÂv–æF÷w2†–v‚ÔE’f—7VÂfW&–f–6F–öâ&VÖ–ç2÷WG7FæF–ærà ¢227FvRBã33’(	BÆ–vâFW6·F÷Æ–÷WBæBæG&ö–BÆVæ6†W"–FVçF—G ¢ÒÖF6‚F†RFW6·F÷fW'F–6Â7Æ—GFW"FòF†R7WÆ–VB&VfW&Væ6S¢F†R&öö²VWVRæBÆ÷vW"6WGF–æw2&Vv–öâ7F'BBWVÂ&÷÷'F–öç2Âv†–ÆRF†R÷WGWBÖf÷&ÖB&÷rÂGfæ6VB×6WGF–æw2FövvÆRæB6öçfW'6–öâfö÷FW"&WF–âF†V—"÷6—F–öç2à¢Ò&W6W'fRF†R&W6—¦&ÆR7Æ—GFW"ÂÖ–æ–×VÒ6WGF–æw2†V–v‡BÂ67&öÆÆ&ÆRGfæ6VB6WGF–æw2æBfö÷FW"÷WG6–FRF†RGfæ6VB×6WGF–æw267&öÆÂ&V–â&÷F‚6öÆÆ6VBæBW‡æFVB7FFW2à¢Ò&WÆ6RæG&ö–Bw2w&VVâÆVæ6†W"'Gv÷&²v—F‚F†R6ÖRF&²Fö7VÖVçBÖæBÖ'&÷rf—7VÂ–FVçF—G’W6VB'’F†RFW6·F÷5drÂ–æ6ÇVF–ærF†RÖF6†–æræg’ÂW"Â6ÆFRÂFVÂæB&ÇVRÆWGFRf÷"ÆVv7’æBFF—fRÆVæ6†W"76WG2à¢ÒFB&Vw&W76–öâ6÷fW&vRf÷"F†R&VfW&Væ6R7Æ—GFW"&÷÷'F–öç2Â6öçG&öÂf—6–&–Æ—G’–â&÷F‚Gfæ6VB×6WGF–æw27FFW2æBæG&ö–B–6öâÆWGFR÷6†R6öçG&7G2à¢Ò¶VW6¶vRfW'6–öâãBã#Sc²Gfæ6RF†R7–æ6‡&öæ—¦VB&ö¦V7B7FvRFòBã33’æBæG&ö–B'V–ÆBçVÖ&W"FòC33’âv—D‡V"vW2´e‚&VÖ–ç2F—6&ÆVBà¢ÒWFöÖFVB—F†öâÂFW6·F÷BÂfÇWGFW"æÇ—6—2÷Væ—BÂæG&ö–B²öV×VÆF÷"Â'&÷w6W"–çFVw&F–öâÂFW6·F÷'VæFÆRæBv—D‡V"vW2fÆ–FF–öâ—2&WV—&VB&Vf÷&RÖW&vRà¢Ò‡—6–6ÂÖFWf–6RæG&ö–BÆVæ6†W"&VæFW&–æræBÖçVÂv–æF÷w2†–v‚ÔE’Æ–÷WBfW&–f–6F–öâ&VÖ–âÖçVÂfÆ–FF–öâ—FV×2à ¢227FvRBã33‚(	B&V¦V7BG'Væ6FVBæG&ö–B4bföÆFW"Ö66†R&VG0 ¢ÒG&VBF†RæF—fR†æFöfbf–ÆRÆVæwF‚ö'6W'fVB&Vf÷&R7G&VÖ–ær2â–çFVw&—G’&÷VæF'“¢66†Rf–ÆRF†B6‡&–æ·2÷"÷F†W'v—6R––VÆG2fWvW"'—FW2GW&–ærF†R&VB—2&V¦V7FVB–ç7FVBöb&V–ærVWVVB26–ÆVçFÇ’G'Væ6FVBV&öö²à¢Ò&W6W'fRF†RW†—7F–ær–æ7&VÖVçFÂWW"Ö&÷VæB6†V6²f÷"66†Rf–ÆW2F†Bw&÷rv†–ÆR&V–ær&VC²7V66W76gVÂ–×÷'G2×W7Bæ÷rÖF6‚F†R÷&–v–æÂ&W÷'FVB'—FRÆVæwF‚W†7FÇ’à¢Ò¶VWW"Öf–ÆRæBvw&VvFRVWVRÆ–Ö—G2Â6æöæ–6ÂÖ66†R÷væW'6†—6†V6·2Â7W÷'FVBÖW‡FVç6–öâf–ÇFW&–ærÂGWÆ–6FRFWFV7F–öâæBVæ6öæF—F–öæÂ6ÆVçWöbfÆ–FFVB†æFöfbf–ÆW2à¢ÒFBFWFW&Ö–æ—7F–2fÇWGFW"&Vw&W76–öâFW7Bf÷"f–ÆR6†æv–ær&WGvVVâF†R6—¦R6†V6²æBF†R7G&VÒ&VBÂ&÷f–ærF†Bæò'F–Â&öö²—2VWVVBæBF†RFV×÷&'’†æFöfb—2&VÖ÷fVC²FB—F†öâ6÷W&6RÖ6öçG&7BwV&Bà¢Ò7–æ6‡&öæ—¦R—F†öâôFW6·F÷ÂvV"Â6VÆbÖ†÷7FVB’æBfÇWGFW"ôæG&ö–BÖWFFFFòãBã#SbÂ7FvRBã33‚òæG&ö–B'V–ÆBC33ƒ²&Vg&W6‚ÆÂVF—FVB'&÷w6W"66†R¶W—2æB&WF–âv—D‡V"vW2´e‚F—6&ÆVBà¢ÒWFöÖFVB—F†öâÂfÇWGFW"æÇ—6—2÷Væ—BÂæG&ö–B¥dÒô²öV×VÆF÷"Â'&÷w6W"–çFVw&F–öâÂFW6·F÷'VæFÆRæBv—D‡V"vW2fÆ–FF–öâ—2&WV—&VB&Vf÷&RÖW&vRà¢Ò‡—6–6ÂÖFWf–6RæG&ö–B4b&÷f–FW"fÆ–FF–öâg&öÒ7FvW2Bã3>(	3Bã3R&VÖ–ç2÷Vâà ¢227FvRBã33r(	B6öæf–æRæG&ö–B4b66†R6ÆVçWFò÷væVBf–ÆW0 ¢ÒG&VBæF—fRföÆFW"Ö–×÷'B66†RF‡22VçG'W7FVBÖWF†öBÖ6†ææVÂ–çWB&Vf÷&Rç’f–ÆR&VB÷"FVÆWF–öâà¢Òö'F–âF†R6æöæ–6ÂæG&ö–B66†R&ö÷BF‡&÷Vv‚F†RæF—fRF—&V7F÷'’6†ææVÂæB&WV—&RWfW'’†æFöfbF‚Fò&W6öÇfRFò&VwVÆ"f–ÆRF—&V7FÇ’–ç6–FRF†B&ö÷Bà¢Ò&W7G&–7B6ÆVçWæB–ævW7F–öâFòF†RW†7BæF—fR†æFöfbf–ÆVæÖRGFW&âV–æ·‡BÖföÆFW"ÓÆÖöæ÷Föæ–2Ö–CâÓÆf–ÆRÖ–æFWƒâæ&–æ²&V¦V7BF‡2÷WG6–FRF†R66†RÂ7–ÖÆ–æ·2ÂF—&V7F÷&–W2æBVç&VÆFVB66†Rf–ÆW2v—F†÷WBFVÆWF–ærF†VÒà¢Ò&W6W'fR7FvRBã33b6ÆVçWf÷"ÖÆf÷&ÖVBF—7Æ’ÖæÖRÖWFFFöæÇ’gFW"F†R&VfW&Væ6VB66†Rf–ÆR76W2F†R÷væW'6†—÷F‚6†V6·2à¢ÒFBfÇWGFW"&Vw&W76–öâ6÷fW&vR&÷f–ærfÆ–BÖÆf÷&ÖVB†æFöfg2&R&VÖ÷fVBv†–ÆR÷WG6–FRÖ66†RæBVç&VÆFVBf–ÆW2&R&W6W'fVC²FB—F†öâ6÷W&6RÖ6öçG&7B6÷fW&vRf÷"6æöæ–6Â×&ö÷B7V—6—F–öâæBF‚fÆ–FF–öâà¢Ò7–æ6‡&öæ—¦R—F†öâôFW6·F÷ÂvV"Â6VÆbÖ†÷7FVB’æBfÇWGFW"ôæG&ö–BÖWFFFFòãBã#SRÂ7FvRBã33ròæG&ö–B'V–ÆBC33s²&Vg&W6‚ÆÂVF—FVB'&÷w6W"66†R¶W—2æB&WF–âv—D‡V"vW2´e‚F—6&ÆVBà¢ÒWFöÖFVB—F†öâÂfÇWGFW"æÇ—6—2÷Væ—BÂæG&ö–B¥dÒô²öV×VÆF÷"Â'&÷w6W"–çFVw&F–öâÂFW6·F÷'VæFÆRæBv—D‡V"vW2fÆ–FF–öâ—2&WV—&VB&Vf÷&RÖW&vRà¢Ò‡—6–6ÂÖFWf–6RæG&ö–B4b&÷f–FW"fÆ–FF–öâg&öÒ7FvW2Bã3>(	3Bã3R&VÖ–ç2÷Vâà ¢227FvRBã33b(	B6ÆVâÖÆf÷&ÖVBæG&ö–B4bföÆFW"†æFöfg0 ¢Ò&W6öÇfRV6‚æF—fRföÆFW"Ö–×÷'B66†RF‚&Vf÷&RfÆ–FF–ær—G266ö×ç––ærF—7Æ’ÖæÖRÖWFFFà¢Ò–bF†RæF—fR†æFöfb6öçF–ç2Ö—76–ærö–çfÆ–BæÖR'WBfÆ–B66†RF‚Â6÷VçBF†RVçG'’2&VBf–ÇW&RæB7F–ÆÂ&VÖ÷fR—G2FV×÷&'’f–ÆR–âF†RW†—7F–ærf–æÆÇ–6ÆVçWF‚à¢Ò6÷VçBVçG&–W2v—F‚Ö—76–ær÷"–çfÆ–B66†RF‚2&VBf–ÇW&W2–ç7FVBöb6–ÆVçFÇ’G&÷–ærF†VÒà¢Ò&W6W'fRF†RW†—7F–ær7W÷'FVBÖW‡FVç6–öâf–ÇFW"ÂW"Ö&öö²#‚Ö”"6V–Æ–ærÂvw&VvFR#SbÖ”"VWVR'VFvWBÂÃÖ&öö²Æ–Ö—BÂ&÷VæFVB7G&VÖ–ær&VFW"æBGWÆ–6FR6†V6·2à¢ÒFBfÇWGFW"&Vw&W76–öâ6÷fW&vRf÷"ÖÆf÷&ÖVBæÖR÷F‚ÖWFFFæB&÷fRF†B66†Rf–ÆR&VfW&Væ6VB'’ÖÆf÷&ÖVBVçG'’—2&VÖ÷fVC²FB—F†öâ6÷W&6RÖ6öçG&7B6÷fW&vRf÷"F†R6ÆVçW÷&FW&–ærà¢Ò7–æ6‡&öæ—¦R—F†öâôFW6·F÷ÂvV"Â6VÆbÖ†÷7FVB’æBfÇWGFW"ôæG&ö–BÖWFFFFòãBã#SBÂ7FvRBã33bòæG&ö–B'V–ÆBC33c²&Vg&W6‚VF—FVB'&÷w6W"66†R¶W—2æB&WF–âv—D‡V"vW2´e‚F—6&ÆVBà¢ÒWFöÖFVB—F†öâÂfÇWGFW"æÇ—6—2÷Væ—BÂæG&ö–B¥dÒô²öV×VÆF÷"Â'&÷w6W"–çFVw&F–öâÂFW6·F÷'VæFÆRæBv—D‡V"vW2fÆ–FF–öâ—2&WV—&VB&Vf÷&RÖW&vRà¢Ò–âF†RÆ–çW‚ƒcBFW6·F÷'VæFÆRFòV'VçGR#BãBgFW"F†R&öÆÆ–ærV'VçGRÖÆFW7F–ÖvRÖ÷fVBFòV'VçGR#bãBÂv†W&RF†RW†—7F–ærB'VçF–ÖR6¶vR6WB—2æòÆöævW"f–Æ&ÆS²¶VWF†RÆ–çW‚$ÓcBF&vWBöâV'VçGR#BãB$Òà¢Ò†&FVâF†R’3RæG&ö–BV×VÆF÷"6Öö¶R–ç7FÆÆW"v–ç7BG&ç6–VçB6¶vRÖ–çFVw&—G’fW&–f–6F–öâF–ÖV÷WG3¢F—6&ÆRF†RfW&–f–W"æB—G2D"–ç7FÆÂvFRÂ6WBâÆÆ÷rÖöâ×F–ÖV÷WB&W7öç6RÂæB&WG'’öæÇ’F†R7V6–f–2fW&–f–6F–öâ×F–ÖV÷WBf–ÇW&Rv†–ÆR&W6W'f–ær&÷VæFVB7V'&ö6W72F–ÖV÷WG2æBF†Rf–æÂ&ö6W72ÖÆVæ6‚76W'F–öâà¢ÒFB—F†öâ6÷W&6RÖ6öçG&7B6÷fW&vRf÷"F†RfW&–f–W"6öæf–wW&F–öâÂ&÷VæFVB&WG'’öÆ–7’æBÆ–6F–öâ&ö6W726†V6²à¢Ò–âF†RvV$76VÖ&Ç’FööÂVF—BFòV'VçGR#BãB&V6W6RF†R&öÆÆ–ærV'VçGR#bãB'VææW"–ÖvRFöW2æ÷B7W'&VçFÇ’&÷f–FRF†Rv'F6¶vR&WV—&VB'’F†RvC'v6Ö6öæf÷&Öæ6R6†V6²à¢Ò‡—6–6ÂÖFWf–6RæG&ö–B4b&÷f–FW"fÆ–FF–öâg&öÒ7FvW2Bã3>(	3Bã3R&VÖ–ç2÷Vâà ¢227FvRBã33R(	B6ÆVâ÷'†æVBæG&ö–B4b†æFöfbf–ÆW2öâ&ö6W727F'GW  ¢Ò&VÖ÷fR7FÆRF÷ÖÆWfVÂ66†Rf–ÆW2÷væVB'’F†R4bföÆFW"Ö–×÷'BæB&F6‚Ö÷WGWB†æFöfbv†VâF†RæG&ö–BfÇWGFW"Væv–æR—2f—'7B6öæf–wW&VBgFW"&ö6W727F'Bà¢Ò&W7G&–7B6ÆVçWFò&VwVÆ"f–ÆW2W6–ærF†RFVF–6FVBV–æ·‡BÖföÆFW"ÖæBV–æ·‡BÖ÷WGWBÖ&Vf—†W3²&W6W'fRVç&VÆFVB66†Rf–ÆW2ÂF—&V7F÷&–W2æBæW7FVB6öçFVçG2à¢ÒwV&B7F'GW6ÆVçWv—F‚&ö6W72×v–FR7–æ6‡&öæ—¦VBöæR×F–ÖRvFR6ò7F—f—G’ôfÇWGFW$Væv–æR&V6öæf–wW&F–öâ6ææ÷BFVÆWFR†æFöfb7&VFVBÆFW"–âF†R6ÖR&ö6W72à¢Ò¶VW6ÆVçW&W7BÖVff÷'B6òâ–æ66W76–&ÆR66†RVçG'’6ææ÷B&WfVçBF†RæG&ö–BÆ–6F–öâg&öÒ7F'F–ærà¢ÒFBg&ÖWv÷&²Ö–æFWVæFVçB¶÷FÆ–âô¥dÒFW7G2f÷"÷væVBÖf–ÆRFVÆWF–öâÂ&W6W'fF–öâöbVç&VÆFVBf–ÆW2öF—&V7F÷&–W2æBÖ—76–æröæöâÖF—&V7F÷'’66†R&ö÷G2ÂÇW2—F†öâ6÷W&6RÖ6öçG&7B6†V6·2f÷"F†R7F'GWvFRæB6ÆVçWöÆ–7’à¢Ò&WÆ6RFW&V6FVB¶÷FÆ–â7&VFUFV×F—&W6vR–âF†RæWr¥dÒFW7Bv—F‚¶÷FÆ–âæ–òçF‚æ7&VFUFV×F—&V7F÷'–Fò¶VW7W'&VçB¶÷FÆ–â6ö×–ÆW"F–væ÷7F–726ÆVâà¢Ò7–æ6‡&öæ—¦R—F†öâôFW6·F÷ÂvV"Â6VÆbÖ†÷7FVB’æBfÇWGFW"ôæG&ö–BÖWFFFFòãBã#S2Â7FvRBã33RòæG&ö–B'V–ÆBC33S²&Vg&W6‚VF—FVB'&÷w6W"66†R¶W—2æB&WF–âv—D‡V"vW2´e‚F—6&ÆVBà¢ÒWFöÖFVB—F†öâÂfÇWGFW"æÇ—6—2÷Væ—BÂæG&ö–B¥dÒô²öV×VÆF÷"Â'&÷w6W"–çFVw&F–öâÂFW6·F÷'VæFÆRæBv—D‡V"vW2fÆ–FF–öâ—2&WV—&VB&Vf÷&RÖW&vRà¢Ò‡—6–6ÂÖFWf–6RæG&ö–B4b&÷f–FW"fÆ–FF–öâg&öÒ7FvW2Bã3>(	3Bã3R&VÖ–ç2÷Vâà ¢227FvRBã33B(	B&÷VæBæG&ö–B4bföÆFW"Ö66†R–ævW7F–öâ'’F†R&VÖ–æ–ærfÇWGFW"VWVP ¢ÒÖ÷fRF†RF'B×6–FR4b66†R†æFöfb–çFòFVF–6FVBÂFW7F&ÆRföÆFW$–×÷'E6W'f–6Và¢Ò&VfÆ–v‡BV6‚–×÷'FVB66†Rf–ÆRw27W÷'FVBW‡FVç6–öâÂ&W÷'FVB6—¦RÂGWÆ–6FR¶W’Â&VÖ–æ–ærvw&VvFRVWVR'—FW2æB&VÖ–æ–ærVWVR6Æ÷G2&Vf÷&R&VF–ær—B–çFòÖVÖ÷'’à¢Ò&WÆ6RVæ&÷VæFVBf–ÆRç&VD4'—FW2‚–6ÆÇ2v—F‚6‡Væ¶VB&VG2F†BVæf÷&6RF†R6ÖÆÆW"öbF†RW"Öf–ÆRæB&VÖ–æ–ærVWVR'—FR6V–Æ–æw2v†–ÆRF†R7G&VÒ—26öç7VÖVBà¢Ò&W6W'fRF†RW†—7F–ær#‚Ö”"W"Ö&öö²Â#SbÖ”"vw&VvFRVWVRæBÃÖ&öö²Æ–Ö—G3²66÷VçBf÷"&öö·2Ç&VG’VWVVB&Vf÷&R–×÷'F–æræ÷F†W"föÆFW"à¢ÒFVÆWFRWfW'’†æFVBÖöfb66†Rf–ÆRöâ7V66W72ÂGWÆ–6FR÷Vç7W÷'FVBö÷fW'6—¦VB6¶—2æB&VBf–ÇW&W3²7W&f6Rvw&VvFR6¶—öf–ÇW&R6÷VçG2–âF†RæG&ö–BT’à¢ÒFBfÇWGFW"Væ—BFW7G2f÷"VWVRÖ'VFvWB&VfÆ–v‡BÂGWÆ–6FR7W&W76–öâÂVç7W÷'FVBf–ÆW2ÂÖ—76–ær66†RVçG&–W2ÂW"Öf–ÆRÆ–Ö—G2ÂV×G’f–ÆW2æB66†R6ÆVçWÂÇW2—F†öâ6÷W&6RÖ6öçG&7B6†V6·2à¢Ò7–æ6‡&öæ—¦R—F†öâôFW6·F÷ÂvV"Â6VÆbÖ†÷7FVB’æBfÇWGFW"ôæG&ö–BÖWFFFFòãBã#S"Â7FvRBã33BòæG&ö–B'V–ÆBC33C²&Vg&W6‚'&÷w6W"66†R¶W—2æB&WF–âv—D‡V"vW2´e‚F—6&ÆVBà¢ÒWFöÖFVB—F†öâÂfÇWGFW"æÇ—6—2÷Væ—BÂæG&ö–B¥dÒô²öV×VÆF÷"Â'&÷w6W"–çFVw&F–öâÂFW6·F÷'VæFÆRæBv—D‡V"vW2fÆ–FF–öâ—2&WV—&VB&Vf÷&RÖW&vRà¢Ò–âF†RBFW6·F÷6Öö¶R¦ö"FòV'VçGR#BãB6òF†R&WV—&VBTtÂ'VçF–ÖR6¶vR&VÖ–ç2f–Æ&ÆRGW&–ærF†R&öÆÆ–ærV'VçGRÖÆFW7F–ÖvRÖ–w&F–öâà¢Ò‡—6–6ÂÖFWf–6RæG&ö–B4b&÷f–FW"fÆ–FF–öâg&öÒ7FvW2Bã3>(	3Bã3R&VÖ–ç2÷Vâà ¢227FvRBã332(	B6Æ÷6RæG&ö–B4b÷WGWB7G&V×2öâWfW'’f–ÇW&RF€ ¢ÒÖ÷fRF†R4bFW7F–æF–öâ6÷’–çFòg&ÖWv÷&²Ö–æFWVæFVçB¶÷FÆ–âw&—FW"F†B÷Vç2F†R&÷f–FW"÷WGWB7G&VÒ&Vf÷&R÷Væ–ærF†RfÆ–FFVB66†R6÷W&6RæB–ÖÖVF–FVÇ’66÷W2F†RFW7F–æF–öâv—F‚W6Và¢ÒVç7W&R6÷W&6RÖ÷Vâf–ÇW&R†–æ6ÇVF–ær66†Rf–ÆRF—6V&–ær&WGvVVâfÆ–FF–öâæB6÷’’6Æ÷6W2F†RÇ&VG’Ö÷Vâ&÷f–FW"7G&VÒ&Vf÷&RF†RW†—7F–ær'F–ÂÖFö7VÖVçB6ÆVçW'Vç2à¢Ò&W6W'fRF†R#SbÖ”"66†RÖf–ÆR&÷VæBÂcB¶”"7G&VÖ–ær6÷’'VffW"Â&÷f–FW"×7V6–f–2÷WGWBÖöFRÂVæ—VRÖæÖRÆÆö6F–öâæB&W7BÖVff÷'BFVÆWF–öâöb'F–ÆÇ’w&—GFVâFö7VÖVçG2à¢ÒFB¥dÒFW7G2f÷"7V66W76gVÂ'—FRÖf÷"Ö'—FR6÷––æræB÷WGWB×7G&VÒ6Æ÷7W&RÂÇW2Ö—76–ær×6÷W&6R&Vw&W76–öâ&÷f–ærF†R&÷f–FW"7G&VÒ—26Æ÷6VBv†Vâ6÷W&6R÷Væ–ærF‡&÷w3²FB—F†öâ6÷W&6RÖ6öçG&7BwV&Bf÷"&W6÷W&6R7V—6—F–öâ÷&FW"à¢Ò7–æ6‡&öæ—¦R—F†öâôFW6·F÷ÂvV"Â6VÆbÖ†÷7FVB’æBfÇWGFW"ôæG&ö–BÖWFFFFòãBã#SÂ7FvRBã332òæG&ö–B'V–ÆBC333²&Vg&W6‚VF—FVB'&÷w6W"66†R¶W—2æB&WF–âv—D‡V"vW2´e‚F—6&ÆVBà¢ÒWFöÖFVB—F†öâÂ¥dÒVæ—BÂfÇWGFW"æÇ—6—2÷Væ—BÂæG&ö–B²öV×VÆF÷"Â'&÷w6W"–çFVw&F–öâÂFW6·F÷'VæFÆRæBv—D‡V"vW2fÆ–FF–öâ—2&WV—&VB&Vf÷&RÖW&vRà¢Ò‡—6–6ÂÖFWf–6RæG&ö–B4b&÷f–FW"fÆ–FF–öâg&öÒ7FvW2Bã3>(	3Bã3R&VÖ–ç2÷Vâà ¢227FvRBã33"(	B&÷VæBæG&ö–B4b6öÆÆ—6–öâf–ÆVæÖW0 ¢Ò¶VW6öÆÆ—6–öâÖvVæW&FVB÷WGWBæÖW2v—F†–âF†R6ÖRƒUDbÓb×Væ—B4bf–ÆVæÖRÆ–Ö—B2F†R÷&–v–æÂ6æ—F—¦VBæÖS²7Vff—†W2æòÆöævW"W6‚Æöærf–ÆVæÖW2&W–öæBF†RöÆ–7’&÷VæBà¢Ò&W6W'fR&V6övæ—¦VB6ö×÷VæBV&öö²W‡FVç6–öç2‚æ¶WV"æWV"Âæf#"ç¦—Âæf#2ç¦—’v†VâFF–ær6öÆÆ—6–öâ7Vff—†W2Â6òF†R&W7VÇF–ærFö7VÖVçB¶VW2F†R6÷'&V7BW‡FVç6–öâÖFW&—fVBÔ”ÔRG—Rà¢ÒG'Væ6FR6öÆÆ—6–öâ7FV×2'’Væ–6öFR6öFRö–çBÂæWfW"7Æ—GF–ær7W'&övFR—"ÂæB¶VWF†R7Vff—‚&Vf÷&RF†R÷&–v–æÂW‡FVç6–öâà¢ÒFBg&ÖWv÷&²Ög&VR¥dÒ&Vw&W76–öâFW7G2f÷"Æöær6–×ÆRæB6ö×÷VæBW‡FVç6–öç2Â6æöæ–6ÂÔ”ÔRG—W2æB7WÆVÖVçF'’Væ–6öFR6†&7FW'3²W‡FVæB—F†öâ6÷W&6RÖ6öçG&7B6÷fW&vRf÷"F†R&öGV7F–öâ6öÆÆ—6–öâF‚à¢Ò7–æ6‡&öæ—¦R—F†öâôFW6·F÷ÂvV"Â6VÆbÖ†÷7FVB’æBfÇWGFW"ôæG&ö–BÖWFFFFòãBã#SÂ7FvRBã33"òæG&ö–B'V–ÆBC33#²&Vg&W6‚ÆÂVF—FVB'&÷w6W"66†R¶W—2æB&WF–âv—D‡V"vW2´e‚F—6&ÆVBà¢ÒWFöÖFVB—F†öâÂ¥dÒVæ—BÂfÇWGFW"æÇ—6—2÷Væ—BÂæG&ö–B²öV×VÆF÷"Â'&÷w6W"–çFVw&F–öâÂFW6·F÷'VæFÆRæBv—D‡V"vW2fÆ–FF–öâ—2&WV—&VB&Vf÷&RÖW&vRà¢Ò‡—6–6ÂÖFWf–6RæG&ö–B4b&÷f–FW"fÆ–FF–öâg&öÒ7FvW2Bã3>(	3Bã3R&VÖ–ç2÷Vâà ¢227FvRBã33(	B&W6W'fRæG&ö–B4b÷WGWBW‡FVç6–öç2f÷"Æöærf–ÆVæÖW0 ¢ÒW‡G&7BF†R4bf–ÆVæÖRæBÔ”ÔRöÆ–7’–çFòg&ÖWv÷&²Ö–æFWVæFVçB¶÷FÆ–â6ö×öæVçB6òF†R&öGV7F–öâÆöv–26â&RFW7FVBöâF†R¥dÒv—F†÷WBâæG&ö–BFWf–6Rà¢Ò&W6W'fR&V6övæ—¦VB6ö×÷VæBV&öö²W‡FVç6–öç2‚æ¶WV"æWV"Âæf#"ç¦—Âæf#2ç¦—’æBfÆ–B6–×ÆRW‡FVç6–öç2&Vf÷&RÇ––ærF†RS"Ö6öFR×ö–çB–çWB×7FVÒwV&BæBƒÖ6†&7FW"÷WGWB&÷VæBâ&Wf–÷W6Ç’ÂF—FÆRW†6VVF–ærF†R–çWB66âÆ–Ö—B6÷VÆBÆ÷6R—G2G&–Æ–ærW‡FVç6–öâæB&R7&VFVB'’4bv—F‚F†Rw&öærÔ”ÔRG—Rà¢Ò&WF–âF‚ö6öçG&öÂõVæ–6öFRÖf÷&ÖBf–ÇFW&–ærÂ&W6W'fVBFWf–6RÖæÖR†æFÆ–ærÂVæ–6öFR×6fRG'Væ6F–öâæBW‡FVç6–öâÖFW&—fVBÔ”ÔR6VÆV7F–öâBF†RæG&ö–B6fR&÷VæF'’à¢ÒFB¥Væ—B&Vw&W76–öâFW7G2f÷"fW'’Æöær6–×ÆRæB6ö×÷VæBV&öö²f–ÆVæÖW2Â6æöæ–6ÂÔ”ÔRG—W2ÂG&fW'6Âö6öçG&öÂ6†&7FW'2Â&W6W'fVBFWf–6RæÖW2æB7W'&övFR×6fRG'Væ6F–öã²&WF–â—F†öâ6÷W&6RÖ6öçG&7B6†V6·2à¢Ò7–æ6‡&öæ—¦R—F†öâôFW6·F÷ÂvV"Â6VÆbÖ†÷7FVB’æBfÇWGFW"ôæG&ö–BÖWFFFFòãBã#C’Â7FvRBã33òæG&ö–B'V–ÆBC33²&Vg&W6‚VF—FVB'&÷w6W"66†R¶W—2æB&WF–âv—D‡V"vW2´e‚F—6&ÆVBà¢ÒWFöÖFVB—F†öâÂ¥dÒVæ—BÂfÇWGFW"æÇ—6—2÷Væ—BÂæG&ö–B²öV×VÆF÷"Â'&÷w6W"–çFVw&F–öâÂFW6·F÷'VæFÆRæBv—D‡V"vW2fÆ–FF–öâ—2&WV—&VB&Vf÷&RÖW&vRà¢Ò‡—6–6ÂÖFWf–6RæG&ö–B4b&÷f–FW"fÆ–FF–öâg&öÒ7FvW2Bã3>(	3Bã3R&VÖ–ç2÷Vâà ¢227FvRBã33(	BFW7BFW6·F÷7Æ—GFW"6—¦–ær7&÷726öÖÖöâv–æF÷rvVöÖWG&–W0 ¢ÒW‡FVæBF†RBFW6·F÷T’&Vw&W76–öâ7V—FRFòW†W&6—6RF†R&öö²ÖÆ—7B÷6WGF–æw27Æ—GFW"Bƒ9scÂ#L9ssc‚Â3cl9ssc‚æB“#9sƒv–æF÷r6—¦W2à¢ÒfW&–g’F†RÆ—7B&VÖ–ç2W6&ÆRÂF†R6WGF–æw2æR&W7V7G2—G2“‚Ö–æ–×VÒÂæV—F†W"æR—26öÆÆ6–&ÆRÂæBG&vv–ærF†R7Æ—GFW"W‡æG2æB6öçG&7G2F†R6WGF–æw2æRv—F†÷WBf–öÆF–ærF†RÖ–æ–×VÒà¢Ò¶VWF†R7FvRBã3"#£–æ—F–Â7Æ—GFW"&÷÷'F–öç2æB‚‚†æFÆRVæ6†ævVC²F†—27FvRFG2WFöÖFVBvVöÖWG'’6÷fW&vR&F†W"F†â6†æv–ærÆ–÷WB&V†f–÷"à¢Ò&W6W'fRF†RW†—7F–ærÖçVÂv–æF÷w2FW6·F÷fW&–f–6F–öâ—FVÓ²öfg67&VVâBFW7G2Fòæ÷B&WÆ6RFW7F–æröâ‡—6–6Âv–æF÷w2F—7Æ—2æB†–v‚ÔE’6öæf–wW&F–öç2à¢Ò7–æ6‡&öæ—¦R—F†öâôFW6·F÷ÂvV"Â6VÆbÖ†÷7FVB’æBfÇWGFW"ôæG&ö–BÖWFFFFòãBã#C‚Â7FvRBã33òæG&ö–B'V–ÆBC33²&Vg&W6‚ÆÂVF—FVB'&÷w6W"66†R¶W—2æB&WF–âv—D‡V"vW2´e‚F—6&ÆVBà¢ÒWFöÖFVB—F†öâÂfÇWGFW"æÇ—6—2÷Væ—BFW7G2ÂæG&ö–B²öV×VÆF÷"6Öö¶RÂ'&÷w6W"–çFVw&F–öâÂFW6·F÷'VæFÆRæBv—D‡V"vW2fÆ–FF–öâ—2&WV—&VB&Vf÷&RÖW&vRà ¢227FvRBã3#’(	B†&FVâæG&ö–B4b÷WGWBæÖW2æBÔ”ÔRG—W0 ¢Ò6æ—F—¦RWfW'’÷WGWBf–ÆVæÖRBF†RæF—fRæG&ö–B7F÷&vR66W72g&ÖWv÷&²&÷VæF'’Â–æ6ÇVF–ærf–ÆVæÖW2&öGV6VB'’Æö6ÂööffÆ–æR6öçfW'6–öâæBÖWF†öBÖ6†ææVÂ6ÆÆW'2à¢Ò&WÆ6RF‚6W&F÷'2ÂÆFf÷&Ò×&W6W'fVBf–ÆVæÖR6†&7FW'2Â•4ò6öçG&öÇ2æBVæ–6öFRf÷&ÖGF–ærö&–F—&V7F–öæÂ6öçG&öÇ3²G&–ÒG&–Æ–ærF÷G2÷76W2Â&÷FV7B&W6W'fVBv–æF÷w2FWf–6RæÖW2ÂæB&÷VæBF†R&W7VÇBv—F†÷WB7Æ—GF–ærVæ–6öFR7W'&övFR—'2à¢ÒFW&—fRF†R4bFö7VÖVçBÔ”ÔRG—Rg&öÒF†R6æ—F—¦VBf–ÆVæÖRW‡FVç6–öâ–ç6–FRæG&ö–B&F†W"F†âG'W7F–ærÔ”ÔR7G&–ær7WÆ–VB÷fW"F†RfÇWGFW"ÖWF†öB6†ææVÂà¢Ò&W6W'fR6ö×÷VæBUT"ô´UT"æBd#"ôd#2¤•W‡FVç6–öç2ÂÆ–âd#26¶vW2æBF†Rd%¢Æ–2æBÖ7W÷'FVBFö7VÖVçBf÷&ÖG2FòF†V—"6æöæ–6ÂÔ”ÔRG—W3²Væ¶æ÷vâf÷&ÖG2W6RÆ–6F–öâöö7FWB×7G&VÖà¢ÒFB—F†öâ6÷W&6RÖ6öçG&7B&Vw&W76–öâFW7G2f÷"6æ—F—¦F–öâ÷&FW"ÂF‚ö6öçG&öÂöf÷&ÖBf–ÇFW&–ærÂ&W6W'fVBæÖW2ÂVæ–6öFR×6fRÆVæwF‚&÷VæG2ÂW‡FVç6–öâÖ&6VBÔ”ÔR6VÆV7F–öâæB&V¦V7F–öâöbF†R6ÆÆW"×&÷f–FVBÔ”ÔRf–VÆBà¢Ò7–æ6‡&öæ—¦R—F†öâôFW6·F÷ÂvV"Â6VÆbÖ†÷7FVB’æBfÇWGFW"ôæG&ö–BÖWFFFFòãBã#CrÂ7FvRBã3#’òæG&ö–B'V–ÆBC3#“²&Vg&W6‚ÆÂVF—FVB'&÷w6W"66†R¶W—2æB&WF–âv—D‡V"vW2´e‚F—6&ÆVBà¢ÒWFöÖFVB—F†öâÂfÇWGFW"æÇ—6—2÷Væ—BFW7G2ÂæG&ö–B²öV×VÆF÷"6Öö¶RÂ'&÷w6W"–çFVw&F–öâÂFW6·F÷'VæFÆRæBv—D‡V"vW2fÆ–FF–öâ—2&WV—&VB&Vf÷&RÖW&vRà¢Ò‡—6–6ÂÖFWf–6RæG&ö–B4b&÷f–FW"fÆ–FF–öâg&öÒ7FvW2Bã3>(	3Bã3R&VÖ–ç2÷Vâà ¢227FvRBã3#‚(	BfÆ–FFRæG&ö–BæF—fR’&W7öç6Rf–ÆVæÖW0 ¢ÒFV6öFR$d2S“ƒr&W7öç6Rf–ÆVæÖW2FVfVç6—fVÇ“²ÖÆf÷&ÖVBW&6VçBÖVæ6öF–ærfÆÇ2&6²Fò6fR6÷W&6RÖFW&—fVBf–ÆVæÖR–ç7FVBöb&÷'F–ær6öçfW'6–öâà¢Ò&V¦V7B&W7öç6Rf–ÆVæÖW26öçF–æ–ærF‚6W&F÷'2Â6öçG&öÂöf÷&ÖB6†&7FW'2ÂÆFf÷&Ò×&W6W'fVBf–ÆVæÖR6†&7FW'2Â&W6W'fVBFWf–6RæÖW2ÂV×G’÷"F÷BÖöæÇ’7FV×2ÂæBW†6W76—fRÆVæwF‡2à¢Ò&WV—&RF†R6W'fW"×&÷f–FVBf–ÆVæÖRW‡FVç6–öâFòÖF6‚F†R6VÆV7FVB÷WGWBf÷&ÖBÂ–æ6ÇVF–ær6ö×÷VæBW‡FVç6–öç27V6‚2æf#"ç¦—æBæ¶WV"æWV&à¢ÒFW&—fRtÛN­¢G§²ÚîÆ­yÖöæf÷&Öæ6Rf—†W0 ¢Ò&WG&–WfVB6ö×ÆWFR7FvRBãC&W÷'C²VF—BfÆ–BæBÆÂC"f–ÇW&RFWF–Ç2&W6VçBà¢Ò6÷'&V7FVBtdÒ…DÔÂ6W&–Æ—¦F–öâf÷"7G&–¶RÂF&ÆRÆ–væÖVçBæBF6²ÖÆ—7B6†V6¶&÷†W2Â&W6W'f–ær6VÖçF–2–×÷'FW"7FFRà¢Ò–×&÷fVBtdÒÆ—FW&ÂWFöÆ–æ·2æB6÷'&V7FVB6öÖÖöäÖ&²Ö6÷&RôtdÒÖW‡FVç6–öâFW7BÖöFRà¢ÒFFVB&Vw&W76–öâ6÷fW&vS²Æö6Â—FW7C¢#3b76VBâWFFVBW7G&VÒF÷FÇ2v—B4’à ¢227FvRBãC(	BÖ&¶F÷vâ6öæf÷&Öæ6RF–væ÷7F–70 ¢Ò&Wf–WvVBF†R7WÆ–VB4’Æöw2f÷"–ææVB6öÖÖöäÖ&²ã3ã"æB6Ö&²ÖvfÒã#’ÖvfÒã2à¢Ò6öÖÖöäÖ&²76VBcS"ócS"âtdÒ76VB3ó3S"Âv—F‚C"Ö—6ÖF6†W2ƒ#’6÷&RÂ2W‡FVç6–öâ66W2’à¢ÒF†R&Wf–÷W2W"×7V—FRFVfVÇB&WF–æVBBÖ÷7B#tdÒ6÷&Rf–ÇW&RFWF–Ç3²’F–fg2vW&RÖ—76–ærg&öÒF†RÆörà¢Ò6†ævVBF†R6öæf÷&Öæ6R'VææW"FVfVÇBFò&WF–âÆÂf–ÇW&RFWF–Ç2æBFFVB4Ä’&Vw&W76–öâFW7Bà¢Òæò'6W"&V†f–÷"6†ævVC²6ö×ÆWFRF–fg2&R&WV—&VBFòF—7F–æwV—6‚FVfV7G2g&öÒFVÆ–&W&FR÷WGWB÷6V7W&—G’öÆ–7’à¢Ò4’Æöw3¢—F†öâFW7G2##"76VBó"6¶—VC²'&÷w6W"–çFVw&F–öâ76VBâvW2FWÆ÷–ÖVçBf–ÆVB&V6W6RvW2v2æ÷BVæ&ÆVBö6öæf–wW&VBf÷"7F–öç2à ¢227FvRBã3‚(	B–ææVBÖ&¶F÷vâ6öæf÷&Öæ6R&÷fVææ6P ¢ÒF†RW7G&VÒ6öæf÷&Öæ6R'VææW"66WG2&WVF&ÆRÒ×6÷W&6R×&Wf—6–öâäÔSÕ$UfÖWFFFæB&V¦V7G2ÖÆf÷&ÖVB÷"GWÆ–6FRæÖW2à¢Ò4’&V6÷&G2F†RW†7B6öÖÖöæÖ&²×7V6æB6Ö&²ÖvfÖv—B6öÖÖ—B”G2W6VBFòW‡G&7BF†R–ææVBf—‡GW&W2à¢ÒÖ6†–æR×&VF&ÆR&W÷'B66†VÖ—2fW'6–öâ"æB–æ6ÇVFW2W7G&VÒ6÷W&6R&Wf—6–öç2Æöæw6–FRf—‡GW&RæBæ÷&ÖÆ—¦W"4„Ó#Sbf–ævW'&–çG2à¢ÒFFVB&Vw&W76–öâ6÷fW&vRf÷"&Wf—6–öâÖWFFFà¢ÒfÆ–FF–öã¢#‚—F†öâFW7G276VBâF†RgVÆÂW7G&VÒ7V—FR6÷VÆBæ÷B&RfWF6†VB–âF†—2'VçF–ÖR&V6W6Rv—F‡V"æ6öÖDå2&W6öÇWF–öâf–ÆVC²æò6öæf÷&Öæ6R&W7VÇB—26Æ–ÖVBà ¢227FvRBã3r(	BÖ&¶F÷vâ6V7W&—G’&Vw&W76–öâæBW‡÷'BVF—@ ¢ÒFFVB†÷7F–ÆRÖ&¶F÷vâ&Vw&W76–öâf—‡GW&R7ææ–ær7F—fR…DÔÂ7V'G&VW2ÂæW7FVB–ÆöG2ÂWfVçB†æFÆW'2Â5drf÷&V–väö&¦V7FÂæB¦f67&—BFW7F–æF–öç2à¢ÒVF—FVBæF—fRUT"„…DÔÂæBd#"„ÔÂ6W&–Æ—¦F–öâFòVç7W&Rf÷&&–FFVâFw2ÂGG&–'WFW2ÂU$Â66†VÖW2ÂæB6VçF–æVÂ–ÆöG2Fòæ÷B&VV"à¢ÒfW&–f–VB7W'&÷VæF–ær6fRFW‡BæB6æ—F—¦W"F–væ÷7F–72&VÖ–â–çF7Bà¢Òæò&öGV7F–öâf–ÇFW&–ærÆöv–26†ævVC²F†—27FvR7G&VæwF†Vç2&Vw&W76–öâ6÷fW&vRB&÷F‚W‡÷'B&÷VæF&–W2à¢ÒfÆ–FF–öã¢#"fö7W6VBÖ&¶F÷vâ6V7W&—G’FW7G2æB#rF÷FÂ—F†öâFW7G276VC²—F†öâ6ö×–ÆF–öâ76VBà ¢227FvRBã3R(	BÖ&¶F÷vâ…DÔÂ7F—fRÖ6öçFVçBf–ÇFW&–æp ¢ÒFFVB6öç6W'fF—fR6æ—F—¦F–öâöbÖ&¶F÷vâÖFW&—fVB…DÔÂ&Vf÷&R&W6÷W&6RVÖ&VFF–æræBUT"ôd#"W‡÷'Bà¢Ò&VÖ÷fVBWfVçB†æFÆW'2Â7&6Fö2÷7&76WB÷–æröf÷&Ò7F–öç2Â&6RU$Â÷fW'&–FW2ÂÖWF&Vg&W6‚ÂVç6fRU$Â66†VÖW2ÂæBFævW&÷W2–æÆ–æR552à¢Ò&W6W'fVB6fR&VÆF—fRöW‡FW&æÂÆ–æ·2æB&7FW"FFÖ–ÖvR6÷W&6W2v†–ÆR&V¦V7F–ær5drFFU$Ç2æBW†V7WF&ÆRFW7F–æF–öç2à¢Ò&WfVçFVBÖ&¶F÷vâÖ—BæW7FVB×66†VÖRæ÷&ÖÆ—¦F–öâ†f÷"W†×ÆR&Æö#¦‡GG3¦’g&öÒÆVf–ærâ7F—fR7Vff—‚Æ–æ²à¢ÒFFVB6V7W&—G’&Vw&W76–öç2–æ6ÇVF–ærUT"6W&–Æ—¦F–öâ6†V6·2âF†—2—2æ÷B'&÷w6W"Öw&FR6æ—F—¦W"æB—266÷VBFòÖ&¶F÷vâÖFW&—fVB6öçFVçBà ¢227FvRBã3B(	B6öçF–æW"Öv&RÖ&¶F÷vâW‡FVç6–öâF–væ÷7F–70 ¢Ò&WÆ6VB6öFRÖÖ6¶–ær†WW&—7F–72v—F‚6öÖÖöäÖ&²'6W"6÷W&6RÖ2f÷"fVæ6VBæB–æFVçFVB6öFRÂ–æ6ÇVF–ær&Æö6·V÷FW2æBÆ—7G2à¢ÒÖ6¶VBÖF6†–ærÖ&6·F–6²–æÆ–æR6öFR7ç27&÷72Æ–æR'&V·2v†–ÆR&W6W'f–æröfg6WG2æBæWvÆ–æW2à¢Ò&VGV6VBfÇ6R×÷6—F—fRW‡FVç6–öâv&æ–æw2–âæW7FVB6öFRW†×ÆW2æBFFVB&Vw&W76–öç2f÷"æW7FVBæB×VÇF–Æ–æR66W2à¢ÒF†RW‡FVç6–öâ66â&VÖ–ç2Gf—6÷'“²gVÆÂW7G&VÒ6öÖÖöäÖ&²ôtdÒ6öæf÷&Öæ6R—27F–ÆÂ6W&FRvFRà ¢227FvRBã32(	B&ö'W7BÖ&¶F÷vâ†VF–ærGG&–'WFR76ö6–F–öà ¢Ò&WÆ6VBg&v–ÆR÷6—F–öæÂGG&–'WFR&W7F÷&F–öâv—F‚W"Ö†VF–ærFV×÷&'’Ö&¶W'2Â&WfVçF–ærGG&–'WFW2g&öÒGF6†–ærFòF†Rw&öær†VF–ærv†Vâ6÷W&6RæB&VæFW&VB†VF–ær7G'V7GW&W2F–ffW"à¢ÒFFVBE‚†VF–ærGG&–'WFR7W÷'B–ç6–FR&Æö6·V÷FW2æB–æFVçFVBÆ—7B6öçF–çVF–öç2à¢ÒÖFR&Æö6·V÷FRfVæ6VBÖ6öFRFWFV7F–öâ6öçF–æW"Öv&R6ò†VF–ærÖÆ–¶R6öFRW†×ÆW2&VÖ–âÆ—FW&Âà¢ÒVç7W&VBFV×÷&'’Ö&¶W'2&R7G&—VBWfVâ–b'6W"VFvR66R&WfVçG276ö6–F–öã²VÖ—BF–væ÷7F–2–ç7FVBöbÆV¶–ær–çFW&æÂÖ&¶W"FW‡Bà¢ÒFFVB&Vw&W76–öâ6÷fW&vRf÷"æW7FVB÷Væææ÷FFVB†VF–æw2Â&WVFVB†VF–ærÆ&VÇ2Â6öçF–æW"†VF–æw2ÂæBV÷FVB6öFRà¢ÒfÆ–FF–öâ&W7VÇG2&R&V6÷&FVBv—F‚F†R7FvR&6†—fS²gVÆÂW7G&VÒ6öÖÖöäÖ&²ôtdÒ6öæf÷&Öæ6R&VÖ–ç2Væ6Æ–ÖVBà ¢227FvRBã3"(	BæF—fRE‚†VF–ærGG&–'WFW0 ¢ÒFFVB6VÖçF–27W÷'Bf÷"G&–Æ–ærE‚†VF–ærGG&–'WFRÆ—7G3¢”G2Â6Æ76W2ÂæB6fR¶W’÷fÇVRGG&–'WFW2à¢ÒÖ&¶F÷vâW‡÷'B&V6öç7G'V7G2F†RGG&–'WFRÆ—7BæB&WF–ç2†VF–ærÖæ6†÷"F&vWG2à¢ÒUT"&W6W'fW2GG&–'WFW2öâ„…DÔÂ†VF–æw3²d#"&W6W'fW2F†VÒöâ7G'V7GW&ÂF—FÆRVÆVÖVçG2f÷"&÷VæB×G&—&V6÷fW'’à¢Ò&V¦V7G2WfVçBÖ†æFÆW"æB7G–ÆRGG&–'WFW3²ÖÆf÷&ÖVBÆ—7G2&VÖ–âÆ—FW&Âà¢ÒFFVBFW7G2f÷"Ö&¶F÷vâÂUT"ÂæBd#"&÷VæBG&—2ÂV÷FVBGG&–'WFRfÇVW2Â6öFRW†6ÇW6–öâÂæBÖÆf÷&ÖVB–çWBà ¢227FvRBã3(	BÖ&¶F÷vâfö÷Fæ÷FRFVf–æ—F–öç2–â6öçF–æW'0 ¢ÒW‡FVæFVBæF—fRtdÒ×7G–ÆRfö÷Fæ÷FRW‡G&7F–öâFò&V6övæ—¦RFVf–æ—F–öç2&Vf—†VB'’&Æö6·V÷FR6öçF–æW'2æBÆ—7BÖ—FVÒÖ&¶W'2à¢Ò7G&—2F†R&VÆWfçB6öçF–æW"&Vf—‚g&öÒ–æFVçFVB6öçF–çVF–öâ&w&‡2&Vf÷&R'6–æræ÷FR6öçFVçBà¢Ò¶VW2V÷FVBfVæ6VBÖ6öFRW†×ÆW2÷VR6òfö÷Fæ÷FRÖÆöö¶–ærFW‡B–ç6–FRF†VÒ—2æ÷BW‡G&7FVBà¢ÒFFVB&Vw&W76–öâ6÷fW&vRf÷"&Æö6·V÷FRöÆ—7BFVf–æ—F–öç2æBV÷FVB6öFRfVæ6W2à¢ÒfÆ–FF–öã¢s’—F†öâFW7G276VC²ræöFRæ§2FW7G276VC²6ö×–ÆRæB¦f67&—B7–çF‚6†V6·276VBà¢Ò66÷Ræ÷FS¢F†—2–×&÷fW26öÖÖöâ6öçF–æW"66W3²—B—2æ÷B6Æ–Òöb6ö×ÆWFRtdÒfö÷Fæ÷FRw&ÖÖ"÷"W7G&VÒ6öæf÷&Öæ6Rà ¢227FvRBã3(	BæW7FVBÖ&¶F÷vâfö÷Fæ÷FRFWVæFVæ6–W0 ¢Ò&W6öÇfRfö÷Fæ÷FR&VfW&Væ6W2–ç6–FRæ÷FRFVf–æ—F–öç2æB–æ6ÇVFR&V6†&ÆRæW7FVBFVf–æ—F–öç2à¢Ò&ö6W72G&ç6—F—fRFWVæFVæ6–W2öæ6RæB6fVÇ’†æFÆR6VÆbö×WGVÂ&VfW&Væ6R7–6ÆW2v—F†÷WB&V7W'6–öâà¢ÒvVæW&FRvÆö&ÆÇ’Væ—VRW"Öæ÷FR&VfW&Væ6R”G2æB&6¶Æ–æ·2f÷"æW7FVB&VfW&Væ6W2à¢ÒFFVBæW7FVB×&VfW&Væ6RÖ&¶F÷vâ&÷VæB×G&—æB7–6Æ–2FWVæFVæ7’–çFVw&—G’FW7G2à¢Òfö÷Fæ÷FRFVf–æ—F–öç2æW7FVB–â&Æö6·V÷FW2öÆ—7G2æBgVÆÂW7G&VÒ6öÖÖöäÖ&²ôtdÒ6öæf÷&Öæ6R&VÖ–â÷WBöb66÷Rà ¢227FvRBã#’(	BæF—fRv—D‡V"×7G–ÆRÖ&¶F÷vâfö÷Fæ÷FW0 ¢ÒFFVBæF—fR–×÷'Bf÷"µæÆ&VÅÖ&VfW&Væ6W2æBµæÆ&VÅÓ¢FVf–æ—F–öæ&Æö6·2Â–æ6ÇVF–ær–æFVçFVB6öçF–çVF–öâÆ–æW2æB66R÷v†—FW76RÖæ÷&ÖÆ—¦VBÆ&VÇ2à¢Ò&öÖ÷FVBvVæW&FVB&VfW&Væ6W2æBæ÷FW2–çFòF†RW†—7F–æræ÷FW&Vböfö÷Fæ÷FRÖöFVÂ†WV#§G—VÂ&öÆVÂ”G2æB&6¶Æ–æ·2’&F†W"F†â&WF–æ–ær'6W"ÖvVæW&FVB…DÔÂ2f—6–&ÆR6öçFVçBà¢ÒÖ&¶F÷vâW‡÷'B&V6öç7G'V7G2fö÷Fæ÷FR&VfW&Væ6RöFVf–æ—F–öâ7–çF‚æB&VvVæW&FW2&6¶Æ–æ·2öâ&RÖ–×÷'Bà¢ÒUT"æBd#"W‡÷'Bö–×÷'B&W6W'fRfö÷Fæ÷FRF&vWG2æB&6¶Æ–æ·3²F†RfVGW&R—2W‡Æ–6—FÇ’v—D‡V"×7G–ÆRæB÷WG6–FRF†R–ææVB6öÖÖöäÖ&²6÷&R7V—FRà¢Ò&VfW&Væ6W2–ç6–FRfVæ6VBÂ–æFVçFVBæB–æÆ–æR6öFR&Ræ÷B–çFW'&WFVBâVæFVf–æVB&VfW&Væ6W2æBGWÆ–6FRFVf–æ—F–öç2&öGV6RF–væ÷7F–73²VçW6VBFVf–æ—F–öç2&RöÖ—GFVBà¢ÒFFVBæF—fRÖ&¶F÷vâ&÷VæB×G&—æBUT"ôd#"–çFVw&F–öâFW7G2à¢ÒfÆ–FF–öã¢sB—F†öâFW7G276VC²ræöFRæ§2FW7G276VC²—F†öâ6ö×–ÆF–öâæB¦f67&—B7–çF‚6†V6·276VBà ¢227FvRBã#‚(	BæF—fRtdÒÆW'B&Æö6·0 ¢Ò&öÖ÷FVBv—D‡V"fÆf÷&VBÖ&¶F÷vâÆW'BÖ&¶W'2†²äõDUÖÂ²D•ÖÂ²”Õõ%DåEÖÂ²t$ä”äuÖÂ²4UD”ôåÖ’g&öÒ&W6VçFF–öâFW‡BFò6VÖçF–2FFÖvfÒÖÆW'FGG&–'WFW2–âF†R&öö²ÖöFVÂà¢ÒÖ&¶F÷vâW‡÷'B&V6öç7G'V7G2F†RÆW'BÖ&¶W"æB&Æö6·V÷FR7G'V7GW&RÂ&W6W'f–ærÆW'BG—RæB&öG’7&÷72–×÷'B(i"W‡÷'B(i"–×÷'Bà¢ÒUT"W‡÷'BVÖ—G2ÆW'B×7V6–f–26Æ76W2æBâ66W76–&ÆRÂ&W7G&–æVB7G–ÆW6†VWBG&VFÖVçB7V—F&ÆRf÷"&VfÆ÷v&ÆRöRÖ–æ²&VF–ærà¢Òd#"W‡÷'B&W6W'fW2F†RÆW'BÖ&¶W"2FW‡B–ç6–FRF†R&Æö6·V÷FR&V6W6Rd#"†2æòæF—fRtdÒÆW'BVÆVÖVçC²7V'6WVVçBÖ&¶F÷vâ–×÷'B6â&V6÷fW"F†RÆW'Bà¢Ò&VÖ÷fVBF†RVç7W÷'FVBÖW‡FVç6–öâv&æ–ærf÷"tdÒÆW'G3²F–væ÷7F–72&VÖ–âf÷"W‡FVç6–öç2æ÷BæF—fVÇ’ÖöFVÆVBà¢ÒFFVB&Vw&W76–öâFW7G2f÷"ÆÂ6VÖçF–27FW2æBUT"ôd#"&÷VæB×G&—2à¢ÒfÆ–FF–öã¢c’—F†öâFW7G276VC²ræöFRæ§2FW7G276VC²—F†öâ6ö×–ÆF–öâæB¦f67&—B7–çF‚6†V6·276VBà ¢227FvRBã#r(	BÖ&¶F÷vâW‡FVç6–öâF–væ÷7F–70 ¢ÒFFVBGf—6÷'’F–væ÷7F–72f÷"Ö&¶F÷vâfö÷Fæ÷FW2ÂÖF‚æ÷FF–öâÂv–¶’Æ–æ·2ÂtdÒÆW'B&Æö6·2Â†VF–ærGG&–'WFW2ÂæBÔE‚ö7W7FöÒ6ö×öæVçG2Âv†–6‚&Ræ÷B&W&W6VçFVB2æF—fR6VÖçF–2fVGW&W2à¢Ò66ææW"Ö6·2fVæ6VBö–æFVçFVB6öFRæB–æÆ–æR6öFRFòfö–Bv&æ–æröâ7–çF‚W†×ÆW2à¢ÒF–væ÷7F–72&W÷'Bö67W'&Væ6R6÷VçG2W"W‡FVç6–öâæBW‡Æ–6—FÇ’Gf—6R&Wf–Wr&Vf÷&R7&÷72Öf÷&ÖB6öçfW'6–öâà¢ÒW†—7F–ær6öÖÖöäÖ&²ôtdÒ7W÷'FVBfVGW&W2‡F&ÆW2ÂF6²Æ—7G2Â7G&–¶WF‡&÷Vv‚ÂWFöÆ–æ²Æ—FW&Ç2æBFvf–ÇFW"’&Ræ÷BfÆvvVBà¢ÒFFVBFW7G2f÷"V6‚FWFV7FVBW‡FVç6–öâÂ6öFRW†6ÇW6–öâÂ7W÷'FVBtdÒW†6ÇW6–öâÂæBö67W'&Væ6R6÷VçG2à¢ÒfÆ–FF–öã¢cr—FW7BFW7G276VBâW7G&VÒ6öÖÖöäÖ&²ôtdÒf—‡GW&W2&VÖ–âVæf–Æ&ÆR–âF†—2öffÆ–æRVçf—&öæÖVçC²æògVÆÂÖ6öæf÷&Öæ6R6Æ–Ò—2ÖFRà ¢227FvRBã#R(	BUT"–çFW&æÂæf–vF–öâ–âÖ&¶F÷vâW‡÷'@ ¢ÒFFVB7–æRÖv&R&W6öÇWF–öâöbUT"×&VÆF—fRÆ–æ·2GW&–ær6öç6öÆ–FFVBÖ&¶F÷vâW‡÷'Bà¢ÒFFVB7F&ÆR6†FW"æ6†÷'2æB6†FW"ÖæÖW76VBg&vÖVçBæ6†÷'2Fòfö–B7&÷72Ö6†FW"”B6öÆÆ—6–öç2à¢Ò&Ww&—FW27&÷72Ö6†FW"Â6†FW"ÖöæÇ’ÂæB6ÖRÖFö7VÖVçBg&vÖVçBÆ–æ·2FòF†RvVæW&FVBÖ&¶F÷vâæ6†÷'2à¢Ò&W6W'fW2W‡FW&æÂÂVæÖF6†VBÂæBVç&W6öÇfVBÆ–æ·2v—F†÷WB7V7VÆF—fR&Ww&—F–ærà¢ÒW‡÷'B&VÖ–ç2æöâÖ×WFF–æs²FFVB&Vw&W76–öâFW7G2f÷"GvòÖ6†FW"æf–vF–öâÂGWÆ–6FR×6fRg&vÖVçBæÖW2ÂæBVçF÷V6†VBVæÖF6†VBöW‡FW&æÂÆ–æ·2à¢ÒfÆ–FF–öã¢Sr—FW7BFW7G2æBræöFRæ§2FW7G276VC²—F†öâ6ö×–ÆF–öâæB¦f67&—B7–çF‚6†V6·276VBà ¢227FvRBã#(	B&W7G&–7BÖ&¶F÷vâÆö6Â–ÖvR&W6÷W&6W2Fò6÷W&6RF—&V7F÷' ¢Ò†&FVæVBÖ&¶F÷vâ–ÖvR&W6÷W&6RÆöF–æs¢&W6öÇfVBF‡2×W7B&VÖ–â–ç6–FRF†RÖ&¶F÷vâ6÷W&6RF—&V7F÷'’à¢Ò&Æö6·2&VçBÖF—&V7F÷'’G&fW'6ÂæB7–ÖÆ–æ²W66W2g&öÒ6¶v–ær&&—G&'’Æö6Âf–ÆW2–çFò6öçfW'FVB&öö·2à¢Ò&W6W'fW2F†R÷&–v–æÂ–ÖvR&VfW&Væ6RæBFG2F–væ÷7F–2v†Vâ&W6÷W&6R&W6öÇfW2÷WG6–FRF†RÆÆ÷vVBF—&V7F÷'’à¢ÒFFVB&Vw&W76–öâFW7G2f÷"ââöG&fW'6ÂæB7–ÖÆ–æ²W66R66W2à¢ÒfÆ–FF–öã¢C‚—FW7BFW7G2æBræöFRæ§2FW7G276VC²6ö×–ÆRæB¦f67&—B7–çF‚6†V6·276VBà ¢227FvRBã’(	BÖ&¶F÷vâ–ÖvRÇB÷F—FÆRf–FVÆ—G ¢Òf—†VBÖ&¶F÷vâ–ÖvR6W&–Æ—¦F–öã¢ÇBFW‡B—2W66VBÂFW7F–æF–öç2Væ6öFRv†—FW76RæBævÆR'&6¶WG2ÂæB–ÖvRF—FÆW2&R&W6W'fVBv—F‚V÷FRö&6·6Æ6‚W66–æræBÆ–æRÖ'&V²æ÷&ÖÆ—¦F–öâà¢Òf—†VB–ÖvRÇB×FW‡BW‡G&7F–öâ–âF†RÖ&¶F÷vâ&VæFW&W#¢W66VBVæ7GVF–öâ†FW‡E÷7V6–Æ’æB6öFR×7âFW‡B&Ræ÷r–æ6ÇVFVB–âF†RÆ–â×FW‡BÇBGG&–'WFR–ç7FVBöb&V–ær6–ÆVçFÇ’G&÷VB'’Ö&¶F÷vâÖ—B×’w2FVfVÇB–ÖvR&VæFW&W"à¢ÒFFVBÖ&¶F÷vâ&÷VæB×G&—6÷fW&vRf÷"'&6¶WBö&6·6Æ6‚Væ7GVF–öâÂU$ÂVæ6öF–ærÂF—FÆW2ÂæBæF—fRÖ&¶F÷vâ(i"UT"ôd#"6öçfW'6–öâà¢ÒF†—27FvR–×&÷fW2–ÖvRÇB÷F—FÆR&W6W'fF–öã²—BFöW2æ÷B6Æ–Ò6ö×ÆWFR6öÖÖöäÖ&²ôtdÒW7G&VÒ6öæf÷&Öæ6Rà ¢227FvRBã‚(	Bd#"6†FW"F—FÆRW‡÷'@ ¢Òf—†VBÖ&¶F÷vâW‡÷'Böbd#"6†FW"F—FÆW3¢ÇF—FÆSãÇî(
-cÂ÷ãÂ÷F—FÆSæ—2æ÷r&VæFW&VB2ÆWfVÂ×GvòÖ&¶F÷vâ†VF–ærÂæ÷B&rd#"„ÔÂô…DÔÂà¢Ò&W6W'fVB–æÆ–æRf÷&ÖGF–ær–ç6–FR6†FW"F—FÆW2à¢ÒFFVBF—&V7BæBÖ&¶F÷vâ(i"d#"(i"Ö&¶F÷vâ&Vw&W76–öâFW7G2à ¢227FvRBãb(	BE…B7&÷72Öf÷&ÖB&÷VæB×G&—fÆ–FF–öà ¢ÒFFVBVæB×FòÖVæBE…B(i"UT"æBE…B(i"d#"(i"UT"FW7G26÷fW&–ær$ôÒUDbÓ‚ÂVæ–6öFRÂw&VB&w&‡2ÂW‡Æ–6—BÆ–æRÖöFRÂ5#SæBV×G’–çWBà¢Òf—†VBæF—fRUT"7G'V7GW&ÂfÆ–FF–öâFò66WBâV×G’FW‡B6÷W&6Rv†÷6RW‡÷'FVBUT"–×÷'FW"&W&W6VçG2âV×G’7–æRö&öG’F–ffW&VçFÇ“²æöâÖV×G’6÷W&6RFö7VÖVçG27F–ÆÂ&WV—&RÖF6†–ær&öG’6÷VçG2à¢ÒF†R6ö×ÆWFRW7G&VÒ6öÖÖöäÖ&²ôtdÒf—‡GW&W2&R7F–ÆÂæ÷B–æ6ÇVFVB÷"'VâÆö6ÆÇ“²æògVÆÂ6öæf÷&Öæ6R6Æ–Ò—2ÖFRà ¢227FvRBãR(	BE…BFV6öFW"6VÆV7F–öâ6öç6—7FVæ7 ¢Ò6VçG&Æ—¦VBWFöÖF–2FW‡BÖVæ6öF–ær6VÆV7F–öâ6òE…BôÖ&¶F÷vâ–×÷'BæBVæ6öF–ærF–væ÷7F–72W6RF†R6ÖRFV6öFW"×6VÆV7F–öâ&÷WF–æRà¢ÒFFVB&Vw&W76–öâ6÷fW&vRf÷"UDbÓ‚ÂUDbÓbæBUDbÓ3"$ô×2†–æ6ÇVF–ærW‡Æ–6—BVæF–â$ô×2’ÂV×G’f–ÆW2ÂæBÆVv7’5#SfÆÆ&6²6öç6—7FVæ7’à¢ÒF–væ÷7F–72&VÖ–âW‡Æ–6—BF†BÆVv7’Ö6öFWvR6VÆV7F–öâ—2FWFW&Ö–æ—7F–2ö†WW&—7F–2&F†W"F†â6W'F–â6†'6WBFWFV7F–öâà¢ÒfÆ–FF–öâ–âF†—2Æö6ÂVçf—&öæÖVçC¢3—F†öâFW7G2ÂæöFRæ§2FW7G2Â6ö×–ÆRæB7–çF‚6†V6·3²æògVÆÂW7G&VÒ6öÖÖöäÖ&²ôtdÒ'Vâ—26Æ–ÖVBà ¢227FvRBãB(	B&W&öGV6–&ÆRæB7G&–7BW7G&VÒ6öæf÷&Öæ6R–çWG0 ¢Òf—‡GW&RÆöF–æræ÷r&V¦V7G2V×G’FF6WG2æBÖÆf÷&ÖVB&V6÷&G2–ç7FVBöb6–ÆVçFÇ’f–ÇFW&–ærF†VÒÂ&WfVçF–ær–æ6ö×ÆWFRW7G&VÒFFg&öÒV&–ær2fÆ–B'Vâà¢Ò¥4ôâ6öæf÷&Öæ6R&W÷'G2–æ6ÇVFR—F†öâ÷ÆFf÷&Ò÷'6W"fW'6–öç2æB4„Ó#SbÇW2'—FR6—¦Rf÷"WfW'’f—‡GW&RæBF†RW7G&VÒ…DÔÂæ÷&ÖÆ—¦W"à¢ÒFFVB&Vw&W76–öâFW7G2f÷"7G&–7Bf—‡GW&RfÆ–FF–öâæB&W&öGV6–&–Æ—G’ÖWFFFà¢ÒÆö6ÂW7G&VÒgVÆÂ×7V—FRW†V7WF–öâ7F–ÆÂ&WV—&W2F†RæWGv÷&²ÖVæ&ÆVB4’¦ö#²F†—27FvRFöW2æ÷B6Æ–ÒgVÆÂ6öÖÖöäÖ&²ôtdÒ6öæf÷&Öæ6Rà ¢227FvRBã2(	B6ö×ÆWFR×66âÖ&¶F÷vâ6öæf÷&Öæ6RF–væ÷7F–70 ¢Òf—†VBF†RW7G&VÒ'VææW"w2f–ÇW&R6¢—Bæ÷r66ç2WfW'’66RæB62öæÇ’F†RçVÖ&W"öbFWF–ÆVBÖ—6ÖF6‚W†×ÆW2&WF–æVBà¢Ò7VÖÖ'’æB¥4ôâ&W÷'BF—7F–æwV—6‚F÷FÂ66W2Â66ææVB66W2Â7GVÂf–ÆVB66W2ÂæBv†WF†W"FWF–ÆVBf–ÇW&RW†×ÆW2vW&R6VBà¢Ò4’WÆöG2Ö&¶F÷vâÖ6öæf÷&Öæ6R×&W÷'Bæ§6öæ2â'F–f7BWfVâ–bF†R6öæf÷&Öæ6R¦ö"f–Ç2à¢ÒFFVB&Vw&W76–öâFW7G2f÷"f–ÇW&RÖ6÷VçB67W&7’VæFW"6VBF–væ÷7F–2÷WGWBà¢ÒF†R6ö×ÆWFRW7G&VÒ7V—FR7F–ÆÂ&WV—&W2æWGv÷&²ÖVæ&ÆVB4’W†V7WF–öã²æò6ö×F–&–Æ—G’726Æ–Ò—2ÖFRg&öÒÆö6Âfö7W6VBFW7G2à ¢227FvRBã"(	BW7G&VÒÖ&¶F÷vâ6öæf÷&Öæ6R'VææW ¢ÒW‡G&7FVB6†&VBÖ&¶F÷vâ'6W"f7F÷'’6òæF—fR–×÷'BæB6öæf÷&Öæ6RFW7F–ærW†W&6—6RF†R6ÖR6öÖÖöäÖ&²ôtdÒ'6W"6öæf–wW&F–öâà¢ÒFFVBFööÇ2÷'VåöÖ&¶F÷våö6öæf÷&Öæ6Rç–Fò6ö×&R&VæFW&W"÷WGWBv–ç7BW7G&VÒ¥4ôâf—‡GW&W2W6–ærF†RW7G&VÒ…DÔÂæ÷&ÖÆ—¦W"à¢ÒFFVB4’¦ö"F†BW‡G&7G2–ææVB6öÖÖöäÖ&²ã3ã"æBtdÒã#’ÖvfÒã2FW7Bf—‡GW&W2æB'Vç2F†RgVÆÂ7V—FW3²f—‡GW&RFF6WG2&RfWF6†VB–â4’æB&Ræ÷BfVæF÷&VB–çFòF†RÆ–6F–öâà¢ÒFFVB'VææW"FW7G2f÷"f—‡GW&RÆöF–ærÂ72öf–Â&W÷'F–ærÂæB'6W"&W6WB6W&F–öâà¢ÒÆö6ÂfÆ–FF–öã¢#"—F†öâFW7G276VC²æöFRæ§2FW7G2æB7FF–26†V6·2'Vâ6W&FVÇ’âF†R6ö×ÆWFRW7G&VÒFF6WBv2æ÷BF÷væÆöFVB÷"W†V7WFVB–âF†—2Æö6ÂVçf—&öæÖVçC²—G24’&W7VÇB&VÖ–ç2F†R6öæf÷&Öæ6R&W7VÇBöb&V6÷&Bà ¢26†ævVÆöp ¢227FvRBã’(	BtdÒWFöÆ–æ²Æ—FW&Â&÷VæF&–W0¢ÒWFöÆ–æ²Æ—FW&Â&V6övæ—F–öâæ÷rG&VG2U$Â66†VÖW2æBwwræöVÖ–ÂFW‡B66RÖ–ç6Vç6—F—fVÇ’Â6öç6—7FVçBv—F‚66RÖ–ç6Vç6—F—fR66†VÖRö†÷7BÖF6†–ærà¢Ò÷&–v–æÂf—6–&ÆR7VÆÆ–ær—2&WF–æVC²wwræÆ–æ·2&V6V—fRâ‡GG3¢òöF&vWBæBVÖ–ÂÆ—FW&Ç2&V6V—fRÖ–ÇFó¦à¢ÒFFVB&Vw&W76–öâ6÷fW&vRf÷"WW&66R66†VÖRö†÷7BÂ&Ææ6VBU$Â&VçF†W6W2ÂG&–Æ–ærVæ7GVF–öâÂW†—7F–ærÆ–æ·2ÂæB–æÆ–æR6öFR‡v†–6‚×W7Bæ÷B&RÆ–æ¶–f–VB’à¢ÒFö7VÖVçFVBF†—2fö7W6VBFW7B6÷fW&vRæBW‡Æ–6—FÇ’æ÷FVBF†B—B—2æ÷BF†RgVÆÂW7G&VÒtdÒ6öæf÷&Öæ6R7V—FRà¢ÒfÆ–FF–öã¢ƒ’—F†öâFW7G276VC²ræöFRæ§2FW7G276VC²6ö×–ÆVÆÂæB¦f67&—B7–çF‚6†V6·276VBà  ¢227FvRBã‚(	BÖ&¶F÷vâ&VfW&Væ6RÖÆ–æ²6VÖçF–2&÷VæB×G&— ¢ÒFFVB&Vw&W76–öâ6÷fW&vRf÷"gVÆÂÂ&WVFVBÂ6öÆÆ6VBÂæB6†÷'F7WB&VfW&Væ6RÆ–æ·2v—F‚66RÖ–ç6Vç6—F—fRÆ&VÇ2à¢Ò–×÷'B&W6öÇfW2&VfW&Væ6RFVf–æ—F–öç2–çFòF†RæF—fRÆ–æ²ÖöFVÃ²W‡÷'Bæ÷&ÖÆ—¦W2F†VÒFò–æÆ–æRÆ–æ·2v†–ÆR&W6W'f–ærÆ–æ²FW‡BÂF&vWBÂæBF—FÆRà¢ÒFFVB–×÷'B(i"W‡÷'B(i"–×÷'B76W'F–öç2f÷"U$Â÷F—FÆR6VÖçF–72Â–æ6ÇVF–ærv†—FW76R–âævÆRÖ'&6¶WBFW7F–æF–öç2à¢ÒfÆ–FF–öã¢ƒ‚—F†öâFW7G276VC²ræöFRæ§2FW7G276VC²6ö×–ÆF–öâæB7–çF‚6†V6·276VBà ¢227FvRBãr(	BÖ&¶F÷vâÆ–æ²FW7F–æF–öâ÷F—FÆRW66–æp¢ÒÖ&¶F÷vâÆ–æ²W‡÷'Bæ÷rW&6VçBÖVæ6öFW2Æ—FW&ÂævÆR'&6¶WG2Âv†—FW76RÂ6öçG&öÂ6†&7FW'2ÂæB&6·6Æ6†W2–âFW7F–æF–öç2v†–ÆR&W6W'f–ærU$ÂFVÆ–Ö—FW'2æBW†—7F–ærW&6VçBW66W2à¢ÒÆ–æ²F—FÆW2æ÷&ÖÆ—¦RÆ–æR'&V·2÷F'2Fò76W2æBW66R&6·6Æ6†W2æBF÷V&ÆRV÷FW2f÷"6öÖÖöäÖ&²F—FÆR7–çF‚à¢ÒFFVB–×÷'B(i"W‡÷'B(i"–×÷'B6÷fW&vRf÷"Væ6öFVBFW7F–æF–öç2ÂVW'’7G&–æw2ÂævÆRÖ'&6¶WB6†&7FW'2ÂV÷FVBF—FÆW2ÂæB×VÇF–Æ–æRF—FÆRæ÷&ÖÆ—¦F–öâà¢ÒfÆ–FF–öã¢ƒr—F†öâFW7G276VC²ræöFRæ§2FW7G276VC²6ö×–ÆVÆÂæB¦f67&—B7–çF‚6†V6·276VBà ¢227FvRBãb(	BtdÒF6²ÖÆ—7B6VÖçF–2&÷VæB×G&— ¢ÒÖ&¶F÷vâ–×÷'Bæ÷r6öçfW'G2&VæFW&VBtdÒ6†V6¶&÷‚–çWG2–çFòF†RÖöFVÂw2FF×F6¶7FFR†6†V6¶VFòVæ6†V6¶VF’öâÆ—7B—FV×2à¢ÒF†R6†V6¶&÷‚&W6VçFF–öâæöFR&VÖ–ç2f–Æ&ÆR–âF†RFö7VÖVçBÖöFVÂf÷"6ö×F–&–Æ—G’v—F‚W†—7F–ær6öç7VÖW'3²Ö&¶F÷vâW‡÷'BöÖ—G2F†BvVæW&FVB6†V6¶&÷‚æöFRæBVÖ—G2F†R6æöæ–6ÂF6²Ö&¶W"g&öÒ6VÖçF–27FFRà¢ÒFFVB&Vw&W76–öâ6÷fW&vRf÷"6†V6¶VBÂVæ6†V6¶VBÂæB÷&F–æ'’Æ—7B—FV×27&÷72–×÷'B(i"W‡÷'B(i"–×÷'Bà¢ÒfÆ–FF–öã¢ƒb—F†öâFW7G276VC²ræöFRæ§2FW7G276VC²—F†öâ6ö×–ÆF–öâæB¦f67&—B7–çF‚6†V6·276VBà ¢227FvRBã2(	BæW7FVBÖ&¶F÷vâÆ—7Bf–FVÆ—G¢ÒÖ&¶F÷vâW‡÷'FW"æ÷r&VæFW'2æW7FVB÷&FW&VB÷Væ÷&FW&VBÆ—7G2&V7W'6—fVÇ’–ç7FVBöbfÆGFVæ–æræW7FVBÆ—7B6öçFVçB–çFòF†R&VçB—FVÒà¢Ò¶VW2æW7FVBÆ—7B–æFVçFF–öâæB÷&FW&VBÖÆ—7B7F'BfÇVW2†f÷"W†×ÆR2æ’–â÷WGWBà¢ÒÆ—7BÆ–æW2&RVÖ—GFVB26öçF–wV÷W2Ö&¶F÷vâ&Æö6²Âfö–F–ær&Ææ²ÖÆ–æR–ç6W'F–öâF†B6÷VÆB'&V²Æ—7BæW7F–æröâ&RÖ–×÷'Bà¢Ò&Æö6·V÷FW2&WF–âV÷FR&Vf—†W2f÷"V6‚Æ–æRÂ–æ6ÇVF–æræW7FVBÆ—7B—FV×2à¢ÒFFVB&Vw&W76–öâFW7G2f÷"F‡&VRÖÆWfVÂÖ—†VBÆ—7G2æBæW7FVBÆ—7G2–ç6–FR&Æö6·V÷FW2à¢ÒfÆ–FF–öã¢s’—F†öâFW7G276VC²ræöFRæ§2FW7G276VBà ¢227FvRBã"(	BÖ&¶F÷vâfVæ6VBÖ6öFRf–FVÆ—G¢ÒÖ&¶F÷vâW‡÷'Bæ÷r&W6W'fW2fVæ6VB6öFRÆæwVvR–FVçF–f–W'2g&öÒÆæwVvRÒ¦6Æ76W2à¢ÒfVæ6VB6öFRW6W2FVÆ–Ö—FW"ÆöævW"F†âç’&6·F–6²'Vâ–âF†R–ÆöBÂ&WfVçF–ærVÖ&VFFVB&6·F–6·2g&öÒ&VÖGW&VÇ’6Æ÷6–ærF†R&Æö6²à¢ÒFFVB–×÷'B(i"W‡÷'B(i"–×÷'B&Vw&W76–öâ6÷fW&vRf÷"ÆæwVvR†–çG2æBVÖ&VFFVB&6·F–6²'Vç2à¢ÒfÆ–FF–öã¢sr—F†öâFW7G276VBà  ¢227FvR2ã#b(	B&W6÷W&6RVF—B–çFVw&F–öà¢ÒFFVB6†&VBVF—EöWV%öf–ÆR‚–VçG'’ö–çB&WGW&æ–ærF†R–×÷'FVB&öö²Â&VBÖöæÇ’&W6÷W&6RVF—BÂæB&W—"&÷÷6Ç2à¢ÒFFVBFW6·F÷UT"VF—BF–Æörv—F‚&VfW&Væ6R6÷VçG2ÂÖ—76–ær6¶vR&VfW&Væ6W2ÂÖæ–fW7BöÖ—76–öç2ÂæBVæ—VRöÖ&–wV÷W2öæòÖÖF6‚&W—"&÷÷6Ç2à¢ÒFW6·F÷6âW‡Æ–6—FÇ’&÷fRVæ—VRÖ&6VæÖR&W—'2æBW‡÷'B&W—&VBUT"6÷“²F†R6÷W&6Rf–ÆR—2æWfW"÷fW'w&—GFVâ'’F†Rv÷&¶fÆ÷rà¢ÒFFVBÆö6Â'&÷w6W"UT"VF—F–ærf÷"7F÷&VBôDTdÄDR¤•VçG&–W2ÂõbÖæ–fW7B÷7–æRÂ„…DÔÂ&W6÷W&6RGG&–'WFW2Â–æÆ–æR552ÂæB7G–ÆW6†VWBU$Ç2ö–×÷'G2à¢Ò'&÷w6W"&W÷'B–æ6ÇVFW2Ö—76–ær&W6÷W&6W2æB&6VæÖR6æF–FFW3²—B—2&VBÖöæÇ’æBFöW2æ÷BÇ’&W—'2÷"WÆöBF†R6VÆV7FVBf–ÆW2à¢Ò'&÷w6W"¤•cBöVæ7'—FVBUT"VçG&–W2&Ræ÷B7W÷'FVB'’F†—2VF—B–×ÆVÖVçFF–öâæB&öGV6RW‡Æ–6—BW'&÷'2à¢ÒFFVBâVæB×FòÖVæB–×÷'FW"öVF—B÷&÷÷6Â&Vw&W76–öâFW7Bà ¢227FvR2ã#R(	BUT"6¶vR&W6÷W&6RVF—@¢ÒW‡æFVB&W6÷W&6RVF—F–ærg&öÒ7G–ÆW6†VWBÖöæÇ’&VfW&Væ6W2Fò„…DÔÂö&öG’7&6Â‡&VfÂ÷7FW&ÂFFÂæB–æÆ–æR×7G–ÆRU$Ç2à¢Ò6†V6·2–ÖvRÂ7G–ÆW6†VWBÂföçBÂæB7&÷72×7–æR„…DÔÂ&VfW&Væ6W2v–ç7B&W6W'fVB6¶vR&W6÷W&6W2æB7–æRF‡2à¢Ò&W÷'G2Ö—76–ærõbÖæ–fW7B&W6÷W&6W26GW&VBGW&–ær–×÷'Bà¢ÒFFVBæöâÖFW7G'V7F—fR&6VæÖR&W—"&÷÷6Ç2f÷"6öçFVçB&VfW&Væ6W2æBâW‡Æ–6—BÂfÆ–FFVB6öçFVçB×&W6÷W&6R&W—"’à¢Ò&W6W'fW2552ÖöæÇ’æB6öçFVçBÖöæÇ’F–væ÷7F–726W&FVÇ’–â6ÆVçWöæÇ—¦RÖWFFFà¢ÒFFVB&Vw&W76–öâ6÷fW&vRf÷"6¶vR×&VÆF—fR&W6öÇWF–öâÂW‡FW&æÂöFFU$ÂW†6ÇW6–öç2Â7–æRF&vWG2ÂæBW‡Æ–6—B&W—"&÷fÂà ¢22ã"ã(	B7FvR"ã¢ÒFFVBæF—fRUT""ó2–×÷'BæBW‡÷'Bà¢ÒFFVBõbÖæ–fW7B÷7–æRæBUT"6öçF–æW"'6–ærà¢ÒFFVBUT"2æf–vF–öâFö7VÖVçBæBUT""ä5‚vVæW&F–öâà¢ÒFFVBd#"6VÖçF–2Ö&¶W"Ö–æræB–ÖvR&W6÷W&6R&÷VæB×G&—à¢ÒFFVB6¶vR6fWG’Æ–Ö—G2æBæF—fRUT"FW7G2à¢Ò¶WB6Æ–'&R2â÷F–öæÂ6ö×F–&–Æ—G’&6¶VæBà ¢22ã2ã(	B7FvR2ã¢6ÆVçWF–væ÷7F–70¢ÒFFVB&R÷÷7B7G'V7GW&ÂVÆVÖVçB6÷VçG2æBVç&W6öÇfVBd#"–ÖvR×&W6÷W&6RF–væ÷7F–72à¢ÒFFVBæöâÖFW7G'V7F—fRÒÖæÇ—¦VÖöFRv—F‚÷F–öæÂ¥4ôâ&W÷'B÷WGWBà¢Ò¶WB6ÆVçW6öç6W'fF—fS¢æò6†FW"fÆGFVæ–ærÂF—FÆR6öçfW'6–öâÂv†—FW76RÖöæÇ’&w&‚&VÖ÷fÂÂ÷"7V7VÆF—fR&W6÷W&6R&Ww&—F–ærà ¢227FvR2ã(	BUT"&W6÷W&6R–çFVw&—G’VF—@ ¢ÒFFVB6öç6W'fF—fR552&W6÷W&6RVF—Bf÷"W&Â‚âââ–æB–×÷'F&VfW&Væ6W2à¢Ò–çFW&æÂ&VfW&Væ6W2&R&W6öÇfVB&VÆF—fRFòV6‚7G–ÆW6†VWBæB6†V6¶VBv–ç7B&W6W'fVB6¶vR&W6÷W&6W2à¢ÒW‡FW&æÂU$Ç2ÂFFU$Ç2ÂæBg&vÖVçBÖöæÇ’&VfW&Væ6W2&RW†6ÇVFVBg&öÒÖ—76–ær×&W6÷W&6Rv&æ–æw2à¢ÒVF—B&W7VÇG2&RGF6†VBFòF†RFö7VÖVçBæB–æ6ÇVFVB–âÒÖæÇ—¦V¥4ôâ÷WGWBà¢ÒF†R72—2FVÆ–&W&FVÇ’æöâÖFW7G'V7F—fS¢—B&W÷'G2Vç&W6öÇfVBF‡2–ç7FVBöbwVW76–ær&WÆ6VÖVçB÷"FVÆWF–ær552FV6Æ&F–öç2à¢ÒFFVB&Vw&W76–öâFW7G2f÷"fÆ–B–×÷'G2ÂÖ—76–ær–ÖvR&W6÷W&6W2ÂW‡FW&æÂU$Ç2ÂæBæöâÖFW7G'V7F—fRæÇ—6—2à ¢227FvR2ã ¢Ò&V'V–ÇBæF—fRUT"æf–vF–öâFò&WF–âæW7FVBd#"6V7F–öâ†–W&&6‡’à¢ÒUT#2æbç†‡FÖÆæ÷rVÖ—G2fÆ–BæW7FVBöÂöÆ–7G'V7GW&W2à¢ÒUT#"ä5‚æ÷rVÖ—G2æW7FVBæeö–çF†–W&&6‡’v—F‚6WVVçF–ÂÆ”÷&FW"à¢ÒFFVBæW7FVB×6V7F–öâæf–vF–öâ&Vw&W76–öâFW7Bà ¢227FvR2ã0¢ÒFFVB÷F–öæÂ–ÆÆ÷rÖ&6VBRÖ–æ²&7FW"–ÖvR÷F–Ö—¦F–öã¢&÷VæFVB&W6—¦RÂ÷F–öæÂw&—66ÆRÂ¥TrVÆ—G’6öçG&öÂÂÇ†×&W6W'f–ærär÷WGWBÂæB5drôt”b77F‡&÷Vv‚à¢ÒFFVBFWf–6R&W6WG2f÷"vVæW&–2ÂƒB6Æ76–2ÂƒB&òÂæB7&÷75ö–çBà¢ÒFFVB'W76–âôVævÆ—6‚T’ÆæwVvR6VÆV7F–öâ–âF†RvV"æBFW6·F÷g&öçFVæG2âFVfVÇBföÆÆ÷w27—7FVÒÆæwVvS²ÖçVÂ6VÆV7F–öâ—2W'6—7FVB‡vV"Æö6Å7F÷&vRÂFW6·F÷6WGF–æw2’à¢ÒvV"ÆæwVvR6VÆV7F÷"G&ç6ÆFW2F†RÆæF–ærT’æB6VÆV7FVBÖf–ÆR66W76–&–Æ—G’Æ&VÂà ¢227FvR2ãB(	BæF—fRÔô$’bFW‡B–×÷'FW  ¢ÒFFVBæF—fRÆÒFF&6RôÖö&—ö6¶WB'6W"f÷"VæVæ7'—FVBÔô$’bõÆÔDô2f–ÆW2à¢Ò7W÷'G2ÆÔDô26ö×&W76–öâG—W2‡Væ6ö×&W76VB’æB"…ÆÔDô2Å¢×7G–ÆR6ö×&W76–öâ’ÂFW‡BFV6öF–ærf÷"UDbÓ‚Âv–æF÷w2Ó#S"æB6†–gBÔ¤•2Â&6–2Ôô$’ÖWFFFôU…D‚f–VÆG2ÂæB…DÔÂÖÆ–¶RÖ&·W–çFò&öö´Fö7VÖVçFà¢ÒæÖö&–6âæ÷r&RW6VB2æF—fR6÷W&6Rf÷"d#"ôUT"6öçfW'6–öâæBÒÖæÇ—¦Và¢ÒW‡Æ–6—BÆ–Ö—FF–öç3¢E$ÒöVæ7'—FVB&öö·2Â´c‚ô¥s2ÂÔô$’&V6÷&BÖ&6VB–ÖvW2ö6÷fW"ÂVÖ&VFFVBföçG2ÂæBgVÆÂÔô$’×7V6–f–2Ö&·W6VÖçF–72&Ræ÷B7W÷'FVB–âF†—27FvRâ–×÷'BVÖ—G2F–væ÷7F–2&F†W"F†â6–ÆVçFÇ’6Æ–Ö–ærF†÷6R76WG2vW&R&W6W'fVBà ¢227FvR2ãP¢ÒÔô$“b–×÷'FW"æ÷rW‡G&7G2&V6övæ—¦VB–ÖvR–ÆöG2„¥TrÂärÂt”bÂ$ÕÂvV%’g&öÒÆÒ&V6÷&G2&Vv–ææ–ærBF†RÔô$’–ÖvR×&V6÷&B–æFW‚à¢ÒÔô$’Æ–Ör&V6–æFWƒÒ.(
-b#æ&VfW&Væ6W2&RÖVBFòW‡G&7FVB&W6÷W&6RF‡2à¢ÒU…D‚#6÷fW"öfg6WB—2&W6öÇfVBv–ç7BF†R–ÖvR×&V6÷&B–æFW‚æBW‡÷6VB2F†RFö7VÖVçB6÷fW"v†VâF†R&V6÷&B—2&V6övæ—¦VB–ÖvRà¢Ò–×÷'BF–væ÷7F–72&W÷'BF†RçVÖ&W"öbW‡G&7FVB–ÖvW2æBVç&W6öÇfVB6÷fW"&VfW&Væ6W2à¢ÒFFVB&Vw&W76–öâFW7Bf÷"–ÖvR×&V6÷&BW‡G&7F–öâæB&V6–æFW†Ö–ærà ¢227FvR2ã`¢Ò†&FVæVBæF—fRÔô$’b'6W"v–ç7B–çfÆ–B&V6÷&Böfg6WG2Â÷fW'6—¦VBFV6Æ&VBFW‡BÂæB÷WBÖöb×&ævRFW‡B&V6÷&B6÷VçG2à¢ÒFFVBfÆ–FFVBÂ6W&–Æ—¦&ÆR6öçfW'6–öâ÷F–öç2æB–æ—F–ÂGfæ6VB6WGF–æw2T’–âFW6·F÷æBvV"à¢ÒFW6·F÷6öçfW'6–öâÆ–W26öæf–wW&VB–ÖvR÷F–Ö—¦F–öã²vV"6WGF–æw2&R6fVBÆö6ÆÇ’f÷"'&÷w6W"Væv–æR–çFVw&F–öâà ¢227FvR2ã‚(	B7G'V7GW&RVF—BæB÷WFÆ–æR&Wf–Wp ¢ÒFFVB&VBÖöæÇ’7G'V7GW&ÂæÇ—6—2f÷"W‡Æ–6—B†VF–æw2æB†VF–ævÆW72æöFW2à¢ÒFWFV7G2Æöær7G'V7GW&ÂæöFW2W6–ær6öæf–wW&&ÆRv÷&BF‡&W6†öÆG2à¢Ò7&VFW26†FW"×7Æ—B&Wf–Wr&÷÷6Ç2f÷"fW'’ÆöæræöFW3²FöW2æ÷B7Æ—BWFöÖF–6ÆÇ’à¢ÒFFVB7F&ÆR÷WFÆ–æR&Wf–Wr’v—F‚æöFRG—RæB&÷†–ÖFRv÷&B6÷VçBà¢ÒFFVB&Vw&W76–öâFW7G3²æòT’–çFVw&F–öâ–âF†—27FvRà ¢227FvR2ã(	B6öçfW'6–öâ&öf–ÆW2æBW‡æFVB÷F–öç0¢ÒFFVBfÆ–FFVB6†&VB6WGF–æw2f÷"7G'V7GW&RæÇ—6—2Â&W6W'fF–öâ6öçG&öÇ2ÂæB÷WGWB6ö×&W76–öâÖöFRà¢ÒFFVBæÖVB&W6WG3¢&Ææ6VBÂRÔ–æ²ƒB6Æ76–2ÂRÔ–æ²ƒB&òÂ7&÷77ö–çBÂ&6†—fRÂæB6ö×7Bà¢ÒFFVB4Ä’Ò×&W6WFæBÒÖ÷F–öç2Ö§6öæ²¥4ôâ6WGF–æw2÷fW'&–FR&W6WBfÇVW2à¢Ò4Ä’6öçfW'6–öâæ÷r76W2fÆ–FFVB6WGF–æw2FòF†R6öçfW'6–öâF—7F6†W"æB&W7V7G2F†R6ÆVçW6WGF–ærà¢ÒFFVBFW7G2f÷"&W6WG2Â÷F–öâ6W&–Æ—¦F–öâÂæBfÆ–FF–öâà ¢227FvR2ã¢ÒFFVBæF—fRE…B–×÷'FW"v—F‚&w&‚w&÷W–æræBUDbÓ‚õv–æF÷w2Ó#SfÆÆ&6²FV6öF–ærà¢ÒFFVBæF—fRÖ&¶F÷vâ–×÷'FW"f÷"E‚†VF–æw2Â&w&‡2Â÷&FW&VB÷Væ÷&FW&VBÆ—7G2ÂæB&Æö6·V÷FW2à¢ÒVæ&ÆVBæF—fRE…BôÖ&¶F÷vâ6÷W&6R6öçfW'6–öâFò7W÷'FVBd#"æBUT"÷WGWG2à¢ÒFFVB&Vw&W76–öâFW7G2f÷"Væ6öF–æræBÖ&¶F÷vâ7G'V7GW&Rà ¢227FvR2ã0¢ÒFFVBæF—fRE…BæBÖ&¶F÷vâW‡÷'FW'2à¢ÒFFVBÖ&¶F÷vâ&VæFW&–ærf÷"†VF–æw2Â–æÆ–æRV×†6—2ö6öFRöÆ–æ·2ÂÆ—7G2Â&Æö6·V÷FW2Â6öFR&Æö6·2ÂæB&6–2—RF&ÆW2à¢ÒVæ&ÆVBæF—fR6öçfW'6–öç2FòçG‡FÂæÖFÂæBæÖ&¶F÷væ÷WGWBà¢ÒFFVBW‡÷'FW"æBF—7F6†W"FW7G2à  ¢22ã2ãB(	B7FvR2ãS¢tdÒ–×÷'B6ö×ÆWF–öâ70 ¢ÒFFVBtdÒF6²Æ—7B'6–ærv—F‚6†V6¶VB÷Væ6†V6¶VB7FFR&W&W6VçFVB–â6VÖçF–2Æ—7BÖ—FVÒGG&–'WFW2æBF—6&ÆVB6†V6¶&÷‚æöFW2à¢ÒFFVBWFöÆ–æ²Æ—FW&Ç2f÷"…EE…2’U$Ç2Âwwv†÷7G2æBVÖ–ÂFG&W76W2Âv—F‚G&–Æ–ærVæ7GVF–öâ¶WB÷WG6–FRF†RÆ–æ²à¢ÒFFVBtdÒFvf–ÇFW"&V†f–÷"f÷"F—6ÆÆ÷vVB&r…DÔÂFw2Â&W6W'f–ærF†VÒ2FW‡B&F†W"F†â7F—fRÖ&·Wà¢ÒW‡FVæFVBÖ&¶F÷vâW‡÷'BFò&WF–âF6²ÖÆ—7B6†V6¶VB7FFRà¢ÒFFVB&Vw&W76–öâ6÷fW&vRf÷"F6²Æ—7G2ÂWFöÆ–æ·2ÂFvf–ÇFW"æBF6²ÖÆ—7BW‡÷'Bà¢ÒfÆ–FF–öã¢C2FW7G276VC²—F†öâ6ö×–ÆVÆÂ76VBà ¢227FvR2ãr(	BÖ&¶F÷vâW‡÷'B&÷VæB×G&—–×&÷fVÖVçG0 ¢Ò&W6W'fRÖ&¶F÷vâ†&BÆ–æR'&V·2æB†÷&—¦öçFÂ'VÆW2à¢ÒW&6VçBÖVæ6öFR76W2æBVç6fR6†&7FW'2–âW‡÷'FVBÆ–æ²FW7F–æF–öç2à¢Ò&W6W'fRÆ–æ²F—FÆW2–âÖ&¶F÷vâÆ–æ²7–çF‚à¢ÒW66RFW‡BF–Ç2v†Vâ6W&–Æ—¦–ær–æÆ–æR6†–ÆG&Vâà¢ÒFB&Vw&W76–öâFW7G2f÷"F6²ÖÆ—7B7FGW2ÂÆ–æ·2ÂæW7FVBV×†6—2Â†&B'&V·2ÂæB'VÆW2à ¢227FvR2ã€¢ÒFFVB&VBÖöæÇ’6VÖçF–2–ç7V7F–öâf÷"&V6övæ—¦VBfö÷Fæ÷FW2öVæFæ÷FW2æBæ÷FW&Vg2à¢ÒFFVBW‡Æ–6—BÂfÆ–FFVB&6¶Æ–æ²&W—"“²æòWFöÖF–2wVW76W2÷"×WFF–öâGW&–æræÇ—6—2à¢Ò&6¶Æ–æ·2&R–ç6W'FVB–çFòF†Ræ÷FRw2f–æÂ&w&‚v†W&R÷76–&ÆRÂ÷F†W'v—6R–âæWr&w&‚à¢ÒFFVBFW7G2f÷"FWFV7F–öâÂÖ—76–ær&6¶Æ–æ·2Â–FV×÷FVçB&W—"ÂæB–çfÆ–BÖ–æw2à ¢227FvR2ã’(	Bfö÷Fæ÷FR6VÖçF–72–âUT"æBd#"&÷VæBG&—0¢Ò6÷'&V7FVBæÖW76VBWV#§G—V6W&–Æ—¦F–öã¢6öçfW'BF†RÆVv7’Æ—FW&ÂWV#§G—VGG&–'WFR–çFòF†R&÷W"UT"õ2æÖW76R6ò÷WGWB„ÔÂ—2vVÆÂÖf÷&ÖVBà¢Ò&Vv—7FW"F†RUT"æÖW76Rv†Vâ6W&–Æ—¦–ærd#"Â&WF–æ–ærfö÷Fæ÷FRöæ÷FW&VbG—RÖWFFF2æÖW76VBGG&–'WFW2Æöæw6–FR”G2Â‡&Vg2Â&öÆW2æB&6¶Æ–æ²&VÆF–öç2à¢ÒFFVBUT"2ÂUT""æBd#"W‡÷'Bö–×÷'B&÷VæB×G&—FW7G276W'F–æræ÷FR”G2Âæ÷FW&VbF&vWG2Âæ÷FRG—RÂ&6¶Æ–æ²‡&VbæB6VÖçF–2VF—B&W7VÇG2à¢ÒfÆ–FF–öã¢SBFW7G276VC²—F†öâ6ö×–ÆVÆÂ76VBà ¢227FvR2ã# ¢ÒUT"–×÷'Bæ÷rW‡Æ–6—FÇ’&WF–ç2V6‚&VF&ÆR„…DÔÂ7–æR—FVÒ2â–æF—f–GVÂ&öG’–âF†RW†7B7–æR&VF–ær÷&FW"à¢Ò6GW&W27–æR—FV×&VbGG&–'WFW2†–æ6ÇVF–ærÆ–æV#Ò&æò&’ÂÖæ–fW7B&÷W'F–W2ÂÖVF–G—RÂ6÷W&6R‡&VbÂ–G&VbÂæB÷&–v–æÂ–æFW‚–â&öö´Fö7VÖVçBç&÷W'F–W5²vWV%÷7–æUö—FV×2uÖf÷"F÷vç7G&VÒ6öçfW'6–öâöW‡÷'Bà¢ÒFFVB×VÇF’Õ„…DÔÂUT"f—‡GW&R&Vw&W76–öâFW7B6÷fW&–æræöçG&—f–Â7–æR÷&FW"Â&W6W'fVB&öG’&÷VæF&–W2ÂæBæöâÖÆ–æV"—FV×&VbÖWFFFà¢ÒfÆ–FF–öã¢SRFW7G276VBà ¢227FvR2ã#(	BæF—fRUT"×VÇF’ÖFö7VÖVçBW‡÷'@¢ÒUT"W‡÷'FW"æ÷rw&—FW2öæR„…DÔÂ6öçFVçBFö7VÖVçBW"–çFW&æÂ&öö´Fö7VÖVçBæ&öF–W6VçG'’–ç7FVBöbfÆGFVæ–ærÆÂ&öF–W2–çFòFW‡Bö&öö²ç†‡FÖÆà¢ÒvVæW&FW2Öæ–fW7B—FV×2æB7–æR—FV×&Vg2f÷"V6‚6†FW"f–ÆRÂ&W6W'f–ær6÷W&6R—FV×&VfGG&–'WFW27V6‚2Æ–æV#Ò&æò&v†W&Rf–Æ&ÆRà¢ÒUT"2æf–vF–öâæBUT""ä5‚F&vWG2æ÷rö–çBFòF†R6†FW"Fö7VÖVçB6öçF–æ–ærV6‚†VF–ærà¢Ò&WF–ç26†FW"&÷VæF&–W2F‡&÷Vv‚æF—fRUT"W‡÷'Bö–×÷'B&÷VæBG&—2æB¶VW26†FW"×&VÆF—fR&W6÷W&6Rô552&VfW&Væ6W2fÆ–Bà¢ÒFFVB&Vw&W76–öâ6÷fW&vRf÷"GvòÖ6†FW"UT"2W‡÷'BÂæbF&vWG2Â7–æRÖWFFFæB&RÖ–×÷'FVB&öG’&÷VæF&–W2à¢ÒfÆ–FF–öã¢SbFW7G276VC²—F†öâ6ö×–ÆVÆÂ76VBà ¢227FvR2ã#"(	B†VF–ærÖ&6VBUT"6†FW"7Æ—B&Wf–Wp¢ÒFFVB&VBÖöæÇ’6†FW"7Æ—BÆææW"F†B–FVçF–f–W2W†—7F–ærF÷ÖÆWfVÂ†VF–ær÷6V7F–öâ&÷VæF&–W2æB&W÷'G26†FW"F—FÆW2æBW7F–ÖFVBUDbÓ‚FW‡B6—¦Rà¢Ò¶VW2&Vf6RÖFW&–ÂGF6†VBFòF†Rf—'7BFWFV7FVB6†FW#²FöW2æ÷B7&VFR7FæFÆöæR&Vf6R6†FW"à¢ÒFFVBâÇ’G&ç6f÷&ÒF†B&WGW&ç26W&FR&öö´Fö7VÖVçBæB&W6W'fW2æöFR–FVçF—G’Â&öG’GG&–'WFW2ÂÖWFFF÷&W6÷W&6W2÷&÷W'F–W2æB–çFW&æÂ”G2à¢Ò–çFVw&FVB6öçfW'6–öä÷F–öç2ç7Æ—Eö6†FW'6æB7Æ—E÷F&vWEö¶&–çFòæF—fRUT"ôUT#"ôUT#2ô´UT"÷WGWBà¢ÒFFVBFW6·F÷6öçG&öÇ2f÷"Væ&Æ–ær6†FW"7Æ—GF–ærÂ6†ö÷6–ærF&vWB6—¦RæB&Wf–Wv–ær6†FW"&÷VæF&–W2f÷"7W÷'FVBæF—fR6÷W&6Rf÷&ÖG2à¢Ò÷fW'6—¦VB6öçFVçB—2fÆvvVB–â&Wf–Ws²F†R7Æ—GFW"FöW2æ÷B7WB–ç6–FR&w&‚÷6V7F–öâ÷"–çfVçB†VF–æw2à¢ÒfÆ–FF–öã¢cFW7G276VC²—F†öâ6ö×–ÆVÆÂ76VBà ¢227FvR2ã#2(	B7&÷72Ö6†FW"Æ–æ²&W6W'fF–öâ–âUT ¢Ò'V–ÆBâ”B×Fò×7–æRÖFö7VÖVçB–æFW‚&Vf÷&R6W&–Æ—¦–ærUT"„…DÔÂ6öçFVçBà¢Ò&Ww&—FRg&vÖVçBÖöæÇ’–çFW&æÂÆ–æ·2Fò&VÆF—fR6†FW"„…DÔÂÆ–æ·2v†VâF†RF&vWB”B—2Æö6FVB–âF–ffW&VçB7–æRFö7VÖVçBà¢Ò&W6W'fR6ÖRÖFö7VÖVçBg&vÖVçBÆ–æ·22Æö6Â6g&vÖVçF&VfW&Væ6W2à¢Òv—fR&W6÷W&6Rg&vÖVçB&VfW&Væ6W2&V6VFVæ6R÷fW"6†FW"Ög&vÖVçB&÷WF–ærÂ6òd#"–ÖvR÷&W6÷W&6R&VfW&Væ6W2&Ræ÷BG&VFVB2æf–vF–öâÆ–æ·2à¢ÒFFVBW‡÷'FW"ÖÆWfVÂæBd#"×Fò×7Æ—BÔUT"–çFVw&F–öâFW7G2f÷"7&÷72Ö6†FW"F&vWG2à¢ÒfÆ–FF–öã¢c"FW7G276VC²—F†öâ6ö×–ÆVÆÂ76VBà ¢227FvR2ã#B(	Bæf–vF–öâVF—BgFW"6†FW"7Æ—GF–æp¢ÒW‡æFVB&VBÖöæÇ’æf–vF–öâVF—Bv—F‚W"Öö67W'&Væ6RÆö6F–öç2f÷"GWÆ–6FR”G2æB6WBöbÖ—76–ærg&vÖVçBF&vWG2à¢ÒFFVBGf—6÷'’&W—"7VvvW7F–öç2f÷"Ö—76–ærg&vÖVçG2W6–ær66RÖ–ç6Vç6—F—fRW†7BÖF6†W2÷"7G&–ær6–Ö–Æ&—G“²7VvvW7F–öç2æWfW"ÖöF–g’6öçFVçBWFöÖF–6ÆÇ’à¢ÒFFVBW‡Æ–6—Bg&vÖVçB&W—"fÆ–FF–öâæB&W7G&–7FVB&W—"Æ–6F–öâFòÆö6Âg&vÖVçBÖöæÇ’‡&Vg2Â&WfVçF–ær66–FVçFÂVF—G2FòW‡FW&æÂU$Ç2æB7&÷72ÖFö7VÖVçBÆ–æ·2à¢ÒFFVBV×G’Ög&vÖVçBFWFV7F–öâ†‡&VcÒ"2&’æB&Vw&W76–öâFW7G2f÷"GWÆ–6FRÆö6F–öç2Â6æF–FFR7VvvW7F–öç2Â&VBÖöæÇ’æÇ—6—2æB&W—"66÷Rà¢ÒfÆ–FF–öã¢cRFW7G276VC²—F†öâ6ö×–ÆVÆÂ76VBà ¢227FvR2ã#r(	B'&÷w6W"×6–FRUT"&W6÷W&6R&W—"æB6÷’W‡÷'@¢ÒFFVB'&÷w6W"&W—"7F–öâf÷"6–ævÆR6VÆV7FVBUT"v†VâVF—B&W7VÇG26öçF–âVæ—VR&6VæÖR6æF–FFW2à¢Ò&W—'2öæÇ’&VfW&Væ6W2F†B&W6öÇfRFòVæ—VR6¶vR×&W6÷W&6RÖF6†W3²Ö&–wV÷W2öæòÖÖF6‚7VvvW7F–öç2&VÖ–â&W÷'BÖöæÇ’à¢Ò„…DÔÂ&W6÷W&6RGG&–'WFW2æB552W&Â‚–ö–×÷'F&VfW&Væ6W2&RWFFVB–âÖÖVÖ÷'“²VW'’7G&–æw2æBg&vÖVçG2&R&WF–æVBæBF‡2&R&V6Æ7VÆFVB&VÆF—fRFòF†R6÷W&6RFö7VÖVçBà¢Ò&V'V–ÆG2æWrUT"&6†—fRÆö6ÆÇ’Âv—F‚Ö–ÖWG—Vf—'7BæBVæ6ö×&W76VBÂæBG&–vvW'2F÷væÆöBöb÷&W—&VBæWV&6÷“²F†R6VÆV7FVB6÷W&6Rf–ÆR—2æWfW"÷fW'w&—GFVâ÷"WÆöFVBà¢ÒFFVBGWÆ–6FR¤•ÖÖVÖ&W"&V¦V7F–öâæBS"Ö”"Væ6ö×&W76VB×6—¦RÆ–Ö—Bf÷"'&÷w6W"&ö6W76–ærâ¤•cBöVæ7'—FVBVçG&–W2æBVç7W÷'FVB6ö×&W76–öâ&VÖ–âW‡Æ–6—FÇ’Vç7W÷'FVBà¢ÒF†R'&÷w6W"VF—B÷&W—"fÆ÷r—2vFVBFòöæRUT"f÷"&W—#²×VÇF’Öf–ÆR6VÆV7F–öâ&VÖ–ç2VF—BÖöæÇ’à¢ÒfÆ–FF–öã¢¦f67&—B7–çF‚6†V6²ÂæöFR†VÇW"÷F‚FW7G2ÂvVæW&FVB¤•–çFVw&—G’6†V6²†Vç¦—×F’ÂæBs—F†öâFW7G276VBâgVÆÂ6‡&öÖ—VÒT’6Öö¶RFW7B6÷VÆBæ÷B&R6ö×ÆWFVB&V6W6R†VFÆW726‡&öÖ—VÒ7FÆÆVBGW&–ær7F'GW–âF†—2Vçf—&öæÖVçBà  ¢227FvR2ã#‚(	BfW&–g’&W—&VBUT"÷WGW@¢ÒFFVB¤•5$2Ó3"fW&–f–6F–öâGW&–ærW‡G&7F–öã²Væ6ö×&W76VB6—¦RæB6†V6·7VÒ×W7B&÷F‚ÖF6‚6VçG&ÂÖF—&V7F÷'’ÖWFFFà¢ÒgFW"'&÷w6W"×6–FR&W6÷W&6R&W—"æB¤•&V'V–ÆBÂ&V÷VâF†RvVæW&FVBUT"æB&W'Vâ6¶vR÷&W6÷W&6RVF—B&Vf÷&RF÷væÆöBà¢ÒW‡G&7BWfW'’÷WGWB¤•ÖVÖ&W"FòfÆ–FFRÆÂÖVÖ&W"6†V6·7V×2æB6—¦W2Âæ÷BöæÇ’f–ÆW2&VBGW&–ærF†RVF—Bà¢ÒfW&–g’F†RUT"Ö–ÖWG—V6öçFVçBÂf—'7BÆö6Â¤•ÖVÖ&W"Æ6VÖVçBÂf—'7B6VçG&ÂÖF—&V7F÷'’VçG'’ÂæBVæ6ö×&W76VB7F÷&vRÖWF†öBà¢Ò&W÷'BF†R&VÖ–æ–ær'&ö¶Vâ&VfW&Væ6W2æBÖ—76–ærÖæ–fW7B&W6÷W&6W2gFW"&W—#²vVæW&FVB6÷’—2Ö&¶VBfW&–f–VBöæÇ’gFW"6¶vRõ¤•fÆ–FF–öâ7V66VVG2à¢ÒfÆ–FF–öã¢æöFRÒÖ6†V6²vV"öæ§6Â—F†öâ6ö×–ÆVÆÆÂæBs—FW7BFW7G276VBà ¢227FvR2ã#’(	B&Vf÷&RögFW"UT"&W—"&W÷'@¢ÒFFVB&WW6&ÆR'&÷w6W"×6–FR&W÷'B6ö×&F÷"f÷"–æ—F–ÂæB÷7B×&V'V–ÆBVF—B&W7VÇG2à¢Ò&W÷'G2—77VR6÷VçG2&Vf÷&RögFW"Â&W6öÇfVB&VfW&Væ6W2Â&Wf–÷W6Ç’&W÷'FVB&VfW&Væ6W27F–ÆÂ&W6VçBÂæWvÇ’FWFV7FVB&VfW&Væ6W2ÂæBÖæ–fW7B—77VW2–âF†R6ÖR6FVv÷&–W2à¢ÒÆ—7G2F†R6öæ7&WFR6÷W&6R÷F&vWBö6æF–FFRf÷"&WÆ6VÖVçG2F†BvW&R7GVÆÇ’Æ–VBÂ–æ6ÇVF–ærö67W'&Væ6R6÷VçG3²Væ—VRf–ÆVæÖR7VvvW7F–öç2F†BF–Bæ÷B6†ævR&VfW&Væ6R&Ræ÷B&W÷'FVB2Æ–VBà¢ÒFFVB'W76–âæBVævÆ—6‚FWF–ÆVB&W÷'Bf÷&ÖGF–æræBæöFRæ§2&Vw&W76–öâFW7G2f÷"&W6öÇfVB÷&VÖ–æ–æröæWr&VfW&Væ6RæBÖæ–fW7B—77VR6Æ76–f–6F–öç2à¢ÒfÆ–FF–öã¢æöFRÒÖ6†V6²vV"öæ§6ÂæöFRÒÖ6†V6²vV"÷&W—"×&W÷'Bæ§6ÂæöFRFW7G2ö§2÷&W—"×&W÷'BçFW7Bæ6§6Âs—FW7BFW7G2ÂæB—F†öâ6ö×–ÆVÆÂ76VBà ¢227FvR2ã3(	B†&FVâ'&÷w6W"UT"¤•fÆ–FF–öâæB&W6W'fR6¶vRÖWFFF¢ÒFFVB7G&–7B¤•ÖVÖ&W"×F‚fÆ–FF–öã¢&V¦V7B'6öÇWFRöG&—fRF‡2Â&6·6Æ6†W2ÂG&fW'6Â6VvÖVçG2ÂV×G’F‚6ö×öæVçG2Â6öçG&öÂ6†&7FW'2æBVç6fRæÖW2&Vf÷&R&W6÷W&6RVF—B÷"&W—"à¢ÒfÆ–FFRTô4BF—6²f–VÆG2ö6öÖÖVçB&÷VæG2Â6Æ76–2Õ¤•Æ–Ö—G2æBW†7B6VçG&ÂÖF—&V7F÷'’&÷VæG3²&V¦V7B×VÇF’ÖF—6²æB¤•cB&6†—fW2W‡Æ–6—FÇ’à¢ÒfÆ–FFR6VçG&ÂÖF—&V7F÷'’VçG'’&÷VæG2ÂUDbÓ‚æÖW2Âäd2æÖR6öÆÆ—6–öç2Â7W÷'FVB6ö×&W76–öâÖWF†öG2öfÆw2ÂÆö6Â×g2Ö6VçG&ÂæÖW2öfÆw2öÖWF†öB÷6—¦W2ô5$2ÂFFFW67&—F÷'2æBÆö6ÂFF&ævW3²&V¦V7B÷fW&Æ–ær¤•&V6÷&G2à¢ÒFFVB&W6÷W&6RÖW††W7F–öâwV&G3¢#SbÖ”"F÷FÂVæ6ö×&W76VBÂ#‚Ö”"W"ÖVÖ&W"æB3£Ö†–×VÒW‡ç6–öâ&F–òà¢Ò&V'V–ÆG2&WF–â÷&–v–æÂDõ2F–ÖW7F×2æB–çFW&æÂöW‡FW&æÂf–ÆRGG&–'WFW2v†–ÆRæ÷&ÖÆ—¦–ær÷WGWBVçG&–W2Fò7F÷&VB¤•ÖVÖ&W'3²Ö–ÖWG—V&VÖ–ç2f—'7BæB7F÷&VBà¢ÒFFVB2æöFRæ§26V7W&—G’FW7G26÷fW&–ærG&fW'6ÂÂF‚f÷&×2ÂTô4BÂÆö6Âö6VçG&Â6öç6—7FVæ7’Â÷fW&Æ–ærVçG&–W2ÂfÆw2Â6ö×&W76–öâæBW‡ç6–öâÆ–Ö—G2à¢ÒfÆ–FF–öã¢æöFRæ§2¤•6V7W&—G’FW7G2Â¦f67&—B7–çF‚6†V6·2Â—F†öâ6ö×–ÆVÆÂæB—FW7B7V—FR76VBà ¢227FvR2ã3(	B'&÷w6W"UT"&W—"–çFVw&F–öâ6÷fW&vP ¢ÒFFVB&VÂ6‡&öÖ—VÒVæB×FòÖVæBFW7Bf÷"F†R'&÷w6W"w26ö×ÆWFRÆö6ÂUT"&W—"Fƒ¢6VÆV7Bf—‡GW&RÂVF—B'&ö¶Vâ&VfW&Væ6W2ÂÇ’öæÇ’Væ—VR&W—"Â&V'V–ÆBÂ&RÖVF—BÂfW&–g’¤•7G'V7GW&Rô5$2ÂæBfÆ–FFRF†RF÷væÆöFVB6÷’à¢ÒF†Rf—‡GW&R–æ6ÇVFW2öæRVæ—VVÇ’&W—&&ÆRÖ—76–ær&W6÷W&6RæBöæRÖ&–wV÷W2f–ÆVæÖRÖF6ƒ²F†RFW7B6öæf—&×2Ö&–wV—G’—2ÆVgBVæ6†ævVBæB67W&FVÇ’&W÷'FVBà¢Òf—†VB'&÷w6W"v÷&¶fÆ÷r–çFVw&F–öâ'Vs¢F†R÷7B×&W—"6ö×&—6öâæ÷r6ÆÇ2F†RW‡÷'FVBV–æ·‡E&W—%&W÷'Bæ6ö×&R‚–’&F†W"F†ââVæFVf–æVB6ö×&TVF—E&W÷'G2‚–gVæ7F–öâà¢ÒFFVBF†R÷F–öæÂ'&÷w6W"×FW7FFWVæFVæ7’W‡G&æBFVF–6FVB4’¦ö"f÷"Æ—w&–v‡B6‡&öÖ—VÒ–çFVw&F–öâFW7G2à ¢227FvR2ã3"(	BUT""ó2æf–vF–öâVF—BæB7FvR26Æ÷6V÷W@ ¢ÒFFVBÆö6ÂÂ&VBÖöæÇ’æf–vF–öâVF—Bf÷"UT"2æbç†‡FÖÆæBUT""ä5‚à¢Ò6†V6·2æbÖæ–fW7BFV6Æ&F–öç2ÂÖ—76–æræf–vF–öâFö7VÖVçG2ÂÖ—76–ærÆ–æ¶VBf–ÆW2ÂVç&W6öÇfVBg&vÖVçB”G2ÂÖÆf÷&ÖVBæf–vF–öâ„ÔÂÂæB„…DÔÂFW7F–æF–öç2÷WG6–FRF†R7–æRà¢Ò†æFÆW26ÖRÖFö7VÖVçBg&vÖVçBÆ–æ·26÷'&V7FÇ“²W‡FW&æÂÆ–æ·2&RW†6ÇVFVBà¢Òæf–vF–öâf–æF–æw2&R–æ6ÇVFVB–âF†R'&÷w6W"VF—B&W÷'B–â'W76–âæBVævÆ—6‚âæòæf–vF–öâÆ–æ·2&RWFöÖF–6ÆÇ’&Ww&—GFVâà¢ÒFFVB6‡&öÖ—VÒ–çFVw&F–öâf—‡GW&Rv—F‚–çFVçF–öæÆÇ’'&ö¶VâUT"2æBä5‚F&vWG2ÇW2fÆ–B6ÖRÖFö7VÖVçBg&vÖVçBà¢ÒfÆ–FF–öã¢s—FW7BFW7G276VC²ræöFRFW7G276VC²¦f67&—B7–çF‚6†V6·2æB—F†öâ6ö×–ÆVÆÂ76VBà ¢222&öFÖG&ç6—F–öà ¥7FvR2w2'&÷w6W"UT"VF—B÷&W—"Ö–ÆW7FöæR—2æ÷r6Æ÷6VBf÷"F†—2—FW&F–öââF†RæW‡B¢¦vÆö&Â7FvR—27FvRC¢æF—fRFW‡Bf÷&ÖG2¢¢Â7F'F–ærv—F‚E…B–×÷'BöW‡÷'BæBF†VâgVÆÂ6öÖÖöäÖ&²ôtdÒÖ&¶F÷vâ7W÷'Bâ7FvRBv–ÆÂæ÷B&R7Æ—B–çFòâVæFÆW726†–âöbF–ç’çVÖ&W&VB7FvW3²6†ævW2v–ÆÂ&Rw&÷WVB–çFòÖVæ–ævgVÂ–×ÆVÖVçFF–öâÖ–ÆW7FöæW2æBFVÆ—fW&VBv—F‚FW7G2à  ¢227FvRBã(	BæF—fRFW‡Bf÷&ÖG3¢FV6öF–æræBÖ&¶F÷vâ&÷VæB×G&—  ¢Ò7F'FVBF†R7FvRBvÆö&ÂÖ–ÆW7FöæRf÷"æF—fRE…BæBÖ&¶F÷vâFFW'2à¢ÒE…BæBÖ&¶F÷vâ–×÷'Bæ÷r6†&RFWFW&Ö–æ—7F–2$ôÒÖv&RFV6öF–ærf÷"UDbÓ‚ÂUDbÓbæBUDbÓ3#²WFöÖF–2fÆÆ&6²G&–W27G&–7BUDbÓ‚Âv–æF÷w2Ó#SÂv–æF÷w2Ó#S"ÂF†Vâ•4òÓƒƒS’Óà¢ÒFFVBW‡Æ–6—BVæ6öF–æv÷fW'&–FRFò–×÷'E÷G‡B‚–æB–×÷'EöÖ&¶F÷vâ‚–²F†R6VÆV7FVB6öFV2—2&V6÷&FVB–âFö7VÖVçB&÷W'F–W2à¢ÒFFVBÆ–æUöÖöFSÒ'&w&‡2'Â&Æ–æW2&FòE…B–×÷'BÂ&WF–æ–ær&w&‚ÖöFR2F†RFVfVÇBà¢ÒÖ&¶F÷vâtdÒF&ÆRÆ–væÖVçB†ÆVgBö6VçFW"÷&–v‡B’—2&W6W'fVB'’æF—fRW‡÷'BæB&÷VæB×G&—FW7FVBà¢ÒWFFVB&öFÖæB&ö¦V7BfW'6–öâFòãBãà¢ÒfÆ–FF–öã¢sb—FW7BFW7G276VC²æöFRæ§2¤•÷&W÷'BFW7G2Â—F†öâ6ö×–ÆVÆÂÂæB¦f67&—B7–çF‚6†V6·276VBà ¢227FvRBãB(	BE…B–×÷'B6öçG&öÇ2–â4Ä’æBFW6·F÷T ¢ÒFFVBfÆ–FFVB6†&VB6öçfW'6–öâ6WGF–æw2G‡EöVæ6öF–ævæBG‡EöÆ–æUöÖöFV²6WGF–æw26W&–Æ—¦RF‡&÷Vv‚F†RW†—7F–ær÷F–öç2¥4ôâÖV6†æ—6Òà¢ÒæF—fRE…B6öçfW'6–öâæ÷r76W2F†R6VÆV7FVBFV6öF–æræBÆ–æR–çFW'&WFF–öâFòF†RE…B–×÷'FW"âæF—fRÖ&¶F÷vâ6öçfW'6–öâÇ6òW6W2F†R6VÆV7FVB–çWBVæ6öF–ærà¢ÒFFVB4Ä’fÆw2Ò×G‡BÖVæ6öF–ævæBÒ×G‡BÖÆ–æRÖÖöFV²6öÖÖæBÖÆ–æRfÇVW2÷fW'&–FR&W6WBæB÷F–öç2¥4ôâfÇVW2à¢ÒFFVBFW6·F÷6öçG&öÇ2f÷"E…BôÖ&¶F÷vâ–çWBVæ6öF–æræBE…BÆ–æR†æFÆ–ærÂv—F‚'W76–âôVævÆ—6‚Æ&VÇ2æBW'6—7FVB6WGF–æw2à¢ÒFFVB&Vw&W76–öâ6÷fW&vRf÷"÷F–öâfÆ–FF–öâ÷6W&–Æ—¦F–öâÂæF—fRE…B×FòÔd#"6öçfW'6–öâv—F‚v–æF÷w2Ó#SæBÆ–æR×&W6W'f–ærÖöFRÂFVfVÇB&w&‚¦ö–æ–ærÂæB4Ä’÷F–öâ&÷vF–öâà¢ÒfÆ–FF–öã¢ƒ2—FW7BFW7G2ÂæöFRæ§2¤•÷&W÷'BFW7G2Â—F†öâ6ö×–ÆVÆÂÂ¦f67&—B7–çF‚6†V6·2ÂæB¤•–çFVw&—G’6†V6·276VBà  ¢227FvRBãR(	B&W6W'fR&r…DÔÂ–âÖ&¶F÷vâW‡÷'@ ¢Òf—†VBÖ&¶F÷vâ&÷VæB×G&—Æ÷73¢Vç&V6övæ—¦VB–æÆ–æR…DÔÂVÆVÖVçG2vW&RfÆGFVæVBFòF†V—"FW‡B6öçFVçBGW&–ærW‡÷'Bà¢ÒÖ&¶F÷vâW‡÷'Bæ÷r&WF–ç2Væ¶æ÷vâ–æÆ–æR…DÔÂFw2æBF†V—"GG&–'WFW2Âv—F‚…DÔÂ×6fRGG&–'WFR÷FW‡BW66–æræBfö–BÖVÆVÖVçB6W&–Æ—¦F–öâà¢Ò&r&Æö6²…DÔÂ7V6‚2ÆFWF–Ç3æöÇ7VÖÖ'“æ—2&WF–æVB–ç7FVBöb&V–ærfÆGFVæVC²GG&–'WFRÖ&V&–ærF—fö6V7F–öææöFW2&R6W&–Æ—¦VB2…DÔÂà¢ÒFFVB&Vw&W76–öâFW7G2f÷"7W7FöÒ–æÆ–æRFw2ÂGG&–'WFW26öçF–æ–ærVæ6öFVB×W'6æG2ÂFWF–Ç2÷7VÖÖ'’&Æö6·2ÂæB&WVFVB–×÷'BöW‡÷'Bà¢ÒfÆ–FF–öã¢ƒR—FW7BFW7G276VC²æöFRæ§2FW7G2Â7–çF‚6†V6·2Â6ö×–ÆVÆÂæB¤•–çFVw&—G’6†V6·276VBà ¢22ãBã¢ÒFFVBFWFW&Ö–æ—7F–2FW‡BVæ6öF–ærF–væ÷7F–72f÷"$ôÒÂ7G&–7BUDbÓ‚ÂæBÆVv7’fÆÆ&6²6VÆV7F–öâà¢ÒÒÖæÇ—¦Væ÷r7W÷'G2E…BæBÖ&¶F÷vâ–çWBæB&W÷'G26VÆV7FVBVæ6öF–ærÂFWFV7F–öâÖWF†öBÂ6öæf–FVæ6RÂv&æ–æw2ÂæB&w&‚6÷VçBà¢ÒFFVB&Vw&W76–öâFW7G2f÷"Væ6öF–ærF–væ÷7F–72æB4Ä’¥4ôâ&W÷'G2à  ¢227FvRBã(	B6öÖÖöäÖ&²ôtdÒ6VÖçF–2f—‡GW&RVF—@ ¢ÒFFVBfö7W6VB#BÖ66R6VÖçF–2&Vw&W76–öâ7V—FR6÷fW&–ær6÷&R6öÖÖöäÖ&²&Æö6²æB–æÆ–æR6öç7G'V7G2ÇW2F†RVæ&ÆVBtdÒW‡FVç6–öç2à¢ÒFFVBFö72ôÔ$´Dõtåô4ôädõ$Ôä4RæÖFFö7VÖVçF–ær'6W"F–ÆV7BÂFW7FVBfVGW&RÖG&—‚Â6÷W&6RÖf÷&ÖBæ÷&ÖÆ—¦F–öâÂæB¶æ÷vâ&W6W'fF–öâ&÷VæF&–W2à¢ÒW‡Æ–6—FÇ’Fö7VÖVçFVBF†BF†RgVÆÂW7G&VÒ6öÖÖöäÖ&²ã3ã"æBtdÒã#’ÖvfÒ6öæf÷&Öæ6RFF6WG2†fRæ÷B–WB&VVâ'Vã²fö7W6VBf—‡GW&W2&Ræ÷B&W6VçFVB2gVÆÂ6öæf÷&Öæ6Rà¢ÒfÆ–FF–öã¢b—FW7BFW7G276VC²æöFRæ§2¤•÷&W÷'BFW7G2æB7–çF‚6†V6·276VBà ¢227FvRBãr(	B¶VW–æfW'&VBE…Bf–ÆVæÖRF—FÆR÷WBöbFW‡B6öçFVç@ ¢ÒE…B–×÷'B6öçF–çVW2FòW6RF†R6÷W&6Rf–ÆVæÖR2V&öö²F—FÆRÖWFFFÂ'WBæ÷rÖ&·2F†BF—FÆR2–æfW'&VB&F†W"F†â6÷W&6R6öçFVçBà¢ÒE…BæBÖ&¶F÷vâW‡÷'BæòÆöævW"–æ¦V7BF†B–æfW'&VBf–ÆVæÖR2f—6–&ÆRf—'7BÆ–æR÷"†VF–ærÂ&WfVçF–ærE…B(i"E…Bg&öÒGWÆ–6F–ærF†Rf–ÆVæÖRæBE…B(i"Ö&¶F÷vâg&öÒ–çfVçF–ær†VF–ærà¢ÒW‡Æ–6—BF—FÆW2g&öÒV&öö²ÖWFFF&VÖ–â–æ6ÇVFVB–âE…BW‡÷'Bà¢ÒFFVB&Vw&W76–öâFW7G2f÷"E…B(i"E…BæBE…B(i"Ö&¶F÷vâÂÇW2W‡Æ–6—BÖWFFFF—FÆRW‡÷'Bà¢ÒfÆ–FF–öã¢3‚—FW7BFW7G276VC²ræöFRæ§2FW7G276VC²—F†öâ6ö×–ÆVÆÂæB¦f67&—B7–çF‚6†V6·276VBà ¢227FvRBã#(	BVÖ&VBÆö6ÂÖ&¶F÷vâ–ÖvR&W6÷W&6W0 ¢ÒÖ&¶F÷vâ–×÷'B&W6öÇfW2&VÆF—fRÆö6Â–ÖvR&VfW&Væ6W2æBVÖ&VG2F†R&VfW&Væ6VB'—FW2–âF†RFö7VÖVçB&W6÷W&6R6öÆÆV7F–öâà¢ÒUT"W‡÷'B6âæ÷r6¶vRF†÷6R–ÖvR76WG2æB&Ww&—FRF†R–ÖvR&VfW&Væ6RFòF†RUT"&W6÷W&6RF‚à¢Ò&VÖ÷FRöFFö'6öÇWFR&VfW&Væ6W2&R&W6W'fVBv—F†÷WBæWGv÷&²66W73²Ö—76–ærÆö6Â&W6÷W&6W2&öGV6RF–væ÷7F–72à¢ÒFFVBFW7G2f÷"76RÖ6öçF–æ–ær76WBF‡2æBÖ&¶F÷vâ(i"UT"(i"Ö&¶F÷vâÖÖöFVÂ&W6÷W&6R&÷VæB×G&—à ¢227FvRBã#"(	BÖ&¶F÷vâ–ÖvR&W6÷W&6RW‡÷'@ ¢ÒÖ&¶F÷vâW‡÷'B6÷–W2&VfW&Væ6VBVÖ&VFFVB–ÖvR'—FW2–çFò6–&Æ–ærÇ7FVÓå÷&W6÷W&6W6föÆFW"æB&Ww&—FW2–ÖvR&VfW&Væ6W2Fò&VÆF—fRF‡2à¢ÒW‡FW&æÂæBVç&W6öÇfVB&VfW&Væ6W2&R&W6W'fVC²W†—7F–ær&W6÷W&6Rf–ÆW2&Ræ÷B÷fW'w&—GFVâæBf–ÆVæÖR6öÆÆ—6–öç2&V6V—fR†6‚Ö&6VB7Vff—†W2à¢ÒFFVB&Vw&W76–öâFW7G2f÷"6÷–VB–ÖvR6öçFVçBÂ&Ww&—GFVâF‡2Â&VÖ÷FR–ÖvR&W6W'fF–öâÂæB6öÆÆ—6–öâ†æFÆ–ærà  ¢227FvRBã#2(	B&WVF&ÆRÖ&¶F÷vâ&W6÷W&6RW‡÷'@ ¢ÒÖ&¶F÷vâ–ÖvR7&6&Ww&—F–æræ÷r÷W&FW2öâFVW6÷“²F†R6÷W&6R&öö´Fö7VÖVçF—2æ÷B×WFFVBà¢ÒW‡÷'F–ærF†R6ÖR&öö²Fò×VÇF—ÆR÷WGWBF‡2&öGV6W2–æFWVæFVçB&W6÷W&6RÖföÆFW"F‡2à¢ÒÆö6Â–ÖvRVW'’7G&–æw2æBg&vÖVçG2&R&WF–æVBgFW"&Ww&—F–ærà¢ÒFFVB&Vw&W76–öâFW7Bf÷"&WVFVBW‡÷'G2Â6÷W&6RÖÖöFVÂ–Ö×WF&–Æ—G’Â6÷–VB'—FW2ÂæBVW'’ög&vÖVçB&WFVçF–öâà¢ÒfW'6–öã¢ãBã#"à ¢227FvRBã#B(	BÖ&¶F÷vâÆ–æ¶VB×&W6÷W&6RW‡÷'@¢ÒÖ&¶F÷vâW‡÷'Bæ÷r6÷–W2VÖ&VFFVBF÷væÆöF&ÆR&W6÷W&6W2&VfW&Væ6VB'’Æö6Â‡—W&Æ–æ·2†f÷"W†×ÆRDbGF6†ÖVçG2’FòF†R6–&Æ–ær&W6÷W&6W2F—&V7F÷'’æB&Ww&—FW2F†V—"‡&Vg2à¢ÒVW'’7G&–æw2æBg&vÖVçG2&R&WF–æVC²W†—7F–ærf–ÆW2&Ræ÷B÷fW'w&—GFVâæB&W6÷W&6RæÖW2&R6æ—F—¦VBà¢ÒW‡÷'B6öçF–çVW2Fò÷W&FRöâFVW6÷’âW‡FW&æÂÂVç&W6öÇfVBÂg&vÖVçBÖöæÇ’ÂæB–çFW&æÂ…DÔÂõ„…DÔÂFö7VÖVçBÆ–æ·2&R&W6W'fVBà¢ÒFFVB&Vw&W76–öâFW7G2f÷"Æ–æ¶VB×&W6÷W&6R'—FW2ÂU$Â7Vff—‚&W6W'fF–öâÂÖöFVÂ–Ö×WF&–Æ—G’ÂæBW†6ÇW6–öâöb–çFW&æÂ„…DÔÂf–ÆW2à¢ÒfÆ–FF–öã¢SB—F†öâFW7G276VBà ¢227FvRBã#b(	BÖ&¶F÷vâ(iBUT"ôd#"&W6÷W&6R&÷VæB×G&—VF—@ ¢ÒÖ&¶F÷vâ–×÷'Bæ÷rVÖ&VG2&VÆF—fRÆö6ÂF÷væÆöF&ÆRÆ–æ·2†f÷"W†×ÆRDbGF6†ÖVçG2’2&öö²&W6÷W&6W2Â&W6W'f–ærU$ÂVW'’ög&vÖVçB7Vff—†W2æBVæf÷&6–ærF†R6ÖR6÷W&6RÖF—&V7F÷'’&÷VæF'’2Æö6Â–ÖvW2à¢ÒUT"W‡÷'BÖ2&W6÷W&6R&VfW&Væ6W2g&öÒ&÷F‚‡&VfæB7&6²UT"–×÷'Bæ÷&ÖÆ—¦W2Öæ–fW7B×&W6÷W&6RÆ–æ·2v†–ÆRÆVf–ær&VÆF—fR„…DÔÂ7–æRæf–vF–öâ–çF7Bf÷"6†FW"Öv&RÖ&¶F÷vâ6öçfW'6–öâà¢Òd#"VÖ&VFFVBÆ–ÖvR‡&VcÒ"6&–æ'’Ö–B#ææöFW2W‡÷'B2Ö&¶F÷vâ–ÖvW2v—F‚6÷–VB&W6÷W&6R'—FW2à¢ÒFFVB7&÷72Öf÷&ÖB–çFVw&F–öâFW7G2f÷"Ö&¶F÷vâ(i"UT"(i"Ö&¶F÷vâF÷væÆöF&ÆR×&W6÷W&6RÆ–æ·2ÂG&fW'6Â÷7–ÖÆ–æ²&÷FV7F–öâÂ&VÖ÷FRÖÆ–æ²æöâÖfWF6†–ærÂæBd#"–ÖvR(i"Ö&¶F÷vâ(i"d#"(i"Ö&¶F÷vâ&–æ'’&W6W'fF–öâà¢ÒfÆ–FF–öã¢c2—F†öâFW7G2æBræöFRæ§2FW7G276VC²6ö×–ÆRæB¦f67&—B7–çF‚6†V6·276VBà¢ÒfW'6–öã¢ãBã#Rà  ¢227FvRBã3’(	BÖ&¶F÷vâ6öæf÷&Öæ6R&W÷'BVF—@ ¢ÒFFVBfÆ–FF÷"f÷"7FvRBã3‚6öæf÷&Öæ6R&W÷'B&÷fVææ6RÂf—‡GW&Rf–ævW'&–çG2ÂW7G&VÒ6öÖÖ—B”G2ÂæB&V6öæ6–ÆVBF÷FÇ2à¢Ò4’æ÷rVF—G2æBWÆöG2F†R&W÷'BÇW2âVF—B7VÖÖ'’WfVâv†VâW7G&VÒ6öæf÷&Öæ6Rf–ÇW&W2ö67W"à¢ÒæòW7G&VÒ6öæf÷&Öæ6R&W7VÇB—26Æ–ÖVBv—F†÷WB–ç7V7F–ærF†R4’'F–f7Bà 
+## Stage 4.380 â€” content-aware Android folder deduplication
+
+- Compute the same two-fingerprint content identity used by file selections while Android streams SAF folder entries into its bounded cache.
+- Deduplicate repeated same-name, same-content books across folder imports and the existing queue without rereading cached payloads in Flutter. Preserve same-name, same-size books when their content differs.
+- Remove validated SAF cache copies that were skipped as duplicates or rejected by queue limits, while retaining every path still referenced by the queue.
+- Synchronize product version 0.4.279, web stage 4.380 and Android build number 4380.
+
+## Stage 4.379 â€” collision-safe cover assets in Android exports
+
+- Generate distinct identifiers for the cover-specific copy of a shared image, avoiding collisions with source asset IDs and inline markers.
+- Preserve the original marker for chapter references and apply the cover transform only to the uniquely identified cover asset.
+- Synchronize product version 0.4.278, web stage 4.379 and Android build number 4379.
+
+## Stage 4.378 â€” register independent cover payloads in browser EPUB exports
+
+- Add a collision-safe EPUB resource when browser-local cover processing produces bytes that differ from the shared inline image resource.
+- Keep EPUB 2 cover metadata and EPUB 3 cover-image properties aligned with the actual processed cover payload.
+- Synchronize product version 0.4.277, web stage 4.378 and Android build number 4378.
+
+## Stage 4.377 â€” separate cover and interior image optimization
+
+- Add independent cover and interior image optimization switches to Desktop, browser-local Web, self-hosted native conversion and offline Android.
+- Preserve source image resources when cover and inline uses need different transforms; retain per-image exclusions and let each format exporter emit a distinct cover payload where required.
+- Keep both scopes enabled by default and persist the scope choices in Desktop, Web and Android settings.
+- Synchronize product version 0.4.276, web stage 4.377 and Android build number 4377.
+
+## Stage 4.376 â€” per-image optimization controls
+
+- Add a per-book image preview toggle to opt individual embedded images out of export optimization in Desktop, browser-local Web, self-hosted native conversion and offline Android.
+- Preserve excluded resource bytes and show the original instead of a misleading processed preview. Keep exclusions keyed to source resources and store only paths, not image payloads.
+- Reject the native-only exclusion option when Calibre is explicitly selected; keep GitHub Pages conversion local.
+- Synchronize product version 0.4.275, web stage 4.376 and Android build number 4376.
+
+## Stage 4.375 â€” format-aware cover edit controls
+
+- Disable browser cover selection/removal when the selected output cannot embed a cover, and show a localized explanation while retaining the ability to clear a pending edit.
+- Mark per-book cover inspection/replacement/removal and the Desktop, browser-local, native API and Android offline paths complete in the project checklist. Record the current Android offline output boundary.
+- Synchronize product version 0.4.274, web stage 4.375 and Android build number 4375.
+
+## Stage 4.374 â€” offline Android cover controls
+
+- Add per-book cover selection, removal and reset to the Android image preview sheet. Keep edits in the queue item and apply them to offline EPUB, FB2 and FB3 exports without copying image payloads.
+- Use offline conversion for edited covers so source asset identities remain consistent and never send a mismatched path to the native API.
+- Synchronize product version 0.4.273, web stage 4.374 and Android build number 4374.
+
+## Stage 4.373 â€” per-book cover selection and removal
+
+- Add output-only per-book cover replacement/removal by selecting an embedded image. Native/Desktop, browser-local conversion and the self-hosted API resolve the selection against the imported image resource path; source book bytes remain unchanged.
+- Keep the existing browser image dialog and navy/lime visual style, with RU/EN controls and clear native-engine/output-format constraints.
+- Synchronize product version 0.4.272, web stage 4.373 and Android build number 4373. Android offline UI parity remains on the roadmap.
+
+## Stage 4.372 â€” mobile workflow assertion alignment
+
+- Update browser integration to verify the conversion controls use a vertical flex stack on mobile, matching the new workflow card layout.
+- Synchronize product version 0.4.271, web stage 4.372 and Android build number 4372.
+
+## Stage 4.371 â€” grouped settings integration alignment
+
+- Update browser integration setup to expand visible grouped settings before manipulating their controls. Preserve the collapsed-by-default production layout.
+- Synchronize product version 0.4.270, web stage 4.371 and Android build number 4371.
+
+## Stage 4.370 â€” queue clarity and localized workflow labels
+
+- Show the empty-queue guidance before any file interaction and retain it after clearing the queue. Center the engine-ready status within the conversion panel.
+- Localize the output/settings region label and AZW8 output name in Russian and English.
+- Synchronize product version 0.4.269, web stage 4.370 and Android build number 4370.
+
+## Stage 4.369 â€” workflow-first browser layout
+
+- Reorganize the web workspace into a clear book queue, output/conversion panel and grouped optional settings while retaining the existing navy-and-lime visual identity. Make the primary output action visible beside the queue on desktop and stack the same workflow on mobile.
+- Add localized step labels, queue count and an empty state; retain all existing conversion controls and accessible live status.
+- Synchronize product version 0.4.268, web stage 4.369 and Android build number 4369.
+
+## Stage 4.368 â€” per-book metadata edits for MOBI and KF8
+
+- Apply title, authors, language, identifiers, subjects, description, publisher and date edits to native MOBI/AZW/AZW3/AZW8 and browser-local MOBI/AZW/AZW3/AZW8 exports. Desktop, self-hosted Web and Android server-assisted conversion use the native adapters.
+- Reject series edits because these MOBI/KF8 writers do not represent series metadata. Keep source books unchanged.
+- Synchronize product version 0.4.267, web stage 4.368 and Android build number 4368.
+
+## Stage 4.367 â€” per-book metadata edits for FB3 export
+
+- Apply selected metadata edits to native FB3 and FB3.zip, browser-local FB3 and FB3.zip, and offline Android FB3 and FB3.zip. Desktop, self-hosted Web and server-assisted Android use the native FB3 adapter.
+- Support title, authors, language, subjects, description, publisher, date and identifiers; reject series fields because the FB3 adapter does not currently represent them. Keep source books unchanged.
+- Synchronize product version 0.4.266, web stage 4.367 and Android build number 4367.
+
+## Stage 4.366 â€” bound Android lazy source reads
+
+- Stream path-backed queued books into a bounded buffer. Stop immediately if a source grows beyond the configured per-file ceiling, and reject it if the byte count no longer matches the original size.
+- Apply the same size ceiling to byte-backed selections passed through the shared loader. This keeps changes between queueing and conversion from causing an oversized in-memory read.
+- Synchronize product version 0.4.265, web stage 4.366 and Android build number 4366.
+
+## Stage 4.365 â€” per-book metadata edits for FB2 export
+
+- Apply selected metadata edits to native FB2 and FB2.zip output, browser-local FB2 and FB2.zip, and offline Android FB2 and FB2.zip. Self-hosted Web and Android can pass the same edits through the native API.
+- Preserve source books; write title, authors, language, series and index, subjects, description, publisher, date and identifiers through each FB2 adapter. Keep unrelated EPUB behavior unchanged.
+- Synchronize product version 0.4.264, web stage 4.365 and Android build number 4365.
+
+## Stage 4.364 â€” offline Android EPUB metadata editing
+
+- Edit title, authors, language, series, series index, subjects, description, publisher, date and identifiers from a queued bookâ€™s file menu.
+- Apply selected changes during offline EPUB 2, EPUB 3 and KEPUB export, or pass them to the connected native API. Keep the source file untouched and preserve unrelated EPUB metadata.
+- Recognize the explicit EPUB2 and EPUB3 filename extensions as EPUB inputs. Synchronize product version 0.4.263 and Android build number 4364.
+
+## Stage 4.363 â€” browser-local EPUB metadata editing
+
+- Edit per-book metadata on GitHub Pages and export it to EPUB 2, EPUB 3 or KEPUB without uploading the source.
+- Preserve the source identifier and unrelated EPUB metadata. Remove outdated refinements when a field is replaced or cleared, and write the resulting series and index in the target EPUB format.
+- Synchronize product version 0.4.262 and Android build number 4363.
+
+## Stage 4.362 â€” native EPUB metadata editing
+
+- Edit title, authors, series, series index, language, subjects, description, publisher, date and identifiers per queued book in Desktop and self-hosted Web.
+- Apply changes only to native EPUB export, including EPUB 2, EPUB 3 and KEPUB. Preserve the source book and unrelated package metadata. Omit a field to retain its value or select it and leave it blank to clear it.
+- Expose the source metadata through the native API and accept validated `metadata_overrides` in conversion options.
+- Synchronize product version 0.4.261 and Android build number 4362.
+
+## Stage 4.361 â€” image processing presets
+
+- Add Original, Photo, 4 gray levels, 16 gray levels, Monochrome engraving, Document and Custom presets to Desktop, Web and Android image settings.
+- Keep an explicit image preset when switching reader profiles, while updating image size and JPEG quality. Manual tonal adjustments select Custom.
+- Honor the native EPUB 2 output selection when the destination uses the standard `.epub` extension.
+- Synchronize product version 0.4.260 and Android build number 4361.
+
+## Stage 4.360 â€” Android offline and native API image previews
+
+- Add per-book image navigation to the Android file menu. Display source dimensions, source and processed sizes, and the result of the configured offline raster transform.
+- Recognize declared EPUB covers even when omitted from the reading order. Preserve supported EPUB and FB2 cover references during Android export.
+- Add a native API image inventory and preview endpoint. Self-hosted Web uses the connected native engine for previews on its conversion routes. GitHub Pages continues to process previews locally.
+- Synchronize product version 0.4.259 and Android build number 4360.
+
+## Stage 4.359 â€” book image previews for Desktop and Web
+
+- Inspect the cover and embedded resources of an individual queued book. Browse original and processed PNG and JPEG images with dimensions and encoded byte sizes, and identify unsupported image formats.
+- Use the actual image export transform for previews. Keep EPUB 2 cover metadata tied to the regenerated manifest ID, and preserve a standalone cover in native EPUB export.
+- Open the FBZ alias through the same importer as FB2.zip and route EPUB2/EPUB3 suffixes through the browser EPUB importer.
+- Synchronize product version 0.4.258 and Android build number 4359.
+
+## Stage 4.358 â€” cross-platform tonal image settings
+
+- Add brightness, contrast, background whitening, 2/4/16/256 gray levels and optional Atkinson or Floydâ€“Steinberg dithering to Desktop, browser-local Web, Android offline and the native API. Preserve the previous Atkinson selection when loading preferences.
+- Keep animated PNGs intact and preserve PNG transparency. Apply JPEG quality even when an image fits its size limit.
+- Run Android offline conversion in worker isolates and apply image processing to EPUB 2 exports. Keep server-side input and output in separate paths so books can be re-exported in the same format. Regenerate the browser format policy from its checked-in WAT source.
+- Synchronize product version 0.4.257, browser stage and Android build number 4358.
+
+## Stage 4.357 â€” lazy Android source loading and bounded conversion workers
+
+- Keep Android queue entries as source paths and file sizes instead of eagerly retaining book payloads in Dart memory. File-picker and SAF folder imports defer payload reads until conversion, structure preview, EPUB audit or repair actually needs the source.
+- Validate SAF folder handoff paths inside the canonical app cache; retain accepted files while queued and remove them when queue entries are removed or cleared. Existing startup orphan cleanup remains the recovery path for abandoned handoffs.
+- Add a persisted Android concurrent-book setting (1â€“4, default 1). Conversion loads and processes only one bounded batch at a time; output writes remain sequential within each batch to avoid provider filename races.
+- Keep product version 0.4.256; synchronize the Android build number to 4357 and browser stage/cache metadata to 4.357.
+
+## Stage 4.356 â€” bounded concurrent path-based Desktop conversion
+
+- Keep the Desktop conversion queue as filesystem paths; source files are opened by the conversion workers only when a worker slot becomes available.
+- Add a persistent concurrency setting (1â€“8 books, default 1) and bounded worker execution so large queues do not preload every book into application memory.
+- Reserve distinct output paths for same-name inputs and report per-book failures without aborting the remaining queue.
+
+## Stage 4.356 â€” restrict Android SAF output to owned cache handoffs
+
+- Validate the Android output bridge's temporary source against the canonical app cache root, requiring a top-level converter-owned `einkxt-output-*.bin` handoff and enforcing the 256 MiB transfer ceiling.
+- Prevent accidental or compromised method-channel callers from exporting unrelated private app-cache files through the persisted SAF output destination.
+- Add JVM regression tests for valid handoffs, unrelated/nested/outside-cache files, missing files and oversized payloads; extend Python source-contract coverage.
+- Keep product version 0.4.256; synchronize the Android build number to 4355 and web stage metadata to 4.355.
+
+## Stage 4.354 â€” reserve unique Android batch-output handoff files
+
+- Replace timestamp-only temporary output names with atomically reserved names that include a random nonce. Overlapping batch-save calls can no longer overwrite one another's temporary payload before the SAF bridge reads it.
+- Add a concurrency regression test that performs 32 simultaneous saves, verifies distinct live handoff paths and confirms cleanup after each transfer.
+- Keep product version 0.4.256; synchronize the Android build number to 4354 and web stage metadata to 4.354.
+
+## Stage 4.353 â€” cache Android queue content identities
+
+- Avoid repeatedly hashing every already-queued book whenever another selection is added. Each selected book now computes and stores its content-aware deduplication key once at queue-entry creation.
+- Carry the computed key from SAF folder-cache ingestion into the Flutter queue, avoiding a second full-file fingerprint pass for folder imports.
+- Add a regression test for the cached queue identity. The Stage 4.352 collision/data-loss correction remains in place.
+- Keep product version 0.4.256; synchronize the Android build number to 4353 and web stage metadata to 4.353.
+- Validate Flutter analysis/tests, Android debug and release APK builds, emulator install/launch, Python/browser/Desktop/Pages CI. Physical-device SAF and accessibility checks remain outstanding.
+
+## Stage 4.352 â€” deduplicate Android imports by file content
+
+- Fix a queue-import data-loss bug: two distinct books with the same filename and byte length were previously treated as duplicates, so one could be silently omitted from file and folder imports.
+- Build queue identity from the normalized filename, byte length and two independent 32-bit content fingerprints. Folder imports now read candidate bytes before deciding whether the content is already queued; exact same-name duplicates remain filtered.
+- Add regression tests proving different same-size content is retained and identical content is skipped, including when imported through the Android folder cache.
+- Keep product version 0.4.256; synchronize the Android build number to 4352 and web stage manifest to 4.352. No web conversion behavior or KFX policy changed.
+- Run Flutter analysis, unit/widget tests, Android debug/release APK builds and emulator installation/launch smoke, plus the existing Python, browser, Desktop and Pages validation workflows.
+- Physical-device SAF provider and TalkBack verification remain outstanding.
+
+## Stage 4.351 â€” disable the Android conversion-status action when no details exist
+
+- Disable the conversion-status information button while the status message list is empty, instead of exposing an enabled control that performs no action.
+- Keep the localized tooltip and enable the action automatically whenever conversion details become available.
+- Add Flutter widget regression coverage for the disabled state in Russian and English.
+- Keep product version 0.4.256; synchronize the project stage to 4.351 and Android build number to 4351. Refresh browser cache keys and retain GitHub Pages KFX disabled.
+- Run Flutter analysis/widget tests, Android APK signing and emulator smoke, Python, browser integration, Markdown conformance, Desktop bundle and GitHub Pages validation.
+- Physical-device TalkBack verification remains outstanding.
+
+## Stage 4.350 â€” label Android app-bar overflow actions for accessibility
+
+- Add localized tooltips to the Android app-bar overflow menu so its icon-only entry point has a meaningful screen-reader label in Russian and English.
+- Disable the overflow menu's Clear list item while a conversion is running, matching the action's existing busy-state guard instead of presenting a misleading enabled command.
+- Add Flutter widget regression coverage for the localized overflow-menu tooltip and menu-item enabled state.
+- Keep package version 0.4.256; synchronize the project stage to 4.350 and Android build number to 4350. Refresh browser cache keys and retain GitHub Pages KFX disabled.
+- Run Flutter analysis/unit tests, Android APK signing and emulator smoke, Python, browser integration, Desktop bundle, Markdown conformance and GitHub Pages validation.
+- Physical-device TalkBack verification remains outstanding.
+
+## Stage 4.349 â€” expose descriptive Android queue actions to accessibility services
+
+- Give the Clear queue action an explicit localized button label and enabled state, independent of its short visible caption.
+- Include the affected filename in each queue item's remove-menu action text as well as its trigger tooltip, so assistive-technology users can distinguish which file will be removed.
+- Add Flutter widget regression coverage for localized queue action labels and enabled state.
+- Keep package version 0.4.256; synchronize the project stage to 4.349 and Android build number to 4349. GitHub Pages KFX remains disabled.
+- Run Flutter analysis/unit tests, Android APK/emulator smoke, Python, browser integration, Desktop bundle and GitHub Pages validation.
+- Physical-device TalkBack verification remains outstanding.
+
+## Stage 4.348 â€” announce Android image-processing slider units to screen readers
+
+- Add localized semantic value formatters to the JPEG quality and maximum image-side sliders so assistive technology announces meaningful units instead of bare numbers.
+- Add a localized semantic value formatter to the long-chapter target-size slider.
+- Extend Flutter widget regression coverage for Russian slider announcements and their units.
+- Keep package version 0.4.256; synchronize the project stage to 4.348 and Android build number to 4348. GitHub Pages KFX remains disabled.
+- Run Flutter analysis/unit tests, Android APK/emulator smoke, Python, browser integration, Desktop bundle and GitHub Pages validation.
+- Physical-device TalkBack verification remains outstanding.
+
+## Stage 4.347 â€” keep Android queue-count announcements available when the queue is empty
+
+- Move the queue-count live region into the persistent Converter footer so it remains in the accessibility tree after the final book is removed.
+- Keep the visible file-list heading unchanged and avoid duplicate live announcements while the queue card is shown.
+- Extend Flutter widget coverage to verify queue-count announcements for two books, one book and an empty queue after Clear.
+- Keep package version 0.4.256; synchronize the project stage to 4.347 and Android build number to 4347. GitHub Pages KFX remains disabled.
+- Run Flutter analysis/unit tests, Android APK/emulator smoke, Python, browser integration, Desktop bundle and GitHub Pages validation.
+- Physical-device TalkBack verification remains outstanding.
+
+## Stage 4.346 â€” announce Android queue-count changes to screen readers
+
+- Expose the number of queued books as a live region, with a concise localized announcement whenever the queue count changes.
+- Keep the visible file-list heading unchanged and exclude its decorative duplicate from the accessibility tree.
+- Extend Flutter widget coverage to verify the initial and updated queue-count announcement after removing a book and clearing the queue.
+- Keep package version 0.4.256; synchronize the project stage to 4.346 and Android build number to 4346. GitHub Pages KFX remains disabled.
+- Run Flutter analysis/unit tests, Android APK/emulator smoke, Python, browser integration, Desktop bundle and GitHub Pages validation.
+- Physical-device TalkBack verification remains outstanding.
+
+## Stage 4.345 â€” announce Android queue entries and conversion status to screen readers
+
+- Give each queued book a named semantic container while preserving independently accessible title, size, format badge and remove action.
+- Mark the conversion status as a live region so screen readers receive meaningful state changes without repeatedly reading decorative status text.
+- Add Flutter widget regression coverage for queue-item semantics and the live status announcement.
+- Keep package version 0.4.256; synchronize the project stage to 4.345 and Android build number to 4345. GitHub Pages KFX remains disabled.
+- Run Flutter analysis/unit tests, Android APK/emulator smoke, Python, browser integration, Desktop bundle and GitHub Pages validation.
+- Physical-device TalkBack verification remains outstanding.
+
+## Stage 4.344 â€” expose Android tab state to accessibility services
+
+- Give the Converter and Settings tabs explicit semantic labels, button roles and selected-state announcements.
+- Keep the visible tab layout and touch behavior unchanged; avoid duplicate semantics from nested InkWell labels.
+- Extend Flutter widget coverage to assert the initial selected Converter tab and the selected-state transition when opening Settings.
+- Keep package version 0.4.256; synchronize the project stage to 4.344 and Android build number to 4344. GitHub Pages KFX remains disabled.
+- Run Flutter analysis/unit tests, Android APK/emulator smoke, Python, browser integration, Desktop bundle and GitHub Pages validation.
+- Physical-device TalkBack verification remains outstanding.
+
+## Stage 4.343 â€” validate Android mockup layout on compact phone viewports
+
+- Stack the upload actions vertically when the available width is below 400 logical pixels, preventing the two-button row from overflowing on compact phones.
+- Add Flutter widget coverage for the Converter and Settings tabs at 360Ã—800 and 320Ã—720 logical-pixel viewports.
+- Exercise the default Converter screen, file upload target and fixed conversion action, then scroll through Server, Application and Conversion settings and return to Converter.
+- Treat any Flutter render/layout exception during these interactions as a regression.
+- Keep package version 0.4.256; synchronize the project stage to 4.343 and Android build number to 4343. GitHub Pages KFX remains disabled.
+- Physical-device layout and SAF provider validation remain outstanding; emulator/widget checks do not replace device testing.
+
+## Stage 4.342 â€” refine Android mockup upload target and verify primary screen structure
+
+- Retain the Stage 4.341 Android two-tab Converter/Settings redesign and its existing server, language/theme, default profile/output, output-folder, overwrite and open-after-conversion functionality.
+- Match the supplied mockup more closely by rendering the file/folder upload target with a rounded dashed outline, while preserving the existing supported-file pickers and file queue.
+- Add widget regression coverage for the dashed upload target, file/folder actions, default Converter tab, fixed conversion action and Settings navigation.
+- Keep package version 0.4.256; synchronize the project stage to 4.342 and Android build number to 4342. GitHub Pages KFX remains disabled.
+- Run the Python, Flutter analysis/unit, Android SAF JVM/APK/emulator, browser integration, Desktop bundle and Pages workflows before merge.
+- Harden the Android emulator smoke test to recover transient ADB transport disconnects (including package-service broken pipes) before retrying APK installation.
+- Physical-device layout verification across compact and large Android screens remains outstanding.
+
+## Stage 4.341 â€” Android interface rebuilt from the supplied two-screen mockup
+
+- Replace the Android bottom navigation with the mockup's top Converter / Settings tabs and keep Converter selected at launch.
+- Rebuild the Converter screen around a file/folder drop area, supported-file queue with format badges and per-file removal, output/profile selectors, advanced controls, and a fixed conversion action/status footer.
+- Rebuild Settings into Server, Application and Conversion cards. Add server enable/disable, endpoint testing, optional API key, interface language and appearance selectors, default reader/output preferences, output-folder selection, overwrite and open-after-conversion controls.
+- Use the Desktop violet brand palette instead of green Android accents.
+- Persist API key and new conversion preferences in app-private settings. Send an optional key as X-API-Key on server capability and operation requests.
+- Restore the persisted SAF output folder after restart. Support saving one or multiple outputs there, optional replacement of same-name files using a staged SAF rename, and opening saved results with a MIME-aware Android VIEW intent. Per-file save dialogs remain the fallback when no output folder is selected or its grant is revoked.
+- Keep package version 0.4.256; synchronize the project stage to 4.341 and Android build number to 4341. GitHub Pages KFX remains disabled.
+- Add Flutter widget and native API tests for the redesigned screens and optional API-key transport. CI must pass Python, Flutter analysis/unit tests, Android SAF JVM tests, emulator smoke, Desktop and Pages validation.
+- Manual physical-device visual verification and provider-specific overwrite/open intent checks remain outstanding.
+
+## Stage 4.340 â€” stabilize Desktop reference proportions in collapsed and expanded settings
+
+- Keep the Desktop book queue and lower settings region close to the supplied reference's 4:3 vertical split at startup and common window sizes.
+- Prevent the hidden advanced-settings form from inflating the collapsed settings pane through the QScrollArea content-derived size hint by using an ignored vertical size policy.
+- Install the central widget before applying initial splitter sizes so the ratio is applied against an active layout.
+- Preserve user drag-resizing, the 190 px settings minimum, scrollable advanced options and the fixed output/advanced-toggle/footer positions in both collapsed and expanded states.
+- Add Qt regression checks for the 4:3 pane ratio, collapsed advanced-scroll size policy and common window geometries.
+- Keep package version 0.4.256; synchronize the project stage to 4.340 and Android build number to 4340. GitHub Pages KFX remains disabled.
+- Automated Python, Desktop Qt, Flutter analysis/unit, Android APK/emulator, browser integration, Desktop bundle and Pages validation is required before merge.
+- Manual Windows high-DPI visual verification remains outstanding.
+
+## Stage 4.339 â€” align Desktop layout and Android launcher identity
+
+- Match the Desktop vertical splitter to the supplied reference: the book queue and lower settings region start at equal proportions, while the output-format row, advanced-settings toggle and conversion footer retain their positions.
+- Preserve the resizable splitter, minimum settings height, scrollable advanced settings and footer outside the advanced-settings scroll area in both collapsed and expanded states.
+- Replace Android's green launcher artwork with the same dark document-and-arrow visual identity used by the Desktop SVG, including the matching navy, paper, slate, teal and blue palette for legacy and adaptive launcher assets.
+- Add regression coverage for the reference splitter proportions, control visibility in both advanced-settings states and Android icon palette/shape contracts.
+- Keep package version 0.4.256; advance the synchronized project stage to 4.339 and Android build number to 4339. GitHub Pages KFX remains disabled.
+- Automated Python, Desktop Qt, Flutter analysis/unit, Android APK/emulator, browser integration, Desktop bundle and GitHub Pages validation is required before merge.
+- Physical-device Android launcher rendering and manual Windows high-DPI layout verification remain manual validation items.
+
+## Stage 4.338 â€” reject truncated Android SAF folder-cache reads
+
+- Treat the native handoff file length observed before streaming as an integrity boundary: a cache file that shrinks or otherwise yields fewer bytes during the read is rejected instead of being queued as a silently truncated ebook.
+- Preserve the existing incremental upper-bound check for cache files that grow while being read; successful imports must now match the original reported byte length exactly.
+- Keep per-file and aggregate queue limits, canonical app-cache ownership checks, supported-extension filtering, duplicate detection and unconditional cleanup of validated handoff files.
+- Add a deterministic Flutter regression test for a file changing between the size check and the stream read, proving that no partial book is queued and the temporary handoff is removed; add a Python source-contract guard.
+- Synchronize Python/Desktop, Web, self-hosted API and Flutter/Android metadata to 0.4.256, Stage 4.338 / Android build 4338; refresh all audited browser cache keys and retain GitHub Pages KFX disabled.
+- Automated Python, Flutter analysis/unit, Android JVM/APK/emulator, browser integration, Desktop bundle and GitHub Pages validation is required before merge.
+- Physical-device Android SAF provider validation from Stages 4.313â€“4.315 remains open.
+
+## Stage 4.337 â€” confine Android SAF cache cleanup to owned files
+
+- Treat native folder-import cache paths as untrusted method-channel input before any file read or deletion.
+- Obtain the canonical Android app cache root through the native directory channel and require every handoff path to resolve to a regular file directly inside that root.
+- Restrict cleanup and ingestion to the exact native handoff filename pattern `einkxt-folder-<monotonic-id>-<file-index>.bin`; reject paths outside the cache, symlinks, directories and unrelated cache files without deleting them.
+- Preserve Stage 4.336 cleanup for malformed display-name metadata only after the referenced cache file passes the ownership/path checks.
+- Add Flutter regression coverage proving valid malformed handoffs are removed while outside-cache and unrelated files are preserved; add Python source-contract coverage for canonical-root acquisition and path validation.
+- Synchronize Python/Desktop, Web, self-hosted API and Flutter/Android metadata to 0.4.255, Stage 4.337 / Android build 4337; refresh all audited browser cache keys and retain GitHub Pages KFX disabled.
+- Automated Python, Flutter analysis/unit, Android JVM/APK/emulator, browser integration, Desktop bundle and GitHub Pages validation is required before merge.
+- Physical-device Android SAF provider validation from Stages 4.313â€“4.315 remains open.
+
+## Stage 4.336 â€” clean malformed Android SAF folder handoffs
+
+- Resolve each native folder-import cache path before validating its accompanying display-name metadata.
+- If the native handoff contains a missing/invalid name but a valid cache path, count the entry as a read failure and still remove its temporary file in the existing `finally` cleanup path.
+- Count entries with a missing or invalid cache path as read failures instead of silently dropping them.
+- Preserve the existing supported-extension filter, per-book 128 MiB ceiling, aggregate 256 MiB queue budget, 1,000-book limit, bounded streaming reader and duplicate checks.
+- Add Flutter regression coverage for malformed name/path metadata and prove that a cache file referenced by a malformed entry is removed; add Python source-contract coverage for the cleanup ordering.
+- Synchronize Python/Desktop, Web, self-hosted API and Flutter/Android metadata to 0.4.254, Stage 4.336 / Android build 4336; refresh audited browser cache keys and retain GitHub Pages KFX disabled.
+- Automated Python, Flutter analysis/unit, Android JVM/APK/emulator, browser integration, Desktop bundle and GitHub Pages validation is required before merge.
+- Pin the Linux x64 Desktop bundle to Ubuntu 24.04 after the rolling `ubuntu-latest` image moved to Ubuntu 26.04, where the existing Qt runtime package set is no longer available; keep the Linux ARM64 target on Ubuntu 24.04 ARM.
+- Harden the API 35 Android emulator smoke installer against transient package-integrity verification timeouts: disable the verifier and its ADB install gate, set an allow-on-timeout response, and retry only the specific verification-timeout failure while preserving bounded subprocess timeouts and the final process-launch assertion.
+- Add Python source-contract coverage for the verifier configuration, bounded retry policy and application process check.
+- Pin the WebAssembly tool audit to Ubuntu 24.04 because the rolling Ubuntu 26.04 runner image does not currently provide the `wabt` package required by the `wat2wasm` conformance check.
+- Physical-device Android SAF provider validation from Stages 4.313â€“4.315 remains open.
+
+## Stage 4.335 â€” clean orphaned Android SAF handoff files on process startup
+
+- Remove stale top-level cache files owned by the SAF folder-import and batch-output handoff when the Android Flutter engine is first configured after process start.
+- Restrict cleanup to regular files using the dedicated `einkxt-folder-` and `einkxt-output-` prefixes; preserve unrelated cache files, directories and nested contents.
+- Guard startup cleanup with a process-wide synchronized one-time gate so Activity/FlutterEngine reconfiguration cannot delete a handoff created later in the same process.
+- Keep cleanup best-effort so an inaccessible cache entry cannot prevent the Android application from starting.
+- Add framework-independent Kotlin/JVM tests for owned-file deletion, preservation of unrelated files/directories and missing/non-directory cache roots, plus Python source-contract checks for the startup gate and cleanup policy.
+- Replace deprecated Kotlin `createTempDir` usage in the new JVM test with `kotlin.io.path.createTempDirectory` to keep current Kotlin compiler diagnostics clean.
+- Synchronize Python/Desktop, Web, self-hosted API and Flutter/Android metadata to 0.4.253, Stage 4.335 / Android build 4335; refresh audited browser cache keys and retain GitHub Pages KFX disabled.
+- Automated Python, Flutter analysis/unit, Android JVM/APK/emulator, browser integration, Desktop bundle and GitHub Pages validation is required before merge.
+- Physical-device Android SAF provider validation from Stages 4.313â€“4.315 remains open.
+
+## Stage 4.334 â€” bound Android SAF folder-cache ingestion by the remaining Flutter queue
+
+- Move the Dart-side SAF cache handoff into a dedicated, testable `FolderImportService`.
+- Preflight each imported cache file's supported extension, reported size, duplicate key, remaining aggregate queue bytes and remaining queue slots before reading it into memory.
+- Replace unbounded `File.readAsBytes()` calls with chunked reads that enforce the smaller of the per-file and remaining queue byte ceilings while the stream is consumed.
+- Preserve the existing 128 MiB per-book, 256 MiB aggregate queue and 1,000-book limits; account for books already queued before importing another folder.
+- Delete every handed-off cache file on success, duplicate/unsupported/oversized skips and read failures; surface aggregate skip/failure counts in the Android UI.
+- Add Flutter unit tests for queue-budget preflight, duplicate suppression, unsupported files, missing cache entries, per-file limits, empty files and cache cleanup, plus Python source-contract checks.
+- Synchronize Python/Desktop, Web, self-hosted API and Flutter/Android metadata to 0.4.252, Stage 4.334 / Android build 4334; refresh browser cache keys and retain GitHub Pages KFX disabled.
+- Automated Python, Flutter analysis/unit, Android JVM/APK/emulator, browser integration, Desktop bundle and GitHub Pages validation is required before merge.
+- Pin the Qt Desktop smoke job to Ubuntu 24.04 so the required EGL runtime package remains available during the rolling `ubuntu-latest` image migration.
+- Physical-device Android SAF provider validation from Stages 4.313â€“4.315 remains open.
+
+## Stage 4.333 â€” close Android SAF output streams on every failure path
+
+- Move the SAF destination copy into a framework-independent Kotlin writer that opens the provider output stream before opening the validated cache source and immediately scopes the destination with `use`.
+- Ensure a source-open failure (including a cache file disappearing between validation and copy) closes the already-open provider stream before the existing partial-document cleanup runs.
+- Preserve the 256 MiB cache-file bound, 64 KiB streaming copy buffer, provider-specific output mode, unique-name allocation and best-effort deletion of partially written documents.
+- Add JVM tests for successful byte-for-byte copying and output-stream closure, plus a missing-source regression proving the provider stream is closed when source opening throws; add a Python source-contract guard for resource acquisition order.
+- Synchronize Python/Desktop, Web, self-hosted API and Flutter/Android metadata to 0.4.251, Stage 4.333 / Android build 4333; refresh audited browser cache keys and retain GitHub Pages KFX disabled.
+- Automated Python, JVM unit, Flutter analysis/unit, Android APK/emulator, browser integration, Desktop bundle and GitHub Pages validation is required before merge.
+- Physical-device Android SAF provider validation from Stages 4.313â€“4.315 remains open.
+
+## Stage 4.332 â€” bound Android SAF collision filenames
+
+- Keep collision-generated output names within the same 180 UTF-16-unit SAF filename limit as the original sanitized name; suffixes no longer push long filenames beyond the policy bound.
+- Preserve recognized compound ebook extensions (.kepub.epub, .fb2.zip, .fb3.zip) when adding collision suffixes, so the resulting document keeps the correct extension-derived MIME type.
+- Truncate collision stems by Unicode code point, never splitting a surrogate pair, and keep the suffix before the original extension.
+- Add framework-free JVM regression tests for long simple and compound extensions, canonical MIME types and supplementary Unicode characters; extend Python source-contract coverage for the production collision path.
+- Synchronize Python/Desktop, Web, self-hosted API and Flutter/Android metadata to 0.4.250, Stage 4.332 / Android build 4332; refresh all audited browser cache keys and retain GitHub Pages KFX disabled.
+- Automated Python, JVM unit, Flutter analysis/unit, Android APK/emulator, browser integration, Desktop bundle and GitHub Pages validation is required before merge.
+- Physical-device Android SAF provider validation from Stages 4.313â€“4.315 remains open.
+
+## Stage 4.331 â€” preserve Android SAF output extensions for long filenames
+
+- Extract the SAF filename and MIME policy into a framework-independent Kotlin component so the production logic can be tested on the JVM without an Android device.
+- Preserve recognized compound ebook extensions (.kepub.epub, .fb2.zip, .fb3.zip) and valid simple extensions before applying the 512-code-point input-stem guard and 180-character output bound. Previously, a title exceeding the input scan limit could lose its trailing extension and be created by SAF with the wrong MIME type.
+- Retain path/control/Unicode-format filtering, reserved device-name handling, Unicode-safe truncation and extension-derived MIME selection at the Android save boundary.
+- Add JUnit regression tests for very long simple and compound ebook filenames, canonical MIME types, traversal/control characters, reserved device names and surrogate-safe truncation; retain Python source-contract checks.
+- Synchronize Python/Desktop, Web, self-hosted API and Flutter/Android metadata to 0.4.249, Stage 4.331 / Android build 4331; refresh audited browser cache keys and retain GitHub Pages KFX disabled.
+- Automated Python, JVM unit, Flutter analysis/unit, Android APK/emulator, browser integration, Desktop bundle and GitHub Pages validation is required before merge.
+- Physical-device Android SAF provider validation from Stages 4.313â€“4.315 remains open.
+
+## Stage 4.330 â€” test desktop splitter sizing across common window geometries
+
+- Extend the Qt desktop UI regression suite to exercise the book-list/settings splitter at 800Ã—600, 1024Ã—768, 1366Ã—768 and 1920Ã—1080 window sizes.
+- Verify the list remains usable, the settings pane respects its 190 px minimum, neither pane is collapsible, and dragging the splitter expands and contracts the settings pane without violating the minimum.
+- Keep the Stage 4.312 2:1 initial splitter proportions and 8 px handle unchanged; this stage adds automated geometry coverage rather than changing layout behavior.
+- Preserve the existing manual Windows Desktop verification item; offscreen Qt tests do not replace testing on physical Windows displays and high-DPI configurations.
+- Synchronize Python/Desktop, Web, self-hosted API and Flutter/Android metadata to 0.4.248, Stage 4.330 / Android build 4330; refresh all audited browser cache keys and retain GitHub Pages KFX disabled.
+- Automated Python, Flutter analysis/unit tests, Android APK/emulator smoke, browser integration, Desktop bundle and GitHub Pages validation is required before merge.
+
+## Stage 4.329 â€” harden Android SAF output names and MIME types
+
+- Sanitize every output filename at the native Android Storage Access Framework boundary, including filenames produced by local/offline conversion and method-channel callers.
+- Replace path separators, platform-reserved filename characters, ISO controls and Unicode formatting/bidirectional controls; trim trailing dots/spaces, protect reserved Windows device names, and bound the result without splitting Unicode surrogate pairs.
+- Derive the SAF document MIME type from the sanitized filename extension inside Android rather than trusting a MIME string supplied over the Flutter method channel.
+- Preserve compound EPUB/KEPUB and FB2/FB3 ZIP extensions, plain FB3 packages and the FBZ alias and map supported document formats to their canonical MIME types; unknown formats use `application/octet-stream`.
+- Add Python source-contract regression tests for sanitization order, path/control/format filtering, reserved names, Unicode-safe length bounds, extension-based MIME selection and rejection of the caller-provided MIME field.
+- Synchronize Python/Desktop, Web, self-hosted API and Flutter/Android metadata to 0.4.247, Stage 4.329 / Android build 4329; refresh all audited browser cache keys and retain GitHub Pages KFX disabled.
+- Automated Python, Flutter analysis/unit tests, Android APK/emulator smoke, browser integration, Desktop bundle and GitHub Pages validation is required before merge.
+- Physical-device Android SAF provider validation from Stages 4.313â€“4.315 remains open.
+
+## Stage 4.328 â€” validate Android native API response filenames
+
+- Decode RFC 5987 response filenames defensively; malformed percent-encoding falls back to a safe source-derived filename instead of aborting conversion.
+- Reject response filenames containing path separators, control/format characters, platform-reserved filename characters, reserved device names, empty or dot-only stems, and excessive lengths.
+- Require the server-provided filename extension to match the selected output format, including compound extensions such as `.fb2.zip` and `.kepub.epub`.
+- Derive the output MIME type from the selected output format rather than trusting an unverified server response header before creating a document through Android SAF.
+- Add Flutter regression coverage for traversal attempts, mismatched extensions, malformed RFC 5987 values, Unicode filenames, compound extensions and MIME spoofing, plus Python source-contract checks.
+- Synchronize Python/Desktop, Web, self-hosted API and Flutter/Android metadata to 0.4.246, Stage 4.328 / Android build 4328; refresh every audited browser cache key and retain GitHub Pages KFX disabled.
+- Automated Python, Flutter/Android, browser integration, Desktop bundle and GitHub Pages validation is required before merge.
+- Physical-device Android SAF provider validation from Stages 4.313â€“4.315 remains open.
+
+## Stage 4.327 â€” bound Android native API response bodies
+
+- Bound Android native API JSON responses to 8 MiB and binary conversion/repair responses to a configurable 256 MiB default.
+- Reject oversized responses using both Content-Length preflight checks and incremental streamed-byte accounting, including chunked responses without a declared length.
+- Preserve the existing response idle timeout while preventing an untrusted or misconfigured server from growing the Android app's response buffer without limit.
+- Add Dart regression coverage for oversized binary responses and extend Python source-contract checks for bounded readers.
+- Synchronize Python/Desktop, Web, self-hosted API and Flutter/Android metadata to 0.4.245, Stage 4.327 / Android build 4327; refresh all audited browser cache keys and retain GitHub Pages KFX disabled.
+- [x] Automated release validation completed: Python workflow [48491200918](https://github.com/evoll/EInkXTBookConverter/actions/runs/48491200918), Flutter/Android workflow [48491200912](https://github.com/evoll/EInkXTBookConverter/actions/runs/48491200912), and GitHub Pages build/deploy [48491200903](https://github.com/evoll/EInkXTBookConverter/actions/runs/48491200903) all passed. The Android emulator smoke installed and launched the universal APK successfully; Desktop smoke, browser integration, Markdown conformance, release archive/package checks, Python version audit and all five Desktop bundle targets passed in post-merge Python workflow [48492239304](https://github.com/evoll/EInkXTBookConverter/actions/runs/48492239304).
+
+## Stage 4.326 â€” fail closed on Android SAF provider query failures
+
+- Treat a null child-document cursor as a provider enumeration failure instead of reporting an apparently successful empty folder import.
+- Require a successful output-folder listing before selecting a collision-free output filename; never assume a folder is empty when its provider query failed.
+- Keep provider exceptions visible to the existing folder-import/output-save error paths and preserve cursor cleanup with `use`.
+- Add source-contract regression tests for both input traversal and output-name collision checks.
+- Synchronize Python/Desktop, Web, self-hosted API and Flutter/Android metadata to 0.4.244, Stage 4.326 / Android build 4326; refresh all audited browser cache keys and retain GitHub Pages KFX disabled.
+- Automated Python, Flutter/Android, browser integration, Desktop bundle and GitHub Pages validation is required before merge.
+- Physical-device SAF provider validation from Stages 4.313â€“4.315 remains open.
+
+## Stage 4.325 â€” bound Android SAF folder-import extension filters
+
+- Normalize Android folder-import suffixes using a locale-independent lowercase conversion and remove one leading dot.
+- Accept only bounded ASCII suffix tokens containing letters, digits, dots, plus signs or hyphens; legitimate compound ebook suffixes such as `fb2.zip` remain valid.
+- Reject an empty or entirely invalid allowlist instead of treating an empty filter as permission to import every file in a selected tree.
+- Reject raw allowlists containing more than 128 entries before normalization, preventing oversized method-channel arguments from reaching recursive traversal.
+- Add Python regression guards for allowlist validation, compound suffix normalization and existing recursive import bounds.
+- Synchronize package/runtime/Web/Android metadata to 0.4.243, Web stage 4.325 and Android build 4325. Preserve the GitHub Pages KFX-disabled feature flag.
+- Automated Python, Flutter/Android, browser and release-bundle validation is required before merge. Physical-device SAF provider validation remains an explicit outstanding item.
+
+## Stage 4.324 â€” enforce Android native API upload limits consistently
+
+- Apply the connected server's validated upload-size ceiling in the shared multipart transport, covering conversion, chapter-split preview, EPUB audit, repair and verification rather than conversion alone.
+- Reject oversized payloads before opening a network request; reset to the documented 64 MiB fallback when a new capability handshake fails or omits the limit.
+- Add an integration regression proving all five API operations reject oversized input locally and send zero POST requests.
+- Synchronize Python/runtime, Web manifest and visible badge, Flutter Android version and browser cache keys to 0.4.242, Stage 4.324 / build 4324. Keep GitHub Pages KFX disabled.
+
+## Stage 4.323 â€” align Android API upload bounds and sanitize Unicode labels
+
+- Accept the native server's full advertised upload range through 2048 MiB; the previous signed-32-bit ceiling incorrectly rejected the server's valid 2 GiB maximum.
+- Reject Unicode C0/C1 controls, invisible formatting marks and bidirectional override/isolate characters in server-provided format labels; use the validated format ID as the safe fallback label.
+- Add Flutter regression tests for the 2048 MiB boundary, over-limit rejection, C1 controls and bidirectional spoofing characters.
+- Synchronize Python package/runtime, Web manifest and visible badge, Flutter Android version and every browser cache key to 0.4.241, Stage 4.323 / build 4323. Keep GitHub Pages KFX disabled.
+
+## Stage 4.322 â€” validate Android native API capability metadata
+
+- Validate advertised output-format IDs against a bounded identifier grammar; normalize IDs and sanitize display labels before they reach the converter UI.
+- Filter server-advertised input extensions to safe, bounded dotted suffixes, including legitimate compound extensions; ignore malformed values rather than admitting arbitrary file names.
+- Accept only finite, positive, integral upload limits within the supported 32-bit byte range; use the conservative 64 MiB fallback only when the server omits the field, and reject explicitly malformed limits.
+- Require the explicit server KFX feature flag as well as a KFX output catalog entry before exposing KFX input or output.
+- Add Flutter regression tests for invalid format IDs, control-character labels, unsafe extensions, missing limits, malformed numeric limits and KFX feature gating.
+- Synchronize package/runtime/Web/Android version to 0.4.240, Web stage 4.322, Android build 4322 and browser asset cache keys. GitHub Pages KFX remains disabled.
+
+## Stage 4.321 â€” synchronize release versions across platforms
+
+- Bump the shared package, runtime and Web release version from 0.4.238 to 0.4.239.
+- Advance the Web manifest and visible browser badge to Stage 4.321; refresh the HTML metadata and every versioned browser module/WASM asset cache key.
+- Synchronize Flutter Android versionName to 0.4.239 and build number to 4321, derived from Stage 4.321.
+- Keep KFX disabled in the GitHub Pages manifest; this release-metadata update does not change format capabilities or conversion behavior.
+
+## Stage 4.320 â€” validate restored Android output formats against runtime catalogs
+
+- Restore only known local output-format IDs before the converter UI builds, preventing stale or malformed preferences from creating an invalid dropdown selection.
+- Preserve server-only saved formats separately and reapply them only after a successful connection confirms the format in the server capability catalog.
+- Add pure Dart unit tests for local formats, server-only formats before/after capability discovery, unknown IDs and non-string values; extend Python source-contract regression coverage.
+- Synchronize Android build 4320, Web stage 4.320, browser cache keys and package version 0.4.238.
+
+## Stage 4.319 â€” reject non-finite restored Android preferences
+
+- Extract strict persisted-value readers for booleans, allowlisted strings and bounded integers into a pure Dart helper.
+- Reject non-numeric, NaN and infinite numeric values before conversion; clamp finite values before rounding so malformed preferences cannot abort the remaining restore operation.
+- Add Flutter unit tests for finite values, bounds, fallback handling, non-finite values, booleans and allowlisted choices.
+- Synchronize Android build 4319, Web stage 4.319 and package version 0.4.238.
+
+## Stage 4.318 â€” complete transitive browser cache-key synchronization
+
+- Update the MOBI and KF8 browser modules' transitive imports to use the same Stage 4.318 cache key as the HTML entrypoint, converter modules and WebAssembly asset.
+- Extend the web version audit across the complete cache-key dependency chain and make the cache-busting regression test compare keys directly with the manifest stage.
+- Record and resolve the Stage 4.317 CI finding: the existing transitive asset test detected stale 4.315.0 keys in MOBI/KF8 imports.
+- Synchronize Web stage 4.318 and Android build 4318; package version remains 0.4.238.
+
+## Stage 4.317 â€” synchronize browser cache keys and stage metadata
+
+- Update static HTML metadata, footer tooltip, stylesheet/script cache keys, JavaScript module imports and WebAssembly asset cache key to Stage 4.317.
+- Extend the web/package version audit to reject stale or inconsistent cache-busting stage tokens across browser entrypoint assets.
+- Synchronize Web stage 4.317 and Android build 4317; package version remains 0.4.238.
+
+## Stage 4.316 â€” Android restored-preference regression audit
+
+- Extend regression guards across every persisted preference category: language, appearance, reader profile, backend, processing preset, enumerated dropdown values, booleans and bounded numeric settings.
+- Verify that saved output-format IDs are reconciled against the local catalog or connected server capabilities before the converter UI uses them.
+- No conversion semantics or preference defaults are changed; this stage hardens regression coverage for corrupted, stale and forward-incompatible persisted values.
+- Synchronize Android build 4316 and Stage 4.316; package version remains 0.4.238.
+
+## Stage 4.315 â€” preserve shared Android input/output SAF grants
+
+- Detect when the selected input folder is the same tree as the persisted batch-output destination.
+- Do not re-take or release the active output tree's read permission during import; its persisted read/write grant pair must remain intact for subsequent batch saves.
+- Continue acquiring and releasing temporary read grants for all other input trees after recursive cache copy, including failure paths.
+- Add regression coverage proving a shared input/output tree is neither re-taken nor released.
+- Synchronize Android build 4315 and Stage 4.315; package version remains 0.4.238.
+
+## Stage 4.314 â€” release temporary Android folder-import permissions
+
+- Release the persistable Storage Access Framework read grant in a `finally` block after recursively copying supported files from the selected input folder into the app cache.
+- Release the grant on both successful imports and failed traversal, while preserving cleanup of partially copied cache files.
+- Keep the separately persisted batch output-folder grant unchanged; it is required for future writes and is revalidated before every output document is created.
+- Add a regression test covering permission acquisition, persisted-grant validation, recursive copy, failure cleanup and unconditional permission release.
+- Synchronize Android build 4314 and Stage 4.314; package version remains 0.4.238.
+
+## Stage 4.313 â€” Android navigation, appearance and SAF folder access
+
+- Add a persistent two-destination bottom navigation bar: Converter and Settings. The Converter queue is the default landing tab on every app launch.
+- Move server connection settings and backend preference controls out of the conversion queue and into Settings.
+- Move application language selection out of the AppBar into Settings; remove the overlapping language control from the converter screen.
+- Add System / Light / Dark appearance modes, with a proper light theme and readable semantic text colors. Persist the selected theme alongside app preferences.
+- Keep the existing selected-book queue, conversion options, EPUB tools and conversion actions in the Converter tab.
+- Explain Android Storage Access Framework restrictions in the folder picker UI. Require a persisted read grant for selected trees and fail clearly if the provider does not grant access.
+- Keep recursive import of supported ebook files from user-selected existing folders through DocumentsContract; Android 11+ protected roots (including storage root and Downloads root) remain OS-restricted and must not be bypassed.
+- Add widget coverage for default Converter landing, bottom navigation, and the relocated language/theme/server controls.
+- Synchronize Android build 4313 and Stage 4.313; package version remains 0.4.238.
+- [ ] Verify on a physical Android device that a normal existing subfolder can be selected and recursively imported through its DocumentsUI/provider. OS-protected roots cannot be selected by design.
+
+## Stage 4.312 â€” supported-input filtering and resizable desktop panes
+
+- Make the Desktop book-list/settings splitter start at an approximately 2:1 ratio, with a lower minimum height for settings and a wider draggable handle.
+- Keep the advanced-settings scroll area collapsed and hidden until expanded; when open, it consumes the available lower-pane height instead of reserving a fixed 285 px while empty.
+- Filter Desktop file selection and recursive folder imports against the application's supported ebook suffixes, including compound FB2/FB3/KEPUB suffixes; reject unsupported files even if passed to the queue directly.
+- Apply the same supported-format gate to Web file picker, folder picker and drag-and-drop paths. Derive self-hosted-only input extensions from the live format catalog and preserve the KFX opt-in gate.
+- Validate Android selections again at queue insertion, not only in the platform picker, so provider/picker bypasses and folder results cannot add unsupported file types.
+- Add regression coverage for Desktop splitter behavior, unsupported Desktop queue entries and Android compound-extension matching.
+- Keep package version 0.4.238; synchronize Stage 4.312 and Android build 4312 across Web and Flutter metadata.
+
+## Stage 4.311 â€” cross-platform control-build checkpoint
+
+- Establish a clean validation checkpoint after Stage 4.310 without changing conversion behavior or supported formats.
+- Re-run the complete Python, browser integration, Markdown conformance, desktop packaging matrix, Flutter analysis/unit tests and Android APK/emulator smoke workflows from the same commit.
+- Rebuild and deploy the GitHub Pages edition from the same synchronized version metadata; keep KFX disabled on GitHub Pages.
+- Treat this checkpoint as verified only after every required workflow and platform artifact completes successfully.
+
+## Stage 4.310 â€” make Android emulator launch smoke resilient
+
+- Replace Monkey-based launch with an explicit `am start` call to the app's declared MainActivity.
+- Retry transient launch failures and extend the process-startup window so temporary Android system-service ANRs do not immediately fail the smoke test.
+- Add regression assertions for the explicit activity target and bounded retries.
+
+## Stage 4.309 â€” stop reusing a revoked Android batch destination
+
+- If saving to the selected SAF batch folder fails, disable that destination for the rest of the current batch.
+- Keep the existing per-file save dialog fallback for the current book and use it directly for subsequent books, avoiding repeated writes to a destination whose permission has been revoked.
+- Add a regression test for the fallback state transition.
+
+## Stage 4.308 â€” revalidate Android output-folder grants before writes
+
+- Recheck the saved SAF read/write permission immediately before each batch output file is created.
+- When access has been revoked while the application is running, clear the in-memory destination and persisted preference and return a controlled error so the Flutter flow can fall back to per-file saving.
+- Add a regression assertion that the permission check precedes document creation.
+- Make emulator APK installation use non-streaming transfer and disable package-verifier prompts in the disposable test emulator, avoiding flaky integrity-verification timeouts.
+
+## Stage 4.307 â€” validate restored Android output-folder grants
+
+- Restore the saved SAF output-tree URI only while the matching persisted read and write grants remain present in Android's permission registry.
+- Clear stale output-folder preferences when the provider or user has revoked either required grant, preventing the batch writer from retaining an unusable destination.
+- Add a regression test for permission matching and stale-preference cleanup.
+
+## Stage 4.306 â€” atomic Android output-folder preference persistence
+
+- Commit the selected SAF output-tree URI synchronously before replacing the active in-memory destination or releasing the previous folder grant.
+- If preference persistence fails, release only the newly acquired grant and retain the previous destination and permission.
+- Add regression coverage for commit ordering and rollback behavior.
+
+## Stage 4.305 â€” persistent Android batch output destination
+
+- Persist the selected Storage Access Framework output-tree URI and restore it when the Android activity is recreated or the app is restarted.
+- Keep the previous destination when the folder picker is cancelled instead of silently discarding the user's existing selection.
+- Require read/write permission grants and persist the SAF permission before accepting a new output folder.
+- Add regression checks for URI restoration, cancellation behavior and read/write grant lifecycle.
+
+## Stage 4.304 â€” manual Android build signing isolation
+
+- Restrict production keystore setup and certificate-fingerprint enforcement to version-tag release runs.
+- Allow manual dispatch from the default branch to build and validate Android artifacts with the configured local/debug signing fallback, without requiring production signing secrets.
+- Keep tagged releases fail-closed: production signing secrets and the pinned certificate fingerprint remain mandatory.
+- Add regression assertions for both conditional signing steps.
+
+## Stage 4.303 â€” release metadata and manual build workflow hardening
+
+- Synchronize the Web manifest, HTML metadata/footer, Flutter package metadata and Android build number with the current release stage.
+- Allow manual release-workflow dispatch from the default branch to validate platform builds without running tag-only release publication.
+- Keep GitHub Release creation and asset upload restricted to version tags.
+
+## Stage 4.302 â€” Android offline format matrix documentation audit
+
+- Correct the Android capability guide so its offline format list includes the implemented FB3/FB3 ZIP, EPUB 2/3, KEPUB, RTF and HTML/XHTML adapters.
+- Remove the obsolete statement that FB3 is unavailable offline and distinguish unsupported MOBI/AZW/KFX/PDF server-routed formats from documented offline formats.
+- Clarify that supported-format availability does not imply full specification or node-for-node fidelity; retain explicit limitations for complex styling, CSS, metadata/resources and footnotes.
+
+## Stage 4.301 â€” synchronize browser version tooltip
+
+- Keep the GitHub Pages footer tooltip synchronized with the package version and release stage.
+- Extend the Web version audit and regression tests to reject stale tooltip metadata.
+- No package version bump: runtime remains 0.4.238; the synchronized stage/build metadata advances to 4.312 / Android build 4312.
+
+## Stage 4.300 â€” synchronize cross-platform release metadata
+
+- Synchronize the Python package, Desktop runtime, self-hosted API, browser manifest/footer and Flutter/Android application version to 0.4.238.
+- Set Android build number to 4300, derived from Stage 4.300 and checked by the release-version audit.
+- Align GitHub Pages stylesheet, entry module, converter modules and WASM cache-busting keys to 4.300.0.
+- Record the current cross-platform baseline after Android offline EPUB audit/repair, EPUB 2 export, FB2 ZIP/FBZ, HTML export, chapter splitting, TXT/Markdown settings, batch output folders and Russian/English localization, plus browser batch-output and layout updates.
+
+## Stage 4.299 â€” browser runtime asset cache-busting
+
+- Use one cache key for the Web entry HTML, stylesheet, application module, local converter, MOBI/KF8 adapters, Huff/CDIC decoder and WASM payload.
+- Prevent GitHub Pages/CDN caches from combining newer application code with stale converter modules or WASM runtime assets.
+- Add a regression test that verifies all browser runtime asset references share the same cache key.
+
+## Stage 4.281 â€” offline Android structure analysis
+
+- Add a read-only offline book structure analyzer to the Flutter engine for supported local formats, running in a worker isolate to keep the UI responsive.
+- Show estimated chapter sizes, word and paragraph counts, missing-heading diagnostics, long-section warnings, image/link counts and target-size indicators without uploading source books.
+- Use the native API analyzer for server-only input formats when connected; automatically fall back to the local analyzer for supported offline formats.
+- Add regression coverage for EPUB chapter outline and plain-text missing-heading diagnostics.
+- Synchronize package, runtime, browser and Flutter metadata to 0.4.237 / Stage 4.281 / Android build 4281.
+
+## Stage 4.279 â€” browser structure audit and chapter-split parity
+
+- Match browser structure analysis to the native Desktop analyzer: report top-level heading/section counts, missing headings, long sections and heading-boundary split proposals.
+- Expose per-chapter outline entries with estimated text sizes and over-target warnings in the browser preview.
+- Align browser chapter splitting with the native engine: split only at existing heading-bearing top-level boundaries, retain leading front matter with the first chapter, and preserve non-whitespace direct text nodes.
+- Add browser integration regressions for structure warnings, chapter outline and multi-chapter EPUB output.
+- Keep KFX disabled on GitHub Pages; its explicit self-hosted server + manifest opt-in remains available.
+- Synchronize package, runtime, browser and Flutter metadata to 0.4.236 / Stage 4.279 / Android build 4279.
+
+## Stage 4.278 â€” Android offline FB3 OPC conversion
+
+- Add bounded FB3 and FB3.zip import through the Flutter offline engine, resolving OPC Book, body and image relationships without extracting archive paths to disk.
+- Preserve FB3 title, authors, language, description, subjects, date, publisher and identifier, plus body hierarchy and validated supported raster images.
+- Add FB3 and FB3.zip export by adapting the existing FB2 semantic writer into an OPC package with content types, relationships, body, description, core metadata and image parts.
+- Apply ZIP entry/count/expanded-size limits, local-header validation, duplicate-path and symlink rejection, relationship traversal checks, image signature/dimension validation and nesting limits.
+- Add import/export, wrapper, image-relationship and malicious-path regression tests.
+
+## Stage 4.277 â€” Android offline KEPUB compatibility
+
+- Accept Kobo `.kepub` and `.kepub.epub` source files in the offline Flutter converter through the bounded EPUB 3 package importer.
+- Add KEPUB as an offline output option, writing standards-compatible EPUB 3 packages with the `.kepub.epub` filename and EPUB ZIP MIME type.
+- Preserve the existing EPUB validation, metadata, chapter, hyperlink, list and image handling on KEPUB input/output; explicitly document that Kobo-specific reading-statistics spans are not generated.
+- Add regression tests for compound extensions, short extensions, output packaging and content round trips.
+
+## Stage 4.276 â€” Android offline RTF round-trip
+
+- Add bounded RTF text import with Unicode escapes, Windows-1251/Windows-1252 hex decoding, paragraph/line/tab controls and safe skipping of metadata/binary destinations.
+- Add native RTF export with escaped braces/backslashes and UTF-16 Unicode control words, including supplementary-plane characters.
+- Expose RTF as an offline Android input/output format and cover import/export round trips and malformed-input limits.
+
+## Stage 4.275 â€” Browser FB3 OPC relationship and metadata parity
+
+- Resolve FB3 root Book relationships, description-to-body relationships and body image relationships using OPC source-part-relative targets.
+- Validate relationship IDs, relationship targets and TargetMode; reject missing internal targets and unsafe relationship paths.
+- Support nested `.fb3` packages inside `.fb3.zip` wrappers with a bounded nesting depth.
+- Preserve FB3 annotation, publisher, date, classification subjects, document identifier, rights, author names and cover/image resources on browser import/export.
+- Add browser regression coverage for relative image targets, metadata roundtrip and nested package wrappers.
+
+## Stage 4.274 â€” Android EPUB navigation audit parity
+
+- Extend the self-hosted EPUB audit response with native navigation integrity findings: duplicate IDs, missing fragments, footnote/noteref links, orphan notes and backlink errors.
+- Present resource and navigation findings as a structured Android report while retaining access to the full JSON payload and existing explicit resource-repair approvals.
+- Add API regression coverage for valid and broken navigation relationships.
+
+## Stage 4.273 â€” shared e-ink image dithering
+
+- Add optional Atkinson error-diffusion dithering with 16 grayscale levels to the native image optimizer and browser-local image pipeline.
+- Expose the option in Desktop and Web settings; keep it off by default and only apply it when grayscale conversion is enabled.
+- Route the same option through Android's connected native API while preserving its existing offline Flutter processing.
+- Preserve PNG alpha while applying grayscale dithering and add native/browser regression coverage.
+
+## Stage 4.272 â€” optional Calibre backend for self-hosted web and Android
+
+- Discover Calibre on the self-hosted API host and advertise Native / Calibre / Auto backends only when the executable is installed.
+- Extend Android server capability discovery with the same backend catalog, a persisted engine selector and multipart routing to Native / Calibre / Auto.
+- Add a dynamically revealed web engine selector; keep Native as the default and keep GitHub Pages browser-local with no server executable dependency.
+- Restrict KFX conversions to the native backend and preserve the existing explicit server + manifest KFX opt-in.
+- Add API/frontend regression coverage for backend discovery, Calibre routing, unavailable Calibre and KFX backend restrictions.
+
+## Stage 4.271 â€” Android image-processing and advanced-settings parity
+
+- Apply offline image optimization to embedded DOCX and ODT assets as well as FB2 and EPUB, with resize, grayscale, Atkinson dithering and JPEG quality controls.
+- Match Desktop limits for custom image dimensions, JPEG quality, chapter split target, long-section thresholds and text encoding choices.
+- Keep image processing enabled for every supported export that carries embedded image resources.
+
+## Stage 4.270 â€” readable Android chapter split preview
+
+- Render the native chapter-split analysis as a structured Android report with chapter titles, source boundaries, estimated text sizes, word counts and warnings for over-target sections.
+- Show the effective custom image-size limit in the device profile controls and remove a duplicate output fallback assignment.
+- Document the already implemented browser-local FB3 and FB3 ZIP import/export routes, including their deliberately narrower metadata/relationship fidelity than the native adapter.
+
+## Stage 4.269 â€” Android chapter split preview through native API
+
+- Add a bounded native API endpoint that imports supported source formats and returns a read-only chapter split plan using existing heading boundaries.
+- Flatten only safe HTML/XHTML document wrappers for preview so headings are recognized without changing source conversion semantics.
+- Expose chapter split preview in Android when connected to the self-hosted native API; return chapter titles, estimated text sizes, word counts and over-target sections.
+- Add API and Flutter multipart-client regression tests; preserve offline conversion and the Pages-only browser path.
+
+## Stage 4.268 â€” Android EPUB repair and settings parity
+
+- Extend the self-hosted EPUB audit API to identify ambiguous content/CSS references with body/attribute provenance.
+- Add explicit candidate approvals to EPUB repair; only candidates returned by the current audit can be applied, while unique deterministic repairs remain automatic.
+- Add Android candidate selection for ambiguous EPUB references and re-verify the saved repaired package.
+- Persist Android output format, reader profile, image processing, conversion presets and advanced settings in app-private preferences.
+- Keep GitHub Pages KFX disabled; preserve opt-in only for self-hosted deployments.
+
+## Stage 4.267 â€” Android server URL and batch-import hardening
+
+- Restrict cleartext HTTP server connections to parsed loopback, RFC 1918 IPv4, IPv4 link-local, IPv6 loopback, RFC 4193 unique-local and IPv6 link-local addresses; reject DNS hostnames that merely begin with private IPv6 prefixes.
+- Add regression tests for deceptive hostnames, private IPv6 literals and explicit server-side KFX opt-in discovery.
+- Enable multi-file selection in the Android document picker to match the existing batch queue.
+- Clean partial and previously cached Storage Access Framework imports if recursive folder traversal fails.
+- Version the browser-local conversion module URL so deployed converter updates are not hidden by stale module caches.
+- Reconcile Android capability documentation with the implemented offline Office, hyperlink, list, code-block and raster-image support versus optional server-assisted format parity.
+- Synchronize package, browser and Android metadata to 0.4.226 / Android build 4267.
+
+## Stage 4.266 â€” Android native API parity and optional server-assisted conversion
+
+- Add an optional Android connection to the self-hosted native FastAPI service; persist the server URL in app-private preferences and restore it on launch.
+- Discover supported input extensions, output formats, KFX opt-in state and upload limit from the server instead of hard-coding the Desktop matrix in Flutter.
+- Route unsupported local formats to the shared native backend while retaining offline Flutter conversion for the formats already implemented on-device.
+- Expose Desktop conversion controls and shared presets, folder batch import, dynamic output selection, EPUB audit, deterministic resource repair and post-repair verification in Android.
+- Require HTTPS for public server URLs; permit HTTP only for loopback/private LAN endpoints, and add API-client, multipart, format-catalog and URL-validation regression tests.
+- Keep GitHub Pages KFX-disabled; preserve the two-switch self-hosted reactivation path from Stage 4.265. Server-backed Android KFX is exposed only when the server explicitly advertises it.
+- Bring more Desktop settings into static GitHub Pages: implement conservative safe-wrapper cleanup and fast/standard/maximum browser-local ZIP compression using built-in browser APIs; keep source files local and add Chromium regression coverage.
+- Bump synchronized package/web/Flutter metadata to 0.4.225 / Android build 4266.
+
+## Stage 4.265 â€” disable web KFX by default and add folder batch import
+
+- Disable KFX input/output in the web edition by default, including the native API. Keep the native engine intact and provide an explicit two-part opt-in (`EINKXT_ENABLE_KFX=1` plus `features.kfx=true` in `web/version.json`) for future self-hosted reactivation.
+- Keep GitHub Pages KFX-free; advertise the feature only when both the deployed web manifest and same-origin API enable it.
+- Add browser folder import, safe flattened relative-path filenames, duplicate filtering and clear-queue controls where `webkitdirectory` is supported.
+- Extend API/frontend regression coverage and document deployment flags.
+
+## Stage 4.264 â€” preserve composite multilevel DOCX numbering in Flutter
+
+- Resolve every `%1`â€“`%9` placeholder in Word `w:lvlText` markers using the corresponding ancestor/current list counter and its own numbering format.
+- Preserve decimal, zero-padded decimal, alphabetic and Roman components in composite markers such as `1.a)` and `2.b)`; retain per-level start values and numbering overrides.
+- Add a DOCX fixture and round-trip regression coverage; synchronize package, web and Flutter metadata to 0.4.223 / Android build 4264.
+
+## Stage 4.263 â€” enable native KFX in the self-hosted web application
+
+- Accept `.kfx` files in the self-hosted web UI and route them to the same-origin native API; GitHub Pages continues to reject KFX when no API is configured.
+- Expose KFX as a web output option and use the existing native `ebook-rs` KFX adapter for DRM-free monolithic CONT containers.
+- Bring native web settings closer to Desktop: add conversion presets, markup-cleanup control, EPUB compression selection and a pre-conversion chapter-split preview; server-only settings are disabled in GitHub Pages mode and passed to the native API when self-hosted.
+- Add API input-extension and frontend routing regression coverage; synchronize package, web and Flutter metadata to 0.4.222 / Android build 4263.
+
+## Stage 4.262 â€” import preformatted DOCX and ODT code blocks
+
+- Recognize CodeBlock, SourceCode and common preformatted paragraph styles during DOCX and ODT import.
+- Preserve code text verbatim, including leading indentation, repeated spaces, tabs, line breaks and empty styled code paragraphs; bypass normal paragraph trimming.
+- Add DOCX â†’ Markdown and ODT â†’ Markdown round-trip coverage, including tabs and trailing line breaks.
+- Synchronize package, browser and Flutter metadata to 0.4.221; Android build 4262.
+
+## Stage 4.261 â€” preserve code block language metadata
+
+- Retain validated language identifiers from HTML/XHTML `<pre>` and `<code>` classes, EPUB XHTML code blocks and Markdown fenced-code info strings.
+- Emit safe `language-*` classes in EPUB XHTML and preserve language identifiers in Markdown fences, without allowing arbitrary markup or whitespace in language tokens.
+- Keep existing indentation, tabs, line breaks and code text unchanged; preserve compatibility with preformatted markers created before the language metadata extension.
+- Add HTML â†’ EPUB â†’ Markdown and Markdown â†’ EPUB â†’ Markdown regression coverage.
+- Synchronize package, browser and Flutter metadata to 0.4.220; Android build 4261.
+
+## Stage 4.260 â€” preserve preformatted code blocks from EPUB imports
+
+- Import EPUB XHTML `<pre>` blocks into the dedicated preformatted representation without trimming indentation, tabs, or line breaks.
+- Preserve code-block content when converting EPUB to Markdown, TXT, FB2, DOCX and ODT, including empty or whitespace-sensitive content.
+- Add an EPUB round-trip regression test covering indentation, tabs, terminal newlines and marker-leak prevention across all supported text and Office exports.
+- Synchronize package, browser and Flutter metadata to 0.4.219; Android build 4260.
+
+## Stage 4.259 â€” preserve preformatted code blocks in Flutter conversion
+
+- Import HTML/XHTML `<pre>` blocks and Markdown fenced code blocks into a dedicated internal representation without trimming indentation or line breaks.
+- Export code blocks as semantic EPUB XHTML `<pre><code>` elements and Markdown fenced blocks, choosing a safe fence length when the code itself contains backticks.
+- Preserve readable code content in TXT and FB2, use a monospace paragraph style in DOCX, and retain line breaks/spacing in ODT.
+- Add regression coverage across all mobile export routes and ensure internal markers never leak into output.
+- Synchronize package metadata to 0.4.218 / Stage 4.259 / Android build 4259.
+
+## Stage 4.258 â€” preserve horizontal rules in Flutter conversion
+
+- Import HTML/XHTML and Markdown thematic breaks into a dedicated internal block marker instead of silently discarding them.
+- Export the marker as a semantic XHTML `<hr />` in EPUB and as a Markdown thematic break.
+- Use a readable divider fallback in TXT, FB2, DOCX and ODT, without leaking the internal marker.
+- Add HTML/Markdown-to-EPUB and text-export regression coverage.
+- Synchronize package metadata to 0.4.217 / Stage 4.258 / Android build 4258.
+
+## Stage 4.257 â€” semantic DOCX and ODT list import
+
+- Parse Word numbering definitions, list instances, level formats and per-list start overrides into Flutter book list metadata.
+- Import OpenDocument `text:list` / `text:list-item` trees recursively, including nested levels, list styles and item start values.
+- Preserve decimal, alphabetic, Roman and bullet markers when converting DOCX/ODT to text and other supported formats.
+- Add DOCX and ODT round-trip regression coverage for nested and restarted lists.
+- Synchronize package metadata to 0.4.216 / Stage 4.257 / Android build 4257.
+
+## Stage 4.256 â€” semantic DOCX and ODT list export
+
+- Serialize Flutter book lists as native DOCX numbering definitions and paragraph numbering properties instead of leaving visible marker prefixes as ordinary text.
+- Serialize ODT ordered and bullet lists as nested `text:list` / `text:list-item` structures with matching list styles.
+- Preserve decimal, alphabetic and Roman marker styles, explicit starting values, nested levels and transitions between ordered and unordered lists.
+- Add ZIP/XML regression tests for semantic Word and OpenDocument list structures.
+- Synchronize package metadata to 0.4.215 / Stage 4.256 / Android build 4256.
+
+## Stage 4.255 â€” preserve inline text in HTML container imports
+
+- Accumulate adjacent inline text and formatting nodes inside generic HTML containers into a single paragraph instead of splitting words and phrases at element boundaries.
+- Flush inline runs only at semantic block boundaries, while retaining heading, list, table and paragraph handling.
+- Add regression coverage for mixed text, nested inline formatting, line breaks and adjacent block containers.
+- Synchronize package metadata to 0.4.214 / Stage 4.255 / Android build 4255.
+
+## Stage 4.254 â€” explicit ordered-list type metadata
+
+- Preserve source ol type metadata separately from visible list markers in the Flutter book-section model.
+- Resolve ambiguous singleton alphabetic/Roman markers (i and I) deterministically during HTML/XHTML-to-EPUB conversion.
+- Keep marker inference only as a backwards-compatible fallback for imported paragraphs without explicit metadata.
+- Add regression coverage for lowercase/uppercase alphabetic and Roman singleton lists.
+- Synchronize package metadata to 0.4.213 / Stage 4.254 / Android build 4254.
+
+## Stage 4.253 â€” semantic EPUB list export
+
+- Reconstruct imported ordered and unordered list paragraphs as semantic nested XHTML `ol`/`ul` structures during EPUB export.
+- Preserve nested list depth, decimal/alphabetic/Roman marker styles, non-default start values and per-item numbering overrides.
+- Add HTML-to-EPUB regression coverage for nested unordered and alphabetic/Roman ordered lists.
+- Synchronize package metadata to 0.4.212 / Stage 4.253 / Android build 4253.
+
+## Stage 4.252 â€” preserve alphabetic and Roman ordered list styles in Flutter imports
+
+- Retain HTML/XHTML and EPUB ordered-list `type` markers: decimal, lowercase/uppercase alphabetic, and lowercase/uppercase Roman numerals.
+- Format alphabetic numbering beyond `z` using spreadsheet-style sequences (`aa`, `ab`, etc.).
+- Preserve list style together with `start`, per-item `value`, reversed numbering and nested-list depth.
+- Add EPUB and HTML regression coverage for all alphabetic and Roman marker styles.
+- Synchronize package, runtime, browser and Flutter metadata to 0.4.211; Android build number 4252.
+
+## Stage 4.251 â€” honor ordered list numbering attributes in Flutter imports
+
+- Respect ordered-list `start` values and per-item `value` overrides in EPUB XHTML and HTML/XHTML.
+- Preserve reversed ordered lists, including their implicit initial number based on the list item count.
+- Keep numbering consistent through nested lists and Markdown-compatible output.
+- Add EPUB and HTML regression coverage for start, value and reversed numbering.
+- Synchronize package, runtime, browser and Flutter metadata to 0.4.210; Android build number 4251.
+
+## Stage 4.250 â€” preserve ordered and nested list structure in Flutter imports
+
+- Retain ordered and unordered list markers when importing EPUB XHTML and HTML/XHTML into the native Flutter book model.
+- Preserve nested list depth with Markdown-compatible indentation and preserve ordered item numbering.
+- Keep list content readable in FB2/EPUB/TXT exports and structurally recognizable in Markdown output.
+- Add regression coverage for nested EPUB lists, nested ordered HTML lists and unordered HTML lists.
+- Synchronize package, runtime, browser and Flutter metadata to 0.4.209; Android build number 4250.
+
+## Stage 4.249 â€” preserve safe EPUB and FB2 body hyperlinks in Flutter
+
+- Import safe HTTP, HTTPS and mailto hyperlinks from EPUB XHTML spine content and FB2 inline anchors into the shared mobile book model.
+- Preserve imported links as native EPUB/FB2 anchors and Markdown links; keep labels and destinations visible in TXT, DOCX and ODT exports.
+- Reject active URI schemes, credential-bearing web URLs, control characters, unresolved fragment-only references and unsupported relative destinations.
+- Add EPUB and FB2 import/export round-trip regressions, including unsafe URI rejection.
+- Synchronize package, runtime, browser and Flutter metadata to 0.4.208; Android build number 4249.
+
+## Stage 4.248 â€” safe HTML hyperlink preservation in Flutter
+
+- Preserve validated HTML/XHTML hyperlinks through the native mobile conversion model and EPUB, FB2 and Markdown exports.
+- Allow only HTTP, HTTPS and mailto destinations; reject active schemes, credential-bearing web URLs, control characters, fragment-only links without a resolved target and unsupported relative targets.
+- Preserve link labels and destinations as visible text in TXT, DOCX and ODT exports without creating active Office relationships.
+- Add regression coverage for URI validation, XML escaping and all supported output routes.
+- Synchronize package, runtime, browser and Flutter metadata to 0.4.207; Android build number 4248.
+
+## Stage 4.247 â€” Flutter HTML embedded image preservation
+
+- Preserve inline base64 PNG/JPEG/GIF/WebP data URI images when importing HTML/XHTML into the native Flutter book asset model.
+- Export retained image assets into EPUB and FB2 with per-instance alternative text and repeated-source deduplication when both URI and alternative text match.
+- Enforce media signatures, dimensions, 16-megapixel, per-image and aggregate resource limits; ignore malformed/unsupported/remote image references without network fetches.
+- Add regression tests for image bytes, repeated references, EPUB/FB2 output, malformed payloads and external URL fallback.
+- Package version 0.4.206; Flutter build number 4247.
+
+## Stage 4.246 â€” nested Markdown footnote container grammar
+
+- Extend GitHub-style Markdown footnote extraction to nested blockquotes, nested lists and mixed container paths.
+- Preserve continuation indentation and list-item boundaries; prevent unclosed nested code fences from swallowing top-level content.
+- Mask code spans and fenced/indented code while rewriting references; resolve nested note dependencies without recursive expansion.
+- Keep normalized labels, duplicate/undefined diagnostics, multiple backlinks and EPUB/FB2 semantic round-trip coverage.
+- Package version 0.4.205; Flutter build number 4246.
+
+## Stage 4.245 â€” deterministic Flutter dependency resolution
+
+- Commit the exact Flutter 3.50.1 / Dart 3.14 `pubspec.lock` solver output with hosted package SHA-256 checksums.
+- Make both Android CI and tagged release builds use `flutter pub get --enforce-lockfile` to prevent unreviewed transitive dependency changes.
+- Align the tagged release Gradle distribution with Android CI at 9.9.3; keep Android Gradle Plugin 9.5.3 and Kotlin Gradle Plugin 2.4.10.
+- Add regression checks for direct dependency versions, Dart/Flutter SDK constraints and workflow parity.
+- Synchronize package, runtime, browser and Flutter versions to 0.4.204 / Stage 4.245 (Android build 4245).
+
+## Stage 4.244 â€” modern Flutter packages and embedded Office image fidelity
+- Improve Android launch smoke reliability with a bounded 30-second process-start wait and collect activity/logcat diagnostics if the installed app exits before becoming ready.
+- Cancel superseded Android workflow runs when a newer commit is pushed to the same branch, preventing stale emulator jobs from blocking validation of the current pull-request head.
+
+- Upgrade file_picker to 13.4.1, xml to 7.1.0, markdown to 7.3.1 and flutter_lints to 6.0.0; retain archive 4.7.1, html 0.15.7 and image 4.13.1.
+- Raise the declared minimum Dart SDK to 3.13.0 and move the native UI to file_picker's static pick/save APIs plus asynchronous PlatformFile.readAsBytes().
+- Import embedded local PNG/JPEG/GIF/WebP resources from DOCX and ODT, validate content-type/manifest declarations, relationship IDs, signatures, dimensions and bounded archive sizes, and ignore remote image targets.
+- Export embedded assets in DOCX/ODT packages with matching OPC/ODF media references, alt text and preserved image aspect ratios.
+- Add multi-image, malformed-payload, conflicting-metadata and remote-target regression cases.
+- Package version 0.4.203; Flutter build number 4244.
+
+## Stage 4.243 â€” refresh Android toolchain and repair emulator smoke execution
+
+- Upgrade Gradle to 9.9.3 and Android Gradle Plugin to 9.5.3; retain Kotlin Gradle plugin 2.4.10 for the supported pairing.
+- Remove manually scripted boot polling from the macOS Android emulator check; rely on the action's boot readiness and use one-line APK install, launch and process checks.
+- Add regression coverage for the toolchain versions and emulator command contract.
+- Package version 0.4.202; Flutter build number 4243.
+
+## Stage 4.242 â€” accept heading-only Office documents
+
+- Treat DOCX and ODT documents containing valid heading structures as readable even when they have no body paragraphs.
+- Preserve heading-only sections through conversion instead of incorrectly rejecting these structurally valid documents as empty.
+- Add DOCX and ODT regression fixtures that verify heading-only import into FB2.
+- Package version 0.4.200; Flutter build number 4242.
+
+## Stage 4.241 â€” reliable Android emulator verification
+
+- Move universal APK installation and launch smoke testing to a dedicated macOS Intel runner with hardware virtualization, avoiding unstable x86_64 TCG emulation on Linux hosted runners.
+- Publish the synchronized Flutter package version as a job output and consume the versioned universal APK from the build artifact.
+- Wait for Android boot completion and assert that the application process remains running after launch.
+- Keep Linux build, debug/release certificate verification, ABI checks and APK artifact generation in the build job.
+- Package version 0.4.199; Flutter build number 4241.
+
+## Stage 4.240 â€” native Flutter DOCX and ODT export
+
+- Add DOCX export as an Office Open XML OPC package with document relationships, styles, Heading 1â€“9, paragraphs, tabs, line breaks, core metadata and image alternative text.
+- Add ODT export as an OpenDocument package with the required uncompressed first mimetype entry, manifest, content.xml, metadata and heading levels.
+- Expose DOCX and ODT in the native Flutter output selector and report the correct MIME types.
+- Add DOCX and ODT export/import round-trip tests for heading hierarchy and book metadata.
+- Package version 0.4.198; Flutter build number 4240.
+
+## Stage 4.239 â€” pin Android signing certificate identities
+
+- Pin the independently generated debug and release SHA-256 certificate fingerprints in CI.
+- Reject a configured PKCS#12 keystore if its certificate differs from the expected project identity, even when the keystore secrets are present and internally valid.
+- Apply the release-certificate pin to both routine Android CI and tagged-release publication.
+- Documented certificate fingerprints are now enforced rather than merely displayed.
+- Package version 0.4.197; Flutter build number 4239.
+
+## Stage 4.238 â€” enforce production signing for tagged Android releases
+
+- Require all four production Android signing secrets before a tagged release can build or publish APK assets.
+- Validate the configured PKCS#12 keystore and alias before building release artifacts.
+- Compare the SHA-256 certificate fingerprint of ARM64, ARMv7 and universal APKs against the configured production certificate; fail the release job on any mismatch.
+- Prevent tagged releases from silently falling back to the Gradle debug key.
+- Package version 0.4.196; Flutter build number 4238.
+
+## Stage 4.237 â€” separate and verify Android debug signing
+
+- Build a versioned Android debug APK in CI independently of ARM64, ARMv7 and universal release APKs.
+- When the dedicated debug keystore secrets are configured, verify the debug APK SHA-256 signer fingerprint against the debug PKCS#12 certificate.
+- Keep debug and production release signing identities isolated; preserve the Gradle-generated debug fallback for local environments without debug secrets.
+- Package version 0.4.195; Flutter build number 4237.
+
+## Stage 4.236 â€” verify Android production signing identity
+
+- Record whether all four production signing secrets are configured without exposing secret values.
+- Derive the expected SHA-256 certificate fingerprint from the configured PKCS#12 keystore.
+- Verify the signer fingerprint of ARM64, ARMv7 and universal APKs against the expected production certificate.
+- Fail the Android release validation if any APK is signed with a different certificate; retain an explicit debug-signing fallback only when production secrets are absent.
+- Package version 0.4.194; Flutter build number 4236.
+
+## Stage 4.235 â€” cross-platform reader profiles and installable Android packages
+
+- Synchronize the Generic, Xteink X4/X4C/X4 Pro, Xteink X3, Kobo Clara BW, PocketBook Era and Kindle Paperwhite profile identifiers and image defaults across the shared Python engine, Desktop, browser and Flutter Android client.
+- Keep Custom as a manual profile; generic is the default in all clients. Align image maximum dimensions, optimization defaults and JPEG quality with the browser presets; grayscale remains opt-in.
+- Replace the Android launcher placeholder with a branded native vector icon.
+- Configure Android release signing: use the configured production PKCS#12 keystore when CI secrets are present, otherwise sign with the Gradle debug key so generated APKs remain installable for validation.
+- Publish a universal Android APK in addition to ARM64 and ARMv7 APKs; verify its package ID, certificate, ABI payloads and installation/launch in an Android emulator.
+- Keep Linux DEB/RPM/RUN and macOS DMG/PKG verification in the cross-platform release workflow.
+- Package version 0.4.193; Flutter build number 4235.
+
+
+
+## Stage 4.234 â€” stable maximized desktop layout and fully localized settings
+- Start the desktop application maximized by default.
+- Keep the queue/settings splitter and its initial proportions stable, with the conversion controls and status footer fixed at the bottom of the settings pane.
+- Reserve a fixed-height advanced-settings viewport even when collapsed; expanding it reveals the same scrollable content without moving the status label or Convert button.
+- Keep the queue independently scrollable and resizable; the advanced settings form scrolls vertically when its content exceeds the viewport.
+- Replace bilingual duplicate captions and checkbox labels with one language-specific string; localize preset names, image profiles, encoding labels and compression choices.
+- Add Qt regression coverage for maximized startup, stable footer/scroll viewport geometry and duplicate-free Russian/English labels.
+- Synchronize Python, web and Flutter metadata to 0.4.192 / Stage 4.234; Flutter build number 4234.
+- CI passed: Python tests, browser integration, Markdown conformance, desktop smoke, and Windows x64, Linux x64/ARM64, macOS x64/ARM64 desktop bundles. The initially cancelled macOS ARM64 job was rerun successfully. The `v0.4.192` release contains 20 assets, including both Android APK ABIs, five desktop target families and `SHA256SUMS.txt`.
+
+## Stage 4.233 â€” nested Markdown container semantics
+- Add semantic parentage regression coverage for nested blockquotes containing nested unordered/ordered lists.
+- Add mixed list-item cases with blockquotes, nested lists and sibling list items.
+- Verify that Markdown export and re-import retain the exact container ancestry of nested content instead of merely retaining visible text.
+- Synchronize Python, web and Flutter metadata to 0.4.191 / Stage 4.233; Flutter build number 4233.
+- CI passed: Python suite, browser integration, upstream CommonMark/GFM conformance, desktop smoke and all five desktop platform builds; Flutter analysis, conversion tests and ARM64/ARM32 APK builds passed. Published `v0.4.191` with 20 release assets and `SHA256SUMS.txt`.
+
+## Stage 4.232 â€” resizable desktop layout and scrollable settings
+- Put the book queue and conversion controls into a vertical splitter so users can resize both areas interactively.
+- Keep the advanced settings form inside a resizable scroll area with vertical and horizontal scrollbars as needed; the footer and conversion controls remain accessible.
+- Keep the queue independently scrollable for large book batches and allow the splitter to adjust the space allocated to the queue.
+- Replace the bilingual duplicated language caption with a single localized label ("Ğ¯Ğ·Ñ‹Ğº:" / "Language:") and localize the automatic choice ("ĞĞ²Ñ‚Ğ¾" / "Auto").
+- Add offscreen Qt regression tests for splitter layout, advanced settings scrolling and localized language selector text.
+- Synchronize Python, web and Flutter metadata to 0.4.190 / Stage 4.232; Flutter build number 4232.
+- CI validation passed: Flutter analysis, conversion unit tests and ARM64/ARM32 APK builds succeeded; Python tests, Markdown conformance, browser integration, web/package/release-archive smoke, desktop smoke and all five platform bundle builds succeeded. Published `v0.4.189` with 20 release assets including Windows, macOS Intel/Apple Silicon, Linux x64/ARM64, Android ARM/ARM64, source ZIP and SHA256 checksums.
+
+## Stage 4.231 â€” native Flutter device-aware image preparation
+- Replace the informational-only reader profile with working image preparation controls for Xteink X4/X4 Pro, Xteink X3, Kobo Clara BW, PocketBook Era, Kindle Paperwhite and Generic.
+- Apply per-profile maximum image dimensions while preserving aspect ratio; expose an explicit enable/disable control and JPEG quality slider.
+- Add optional grayscale conversion and 16-level Atkinson dithering for static PNG/JPEG assets.
+- Preserve animated GIF, WebP and APNG resources byte-for-byte instead of silently flattening animations.
+- Bound image decoding to 16 megapixels and keep image transformations local and offline.
+- Add regression coverage for image resizing, grayscale output and Atkinson dithering.
+- Synchronize Python, web and Flutter metadata to 0.4.189 / Stage 4.231; Flutter build number 4231.
+- CI validation passed: Python tests, web/package/release-archive smoke, Markdown conformance, browser integration, desktop smoke and Windows/Linux x64/Linux ARM64/macOS Intel/macOS Apple Silicon bundle builds passed. Flutter analysis, conversion tests and ARM64/ARM32 Android APK builds passed. Published GitHub Release `v0.4.190` with 20 versioned assets and SHA256 checksums.
+
+## Stage 4.230 â€” reset Universal profile in browser settings
+- Add an explicit Generic/Universal browser device profile instead of leaving it without a preset handler.
+- When selected, restore the standard 1200 px image side, JPEG quality 84, image optimization off and grayscale off, plus baseline metadata/style/link/footnote/cover/font/TOC preservation settings.
+- Prevent the Universal profile from inheriting the previously selected reader profile values.
+- Add regression coverage for the Universal profile and its settings reset behavior.
+- Fix doubled shell line-continuation characters in the release publisher command, which prevented the tagged/branch release workflow from creating GitHub Releases after successful artifact builds; add a regression test.
+- Synchronize package, runtime, web and Flutter metadata to 0.4.188 / Stage 4.230; Flutter build number 4230.
+- CI validation passed on `main`: Python tests, browser integration, Markdown conformance/report audit, desktop smoke and cross-platform Windows/Linux/macOS bundles (run `47360721926`); Flutter analysis, native conversion tests and ARM64/ARM32 APK builds passed (run `47360722238`).
+- Published GitHub Release `v0.4.188`; Windows x64 installer/portable ZIP, macOS Intel/Apple Silicon DMG+PKG+portable ZIP, Linux x64/ARM64 DEB/RPM/RUN+portable ZIP, Android ARM/ARM64 APKs, source ZIP and `SHA256SUMS.txt` are attached.
+
+## Stage 4.229 â€” restore complete Universal image profile defaults
+- Make the Generic/Universal image profile self-contained: selecting it now restores the standard 1200 px maximum side, JPEG quality 84 and color (non-grayscale) output instead of retaining X4/X3-specific values.
+- Apply complete defaults when switching between Generic, X4 and X3; Custom continues to preserve manual image settings.
+- Restore the full built-in profile state, including whether image optimization is enabled: Generic disables profile-specific optimization; X4/X3 enable it. Custom leaves all manual values untouched.
+- Add regression coverage for all built-in image profile defaults and the Custom profile boundary.
+- Synchronize package, web and Flutter metadata to 0.4.187 / Stage 4.229; Flutter build number 4229.
+- CI validation passed with the Stage 4.230 main-branch Python/browser/desktop matrix and Flutter ARM64/ARM32 analysis/build workflows; the complete versioned platform release set is published in `v0.4.188`.
+
+## Stage 4.228 â€” versioned native release installers for every supported platform
+- Standardize desktop release filenames around the synchronized application version and explicit OS/architecture identifiers.
+- Windows: publish the versioned Inno Setup installer `EInkXTBookConverter-<version>-win-x64.exe` and portable `...-win-x64-portable.zip`.
+- macOS: publish architecture-specific `...-osx-arm64|x64.dmg` drag-and-drop images and matching `.pkg` installers.
+- Linux: publish versioned `.deb`, `.rpm` and self-extracting `.run` installation packages for x64 and ARM64, alongside the portable archive.
+- Add an interactive per-user Linux `.run` installation flow that installs the app, command launcher and desktop entry without requiring root privileges.
+- Build separate Flutter release APKs for `android-arm64` and 32-bit `android-arm`, include both in tagged GitHub releases and use versioned filenames.
+- Update CI packaging checks and uploaded artifact names to include the synchronized product version and platform architecture.
+- Synchronize package, runtime, web and Flutter metadata to 0.4.186 / Stage 4.228; Flutter build number 4228.
+- CI validation passed: Python tests, browser integration, Flutter ARM64/ARM32 APKs, Windows x64 installer/portable archive, macOS Apple Silicon/Intel DMG+PKG, and Linux x64/ARM64 DEB/RPM/RUN packages.
+
+## Stage 4.227 â€” import bibliographic metadata from HTML and Office documents
+- Read description, publisher, keywords/subjects, identifier, date and rights from HTML meta tags.
+- Read core properties from DOCX, including description, publisher, subject, keywords, identifier, created/modified date and rights.
+- Read OpenDocument metadata from ODT, including description, publisher, subjects/keywords, identifier, date and rights.
+- Aggregate repeated Office subject/keyword entries without discarding subsequent values.
+- Add regression coverage for HTML, DOCX and ODT metadata imports.
+- Synchronize package, runtime, web and Flutter metadata to 0.4.185; Flutter build number 4227.
+- CI validation passed on the current main validation matrix: Flutter analysis, native conversion tests and ARM64/ARM32 Android builds (run `47360722238`); Python tests, browser integration, Markdown conformance, desktop smoke and cross-platform bundles (run `47360721926`).
+
+## Stage 4.226 â€” preserve core EPUB/FB2 bibliographic metadata
+- Extend the mobile book model with description, publisher, multiple subjects, identifier, date and rights.
+- Read EPUB `dc:identifier` using the package `unique-identifier` reference and preserve description, publisher, all subjects, date and rights.
+- Map FB2 annotation, keywords, publisher, document-info ID, date and copyright into the same model.
+- Write preserved fields into generated FB2 and EPUB metadata, retaining source identifiers instead of always replacing them with generated IDs.
+- Add EPUB â†’ FB2 â†’ EPUB regression coverage for all supported core metadata fields.
+- Synchronize package, runtime, web and Flutter metadata to 0.4.184; Flutter build number 4226.
+- CI validation passed on the current main validation matrix: Flutter analysis, native conversion tests and ARM64/ARM32 Android builds (run `47360722238`); Python tests, browser integration, Markdown conformance, desktop smoke and cross-platform bundles (run `47360721926`).
+
+## Stage 4.225 â€” preserve EPUB raster assets through FB2 conversion
+- Read only manifest-declared PNG, JPEG, GIF and WebP resources referenced by local EPUB XHTML; retain each resource once and insert an internal placement marker at the original inline position.
+- Export referenced assets as FB2 `<image>` references plus base64 `<binary>` payloads; import FB2 binary assets and restore inline references in the book model.
+- Re-embed retained FB2 image resources in generated EPUB packages with OPF manifest entries, relative XHTML image links and responsive image CSS.
+- Text and Markdown exports replace internal markers with the image alt text; external, unsafe, missing and unsupported resources are not fetched.
+- Add regression coverage for EPUB â†’ FB2 â†’ EPUB image-byte and inline-placement preservation.
+- Synchronize package, runtime, web and Flutter metadata to 0.4.183; Flutter build number 4225.
+- CI validation passed on the current main validation matrix: Flutter analysis, native conversion tests and ARM64/ARM32 Android builds (run `47360722238`); Python tests, browser integration, Markdown conformance, desktop smoke and cross-platform bundles (run `47360721926`).
+
+## Stage 4.224 â€” validate ZIP local records before mobile archive inflation
+- Match each ZIP local header to its central-directory record, including filename bytes, general-purpose flags and compression method.
+- Validate local CRC/size fields, optional data descriptors, compressed-data bounds and unique/non-overlapping local record ranges before calling the archive decoder.
+- Reject local-header pointers into the central directory, repeated local offsets, mismatched names and malformed payload descriptors.
+- Add EPUB and DOCX regression cases for local filename mismatches and central-directory pointers into the directory itself.
+- Synchronize package, runtime, web and Flutter metadata to 0.4.182; Flutter build number 4224.
+- CI validation passed on the current main validation matrix: Flutter analysis, native conversion tests and ARM64/ARM32 Android builds (run `47360722238`); Python tests, browser integration, Markdown conformance, desktop smoke and cross-platform bundles (run `47360721926`).
+
+## Stage 4.223 â€” preflight bounded Flutter ZIP imports before decompression
+- Inspect ZIP End of Central Directory and central-directory records before invoking the archive decoder, rejecting malformed/multi-disk/ZIP64/encrypted archives and inconsistent record bounds.
+- Enforce the 10,000-entry, 64 MiB per-entry and 256 MiB aggregate declared expansion limits before any EPUB or DOCX/ODT member is inflated, preventing the previous post-decompression-only guard from being the first resource bound.
+- Add regression coverage that mutates EPUB and DOCX central-directory uncompressed-size declarations and verifies rejection.
+- Synchronize package, website and Flutter versions to 0.4.181; Flutter build number 4223.
+- CI validation passed on the current main validation matrix: Flutter analysis, native conversion tests and ARM64/ARM32 Android builds (run `47360722238`); Python tests, browser integration, Markdown conformance, desktop smoke and cross-platform bundles (run `47360721926`).
+
+## Stage 4.222 â€” handle external and fragment-only EPUB navigation destinations
+- Accept valid external HTTPS/mailto links in EPUB 3 Navigation Documents without attempting to resolve them as local archive paths; they remain navigation-only and are never fetched.
+- Resolve fragment-only and query-only references relative to the current document instead of incorrectly resolving them to its parent directory.
+- Add native Flutter EPUB regression coverage for external and fragment-only navigation entries alongside the nested internal TOC links.
+- Synchronize package, website and Flutter versions to 0.4.180; Flutter build number 4222.
+- CI validation pending.
+
+## Stage 4.221 â€” verify nested EPUB navigation round trips
+- Add an end-to-end Flutter conversion regression that imports an EPUB 3 Navigation Document with a nested table of contents, exports it back to EPUB, and verifies the nested navigation tree and corresponding OPF spine entries remain intact.
+- Keep the existing desktop and browser conversion engines unchanged; this stage validates the native Android adapter's existing hierarchy support rather than claiming new cross-engine behavior.
+- Synchronize package, website and Flutter versions to 0.4.179; Flutter build number 4221.
+- CI validation passed: Flutter static analysis, native conversion tests and Android release APK build; Python version audit, package/release archive smoke tests, Python tests, Markdown conformance, desktop smoke, browser integration, web smoke, source checkpoint, and Linux x64/ARM64, Windows x64, macOS ARM64/x64 desktop bundles. All jobs completed successfully on commit 433934abf7d04536ea16f6d4f46f7cd8cdf8da6d.
+
+## Stage 4.217 â€” retain all built-in DOCX heading boundaries
+- Recognize WordprocessingML paragraph styles Heading 1 through Heading 9 as structural section boundaries, rather than preserving only Heading 1 and flattening lower-level headings into body paragraphs.
+- Keep the heading text and following paragraph content in source reading order when exporting DOCX to Markdown, FB2 and EPUB.
+- Add a DOCX regression fixture containing Heading 2 and Heading 3 styles between existing chapter headings; verify all heading/content fragments survive in order.
+- Synchronize package, website and Flutter versions to 0.4.175; Flutter build number 4217.
+- CI validation passed: Flutter analysis, native conversion unit tests, Android release APK build and artifact upload; Python test suite, pinned CommonMark/GFM conformance and report audit, browser integration, web and desktop smoke tests, Python-version audit, release archive audit, and Linux x64/ARM64, Windows x64, macOS ARM64/x64 desktop bundles. All jobs completed successfully on commit d89514cf41b1879fc51efc606a3a6081d5bdc7cf.
+
+## Stage 4.216 â€” preserve nested FB2 section hierarchy and reading order
+- Recursively import nested FB2 sections instead of stopping at the first nested section and silently dropping its text.
+- Preserve the source reading order when parent-section paragraphs occur before and after nested sections by splitting the flattened section stream at nested-section boundaries.
+- Keep parent and child section titles and all paragraph content when exporting to Markdown, FB2 and EPUB.
+- Add a regression fixture with a parent section, nested chapter, nested subchapter and trailing parent paragraphs; assert every fragment appears in source order.
+- Synchronize package, website and Flutter versions to 0.4.174; Flutter build number 4216.
+- CI validation passed: Flutter analysis, native conversion tests (including nested FB2 hierarchy/reading-order regression), Android release APK, Python tests, Python version audit, Markdown conformance, release/package smoke tests, browser integration, web smoke tests, desktop smoke tests, and Linux/macOS/Windows x64/ARM64 desktop bundles.
+
+## Stage 4.215 â€” preserve HTML heading boundaries in native Flutter conversions
+- Convert HTML/XHTML heading boundaries (`h1`â€“`h6`) into explicit book sections instead of flattening headings into ordinary paragraphs.
+- Keep text before the first heading as an unheaded introductory section and retain subsequent section content in source order.
+- Export imported section boundaries as Markdown headings and separate EPUB spine chapters with matching navigation entries; retain FB2 section titles.
+- Keep HTML active-content filtering, the 32 MiB input cap and 256-level DOM traversal bound unchanged.
+- Add regression coverage for introductory content, heading-to-section mapping, Markdown output and EPUB chapter/navigation order.
+- Synchronize package, website and Flutter versions to 0.4.173; Flutter build number 4215.
+- CI validation passed: Flutter analysis, native conversion tests, Android release APK, Python tests, Markdown conformance, browser integration, web smoke tests, website deployment, and Linux/macOS/Windows desktop bundle jobs.
+
+## Stage 4.214 â€” safe HTML and XHTML import in the native Flutter engine
+- Add offline HTML5 parsing for `.html`, `.htm` and `.xhtml` inputs using the maintained Dart `html` package.
+- Extract document title, author and language metadata; map heading boundaries to book sections/chapters for Markdown and EPUB output, and extract paragraphs, blockquotes, preformatted text, nested list items, table rows and image alternative text.
+- Drop script/style/template, embedded objects, frames, SVG, MathML and canvas subtrees; never execute scripts, fetch remote resources or preserve active link targets.
+- Bound HTML/XHTML input to 32 MiB and recursive DOM traversal to 256 levels to reject oversized or pathologically nested documents.
+- Expose HTML/XHTML in the Android document picker and update the mobile supported-format documentation.
+- Add regression coverage for structure, metadata and active-content filtering.
+- Synchronize package, website and Flutter versions to 0.4.172; Flutter build number 4214.
+- CI validation passed: Flutter analysis, native conversion tests, Android release APK, Python tests, browser integration, web smoke tests, and Linux/macOS/Windows desktop bundle jobs.
+
+## Stage 4.213 â€” removable selected books in the native Flutter app
+- Add an accessible per-book remove action to the Android/Flutter selection list; removing a book immediately updates the batch available for conversion.
+- Add a clear-selection action and visible selected-book count; disable both removal paths while conversion is running.
+- Expose an injectable initial selection for deterministic widget testing and add regression coverage for individual removal, count updates and clearing the list.
+- Keep conversion local and leave the existing format support and conversion engine unchanged.
+- Synchronize package, website and Flutter versions to 0.4.171; Flutter build number 4213.
+- CI validation pending.
+
+## Stage 4.212 â€” add removable book rows and replace-on-select file picking
+- Add an accessible trash-icon action to every selected book row; removing a row updates the actual FileList used by conversion and EPUB tools.
+- Keep the selected File objects in a single UI state and synchronize the native input FileList after removals, including the empty-selection state.
+- Make every new file-picker selection replace the previous batch instead of accumulating earlier books; clear the native input before opening the picker so selecting the same file again still fires a change event.
+- Keep drag-and-drop as a replace operation and reset stale EPUB audit/repair state whenever the selected batch changes.
+- Add browser integration coverage for replacement selection, multi-file removal, and FileList synchronization.
+- Correct the EPUB filename filter so `.epub`, `.kepub` and `.kepub.epub` selections expose the EPUB audit tools reliably.
+- Prevent recursive chooser activation when the visible drop zone programmatically clicks its nested file input; cover the real file chooser in Chromium integration.
+- Preserve keyboard focus after removing a book and refresh localized remove-button labels without discarding audit state on language changes.
+- Synchronize package, website and Flutter versions to 0.4.170; Flutter build number 4212.
+- CI validation pending after the final browser regression fixes.
+
+## Stage 4.211 â€” add bounded native DOCX and ODT import to Flutter
+- Add offline DOCX import using WordprocessingML body paragraphs, heading styles, hyperlinks, explicit line breaks, list markers, image alternative descriptions and core title/creator/language metadata.
+- Add offline ODT import using content.xml and meta.xml, preserving headings, paragraphs, tabs, explicit line breaks and repeated spaces.
+- Validate Office ZIP paths, duplicate entries, symbolic links, entry counts, compressed input size, expanded size and ZIP CRCs before conversion; require the DOCX content-types part and the ODT first uncompressed mimetype declaration.
+- Expose DOCX and ODT in the native Android file picker while retaining the existing FB2, EPUB, TXT and Markdown output formats.
+- Add regression tests for Office content extraction, metadata, chapter boundaries, malformed packages and unsafe ZIP paths.
+- Synchronize package, website and Flutter versions to 0.4.169; Flutter build number 4211.
+- CI validation passed: Flutter analysis, native conversion tests, Android release APK, Python tests, browser integration and Linux/macOS/Windows desktop bundles.
+
+## Stage 4.210 â€” preserve EPUB chapter boundaries in native Flutter conversion
+- Retain each XHTML document in EPUB spine order as an independent top-level book section, including its first chapter heading.
+- Preserve chapter titles and section boundaries when exporting EPUB to FB2 and Markdown/TXT.
+- Retain top-level FB2 section titles on import so FB2-to-EPUB round trips keep chapter boundaries.
+- Generate separate XHTML chapter resources, OPF spine references and navigation entries when exporting multi-chapter EPUB content.
+- Add native Flutter regression coverage for chapter order, chapter titles and multi-section EPUB output.
+- Correct the web frontend source test to accept the cache-busted JavaScript entry point.
+- Synchronize package, website and Flutter versions to 0.4.168; Flutter build number 4210.
+- CI validation passed: Python tests, Flutter analysis/unit tests/Android release build, and website build/deploy.
+
+## Stage 4.209 â€” fix live language switching and mobile conversion layout
+- Refresh runtime-generated engine status text immediately when the language preference changes; retain the selected files and existing EPUB audit/repair results instead of reinitializing the file list.
+- Refresh the locally saved-settings confirmation in the active language.
+- Center the green local-conversion notice text consistently with the conversion panel.
+- Correct the mobile CSS cascade so the conversion panel uses one full-width column after the desktop grid override; prevent narrow controls and excessive word wrapping.
+- Add cache-busting version parameters for the browser JavaScript and stylesheet.
+- Synchronize package, website and Flutter versions to 0.4.167; Flutter build number 4209.
+- CI validation pending.
+
+## Stage 4.208 â€” enforce EPUB mimetype conformance in the native Flutter engine
+- Require the first ZIP file entry to be the EPUB mimetype declaration.
+- Reject compressed mimetype entries and require the exact application/epub+zip media type.
+- Extend regression tests for misplaced and invalid mimetype entries.
+- Keep bounded ZIP validation and CRC verification for all package resources.
+- Synchronize package, web and Flutter versions to 0.4.166; Flutter build number 4208.
+- CI validation pending.
+
+## Stage 4.207 â€” add bounded EPUB 3 import/export to the native Flutter engine
+- Add EPUB input/output using ZIP and XML adapters without a server or WebView.
+- Read container.xml, OPF metadata, manifest and spine order; extract readable XHTML blocks in reading order.
+- Enforce ZIP path, duplicate-entry, file-count, input-size and expanded-size limits; verify every entry CRC; reject symbolic links and invalid package references.
+- Export a minimal EPUB 3 package with stored-first mimetype, OPF metadata, navigation document, XHTML spine content and CSS.
+- Preserve source EPUB bytes on EPUB-to-EPUB conversion and add import/export/security regression tests.
+- Synchronize package, web and Flutter versions to 0.4.165; Flutter build number 4207.
+- CI validation pending.
+
+## Stage 4.206 â€” preserve nested Markdown structure and non-text block content
+- Keep nested ordered and unordered list items as independent book paragraphs instead of flattening child-list text into the parent item.
+- Preserve fenced code block line breaks during Markdown import.
+- Import image alternative text as readable content without fetching or embedding remote image resources.
+- Add Flutter regression tests for nested lists, fenced code and image alt text.
+- Synchronize package, web and Flutter versions to 0.4.164; Flutter build number 4206.
+- CI validation pending.
+
+## Stage 4.205 â€” native Markdown parsing with CommonMark/GFM structure
+
+- Add the maintained Dart Markdown parser to the Flutter engine using its GitHub Flavored Markdown extension set.
+- Convert Markdown AST blocks into book paragraphs instead of flattening source lines: headings, paragraphs, lists, blockquotes, fenced code and table rows are retained as readable text.
+- Use the first level-one heading as the book title; retain subsequent headings as content.
+- Preserve image alternative text and link labels without fetching remote resources.
+- Keep Markdown-to-Markdown conversion lossless for source markup while normalizing output encoding to UTF-8.
+- Add regression tests for headings, emphasis, links, lists, quotes, tables and Markdown source preservation.
+- Synchronize package, web and Flutter versions to 0.4.163; Flutter build number 4205.
+- CI validation pending.
+
+## Stage 4.204 â€” isolate FB2 main content and make mobile batch conversion resilient
+
+- Read FB2 title and first author from `description/title-info` only.
+- Extract paragraphs from the main body (unnamed or `name="main"`), not annotations or secondary note bodies.
+- Add regression coverage for title, author, main-body boundaries, UTF-16BE, UTF-32LE and malformed UTF-16 surrogate pairs.
+- Continue processing later selected books when one mobile file fails conversion or saving; report each file's result independently.
+- Explicitly label Flutter device profiles as informational until profile-based image/layout transformations are implemented.
+- Synchronize package, web and Flutter versions to 0.4.162; Flutter build number 4204.
+- CI validation pending.
+
+## Stage 4.203 â€” robust TXT encoding detection in the native Flutter engine
+
+- Detect and decode UTF-8 BOM, UTF-16 little-/big-endian BOM and UTF-32 little-/big-endian BOM.
+- Decode valid UTF-8 strictly; when no Unicode BOM is present and UTF-8 is invalid, use a deterministic Windows-1251 fallback instead of silently replacing malformed bytes.
+- Validate UTF-16/UTF-32 byte alignment and reject invalid UTF-32 code points.
+- Normalize CRLF/CR line endings and join wrapped source lines within blank-line-delimited paragraphs, avoiding unintended hard line breaks in converted books.
+- Add Flutter unit coverage for Windows-1251 Cyrillic, UTF-8 BOM, UTF-16LE BOM, UTF-32BE BOM and paragraph reflow.
+- Synchronize package, runtime, web and Flutter versions at 0.4.161; Flutter build number 4203.
+- CI validation pending.
+
+## Stage 4.202 â€” center engine status and restore conversion controls
+
+- Fix the remaining engine-status alignment: the live status paragraph also inherited .hero p max-width:480px, leaving its centered flex content inside a narrow left-anchored box. Remove the inherited width cap and center it across the full conversion panel.
+- Restore the original three-column control layout: automatic label column, flexible format selector column, and automatic action-button column. A later duplicate .convert-panel declaration had replaced the original first two tracks with equal flexible tracks, shifting the selector and button to the right.
+- Keep helper and status rows full-width and centered without changing the controls' established positions.
+- Add regression assertions for both the restored grid tracks and full-width status/helper rows.
+- Synchronize package, runtime, web and Flutter versions at 0.4.160; Flutter build number 4202.
+- CI validation pending.
+
+## Stage 4.201 â€” center conversion guidance against the full panel width
+
+- Root cause: the global .hero p rule imposed max-width:480px on the conversion helper paragraph because the conversion panel is nested inside .hero.
+- The helper paragraph's centered text was therefore centered only inside a narrow, left-anchored 480px box.
+- Explicitly remove the inherited maximum width, stretch the paragraph across the complete grid row, and center its text within that full-width box.
+- Keep the helper as a normal block element; no flex anonymous text item is needed.
+- Strengthen regression coverage to assert the max-width override and full-row stretch.
+- Synchronize package, runtime, web and Flutter versions at 0.4.159; Flutter build number 4201.
+- CI validation pending.
+
+## Stage 4.200 â€” center conversion helper text across the full browser panel
+
+- Correct the helper paragraph layout by making it a full-width flex row with centered content, rather than relying only on text alignment inside the conversion grid.
+- Keep the helper text centered at desktop and mobile breakpoints while preserving responsive wrapping on narrow screens.
+- Add a regression assertion for the full-width centering layout.
+- Synchronize package, runtime, website and Flutter versions at 0.4.158; Flutter build number 4200.
+- CI validation pending.
+
+## Stage 4.199 â€” include the application version in the Android APK filename
+
+- Derive the APK filename from the Flutter package version in `mobile/flutter/pubspec.yaml`.
+- Publish Android release files as `EInkXTBookConverter-<version>.apk` (for example, `EInkXTBookConverter-0.4.157.apk`) instead of a fixed product-only name or Gradle's `app-release.apk`.
+- Update the artifact glob and add a regression test for the versioned filename.
+- Synchronize package, runtime, website and Flutter versions at 0.4.157; Flutter build number 4199.
+- CI validation pending.
+
+## Stage 4.198 â€” center browser conversion guidance and name Android APK after the product
+
+- Center the conversion helper text across the full conversion panel, matching the centered local-engine readiness status on desktop and mobile.
+- Rename the Flutter release APK from the Gradle default `app-release.apk` to `EInkXTBookConverter.apk` before publishing the GitHub Actions artifact; use a product-branded artifact name.
+- Add regression tests for conversion-panel text alignment and the exact Android APK output/artifact paths.
+- Synchronize package, runtime, website and Flutter versions at 0.4.156; Flutter build number 4198.
+- CI validation pending.
+
+## Stage 4.198 â€” retire the legacy Android wrapper and fix web conversion panel alignment
+
+- Remove the obsolete root Android WebView/Gradle project, Android-specific smoke tests and duplicate APK workflow. The Flutter app in `mobile/flutter/` is now the sole Android application source.
+- Remove legacy Android packaging/signing/emulator steps from tagged release automation and update architecture, CI and release regression tests.
+- Keep Flutter Android CI builds and tests active; describe its implemented format subset and remaining parity work accurately.
+- Prevent the Russian conversion helper from wrapping on desktop widths, preserve responsive wrapping on mobile, and center the local conversion engine status over the full panel width.
+- Package version 0.4.156; CI validation pending.
+
+## Stage 4.196 â€” synchronized app versions and resilient browser image optimization
+
+- Synchronize package, runtime, website, legacy Android and native Flutter application versions at 0.4.154; the website manifest and Flutter build metadata both identify Stage 4.196.
+- Derive the Flutter Android versionName from the pubspec package version and versionCode from the stage build number; remove the stale hard-coded 0.1.0/1 Android values.
+- Extend the release version audit and tests to reject version drift between pyproject, website metadata and Flutter Android outputs; run the audit in the Flutter Android workflow.
+- Make optional browser image optimization non-fatal when a source image cannot be decoded: retain the original bytes and media type instead of aborting the entire book conversion.
+- Package version 0.4.154; validated on `main`: Python 527 passed/1 skipped, browser integration passed, GitHub Pages deployment passed, and both legacy Android and Flutter Android release APK builds passed (CI runs 47181677000, 47181677120, 47181677204 and 47181677101).
+
+## Stage 4.195 â€” responsive reader profiles and native Flutter Android foundation
+
+- Fix conversion panel text wrapping, center the local conversion engine status and translate the TXT/Markdown Auto encoding label.
+- Expand e-ink reader profiles and apply profile-specific image optimization defaults; manual option edits switch to Custom.
+- Add Android launcher/adaptive icon resources.
+- Introduce a separate Flutter application with a native UI and an offline Dart conversion bootstrap for TXT, Markdown and basic FB2. This is the first migration increment, not yet full format parity with desktop/web.
+- Package version 0.4.153; CI validation pending.
+
+## Stage 4.194 â€” DOCX image relationship de-duplication
+
+- Reuse the same DOCX media part and relationship when the cover payload is also present in imported resources.
+- Restore the cover image to the dedicated cover fields, not the chapter body; preserve alt descriptions for inline images.
+- Verify repeated DOCX export/import cycles do not accumulate duplicate embedded cover media.
+- Package version 0.4.152; CI validation pending.
+
+## Stage 4.193 â€” DOCX cover round-trip semantics
+
+- Fix duplicate DOCX cover rendering so a single cover resource produces exactly one drawing.
+- Detect the explicit `Cover` drawing description on import and restore it to the document cover fields; preserve ordinary inline image descriptions.
+- Extend native DOCX image round-trip tests to distinguish cover assets from body images.
+- Package version 0.4.151; CI validation pending.
+
+## Stage 4.192 â€” DOCX cover-image preservation
+
+- Replace the invalid PNG placeholder in DOCX image tests with a valid image payload and assert exact binary preservation.
+- Cover the separate `BookDocument.cover_bytes` path, including OPC media part, relationship, drawing markup and import resource restoration.
+- Package version 0.4.150; CI validation pending.
+
+## Stage 4.191 â€” preserve DOCX metadata collections
+
+- Retain multiple DOCX creators, subjects and identifiers using a semicolon-delimited core-property convention and restore their source order on import.
+- Preserve publisher, series and series index through typed custom document properties in the generated DOCX package.
+- Add regression coverage for all supported metadata collections and their DOCX round trip.
+- Package version 0.4.149; CI validation pending.
+
+## Stage 4.190 â€” native DOCX export
+
+- Implement native Office Open XML Word output without requiring Calibre or python-docx, including package parts, metadata, headings, inline styles, links, bookmarks, lists, tables and embedded images.
+- Preserve tab and explicit line-break controls and re-import every generated DOCX for text-retention validation.
+- Expose DOCX output in the desktop format selector and self-hosted web API; add native package, round-trip and endpoint regression tests.
+- Package version 0.4.148; CI validation pending.
+
+## Stage 4.189 â€” preserve DOCX tabs and explicit line breaks
+
+- Preserve WordprocessingML explicit line-break controls (`w:br` and `w:cr`) as semantic break nodes in the native DOCX importer.
+- Keep tab controls as literal tab characters and retain text on either side of every control in source order.
+- Add a DOCX package regression fixture covering tabs, hard line breaks and following text runs.
+- Package version 0.4.147; CI validation pending.
+
+## Stage 4.188 â€” browser ODT inline-style parity
+
+- Resolve browser ODT text styles from content automatic styles and package styles, including parent-style inheritance.
+- Retain bold, italic, strike-through, superscript and subscript semantics when importing ODT; emit matching named styles on export.
+- Add offline Chromium integration checks for combined inherited styles and ODT export/import preservation.
+- Package version 0.4.146; CI validation pending.
+
+## Stage 4.187 â€” preserve ODT inline text formatting on import
+
+- Read ODF named text styles from `content.xml` and `styles.xml`, resolving parent-style inheritance before converting inline spans.
+- Restore semantic bold, italic, strike-through, superscript and subscript nodes from ODF text properties instead of flattening all styled spans.
+- Cover inherited combined styles and native ODT export/import formatting round trips.
+- Package version 0.4.145; CI validation pending.
+
+## Stage 4.186 â€” preserve tabs on native ODT export
+
+- Serialize imported tab characters as valid OpenDocument `text:tab` controls instead of raw tab characters in XML text.
+- Retain anchor bookmarks when a tab span carries an ID.
+- Add a native ODT round-trip test covering tab characters, explicit line breaks and adjacent text tails.
+- Package version 0.4.144; CI validation pending.
+
+## Stage 4.185 â€” preserve ODT tab characters
+
+- Convert OpenDocument `text:tab` elements into literal tab characters instead of empty spans that silently discard spacing.
+- Retain `text:line-break` as a semantic line-break node within its paragraph.
+- Add a native ODT regression fixture covering tabs and explicit line breaks.
+- Package version 0.4.143; CI validation pending.
+
+## Stage 4.184 â€” preserve intentional empty RTF paragraphs
+
+- Preserve consecutive RTF paragraph controls as empty semantic paragraphs instead of collapsing scene spacing during native import.
+- Keep soft line breaks inside their paragraph and avoid manufacturing empty blocks from leading/trailing paragraph controls.
+- Add regression coverage for interior empty paragraphs and retain existing paragraph/soft-break tests.
+- Package version 0.4.142; full Python, browser, web, release archive, package and cross-platform desktop CI validation pending.
+
+## Stage 4.183 â€” strict native and browser RTF hyperlink target validation
+
+- Restrict generated native and browser RTF hyperlink fields to absolute HTTP(S), valid mailto targets and local fragment references.
+- Reject protocol-relative and file/FTP/other schemes, credential-bearing web URLs, malformed percent escapes, control characters and backslashes.
+- Keep rejected links as readable text rather than emitting executable or ambiguous RTF field instructions.
+- Extend Python exporter tests and Chromium integration coverage for accepted and rejected target classes.
+
+## Stage 4.182 â€” Semantic browser RTF export
+
+- Replace the browser's plain-text RTF export with a semantic HTML-to-RTF writer.
+- Preserve title, author (including HTML meta-author metadata) and chapter titles without duplicating existing headings; encode Unicode including supplementary-plane characters; retain headings, paragraphs, bold/italic/strike, superscript/subscript, code, block quotes, hyperlinks with active or unsupported URI schemes rejected, ordered and unordered lists, table text, line breaks and image alt-text placeholders.
+- Keep browser RTF conversion local and offline; no API or external service is required.
+- Add browser integration coverage for Unicode metadata, rich formatting, hyperlink fields, ordered lists, image placeholders and RTF-to-TXT round trips.
+- Package version 0.4.142; CI validation pending.
+
+## Stage 4.181 â€” Native ODT export
+
+- Add a native OpenDocument Text writer with ODT package structure, metadata, semantic headings and paragraphs, inline emphasis, hyperlinks, bookmarks, lists, tables and embedded image resources.
+- Register ODT as a native destination in conversion routing, desktop format selection and the self-hosted web API.
+- Re-import every native ODT output and validate extracted text retention.
+- Add ODT package, metadata, resource, bookmark, list, table and native round-trip tests.
+- Package version 0.4.141; CI validation pending.
+
+## Stage 4.180 â€” Native RTF export
+
+- Add a native RTF writer with ASCII-safe Unicode escapes, document metadata, paragraph and heading styles, bold/italic/strike/super/subscript, code spans and hyperlink fields.
+- Preserve lists, table text, soft line breaks and paragraph boundaries; replace embedded images with explicit alt-text placeholders and diagnostics when RTF cannot represent the image resource.
+- Register RTF as a native destination in the conversion engine, desktop format selector and self-hosted web API format catalog.
+- Verify every native RTF export by re-importing it and checking extracted text retention.
+- Add native exporter, dispatcher, desktop mapping and web API regression tests.
+- Package version 0.4.140; Python/browser and all Linux, macOS and Windows desktop CI jobs passed in run 47093356133. Pages and Android checks passed on the Stage 4.180 release commit.
+
+## Stage 4.179 â€” ODT bookmark and internal-link preservation
+
+- Import ODF `text:bookmark-start` markers as semantic anchor elements and retain their names.
+- Preserve ODT fragment hyperlinks that point to bookmark names.
+- Export browser-converted ODT files with paired bookmark-start/bookmark-end markers inside their containing text blocks.
+- Add native and browser regression coverage for ODT bookmark import, HTML preservation and ODT round trips.
+- Package version 0.4.139; full Python, browser, web, Android and cross-platform desktop CI run 47089825220 passed.
+
+## Stage 4.178 â€” DOCX bookmark and internal-link preservation
+
+- Preserve WordprocessingML bookmark start markers as semantic anchor elements in the native book model.
+- Preserve DOCX internal hyperlinks that use `w:anchor` as fragment links instead of dropping their targets.
+- Preserve RTF `\\par` paragraph boundaries while retaining `\\line` soft breaks inside paragraphs.
+- Add DOCX/ODT/RTF import fixtures covering metadata, headings, paragraphs, Unicode control words and native FB2 conversion.
+- Add regression coverage for bookmark and internal-link preservation.
+- Package version 0.4.138; covered by the successful full Stage 4.179 CI run 47089825220.
+
+## Stage 4.177 â€” Office package archive hardening
+
+- Validate DOCX and ODT ZIP metadata before reading document XML or embedded resources.
+- Reject path traversal, absolute paths, duplicate members, symbolic links, encrypted entries and unsupported compression methods.
+- Enforce archive/member counts, archive and expanded-size bounds, and a 1000:1 per-member expansion-ratio limit.
+- Bound actual decompressed output while reading XML and embedded resources, including malformed ZIPs with dishonest size metadata.
+- Resolve embedded image relationships within the package root; reject unsafe or escaping resource targets.
+- Enforce a 128 MiB input limit for RTF before loading it into memory.
+- Add regression coverage for DOCX/ODT ZIP traversal, expansion bombs, unsafe relationships, duplicate members and oversized RTF.
+- Package version 0.4.137; full Python, browser, web, desktop and Android CI run 47083771831 passed all jobs.
+
+## Stage 4.176 â€” resilient PDF.js runtime loading
+
+- Prefer the pinned same-origin PDF.js assets used by GitHub Pages and Android, preserving offline PDF parsing in those packaged deployments.
+- Fall back to the exact pinned PDF.js 6.5.438 jsDelivr distribution when a Python wheel installation does not include generated vendor assets.
+- Keep PDF document bytes in the browser; the CDN fallback supplies the parser runtime only and does not upload documents.
+- Configure the worker, character maps, standard fonts and WASM assets from the same selected asset base.
+- Add regression coverage for local-first resolution and the pinned fallback.
+- Package version 0.4.136; CI validation pending.
+
+## Stage 4.175 â€” EPUB archive expansion-ratio guard
+
+- Reject EPUB ZIP members whose declared uncompressed-to-compressed size ratio exceeds 1000:1, before reading package resources.
+- Keep existing per-member, aggregate uncompressed-size, member-count, encryption and compression-method limits.
+- Add a regression fixture with a highly compressible archive member to prove the rejection path.
+- Package version 0.4.135; CI validation pending.
+
+## Stage 4.174 â€” machine-readable web release metadata
+
+- Publish the package version and development stage as dedicated HTML metadata alongside the visible footer badge and JSON manifest.
+- Extend the web build audit to reject missing or stale HTML version/stage metadata.
+- Add regression tests for independent version and stage drift in generated web metadata.
+- Package version 0.4.134; CI validation pending.
+
+## Stage 4.173 â€” restore optional Android App Bundle path
+
+- Restore the Play Store App Bundle build as an explicit manual opt-in (build_aab=true) while keeping normal push, pull-request and tagged-release builds APK-only.
+- Retain AAB signature verification and clearly named signed/unsigned artifacts without adding AAB publishing to tagged releases.
+- Add workflow regression coverage and document the deferred Play Store packaging path.
+- Correct project status/version metadata after restoring the optional capability.
+- Package version 0.4.133; Android emulator and cross-platform CI validation pending.
+
+## Stage 4.172 â€” APK-only Android packaging
+
+- Remove the Android App Bundle build task and all AAB staging, verification, upload and release-publishing steps.
+- Keep the universal release APK (signed when the project keystore is configured, otherwise explicitly unsigned) and the debug APK.
+- Keep Android WebView emulator conversion tests and the temporary signing smoke test, now limited to APK output.
+- Update Android build instructions and release artifact regression tests to enforce APK-only delivery.
+- Package version 0.4.132; CI validation pending.
+
+## Stage 4.171 â€” Android release runtime gate
+
+- Run the same API 35 Android WebView instrumentation suite in the tagged release workflow before staging or publishing Android packages.
+- Gate tagged releases on offline TXT-to-FB2 conversion, packaged browser assets, the JavaScript download bridge and temporary export cleanup.
+- Apply the same KVM-accelerated emulator configuration and bounded boot/test timeouts used by regular Android CI.
+- Add release-workflow regression coverage for the emulator test gate.
+- Package version 0.4.131; CI validation pending.
+
+## Stage 4.170 â€” flat Android release assets
+
+- Stage Android release APK and App Bundle outputs in a flat directory before artifact upload.
+- Give signed and unsigned APK/AAB outputs explicit, distinct filenames; keep the debug APK separately identifiable.
+- Ensure tagged-release artifact merging places Android packages at the release-assets root so the release publisher and SHA-256 manifest include them.
+- Apply the same flat artifact layout to regular Android CI downloads and tagged releases.
+- Add regression coverage that flat Android packages are included in the release root and checksum manifest.
+- Package version 0.4.130; Android emulator, flat APK/AAB staging and ephemeral signing smoke passed in CI run 47008825433; website build/deploy passed in run 47008825408; full cross-platform CI run 47009585982 passed all 14 jobs.
+
+## Stage 4.169 â€” optional Android release signing
+
+- Add conditional release signing through a project-owned PKCS#12/Java keystore supplied only through GitHub Actions secrets.
+- Require all four signing values together; partial configuration fails closed, while an entirely absent configuration produces explicitly unsigned APK/AAB outputs.
+- Apply the same signing behavior to normal Android CI artifacts and tagged GitHub releases.
+- Verify signed APK and App Bundle signatures before publishing; when no production key is configured, exercise the signing path with an ephemeral CI key after the unsigned artifacts are uploaded.
+- Never commit a keystore or use the debug key for production.
+- Package version 0.4.129; Android emulator, unsigned artifact packaging and ephemeral signed-build smoke passed in CI run 47008253334; cross-platform CI pending.
+
+## Stage 4.168 â€” Android release APK packaging
+
+- Build the Android release variant APK with `assembleRelease` in addition to the debug APK and Play Store App Bundle.
+- Verify that the release APK contains the offline web application and Android application classes.
+- Upload the release APK in regular Android CI artifacts and tagged GitHub releases alongside the AAB and debug APK.
+- Keep the release APK unsigned unless a project-owned release keystore is configured; do not silently substitute the debug certificate for a production signing key.
+- Package version 0.4.128; Android build and emulator conversion smoke test passed in CI run 47005849095.
+
+## Stage 4.167 â€” Android WebView conversion smoke test
+
+- Extend Android instrumentation beyond package and asset checks by using a query-gated hook to exercise the local browser converter imported by the real WebView app module.
+- Convert a small TXT fixture to FB2 entirely on the emulator, without network access or a conversion server.
+- Verify the output filename, non-empty FB2 payload, book title and source text.
+- Retain the API 35 emulator checks for packaged assets, the JavaScript download bridge and temporary-file cancellation cleanup.
+- Package version 0.4.127; Android emulator TXT-to-FB2 conversion smoke test passed in CI run 47005849095.
+
+## Stage 4.166 â€” Android WebView runtime verification
+
+- Add Android instrumentation coverage that launches the packaged WebView application on an API 35 emulator.
+- Verify the local app origin, JavaScript download bridge, converter module, WebAssembly policy asset and pinned PDF.js module/worker are all available offline.
+- Exercise chunked temporary-file creation and abort cleanup through the real JavaScript interface.
+- Run the emulator smoke test in Android CI after APK/AAB packaging and artifact verification.
+- Package version 0.4.126; CI validation pending.
+
+## Stage 4.165 â€” Android interrupted-export cleanup
+
+- Remove stale temporary export files left in the app cache after an Android process interruption.
+- Delete active and pending temporary exports when the Activity is destroyed, while preserving the Storage Access Framework save flow during normal operation.
+- Keep Android exports bounded to temporary app-private storage and avoid accumulating abandoned book copies.
+- Package version 0.4.125; CI validation pending.
+
+## Stage 4.164 â€” browser footnote relationship audit
+
+- Extend the local browser EPUB audit to inspect footnote/endnote, noteref and backlink semantics in each XHTML document.
+- Detect orphan notes, noterefs without IDs, noterefs that do not target recognized notes, missing backlinks, broken backlinks, duplicate IDs and missing local fragments.
+- Scope IDs and note relationships to their source XHTML document to avoid cross-document ID collisions.
+- Display navigation and footnote diagnostics in the GitHub Pages audit report without modifying the EPUB.
+- Add browser integration coverage for a valid noteref/backlink pair, an orphan note, a missing backlink and a backlink to the wrong noteref.
+- Package version 0.4.124; CI validation pending.
+
+## Stage 4.163 â€” complete Desktop navigation diagnostics
+
+- Include all navigation audit findings in the Desktop EPUB audit details, including missing fragments, empty fragments, duplicate IDs, ambiguous destinations and note relationship errors.
+- Report unresolved internal fragment counts separately from missing package resources.
+- Set the audit dialog warning state when either resource or navigation integrity issues are present.
+- Rename the dialog to EPUB audit to reflect both resource and navigation checks.
+- Package version 0.4.123; CI run 46990403274 passed all 14 jobs.
+
+## Stage 4.162 â€” footnote backlink integrity audit
+
+- Extend the native navigation audit to detect footnotes without incoming noteref links, noterefs without matching backlinks, and backlinks that point to the wrong noteref IDs.
+- Validate each noteref/backlink pair, including notes referenced from multiple locations.
+- Keep the audit read-only and report relationship issues separately from generic missing fragments and duplicate IDs.
+- Surface footnote relationship findings in the Desktop EPUB audit details.
+- Add regression tests for orphan notes, missing backlinks, valid multiple references and broken backlink targets.
+- Package version 0.4.122; CI run 46989554044 passed all 14 jobs.
+
+## Stage 4.161 â€” browser srcset tokenization correction
+
+- Fix browser srcset tokenization to recognize actual whitespace separators rather than a literal backslash-s sequence.
+- Correctly isolate each URL candidate in srcset, including data URLs with embedded commas, while retaining candidate descriptors and original token spans.
+- Ensure audit proposals identify the missing responsive image URL and repair updates only that URL token.
+- Browser integration asserts six missing references, five unique suggestions and one ambiguous suggestion, then verifies the repaired srcset and ZIP CRC.
+- Package version 0.4.121; CI run 46988700540 passed all 14 jobs.
+
+## Stage 4.160 â€” browser resource repair audit count regression
+
+- Correct the browser integration fixture's unique-repair expectation after the srcset/data-URL audit: five missing references comprise four unique suggestions and one ambiguous suggestion.
+- Keep the separate missing-reference, unique-suggestion and ambiguous-suggestion counts asserted independently.
+- No production repair behavior is changed by this correction.
+- Package version 0.4.120; CI validation pending.
+
+## Stage 4.159 â€” responsive image srcset resource repair
+
+- Audit local URL candidates in XHTML srcset attributes in native and browser EPUB resource audits.
+- Parse data URLs without splitting their embedded commas; retain each candidate's descriptor and source span.
+- Apply approved repairs only to the exact selected URL token, preserving all other candidates and descriptors.
+- Add native and browser regression coverage for data-URL candidates and responsive image descriptors.
+- Package version 0.4.119; CI validation pending.
+
+## Stage 4.158 â€” inline CSS resource repair
+
+- Audit local url() references inside XHTML style attributes in native and browser EPUB resource audits.
+- Reuse the same source-specific missing-reference and approved-candidate validation used by stylesheet and content-attribute repairs.
+- Rewrite only the matching inline CSS token while preserving surrounding declarations and quote style.
+- Add native and browser regression coverage for inline style repairs without changing similar literal text.
+- Package version 0.4.118; CI run 46985478221 passed all 14 jobs.
+
+## Stage 4.157 â€” native ambiguous-repair regression coverage
+
+- Add native tests proving that ambiguous CSS and content references require an explicit destination selected from the current audit candidate set.
+- Verify relative-path rewriting for the selected CSS import and XHTML attribute.
+- Reject an unapproved existing resource path without mutating the source content.
+- Package version 0.4.117; CI run 46983663541 passed all 14 jobs.
+
+## Stage 4.156 â€” interactive ambiguous resource repair
+
+- Expose ambiguous CSS/content resource suggestions as explicit candidate choices in the Desktop application and GitHub Pages interface.
+- Keep ambiguous repairs opt-in; unselected proposals are skipped and unique proposals retain their existing approval flow.
+- Validate each selected candidate against the fresh audit's exact source, target, reference kind and attribute before applying it.
+- Add browser integration coverage selecting one of two same-basename assets and verifying that the chosen target is repaired.
+- Package version 0.4.116; CI run 46982882152 passed all 14 jobs.
+
+## Stage 4.155 â€” exact browser EPUB resource repair
+
+- Audit both CSS url() and @import references, including package-relative query/fragment paths and protocol-relative/external URL exclusions.
+- Identify content references by exact source attribute and CSS references by exact stylesheet source.
+- Apply repairs only to the audited source file and exact matching attribute/token; do not perform broad string replacement across unrelated package entries.
+- Preserve query strings and fragments when generating replacement paths and verify each approved reference still exists before rewriting.
+- Extend browser integration coverage for stylesheet imports, CSS URLs, and literal text that resembles a missing resource path.
+- Package version 0.4.115; CI run 46981884197 passed all 14 jobs.
+
+## Stage 4.154 â€” approval-bound EPUB resource repair
+
+- Require CSS and content repair approvals to match a reference that is currently reported missing by the shared audit.
+- Restrict each replacement to the candidate set computed for that exact source reference; reject stale suggestions and arbitrary existing-resource rewrites.
+- Keep unique and manually selected ambiguous candidates available while ensuring the source book is not modified during analysis.
+- Add regression coverage for existing-reference, stale-source, unproposed-destination and valid-candidate cases.
+- Package version 0.4.114; included in successful CI run 46981884197.
+
+## Stage 4.153 â€” actionable EPUB resource repair proposals
+
+- Include conservative missing-resource repair suggestions in the shared cleanup report and `--analyze` JSON output.
+- Preserve source location, original URL, unique replacement candidate, ambiguity candidates and reason for each suggestion.
+- Keep suggestions strictly advisory: analysis does not rewrite CSS/content references or modify package resources.
+- Add regression coverage for CSS and content suggestions and verify that the source book remains unchanged.
+- Package version 0.4.113; CI validation pending.
+
+## Stage 4.152 â€” transitive EPUB resource usage and prune preview
+
+- Build a read-only resource dependency graph from content references, linked CSS, nested @import rules and CSS url() targets.
+- Report reachable, unreferenced, protected and prune-candidate package resources; preserve metadata references, cover payloads, package documents, fonts and unknown binary entries conservatively.
+- Add explicit approval-only pruning that revalidates the current candidate set and rejects referenced/protected/missing paths and duplicate approvals.
+- Add regression tests for transitive CSS reachability, no-mutation analysis, protected resources and explicit pruning.
+- Exclude the OPF manifest inventory and cached report from semantic reference roots.
+- Surface the dependency graph and prune candidates in `--analyze` JSON without removing resources.
+- On explicit pruning, remove corresponding OPF manifest entries and refresh the cached report.
+- Package version 0.4.112; full GitHub Actions run 46955962592 passed all 13 jobs, including Python tests, browser integration, web/package smoke, release archive checks and Linux/Windows/macOS x64/arm64 bundles.
+
+## Stage 4.151 â€” heading-aware chapter split proposals (corrective follow-up)
+
+- Correct heading split proposal estimates to place boundary-heading words in the following segment and count child tails exactly once.
+- Add a regression test with multi-word headings.
+- CI validation pending.
+
+## Stage 4.151 â€” heading-aware chapter split proposals
+
+- Extend read-only structure analysis to identify existing direct-child heading boundaries near the configured chapter target.
+- Include proposed boundary indices, heading labels and estimated word counts for each resulting segment; proposals remain preview-only and never mutate the book.
+- Clearly distinguish oversized content with no safe heading boundary and retain it for manual review.
+- Add regression tests for boundary selection, segment estimates, and no-boundary behavior.
+- Package version 0.4.111; CI validation pending.
+
+## Stage 4.150 â€” ambiguous fragment target detection
+
+- Report local links to duplicate IDs as ambiguous; exclude ambiguous IDs from repair suggestions and reject them as repair targets.
+- Preserve repairs to unique targets even when unrelated duplicate IDs exist; add regression tests.
+- Package version 0.4.110; CI validation pending.
+
+## Stage 4.149 â€” safe approved navigation-fragment repair
+
+- Restrict repair sources to fragments confirmed missing by the current read-only audit; reject arbitrary mappings and stale sources.
+- Validate targets against audited IDs and percent-encode replacement fragments, including Unicode and spaces.
+- Keep external and cross-document links untouched; add navigation audit and repair safety regressions.
+- Package version 0.4.109; CI validation pending.
+
+## Stage 4.148 â€” release/web version audit gate
+
+- Add a reusable version audit that checks package/runtime/web manifest, footer, API probe, installed assets and current stage records.
+- Add regression coverage for synchronized metadata and deliberate package/stage drift.
+- Make the audit a required preflight for GitHub Pages deployment, the main test workflow and desktop release builds.
+- Run the same preflight in direct desktop/installer build scripts and reject mismatched installer version overrides.
+- Package version 0.4.108; Stage 4.148 CI validation pending.
+
+## Stage 4.147 â€” web/build version synchronization
+
+- Add a committed web version manifest and display the version in the GitHub Pages/self-hosted footer.
+- Compare the static web manifest against the self-hosted API runtime version and flag stale web/server asset combinations.
+- Include the manifest in installed web assets and add regression checks tying web, package, runtime, README, CHANGELOG and ROADMAP versions/stages together.
+- Package version 0.4.108; CI validation pending.
+
+## Stage 4.146 â€” package version and release-status consistency
+
+- Correct the package/runtime version mismatch introduced during Stage 4.145: synchronize `pyproject.toml`, runtime `__version__`, README and stage records to 0.4.108.
+- Extend the version consistency regression test to verify that the latest CHANGELOG and ROADMAP entries identify the same package version and stage.
+- Record Stage 4.145's full CI result as passed (run 46892050703); all 13 jobs succeeded, including browser integration, source checkpoint and Windows/Linux/macOS x64/arm64 bundles.
+- Package version 0.4.108; CI validation pending.
+- Initial CI exposed a wording mismatch in the new roadmap-version assertion (the roadmap said â€œsynchronize ... to 0.4.108â€ without the literal â€œversionâ€ marker). The roadmap entry now states the package version explicitly.
+
+## Stage 4.145 follow-up â€” clean static API capability probe
+
+- The browser integration fixture now answers the same-origin health capability probe with an explicit unavailable status, rather than letting the static file server emit a noisy 404.
+- The test still verifies that only health/formats discovery endpoints are permitted and that no conversion API or external service is used.
+- Version remains 0.4.107; corrective CI validation pending.
+
+## Stage 4.145 â€” GitHub Pages API discovery regression
+
+- Update the browser integration guard to permit the same-origin `GET /api/health` and `GET /api/formats` capability probes used to detect the optional self-hosted backend.
+- Continue to reject unexpected API endpoints, ensuring GitHub Pages conversion, EPUB audit, repair and verification remain browser-local and do not call the server conversion endpoint.
+- Package version 0.4.107. CI validation pending.
+
+## Stage 4.144 â€” same-origin self-hosted web conversion
+
+- Detect the project's own `/api/health` and `/api/formats` endpoints when the web UI is hosted by the native server.
+- Route supported conversions through `/api/convert` with the selected native output format and conversion options; download the server-produced file.
+- Keep GitHub Pages fully functional with the local browser engine when no same-origin API exists.
+- Preserve local conversion as a fallback for formats or routes not exposed by the server API; never redirect files to a third-party conversion service.
+- Update the web UI status and deployment documentation to distinguish self-hosted server mode from GitHub Pages local mode.
+- Package version 0.4.106; initial CI identified a stale runtime version and an outdated test expectation; both were corrected. The Stage 4.144 entry formatting was also normalized. Corrective CI pending.
+
+## Stage 4.143 â€” FB3 truthful UTC creation metadata
+- CI caught a test-fixture helper mix-up (the importer fixture was accidentally replaced with the exporter helper); the test now constructs an FB3 input fixture and exports the imported document correctly.
+
+- Replace the fixed, misleading 2000 creation timestamp with the actual export time in UTC.
+- Emit an ISO 8601 timestamp with an explicit UTC offset.
+- Add a regression test that parses the generated FB3 document-info timestamp and verifies timezone awareness.
+- Package version 0.4.105; Full GitHub Actions run 46881135250 passed for the corrected commit: 452 tests passed, 1 skipped; browser integration, web/package smoke, Markdown conformance, source checkpoint and Windows/Linux/macOS x64/arm64 bundles succeeded.
+
+## Stage 4.142 â€” FB3 fragment image relationship references
+
+- Resolve image relationship IDs written as fragment references (for example, `src="#coverRel"`) as well as bare IDs.
+- Preserve the resolved package resource path in the semantic image node.
+- Add an FB3 regression fixture verifying both resource extraction and image-node target resolution.
+- Package version 0.4.104; CI validation pending.
+
+## Stage 4.141 â€” FB3 relationship path case integrity
+
+- Match normalized OPC relationship targets against actual ZIP member paths with exact case.
+- Avoid false-positive target validation caused by a lowercased member-name set.
+- Compare body relationship targets with the actual resolved body part path.
+- Add regressions for case-mismatched body and image targets; malformed packages now raise FB3ImportError rather than leaking ZIP KeyError.
+- Package version 0.4.103; CI validation pending.
+
+## Stage 4.140 â€” FB3 publisher and identifier round-trip
+
+- Import FB3 document-info identifiers into the shared metadata model.
+- Export publisher metadata and document identifiers into FB3 description metadata.
+- Preserve an existing source document ID when available; otherwise use the first model identifier.
+- Add metadata import/export round-trip regression coverage.
+- Package version 0.4.102; CI validation pending.
+
+## Stage 4.139 â€” FB3 relationship target integrity
+- Initial CI exposed a missed image-target validation insertion and runtime version mismatch; both were corrected in the follow-up commit.
+
+- Reject internal body and image relationships whose normalized targets do not exist in the package.
+- Reject unsupported OPC TargetMode values instead of silently treating them as internal resources.
+- Add regression tests for missing body/image targets and invalid TargetMode.
+- Package version 0.4.101; CI validation pending.
+
+## Stage 4.138 â€” FB3 relationship integrity validation
+
+- Reject malformed OPC relationship parts, missing relationship fields and duplicate relationship IDs.
+- Reject ambiguous relationship-part paths rather than selecting an arbitrary ZIP member.
+- Ignore external relationships when resolving internal body and image resources.
+- Add regression tests for duplicate IDs and ambiguous relationship parts.
+- Package version 0.4.100; full GitHub Actions run 46872612155 passed (445 tests passed, 1 skipped; browser integration, web smoke, release archive checks, source checkpoint, and all Windows/Linux/macOS bundles succeeded).
+
+## Stage 4.137 â€” FB3 OPC relationship resolution and nesting limits
+
+- Resolve FB3 body and image relationship targets according to OPC source-part-relative URI semantics, while retaining package-absolute target support.
+- Reject unsafe normalized relationship paths and malformed relationship-part locations.
+- Limit nested FB3 package recursion to prevent deeply nested wrapper denial-of-service.
+- Add regression tests for relative image targets and excessive nesting.
+- Package version 0.4.99; full GitHub Actions run 46871471978 passed (443 tests passed, 1 skipped; browser integration, web smoke, release archive checks, source checkpoint, and all Windows/Linux/macOS bundles succeeded).
+
+## Stage 4.136 â€” FictionBook ZIP variants and FB3 package support
+
+- Add native import/export for FB2 ZIP (.fb2.zip) and FB3 (.fb3, .fb3.zip) in the conversion engine.
+- Add safe ZIP member validation, nested FB3 package handling, OPC relationship-based image resources, and compound-extension dispatch.
+- Wire FictionBook variants into CLI analysis, desktop output selection, web API, and local browser conversion.
+- Add native conversion, archive, metadata, image-resource and web dispatch regression tests.
+- Package version 0.4.98; full GitHub Actions run 46868688382 passed (441 tests passed, 1 skipped; browser FB2 ZIP/FB3/FB3.zip round-trips and all platform bundles successful).
+
+## Stage 4.135 â€” preserve attributes on semantic inline Markdown nodes
+
+- Preserve attributes on `strong`, `em`, `del`, `code`, links and images by using safe raw HTML when Markdown syntax cannot represent the attributes.
+- Add serializer coverage for formatting, link and image attributes.
+- Package version 0.4.97; full GitHub Actions run 46865444009 passed.
+
+## Stage 4.134 â€” preserve attributes on inline HTML spans
+
+- Preserve semantic `span` attributes in Markdown export using the safe raw-HTML serializer.
+- Add nested-inline round-trip coverage for `class` and `data-kind` attributes.
+- Package version 0.4.96; full GitHub Actions run 46863217200 passed.
+
+## Stage 4.133 â€” strict ZIP end-of-directory handling
+
+- Locate the ZIP end-of-central-directory record by validating its comment length against the actual end of the archive.
+- Ignore signature-shaped bytes embedded inside a valid ZIP comment.
+- Reject trailing bytes after the declared ZIP comment.
+- Add browser regression coverage for valid signature-containing comments and trailing-data rejection.
+- Package version 0.4.95; full GitHub Actions run 46861256855 passed.
+
+## Stage 4.132 â€” browser ZIP extra-field validation
+
+- Parse ZIP extra-field TLV records in both central-directory and local headers.
+- Reject truncated extra-field headers and payloads before reading package resources.
+- Add a browser integration regression fixture proving malformed EPUB extra fields fail closed.
+- Package version 0.4.94; validated by full GitHub Actions run 46861256855.
+
+## Stage 4.131 â€” release ZIP directory-entry consistency
+
+- Reject ZIP entries whose trailing-slash directory name conflicts with regular-file metadata.
+- Reject directory entries containing payload data.
+- Include directory entry sizes in archive limits and stream every member for actual-size and CRC validation, including malformed directory entries.
+- Add regression tests for mode mismatch and non-empty directory entries.
+- Package version 0.4.93; validated by full GitHub Actions run 46861256855.
+
+## Stage 4.130 â€” Unicode-normalized release ZIP path audit
+
+- Require archive paths to use Unicode NFC normalization.
+- Detect path collisions after NFC normalization and case folding, preventing extraction ambiguity on normalization-insensitive filesystems.
+- Add regression coverage for non-NFC path rejection and composed/decomposed Unicode collisions.
+- Package version 0.4.92; validated by full GitHub Actions run 46861256855.
+
+## Stage 4.129 â€” Python-version audit failure-path regression
+
+- Restore the expected actionable mismatch diagnostic when any setup-python step bypasses the shared .python-version file.
+- Reject workflows that contain no setup-python steps rather than silently accepting an empty audit.
+- Add regression coverage for the missing-step case.
+- Fixes a CI failure in the Python-version audit: 425 tests passed, 1 skipped, and 1 assertion failed because the diagnostic changed; the failure was reproduced from the workflow log.
+- Package version 0.4.91; validation of the corrective commit pending.
+
+## Stage 4.128 â€” portable release ZIP path hardening
+
+- Reject non-canonical archive paths, control characters, colon/alternate-data-stream components, Windows reserved device names, and path components ending in a dot or space.
+- Require directory-mode ZIP entries to use a trailing slash.
+- Add regression cases for cross-platform path ambiguity and directory-entry metadata.
+- Package version 0.4.90; CI validation pending.
+
+## Stage 4.127 â€” strict conformance report count typing
+
+- Reject booleans and non-integer/negative values in top-level conformance counters before comparing report totals.
+- Add regression coverage for boolean count values.
+- Package version 0.4.89; CI validation pending.
+
+## Stage 4.126 â€” Markdown conformance report audit reconciliation
+
+- Validate exact unique fixture and result-suite identities for CommonMark, GFM core, and GFM extensions.
+- Reconcile the top-level skipped count against suite totals.
+- Add regression tests for skipped-total tampering and duplicate suite identities.
+- Package version 0.4.88; CI validation pending.
+
+## Stage 4.125 â€” portable ZIP Unix metadata regression coverage
+
+- Add a POSIX regression test for `zip_bundle()` confirming executable permission bits survive archive creation.
+- Verify symbolic links are stored as symbolic-link entries with their link target text, rather than dereferenced into regular files.
+- Package version 0.4.87; CI validation pending.
+
+## Stage 4.124 â€” verify Windows release artifact separation
+
+- Add a packaging integration regression test that runs the Windows packaging entry point with mocked installer compilation.
+- Verify that the portable ZIP and the standalone installer are both produced as distinct release assets.
+- Inspect the actual ZIP produced by the entry point and confirm it contains the executable and `data/` runtime but no installer executable.
+- Package version 0.4.86; CI validation pending.
+
+## Stage 4.123 â€” portable desktop bundle layout regression tests
+
+- Test that the portable Windows archive includes the executable and `data/` runtime layout and excludes the separate installer.
+- Verify the PyInstaller build invocation explicitly uses `--contents-directory data`.
+- Package version 0.4.85; CI validation pending.
+
+## Stage 4.122 â€” Python-version audit YAML coverage and regression tests
+
+- Extend the shared Python pin audit to inspect both `.yml` and `.yaml` workflow files.
+- Add regression coverage for shared pin configuration, hard-coded versions in both extensions, and setup-python steps that bypass `.python-version`.
+- Package version 0.4.84; CI validation pending.
+
+## Stage 4.121 â€” package and README version consistency guard
+
+- Add a test that parses the authoritative project version from `pyproject.toml`.
+- Verify runtime `__version__` and the README development-status version match exactly.
+- Prevent the version/status drift found during Stage 4.120 from recurring.
+- Package version 0.4.83.
+
+## Stage 4.120 â€” document browser/native format parity accurately
+
+- Update the README Pages feature summary to include the implemented browser MOBI6, AZW, AZW3/AZW8, HTML, DOCX, ODT, RTF and PDF routes.
+- Distinguish browser-disabled KFX from the optional native DRM-free KFX backend.
+- Preserve the local-only GitHub Pages architecture and PDF OCR/rasterization limitations.
+- Package version 0.4.82.
+
+## Stage 4.119 â€” reconcile browser format-policy documentation
+
+- Correct the WebAssembly format-policy guide to match the verified output routes: browser MOBI6, AZW3/AZW8, PDF and AZW routes are enabled.
+- Explicitly state that browser KFX output remains disabled; the native optional KFX backend is a separate capability.
+- Add a route-level regression assertion that the browser never advertises KFX output.
+- Package version 0.4.81.
+
+## Stage 4.118 â€” single-pass browser DOCX table cell rendering
+
+- Handle table cells before generic child rendering so block/inline cell content is rendered exactly once.
+- Avoid duplicate side effects when cells contain images, hyperlinks or bookmarks; retain the multi-paragraph and bold-header behavior from Stage 4.117.
+- Keep generated DrawingML IDs deterministic and avoid consuming unused IDs while traversing table cells.
+- Package version 0.4.80.
+
+## Stage 4.117 â€” valid block structure in browser DOCX table cells
+
+- Render table-cell block children as independent Word paragraphs instead of nesting `w:p` elements inside another paragraph.
+- Preserve multiple paragraphs and headings/lists within cells; use inline wrapping only when a cell has no block children.
+- Apply bold run properties to table header cells.
+- Add browser integration checks for paragraph counts, absence of nested paragraphs and header emphasis.
+- Package version 0.4.79.
+
+## Stage 4.116 â€” unique DrawingML IDs for browser DOCX images
+
+- Allocate document-wide unique IDs for each emitted `wp:docPr` and `pic:cNvPr` drawing, including repeated uses of the same image across chapters.
+- Add a second image occurrence to the EPUB fixture and verify that both OOXML drawing ID sets contain unique values.
+- Package version 0.4.78.
+
+## Stage 4.115 â€” preserve image aspect ratios in browser DOCX export
+
+- Decode embedded browser images before DOCX assembly and compute DrawingML extents from source pixel dimensions at 96 DPI.
+- Constrain images to a 6 Ã— 8.5 inch content box without distorting aspect ratio; retain a safe 1-inch square fallback when decoding is unavailable.
+- Add a valid 800 Ã— 400 EPUB image fixture and assert the emitted DOCX drawing extent preserves its 2:1 ratio.
+- Package version 0.4.77.
+
+## Stage 4.114 â€” DOCX cross-chapter fragment navigation
+
+- Scope browser DOCX bookmarks per chapter so duplicate HTML IDs in different chapters remain unambiguous.
+- Resolve relative EPUB spine links and convert cross-chapter fragment links into Word anchor hyperlinks when their target chapter contains the referenced ID.
+- Extend the browser EPUB fixture with a second spine chapter and add EPUB â†’ DOCX assertions for the cross-chapter hyperlink and target bookmark.
+- Package version 0.4.76.
+
+## Stage 4.113 â€” preserve DOCX hyperlinks and local bookmarks in browser export
+
+- Generate OOXML hyperlink relationships for external HTTP(S) and mailto links in browser DOCX output.
+- Preserve same-document fragment links as Word hyperlinks and emit matching bookmarks for elements carrying the referenced IDs.
+- Retain nested inline formatting inside hyperlinks and add browser assertions for relationship targets, anchor references and bookmark targets.
+- Package version 0.4.75.
+
+## Stage 4.112 â€” preserve nested inline styles in browser DOCX export
+
+- Replace flattened strong/emphasis/strike rendering with recursive run-property propagation in the browser DOCX writer.
+- Preserve combined formatting on nested text, including bold+italic and bold+strikethrough, instead of flattening nested inline nodes to plain text.
+- Add a Markdown â†’ DOCX browser round-trip assertion that inspects the OOXML run properties.
+- Package version 0.4.74.
+
+## Stage 4.111 â€” browser ZIP compression fallback and package coverage
+
+- Add an integration path with `CompressionStream` disabled to verify graceful, valid stored-entry fallback rather than a failed browser conversion.
+- Assert DEFLATE on EPUB navigation, DOCX document XML and ODT content XML; verify EPUB/ODT `mimetype` remains first and stored.
+- Reconcile historical changelog notes that described browser ZIP output as store-only before Stage 4.110.
+- Package version 0.4.73.
+
+## Stage 4.110 â€” browser ZIP DEFLATE compression
+
+- Add standards-compliant raw DEFLATE compression to the browser ZIP writer for compressible document resources.
+- Keep EPUB and ODT `mimetype` entries first and stored; avoid recompressing already-compressed image, media, archive and PDF payloads.
+- Fall back to valid stored entries when the browser lacks raw DEFLATE support or compression does not reduce size.
+- Convert package writers to asynchronous ZIP assembly and add browser assertions for entry order and compression methods.
+- Package version 0.4.72.
+
+## Stage 4.109 â€” EPUB navigation fallback correctness
+
+- Collect EPUB 3 navigation links only from a recognized `epub:type="toc"` nav; do not promote landmarks or page-list links into chapter TOC entries.
+- When the EPUB 3 navigation document has no TOC nav, use the NCX navigation map for source labels and hierarchy.
+- Add browser regression coverage with landmarks, page-list and NCX entries; verify that only the NCX editorial entry is retained.
+- Package version 0.4.71.
+
+## Stage 4.108 â€” Unicode-aware browser chapter analysis
+
+- Corrected browser long-chapter word counting to use Unicode property escapes for letters and numbers, so non-Latin text such as Cyrillic is counted as words rather than being ignored.
+- Added browser integration coverage for Russian chapter analysis and the localized 125-word report.
+- This is advisory analysis only; chapter content and split boundaries are not changed by the recommendation feature.
+
+## Stage 4.107 â€” browser chapter split target enforcement
+
+- Made the browser chapter splitter honor the configured target size instead of splitting at every heading regardless of size.
+- The target is measured against UTF-8 serialized HTML; splits occur only before existing H1â€“H6 headings and only after the current part reaches the threshold.
+- Paragraphs and other block elements remain intact; no synthetic headings or mid-paragraph splits are introduced.
+- Expanded browser integration coverage with a low target and chapter content that crosses the threshold.
+- At this stage the browser EPUB ZIP writer stored entries without compression; Stage 4.110 supersedes this limitation with automatic DEFLATE (browser compression-level selection remains unavailable).
+
+## Stage 4.106 â€” browser chapter structure recommendations
+
+- Renamed the unified X4 device profile to Xteink X4-X4 Pro in Desktop and GitHub Pages.
+- Added browser controls for long-chapter word threshold and optional split recommendations.
+- Browser conversion reports chapters at or above the configured threshold and lists existing subheadings as candidate split points without modifying chapter content; suggestions remain advisory.
+- Added browser integration coverage for the threshold and recommendation report.
+- CI verification is pending.
+
+## Stage 4.105 â€” implement extended preservation and structure settings
+
+- Connected metadata, stylesheet, internal-link, footnote, cover and embedded-font preservation policies to the native conversion pipeline and the local browser converter.
+- When preservation is disabled, footnote references are flattened and note bodies removed; external links and local downloadable attachments remain intact when internal navigation links are disabled.
+- Added EPUB ZIP compression levels (fast, standard, maximum); the required mimetype entry remains uncompressed and first in the archive.
+- Wired the TOC setting: rebuild navigation from the current heading structure, or retain the imported EPUB/native navigation map where available.
+- Desktop chapter preview now reports configurable long-section warnings and advisory split proposals. CLI --analyze includes the same structural report and accepts a custom word threshold.
+- Added regression coverage for preservation policies, legacy profile migration, device image bounds and EPUB compression.
+- Browser edition applies the preservation options supported by its local document model; at this stage ZIP output was store-only. Stage 4.110 subsequently added automatic DEFLATE with a stored-entry fallback.
+- GitHub Actions validation is pending; test success is not claimed.
+
+## Stage 4.104 â€” consolidate Xteink device image profiles
+
+- Merged X4 Classic and X4 Pro into one shared Xteink X4-X4 Pro profile: both use the same 800Ã—480 panel geometry.
+- Removed the redundant CrossPoint profile because it duplicated the X4 Pro target.
+- Added a dedicated Xteink X3 profile using the 792Ã—528 panel geometry (maximum side 792 px).
+- Updated Desktop and GitHub Pages profile selectors and presets; old saved X4 Classic, X4 Pro and CrossPoint settings are migrated to the unified X4 profile.
+- Kept legacy serialized preset names as compatibility aliases while removing them from the current preset list.
+- Added regression tests for canonical profile migration and per-device image bounds.
+- GitHub Actions validation is pending; test success is not claimed.
+
+## Stage 4.103 â€” opt-in unique EPUB resource repair
+
+- Connected the existing conservative resource-repair engine to Desktop and GitHub Pages conversion settings.
+- Native and browser conversion now apply only unique basename matches when explicitly enabled; ambiguous/unresolved references remain unchanged and are diagnosed.
+- Added native and browser regression coverage for unique versus ambiguous candidates.
+- CI validation is pending.
+
+## Stage 4.102 â€” restore extended conversion settings
+
+- Restored named desktop presets, optional Calibre/native-first Auto backend choices, persisted cleanup/backend settings, TXT paragraph detection and PDF page size.
+- Restored the GitHub Pages advanced settings panel with device profiles, image optimization, grayscale, image bounds/quality, heading-based chapter splitting, TXT paragraph/encoding controls and PDF page size.
+- Browser settings persist locally and are passed to the local converter; PNG/JPEG optimization preserves source raster type, while unsupported raster formats are left unchanged.
+- Added native TXT paragraph detection and CLI options; added configurable PDF page sizes (A4, A5, A6, US Letter, US Legal) to native and browser PDF exporters.
+- Corrected X4 Pro/CrossPoint preset bounds to 800 px.
+- Added regression tests for paragraph detection, PDF page geometry and browser settings behavior. CI validation is pending.
+- Package version advanced to 0.4.64.
+
+## Stage 4.101 â€” nested blockquote/list footnote definitions
+
+- Added regression coverage for a GitHub-style footnote definition inside a list nested in a blockquote, including an indented continuation.
+- Corrected the text-format documentation: nested note references and common container definitions are supported; the previous limitation statement was stale.
+- Package version advanced to 0.4.63. CI/test execution remains unverified.
+
+## Stage 4.100 â€” nested-container Markdown footnote fence regression
+
+- Added an end-to-end regression for an unclosed fenced code block inside a list nested in a blockquote.
+- Verifies code-literal footnote syntax remains literal while a valid top-level footnote after both containers resolves.
+- Production behavior is unchanged; package version advanced to 0.4.62.
+- GitHub Actions status is not visible for the commit; test execution remains unverified.
+
+## Stage 4.99 â€” list-item-scoped Markdown footnote fences
+
+- Scope fenced-code protection to the list item's content indentation as well as its blockquote depth. Indented fences on list-item continuation lines inherit their indentation as the container boundary.
+- An unclosed fence in a list no longer hides top-level footnote definitions/references after the list ends.
+- Added regression coverage for literal footnote syntax in list code and a real outside note.
+- Package version advanced to 0.4.61. CI validation is pending.
+
+## Stage 4.98 â€” blockquote-scoped Markdown footnote fences
+
+- A fenced code block opened inside a blockquote no longer masks footnote definitions or references after the quote container ends.
+- Footnote extraction and code masking now share the same quote-depth boundary behavior.
+- Added a regression for an unclosed quoted fence containing a literal footnote-like reference followed by a valid top-level note.
+- Package version advanced to 0.4.59. CI validation is pending.
+
+## Stage 4.97 â€” roadmap conformance-status reconciliation (completed)
+
+- Corrected historical roadmap entries that incorrectly left the audited CommonMark/GFM upstream fixture gate marked pending.
+- Clarified that upstream fixture execution is closed by Stage 4.94, while broader converter semantic round-trip review remains a distinct release-readiness task.
+- Documentation-only change; package version remains 0.4.58.
+
+## Stage 4.96 â€” list-container fenced-code footnote isolation (completed)
+
+- Code-fence boundary detection now strips list-item markers as well as blockquote prefixes, while masking retains original offsets.
+- Added a regression proving footnote-like syntax in list fenced code remains literal and a real outside reference resolves.
+- Package version 0.4.58. GitHub Actions run 46644216949 passed all Python, browser, conformance, audit, smoke, package/archive, and cross-platform bundle jobs.
+
+## Stage 4.95 â€” blockquote fenced-code footnote isolation (completed)
+
+- Code masking now detects fenced/indented code nested in blockquotes without shifting source offsets.
+- Added regression coverage for literal footnote syntax in quoted code versus a live footnote reference.
+- Package version 0.4.57. CI run 46641188195 passed: 387 Python tests, 1 skipped; browser integration, web smoke, pinned Markdown conformance, packaging/archive smoke, version audit, desktop smoke, and all Windows/Linux/macOS x64/ARM64 bundles passed.
+
+## Stage 4.94 â€” pinned CommonMark/GFM conformance audited (completed)
+
+- Retrieved CI conformance artifact 15464975647 from run 46601996381 and verified report schema v2 audit.
+- CommonMark 652/652 and GFM core 670/670 passed; GFM extensions 29/29 scanned passed.
+- Overall: 1,351 passed, 0 failed, 1 skipped. Exact upstream revisions and report fingerprint are recorded in docs/STAGE_4_94.md.
+- Closed the pinned upstream fixture execution gate; broader converter semantic round-trip review remains open.
+
+## Stage 4.93 â€” AZW8 cover metadata round-trip regression (completed)
+
+- Added browser coverage for EPUB-declared cover â†’ AZW8 â†’ FB2, asserting coverpage and embedded image preservation.
+- Package version 0.4.56.
+- CI run 46601996381 passed all checks and platform bundles, including the rerun of macOS ARM64. The unchanged web assets are covered by successful Pages deployment 46601230333.
+
+## Stage 4.92 â€” browser AZW8/KF8 output (completed)
+
+- Added AZW8 output via the native KF8 writer, retaining the .azw8 extension.
+- Enabled local route ID 8 and added browser round-trip test coverage.
+- KFX remains explicitly unsupported; it is not emitted as KF8.
+- Package version 0.4.55. All CI checks, platform bundles and Pages deployment passed.
+
+## Stage 4.91 â€” browser cover metadata preservation (completed)
+- Preserve cover image declared by EPUB3 manifest `cover-image` or EPUB2 `meta name="cover"`.
+- Extract FB2 `coverpage` image and carry it through the browser book model.
+- Preserve cover images through FB2, MOBI6/AZW and AZW3/KF8 round-trips using embedded image resources and EXTH cover metadata.
+- Add a dedicated EPUB cover fixture and browser integration assertions for MOBI and AZW3 cover round-trips.
+- Package version advanced to 0.4.54.
+- GitHub Actions run 46543935661 passed: 386 Python tests, 1 skipped; browser integration, web/desktop smoke, packaging, conformance, version audit and all platform bundles succeeded.
+
+## Stage 4.90 â€” native browser AZW3/KF8 output
+
+- Added native AZW3 output with PalmDB/KF8 header, FDST, skeleton/fragment indexes, TAGX/INDX and CNCX heading-derived navigation records.
+- Preserves basic chapter XHTML, supported embedded images and common EXTH metadata.
+- Enabled AZW3 output policy/UI and added text and image round-trip browser tests.
+- Package version advanced to 0.4.52.
+- CI run 46542536444 passed all tests, browser integration, packaging and cross-platform bundles; Pages deployment run 46542536463 succeeded.
+
+## Stage 4.89 â€” browser HUFF/CDIC decompression
+
+- Added bounded HUFF/CDIC decompression to browser MOBI6 and KF8/AZW3 importers.
+- Enforced dictionary, phrase, recursion and output-size limits.
+- Added a standalone decoder unit test and end-to-end synthetic compressed MOBI6 fixture.
+- Package version advanced to 0.4.51.
+- CI run 46540437290 passed all 13 jobs; Pages deployment run 46539877833 succeeded.
+
+## Stage 4.88 â€” browser-local KF8/AZW3/AZW8 import
+
+- Added static browser import of standalone and combo KF8/AZW3, exposed as AZW3/AZW8 input.
+- Reconstructs primary XHTML from FDST flow, INDX/TAGX skeleton/fragment records and resolves embedded image records.
+- Explicitly excludes DRM, HUFF/CDIC compression, KFX, native TOC preservation and AZW3 output.
+- Package version advanced to 0.4.50.
+- CI run 46538944295 passed all 13 jobs; Pages deployment run 46538048963 succeeded.
+
+## Stage 4.87 â€” browser-local MOBI-compatible AZW
+
+- Added browser-local AZW input/output for the MOBI6-compatible AZW variant.
+- Updated WebAssembly route policy and tested AZW generation/import using independent synthetic fixtures.
+- Package version advanced to 0.4.49.
+- CI run 46536905040 passed all 13 jobs; Pages deployment run 46536905046 succeeded.
+
+## Stage 4.86 â€” browser-local native MOBI6 adapter
+
+- Added unencrypted MOBI6/PalmDB import and native output in the GitHub Pages browser converter.
+- Supports uncompressed/PalmDOC text, common EXTH metadata and recognized image records; explicitly rejects DRM and HUFF/CDIC compression.
+- Added MOBI6 input/output route policy and browser round-trip coverage.
+- Package version advanced to 0.4.48.
+- CI run 46534771106 passed all 13 jobs (386 Python tests passed, 1 skipped), including browser MOBI6 text/image round-trips and all cross-platform packaging checks.
+
+## Stage 4.85 â€” browser-only network boundary regression
+
+- Browser integration now fails on any external HTTP(S) request during the full local conversion and EPUB audit/repair workflow.
+- Retains the explicit no-API assertion and verifies that static browser processing is not dependent on an external conversion endpoint.
+- Package version advanced to 0.4.47.
+- Full GitHub Actions run 46530800538 passed: 386 Python tests passed, 1 skipped; browser integration, web/desktop smoke, Markdown conformance, archive audits and cross-platform bundles all passed.
+
+## Stage 4.84 â€” browser-local PDF support and same-origin PDF.js
+
+- Added selectable-text PDF import and image-page PDF export to the static browser converter.
+- GitHub Pages vendors pinned PDF.js assets, worker, CMaps, fonts and decoder WASM; runtime parsing uses same-origin assets.
+- Scanned PDFs requiring OCR remain unsupported; image-based PDF output is non-searchable and non-reflowable.
+- Full CI passed, including browser integration, Pages deployment and cross-platform desktop bundle smoke tests.
+
+## Stage 4.83 â€” native text/PDF integrity audit
+
+- Added post-export re-import checks for native TXT, Markdown and PDF outputs.
+- Corrected Unicode token matching, accounted for reflow/format normalization, and retained source-format-aware validation thresholds.
+- Restored and regression-validated native format dispatch after audit refactoring.
+- Full release-candidate CI passed across Python tests, browser/web, Markdown conformance, packaging/archive smoke, and Windows/macOS/Linux desktop bundles.
+- Package version advanced to 0.4.45; release publication follows the final tagged build.
+
+## Stage 4.42 â€” GFM autolink and conformance-runner corrections (completed)
+
+- Fixed over-escaped autolink regex character classes; URLs no longer absorb whitespace and www/email matching is restored.
+- Enabled markdown-it's GFM single-tilde strikethrough option; improved XMPP paths, email trailing-hyphen boundaries, named-entity URL boundaries, Unicode URI percent-encoding, and invalid-host handling.
+- Fixed text duplication when an invalid www host is rejected.
+- Conformance runner accounts for the pinned cmark-gfm extension crash-only case 20 as skipped; report/audit totals include skipped fixtures.
+- Stage 4.41 baseline: 1318/1352 passed, 34 mismatches. Stage 4.42 final CI: **1334/1351 scanned passed, 17 failed, 1 skipped**; audit valid.
+- Local pytest: 243 passed. GitHub Actions Python test job passed.
+
+## Stage 4.41 â€” GFM conformance fixes
+
+- Retrieved complete Stage 4.40 report; audit valid and all 42 failure details present.
+- Corrected GFM HTML serialization for strike, table alignment and task-list checkboxes, preserving semantic importer state.
+- Improved GFM literal autolinks and corrected CommonMark-core/GFM-extension test mode.
+- Added regression coverage; local pytest: 236 passed. Updated upstream totals await CI.
+
+## Stage 4.40 â€” Markdown conformance diagnostics
+
+- Reviewed the supplied CI logs for pinned CommonMark 0.31.2 and cmark-gfm 0.29-gfm.13.
+- CommonMark passed 652/652. GFM passed 1310/1352, with 42 mismatches (29 core, 13 extension cases).
+- The previous per-suite default retained at most 20 GFM core failure details; 9 diffs were missing from the log.
+- Changed the conformance runner default to retain all failure details and added a CLI regression test.
+- No parser behavior changed; complete diffs are required to distinguish defects from deliberate output/security policy.
+- CI logs: Python tests 222 passed/2 skipped; browser integration 1 passed. Pages deployment failed because Pages was not enabled/configured for Actions.
+
+## Stage 4.38 â€” pinned Markdown conformance provenance
+
+- The upstream conformance runner accepts repeatable `--source-revision NAME=REV` metadata and rejects malformed or duplicate names.
+- CI records the exact `commonmark-spec` and `cmark-gfm` Git commit IDs used to extract the pinned fixtures.
+- Machine-readable report schema is version 2 and includes upstream source revisions alongside fixture and normalizer SHA-256 fingerprints.
+- Added regression coverage for revision metadata.
+- Validation: 218 Python tests passed. The full upstream suite could not be fetched in this runtime because `github.com` DNS resolution failed; no conformance result is claimed.
+
+## Stage 4.37 â€” Markdown security regression and export audit
+
+- Added a hostile Markdown regression fixture spanning active HTML subtrees, nested payloads, event handlers, SVG `foreignObject`, and JavaScript destinations.
+- Audited native EPUB XHTML and FB2 XML serialization to ensure forbidden tags, attributes, URL schemes, and sentinel payloads do not reappear.
+- Verified surrounding safe text and sanitizer diagnostics remain intact.
+- No production filtering logic changed; this stage strengthens regression coverage at both export boundaries.
+- Validation: 22 focused Markdown security tests and 217 total Python tests passed; Python compilation passed.
+
+## Stage 4.35 â€” Markdown HTML active-content filtering
+
+- Added conservative sanitization of Markdown-derived HTML before resource embedding and EPUB/FB2 export.
+- Removed event handlers, srcdoc/srcset/ping/form actions, base URL overrides, meta refresh, unsafe URL schemes, and dangerous inline CSS.
+- Preserved safe relative/external links and raster data-image sources while rejecting SVG data URLs and executable destinations.
+- Prevented markdown-it nested-scheme normalization (for example `blob:https:`) from leaving an active suffix link.
+- Added security regressions including EPUB serialization checks. This is not a browser-grade sanitizer and is scoped to Markdown-derived content.
+
+## Stage 4.34 â€” container-aware Markdown extension diagnostics
+
+- Replaced code-masking heuristics with CommonMark parser source maps for fenced and indented code, including blockquotes and lists.
+- Masked matching-backtick inline code spans across line breaks while preserving offsets and newlines.
+- Reduced false-positive extension warnings in nested code examples and added regressions for nested and multiline cases.
+- The extension scan remains advisory; full upstream CommonMark/GFM conformance is still a separate gate.
+
+## Stage 4.33 â€” robust Markdown heading attribute association
+
+- Replaced fragile positional attribute restoration with per-heading temporary markers, preventing attributes from attaching to the wrong heading when source and rendered heading structures differ.
+- Added ATX heading attribute support inside blockquotes and indented list continuations.
+- Made blockquote fenced-code detection container-aware so heading-like code examples remain literal.
+- Ensured temporary markers are stripped even if a parser edge case prevents association; emit a diagnostic instead of leaking internal marker text.
+- Added regression coverage for nested/unannotated headings, repeated heading labels, container headings, and quoted code.
+- Validation results are recorded with the stage archive; full upstream CommonMark/GFM conformance remains unclaimed.
+
+## Stage 4.32 â€” native ATX heading attributes
+
+- Added semantic support for trailing ATX heading attribute lists: IDs, classes, and safe key/value attributes.
+- Markdown export reconstructs the attribute list and retains heading-anchor targets.
+- EPUB preserves attributes on XHTML headings; FB2 preserves them on structural title elements for round-trip recovery.
+- Rejects event-handler and style attributes; malformed lists remain literal.
+- Added tests for Markdown, EPUB, and FB2 round trips, quoted attribute values, code exclusion, and malformed input.
+
+## Stage 4.31 â€” Markdown footnote definitions in containers
+
+- Extended native GFM-style footnote extraction to recognize definitions prefixed by blockquote containers and list-item markers.
+- Strips the relevant container prefix from indented continuation paragraphs before parsing note content.
+- Keeps quoted fenced-code examples opaque so footnote-looking text inside them is not extracted.
+- Added regression coverage for blockquote/list definitions and quoted code fences.
+- Validation: 179 Python tests passed; 17 Node.js tests passed; compile and JavaScript syntax checks passed.
+- Scope note: this improves common container cases; it is not a claim of complete GFM footnote grammar or upstream conformance.
+
+## Stage 4.30 â€” nested Markdown footnote dependencies
+
+- Resolve footnote references inside note definitions and include reachable nested definitions.
+- Process transitive dependencies once and safely handle self/mutual reference cycles without recursion.
+- Generate globally unique per-note reference IDs and backlinks for nested references.
+- Added nested-reference Markdown round-trip and cyclic dependency integrity tests.
+- Footnote definitions nested in blockquotes/lists and full upstream CommonMark/GFM conformance remain out of scope.
+
+## Stage 4.29 â€” native GitHub-style Markdown footnotes
+
+- Added native import for `[^label]` references and `[^label]: definition` blocks, including indented continuation lines and case/whitespace-normalized labels.
+- Promoted generated references and notes into the existing noteref/footnote model (`epub:type`, `role`, IDs and backlinks) rather than retaining parser-generated HTML as visible content.
+- Markdown export reconstructs footnote reference/definition syntax and regenerates backlinks on re-import.
+- EPUB and FB2 export/import preserve footnote targets and backlinks; the feature is explicitly GitHub-style and outside the pinned CommonMark core suite.
+- References inside fenced, indented and inline code are not interpreted. Undefined references and duplicate definitions produce diagnostics; unused definitions are omitted.
+- Added native Markdown round-trip and EPUB/FB2 integration tests.
+- Validation: 174 Python tests passed; 17 Node.js tests passed; Python compilation and JavaScript syntax checks passed.
+
+## Stage 4.28 â€” native GFM alert blocks
+
+- Promoted GitHub Flavored Markdown alert markers (`[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`) from presentation text to semantic `data-gfm-alert` attributes in the book model.
+- Markdown export reconstructs the alert marker and blockquote structure, preserving alert type and body across import â†’ export â†’ import.
+- EPUB export emits alert-specific classes and an accessible, restrained stylesheet treatment suitable for reflowable/e-ink reading.
+- FB2 export preserves the alert marker as text inside the blockquote because FB2 has no native GFM alert element; subsequent Markdown import can recover the alert.
+- Removed the unsupported-extension warning for GFM alerts; diagnostics remain for extensions not natively modeled.
+- Added regression tests for all semantic steps and EPUB/FB2 round-trips.
+- Validation: 169 Python tests passed; 17 Node.js tests passed; Python compilation and JavaScript syntax checks passed.
+
+## Stage 4.27 â€” Markdown extension diagnostics
+
+- Added advisory diagnostics for Markdown footnotes, math notation, wiki links, GFM alert blocks, heading attributes, and MDX/custom components, which are not represented as native semantic features.
+- Scanner masks fenced/indented code and inline code to avoid warning on syntax examples.
+- Diagnostics report occurrence counts per extension and explicitly advise review before cross-format conversion.
+- Existing CommonMark/GFM supported features (tables, task lists, strikethrough, autolink literals and tagfilter) are not flagged.
+- Added tests for each detected extension, code exclusion, supported GFM exclusion, and occurrence counts.
+- Validation: 167 pytest tests passed. Upstream CommonMark/GFM fixtures remain unavailable in this offline environment; no full-conformance claim is made.
+
+## Stage 4.25 â€” EPUB internal navigation in Markdown export
+
+- Added spine-aware resolution of EPUB-relative links during consolidated Markdown export.
+- Added stable chapter anchors and chapter-namespaced fragment anchors to avoid cross-chapter ID collisions.
+- Rewrites cross-chapter, chapter-only, and same-document fragment links to the generated Markdown anchors.
+- Preserves external, unmatched, and unresolved links without speculative rewriting.
+- Export remains non-mutating; added regression tests for two-chapter navigation, duplicate-safe fragment names, and untouched unmatched/external links.
+- Validation: 157 pytest tests and 17 Node.js tests passed; Python compilation and JavaScript syntax checks passed.
+
+## Stage 4.21 â€” Restrict Markdown local image resources to source directory
+
+- Hardened Markdown image resource loading: resolved paths must remain inside the Markdown source directory.
+- Blocks parent-directory traversal and symlink escapes from packaging arbitrary local files into converted books.
+- Preserves the original image reference and adds a diagnostic when a resource resolves outside the allowed directory.
+- Added regression tests for `../` traversal and symlink escape cases.
+- Validation: 148 pytest tests and 17 Node.js tests passed; compile and JavaScript syntax checks passed.
+
+## Stage 4.19 â€” Markdown image alt/title fidelity
+
+- Fixed Markdown image serialization: alt text is escaped, destinations encode whitespace and angle brackets, and image titles are preserved with quote/backslash escaping and line-break normalization.
+- Fixed image alt-text extraction in the Markdown renderer: escaped punctuation (`text_special`) and code-span text are now included in the plain-text alt attribute instead of being silently dropped by markdown-it-py's default image renderer.
+- Added Markdown round-trip coverage for bracket/backslash punctuation, URL encoding, titles, and native Markdown â†’ EPUB/FB2 conversion.
+- This stage improves image alt/title preservation; it does not claim complete CommonMark/GFM upstream conformance.
+
+## Stage 4.18 â€” FB2 chapter title export
+
+- Fixed Markdown export of FB2 chapter titles: `<title><p>â€¦</p></title>` is now rendered as a level-two Markdown heading, not raw FB2 XML/HTML.
+- Preserved inline formatting inside chapter titles.
+- Added direct and Markdown â†’ FB2 â†’ Markdown regression tests.
+
+## Stage 4.16 â€” TXT cross-format round-trip validation
+
+- Added end-to-end TXT â†’ EPUB and TXT â†’ FB2 â†’ EPUB tests covering BOM UTF-8, Unicode, wrapped paragraphs, explicit line mode, CP1251 and empty input.
+- Fixed native EPUB structural validation to accept an empty text source whose exported EPUB importer represents an empty spine/body differently; non-empty source documents still require matching body counts.
+- The complete upstream CommonMark/GFM fixtures are still not included or run locally; no full conformance claim is made.
+
+## Stage 4.15 â€” TXT decoder selection consistency
+
+- Centralized automatic text-encoding selection so TXT/Markdown import and encoding diagnostics use the same decoder-selection routine.
+- Added regression coverage for UTF-8, UTF-16 and UTF-32 BOMs (including explicit endian BOMs), empty files, and legacy CP1251 fallback consistency.
+- Diagnostics remain explicit that legacy-codepage selection is deterministic/heuristic rather than certain charset detection.
+- Validation in this local environment: 131 Python tests, Node.js tests, compile and syntax checks; no full upstream CommonMark/GFM run is claimed.
+
+## Stage 4.14 â€” reproducible and strict upstream conformance inputs
+
+- Fixture loading now rejects empty datasets and malformed records instead of silently filtering them, preventing incomplete upstream data from appearing as a valid run.
+- JSON conformance reports include Python/platform/parser versions and SHA-256 plus byte size for every fixture and the upstream HTML normalizer.
+- Added regression tests for strict fixture validation and reproducibility metadata.
+- Local upstream full-suite execution still requires the network-enabled CI job; this stage does not claim full CommonMark/GFM conformance.
+
+## Stage 4.13 â€” complete-scan Markdown conformance diagnostics
+
+- Fixed the upstream runner's failure cap: it now scans every case and caps only the number of detailed mismatch examples retained.
+- Summary and JSON report distinguish total cases, scanned cases, actual failed cases, and whether detailed failure examples were capped.
+- CI uploads `markdown-conformance-report.json` as an artifact even if the conformance job fails.
+- Added regression tests for failure-count accuracy under capped diagnostic output.
+- The complete upstream suite still requires a network-enabled CI execution; no compatibility pass claim is made from local focused tests.
+
+## Stage 4.12 â€” upstream Markdown conformance runner
+- Extracted a shared Markdown parser factory so native import and conformance testing exercise the same CommonMark/GFM parser configuration.
+- Added `tools/run_markdown_conformance.py` to compare renderer output against upstream JSON fixtures using the upstream HTML normalizer.
+- Added a CI job that extracts pinned CommonMark 0.31.2 and GFM 0.29-gfm.13 test fixtures and runs the full suites; fixture datasets are fetched in CI and are not vendored into the application.
+- Added runner tests for fixture loading, pass/fail reporting, and parser preset separation.
+- Local validation: 122 Python tests passed; Node.js tests and static checks run separately. The complete upstream dataset was not downloaded or executed in this local environment; its CI result remains the conformance result of record.
+
+# Changelog
+
+## Stage 4.9 â€” GFM autolink literal boundaries
+- Autolink literal recognition now treats URL schemes and `www.`/email text case-insensitively, consistent with case-insensitive scheme/host matching.
+- Original visible spelling is retained; `www.` links receive an `https://` target and email literals receive `mailto:`.
+- Added regression coverage for uppercase scheme/host, balanced URL parentheses, trailing punctuation, existing links, and inline code (which must not be linkified).
+- Documented this focused test coverage and explicitly noted that it is not the full upstream GFM conformance suite.
+- Validation: 89 Python tests passed; 17 Node.js tests passed; compileall and JavaScript syntax checks passed.
+
+
+## Stage 4.8 â€” Markdown reference-link semantic round-trip
+- Added regression coverage for full, repeated, collapsed, and shortcut reference links with case-insensitive labels.
+- Import resolves reference definitions into the native link model; export normalizes them to inline links while preserving link text, target, and title.
+- Added import â†’ export â†’ import assertions for URL/title semantics, including whitespace in angle-bracket destinations.
+- Validation: 88 Python tests passed; 17 Node.js tests passed; compilation and syntax checks passed.
+
+## Stage 4.7 â€” Markdown link destination/title escaping
+- Markdown link export now percent-encodes literal angle brackets, whitespace, control characters, and backslashes in destinations while preserving URL delimiters and existing percent escapes.
+- Link titles normalize line breaks/tabs to spaces and escape backslashes and double quotes for CommonMark title syntax.
+- Added import â†’ export â†’ import coverage for encoded destinations, query strings, angle-bracket characters, quoted titles, and multiline title normalization.
+- Validation: 87 Python tests passed; 17 Node.js tests passed; compileall and JavaScript syntax checks passed.
+
+## Stage 4.6 â€” GFM task-list semantic round-trip
+- Markdown import now converts rendered GFM checkbox inputs into the model's `data-task` state (`checked` / `unchecked`) on list items.
+- The checkbox presentation node remains available in the document model for compatibility with existing consumers; Markdown export omits that generated checkbox node and emits the canonical task marker from semantic state.
+- Added regression coverage for checked, unchecked, and ordinary list items across import â†’ export â†’ import.
+- Validation: 86 Python tests passed; 17 Node.js tests passed; Python compilation and JavaScript syntax checks passed.
+
+## Stage 4.3 â€” nested Markdown list fidelity
+- Markdown exporter now renders nested ordered/unordered lists recursively instead of flattening nested list content into the parent item.
+- Keeps nested list indentation and ordered-list start values (for example `3.`) in output.
+- List lines are emitted as a contiguous Markdown block, avoiding blank-line insertion that could break list nesting on re-import.
+- Blockquotes retain quote prefixes for each line, including nested list items.
+- Added regression tests for three-level mixed lists and nested lists inside blockquotes.
+- Validation: 79 Python tests passed; 17 Node.js tests passed.
+
+## Stage 4.2 â€” Markdown fenced-code fidelity
+- Markdown export now preserves fenced code language identifiers from `language-*` classes.
+- Fenced code uses a delimiter longer than any backtick run in the payload, preventing embedded backticks from prematurely closing the block.
+- Added import â†’ export â†’ import regression coverage for language hints and embedded backtick runs.
+- Validation: 77 Python tests passed.
+
+
+## Stage 3.26 â€” resource audit integration
+- Added a shared `audit_epub_file()` entry point returning the imported book, read-only resource audit, and repair proposals.
+- Added a desktop EPUB audit dialog with reference counts, missing package references, manifest omissions, and unique/ambiguous/no-match repair proposals.
+- Desktop can explicitly approve unique-basename repairs and export a repaired EPUB copy; the source file is never overwritten by the workflow.
+- Added local browser EPUB auditing for stored/DEFLATE ZIP entries, OPF manifest/spine, XHTML resource attributes, inline CSS, and stylesheet URLs/imports.
+- Browser report includes missing resources and basename candidates; it is read-only and does not apply repairs or upload the selected files.
+- Browser ZIP64/encrypted EPUB entries are not supported by this audit implementation and produce explicit errors.
+- Added an end-to-end importer/audit/proposal regression test.
+
+## Stage 3.25 â€” EPUB package resource audit
+- Expanded resource auditing from stylesheet-only references to XHTML/body `src`, `href`, `poster`, `data`, and inline-style URLs.
+- Checks image, stylesheet, font, and cross-spine XHTML references against preserved package resources and spine paths.
+- Reports missing OPF manifest resources captured during import.
+- Added non-destructive basename repair proposals for content references and an explicit, validated content-resource repair API.
+- Preserves CSS-only and content-only diagnostics separately in cleanup/analyze metadata.
+- Added regression coverage for package-relative resolution, external/data URL exclusions, spine targets, and explicit repair approval.
+
+## 0.2.1 â€” Stage 2.1
+- Added native EPUB 2/3 import and export.
+- Added OPF manifest/spine and EPUB container parsing.
+- Added EPUB 3 Navigation Document and EPUB 2 NCX generation.
+- Added FB2 semantic marker mapping and image resource round-trip.
+- Added package safety limits and native EPUB tests.
+- Kept Calibre as an optional compatibility backend.
+
+## 0.3.0 â€” Stage 3.0: Cleanup diagnostics
+- Added pre/post structural element counts and unresolved FB2 image-resource diagnostics.
+- Added non-destructive `--analyze` mode with optional JSON report output.
+- Kept cleanup conservative: no chapter flattening, title conversion, whitespace-only paragraph removal, or speculative resource rewriting.
+
+## Stage 3.1 â€” EPUB resource integrity audit
+
+- Added a conservative CSS resource audit for `url(...)` and `@import` references.
+- Internal references are resolved relative to each stylesheet and checked against preserved package resources.
+- External URLs, data URLs, and fragment-only references are excluded from missing-resource warnings.
+- Audit results are attached to the document and included in `--analyze` JSON output.
+- The pass is deliberately non-destructive: it reports unresolved paths instead of guessing a replacement or deleting CSS declarations.
+- Added regression tests for valid imports, missing image resources, external URLs, and non-destructive analysis.
+
+## Stage 3.2
+- Rebuilt native EPUB navigation to retain nested FB2 section hierarchy.
+- EPUB3 `nav.xhtml` now emits valid nested `ol/li` structures.
+- EPUB2 NCX now emits nested `navPoint` hierarchy with sequential playOrder.
+- Added nested-section navigation regression test.
+
+## Stage 3.3
+- Added optional Pillow-based e-ink raster image optimization: bounded resize, optional grayscale, JPEG quality control, alpha-preserving PNG output, and SVG/GIF passthrough.
+- Added device presets for Generic, X4 Classic, X4 Pro, and CrossPoint.
+- Added Russian/English UI language selection in the web and desktop frontends. Default follows system language; manual selection is persisted (web localStorage, desktop QSettings).
+- Web language selector translates the landing UI and selected-file accessibility label.
+
+## Stage 3.4 â€” Native MOBI 6 text importer
+
+- Added a native Palm database/Mobipocket parser for unencrypted MOBI 6/PalmDOC files.
+- Supports PalmDOC compression types 1 (uncompressed) and 2 (PalmDOC LZ-style compression), text decoding for UTF-8, Windows-1252 and Shift-JIS, basic MOBI metadata/EXTH fields, and HTML-like markup into `BookDocument`.
+- `.mobi` can now be used as a native source for FB2/EPUB conversion and `--analyze`.
+- Explicit limitations: DRM/encrypted books, KF8/AZW3, MOBI record-based images/cover, embedded fonts, and full MOBI-specific markup semantics are not supported in this stage. Import emits a diagnostic rather than silently claiming those assets were preserved.
+
+## Stage 3.5
+- MOBI6 importer now extracts recognized image payloads (JPEG, PNG, GIF, BMP, WebP) from Palm records beginning at the MOBI image-record index.
+- MOBI `<img recindex="â€¦">` references are mapped to extracted resource paths.
+- EXTH 201 cover offset is resolved against the image-record index and exposed as the document cover when the record is a recognized image.
+- Import diagnostics report the number of extracted images and unresolved cover references.
+- Added regression test for image-record extraction and `recindex` mapping.
+
+## Stage 3.6
+- Hardened native MOBI 6 parser against invalid record offsets, oversized declared text, and out-of-range text record counts.
+- Added validated, serializable conversion options and initial advanced settings UI in desktop and web.
+- Desktop conversion applies configured image optimization; web settings are saved locally for browser engine integration.
+
+## Stage 3.8 â€” Structure audit and outline preview
+
+- Added read-only structural analysis for explicit headings and headingless nodes.
+- Detects long structural nodes using configurable word thresholds.
+- Creates chapter-split review proposals for very long nodes; does not split automatically.
+- Added a stable outline preview API with node type and approximate word count.
+- Added regression tests; no UI integration in this stage.
+
+## Stage 3.10 â€” Conversion profiles and expanded options
+- Added validated shared settings for structure analysis, preservation controls, and output compression mode.
+- Added named presets: balanced, E-Ink X4 Classic, E-Ink X4 Pro, Crosspoint, archive, and compact.
+- Added CLI `--preset` and `--options-json`; JSON settings override preset values.
+- CLI conversion now passes validated settings to the conversion dispatcher and respects the cleanup setting.
+- Added tests for presets, option serialization, and validation.
+
+## Stage 3.11
+- Added native TXT importer with paragraph grouping and UTF-8/Windows-1251 fallback decoding.
+- Added native Markdown importer for ATX headings, paragraphs, ordered/unordered lists, and blockquotes.
+- Enabled native TXT/Markdown source conversion to supported FB2 and EPUB outputs.
+- Added regression tests for encoding and Markdown structure.
+
+## Stage 3.13
+- Added native TXT and Markdown exporters.
+- Added Markdown rendering for headings, inline emphasis/code/links, lists, blockquotes, code blocks, and basic pipe tables.
+- Enabled native conversions to `.txt`, `.md`, and `.markdown` output.
+- Added exporter and dispatcher tests.
+
+
+## 0.3.4 â€” Stage 3.15: GFM import completion pass
+
+- Added GFM task list parsing with checked/unchecked state represented in semantic list-item attributes and disabled checkbox nodes.
+- Added autolink literals for HTTP(S) URLs, `www` hosts and email addresses, with trailing punctuation kept outside the link.
+- Added GFM tagfilter behavior for disallowed raw HTML tags, preserving them as text rather than active markup.
+- Extended Markdown export to retain task-list checked state.
+- Added regression coverage for task lists, autolinks, tagfilter and task-list export.
+- Validation: 43 tests passed; Python compileall passed.
+
+## Stage 3.17 â€” Markdown export round-trip improvements
+
+- Preserve Markdown hard line breaks and horizontal rules.
+- Percent-encode spaces and unsafe characters in exported link destinations.
+- Preserve link titles in Markdown link syntax.
+- Escape text tails when serializing inline children.
+- Add regression tests for task-list status, links, nested emphasis, hard breaks, and rules.
+
+## Stage 3.18
+- Added read-only semantic inspection for recognized footnotes/endnotes and noterefs.
+- Added explicit, validated backlink repair API; no automatic guesses or mutation during analysis.
+- Backlinks are inserted into the note's final paragraph where possible, otherwise in a new paragraph.
+- Added tests for detection, missing backlinks, idempotent repair, and invalid mappings.
+
+## Stage 3.19 â€” Footnote semantics in EPUB and FB2 round trips
+- Corrected namespaced `epub:type` serialization: convert the legacy literal `epub:type` attribute into the proper EPUB OPS namespace so output XML is well-formed.
+- Register the EPUB namespace when serializing FB2, retaining footnote/noteref type metadata as namespaced attributes alongside IDs, hrefs, roles and backlink relations.
+- Added EPUB 3, EPUB 2 and FB2 export/import round-trip tests asserting note IDs, noteref targets, note type, backlink href and semantic audit results.
+- Validation: 54 tests passed; Python compileall passed.
+
+## Stage 3.20
+- EPUB import now explicitly retains each readable XHTML spine item as an individual body in the exact spine reading order.
+- Captures spine itemref attributes (including `linear="no"`), manifest properties, media type, source href, idref, and original index in `BookDocument.properties['epub_spine_items']` for downstream conversion/export.
+- Added a multi-XHTML EPUB fixture regression test covering nontrivial spine order, preserved body boundaries, and non-linear itemref metadata.
+- Validation: 55 tests passed.
+
+## Stage 3.21 â€” Native EPUB multi-document export
+- EPUB exporter now writes one XHTML content document per internal `BookDocument.bodies` entry instead of flattening all bodies into `text/book.xhtml`.
+- Generates manifest items and spine itemrefs for each chapter file, preserving source `itemref` attributes such as `linear="no"` where available.
+- EPUB 3 navigation and EPUB 2 NCX targets now point to the chapter document containing each heading.
+- Retains chapter boundaries through native EPUB export/import round trips and keeps chapter-relative resource/CSS references valid.
+- Added regression coverage for two-chapter EPUB 3 export, nav targets, spine metadata and re-imported body boundaries.
+- Validation: 56 tests passed; Python compileall passed.
+
+## Stage 3.22 â€” Heading-based EPUB chapter split preview
+- Added a read-only chapter split planner that identifies existing top-level heading/section boundaries and reports chapter titles and estimated UTF-8 text size.
+- Keeps preface material attached to the first detected chapter; does not create a standalone preface chapter.
+- Added an apply transform that returns a separate BookDocument and preserves node identity, body attributes, metadata/resources/properties and internal IDs.
+- Integrated `ConversionOptions.split_chapters` and `split_target_kb` into native EPUB/EPUB2/EPUB3/KEPUB output.
+- Added desktop controls for enabling chapter splitting, choosing a target size and previewing chapter boundaries for supported native source formats.
+- Oversized content is flagged in preview; the splitter does not cut inside a paragraph/section or invent headings.
+- Validation: 60 tests passed; Python compileall passed.
+
+## Stage 3.23 â€” Cross-chapter link preservation in EPUB
+- Build an ID-to-spine-document index before serializing EPUB XHTML content.
+- Rewrite fragment-only internal links to relative chapter XHTML links when the target ID is located in a different spine document.
+- Preserve same-document fragment links as local `#fragment` references.
+- Give resource fragment references precedence over chapter-fragment routing, so FB2 image/resource references are not treated as navigation links.
+- Added exporter-level and FB2-to-split-EPUB integration tests for cross-chapter targets.
+- Validation: 62 tests passed; Python compileall passed.
+
+## Stage 3.24 â€” Navigation audit after chapter splitting
+- Expanded read-only navigation audit with per-occurrence locations for duplicate IDs and a set of missing fragment targets.
+- Added advisory repair suggestions for missing fragments using case-insensitive exact matches or string similarity; suggestions never modify content automatically.
+- Added explicit fragment repair validation and restricted repair application to local fragment-only hrefs, preventing accidental edits to external URLs and cross-document links.
+- Added empty-fragment detection (`href="#"`) and regression tests for duplicate locations, candidate suggestions, read-only analysis and repair scope.
+- Validation: 65 tests passed; Python compileall passed.
+
+## Stage 3.27 â€” Browser-side EPUB resource repair and copy export
+- Added a browser repair action for a single selected EPUB when audit results contain unique basename candidates.
+- Repairs only references that resolve to unique package-resource matches; ambiguous/no-match suggestions remain report-only.
+- XHTML resource attributes and CSS `url()`/`@import` references are updated in-memory; query strings and fragments are retained and paths are recalculated relative to the source document.
+- Rebuilds a new EPUB archive locally, with `mimetype` first and uncompressed, and triggers download of a `_repaired.epub` copy; the selected source file is never overwritten or uploaded.
+- Added duplicate ZIP-member rejection and a 512 MiB uncompressed-size limit for browser processing. ZIP64/encrypted entries and unsupported compression remain explicitly unsupported.
+- The browser audit/repair flow is gated to one EPUB for repair; multi-file selection remains audit-only.
+- Validation: JavaScript syntax check, Node helper/path tests, generated ZIP integrity check (`unzip -t`), and 70 Python tests passed. Full Chromium UI smoke test could not be completed because headless Chromium stalled during startup in this environment.
+
+
+## Stage 3.28 â€” Verify repaired EPUB output
+- Added ZIP CRC-32 verification during extraction; uncompressed size and checksum must both match central-directory metadata.
+- After browser-side resource repair and ZIP rebuild, reopen the generated EPUB and rerun package/resource audit before download.
+- Extract every output ZIP member to validate all member checksums and sizes, not only files read during the audit.
+- Verify the EPUB `mimetype` content, first local ZIP member placement, first central-directory entry, and uncompressed storage method.
+- Report the remaining broken references and missing manifest resources after repair; a generated copy is marked verified only after package/ZIP validation succeeds.
+- Validation: `node --check web/app.js`, Python `compileall`, and 70 pytest tests passed.
+
+## Stage 3.29 â€” Before/after EPUB repair report
+- Added a reusable browser-side report comparator for initial and post-rebuild audit results.
+- Reports issue counts before/after, resolved references, previously reported references still present, newly detected references, and manifest issues in the same categories.
+- Lists the concrete source/target/candidate for replacements that were actually applied, including occurrence counts; unique filename suggestions that did not change a reference are not reported as applied.
+- Added Russian and English detailed report formatting and Node.js regression tests for resolved/remaining/new reference and manifest issue classifications.
+- Validation: `node --check web/app.js`, `node --check web/repair-report.js`, `node tests/js/repair-report.test.cjs`, 70 pytest tests, and Python compileall passed.
+
+## Stage 3.30 â€” Harden browser EPUB ZIP validation and preserve package metadata
+- Added strict ZIP member-path validation: reject absolute/drive paths, backslashes, traversal segments, empty path components, control characters and unsafe names before resource audit or repair.
+- Validate EOCD disk fields/comment bounds, classic-ZIP limits and exact central-directory bounds; reject multi-disk and ZIP64 archives explicitly.
+- Validate central-directory entry bounds, UTF-8 names, NFC name collisions, supported compression methods/flags, local-vs-central names/flags/method/sizes/CRC, data descriptors and local data ranges; reject overlapping ZIP records.
+- Added resource-exhaustion guards: 256 MiB total uncompressed, 128 MiB per member and a 300:1 maximum expansion ratio.
+- Rebuilds retain original DOS timestamps and internal/external file attributes while normalizing output entries to stored ZIP members; `mimetype` remains first and stored.
+- Added 13 Node.js security tests covering traversal, path forms, EOCD, local/central consistency, overlapping entries, flags, compression and expansion limits.
+- Validation: Node.js ZIP security tests, JavaScript syntax checks, Python compileall and pytest suite passed.
+
+## Stage 3.31 â€” browser EPUB repair integration coverage
+
+- Added a real Chromium end-to-end test for the browser's complete local EPUB repair path: select a fixture, audit broken references, apply only a unique repair, rebuild, re-audit, verify ZIP structure/CRC, and validate the downloaded copy.
+- The fixture includes one uniquely repairable missing resource and one ambiguous filename match; the test confirms ambiguity is left unchanged and accurately reported.
+- Fixed a browser workflow integration bug: the post-repair comparison now calls the exported `EinkxtRepairReport.compare()` API rather than an undefined `compareAuditReports()` function.
+- Added the optional `browser-test` dependency extra and a dedicated CI job for Playwright Chromium integration tests.
+
+## Stage 3.32 â€” EPUB 2/3 navigation audit and Stage 3 closeout
+
+- Added a local, read-only navigation audit for EPUB 3 `nav.xhtml` and EPUB 2 NCX.
+- Checks nav manifest declarations, missing navigation documents, missing linked files, unresolved fragment IDs, malformed navigation XML, and XHTML destinations outside the spine.
+- Handles same-document fragment links correctly; external links are excluded.
+- Navigation findings are included in the browser audit report in Russian and English. No navigation links are automatically rewritten.
+- Added a Chromium integration fixture with intentionally broken EPUB 3 and NCX targets plus a valid same-document fragment.
+- Validation: 71 pytest tests passed; 17 Node tests passed; JavaScript syntax checks and Python compileall passed.
+
+### Roadmap transition
+
+Stage 3's browser EPUB audit/repair milestone is now closed for this iteration. The next **global stage is Stage 4: native text formats**, starting with TXT import/export and then full CommonMark/GFM Markdown support. Stage 4 will not be split into an endless chain of tiny numbered stages; changes will be grouped into meaningful implementation milestones and delivered with tests.
+
+
+## Stage 4.1 â€” Native text formats: decoding and Markdown round-trip
+
+- Started the Stage 4 global milestone for native TXT and Markdown adapters.
+- TXT and Markdown import now share deterministic BOM-aware decoding for UTF-8, UTF-16 and UTF-32; automatic fallback tries strict UTF-8, Windows-1251, Windows-1252, then ISO-8859-1.
+- Added explicit `encoding` override to `import_txt()` and `import_markdown()`; the selected codec is recorded in document properties.
+- Added `line_mode="paragraphs"|"lines"` to TXT import, retaining paragraph mode as the default.
+- Markdown GFM table alignment (left/center/right) is preserved by native export and round-trip tested.
+- Updated roadmap and project version to 0.4.0.
+- Validation: 76 pytest tests passed; Node.js ZIP/report tests, Python compileall, and JavaScript syntax checks passed.
+
+## Stage 4.4 â€” TXT import controls in CLI and desktop UI
+
+- Added validated shared conversion settings `txt_encoding` and `txt_line_mode`; settings serialize through the existing options JSON mechanism.
+- Native TXT conversion now passes the selected decoding and line interpretation to the TXT importer. Native Markdown conversion also uses the selected input encoding.
+- Added CLI flags `--txt-encoding` and `--txt-line-mode`; command-line values override preset and options JSON values.
+- Added desktop controls for TXT/Markdown input encoding and TXT line handling, with Russian/English labels and persisted settings.
+- Added regression coverage for option validation/serialization, native TXT-to-FB2 conversion with Windows-1251 and line-preserving mode, default paragraph joining, and CLI option propagation.
+- Validation: 83 pytest tests, Node.js ZIP/report tests, Python compileall, JavaScript syntax checks, and ZIP integrity checks passed.
+
+
+## Stage 4.5 â€” Preserve raw HTML in Markdown export
+
+- Fixed a Markdown round-trip loss: unrecognized inline HTML elements were flattened to their text content during export.
+- Markdown export now retains unknown inline HTML tags and their attributes, with HTML-safe attribute/text escaping and void-element serialization.
+- Raw block HTML such as `<details>`/`<summary>` is retained instead of being flattened; attribute-bearing `div`/`section` nodes are serialized as HTML.
+- Added regression tests for custom inline tags, attributes containing encoded ampersands, details/summary blocks, and repeated import/export.
+- Validation: 85 pytest tests passed; Node.js tests, syntax checks, compileall and ZIP integrity checks passed.
+
+## 0.4.9
+- Added deterministic text encoding diagnostics for BOM, strict UTF-8, and legacy fallback selection.
+- `--analyze` now supports TXT and Markdown input and reports selected encoding, detection method, confidence, warnings, and paragraph count.
+- Added regression tests for encoding diagnostics and CLI JSON reports.
+
+
+## Stage 4.11 â€” CommonMark/GFM semantic fixture audit
+
+- Added a focused 24-case semantic regression suite covering core CommonMark block and inline constructs plus the enabled GFM extensions.
+- Added `docs/MARKDOWN_CONFORMANCE.md` documenting parser dialect, tested feature matrix, source-format normalization, and known preservation boundaries.
+- Explicitly documented that the full upstream CommonMark 0.31.2 and GFM 0.29-gfm conformance datasets have not yet been run; focused fixtures are not presented as full conformance.
+- Validation: 116 pytest tests passed; Node.js ZIP/report tests and syntax checks passed.
+
+## Stage 4.17 â€” Keep inferred TXT filename title out of text content
+
+- TXT import continues to use the source filename as ebook title metadata, but now marks that title as inferred rather than source content.
+- TXT and Markdown export no longer inject that inferred filename as a visible first line or heading, preventing TXT â†’ TXT from duplicating the filename and TXT â†’ Markdown from inventing a heading.
+- Explicit titles from ebook metadata remain included in TXT export.
+- Added regression tests for TXT â†’ TXT and TXT â†’ Markdown, plus explicit metadata title export.
+- Validation: 138 pytest tests passed; 17 Node.js tests passed; Python compileall and JavaScript syntax checks passed.
+
+## Stage 4.20 â€” Embed local Markdown image resources
+
+- Markdown import resolves relative local image references and embeds the referenced bytes in the document resource collection.
+- EPUB export can now package those image assets and rewrite the image reference to the EPUB resource path.
+- Remote/data/absolute references are preserved without network access; missing local resources produce diagnostics.
+- Added tests for space-containing asset paths and Markdown â†’ EPUB â†’ Markdown-model resource round-trip.
+
+## Stage 4.22 â€” Markdown image resource export
+
+- Markdown export copies referenced embedded image bytes into a sibling `<stem>_resources` folder and rewrites image references to relative paths.
+- External and unresolved references are preserved; existing resource files are not overwritten and filename collisions receive hash-based suffixes.
+- Added regression tests for copied image content, rewritten paths, remote image preservation, and collision handling.
+
+
+## Stage 4.23 â€” Repeatable Markdown resource export
+
+- Markdown image `src` rewriting now operates on a deep copy; the source `BookDocument` is not mutated.
+- Exporting the same book to multiple output paths produces independent resource-folder paths.
+- Local image query strings and fragments are retained after rewriting.
+- Added regression test for repeated exports, source-model immutability, copied bytes, and query/fragment retention.
+- Version: 0.4.22.
+
+## Stage 4.24 â€” Markdown linked-resource export
+- Markdown export now copies embedded downloadable resources referenced by local hyperlinks (for example PDF attachments) to the sibling resources directory and rewrites their hrefs.
+- Query strings and fragments are retained; existing files are not overwritten and resource names are sanitized.
+- Export continues to operate on a deep copy. External, unresolved, fragment-only, and internal HTML/XHTML document links are preserved.
+- Added regression tests for linked-resource bytes, URL suffix preservation, model immutability, and exclusion of internal XHTML files.
+- Validation: 154 Python tests passed.
+
+## Stage 4.26 â€” Markdown â†” EPUB/FB2 resource round-trip audit
+
+- Markdown import now embeds relative local downloadable links (for example PDF attachments) as book resources, preserving URL query/fragment suffixes and enforcing the same source-directory boundary as local images.
+- EPUB export maps resource references from both `href` and `src`; EPUB import normalizes manifest-resource links while leaving relative XHTML spine navigation intact for chapter-aware Markdown conversion.
+- FB2 embedded `<image href="#binary-id">` nodes export as Markdown images with copied resource bytes.
+- Added cross-format integration tests for Markdown â†’ EPUB â†’ Markdown downloadable-resource links, traversal/symlink protection, remote-link non-fetching, and FB2 image â†’ Markdown â†’ FB2 â†’ Markdown binary preservation.
+- Validation: 163 Python tests and 17 Node.js tests passed; compile and JavaScript syntax checks passed.
+- Version: 0.4.25.
+
+
+## Stage 4.39 â€” Markdown conformance report audit
+
+- Added a validator for Stage 4.38 conformance report provenance, fixture fingerprints, upstream commit IDs, and reconciled totals.
+- CI now audits and uploads the report plus an audit summary even when upstream conformance failures occur.
+- No upstream conformance result is claimed without inspecting the CI artifact.
