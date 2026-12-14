@@ -1,3 +1,8 @@
+## Stage 4.388 — Android analyzer cleanup
+
+- Remove two analyzer info diagnostics from the SAF output-fallback message so CI analysis can proceed to Android tests and builds.
+- Synchronize product version 0.4.287, web stage 4.388 and Android build number 4388.
+
 ## Stage 4.387 — disambiguate Android batch outputs before saving
 
 - Reserve output basenames per conversion run and apply a bounded suffix to repeated names before both batch-folder writes and Android save dialogs. Keep simple and compound extensions intact, skip suffixes already reserved by another output, and retain overwrite-existing only for the first same-name result.

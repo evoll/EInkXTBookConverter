@@ -1,3 +1,8 @@
+## Stage 4.388 — clean Android analyzer output
+
+- Product version: 0.4.287; web stage: 4.388; Android build: 4388.
+- Remove redundant interpolation braces that caused the Flutter CI analysis step to stop before tests and APK builds.
+
 ## Stage 4.387 — preserve same-run outputs in all save flows
 
 - Product version: 0.4.286; web stage: 4.387; Android build: 4387.

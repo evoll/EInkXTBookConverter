@@ -1,3 +1,8 @@
+## Stage 4.388 — keep Android analysis warning-free
+
+- Remove redundant interpolation braces reported by `flutter analyze` in the output-save error message.
+- Synchronize product version 0.4.287, web stage 4.388 and Android build number 4388.
+
 ## Stage 4.387 — disambiguate repeated Android output names
 
 - Assign collision-safe suffixes to repeated output basenames within each conversion run before opening any Android save destination, including when a SAF grant falls back to the file picker.
