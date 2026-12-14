@@ -1,3 +1,8 @@
+## Stage 4.371 — grouped settings integration alignment
+
+- Align the browser integration workflow with the task-based collapsible settings.
+- Product version: 0.4.270; web stage: 4.371; Android build: 4371.
+
 ## Stage 4.370 — queue clarity and localized workflow labels
 
 - Display localized queue guidance before selecting files and when the queue is cleared. Keep the local engine status centered in the output panel.

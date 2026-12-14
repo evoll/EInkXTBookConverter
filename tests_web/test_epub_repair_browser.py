@@ -518,6 +518,10 @@ A **bold** and *italic* [link](https://example.com).
                 page.goto(base_url, wait_until="networkidle")
                 page.wait_for_function("document.querySelector('#api-status').textContent.includes('ready')")
                 page.locator("details.settings > summary").click()
+                # Settings are grouped in collapsible sections; expand the
+                # available groups before exercising their individual controls.
+                for group in page.locator("details.setting-group:visible").all():
+                    group.locator("summary").click()
                 assert page.locator("#image-dither").is_disabled()
                 page.locator("#gray").check()
                 page.locator("#image-gray-levels").select_option("4")

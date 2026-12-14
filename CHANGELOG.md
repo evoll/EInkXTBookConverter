@@ -1,3 +1,8 @@
+## Stage 4.371 — grouped settings integration alignment
+
+- Update browser integration setup to expand visible grouped settings before manipulating their controls. Preserve the collapsed-by-default production layout.
+- Synchronize product version 0.4.270, web stage 4.371 and Android build number 4371.
+
 ## Stage 4.370 — queue clarity and localized workflow labels
 
 - Show the empty-queue guidance before any file interaction and retain it after clearing the queue. Center the engine-ready status within the conversion panel.
