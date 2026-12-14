@@ -1,4 +1,4 @@
-<!-- Stage 4.369: apply per-book metadata edits to MOBI and KF8 exports. -->
+<!-- Stage 4.368: apply per-book metadata edits to MOBI and KF8 exports. -->
 <!-- Stage 4.343: stabilize Desktop reference layout proportions. -->
 <!-- Stage 4.326: fail closed when Android SAF document providers cannot enumerate folders. -->
 <!-- Stage 4.324: enforce the advertised upload ceiling across every Android native API operation. -->
@@ -32,12 +32,12 @@
   <meta name="theme-color" content="#10141c" />
   <meta name="description" content="Offline ebook conversion, EPUB auditing, repair and local TXT-to-FB2 workflows for desktop, web and Android." />
   <meta name="application-name" content="EInkXT Book Converter" />
-  <meta name="generator" content="EInkXT Book Converter 0.4.268 · Stage 4.369" />
-  <meta name="application-version" content="0.4.268" />
-  <meta name="application-stage" content="4.369" />
+  <meta name="generator" content="EInkXT Book Converter 0.4.269 · Stage 4.370" />
+  <meta name="application-version" content="0.4.269" />
+  <meta name="application-stage" content="4.370" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <title>EInkXT Book Converter</title>
-  <link rel="stylesheet" href="style.css?v=4.369.0" />
+  <link rel="stylesheet" href="style.css?v=4.370.0" />
 </head>
 <body>
   <main class="shell">
@@ -58,7 +58,7 @@
         <input id="files" type="file" multiple hidden accept=".fb2,.fb2.zip,.fbz,.fb3,.fb3.zip,.epub,.epub2,.epub3,.kepub,.kepub.epub,.mobi,.azw,.azw3,.azw8,.txt,.md,.markdown,.html,.htm,.xhtml,.docx,.odt,.rtf,.pdf" />
       </div>
       <div class="file-actions"><button id="add-folder" type="button" data-i18n="addFolder">Add folder…</button><button id="clear-files" type="button" data-i18n="clearSelection" hidden>Clear selection</button><input id="folder-files" type="file" webkitdirectory directory multiple hidden accept=".fb2,.fb2.zip,.fbz,.fb3,.fb3.zip,.epub,.kepub,.mobi,.azw,.azw3,.azw8,.txt,.md,.markdown,.html,.htm,.xhtml,.docx,.odt,.rtf,.pdf"></div>
-      <div class="file-list" id="filelist" aria-live="polite"></div>
+      <div class="file-list" id="filelist" aria-live="polite"><p class="queue-empty" data-i18n="queueEmpty">No books added yet. Drop files here or browse to begin.</p></div>
       <div id="epub-tools" class="browser-audit" hidden>
         <div class="audit-actions"><button id="audit-epub" type="button" data-i18n="auditButton">Проверить EPUB локально</button>
           <button id="repair-epub" type="button" data-i18n="repairButton" disabled>Исправить и скачать</button>
@@ -68,13 +68,13 @@
         <div id="repair-choices" class="repair-choices" aria-label="Ambiguous resource repair choices" hidden></div>
       </div>
       </section>
-      <aside class="workflow-side" aria-label="Output and settings">
+      <aside class="workflow-side" aria-label="Output and settings" data-i18n-aria-label="workflowAria">
         <div class="workflow-step"><span class="panel-kicker" data-i18n="outputStep">02 · Output</span></div>
       <section class="convert-panel" aria-labelledby="convert-title">
         <h2 id="convert-title" data-i18n="convertTitle">Convert books</h2>
         <label for="output-format" data-i18n="outputFormat">Output format</label>
         <select id="output-format">
-          <option value="epub3" data-i18n="outputEpub3">EPUB 3</option><option value="kepub">KEPUB</option><option value="epub2" data-i18n="outputEpub2">EPUB 2</option><option value="fb2" data-i18n="outputFb2">FB2</option><option value="fb2zip" data-i18n="outputFb2zip">FB2.zip</option><option value="fb3" data-i18n="outputFb3">FB3</option><option value="fb3zip" data-i18n="outputFb3zip">FB3.zip</option><option value="mobi" data-i18n="outputMobi">MOBI6 (native)</option><option value="azw" data-i18n="outputAzw">AZW (MOBI6-compatible)</option><option value="azw3" data-i18n="outputAzw3">AZW3 (native KF8)</option><option value="azw8">AZW8 (native KF8)</option><option value="kfx" data-i18n="outputKfx" hidden disabled>KFX (native, opt-in)</option>
+          <option value="epub3" data-i18n="outputEpub3">EPUB 3</option><option value="kepub">KEPUB</option><option value="epub2" data-i18n="outputEpub2">EPUB 2</option><option value="fb2" data-i18n="outputFb2">FB2</option><option value="fb2zip" data-i18n="outputFb2zip">FB2.zip</option><option value="fb3" data-i18n="outputFb3">FB3</option><option value="fb3zip" data-i18n="outputFb3zip">FB3.zip</option><option value="mobi" data-i18n="outputMobi">MOBI6 (native)</option><option value="azw" data-i18n="outputAzw">AZW (MOBI6-compatible)</option><option value="azw3" data-i18n="outputAzw3">AZW3 (native KF8)</option><option value="azw8" data-i18n="outputAzw8">AZW8 (native KF8)</option><option value="kfx" data-i18n="outputKfx" hidden disabled>KFX (native, opt-in)</option>
           <option value="txt" data-i18n="outputTxt">TXT</option><option value="md" data-i18n="outputMarkdown">Markdown</option><option value="pdf">PDF</option><option value="html">HTML</option><option value="docx">DOCX</option><option value="odt">ODT</option><option value="rtf">RTF</option>
         </select>
         <div class="file-actions output-actions">
@@ -185,9 +185,9 @@
           </div>
         </form>
       </dialog>
-    <footer><span>© EInkXT Book Converter</span><span data-i18n="footer">Native conversion engine · Open source</span><span id="web-version" aria-label="Web application version" title="EInkXT Book Converter 0.4.268 · Stage 4.369">Web v0.4.268</span></footer>
+    <footer><span>© EInkXT Book Converter</span><span data-i18n="footer">Native conversion engine · Open source</span><span id="web-version" aria-label="Web application version" title="EInkXT Book Converter 0.4.269 · Stage 4.370">Web v0.4.269</span></footer>
   </main>
-  <script type="module" src="app.js?v=4.369.0"></script>
+  <script type="module" src="app.js?v=4.370.0"></script>
 <!-- Stage 4.152: resource reachability and explicit prune preview -->
 </body>
 </html>

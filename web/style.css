@@ -196,7 +196,7 @@
 @media(max-width:480px){.metadata-field{grid-template-columns:1fr;gap:.25rem}}
 @media(max-width:480px){.image-preview-panels{gap:.5rem}.file-item:has(.file-inspect){flex-wrap:wrap}}
 
-/* Stage 4.369: arrange the browser workflow around source, output and optional settings. */
+/* Stage 4.370: arrange the browser workflow around source, output and optional settings. */
 .shell{max-width:1320px;padding:24px 30px 24px}
 header{padding-bottom:18px}
 .hero{max-width:760px;margin:28px auto 26px}
@@ -235,7 +235,7 @@ header{padding-bottom:18px}
 .convert-panel>#convert-books:not(:disabled):hover{filter:brightness(1.08);transform:translateY(-1px)}
 .convert-panel>#convert-books:disabled{background:#465144;border-color:#596454;color:#c1c9bc;opacity:.72}
 .convert-panel>p[data-i18n="convertHelp"]{max-width:none;margin:1px 0;color:var(--muted);font-size:12px;line-height:1.45;text-align:left;white-space:normal;overflow-wrap:break-word}
-.convert-panel>#api-status{min-height:22px;justify-content:flex-start;margin:0;color:var(--muted);font-size:12px;text-align:left}
+.convert-panel>#api-status{min-height:22px;justify-content:center;margin:0;color:var(--muted);font-size:12px;text-align:center}
 .convert-panel>#api-status.connected{color:var(--accent)}
 .convert-panel>pre{width:100%;margin:0}
 .settings{margin:0;padding:0;overflow:hidden}

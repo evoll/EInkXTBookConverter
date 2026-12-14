@@ -1,3 +1,9 @@
+## Stage 4.370 — queue clarity and localized workflow labels
+
+- Display localized queue guidance before selecting files and when the queue is cleared. Keep the local engine status centered in the output panel.
+- Localize the output/settings region name and AZW8 format label in Russian and English.
+- Product version: 0.4.269; web stage: 4.370; Android build: 4370.
+
 ## Stage 4.369 — workflow-first browser layout
 
 - GitHub Pages groups book selection, output format and conversion into a visible workflow, with advanced settings grouped by task. The dark navy and lime visual language is retained, and the same controls stack for mobile screens.

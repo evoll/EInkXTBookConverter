@@ -1,3 +1,9 @@
+## Stage 4.370 — queue clarity and localized workflow labels
+
+- Show the empty-queue guidance before any file interaction and retain it after clearing the queue. Center the engine-ready status within the conversion panel.
+- Localize the output/settings region label and AZW8 output name in Russian and English.
+- Synchronize product version 0.4.269, web stage 4.370 and Android build number 4370.
+
 ## Stage 4.369 — workflow-first browser layout
 
 - Reorganize the web workspace into a clear book queue, output/conversion panel and grouped optional settings while retaining the existing navy-and-lime visual identity. Make the primary output action visible beside the queue on desktop and stack the same workflow on mobile.
