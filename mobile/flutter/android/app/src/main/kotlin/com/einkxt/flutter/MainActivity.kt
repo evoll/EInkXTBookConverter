@@ -149,6 +149,18 @@ class MainActivity : FlutterActivity() {
                             result.error("output_folder_picker_failed", error.message, null)
                         }
                     }
+                    "queryOutputFileName" -> {
+                        try {
+                            val rawUri = call.argument<String>("uri") ?: throw IllegalArgumentException("Output URI is missing.")
+                            val documentUri = Uri.parse(rawUri)
+                            if (documentUri.scheme != "content") {
+                                throw IllegalArgumentException("Output URI is not a content document.")
+                            }
+                            result.success(queryDisplayName(documentUri))
+                        } catch (error: Exception) {
+                            result.error("output_name_query_failed", error.message, null)
+                        }
+                    }
                     "openOutputFile" -> {
                         try {
                             val rawUri = call.argument<String>("uri") ?: throw IllegalArgumentException("Output URI is missing.")

@@ -1,3 +1,8 @@
+## Stage 4.385 — report saved SAF output names
+
+- Product version: 0.4.284; web stage: 4.385; Android build: 4385.
+- Completion status uses the display name returned by the selected SAF provider when available, including unique names allocated after collisions.
+
 ## Stage 4.384 — keep same-run outputs distinct
 
 - Product version: 0.4.283; web stage: 4.384; Android build: 4384.

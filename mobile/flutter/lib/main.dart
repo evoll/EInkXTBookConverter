@@ -997,11 +997,23 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 final savedUri = await FilePicker.saveFile(fileName: converted.fileName, bytes: converted.bytes, mimeType: converted.mimeType);
                 savedPath = savedUri?.toString();
               }
+              var savedFileName = converted.fileName;
+              if (outputFolder != null && savedPath != null) {
+                try {
+                  final actualName = await _directoryChannel.invokeMethod<String>(
+                    'queryOutputFileName',
+                    {'uri': savedPath},
+                  );
+                  if (actualName != null && actualName.isNotEmpty) savedFileName = actualName;
+                } catch (_) {
+                  // Keep the requested filename if a provider cannot report the saved display name.
+                }
+              }
               if (savedPath != null && _openAfterConversion) {
                 try { await _directoryChannel.invokeMethod<void>('openOutputFile', {'uri': savedPath, 'mimeType': converted.mimeType}); }
                 catch (error) { _messages.add(_t('Файл сохранён, но открыть его не удалось: $error', 'File saved, but could not open it: $error')); }
               }
-              message = savedPath == null ? _t('${book.queueLabel}: сохранение отменено.', '${book.queueLabel}: saving was cancelled.') : _t('${book.queueLabel} → ${converted.fileName}: готово.', '${book.queueLabel} → ${converted.fileName}: complete.');
+              message = savedPath == null ? _t('${book.queueLabel}: сохранение отменено.', '${book.queueLabel}: saving was cancelled.') : _t('${book.queueLabel} → ${savedFileName}: готово.', '${book.queueLabel} → ${savedFileName}: complete.');
             } catch (error) {
               message = _t('${book.queueLabel}: ошибка сохранения: $error', '${book.queueLabel}: save failed: $error');
             }

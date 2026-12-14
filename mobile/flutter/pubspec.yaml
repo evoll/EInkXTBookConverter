@@ -1,9 +1,9 @@
 name: einkxt_book_converter
 description: Native offline ebook conversion for e-ink readers.
 publish_to: none
- # Stage 4.384: prevent same-run output overwrites.
+ # Stage 4.385: report the actual Android SAF output filename.
  # Batch output reserves collision-safe temporary handoff files.
-version: 0.4.283+4384
+version: 0.4.284+4385
 environment:
   sdk: ">=3.13.0 <4.0.0"
 dependencies:

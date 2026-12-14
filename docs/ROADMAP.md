@@ -1,3 +1,9 @@
+## Stage 4.385 — report actual Android batch output names
+
+- After saving into a selected SAF output folder, query the created document's display name and show it in the per-book completion status.
+- Fall back to the requested output name when a provider cannot return a display name.
+- Synchronize product version 0.4.284, web stage 4.385 and Android build number 4385.
+
 ## Stage 4.384 — prevent output collisions within Android batches
 
 - Track output basenames during each conversion run. Preserve the user’s overwrite choice for the first result and route later case-insensitive duplicates through the existing unique-name path.

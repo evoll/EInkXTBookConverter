@@ -1,3 +1,9 @@
+## Stage 4.385 — show the actual Android batch output filename
+
+- Query the created SAF document name after a successful batch-folder save so completion status reflects provider-generated unique names.
+- Fall back to the requested filename if the provider cannot return a display name.
+- Synchronize product version 0.4.284, web stage 4.385 and Android build number 4385.
+
 ## Stage 4.384 — prevent duplicate outputs from overwriting within one Android batch
 
 - When overwrite-existing is enabled, overwrite a pre-existing destination only for the first output with a given name in the current conversion run; subsequent same-name results get a unique filename.
