@@ -182,7 +182,8 @@ class MainActivity : FlutterActivity() {
                             val tempPath = call.argument<String>("tempPath")
                                 ?: throw IllegalArgumentException("Temporary output path is missing.")
                             val overwrite = call.argument<Boolean>("overwrite") ?: false
-                            result.success(saveOutputFile(fileName, tempPath, overwrite))
+                            val relativeDirectory = call.argument<String>("relativeDirectory") ?: ""
+                            result.success(saveOutputFile(fileName, tempPath, overwrite, relativeDirectory))
                         } catch (error: Exception) {
                             result.error("output_save_failed", error.message, null)
                         }
@@ -317,7 +318,7 @@ class MainActivity : FlutterActivity() {
         super.onActivityResult(requestCode, resultCode, data)
     }
 
-    private fun saveOutputFile(fileName: String, tempPath: String, overwrite: Boolean): String {
+    private fun saveOutputFile(fileName: String, tempPath: String, overwrite: Boolean, relativeDirectory: String): String {
         val treeUri = outputTreeUri ?: throw IllegalStateException("Choose an output folder first.")
         // A provider or the user can revoke access while this activity remains alive.
         val hasPersistedAccess = contentResolver.persistedUriPermissions.any { permission ->
@@ -339,9 +340,10 @@ class MainActivity : FlutterActivity() {
         }
         val temporary = CacheTempPolicy.validateOutputFile(cacheDir, tempPath)
         val rootId = DocumentsContract.getTreeDocumentId(treeUri)
-        val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId)
-        val existing = if (overwrite) findDocumentByName(treeUri, rootId, safeName) else null
-        val stagingName = if (existing != null) ".einkxt-${java.util.UUID.randomUUID()}.tmp" else uniqueOutputName(treeUri, rootId, safeName)
+        val parentId = ensureOutputDirectories(treeUri, rootId, relativeDirectory)
+        val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, parentId)
+        val existing = if (overwrite) findDocumentByName(treeUri, parentId, safeName) else null
+        val stagingName = if (existing != null) ".einkxt-${java.util.UUID.randomUUID()}.tmp" else uniqueOutputName(treeUri, parentId, safeName)
         val destination = DocumentsContract.createDocument(
             contentResolver,
             parentUri,
@@ -373,6 +375,60 @@ class MainActivity : FlutterActivity() {
         }
         runCatching { DocumentsContract.deleteDocument(contentResolver, backup) }
         return renamed.toString()
+    }
+
+    private fun ensureOutputDirectories(treeUri: Uri, rootDocumentId: String, relativeDirectory: String): String {
+        if (relativeDirectory.isEmpty()) return rootDocumentId
+        if (relativeDirectory.startsWith('/') || relativeDirectory.contains('\\')) {
+            throw IllegalArgumentException("Output subfolder path is invalid.")
+        }
+        val parts = relativeDirectory.split('/')
+        if (parts.size > 32 || parts.any { it.isBlank() || it == "." || it == ".." }) {
+            throw IllegalArgumentException("Output subfolder path is invalid.")
+        }
+        var parentId = rootDocumentId
+        for (part in parts) {
+            val safeName = SafOutputPolicy.sanitizeOutputFileName(part)
+            if (safeName.isEmpty()) throw IllegalArgumentException("Output subfolder name is empty after sanitization.")
+            val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId)
+            val columns = arrayOf(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE
+            )
+            val cursor = contentResolver.query(childrenUri, columns, null, null, null)
+                ?: throw IllegalStateException("The selected provider could not enumerate an output subfolder.")
+            var existingDirectoryId: String? = null
+            var nameOccupiedByFile = false
+            cursor.use {
+                val idColumn = it.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                val nameColumn = it.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                val mimeColumn = it.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                while (it.moveToNext()) {
+                    if (it.getString(nameColumn)?.equals(safeName, ignoreCase = true) != true) continue
+                    if (it.getString(mimeColumn) == DocumentsContract.Document.MIME_TYPE_DIR) {
+                        existingDirectoryId = it.getString(idColumn)
+                        break
+                    }
+                    nameOccupiedByFile = true
+                }
+            }
+            if (existingDirectoryId != null) {
+                parentId = existingDirectoryId!!
+            } else if (nameOccupiedByFile) {
+                throw IllegalStateException("An output file already uses the required subfolder name: $safeName")
+            } else {
+                val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, parentId)
+                val directory = DocumentsContract.createDocument(
+                    contentResolver,
+                    parentUri,
+                    DocumentsContract.Document.MIME_TYPE_DIR,
+                    safeName
+                ) ?: throw IllegalStateException("The selected provider could not create output subfolder: $safeName")
+                parentId = DocumentsContract.getDocumentId(directory)
+            }
+        }
+        return parentId
     }
 
     private fun findDocumentByName(treeUri: Uri, parentDocumentId: String, requested: String): Uri? {
@@ -496,7 +552,7 @@ class MainActivity : FlutterActivity() {
                     throw error
                 }
                 fileCount[0]++
-                val queuedName = relative.replace("/", "__")
+                val queuedName = displayName
                 val identityName = relative.lowercase(Locale.ROOT)
                 val fingerprint = firstFingerprint.toString(16).padStart(8, '0') +
                     secondFingerprint.toString(16).padStart(8, '0')
@@ -504,6 +560,7 @@ class MainActivity : FlutterActivity() {
                     mapOf(
                         "name" to queuedName,
                         "displayName" to relative,
+                        "relativePath" to relative,
                         "path" to target.absolutePath,
                         "deduplicationName" to identityName,
                         "deduplicationKey" to "$identityName|$fileBytes|$fingerprint"

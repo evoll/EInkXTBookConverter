@@ -1,9 +1,9 @@
 name: einkxt_book_converter
 description: Native offline ebook conversion for e-ink readers.
 publish_to: none
- # Stage 4.388: keep the Android analyzer warning-free.
+ # Stage 4.389: preserve Android folder output structure.
  # Batch output reserves collision-safe temporary handoff files.
-version: 0.4.287+4388
+version: 0.4.288+4389
 environment:
   sdk: ">=3.13.0 <4.0.0"
 dependencies:

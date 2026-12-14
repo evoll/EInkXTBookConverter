@@ -19,6 +19,7 @@ class BatchOutputService {
     required Uint8List bytes,
     required String mimeType,
     bool overwrite = false,
+    String relativeDirectory = '',
   }) async {
     File? temporary;
     // The method channel may be used by overlapping saves. A timestamp alone
@@ -47,6 +48,7 @@ class BatchOutputService {
           'tempPath': temporary.path,
           'mimeType': mimeType,
           'overwrite': overwrite,
+          'relativeDirectory': relativeDirectory,
         },
       );
     } finally {

@@ -1,3 +1,9 @@
+## Stage 4.389 — preserve Android folder structure in batch output
+
+- Carry each SAF folder import's relative source path separately from its book filename.
+- When batch saving to a selected output folder, create and reuse matching subfolders and keep same-name books independent across different folders. Require a selected output folder for nested-folder imports so the per-file save dialog cannot silently flatten them.
+- Synchronize product version 0.4.288, web stage 4.389 and Android build number 4389.
+
 ## Stage 4.388 — keep Android analysis warning-free
 
 - Remove redundant interpolation braces reported by `flutter analyze` in the output-save error message.

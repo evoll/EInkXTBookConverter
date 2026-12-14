@@ -1,3 +1,8 @@
+## Stage 4.389 — preserve folder paths when batch saving
+
+- Product version: 0.4.288; web stage: 4.389; Android build: 4389.
+- Folder imports preserve the source-relative path separately from the displayed label and leaf filename. SAF batch output recreates subfolders under the selected destination and permits identical filenames in different subfolders. A destination folder is required for nested-folder imports.
+
 ## Stage 4.388 — clean Android analyzer output
 
 - Product version: 0.4.287; web stage: 4.388; Android build: 4388.

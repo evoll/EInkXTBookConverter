@@ -1,3 +1,9 @@
+## Stage 4.389 — preserve Android folder structure in batch output
+
+- Keep the leaf filename for conversion while retaining the folder-relative path for queue identity and output placement.
+- Create nested directories below the user-selected SAF output folder, reuse matching directories, and scope collision handling to each relative directory. Require a selected output folder for nested imports.
+- Synchronize product version 0.4.288, web stage 4.389 and Android build number 4389.
+
 ## Stage 4.388 — Android analyzer cleanup
 
 - Remove two analyzer info diagnostics from the SAF output-fallback message so CI analysis can proceed to Android tests and builds.

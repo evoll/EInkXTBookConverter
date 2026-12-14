@@ -19,12 +19,14 @@ class FolderImportedBook {
   const FolderImportedBook({
     required this.name,
     this.displayName,
+    this.relativePath,
     required this.path,
     required this.sizeBytes,
     required this.deduplicationKey,
   });
   final String name;
   final String? displayName;
+  final String? relativePath;
   final String path;
   final int sizeBytes;
   final String deduplicationKey;
@@ -143,7 +145,11 @@ class FolderImportService {
         final displayName = nativeDisplayName is String && nativeDisplayName.isNotEmpty
             ? nativeDisplayName
             : rawName;
-        books.add(FolderImportedBook(name: rawName, path: file.path, sizeBytes: length, deduplicationKey: key, displayName: displayName));
+        final nativeRelativePath = entry['relativePath'];
+        final relativePath = nativeRelativePath is String && nativeRelativePath.isNotEmpty
+            ? nativeRelativePath
+            : displayName;
+        books.add(FolderImportedBook(name: rawName, path: file.path, sizeBytes: length, deduplicationKey: key, displayName: displayName, relativePath: relativePath));
         queuedBytes += length;
         queuedBooks++;
       } catch (_) {

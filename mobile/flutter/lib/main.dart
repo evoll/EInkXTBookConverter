@@ -48,6 +48,7 @@ class EInkXtApp extends StatelessWidget {
 class SelectedBook {
   SelectedBook(this.name, this.bytes, {
     this.displayName,
+    this.relativePath,
     this.sourcePath,
     this.sizeBytes,
     String? deduplicationKey,
@@ -56,6 +57,12 @@ class SelectedBook {
 
   final String name;
   final String? displayName;
+  final String? relativePath;
+  String get relativeOutputDirectory {
+    final path = relativePath;
+    if (path == null || !path.contains('/')) return '';
+    return path.substring(0, path.lastIndexOf('/'));
+  }
   String get queueLabel => displayName ?? name;
   final Uint8List? bytes;
   final String? sourcePath;
@@ -69,6 +76,7 @@ class SelectedBook {
     name,
     bytes,
     displayName: displayName,
+    relativePath: relativePath,
     sourcePath: sourcePath,
     sizeBytes: sizeBytes,
     deduplicationKey: value,
@@ -785,6 +793,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 book.name,
                 null,
                 displayName: book.displayName,
+                relativePath: book.relativePath,
                 sourcePath: book.path,
                 sizeBytes: book.sizeBytes,
                 deduplicationKey: book.deduplicationKey,
@@ -966,6 +975,14 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
 
   Future<void> _convert() async {
     if (_books.isEmpty || _busy || !_canConvertAll) return;
+    if (_books.any((book) => book.relativeOutputDirectory.isNotEmpty) &&
+        (!_saveToSelectedFolder || _outputFolderLabel == null)) {
+      _showMessage(_t(
+        'Для сохранения структуры подпапок выберите папку назначения и включите сохранение в неё.',
+        'To preserve subfolders, choose an output folder and enable saving to it.',
+      ));
+      return;
+    }
     final localMetadataFormats = const {'epub3', 'epub2', 'kepub', 'fb2', 'fb2zip', 'fb3', 'fb3zip'};
     final serverMetadataFormat = _serverBackend != 'calibre' &&
         (_serverCapabilities?.outputFormats.containsKey(_output) ?? false);
@@ -1017,10 +1034,12 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             try {
               String? savedPath;
               var requestedFileName = converted.fileName;
-              if (!writtenOutputNames.add(requestedFileName.toLowerCase())) {
+              final relativeDirectory = book.relativeOutputDirectory;
+              String outputIdentity(String name) => '$relativeDirectory/$name'.toLowerCase();
+              if (!writtenOutputNames.add(outputIdentity(requestedFileName))) {
                 for (var index = 2;; index++) {
                   final candidate = _collisionOutputFileName(converted.fileName, index);
-                  if (writtenOutputNames.add(candidate.toLowerCase())) {
+                  if (writtenOutputNames.add(outputIdentity(candidate))) {
                     requestedFileName = candidate;
                     break;
                   }
@@ -1030,8 +1049,9 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                   requestedFileName.toLowerCase() == converted.fileName.toLowerCase();
               if (outputFolder != null) {
                 try {
-                  savedPath = await _batchOutputService.saveFile(fileName: requestedFileName, bytes: converted.bytes, mimeType: converted.mimeType, overwrite: overwriteExisting);
+                  savedPath = await _batchOutputService.saveFile(fileName: requestedFileName, bytes: converted.bytes, mimeType: converted.mimeType, overwrite: overwriteExisting, relativeDirectory: relativeDirectory);
                 } catch (error) {
+                  if (relativeDirectory.isNotEmpty) rethrow;
                   // A revoked SAF grant invalidates the batch destination for every remaining book.
                   outputFolder = null;
                   _outputFolderLabel = null;
@@ -1040,6 +1060,12 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                   savedPath = savedUri?.toString();
                 }
               } else {
+                if (relativeDirectory.isNotEmpty) {
+                  throw StateError(_t(
+                    'Доступ к папке назначения потерян. Выберите папку повторно и запустите пакетную конвертацию ещё раз.',
+                    'Output folder access was lost. Choose the folder again and restart batch conversion.',
+                  ));
+                }
                 final savedUri = await FilePicker.saveFile(fileName: requestedFileName, bytes: converted.bytes, mimeType: converted.mimeType);
                 savedPath = savedUri?.toString();
               }
@@ -1059,7 +1085,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 try { await _directoryChannel.invokeMethod<void>('openOutputFile', {'uri': savedPath, 'mimeType': converted.mimeType}); }
                 catch (error) { _messages.add(_t('Файл сохранён, но открыть его не удалось: $error', 'File saved, but could not open it: $error')); }
               }
-              message = savedPath == null ? _t('${book.queueLabel}: сохранение отменено.', '${book.queueLabel}: saving was cancelled.') : _t('${book.queueLabel} → $savedFileName: готово.', '${book.queueLabel} → $savedFileName: complete.');
+              final savedDisplayPath = relativeDirectory.isEmpty ? savedFileName : '$relativeDirectory/$savedFileName';
+              message = savedPath == null ? _t('${book.queueLabel}: сохранение отменено.', '${book.queueLabel}: saving was cancelled.') : _t('${book.queueLabel} → $savedDisplayPath: готово.', '${book.queueLabel} → $savedDisplayPath: complete.');
             } catch (error) {
               message = _t('${book.queueLabel}: ошибка сохранения: $error', '${book.queueLabel}: save failed: $error');
             }
