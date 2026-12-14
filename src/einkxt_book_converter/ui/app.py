@@ -77,6 +77,7 @@ class MainWindow(QMainWindow):
         self.resize(1200, 800)
         self.setWindowState(self.windowState() | Qt.WindowState.WindowMaximized)
         self.files: list[Path] = []
+        self._folder_relative_paths: dict[Path, Path] = {}
         self._metadata_edits: dict[Path, dict] = {}
         self._cover_edits: dict[Path, dict] = {}
         self._image_optimization_edits: dict[Path, list[str]] = {}
@@ -590,10 +591,11 @@ class MainWindow(QMainWindow):
     def add_folder(self) -> None:
         folder = QFileDialog.getExistingDirectory(self, "Add folder")
         if folder:
-            paths = [p for p in Path(folder).rglob("*") if p.is_file() and _is_supported_input(p)]
-            self._add_paths(paths)
+            root = Path(folder)
+            paths = [p for p in root.rglob("*") if p.is_file() and _is_supported_input(p)]
+            self._add_paths(paths, relative_to=root)
 
-    def _add_paths(self, paths: list[Path]) -> None:
+    def _add_paths(self, paths: list[Path], *, relative_to: Path | None = None) -> None:
         rejected = 0
         for path in paths:
             if not _is_supported_input(path):
@@ -602,6 +604,13 @@ class MainWindow(QMainWindow):
             if path not in self.files:
                 self.files.append(path)
                 self.list.addItem(str(path))
+                if relative_to is not None:
+                    try:
+                        relative = path.relative_to(relative_to)
+                    except ValueError:
+                        relative = None
+                    if relative is not None and not relative.is_absolute() and ".." not in relative.parts:
+                        self._folder_relative_paths[path] = relative
         count_text = f"{len(self.files)} file(s) in queue"
         if rejected:
             count_text += f" · skipped unsupported: {rejected}"
@@ -612,6 +621,7 @@ class MainWindow(QMainWindow):
         for row in rows:
             self.list.takeItem(row)
             removed = self.files.pop(row)
+            self._folder_relative_paths.pop(removed, None)
             self._metadata_edits.pop(removed, None)
             self._cover_edits.pop(removed, None)
             self._image_optimization_edits.pop(removed, None)
@@ -908,12 +918,15 @@ class MainWindow(QMainWindow):
                     break
             else:
                 source_base = source.stem
-            destination = Path(output_dir) / f"{source_base}.{extension}"
+            relative = self._folder_relative_paths.get(source)
+            relative_parent = relative.parent if relative is not None else Path()
+            destination = Path(output_dir) / relative_parent / f"{source_base}.{extension}"
             suffix = 1
             while destination.exists() or destination in reserved:
                 suffix += 1
-                destination = Path(output_dir) / f"{source_base}_{suffix}.{extension}"
+                destination = Path(output_dir) / relative_parent / f"{source_base}_{suffix}.{extension}"
             reserved.add(destination)
+            destination.parent.mkdir(parents=True, exist_ok=True)
             jobs.append((source, destination))
 
         failures: list[str] = []

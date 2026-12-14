@@ -1,3 +1,8 @@
+## Stage 4.390 — keep folder structure in batch output
+
+- Product version: 0.4.289; web stage: 4.390; Android build: 4390.
+- Android SAF, browser folder selection and Desktop folder imports preserve relative subdirectories when output is saved to a selected destination. Android requires the batch destination for nested imports and stops with an error if that destination is revoked.
+
 ## Stage 4.389 — preserve folder paths when batch saving
 
 - Product version: 0.4.288; web stage: 4.389; Android build: 4389.

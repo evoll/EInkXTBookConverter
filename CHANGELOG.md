@@ -1,3 +1,9 @@
+## Stage 4.390 — preserve folder structure in batch conversion
+
+- Keep relative source paths for Android SAF, browser folder imports and Desktop folder imports, separate from each book's leaf filename.
+- Recreate nested directories under the selected output folder on Android, Web and Desktop. Scope output-name collision handling to the corresponding directory. Require an output folder for browser and Android folder imports with nested paths; report revoked Android destination access instead of flattening output into per-file dialogs.
+- Synchronize product version 0.4.289, web stage 4.390 and Android build number 4390.
+
 ## Stage 4.389 — preserve Android folder structure in batch output
 
 - Carry each SAF folder import's relative source path separately from its book filename.

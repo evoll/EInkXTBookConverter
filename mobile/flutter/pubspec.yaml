@@ -1,9 +1,9 @@
 name: einkxt_book_converter
 description: Native offline ebook conversion for e-ink readers.
 publish_to: none
- # Stage 4.389: preserve Android folder output structure.
+ # Stage 4.390: preserve batch folder paths across clients.
  # Batch output reserves collision-safe temporary handoff files.
-version: 0.4.288+4389
+version: 0.4.289+4390
 environment:
   sdk: ">=3.13.0 <4.0.0"
 dependencies:
