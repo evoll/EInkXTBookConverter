@@ -1,3 +1,8 @@
+## Stage 4.387 — disambiguate Android batch outputs before saving
+
+- Reserve output basenames per conversion run and apply a bounded suffix to repeated names before both batch-folder writes and Android save dialogs. Keep simple and compound extensions intact, skip suffixes already reserved by another output, and retain overwrite-existing only for the first same-name result.
+- Synchronize product version 0.4.286, web stage 4.387 and Android build number 4387.
+
 ## Stage 4.386 — query actual names for Android save destinations
 
 - Query a saved content URI from both batch-folder output and the Android save dialog, so completion status reflects the provider’s final document name. Keep the requested filename as fallback for non-content paths and providers without queryable names.

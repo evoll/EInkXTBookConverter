@@ -1,3 +1,8 @@
+## Stage 4.387 — preserve same-run outputs in all save flows
+
+- Product version: 0.4.286; web stage: 4.387; Android build: 4387.
+- Repeated output basenames receive collision-safe suffixes before saving, including file-picker fallback after output-folder access is lost.
+
 ## Stage 4.386 — show actual names from Android save pickers
 
 - Product version: 0.4.285; web stage: 4.386; Android build: 4386.

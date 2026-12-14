@@ -1,7 +1,7 @@
 {
   "name": "EInkXT Book Converter",
-  "version": "0.4.285",
-  "stage": "4.386",
+  "version": "0.4.286",
+  "stage": "4.387",
   "features": {
     "kfx": false
   }

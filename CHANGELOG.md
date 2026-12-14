@@ -1,3 +1,9 @@
+## Stage 4.387 — disambiguate repeated Android output names
+
+- Assign collision-safe suffixes to repeated output basenames within each conversion run before opening any Android save destination, including when a SAF grant falls back to the file picker.
+- Keep compound ebook extensions intact and avoid collisions between generated suffixes and other outputs in the same batch.
+- Synchronize product version 0.4.286, web stage 4.387 and Android build number 4387.
+
 ## Stage 4.386 — report Android picker-selected output names
 
 - Query the created content document after saving through either the selected output folder or Android save picker, and display the provider’s actual filename in conversion status.

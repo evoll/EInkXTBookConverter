@@ -115,6 +115,42 @@ String inputExtensionForName(String name) {
 bool isSupportedInputName(String name, Set<String> allowedExtensions) =>
     allowedExtensions.contains(inputExtensionForName(name));
 
+String _collisionOutputFileName(String fileName, int index) {
+  final lower = fileName.toLowerCase();
+  const compoundExtensions = ['.kepub.epub', '.fb2.zip', '.fb3.zip'];
+  String? compound;
+  for (final candidate in compoundExtensions) {
+    if (lower.endsWith(candidate)) {
+      compound = candidate;
+      break;
+    }
+  }
+  final separator = fileName.lastIndexOf('.');
+  final simple = separator > 0 ? fileName.substring(separator) : '';
+  final validSimple = simple.length >= 2 && simple.length <= 40 &&
+      RegExp(r'^[A-Za-z0-9+-]+$').hasMatch(simple.substring(1));
+  final extension = compound == null
+      ? (validSimple ? simple : '')
+      : fileName.substring(fileName.length - compound.length);
+  final stem = extension.isEmpty
+      ? fileName
+      : fileName.substring(0, fileName.length - extension.length);
+  final suffix = '_$index';
+  const maxOutputNameLength = 180;
+  final maxStemLength = (maxOutputNameLength - extension.length - suffix.length)
+      .clamp(1, maxOutputNameLength);
+  final bounded = StringBuffer();
+  var length = 0;
+  for (final rune in stem.runes) {
+    final width = rune > 0xffff ? 2 : 1;
+    if (length + width > maxStemLength) break;
+    bounded.writeCharCode(rune);
+    length += width;
+  }
+  final boundedStem = bounded.toString();
+  return '${boundedStem.isEmpty ? 'b' : boundedStem}$suffix$extension';
+}
+
 
 class _ReaderProfile {
   const _ReaderProfile(this.id, this.name, this.screen, this.maxImageSide, this.jpegQuality, this.optimizeImages);
@@ -980,24 +1016,34 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           } else {
             try {
               String? savedPath;
+              var requestedFileName = converted.fileName;
+              if (!writtenOutputNames.add(requestedFileName.toLowerCase())) {
+                for (var index = 2;; index++) {
+                  final candidate = _collisionOutputFileName(converted.fileName, index);
+                  if (writtenOutputNames.add(candidate.toLowerCase())) {
+                    requestedFileName = candidate;
+                    break;
+                  }
+                }
+              }
               final overwriteExisting = _overwriteExisting &&
-                  writtenOutputNames.add(converted.fileName.toLowerCase());
+                  requestedFileName.toLowerCase() == converted.fileName.toLowerCase();
               if (outputFolder != null) {
                 try {
-                  savedPath = await _batchOutputService.saveFile(fileName: converted.fileName, bytes: converted.bytes, mimeType: converted.mimeType, overwrite: overwriteExisting);
+                  savedPath = await _batchOutputService.saveFile(fileName: requestedFileName, bytes: converted.bytes, mimeType: converted.mimeType, overwrite: overwriteExisting);
                 } catch (error) {
                   // A revoked SAF grant invalidates the batch destination for every remaining book.
                   outputFolder = null;
                   _outputFolderLabel = null;
-                  _messages.add(_t('Не удалось сохранить ${converted.fileName} в выбранную папку: $error. Откройте диалог сохранения файла.', 'Could not save ${converted.fileName} to the selected folder: $error. The file save dialog will open.'));
-                  final savedUri = await FilePicker.saveFile(fileName: converted.fileName, bytes: converted.bytes, mimeType: converted.mimeType);
+                  _messages.add(_t('Не удалось сохранить ${requestedFileName} в выбранную папку: $error. Откройте диалог сохранения файла.', 'Could not save ${requestedFileName} to the selected folder: $error. The file save dialog will open.'));
+                  final savedUri = await FilePicker.saveFile(fileName: requestedFileName, bytes: converted.bytes, mimeType: converted.mimeType);
                   savedPath = savedUri?.toString();
                 }
               } else {
-                final savedUri = await FilePicker.saveFile(fileName: converted.fileName, bytes: converted.bytes, mimeType: converted.mimeType);
+                final savedUri = await FilePicker.saveFile(fileName: requestedFileName, bytes: converted.bytes, mimeType: converted.mimeType);
                 savedPath = savedUri?.toString();
               }
-              var savedFileName = converted.fileName;
+              var savedFileName = requestedFileName;
               if (savedPath != null) {
                 try {
                   final actualName = await _directoryChannel.invokeMethod<String>(
