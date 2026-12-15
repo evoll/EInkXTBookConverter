@@ -1,3 +1,8 @@
+## Stage 4.395 — verify Android lazy-read source identity
+
+- Product version: 0.4.294; web stage: 4.395; Android build: 4395.
+- Reject queued files whose size changes before conversion and detect same-size content changes by recomputing the queue identity during the bounded read.
+
 ## Stage 4.394 — localize native image preview size-limit errors
 
 - Product version: 0.4.293; web stage: 4.394; Android build: 4394.

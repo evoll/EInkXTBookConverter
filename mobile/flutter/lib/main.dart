@@ -95,17 +95,34 @@ class SelectedBook {
     final file = File(path);
     final length = await file.length();
     if (length > maxBytes) throw const FormatException('The selected book exceeds the 128 MiB per-file limit.');
+    final queuedLength = sizeBytes;
+    if (queuedLength != null && length != queuedLength) {
+      throw const FormatException('The selected book changed after it was added to the queue.');
+    }
     final builder = BytesBuilder(copy: false);
     var total = 0;
+    var firstFingerprint = 0x811c9dc5;
+    var secondFingerprint = 0x9e3779b9;
     await for (final chunk in file.openRead()) {
       if (chunk.length > maxBytes - total) {
         throw const FormatException('The selected book exceeds the 128 MiB per-file limit.');
       }
+      for (final byte in chunk) {
+        firstFingerprint = ((firstFingerprint ^ byte) * 0x01000193) & 0xffffffff;
+        secondFingerprint = ((secondFingerprint * 33) ^ (byte + 0x9d)) & 0xffffffff;
+      }
       builder.add(chunk);
       total += chunk.length;
     }
-    if (total != length) {
+    if (total != length || (queuedLength != null && total != queuedLength)) {
       throw const FormatException('The selected book changed while it was being read.');
+    }
+    final fingerprint = '${firstFingerprint.toRadixString(16).padLeft(8, '0')}'
+        '${secondFingerprint.toRadixString(16).padLeft(8, '0')}';
+    final identityName = (relativePath ?? name).toLowerCase();
+    final currentKey = '$identityName|$total|$fingerprint';
+    if (deduplicationKey.split('|').length == 3 && currentKey != deduplicationKey) {
+      throw const FormatException('The selected book changed after it was added to the queue.');
     }
     return builder.takeBytes();
   }

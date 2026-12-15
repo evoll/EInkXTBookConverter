@@ -1,3 +1,8 @@
+## Stage 4.395 — detect Android source changes before lazy conversion reads
+
+- Check the queued file size before reading a path-backed Android book. Recompute the existing dual fingerprint while streaming into the bounded conversion buffer and reject same-size content changes.
+- Synchronize product version 0.4.294, web stage 4.395 and Android build number 4395.
+
 ## Stage 4.394 — localize Android image preview size-limit errors
 
 - Localize the native API preview-response size-limit error for both declared content lengths and streamed responses, matching the selected Android language.

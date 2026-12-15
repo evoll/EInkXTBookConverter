@@ -1,3 +1,8 @@
+## Stage 4.395 — detect Android source changes before lazy conversion reads
+
+- Product version: 0.4.294; web stage: 4.395; Android build: 4395.
+- Compare path-backed source sizes and content fingerprints with their queued identity while reading, rejecting files changed after queueing, including same-size replacements.
+
 ## Stage 4.394 — localize Android native image preview size-limit errors
 
 - Product version: 0.4.293; web stage: 4.394; Android build: 4394.
