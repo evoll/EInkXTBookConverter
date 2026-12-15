@@ -485,11 +485,7 @@ class NativeApiService {
     }
     request.write('--$boundary--\r\n');
     final response = await request.close().timeout(timeout);
-    final bytes = await _readBytes(
-      response,
-      maxBytes: maxResponseBytes,
-      tooLargeMessage: responseTooLargeMessage,
-    );
+    final bytes = await _readBytes(response, maxBytes: maxResponseBytes, tooLargeMessage: responseTooLargeMessage);
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw HttpException(_errorMessage(bytes, response.statusCode), uri: uri);
     }
