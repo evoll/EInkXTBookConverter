@@ -120,9 +120,13 @@ class SelectedBook {
     final fingerprint = '${firstFingerprint.toRadixString(16).padLeft(8, '0')}'
         '${secondFingerprint.toRadixString(16).padLeft(8, '0')}';
     final identityName = (relativePath ?? name).toLowerCase();
-    final currentKey = '$identityName|$total|$fingerprint';
-    if (deduplicationKey.split('|').length == 3 && currentKey != deduplicationKey) {
-      throw const FormatException('The selected book changed after it was added to the queue.');
+    final keyPrefix = '$identityName|$total|';
+    if (deduplicationKey.startsWith(keyPrefix)) {
+      final queuedFingerprint = deduplicationKey.substring(keyPrefix.length);
+      if (RegExp(r'^[0-9a-f]{16}$').hasMatch(queuedFingerprint) &&
+          queuedFingerprint != fingerprint) {
+        throw const FormatException('The selected book changed after it was added to the queue.');
+      }
     }
     return builder.takeBytes();
   }
