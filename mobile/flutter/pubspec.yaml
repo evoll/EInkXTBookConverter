@@ -1,9 +1,9 @@
 name: einkxt_book_converter
 description: Native offline ebook conversion for e-ink readers.
 publish_to: none
- # Stage 4.395: localize native image preview size-limit errors.
+ # Stage 4.396: localize native image preview size-limit errors.
  # Batch output reserves collision-safe temporary handoff files.
-version: 0.4.294+4395
+version: 0.4.295+4396
 environment:
   sdk: ">=3.13.0 <4.0.0"
 dependencies:

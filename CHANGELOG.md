@@ -1,3 +1,8 @@
+## Stage 4.396 — localize Android lazy-read source validation errors
+
+- Product version: 0.4.295; web stage: 4.396; Android build: 4396.
+- Report queued file-size and content-identity changes in the selected Android interface language.
+
 ## Stage 4.395 — detect Android source changes before lazy conversion reads
 
 - Product version: 0.4.294; web stage: 4.395; Android build: 4395.

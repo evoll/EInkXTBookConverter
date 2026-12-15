@@ -1,3 +1,8 @@
+## Stage 4.396 — localize Android lazy-read source errors
+
+- Localize the size-limit, missing-source, changed-size and changed-content errors produced while loading path-backed queued books.
+- Pass the selected Android language to each lazy-read operation and synchronize product version 0.4.295, web stage 4.396 and Android build number 4396.
+
 ## Stage 4.395 — detect Android source changes before lazy conversion reads
 
 - Check the queued file size before reading a path-backed Android book. Recompute the existing dual fingerprint while streaming into the bounded conversion buffer and reject same-size content changes.

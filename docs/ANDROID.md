@@ -1,3 +1,8 @@
+## Stage 4.396 — localize Android lazy-read source errors
+
+- Product version: 0.4.295; web stage: 4.396; Android build: 4396.
+- Path-backed queue reads now show their size and source-change errors in the selected Russian or English language.
+
 ## Stage 4.395 — verify Android lazy-read source identity
 
 - Product version: 0.4.294; web stage: 4.395; Android build: 4395.

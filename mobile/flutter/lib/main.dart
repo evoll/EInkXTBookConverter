@@ -82,22 +82,42 @@ class SelectedBook {
     deduplicationKey: value,
   );
 
-  Future<Uint8List> loadBytes({int maxBytes = 128 * 1024 * 1024}) async {
+  Future<Uint8List> loadBytes({
+    int maxBytes = 128 * 1024 * 1024,
+    bool english = true,
+  }) async {
+    String message(String russian, String englishText) => english ? englishText : russian;
     final cached = bytes;
     if (cached != null) {
       if (cached.length > maxBytes) {
-        throw const FormatException('The selected book exceeds the 128 MiB per-file limit.');
+        throw FormatException(message(
+          'Выбранная книга превышает лимит 128 МиБ на файл.',
+          'The selected book exceeds the 128 MiB per-file limit.',
+        ));
       }
       return cached;
     }
     final path = sourcePath;
-    if (path == null || path.isEmpty) throw StateError('The selected book has no readable source path.');
+    if (path == null || path.isEmpty) {
+      throw StateError(message(
+        'У выбранной книги нет доступного исходного файла.',
+        'The selected book has no readable source path.',
+      ));
+    }
     final file = File(path);
     final length = await file.length();
-    if (length > maxBytes) throw const FormatException('The selected book exceeds the 128 MiB per-file limit.');
+    if (length > maxBytes) {
+      throw FormatException(message(
+        'Выбранная книга превышает лимит 128 МиБ на файл.',
+        'The selected book exceeds the 128 MiB per-file limit.',
+      ));
+    }
     final queuedLength = sizeBytes;
     if (queuedLength != null && length != queuedLength) {
-      throw const FormatException('The selected book changed after it was added to the queue.');
+      throw FormatException(message(
+        'Файл изменился после добавления в очередь.',
+        'The selected book changed after it was added to the queue.',
+      ));
     }
     final builder = BytesBuilder(copy: false);
     var total = 0;
@@ -105,7 +125,10 @@ class SelectedBook {
     var secondFingerprint = 0x9e3779b9;
     await for (final chunk in file.openRead()) {
       if (chunk.length > maxBytes - total) {
-        throw const FormatException('The selected book exceeds the 128 MiB per-file limit.');
+        throw FormatException(message(
+          'Выбранная книга превышает лимит 128 МиБ на файл.',
+          'The selected book exceeds the 128 MiB per-file limit.',
+        ));
       }
       for (final byte in chunk) {
         firstFingerprint = ((firstFingerprint ^ byte) * 0x01000193) & 0xffffffff;
@@ -115,7 +138,10 @@ class SelectedBook {
       total += chunk.length;
     }
     if (total != length || (queuedLength != null && total != queuedLength)) {
-      throw const FormatException('The selected book changed while it was being read.');
+      throw FormatException(message(
+        'Файл изменился во время чтения.',
+        'The selected book changed while it was being read.',
+      ));
     }
     final fingerprint = '${firstFingerprint.toRadixString(16).padLeft(8, '0')}'
         '${secondFingerprint.toRadixString(16).padLeft(8, '0')}';
@@ -125,7 +151,10 @@ class SelectedBook {
       final queuedFingerprint = deduplicationKey.substring(keyPrefix.length);
       if (RegExp(r'^[0-9a-f]{16}$').hasMatch(queuedFingerprint) &&
           queuedFingerprint != fingerprint) {
-        throw const FormatException('The selected book changed after it was added to the queue.');
+        throw FormatException(message(
+          'Файл изменился после добавления в очередь.',
+          'The selected book changed after it was added to the queue.',
+        ));
       }
     }
     return builder.takeBytes();
@@ -882,7 +911,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     if (metadataEdits.isNotEmpty && useServer && _serverBackend == 'calibre') {
       throw FormatException(_t('Для изменения метаданных выберите встроенный движок.', 'Choose the native engine to apply the metadata edits.'));
     }
-    final inputBytes = await book.loadBytes();
+    final inputBytes = await book.loadBytes(english: _useEnglish);
     if (useServer) {
       if (capabilities != null && inputBytes.length > capabilities.maxUploadBytes) {
         throw FormatException(_t('Файл превышает лимит сервера ${(capabilities.maxUploadBytes / (1024 * 1024)).toStringAsFixed(0)} МБ.', 'File exceeds the server limit of ${(capabilities.maxUploadBytes / (1024 * 1024)).toStringAsFixed(0)} MiB.'));
@@ -1003,7 +1032,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       isScrollControlled: true,
       builder: (context) => ImagePreviewSheet(
         load: () async {
-          final input = await book.loadBytes();
+          final input = await book.loadBytes(english: _useEnglish);
           if (useServerPreview) {
             serverInput = input;
             return _apiService.inspectBookImages(
@@ -1241,7 +1270,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   }
 
   Future<Map<String, Object>> _readMetadata(SelectedBook book, String encoding) async =>
-      _service.inspectBookMetadata(fileName: book.name, input: await book.loadBytes(), txtEncoding: encoding);
+      _service.inspectBookMetadata(fileName: book.name, input: await book.loadBytes(english: _useEnglish), txtEncoding: encoding);
   bool _canAnalyzeOffline(SelectedBook book) {
     final rawExtension = _extensionOf(book.name);
     final extension = rawExtension == '.kepub.epub' || rawExtension == '.kepub'
@@ -1265,7 +1294,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     }
     setState(() { _previewBusy = true; _chapterPreview = null; });
     try {
-      final inputBytes = await book.loadBytes();
+      final inputBytes = await book.loadBytes(english: _useEnglish);
       final report = canUseServer
           ? await _apiService.previewChapterSplit(
               baseUrl: _serverUrlController.text.trim(),
@@ -1295,7 +1324,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     );
     setState(() { _epubBusy = true; _epubAudit = null; _epubRepairChoices.clear(); });
     try {
-      final inputBytes = await book.loadBytes();
+      final inputBytes = await book.loadBytes(english: _useEnglish);
       final report = _serverCapabilities == null
           ? await _service.auditEpub(fileName: book.name, input: inputBytes)
           : await _apiService.auditEpub(
@@ -1335,7 +1364,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           'candidate': candidate,
         });
       }
-      final inputBytes = await book.loadBytes();
+      final inputBytes = await book.loadBytes(english: _useEnglish);
       final repaired = offline
           ? await _service.repairEpub(
               fileName: book.name,
