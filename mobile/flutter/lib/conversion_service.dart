@@ -202,6 +202,11 @@ class BookAsset {
   final bool isCover;
   final int? remoteIndex;
   final bool previewable;
+  String get optimizationKey => sourcePath?.isNotEmpty == true
+      ? sourcePath!
+      : isCover
+          ? '@cover'
+          : id;
 
   BookAsset copyWith({String? id, String? marker, bool? isCover}) => BookAsset(
     id: id ?? this.id,

@@ -58,7 +58,7 @@ class _ImagePreviewSheetState extends State<ImagePreviewSheet> {
     'imageOptimizationExclusions': _imageOptimizationExclusions.toList()..sort(),
   });
 
-  String _imageKey(BookAsset asset) => asset.sourcePath ?? (asset.isCover ? '@cover' : asset.id);
+  String _imageKey(BookAsset asset) => asset.optimizationKey;
 
   void _move(List<BookAsset> images, int delta) {
     setState(() {

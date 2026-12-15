@@ -1010,7 +1010,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               throw StateError('The source book is not available for server preview.');
             }
             final exclusions = Set<String>.of(_imageOptimizationEdits[book] ?? const {});
-            final key = asset.sourcePath ?? (asset.isCover ? '@cover' : asset.id);
+            final key = asset.optimizationKey;
             if (optimizeAsset) exclusions.remove(key);
             return _apiService.previewBookImage(
               baseUrl: _serverUrlController.text.trim(),
