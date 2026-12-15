@@ -11,6 +11,7 @@ class NativeApiCapabilities {
     required this.inputExtensions,
     required this.maxUploadBytes,
     required this.kfxEnabled,
+    this.bookImages = false,
     required this.version,
   });
 
@@ -19,6 +20,7 @@ class NativeApiCapabilities {
   final Set<String> inputExtensions;
   final int maxUploadBytes;
   final bool kfxEnabled;
+  final bool bookImages;
   final String version;
 }
 
@@ -158,6 +160,7 @@ class NativeApiService {
         : <String>{};
     final features = health['features'];
     final kfxEnabled = features is Map && features['kfx'] == true && formats.containsKey('kfx');
+    final bookImages = features is Map && features['book_images'] == true;
     if (!kfxEnabled) {
       formats.remove('kfx');
       inputExtensions.remove('.kfx');
@@ -187,6 +190,7 @@ class NativeApiService {
       inputExtensions: Set.unmodifiable(inputExtensions),
       maxUploadBytes: maxUploadBytes,
       kfxEnabled: kfxEnabled,
+      bookImages: bookImages,
       version: version,
     );
   }

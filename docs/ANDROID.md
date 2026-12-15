@@ -1,3 +1,8 @@
+## Stage 4.391 — send supported cover edits to the native API
+
+- Product version: 0.4.290; web stage: 4.391; Android build: 4391.
+- When the connected API advertises book-image support, Android sends the selected cover override with a supported native-server conversion. Calibre and older APIs without that feature are not used for cover edits.
+
 ## Stage 4.390 — keep folder structure in batch output
 
 - Product version: 0.4.289; web stage: 4.390; Android build: 4390.

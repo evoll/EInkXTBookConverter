@@ -847,7 +847,15 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     final metadataEdits = _metadataEdits[book] ?? const <String, Object>{};
     final coverEdits = _coverEdits[book] ?? const <String, Object>{};
     final imageExclusions = _imageOptimizationEdits[book] ?? const <String>{};
-    final useServer = coverEdits.isEmpty &&
+    const serverCoverFormats = {
+      'epub3', 'epub2', 'kepub', 'fb2', 'fb2zip', 'fb3', 'fb3zip',
+      'mobi', 'azw', 'azw3', 'azw8',
+    };
+    final serverCanApplyCover = coverEdits.isNotEmpty &&
+        _serverBackend != 'calibre' &&
+        capabilities?.bookImages == true &&
+        serverCoverFormats.contains(_output);
+    final useServer = (coverEdits.isEmpty || serverCanApplyCover) &&
         !(imageExclusions.isNotEmpty && _serverBackend == 'calibre' && _canUseLocal(book)) &&
         _canUseServer(book) && (_preferServer || !_canUseLocal(book));
     if (metadataEdits.isNotEmpty && useServer && _serverBackend == 'calibre') {
@@ -862,6 +870,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         baseUrl: _serverUrlController.text.trim(), fileName: book.name, input: inputBytes,
         outputFormat: _output, backend: _serverBackend,
         options: {..._serverOptions(), if (metadataEdits.isNotEmpty) 'metadata_overrides': metadataEdits,
+          if (coverEdits.isNotEmpty) 'cover_override': coverEdits,
           if (imageExclusions.isNotEmpty) 'image_optimization_exclusions': imageExclusions.toList()},
       );
     }
@@ -996,10 +1005,20 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       return;
     }
     final localCoverFormats = localMetadataFormats;
-    if (_coverEdits.isNotEmpty && !localCoverFormats.contains(_output)) {
+    const serverCoverFormats = {
+      'epub3', 'epub2', 'kepub', 'fb2', 'fb2zip', 'fb3', 'fb3zip',
+      'mobi', 'azw', 'azw3', 'azw8',
+    };
+    final serverCoverFormat = _serverBackend != 'calibre' &&
+        _serverCapabilities?.bookImages == true &&
+        serverCoverFormats.contains(_output) &&
+        (_serverCapabilities?.outputFormats.containsKey(_output) ?? false);
+    if (_coverEdits.isNotEmpty &&
+        !localCoverFormats.contains(_output) &&
+        !serverCoverFormat) {
       _showMessage(_t(
-        'В офлайн-режиме изменение обложки доступно для EPUB, FB2 и FB3.',
-        'Offline cover editing is available for EPUB, FB2 and FB3 outputs.',
+        'Офлайн изменение обложки доступно для EPUB, FB2 и FB3. Для других поддерживаемых форматов выберите подключённый встроенный сервер.',
+        'Offline cover editing is available for EPUB, FB2 and FB3. Choose a connected native server for other supported formats.',
       ));
       return;
     }

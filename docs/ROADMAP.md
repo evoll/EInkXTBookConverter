@@ -1,3 +1,9 @@
+## Stage 4.391 — route supported Android cover edits through the native API
+
+- Android detects the native API's `book_images` capability and sends per-book cover overrides with server conversions for formats implemented by the native exporter.
+- Keep offline cover editing on EPUB, FB2 and FB3 adapters. Do not send cover edits to Calibre or to older APIs that do not advertise image support.
+- Synchronize product version 0.4.290, web stage 4.391 and Android build number 4391.
+
 ## Stage 4.390 — preserve folder structure in batch conversion
 
 - Keep relative source paths for Android SAF, browser folder imports and Desktop folder imports, separate from each book's leaf filename.
@@ -217,7 +223,7 @@ Requested 2026-12-13. This is a new feature backlog, not an implemented stage.
 - [x] Reuse the export image transform for PNG/JPEG and report unsupported preview formats.
 - [x] Add Original, Photo, 4 gray levels, 16 gray levels, Monochrome engraving, Document and Custom image processing presets independent of device profiles (Stage 4.361).
 - [x] Support independent cover and interior image settings across Desktop, browser-local Web, self-hosted API and offline Android (Stage 4.377); per-image opt-out applies within the enabled scope.
-- [x] Implement Desktop, browser-local Web, Android offline and optional native API paths; keep GitHub Pages independent of a server (Stages 4.373–4.374). Offline Android cover edits currently apply to EPUB, FB2 and FB3; server-only formats remain unsupported there.
+- [x] Implement Desktop, browser-local Web, Android offline and optional native API paths; keep GitHub Pages independent of a server (Stages 4.373–4.374). Offline Android applies cover edits to EPUB, FB2 and FB3; Stage 4.391 passes edits through the native API for its supported output formats.
 - [ ] Add broader cross-platform fixtures for metadata round trips, preview/export equivalence, resource references, bounded memory and malformed inputs; verify UI localization and all platform builds before release.
 - [ ] Continue existing SAF URI lazy-read, queue memory, format parity and physical-device validation backlog.
 

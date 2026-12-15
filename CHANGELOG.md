@@ -1,3 +1,9 @@
+## Stage 4.391 — route supported Android cover edits through the native API
+
+- Detect the API's advertised image capability and send per-book cover overrides on supported native-server conversions.
+- Keep Calibre and older APIs without the image capability out of the cover-edit path.
+- Synchronize product version 0.4.290, web stage 4.391 and Android build number 4391.
+
 ## Stage 4.390 — preserve folder structure in batch conversion
 
 - Keep relative source paths for Android SAF, browser folder imports and Desktop folder imports, separate from each book's leaf filename.
