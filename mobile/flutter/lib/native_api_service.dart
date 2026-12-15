@@ -251,6 +251,7 @@ class NativeApiService {
     required String fileName,
     required Uint8List input,
     required Map<String, Object?> options,
+    required bool english,
   }) async {
     final response = await _postMultipart(
       _endpoint(baseUrl, 'book-images'),
@@ -262,11 +263,15 @@ class NativeApiService {
     );
     final decoded = jsonDecode(utf8.decode(response.bytes));
     if (decoded is! Map<String, dynamic> || decoded['images'] is! List) {
-      throw const FormatException('Сервер вернул некорректный список изображений.');
+      throw FormatException(_localized(english,
+          'Сервер вернул некорректный список изображений.',
+          'The server returned an invalid image list.'));
     }
     final entries = decoded['images'] as List;
     if (entries.length > 5000) {
-      throw const FormatException('Сервер вернул слишком много изображений.');
+      throw FormatException(_localized(english,
+          'Сервер вернул слишком много изображений.',
+          'The server returned too many images.'));
     }
     final output = <BookAsset>[];
     for (final entry in entries) {
@@ -277,7 +282,9 @@ class NativeApiService {
           entry['previewable'] is! bool ||
           entry['cover'] is! bool ||
           (entry['path'] != null && entry['path'] is! String)) {
-        throw const FormatException('Сервер вернул некорректное описание изображения.');
+        throw FormatException(_localized(english,
+            'Сервер вернул некорректное описание изображения.',
+            'The server returned an invalid image entry.'));
       }
       final index = entry['index'] as int;
       final path = entry['path'] as String? ?? '';
@@ -287,7 +294,9 @@ class NativeApiService {
           path.length > 2048 ||
           mediaType.isEmpty ||
           mediaType.length > 128) {
-        throw const FormatException('Сервер вернул недопустимое описание изображения.');
+        throw FormatException(_localized(english,
+            'Сервер вернул недопустимое описание изображения.',
+            'The server returned an unsupported image entry.'));
       }
       output.add(BookAsset(
         id: path.isNotEmpty ? path : 'remote-cover-$index',
@@ -311,10 +320,13 @@ class NativeApiService {
     required BookAsset asset,
     required bool optimize,
     required Map<String, Object?> options,
+    required bool english,
   }) async {
     final index = asset.remoteIndex;
     if (index == null) {
-      throw const FormatException('Индекс изображения на сервере недоступен.');
+      throw FormatException(_localized(english,
+          'Индекс изображения на сервере недоступен.',
+          'The server image index is unavailable.'));
     }
     if (!asset.previewable) return const BookImagePreview();
     Future<(BookAsset, (int, int))> load({required bool processed}) async {
@@ -337,7 +349,9 @@ class NativeApiService {
       if (width == null || width < 1 || height == null || height < 1 ||
           !const {'image/png', 'image/jpeg'}.contains(mediaType) ||
           response.bytes.isEmpty) {
-        throw const FormatException('Сервер вернул некорректный предпросмотр изображения.');
+        throw FormatException(_localized(english,
+            'Сервер вернул некорректный предпросмотр изображения.',
+            'The server returned an invalid image preview.'));
       }
       return (
         BookAsset(
@@ -365,6 +379,9 @@ class NativeApiService {
       processedSize: processedSize,
     );
   }
+
+  String _localized(bool english, String russian, String englishText) =>
+      english ? englishText : russian;
 
   Future<Map<String, dynamic>> auditEpub({
     required String baseUrl,

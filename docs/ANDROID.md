@@ -1,3 +1,8 @@
+## Stage 4.393 — localize native image preview errors
+
+- Product version: 0.4.292; web stage: 4.393; Android build: 4393.
+- Native API image-inventory and image-preview validation messages now follow the selected Russian or English language; the missing-source UI error is localized too.
+
 ## Stage 4.392 — preview images through the native API
 
 - Product version: 0.4.291; web stage: 4.392; Android build: 4392.

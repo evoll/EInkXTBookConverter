@@ -1,3 +1,9 @@
+## Stage 4.393 — localize Android native image preview errors
+
+- Show Russian or English messages for malformed native API image inventories and previews, matching the selected Android language.
+- Localize the missing-source preview error in the Android UI.
+- Synchronize product version 0.4.292, web stage 4.393 and Android build number 4393.
+
 ## Stage 4.392 — native API image previews on Android
 
 - Use the native API's image inventory and bounded PNG/JPEG preview endpoints for input formats that the offline Android engine cannot inspect.

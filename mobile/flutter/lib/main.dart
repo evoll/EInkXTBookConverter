@@ -990,6 +990,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               fileName: book.name,
               input: input,
               options: _serverOptions(),
+              english: _useEnglish,
             );
           }
           return _service.inspectBookImages(
@@ -1007,7 +1008,10 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           if (asset.remoteIndex != null) {
             final input = serverInput;
             if (input == null) {
-              throw StateError('The source book is not available for server preview.');
+              throw StateError(_t(
+                'Исходная книга недоступна для предпросмотра на сервере.',
+                'The source book is unavailable for server preview.',
+              ));
             }
             final exclusions = Set<String>.of(_imageOptimizationEdits[book] ?? const {});
             final key = asset.optimizationKey;
@@ -1018,6 +1022,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               input: input,
               asset: asset,
               optimize: optimize && optimizeAsset,
+              english: _useEnglish,
               options: {
                 ..._serverOptions(),
                 'image_optimization_exclusions': exclusions.toList(),
