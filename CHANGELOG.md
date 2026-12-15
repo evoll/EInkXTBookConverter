@@ -1,3 +1,8 @@
+## Stage 4.394 — localize Android native image preview size-limit errors
+
+- Product version: 0.4.293; web stage: 4.394; Android build: 4394.
+- Show a language-appropriate error when either the declared or streamed native API image-preview response exceeds the 32 MiB cap.
+
 ## Stage 4.393 — localize Android native image preview errors
 
 - Show Russian or English messages for malformed native API image inventories and previews, matching the selected Android language.

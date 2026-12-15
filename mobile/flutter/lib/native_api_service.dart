@@ -342,6 +342,11 @@ class NativeApiService {
         accept: 'image/png, image/jpeg',
         timeout: const Duration(minutes: 5),
         maxResponseBytes: 32 * 1024 * 1024,
+        responseTooLargeMessage: _localized(
+          english,
+          'Предпросмотр изображения превышает лимит 32 МиБ.',
+          'The image preview exceeds the 32 MiB limit.',
+        ),
       );
       final width = int.tryParse(response.headers.value('x-image-width') ?? '');
       final height = int.tryParse(response.headers.value('x-image-height') ?? '');
@@ -449,6 +454,7 @@ class NativeApiService {
     required String accept,
     required Duration timeout,
     int maxResponseBytes = _maxJsonResponseBytes,
+    String? responseTooLargeMessage,
   }) async {
     if (input.length > _maxUploadBytes) {
       final limitMiB = _maxUploadBytes % (1024 * 1024) == 0
@@ -479,7 +485,11 @@ class NativeApiService {
     }
     request.write('--$boundary--\r\n');
     final response = await request.close().timeout(timeout);
-    final bytes = await _readBytes(response, maxBytes: maxResponseBytes);
+    final bytes = await _readBytes(
+      response,
+      maxBytes: maxResponseBytes,
+      tooLargeMessage: responseTooLargeMessage,
+    );
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw HttpException(_errorMessage(bytes, response.statusCode), uri: uri);
     }
@@ -578,16 +588,19 @@ class NativeApiService {
   Future<Uint8List> _readBytes(
     HttpClientResponse response, {
     required int maxBytes,
+    String? tooLargeMessage,
   }) async {
+    final message = tooLargeMessage ??
+        'Server response exceeds the $maxBytes-byte limit.';
     if (response.contentLength > maxBytes) {
-      throw HttpException('Server response exceeds the $maxBytes-byte limit.');
+      throw HttpException(message);
     }
     final builder = BytesBuilder(copy: false);
     var receivedBytes = 0;
     await for (final chunk in response.timeout(_responseIdleTimeout)) {
       receivedBytes += chunk.length;
       if (receivedBytes > maxBytes) {
-        throw HttpException('Server response exceeds the $maxBytes-byte limit.');
+        throw HttpException(message);
       }
       builder.add(chunk);
     }

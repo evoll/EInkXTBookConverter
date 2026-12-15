@@ -1,3 +1,8 @@
+## Stage 4.394 — localize native image preview size-limit errors
+
+- Product version: 0.4.293; web stage: 4.394; Android build: 4394.
+- Native API image preview response-limit errors now follow the selected Russian or English language for both declared and streamed response sizes.
+
 ## Stage 4.393 — localize native image preview errors
 
 - Product version: 0.4.292; web stage: 4.393; Android build: 4393.

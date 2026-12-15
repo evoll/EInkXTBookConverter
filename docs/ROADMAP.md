@@ -1,3 +1,8 @@
+## Stage 4.394 — localize Android image preview size-limit errors
+
+- Localize the native API preview-response size-limit error for both declared content lengths and streamed responses, matching the selected Android language.
+- Keep the 32 MiB preview response ceiling and synchronize product version 0.4.293, web stage 4.394 and Android build number 4394.
+
 ## Stage 4.393 — localize Android native image preview errors
 
 - Localize native API image-inventory and preview validation errors in the selected Android language, including the missing-source UI state.
