@@ -48,7 +48,7 @@ def test_android_conversion_loads_each_path_backed_book_only_when_needed() -> No
     assert "Future<Uint8List> loadBytes" in selected
     assert "await for (final chunk in file.openRead())" in selected
     assert "if (chunk.length > maxBytes - total)" in selected
-    assert "final inputBytes = await book.loadBytes();" in converter
+    assert "final inputBytes = await book.loadBytes(english: _useEnglish);" in converter
     assert "input: inputBytes" in converter
     assert "input: book.bytes" not in converter
 

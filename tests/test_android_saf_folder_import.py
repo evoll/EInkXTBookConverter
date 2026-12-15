@@ -87,5 +87,5 @@ def test_folder_import_defers_payload_reads_until_conversion() -> None:
 
     assert "FolderImportedBook(name: rawName, path: file.path, sizeBytes: length" in reader
     assert "file.readAsBytes()" not in reader
-    assert "final inputBytes = await book.loadBytes();" in main
+    assert "final inputBytes = await book.loadBytes(english: _useEnglish);" in main
     assert "input: inputBytes" in main
