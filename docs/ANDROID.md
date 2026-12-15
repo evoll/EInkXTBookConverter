@@ -1,3 +1,8 @@
+## Stage 4.392 — preview images through the native API
+
+- Product version: 0.4.291; web stage: 4.392; Android build: 4392.
+- For source formats unsupported by the offline image importer, Android uses the connected API's image inventory and bounded PNG/JPEG preview responses. Remote resource paths can be used for native-server cover edits.
+
 ## Stage 4.391 — send supported cover edits to the native API
 
 - Product version: 0.4.290; web stage: 4.391; Android build: 4391.

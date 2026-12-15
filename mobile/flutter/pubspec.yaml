@@ -1,9 +1,9 @@
 name: einkxt_book_converter
 description: Native offline ebook conversion for e-ink readers.
 publish_to: none
- # Stage 4.391: pass native-server cover edits for supported outputs.
+ # Stage 4.392: preview remote native API image resources.
  # Batch output reserves collision-safe temporary handoff files.
-version: 0.4.290+4391
+version: 0.4.291+4392
 environment:
   sdk: ">=3.13.0 <4.0.0"
 dependencies:

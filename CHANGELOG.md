@@ -1,3 +1,9 @@
+## Stage 4.392 — native API image previews on Android
+
+- Use the native API's image inventory and bounded PNG/JPEG preview endpoints for input formats that the offline Android engine cannot inspect.
+- Preserve cover-resource identity for server conversion and show unsupported remote image formats without requesting their payloads.
+- Synchronize product version 0.4.291, web stage 4.392 and Android build number 4392.
+
 ## Stage 4.391 — route supported Android cover edits through the native API
 
 - Detect the API's advertised image capability and send per-book cover overrides on supported native-server conversions.

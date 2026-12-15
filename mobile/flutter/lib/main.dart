@@ -948,24 +948,87 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     final grayscale = _grayscaleImages;
     final tone = _rasterTone;
     final quality = _jpegQuality.round();
+    final extension = _extensionOf(book.name);
+    final localImageExtension = switch (extension) {
+      '.kepub.epub' || '.kepub' => 'kepub',
+      '.fb2.zip' || '.fbz' => 'fb2zip',
+      '.fb3.zip' => 'fb3zip',
+      '.epub2' || '.epub3' => 'epub',
+      _ => extension.replaceFirst('.', ''),
+    };
+    final serverCanInspect = _serverCapabilities?.bookImages == true &&
+        (_serverCapabilities?.inputExtensions.contains(extension) ?? false);
+    final useServerPreview =
+        !ConversionService.supportedInputs.contains(localImageExtension) &&
+            serverCanInspect;
+    final localCoverFormats = const {
+      'epub3', 'epub2', 'kepub', 'fb2', 'fb2zip', 'fb3', 'fb3zip',
+    };
+    final serverCoverFormats = const {
+      'epub3', 'epub2', 'kepub', 'fb2', 'fb2zip', 'fb3', 'fb3zip',
+      'mobi', 'azw', 'azw3', 'azw8',
+    };
+    final serverCanEditCover = _serverBackend != 'calibre' &&
+        _serverCapabilities?.bookImages == true &&
+        (_serverCapabilities?.outputFormats.containsKey(_output) ?? false) &&
+        serverCoverFormats.contains(_output);
+    final coverEditingEnabled =
+        (localCoverFormats.contains(_output) && _canUseLocal(book)) ||
+            serverCanEditCover;
+    Uint8List? serverInput;
     final edits = await showModalBottomSheet<Map<String, Object?>>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
       builder: (context) => ImagePreviewSheet(
-        load: () async => _service.inspectBookImages(
-          fileName: book.name, input: await book.loadBytes(), txtEncoding: encoding,
-        ),
+        load: () async {
+          final input = await book.loadBytes();
+          if (useServerPreview) {
+            serverInput = input;
+            return _apiService.inspectBookImages(
+              baseUrl: _serverUrlController.text.trim(),
+              fileName: book.name,
+              input: input,
+              options: _serverOptions(),
+            );
+          }
+          return _service.inspectBookImages(
+            fileName: book.name, input: input, txtEncoding: encoding,
+          );
+        },
         english: _useEnglish,
         optimizationEnabled: optimize,
         optimizeCoverImages: _optimizeCoverImages,
         optimizeInteriorImages: _optimizeInteriorImages,
+        coverEditingEnabled: coverEditingEnabled,
         coverOverride: _coverEdits[book] ?? const <String, Object>{},
         imageOptimizationExclusions: _imageOptimizationEdits[book] ?? const <String>{},
-        render: (asset, optimizeAsset) => _service.previewImage(
-          asset, optimize: optimize && optimizeAsset, maxSide: maxSide, grayscale: grayscale,
-          rasterTone: tone, jpegQuality: quality,
-        ),
+        render: (asset, optimizeAsset) {
+          if (asset.remoteIndex != null) {
+            final input = serverInput;
+            if (input == null) {
+              throw StateError('The source book is not available for server preview.');
+            }
+            final exclusions = Set<String>.of(_imageOptimizationEdits[book] ?? const {});
+            final key = asset.sourcePath ?? (asset.isCover ? '@cover' : asset.id);
+            if (optimizeAsset) exclusions.remove(key);
+            return _apiService.previewBookImage(
+              baseUrl: _serverUrlController.text.trim(),
+              fileName: book.name,
+              input: input,
+              asset: asset,
+              optimize: optimize && optimizeAsset,
+              options: {
+                ..._serverOptions(),
+                'image_optimization_exclusions': exclusions.toList(),
+              },
+            );
+          }
+          return _service.previewImage(
+            asset, optimize: optimize && optimizeAsset, maxSide: maxSide,
+            grayscale: grayscale, rasterTone: tone, jpegQuality: quality,
+          );
+        },
       ),
     );
     if (!mounted || edits == null) return;
@@ -1013,9 +1076,10 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         _serverCapabilities?.bookImages == true &&
         serverCoverFormats.contains(_output) &&
         (_serverCapabilities?.outputFormats.containsKey(_output) ?? false);
-    if (_coverEdits.isNotEmpty &&
-        !localCoverFormats.contains(_output) &&
-        !serverCoverFormat) {
+    final coverEditsSupported = _coverEdits.keys.every((book) =>
+        (localCoverFormats.contains(_output) && _canUseLocal(book)) ||
+        (serverCoverFormat && _canUseServer(book)));
+    if (_coverEdits.isNotEmpty && !coverEditsSupported) {
       _showMessage(_t(
         'Офлайн изменение обложки доступно для EPUB, FB2 и FB3. Для других поддерживаемых форматов выберите подключённый встроенный сервер.',
         'Offline cover editing is available for EPUB, FB2 and FB3. Choose a connected native server for other supported formats.',

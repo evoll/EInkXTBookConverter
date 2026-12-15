@@ -246,6 +246,126 @@ class NativeApiService {
     return decoded;
   }
 
+  Future<List<BookAsset>> inspectBookImages({
+    required String baseUrl,
+    required String fileName,
+    required Uint8List input,
+    required Map<String, Object?> options,
+  }) async {
+    final response = await _postMultipart(
+      _endpoint(baseUrl, 'book-images'),
+      fileName: fileName,
+      input: input,
+      fields: {'options': jsonEncode(options)},
+      accept: 'application/json',
+      timeout: const Duration(minutes: 5),
+    );
+    final decoded = jsonDecode(utf8.decode(response.bytes));
+    if (decoded is! Map<String, dynamic> || decoded['images'] is! List) {
+      throw const FormatException('Сервер вернул некорректный список изображений.');
+    }
+    final entries = decoded['images'] as List;
+    if (entries.length > 5000) {
+      throw const FormatException('Сервер вернул слишком много изображений.');
+    }
+    final output = <BookAsset>[];
+    for (final entry in entries) {
+      if (entry is! Map ||
+          entry['index'] is! int ||
+          entry['index'] < 0 ||
+          entry['media_type'] is! String ||
+          entry['previewable'] is! bool ||
+          entry['cover'] is! bool ||
+          (entry['path'] != null && entry['path'] is! String)) {
+        throw const FormatException('Сервер вернул некорректное описание изображения.');
+      }
+      final index = entry['index'] as int;
+      final path = entry['path'] as String? ?? '';
+      final mediaType = (entry['media_type'] as String).trim();
+      if (index >= entries.length ||
+          index != output.length ||
+          path.length > 2048 ||
+          mediaType.isEmpty ||
+          mediaType.length > 128) {
+        throw const FormatException('Сервер вернул недопустимое описание изображения.');
+      }
+      output.add(BookAsset(
+        id: path.isNotEmpty ? path : 'remote-cover-$index',
+        marker: '',
+        mediaType: mediaType,
+        bytes: Uint8List(0),
+        altText: '',
+        sourcePath: path,
+        isCover: entry['cover'] as bool,
+        remoteIndex: index,
+        previewable: entry['previewable'] as bool,
+      ));
+    }
+    return output;
+  }
+
+  Future<BookImagePreview> previewBookImage({
+    required String baseUrl,
+    required String fileName,
+    required Uint8List input,
+    required BookAsset asset,
+    required bool optimize,
+    required Map<String, Object?> options,
+  }) async {
+    final index = asset.remoteIndex;
+    if (index == null) {
+      throw const FormatException('Индекс изображения на сервере недоступен.');
+    }
+    if (!asset.previewable) return const BookImagePreview();
+    Future<(BookAsset, (int, int))> load({required bool processed}) async {
+      final response = await _postMultipart(
+        _endpoint(baseUrl, 'book-images'),
+        fileName: fileName,
+        input: input,
+        fields: {
+          'options': jsonEncode(options),
+          'index': '$index',
+          'processed': '$processed',
+        },
+        accept: 'image/png, image/jpeg',
+        timeout: const Duration(minutes: 5),
+        maxResponseBytes: 32 * 1024 * 1024,
+      );
+      final width = int.tryParse(response.headers.value('x-image-width') ?? '');
+      final height = int.tryParse(response.headers.value('x-image-height') ?? '');
+      final mediaType = response.headers.contentType?.mimeType ?? '';
+      if (width == null || width < 1 || height == null || height < 1 ||
+          !const {'image/png', 'image/jpeg'}.contains(mediaType) ||
+          response.bytes.isEmpty) {
+        throw const FormatException('Сервер вернул некорректный предпросмотр изображения.');
+      }
+      return (
+        BookAsset(
+          id: asset.id,
+          marker: asset.marker,
+          mediaType: mediaType,
+          bytes: response.bytes,
+          altText: asset.altText,
+          sourcePath: asset.sourcePath,
+          isCover: asset.isCover,
+          remoteIndex: index,
+          previewable: true,
+        ),
+        (width, height),
+      );
+    }
+
+    final (original, originalSize) = await load(processed: false);
+    if (!optimize) return BookImagePreview(originalSize: originalSize, original: original);
+    final (processed, processedSize) = await load(processed: true);
+    return BookImagePreview(
+      originalSize: originalSize,
+      original: original,
+      processed: processed,
+      processedSize: processedSize,
+    );
+  }
+
   Future<Map<String, dynamic>> auditEpub({
     required String baseUrl,
     required String fileName,

@@ -1,3 +1,9 @@
+## Stage 4.392 — native API image previews on Android
+
+- For source formats outside the offline Flutter importer, use the connected API's `book_images` feature to list resources and preview PNG/JPEG payloads.
+- Enforce bounded preview responses, retain native resource paths for cover edits, and report unsupported remote image formats without downloading them.
+- Synchronize product version 0.4.291, web stage 4.392 and Android build number 4392.
+
 ## Stage 4.391 — route supported Android cover edits through the native API
 
 - Android detects the native API's `book_images` capability and sends per-book cover overrides with server conversions for formats implemented by the native exporter.

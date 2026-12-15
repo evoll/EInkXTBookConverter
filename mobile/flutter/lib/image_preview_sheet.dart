@@ -12,6 +12,7 @@ class ImagePreviewSheet extends StatefulWidget {
     required this.optimizationEnabled,
     this.optimizeCoverImages = true,
     this.optimizeInteriorImages = true,
+    this.coverEditingEnabled = true,
     this.coverOverride = const {},
     this.imageOptimizationExclusions = const {},
   });
@@ -22,6 +23,7 @@ class ImagePreviewSheet extends StatefulWidget {
   final bool optimizationEnabled;
   final bool optimizeCoverImages;
   final bool optimizeInteriorImages;
+  final bool coverEditingEnabled;
   final Map<String, Object> coverOverride;
   final Set<String> imageOptimizationExclusions;
 
@@ -144,10 +146,15 @@ class _ImagePreviewSheetState extends State<ImagePreviewSheet> {
               if (originalSize == null) {
                 return Center(
                   child: Text(
-                    _t(
-                      'Предпросмотр недоступен. ${asset.mediaType} · ${asset.bytes.length} байт',
-                      'Preview unavailable. ${asset.mediaType} · ${asset.bytes.length} bytes',
-                    ),
+                    asset.previewable
+                        ? _t(
+                            'Предпросмотр недоступен. ${asset.mediaType} · ${asset.bytes.length} байт',
+                            'Preview unavailable. ${asset.mediaType} · ${asset.bytes.length} bytes',
+                          )
+                        : _t(
+                            'Предпросмотр недоступен для этого формата изображения.',
+                            'Preview unavailable for this image format.',
+                          ),
                   ),
                 );
               }
@@ -155,7 +162,7 @@ class _ImagePreviewSheetState extends State<ImagePreviewSheet> {
                 children: [
                   _PreviewPane(
                     title: _t('Оригинал', 'Original'),
-                    asset: asset,
+                    asset: preview.original ?? asset,
                     size: originalSize,
                     byteUnit: _t('байт', 'bytes'),
                   ),
@@ -188,11 +195,20 @@ class _ImagePreviewSheetState extends State<ImagePreviewSheet> {
                 Text(_t('Обложка будет удалена при экспорте.', 'The cover will be removed on export.'))
               else if (_coverEditCleared)
                 Text(_t('Изменение обложки отменено.', 'The selected cover edit was cleared.')),
+              if (!widget.coverEditingEnabled)
+                Text(_t(
+                  'Для изменения обложки выберите поддерживаемый формат и встроенный движок.',
+                  'Choose a supported output and the native engine to edit the cover.',
+                )),
               OverflowBar(
                 alignment: MainAxisAlignment.center,
                 children: [
                   TextButton.icon(
-                    onPressed: asset.id.isEmpty ? null : () => setState(() {
+                    onPressed: !widget.coverEditingEnabled ||
+                            asset.id.isEmpty ||
+                            asset.sourcePath == ''
+                        ? null
+                        : () => setState(() {
                       _coverOverride = {'action': 'set', 'path': asset.sourcePath ?? asset.id};
                       _coverEditCleared = false;
                     }),
@@ -200,7 +216,9 @@ class _ImagePreviewSheetState extends State<ImagePreviewSheet> {
                     label: Text(_t('Использовать как обложку', 'Use as cover')),
                   ),
                   TextButton.icon(
-                    onPressed: () => setState(() {
+                    onPressed: !widget.coverEditingEnabled
+                        ? null
+                        : () => setState(() {
                       _coverOverride = {'action': 'remove'};
                       _coverEditCleared = false;
                     }),

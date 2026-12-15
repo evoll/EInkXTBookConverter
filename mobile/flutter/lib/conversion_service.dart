@@ -189,6 +189,8 @@ class BookAsset {
     required this.altText,
     this.sourcePath,
     this.isCover = false,
+    this.remoteIndex,
+    this.previewable = true,
   });
 
   final String id;
@@ -198,6 +200,8 @@ class BookAsset {
   final String altText;
   final String? sourcePath;
   final bool isCover;
+  final int? remoteIndex;
+  final bool previewable;
 
   BookAsset copyWith({String? id, String? marker, bool? isCover}) => BookAsset(
     id: id ?? this.id,
@@ -207,13 +211,16 @@ class BookAsset {
     altText: altText,
     sourcePath: sourcePath,
     isCover: isCover ?? this.isCover,
+    remoteIndex: remoteIndex,
+    previewable: previewable,
   );
 }
 
 class BookImagePreview {
-  const BookImagePreview({this.originalSize, this.processed, this.processedSize});
+  const BookImagePreview({this.originalSize, this.original, this.processed, this.processedSize});
 
   final (int, int)? originalSize;
+  final BookAsset? original;
   final BookAsset? processed;
   final (int, int)? processedSize;
 }
