@@ -93,6 +93,16 @@ def _safe_filename(filename: str | None) -> str:
     return raw or "book"
 
 
+def _public_exception_detail(error: Exception, *private_paths: str | Path) -> str:
+    """Keep temporary server paths and OS filenames out of API error responses."""
+    if isinstance(error, OSError):
+        return "File access failed. Check the source file and server storage permissions."
+    detail = str(error)
+    for path in sorted((str(path) for path in private_paths if path), key=len, reverse=True):
+        detail = detail.replace(path, "temporary file")
+    return detail
+
+
 def _web_directory() -> Path:
     configured = os.environ.get("EINKXT_WEB_DIR")
     if configured:
@@ -206,7 +216,10 @@ async def inspect_metadata_upload(file: UploadFile = File(...), options: str = F
         try:
             book = await run_in_threadpool(import_native_book, source, selected)
         except (OSError, RuntimeError, ValueError, zipfile.BadZipFile) as error:
-            raise HTTPException(status_code=422, detail=f"Metadata inspection failed: {error}") from error
+            raise HTTPException(
+                status_code=422,
+                detail=f"Metadata inspection failed: {_public_exception_detail(error, directory, source)}",
+            ) from error
         return {"file": source.name, "metadata": asdict(book.metadata)}
 
 
@@ -263,7 +276,10 @@ async def inspect_images_upload(
         try:
             return await run_in_threadpool(_render_book_image_preview, source, selected, index, processed)
         except (OSError, RuntimeError, ValueError, zipfile.BadZipFile) as error:
-            raise HTTPException(status_code=422, detail=f"Image preview failed: {error}") from error
+            raise HTTPException(
+                status_code=422,
+                detail=f"Image preview failed: {_public_exception_detail(error, directory, source)}",
+            ) from error
 
 
 def _navigation_audit_payload(book) -> dict:
@@ -348,7 +364,10 @@ async def audit_epub_upload(file: UploadFile = File(...)):
         try:
             book, report, suggestions = audit_epub_file(source)
         except (OSError, ValueError, zipfile.BadZipFile, RuntimeError) as exc:
-            raise HTTPException(status_code=422, detail=f"EPUB audit failed: {exc}") from exc
+            raise HTTPException(
+                status_code=422,
+                detail=f"EPUB audit failed: {_public_exception_detail(exc, temporary.name, source)}",
+            ) from exc
         payload = _audit_payload(book, report, suggestions)
         return JSONResponse(payload)
     finally:
@@ -431,7 +450,10 @@ async def repair_epub_upload(
         except HTTPException:
             raise
         except (OSError, ValueError, zipfile.BadZipFile, RuntimeError, KeyError) as exc:
-            raise HTTPException(status_code=422, detail=f"EPUB repair failed: {exc}") from exc
+            raise HTTPException(
+                status_code=422,
+                detail=f"EPUB repair failed: {_public_exception_detail(exc, temporary.name)}",
+            ) from exc
     except Exception:
         temporary.cleanup()
         raise
@@ -454,7 +476,10 @@ async def verify_epub_upload(file: UploadFile = File(...)):
         try:
             book, report, suggestions = audit_epub_file(source)
         except (OSError, ValueError, zipfile.BadZipFile, RuntimeError) as exc:
-            raise HTTPException(status_code=422, detail=f"EPUB verification failed: {exc}") from exc
+            raise HTTPException(
+                status_code=422,
+                detail=f"EPUB verification failed: {_public_exception_detail(exc, temporary.name, source)}",
+            ) from exc
         payload = _audit_payload(book, report, suggestions)
         payload["zip_crc_verified"] = True
         return JSONResponse(payload)
@@ -551,7 +576,10 @@ async def preview_chapter_split_upload(
         except HTTPException:
             raise
         except (OSError, ValueError, RuntimeError, zipfile.BadZipFile) as exc:
-            raise HTTPException(status_code=422, detail=f"Chapter preview failed: {exc}") from exc
+            raise HTTPException(
+                status_code=422,
+                detail=f"Chapter preview failed: {_public_exception_detail(exc, temporary.name, source)}",
+            ) from exc
 
         def node_text(node):
             return (node.text or "") + "".join(node_text(child) + (child.tail or "") for child in node.children)
@@ -659,7 +687,10 @@ async def convert(
                 options=conversion_options,
             )
         except (OSError, RuntimeError, ValueError, NotImplementedError) as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
+            raise HTTPException(
+                status_code=422,
+                detail=_public_exception_detail(exc, temporary.name, source_path, destination),
+            ) from exc
         if not destination.is_file() or destination.stat().st_size == 0:
             raise HTTPException(status_code=500, detail="Converter produced no output.")
         media_type = mimetypes.guess_type(output_name)[0] or "application/octet-stream"

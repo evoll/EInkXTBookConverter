@@ -1,3 +1,8 @@
+## Stage 4.412 — sanitize self-hosted API error paths
+
+- Keep server filesystem paths and raw OS access errors out of self-hosted API responses while preserving application-generated format and validation details.
+- Synchronize product version 0.4.311, web stage 4.412 and Android build number 4412.
+
 ## Stage 4.411 — localize malformed FB3 XML errors
 
 - Replace raw parser exception details in FB3 conversion failures with a localized Russian or English message.
