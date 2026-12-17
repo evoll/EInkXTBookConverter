@@ -278,9 +278,16 @@ def import_fb3(path) -> BookDocument:
 
     path = Path(path)
     try:
-        payload = path.read_bytes()
+        source_size = path.stat().st_size
     except OSError as exc:
-        raise FB3ImportError(f"Cannot read FB3: {exc}") from exc
+        raise FB3ImportError("Cannot read FB3 source file.") from exc
+    if source_size > MAX_TOTAL:
+        raise FB3ImportError("FB3 input exceeds the 512 MiB limit.")
+    try:
+        with path.open("rb") as source:
+            payload = source.read(MAX_TOTAL + 1)
+    except OSError as exc:
+        raise FB3ImportError("Cannot read FB3 source file.") from exc
     if len(payload) > MAX_TOTAL:
         raise FB3ImportError("FB3 input exceeds the 512 MiB limit.")
     return _load_package(payload, "fb3")

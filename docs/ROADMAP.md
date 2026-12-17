@@ -1,3 +1,9 @@
+## Stage 4.413 — bound FB3 input reads
+
+- Check the source size before loading an FB3 package and enforce the existing 512 MiB cap during reading to prevent oversized inputs from being fully allocated in memory.
+- Keep source-access failures free of raw filesystem paths.
+- Synchronize product version 0.4.312, web stage 4.413 and Android build number 4413.
+
 ## Stage 4.412 — sanitize self-hosted API error paths
 
 - Keep server filesystem paths and raw OS access errors out of self-hosted API responses while preserving application-generated format and validation details.
