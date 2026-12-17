@@ -1488,6 +1488,29 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     return unique.isNotEmpty || _epubRepairChoices.isNotEmpty;
   }
 
+  String _localizedEpubAuditWarning(String warning) {
+    if (warning.startsWith('Некорректный или повторяющийся элемент manifest')) {
+      return _t('В EPUB есть некорректная запись manifest.', 'The EPUB has an invalid manifest entry.');
+    }
+    if (warning.startsWith('Небезопасная ссылка manifest')) {
+      return _t('В EPUB есть небезопасная ссылка manifest.', 'The EPUB has an unsafe manifest link.');
+    }
+    if (warning.startsWith('Небезопасная ссылка на ресурс')) {
+      return _t('В EPUB есть небезопасная ссылка на ресурс.', 'The EPUB has an unsafe resource link.');
+    }
+    if (warning.startsWith('Не удалось проверить ресурсы XML')) {
+      return _t('Не удалось проверить ссылки в XML-ресурсе EPUB.', 'Could not check links in an EPUB XML resource.');
+    }
+    if (warning.startsWith('Не удалось проверить CSS')) {
+      return _t('Не удалось проверить ссылки в CSS-ресурсе EPUB.', 'Could not check links in an EPUB CSS resource.');
+    }
+    if (warning.startsWith('Не удалось разобрать XML-ресурс')) {
+      return _t('Не удалось разобрать XML-ресурс EPUB.', 'Could not parse an EPUB XML resource.');
+    }
+    return _t('Анализатор EPUB обнаружил предупреждение.', 'The EPUB analyzer reported a warning.');
+  }
+
+
   Widget _buildEpubAuditReport() {
     final report = _epubAudit ?? const <String, dynamic>{};
     final navigation = report['navigation'] is Map
@@ -1580,10 +1603,13 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             Text(_t('Проблемы навигации', 'Navigation issues'), style: const TextStyle(fontWeight: FontWeight.w600)),
             ...issues.take(12).map((issue) {
               if (issue is! Map) return const SizedBox.shrink();
+              final issueMessage = issue['kind'] == 'invalid-link'
+                  ? _t('Некорректная ссылка EPUB.', 'Invalid EPUB link.')
+                  : issue['message'] ?? issue['target'] ?? '';
               return Padding(
                 padding: const EdgeInsets.only(top: 5),
                 child: Text(
-                  '• ${issue['kind'] ?? 'issue'}: ${issue['message'] ?? issue['target'] ?? ''}',
+                  '• ${issue['kind'] ?? 'issue'}: $issueMessage',
                   style: const TextStyle(color: Colors.orangeAccent, fontSize: 12),
                 ),
               );
@@ -1683,7 +1709,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             const Divider(height: 20),
             ...((report['warnings'] as List).whereType<String>().map((warning) => Padding(
               padding: const EdgeInsets.only(bottom: 4),
-              child: Text('• $warning', style: const TextStyle(color: Colors.orangeAccent, fontSize: 12)),
+              child: Text('• ${_localizedEpubAuditWarning(warning)}', style: const TextStyle(color: Colors.orangeAccent, fontSize: 12)),
             ))),
           ],
           if (longSections.isNotEmpty) ...[

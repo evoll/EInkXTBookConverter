@@ -1,3 +1,8 @@
+## Stage 4.410 — localize Android EPUB audit warnings
+
+- Replace raw parser and URI exception details in offline EPUB audit warnings with localized recovery messages; keep internal report data useful without showing exception strings in the Android interface.
+- Synchronize product version 0.4.309, web stage 4.410 and Android build number 4410.
+
 ## Stage 4.409 — clarify Android AZW8 metadata support
 
 - Include AZW8 in the Android metadata editor's supported-output and unsupported-series guidance, matching native MOBI/KF8 export capabilities.

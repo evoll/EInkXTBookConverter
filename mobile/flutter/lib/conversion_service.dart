@@ -519,8 +519,8 @@ class ConversionService {
           missingManifestResources.add({'source': opfPath, 'target': href, 'resolved_target': target,
             'kind': 'manifest-resource', 'attribute': 'href', 'candidates': <String>[]});
         }
-      } on FormatException catch (error) {
-        warnings.add('Небезопасная ссылка manifest "$href": ${error.message}');
+      } on FormatException catch (_) {
+        warnings.add('Небезопасная ссылка manifest "$href".');
       }
     }
     final checkedResources = <Map<String, Object?>>[];
@@ -563,8 +563,8 @@ class ConversionService {
           'kind': kind,
           'attribute': ?attribute,
         });
-      } on FormatException catch (error) {
-        warnings.add('Небезопасная ссылка на ресурс "$href" в "$source": ${error.message}');
+      } on FormatException catch (_) {
+        warnings.add('Небезопасная ссылка на ресурс "$href" в "$source".');
       }
     }
 
@@ -621,8 +621,8 @@ class ConversionService {
             }
           }
         }
-      } catch (error) {
-        warnings.add('Не удалось проверить ресурсы XML "$path": $error');
+      } catch (_) {
+        warnings.add('Не удалось проверить ресурсы XML "$path".');
       }
     }
     for (final item in manifest.childElements.where((e) => e.name.local == 'item')) {
@@ -644,8 +644,8 @@ class ConversionService {
         for (final match in cssImportPattern.allMatches(css)) {
           inspectReference(path, match.group(1) ?? '', 'css');
         }
-      } catch (error) {
-        warnings.add('Не удалось проверить CSS "$path": $error');
+      } catch (_) {
+        warnings.add('Не удалось проверить CSS "$path".');
       }
     }
     final repairableResourceIssues = <Map<String, Object?>>[
@@ -715,8 +715,8 @@ class ConversionService {
         for (final entry in counts.entries.where((entry) => entry.value > 1)) {
           duplicateIds.add({'source': path, 'id': entry.key, 'count': entry.value});
         }
-      } catch (error) {
-        warnings.add('Не удалось разобрать XML-ресурс "$path": $error');
+      } catch (_) {
+        warnings.add('Не удалось разобрать XML-ресурс "$path".');
       }
     }
     for (final entry in documents.entries) {
@@ -777,9 +777,9 @@ class ConversionService {
                 }
               }
             }
-          } on FormatException catch (error) {
+          } on FormatException catch (_) {
             navigationIssues.add({'kind': 'invalid-link', 'source': path, 'target': href,
-              'message': error.message});
+              'message': 'Некорректная ссылка EPUB.'});
           }
         }
         for (var index = 0; index < element.childElements.length; index++) {
