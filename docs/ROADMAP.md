@@ -1,3 +1,9 @@
+## Stage 4.403 — localize Android image preview failures
+
+- Show a localized recovery message for image inventory and image rendering errors instead of displaying exception text or internal paths in the Android preview sheet.
+- Add Flutter widget coverage for Russian and English messaging and hidden exception details.
+- Product version 0.4.302; web stage 4.403; Android build 4403.
+
 ## Stage 4.402 — localize Android server connection errors
 
 - Keep server-provided exception text and full endpoint details out of the persistent connection status. Show a localized message with the checks relevant to address, API key and network access.

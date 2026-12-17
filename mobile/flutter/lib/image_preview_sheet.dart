@@ -94,7 +94,7 @@ class _ImagePreviewSheetState extends State<ImagePreviewSheet> {
               child: FutureBuilder<List<BookAsset>>(
                 future: _images,
                 builder: (context, snapshot) {
-                  if (snapshot.hasError) return _error(snapshot.error);
+                  if (snapshot.hasError) return _error();
                   final images = snapshot.data;
                   if (images == null) {
                     return const Center(child: CircularProgressIndicator());
@@ -119,8 +119,11 @@ class _ImagePreviewSheetState extends State<ImagePreviewSheet> {
     ),
   );
 
-  Widget _error(Object? error) => Center(
-    child: Text(_t('Ошибка предпросмотра: $error', 'Preview failed: $error')),
+  Widget _error() => Center(
+    child: Text(_t(
+      'Не удалось показать изображения. Проверьте книгу и повторите попытку.',
+      'Could not display the images. Check the book and try again.',
+    )),
   );
 
   Widget _buildPreview(List<BookAsset> images) {
@@ -137,7 +140,7 @@ class _ImagePreviewSheetState extends State<ImagePreviewSheet> {
             key: ValueKey(_index),
             future: _preview,
             builder: (context, snapshot) {
-              if (snapshot.hasError) return _error(snapshot.error);
+              if (snapshot.hasError) return _error();
               final preview = snapshot.data;
               if (preview == null) {
                 return const Center(child: CircularProgressIndicator());

@@ -1,3 +1,9 @@
+## Stage 4.403 — localize Android image preview failures
+
+- Product version: 0.4.302; web stage: 4.403; Android build: 4403.
+- Replace raw preview exceptions with Russian or English recovery text so local paths and server details are not shown in the image sheet.
+- Add a widget regression test for both languages and exception-detail suppression.
+
 ## Stage 4.402 — localize Android server connection errors
 
 - Product version: 0.4.301; web stage: 4.402; Android build: 4402.
