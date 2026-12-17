@@ -888,3 +888,25 @@ def test_fb2_zip_native_input_and_output_roundtrip(tmp_path):
     with zipfile.ZipFile(exported) as archive:
         assert archive.namelist() == ["book.fb2"]
         assert b"Compressed FictionBook content." in archive.read("book.fb2")
+
+
+def test_fb2_zip_rejects_path_traversal_without_extracting(tmp_path):
+    from zipfile import ZipFile
+
+    import pytest
+
+    from einkxt_book_converter.importers.fb2_archive import FB2ArchiveError, import_fb2_zip
+
+    source = tmp_path / "unsafe.fb2.zip"
+    escaped = tmp_path.parent / "escape.fb2"
+    assert not escaped.exists()
+    with ZipFile(source, "w") as archive:
+        archive.writestr(
+            "../escape.fb2",
+            '<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">'
+            '<description/><body><section/></body></FictionBook>',
+        )
+
+    with pytest.raises(FB2ArchiveError, match="unsafe member path"):
+        import_fb2_zip(source)
+    assert not escaped.exists()
