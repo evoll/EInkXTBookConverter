@@ -54,9 +54,12 @@ def _read_pdb(path: Path) -> list[bytes]:
     if size > MAX_KF8_FILE_SIZE:
         raise MobiImportError("AZW3 file exceeds the 512 MiB input safety limit.")
     try:
-        raw = path.read_bytes()
+        with path.open("rb") as source:
+            raw = source.read(MAX_KF8_FILE_SIZE + 1)
     except OSError as exc:
         raise MobiImportError(f"Cannot read AZW3: {exc}") from exc
+    if len(raw) > MAX_KF8_FILE_SIZE:
+        raise MobiImportError("AZW3 file exceeds the 512 MiB input safety limit.")
     if len(raw) < 86 or raw[60:68] not in (b"BOOKMOBI", b"TEXtREAd"):
         raise MobiImportError("AZW3 is not a recognized PalmDB/Mobipocket container.")
     count = _u16(raw, 76)

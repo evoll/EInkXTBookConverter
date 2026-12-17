@@ -100,8 +100,13 @@ def import_mobi(path: Path) -> BookDocument:
         raise MobiImportError(f'Cannot stat MOBI: {e}') from e
     if file_size > MAX_MOBI_FILE_SIZE:
         raise MobiImportError('MOBI file exceeds the 512 MiB input safety limit.')
-    try: raw=path.read_bytes()
-    except OSError as e: raise MobiImportError(f'Cannot read MOBI: {e}') from e
+    try:
+        with path.open('rb') as source:
+            raw = source.read(MAX_MOBI_FILE_SIZE + 1)
+    except OSError as e:
+        raise MobiImportError(f'Cannot read MOBI: {e}') from e
+    if len(raw) > MAX_MOBI_FILE_SIZE:
+        raise MobiImportError('MOBI file exceeds the 512 MiB input safety limit.')
     if len(raw)<86: raise MobiImportError('File is too short to be a Palm database.')
     if raw[60:68] not in (b'BOOKMOBI',b'TEXtREAd'): raise MobiImportError('Palm database is not a recognized Mobipocket/PalmDOC book.')
     count=struct.unpack_from('>H',raw,76)[0]

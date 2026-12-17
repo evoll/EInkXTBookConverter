@@ -1,3 +1,8 @@
+## Stage 4.414 — cap MOBI and AZW3 source reads
+
+- Retain the 512 MiB file-size preflight and enforce the same limit while reading MOBI/AZW3 sources, so files that grow after `stat()` cannot bypass the memory bound.
+- Synchronize product version 0.4.313, web stage 4.414 and Android build number 4414.
+
 ## Stage 4.413 — bound FB3 input reads
 
 - Check the FB3 source size before loading it and cap the read at the existing 512 MiB archive limit, including files that grow after the initial size check.
