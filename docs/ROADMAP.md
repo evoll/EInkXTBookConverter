@@ -1,3 +1,10 @@
+## Stage 4.408 — test cross-format metadata and image references
+
+- Extend native metadata round-trip regression coverage from EPUB to FB2, FB2.zip, FB3 and FB3.zip.
+- Use an embedded PNG fixture and verify exported image references still resolve to retained resource bytes after metadata edits; confirm the source EPUB remains unchanged.
+- Keep the broader preview-equivalence, malformed-input and bounded-memory fixture backlog open.
+- Product version 0.4.307; web stage 4.408; Android build 4408.
+
 ## Stage 4.407 — retry transient Android SDK archive failures
 
 - Retry the Android SAF JVM Gradle check when SDK Manager reports a corrupt ZIP/archive or transient Android SDK package install failure, alongside existing throttling retries.
@@ -316,7 +323,7 @@ Requested 2026-12-13. This is a new feature backlog, not an implemented stage.
 - [x] Add Original, Photo, 4 gray levels, 16 gray levels, Monochrome engraving, Document and Custom image processing presets independent of device profiles (Stage 4.361).
 - [x] Support independent cover and interior image settings across Desktop, browser-local Web, self-hosted API and offline Android (Stage 4.377); per-image opt-out applies within the enabled scope.
 - [x] Implement Desktop, browser-local Web, Android offline and optional native API paths; keep GitHub Pages independent of a server (Stages 4.373–4.374). Offline Android applies cover edits to EPUB, FB2 and FB3; Stage 4.391 passes edits through the native API for its supported output formats.
-- [ ] Add broader cross-platform fixtures for metadata round trips, preview/export equivalence, resource references, bounded memory and malformed inputs.
+- [ ] Add broader cross-platform fixtures for metadata round trips, preview/export equivalence, resource references, bounded memory and malformed inputs. Stage 4.408 adds native EPUB-to-FB2/FB3 and ZIP-wrapper metadata/resource-reference round trips.
 - [x] Keep Android image-preview validation errors localized and verify analysis, tests and platform builds in CI (Stages 4.392–4.393).
 - [ ] Continue existing SAF URI lazy-read, queue memory, format parity and physical-device validation backlog.
 

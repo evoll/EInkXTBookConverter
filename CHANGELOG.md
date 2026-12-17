@@ -1,3 +1,10 @@
+## Stage 4.408 — test cross-format metadata and image references
+
+- Extend native metadata round-trip regression coverage from EPUB to FB2, FB2.zip, FB3 and FB3.zip.
+- Use an embedded PNG fixture and verify exported image references still resolve to retained resource bytes after metadata edits; confirm the source EPUB remains unchanged.
+- Keep the broader preview-equivalence, malformed-input and bounded-memory fixture backlog open.
+- Product version 0.4.307; web stage 4.408; Android build 4408.
+
 ## Stage 4.407 — retry transient Android SDK archive failures
 
 - Retry the Android SAF JVM Gradle check when SDK Manager reports a corrupt ZIP/archive or transient Android SDK package install failure, alongside existing throttling retries.

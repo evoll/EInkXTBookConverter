@@ -1,13 +1,17 @@
+import base64
 from pathlib import Path
 from zipfile import ZipFile
 from xml.etree import ElementTree as ET
 
 import pytest
 
+from einkxt_book_converter.book_model import ContentNode
 from einkxt_book_converter.conversion.dispatcher import convert_file
 from einkxt_book_converter.conversion_options import ConversionOptions
 from einkxt_book_converter.exporters.epub import export_epub
 from einkxt_book_converter.importers.epub import import_epub
+from einkxt_book_converter.importers.fb2 import import_fb2
+from einkxt_book_converter.importers.fb3 import import_fb3
 from einkxt_book_converter.importers.text import import_txt
 from einkxt_book_converter.xml_nodes import from_element
 
@@ -25,6 +29,8 @@ def source_epub(tmp_path: Path) -> Path:
     book.metadata.publisher = "Original publisher"
     book.metadata.series = "Original series"
     book.metadata.series_index = "1"
+    book.metadata.subjects = ["Original subject"]
+    book.metadata.date = "2020-01-02"
     book.properties["epub_metadata_xml"] = from_element(ET.fromstring(
         '<metadata xmlns="http://www.idpf.org/2007/opf" xmlns:dc="http://purl.org/dc/elements/1.1/">'
         '<dc:creator id="author">Original Author</dc:creator>'
@@ -34,6 +40,11 @@ def source_epub(tmp_path: Path) -> Path:
         '<meta refines="#collection" property="collection-type">set</meta>'
         '</metadata>'
     ))
+    image_payload = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l6sAAAAASUVORK5CYII=")
+    book.resources["fixture-image"] = ("image/png", image_payload)
+    book.bodies[0].children.append(ContentNode("p", children=[
+        ContentNode("img", attributes={"src": "fixture-image", "alt": "Fixture image"})
+    ]))
     destination = tmp_path / "source.epub"
     export_epub(book, destination, version="3.0")
     return destination
@@ -80,3 +91,49 @@ def test_metadata_edits_reject_unsupported_output_and_invalid_values(source_epub
     with pytest.raises(ValueError, match="native EPUB"):
         convert_file(source_epub, output, options=ConversionOptions(metadata_overrides={"title": "Unused"}))
     assert not output.exists()
+
+
+@pytest.mark.parametrize(("extension", "importer"), [
+    (".fb2", import_fb2),
+    (".fb2.zip", import_fb2),
+    (".fb3", import_fb3),
+    (".fb3.zip", import_fb3),
+])
+def test_fictionbook_metadata_edits_preserve_unedited_fields_and_image_references(
+    source_epub, tmp_path, extension, importer
+):
+    source_bytes = source_epub.read_bytes()
+    destination = tmp_path / f"edited{extension}"
+    options = ConversionOptions(metadata_overrides={
+        "title": "Edited title",
+        "authors": ["Edited author", "Second author"],
+    })
+
+    convert_file(source_epub, destination, options=options)
+
+    assert source_epub.read_bytes() == source_bytes
+    restored = importer(destination)
+    assert restored.metadata.title == "Edited title"
+    assert restored.metadata.authors == ["Edited author", "Second author"]
+    assert restored.metadata.language == "en"
+    assert restored.metadata.identifiers == ["urn:example:original"]
+    assert restored.metadata.description == "Original description"
+    assert restored.metadata.publisher == "Original publisher"
+    assert restored.metadata.subjects == ["Original subject"]
+    assert restored.metadata.date == "2020-01-02"
+
+    image_payload = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l6sAAAAASUVORK5CYII=")
+    assert any(payload == image_payload for _media, payload in restored.resources.values())
+    image_references = []
+    for node in restored.walk():
+        if node.tag.rsplit("}", 1)[-1] not in {"image", "img"}:
+            continue
+        reference = (
+            node.attributes.get("src")
+            or node.attributes.get("href")
+            or node.attributes.get("{http://www.w3.org/1999/xlink}href")
+        )
+        if reference:
+            image_references.append(reference.removeprefix("#"))
+    assert image_references
+    assert all(reference in restored.resources for reference in image_references)
