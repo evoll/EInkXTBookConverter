@@ -175,3 +175,47 @@ def test_invalid_tonal_options(options):
     Image.new("RGB", (4, 4)).save(buffer, format="PNG")
     with pytest.raises(ValueError):
         optimize_image(buffer.getvalue(), "image/png", **options)
+
+
+def test_processed_cover_preview_matches_export_with_separate_scopes():
+    from einkxt_book_converter.book_model import BookDocument
+    from einkxt_book_converter.conversion_options import ConversionOptions
+    from einkxt_book_converter.engine.eink_optimize import (
+        image_optimization_settings, optimize_document_images, optimize_image,
+    )
+
+    source = make_image("RGB")
+    options = ConversionOptions(
+        optimize_images=True,
+        optimize_cover_images=True,
+        optimize_interior_images=False,
+        image_max_side=128,
+        image_grayscale=True,
+        image_gray_levels=4,
+        image_dither="atkinson",
+        image_brightness=1.1,
+    )
+    settings = image_optimization_settings(options)
+    preview, preview_media = optimize_image(source, "image/png", **settings)
+    book = BookDocument(
+        cover_bytes=source,
+        cover_media_type="image/png",
+        resources={"images/shared.png": ("image/png", source)},
+    )
+
+    changed = optimize_document_images(
+        book,
+        optimize_cover=options.optimize_cover_images,
+        optimize_interior=options.optimize_interior_images,
+        **settings,
+    )
+
+    assert changed == 1
+    assert book.resources["images/shared.png"] == ("image/png", source)
+    assert book.cover_bytes == preview
+    assert book.cover_media_type == preview_media == "image/png"
+    cover_copies = [
+        (media, data) for key, (media, data) in book.resources.items()
+        if key.startswith("images/shared.png.einkxt-cover")
+    ]
+    assert cover_copies == [(preview_media, preview)]
