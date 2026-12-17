@@ -1,3 +1,9 @@
+## Stage 4.400 — handle Android picker failures safely
+
+- Catch failures from the Android file and folder pickers, keep exception internals out of the interface, and show localized permission and retry guidance.
+- Add source-contract regression checks for file and folder picker error handling.
+- Product version 0.4.299; web stage 4.400; Android build 4400.
+
 ## Stage 4.399 — localize Android file-picker source errors
 
 - Pass the selected language to bounded queue-identity reads, translate file-access and source-change errors, and avoid surfacing raw platform exceptions when file-picker access fails.

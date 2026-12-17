@@ -67,6 +67,22 @@ def test_android_file_picker_retains_paths_instead_of_eagerly_loading_payloads()
     assert "SelectedBook(file.name, null, sourcePath: sourcePath, sizeBytes: length)" in picker
     assert "file.readAsBytes()" in picker  # Compatibility fallback when the platform picker supplies no path.
 
+
+def test_android_file_and_folder_picker_failures_are_localized_without_raw_exception_details() -> None:
+    file_picker = MAIN.split("Future<void> _pickBooks()", 1)[1].split(
+        "Future<void> _pickFolder()", 1
+    )[0]
+    folder_picker = MAIN.split("Future<void> _pickFolder()", 1)[1].split(
+        "Future<ConvertedBook> _convertOneBook", 1
+    )[0]
+
+    assert "files = await FilePicker.pickFiles(" in file_picker
+    assert "Could not open the file picker." in file_picker
+    assert "Не удалось открыть выбор файлов." in file_picker
+    assert "Could not open the folder." not in folder_picker
+    assert "Check access permission and try selecting it again." in folder_picker
+    assert "Проверьте разрешение на доступ и попробуйте выбрать её снова." in folder_picker
+
 def test_android_concurrency_is_bounded_and_persisted() -> None:
     settings = MAIN.split("Map<String, Object?> _conversionSettingsSnapshot()", 1)[1].split("Future<void> _saveConversionSettings()", 1)[0]
     converter = MAIN.split("Future<void> _convert()", 1)[1].split("bool _canAnalyzeOffline", 1)[0]

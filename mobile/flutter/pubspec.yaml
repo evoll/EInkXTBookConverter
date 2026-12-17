@@ -1,9 +1,9 @@
 name: einkxt_book_converter
 description: Native offline ebook conversion for e-ink readers.
 publish_to: none
- # Stage 4.399: localize Android file-picker source errors.
+ # Stage 4.400: handle Android picker failures safely.
  # Batch output reserves collision-safe temporary handoff files.
-version: 0.4.298+4399
+version: 0.4.299+4400
 environment:
   sdk: ">=3.13.0 <4.0.0"
 dependencies:

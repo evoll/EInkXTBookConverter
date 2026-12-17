@@ -782,10 +782,19 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   }
   Future<void> _pickBooks() async {
     final allowed = _allowedInputExtensions.map((extension) => extension.replaceFirst('.', '')).toList()..sort();
-    final files = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: allowed,
-    );
+    final List<PlatformFile> files;
+    try {
+      files = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: allowed,
+      );
+    } catch (_) {
+      _showMessage(_t(
+        'Не удалось открыть выбор файлов. Проверьте разрешение на доступ и попробуйте снова.',
+        'Could not open the file picker. Check access permission and try again.',
+      ));
+      return;
+    }
     if (files.isEmpty) return;
     final picked = <SelectedBook>[];
     for (final file in files) {
@@ -912,8 +921,11 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           imported.readFailures == 0) {
         _showMessage(_t('В папке не найдено поддерживаемых книг.', 'No supported books were found in the folder.'));
       }
-    } catch (error) {
-      _showMessage(_t('Не удалось открыть папку: $error', 'Could not open folder: $error'));
+    } catch (_) {
+      _showMessage(_t(
+        'Не удалось открыть папку. Проверьте разрешение на доступ и попробуйте выбрать её снова.',
+        'Could not open the folder. Check access permission and try selecting it again.',
+      ));
     }
   }
 

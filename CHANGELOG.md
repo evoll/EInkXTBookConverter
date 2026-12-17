@@ -1,3 +1,9 @@
+## Stage 4.400 — handle Android picker failures safely
+
+- Product version: 0.4.299; web stage: 4.400; Android build: 4400.
+- Catch file and folder picker errors, show localized recovery guidance, and do not display raw platform exceptions.
+- Add source-contract checks for both picker failure paths.
+
 ## Stage 4.399 — localize Android file-picker source errors
 
 - Product version: 0.4.298; web stage: 4.399; Android build: 4399.
