@@ -11,6 +11,7 @@ from einkxt_book_converter.conversion_options import ConversionOptions
 from einkxt_book_converter.exporters.epub import export_epub
 from einkxt_book_converter.importers.epub import import_epub
 from einkxt_book_converter.importers.fb2 import import_fb2
+from einkxt_book_converter.importers.fb2_archive import import_fb2_zip
 from einkxt_book_converter.importers.fb3 import import_fb3
 from einkxt_book_converter.importers.text import import_txt
 from einkxt_book_converter.xml_nodes import from_element
@@ -95,7 +96,7 @@ def test_metadata_edits_reject_unsupported_output_and_invalid_values(source_epub
 
 @pytest.mark.parametrize(("extension", "importer"), [
     (".fb2", import_fb2),
-    (".fb2.zip", import_fb2),
+    (".fb2.zip", import_fb2_zip),
     (".fb3", import_fb3),
     (".fb3.zip", import_fb3),
 ])
@@ -112,15 +113,7 @@ def test_fictionbook_metadata_edits_preserve_unedited_fields_and_image_reference
     convert_file(source_epub, destination, options=options)
 
     assert source_epub.read_bytes() == source_bytes
-    if extension == ".fb2.zip":
-        with ZipFile(destination) as archive:
-            members = [name for name in archive.namelist() if name.lower().endswith(".fb2")]
-            assert len(members) == 1
-            extracted = tmp_path / "edited-from-zip.fb2"
-            extracted.write_bytes(archive.read(members[0]))
-        restored = import_fb2(extracted)
-    else:
-        restored = importer(destination)
+    restored = importer(destination)
     assert restored.metadata.title == "Edited title"
     assert restored.metadata.authors == ["Edited author", "Second author"]
     assert restored.metadata.language == "en"
