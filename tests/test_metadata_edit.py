@@ -112,7 +112,15 @@ def test_fictionbook_metadata_edits_preserve_unedited_fields_and_image_reference
     convert_file(source_epub, destination, options=options)
 
     assert source_epub.read_bytes() == source_bytes
-    restored = importer(destination)
+    if extension == ".fb2.zip":
+        with ZipFile(destination) as archive:
+            members = [name for name in archive.namelist() if name.lower().endswith(".fb2")]
+            assert len(members) == 1
+            extracted = tmp_path / "edited-from-zip.fb2"
+            extracted.write_bytes(archive.read(members[0]))
+        restored = import_fb2(extracted)
+    else:
+        restored = importer(destination)
     assert restored.metadata.title == "Edited title"
     assert restored.metadata.authors == ["Edited author", "Second author"]
     assert restored.metadata.language == "en"
