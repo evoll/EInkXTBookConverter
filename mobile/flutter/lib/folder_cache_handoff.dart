@@ -6,27 +6,51 @@ Future<String> bookDeduplicationKeyForFile(
   File file, {
   required int expectedLength,
   int maxBytes = 128 * 1024 * 1024,
+  bool english = true,
 }) async {
+  String message(String russian, String englishText) => english ? englishText : russian;
   if (expectedLength < 0 || expectedLength > maxBytes) {
-    throw const FormatException('The selected book exceeds the 128 MiB per-file limit.');
+    throw FormatException(message(
+      'Выбранная книга превышает лимит 128 МиБ на файл.',
+      'The selected book exceeds the 128 MiB per-file limit.',
+    ));
   }
   var first = 0x811c9dc5;
   var second = 0x9e3779b9;
   var total = 0;
-  await for (final chunk in file.openRead()) {
-    total += chunk.length;
-    if (total > maxBytes || total > expectedLength) {
-      throw const FormatException('The selected book changed while its queue identity was calculated.');
+  try {
+    await for (final chunk in file.openRead()) {
+      total += chunk.length;
+      if (total > maxBytes) {
+        throw FormatException(message(
+          'Выбранная книга превышает лимит 128 МиБ на файл.',
+          'The selected book exceeds the 128 MiB per-file limit.',
+        ));
+      }
+      if (total > expectedLength) {
+        throw FormatException(message(
+          'Файл изменился во время подготовки очереди.',
+          'The selected book changed while its queue identity was calculated.',
+        ));
+      }
+      for (final byte in chunk) {
+        first = ((first ^ byte) * 0x01000193) & 0xffffffff;
+        second = ((second * 33) ^ (byte + 0x9d)) & 0xffffffff;
+      }
+      // Let Flutter render between chunks when hashing a large path-backed book.
+      await Future<void>.delayed(Duration.zero);
     }
-    for (final byte in chunk) {
-      first = ((first ^ byte) * 0x01000193) & 0xffffffff;
-      second = ((second * 33) ^ (byte + 0x9d)) & 0xffffffff;
-    }
-    // Let Flutter render between chunks when hashing a large path-backed book.
-    await Future<void>.delayed(Duration.zero);
+  } on FileSystemException {
+    throw FormatException(message(
+      'Не удалось прочитать исходный файл. Проверьте доступ к нему и выберите книгу снова.',
+      'Could not read the source file. Check file access and select the book again.',
+    ));
   }
   if (total != expectedLength) {
-    throw const FormatException('The selected book changed while its queue identity was calculated.');
+    throw FormatException(message(
+      'Файл изменился во время подготовки очереди.',
+      'The selected book changed while its queue identity was calculated.',
+    ));
   }
   final fingerprint = '${first.toRadixString(16).padLeft(8, '0')}'
       '${second.toRadixString(16).padLeft(8, '0')}';

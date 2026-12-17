@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:einkxt_book_converter/folder_import_service.dart';
+import 'package:einkxt_book_converter/folder_cache_handoff.dart';
 
 void main() {
   late Directory tempDirectory;
@@ -78,5 +79,44 @@ void main() {
     expect(result.books, hasLength(1));
     expect(result.books.single.sizeBytes, 0);
     expect(result.skippedLimits, 0);
+  });
+
+  test('path-backed selection identity localizes source read and change errors', () async {
+    final missing = File('${tempDirectory.path}/missing.epub');
+    await expectLater(
+      bookDeduplicationKeyForFile('missing.epub', missing, expectedLength: 4, english: false),
+      throwsA(isA<FormatException>().having(
+        (error) => error.message,
+        'message',
+        contains('Не удалось прочитать исходный файл.'),
+      )),
+    );
+    await expectLater(
+      bookDeduplicationKeyForFile('missing.epub', missing, expectedLength: 4, english: true),
+      throwsA(isA<FormatException>().having(
+        (error) => error.message,
+        'message',
+        contains('Could not read the source file.'),
+      )),
+    );
+
+    final changed = File('${tempDirectory.path}/changed.epub');
+    await changed.writeAsBytes([1, 2], flush: true);
+    await expectLater(
+      bookDeduplicationKeyForFile('changed.epub', changed, expectedLength: 1, english: false),
+      throwsA(isA<FormatException>().having(
+        (error) => error.message,
+        'message',
+        contains('Файл изменился во время подготовки очереди.'),
+      )),
+    );
+    await expectLater(
+      bookDeduplicationKeyForFile('changed.epub', changed, expectedLength: 1, english: true),
+      throwsA(isA<FormatException>().having(
+        (error) => error.message,
+        'message',
+        contains('The selected book changed while its queue identity was calculated.'),
+      )),
+    );
   });
 }

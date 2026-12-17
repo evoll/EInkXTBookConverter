@@ -808,6 +808,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             File(sourcePath),
             expectedLength: length,
             maxBytes: _maxInputFileBytes,
+            english: _useEnglish,
           );
           picked.add(selectedBook.withDeduplicationKey(deduplicationKey));
         } else {
@@ -819,7 +820,16 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           picked.add(SelectedBook(file.name, bytes));
         }
       } catch (error) {
-        _showMessage(_t('Не удалось прочитать файл ${file.name}: $error', 'Could not read ${file.name}: $error'));
+        final detail = error is FormatException
+            ? error.message
+            : _t(
+                'Исходный файл больше недоступен. Проверьте доступ к нему и выберите его снова.',
+                'The source file is no longer readable. Check file access and select it again.',
+              );
+        _showMessage(_t(
+          'Не удалось прочитать файл ${file.name}: $detail',
+          'Could not read ${file.name}: $detail',
+        ));
       }
     }
     await _addBooks(picked);

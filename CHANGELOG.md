@@ -1,3 +1,9 @@
+## Stage 4.399 — localize Android file-picker source errors
+
+- Product version: 0.4.298; web stage: 4.399; Android build: 4399.
+- Localize failures while Android fingerprints a selected file and replaces raw file-system details with a recovery message. Preserve actionable localized size and source-changed errors.
+- Add Russian and English regression coverage for missing and changed path-backed files.
+
 ## Stage 4.398 — test localized Android source read errors
 
 - Product version: 0.4.297; web stage: 4.398; Android build: 4398.

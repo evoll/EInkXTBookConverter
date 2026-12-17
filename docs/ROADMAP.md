@@ -1,3 +1,9 @@
+## Stage 4.399 — localize Android file-picker source errors
+
+- Pass the selected language to bounded queue-identity reads, translate file-access and source-change errors, and avoid surfacing raw platform exceptions when file-picker access fails.
+- Add Russian and English regression coverage for missing and changed path-backed files.
+- Product version 0.4.298; web stage 4.399; Android build 4399.
+
 ## Stage 4.398 — test localized Android source read errors
 
 - Add Flutter regression coverage for Russian and English messages when a path-backed queued source has disappeared.
