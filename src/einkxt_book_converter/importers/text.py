@@ -4,6 +4,23 @@ from pathlib import Path
 import re
 from ..book_model import BookDocument, BookMetadata, ContentNode
 
+MAX_TEXT_FILE_SIZE = 256 * 1024 * 1024
+
+
+def _read_text_bytes(path: Path) -> bytes:
+    """Read text sources within a stable byte ceiling, including concurrent growth."""
+    source = Path(path)
+    try:
+        if source.stat().st_size > MAX_TEXT_FILE_SIZE:
+            raise ValueError("Text input exceeds the 256 MiB safety limit.")
+        with source.open("rb") as stream:
+            data = stream.read(MAX_TEXT_FILE_SIZE + 1)
+    except OSError as exc:
+        raise OSError("Unable to read text input.") from exc
+    if len(data) > MAX_TEXT_FILE_SIZE:
+        raise ValueError("Text input exceeds the 256 MiB safety limit.")
+    return data
+
 
 _BOM_ENCODINGS = (
     (b"\x00\x00\xfe\xff", "utf-32"),
@@ -41,7 +58,7 @@ def inspect_text_encoding(path: Path) -> dict[str, object]:
     this function reports that uncertainty rather than claiming charset
     detection is definitive.
     """
-    data = Path(path).read_bytes()
+    data = _read_text_bytes(path)
     codec, method, confidence, bom_bytes = _select_text_encoding(data)
     warnings: list[str] = []
     result: dict[str, object] = {
@@ -68,7 +85,7 @@ def _read(path: Path, encoding: str = "auto") -> tuple[str, str]:
     UTF-8, Windows-1251, Windows-1252, then ISO-8859-1 fallback.
     Callers that know the source encoding can pass it explicitly.
     """
-    data = Path(path).read_bytes()
+    data = _read_text_bytes(path)
     requested = (encoding or "auto").strip().lower().replace("_", "-")
     if requested not in {"auto", "detect"}:
         try:

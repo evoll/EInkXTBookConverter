@@ -1,3 +1,9 @@
+## Stage 4.415 — bound text and Markdown source reads
+
+- Reject TXT/Markdown files over 256 MiB before parsing and enforce the same cap during reads, including files that grow after the initial size check.
+- Return a generic source-access error instead of including local filesystem paths.
+- Synchronize product version 0.4.314, web stage 4.415 and Android build number 4415.
+
 ## Stage 4.414 — cap MOBI and AZW3 source reads
 
 - Retain the 512 MiB file-size preflight and enforce the same limit while reading MOBI/AZW3 sources, so files that grow after `stat()` cannot bypass the memory bound.
