@@ -105,7 +105,15 @@ class SelectedBook {
       ));
     }
     final file = File(path);
-    final length = await file.length();
+    final int length;
+    try {
+      length = await file.length();
+    } on FileSystemException {
+      throw FormatException(message(
+        'Исходный файл больше недоступен. Проверьте доступ к нему и добавьте книгу в очередь снова.',
+        'The source file is no longer readable. Check file access and add the book to the queue again.',
+      ));
+    }
     if (length > maxBytes) {
       throw FormatException(message(
         'Выбранная книга превышает лимит 128 МиБ на файл.',
@@ -123,19 +131,26 @@ class SelectedBook {
     var total = 0;
     var firstFingerprint = 0x811c9dc5;
     var secondFingerprint = 0x9e3779b9;
-    await for (final chunk in file.openRead()) {
-      if (chunk.length > maxBytes - total) {
-        throw FormatException(message(
-          'Выбранная книга превышает лимит 128 МиБ на файл.',
-          'The selected book exceeds the 128 MiB per-file limit.',
-        ));
+    try {
+      await for (final chunk in file.openRead()) {
+        if (chunk.length > maxBytes - total) {
+          throw FormatException(message(
+            'Выбранная книга превышает лимит 128 МиБ на файл.',
+            'The selected book exceeds the 128 MiB per-file limit.',
+          ));
+        }
+        for (final byte in chunk) {
+          firstFingerprint = ((firstFingerprint ^ byte) * 0x01000193) & 0xffffffff;
+          secondFingerprint = ((secondFingerprint * 33) ^ (byte + 0x9d)) & 0xffffffff;
+        }
+        builder.add(chunk);
+        total += chunk.length;
       }
-      for (final byte in chunk) {
-        firstFingerprint = ((firstFingerprint ^ byte) * 0x01000193) & 0xffffffff;
-        secondFingerprint = ((secondFingerprint * 33) ^ (byte + 0x9d)) & 0xffffffff;
-      }
-      builder.add(chunk);
-      total += chunk.length;
+    } on FileSystemException {
+      throw FormatException(message(
+        'Не удалось прочитать исходный файл. Проверьте доступ к нему и добавьте книгу в очередь снова.',
+        'Could not read the source file. Check file access and add the book to the queue again.',
+      ));
     }
     if (total != length || (queuedLength != null && total != queuedLength)) {
       throw FormatException(message(
