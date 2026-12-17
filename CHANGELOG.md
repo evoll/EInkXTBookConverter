@@ -1,3 +1,9 @@
+## Stage 4.404 — localize Android book analysis errors
+
+- Product version: 0.4.303; web stage: 4.404; Android build: 4404.
+- Localize failures from metadata reading, chapter analysis, EPUB audit and EPUB repair without exposing exception contents or provider paths.
+- Add source-contract checks for both error languages and hidden exception details.
+
 ## Stage 4.403 — localize Android image preview failures
 
 - Product version: 0.4.302; web stage: 4.403; Android build: 4403.

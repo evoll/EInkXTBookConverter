@@ -84,6 +84,22 @@ def test_android_file_and_folder_picker_failures_are_localized_without_raw_excep
     assert "Check access permission and try selecting it again." in folder_picker
     assert "Проверьте разрешение на доступ и попробуйте выбрать её снова." in folder_picker
 
+
+def test_android_book_analysis_errors_are_localized_without_raw_exception_details() -> None:
+    metadata = MAIN.split("Future<void> _editMetadata", 1)[1].split(
+        "Future<Map<String, Object>> _readMetadata", 1
+    )[0]
+    book_operations = MAIN.split("Future<void> _previewSelectedBook()", 1)[1].split(
+        "Widget _buildEpubAuditReport()", 1
+    )[0]
+
+    assert "Could not read the book metadata." in metadata
+    assert "${snapshot.error}" not in metadata
+    assert "Could not analyze the book structure." in book_operations
+    assert "Could not audit the EPUB." in book_operations
+    assert "Could not repair the EPUB." in book_operations
+    assert "$error" not in book_operations
+
 def test_android_concurrency_is_bounded_and_persisted() -> None:
     settings = MAIN.split("Map<String, Object?> _conversionSettingsSnapshot()", 1)[1].split("Future<void> _saveConversionSettings()", 1)[0]
     converter = MAIN.split("Future<void> _convert()", 1)[1].split("bool _canAnalyzeOffline", 1)[0]

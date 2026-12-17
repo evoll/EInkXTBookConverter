@@ -1,3 +1,9 @@
+## Stage 4.404 — localize Android book analysis errors
+
+- Show Russian or English recovery text for metadata reading, chapter analysis, EPUB audit and EPUB repair instead of raw exception details.
+- Keep provider paths and server exception text out of these interface messages; add source-contract regression checks.
+- Product version 0.4.303; web stage 4.404; Android build 4404.
+
 ## Stage 4.403 — localize Android image preview failures
 
 - Show a localized recovery message for image inventory and image rendering errors instead of displaying exception text or internal paths in the Android preview sheet.
