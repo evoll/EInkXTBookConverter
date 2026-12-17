@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'conversion_service.dart';
+import 'conversion_error_message.dart';
 import 'batch_output_service.dart';
 import 'folder_cache_handoff.dart';
 import 'folder_import_service.dart';
@@ -1204,7 +1205,11 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           String message;
           if (converted == null) {
             final error = failures[book];
-            message = error is FormatException ? '${book.queueLabel}: ${error.message}' : _t('${book.queueLabel}: ошибка конвертации: $error', '${book.queueLabel}: conversion failed: $error');
+            message = localizedConversionFailureMessage(
+              queueLabel: book.queueLabel,
+              error: error,
+              english: _useEnglish,
+            );
           } else {
             try {
               String? savedPath;

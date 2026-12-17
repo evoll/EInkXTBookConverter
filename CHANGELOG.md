@@ -1,3 +1,10 @@
+## Stage 4.406 — hide unexpected Android conversion errors
+
+- Keep actionable app-generated format messages for individual books.
+- Replace raw platform, network and unexpected conversion exceptions with Russian or English recovery text so filesystem paths and server details do not leak into status messages.
+- Add unit coverage for both languages, hidden exception details and preserved format errors.
+- Product version 0.4.305; web stage 4.406; Android build 4406.
+
 ## Stage 4.405 — clear Android analyzer warnings
 
 - Fix Flutter analyzer flow-control diagnostics in the Android analysis and repair handlers.
