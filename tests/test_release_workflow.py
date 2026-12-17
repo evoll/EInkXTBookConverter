@@ -281,3 +281,15 @@ def test_webassembly_tool_audit_uses_runner_with_wabt_package():
     assert "runs-on: ubuntu-24.04" in audit
     assert "apt-get install -y wabt" in audit
     assert "wat2wasm web/wasm/format_core.wat" in audit
+
+
+
+def test_flutter_android_jvm_tests_retry_transient_corrupt_sdk_downloads():
+    root = Path(__file__).resolve().parents[1]
+    workflow = (root / ".github" / "workflows" / "flutter-android.yml").read_text(encoding="utf-8")
+    step = workflow.split("name: Run Android SAF filename policy JVM tests", 1)[1].split("- name:", 1)[0]
+    assert "Archive is not a ZIP archive" in step
+    assert "Error reading Zip content from a SeekableByteChannel" in step
+    assert "InstallFailedException: Failed to install" in step
+    assert "Retrying after a transient Android SDK download or metadata failure" in step
+    assert "for ATTEMPT in 1 2 3" in step

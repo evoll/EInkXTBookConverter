@@ -1,5 +1,7 @@
 name: Flutter Android
 
+# Stage 4.407: retry transient corrupted Android SDK package downloads.
+
 # Stage 4.308: use non-streaming APK transfer and disable verifier prompts in emulator smoke.
 
 # Stage 4.245: commit and enforce the resolved Flutter application dependency lockfile.
@@ -112,10 +114,11 @@ jobs:
             if [ "$STATUS" -eq 0 ]; then
               exit 0
             fi
-            if ! grep -Eqi '429|Too Many Requests|Could not GET' "$LOG"; then
+            if ! grep -Eqi '429|Too Many Requests|Could not GET|Archive is not a ZIP archive|Error reading Zip content from a SeekableByteChannel|InstallFailedException: Failed to install' "$LOG"; then
               exit "$STATUS"
             fi
             if [ "$ATTEMPT" -lt 3 ]; then
+              echo "Retrying after a transient Android SDK download or metadata failure ($ATTEMPT/3)."
               sleep "$((ATTEMPT * 20))"
             fi
           done

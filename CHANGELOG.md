@@ -1,3 +1,10 @@
+## Stage 4.407 — retry transient Android SDK archive failures
+
+- Retry the Android SAF JVM Gradle check when SDK Manager reports a corrupt ZIP/archive or transient Android SDK package install failure, alongside existing throttling retries.
+- Keep unrelated compiler or test failures fail-fast; cap retries at three with increasing waits.
+- Add workflow contract coverage for the archive failure patterns and retry limit.
+- Product version 0.4.306; web stage 4.407; Android build 4407.
+
 ## Stage 4.406 — hide unexpected Android conversion errors
 
 - Keep actionable app-generated format messages for individual books.
