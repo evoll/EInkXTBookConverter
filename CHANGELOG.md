@@ -1,3 +1,8 @@
+## Stage 4.398 — test localized Android source read errors
+
+- Product version: 0.4.297; web stage: 4.398; Android build: 4398.
+- Add Flutter regression coverage for Russian and English messages when a path-backed queued source has disappeared.
+
 ## Stage 4.397 — localize Android source file access failures
 
 - Product version: 0.4.296; web stage: 4.397; Android build: 4397.

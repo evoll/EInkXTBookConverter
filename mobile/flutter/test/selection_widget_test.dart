@@ -64,6 +64,35 @@ void main() {
     expect(book.deduplicationKey, 'path:${source.path}');
     expect(await book.loadBytes(), Uint8List.fromList([1, 2, 3, 4]));
   });
+
+  test('unavailable path-backed sources return localized read errors', () async {
+    final directory = await Directory.systemTemp.createTemp('einkxt-missing-book-');
+    addTearDown(() async { if (await directory.exists()) await directory.delete(recursive: true); });
+    final book = SelectedBook(
+      'missing.epub',
+      null,
+      sourcePath: '${directory.path}/missing.epub',
+      sizeBytes: 4,
+    );
+
+    await expectLater(
+      book.loadBytes(english: false),
+      throwsA(isA<FormatException>().having(
+        (error) => error.message,
+        'message',
+        contains('Исходный файл больше недоступен.'),
+      )),
+    );
+    await expectLater(
+      book.loadBytes(english: true),
+      throwsA(isA<FormatException>().having(
+        (error) => error.message,
+        'message',
+        contains('The source file is no longer readable.'),
+      )),
+    );
+  });
+
   test('supported extension matching handles compound ebook suffixes', () {
     const allowed = <String>{'.fb2.zip', '.fbz', '.fb3.zip', '.kepub.epub', '.epub', '.txt'};
     expect(isSupportedInputName('novel.FB2.ZIP', allowed), isTrue);
