@@ -2,8 +2,7 @@
 
 - Extend native metadata round-trip regression coverage from EPUB to FB2, FB2.zip, FB3, FB3.zip, MOBI, AZW3 and AZW8.
 - Use an embedded PNG fixture and verify exported image references still resolve to retained resource bytes after metadata edits; confirm the source EPUB remains unchanged.
-- Verify that a processed cover preview exactly matches native export output when cover and interior optimization scopes differ; reject FB2 ZIP path-traversal members before extraction.
-- Verify that a processed cover preview exactly matches native export output when cover and interior optimization scopes differ.
+- Verify that processed cover previews match native output across optimization scopes; reject unsafe FB2 ZIP paths and test localized Android metadata editing.
 - Keep the broader preview-equivalence, malformed-input and bounded-memory fixture backlog open.
 - Product version 0.4.307; web stage 4.408; Android build 4408.
 
