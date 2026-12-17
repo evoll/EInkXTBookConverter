@@ -1,3 +1,9 @@
+## Stage 4.416 — bound local Markdown and HTML resources
+
+- Limit each locally linked resource to 128 MiB and the total embedded resource bytes to 256 MiB.
+- Enforce both limits during reads as well as during size preflight; report skipped resources without exposing absolute source paths.
+- Synchronize product version 0.4.315, web stage 4.416 and Android build number 4416.
+
 ## Stage 4.415 — bound text and Markdown source reads
 
 - Reject TXT/Markdown files over 256 MiB before parsing and enforce the same cap during reads, including files that grow after the initial size check.

@@ -5,6 +5,30 @@ import re
 from ..book_model import BookDocument, BookMetadata, ContentNode
 
 MAX_TEXT_FILE_SIZE = 256 * 1024 * 1024
+MAX_TEXT_RESOURCE_SIZE = 128 * 1024 * 1024
+MAX_TEXT_RESOURCES_TOTAL_SIZE = 256 * 1024 * 1024
+
+
+def _read_text_resource(path: Path, retained_bytes: int) -> bytes:
+    """Read one local document resource within per-file and aggregate limits."""
+    source = Path(path)
+    try:
+        size = source.stat().st_size
+        if size > MAX_TEXT_RESOURCE_SIZE:
+            raise ValueError("Linked resource exceeds the 128 MiB limit.")
+        if retained_bytes + size > MAX_TEXT_RESOURCES_TOTAL_SIZE:
+            raise ValueError("Linked resources exceed the 256 MiB aggregate limit.")
+        with source.open("rb") as stream:
+            data = stream.read(MAX_TEXT_RESOURCE_SIZE + 1)
+    except OSError as exc:
+        raise OSError("Unable to read linked resource.") from exc
+    if len(data) > MAX_TEXT_RESOURCE_SIZE:
+        raise ValueError("Linked resource exceeds the 128 MiB limit.")
+    if retained_bytes + len(data) > MAX_TEXT_RESOURCES_TOTAL_SIZE:
+        raise ValueError("Linked resources exceed the 256 MiB aggregate limit.")
+    return data
+
+
 
 
 def _read_text_bytes(path: Path) -> bytes:
@@ -878,6 +902,7 @@ def import_markdown(path: Path, *, encoding: str = "auto") -> BookDocument:
     # self-contained instead of leaving a dangling filesystem-relative src.
     from urllib.parse import unquote, urlsplit
     from mimetypes import guess_type
+    retained_resource_bytes = sum(len(data) for _media, data in book.resources.values())
     for node in book.walk():
         tag = node.tag.lower().split('}')[-1]
         if tag not in {'img', 'a'}:
@@ -914,7 +939,15 @@ def import_markdown(path: Path, *, encoding: str = "auto") -> BookDocument:
                 resource_key = resource_key[2:]
             media_type = guess_type(asset_path.name)[0] or 'application/octet-stream'
             if resource_key not in book.resources:
-                book.resources[resource_key] = (media_type, asset_path.read_bytes())
+                try:
+                    payload = _read_text_resource(asset_path, retained_resource_bytes)
+                except (OSError, ValueError) as exc:
+                    book.diagnostics.append(
+                        f"Skipped Markdown {('image' if tag == 'img' else 'linked')} resource {decoded_path}: {exc}"
+                    )
+                    continue
+                book.resources[resource_key] = (media_type, payload)
+                retained_resource_bytes += len(payload)
             rewritten = resource_key
             if parsed.query:
                 rewritten += '?' + parsed.query
@@ -948,6 +981,8 @@ def import_html(path: Path) -> BookDocument:
             self.root = ContentNode("body")
             self.stack = [self.root]
             self.dropped = 0
+            self.resource_bytes = 0
+            self.resource_warnings = []
 
         def handle_starttag(self, tag, attrs):
             tag = tag.lower()
@@ -985,7 +1020,16 @@ def import_html(path: Path) -> BookDocument:
                 return
             media = guess_type(candidate.name)[0] or "application/octet-stream"
             key = candidate.relative_to(source.parent).as_posix()
-            self.resources[key] = (media, candidate.read_bytes())
+            if key not in self.resources:
+                try:
+                    payload = _read_text_resource(candidate, self.resource_bytes)
+                except (OSError, ValueError) as exc:
+                    self.resource_warnings.append(
+                        f"Skipped HTML image resource {candidate.name}: {exc}"
+                    )
+                    return
+                self.resources[key] = (media, payload)
+                self.resource_bytes += len(payload)
             node.attributes["src"] = key
 
         @property
@@ -995,6 +1039,7 @@ def import_html(path: Path) -> BookDocument:
         @resources.setter
         def resources(self, value):
             self._resources = value
+            self.resource_bytes = sum(len(payload) for _media, payload in value.values())
 
         def handle_endtag(self, tag):
             if tag.lower() in self.DROP:
@@ -1036,6 +1081,7 @@ def import_html(path: Path) -> BookDocument:
     book.properties["text_encoding"] = encoding
     if builder.dropped:
         book.diagnostics.append("Active HTML content was removed during import.")
+    book.diagnostics.extend(builder.resource_warnings)
     return book
 
 
