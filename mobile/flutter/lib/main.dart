@@ -1368,10 +1368,12 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             );
       if (mounted) setState(() => _chapterPreview = report);
     } catch (_) {
-      if (mounted) setState(() => _messages.add(_t(
-        'Не удалось проанализировать структуру книги. Проверьте файл и повторите попытку.',
-        'Could not analyze the book structure. Check the file and try again.',
-      )));
+      if (mounted) {
+        setState(() => _messages.add(_t(
+          'Не удалось проанализировать структуру книги. Проверьте файл и повторите попытку.',
+          'Could not analyze the book structure. Check the file and try again.',
+        )));
+      }
     } finally {
       if (mounted) setState(() => _previewBusy = false);
     }
@@ -1395,10 +1397,12 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             );
       if (mounted) setState(() => _epubAudit = report);
     } catch (_) {
-      if (mounted) setState(() => _messages.add(_t(
-        'Не удалось проверить EPUB. Проверьте файл и повторите попытку.',
-        'Could not audit the EPUB. Check the file and try again.',
-      )));
+      if (mounted) {
+        setState(() => _messages.add(_t(
+          'Не удалось проверить EPUB. Проверьте файл и повторите попытку.',
+          'Could not audit the EPUB. Check the file and try again.',
+        )));
+      }
     } finally {
       if (mounted) setState(() => _epubBusy = false);
     }
@@ -1463,10 +1467,12 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         });
       }
     } catch (_) {
-      if (mounted) setState(() => _messages.add(_t(
-        'Не удалось исправить EPUB. Исходная книга не изменена; проверьте файл и место сохранения.',
-        'Could not repair the EPUB. The source book was not changed; check the file and save location.',
-      )));
+      if (mounted) {
+        setState(() => _messages.add(_t(
+          'Не удалось исправить EPUB. Исходная книга не изменена; проверьте файл и место сохранения.',
+          'Could not repair the EPUB. The source book was not changed; check the file and save location.',
+        )));
+      }
     } finally {
       if (mounted) setState(() => _epubBusy = false);
     }

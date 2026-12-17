@@ -1,3 +1,9 @@
+## Stage 4.405 — clear Android analyzer warnings
+
+- Fix Flutter analyzer flow-control diagnostics in the Android analysis and repair handlers.
+- Keep the image-preview widget test compatible with Flutter 3.50's deprecated legacy Material import while the application still uses that library.
+- Product version 0.4.304; web stage 4.405; Android build 4405.
+
 ## Stage 4.404 — localize Android book analysis errors
 
 - Product version: 0.4.303; web stage: 4.404; Android build: 4404.
