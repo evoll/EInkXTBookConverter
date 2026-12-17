@@ -572,12 +572,12 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       });
       await _saveServerUrl(url);
       if (!silent) _showMessage(_useEnglish ? 'Conversion server connected. Available formats: ${capabilities.outputFormats.length}.' : 'Подключён сервер конвертации. Доступно форматов: ${capabilities.outputFormats.length}.');
-    } catch (error) {
+    } catch (_) {
       if (!mounted) return;
       setState(() {
         _serverCapabilities = null;
         _serverBusy = false;
-        _serverStatus = _useEnglish ? 'Connection error: $error' : 'Ошибка подключения: $error';
+        _serverStatus = NativeApiService.connectionFailureMessage(_useEnglish);
         if (!_localOutputIds.contains(_output)) _output = 'fb2';
       });
     }

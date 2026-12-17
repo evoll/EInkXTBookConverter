@@ -28,6 +28,17 @@ void main() {
   String responseContentDisposition = "attachment; filename*=UTF-8''converted.pdf";
   String responseContentType = 'application/pdf';
 
+  test('server connection failure guidance follows the selected language', () {
+    expect(
+      NativeApiService.connectionFailureMessage(false),
+      'Не удалось подключиться к серверу конвертации. Проверьте адрес сервера, ключ API и подключение к сети.',
+    );
+    expect(
+      NativeApiService.connectionFailureMessage(true),
+      'Could not connect to the conversion server. Check the server address, API key and network connection.',
+    );
+  });
+
   setUp(() async {
     kfxEnabled = false;
     availableBackends = <String>['native'];

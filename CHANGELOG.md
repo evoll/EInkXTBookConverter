@@ -1,3 +1,9 @@
+## Stage 4.402 — localize Android server connection errors
+
+- Product version: 0.4.301; web stage: 4.402; Android build: 4402.
+- Replace raw server, network and HTTP exceptions in the Android connection status with localized guidance to check the address, API key and network.
+- Add Flutter regression coverage for Russian and English connection messages.
+
 ## Stage 4.401 — localize Android output errors
 
 - Product version: 0.4.300; web stage: 4.401; Android build: 4401.

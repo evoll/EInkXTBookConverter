@@ -1,3 +1,9 @@
+## Stage 4.402 — localize Android server connection errors
+
+- Keep server-provided exception text and full endpoint details out of the persistent connection status. Show a localized message with the checks relevant to address, API key and network access.
+- Add regression coverage for Russian and English status text.
+- Product version 0.4.301; web stage 4.402; Android build 4402.
+
 ## Stage 4.401 — localize Android output errors
 
 - Keep raw file-provider exceptions and internal URIs out of Android save/open status messages. Give localized next steps for selecting another save destination or opening a saved book manually.

@@ -36,6 +36,10 @@ class NativeApiService {
     this.maxBinaryResponseBytes = 256 * 1024 * 1024,
   }) : assert(maxBinaryResponseBytes > 0);
 
+  static String connectionFailureMessage(bool english) => english
+      ? 'Could not connect to the conversion server. Check the server address, API key and network connection.'
+      : 'Не удалось подключиться к серверу конвертации. Проверьте адрес сервера, ключ API и подключение к сети.';
+
   final Duration responseIdleTimeout;
   final int maxBinaryResponseBytes;
   static const int _maxJsonResponseBytes = 8 * 1024 * 1024;
