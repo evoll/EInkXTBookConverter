@@ -1,3 +1,9 @@
+## Stage 4.409 — clarify Android AZW8 metadata support
+
+- Include AZW8 in the Android metadata editor's supported-output and unsupported-series guidance, matching native MOBI/KF8 export capabilities.
+- Add Russian and English widget coverage for localized edits, list fields, series validation and the supported-format copy.
+- Product version 0.4.308; web stage 4.409; Android build 4409.
+
 ## Stage 4.408 — test cross-format metadata and image references
 
 - Extend native metadata round-trip regression coverage from EPUB to FB2, FB2.zip, FB3, FB3.zip, MOBI, AZW3 and AZW8.

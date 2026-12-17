@@ -40,6 +40,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(heading), findsOneWidget);
       expect(find.text(hint), findsWidgets);
+      expect(find.textContaining('AZW8'), findsOneWidget);
 
       final fields = find.byType(TextField);
       await tester.enterText(fields.at(0), 'Edited title');
