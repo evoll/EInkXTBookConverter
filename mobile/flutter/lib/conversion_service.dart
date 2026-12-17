@@ -2120,8 +2120,8 @@ class ConversionService {
       if (content.length != file.size) throw FormatException('Повреждённая ZIP-запись FB3: $path');
       try {
         return XmlDocument.parse(utf8.decode(content, allowMalformed: false));
-      } catch (error) {
-        throw FormatException('Некорректный XML FB3 $path: $error');
+      } catch (_) {
+        throw const FormatException('Некорректный XML FB3.');
       }
     }
     Map<String, Map<String, String>> readRelationships(String sourcePart) {

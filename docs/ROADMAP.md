@@ -1,3 +1,8 @@
+## Stage 4.411 — localize malformed FB3 XML errors
+
+- Replace raw parser exception details in FB3 conversion failures with a localized Russian or English message.
+- Synchronize product version 0.4.310, web stage 4.411 and Android build number 4411.
+
 ## Stage 4.410 — localize Android EPUB audit warnings
 
 - Remove raw parser and URI exception text from offline EPUB audit results and show Russian or English warnings in Android.

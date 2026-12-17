@@ -7,8 +7,13 @@ String localizedConversionFailureMessage({
   required Object? error,
   required bool english,
 }) {
+  String formatErrorDetail(String message) => message == 'Некорректный XML FB3.'
+      ? english
+          ? 'The FB3 contains invalid XML.'
+          : 'В FB3 некорректный XML.'
+      : message;
   final detail = error is FormatException
-      ? error.message
+      ? formatErrorDetail(error.message)
       : english
           ? 'Conversion failed. Check the source file and settings, then try again.'
           : 'Конвертация не удалась. Проверьте исходный файл и параметры и повторите попытку.';

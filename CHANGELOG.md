@@ -1,3 +1,8 @@
+## Stage 4.411 — localize malformed FB3 XML errors
+
+- Hide raw XML parser details when an FB3 package contains malformed XML and show a Russian or English recovery message in Android conversion status.
+- Synchronize product version 0.4.310, web stage 4.411 and Android build number 4411.
+
 ## Stage 4.410 — localize Android EPUB audit warnings
 
 - Replace raw parser and URI exception details in offline EPUB audit warnings with localized recovery messages; keep internal report data useful without showing exception strings in the Android interface.
