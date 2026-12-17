@@ -13,6 +13,8 @@ from einkxt_book_converter.importers.epub import import_epub
 from einkxt_book_converter.importers.fb2 import import_fb2
 from einkxt_book_converter.importers.fb2_archive import import_fb2_zip
 from einkxt_book_converter.importers.fb3 import import_fb3
+from einkxt_book_converter.importers.kf8 import import_kf8
+from einkxt_book_converter.importers.mobi import import_mobi
 from einkxt_book_converter.importers.text import import_txt
 from einkxt_book_converter.xml_nodes import from_element
 
@@ -138,3 +140,28 @@ def test_fictionbook_metadata_edits_preserve_unedited_fields_and_image_reference
             image_references.append(reference.removeprefix("#"))
     assert image_references
     assert all(reference in restored.resources for reference in image_references)
+
+
+@pytest.mark.parametrize(("extension", "importer"), [
+    (".mobi", import_mobi),
+    (".azw3", import_kf8),
+    (".azw8", import_kf8),
+])
+def test_kindle_metadata_edits_preserve_unedited_fields_and_source(
+    source_epub, tmp_path, extension, importer
+):
+    source_bytes = source_epub.read_bytes()
+    destination = tmp_path / f"edited{extension}"
+    options = ConversionOptions(metadata_overrides={
+        "title": "Edited Kindle title",
+        "authors": ["Edited Kindle author", "Second Kindle author"],
+    })
+
+    convert_file(source_epub, destination, options=options)
+
+    assert source_epub.read_bytes() == source_bytes
+    restored = importer(destination)
+    assert restored.metadata.title == "Edited Kindle title"
+    assert restored.metadata.authors == ["Edited Kindle author", "Second Kindle author"]
+    assert restored.metadata.language == "en"
+    assert restored.metadata.publisher == "Original publisher"

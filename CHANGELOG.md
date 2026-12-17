@@ -1,6 +1,6 @@
 ## Stage 4.408 — test cross-format metadata and image references
 
-- Extend native metadata round-trip regression coverage from EPUB to FB2, FB2.zip, FB3 and FB3.zip.
+- Extend native metadata round-trip regression coverage from EPUB to FB2, FB2.zip, FB3, FB3.zip, MOBI, AZW3 and AZW8.
 - Use an embedded PNG fixture and verify exported image references still resolve to retained resource bytes after metadata edits; confirm the source EPUB remains unchanged.
 - Verify that a processed cover preview exactly matches native export output when cover and interior optimization scopes differ; reject FB2 ZIP path-traversal members before extraction.
 - Verify that a processed cover preview exactly matches native export output when cover and interior optimization scopes differ.
