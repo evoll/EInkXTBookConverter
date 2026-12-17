@@ -79,7 +79,8 @@ def test_android_file_and_folder_picker_failures_are_localized_without_raw_excep
     assert "files = await FilePicker.pickFiles(" in file_picker
     assert "Could not open the file picker." in file_picker
     assert "Не удалось открыть выбор файлов." in file_picker
-    assert "Could not open the folder." not in folder_picker
+    assert "Could not open folder: $error" not in folder_picker
+    assert "Could not open the folder." in folder_picker
     assert "Check access permission and try selecting it again." in folder_picker
     assert "Проверьте разрешение на доступ и попробуйте выбрать её снова." in folder_picker
 

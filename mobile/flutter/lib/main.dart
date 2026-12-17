@@ -1225,12 +1225,15 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               if (outputFolder != null) {
                 try {
                   savedPath = await _batchOutputService.saveFile(fileName: requestedFileName, bytes: converted.bytes, mimeType: converted.mimeType, overwrite: overwriteExisting, relativeDirectory: relativeDirectory);
-                } catch (error) {
+                } catch (_) {
                   if (relativeDirectory.isNotEmpty) rethrow;
                   // A revoked SAF grant invalidates the batch destination for every remaining book.
                   outputFolder = null;
                   _outputFolderLabel = null;
-                  _messages.add(_t('Не удалось сохранить $requestedFileName в выбранную папку: $error. Откройте диалог сохранения файла.', 'Could not save $requestedFileName to the selected folder: $error. The file save dialog will open.'));
+                  _messages.add(_t(
+                    'Не удалось сохранить файл в выбранную папку. Выберите место сохранения в открывшемся диалоге.',
+                    'Could not save to the selected folder. Choose a save location in the file dialog.',
+                  ));
                   final savedUri = await FilePicker.saveFile(fileName: requestedFileName, bytes: converted.bytes, mimeType: converted.mimeType);
                   savedPath = savedUri?.toString();
                 }
@@ -1258,12 +1261,27 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               }
               if (savedPath != null && _openAfterConversion) {
                 try { await _directoryChannel.invokeMethod<void>('openOutputFile', {'uri': savedPath, 'mimeType': converted.mimeType}); }
-                catch (error) { _messages.add(_t('Файл сохранён, но открыть его не удалось: $error', 'File saved, but could not open it: $error')); }
+                catch (_) {
+                  _messages.add(_t(
+                    'Файл сохранён, но открыть его не удалось. Откройте его вручную в приложении для чтения.',
+                    'The file was saved but could not be opened. Open it manually in a reading app.',
+                  ));
+                }
               }
               final savedDisplayPath = relativeDirectory.isEmpty ? savedFileName : '$relativeDirectory/$savedFileName';
               message = savedPath == null ? _t('${book.queueLabel}: сохранение отменено.', '${book.queueLabel}: saving was cancelled.') : _t('${book.queueLabel} → $savedDisplayPath: готово.', '${book.queueLabel} → $savedDisplayPath: complete.');
             } catch (error) {
-              message = _t('${book.queueLabel}: ошибка сохранения: $error', '${book.queueLabel}: save failed: $error');
+              final detail = error is FormatException
+                  ? error.message
+                  : error is StateError
+                      ? error.message
+                      : null;
+              message = detail == null
+                  ? _t(
+                      '${book.queueLabel}: не удалось сохранить файл. Проверьте доступ к месту сохранения и попробуйте снова.',
+                      '${book.queueLabel}: could not save the file. Check access to the save location and try again.',
+                    )
+                  : '${book.queueLabel}: $detail';
             }
           }
           _messages.add(message);
@@ -1788,8 +1806,11 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       if (!mounted || label == null || label.isEmpty) return;
       setState(() => _outputFolderLabel = label);
       await _saveConversionSettings();
-    } catch (error) {
-      _showMessage(_t('Не удалось выбрать папку вывода: $error', 'Could not select output folder: $error'));
+    } catch (_) {
+      _showMessage(_t(
+        'Не удалось выбрать папку вывода. Проверьте разрешение на доступ и попробуйте снова.',
+        'Could not select the output folder. Check access permission and try again.',
+      ));
     }
   }
 

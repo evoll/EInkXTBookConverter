@@ -1,3 +1,9 @@
+## Stage 4.401 — localize Android output errors
+
+- Product version: 0.4.300; web stage: 4.401; Android build: 4401.
+- Replace raw Storage Access Framework, save-picker and open-intent exceptions with localized recovery instructions. Preserve app-generated format and state errors.
+- Add source-contract checks that output errors do not reveal platform details.
+
 ## Stage 4.400 — handle Android picker failures safely
 
 - Product version: 0.4.299; web stage: 4.400; Android build: 4400.

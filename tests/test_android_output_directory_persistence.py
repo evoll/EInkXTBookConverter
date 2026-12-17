@@ -163,11 +163,30 @@ def test_failed_batch_folder_write_disables_destination_for_remaining_books() ->
         "} else {\n            final savedUri = await FilePicker.saveFile(", 1
     )[0]
 
-    failure_handler = save_branch.split("} catch (error) {", 1)[1]
+    failure_handler = save_branch.split("} catch (_) {", 1)[1]
     disable_destination = failure_handler.index("outputFolder = null")
     fallback_picker = failure_handler.index("FilePicker.saveFile(")
+    failure_message = failure_handler.split("FilePicker.saveFile(", 1)[0]
     assert disable_destination < fallback_picker
     assert "revoked SAF grant invalidates the batch destination" in failure_handler
+    assert "Could not save to the selected folder." in failure_message
+    assert "$error" not in failure_message
+
+
+def test_android_output_picker_errors_do_not_expose_platform_details() -> None:
+    source = (ROOT / "mobile" / "flutter" / "lib" / "main.dart").read_text(
+        encoding="utf-8"
+    )
+    output_choice = source.split("Future<void> _chooseOutputFolder()", 1)[1].split(
+        "Future<void> _showAdvancedSettings()", 1
+    )[0]
+    save_flow = source.split("Future<void> _convert()", 1)[1]
+
+    assert "Could not select the output folder." in output_choice
+    assert "$error" not in output_choice
+    assert "could not save the file. Check access to the save location" in save_flow
+    assert "The file was saved but could not be opened." in save_flow
+    assert "Could not save to the selected folder." in save_flow
 
 
 

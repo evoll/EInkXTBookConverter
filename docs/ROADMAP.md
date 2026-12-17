@@ -1,3 +1,9 @@
+## Stage 4.401 — localize Android output errors
+
+- Keep raw file-provider exceptions and internal URIs out of Android save/open status messages. Give localized next steps for selecting another save destination or opening a saved book manually.
+- Preserve app-generated state and format messages and add source-contract regression checks.
+- Product version 0.4.300; web stage 4.401; Android build 4401.
+
 ## Stage 4.400 — handle Android picker failures safely
 
 - Catch failures from the Android file and folder pickers, keep exception internals out of the interface, and show localized permission and retry guidance.
