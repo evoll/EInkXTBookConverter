@@ -94,6 +94,8 @@ void main() {
       expect(find.text(error), findsOneWidget);
       expect(find.text(heading), findsOneWidget);
       expect(result, isNull);
+      await tester.tap(find.text(english ? 'Cancel' : 'Отмена'));
+      await tester.pumpAndSettle();
     }
   });
 }
