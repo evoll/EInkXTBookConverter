@@ -9,7 +9,6 @@ import android.os.ParcelFileDescriptor
 import com.googlecode.tesseract.android.TessBaseAPI
 import java.io.File
 import java.io.FileOutputStream
-import java.util.Locale
 
 /**
  * Bounded on-device OCR for PDF pages.
@@ -21,7 +20,7 @@ internal object PdfOcrEngine {
     const val MAX_INPUT_BYTES = 256 * 1024 * 1024
     const val MAX_PAGE_COUNT = 20_000
     const val MAX_OCR_PAGES = 1_000
-    const val MAX_PAGE_PIXELS = 20_000_000L
+    const val MAX_PAGE_PIXELS = 10_000_000L
     const val MAX_TEXT_CHARS = 16 * 1024 * 1024
 
     @Synchronized
@@ -81,7 +80,7 @@ internal object PdfOcrEngine {
                                 require(width.toLong() * height.toLong() <= MAX_PAGE_PIXELS) {
                                     "PDF page ${index + 1} exceeds the 20-megapixel OCR rendering limit."
                                 }
-                                bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.RGB_565)
+                                bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
                                 val transform = Matrix().apply { setScale(scale, scale) }
                                 page.render(bitmap, Rect(0, 0, width, height), transform, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
                                 api.setImage(bitmap)

@@ -3,14 +3,14 @@
 ## Delivered
 
 - Serialize Android OCR operations within each app process so multiple queued books do not allocate page renderers and Tesseract engines at the same time.
-- Render page bitmaps as RGB 565. At the existing 20-megapixel ceiling, the raw page bitmap uses up to 40 MiB instead of 80 MiB for ARGB 8888, excluding renderer and OCR-library working memory.
+- Cap rendered pages at 10 megapixels and keep the ARGB 8888 bitmap required by Tesseract4Android. A maximum raw page bitmap is 40,000,000 bytes (about 38.2 MiB); Tesseract's internal image and renderer memory are additional.
 - Validate the offline language against exactly the bundled model set: Russian, English or Russian plus English. Unsupported saved or method-channel values now fail with a clear error instead of reaching a missing-asset lookup.
 - Add JVM regression tests for accepted and rejected offline language values.
 
 ## Validation
 
 - Existing Android CI runs the Kotlin JVM policy tests, Flutter analysis, conversion unit tests and ARM64, ARMv7 and universal APK builds.
-- Pixel conversion reduces the raw page bitmap's theoretical maximum by half; peak process memory and OCR accuracy still require device measurement.
+- The lower pixel ceiling bounds the raw page bitmap allocation; peak process memory and OCR accuracy still require device measurement.
 
 ## Limits and follow-up
 

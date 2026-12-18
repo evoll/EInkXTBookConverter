@@ -1,6 +1,6 @@
 ## Stage 4.421 — bound Android OCR memory and model selection
 
-- Serialize on-device OCR operations within the app process and render page bitmaps as RGB 565, halving raw page-bitmap storage at the existing render pixel ceiling.
+- Serialize on-device OCR operations within the app process and cap page renders at 10 megapixels while retaining the ARGB 8888 format required by Tesseract4Android.
 - Restrict offline language selection to the Russian and English models actually bundled in the APK; add Kotlin JVM regression coverage for accepted and rejected values.
 - Keep OCR resource limits and configured-server language support unchanged.
 - Synchronize package version 0.4.320, web stage 4.421 and Android build number 4421.
