@@ -280,6 +280,7 @@ class MainWindow(QMainWindow):
             self.pdf_ocr_mode.addItem(label, key)
         self.pdf_ocr_mode.setCurrentIndex(1)
         self.pdf_ocr_mode_label = QLabel("PDF OCR")
+        self.pdf_ocr_mode.setToolTip("Scanned-page recognition uses the native engine and needs the Tesseract executable plus selected language models installed. / OCR использует встроенный движок; нужен Tesseract и выбранные языковые модели.")
         advanced_form.addRow(self.pdf_ocr_mode_label, self.pdf_ocr_mode)
         self.pdf_ocr_language = QComboBox()
         self.pdf_ocr_language.setEditable(True)

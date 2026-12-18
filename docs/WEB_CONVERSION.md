@@ -58,3 +58,9 @@ python -m pytest -q tests_web/test_epub_repair_browser.py
 ```
 
 The Pages workflow compiles the WAT source, validates the local route table, vendors PDF.js into the static artifact, assembles the site and deploys it to GitHub Pages. Browser integration also asserts that conversion and EPUB tools do not issue requests to external hosts; only same-origin static assets are fetched.
+
+## PDF OCR
+
+The GitHub Pages build bundles a pinned browser OCR runtime and Russian/English trained data. The self-hosted API needs the optional `pdf-ocr` extra and a system Tesseract executable with the selected language models installed; select the Native backend for OCR. The browser recognizes scanned pages locally, keeps PDF page images in memory and shows page progress. PDF.js renders the page image and Tesseract.js returns text; auto mode OCRs pages with no or very little extracted text, while all-page mode replaces each page’s text with OCR output. The browser edition includes only `rus` and `eng` models. The source PDF is not uploaded.
+
+Converted PDF output continues to use the existing image-based PDF exporter. OCR makes the imported text available for EPUB, FB2, TXT, Markdown and other supported exports, but this stage does not create searchable PDF text layers or reproduce the original layout. Offline Android OCR remains out of scope; Android can send PDF conversion to a configured native API.

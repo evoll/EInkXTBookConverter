@@ -1,7 +1,6 @@
-"""Native importer for text-based PDF documents.
+"""Native importer for PDF documents with optional OCR for scanned pages.
 
-PDF is a fixed-layout format. This adapter extracts selectable text only;
-it does not perform OCR or promise faithful reconstruction of page layout.
+PDF is fixed-layout; text extraction and OCR do not promise faithful layout reconstruction.
 """
 from __future__ import annotations
 
@@ -85,7 +84,7 @@ def import_pdf(path: Path, options=None) -> BookDocument:
                 except Exception as exc:
                     raise PdfImportError(f'Text extraction failed on PDF page {page_number}.') from exc
 
-                should_ocr = ocr_mode == 'all' or (ocr_mode == 'auto' and not extracted.strip())
+                should_ocr = ocr_mode == 'all' or (ocr_mode == 'auto' and len(''.join(extracted.split())) < 24)
                 if should_ocr:
                     if ocr_page_count >= MAX_PDF_OCR_PAGES:
                         raise PdfImportError('PDF exceeds the 1,000-page OCR processing limit.')
