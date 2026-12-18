@@ -278,6 +278,7 @@ class MainWindow(QMainWindow):
         self.pdf_ocr_mode = QComboBox()
         for label, key in [("Off", "off"), ("Scanned pages only", "auto"), ("All pages", "all")]:
             self.pdf_ocr_mode.addItem(label, key)
+        self.pdf_ocr_mode.setCurrentIndex(1)
         self.pdf_ocr_mode_label = QLabel("PDF OCR")
         advanced_form.addRow(self.pdf_ocr_mode_label, self.pdf_ocr_mode)
         self.pdf_ocr_language = QComboBox()
