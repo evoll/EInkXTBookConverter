@@ -77,6 +77,8 @@ def import_pdf(path: Path, options=None) -> BookDocument:
         ocr_dpi = getattr(options, 'pdf_ocr_dpi', 300)
         ocr_document = None
         ocr_page_count = 0
+        ocr_unavailable = False
+        ocr_warnings: list[str] = []
         try:
             for page_number, page in enumerate(reader.pages, start=1):
                 try:
@@ -86,42 +88,65 @@ def import_pdf(path: Path, options=None) -> BookDocument:
 
                 should_ocr = ocr_mode == 'all' or (ocr_mode == 'auto' and len(''.join(extracted.split())) < 24)
                 if should_ocr:
-                    if ocr_page_count >= MAX_PDF_OCR_PAGES:
+                    can_fallback = ocr_mode == 'auto' and bool(extracted.strip())
+                    if ocr_unavailable:
+                        if can_fallback:
+                            ocr_warnings.append(f'PDF page {page_number} retained selectable text because OCR was unavailable.')
+                            should_ocr = False
+                        else:
+                            raise PdfImportError("Scanned PDF OCR is unavailable; install the 'pdf-ocr' extra and Tesseract with the selected language data.")
+                    if should_ocr and ocr_page_count >= MAX_PDF_OCR_PAGES:
                         raise PdfImportError('PDF exceeds the 1,000-page OCR processing limit.')
-                    if ocr_document is None:
+                    if should_ocr and ocr_document is None:
                         try:
                             import pypdfium2 as pdfium
                             import pytesseract
                             from PIL import Image
                         except ImportError as exc:
-                            raise PdfImportError("Scanned PDF OCR requires the 'pdf-ocr' extra and Tesseract with the selected language data.") from exc
+                            if can_fallback:
+                                ocr_unavailable = True
+                                ocr_warnings.append(f'PDF page {page_number} retained selectable text because OCR dependencies are unavailable.')
+                                should_ocr = False
+                            else:
+                                raise PdfImportError("Scanned PDF OCR requires the 'pdf-ocr' extra and Tesseract with the selected language data.") from exc
+                        if should_ocr:
+                            try:
+                                ocr_document = pdfium.PdfDocument(str(path))
+                            except Exception as exc:
+                                if can_fallback:
+                                    ocr_unavailable = True
+                                    ocr_warnings.append(f'PDF page {page_number} retained selectable text because OCR could not open the page renderer.')
+                                    should_ocr = False
+                                else:
+                                    raise PdfImportError('Cannot open PDF for OCR.') from exc
+                    if should_ocr:
+                        image = None
+                        ocr_page = None
                         try:
-                            ocr_document = pdfium.PdfDocument(str(path))
-                        except PdfImportError:
-                            raise
+                            ocr_page = ocr_document[page_number - 1]
+                            page_width, page_height = ocr_page.get_size()
+                            width_px = int(float(page_width) * ocr_dpi / 72 + 0.5)
+                            height_px = int(float(page_height) * ocr_dpi / 72 + 0.5)
+                            if width_px <= 0 or height_px <= 0 or width_px * height_px > MAX_PDF_OCR_PAGE_PIXELS:
+                                raise PdfImportError(f'PDF page {page_number} exceeds the 40-megapixel OCR rendering limit.')
+                            image = ocr_page.render(scale=ocr_dpi / 72, grayscale=True).to_pil()
+                            recognized = pytesseract.image_to_string(image, lang=ocr_language, config='--psm 3', timeout=PDF_OCR_TIMEOUT_SECONDS)
+                            extracted = recognized or ''
+                            ocr_page_count += 1
                         except Exception as exc:
-                            raise PdfImportError('Cannot open PDF for OCR.') from exc
-                    image = None
-                    ocr_page = None
-                    try:
-                        ocr_page = ocr_document[page_number - 1]
-                        page_width, page_height = ocr_page.get_size()
-                        width_px = int(float(page_width) * ocr_dpi / 72 + 0.5)
-                        height_px = int(float(page_height) * ocr_dpi / 72 + 0.5)
-                        if width_px <= 0 or height_px <= 0 or width_px * height_px > MAX_PDF_OCR_PAGE_PIXELS:
-                            raise PdfImportError(f'PDF page {page_number} exceeds the 40-megapixel OCR rendering limit.')
-                        image = ocr_page.render(scale=ocr_dpi / 72, grayscale=True).to_pil()
-                        extracted = pytesseract.image_to_string(image, lang=ocr_language, config='--psm 3', timeout=PDF_OCR_TIMEOUT_SECONDS)
-                    except PdfImportError:
-                        raise
-                    except Exception as exc:
-                        raise PdfImportError(f'OCR failed on PDF page {page_number}; check Tesseract and the selected language data.') from exc
-                    finally:
-                        if image is not None:
-                            image.close()
-                        if ocr_page is not None:
-                            ocr_page.close()
-                    ocr_page_count += 1
+                            if can_fallback:
+                                ocr_unavailable = True
+                                extracted = extracted or ''
+                                ocr_warnings.append(f'PDF page {page_number} retained selectable text because OCR failed.')
+                            elif isinstance(exc, PdfImportError):
+                                raise
+                            else:
+                                raise PdfImportError(f'OCR failed on PDF page {page_number}; check Tesseract and the selected language data.') from exc
+                        finally:
+                            if image is not None:
+                                image.close()
+                            if ocr_page is not None:
+                                ocr_page.close()
 
                 extracted_text_chars += len(extracted)
                 if extracted_text_chars > MAX_PDF_EXTRACTED_TEXT_CHARS:
@@ -154,6 +179,7 @@ def import_pdf(path: Path, options=None) -> BookDocument:
         )
         if ocr_page_count:
             book.diagnostics.append(f"OCR recognized {ocr_page_count} PDF page(s) using {ocr_language} at {ocr_dpi} DPI.")
+        book.diagnostics.extend(ocr_warnings)
         if pages_without_text:
             book.diagnostics.append(f"{pages_without_text} PDF page(s) contained no text after extraction and OCR.")
         return book

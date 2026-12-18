@@ -41,7 +41,7 @@ python -m pytest
 
 ## PDF OCR
 
-PDF imports read selectable text and, by default, recognize scanned or nearly empty pages with Tesseract. Install the Desktop OCR extra with `pip install "einkxt-book-converter[desktop]"` and install the Tesseract executable plus the language models you need. The GitHub Pages build bundles browser OCR for Russian and English and keeps PDF pages on the device. OCR feeds the existing conversion pipeline for ebook and document outputs; it does not recreate scanned page layout. PDF export remains image-based and is not searchable.
+PDF imports read selectable text and, by default, recognize scanned or nearly empty pages with Tesseract. When auto OCR is unavailable, existing text is still kept; a page with no text needs working OCR to continue. Install the Desktop OCR extra with `pip install "einkxt-book-converter[desktop]"` and install the Tesseract executable plus the language models you need. The GitHub Pages build bundles browser OCR for Russian and English and keeps PDF pages on the device. OCR feeds the existing conversion pipeline for ebook and document outputs; it does not recreate scanned page layout. Native PDF export produces selectable reflowed text; GitHub Pages PDF output remains image-based.
 
 ## Android signing
 
