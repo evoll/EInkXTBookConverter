@@ -65,8 +65,13 @@ def main() -> int:
     args = parser.parse_args()
     args.output_dir.mkdir(parents=True, exist_ok=True)
     for language, (expected_sha, expected_size) in MODELS.items():
-        data = download_model(language, expected_sha, expected_size)
         target = args.output_dir / f"{language}.traineddata"
+        if target.is_file() and target.stat().st_size == expected_size:
+            cached = target.read_bytes()
+            if len(cached) == expected_size and git_blob_sha1(cached) == expected_sha:
+                print(f"Using verified cached {language} OCR model ({len(cached)} bytes).")
+                continue
+        data = download_model(language, expected_sha, expected_size)
         temporary = target.with_name(target.name + ".tmp")
         try:
             with temporary.open("wb") as stream:

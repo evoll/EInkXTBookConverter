@@ -2,7 +2,7 @@
 
 - Add on-device Android OCR for PDF pages using Android's PDF renderer and Tesseract4Android 4.9.0. Bundle reproducibly pinned Russian and English language data, with their Apache-2.0 notices, into debug and release APKs.
 - Route recognized UTF-8 text through the existing offline conversion pipeline; preserve source-page boundaries with localized page headings.
-- Bound offline processing to 256 MiB per source PDF, 1,000 pages, 20 megapixels per rendered page and 16 Mi characters of OCR output; validate DPI and language inputs.
+- Enforce Android's 128 MiB per-file read limit, 1,000 PDF pages, 20 megapixels per rendered page and 16 Mi characters of OCR output; the native OCR bridge also rejects inputs above 256 MiB. Validate DPI and language inputs.
 - Keep server-based OCR routing intact for its broader language catalog. Android offline OCR supports Russian and English and reflows recognized text; it does not reproduce scan layout or add a hidden text layer to the source PDF.
 - Pin model source revision and Git object identifiers; use the same verified preparation script for local builds, CI and tagged release builds.
 - Synchronize package version 0.4.319, web stage 4.420 and Android build number 4420.

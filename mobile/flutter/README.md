@@ -2,7 +2,7 @@
 
 - Android can OCR PDF files without a server using the platform PDF renderer and Tesseract4Android. Russian and English models are bundled into each APK by the reproducible model-preparation script.
 - Offline OCR supports Russian, English or both, and processes every PDF page. Page output is reflowed through the normal book converter; it does not preserve the scanned page layout or add a hidden text layer to the original PDF.
-- Processing is bounded to 256 MiB per PDF, 1,000 pages, 20 megapixels per rendered page and 16 Mi characters of recognized text. OCR resolution remains configurable from 150 to 600 DPI.
+- The Android file queue limits each book to 128 MiB. Offline OCR is further bounded to 1,000 pages, 20 megapixels per rendered page and 16 Mi characters of recognized text; the native channel also rejects inputs above 256 MiB. OCR resolution remains configurable from 150 to 600 DPI.
 - When a configured server is selected, the original PDF and OCR options go to that server; its OCR language catalog remains available.
 - Before a local build, run `python ../../tools/prepare_android_ocr_models.py` from `mobile/flutter`. CI and tagged-release jobs run this automatically and verify the pinned model objects.
 - Package version 0.4.319; web stage 4.420; Android build 4420.
