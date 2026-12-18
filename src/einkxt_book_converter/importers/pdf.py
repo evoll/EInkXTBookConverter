@@ -148,7 +148,7 @@ def import_pdf(path: Path, options=None) -> BookDocument:
         book.properties["pdf_ocr_pages"] = ocr_page_count
         book.properties["pdf_pages_without_extractable_text"] = pages_without_text
         book.diagnostics.append(
-            "PDF import extracts selectable text and can OCR scanned pages; page geometry, columns, fonts, "
+            "PDF import extracts selectable text only on text pages and can OCR scanned pages; page geometry, columns, fonts, "
             "tables and scanned text layout may not be preserved."
         )
         book.diagnostics.append(
