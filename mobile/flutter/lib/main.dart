@@ -2250,7 +2250,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               'fra+eng': _t('Французский + английский', 'French + English'),
               'spa+eng': _t('Испанский + английский', 'Spanish + English'),
             }, (v) { setState(() => _pdfOcrLanguage = v); _saveConversionSettings(); }),
-            Text(_t('Разрешение OCR: ${_pdfOcrDpi} DPI', 'OCR resolution: ${_pdfOcrDpi} DPI')),
+            Text(_t('Разрешение OCR: $_pdfOcrDpi DPI', 'OCR resolution: $_pdfOcrDpi DPI')),
             Slider(
               value: _pdfOcrDpi.toDouble(),
               min: 150,
