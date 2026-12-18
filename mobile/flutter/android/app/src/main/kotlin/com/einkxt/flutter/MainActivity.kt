@@ -29,6 +29,30 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "einkxt/pdf_ocr")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "recognize") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                val bytes = call.argument<ByteArray>("bytes")
+                val language = call.argument<String>("language") ?: "rus+eng"
+                val dpi = call.argument<Int>("dpi") ?: 300
+                if (bytes == null || bytes.isEmpty() || bytes.size > PdfOcrEngine.MAX_INPUT_BYTES) {
+                    result.error("invalid_pdf", "PDF is empty or exceeds the 256 MiB limit.", null)
+                    return@setMethodCallHandler
+                }
+                Thread {
+                    try {
+                        val pages = PdfOcrEngine.recognize(this, bytes, language, dpi)
+                        runOnUiThread { result.success(pages) }
+                    } catch (error: Exception) {
+                        runOnUiThread {
+                            result.error("pdf_ocr_failed", error.message ?: "On-device PDF OCR failed.", null)
+                        }
+                    }
+                }.start()
+            }
         // Recover transient files left behind if the process was killed during
         // SAF folder import or a batch-output handoff.
         synchronized(startupCleanupLock) {

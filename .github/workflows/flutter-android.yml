@@ -95,6 +95,17 @@ jobs:
             echo "EINKXT_PRODUCTION_SIGNING_CONFIGURED=false" >> "$GITHUB_ENV"
             echo "Production keystore secrets are not configured; Gradle will use its installable debug certificate."
           fi
+      - name: Prepare offline Android OCR language data
+        run: |
+          mkdir -p android/app/src/main/assets/tessdata
+          curl --fail --location --retry 3 \
+            https://github.com/tesseract-ocr/tessdata_fast/raw/refs/heads/main/eng.traineddata \
+            --output android/app/src/main/assets/tessdata/eng.traineddata
+          curl --fail --location --retry 3 \
+            https://github.com/tesseract-ocr/tessdata_fast/raw/refs/heads/main/rus.traineddata \
+            --output android/app/src/main/assets/tessdata/rus.traineddata
+          test -s android/app/src/main/assets/tessdata/eng.traineddata
+          test -s android/app/src/main/assets/tessdata/rus.traineddata
       - name: Resolve Flutter dependencies
         run: flutter pub get --enforce-lockfile
       - name: Analyze Dart sources
