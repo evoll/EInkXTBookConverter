@@ -24,6 +24,7 @@ internal object PdfOcrEngine {
     const val MAX_PAGE_PIXELS = 20_000_000L
     const val MAX_TEXT_CHARS = 16 * 1024 * 1024
 
+    @Synchronized
     fun recognize(
         context: Context,
         bytes: ByteArray,
@@ -33,10 +34,7 @@ internal object PdfOcrEngine {
         require(bytes.isNotEmpty()) { "PDF file is empty." }
         require(bytes.size <= MAX_INPUT_BYTES) { "PDF exceeds the 256 MiB input limit." }
         require(dpi in 150..600) { "OCR resolution must be between 150 and 600 DPI." }
-        val safeLanguage = language.lowercase(Locale.ROOT)
-        require(safeLanguage.matches(Regex("[a-z]{3}(\\+[a-z]{3})*"))) {
-            "Invalid OCR language code."
-        }
+        val safeLanguage = PdfOcrPolicy.normalizeLanguage(language)
 
         val temp = File.createTempFile("pdf-ocr-", ".pdf", context.cacheDir)
         try {
@@ -83,7 +81,7 @@ internal object PdfOcrEngine {
                                 require(width.toLong() * height.toLong() <= MAX_PAGE_PIXELS) {
                                     "PDF page ${index + 1} exceeds the 20-megapixel OCR rendering limit."
                                 }
-                                bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                                bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.RGB_565)
                                 val transform = Matrix().apply { setScale(scale, scale) }
                                 page.render(bitmap, Rect(0, 0, width, height), transform, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
                                 api.setImage(bitmap)

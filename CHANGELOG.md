@@ -1,3 +1,10 @@
+## Stage 4.421 — bound Android OCR memory and model selection
+
+- Serialize on-device OCR operations within the app process and render page bitmaps as RGB 565, halving raw page-bitmap storage at the existing render pixel ceiling.
+- Restrict offline language selection to the Russian and English models actually bundled in the APK; add Kotlin JVM regression coverage for accepted and rejected values.
+- Keep OCR resource limits and configured-server language support unchanged.
+- Synchronize package version 0.4.320, web stage 4.421 and Android build number 4421.
+
 ## Stage 4.420 — offline Android PDF OCR
 
 - Add on-device Android OCR for PDF pages using Android's PDF renderer and Tesseract4Android 4.9.0. Bundle reproducibly pinned Russian and English language data, with their Apache-2.0 notices, into debug and release APKs.
