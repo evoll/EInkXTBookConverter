@@ -1,3 +1,14 @@
+## Stage 4.419 — OCR for scanned PDF conversion
+
+- Add bounded native PDF OCR with selectable `off`, `auto` and `all` modes, configurable language codes and DPI, using PDFium for rendering and the installed Tesseract executable for recognition.
+- Expose OCR controls in Desktop and pass the same options through the self-hosted API. Keep selectable text as the normal import path and OCR pages with no or very little extracted text in `auto`. If OCR is unavailable on a short text-bearing page, retain its existing text and report a diagnostic.
+- Add browser-local OCR for image-only/scanned PDFs on GitHub Pages. The Pages build vendors pinned Tesseract.js 6.0.1 and its WebAssembly core 6.1.2 and Russian/English language models; browser OCR is limited to Russian/English and does not upload PDF pages.
+- Expose recognized text to supported ebook and document exporters. Browser-local import retains one chapter per source page; the native importer places text in its normal body flow.
+- Bound browser file size, page count, OCR page count, per-page render pixels and extracted text. Offer 200/300/400 DPI and show page-level OCR progress.
+- OCR extracts text, but does not reconstruct the original page layout, tables, columns or embedded scans. Native PDF export produces reflowed selectable text; browser-local PDF export remains image-based.
+Android exposes OCR mode, language and DPI through a configured self-hosted native API; offline Android OCR and an invisible text overlay on the original scan remain follow-up work.
+- Synchronize product version 0.4.318, web stage 4.419 and Android build number 4419.
+
 ## Stage 4.418 — bound PDF parsing complexity
 
 - Limit native PDF input to 256 MiB, 20,000 pages and 16 Mi characters of extracted text.

@@ -2,6 +2,7 @@
 from __future__ import annotations
 from dataclasses import dataclass, asdict, field
 from math import isfinite
+import re
 
 from .engine.metadata_edit import validate_metadata_overrides
 from .engine.book_images import validate_cover_override, validate_image_optimization_exclusions
@@ -26,6 +27,9 @@ class ConversionOptions:
     txt_encoding: str = "auto"
     txt_line_mode: str = "paragraphs"
     pdf_page_size: str = "A4"
+    pdf_ocr_mode: str = "auto"
+    pdf_ocr_language: str = "rus+eng"
+    pdf_ocr_dpi: int = 300
     output_version: str = "auto"
     backend: str = "native"
     long_section_threshold_words: int = 8000
@@ -82,6 +86,12 @@ class ConversionOptions:
             raise ValueError("Invalid paragraph detection mode")
         if self.pdf_page_size not in {"A4", "A5", "A6", "LETTER", "LEGAL"}:
             raise ValueError("Invalid PDF page size")
+        if self.pdf_ocr_mode not in {"off", "auto", "all"}:
+            raise ValueError("Invalid PDF OCR mode")
+        if not isinstance(self.pdf_ocr_language, str) or not re.fullmatch(r"[A-Za-z0-9_+-]{1,64}", self.pdf_ocr_language):
+            raise ValueError("Invalid PDF OCR language code")
+        if type(self.pdf_ocr_dpi) is not int or not 150 <= self.pdf_ocr_dpi <= 600:
+            raise ValueError("PDF OCR resolution must be between 150 and 600 DPI")
         if self.output_version not in {"auto", "epub2", "epub3"}:
             raise ValueError("Invalid EPUB version")
         if self.backend not in {"native", "calibre", "auto"}:

@@ -1,3 +1,9 @@
+## Stage 4.419 — Android PDF OCR controls
+
+- Add persistent controls for OCR mode, language, and resolution in Advanced conversion options.
+- Include the selected settings in native API conversion requests; the Native server must have the `pdf-ocr` extra, Tesseract executable, and selected language models.
+- Android can select PDF input when a connected API advertises PDF support. OCR is server-side; offline PDF OCR is not provided.
+
 ## Stage 4.341 — Android interface rebuilt from the supplied two-screen mockup
 
 - Replace the Android bottom navigation with the mockup's top Converter / Settings tabs and keep Converter selected at launch.

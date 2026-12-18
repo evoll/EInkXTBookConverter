@@ -57,3 +57,7 @@ EPUB 2 output uses an OPF 2 package and NCX. EPUB 3 output uses an OPF 3 package
 Cross-format FB2-to-EPUB mapping keeps `title`, `subtitle`, `empty-line`, image and selected inline semantics using `data-einkxt-fb2-tag` markers. These markers are removed when exporting back to FB2. The markers are a compatibility aid, not a substitute for the native EPUB semantic structure.
 
 Current limitations: TOC hierarchy is flat; CSS is retained but not pruned or fully rewritten; multi-file spine documents are combined into one XHTML document; arbitrary inter-document links may need repair; KEPUB pagination spans are not generated; no official EPUBCheck run is bundled in CI yet.
+
+## PDF OCR
+
+The PDF importer uses selectable text where available and can OCR scanned or nearly empty pages with Tesseract. `pdf_ocr_mode` accepts `off`, `auto` (default) or `all`; `pdf_ocr_language` is a `+`-joined list of Tesseract model codes and `pdf_ocr_dpi` is clamped to 150–600. OCR uses PDFium page rendering and a system Tesseract executable. The PDF importer bounds source bytes, page count, rendered page pixels, OCR page count, aggregate text and per-page execution time. Native OCR does not preserve the page’s scan image or layout in the `BookDocument`; recognized text enters the normal book conversion pipeline.

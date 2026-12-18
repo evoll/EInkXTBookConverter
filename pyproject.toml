@@ -4,14 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "einkxt-book-converter"
-version = "0.4.317"
+version = "0.4.318"
 description = "Ebook conversion and conservative markup cleanup"
 readme = "README.md"
 requires-python = ">=3.15.2"
 dependencies = ["markdown-it-py>=3.0", "pillow>=10.0", "pypdf>=5.0", "reportlab>=4.0", "striprtf>=0.0.27"]
 
 [project.optional-dependencies]
-desktop = ["PySide6>=6.7", "ebook-rs>=0.20.0,<0.21"]
+desktop = ["PySide6>=6.7", "ebook-rs>=0.20.0,<0.21", "pypdfium2>=4.30", "pytesseract>=0.3.13"]
+pdf-ocr = ["pypdfium2>=4.30", "pytesseract>=0.3.13"]
 build = ["pyinstaller>=6.10"]
 kfx = ["ebook-rs>=0.20.0,<0.21"]
 web = ["fastapi>=0.115,<0.164", "opentelemetry-api<1.46", "uvicorn[standard]>=0.34", "python-multipart>=0.0.20", "ebook-rs>=0.20.0,<0.21"]

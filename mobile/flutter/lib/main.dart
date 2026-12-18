@@ -316,6 +316,9 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   String _txtEncoding = 'auto';
   String _txtLineMode = 'paragraphs';
   String _pdfPageSize = 'A4';
+  String _pdfOcrMode = 'auto';
+  String _pdfOcrLanguage = 'rus+eng';
+  int _pdfOcrDpi = 300;
 
   @override
   void initState() {
@@ -403,6 +406,9 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     'txt_encoding': _txtEncoding,
     'txt_line_mode': _txtLineMode,
     'pdf_page_size': _pdfPageSize,
+    'pdf_ocr_mode': _pdfOcrMode,
+    'pdf_ocr_language': _pdfOcrLanguage,
+    'pdf_ocr_dpi': _pdfOcrDpi,
   };
 
   Future<void> _saveConversionSettings() async {
@@ -498,6 +504,12 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               'txt_line_mode', _txtLineMode, const {'paragraphs', 'lines'});
             _pdfPageSize = restoredChoice(
               'pdf_page_size', _pdfPageSize, const {'A4', 'A5', 'A6', 'LETTER', 'LEGAL'});
+            _pdfOcrMode = restoredChoice(
+              'pdf_ocr_mode', _pdfOcrMode, const {'off', 'auto', 'all'});
+            _pdfOcrLanguage = restoredChoice(
+              'pdf_ocr_language', _pdfOcrLanguage,
+              const {'rus+eng', 'rus', 'eng', 'deu+eng', 'fra+eng', 'spa+eng'});
+            _pdfOcrDpi = intValue('pdf_ocr_dpi', _pdfOcrDpi, min: 150, max: 600);
           });
         }
       }
@@ -703,6 +715,9 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     'txt_encoding': _txtEncoding,
     'txt_line_mode': _txtLineMode,
     'pdf_page_size': _pdfPageSize,
+    'pdf_ocr_mode': _pdfOcrMode,
+    'pdf_ocr_language': _pdfOcrLanguage,
+    'pdf_ocr_dpi': _pdfOcrDpi,
     'output_version': _output == 'epub2' ? 'epub2' : 'epub3',
     'output_compression': _outputCompression,
   };
@@ -2220,6 +2235,42 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Разделять длинные главы', 'Split long chapters')), value: _splitChapters, onChanged: _busy ? null : (v) { setState(() => _splitChapters = v); _saveConversionSettings(); }),
             if (_splitChapters) Slider(value: _splitTargetKb.toDouble(), min: 1, max: 5000, divisions: 499, semanticFormatterCallback: (value) => _t('Целевой размер главы: ${value.round()} КБ', 'Chapter target size: ${value.round()} KB'), onChanged: _busy ? null : (v) => setState(() => _splitTargetKb = v.round())),
             SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Предлагать разделение длинных глав', 'Suggest long chapter splits')), value: _suggestChapterSplits, onChanged: _busy ? null : (v) { setState(() => _suggestChapterSplits = v); _saveConversionSettings(); }),
+            const SizedBox(height: 8),
+            Text(_t('Распознавание PDF (OCR)', 'PDF text recognition (OCR)'), style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+            _optionDropdown(_t('Режим OCR', 'OCR mode'), _pdfOcrMode, {
+              'auto': _t('Сканированные или почти пустые страницы', 'Scanned or nearly empty pages'),
+              'all': _t('Все страницы', 'All pages'),
+              'off': _t('Выключено', 'Off'),
+            }, (v) { setState(() => _pdfOcrMode = v); _saveConversionSettings(); }),
+            _optionDropdown(_t('Языки OCR', 'OCR languages'), _pdfOcrLanguage, {
+              'rus+eng': _t('Русский + английский', 'Russian + English'),
+              'rus': _t('Русский', 'Russian'),
+              'eng': _t('Английский', 'English'),
+              'deu+eng': _t('Немецкий + английский', 'German + English'),
+              'fra+eng': _t('Французский + английский', 'French + English'),
+              'spa+eng': _t('Испанский + английский', 'Spanish + English'),
+            }, (v) { setState(() => _pdfOcrLanguage = v); _saveConversionSettings(); }),
+            Text(_t('Разрешение OCR: $_pdfOcrDpi DPI', 'OCR resolution: $_pdfOcrDpi DPI')),
+            Slider(
+              value: _pdfOcrDpi.toDouble(),
+              min: 150,
+              max: 600,
+              divisions: 45,
+              semanticFormatterCallback: (value) => _t(
+                'Разрешение OCR: ${value.round()} DPI',
+                'OCR resolution: ${value.round()} DPI',
+              ),
+              onChanged: _busy ? null : (value) => setState(() => _pdfOcrDpi = value.round()),
+              onChangeEnd: (_) { _saveConversionSettings(); },
+            ),
+            Text(
+              _t(
+                'PDF OCR выполняется на подключённом сервере EInkXT Native; файл отправляется на настроенный вами сервер. Без сервера Android PDF не обрабатывает.',
+                'PDF OCR runs on your configured EInkXT Native server, which receives the file. Android does not process PDF when offline.',
+              ),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 8),
             _optionDropdown(_t('Сжатие EPUB', 'EPUB compression'), _outputCompression, {'standard': _t('Стандартное', 'Standard'), 'maximum': _t('Максимальное', 'Maximum'), 'fast': _t('Быстрое', 'Fast')}, (v) { setState(() => _outputCompression = v); _saveConversionSettings(); }),
             _optionDropdown(_t('Кодировка TXT/Markdown', 'TXT/Markdown encoding'), _txtEncoding, {'auto': 'Auto', 'utf-8': 'UTF-8', 'utf-8-sig': 'UTF-8 BOM', 'cp1251': 'Windows-1251', 'cp1252': 'Windows-1252', 'latin-1': 'Latin-1', 'utf-16': 'UTF-16', 'utf-16-le': 'UTF-16 LE', 'utf-16-be': 'UTF-16 BE', 'utf-32': 'UTF-32', 'utf-32-le': 'UTF-32 LE', 'utf-32-be': 'UTF-32 BE'}, (v) { setState(() => _txtEncoding = v); _saveConversionSettings(); }),
             if (_books.isNotEmpty) OutlinedButton.icon(onPressed: _previewBusy || _busy ? null : _previewSelectedBook, icon: const Icon(Icons.preview_outlined), label: Text(_previewBusy ? _t('Анализ…', 'Analyzing…') : _t('Предпросмотр структуры', 'Preview structure'))),
