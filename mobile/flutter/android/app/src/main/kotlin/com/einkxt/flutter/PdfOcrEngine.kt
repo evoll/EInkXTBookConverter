@@ -78,7 +78,7 @@ internal object PdfOcrEngine {
                                 val width = (page.width * scale).toInt().coerceAtLeast(1)
                                 val height = (page.height * scale).toInt().coerceAtLeast(1)
                                 require(width.toLong() * height.toLong() <= MAX_PAGE_PIXELS) {
-                                    "PDF page ${index + 1} exceeds the 20-megapixel OCR rendering limit."
+                                    "PDF page ${index + 1} exceeds the 10-megapixel OCR rendering limit."
                                 }
                                 bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
                                 val transform = Matrix().apply { setScale(scale, scale) }
