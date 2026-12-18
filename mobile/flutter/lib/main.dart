@@ -1008,8 +1008,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     }
     if (_canUseLocal(book)) {
       return _service.convert(
-        fileName: book.name,
-        input: inputBytes,
+        fileName: conversionFileName,
+        input: conversionBytes,
         outputFormat: _localOutput,
         optimizeImages: _optimizeImages,
         optimizeCoverImages: _optimizeCoverImages,
