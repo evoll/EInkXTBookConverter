@@ -91,29 +91,27 @@ def import_pdf(path: Path, options=None) -> BookDocument:
                         raise PdfImportError('PDF exceeds the 1,000-page OCR processing limit.')
                     if ocr_document is None:
                         try:
-                            import pymupdf
+                            import pypdfium2 as pdfium
                             import pytesseract
                             from PIL import Image
                         except ImportError as exc:
                             raise PdfImportError("Scanned PDF OCR requires the 'pdf-ocr' extra and Tesseract with the selected language data.") from exc
                         try:
-                            ocr_document = pymupdf.open(path)
-                            if ocr_document.needs_pass and not ocr_document.authenticate(''):
-                                raise PdfImportError('Encrypted PDF is not supported for OCR.')
+                            ocr_document = pdfium.PdfDocument(str(path))
                         except PdfImportError:
                             raise
                         except Exception as exc:
                             raise PdfImportError('Cannot open PDF for OCR.') from exc
                     image = None
-                    pixmap = None
+                    ocr_page = None
                     try:
-                        ocr_page = ocr_document.load_page(page_number - 1)
-                        width_px = int(float(ocr_page.rect.width) * ocr_dpi / 72 + 0.5)
-                        height_px = int(float(ocr_page.rect.height) * ocr_dpi / 72 + 0.5)
+                        ocr_page = ocr_document[page_number - 1]
+                        page_width, page_height = ocr_page.get_size()
+                        width_px = int(float(page_width) * ocr_dpi / 72 + 0.5)
+                        height_px = int(float(page_height) * ocr_dpi / 72 + 0.5)
                         if width_px <= 0 or height_px <= 0 or width_px * height_px > MAX_PDF_OCR_PAGE_PIXELS:
                             raise PdfImportError(f'PDF page {page_number} exceeds the 40-megapixel OCR rendering limit.')
-                        pixmap = ocr_page.get_pixmap(dpi=ocr_dpi, colorspace=pymupdf.csGRAY, alpha=False)
-                        image = Image.frombytes('L', (pixmap.width, pixmap.height), pixmap.samples)
+                        image = ocr_page.render(scale=ocr_dpi / 72, grayscale=True).to_pil()
                         extracted = pytesseract.image_to_string(image, lang=ocr_language, config='--psm 3', timeout=PDF_OCR_TIMEOUT_SECONDS)
                     except PdfImportError:
                         raise
@@ -122,7 +120,8 @@ def import_pdf(path: Path, options=None) -> BookDocument:
                     finally:
                         if image is not None:
                             image.close()
-                        del pixmap
+                        if ocr_page is not None:
+                            ocr_page.close()
                     ocr_page_count += 1
 
                 extracted_text_chars += len(extracted)
