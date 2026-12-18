@@ -983,8 +983,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         throw FormatException(_t('Не удалось получить текст из PDF.', 'Could not extract text from the PDF.'));
       }
       final text = pages.asMap().entries
-          .map((entry) => 'Page ${entry.key + 1}\\n${entry.value.trim()}')
-          .join('\\n\\n');
+          .map((entry) => 'Page ${entry.key + 1}\n${entry.value.trim()}')
+          .join('\n\n');
       if (text.trim().isEmpty) {
         throw FormatException(_t('OCR не распознал текст в PDF.', 'OCR did not recognize text in the PDF.'));
       }
