@@ -61,7 +61,7 @@ jobs:
           npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP" @tesseract.js-data/eng@1.0.0
           npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP" @tesseract.js-data/rus@1.0.0
           mkdir -p web/vendor/tesseract web/vendor/tesseract-core web/vendor/tessdata
-          tar -xzf "$RUNNER_TEMP/tesseract.js-6.0.1.tgz" -C web/vendor/tesseract --strip-components=1 package/dist/tesseract.min.js package/dist/worker.min.js package/dist/tesseract.min.js.LICENSE.txt package/dist/worker.min.js.LICENSE.txt
+          tar -xzf "$RUNNER_TEMP/tesseract.js-6.0.1.tgz" -C web/vendor/tesseract --strip-components=2 package/dist/tesseract.min.js package/dist/worker.min.js package/dist/tesseract.min.js.LICENSE.txt package/dist/worker.min.js.LICENSE.txt
           tar -xzf "$RUNNER_TEMP/tesseract.js-core-6.1.2.tgz" -C web/vendor/tesseract-core --strip-components=1 package/tesseract-core.js package/tesseract-core-simd.wasm.js package/tesseract-core-lstm.wasm.js package/tesseract-core-simd-lstm.wasm.js
           tar -xzf "$RUNNER_TEMP/tesseract.js-data-eng-1.0.0.tgz" -C "$RUNNER_TEMP" --strip-components=1 package/4.0.0/eng.traineddata.gz
           tar -xzf "$RUNNER_TEMP/tesseract.js-data-rus-1.0.0.tgz" -C "$RUNNER_TEMP" --strip-components=1 package/4.0.0/rus.traineddata.gz
