@@ -275,6 +275,22 @@ class MainWindow(QMainWindow):
             self.pdf_page_size.addItem(label, key)
         self.pdf_page_size_label = QLabel("PDF page size")
         advanced_form.addRow(self.pdf_page_size_label, self.pdf_page_size)
+        self.pdf_ocr_mode = QComboBox()
+        for label, key in [("Off", "off"), ("Scanned pages only", "auto"), ("All pages", "all")]:
+            self.pdf_ocr_mode.addItem(label, key)
+        self.pdf_ocr_mode_label = QLabel("PDF OCR")
+        advanced_form.addRow(self.pdf_ocr_mode_label, self.pdf_ocr_mode)
+        self.pdf_ocr_language = QComboBox()
+        self.pdf_ocr_language.setEditable(True)
+        for language in ["rus+eng", "eng", "rus", "deu+eng", "fra+eng", "spa+eng"]:
+            self.pdf_ocr_language.addItem(language)
+        self.pdf_ocr_language_label = QLabel("OCR languages (Tesseract codes)")
+        advanced_form.addRow(self.pdf_ocr_language_label, self.pdf_ocr_language)
+        self.pdf_ocr_dpi = QSpinBox()
+        self.pdf_ocr_dpi.setRange(150, 600)
+        self.pdf_ocr_dpi.setValue(300)
+        self.pdf_ocr_dpi_label = QLabel("OCR resolution (DPI)")
+        advanced_form.addRow(self.pdf_ocr_dpi_label, self.pdf_ocr_dpi)
         self.preserve_metadata = QCheckBox("Preserve metadata / Сохранять метаданные"); self.preserve_metadata.setChecked(True)
         self.preserve_styles = QCheckBox("Preserve stylesheets / Сохранять стили"); self.preserve_styles.setChecked(True)
         self.preserve_internal_links = QCheckBox("Preserve internal links / Сохранять внутренние ссылки"); self.preserve_internal_links.setChecked(True)
@@ -479,6 +495,13 @@ class MainWindow(QMainWindow):
         self.txt_line_mode_label.setText("Обработка строк TXT" if ru else "TXT line handling")
         self.paragraph_detection_label.setText("Определение абзацев" if ru else "Paragraph detection")
         self.pdf_page_size_label.setText("Размер страницы PDF" if ru else "PDF page size")
+        self.pdf_ocr_mode_label.setText("Распознавание PDF" if ru else "PDF OCR")
+        self.pdf_ocr_language_label.setText("Языки OCR (коды Tesseract)" if ru else "OCR languages (Tesseract codes)")
+        self.pdf_ocr_dpi_label.setText("Разрешение OCR (DPI)" if ru else "OCR resolution (DPI)")
+        ocr_modes = (("Отключено", "Только страницы без текста", "Все страницы")
+                     if ru else ("Off", "Scanned pages only", "All pages"))
+        for index, label in enumerate(ocr_modes):
+            self.pdf_ocr_mode.setItemText(index, label)
         self.preserve_metadata.setText("Сохранять метаданные" if ru else "Preserve metadata")
         self.preserve_styles.setText("Сохранять стили" if ru else "Preserve stylesheets")
         self.preserve_internal_links.setText("Сохранять внутренние ссылки" if ru else "Preserve internal links")
@@ -857,6 +880,9 @@ class MainWindow(QMainWindow):
             split_chapters=self.split_chapters.isChecked(), split_target_kb=self.split_target_kb.value(),
             txt_encoding=self.txt_encoding.currentData(), txt_line_mode=self.txt_line_mode.currentData(),
             paragraph_detection=self.paragraph_detection.currentData(), pdf_page_size=self.pdf_page_size.currentData(),
+            pdf_ocr_mode=self.pdf_ocr_mode.currentData(),
+            pdf_ocr_language=self.pdf_ocr_language.currentText().strip(),
+            pdf_ocr_dpi=self.pdf_ocr_dpi.value(),
             preserve_metadata=self.preserve_metadata.isChecked(), preserve_styles=self.preserve_styles.isChecked(),
             preserve_internal_links=self.preserve_internal_links.isChecked(), preserve_footnotes=self.preserve_footnotes.isChecked(),
             preserve_cover=self.preserve_cover.isChecked(), embed_fonts=self.embed_fonts.isChecked(),

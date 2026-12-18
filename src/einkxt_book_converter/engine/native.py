@@ -138,7 +138,7 @@ def import_native_book(source: Path, options=None) -> BookDocument:
     elif src == ".fb2":
         book = import_fb2(source)
     elif src == ".pdf":
-        book = import_pdf(source)
+        book = import_pdf(source, options)
     elif src in {".html", ".htm", ".xhtml"}:
         book = import_html(source)
     elif src == ".docx":
