@@ -1,0 +1,10 @@
+Third-party OCR components included in EInkXT Book Converter Android APKs
+
+Tesseract4Android 4.9.0
+  https://github.com/adaptech-cz/tesseract4android/tree/4.9.0
+
+Tesseract language data (English and Russian), tessdata_fast revision 87416418657359cb625c412a48b6e1d6d41c29bd
+  https://github.com/tesseract-ocr/tessdata_fast/tree/87416418657359cb625c412a48b6e1d6d41c29bd
+
+The components above are licensed under the Apache License, Version 2.0.
+A copy is provided in OCR-APACHE-2.0.txt.

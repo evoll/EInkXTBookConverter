@@ -1,8 +1,11 @@
-## Stage 4.419 — Android PDF OCR controls
+## Stage 4.420 — offline Android PDF OCR
 
-- Add persistent controls for OCR mode, language, and resolution in Advanced conversion options.
-- Include the selected settings in native API conversion requests; the Native server must have the `pdf-ocr` extra, Tesseract executable, and selected language models.
-- Android can select PDF input when a connected API advertises PDF support. OCR is server-side; offline PDF OCR is not provided.
+- Android can OCR PDF files without a server using the platform PDF renderer and Tesseract4Android. Russian and English models are bundled into each APK by the reproducible model-preparation script.
+- Offline OCR supports Russian, English or both, and processes every PDF page. Page output is reflowed through the normal book converter; it does not preserve the scanned page layout or add a hidden text layer to the original PDF.
+- Processing is bounded to 256 MiB per PDF, 1,000 pages, 20 megapixels per rendered page and 16 Mi characters of recognized text. OCR resolution remains configurable from 150 to 600 DPI.
+- When a configured server is selected, the original PDF and OCR options go to that server; its OCR language catalog remains available.
+- Before a local build, run `python ../../tools/prepare_android_ocr_models.py` from `mobile/flutter`. CI and tagged-release jobs run this automatically and verify the pinned model objects.
+- Package version 0.4.319; web stage 4.420; Android build 4420.
 
 ## Stage 4.341 — Android interface rebuilt from the supplied two-screen mockup
 
@@ -95,6 +98,7 @@ The mobile profile IDs match the shared Python and browser settings: `generic`, 
 CI and tagged release builds use the committed `pubspec.lock` with `flutter pub get --enforce-lockfile`. They validate Flutter 3.50.1 (Dart 3.14), minimum Dart SDK constraint 3.13.0, JDK 17, Android Gradle Plugin 9.5.3, Gradle 9.9.3 and Kotlin Gradle Plugin 2.4.10. The mobile app uses file_picker 13.4.1, xml 7.1.0, markdown 7.3.1 and flutter_lints 6.0.0; archive 4.7.1, html 0.15.7 and image 4.13.1 remain current.
 
 
+    python ../../tools/prepare_android_ocr_models.py
     flutter pub get --enforce-lockfile
     flutter analyze
     flutter test

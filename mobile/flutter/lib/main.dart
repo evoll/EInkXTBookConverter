@@ -986,7 +986,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         throw FormatException(_t('Не удалось получить текст из PDF.', 'Could not extract text from the PDF.'));
       }
       final text = pages.asMap().entries
-          .map((entry) => 'Page ${entry.key + 1}\n${entry.value.trim()}')
+          .map((entry) => '${_t("Страница", "Page")} ${entry.key + 1}\n${entry.value.trim()}')
           .join('\n\n');
       if (text.trim().isEmpty) {
         throw FormatException(_t('OCR не распознал текст в PDF.', 'OCR did not recognize text in the PDF.'));
@@ -1018,7 +1018,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         grayscaleImages: _grayscaleImages,
         rasterTone: _rasterTone,
         jpegQuality: _jpegQuality.round(),
-        txtEncoding: _txtEncoding,
+        txtEncoding: sourceIsPdf && !useServer ? 'utf-8' : _txtEncoding,
         txtLineMode: _txtLineMode,
         paragraphDetection: _paragraphDetection,
         splitChapters: _splitChapters,
@@ -2267,7 +2267,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             const SizedBox(height: 8),
             Text(_t('Распознавание PDF (OCR)', 'PDF text recognition (OCR)'), style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
             _optionDropdown(_t('Режим OCR', 'OCR mode'), _pdfOcrMode, {
-              'auto': _t('Сканированные или почти пустые страницы', 'Scanned or nearly empty pages'),
+              'auto': _t('Авто; Android офлайн — все страницы', 'Auto; Android offline — all pages'),
               'all': _t('Все страницы', 'All pages'),
               'off': _t('Выключено', 'Off'),
             }, (v) { setState(() => _pdfOcrMode = v); _saveConversionSettings(); }),
@@ -2294,8 +2294,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             ),
             Text(
               _t(
-                'PDF OCR выполняется на подключённом сервере EInkXT Native; файл отправляется на настроенный вами сервер. Без сервера Android PDF не обрабатывает.',
-                'PDF OCR runs on your configured EInkXT Native server, which receives the file. Android does not process PDF when offline.',
+                'Без сервера Android распознаёт включённым OCR все страницы PDF прямо на устройстве только на русском и английском языках. Для других языков подключите сервер. Текст переносится в книгу; исходная вёрстка скана не сохраняется.',
+                'Without a server, Android runs enabled OCR on every PDF page on-device in Russian or English only. Other languages require a configured server. Text is reflowed into the book; scanned page layout is not preserved.',
               ),
               style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),

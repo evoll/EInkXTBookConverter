@@ -194,6 +194,8 @@ jobs:
           echo "EINKXT_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
           echo "EINKXT_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
           echo "EINKXT_PRODUCTION_SIGNING_CONFIGURED=true" >> "$GITHUB_ENV"
+      - name: Prepare pinned offline Android OCR language data
+        run: python ../../tools/prepare_android_ocr_models.py
       - name: Resolve Flutter dependencies
         run: flutter pub get --enforce-lockfile
       - name: Analyze Dart sources
