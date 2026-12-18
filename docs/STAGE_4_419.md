@@ -12,7 +12,7 @@
 - The browser accepts files up to 256 MiB and PDFs up to 20,000 pages. It limits OCR to 1,000 pages per file, clamps rendering to 20 megapixels per page and extracted output to 16 million characters.
 - Native limits also include the existing 20,000-page and 16-million-character import caps, a 1,000-page OCR ceiling, a 40-megapixel render ceiling and a 120-second Tesseract timeout per page.
 - Browser-local conversion keeps one chapter per source page; native import places recognized paragraphs in its normal body flow. Neither route restores page geometry, columns, tables, original scan images or typography.
-- Native PDF export writes reflowed selectable text. Browser-local PDF export still renders image-based pages; neither route overlays OCR invisibly on the original scanned page or preserves its layout. Offline OCR in the Android app is not implemented in this stage. Android can route supported PDF conversions through a configured self-hosted native API.
+- Native PDF export writes reflowed selectable text. Browser-local PDF export still renders image-based pages; neither route overlays OCR invisibly on the original scanned page or preserves its layout. Offline OCR in the Android app is not implemented in this stage. Android exposes mode, language and DPI through a configured self-hosted native API; the PDF is sent to that server.
 
 ## Dependencies
 

@@ -6,7 +6,7 @@
 - Expose recognized text to supported ebook and document exporters. Browser-local import retains one chapter per source page; the native importer places text in its normal body flow.
 - Bound browser file size, page count, OCR page count, per-page render pixels and extracted text. Offer 200/300/400 DPI and show page-level OCR progress.
 - OCR extracts text, but does not reconstruct the original page layout, tables, columns or embedded scans. Native PDF export produces reflowed selectable text; browser-local PDF export remains image-based.
-- Offline Android OCR and an invisible OCR text overlay on the original scan remain follow-up work. Android can use OCR through a configured self-hosted API where PDF conversion is supported.
+Android exposes OCR mode, language and DPI through a configured self-hosted native API; offline Android OCR and an invisible text overlay on the original scan remain follow-up work.
 - Synchronize product version 0.4.318, web stage 4.419 and Android build number 4419.
 
 ## Stage 4.418 — bound PDF parsing complexity
