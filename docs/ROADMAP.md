@@ -1,3 +1,10 @@
+## Stage 4.417 — bound native PDF input
+
+- Reject PDF inputs larger than 256 MiB before parsing and use the already-open file stream for parsing and extraction.
+- Keep PDF streams open for the full import and remove local filesystem paths from parser and extraction errors.
+- Document the PDF input ceiling in import diagnostics.
+- Synchronize product version 0.4.316, web stage 4.417 and Android build number 4417.
+
 ## Stage 4.416 — bound local Markdown and HTML resources
 
 - Limit each locally linked resource to 128 MiB and the total embedded resource bytes to 256 MiB.

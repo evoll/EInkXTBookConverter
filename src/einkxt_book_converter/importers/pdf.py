@@ -5,6 +5,8 @@ it does not perform OCR or promise faithful reconstruction of page layout.
 """
 from __future__ import annotations
 
+import os
+import re
 from pathlib import Path
 
 from ..book_model import BookDocument, BookMetadata, ContentNode
@@ -12,6 +14,9 @@ from ..book_model import BookDocument, BookMetadata, ContentNode
 
 class PdfImportError(ValueError):
     """Raised when a PDF cannot be safely read as a text document."""
+
+
+MAX_PDF_FILE_SIZE = 256 * 1024 * 1024
 
 
 def import_pdf(path: Path) -> BookDocument:
@@ -22,51 +27,65 @@ def import_pdf(path: Path) -> BookDocument:
         raise RuntimeError("PDF support requires the pypdf package.") from exc
 
     try:
-        reader = PdfReader(str(path), strict=False)
-    except Exception as exc:
-        raise PdfImportError(f"Cannot parse PDF: {exc}") from exc
-    if reader.is_encrypted:
-        try:
-            unlocked = reader.decrypt("")
-        except Exception:
-            unlocked = 0
-        if not unlocked:
-            raise PdfImportError("Encrypted PDF is not supported; remove the password first.")
+        source = path.open("rb")
+    except OSError as exc:
+        raise PdfImportError("Unable to open PDF input.") from exc
 
-    metadata = reader.metadata
-    title = str(getattr(metadata, "title", "") or "").strip() if metadata else ""
-    author = str(getattr(metadata, "author", "") or "").strip() if metadata else ""
-    book_metadata = BookMetadata(title=title or path.stem)
-    if author:
-        book_metadata.authors = [author]
-
-    paragraphs: list[ContentNode] = []
-    pages_without_text = 0
-    for page_number, page in enumerate(reader.pages, start=1):
+    with source:
         try:
-            extracted = page.extract_text() or ""
+            file_size = os.fstat(source.fileno()).st_size
+        except OSError as exc:
+            raise PdfImportError("Unable to inspect PDF input.") from exc
+        if file_size > MAX_PDF_FILE_SIZE:
+            raise PdfImportError("PDF file exceeds the 256 MiB input safety limit.")
+
+        try:
+            reader = PdfReader(source, strict=False)
         except Exception as exc:
-            raise PdfImportError(f"Text extraction failed on PDF page {page_number}: {exc}") from exc
-        extracted = extracted.replace("\r\n", "\n").replace("\r", "\n")
-        if not extracted.strip():
-            pages_without_text += 1
-            continue
-        # Preserve blank-line paragraph boundaries. Single line breaks are
-        # treated as PDF line wraps; this is conservative for prose but can
-        # affect poetry and other intentionally line-oriented content.
-        for chunk in __import__("re").split(r"\n[ \t]*\n+", extracted):
-            lines = [line.strip() for line in chunk.split("\n") if line.strip()]
-            if lines:
-                paragraphs.append(ContentNode("p", text=" ".join(lines)))
+            raise PdfImportError("Cannot parse PDF input; the file may be invalid or malformed.") from exc
+        if reader.is_encrypted:
+            try:
+                unlocked = reader.decrypt("")
+            except Exception:
+                unlocked = 0
+            if not unlocked:
+                raise PdfImportError("Encrypted PDF is not supported; remove the password first.")
 
-    body = ContentNode("body", children=paragraphs)
-    book = BookDocument(metadata=book_metadata, bodies=[body] if paragraphs else [], source_format="pdf")
-    book.properties["pdf_page_count"] = len(reader.pages)
-    book.properties["pdf_pages_without_extractable_text"] = pages_without_text
-    book.diagnostics.append(
-        "PDF import extracted selectable text only; page geometry, columns, fonts, "
-        "tables and scanned text may not be preserved."
-    )
-    if pages_without_text:
-        book.diagnostics.append(f"{pages_without_text} PDF page(s) contained no extractable text; OCR was not performed.")
-    return book
+        metadata = reader.metadata
+        title = str(getattr(metadata, "title", "") or "").strip() if metadata else ""
+        author = str(getattr(metadata, "author", "") or "").strip() if metadata else ""
+        book_metadata = BookMetadata(title=title or path.stem)
+        if author:
+            book_metadata.authors = [author]
+
+        paragraphs: list[ContentNode] = []
+        pages_without_text = 0
+        for page_number, page in enumerate(reader.pages, start=1):
+            try:
+                extracted = page.extract_text() or ""
+            except Exception as exc:
+                raise PdfImportError(f"Text extraction failed on PDF page {page_number}.") from exc
+            extracted = extracted.replace("\r\n", "\n").replace("\r", "\n")
+            if not extracted.strip():
+                pages_without_text += 1
+                continue
+            # Preserve blank-line paragraph boundaries. Single line breaks are
+            # treated as PDF line wraps; this is conservative for prose but can
+            # affect poetry and other intentionally line-oriented content.
+            for chunk in re.split(r"\n[ \t]*\n+", extracted):
+                lines = [line.strip() for line in chunk.split("\n") if line.strip()]
+                if lines:
+                    paragraphs.append(ContentNode("p", text=" ".join(lines)))
+
+        body = ContentNode("body", children=paragraphs)
+        book = BookDocument(metadata=book_metadata, bodies=[body] if paragraphs else [], source_format="pdf")
+        book.properties["pdf_page_count"] = len(reader.pages)
+        book.properties["pdf_pages_without_extractable_text"] = pages_without_text
+        book.diagnostics.append(
+            "PDF import extracted selectable text only; page geometry, columns, fonts, "
+            "tables and scanned text may not be preserved."
+        )
+        book.diagnostics.append("PDF inputs are limited to 256 MiB for safe native processing.")
+        if pages_without_text:
+            book.diagnostics.append(f"{pages_without_text} PDF page(s) contained no extractable text; OCR was not performed.")
+        return book
