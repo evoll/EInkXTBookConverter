@@ -47,7 +47,10 @@ internal object PdfOcrEngine {
                     require(renderer.pageCount <= MAX_PAGE_COUNT) {
                         "PDF exceeds the 20,000-page processing limit."
                     }
-                    val pageCount = minOf(renderer.pageCount, MAX_OCR_PAGES)
+                    require(renderer.pageCount <= MAX_OCR_PAGES) {
+                        "PDF exceeds the 1,000-page offline OCR limit."
+                    }
+                    val pageCount = renderer.pageCount
                     val tessdataRoot = File(context.filesDir, "tesseract")
                     val tessdata = File(tessdataRoot, "tessdata")
                     if (!tessdata.exists() && !tessdata.mkdirs()) {
