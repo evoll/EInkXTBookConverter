@@ -971,6 +971,9 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     var conversionBytes = inputBytes;
     var conversionFileName = book.name;
     if (sourceIsPdf && !useServer) {
+      if (!const {'rus+eng', 'rus', 'eng'}.contains(_pdfOcrLanguage)) {
+        throw FormatException(_t('Офлайн OCR поддерживает только русский и английский языки.', 'Offline OCR supports Russian and English only.'));
+      }
       if (_pdfOcrMode == 'off') {
         throw FormatException(_t('Для офлайн-обработки PDF включите OCR.', 'Enable OCR to process a PDF offline.'));
       }
