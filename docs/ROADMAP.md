@@ -1,3 +1,9 @@
+## Stage 4.418 — bound PDF parsing complexity
+
+- Limit native PDF input to 256 MiB, 20,000 pages and 16 Mi characters of extracted text.
+- Reject page-count or aggregate-text overages with stable import errors; keep the PDF file stream open throughout parsing and extraction.
+- Synchronize product version 0.4.317, web stage 4.418 and Android build number 4418.
+
 ## Stage 4.417 — bound native PDF input
 
 - Reject PDF inputs larger than 256 MiB before parsing and use the already-open file stream for parsing and extraction.

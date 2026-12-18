@@ -17,6 +17,8 @@ class PdfImportError(ValueError):
 
 
 MAX_PDF_FILE_SIZE = 256 * 1024 * 1024
+MAX_PDF_PAGE_COUNT = 20_000
+MAX_PDF_EXTRACTED_TEXT_CHARS = 16 * 1024 * 1024
 
 
 def import_pdf(path: Path) -> BookDocument:
@@ -43,6 +45,13 @@ def import_pdf(path: Path) -> BookDocument:
             reader = PdfReader(source, strict=False)
         except Exception as exc:
             raise PdfImportError("Cannot parse PDF input; the file may be invalid or malformed.") from exc
+        try:
+            page_count = len(reader.pages)
+        except Exception as exc:
+            raise PdfImportError("Cannot read PDF page directory.") from exc
+        if page_count > MAX_PDF_PAGE_COUNT:
+            raise PdfImportError("PDF exceeds the 20,000-page processing limit.")
+
         if reader.is_encrypted:
             try:
                 unlocked = reader.decrypt("")
@@ -60,11 +69,15 @@ def import_pdf(path: Path) -> BookDocument:
 
         paragraphs: list[ContentNode] = []
         pages_without_text = 0
+        extracted_text_chars = 0
         for page_number, page in enumerate(reader.pages, start=1):
             try:
                 extracted = page.extract_text() or ""
             except Exception as exc:
                 raise PdfImportError(f"Text extraction failed on PDF page {page_number}.") from exc
+            extracted_text_chars += len(extracted)
+            if extracted_text_chars > MAX_PDF_EXTRACTED_TEXT_CHARS:
+                raise PdfImportError("PDF extracted text exceeds the 16 Mi-character processing limit.")
             extracted = extracted.replace("\r\n", "\n").replace("\r", "\n")
             if not extracted.strip():
                 pages_without_text += 1
@@ -79,13 +92,15 @@ def import_pdf(path: Path) -> BookDocument:
 
         body = ContentNode("body", children=paragraphs)
         book = BookDocument(metadata=book_metadata, bodies=[body] if paragraphs else [], source_format="pdf")
-        book.properties["pdf_page_count"] = len(reader.pages)
+        book.properties["pdf_page_count"] = page_count
         book.properties["pdf_pages_without_extractable_text"] = pages_without_text
         book.diagnostics.append(
             "PDF import extracted selectable text only; page geometry, columns, fonts, "
             "tables and scanned text may not be preserved."
         )
-        book.diagnostics.append("PDF inputs are limited to 256 MiB for safe native processing.")
+        book.diagnostics.append(
+            "PDF processing limits: 256 MiB input, 20,000 pages and 16 Mi characters of extracted text."
+        )
         if pages_without_text:
             book.diagnostics.append(f"{pages_without_text} PDF page(s) contained no extractable text; OCR was not performed.")
         return book
