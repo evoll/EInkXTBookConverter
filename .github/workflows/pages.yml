@@ -68,10 +68,10 @@ jobs:
           cp "$RUNNER_TEMP/4.0.0/eng.traineddata.gz" web/vendor/tessdata/eng.traineddata.gz
           cp "$RUNNER_TEMP/4.0.0/rus.traineddata.gz" web/vendor/tessdata/rus.traineddata.gz
           for license in LICENSE LICENSE.md; do
-            if tar -tzf "$RUNNER_TEMP/tesseract.js-6.0.1.tgz" | grep -q "^package/$license$"; then
+            if tar -tzf "$RUNNER_TEMP/tesseract.js-6.0.1.tgz" | grep "^package/$license$" >/dev/null; then
               tar -xzf "$RUNNER_TEMP/tesseract.js-6.0.1.tgz" -C web/vendor/tesseract --strip-components=1 "package/$license"
             fi
-            if tar -tzf "$RUNNER_TEMP/tesseract.js-core-6.1.2.tgz" | grep -q "^package/$license$"; then
+            if tar -tzf "$RUNNER_TEMP/tesseract.js-core-6.1.2.tgz" | grep "^package/$license$" >/dev/null; then
               tar -xzf "$RUNNER_TEMP/tesseract.js-core-6.1.2.tgz" -C web/vendor/tesseract-core --strip-components=1 "package/$license"
             fi
           done
