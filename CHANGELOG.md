@@ -1,3 +1,10 @@
+## Stage 4.422 — searchable scanned PDF output
+
+- Preserve original PDF pages and geometry while adding invisible selectable OCR text for PDF-to-PDF conversions.
+- Add the opt-in control to Desktop and self-hosted native API options; standard PDF export remains reflowed by default.
+- Bound source size, OCR pages, per-page render pixels and aggregate recognized text; retain OCR language and DPI settings.
+- Synchronize package version 0.4.321, web stage 4.422 and Android build number 4422.
+
 ## Stage 4.421 — bound Android OCR memory and model selection
 
 - Serialize on-device OCR operations within the app process and cap page renders at 10 megapixels while retaining the ARGB 8888 format required by Tesseract4Android.

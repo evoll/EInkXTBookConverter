@@ -24,6 +24,8 @@ def add_searchable_text_layer(source: Path, destination: Path, *, language: str,
     if mode not in {"auto", "all"}:
         raise ValueError("Searchable PDF output requires OCR mode 'auto' or 'all'.")
     source = Path(source)
+    if source.stat().st_size > 256 * 1024 * 1024:
+        raise ValueError("PDF file exceeds the 256 MiB input safety limit.")
     reader = PdfReader(str(source), strict=False)
     if len(reader.pages) > MAX_PAGES:
         raise ValueError("Searchable PDF exceeds the 1,000-page OCR limit.")
@@ -52,6 +54,10 @@ def add_searchable_text_layer(source: Path, destination: Path, *, language: str,
             page = renderer[index]
             bitmap = None
             try:
+                existing_text = original_page.extract_text() or ""
+                if mode == "auto" and len("".join(existing_text.split())) >= 24:
+                    cv.showPage()
+                    continue
                 page_width, page_height = page.get_size()
                 scale = dpi / 72
                 pixel_width, pixel_height = round(page_width * scale), round(page_height * scale)
@@ -59,8 +65,6 @@ def add_searchable_text_layer(source: Path, destination: Path, *, language: str,
                     raise ValueError(f"PDF page {index + 1} exceeds the 10-megapixel OCR rendering limit.")
                 bitmap = page.render(scale=scale, grayscale=True).to_pil()
                 data = pytesseract.image_to_data(bitmap, lang=language, output_type=Output.DICT, config="--psm 3", timeout=120)
-                if mode == "auto" and len("".join((original_page.extract_text() or "").split())) >= 24:
-                    data = {"text": []}
                 text = cv.beginText()
                 text.setFont(font_name, 8)
                 text.setTextRenderMode(3)

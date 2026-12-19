@@ -1,9 +1,10 @@
-## Stage 4.421 — bound Android OCR memory and model selection
+## Stage 4.422 — searchable scanned PDF output
 
-- Serialize Android OCR operations so multiple parallel book conversions cannot render page bitmaps or initialize Tesseract concurrently in one process.
-- Cap rendered Android OCR pages at 10 megapixels and retain ARGB 8888, the bitmap format accepted by Tesseract4Android; a maximal raw page bitmap is 40 MB (about 38.2 MiB), before OCR working memory.
-- Restrict offline OCR language values to the bundled Russian and English model set and test supported and unsupported codes.
-- Keep the server OCR route and the existing PDF page, input and text limits intact.
-- Synchronize package version 0.4.320, web stage 4.421 and Android build number 4421.
+- Add optional PDF-to-PDF OCR output that retains the original PDF pages and overlays invisible, selectable text at recognized word positions.
+- Use the existing OCR language, mode and DPI settings; enforce the 256 MiB source, 1,000-page, 10-megapixel-per-page and 16 Mi-character bounds.
+- Expose the option in Desktop and native conversion API settings; leave ordinary reflowed PDF export as the default.
+- Synchronize package version 0.4.321, web stage 4.422 and Android build number 4422.
+
+## Stage 4.421 — bound Android OCR memory and model selection
 
 

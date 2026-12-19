@@ -293,6 +293,9 @@ class MainWindow(QMainWindow):
         self.pdf_ocr_dpi.setValue(300)
         self.pdf_ocr_dpi_label = QLabel("OCR resolution (DPI)")
         advanced_form.addRow(self.pdf_ocr_dpi_label, self.pdf_ocr_dpi)
+        self.pdf_searchable_overlay = QCheckBox("Searchable PDF; preserve scanned pages / PDF с текстовым слоем, сохранить скан")
+        self.pdf_searchable_overlay.setToolTip("For PDF-to-PDF conversion, preserve the original pages and add invisible selectable OCR text. / При PDF→PDF сохраняет исходные страницы и добавляет невидимый распознанный текст.")
+        advanced_form.addRow(self.pdf_searchable_overlay)
         self.preserve_metadata = QCheckBox("Preserve metadata / Сохранять метаданные"); self.preserve_metadata.setChecked(True)
         self.preserve_styles = QCheckBox("Preserve stylesheets / Сохранять стили"); self.preserve_styles.setChecked(True)
         self.preserve_internal_links = QCheckBox("Preserve internal links / Сохранять внутренние ссылки"); self.preserve_internal_links.setChecked(True)
@@ -884,7 +887,7 @@ class MainWindow(QMainWindow):
             paragraph_detection=self.paragraph_detection.currentData(), pdf_page_size=self.pdf_page_size.currentData(),
             pdf_ocr_mode=self.pdf_ocr_mode.currentData(),
             pdf_ocr_language=self.pdf_ocr_language.currentText().strip(),
-            pdf_ocr_dpi=self.pdf_ocr_dpi.value(),
+            pdf_ocr_dpi=self.pdf_ocr_dpi.value(), pdf_searchable_overlay=self.pdf_searchable_overlay.isChecked(),
             preserve_metadata=self.preserve_metadata.isChecked(), preserve_styles=self.preserve_styles.isChecked(),
             preserve_internal_links=self.preserve_internal_links.isChecked(), preserve_footnotes=self.preserve_footnotes.isChecked(),
             preserve_cover=self.preserve_cover.isChecked(), embed_fonts=self.embed_fonts.isChecked(),
