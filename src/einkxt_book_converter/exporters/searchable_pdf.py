@@ -57,6 +57,7 @@ def add_searchable_text_layer(source: Path, destination: Path, *, language: str,
                 existing_text = original_page.extract_text() or ""
                 if mode == "auto" and len("".join(existing_text.split())) >= 24:
                     cv.showPage()
+                    ocr_pages += 1
                     continue
                 page_width, page_height = page.get_size()
                 scale = dpi / 72
