@@ -122,3 +122,50 @@ def test_pdf_export_respects_selected_page_size(tmp_path):
     page = PdfReader(str(output)).pages[0]
     assert round(float(page.mediabox.width)) == 420
     assert round(float(page.mediabox.height)) == 595
+
+def test_searchable_pdf_keeps_page_geometry_and_adds_hidden_text(tmp_path, monkeypatch):
+    from types import ModuleType, SimpleNamespace
+
+    source = tmp_path / "scan.pdf"
+    output = tmp_path / "searchable.pdf"
+    _make_text_pdf(source, "")
+
+    class RenderedPage:
+        def get_size(self):
+            return (612, 792)
+
+        def render(self, **_kwargs):
+            return SimpleNamespace(to_pil=lambda: SimpleNamespace(close=lambda: None))
+
+        def close(self):
+            pass
+
+    class FakePdfiumDocument:
+        def __init__(self, _path):
+            self.page = RenderedPage()
+
+        def __getitem__(self, _index):
+            return self.page
+
+        def close(self):
+            pass
+
+    pdfium = ModuleType("pypdfium2")
+    pdfium.PdfDocument = FakePdfiumDocument
+    tesseract = ModuleType("pytesseract")
+    tesseract.Output = SimpleNamespace(DICT="dict")
+    tesseract.image_to_data = lambda *_args, **_kwargs: {
+        "text": ["Searchable"], "left": [72], "top": [30],
+        "height": [12], "conf": ["95"],
+    }
+    monkeypatch.setitem(__import__("sys").modules, "pypdfium2", pdfium)
+    monkeypatch.setitem(__import__("sys").modules, "pytesseract", tesseract)
+
+    options = ConversionOptions(pdf_searchable_overlay=True, pdf_ocr_mode="all")
+    convert_file(source, output, backend="native", options=options)
+
+    original_page = PdfReader(str(source)).pages[0]
+    searchable_page = PdfReader(str(output)).pages[0]
+    assert searchable_page.extract_text().strip() == "Searchable"
+    assert float(searchable_page.mediabox.width) == float(original_page.mediabox.width)
+    assert float(searchable_page.mediabox.height) == float(original_page.mediabox.height)
