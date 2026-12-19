@@ -30,6 +30,7 @@ class ConversionOptions:
     pdf_ocr_mode: str = "auto"
     pdf_ocr_language: str = "rus+eng"
     pdf_ocr_dpi: int = 300
+    pdf_searchable_overlay: bool = False
     output_version: str = "auto"
     backend: str = "native"
     long_section_threshold_words: int = 8000
@@ -86,6 +87,10 @@ class ConversionOptions:
             raise ValueError("Invalid paragraph detection mode")
         if self.pdf_page_size not in {"A4", "A5", "A6", "LETTER", "LEGAL"}:
             raise ValueError("Invalid PDF page size")
+        if type(self.pdf_searchable_overlay) is not bool:
+            raise ValueError("Searchable PDF overlay must be a boolean")
+        if self.pdf_searchable_overlay and self.pdf_ocr_mode == "off":
+            raise ValueError("Searchable PDF output requires PDF OCR to be enabled")
         if self.pdf_ocr_mode not in {"off", "auto", "all"}:
             raise ValueError("Invalid PDF OCR mode")
         if not isinstance(self.pdf_ocr_language, str) or not re.fullmatch(r"[A-Za-z0-9_+-]{1,64}", self.pdf_ocr_language):

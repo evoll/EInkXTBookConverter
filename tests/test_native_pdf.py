@@ -1,3 +1,11 @@
+from types import SimpleNamespace
+
+def test_searchable_pdf_option_requires_pdf_ocr():
+    import pytest
+    from einkxt_book_converter.conversion_options import ConversionOptions
+    with pytest.raises(ValueError, match="requires PDF OCR"):
+        ConversionOptions(pdf_searchable_overlay=True, pdf_ocr_mode="off").validate()
+
 from pathlib import Path
 import json
 

@@ -167,6 +167,17 @@ def import_native_book(source: Path, options=None) -> BookDocument:
 
 
 def convert_native(source: Path, destination: Path, *, clean: bool = True, options=None) -> None:
+    if (getattr(options, "pdf_searchable_overlay", False)
+            and Path(source).suffix.lower() == ".pdf"
+            and Path(destination).suffix.lower() == ".pdf"):
+        from ..exporters.searchable_pdf import add_searchable_text_layer
+        add_searchable_text_layer(
+            source, destination,
+            language=getattr(options, "pdf_ocr_language", "rus+eng"),
+            dpi=getattr(options, "pdf_ocr_dpi", 300),
+            mode=getattr(options, "pdf_ocr_mode", "auto"),
+        )
+        return
     book = import_native_book(source, options)
     if options is not None:
         from .preservation import apply_preservation_options
