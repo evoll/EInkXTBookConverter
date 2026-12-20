@@ -60,7 +60,7 @@ jobs:
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" --channel=3 "platforms;android-37"
+          "$SDKMANAGER" --channel=3 "platforms;android-37.0"
       - name: Audit synchronized package, web and Android versions
         run: python ../../tools/audit_web_version.py
       - name: Read synchronized Android package version
