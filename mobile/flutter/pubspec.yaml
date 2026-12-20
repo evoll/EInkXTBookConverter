@@ -3,6 +3,7 @@ description: Native offline ebook conversion for e-ink readers.
 publish_to: none
  # Stage 4.404: localize Android book analysis errors.
  # Batch output reserves collision-safe temporary handoff files.
+# Stage 4.423: keep Android release metadata aligned with the shared PDF OCR checkpoint.
 version: 0.4.322+4423
 environment:
   sdk: ">=3.13.0 <4.0.0"
