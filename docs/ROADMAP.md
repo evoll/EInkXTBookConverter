@@ -2,7 +2,7 @@
 
 - Map OCR word boxes back through PDFium page coordinates so intrinsic rotation and effective crop are reflected in placement; rotate and width-fit invisible text within each mapped box.
 - Offset overlay coordinates for non-zero MediaBox origins and preserve visible page artwork and geometry.
-- Close page/bitmap resources, reject in-place source overwrite, and replace output atomically from a temporary sibling file.
+- Close page/bitmap resources, reject in-place source overwrite, and replace output atomically from a unique temporary sibling file.
 - Synchronize package version 0.4.322, web stage 4.423 and Android build number 4423.
 
 ## Stage 4.422 — searchable scanned PDF output

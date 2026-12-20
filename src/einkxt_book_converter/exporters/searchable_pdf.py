@@ -4,6 +4,7 @@ from __future__ import annotations
 from io import BytesIO
 from math import atan2, degrees, hypot
 import os
+import tempfile
 from pathlib import Path
 
 MAX_PAGES = 1000
@@ -137,15 +138,19 @@ def add_searchable_text_layer(source: Path, destination: Path, *, language: str,
     for index, overlay_page in enumerate(overlay_reader.pages):
         writer.pages[index].merge_page(overlay_page, over=True)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    temporary = destination.with_name(destination.name + ".tmp")
+    temporary = None
     try:
-        with temporary.open("wb") as stream:
+        with tempfile.NamedTemporaryFile(
+            prefix=f".{destination.name}.", suffix=".tmp", dir=destination.parent, delete=False
+        ) as stream:
+            temporary = Path(stream.name)
             writer.write(stream)
         if ocr_pages != len(reader.pages) or temporary.stat().st_size == 0:
             raise RuntimeError("Searchable PDF export failed page validation.")
         os.replace(temporary, destination)
     except Exception:
-        temporary.unlink(missing_ok=True)
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
         raise
     finally:
         overlays.close()

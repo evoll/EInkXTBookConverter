@@ -5,7 +5,7 @@
 - Map OCR word rectangles from rendered bitmap coordinates back into PDF page coordinates through PDFium's page-position converter, carrying the page's intrinsic rotation and effective crop into placement.
 - Rotate and width-fit invisible OCR words to the mapped boxes instead of using fixed horizontal pixel-to-point arithmetic.
 - Account for non-zero MediaBox origins while preserving the original page boxes and visible artwork.
-- Close PDFium bitmap and page handles per page and write output to a temporary sibling file before replacing the destination.
+- Close PDFium bitmap and page handles per page and write output to a unique temporary sibling file before replacing the destination.
 - Reject source/destination paths that resolve to the same file and remove incomplete temporary output after a failed write.
 
 ## Validation scope

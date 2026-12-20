@@ -1,4 +1,4 @@
-# Stage 4.423 — page-accurate searchable PDF overlays
+## Stage 4.423 — page-accurate searchable PDF overlays
 
 - Map OCR word boxes back through PDFium page coordinates so intrinsic rotation and effective crop are reflected in placement; rotate and width-fit invisible text within each mapped box.
 - Offset overlay coordinates for non-zero MediaBox origins and preserve visible page artwork and geometry.
