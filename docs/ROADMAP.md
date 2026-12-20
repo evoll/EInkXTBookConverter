@@ -1,3 +1,11 @@
+## Stage 4.425 — searchable PDF output in GitHub Pages
+
+- Add an opt-in browser-local PDF-to-PDF OCR path that preserves original pages and overlays invisible selectable text at recognized word positions.
+- Map OCR word boxes to PDF user coordinates through PDF.js page transforms, including rotation and crop, and fit overlay text to each box.
+- Bundle pinned Unicode-capable PDF editing dependencies and fonts for static same-origin processing.
+- Preserve the existing browser PDF output as the default. Apply input, page, OCR-page, render-pixel and output-text safety limits and release resources on failures.
+- Synchronize package version 0.4.324, web stage 4.425 and Android build number 4425.
+
 ## Stage 4.424 — release browser PDF page memory promptly
 
 - Release PDF.js page resources after text extraction/OCR on every page, including pages that need no OCR and exceptional processing paths.
@@ -7,9 +15,9 @@
 ## Current cross-platform PDF gaps
 
 - Desktop and the self-hosted native API support selectable reflowed PDF export and optional searchable PDF output that preserves source page artwork.
-- GitHub Pages can OCR PDF input locally, but its PDF exporter still creates image pages and cannot retain the source scan with an invisible selectable OCR layer.
+- GitHub Pages now supports opt-in searchable OCR output for PDF input; normal book-to-PDF export remains image-based.
 - Android can OCR PDF input offline, but its current PDF route reflows recognized text into the selected output. Searchable PDF output that retains original scan pages is not implemented in the offline Android engine.
-- Keep these browser and Android output gaps distinct from the completed native PDF overlay work in Stages 4.422–4.423. See [PDF OCR across platforms](PDF_OCR.md) for supported modes and safety limits.
+- Android offline PDF conversion still reflows recognized text and does not add a selectable overlay to the original scan. Keep this gap distinct from the browser and native routes. See [PDF OCR across platforms](PDF_OCR.md) for supported modes and safety limits.
 
 ## Stage 4.423 — page-accurate searchable PDF overlays
 

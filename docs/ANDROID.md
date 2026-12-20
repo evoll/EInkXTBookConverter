@@ -1,6 +1,6 @@
-## Current Android status — version 0.4.323, Stage 4.424 / build 4424
+## Current Android status — version 0.4.324, Stage 4.425 / build 4425
 
-Android has on-device PDF OCR for Russian and English. Offline mode recognizes every page and converts page-separated text through the selected output format; it does not preserve the scanned PDF's page artwork or add a searchable text overlay. The version and stage numbers are synchronized with the website and native package. See [PDF OCR across platforms](PDF_OCR.md) for mode behavior and limits.
+Android has on-device PDF OCR for Russian and English. Offline mode recognizes every page and converts page-separated text through the selected output format; it does not preserve scanned PDF artwork or add a searchable text overlay. The build metadata follows the synchronized project version. See [PDF OCR across platforms](PDF_OCR.md) for mode behavior and limits.
 
 ## Stage 4.396 — localize Android lazy-read source errors
 

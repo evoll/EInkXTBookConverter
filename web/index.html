@@ -33,12 +33,12 @@
   <meta name="theme-color" content="#10141c" />
   <meta name="description" content="Offline ebook conversion, EPUB auditing, repair and local TXT-to-FB2 workflows for desktop, web and Android." />
   <meta name="application-name" content="EInkXT Book Converter" />
-  <meta name="generator" content="EInkXT Book Converter 0.4.323 · Stage 4.424" />
-  <meta name="application-version" content="0.4.323" />
-  <meta name="application-stage" content="4.424" />
+  <meta name="generator" content="EInkXT Book Converter 0.4.324 · Stage 4.425" />
+  <meta name="application-version" content="0.4.324" />
+  <meta name="application-stage" content="4.425" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <title>EInkXT Book Converter</title>
-  <link rel="stylesheet" href="style.css?v=4.424.0" />
+  <link rel="stylesheet" href="style.css?v=4.425.0" />
 </head>
 <body>
   <main class="shell">
@@ -141,6 +141,7 @@
             <summary data-i18n="settingsFormats">settingsFormats</summary>
             <div class="settings-grid">
               <label><span data-i18n="pdfPageSize">PDF page size</span><select id="pdf-page-size"><option value="A4">A4</option><option value="A5">A5</option><option value="A6">A6</option><option value="LETTER">US Letter</option><option value="LEGAL">US Legal</option></select></label>
+              <label class="check"><input id="pdf-searchable" type="checkbox"><span data-i18n="pdfSearchable">Searchable PDF (preserve original pages)</span></label><p data-i18n="pdfSearchableHelp">For PDF input to PDF output, keep original pages and add an invisible OCR text layer in this browser.</p>
               <label><span data-i18n="pdfOcrMode">PDF OCR</span><select id="pdf-ocr-mode"><option value="auto" data-i18n="pdfOcrAuto">Scanned pages</option><option value="all" data-i18n="pdfOcrAll">Every page</option><option value="off" data-i18n="pdfOcrOff">Off</option></select></label>
               <label><span data-i18n="pdfOcrLanguages">OCR languages</span><select id="pdf-ocr-languages"><option value="rus+eng" data-i18n="pdfOcrRussianEnglish">Russian + English</option><option value="rus" data-i18n="pdfOcrRussian">Russian</option><option value="eng" data-i18n="pdfOcrEnglish">English</option></select></label>
               <label><span data-i18n="pdfOcrDpi">OCR resolution (DPI)</span><select id="pdf-ocr-dpi"><option value="200">200</option><option value="300" selected>300</option><option value="400">400</option></select></label>
@@ -197,9 +198,9 @@
           </div>
         </form>
       </dialog>
-    <footer><span>© EInkXT Book Converter</span><span data-i18n="footer">Native conversion engine · Open source</span><span id="web-version" aria-label="Web application version" title="EInkXT Book Converter 0.4.323 · Stage 4.424">Web v0.4.323</span></footer>
+    <footer><span>© EInkXT Book Converter</span><span data-i18n="footer">Native conversion engine · Open source</span><span id="web-version" aria-label="Web application version" title="EInkXT Book Converter 0.4.324 · Stage 4.425">Web v0.4.324</span></footer>
   </main>
-  <script type="module" src="app.js?v=4.424.0"></script>
+  <script type="module" src="app.js?v=4.425.0"></script>
 <!-- Stage 4.152: resource reachability and explicit prune preview -->
 </body>
 </html>

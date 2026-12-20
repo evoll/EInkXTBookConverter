@@ -44,6 +44,7 @@ jobs:
           node --check web/local-converter.js
           node --check web/mobi-browser.js
           node --check web/kf8-browser.js
+          node --check web/searchable-pdf.js
           node --check web/huffcdic-browser.js
           node tests_web/test_huffcdic_browser.mjs
       - name: Vendor pinned PDF.js assets for same-origin offline parsing
@@ -80,6 +81,19 @@ jobs:
           test -s web/vendor/tesseract-core/tesseract-core-simd-lstm.wasm.js
           test -s web/vendor/tessdata/eng.traineddata.gz
           test -s web/vendor/tessdata/rus.traineddata.gz
+      - name: Vendor pinned searchable PDF engine and Unicode fonts
+        run: |
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP" pdf-lib@1.17.1
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP" @pdf-lib/fontkit@1.1.1
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP" @fontsource/noto-sans@5.3.1
+          mkdir -p web/vendor/pdf-lib
+          tar -xzf "$RUNNER_TEMP/pdf-lib-1.17.1.tgz" -C web/vendor/pdf-lib --strip-components=2 package/dist/pdf-lib.min.js
+          tar -xzf "$RUNNER_TEMP/pdf-lib-fontkit-1.1.1.tgz" -C web/vendor/pdf-lib --strip-components=2 package/dist/fontkit.umd.min.js
+          tar -xzf "$RUNNER_TEMP/fontsource-noto-sans-5.3.1.tgz" -C web/vendor/pdf-lib --strip-components=2 package/files/noto-sans-latin-400-normal.woff2 package/files/noto-sans-cyrillic-400-normal.woff2
+          test -s web/vendor/pdf-lib/pdf-lib.min.js
+          test -s web/vendor/pdf-lib/fontkit.umd.min.js
+          test -s web/vendor/pdf-lib/noto-sans-latin-400-normal.woff2
+          test -s web/vendor/pdf-lib/noto-sans-cyrillic-400-normal.woff2
       - name: Assemble static website
         run: |
           mkdir -p _site
@@ -94,6 +108,10 @@ jobs:
           test -s _site/vendor/tesseract-core/tesseract-core-simd-lstm.wasm.js
           test -s _site/vendor/tessdata/eng.traineddata.gz
           test -s _site/vendor/tessdata/rus.traineddata.gz
+          test -s _site/vendor/pdf-lib/pdf-lib.min.js
+          test -s _site/vendor/pdf-lib/fontkit.umd.min.js
+          test -s _site/vendor/pdf-lib/noto-sans-latin-400-normal.woff2
+          test -s _site/vendor/pdf-lib/noto-sans-cyrillic-400-normal.woff2
           cp THIRD_PARTY_NOTICES.md _site/THIRD_PARTY_NOTICES.md
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4

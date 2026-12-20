@@ -1,3 +1,11 @@
+## Stage 4.425 — searchable PDF output in GitHub Pages
+
+- Add an opt-in browser-local PDF-to-PDF OCR path that preserves the source document's page artwork and geometry and adds invisible selectable text at recognized word positions.
+- Use PDF.js viewport transforms to map Tesseract word boxes back to source PDF coordinates, including page rotation and crop; fit text to each OCR word box.
+- Bundle pinned pdf-lib, fontkit and Noto Sans Latin/Cyrillic assets for static and offline operation. Keep ordinary browser PDF export image-based unless the user enables searchable output for PDF input.
+- Enforce the browser's 256 MiB input, 20,000-page, 1,000 OCR-page, 20-megapixel OCR-page and 16 Mi-character limits. Release page, canvas, document and worker resources on every path.
+- Synchronize package version 0.4.324, web stage 4.425 and Android build number 4425.
+
 ## Stage 4.424 — release browser PDF page memory promptly
 
 - Release each PDF.js page's cached text/render resources after it has been converted, including pages that do not need OCR and pages that fail during rendering or recognition.

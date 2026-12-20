@@ -4,7 +4,7 @@ This page records the shipped PDF OCR behavior by target. The static browser, of
 
 | Target | OCR location and languages | Page handling | PDF output |
 | --- | --- | --- | --- |
-| GitHub Pages browser | On-device browser processing; bundled Russian and English models | Auto mode OCRs pages with no or very little selectable text; all-page mode OCRs every page | Exports book content as image-based PDF; does not preserve source PDF artwork or add a selectable OCR overlay |
+| GitHub Pages browser | On-device browser processing; bundled Russian and English models | Auto mode OCRs pages with no or very little selectable text; all-page mode OCRs every page | Can preserve source PDF pages and add invisible selectable OCR text when the option is enabled; ordinary book-to-PDF output remains image-based |
 | Android offline | On-device Android processing; Russian and English models bundled in the APK | Both auto and all modes OCR every page; off mode requires a configured native API | Routes page-separated recognized text through the selected ebook/document exporter; does not preserve scan artwork or overlay OCR on the source PDF |
 | Desktop and self-hosted native API | Native Tesseract; supported installed language models | Off, auto and all modes | Selectable reflowed PDF export; optional searchable PDF output that retains the original PDF page artwork |
 
@@ -26,6 +26,6 @@ The limits describe current application checks, not guarantees that every PDF wi
 
 ## Output boundaries
 
-Browser and Android OCR currently convert recognized text into normal book content. They do not reconstruct columns, tables, exact typography or original page geometry. The browser PDF exporter renders the converted book to image pages. The Android offline route uses page headings to retain source-page boundaries in text-based exports.
+Browser searchable-PDF mode preserves each source page and places invisible OCR word text using the browser viewport transform. It does not reconstruct table structure or guarantee perfect reading order; normal browser book-to-PDF conversion still renders image pages. The Android offline route uses page headings to retain source-page boundaries in text-based exports.
 
 Native searchable PDF output preserves the original visible page and adds selectable OCR text. This native PDF-to-PDF option is independent of ordinary reflowed PDF export. It is not available in the GitHub Pages browser exporter or Android offline converter yet.
