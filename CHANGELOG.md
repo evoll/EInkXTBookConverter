@@ -1,3 +1,10 @@
+## Stage 4.424 — release browser PDF page memory promptly
+
+- Release each PDF.js page's cached text/render resources after it has been converted, including pages that do not need OCR and pages that fail during rendering or recognition.
+- Reset the per-page OCR canvas from a `finally` block so a thrown OCR/render error does not leave a high-resolution canvas allocated.
+- Keep PDF.js document and Tesseract worker teardown at the document boundary; preserve existing file, page, render-pixel and output-text limits.
+- Synchronize package version 0.4.323, web stage 4.424 and Android build number 4424.
+
 ## Stage 4.423 — page-accurate searchable PDF overlays
 
 - Map OCR word boxes back through PDFium page coordinates so intrinsic rotation and effective crop are reflected in placement; rotate and width-fit invisible text within each mapped box.

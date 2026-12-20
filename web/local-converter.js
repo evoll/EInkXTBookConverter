@@ -1,6 +1,6 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.423.0';
-import {writeKf8} from './kf8-browser.js?v=4.423.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.424.0';
+import {writeKf8} from './kf8-browser.js?v=4.424.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -339,42 +339,48 @@ async function readPdf(file,opts={}){
   doc=await task.promise;
   if(doc.numPages>20000)throw Error('PDF exceeds the 20,000-page browser safety limit.');
   const meta=await doc.getMetadata().catch(()=>({info:{}})),info=meta.info||{},chapters=[];
-  let totalChars=0,ocrPages=0,needsOcr=false;
+  let totalChars=0,ocrPages=0;
   for(let i=1;i<=doc.numPages;i++){
-   const page=await doc.getPage(i),content=await page.getTextContent(),lines=[];
-   let line='',lastY=null;
-   for(const item of content.items){if(!item.str)continue;const y=item.transform?.[5]??lastY;if(lastY!==null&&y!==null&&Math.abs(y-lastY)>4){if(line.trim())lines.push(line.trim());line='';}line+=(line?' ':'')+item.str;if(item.hasEOL){if(line.trim())lines.push(line.trim());line='';}lastY=y;}
-   if(line.trim())lines.push(line.trim());
-   const selectable=lines.join('\n').trim();
-   const wantsOcr=mode==='all'||(mode==='auto'&&selectable.replace(/\s/g,'').length<24);
-   let text=selectable;
-   if(wantsOcr){
-    if(mode!=='off'){
+   const page=await doc.getPage(i);
+   let canvas=null;
+   try{
+    const content=await page.getTextContent(),lines=[];
+    let line='',lastY=null;
+    for(const item of content.items){if(!item.str)continue;const y=item.transform?.[5]??lastY;if(lastY!==null&&y!==null&&Math.abs(y-lastY)>4){if(line.trim())lines.push(line.trim());line='';}line+=(line?' ':'')+item.str;if(item.hasEOL){if(line.trim())lines.push(line.trim());line='';}lastY=y;}
+    if(line.trim())lines.push(line.trim());
+    const selectable=lines.join('\n').trim();
+    const wantsOcr=mode==='all'||(mode==='auto'&&selectable.replace(/\s/g,'').length<24);
+    let text=selectable;
+    if(wantsOcr&&mode!=='off'){
      if(++ocrPages>1000)throw Error('PDF OCR is limited to 1,000 pages per file.');
      if(!worker){
       opts.onProgress?.({phase:'loading'});
       try{
        if(!window.Tesseract?.createWorker){
-        await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=new URL('./vendor/tesseract/tesseract.min.js',import.meta.url).href;script.async=true;script.onload=resolve;script.onerror=()=>reject(Error('Could not load the OCR engine from jsDelivr. Check the connection and retry.'));document.head.append(script);});
+        await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=new URL('./vendor/tesseract/tesseract.min.js',import.meta.url).href;script.async=true;script.onload=resolve;script.onerror=()=>reject(Error('Could not load the bundled OCR engine. Check that the website assets are available and retry.'));document.head.append(script);});
        }
        if(!window.Tesseract?.createWorker)throw Error('The OCR engine loaded without a browser API.');
        worker=await window.Tesseract.createWorker(language,1,{workerPath:new URL('./vendor/tesseract/worker.min.js',import.meta.url).href,corePath:new URL('./vendor/tesseract-core/',import.meta.url).href,langPath:new URL('./vendor/tessdata/',import.meta.url).href.replace(/\/$/,''),gzip:true,logger:()=>{}});
       }catch(error){throw Error('PDF OCR could not start: '+(error?.message||error)+'. The OCR runtime or language model is missing from this website build; your PDF stays in this browser.');}
      }
      const rawViewport=page.getViewport({scale:dpi/72}),pixels=rawViewport.width*rawViewport.height,scale=pixels>maxOcrPixels?dpi/72*Math.sqrt(maxOcrPixels/pixels):dpi/72,viewport=page.getViewport({scale});
-     const canvas=document.createElement('canvas'),context=canvas.getContext('2d',{alpha:false});
+     canvas=document.createElement('canvas');
+     const context=canvas.getContext('2d',{alpha:false});
      if(!context)throw Error('Could not create a canvas for PDF OCR.');
      canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
      if(canvas.width*canvas.height>maxOcrPixels)throw Error('A PDF page exceeds the 20-megapixel OCR safety limit.');
      context.fillStyle='#fff';context.fillRect(0,0,canvas.width,canvas.height);
      await page.render({canvasContext:context,viewport}).promise;
      opts.onProgress?.({phase:'recognizing',page:i,total:doc.numPages});
-     try{const result=await worker.recognize(canvas);const recognized=String(result?.data?.text||'').trim();if(recognized)text=recognized;}finally{canvas.width=0;canvas.height=0;}
-     page.cleanup();
+     const result=await worker.recognize(canvas),recognized=String(result?.data?.text||'').trim();
+     if(recognized)text=recognized;
     }
+    totalChars+=text.length;if(totalChars>16000000)throw Error('PDF text exceeds the 16-million-character browser safety limit.');
+    chapters.push({title:'Page '+i,html:txtHtml(text,{txt_line_mode:'lines'})});
+   }finally{
+    if(canvas){canvas.width=0;canvas.height=0;}
+    try{page.cleanup();}catch{}
    }
-   totalChars+=text.length;if(totalChars>16000000)throw Error('PDF text exceeds the 16-million-character browser safety limit.');
-   chapters.push({title:'Page '+i,html:txtHtml(text,{txt_line_mode:'lines'})});
   }
   if(mode==='off'&&!chapters.some(ch=>ch.html.replace(/<[^>]*>/g,'').trim()))throw Error('This PDF contains no selectable text and OCR is switched off.');
   if(!chapters.some(ch=>ch.html.replace(/<[^>]*>/g,'').trim()))throw Error('No readable text was found in the PDF. Try another OCR language or a higher resolution.');

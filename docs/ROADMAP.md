@@ -1,3 +1,9 @@
+## Stage 4.424 — release browser PDF page memory promptly
+
+- Release PDF.js page resources after text extraction/OCR on every page, including pages that need no OCR and exceptional processing paths.
+- Clear the OCR canvas in per-page cleanup; preserve document/worker teardown and existing safety limits.
+- Synchronize package version 0.4.323, web stage 4.424 and Android build number 4424.
+
 ## Stage 4.423 — page-accurate searchable PDF overlays
 
 - Map OCR word boxes back through PDFium page coordinates so intrinsic rotation and effective crop are reflected in placement; rotate and width-fit invisible text within each mapped box.
