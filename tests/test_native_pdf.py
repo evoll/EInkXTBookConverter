@@ -135,7 +135,7 @@ def test_searchable_pdf_keeps_page_geometry_and_adds_hidden_text(tmp_path, monke
             return (612, 792)
 
         def render(self, **_kwargs):
-            return SimpleNamespace(to_pil=lambda: SimpleNamespace(close=lambda: None))
+            return SimpleNamespace(to_pil=lambda: SimpleNamespace(close=lambda: None), get_posconv=lambda _page: SimpleNamespace(to_page=lambda x, y: (x, 792 - y)), close=lambda: None)
 
         def close(self):
             pass
@@ -155,7 +155,7 @@ def test_searchable_pdf_keeps_page_geometry_and_adds_hidden_text(tmp_path, monke
     tesseract = ModuleType("pytesseract")
     tesseract.Output = SimpleNamespace(DICT="dict")
     tesseract.image_to_data = lambda *_args, **_kwargs: {
-        "text": ["Searchable"], "left": [72], "top": [30],
+        "text": ["Searchable"], "left": [72], "top": [30], "width": [80],
         "height": [12], "conf": ["95"],
     }
     monkeypatch.setitem(__import__("sys").modules, "pypdfium2", pdfium)
