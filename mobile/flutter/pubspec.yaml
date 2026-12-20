@@ -1,9 +1,9 @@
 name: einkxt_book_converter
 description: Native offline ebook conversion for e-ink readers.
 publish_to: none
- # Stage 4.426: synchronize Android metadata with searchable PDF output.
+ # Stage 4.427: synchronize Android OCR mode and Metalio reader profiles.
  # Batch output reserves collision-safe temporary handoff files.
-version: 0.4.325+4426
+version: 0.4.326+4427
 environment:
   sdk: ">=3.13.0 <4.0.0"
 dependencies:

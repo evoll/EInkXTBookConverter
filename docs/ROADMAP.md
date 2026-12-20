@@ -1,3 +1,9 @@
+## Stage 4.427 — Android OCR mode parity and Metalio profiles
+
+- Honor PDF OCR mode for Android searchable output: auto skips pages with at least 24 non-whitespace selectable characters, all OCRs every page, and off is rejected with a localized explanation.
+- Add Metalio E-Ink 4 (800 × 480) and E-Ink 4 Plus (684 × 1216) profiles across the shared Python settings, Desktop, browser and Android catalogs.
+- Synchronize package version 0.4.326, web stage 4.427 and Android build 4427.
+
 ## Stage 4.426 — offline searchable PDF output on Android
 
 - Add an opt-in Android PDF-to-PDF route that preserves source pages and appends invisible OCR words, with Russian and English offline support.

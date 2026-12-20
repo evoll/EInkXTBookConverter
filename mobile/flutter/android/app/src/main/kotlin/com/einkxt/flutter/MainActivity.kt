@@ -46,6 +46,7 @@ class MainActivity : FlutterActivity() {
                 val bytes = call.argument<ByteArray>("bytes")
                 val language = call.argument<String>("language") ?: "rus+eng"
                 val dpi = call.argument<Int>("dpi") ?: 300
+                val mode = call.argument<String>("mode") ?: "auto"
                 if (bytes == null || bytes.isEmpty() || bytes.size > PdfOcrEngine.MAX_INPUT_BYTES) {
                     result.error("invalid_pdf", "PDF is empty or exceeds the 256 MiB limit.", null)
                     return@setMethodCallHandler
@@ -53,7 +54,7 @@ class MainActivity : FlutterActivity() {
                 Thread {
                     try {
                         val value: Any = if (call.method == "searchablePdf") {
-                            SearchablePdfEngine.create(this, bytes, language, dpi)
+                            SearchablePdfEngine.create(this, bytes, language, mode, dpi)
                         } else {
                             PdfOcrEngine.recognize(this, bytes, language, dpi)
                         }

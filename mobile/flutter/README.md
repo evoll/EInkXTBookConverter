@@ -91,7 +91,7 @@ The optional native API mode exposes audited ambiguous EPUB resource matches as 
 
 ## Reader profiles
 
-The mobile profile IDs match the shared Python and browser settings: `generic`, `x4`, `xteink_x3`, `kobo_clara_bw`, `pocketbook_era`, `kindle_paperwhite` and `custom`. Generic is the initial default. Each built-in preset restores its complete image size, optimization and JPEG-quality defaults; grayscale remains opt-in.
+The mobile profile IDs match the shared Python and browser settings: `generic`, `x4`, `xteink_x3`, `metalio_eink4` (800 × 480), `metalio_eink4_plus` (684 × 1216), `kobo_clara_bw`, `pocketbook_era`, `kindle_paperwhite` and `custom`. Generic is the initial default. Each built-in preset restores its complete image size, optimization and JPEG-quality defaults; grayscale remains opt-in.
 
 ## Build
 

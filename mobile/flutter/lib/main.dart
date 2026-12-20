@@ -337,6 +337,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     _ReaderProfile('generic', 'Универсальный', 'Максимальная сторона 1200 px', 1200, 84, false),
     _ReaderProfile('x4', 'Xteink X4/X4C/X4 Pro', '800 × 480', 800, 88, true),
     _ReaderProfile('xteink_x3', 'Xteink X3', '792 × 528', 792, 86, true),
+    _ReaderProfile('metalio_eink4', 'Metalio E-Ink 4', '800 × 480', 800, 88, true),
+    _ReaderProfile('metalio_eink4_plus', 'Metalio E-Ink 4 Plus', '684 × 1216', 1216, 90, true),
     _ReaderProfile('kobo_clara_bw', 'Kobo Clara BW', '1072 × 1448', 1448, 90, true),
     _ReaderProfile('pocketbook_era', 'PocketBook Era', '1264 × 1680', 1680, 90, true),
     _ReaderProfile('kindle_paperwhite', 'Kindle Paperwhite', '1236 × 1648', 1648, 88, true),
@@ -356,6 +358,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       case 'generic': return 'Generic';
       case 'x4': return 'Xteink X4 / X4 Classic / X4 Pro';
       case 'xteink_x3': return 'Xteink X3';
+      case 'metalio_eink4': return 'Metalio E-Ink 4';
+      case 'metalio_eink4_plus': return 'Metalio E-Ink 4 Plus';
       case 'kobo_clara_bw': return 'Kobo Clara BW';
       case 'pocketbook_era': return 'PocketBook Era';
       case 'kindle_paperwhite': return 'Kindle Paperwhite';

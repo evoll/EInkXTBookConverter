@@ -1,3 +1,9 @@
+## Stage 4.427 — Android OCR mode parity and Metalio profiles
+
+- Make Android searchable PDF follow the selected OCR mode: auto OCRs pages with fewer than 24 non-whitespace selectable characters, all OCRs every page, and off reports that searchable output requires OCR.
+- Add Metalio E-Ink 4 (800 × 480) and E-Ink 4 Plus (684 × 1216) to shared device profiles in Python/native Desktop, browser, and Android. The profiles use each panel's long side as the image cap; grayscale stays opt-in.
+- Synchronize package version 0.4.326, web stage 4.427, and Android build number 4427.
+
 ## Stage 4.426 — offline searchable PDF output on Android
 
 - Add an opt-in Android PDF-to-PDF OCR path that keeps each source page and appends invisible, selectable text at recognized word positions.

@@ -13,6 +13,7 @@ import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.font.PDType0Font
 import com.tom_roush.pdfbox.pdmodel.graphics.state.RenderingMode
 import com.tom_roush.pdfbox.rendering.PDFRenderer
+import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.util.Matrix
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -32,9 +33,10 @@ internal object SearchablePdfEngine {
     private data class Word(val text: String, val bounds: Rect)
 
     @Synchronized
-    fun create(context: Context, bytes: ByteArray, language: String, dpi: Int): ByteArray {
+    fun create(context: Context, bytes: ByteArray, language: String, mode: String, dpi: Int): ByteArray {
         require(bytes.isNotEmpty()) { "PDF file is empty." }
         require(bytes.size <= MAX_INPUT_BYTES) { "PDF exceeds the 256 MiB input limit." }
+        require(mode == "auto" || mode == "all") { "Searchable PDF output requires OCR mode auto or all." }
         require(dpi in 150..600) { "OCR resolution must be between 150 and 600 DPI." }
         val safeLanguage = PdfOcrPolicy.normalizeLanguage(language)
         require(safeLanguage in setOf("rus", "eng", "rus+eng")) {
@@ -42,41 +44,56 @@ internal object SearchablePdfEngine {
         }
 
         PDFBoxResourceLoader.init(context)
-        val fontFile = sequenceOf(
-            File("/system/fonts/Roboto-Regular.ttf"),
-            File("/system/fonts/NotoSans-Regular.ttf"),
-        ).firstOrNull { it.isFile }
-            ?: throw IllegalStateException("A Unicode system font is unavailable for the PDF text layer.")
-
-        val tessdataRoot = File(context.filesDir, "tesseract")
-        val tessdata = File(tessdataRoot, "tessdata")
-        if (!tessdata.exists() && !tessdata.mkdirs()) {
-            throw IllegalStateException("Cannot prepare OCR language data.")
-        }
-        for (code in safeLanguage.split('+')) {
-            val target = File(tessdata, "$code.traineddata")
-            if (!target.isFile) {
-                context.assets.open("tessdata/$code.traineddata").use { input ->
-                    target.outputStream().use { output -> input.copyTo(output) }
-                }
-            }
-        }
-
         PDDocument.load(ByteArrayInputStream(bytes)).use { document ->
             require(document.numberOfPages in 1..MAX_PAGES) {
                 "PDF exceeds the 1,000-page searchable PDF limit."
             }
-            val api = TessBaseAPI()
-            if (!api.init(tessdataRoot.absolutePath, safeLanguage)) {
-                api.recycle()
-                throw IllegalStateException("OCR language data could not be loaded.")
-            }
+            var api: TessBaseAPI? = null
             try {
-                val font = fontFile.inputStream().use { PDType0Font.load(document, it, true) }
+                fun getApi(): TessBaseAPI {
+                    api?.let { return it }
+                    val tessdataRoot = File(context.filesDir, "tesseract")
+                    val tessdata = File(tessdataRoot, "tessdata")
+                    if (!tessdata.exists() && !tessdata.mkdirs()) {
+                        throw IllegalStateException("Cannot prepare OCR language data.")
+                    }
+                    for (code in safeLanguage.split('+')) {
+                        val target = File(tessdata, "$code.traineddata")
+                        if (!target.isFile) {
+                            context.assets.open("tessdata/$code.traineddata").use { input ->
+                                target.outputStream().use { output -> input.copyTo(output) }
+                            }
+                        }
+                    }
+                    val created = TessBaseAPI()
+                    if (!created.init(tessdataRoot.absolutePath, safeLanguage)) {
+                        created.recycle()
+                        throw IllegalStateException("OCR language data could not be loaded.")
+                    }
+                    api = created
+                    return created
+                }
+                var font: PDType0Font? = null
+                fun getFont(): PDType0Font {
+                    font?.let { return it }
+                    val fontFile = sequenceOf(
+                        File("/system/fonts/Roboto-Regular.ttf"),
+                        File("/system/fonts/NotoSans-Regular.ttf"),
+                    ).firstOrNull { it.isFile }
+                        ?: throw IllegalStateException("A Unicode system font is unavailable for the PDF text layer.")
+                    val loaded = fontFile.inputStream().use { PDType0Font.load(document, it, true) }
+                    font = loaded
+                    return loaded
+                }
+                val textStripper = PDFTextStripper()
                 val renderer = PDFRenderer(document)
                 var totalTextChars = 0
                 for (index in 0 until document.numberOfPages) {
                     val page = document.getPage(index)
+                    textStripper.setStartPage(index + 1)
+                    textStripper.setEndPage(index + 1)
+                    val existingTextChars = textStripper.getText(document).count { !it.isWhitespace() }
+                    if (mode == "auto" && existingTextChars >= 24) continue
                     val crop = page.cropBox
                     val rotation = ((page.rotation % 360) + 360) % 360
                     require(rotation == 0 || rotation == 90 || rotation == 180 || rotation == 270) {
@@ -103,8 +120,9 @@ internal object SearchablePdfEngine {
                         )
                     }
                     val words = try {
-                        api.setImage(bitmap)
-                        collectWords(api)
+                        val activeApi = getApi()
+                        activeApi.setImage(bitmap)
+                        collectWords(activeApi)
                     } finally {
                         bitmap.recycle()
                     }
@@ -112,13 +130,15 @@ internal object SearchablePdfEngine {
                     require(totalTextChars <= MAX_TEXT_CHARS) {
                         "OCR output exceeds the 16 Mi-character processing limit."
                     }
-                    if (words.isNotEmpty()) appendInvisibleText(document, page, font, words, dpi)
+                    if (words.isNotEmpty()) {
+                        appendInvisibleText(document, page, getFont(), words, dpi)
+                    }
                 }
                 val output = LimitedByteArrayOutputStream(MAX_OUTPUT_BYTES)
                 document.save(output)
                 return output.toByteArray()
             } finally {
-                api.recycle()
+                api?.recycle()
             }
         }
     }
