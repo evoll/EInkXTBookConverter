@@ -9,4 +9,5 @@
 
 ## Validation
 
-- Added policy coverage for off, auto, all and invalid OCR modes. CI validation is pending for this stage.
+- `python tools/audit_web_version.py` and `git diff --check` passed.
+- GitHub Actions passed the Python suite, browser integration, web/package smoke checks, Desktop bundle checks on Windows, Linux x64/ARM64 and macOS Intel/Apple Silicon, and Android analysis, Flutter/JVM tests, ARMv7/ARM64/universal APK builds, signature checks and emulator install/launch.
