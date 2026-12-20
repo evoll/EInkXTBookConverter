@@ -5,7 +5,7 @@ This page records the shipped PDF OCR behavior by target. The static browser, of
 | Target | OCR location and languages | Page handling | PDF output |
 | --- | --- | --- | --- |
 | GitHub Pages browser | On-device browser processing; bundled Russian and English models | Auto mode OCRs pages with no or very little selectable text; all-page mode OCRs every page | Can preserve source PDF pages and add invisible selectable OCR text when the option is enabled; ordinary book-to-PDF output remains image-based |
-| Android offline | On-device Android processing; Russian and English models bundled in the APK | Auto mode OCRs pages with fewer than 24 non-whitespace selectable characters; all-page mode OCRs every page; off is rejected for searchable output | PDF-to-PDF can preserve source page artwork and add invisible OCR text when enabled; other selected outputs use reflowed recognized text |
+| Android offline | On-device Android processing; Russian and English models bundled in the APK | Off keeps selectable page text without OCR; auto OCRs pages with fewer than 24 non-whitespace selectable characters; all OCRs every page. Searchable PDF requires auto or all. | PDF-to-PDF can preserve source page artwork and add invisible OCR text when enabled; other selected outputs reflow selectable or recognized page text |
 | Desktop and self-hosted native API | Native Tesseract; supported installed language models | Off, auto and all modes | Selectable reflowed PDF export; optional searchable PDF output that retains the original PDF page artwork |
 
 ## Safety limits
