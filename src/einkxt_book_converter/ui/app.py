@@ -339,7 +339,7 @@ class MainWindow(QMainWindow):
         self.advanced_panel.setVisible(False)
         self.advanced_toggle.toggled.connect(self.advanced_scroll.setVisible)
         settings_layout.addWidget(self.advanced_scroll, 1)
-        for widget, key in [(self.clean,"cleanup"),(self.engine,"backend"),(self.repair_resources,"repair_resources"),(self.image_profile,"image_profile"),(self.image_max_side,"image_max_side"),(self.grayscale,"image_grayscale"),(self.optimize_images,"optimize_images"),(self.optimize_cover_images,"optimize_cover_images"),(self.optimize_interior_images,"optimize_interior_images"),(self.jpeg_quality,"jpeg_quality"),(self.split_chapters,"split_chapters"),(self.split_target_kb,"split_target_kb"),(self.txt_encoding,"txt_encoding"),(self.txt_line_mode,"txt_line_mode"),(self.paragraph_detection,"paragraph_detection"),(self.pdf_page_size,"pdf_page_size"),(self.pdf_searchable_overlay,"pdf_searchable_overlay"),(self.preserve_metadata,"preserve_metadata"),(self.preserve_styles,"preserve_styles"),(self.preserve_internal_links,"preserve_internal_links"),(self.preserve_footnotes,"preserve_footnotes"),(self.preserve_cover,"preserve_cover"),(self.embed_fonts,"embed_fonts"),(self.rebuild_toc,"rebuild_toc"),(self.output_compression,"output_compression"),(self.long_section_threshold_words,"long_section_threshold_words"),(self.suggest_chapter_splits,"suggest_chapter_splits"),(self.concurrent_books,"concurrent_books")]:
+        for widget, key in [(self.clean,"cleanup"),(self.engine,"backend"),(self.repair_resources,"repair_resources"),(self.image_profile,"image_profile"),(self.image_max_side,"image_max_side"),(self.grayscale,"image_grayscale"),(self.optimize_images,"optimize_images"),(self.optimize_cover_images,"optimize_cover_images"),(self.optimize_interior_images,"optimize_interior_images"),(self.jpeg_quality,"jpeg_quality"),(self.split_chapters,"split_chapters"),(self.split_target_kb,"split_target_kb"),(self.txt_encoding,"txt_encoding"),(self.txt_line_mode,"txt_line_mode"),(self.paragraph_detection,"paragraph_detection"),(self.pdf_page_size,"pdf_page_size"),(self.pdf_ocr_mode,"pdf_ocr_mode"),(self.pdf_ocr_dpi,"pdf_ocr_dpi"),(self.pdf_searchable_overlay,"pdf_searchable_overlay"),(self.preserve_metadata,"preserve_metadata"),(self.preserve_styles,"preserve_styles"),(self.preserve_internal_links,"preserve_internal_links"),(self.preserve_footnotes,"preserve_footnotes"),(self.preserve_cover,"preserve_cover"),(self.embed_fonts,"embed_fonts"),(self.rebuild_toc,"rebuild_toc"),(self.output_compression,"output_compression"),(self.long_section_threshold_words,"long_section_threshold_words"),(self.suggest_chapter_splits,"suggest_chapter_splits"),(self.concurrent_books,"concurrent_books")]:
             value = self.settings.value("conversion/"+key)
             if key == "image_profile" and value in {"x4_classic", "x4_pro", "crosspoint"}:
                 value = "x4"
@@ -347,6 +347,9 @@ class MainWindow(QMainWindow):
                 if isinstance(widget, QCheckBox): widget.setChecked(str(value).lower() in ("true","1"))
                 elif isinstance(widget, QComboBox): widget.setCurrentIndex(max(0,widget.findData(value)))
                 else: widget.setValue(int(value))
+        saved_pdf_ocr_language = self.settings.value("conversion/pdf_ocr_language")
+        if saved_pdf_ocr_language is not None:
+            self.pdf_ocr_language.setEditText(str(saved_pdf_ocr_language))
         for control, key, default, cast in (
             (self.image_brightness, "image_brightness", 1.0, float),
             (self.image_contrast, "image_contrast", 1.0, float),

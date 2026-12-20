@@ -1,3 +1,8 @@
+## Stage 4.429 — restore Desktop PDF OCR settings
+
+- Restore the saved PDF OCR mode and DPI when Desktop starts, and preserve custom Tesseract language codes in the editable language field.
+- Synchronize package version 0.4.328, web stage 4.429 and Android build 4429.
+
 ## Stage 4.428 — honor Android PDF OCR mode for text conversion
 
 - Extract selectable PDF text on-device and preserve it in PDF-to-book/document conversions when OCR is off or when auto mode identifies enough page text.

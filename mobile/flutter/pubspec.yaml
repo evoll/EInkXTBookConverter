@@ -1,9 +1,9 @@
 name: einkxt_book_converter
 description: Native offline ebook conversion for e-ink readers.
 publish_to: none
- # Stage 4.428: preserve selectable PDF text and honor Android OCR mode.
+ # Stage 4.429: restore saved Desktop PDF OCR settings.
  # Batch output reserves collision-safe temporary handoff files.
-version: 0.4.327+4428
+version: 0.4.328+4429
 environment:
   sdk: ">=3.13.0 <4.0.0"
 dependencies:
