@@ -101,12 +101,15 @@ internal object SearchablePdfEngine {
                     require(pixelCount <= MAX_PAGE_PIXELS) {
                         "PDF page ${index + 1} exceeds the 10-megapixel OCR rendering limit."
                     }
-                    val bitmap = toBitmap(image)
                     val words = try {
-                        api.setImage(bitmap)
-                        collectWords(api)
+                        val bitmap = toBitmap(image)
+                        try {
+                            api.setImage(bitmap)
+                            collectWords(api)
+                        } finally {
+                            bitmap.recycle()
+                        }
                     } finally {
-                        bitmap.recycle()
                         image.flush()
                     }
                     totalTextChars += words.sumOf { it.text.length }
@@ -125,10 +128,17 @@ internal object SearchablePdfEngine {
     }
 
     private fun toBitmap(image: BufferedImage): Bitmap {
-        val pixels = IntArray(image.width * image.height)
-        image.getRGB(0, 0, image.width, image.height, pixels, 0, image.width)
-        return Bitmap.createBitmap(image.width, image.height, Bitmap.Config.ARGB_8888).also {
-            it.setPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
+        val bitmap = Bitmap.createBitmap(image.width, image.height, Bitmap.Config.ARGB_8888)
+        val row = IntArray(image.width)
+        try {
+            for (y in 0 until image.height) {
+                image.getRGB(0, y, image.width, 1, row, 0, image.width)
+                bitmap.setPixels(row, 0, image.width, 0, y, image.width, 1)
+            }
+            return bitmap
+        } catch (error: Exception) {
+            bitmap.recycle()
+            throw error
         }
     }
 
@@ -175,8 +185,6 @@ internal object SearchablePdfEngine {
             true,
             true,
         ).use { stream ->
-            stream.setRenderingMode(RenderingMode.NEITHER)
-            stream.setFont(font, 1f)
             for (word in words) {
                 val left = word.bounds.left.toFloat()
                 val right = word.bounds.right.toFloat()
@@ -195,12 +203,12 @@ internal object SearchablePdfEngine {
                 val dx = (x1 - x0) / width
                 val dy = (y1 - y0) / width
                 stream.beginText()
+                stream.setRenderingMode(RenderingMode.NEITHER)
                 stream.setFont(font, fontSize)
                 stream.setHorizontalScaling(horizontalScale)
                 stream.setTextMatrix(Matrix(dx, dy, -dy, dx, x0, y0))
                 stream.showText(word.text)
                 stream.endText()
-                stream.setHorizontalScaling(100f)
             }
         }
     }

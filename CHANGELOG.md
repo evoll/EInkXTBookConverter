@@ -3,7 +3,7 @@
 - Add an opt-in Android PDF-to-PDF OCR path that keeps each source page and appends invisible, selectable text at recognized word positions.
 - Use the pinned PDFBox Android renderer and Tesseract word bounds; map the OCR boxes through page crop and 0/90/180/270-degree rotation into PDF user coordinates.
 - Embed a Unicode-capable Android system font in the output so Russian and English text remains searchable across devices.
-- Keep the original file unchanged and enforce the 128 MiB app-side read limit, a 256 MiB native input/output ceiling, 1,000-page, 10-megapixel-per-page and 16 Mi-character limits.
+- Preflight page dimensions before rendering, transfer bitmap rows through a reusable bounded buffer, and enforce the 128 MiB app-side read limit, a 256 MiB native input/output ceiling, 1,000-page, 10-megapixel-per-page and 16 Mi-character limits.
 - Leave existing Android PDF-to-book/document reflow as the default. Synchronize package version 0.4.325, web stage 4.426 and Android build number 4426.
 
 ## Stage 4.425 — searchable PDF output in GitHub Pages
