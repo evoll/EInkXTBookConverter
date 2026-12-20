@@ -10,14 +10,14 @@ This page records the shipped PDF OCR behavior by target. The static browser, of
 
 ## Safety limits
 
-| Target | Input size | Page count | OCR render pixels per page | OCR pages | Recognized text |
+| Target and route | Input size | Source pages | OCR pages | OCR render pixels per page | Recognized text |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| GitHub Pages browser | 256 MiB | 20,000 | 20 million | 1,000 | 16 Mi characters |
-| Android offline | 128 MiB app-side read limit | 1,000 | 10 million | 1,000 | 16 Mi characters |
-| Desktop and self-hosted native API | 256 MiB | 1,000 OCR pages | 10 million | 1,000 | 16 Mi characters |
+| GitHub Pages browser | 256 MiB | 20,000 | 1,000 | 20 million | 16 Mi characters |
+| Android offline | 128 MiB app-side read limit | 1,000 | 1,000 | 10 million | 16 Mi characters |
+| Desktop and self-hosted native PDF import | 256 MiB | 20,000 | 1,000 | 40 million | 16 Mi characters |
+| Desktop and self-hosted searchable PDF output | 256 MiB | 1,000 | 1,000 | 10 million | 16 Mi characters |
 
-Limits describe the current application checks, not guarantees that every PDF within them will fit available device memory. Android's native OCR bridge independently rejects payloads over 256 MiB, while Flutter applies its 128 MiB per-file read limit before invoking the bridge.
-
+The limits describe current application checks, not guarantees that every PDF within them will fit available device memory. In native import, the source-page ceiling is separate from the OCR-page ceiling because selectable-text pages may not need OCR. Searchable PDF output applies its 1,000-page limit to the whole source document. Android's OCR bridge independently rejects payloads over 256 MiB, while Flutter applies its 128 MiB per-file read limit before invoking the bridge.
 ## Privacy and network behavior
 
 - GitHub Pages processes source PDF bytes in the browser. The static deployment bundles PDF.js and the Tesseract runtime/models. If the bundled PDF.js module cannot load, its code has a pinned CDN fallback; only the PDF.js code asset is requested, never the source PDF. Normal deployment uses the bundled same-origin module.
