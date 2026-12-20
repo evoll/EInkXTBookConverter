@@ -1,3 +1,10 @@
+## Stage 4.428 — honor Android PDF OCR mode for text conversion
+
+- Extract existing selectable PDF text on-device and retain it when OCR mode is off or when auto mode finds at least 24 non-whitespace characters on a page.
+- OCR only pages selected by auto/all mode; pass the selected mode through both searchable-PDF and PDF-to-book Android routes.
+- Keep the 1,000-page source and OCR bounds, the 10-megapixel render limit and the 16 Mi-character output limit.
+- Synchronize package version 0.4.327, web stage 4.428 and Android build number 4428.
+
 ## Stage 4.427 — Android OCR mode parity and Metalio profiles
 
 - Make Android searchable PDF follow the selected OCR mode: auto OCRs pages with fewer than 24 non-whitespace selectable characters, all OCRs every page, and off reports that searchable output requires OCR.

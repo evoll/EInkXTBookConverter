@@ -983,6 +983,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         'bytes': inputBytes,
         'language': _pdfOcrLanguage,
         'dpi': _pdfOcrDpi,
+        'mode': _pdfOcrMode,
       });
       if (bytes == null || bytes.isEmpty) {
         throw FormatException(_t('Не удалось создать PDF с текстовым слоем.', 'Could not create the searchable PDF.'));
@@ -997,13 +998,11 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       if (!const {'rus+eng', 'rus', 'eng'}.contains(_pdfOcrLanguage)) {
         throw FormatException(_t('Офлайн OCR поддерживает только русский и английский языки.', 'Offline OCR supports Russian and English only.'));
       }
-      if (_pdfOcrMode == 'off') {
-        throw FormatException(_t('Для офлайн-обработки PDF включите OCR.', 'Enable OCR to process a PDF offline.'));
-      }
       final pages = await _pdfOcrChannel.invokeListMethod<String>('recognize', {
         'bytes': inputBytes,
         'language': _pdfOcrLanguage,
         'dpi': _pdfOcrDpi,
+        'mode': _pdfOcrMode,
       });
       if (pages == null) {
         throw FormatException(_t('Не удалось получить текст из PDF.', 'Could not extract text from the PDF.'));

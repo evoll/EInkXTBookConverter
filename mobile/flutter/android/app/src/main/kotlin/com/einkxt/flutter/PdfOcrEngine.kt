@@ -7,6 +7,10 @@ import android.graphics.Rect
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import com.googlecode.tesseract.android.TessBaseAPI
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.text.PDFTextStripper
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileOutputStream
 
@@ -18,7 +22,7 @@ import java.io.FileOutputStream
  */
 internal object PdfOcrEngine {
     const val MAX_INPUT_BYTES = 256 * 1024 * 1024
-    const val MAX_PAGE_COUNT = 20_000
+    const val MAX_PAGE_COUNT = 1_000
     const val MAX_OCR_PAGES = 1_000
     const val MAX_PAGE_PIXELS = 10_000_000L
     const val MAX_TEXT_CHARS = 16 * 1024 * 1024
@@ -29,11 +33,45 @@ internal object PdfOcrEngine {
         bytes: ByteArray,
         language: String,
         dpi: Int,
+        mode: String,
     ): List<String> {
         require(bytes.isNotEmpty()) { "PDF file is empty." }
         require(bytes.size <= MAX_INPUT_BYTES) { "PDF exceeds the 256 MiB input limit." }
         require(dpi in 150..600) { "OCR resolution must be between 150 and 600 DPI." }
+        require(mode in setOf("off", "auto", "all")) { "PDF OCR mode must be off, auto or all." }
         val safeLanguage = PdfOcrPolicy.normalizeLanguage(language)
+
+        // Keep selectable text for text PDFs and OCR only pages selected by the
+        // requested mode. PDFBox and PdfRenderer are used sequentially to avoid
+        // holding two parsed PDF documents while page bitmaps are allocated.
+        PDFBoxResourceLoader.init(context)
+        val results = ArrayList<String>()
+        val ocrPages = ArrayList<Int>()
+        var totalChars = 0
+        PDDocument.load(ByteArrayInputStream(bytes)).use { document ->
+            require(document.numberOfPages <= MAX_PAGE_COUNT) {
+                "PDF exceeds the 1,000-page offline processing limit."
+            }
+            val stripper = PDFTextStripper()
+            for (index in 0 until document.numberOfPages) {
+                stripper.startPage = index + 1
+                stripper.endPage = index + 1
+                val selectable = stripper.getText(document).trim()
+                totalChars += selectable.length
+                require(totalChars <= MAX_TEXT_CHARS) {
+                    "PDF text exceeds the 16 Mi-character processing limit."
+                }
+                val needsOcr = PdfOcrPolicy.shouldRecognize(mode, selectable)
+                results.add(if (needsOcr) "" else selectable)
+                if (needsOcr) {
+                    ocrPages.add(index)
+                    require(ocrPages.size <= MAX_OCR_PAGES) {
+                        "PDF exceeds the 1,000-page offline OCR limit."
+                    }
+                }
+            }
+        }
+        if (ocrPages.isEmpty()) return results
 
         val temp = File.createTempFile("pdf-ocr-", ".pdf", context.cacheDir)
         try {
@@ -41,13 +79,9 @@ internal object PdfOcrEngine {
             val descriptor = ParcelFileDescriptor.open(temp, ParcelFileDescriptor.MODE_READ_ONLY)
             descriptor.use { fd ->
                 PdfRenderer(fd).use { renderer ->
-                    require(renderer.pageCount <= MAX_PAGE_COUNT) {
-                        "PDF exceeds the 20,000-page processing limit."
+                    require(renderer.pageCount == results.size) {
+                        "PDF page count changed while it was being opened."
                     }
-                    require(renderer.pageCount <= MAX_OCR_PAGES) {
-                        "PDF exceeds the 1,000-page offline OCR limit."
-                    }
-                    val pageCount = renderer.pageCount
                     val tessdataRoot = File(context.filesDir, "tesseract")
                     val tessdata = File(tessdataRoot, "tessdata")
                     if (!tessdata.exists() && !tessdata.mkdirs()) {
@@ -68,9 +102,7 @@ internal object PdfOcrEngine {
                         throw IllegalStateException("OCR language data could not be loaded.")
                     }
                     try {
-                        val results = ArrayList<String>(pageCount)
-                        var charCount = 0
-                        for (index in 0 until pageCount) {
+                        for (index in ocrPages) {
                             val page = renderer.openPage(index)
                             var bitmap: Bitmap? = null
                             try {
@@ -85,22 +117,22 @@ internal object PdfOcrEngine {
                                 page.render(bitmap, Rect(0, 0, width, height), transform, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
                                 api.setImage(bitmap)
                                 val text = api.utF8Text.orEmpty().trim()
-                                charCount += text.length
-                                require(charCount <= MAX_TEXT_CHARS) {
+                                require(totalChars + text.length <= MAX_TEXT_CHARS) {
                                     "OCR output exceeds the 16 Mi-character processing limit."
                                 }
-                                results.add(text)
+                                totalChars += text.length
+                                results[index] = text
                             } finally {
                                 bitmap?.recycle()
                                 page.close()
                             }
                         }
-                        return results
                     } finally {
                         api.recycle()
                     }
                 }
             }
+            return results
         } finally {
             temp.delete()
         }

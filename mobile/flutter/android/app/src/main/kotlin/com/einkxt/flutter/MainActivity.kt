@@ -56,7 +56,7 @@ class MainActivity : FlutterActivity() {
                         val value: Any = if (call.method == "searchablePdf") {
                             SearchablePdfEngine.create(this, bytes, language, mode, dpi)
                         } else {
-                            PdfOcrEngine.recognize(this, bytes, language, dpi)
+                            PdfOcrEngine.recognize(this, bytes, language, dpi, mode)
                         }
                         runOnUiThread { result.success(value) }
                     } catch (error: Exception) {
