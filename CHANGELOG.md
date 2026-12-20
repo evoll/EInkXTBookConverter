@@ -1,7 +1,7 @@
 ## Stage 4.426 — offline searchable PDF output on Android
 
 - Add an opt-in Android PDF-to-PDF OCR path that keeps each source page and appends invisible, selectable text at recognized word positions.
-- Use the pinned PDFBox Android renderer and Tesseract word bounds; map the OCR boxes through page crop and 0/90/180/270-degree rotation into PDF user coordinates. Include the optional JP2 decoder so embedded JPEG 2000 page art is retained in release builds.
+- Use the pinned PDFBox Android renderer and Tesseract word bounds; map the OCR boxes through page crop and 0/90/180/270-degree rotation into PDF user coordinates. Include the optional JP2 decoder so embedded JPEG 2000 page art is retained in release builds, and compile Android against API 37 without raising targetSdk.
 - Embed a Unicode-capable Android system font in the output so Russian and English text remains searchable across devices.
 - Preflight page dimensions before rendering, pass the bounded PDFBox bitmap directly to OCR, and enforce the 128 MiB app-side read limit, a 256 MiB native input/output ceiling, 1,000-page, 10-megapixel-per-page and 16 Mi-character limits.
 - Leave existing Android PDF-to-book/document reflow as the default. Synchronize package version 0.4.325, web stage 4.426 and Android build number 4426.

@@ -1,4 +1,5 @@
 name: Flutter Android
+# Stage 4.426: install Android API 37 for the optional JP2 decoder's compileSdk requirement.
 
 # Stage 4.407: retry transient corrupted Android SDK package downloads.
 
@@ -52,6 +53,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "9.9.3"
+      - name: Install Android 37 compile SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-37"
       - name: Audit synchronized package, web and Android versions
         run: python ../../tools/audit_web_version.py
       - name: Read synchronized Android package version

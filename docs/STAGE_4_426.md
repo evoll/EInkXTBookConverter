@@ -6,7 +6,7 @@ Added an opt-in Android PDF-to-PDF OCR path. It retains each source page and app
 
 ## Implementation
 
-- Added pinned PDFBox Android 2.0.27.0 for loading, rendering and appending content streams, plus JP2ForAndroid for embedded JPEG 2000 images.
+- Added pinned PDFBox Android 2.0.27.0 for loading, rendering and appending content streams, plus JP2ForAndroid for embedded JPEG 2000 images; set Android compileSdk to 37 while keeping targetSdk unchanged.
 - Use Tesseract word bounding rectangles and map them through crop-box offsets and 0, 90, 180 or 270 degree page rotation.
 - Embed Roboto or Noto Sans from Android's system font directory for Unicode Russian/English text.
 - Expose the operation through the existing PDF OCR method channel and return a separate `_searchable.pdf` copy.
