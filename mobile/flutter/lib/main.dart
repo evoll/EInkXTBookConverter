@@ -321,6 +321,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   String _pdfOcrMode = 'auto';
   String _pdfOcrLanguage = 'rus+eng';
   int _pdfOcrDpi = 300;
+  bool _searchablePdfOutput = false;
 
   @override
   void initState() {
@@ -411,6 +412,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     'pdf_ocr_mode': _pdfOcrMode,
     'pdf_ocr_language': _pdfOcrLanguage,
     'pdf_ocr_dpi': _pdfOcrDpi,
+    'pdf_searchable_output': _searchablePdfOutput,
   };
 
   Future<void> _saveConversionSettings() async {
@@ -512,6 +514,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               'pdf_ocr_language', _pdfOcrLanguage,
               const {'rus+eng', 'rus', 'eng', 'deu+eng', 'fra+eng', 'spa+eng'});
             _pdfOcrDpi = intValue('pdf_ocr_dpi', _pdfOcrDpi, min: 150, max: 600);
+            _searchablePdfOutput = boolValue('pdf_searchable_output', _searchablePdfOutput);
           });
         }
       }
@@ -956,20 +959,36 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       'epub3', 'epub2', 'kepub', 'fb2', 'fb2zip', 'fb3', 'fb3zip',
       'mobi', 'azw', 'azw3', 'azw8',
     };
+    final sourceIsPdf = _extensionOf(book.name) == '.pdf';
     final serverCanApplyCover = coverEdits.isNotEmpty &&
         _serverBackend != 'calibre' &&
         capabilities?.bookImages == true &&
         serverCoverFormats.contains(_output);
     final useServer = (coverEdits.isEmpty || serverCanApplyCover) &&
         !(imageExclusions.isNotEmpty && _serverBackend == 'calibre' && _canUseLocal(book)) &&
-        _canUseServer(book) && (_preferServer || !_canUseLocal(book));
+        _canUseServer(book) && (_preferServer || !_canUseLocal(book)) &&
+        !(sourceIsPdf && _output == 'pdf' && _searchablePdfOutput);
     if (metadataEdits.isNotEmpty && useServer && _serverBackend == 'calibre') {
       throw FormatException(_t('Для изменения метаданных выберите встроенный движок.', 'Choose the native engine to apply the metadata edits.'));
     }
     final inputBytes = await book.loadBytes(english: _useEnglish);
-    final sourceIsPdf = _extensionOf(book.name) == '.pdf';
     var conversionBytes = inputBytes;
     var conversionFileName = book.name;
+    if (sourceIsPdf && !useServer && _output == 'pdf' && _searchablePdfOutput) {
+      final bytes = await _pdfOcrChannel.invokeMethod<Uint8List>('searchablePdf', {
+        'bytes': inputBytes,
+        'language': _pdfOcrLanguage,
+        'dpi': _pdfOcrDpi,
+      });
+      if (bytes == null || bytes.isEmpty) {
+        throw FormatException(_t('Не удалось создать PDF с текстовым слоем.', 'Could not create the searchable PDF.'));
+      }
+      return ConvertedBook(
+        fileName: book.name.replaceFirst(RegExp(r'\.pdf$', caseSensitive: false), '_searchable.pdf'),
+        bytes: bytes,
+        mimeType: 'application/pdf',
+      );
+    }
     if (sourceIsPdf && !useServer) {
       if (!const {'rus+eng', 'rus', 'eng'}.contains(_pdfOcrLanguage)) {
         throw FormatException(_t('Офлайн OCR поддерживает только русский и английский языки.', 'Offline OCR supports Russian and English only.'));
@@ -2266,6 +2285,19 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(_t('Предлагать разделение длинных глав', 'Suggest long chapter splits')), value: _suggestChapterSplits, onChanged: _busy ? null : (v) { setState(() => _suggestChapterSplits = v); _saveConversionSettings(); }),
             const SizedBox(height: 8),
             Text(_t('Распознавание PDF (OCR)', 'PDF text recognition (OCR)'), style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(_t('Сохранять страницы PDF и добавить поиск', 'Keep PDF pages and add searchable text')),
+              subtitle: Text(_t(
+                'Для PDF → PDF на Android создаёт копию с исходным видом страниц и невидимым OCR-слоем.',
+                'For PDF → PDF on Android, creates a copy with the original page appearance and an invisible OCR text layer.',
+              )),
+              value: _searchablePdfOutput,
+              onChanged: _busy ? null : (value) {
+                setState(() => _searchablePdfOutput = value);
+                _saveConversionSettings();
+              },
+            ),
             _optionDropdown(_t('Режим OCR', 'OCR mode'), _pdfOcrMode, {
               'auto': _t('Авто; Android офлайн — все страницы', 'Auto; Android offline — all pages'),
               'all': _t('Все страницы', 'All pages'),

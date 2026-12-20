@@ -39,7 +39,7 @@ class MainActivity : FlutterActivity() {
         }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "einkxt/pdf_ocr")
             .setMethodCallHandler { call, result ->
-                if (call.method != "recognize") {
+                if (call.method != "recognize" && call.method != "searchablePdf") {
                     result.notImplemented()
                     return@setMethodCallHandler
                 }
@@ -52,8 +52,12 @@ class MainActivity : FlutterActivity() {
                 }
                 Thread {
                     try {
-                        val pages = PdfOcrEngine.recognize(this, bytes, language, dpi)
-                        runOnUiThread { result.success(pages) }
+                        val value: Any = if (call.method == "searchablePdf") {
+                            SearchablePdfEngine.create(this, bytes, language, dpi)
+                        } else {
+                            PdfOcrEngine.recognize(this, bytes, language, dpi)
+                        }
+                        runOnUiThread { result.success(value) }
                     } catch (error: Exception) {
                         runOnUiThread {
                             result.error("pdf_ocr_failed", error.message ?: "On-device PDF OCR failed.", null)

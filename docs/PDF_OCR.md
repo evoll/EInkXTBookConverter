@@ -5,7 +5,7 @@ This page records the shipped PDF OCR behavior by target. The static browser, of
 | Target | OCR location and languages | Page handling | PDF output |
 | --- | --- | --- | --- |
 | GitHub Pages browser | On-device browser processing; bundled Russian and English models | Auto mode OCRs pages with no or very little selectable text; all-page mode OCRs every page | Can preserve source PDF pages and add invisible selectable OCR text when the option is enabled; ordinary book-to-PDF output remains image-based |
-| Android offline | On-device Android processing; Russian and English models bundled in the APK | Both auto and all modes OCR every page; off mode requires a configured native API | Routes page-separated recognized text through the selected ebook/document exporter; does not preserve scan artwork or overlay OCR on the source PDF |
+| Android offline | On-device Android processing; Russian and English models bundled in the APK | Auto/all OCR all pages; searchable PDF always OCRs every page and can run independently of reflow OCR mode | PDF-to-PDF can preserve source page artwork and add invisible OCR text when enabled; other selected outputs use reflowed recognized text |
 | Desktop and self-hosted native API | Native Tesseract; supported installed language models | Off, auto and all modes | Selectable reflowed PDF export; optional searchable PDF output that retains the original PDF page artwork |
 
 ## Safety limits
@@ -13,7 +13,7 @@ This page records the shipped PDF OCR behavior by target. The static browser, of
 | Target and route | Input size | Source pages | OCR pages | OCR render pixels per page | Recognized text |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | GitHub Pages browser | 256 MiB | 20,000 | 1,000 | 20 million | 16 Mi characters |
-| Android offline | 128 MiB app-side read limit | 1,000 | 1,000 | 10 million | 16 Mi characters |
+| Android offline | 128 MiB | 1,000 | 1,000 | 10 million | 16 Mi characters |
 | Desktop and self-hosted native PDF import | 256 MiB | 20,000 | 1,000 | 40 million | 16 Mi characters |
 | Desktop and self-hosted searchable PDF output | 256 MiB | 1,000 | 1,000 | 10 million | 16 Mi characters |
 
@@ -28,4 +28,11 @@ The limits describe current application checks, not guarantees that every PDF wi
 
 Browser searchable-PDF mode preserves each source page and places invisible OCR word text using the browser viewport transform. It does not reconstruct table structure or guarantee perfect reading order; normal browser book-to-PDF conversion still renders image pages. The Android offline route uses page headings to retain source-page boundaries in text-based exports.
 
-Native searchable PDF output preserves the original visible page and adds selectable OCR text. This native PDF-to-PDF option is independent of ordinary reflowed PDF export. It is not available in the GitHub Pages browser exporter or Android offline converter yet.
+Native searchable PDF output preserves the original visible page and adds selectable OCR text. This native PDF-to-PDF option is independent of ordinary reflowed PDF export. It is not available in the GitHub Pages browser exporter. Android now provides a separate offline searchable-PDF path when enabled.
+
+
+## Android searchable PDF output
+
+The optional Android PDF-to-PDF route uses PDFBox Android to retain source pages, then appends invisible text from Tesseract word results. Word rectangles are mapped from rendered pixels through the PDF crop box and page rotation. The output embeds the device's Roboto or Noto Sans font so Russian and English remain searchable on other readers.
+
+The original input is not overwritten. Flutter's app-side file limit is 128 MiB; the native channel also guards at 256 MiB and the generated output is limited to 256 MiB. The route limits pages to 1,000, each OCR render to 10 megapixels and recognized text to 16 Mi characters. Android system-font availability and PDF operations can vary; malformed or unsupported PDFs fail instead of returning a partial copy. Saving an edited PDF invalidates existing digital signatures.

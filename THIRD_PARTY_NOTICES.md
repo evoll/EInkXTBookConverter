@@ -15,3 +15,7 @@ The native PDF OCR renderer uses `pypdfium2` and PDFium. `pypdfium2` is Apache-2
 The GitHub Pages build bundles Tesseract.js 6.0.1 and `tesseract.js-core` 6.1.2 under their Apache-2.0 licenses, plus the Russian and English model packages `@tesseract.js-data/rus` and `@tesseract.js-data/eng` 1.0.0 (MIT per their package metadata).
 
 The optional searchable PDF path bundles `pdf-lib` 1.17.1 and `@pdf-lib/fontkit` 1.1.1 under MIT, plus the Latin and Cyrillic Noto Sans 400 WOFF2 files from `@fontsource/noto-sans` 5.3.1 under SIL Open Font License 1.1. These packages and fonts are vendored by the GitHub Pages workflow. Runtime and core license files are included in the site artifact. Package sources: [Tesseract.js](https://github.com/naptha/tesseract.js), [Tesseract.js core](https://github.com/naptha/tesseract.js-core), [language data](https://github.com/naptha/tessdata).
+
+## Android searchable PDF output
+
+Android's optional searchable-PDF writer uses PDFBox Android 2.0.27.0 (Apache License 2.0). Source: [TomRoush/PdfBox-Android](https://github.com/TomRoush/PdfBox-Android). The upstream license and notice are included in [licenses/PDFBox-Android-LICENSE.txt](licenses/PDFBox-Android-LICENSE.txt) and [licenses/PDFBox-Android-NOTICE.txt](licenses/PDFBox-Android-NOTICE.txt). Android system fonts are provided by the operating system and embedded in generated PDF output as needed.

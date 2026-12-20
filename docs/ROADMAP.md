@@ -1,3 +1,10 @@
+## Stage 4.426 — offline searchable PDF output on Android
+
+- Add an opt-in Android PDF-to-PDF route that preserves source pages and appends invisible OCR words, with Russian and English offline support.
+- Map word bounds through PDF crop boxes and right-angle page rotations; embed a Unicode-capable system font and enforce app input, native input/output, page, render and text limits.
+- Keep PDF-to-ebook/document conversion on its existing reflowed-text path by default.
+- Synchronize package version 0.4.325, web stage 4.426 and Android build number 4426.
+
 ## Stage 4.425 — searchable PDF output in GitHub Pages
 
 - Add an opt-in browser-local PDF-to-PDF OCR path that preserves original pages and overlays invisible selectable text at recognized word positions.
@@ -16,8 +23,8 @@
 
 - Desktop and the self-hosted native API support selectable reflowed PDF export and optional searchable PDF output that preserves source page artwork.
 - GitHub Pages now supports opt-in searchable OCR output for PDF input; normal book-to-PDF export remains image-based.
-- Android can OCR PDF input offline, but its current PDF route reflows recognized text into the selected output. Searchable PDF output that retains original scan pages is not implemented in the offline Android engine.
-- Android offline PDF conversion still reflows recognized text and does not add a selectable overlay to the original scan. Keep this gap distinct from the browser and native routes. See [PDF OCR across platforms](PDF_OCR.md) for supported modes and safety limits.
+- Android can OCR PDF input offline and can optionally retain original pages in a searchable PDF output.
+- Android PDF-to-ebook/document conversion still reflows recognized text; PDF-to-PDF can preserve original page artwork and add an invisible text layer. See [PDF OCR across platforms](PDF_OCR.md) for supported modes and safety limits.
 
 ## Stage 4.423 — page-accurate searchable PDF overlays
 
