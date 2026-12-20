@@ -18,4 +18,4 @@ The optional searchable PDF path bundles `pdf-lib` 1.17.1 and `@pdf-lib/fontkit`
 
 ## Android searchable PDF output
 
-Android's optional searchable-PDF writer uses PDFBox Android 2.0.27.0 (Apache License 2.0). Source: [TomRoush/PdfBox-Android](https://github.com/TomRoush/PdfBox-Android). The upstream license and notice are included in [licenses/PDFBox-Android-LICENSE.txt](licenses/PDFBox-Android-LICENSE.txt) and [licenses/PDFBox-Android-NOTICE.txt](licenses/PDFBox-Android-NOTICE.txt). Android system fonts are provided by the operating system and embedded in generated PDF output as needed.
+Android's optional searchable-PDF writer uses PDFBox Android 2.0.27.0 (Apache License 2.0) and JP2ForAndroid 1.1.0 (BSD 2-Clause) for embedded JPEG 2000 page images. Sources: [PdfBox-Android](https://github.com/TomRoush/PdfBox-Android) and [JP2ForAndroid](https://github.com/ThalesGroup/JP2ForAndroid). Upstream license and notice texts are included in the `licenses` directory. Android system fonts are provided by the operating system and embedded in generated PDF output as needed.
