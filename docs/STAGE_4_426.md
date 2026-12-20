@@ -10,7 +10,7 @@ Added an opt-in Android PDF-to-PDF OCR path. It retains each source page and app
 - Use Tesseract word bounding rectangles and map them through crop-box offsets and 0, 90, 180 or 270 degree page rotation.
 - Embed Roboto or Noto Sans from Android's system font directory for Unicode Russian/English text.
 - Expose the operation through the existing PDF OCR method channel and return a separate `_searchable.pdf` copy.
-- Preflight crop/rotation dimensions before PDF rendering and transfer image data a row at a time; bound input to the Flutter app's 128 MiB read cap (256 MiB native guard), output to 256 MiB, page count to 1,000, rendered page area to 10 megapixels and recognized text to 16 Mi characters.
+- Preflight crop/rotation dimensions before PDF rendering and pass the bounded PDFBox bitmap directly to OCR; bound input to the Flutter app's 128 MiB read cap (256 MiB native guard), output to 256 MiB, page count to 1,000, rendered page area to 10 megapixels and recognized text to 16 Mi characters.
 - Document the page-preservation, memory and PDF-signature behavior in `docs/PDF_OCR.md`.
 
 ## Version

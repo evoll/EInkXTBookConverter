@@ -12,10 +12,8 @@ import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.font.PDType0Font
 import com.tom_roush.pdfbox.pdmodel.graphics.state.RenderingMode
-import com.tom_roush.pdfbox.rendering.ImageType
 import com.tom_roush.pdfbox.rendering.PDFRenderer
 import com.tom_roush.pdfbox.util.Matrix
-import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -96,21 +94,19 @@ internal object SearchablePdfEngine {
                         renderedWidth * renderedHeight <= MAX_PAGE_PIXELS) {
                         "PDF page ${index + 1} exceeds the 10-megapixel OCR rendering limit."
                     }
-                    val image = renderer.renderImageWithDPI(index, dpi.toFloat(), ImageType.RGB)
-                    val pixelCount = image.width.toLong() * image.height.toLong()
-                    require(pixelCount <= MAX_PAGE_PIXELS) {
-                        "PDF page ${index + 1} exceeds the 10-megapixel OCR rendering limit."
+                    val bitmap = renderer.renderImageWithDPI(index, dpi.toFloat())
+                    val pixelCount = bitmap.width.toLong() * bitmap.height.toLong()
+                    if (pixelCount > MAX_PAGE_PIXELS) {
+                        bitmap.recycle()
+                        throw IllegalArgumentException(
+                            "PDF page ${index + 1} exceeds the 10-megapixel OCR rendering limit."
+                        )
                     }
                     val words = try {
-                        val bitmap = toBitmap(image)
-                        try {
-                            api.setImage(bitmap)
-                            collectWords(api)
-                        } finally {
-                            bitmap.recycle()
-                        }
+                        api.setImage(bitmap)
+                        collectWords(api)
                     } finally {
-                        image.flush()
+                        bitmap.recycle()
                     }
                     totalTextChars += words.sumOf { it.text.length }
                     require(totalTextChars <= MAX_TEXT_CHARS) {
@@ -124,21 +120,6 @@ internal object SearchablePdfEngine {
             } finally {
                 api.recycle()
             }
-        }
-    }
-
-    private fun toBitmap(image: BufferedImage): Bitmap {
-        val bitmap = Bitmap.createBitmap(image.width, image.height, Bitmap.Config.ARGB_8888)
-        val row = IntArray(image.width)
-        try {
-            for (y in 0 until image.height) {
-                image.getRGB(0, y, image.width, 1, row, 0, image.width)
-                bitmap.setPixels(row, 0, image.width, 0, y, image.width, 1)
-            }
-            return bitmap
-        } catch (error: Exception) {
-            bitmap.recycle()
-            throw error
         }
     }
 
