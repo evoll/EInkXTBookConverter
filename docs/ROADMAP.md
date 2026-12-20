@@ -4,6 +4,13 @@
 - Clear the OCR canvas in per-page cleanup; preserve document/worker teardown and existing safety limits.
 - Synchronize package version 0.4.323, web stage 4.424 and Android build number 4424.
 
+## Current cross-platform PDF gaps
+
+- Desktop and the self-hosted native API support selectable reflowed PDF export and optional searchable PDF output that preserves source page artwork.
+- GitHub Pages can OCR PDF input locally, but its PDF exporter still creates image pages and cannot retain the source scan with an invisible selectable OCR layer.
+- Android can OCR PDF input offline, but its current PDF route reflows recognized text into the selected output. Searchable PDF output that retains original scan pages is not implemented in the offline Android engine.
+- Keep these browser and Android output gaps distinct from the completed native PDF overlay work in Stages 4.422–4.423. See [PDF OCR across platforms](PDF_OCR.md) for supported modes and safety limits.
+
 ## Stage 4.423 — page-accurate searchable PDF overlays
 
 - Map OCR word boxes back through PDFium page coordinates so intrinsic rotation and effective crop are reflected in placement; rotate and width-fit invisible text within each mapped box.
