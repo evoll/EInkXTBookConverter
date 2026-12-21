@@ -109,6 +109,8 @@ export async function makeSearchablePdf(file,opts={}){
    try{
     const content=await sourcePage.getTextContent();
     const selectable=content.items.map(item=>item.str||'').join(' ').trim();
+    totalChars+=selectable.length;
+    if(totalChars>MAX_TEXT_CHARS)throw Error('PDF extracted and OCR text exceeds the 16-million-character browser safety limit.');
     searchableChars+=selectable.replace(/\s/g,'').length;
     const wantsOcr=mode==='all'||selectable.replace(/\s/g,'').length<24;
     if(!wantsOcr)continue;
