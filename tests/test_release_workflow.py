@@ -188,12 +188,12 @@ def test_flutter_android_toolchain_versions_are_pinned_to_current_compatible_sta
 
     assert 'flutter-version: "3.50.3"' in workflow
     assert 'flutter-version: "3.50.3"' in release_workflow
-    assert 'gradle-version: "9.9.3"' in workflow
-    assert 'gradle-version: "9.9.3"' in release_workflow
+    assert 'gradle-version: "9.9.4"' in workflow
+    assert 'gradle-version: "9.9.4"' in release_workflow
     assert "run: flutter pub get --enforce-lockfile" in workflow
     assert "run: flutter pub get --enforce-lockfile" in release_workflow
     assert 'id "com.android.application" version "9.5.3" apply false' in settings
-    assert 'id "org.jetbrains.kotlin.android" version "2.4.10" apply false' in settings
+    assert 'id "org.jetbrains.kotlin.android" version "2.5.0" apply false' in settings
 
 
 def test_flutter_android_workflow_cancels_superseded_commit_runs():
