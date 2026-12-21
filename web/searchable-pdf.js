@@ -131,7 +131,7 @@ export async function makeSearchablePdf(file,opts={}){
     const result=await worker.recognize(canvas);
     const recognized=String(result?.data?.text||'').trim();
     totalChars+=recognized.length;
-    if(totalChars>MAX_TEXT_CHARS)throw Error('PDF OCR output exceeds the 16-million-character browser safety limit.');
+    if(totalChars>MAX_TEXT_CHARS)throw Error('PDF extracted and OCR text exceeds the 16-million-character browser safety limit.');
     const words=Array.isArray(result?.data?.words)?result.data.words:[];
     if(words.length&&!fonts)fonts=await loadPdfFonts(pdfDoc);
     const targetPage=pages[index];
