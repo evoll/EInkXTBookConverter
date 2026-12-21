@@ -15,7 +15,7 @@ desktop = ["PySide6>=6.12.1", "ebook-rs>=0.22.0", "pypdfium2>=5.15.2", "pytesser
 pdf-ocr = ["pypdfium2>=5.15.2", "pytesseract>=0.3.13"]
 build = ["pyinstaller>=6.22.3"]
 kfx = ["ebook-rs>=0.22.0"]
-web = ["fastapi>=0.168.3", "opentelemetry-api<1.46", "uvicorn[standard]>=0.58.0", "python-multipart>=0.0.37", "ebook-rs>=0.22.0"]
+web = ["fastapi>=0.168.3", "uvicorn[standard]>=0.58.0", "python-multipart>=0.0.37", "ebook-rs>=0.22.0"]
 test = ["pytest>=9.2.0", "lxml>=6.2.1", "httpx2>=2.18.1"]
 browser-test = ["playwright>=1.66.1"]
 
