@@ -187,6 +187,7 @@ def test_flutter_android_toolchain_versions_are_pinned_to_current_compatible_sta
     settings = (root / "mobile" / "flutter" / "android" / "settings.gradle").read_text(encoding="utf-8")
 
     assert 'flutter-version: "3.50.3"' in workflow
+    assert 'flutter-version: "3.50.3"' in release_workflow
     assert 'gradle-version: "9.9.3"' in workflow
     assert 'gradle-version: "9.9.3"' in release_workflow
     assert "run: flutter pub get --enforce-lockfile" in workflow
