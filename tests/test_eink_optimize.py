@@ -95,8 +95,8 @@ def test_atkinson_dither_quantizes_grayscale_to_sixteen_levels():
     )
     result = Image.open(BytesIO(raw)).convert("L")
     assert media == "image/png"
-    assert len(set(result.getdata())) <= 16
-    assert len(set(result.getdata())) > 2
+    assert len(set(result.get_flattened_data())) <= 16
+    assert len(set(result.get_flattened_data())) > 2
 
 
 def test_atkinson_dither_is_ignored_without_grayscale():
@@ -134,7 +134,7 @@ def test_explicit_gray_levels(levels, algorithm):
     image.save(buffer, format="PNG")
     raw, _ = optimize_image(buffer.getvalue(), "image/png", grayscale=True,
                             gray_levels=levels, dither=algorithm)
-    actual = set(Image.open(BytesIO(raw)).convert("L").getdata())
+    actual = set(Image.open(BytesIO(raw)).convert("L").get_flattened_data())
     assert actual <= {round(i * 255 / (levels - 1)) for i in range(levels)}
     assert len(actual) == levels
 
@@ -154,7 +154,7 @@ def test_optimization_keeps_rgb_png_transparency():
     source.save(buffer, format="PNG", transparency=(220, 220, 220))
     raw, _ = optimize_image(buffer.getvalue(), "image/png", brightness=0.5)
     with Image.open(BytesIO(raw)) as result:
-        assert list(result.getdata()) == [(110, 110, 110, 0), (20, 50, 80, 255)]
+        assert list(result.get_flattened_data()) == [(110, 110, 110, 0), (20, 50, 80, 255)]
 
 
 def test_animated_png_is_kept_intact():
