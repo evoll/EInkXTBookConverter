@@ -1,3 +1,9 @@
+## Stage 4.430 — bound browser PDF text processing
+
+- Count selectable PDF text and OCR output together against the 16-million-character browser limit before continuing page processing.
+- Include the browser searchable-PDF module in the installed web asset set.
+- Synchronize package version 0.4.329, web stage 4.430 and Android build 4430.
+
 ## Stage 4.429 — restore Desktop PDF OCR settings
 
 - Restore the saved PDF OCR mode and DPI when Desktop starts, and preserve custom Tesseract language codes in the editable language field.

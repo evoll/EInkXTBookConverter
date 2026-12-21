@@ -1,3 +1,9 @@
+## Stage 4.430 — bound browser PDF text processing
+
+- Enforce the browser's 16-million-character cap over selectable text extracted from PDF pages plus OCR output, preventing text-rich PDFs from bypassing the memory bound in auto mode.
+- Package the `searchable-pdf.js` module with the installed static web UI so the PDF-to-PDF route can load.
+- Synchronize package version 0.4.329, web stage 4.430 and Android build 4430.
+
 ## Stage 4.429 — restore Desktop PDF OCR settings
 
 - Restore the saved PDF OCR mode and DPI when Desktop starts, and restore custom Tesseract language text instead of resetting controls to their defaults.
