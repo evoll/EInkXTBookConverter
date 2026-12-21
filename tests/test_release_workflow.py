@@ -167,7 +167,7 @@ def test_flutter_dependencies_target_current_dart_and_plugin_apis():
     pubspec = (root / "mobile" / "flutter" / "pubspec.yaml").read_text(encoding="utf-8")
     main = (root / "mobile" / "flutter" / "lib" / "main.dart").read_text(encoding="utf-8")
 
-    assert 'sdk: \">=3.13.0 <4.0.0\"' in pubspec
+    assert 'sdk: \">=3.14.0 <4.0.0\"' in pubspec
     assert 'file_picker: ^13.6.3' in pubspec
     assert 'xml: ^7.2.0' in pubspec
     assert 'markdown: ^7.4.0' in pubspec
