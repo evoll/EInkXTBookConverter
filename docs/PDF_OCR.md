@@ -12,7 +12,7 @@ This page records the shipped PDF OCR behavior by target. The static browser, of
 
 | Target and route | Input size | Source pages | OCR pages | OCR render pixels per page | Recognized text |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| GitHub Pages browser | 256 MiB | 20,000 | 1,000 | 20 million | 16 Mi characters |
+| GitHub Pages browser | 256 MiB | 20,000 | 1,000 | 20 million | 16 Mi characters across selectable and OCR text |
 | Android offline | 128 MiB | 1,000 | 1,000 | 10 million | 16 Mi characters |
 | Desktop and self-hosted native PDF import | 256 MiB | 20,000 | 1,000 | 40 million | 16 Mi characters |
 | Desktop and self-hosted searchable PDF output | 256 MiB | 1,000 | 1,000 | 10 million | 16 Mi characters |
