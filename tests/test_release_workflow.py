@@ -249,7 +249,7 @@ def test_flutter_android_ci_enforces_the_committed_application_lockfile():
         "archive": "4.7.1",
         "file_picker": "13.6.3",
         "flutter_lints": "6.0.0",
-        "html": "0.15.7",
+        "html": "0.15.8",
         "image": "4.13.1",
         "markdown": "7.4.0",
         "xml": "7.2.0",
