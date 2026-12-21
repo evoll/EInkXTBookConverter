@@ -9,10 +9,10 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  file_picker: ^13.4.1
-  xml: ^7.1.0
+  file_picker: ^13.6.3
+  xml: ^7.2.0
   archive: ^4.7.1
-  markdown: ^7.3.1
+  markdown: ^7.4.0
   html: ^0.15.7
   image: ^4.13.1
 dev_dependencies:
