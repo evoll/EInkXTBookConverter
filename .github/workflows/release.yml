@@ -155,7 +155,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: "3.50.1"
+          flutter-version: "3.50.3"
           cache: true
       - uses: actions/setup-java@v5
         with:
@@ -163,7 +163,7 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: "9.9.3"
+          gradle-version: "9.9.4"
       - name: Audit synchronized package and Android versions
         run: python ../../tools/audit_web_version.py
       - name: Read synchronized Android package version

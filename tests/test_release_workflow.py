@@ -167,10 +167,10 @@ def test_flutter_dependencies_target_current_dart_and_plugin_apis():
     pubspec = (root / "mobile" / "flutter" / "pubspec.yaml").read_text(encoding="utf-8")
     main = (root / "mobile" / "flutter" / "lib" / "main.dart").read_text(encoding="utf-8")
 
-    assert 'sdk: \">=3.13.0 <4.0.0\"' in pubspec
-    assert 'file_picker: ^13.4.1' in pubspec
-    assert 'xml: ^7.1.0' in pubspec
-    assert 'markdown: ^7.3.1' in pubspec
+    assert 'sdk: \">=3.14.0 <4.0.0\"' in pubspec
+    assert 'file_picker: ^13.6.3' in pubspec
+    assert 'xml: ^7.2.0' in pubspec
+    assert 'markdown: ^7.4.0' in pubspec
     assert 'flutter_lints: ^6.0.0' in pubspec
     assert 'FilePicker.pickFiles(' in main
     assert 'FilePicker.saveFile(' in main
@@ -186,13 +186,14 @@ def test_flutter_android_toolchain_versions_are_pinned_to_current_compatible_sta
     release_workflow = (root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
     settings = (root / "mobile" / "flutter" / "android" / "settings.gradle").read_text(encoding="utf-8")
 
-    assert 'flutter-version: "3.50.1"' in workflow
-    assert 'gradle-version: "9.9.3"' in workflow
-    assert 'gradle-version: "9.9.3"' in release_workflow
+    assert 'flutter-version: "3.50.3"' in workflow
+    assert 'flutter-version: "3.50.3"' in release_workflow
+    assert 'gradle-version: "9.9.4"' in workflow
+    assert 'gradle-version: "9.9.4"' in release_workflow
     assert "run: flutter pub get --enforce-lockfile" in workflow
     assert "run: flutter pub get --enforce-lockfile" in release_workflow
     assert 'id "com.android.application" version "9.5.3" apply false' in settings
-    assert 'id "org.jetbrains.kotlin.android" version "2.4.10" apply false' in settings
+    assert 'id "org.jetbrains.kotlin.android" version "2.5.0" apply false' in settings
 
 
 def test_flutter_android_workflow_cancels_superseded_commit_runs():
@@ -246,11 +247,11 @@ def test_flutter_android_ci_enforces_the_committed_application_lockfile():
     locked = lockfile.read_text(encoding="utf-8")
     expected = {
         "archive": "4.7.1",
-        "file_picker": "13.4.1",
+        "file_picker": "13.6.3",
         "flutter_lints": "6.0.0",
-        "html": "0.15.7",
+        "html": "0.15.8",
         "image": "4.13.1",
-        "markdown": "7.3.1",
+        "markdown": "7.4.0",
         "xml": "7.2.0",
     }
     for package, version in expected.items():
