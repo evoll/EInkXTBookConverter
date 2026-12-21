@@ -5,7 +5,7 @@ publish_to: none
  # Batch output reserves collision-safe temporary handoff files.
 version: 0.4.328+4429
 environment:
-  sdk: ">=3.13.0 <4.0.0"
+  sdk: ">=3.14.0 <4.0.0"
 dependencies:
   flutter:
     sdk: flutter
