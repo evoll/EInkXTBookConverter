@@ -1,4 +1,4 @@
-## Current Android status — version 0.4.328, Stage 4.429 / build 4429
+## Current Android status — version 0.4.430, Stage 4.430 / build 4430
 
 Android has on-device PDF OCR for Russian and English. Off mode preserves selectable page text without OCR; auto OCRs pages with fewer than 24 non-whitespace selectable characters; all OCRs every page. PDF-to-PDF can preserve original page artwork and add an invisible searchable text layer when OCR mode is auto or all. Other selected output formats reflow selectable or recognized text. The build metadata follows the synchronized project version. See [PDF OCR across platforms](PDF_OCR.md) for mode behavior and limits.
 

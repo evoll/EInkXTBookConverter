@@ -30,6 +30,7 @@ def test_package_version_matches_readme_and_runtime() -> None:
 
     web_manifest = json.loads((ROOT / "web" / "version.json").read_text(encoding="utf-8"))
     current_stage = web_manifest["stage"]
+    assert project_version == f"0.4.{int(current_stage.split('.')[1])}"
 
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert changelog.startswith(f"## Stage {current_stage} — ")
