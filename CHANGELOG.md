@@ -2,7 +2,7 @@
 
 - Enforce the browser's 16-million-character cap over selectable text extracted from PDF pages plus OCR output, preventing text-rich PDFs from bypassing the memory bound in auto mode.
 - Package the `searchable-pdf.js` module with the installed static web UI so the PDF-to-PDF route can load.
-- Synchronize package version 0.4.329, web stage 4.430 and Android build 4430.
+- Synchronize package version 0.4.430 with Stage 4.430 and Android build 4430.
 
 ## Stage 4.429 — restore Desktop PDF OCR settings
 

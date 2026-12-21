@@ -2,7 +2,7 @@
 
 - Count selectable PDF text and OCR output together against the 16-million-character browser limit before continuing page processing.
 - Include the browser searchable-PDF module in the installed web asset set.
-- Synchronize package version 0.4.329, web stage 4.430 and Android build 4430.
+- Synchronize package version 0.4.430 with Stage 4.430 and Android build 4430.
 
 ## Stage 4.429 — restore Desktop PDF OCR settings
 
