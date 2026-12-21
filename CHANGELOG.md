@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 66047)
-Total output lines: 3039
-
 ## Stage 4.430 — bound browser PDF text processing
 
 - Enforce the browser's 16-million-character cap over selectable text extracted from PDF pages plus OCR output, preventing text-rich PDFs from bypassing the memory bound in auto mode.
@@ -676,7 +673,1645 @@ Android exposes OCR mode, language and DPI through a configured self-hosted nati
 
 - Move the Dart-side SAF cache handoff into a dedicated, testable `FolderImportService`.
 - Preflight each imported cache file's supported extension, reported size, duplicate key, remaining aggregate queue bytes and remaining queue slots before reading it into memory.
-- R…36047 tokens truncated…er chapter splitter honor the configured target size instead of splitting at every heading regardless of size.
+- Replace unbounded `File.readAsBytes()` calls with chunked reads that enforce the smaller of the per-file and remaining queue byte ceilings while the stream is consumed.
+- Preserve the existing 128 MiB per-book, 256 MiB aggregate queue and 1,000-book limits; account for books already queued before importing another folder.
+- Delete every handed-off cache file on success, duplicate/unsupported/oversized skips and read failures; surface aggregate skip/failure counts in the Android UI.
+- Add Flutter unit tests for queue-budget preflight, duplicate suppression, unsupported files, missing cache entries, per-file limits, empty files and cache cleanup, plus Python source-contract checks.
+- Synchronize Python/Desktop, Web, self-hosted API and Flutter/Android metadata to 0.4.252, Stage 4.334 / Android build 4334; refresh browser cache keys and retain GitHub Pages KFX disabled.
+- Automated Python, Flutter analysis/unit, Android JVM/APK/emulator, browser integration, Desktop bundle and GitHub Pages validation is required before merge.
+- Pin the Qt Desktop smoke job to Ubuntu 24.04 so the required EGL runtime package remains available during the rolling `ubuntu-latest` image migration.
+- Physical-device Android SAF provider validation from Stages 4.313–4.315 remains open.
+
+## Stage 4.333 — close Android SAF output streams on every failure path
+
+- Move the SAF destination copy into a framework-independent Kotlin writer that opens the provider output stream before opening the validated cache source and immediately scopes the destination with `use`.
+- Ensure a source-open failure (including a cache file disappearing between validation and copy) closes the already-open provider stream before the existing partial-document cleanup runs.
+- Preserve the 256 MiB cache-file bound, 64 KiB streaming copy buffer, provider-specific output mode, unique-name allocation and best-effort deletion of partially written documents.
+- Add JVM tests for successful byte-for-byte copying and output-stream closure, plus a missing-source regression proving the provider stream is closed when source opening throws; add a Python source-contract guard for resource acquisition order.
+- Synchronize Python/Desktop, Web, self-hosted API and Flutter/Android metadata to 0.4.251, Stage 4.333 / Android build 4333; refresh audited browser cache keys and retain GitHub Pages KFX disabled.
+- Automated Python, JVM unit, Flutter analysis/unit, Android APK/emulator, browser integration, Desktop bundle and GitHub Pages validation is required before merge.
+- Physical-device Android SAF provider validation from Stages 4.313–4.315 remains open.
+
+## Stage 4.332 — bound Android SAF collision filenames
+
+- Keep collision-generated output names within the same 180 UTF-16-unit SAF filename limit as the original sanitized name; suffixes no longer push long filenames beyond the policy bound.
+- Preserve recognized compound ebook extensions (.kepub.epub, .fb2.zip, .fb3.zip) when adding collision suffixes, so the resulting document keeps the correct extension-derived MIME type.
+- Truncate collision stems by Unicode code point, never splitting a surrogate pair, and keep the suffix before the original extension.
+- Add framework-free JVM regression tests for long simple and compound extensions, canonical MIME types and supplementary Unicode characters; extend Python source-contract coverage for the production collision path.
+- Synchronize Python/Desktop, Web, self-hosted API and Flutter/Android metadata to 0.4.250, Stage 4.332 / Android build 4332; refresh all audited browser cache keys and retain GitHub Pages KFX disabled.
+- Automated Python, JVM unit, Flutter analysis/unit, Android APK/emulator, browser integration, Desktop bundle and GitHub Pages validation is required before merge.
+- Physical-device Android SAF provider validation from Stages 4.313–4.315 remains open.
+
+## Stage 4.331 — preserve Android SAF output extensions for long filenames
+
+- Extract the SAF filename and MIME policy into a framework-independent Kotlin component so the production logic can be tested on the JVM without an Android device.
+- Preserve recognized compound ebook extensions (.kepub.epub, .fb2.zip, .fb3.zip) and valid simple extensions before applying the 512-code-point input-stem guard and 180-character output bound. Previously, a title exceeding the input scan limit could lose its trailing extension and be created by SAF with the wrong MIME type.
+- Retain path/control/Unicode-format filtering, reserved device-name handling, Unicode-safe truncation and extension-derived MIME selection at the Android save boundary.
+- Add JUnit regression tests for very long simple and compound ebook filenames, canonical MIME types, traversal/control characters, reserved device names and surrogate-safe truncation; retain Python source-contract checks.
+- Synchronize Python/Desktop, Web, self-hosted API and Flutter/Android metadata to 0.4.249, Stage 4.331 / Android build 4331; refresh audited browser cache keys and retain GitHub Pages KFX disabled.
+- Automated Python, JVM unit, Flutter analysis/unit, Android APK/emulator, browser integration, Desktop bundle and GitHub Pages validation is required before merge.
+- Physical-device Android SAF provider validation from Stages 4.313–4.315 remains open.
+
+## Stage 4.330 — test desktop splitter sizing across common window geometries
+
+- Extend the Qt desktop UI regression suite to exercise the book-list/settings splitter at 800×600, 1024×768, 1366×768 and 1920×1080 window sizes.
+- Verify the list remains usable, the settings pane respects its 190 px minimum, neither pane is collapsible, and dragging the splitter expands and contracts the settings pane without violating the minimum.
+- Keep the Stage 4.312 2:1 initial splitter proportions and 8 px handle unchanged; this stage adds automated geometry coverage rather than changing layout behavior.
+- Preserve the existing manual Windows Desktop verification item; offscreen Qt tests do not replace testing on physical Windows displays and high-DPI configurations.
+- Synchronize Python/Desktop, Web, self-hosted API and Flutter/Android metadata to 0.4.248, Stage 4.330 / Android build 4330; refresh all audited browser cache keys and retain GitHub Pages KFX disabled.
+- Automated Python, Flutter analysis/unit tests, Android APK/emulator smoke, browser integration, Desktop bundle and GitHub Pages validation is required before merge.
+
+## Stage 4.329 — harden Android SAF output names and MIME types
+
+- Sanitize every output filename at the native Android Storage Access Framework boundary, including filenames produced by local/offline conversion and method-channel callers.
+- Replace path separators, platform-reserved filename characters, ISO controls and Unicode formatting/bidirectional controls; trim trailing dots/spaces, protect reserved Windows device names, and bound the result without splitting Unicode surrogate pairs.
+- Derive the SAF document MIME type from the sanitized filename extension inside Android rather than trusting a MIME string supplied over the Flutter method channel.
+- Preserve compound EPUB/KEPUB and FB2/FB3 ZIP extensions, plain FB3 packages and the FBZ alias and map supported document formats to their canonical MIME types; unknown formats use `application/octet-stream`.
+- Add Python source-contract regression tests for sanitization order, path/control/format filtering, reserved names, Unicode-safe length bounds, extension-based MIME selection and rejection of the caller-provided MIME field.
+- Synchronize Python/Desktop, Web, self-hosted API and Flutter/Android metadata to 0.4.247, Stage 4.329 / Android build 4329; refresh all audited browser cache keys and retain GitHub Pages KFX disabled.
+- Automated Python, Flutter analysis/unit tests, Android APK/emulator smoke, browser integration, Desktop bundle and GitHub Pages validation is required before merge.
+- Physical-device Android SAF provider validation from Stages 4.313–4.315 remains open.
+
+## Stage 4.328 — validate Android native API response filenames
+
+- Decode RFC 5987 response filenames defensively; malformed percent-encoding falls back to a safe source-derived filename instead of aborting conversion.
+- Reject response filenames containing path separators, control/format characters, platform-reserved filename characters, reserved device names, empty or dot-only stems, and excessive lengths.
+- Require the server-provided filename extension to match the selected output format, including compound extensions such as `.fb2.zip` and `.kepub.epub`.
+- Derive the output MIME type from the selected output format rather than trusting an unverified server response header before creating a document through Android SAF.
+- Add Flutter regression coverage for traversal attempts, mismatched extensions, malformed RFC 5987 values, Unicode filenames, compound extensions and MIME spoofing, plus Python source-contract checks.
+- Synchronize Python/Desktop, Web, self-hosted API and Flutter/Android metadata to 0.4.246, Stage 4.328 / Android build 4328; refresh every audited browser cache key and retain GitHub Pages KFX disabled.
+- Automated Python, Flutter/Android, browser integration, Desktop bundle and GitHub Pages validation is required before merge.
+- Physical-device Android SAF provider validation from Stages 4.313–4.315 remains open.
+
+## Stage 4.327 — bound Android native API response bodies
+
+- Bound Android native API JSON responses to 8 MiB and binary conversion/repair responses to a configurable 256 MiB default.
+- Reject oversized responses using both Content-Length preflight checks and incremental streamed-byte accounting, including chunked responses without a declared length.
+- Preserve the existing response idle timeout while preventing an untrusted or misconfigured server from growing the Android app's response buffer without limit.
+- Add Dart regression coverage for oversized binary responses and extend Python source-contract checks for bounded readers.
+- Synchronize Python/Desktop, Web, self-hosted API and Flutter/Android metadata to 0.4.245, Stage 4.327 / Android build 4327; refresh all audited browser cache keys and retain GitHub Pages KFX disabled.
+- [x] Automated release validation completed: Python workflow [48491200918](https://github.com/evoll/EInkXTBookConverter/actions/runs/48491200918), Flutter/Android workflow [48491200912](https://github.com/evoll/EInkXTBookConverter/actions/runs/48491200912), and GitHub Pages build/deploy [48491200903](https://github.com/evoll/EInkXTBookConverter/actions/runs/48491200903) all passed. The Android emulator smoke installed and launched the universal APK successfully; Desktop smoke, browser integration, Markdown conformance, release archive/package checks, Python version audit and all five Desktop bundle targets passed in post-merge Python workflow [48492239304](https://github.com/evoll/EInkXTBookConverter/actions/runs/48492239304).
+
+## Stage 4.326 — fail closed on Android SAF provider query failures
+
+- Treat a null child-document cursor as a provider enumeration failure instead of reporting an apparently successful empty folder import.
+- Require a successful output-folder listing before selecting a collision-free output filename; never assume a folder is empty when its provider query failed.
+- Keep provider exceptions visible to the existing folder-import/output-save error paths and preserve cursor cleanup with `use`.
+- Add source-contract regression tests for both input traversal and output-name collision checks.
+- Synchronize Python/Desktop, Web, self-hosted API and Flutter/Android metadata to 0.4.244, Stage 4.326 / Android build 4326; refresh all audited browser cache keys and retain GitHub Pages KFX disabled.
+- Automated Python, Flutter/Android, browser integration, Desktop bundle and GitHub Pages validation is required before merge.
+- Physical-device SAF provider validation from Stages 4.313–4.315 remains open.
+
+## Stage 4.325 — bound Android SAF folder-import extension filters
+
+- Normalize Android folder-import suffixes using a locale-independent lowercase conversion and remove one leading dot.
+- Accept only bounded ASCII suffix tokens containing letters, digits, dots, plus signs or hyphens; legitimate compound ebook suffixes such as `fb2.zip` remain valid.
+- Reject an empty or entirely invalid allowlist instead of treating an empty filter as permission to import every file in a selected tree.
+- Reject raw allowlists containing more than 128 entries before normalization, preventing oversized method-channel arguments from reaching recursive traversal.
+- Add Python regression guards for allowlist validation, compound suffix normalization and existing recursive import bounds.
+- Synchronize package/runtime/Web/Android metadata to 0.4.243, Web stage 4.325 and Android build 4325. Preserve the GitHub Pages KFX-disabled feature flag.
+- Automated Python, Flutter/Android, browser and release-bundle validation is required before merge. Physical-device SAF provider validation remains an explicit outstanding item.
+
+## Stage 4.324 — enforce Android native API upload limits consistently
+
+- Apply the connected server's validated upload-size ceiling in the shared multipart transport, covering conversion, chapter-split preview, EPUB audit, repair and verification rather than conversion alone.
+- Reject oversized payloads before opening a network request; reset to the documented 64 MiB fallback when a new capability handshake fails or omits the limit.
+- Add an integration regression proving all five API operations reject oversized input locally and send zero POST requests.
+- Synchronize Python/runtime, Web manifest and visible badge, Flutter Android version and browser cache keys to 0.4.242, Stage 4.324 / build 4324. Keep GitHub Pages KFX disabled.
+
+## Stage 4.323 — align Android API upload bounds and sanitize Unicode labels
+
+- Accept the native server's full advertised upload range through 2048 MiB; the previous signed-32-bit ceiling incorrectly rejected the server's valid 2 GiB maximum.
+- Reject Unicode C0/C1 controls, invisible formatting marks and bidirectional override/isolate characters in server-provided format labels; use the validated format ID as the safe fallback label.
+- Add Flutter regression tests for the 2048 MiB boundary, over-limit rejection, C1 controls and bidirectional spoofing characters.
+- Synchronize Python package/runtime, Web manifest and visible badge, Flutter Android version and every browser cache key to 0.4.241, Stage 4.323 / build 4323. Keep GitHub Pages KFX disabled.
+
+## Stage 4.322 — validate Android native API capability metadata
+
+- Validate advertised output-format IDs against a bounded identifier grammar; normalize IDs and sanitize display labels before they reach the converter UI.
+- Filter server-advertised input extensions to safe, bounded dotted suffixes, including legitimate compound extensions; ignore malformed values rather than admitting arbitrary file names.
+- Accept only finite, positive, integral upload limits within the supported 32-bit byte range; use the conservative 64 MiB fallback only when the server omits the field, and reject explicitly malformed limits.
+- Require the explicit server KFX feature flag as well as a KFX output catalog entry before exposing KFX input or output.
+- Add Flutter regression tests for invalid format IDs, control-character labels, unsafe extensions, missing limits, malformed numeric limits and KFX feature gating.
+- Synchronize package/runtime/Web/Android version to 0.4.240, Web stage 4.322, Android build 4322 and browser asset cache keys. GitHub Pages KFX remains disabled.
+
+## Stage 4.321 — synchronize release versions across platforms
+
+- Bump the shared package, runtime and Web release version from 0.4.238 to 0.4.239.
+- Advance the Web manifest and visible browser badge to Stage 4.321; refresh the HTML metadata and every versioned browser module/WASM asset cache key.
+- Synchronize Flutter Android versionName to 0.4.239 and build number to 4321, derived from Stage 4.321.
+- Keep KFX disabled in the GitHub Pages manifest; this release-metadata update does not change format capabilities or conversion behavior.
+
+## Stage 4.320 — validate restored Android output formats against runtime catalogs
+
+- Restore only known local output-format IDs before the converter UI builds, preventing stale or malformed preferences from creating an invalid dropdown selection.
+- Preserve server-only saved formats separately and reapply them only after a successful connection confirms the format in the server capability catalog.
+- Add pure Dart unit tests for local formats, server-only formats before/after capability discovery, unknown IDs and non-string values; extend Python source-contract regression coverage.
+- Synchronize Android build 4320, Web stage 4.320, browser cache keys and package version 0.4.238.
+
+## Stage 4.319 — reject non-finite restored Android preferences
+
+- Extract strict persisted-value readers for booleans, allowlisted strings and bounded integers into a pure Dart helper.
+- Reject non-numeric, NaN and infinite numeric values before conversion; clamp finite values before rounding so malformed preferences cannot abort the remaining restore operation.
+- Add Flutter unit tests for finite values, bounds, fallback handling, non-finite values, booleans and allowlisted choices.
+- Synchronize Android build 4319, Web stage 4.319 and package version 0.4.238.
+
+## Stage 4.318 — complete transitive browser cache-key synchronization
+
+- Update the MOBI and KF8 browser modules' transitive imports to use the same Stage 4.318 cache key as the HTML entrypoint, converter modules and WebAssembly asset.
+- Extend the web version audit across the complete cache-key dependency chain and make the cache-busting regression test compare keys directly with the manifest stage.
+- Record and resolve the Stage 4.317 CI finding: the existing transitive asset test detected stale 4.315.0 keys in MOBI/KF8 imports.
+- Synchronize Web stage 4.318 and Android build 4318; package version remains 0.4.238.
+
+## Stage 4.317 — synchronize browser cache keys and stage metadata
+
+- Update static HTML metadata, footer tooltip, stylesheet/script cache keys, JavaScript module imports and WebAssembly asset cache key to Stage 4.317.
+- Extend the web/package version audit to reject stale or inconsistent cache-busting stage tokens across browser entrypoint assets.
+- Synchronize Web stage 4.317 and Android build 4317; package version remains 0.4.238.
+
+## Stage 4.316 — Android restored-preference regression audit
+
+- Extend regression guards across every persisted preference category: language, appearance, reader profile, backend, processing preset, enumerated dropdown values, booleans and bounded numeric settings.
+- Verify that saved output-format IDs are reconciled against the local catalog or connected server capabilities before the converter UI uses them.
+- No conversion semantics or preference defaults are changed; this stage hardens regression coverage for corrupted, stale and forward-incompatible persisted values.
+- Synchronize Android build 4316 and Stage 4.316; package version remains 0.4.238.
+
+## Stage 4.315 — preserve shared Android input/output SAF grants
+
+- Detect when the selected input folder is the same tree as the persisted batch-output destination.
+- Do not re-take or release the active output tree's read permission during import; its persisted read/write grant pair must remain intact for subsequent batch saves.
+- Continue acquiring and releasing temporary read grants for all other input trees after recursive cache copy, including failure paths.
+- Add regression coverage proving a shared input/output tree is neither re-taken nor released.
+- Synchronize Android build 4315 and Stage 4.315; package version remains 0.4.238.
+
+## Stage 4.314 — release temporary Android folder-import permissions
+
+- Release the persistable Storage Access Framework read grant in a `finally` block after recursively copying supported files from the selected input folder into the app cache.
+- Release the grant on both successful imports and failed traversal, while preserving cleanup of partially copied cache files.
+- Keep the separately persisted batch output-folder grant unchanged; it is required for future writes and is revalidated before every output document is created.
+- Add a regression test covering permission acquisition, persisted-grant validation, recursive copy, failure cleanup and unconditional permission release.
+- Synchronize Android build 4314 and Stage 4.314; package version remains 0.4.238.
+
+## Stage 4.313 — Android navigation, appearance and SAF folder access
+
+- Add a persistent two-destination bottom navigation bar: Converter and Settings. The Converter queue is the default landing tab on every app launch.
+- Move server connection settings and backend preference controls out of the conversion queue and into Settings.
+- Move application language selection out of the AppBar into Settings; remove the overlapping language control from the converter screen.
+- Add System / Light / Dark appearance modes, with a proper light theme and readable semantic text colors. Persist the selected theme alongside app preferences.
+- Keep the existing selected-book queue, conversion options, EPUB tools and conversion actions in the Converter tab.
+- Explain Android Storage Access Framework restrictions in the folder picker UI. Require a persisted read grant for selected trees and fail clearly if the provider does not grant access.
+- Keep recursive import of supported ebook files from user-selected existing folders through DocumentsContract; Android 11+ protected roots (including storage root and Downloads root) remain OS-restricted and must not be bypassed.
+- Add widget coverage for default Converter landing, bottom navigation, and the relocated language/theme/server controls.
+- Synchronize Android build 4313 and Stage 4.313; package version remains 0.4.238.
+- [ ] Verify on a physical Android device that a normal existing subfolder can be selected and recursively imported through its DocumentsUI/provider. OS-protected roots cannot be selected by design.
+
+## Stage 4.312 — supported-input filtering and resizable desktop panes
+
+- Make the Desktop book-list/settings splitter start at an approximately 2:1 ratio, with a lower minimum height for settings and a wider draggable handle.
+- Keep the advanced-settings scroll area collapsed and hidden until expanded; when open, it consumes the available lower-pane height instead of reserving a fixed 285 px while empty.
+- Filter Desktop file selection and recursive folder imports against the application's supported ebook suffixes, including compound FB2/FB3/KEPUB suffixes; reject unsupported files even if passed to the queue directly.
+- Apply the same supported-format gate to Web file picker, folder picker and drag-and-drop paths. Derive self-hosted-only input extensions from the live format catalog and preserve the KFX opt-in gate.
+- Validate Android selections again at queue insertion, not only in the platform picker, so provider/picker bypasses and folder results cannot add unsupported file types.
+- Add regression coverage for Desktop splitter behavior, unsupported Desktop queue entries and Android compound-extension matching.
+- Keep package version 0.4.238; synchronize Stage 4.312 and Android build 4312 across Web and Flutter metadata.
+
+## Stage 4.311 — cross-platform control-build checkpoint
+
+- Establish a clean validation checkpoint after Stage 4.310 without changing conversion behavior or supported formats.
+- Re-run the complete Python, browser integration, Markdown conformance, desktop packaging matrix, Flutter analysis/unit tests and Android APK/emulator smoke workflows from the same commit.
+- Rebuild and deploy the GitHub Pages edition from the same synchronized version metadata; keep KFX disabled on GitHub Pages.
+- Treat this checkpoint as verified only after every required workflow and platform artifact completes successfully.
+
+## Stage 4.310 — make Android emulator launch smoke resilient
+
+- Replace Monkey-based launch with an explicit `am start` call to the app's declared MainActivity.
+- Retry transient launch failures and extend the process-startup window so temporary Android system-service ANRs do not immediately fail the smoke test.
+- Add regression assertions for the explicit activity target and bounded retries.
+
+## Stage 4.309 — stop reusing a revoked Android batch destination
+
+- If saving to the selected SAF batch folder fails, disable that destination for the rest of the current batch.
+- Keep the existing per-file save dialog fallback for the current book and use it directly for subsequent books, avoiding repeated writes to a destination whose permission has been revoked.
+- Add a regression test for the fallback state transition.
+
+## Stage 4.308 — revalidate Android output-folder grants before writes
+
+- Recheck the saved SAF read/write permission immediately before each batch output file is created.
+- When access has been revoked while the application is running, clear the in-memory destination and persisted preference and return a controlled error so the Flutter flow can fall back to per-file saving.
+- Add a regression assertion that the permission check precedes document creation.
+- Make emulator APK installation use non-streaming transfer and disable package-verifier prompts in the disposable test emulator, avoiding flaky integrity-verification timeouts.
+
+## Stage 4.307 — validate restored Android output-folder grants
+
+- Restore the saved SAF output-tree URI only while the matching persisted read and write grants remain present in Android's permission registry.
+- Clear stale output-folder preferences when the provider or user has revoked either required grant, preventing the batch writer from retaining an unusable destination.
+- Add a regression test for permission matching and stale-preference cleanup.
+
+## Stage 4.306 — atomic Android output-folder preference persistence
+
+- Commit the selected SAF output-tree URI synchronously before replacing the active in-memory destination or releasing the previous folder grant.
+- If preference persistence fails, release only the newly acquired grant and retain the previous destination and permission.
+- Add regression coverage for commit ordering and rollback behavior.
+
+## Stage 4.305 — persistent Android batch output destination
+
+- Persist the selected Storage Access Framework output-tree URI and restore it when the Android activity is recreated or the app is restarted.
+- Keep the previous destination when the folder picker is cancelled instead of silently discarding the user's existing selection.
+- Require read/write permission grants and persist the SAF permission before accepting a new output folder.
+- Add regression checks for URI restoration, cancellation behavior and read/write grant lifecycle.
+
+## Stage 4.304 — manual Android build signing isolation
+
+- Restrict production keystore setup and certificate-fingerprint enforcement to version-tag release runs.
+- Allow manual dispatch from the default branch to build and validate Android artifacts with the configured local/debug signing fallback, without requiring production signing secrets.
+- Keep tagged releases fail-closed: production signing secrets and the pinned certificate fingerprint remain mandatory.
+- Add regression assertions for both conditional signing steps.
+
+## Stage 4.303 — release metadata and manual build workflow hardening
+
+- Synchronize the Web manifest, HTML metadata/footer, Flutter package metadata and Android build number with the current release stage.
+- Allow manual release-workflow dispatch from the default branch to validate platform builds without running tag-only release publication.
+- Keep GitHub Release creation and asset upload restricted to version tags.
+
+## Stage 4.302 — Android offline format matrix documentation audit
+
+- Correct the Android capability guide so its offline format list includes the implemented FB3/FB3 ZIP, EPUB 2/3, KEPUB, RTF and HTML/XHTML adapters.
+- Remove the obsolete statement that FB3 is unavailable offline and distinguish unsupported MOBI/AZW/KFX/PDF server-routed formats from documented offline formats.
+- Clarify that supported-format availability does not imply full specification or node-for-node fidelity; retain explicit limitations for complex styling, CSS, metadata/resources and footnotes.
+
+## Stage 4.301 — synchronize browser version tooltip
+
+- Keep the GitHub Pages footer tooltip synchronized with the package version and release stage.
+- Extend the Web version audit and regression tests to reject stale tooltip metadata.
+- No package version bump: runtime remains 0.4.238; the synchronized stage/build metadata advances to 4.312 / Android build 4312.
+
+## Stage 4.300 — synchronize cross-platform release metadata
+
+- Synchronize the Python package, Desktop runtime, self-hosted API, browser manifest/footer and Flutter/Android application version to 0.4.238.
+- Set Android build number to 4300, derived from Stage 4.300 and checked by the release-version audit.
+- Align GitHub Pages stylesheet, entry module, converter modules and WASM cache-busting keys to 4.300.0.
+- Record the current cross-platform baseline after Android offline EPUB audit/repair, EPUB 2 export, FB2 ZIP/FBZ, HTML export, chapter splitting, TXT/Markdown settings, batch output folders and Russian/English localization, plus browser batch-output and layout updates.
+
+## Stage 4.299 — browser runtime asset cache-busting
+
+- Use one cache key for the Web entry HTML, stylesheet, application module, local converter, MOBI/KF8 adapters, Huff/CDIC decoder and WASM payload.
+- Prevent GitHub Pages/CDN caches from combining newer application code with stale converter modules or WASM runtime assets.
+- Add a regression test that verifies all browser runtime asset references share the same cache key.
+
+## Stage 4.281 — offline Android structure analysis
+
+- Add a read-only offline book structure analyzer to the Flutter engine for supported local formats, running in a worker isolate to keep the UI responsive.
+- Show estimated chapter sizes, word and paragraph counts, missing-heading diagnostics, long-section warnings, image/link counts and target-size indicators without uploading source books.
+- Use the native API analyzer for server-only input formats when connected; automatically fall back to the local analyzer for supported offline formats.
+- Add regression coverage for EPUB chapter outline and plain-text missing-heading diagnostics.
+- Synchronize package, runtime, browser and Flutter metadata to 0.4.237 / Stage 4.281 / Android build 4281.
+
+## Stage 4.279 — browser structure audit and chapter-split parity
+
+- Match browser structure analysis to the native Desktop analyzer: report top-level heading/section counts, missing headings, long sections and heading-boundary split proposals.
+- Expose per-chapter outline entries with estimated text sizes and over-target warnings in the browser preview.
+- Align browser chapter splitting with the native engine: split only at existing heading-bearing top-level boundaries, retain leading front matter with the first chapter, and preserve non-whitespace direct text nodes.
+- Add browser integration regressions for structure warnings, chapter outline and multi-chapter EPUB output.
+- Keep KFX disabled on GitHub Pages; its explicit self-hosted server + manifest opt-in remains available.
+- Synchronize package, runtime, browser and Flutter metadata to 0.4.236 / Stage 4.279 / Android build 4279.
+
+## Stage 4.278 — Android offline FB3 OPC conversion
+
+- Add bounded FB3 and FB3.zip import through the Flutter offline engine, resolving OPC Book, body and image relationships without extracting archive paths to disk.
+- Preserve FB3 title, authors, language, description, subjects, date, publisher and identifier, plus body hierarchy and validated supported raster images.
+- Add FB3 and FB3.zip export by adapting the existing FB2 semantic writer into an OPC package with content types, relationships, body, description, core metadata and image parts.
+- Apply ZIP entry/count/expanded-size limits, local-header validation, duplicate-path and symlink rejection, relationship traversal checks, image signature/dimension validation and nesting limits.
+- Add import/export, wrapper, image-relationship and malicious-path regression tests.
+
+## Stage 4.277 — Android offline KEPUB compatibility
+
+- Accept Kobo `.kepub` and `.kepub.epub` source files in the offline Flutter converter through the bounded EPUB 3 package importer.
+- Add KEPUB as an offline output option, writing standards-compatible EPUB 3 packages with the `.kepub.epub` filename and EPUB ZIP MIME type.
+- Preserve the existing EPUB validation, metadata, chapter, hyperlink, list and image handling on KEPUB input/output; explicitly document that Kobo-specific reading-statistics spans are not generated.
+- Add regression tests for compound extensions, short extensions, output packaging and content round trips.
+
+## Stage 4.276 — Android offline RTF round-trip
+
+- Add bounded RTF text import with Unicode escapes, Windows-1251/Windows-1252 hex decoding, paragraph/line/tab controls and safe skipping of metadata/binary destinations.
+- Add native RTF export with escaped braces/backslashes and UTF-16 Unicode control words, including supplementary-plane characters.
+- Expose RTF as an offline Android input/output format and cover import/export round trips and malformed-input limits.
+
+## Stage 4.275 — Browser FB3 OPC relationship and metadata parity
+
+- Resolve FB3 root Book relationships, description-to-body relationships and body image relationships using OPC source-part-relative targets.
+- Validate relationship IDs, relationship targets and TargetMode; reject missing internal targets and unsafe relationship paths.
+- Support nested `.fb3` packages inside `.fb3.zip` wrappers with a bounded nesting depth.
+- Preserve FB3 annotation, publisher, date, classification subjects, document identifier, rights, author names and cover/image resources on browser import/export.
+- Add browser regression coverage for relative image targets, metadata roundtrip and nested package wrappers.
+
+## Stage 4.274 — Android EPUB navigation audit parity
+
+- Extend the self-hosted EPUB audit response with native navigation integrity findings: duplicate IDs, missing fragments, footnote/noteref links, orphan notes and backlink errors.
+- Present resource and navigation findings as a structured Android report while retaining access to the full JSON payload and existing explicit resource-repair approvals.
+- Add API regression coverage for valid and broken navigation relationships.
+
+## Stage 4.273 — shared e-ink image dithering
+
+- Add optional Atkinson error-diffusion dithering with 16 grayscale levels to the native image optimizer and browser-local image pipeline.
+- Expose the option in Desktop and Web settings; keep it off by default and only apply it when grayscale conversion is enabled.
+- Route the same option through Android's connected native API while preserving its existing offline Flutter processing.
+- Preserve PNG alpha while applying grayscale dithering and add native/browser regression coverage.
+
+## Stage 4.272 — optional Calibre backend for self-hosted web and Android
+
+- Discover Calibre on the self-hosted API host and advertise Native / Calibre / Auto backends only when the executable is installed.
+- Extend Android server capability discovery with the same backend catalog, a persisted engine selector and multipart routing to Native / Calibre / Auto.
+- Add a dynamically revealed web engine selector; keep Native as the default and keep GitHub Pages browser-local with no server executable dependency.
+- Restrict KFX conversions to the native backend and preserve the existing explicit server + manifest KFX opt-in.
+- Add API/frontend regression coverage for backend discovery, Calibre routing, unavailable Calibre and KFX backend restrictions.
+
+## Stage 4.271 — Android image-processing and advanced-settings parity
+
+- Apply offline image optimization to embedded DOCX and ODT assets as well as FB2 and EPUB, with resize, grayscale, Atkinson dithering and JPEG quality controls.
+- Match Desktop limits for custom image dimensions, JPEG quality, chapter split target, long-section thresholds and text encoding choices.
+- Keep image processing enabled for every supported export that carries embedded image resources.
+
+## Stage 4.270 — readable Android chapter split preview
+
+- Render the native chapter-split analysis as a structured Android report with chapter titles, source boundaries, estimated text sizes, word counts and warnings for over-target sections.
+- Show the effective custom image-size limit in the device profile controls and remove a duplicate output fallback assignment.
+- Document the already implemented browser-local FB3 and FB3 ZIP import/export routes, including their deliberately narrower metadata/relationship fidelity than the native adapter.
+
+## Stage 4.269 — Android chapter split preview through native API
+
+- Add a bounded native API endpoint that imports supported source formats and returns a read-only chapter split plan using existing heading boundaries.
+- Flatten only safe HTML/XHTML document wrappers for preview so headings are recognized without changing source conversion semantics.
+- Expose chapter split preview in Android when connected to the self-hosted native API; return chapter titles, estimated text sizes, word counts and over-target sections.
+- Add API and Flutter multipart-client regression tests; preserve offline conversion and the Pages-only browser path.
+
+## Stage 4.268 — Android EPUB repair and settings parity
+
+- Extend the self-hosted EPUB audit API to identify ambiguous content/CSS references with body/attribute provenance.
+- Add explicit candidate approvals to EPUB repair; only candidates returned by the current audit can be applied, while unique deterministic repairs remain automatic.
+- Add Android candidate selection for ambiguous EPUB references and re-verify the saved repaired package.
+- Persist Android output format, reader profile, image processing, conversion presets and advanced settings in app-private preferences.
+- Keep GitHub Pages KFX disabled; preserve opt-in only for self-hosted deployments.
+
+## Stage 4.267 — Android server URL and batch-import hardening
+
+- Restrict cleartext HTTP server connections to parsed loopback, RFC 1918 IPv4, IPv4 link-local, IPv6 loopback, RFC 4193 unique-local and IPv6 link-local addresses; reject DNS hostnames that merely begin with private IPv6 prefixes.
+- Add regression tests for deceptive hostnames, private IPv6 literals and explicit server-side KFX opt-in discovery.
+- Enable multi-file selection in the Android document picker to match the existing batch queue.
+- Clean partial and previously cached Storage Access Framework imports if recursive folder traversal fails.
+- Version the browser-local conversion module URL so deployed converter updates are not hidden by stale module caches.
+- Reconcile Android capability documentation with the implemented offline Office, hyperlink, list, code-block and raster-image support versus optional server-assisted format parity.
+- Synchronize package, browser and Android metadata to 0.4.226 / Android build 4267.
+
+## Stage 4.266 — Android native API parity and optional server-assisted conversion
+
+- Add an optional Android connection to the self-hosted native FastAPI service; persist the server URL in app-private preferences and restore it on launch.
+- Discover supported input extensions, output formats, KFX opt-in state and upload limit from the server instead of hard-coding the Desktop matrix in Flutter.
+- Route unsupported local formats to the shared native backend while retaining offline Flutter conversion for the formats already implemented on-device.
+- Expose Desktop conversion controls and shared presets, folder batch import, dynamic output selection, EPUB audit, deterministic resource repair and post-repair verification in Android.
+- Require HTTPS for public server URLs; permit HTTP only for loopback/private LAN endpoints, and add API-client, multipart, format-catalog and URL-validation regression tests.
+- Keep GitHub Pages KFX-disabled; preserve the two-switch self-hosted reactivation path from Stage 4.265. Server-backed Android KFX is exposed only when the server explicitly advertises it.
+- Bring more Desktop settings into static GitHub Pages: implement conservative safe-wrapper cleanup and fast/standard/maximum browser-local ZIP compression using built-in browser APIs; keep source files local and add Chromium regression coverage.
+- Bump synchronized package/web/Flutter metadata to 0.4.225 / Android build 4266.
+
+## Stage 4.265 — disable web KFX by default and add folder batch import
+
+- Disable KFX input/output in the web edition by default, including the native API. Keep the native engine intact and provide an explicit two-part opt-in (`EINKXT_ENABLE_KFX=1` plus `features.kfx=true` in `web/version.json`) for future self-hosted reactivation.
+- Keep GitHub Pages KFX-free; advertise the feature only when both the deployed web manifest and same-origin API enable it.
+- Add browser folder import, safe flattened relative-path filenames, duplicate filtering and clear-queue controls where `webkitdirectory` is supported.
+- Extend API/frontend regression coverage and document deployment flags.
+
+## Stage 4.264 — preserve composite multilevel DOCX numbering in Flutter
+
+- Resolve every `%1`–`%9` placeholder in Word `w:lvlText` markers using the corresponding ancestor/current list counter and its own numbering format.
+- Preserve decimal, zero-padded decimal, alphabetic and Roman components in composite markers such as `1.a)` and `2.b)`; retain per-level start values and numbering overrides.
+- Add a DOCX fixture and round-trip regression coverage; synchronize package, web and Flutter metadata to 0.4.223 / Android build 4264.
+
+## Stage 4.263 — enable native KFX in the self-hosted web application
+
+- Accept `.kfx` files in the self-hosted web UI and route them to the same-origin native API; GitHub Pages continues to reject KFX when no API is configured.
+- Expose KFX as a web output option and use the existing native `ebook-rs` KFX adapter for DRM-free monolithic CONT containers.
+- Bring native web settings closer to Desktop: add conversion presets, markup-cleanup control, EPUB compression selection and a pre-conversion chapter-split preview; server-only settings are disabled in GitHub Pages mode and passed to the native API when self-hosted.
+- Add API input-extension and frontend routing regression coverage; synchronize package, web and Flutter metadata to 0.4.222 / Android build 4263.
+
+## Stage 4.262 — import preformatted DOCX and ODT code blocks
+
+- Recognize CodeBlock, SourceCode and common preformatted paragraph styles during DOCX and ODT import.
+- Preserve code text verbatim, including leading indentation, repeated spaces, tabs, line breaks and empty styled code paragraphs; bypass normal paragraph trimming.
+- Add DOCX → Markdown and ODT → Markdown round-trip coverage, including tabs and trailing line breaks.
+- Synchronize package, browser and Flutter metadata to 0.4.221; Android build 4262.
+
+## Stage 4.261 — preserve code block language metadata
+
+- Retain validated language identifiers from HTML/XHTML `<pre>` and `<code>` classes, EPUB XHTML code blocks and Markdown fenced-code info strings.
+- Emit safe `language-*` classes in EPUB XHTML and preserve language identifiers in Markdown fences, without allowing arbitrary markup or whitespace in language tokens.
+- Keep existing indentation, tabs, line breaks and code text unchanged; preserve compatibility with preformatted markers created before the language metadata extension.
+- Add HTML → EPUB → Markdown and Markdown → EPUB → Markdown regression coverage.
+- Synchronize package, browser and Flutter metadata to 0.4.220; Android build 4261.
+
+## Stage 4.260 — preserve preformatted code blocks from EPUB imports
+
+- Import EPUB XHTML `<pre>` blocks into the dedicated preformatted representation without trimming indentation, tabs, or line breaks.
+- Preserve code-block content when converting EPUB to Markdown, TXT, FB2, DOCX and ODT, including empty or whitespace-sensitive content.
+- Add an EPUB round-trip regression test covering indentation, tabs, terminal newlines and marker-leak prevention across all supported text and Office exports.
+- Synchronize package, browser and Flutter metadata to 0.4.219; Android build 4260.
+
+## Stage 4.259 — preserve preformatted code blocks in Flutter conversion
+
+- Import HTML/XHTML `<pre>` blocks and Markdown fenced code blocks into a dedicated internal representation without trimming indentation or line breaks.
+- Export code blocks as semantic EPUB XHTML `<pre><code>` elements and Markdown fenced blocks, choosing a safe fence length when the code itself contains backticks.
+- Preserve readable code content in TXT and FB2, use a monospace paragraph style in DOCX, and retain line breaks/spacing in ODT.
+- Add regression coverage across all mobile export routes and ensure internal markers never leak into output.
+- Synchronize package metadata to 0.4.218 / Stage 4.259 / Android build 4259.
+
+## Stage 4.258 — preserve horizontal rules in Flutter conversion
+
+- Import HTML/XHTML and Markdown thematic breaks into a dedicated internal block marker instead of silently discarding them.
+- Export the marker as a semantic XHTML `<hr />` in EPUB and as a Markdown thematic break.
+- Use a readable divider fallback in TXT, FB2, DOCX and ODT, without leaking the internal marker.
+- Add HTML/Markdown-to-EPUB and text-export regression coverage.
+- Synchronize package metadata to 0.4.217 / Stage 4.258 / Android build 4258.
+
+## Stage 4.257 — semantic DOCX and ODT list import
+
+- Parse Word numbering definitions, list instances, level formats and per-list start overrides into Flutter book list metadata.
+- Import OpenDocument `text:list` / `text:list-item` trees recursively, including nested levels, list styles and item start values.
+- Preserve decimal, alphabetic, Roman and bullet markers when converting DOCX/ODT to text and other supported formats.
+- Add DOCX and ODT round-trip regression coverage for nested and restarted lists.
+- Synchronize package metadata to 0.4.216 / Stage 4.257 / Android build 4257.
+
+## Stage 4.256 — semantic DOCX and ODT list export
+
+- Serialize Flutter book lists as native DOCX numbering definitions and paragraph numbering properties instead of leaving visible marker prefixes as ordinary text.
+- Serialize ODT ordered and bullet lists as nested `text:list` / `text:list-item` structures with matching list styles.
+- Preserve decimal, alphabetic and Roman marker styles, explicit starting values, nested levels and transitions between ordered and unordered lists.
+- Add ZIP/XML regression tests for semantic Word and OpenDocument list structures.
+- Synchronize package metadata to 0.4.215 / Stage 4.256 / Android build 4256.
+
+## Stage 4.255 — preserve inline text in HTML container imports
+
+- Accumulate adjacent inline text and formatting nodes inside generic HTML containers into a single paragraph instead of splitting words and phrases at element boundaries.
+- Flush inline runs only at semantic block boundaries, while retaining heading, list, table and paragraph handling.
+- Add regression coverage for mixed text, nested inline formatting, line breaks and adjacent block containers.
+- Synchronize package metadata to 0.4.214 / Stage 4.255 / Android build 4255.
+
+## Stage 4.254 — explicit ordered-list type metadata
+
+- Preserve source ol type metadata separately from visible list markers in the Flutter book-section model.
+- Resolve ambiguous singleton alphabetic/Roman markers (i and I) deterministically during HTML/XHTML-to-EPUB conversion.
+- Keep marker inference only as a backwards-compatible fallback for imported paragraphs without explicit metadata.
+- Add regression coverage for lowercase/uppercase alphabetic and Roman singleton lists.
+- Synchronize package metadata to 0.4.213 / Stage 4.254 / Android build 4254.
+
+## Stage 4.253 — semantic EPUB list export
+
+- Reconstruct imported ordered and unordered list paragraphs as semantic nested XHTML `ol`/`ul` structures during EPUB export.
+- Preserve nested list depth, decimal/alphabetic/Roman marker styles, non-default start values and per-item numbering overrides.
+- Add HTML-to-EPUB regression coverage for nested unordered and alphabetic/Roman ordered lists.
+- Synchronize package metadata to 0.4.212 / Stage 4.253 / Android build 4253.
+
+## Stage 4.252 — preserve alphabetic and Roman ordered list styles in Flutter imports
+
+- Retain HTML/XHTML and EPUB ordered-list `type` markers: decimal, lowercase/uppercase alphabetic, and lowercase/uppercase Roman numerals.
+- Format alphabetic numbering beyond `z` using spreadsheet-style sequences (`aa`, `ab`, etc.).
+- Preserve list style together with `start`, per-item `value`, reversed numbering and nested-list depth.
+- Add EPUB and HTML regression coverage for all alphabetic and Roman marker styles.
+- Synchronize package, runtime, browser and Flutter metadata to 0.4.211; Android build number 4252.
+
+## Stage 4.251 — honor ordered list numbering attributes in Flutter imports
+
+- Respect ordered-list `start` values and per-item `value` overrides in EPUB XHTML and HTML/XHTML.
+- Preserve reversed ordered lists, including their implicit initial number based on the list item count.
+- Keep numbering consistent through nested lists and Markdown-compatible output.
+- Add EPUB and HTML regression coverage for start, value and reversed numbering.
+- Synchronize package, runtime, browser and Flutter metadata to 0.4.210; Android build number 4251.
+
+## Stage 4.250 — preserve ordered and nested list structure in Flutter imports
+
+- Retain ordered and unordered list markers when importing EPUB XHTML and HTML/XHTML into the native Flutter book model.
+- Preserve nested list depth with Markdown-compatible indentation and preserve ordered item numbering.
+- Keep list content readable in FB2/EPUB/TXT exports and structurally recognizable in Markdown output.
+- Add regression coverage for nested EPUB lists, nested ordered HTML lists and unordered HTML lists.
+- Synchronize package, runtime, browser and Flutter metadata to 0.4.209; Android build number 4250.
+
+## Stage 4.249 — preserve safe EPUB and FB2 body hyperlinks in Flutter
+
+- Import safe HTTP, HTTPS and mailto hyperlinks from EPUB XHTML spine content and FB2 inline anchors into the shared mobile book model.
+- Preserve imported links as native EPUB/FB2 anchors and Markdown links; keep labels and destinations visible in TXT, DOCX and ODT exports.
+- Reject active URI schemes, credential-bearing web URLs, control characters, unresolved fragment-only references and unsupported relative destinations.
+- Add EPUB and FB2 import/export round-trip regressions, including unsafe URI rejection.
+- Synchronize package, runtime, browser and Flutter metadata to 0.4.208; Android build number 4249.
+
+## Stage 4.248 — safe HTML hyperlink preservation in Flutter
+
+- Preserve validated HTML/XHTML hyperlinks through the native mobile conversion model and EPUB, FB2 and Markdown exports.
+- Allow only HTTP, HTTPS and mailto destinations; reject active schemes, credential-bearing web URLs, control characters, fragment-only links without a resolved target and unsupported relative targets.
+- Preserve link labels and destinations as visible text in TXT, DOCX and ODT exports without creating active Office relationships.
+- Add regression coverage for URI validation, XML escaping and all supported output routes.
+- Synchronize package, runtime, browser and Flutter metadata to 0.4.207; Android build number 4248.
+
+## Stage 4.247 — Flutter HTML embedded image preservation
+
+- Preserve inline base64 PNG/JPEG/GIF/WebP data URI images when importing HTML/XHTML into the native Flutter book asset model.
+- Export retained image assets into EPUB and FB2 with per-instance alternative text and repeated-source deduplication when both URI and alternative text match.
+- Enforce media signatures, dimensions, 16-megapixel, per-image and aggregate resource limits; ignore malformed/unsupported/remote image references without network fetches.
+- Add regression tests for image bytes, repeated references, EPUB/FB2 output, malformed payloads and external URL fallback.
+- Package version 0.4.206; Flutter build number 4247.
+
+## Stage 4.246 — nested Markdown footnote container grammar
+
+- Extend GitHub-style Markdown footnote extraction to nested blockquotes, nested lists and mixed container paths.
+- Preserve continuation indentation and list-item boundaries; prevent unclosed nested code fences from swallowing top-level content.
+- Mask code spans and fenced/indented code while rewriting references; resolve nested note dependencies without recursive expansion.
+- Keep normalized labels, duplicate/undefined diagnostics, multiple backlinks and EPUB/FB2 semantic round-trip coverage.
+- Package version 0.4.205; Flutter build number 4246.
+
+## Stage 4.245 — deterministic Flutter dependency resolution
+
+- Commit the exact Flutter 3.50.1 / Dart 3.14 `pubspec.lock` solver output with hosted package SHA-256 checksums.
+- Make both Android CI and tagged release builds use `flutter pub get --enforce-lockfile` to prevent unreviewed transitive dependency changes.
+- Align the tagged release Gradle distribution with Android CI at 9.9.3; keep Android Gradle Plugin 9.5.3 and Kotlin Gradle Plugin 2.4.10.
+- Add regression checks for direct dependency versions, Dart/Flutter SDK constraints and workflow parity.
+- Synchronize package, runtime, browser and Flutter versions to 0.4.204 / Stage 4.245 (Android build 4245).
+
+## Stage 4.244 — modern Flutter packages and embedded Office image fidelity
+- Improve Android launch smoke reliability with a bounded 30-second process-start wait and collect activity/logcat diagnostics if the installed app exits before becoming ready.
+- Cancel superseded Android workflow runs when a newer commit is pushed to the same branch, preventing stale emulator jobs from blocking validation of the current pull-request head.
+
+- Upgrade file_picker to 13.4.1, xml to 7.1.0, markdown to 7.3.1 and flutter_lints to 6.0.0; retain archive 4.7.1, html 0.15.7 and image 4.13.1.
+- Raise the declared minimum Dart SDK to 3.13.0 and move the native UI to file_picker's static pick/save APIs plus asynchronous PlatformFile.readAsBytes().
+- Import embedded local PNG/JPEG/GIF/WebP resources from DOCX and ODT, validate content-type/manifest declarations, relationship IDs, signatures, dimensions and bounded archive sizes, and ignore remote image targets.
+- Export embedded assets in DOCX/ODT packages with matching OPC/ODF media references, alt text and preserved image aspect ratios.
+- Add multi-image, malformed-payload, conflicting-metadata and remote-target regression cases.
+- Package version 0.4.203; Flutter build number 4244.
+
+## Stage 4.243 — refresh Android toolchain and repair emulator smoke execution
+
+- Upgrade Gradle to 9.9.3 and Android Gradle Plugin to 9.5.3; retain Kotlin Gradle plugin 2.4.10 for the supported pairing.
+- Remove manually scripted boot polling from the macOS Android emulator check; rely on the action's boot readiness and use one-line APK install, launch and process checks.
+- Add regression coverage for the toolchain versions and emulator command contract.
+- Package version 0.4.202; Flutter build number 4243.
+
+## Stage 4.242 — accept heading-only Office documents
+
+- Treat DOCX and ODT documents containing valid heading structures as readable even when they have no body paragraphs.
+- Preserve heading-only sections through conversion instead of incorrectly rejecting these structurally valid documents as empty.
+- Add DOCX and ODT regression fixtures that verify heading-only import into FB2.
+- Package version 0.4.200; Flutter build number 4242.
+
+## Stage 4.241 — reliable Android emulator verification
+
+- Move universal APK installation and launch smoke testing to a dedicated macOS Intel runner with hardware virtualization, avoiding unstable x86_64 TCG emulation on Linux hosted runners.
+- Publish the synchronized Flutter package version as a job output and consume the versioned universal APK from the build artifact.
+- Wait for Android boot completion and assert that the application process remains running after launch.
+- Keep Linux build, debug/release certificate verification, ABI checks and APK artifact generation in the build job.
+- Package version 0.4.199; Flutter build number 4241.
+
+## Stage 4.240 — native Flutter DOCX and ODT export
+
+- Add DOCX export as an Office Open XML OPC package with document relationships, styles, Heading 1–9, paragraphs, tabs, line breaks, core metadata and image alternative text.
+- Add ODT export as an OpenDocument package with the required uncompressed first mimetype entry, manifest, content.xml, metadata and heading levels.
+- Expose DOCX and ODT in the native Flutter output selector and report the correct MIME types.
+- Add DOCX and ODT export/import round-trip tests for heading hierarchy and book metadata.
+- Package version 0.4.198; Flutter build number 4240.
+
+## Stage 4.239 — pin Android signing certificate identities
+
+- Pin the independently generated debug and release SHA-256 certificate fingerprints in CI.
+- Reject a configured PKCS#12 keystore if its certificate differs from the expected project identity, even when the keystore secrets are present and internally valid.
+- Apply the release-certificate pin to both routine Android CI and tagged-release publication.
+- Documented certificate fingerprints are now enforced rather than merely displayed.
+- Package version 0.4.197; Flutter build number 4239.
+
+## Stage 4.238 — enforce production signing for tagged Android releases
+
+- Require all four production Android signing secrets before a tagged release can build or publish APK assets.
+- Validate the configured PKCS#12 keystore and alias before building release artifacts.
+- Compare the SHA-256 certificate fingerprint of ARM64, ARMv7 and universal APKs against the configured production certificate; fail the release job on any mismatch.
+- Prevent tagged releases from silently falling back to the Gradle debug key.
+- Package version 0.4.196; Flutter build number 4238.
+
+## Stage 4.237 — separate and verify Android debug signing
+
+- Build a versioned Android debug APK in CI independently of ARM64, ARMv7 and universal release APKs.
+- When the dedicated debug keystore secrets are configured, verify the debug APK SHA-256 signer fingerprint against the debug PKCS#12 certificate.
+- Keep debug and production release signing identities isolated; preserve the Gradle-generated debug fallback for local environments without debug secrets.
+- Package version 0.4.195; Flutter build number 4237.
+
+## Stage 4.236 — verify Android production signing identity
+
+- Record whether all four production signing secrets are configured without exposing secret values.
+- Derive the expected SHA-256 certificate fingerprint from the configured PKCS#12 keystore.
+- Verify the signer fingerprint of ARM64, ARMv7 and universal APKs against the expected production certificate.
+- Fail the Android release validation if any APK is signed with a different certificate; retain an explicit debug-signing fallback only when production secrets are absent.
+- Package version 0.4.194; Flutter build number 4236.
+
+## Stage 4.235 — cross-platform reader profiles and installable Android packages
+
+- Synchronize the Generic, Xteink X4/X4C/X4 Pro, Xteink X3, Kobo Clara BW, PocketBook Era and Kindle Paperwhite profile identifiers and image defaults across the shared Python engine, Desktop, browser and Flutter Android client.
+- Keep Custom as a manual profile; generic is the default in all clients. Align image maximum dimensions, optimization defaults and JPEG quality with the browser presets; grayscale remains opt-in.
+- Replace the Android launcher placeholder with a branded native vector icon.
+- Configure Android release signing: use the configured production PKCS#12 keystore when CI secrets are present, otherwise sign with the Gradle debug key so generated APKs remain installable for validation.
+- Publish a universal Android APK in addition to ARM64 and ARMv7 APKs; verify its package ID, certificate, ABI payloads and installation/launch in an Android emulator.
+- Keep Linux DEB/RPM/RUN and macOS DMG/PKG verification in the cross-platform release workflow.
+- Package version 0.4.193; Flutter build number 4235.
+
+
+
+## Stage 4.234 — stable maximized desktop layout and fully localized settings
+- Start the desktop application maximized by default.
+- Keep the queue/settings splitter and its initial proportions stable, with the conversion controls and status footer fixed at the bottom of the settings pane.
+- Reserve a fixed-height advanced-settings viewport even when collapsed; expanding it reveals the same scrollable content without moving the status label or Convert button.
+- Keep the queue independently scrollable and resizable; the advanced settings form scrolls vertically when its content exceeds the viewport.
+- Replace bilingual duplicate captions and checkbox labels with one language-specific string; localize preset names, image profiles, encoding labels and compression choices.
+- Add Qt regression coverage for maximized startup, stable footer/scroll viewport geometry and duplicate-free Russian/English labels.
+- Synchronize Python, web and Flutter metadata to 0.4.192 / Stage 4.234; Flutter build number 4234.
+- CI passed: Python tests, browser integration, Markdown conformance, desktop smoke, and Windows x64, Linux x64/ARM64, macOS x64/ARM64 desktop bundles. The initially cancelled macOS ARM64 job was rerun successfully. The `v0.4.192` release contains 20 assets, including both Android APK ABIs, five desktop target families and `SHA256SUMS.txt`.
+
+## Stage 4.233 — nested Markdown container semantics
+- Add semantic parentage regression coverage for nested blockquotes containing nested unordered/ordered lists.
+- Add mixed list-item cases with blockquotes, nested lists and sibling list items.
+- Verify that Markdown export and re-import retain the exact container ancestry of nested content instead of merely retaining visible text.
+- Synchronize Python, web and Flutter metadata to 0.4.191 / Stage 4.233; Flutter build number 4233.
+- CI passed: Python suite, browser integration, upstream CommonMark/GFM conformance, desktop smoke and all five desktop platform builds; Flutter analysis, conversion tests and ARM64/ARM32 APK builds passed. Published `v0.4.191` with 20 release assets and `SHA256SUMS.txt`.
+
+## Stage 4.232 — resizable desktop layout and scrollable settings
+- Put the book queue and conversion controls into a vertical splitter so users can resize both areas interactively.
+- Keep the advanced settings form inside a resizable scroll area with vertical and horizontal scrollbars as needed; the footer and conversion controls remain accessible.
+- Keep the queue independently scrollable for large book batches and allow the splitter to adjust the space allocated to the queue.
+- Replace the bilingual duplicated language caption with a single localized label ("Язык:" / "Language:") and localize the automatic choice ("Авто" / "Auto").
+- Add offscreen Qt regression tests for splitter layout, advanced settings scrolling and localized language selector text.
+- Synchronize Python, web and Flutter metadata to 0.4.190 / Stage 4.232; Flutter build number 4232.
+- CI validation passed: Flutter analysis, conversion unit tests and ARM64/ARM32 APK builds succeeded; Python tests, Markdown conformance, browser integration, web/package/release-archive smoke, desktop smoke and all five platform bundle builds succeeded. Published `v0.4.189` with 20 release assets including Windows, macOS Intel/Apple Silicon, Linux x64/ARM64, Android ARM/ARM64, source ZIP and SHA256 checksums.
+
+## Stage 4.231 — native Flutter device-aware image preparation
+- Replace the informational-only reader profile with working image preparation controls for Xteink X4/X4 Pro, Xteink X3, Kobo Clara BW, PocketBook Era, Kindle Paperwhite and Generic.
+- Apply per-profile maximum image dimensions while preserving aspect ratio; expose an explicit enable/disable control and JPEG quality slider.
+- Add optional grayscale conversion and 16-level Atkinson dithering for static PNG/JPEG assets.
+- Preserve animated GIF, WebP and APNG resources byte-for-byte instead of silently flattening animations.
+- Bound image decoding to 16 megapixels and keep image transformations local and offline.
+- Add regression coverage for image resizing, grayscale output and Atkinson dithering.
+- Synchronize Python, web and Flutter metadata to 0.4.189 / Stage 4.231; Flutter build number 4231.
+- CI validation passed: Python tests, web/package/release-archive smoke, Markdown conformance, browser integration, desktop smoke and Windows/Linux x64/Linux ARM64/macOS Intel/macOS Apple Silicon bundle builds passed. Flutter analysis, conversion tests and ARM64/ARM32 Android APK builds passed. Published GitHub Release `v0.4.190` with 20 versioned assets and SHA256 checksums.
+
+## Stage 4.230 — reset Universal profile in browser settings
+- Add an explicit Generic/Universal browser device profile instead of leaving it without a preset handler.
+- When selected, restore the standard 1200 px image side, JPEG quality 84, image optimization off and grayscale off, plus baseline metadata/style/link/footnote/cover/font/TOC preservation settings.
+- Prevent the Universal profile from inheriting the previously selected reader profile values.
+- Add regression coverage for the Universal profile and its settings reset behavior.
+- Fix doubled shell line-continuation characters in the release publisher command, which prevented the tagged/branch release workflow from creating GitHub Releases after successful artifact builds; add a regression test.
+- Synchronize package, runtime, web and Flutter metadata to 0.4.188 / Stage 4.230; Flutter build number 4230.
+- CI validation passed on `main`: Python tests, browser integration, Markdown conformance/report audit, desktop smoke and cross-platform Windows/Linux/macOS bundles (run `47360721926`); Flutter analysis, native conversion tests and ARM64/ARM32 APK builds passed (run `47360722238`).
+- Published GitHub Release `v0.4.188`; Windows x64 installer/portable ZIP, macOS Intel/Apple Silicon DMG+PKG+portable ZIP, Linux x64/ARM64 DEB/RPM/RUN+portable ZIP, Android ARM/ARM64 APKs, source ZIP and `SHA256SUMS.txt` are attached.
+
+## Stage 4.229 — restore complete Universal image profile defaults
+- Make the Generic/Universal image profile self-contained: selecting it now restores the standard 1200 px maximum side, JPEG quality 84 and color (non-grayscale) output instead of retaining X4/X3-specific values.
+- Apply complete defaults when switching between Generic, X4 and X3; Custom continues to preserve manual image settings.
+- Restore the full built-in profile state, including whether image optimization is enabled: Generic disables profile-specific optimization; X4/X3 enable it. Custom leaves all manual values untouched.
+- Add regression coverage for all built-in image profile defaults and the Custom profile boundary.
+- Synchronize package, web and Flutter metadata to 0.4.187 / Stage 4.229; Flutter build number 4229.
+- CI validation passed with the Stage 4.230 main-branch Python/browser/desktop matrix and Flutter ARM64/ARM32 analysis/build workflows; the complete versioned platform release set is published in `v0.4.188`.
+
+## Stage 4.228 — versioned native release installers for every supported platform
+- Standardize desktop release filenames around the synchronized application version and explicit OS/architecture identifiers.
+- Windows: publish the versioned Inno Setup installer `EInkXTBookConverter-<version>-win-x64.exe` and portable `...-win-x64-portable.zip`.
+- macOS: publish architecture-specific `...-osx-arm64|x64.dmg` drag-and-drop images and matching `.pkg` installers.
+- Linux: publish versioned `.deb`, `.rpm` and self-extracting `.run` installation packages for x64 and ARM64, alongside the portable archive.
+- Add an interactive per-user Linux `.run` installation flow that installs the app, command launcher and desktop entry without requiring root privileges.
+- Build separate Flutter release APKs for `android-arm64` and 32-bit `android-arm`, include both in tagged GitHub releases and use versioned filenames.
+- Update CI packaging checks and uploaded artifact names to include the synchronized product version and platform architecture.
+- Synchronize package, runtime, web and Flutter metadata to 0.4.186 / Stage 4.228; Flutter build number 4228.
+- CI validation passed: Python tests, browser integration, Flutter ARM64/ARM32 APKs, Windows x64 installer/portable archive, macOS Apple Silicon/Intel DMG+PKG, and Linux x64/ARM64 DEB/RPM/RUN packages.
+
+## Stage 4.227 — import bibliographic metadata from HTML and Office documents
+- Read description, publisher, keywords/subjects, identifier, date and rights from HTML meta tags.
+- Read core properties from DOCX, including description, publisher, subject, keywords, identifier, created/modified date and rights.
+- Read OpenDocument metadata from ODT, including description, publisher, subjects/keywords, identifier, date and rights.
+- Aggregate repeated Office subject/keyword entries without discarding subsequent values.
+- Add regression coverage for HTML, DOCX and ODT metadata imports.
+- Synchronize package, runtime, web and Flutter metadata to 0.4.185; Flutter build number 4227.
+- CI validation passed on the current main validation matrix: Flutter analysis, native conversion tests and ARM64/ARM32 Android builds (run `47360722238`); Python tests, browser integration, Markdown conformance, desktop smoke and cross-platform bundles (run `47360721926`).
+
+## Stage 4.226 — preserve core EPUB/FB2 bibliographic metadata
+- Extend the mobile book model with description, publisher, multiple subjects, identifier, date and rights.
+- Read EPUB `dc:identifier` using the package `unique-identifier` reference and preserve description, publisher, all subjects, date and rights.
+- Map FB2 annotation, keywords, publisher, document-info ID, date and copyright into the same model.
+- Write preserved fields into generated FB2 and EPUB metadata, retaining source identifiers instead of always replacing them with generated IDs.
+- Add EPUB → FB2 → EPUB regression coverage for all supported core metadata fields.
+- Synchronize package, runtime, web and Flutter metadata to 0.4.184; Flutter build number 4226.
+- CI validation passed on the current main validation matrix: Flutter analysis, native conversion tests and ARM64/ARM32 Android builds (run `47360722238`); Python tests, browser integration, Markdown conformance, desktop smoke and cross-platform bundles (run `47360721926`).
+
+## Stage 4.225 — preserve EPUB raster assets through FB2 conversion
+- Read only manifest-declared PNG, JPEG, GIF and WebP resources referenced by local EPUB XHTML; retain each resource once and insert an internal placement marker at the original inline position.
+- Export referenced assets as FB2 `<image>` references plus base64 `<binary>` payloads; import FB2 binary assets and restore inline references in the book model.
+- Re-embed retained FB2 image resources in generated EPUB packages with OPF manifest entries, relative XHTML image links and responsive image CSS.
+- Text and Markdown exports replace internal markers with the image alt text; external, unsafe, missing and unsupported resources are not fetched.
+- Add regression coverage for EPUB → FB2 → EPUB image-byte and inline-placement preservation.
+- Synchronize package, runtime, web and Flutter metadata to 0.4.183; Flutter build number 4225.
+- CI validation passed on the current main validation matrix: Flutter analysis, native conversion tests and ARM64/ARM32 Android builds (run `47360722238`); Python tests, browser integration, Markdown conformance, desktop smoke and cross-platform bundles (run `47360721926`).
+
+## Stage 4.224 — validate ZIP local records before mobile archive inflation
+- Match each ZIP local header to its central-directory record, including filename bytes, general-purpose flags and compression method.
+- Validate local CRC/size fields, optional data descriptors, compressed-data bounds and unique/non-overlapping local record ranges before calling the archive decoder.
+- Reject local-header pointers into the central directory, repeated local offsets, mismatched names and malformed payload descriptors.
+- Add EPUB and DOCX regression cases for local filename mismatches and central-directory pointers into the directory itself.
+- Synchronize package, runtime, web and Flutter metadata to 0.4.182; Flutter build number 4224.
+- CI validation passed on the current main validation matrix: Flutter analysis, native conversion tests and ARM64/ARM32 Android builds (run `47360722238`); Python tests, browser integration, Markdown conformance, desktop smoke and cross-platform bundles (run `47360721926`).
+
+## Stage 4.223 — preflight bounded Flutter ZIP imports before decompression
+- Inspect ZIP End of Central Directory and central-directory records before invoking the archive decoder, rejecting malformed/multi-disk/ZIP64/encrypted archives and inconsistent record bounds.
+- Enforce the 10,000-entry, 64 MiB per-entry and 256 MiB aggregate declared expansion limits before any EPUB or DOCX/ODT member is inflated, preventing the previous post-decompression-only guard from being the first resource bound.
+- Add regression coverage that mutates EPUB and DOCX central-directory uncompressed-size declarations and verifies rejection.
+- Synchronize package, website and Flutter versions to 0.4.181; Flutter build number 4223.
+- CI validation passed on the current main validation matrix: Flutter analysis, native conversion tests and ARM64/ARM32 Android builds (run `47360722238`); Python tests, browser integration, Markdown conformance, desktop smoke and cross-platform bundles (run `47360721926`).
+
+## Stage 4.222 — handle external and fragment-only EPUB navigation destinations
+- Accept valid external HTTPS/mailto links in EPUB 3 Navigation Documents without attempting to resolve them as local archive paths; they remain navigation-only and are never fetched.
+- Resolve fragment-only and query-only references relative to the current document instead of incorrectly resolving them to its parent directory.
+- Add native Flutter EPUB regression coverage for external and fragment-only navigation entries alongside the nested internal TOC links.
+- Synchronize package, website and Flutter versions to 0.4.180; Flutter build number 4222.
+- CI validation pending.
+
+## Stage 4.221 — verify nested EPUB navigation round trips
+- Add an end-to-end Flutter conversion regression that imports an EPUB 3 Navigation Document with a nested table of contents, exports it back to EPUB, and verifies the nested navigation tree and corresponding OPF spine entries remain intact.
+- Keep the existing desktop and browser conversion engines unchanged; this stage validates the native Android adapter's existing hierarchy support rather than claiming new cross-engine behavior.
+- Synchronize package, website and Flutter versions to 0.4.179; Flutter build number 4221.
+- CI validation passed: Flutter static analysis, native conversion tests and Android release APK build; Python version audit, package/release archive smoke tests, Python tests, Markdown conformance, desktop smoke, browser integration, web smoke, source checkpoint, and Linux x64/ARM64, Windows x64, macOS ARM64/x64 desktop bundles. All jobs completed successfully on commit 433934abf7d04536ea16f6d4f46f7cd8cdf8da6d.
+
+## Stage 4.217 — retain all built-in DOCX heading boundaries
+- Recognize WordprocessingML paragraph styles Heading 1 through Heading 9 as structural section boundaries, rather than preserving only Heading 1 and flattening lower-level headings into body paragraphs.
+- Keep the heading text and following paragraph content in source reading order when exporting DOCX to Markdown, FB2 and EPUB.
+- Add a DOCX regression fixture containing Heading 2 and Heading 3 styles between existing chapter headings; verify all heading/content fragments survive in order.
+- Synchronize package, website and Flutter versions to 0.4.175; Flutter build number 4217.
+- CI validation passed: Flutter analysis, native conversion unit tests, Android release APK build and artifact upload; Python test suite, pinned CommonMark/GFM conformance and report audit, browser integration, web and desktop smoke tests, Python-version audit, release archive audit, and Linux x64/ARM64, Windows x64, macOS ARM64/x64 desktop bundles. All jobs completed successfully on commit d89514cf41b1879fc51efc606a3a6081d5bdc7cf.
+
+## Stage 4.216 — preserve nested FB2 section hierarchy and reading order
+- Recursively import nested FB2 sections instead of stopping at the first nested section and silently dropping its text.
+- Preserve the source reading order when parent-section paragraphs occur before and after nested sections by splitting the flattened section stream at nested-section boundaries.
+- Keep parent and child section titles and all paragraph content when exporting to Markdown, FB2 and EPUB.
+- Add a regression fixture with a parent section, nested chapter, nested subchapter and trailing parent paragraphs; assert every fragment appears in source order.
+- Synchronize package, website and Flutter versions to 0.4.174; Flutter build number 4216.
+- CI validation passed: Flutter analysis, native conversion tests (including nested FB2 hierarchy/reading-order regression), Android release APK, Python tests, Python version audit, Markdown conformance, release/package smoke tests, browser integration, web smoke tests, desktop smoke tests, and Linux/macOS/Windows x64/ARM64 desktop bundles.
+
+## Stage 4.215 — preserve HTML heading boundaries in native Flutter conversions
+- Convert HTML/XHTML heading boundaries (`h1`–`h6`) into explicit book sections instead of flattening headings into ordinary paragraphs.
+- Keep text before the first heading as an unheaded introductory section and retain subsequent section content in source order.
+- Export imported section boundaries as Markdown headings and separate EPUB spine chapters with matching navigation entries; retain FB2 section titles.
+- Keep HTML active-content filtering, the 32 MiB input cap and 256-level DOM traversal bound unchanged.
+- Add regression coverage for introductory content, heading-to-section mapping, Markdown output and EPUB chapter/navigation order.
+- Synchronize package, website and Flutter versions to 0.4.173; Flutter build number 4215.
+- CI validation passed: Flutter analysis, native conversion tests, Android release APK, Python tests, Markdown conformance, browser integration, web smoke tests, website deployment, and Linux/macOS/Windows desktop bundle jobs.
+
+## Stage 4.214 — safe HTML and XHTML import in the native Flutter engine
+- Add offline HTML5 parsing for `.html`, `.htm` and `.xhtml` inputs using the maintained Dart `html` package.
+- Extract document title, author and language metadata; map heading boundaries to book sections/chapters for Markdown and EPUB output, and extract paragraphs, blockquotes, preformatted text, nested list items, table rows and image alternative text.
+- Drop script/style/template, embedded objects, frames, SVG, MathML and canvas subtrees; never execute scripts, fetch remote resources or preserve active link targets.
+- Bound HTML/XHTML input to 32 MiB and recursive DOM traversal to 256 levels to reject oversized or pathologically nested documents.
+- Expose HTML/XHTML in the Android document picker and update the mobile supported-format documentation.
+- Add regression coverage for structure, metadata and active-content filtering.
+- Synchronize package, website and Flutter versions to 0.4.172; Flutter build number 4214.
+- CI validation passed: Flutter analysis, native conversion tests, Android release APK, Python tests, browser integration, web smoke tests, and Linux/macOS/Windows desktop bundle jobs.
+
+## Stage 4.213 — removable selected books in the native Flutter app
+- Add an accessible per-book remove action to the Android/Flutter selection list; removing a book immediately updates the batch available for conversion.
+- Add a clear-selection action and visible selected-book count; disable both removal paths while conversion is running.
+- Expose an injectable initial selection for deterministic widget testing and add regression coverage for individual removal, count updates and clearing the list.
+- Keep conversion local and leave the existing format support and conversion engine unchanged.
+- Synchronize package, website and Flutter versions to 0.4.171; Flutter build number 4213.
+- CI validation pending.
+
+## Stage 4.212 — add removable book rows and replace-on-select file picking
+- Add an accessible trash-icon action to every selected book row; removing a row updates the actual FileList used by conversion and EPUB tools.
+- Keep the selected File objects in a single UI state and synchronize the native input FileList after removals, including the empty-selection state.
+- Make every new file-picker selection replace the previous batch instead of accumulating earlier books; clear the native input before opening the picker so selecting the same file again still fires a change event.
+- Keep drag-and-drop as a replace operation and reset stale EPUB audit/repair state whenever the selected batch changes.
+- Add browser integration coverage for replacement selection, multi-file removal, and FileList synchronization.
+- Correct the EPUB filename filter so `.epub`, `.kepub` and `.kepub.epub` selections expose the EPUB audit tools reliably.
+- Prevent recursive chooser activation when the visible drop zone programmatically clicks its nested file input; cover the real file chooser in Chromium integration.
+- Preserve keyboard focus after removing a book and refresh localized remove-button labels without discarding audit state on language changes.
+- Synchronize package, website and Flutter versions to 0.4.170; Flutter build number 4212.
+- CI validation pending after the final browser regression fixes.
+
+## Stage 4.211 — add bounded native DOCX and ODT import to Flutter
+- Add offline DOCX import using WordprocessingML body paragraphs, heading styles, hyperlinks, explicit line breaks, list markers, image alternative descriptions and core title/creator/language metadata.
+- Add offline ODT import using content.xml and meta.xml, preserving headings, paragraphs, tabs, explicit line breaks and repeated spaces.
+- Validate Office ZIP paths, duplicate entries, symbolic links, entry counts, compressed input size, expanded size and ZIP CRCs before conversion; require the DOCX content-types part and the ODT first uncompressed mimetype declaration.
+- Expose DOCX and ODT in the native Android file picker while retaining the existing FB2, EPUB, TXT and Markdown output formats.
+- Add regression tests for Office content extraction, metadata, chapter boundaries, malformed packages and unsafe ZIP paths.
+- Synchronize package, website and Flutter versions to 0.4.169; Flutter build number 4211.
+- CI validation passed: Flutter analysis, native conversion tests, Android release APK, Python tests, browser integration and Linux/macOS/Windows desktop bundles.
+
+## Stage 4.210 — preserve EPUB chapter boundaries in native Flutter conversion
+- Retain each XHTML document in EPUB spine order as an independent top-level book section, including its first chapter heading.
+- Preserve chapter titles and section boundaries when exporting EPUB to FB2 and Markdown/TXT.
+- Retain top-level FB2 section titles on import so FB2-to-EPUB round trips keep chapter boundaries.
+- Generate separate XHTML chapter resources, OPF spine references and navigation entries when exporting multi-chapter EPUB content.
+- Add native Flutter regression coverage for chapter order, chapter titles and multi-section EPUB output.
+- Correct the web frontend source test to accept the cache-busted JavaScript entry point.
+- Synchronize package, website and Flutter versions to 0.4.168; Flutter build number 4210.
+- CI validation passed: Python tests, Flutter analysis/unit tests/Android release build, and website build/deploy.
+
+## Stage 4.209 — fix live language switching and mobile conversion layout
+- Refresh runtime-generated engine status text immediately when the language preference changes; retain the selected files and existing EPUB audit/repair results instead of reinitializing the file list.
+- Refresh the locally saved-settings confirmation in the active language.
+- Center the green local-conversion notice text consistently with the conversion panel.
+- Correct the mobile CSS cascade so the conversion panel uses one full-width column after the desktop grid override; prevent narrow controls and excessive word wrapping.
+- Add cache-busting version parameters for the browser JavaScript and stylesheet.
+- Synchronize package, website and Flutter versions to 0.4.167; Flutter build number 4209.
+- CI validation pending.
+
+## Stage 4.208 — enforce EPUB mimetype conformance in the native Flutter engine
+- Require the first ZIP file entry to be the EPUB mimetype declaration.
+- Reject compressed mimetype entries and require the exact application/epub+zip media type.
+- Extend regression tests for misplaced and invalid mimetype entries.
+- Keep bounded ZIP validation and CRC verification for all package resources.
+- Synchronize package, web and Flutter versions to 0.4.166; Flutter build number 4208.
+- CI validation pending.
+
+## Stage 4.207 — add bounded EPUB 3 import/export to the native Flutter engine
+- Add EPUB input/output using ZIP and XML adapters without a server or WebView.
+- Read container.xml, OPF metadata, manifest and spine order; extract readable XHTML blocks in reading order.
+- Enforce ZIP path, duplicate-entry, file-count, input-size and expanded-size limits; verify every entry CRC; reject symbolic links and invalid package references.
+- Export a minimal EPUB 3 package with stored-first mimetype, OPF metadata, navigation document, XHTML spine content and CSS.
+- Preserve source EPUB bytes on EPUB-to-EPUB conversion and add import/export/security regression tests.
+- Synchronize package, web and Flutter versions to 0.4.165; Flutter build number 4207.
+- CI validation pending.
+
+## Stage 4.206 — preserve nested Markdown structure and non-text block content
+- Keep nested ordered and unordered list items as independent book paragraphs instead of flattening child-list text into the parent item.
+- Preserve fenced code block line breaks during Markdown import.
+- Import image alternative text as readable content without fetching or embedding remote image resources.
+- Add Flutter regression tests for nested lists, fenced code and image alt text.
+- Synchronize package, web and Flutter versions to 0.4.164; Flutter build number 4206.
+- CI validation pending.
+
+## Stage 4.205 — native Markdown parsing with CommonMark/GFM structure
+
+- Add the maintained Dart Markdown parser to the Flutter engine using its GitHub Flavored Markdown extension set.
+- Convert Markdown AST blocks into book paragraphs instead of flattening source lines: headings, paragraphs, lists, blockquotes, fenced code and table rows are retained as readable text.
+- Use the first level-one heading as the book title; retain subsequent headings as content.
+- Preserve image alternative text and link labels without fetching remote resources.
+- Keep Markdown-to-Markdown conversion lossless for source markup while normalizing output encoding to UTF-8.
+- Add regression tests for headings, emphasis, links, lists, quotes, tables and Markdown source preservation.
+- Synchronize package, web and Flutter versions to 0.4.163; Flutter build number 4205.
+- CI validation pending.
+
+## Stage 4.204 — isolate FB2 main content and make mobile batch conversion resilient
+
+- Read FB2 title and first author from `description/title-info` only.
+- Extract paragraphs from the main body (unnamed or `name="main"`), not annotations or secondary note bodies.
+- Add regression coverage for title, author, main-body boundaries, UTF-16BE, UTF-32LE and malformed UTF-16 surrogate pairs.
+- Continue processing later selected books when one mobile file fails conversion or saving; report each file's result independently.
+- Explicitly label Flutter device profiles as informational until profile-based image/layout transformations are implemented.
+- Synchronize package, web and Flutter versions to 0.4.162; Flutter build number 4204.
+- CI validation pending.
+
+## Stage 4.203 — robust TXT encoding detection in the native Flutter engine
+
+- Detect and decode UTF-8 BOM, UTF-16 little-/big-endian BOM and UTF-32 little-/big-endian BOM.
+- Decode valid UTF-8 strictly; when no Unicode BOM is present and UTF-8 is invalid, use a deterministic Windows-1251 fallback instead of silently replacing malformed bytes.
+- Validate UTF-16/UTF-32 byte alignment and reject invalid UTF-32 code points.
+- Normalize CRLF/CR line endings and join wrapped source lines within blank-line-delimited paragraphs, avoiding unintended hard line breaks in converted books.
+- Add Flutter unit coverage for Windows-1251 Cyrillic, UTF-8 BOM, UTF-16LE BOM, UTF-32BE BOM and paragraph reflow.
+- Synchronize package, runtime, web and Flutter versions at 0.4.161; Flutter build number 4203.
+- CI validation pending.
+
+## Stage 4.202 — center engine status and restore conversion controls
+
+- Fix the remaining engine-status alignment: the live status paragraph also inherited .hero p max-width:480px, leaving its centered flex content inside a narrow left-anchored box. Remove the inherited width cap and center it across the full conversion panel.
+- Restore the original three-column control layout: automatic label column, flexible format selector column, and automatic action-button column. A later duplicate .convert-panel declaration had replaced the original first two tracks with equal flexible tracks, shifting the selector and button to the right.
+- Keep helper and status rows full-width and centered without changing the controls' established positions.
+- Add regression assertions for both the restored grid tracks and full-width status/helper rows.
+- Synchronize package, runtime, web and Flutter versions at 0.4.160; Flutter build number 4202.
+- CI validation pending.
+
+## Stage 4.201 — center conversion guidance against the full panel width
+
+- Root cause: the global .hero p rule imposed max-width:480px on the conversion helper paragraph because the conversion panel is nested inside .hero.
+- The helper paragraph's centered text was therefore centered only inside a narrow, left-anchored 480px box.
+- Explicitly remove the inherited maximum width, stretch the paragraph across the complete grid row, and center its text within that full-width box.
+- Keep the helper as a normal block element; no flex anonymous text item is needed.
+- Strengthen regression coverage to assert the max-width override and full-row stretch.
+- Synchronize package, runtime, web and Flutter versions at 0.4.159; Flutter build number 4201.
+- CI validation pending.
+
+## Stage 4.200 — center conversion helper text across the full browser panel
+
+- Correct the helper paragraph layout by making it a full-width flex row with centered content, rather than relying only on text alignment inside the conversion grid.
+- Keep the helper text centered at desktop and mobile breakpoints while preserving responsive wrapping on narrow screens.
+- Add a regression assertion for the full-width centering layout.
+- Synchronize package, runtime, website and Flutter versions at 0.4.158; Flutter build number 4200.
+- CI validation pending.
+
+## Stage 4.199 — include the application version in the Android APK filename
+
+- Derive the APK filename from the Flutter package version in `mobile/flutter/pubspec.yaml`.
+- Publish Android release files as `EInkXTBookConverter-<version>.apk` (for example, `EInkXTBookConverter-0.4.157.apk`) instead of a fixed product-only name or Gradle's `app-release.apk`.
+- Update the artifact glob and add a regression test for the versioned filename.
+- Synchronize package, runtime, website and Flutter versions at 0.4.157; Flutter build number 4199.
+- CI validation pending.
+
+## Stage 4.198 — center browser conversion guidance and name Android APK after the product
+
+- Center the conversion helper text across the full conversion panel, matching the centered local-engine readiness status on desktop and mobile.
+- Rename the Flutter release APK from the Gradle default `app-release.apk` to `EInkXTBookConverter.apk` before publishing the GitHub Actions artifact; use a product-branded artifact name.
+- Add regression tests for conversion-panel text alignment and the exact Android APK output/artifact paths.
+- Synchronize package, runtime, website and Flutter versions at 0.4.156; Flutter build number 4198.
+- CI validation pending.
+
+## Stage 4.198 — retire the legacy Android wrapper and fix web conversion panel alignment
+
+- Remove the obsolete root Android WebView/Gradle project, Android-specific smoke tests and duplicate APK workflow. The Flutter app in `mobile/flutter/` is now the sole Android application source.
+- Remove legacy Android packaging/signing/emulator steps from tagged release automation and update architecture, CI and release regression tests.
+- Keep Flutter Android CI builds and tests active; describe its implemented format subset and remaining parity work accurately.
+- Prevent the Russian conversion helper from wrapping on desktop widths, preserve responsive wrapping on mobile, and center the local conversion engine status over the full panel width.
+- Package version 0.4.156; CI validation pending.
+
+## Stage 4.196 — synchronized app versions and resilient browser image optimization
+
+- Synchronize package, runtime, website, legacy Android and native Flutter application versions at 0.4.154; the website manifest and Flutter build metadata both identify Stage 4.196.
+- Derive the Flutter Android versionName from the pubspec package version and versionCode from the stage build number; remove the stale hard-coded 0.1.0/1 Android values.
+- Extend the release version audit and tests to reject version drift between pyproject, website metadata and Flutter Android outputs; run the audit in the Flutter Android workflow.
+- Make optional browser image optimization non-fatal when a source image cannot be decoded: retain the original bytes and media type instead of aborting the entire book conversion.
+- Package version 0.4.154; validated on `main`: Python 527 passed/1 skipped, browser integration passed, GitHub Pages deployment passed, and both legacy Android and Flutter Android release APK builds passed (CI runs 47181677000, 47181677120, 47181677204 and 47181677101).
+
+## Stage 4.195 — responsive reader profiles and native Flutter Android foundation
+
+- Fix conversion panel text wrapping, center the local conversion engine status and translate the TXT/Markdown Auto encoding label.
+- Expand e-ink reader profiles and apply profile-specific image optimization defaults; manual option edits switch to Custom.
+- Add Android launcher/adaptive icon resources.
+- Introduce a separate Flutter application with a native UI and an offline Dart conversion bootstrap for TXT, Markdown and basic FB2. This is the first migration increment, not yet full format parity with desktop/web.
+- Package version 0.4.153; CI validation pending.
+
+## Stage 4.194 — DOCX image relationship de-duplication
+
+- Reuse the same DOCX media part and relationship when the cover payload is also present in imported resources.
+- Restore the cover image to the dedicated cover fields, not the chapter body; preserve alt descriptions for inline images.
+- Verify repeated DOCX export/import cycles do not accumulate duplicate embedded cover media.
+- Package version 0.4.152; CI validation pending.
+
+## Stage 4.193 — DOCX cover round-trip semantics
+
+- Fix duplicate DOCX cover rendering so a single cover resource produces exactly one drawing.
+- Detect the explicit `Cover` drawing description on import and restore it to the document cover fields; preserve ordinary inline image descriptions.
+- Extend native DOCX image round-trip tests to distinguish cover assets from body images.
+- Package version 0.4.151; CI validation pending.
+
+## Stage 4.192 — DOCX cover-image preservation
+
+- Replace the invalid PNG placeholder in DOCX image tests with a valid image payload and assert exact binary preservation.
+- Cover the separate `BookDocument.cover_bytes` path, including OPC media part, relationship, drawing markup and import resource restoration.
+- Package version 0.4.150; CI validation pending.
+
+## Stage 4.191 — preserve DOCX metadata collections
+
+- Retain multiple DOCX creators, subjects and identifiers using a semicolon-delimited core-property convention and restore their source order on import.
+- Preserve publisher, series and series index through typed custom document properties in the generated DOCX package.
+- Add regression coverage for all supported metadata collections and their DOCX round trip.
+- Package version 0.4.149; CI validation pending.
+
+## Stage 4.190 — native DOCX export
+
+- Implement native Office Open XML Word output without requiring Calibre or python-docx, including package parts, metadata, headings, inline styles, links, bookmarks, lists, tables and embedded images.
+- Preserve tab and explicit line-break controls and re-import every generated DOCX for text-retention validation.
+- Expose DOCX output in the desktop format selector and self-hosted web API; add native package, round-trip and endpoint regression tests.
+- Package version 0.4.148; CI validation pending.
+
+## Stage 4.189 — preserve DOCX tabs and explicit line breaks
+
+- Preserve WordprocessingML explicit line-break controls (`w:br` and `w:cr`) as semantic break nodes in the native DOCX importer.
+- Keep tab controls as literal tab characters and retain text on either side of every control in source order.
+- Add a DOCX package regression fixture covering tabs, hard line breaks and following text runs.
+- Package version 0.4.147; CI validation pending.
+
+## Stage 4.188 — browser ODT inline-style parity
+
+- Resolve browser ODT text styles from content automatic styles and package styles, including parent-style inheritance.
+- Retain bold, italic, strike-through, superscript and subscript semantics when importing ODT; emit matching named styles on export.
+- Add offline Chromium integration checks for combined inherited styles and ODT export/import preservation.
+- Package version 0.4.146; CI validation pending.
+
+## Stage 4.187 — preserve ODT inline text formatting on import
+
+- Read ODF named text styles from `content.xml` and `styles.xml`, resolving parent-style inheritance before converting inline spans.
+- Restore semantic bold, italic, strike-through, superscript and subscript nodes from ODF text properties instead of flattening all styled spans.
+- Cover inherited combined styles and native ODT export/import formatting round trips.
+- Package version 0.4.145; CI validation pending.
+
+## Stage 4.186 — preserve tabs on native ODT export
+
+- Serialize imported tab characters as valid OpenDocument `text:tab` controls instead of raw tab characters in XML text.
+- Retain anchor bookmarks when a tab span carries an ID.
+- Add a native ODT round-trip test covering tab characters, explicit line breaks and adjacent text tails.
+- Package version 0.4.144; CI validation pending.
+
+## Stage 4.185 — preserve ODT tab characters
+
+- Convert OpenDocument `text:tab` elements into literal tab characters instead of empty spans that silently discard spacing.
+- Retain `text:line-break` as a semantic line-break node within its paragraph.
+- Add a native ODT regression fixture covering tabs and explicit line breaks.
+- Package version 0.4.143; CI validation pending.
+
+## Stage 4.184 — preserve intentional empty RTF paragraphs
+
+- Preserve consecutive RTF paragraph controls as empty semantic paragraphs instead of collapsing scene spacing during native import.
+- Keep soft line breaks inside their paragraph and avoid manufacturing empty blocks from leading/trailing paragraph controls.
+- Add regression coverage for interior empty paragraphs and retain existing paragraph/soft-break tests.
+- Package version 0.4.142; full Python, browser, web, release archive, package and cross-platform desktop CI validation pending.
+
+## Stage 4.183 — strict native and browser RTF hyperlink target validation
+
+- Restrict generated native and browser RTF hyperlink fields to absolute HTTP(S), valid mailto targets and local fragment references.
+- Reject protocol-relative and file/FTP/other schemes, credential-bearing web URLs, malformed percent escapes, control characters and backslashes.
+- Keep rejected links as readable text rather than emitting executable or ambiguous RTF field instructions.
+- Extend Python exporter tests and Chromium integration coverage for accepted and rejected target classes.
+
+## Stage 4.182 — Semantic browser RTF export
+
+- Replace the browser's plain-text RTF export with a semantic HTML-to-RTF writer.
+- Preserve title, author (including HTML meta-author metadata) and chapter titles without duplicating existing headings; encode Unicode including supplementary-plane characters; retain headings, paragraphs, bold/italic/strike, superscript/subscript, code, block quotes, hyperlinks with active or unsupported URI schemes rejected, ordered and unordered lists, table text, line breaks and image alt-text placeholders.
+- Keep browser RTF conversion local and offline; no API or external service is required.
+- Add browser integration coverage for Unicode metadata, rich formatting, hyperlink fields, ordered lists, image placeholders and RTF-to-TXT round trips.
+- Package version 0.4.142; CI validation pending.
+
+## Stage 4.181 — Native ODT export
+
+- Add a native OpenDocument Text writer with ODT package structure, metadata, semantic headings and paragraphs, inline emphasis, hyperlinks, bookmarks, lists, tables and embedded image resources.
+- Register ODT as a native destination in conversion routing, desktop format selection and the self-hosted web API.
+- Re-import every native ODT output and validate extracted text retention.
+- Add ODT package, metadata, resource, bookmark, list, table and native round-trip tests.
+- Package version 0.4.141; CI validation pending.
+
+## Stage 4.180 — Native RTF export
+
+- Add a native RTF writer with ASCII-safe Unicode escapes, document metadata, paragraph and heading styles, bold/italic/strike/super/subscript, code spans and hyperlink fields.
+- Preserve lists, table text, soft line breaks and paragraph boundaries; replace embedded images with explicit alt-text placeholders and diagnostics when RTF cannot represent the image resource.
+- Register RTF as a native destination in the conversion engine, desktop format selector and self-hosted web API format catalog.
+- Verify every native RTF export by re-importing it and checking extracted text retention.
+- Add native exporter, dispatcher, desktop mapping and web API regression tests.
+- Package version 0.4.140; Python/browser and all Linux, macOS and Windows desktop CI jobs passed in run 47093356133. Pages and Android checks passed on the Stage 4.180 release commit.
+
+## Stage 4.179 — ODT bookmark and internal-link preservation
+
+- Import ODF `text:bookmark-start` markers as semantic anchor elements and retain their names.
+- Preserve ODT fragment hyperlinks that point to bookmark names.
+- Export browser-converted ODT files with paired bookmark-start/bookmark-end markers inside their containing text blocks.
+- Add native and browser regression coverage for ODT bookmark import, HTML preservation and ODT round trips.
+- Package version 0.4.139; full Python, browser, web, Android and cross-platform desktop CI run 47089825220 passed.
+
+## Stage 4.178 — DOCX bookmark and internal-link preservation
+
+- Preserve WordprocessingML bookmark start markers as semantic anchor elements in the native book model.
+- Preserve DOCX internal hyperlinks that use `w:anchor` as fragment links instead of dropping their targets.
+- Preserve RTF `\\par` paragraph boundaries while retaining `\\line` soft breaks inside paragraphs.
+- Add DOCX/ODT/RTF import fixtures covering metadata, headings, paragraphs, Unicode control words and native FB2 conversion.
+- Add regression coverage for bookmark and internal-link preservation.
+- Package version 0.4.138; covered by the successful full Stage 4.179 CI run 47089825220.
+
+## Stage 4.177 — Office package archive hardening
+
+- Validate DOCX and ODT ZIP metadata before reading document XML or embedded resources.
+- Reject path traversal, absolute paths, duplicate members, symbolic links, encrypted entries and unsupported compression methods.
+- Enforce archive/member counts, archive and expanded-size bounds, and a 1000:1 per-member expansion-ratio limit.
+- Bound actual decompressed output while reading XML and embedded resources, including malformed ZIPs with dishonest size metadata.
+- Resolve embedded image relationships within the package root; reject unsafe or escaping resource targets.
+- Enforce a 128 MiB input limit for RTF before loading it into memory.
+- Add regression coverage for DOCX/ODT ZIP traversal, expansion bombs, unsafe relationships, duplicate members and oversized RTF.
+- Package version 0.4.137; full Python, browser, web, desktop and Android CI run 47083771831 passed all jobs.
+
+## Stage 4.176 — resilient PDF.js runtime loading
+
+- Prefer the pinned same-origin PDF.js assets used by GitHub Pages and Android, preserving offline PDF parsing in those packaged deployments.
+- Fall back to the exact pinned PDF.js 6.5.438 jsDelivr distribution when a Python wheel installation does not include generated vendor assets.
+- Keep PDF document bytes in the browser; the CDN fallback supplies the parser runtime only and does not upload documents.
+- Configure the worker, character maps, standard fonts and WASM assets from the same selected asset base.
+- Add regression coverage for local-first resolution and the pinned fallback.
+- Package version 0.4.136; CI validation pending.
+
+## Stage 4.175 — EPUB archive expansion-ratio guard
+
+- Reject EPUB ZIP members whose declared uncompressed-to-compressed size ratio exceeds 1000:1, before reading package resources.
+- Keep existing per-member, aggregate uncompressed-size, member-count, encryption and compression-method limits.
+- Add a regression fixture with a highly compressible archive member to prove the rejection path.
+- Package version 0.4.135; CI validation pending.
+
+## Stage 4.174 — machine-readable web release metadata
+
+- Publish the package version and development stage as dedicated HTML metadata alongside the visible footer badge and JSON manifest.
+- Extend the web build audit to reject missing or stale HTML version/stage metadata.
+- Add regression tests for independent version and stage drift in generated web metadata.
+- Package version 0.4.134; CI validation pending.
+
+## Stage 4.173 — restore optional Android App Bundle path
+
+- Restore the Play Store App Bundle build as an explicit manual opt-in (build_aab=true) while keeping normal push, pull-request and tagged-release builds APK-only.
+- Retain AAB signature verification and clearly named signed/unsigned artifacts without adding AAB publishing to tagged releases.
+- Add workflow regression coverage and document the deferred Play Store packaging path.
+- Correct project status/version metadata after restoring the optional capability.
+- Package version 0.4.133; Android emulator and cross-platform CI validation pending.
+
+## Stage 4.172 — APK-only Android packaging
+
+- Remove the Android App Bundle build task and all AAB staging, verification, upload and release-publishing steps.
+- Keep the universal release APK (signed when the project keystore is configured, otherwise explicitly unsigned) and the debug APK.
+- Keep Android WebView emulator conversion tests and the temporary signing smoke test, now limited to APK output.
+- Update Android build instructions and release artifact regression tests to enforce APK-only delivery.
+- Package version 0.4.132; CI validation pending.
+
+## Stage 4.171 — Android release runtime gate
+
+- Run the same API 35 Android WebView instrumentation suite in the tagged release workflow before staging or publishing Android packages.
+- Gate tagged releases on offline TXT-to-FB2 conversion, packaged browser assets, the JavaScript download bridge and temporary export cleanup.
+- Apply the same KVM-accelerated emulator configuration and bounded boot/test timeouts used by regular Android CI.
+- Add release-workflow regression coverage for the emulator test gate.
+- Package version 0.4.131; CI validation pending.
+
+## Stage 4.170 — flat Android release assets
+
+- Stage Android release APK and App Bundle outputs in a flat directory before artifact upload.
+- Give signed and unsigned APK/AAB outputs explicit, distinct filenames; keep the debug APK separately identifiable.
+- Ensure tagged-release artifact merging places Android packages at the release-assets root so the release publisher and SHA-256 manifest include them.
+- Apply the same flat artifact layout to regular Android CI downloads and tagged releases.
+- Add regression coverage that flat Android packages are included in the release root and checksum manifest.
+- Package version 0.4.130; Android emulator, flat APK/AAB staging and ephemeral signing smoke passed in CI run 47008825433; website build/deploy passed in run 47008825408; full cross-platform CI run 47009585982 passed all 14 jobs.
+
+## Stage 4.169 — optional Android release signing
+
+- Add conditional release signing through a project-owned PKCS#12/Java keystore supplied only through GitHub Actions secrets.
+- Require all four signing values together; partial configuration fails closed, while an entirely absent configuration produces explicitly unsigned APK/AAB outputs.
+- Apply the same signing behavior to normal Android CI artifacts and tagged GitHub releases.
+- Verify signed APK and App Bundle signatures before publishing; when no production key is configured, exercise the signing path with an ephemeral CI key after the unsigned artifacts are uploaded.
+- Never commit a keystore or use the debug key for production.
+- Package version 0.4.129; Android emulator, unsigned artifact packaging and ephemeral signed-build smoke passed in CI run 47008253334; cross-platform CI pending.
+
+## Stage 4.168 — Android release APK packaging
+
+- Build the Android release variant APK with `assembleRelease` in addition to the debug APK and Play Store App Bundle.
+- Verify that the release APK contains the offline web application and Android application classes.
+- Upload the release APK in regular Android CI artifacts and tagged GitHub releases alongside the AAB and debug APK.
+- Keep the release APK unsigned unless a project-owned release keystore is configured; do not silently substitute the debug certificate for a production signing key.
+- Package version 0.4.128; Android build and emulator conversion smoke test passed in CI run 47005849095.
+
+## Stage 4.167 — Android WebView conversion smoke test
+
+- Extend Android instrumentation beyond package and asset checks by using a query-gated hook to exercise the local browser converter imported by the real WebView app module.
+- Convert a small TXT fixture to FB2 entirely on the emulator, without network access or a conversion server.
+- Verify the output filename, non-empty FB2 payload, book title and source text.
+- Retain the API 35 emulator checks for packaged assets, the JavaScript download bridge and temporary-file cancellation cleanup.
+- Package version 0.4.127; Android emulator TXT-to-FB2 conversion smoke test passed in CI run 47005849095.
+
+## Stage 4.166 — Android WebView runtime verification
+
+- Add Android instrumentation coverage that launches the packaged WebView application on an API 35 emulator.
+- Verify the local app origin, JavaScript download bridge, converter module, WebAssembly policy asset and pinned PDF.js module/worker are all available offline.
+- Exercise chunked temporary-file creation and abort cleanup through the real JavaScript interface.
+- Run the emulator smoke test in Android CI after APK/AAB packaging and artifact verification.
+- Package version 0.4.126; CI validation pending.
+
+## Stage 4.165 — Android interrupted-export cleanup
+
+- Remove stale temporary export files left in the app cache after an Android process interruption.
+- Delete active and pending temporary exports when the Activity is destroyed, while preserving the Storage Access Framework save flow during normal operation.
+- Keep Android exports bounded to temporary app-private storage and avoid accumulating abandoned book copies.
+- Package version 0.4.125; CI validation pending.
+
+## Stage 4.164 — browser footnote relationship audit
+
+- Extend the local browser EPUB audit to inspect footnote/endnote, noteref and backlink semantics in each XHTML document.
+- Detect orphan notes, noterefs without IDs, noterefs that do not target recognized notes, missing backlinks, broken backlinks, duplicate IDs and missing local fragments.
+- Scope IDs and note relationships to their source XHTML document to avoid cross-document ID collisions.
+- Display navigation and footnote diagnostics in the GitHub Pages audit report without modifying the EPUB.
+- Add browser integration coverage for a valid noteref/backlink pair, an orphan note, a missing backlink and a backlink to the wrong noteref.
+- Package version 0.4.124; CI validation pending.
+
+## Stage 4.163 — complete Desktop navigation diagnostics
+
+- Include all navigation audit findings in the Desktop EPUB audit details, including missing fragments, empty fragments, duplicate IDs, ambiguous destinations and note relationship errors.
+- Report unresolved internal fragment counts separately from missing package resources.
+- Set the audit dialog warning state when either resource or navigation integrity issues are present.
+- Rename the dialog to EPUB audit to reflect both resource and navigation checks.
+- Package version 0.4.123; CI run 46990403274 passed all 14 jobs.
+
+## Stage 4.162 — footnote backlink integrity audit
+
+- Extend the native navigation audit to detect footnotes without incoming noteref links, noterefs without matching backlinks, and backlinks that point to the wrong noteref IDs.
+- Validate each noteref/backlink pair, including notes referenced from multiple locations.
+- Keep the audit read-only and report relationship issues separately from generic missing fragments and duplicate IDs.
+- Surface footnote relationship findings in the Desktop EPUB audit details.
+- Add regression tests for orphan notes, missing backlinks, valid multiple references and broken backlink targets.
+- Package version 0.4.122; CI run 46989554044 passed all 14 jobs.
+
+## Stage 4.161 — browser srcset tokenization correction
+
+- Fix browser srcset tokenization to recognize actual whitespace separators rather than a literal backslash-s sequence.
+- Correctly isolate each URL candidate in srcset, including data URLs with embedded commas, while retaining candidate descriptors and original token spans.
+- Ensure audit proposals identify the missing responsive image URL and repair updates only that URL token.
+- Browser integration asserts six missing references, five unique suggestions and one ambiguous suggestion, then verifies the repaired srcset and ZIP CRC.
+- Package version 0.4.121; CI run 46988700540 passed all 14 jobs.
+
+## Stage 4.160 — browser resource repair audit count regression
+
+- Correct the browser integration fixture's unique-repair expectation after the srcset/data-URL audit: five missing references comprise four unique suggestions and one ambiguous suggestion.
+- Keep the separate missing-reference, unique-suggestion and ambiguous-suggestion counts asserted independently.
+- No production repair behavior is changed by this correction.
+- Package version 0.4.120; CI validation pending.
+
+## Stage 4.159 — responsive image srcset resource repair
+
+- Audit local URL candidates in XHTML srcset attributes in native and browser EPUB resource audits.
+- Parse data URLs without splitting their embedded commas; retain each candidate's descriptor and source span.
+- Apply approved repairs only to the exact selected URL token, preserving all other candidates and descriptors.
+- Add native and browser regression coverage for data-URL candidates and responsive image descriptors.
+- Package version 0.4.119; CI validation pending.
+
+## Stage 4.158 — inline CSS resource repair
+
+- Audit local url() references inside XHTML style attributes in native and browser EPUB resource audits.
+- Reuse the same source-specific missing-reference and approved-candidate validation used by stylesheet and content-attribute repairs.
+- Rewrite only the matching inline CSS token while preserving surrounding declarations and quote style.
+- Add native and browser regression coverage for inline style repairs without changing similar literal text.
+- Package version 0.4.118; CI run 46985478221 passed all 14 jobs.
+
+## Stage 4.157 — native ambiguous-repair regression coverage
+
+- Add native tests proving that ambiguous CSS and content references require an explicit destination selected from the current audit candidate set.
+- Verify relative-path rewriting for the selected CSS import and XHTML attribute.
+- Reject an unapproved existing resource path without mutating the source content.
+- Package version 0.4.117; CI run 46983663541 passed all 14 jobs.
+
+## Stage 4.156 — interactive ambiguous resource repair
+
+- Expose ambiguous CSS/content resource suggestions as explicit candidate choices in the Desktop application and GitHub Pages interface.
+- Keep ambiguous repairs opt-in; unselected proposals are skipped and unique proposals retain their existing approval flow.
+- Validate each selected candidate against the fresh audit's exact source, target, reference kind and attribute before applying it.
+- Add browser integration coverage selecting one of two same-basename assets and verifying that the chosen target is repaired.
+- Package version 0.4.116; CI run 46982882152 passed all 14 jobs.
+
+## Stage 4.155 — exact browser EPUB resource repair
+
+- Audit both CSS url() and @import references, including package-relative query/fragment paths and protocol-relative/external URL exclusions.
+- Identify content references by exact source attribute and CSS references by exact stylesheet source.
+- Apply repairs only to the audited source file and exact matching attribute/token; do not perform broad string replacement across unrelated package entries.
+- Preserve query strings and fragments when generating replacement paths and verify each approved reference still exists before rewriting.
+- Extend browser integration coverage for stylesheet imports, CSS URLs, and literal text that resembles a missing resource path.
+- Package version 0.4.115; CI run 46981884197 passed all 14 jobs.
+
+## Stage 4.154 — approval-bound EPUB resource repair
+
+- Require CSS and content repair approvals to match a reference that is currently reported missing by the shared audit.
+- Restrict each replacement to the candidate set computed for that exact source reference; reject stale suggestions and arbitrary existing-resource rewrites.
+- Keep unique and manually selected ambiguous candidates available while ensuring the source book is not modified during analysis.
+- Add regression coverage for existing-reference, stale-source, unproposed-destination and valid-candidate cases.
+- Package version 0.4.114; included in successful CI run 46981884197.
+
+## Stage 4.153 — actionable EPUB resource repair proposals
+
+- Include conservative missing-resource repair suggestions in the shared cleanup report and `--analyze` JSON output.
+- Preserve source location, original URL, unique replacement candidate, ambiguity candidates and reason for each suggestion.
+- Keep suggestions strictly advisory: analysis does not rewrite CSS/content references or modify package resources.
+- Add regression coverage for CSS and content suggestions and verify that the source book remains unchanged.
+- Package version 0.4.113; CI validation pending.
+
+## Stage 4.152 — transitive EPUB resource usage and prune preview
+
+- Build a read-only resource dependency graph from content references, linked CSS, nested @import rules and CSS url() targets.
+- Report reachable, unreferenced, protected and prune-candidate package resources; preserve metadata references, cover payloads, package documents, fonts and unknown binary entries conservatively.
+- Add explicit approval-only pruning that revalidates the current candidate set and rejects referenced/protected/missing paths and duplicate approvals.
+- Add regression tests for transitive CSS reachability, no-mutation analysis, protected resources and explicit pruning.
+- Exclude the OPF manifest inventory and cached report from semantic reference roots.
+- Surface the dependency graph and prune candidates in `--analyze` JSON without removing resources.
+- On explicit pruning, remove corresponding OPF manifest entries and refresh the cached report.
+- Package version 0.4.112; full GitHub Actions run 46955962592 passed all 13 jobs, including Python tests, browser integration, web/package smoke, release archive checks and Linux/Windows/macOS x64/arm64 bundles.
+
+## Stage 4.151 — heading-aware chapter split proposals (corrective follow-up)
+
+- Correct heading split proposal estimates to place boundary-heading words in the following segment and count child tails exactly once.
+- Add a regression test with multi-word headings.
+- CI validation pending.
+
+## Stage 4.151 — heading-aware chapter split proposals
+
+- Extend read-only structure analysis to identify existing direct-child heading boundaries near the configured chapter target.
+- Include proposed boundary indices, heading labels and estimated word counts for each resulting segment; proposals remain preview-only and never mutate the book.
+- Clearly distinguish oversized content with no safe heading boundary and retain it for manual review.
+- Add regression tests for boundary selection, segment estimates, and no-boundary behavior.
+- Package version 0.4.111; CI validation pending.
+
+## Stage 4.150 — ambiguous fragment target detection
+
+- Report local links to duplicate IDs as ambiguous; exclude ambiguous IDs from repair suggestions and reject them as repair targets.
+- Preserve repairs to unique targets even when unrelated duplicate IDs exist; add regression tests.
+- Package version 0.4.110; CI validation pending.
+
+## Stage 4.149 — safe approved navigation-fragment repair
+
+- Restrict repair sources to fragments confirmed missing by the current read-only audit; reject arbitrary mappings and stale sources.
+- Validate targets against audited IDs and percent-encode replacement fragments, including Unicode and spaces.
+- Keep external and cross-document links untouched; add navigation audit and repair safety regressions.
+- Package version 0.4.109; CI validation pending.
+
+## Stage 4.148 — release/web version audit gate
+
+- Add a reusable version audit that checks package/runtime/web manifest, footer, API probe, installed assets and current stage records.
+- Add regression coverage for synchronized metadata and deliberate package/stage drift.
+- Make the audit a required preflight for GitHub Pages deployment, the main test workflow and desktop release builds.
+- Run the same preflight in direct desktop/installer build scripts and reject mismatched installer version overrides.
+- Package version 0.4.108; Stage 4.148 CI validation pending.
+
+## Stage 4.147 — web/build version synchronization
+
+- Add a committed web version manifest and display the version in the GitHub Pages/self-hosted footer.
+- Compare the static web manifest against the self-hosted API runtime version and flag stale web/server asset combinations.
+- Include the manifest in installed web assets and add regression checks tying web, package, runtime, README, CHANGELOG and ROADMAP versions/stages together.
+- Package version 0.4.108; CI validation pending.
+
+## Stage 4.146 — package version and release-status consistency
+
+- Correct the package/runtime version mismatch introduced during Stage 4.145: synchronize `pyproject.toml`, runtime `__version__`, README and stage records to 0.4.108.
+- Extend the version consistency regression test to verify that the latest CHANGELOG and ROADMAP entries identify the same package version and stage.
+- Record Stage 4.145's full CI result as passed (run 46892050703); all 13 jobs succeeded, including browser integration, source checkpoint and Windows/Linux/macOS x64/arm64 bundles.
+- Package version 0.4.108; CI validation pending.
+- Initial CI exposed a wording mismatch in the new roadmap-version assertion (the roadmap said “synchronize ... to 0.4.108” without the literal “version” marker). The roadmap entry now states the package version explicitly.
+
+## Stage 4.145 follow-up — clean static API capability probe
+
+- The browser integration fixture now answers the same-origin health capability probe with an explicit unavailable status, rather than letting the static file server emit a noisy 404.
+- The test still verifies that only health/formats discovery endpoints are permitted and that no conversion API or external service is used.
+- Version remains 0.4.107; corrective CI validation pending.
+
+## Stage 4.145 — GitHub Pages API discovery regression
+
+- Update the browser integration guard to permit the same-origin `GET /api/health` and `GET /api/formats` capability probes used to detect the optional self-hosted backend.
+- Continue to reject unexpected API endpoints, ensuring GitHub Pages conversion, EPUB audit, repair and verification remain browser-local and do not call the server conversion endpoint.
+- Package version 0.4.107. CI validation pending.
+
+## Stage 4.144 — same-origin self-hosted web conversion
+
+- Detect the project's own `/api/health` and `/api/formats` endpoints when the web UI is hosted by the native server.
+- Route supported conversions through `/api/convert` with the selected native output format and conversion options; download the server-produced file.
+- Keep GitHub Pages fully functional with the local browser engine when no same-origin API exists.
+- Preserve local conversion as a fallback for formats or routes not exposed by the server API; never redirect files to a third-party conversion service.
+- Update the web UI status and deployment documentation to distinguish self-hosted server mode from GitHub Pages local mode.
+- Package version 0.4.106; initial CI identified a stale runtime version and an outdated test expectation; both were corrected. The Stage 4.144 entry formatting was also normalized. Corrective CI pending.
+
+## Stage 4.143 — FB3 truthful UTC creation metadata
+- CI caught a test-fixture helper mix-up (the importer fixture was accidentally replaced with the exporter helper); the test now constructs an FB3 input fixture and exports the imported document correctly.
+
+- Replace the fixed, misleading 2000 creation timestamp with the actual export time in UTC.
+- Emit an ISO 8601 timestamp with an explicit UTC offset.
+- Add a regression test that parses the generated FB3 document-info timestamp and verifies timezone awareness.
+- Package version 0.4.105; Full GitHub Actions run 46881135250 passed for the corrected commit: 452 tests passed, 1 skipped; browser integration, web/package smoke, Markdown conformance, source checkpoint and Windows/Linux/macOS x64/arm64 bundles succeeded.
+
+## Stage 4.142 — FB3 fragment image relationship references
+
+- Resolve image relationship IDs written as fragment references (for example, `src="#coverRel"`) as well as bare IDs.
+- Preserve the resolved package resource path in the semantic image node.
+- Add an FB3 regression fixture verifying both resource extraction and image-node target resolution.
+- Package version 0.4.104; CI validation pending.
+
+## Stage 4.141 — FB3 relationship path case integrity
+
+- Match normalized OPC relationship targets against actual ZIP member paths with exact case.
+- Avoid false-positive target validation caused by a lowercased member-name set.
+- Compare body relationship targets with the actual resolved body part path.
+- Add regressions for case-mismatched body and image targets; malformed packages now raise FB3ImportError rather than leaking ZIP KeyError.
+- Package version 0.4.103; CI validation pending.
+
+## Stage 4.140 — FB3 publisher and identifier round-trip
+
+- Import FB3 document-info identifiers into the shared metadata model.
+- Export publisher metadata and document identifiers into FB3 description metadata.
+- Preserve an existing source document ID when available; otherwise use the first model identifier.
+- Add metadata import/export round-trip regression coverage.
+- Package version 0.4.102; CI validation pending.
+
+## Stage 4.139 — FB3 relationship target integrity
+- Initial CI exposed a missed image-target validation insertion and runtime version mismatch; both were corrected in the follow-up commit.
+
+- Reject internal body and image relationships whose normalized targets do not exist in the package.
+- Reject unsupported OPC TargetMode values instead of silently treating them as internal resources.
+- Add regression tests for missing body/image targets and invalid TargetMode.
+- Package version 0.4.101; CI validation pending.
+
+## Stage 4.138 — FB3 relationship integrity validation
+
+- Reject malformed OPC relationship parts, missing relationship fields and duplicate relationship IDs.
+- Reject ambiguous relationship-part paths rather than selecting an arbitrary ZIP member.
+- Ignore external relationships when resolving internal body and image resources.
+- Add regression tests for duplicate IDs and ambiguous relationship parts.
+- Package version 0.4.100; full GitHub Actions run 46872612155 passed (445 tests passed, 1 skipped; browser integration, web smoke, release archive checks, source checkpoint, and all Windows/Linux/macOS bundles succeeded).
+
+## Stage 4.137 — FB3 OPC relationship resolution and nesting limits
+
+- Resolve FB3 body and image relationship targets according to OPC source-part-relative URI semantics, while retaining package-absolute target support.
+- Reject unsafe normalized relationship paths and malformed relationship-part locations.
+- Limit nested FB3 package recursion to prevent deeply nested wrapper denial-of-service.
+- Add regression tests for relative image targets and excessive nesting.
+- Package version 0.4.99; full GitHub Actions run 46871471978 passed (443 tests passed, 1 skipped; browser integration, web smoke, release archive checks, source checkpoint, and all Windows/Linux/macOS bundles succeeded).
+
+## Stage 4.136 — FictionBook ZIP variants and FB3 package support
+
+- Add native import/export for FB2 ZIP (.fb2.zip) and FB3 (.fb3, .fb3.zip) in the conversion engine.
+- Add safe ZIP member validation, nested FB3 package handling, OPC relationship-based image resources, and compound-extension dispatch.
+- Wire FictionBook variants into CLI analysis, desktop output selection, web API, and local browser conversion.
+- Add native conversion, archive, metadata, image-resource and web dispatch regression tests.
+- Package version 0.4.98; full GitHub Actions run 46868688382 passed (441 tests passed, 1 skipped; browser FB2 ZIP/FB3/FB3.zip round-trips and all platform bundles successful).
+
+## Stage 4.135 — preserve attributes on semantic inline Markdown nodes
+
+- Preserve attributes on `strong`, `em`, `del`, `code`, links and images by using safe raw HTML when Markdown syntax cannot represent the attributes.
+- Add serializer coverage for formatting, link and image attributes.
+- Package version 0.4.97; full GitHub Actions run 46865444009 passed.
+
+## Stage 4.134 — preserve attributes on inline HTML spans
+
+- Preserve semantic `span` attributes in Markdown export using the safe raw-HTML serializer.
+- Add nested-inline round-trip coverage for `class` and `data-kind` attributes.
+- Package version 0.4.96; full GitHub Actions run 46863217200 passed.
+
+## Stage 4.133 — strict ZIP end-of-directory handling
+
+- Locate the ZIP end-of-central-directory record by validating its comment length against the actual end of the archive.
+- Ignore signature-shaped bytes embedded inside a valid ZIP comment.
+- Reject trailing bytes after the declared ZIP comment.
+- Add browser regression coverage for valid signature-containing comments and trailing-data rejection.
+- Package version 0.4.95; full GitHub Actions run 46861256855 passed.
+
+## Stage 4.132 — browser ZIP extra-field validation
+
+- Parse ZIP extra-field TLV records in both central-directory and local headers.
+- Reject truncated extra-field headers and payloads before reading package resources.
+- Add a browser integration regression fixture proving malformed EPUB extra fields fail closed.
+- Package version 0.4.94; validated by full GitHub Actions run 46861256855.
+
+## Stage 4.131 — release ZIP directory-entry consistency
+
+- Reject ZIP entries whose trailing-slash directory name conflicts with regular-file metadata.
+- Reject directory entries containing payload data.
+- Include directory entry sizes in archive limits and stream every member for actual-size and CRC validation, including malformed directory entries.
+- Add regression tests for mode mismatch and non-empty directory entries.
+- Package version 0.4.93; validated by full GitHub Actions run 46861256855.
+
+## Stage 4.130 — Unicode-normalized release ZIP path audit
+
+- Require archive paths to use Unicode NFC normalization.
+- Detect path collisions after NFC normalization and case folding, preventing extraction ambiguity on normalization-insensitive filesystems.
+- Add regression coverage for non-NFC path rejection and composed/decomposed Unicode collisions.
+- Package version 0.4.92; validated by full GitHub Actions run 46861256855.
+
+## Stage 4.129 — Python-version audit failure-path regression
+
+- Restore the expected actionable mismatch diagnostic when any setup-python step bypasses the shared .python-version file.
+- Reject workflows that contain no setup-python steps rather than silently accepting an empty audit.
+- Add regression coverage for the missing-step case.
+- Fixes a CI failure in the Python-version audit: 425 tests passed, 1 skipped, and 1 assertion failed because the diagnostic changed; the failure was reproduced from the workflow log.
+- Package version 0.4.91; validation of the corrective commit pending.
+
+## Stage 4.128 — portable release ZIP path hardening
+
+- Reject non-canonical archive paths, control characters, colon/alternate-data-stream components, Windows reserved device names, and path components ending in a dot or space.
+- Require directory-mode ZIP entries to use a trailing slash.
+- Add regression cases for cross-platform path ambiguity and directory-entry metadata.
+- Package version 0.4.90; CI validation pending.
+
+## Stage 4.127 — strict conformance report count typing
+
+- Reject booleans and non-integer/negative values in top-level conformance counters before comparing report totals.
+- Add regression coverage for boolean count values.
+- Package version 0.4.89; CI validation pending.
+
+## Stage 4.126 — Markdown conformance report audit reconciliation
+
+- Validate exact unique fixture and result-suite identities for CommonMark, GFM core, and GFM extensions.
+- Reconcile the top-level skipped count against suite totals.
+- Add regression tests for skipped-total tampering and duplicate suite identities.
+- Package version 0.4.88; CI validation pending.
+
+## Stage 4.125 — portable ZIP Unix metadata regression coverage
+
+- Add a POSIX regression test for `zip_bundle()` confirming executable permission bits survive archive creation.
+- Verify symbolic links are stored as symbolic-link entries with their link target text, rather than dereferenced into regular files.
+- Package version 0.4.87; CI validation pending.
+
+## Stage 4.124 — verify Windows release artifact separation
+
+- Add a packaging integration regression test that runs the Windows packaging entry point with mocked installer compilation.
+- Verify that the portable ZIP and the standalone installer are both produced as distinct release assets.
+- Inspect the actual ZIP produced by the entry point and confirm it contains the executable and `data/` runtime but no installer executable.
+- Package version 0.4.86; CI validation pending.
+
+## Stage 4.123 — portable desktop bundle layout regression tests
+
+- Test that the portable Windows archive includes the executable and `data/` runtime layout and excludes the separate installer.
+- Verify the PyInstaller build invocation explicitly uses `--contents-directory data`.
+- Package version 0.4.85; CI validation pending.
+
+## Stage 4.122 — Python-version audit YAML coverage and regression tests
+
+- Extend the shared Python pin audit to inspect both `.yml` and `.yaml` workflow files.
+- Add regression coverage for shared pin configuration, hard-coded versions in both extensions, and setup-python steps that bypass `.python-version`.
+- Package version 0.4.84; CI validation pending.
+
+## Stage 4.121 — package and README version consistency guard
+
+- Add a test that parses the authoritative project version from `pyproject.toml`.
+- Verify runtime `__version__` and the README development-status version match exactly.
+- Prevent the version/status drift found during Stage 4.120 from recurring.
+- Package version 0.4.83.
+
+## Stage 4.120 — document browser/native format parity accurately
+
+- Update the README Pages feature summary to include the implemented browser MOBI6, AZW, AZW3/AZW8, HTML, DOCX, ODT, RTF and PDF routes.
+- Distinguish browser-disabled KFX from the optional native DRM-free KFX backend.
+- Preserve the local-only GitHub Pages architecture and PDF OCR/rasterization limitations.
+- Package version 0.4.82.
+
+## Stage 4.119 — reconcile browser format-policy documentation
+
+- Correct the WebAssembly format-policy guide to match the verified output routes: browser MOBI6, AZW3/AZW8, PDF and AZW routes are enabled.
+- Explicitly state that browser KFX output remains disabled; the native optional KFX backend is a separate capability.
+- Add a route-level regression assertion that the browser never advertises KFX output.
+- Package version 0.4.81.
+
+## Stage 4.118 — single-pass browser DOCX table cell rendering
+
+- Handle table cells before generic child rendering so block/inline cell content is rendered exactly once.
+- Avoid duplicate side effects when cells contain images, hyperlinks or bookmarks; retain the multi-paragraph and bold-header behavior from Stage 4.117.
+- Keep generated DrawingML IDs deterministic and avoid consuming unused IDs while traversing table cells.
+- Package version 0.4.80.
+
+## Stage 4.117 — valid block structure in browser DOCX table cells
+
+- Render table-cell block children as independent Word paragraphs instead of nesting `w:p` elements inside another paragraph.
+- Preserve multiple paragraphs and headings/lists within cells; use inline wrapping only when a cell has no block children.
+- Apply bold run properties to table header cells.
+- Add browser integration checks for paragraph counts, absence of nested paragraphs and header emphasis.
+- Package version 0.4.79.
+
+## Stage 4.116 — unique DrawingML IDs for browser DOCX images
+
+- Allocate document-wide unique IDs for each emitted `wp:docPr` and `pic:cNvPr` drawing, including repeated uses of the same image across chapters.
+- Add a second image occurrence to the EPUB fixture and verify that both OOXML drawing ID sets contain unique values.
+- Package version 0.4.78.
+
+## Stage 4.115 — preserve image aspect ratios in browser DOCX export
+
+- Decode embedded browser images before DOCX assembly and compute DrawingML extents from source pixel dimensions at 96 DPI.
+- Constrain images to a 6 × 8.5 inch content box without distorting aspect ratio; retain a safe 1-inch square fallback when decoding is unavailable.
+- Add a valid 800 × 400 EPUB image fixture and assert the emitted DOCX drawing extent preserves its 2:1 ratio.
+- Package version 0.4.77.
+
+## Stage 4.114 — DOCX cross-chapter fragment navigation
+
+- Scope browser DOCX bookmarks per chapter so duplicate HTML IDs in different chapters remain unambiguous.
+- Resolve relative EPUB spine links and convert cross-chapter fragment links into Word anchor hyperlinks when their target chapter contains the referenced ID.
+- Extend the browser EPUB fixture with a second spine chapter and add EPUB → DOCX assertions for the cross-chapter hyperlink and target bookmark.
+- Package version 0.4.76.
+
+## Stage 4.113 — preserve DOCX hyperlinks and local bookmarks in browser export
+
+- Generate OOXML hyperlink relationships for external HTTP(S) and mailto links in browser DOCX output.
+- Preserve same-document fragment links as Word hyperlinks and emit matching bookmarks for elements carrying the referenced IDs.
+- Retain nested inline formatting inside hyperlinks and add browser assertions for relationship targets, anchor references and bookmark targets.
+- Package version 0.4.75.
+
+## Stage 4.112 — preserve nested inline styles in browser DOCX export
+
+- Replace flattened strong/emphasis/strike rendering with recursive run-property propagation in the browser DOCX writer.
+- Preserve combined formatting on nested text, including bold+italic and bold+strikethrough, instead of flattening nested inline nodes to plain text.
+- Add a Markdown → DOCX browser round-trip assertion that inspects the OOXML run properties.
+- Package version 0.4.74.
+
+## Stage 4.111 — browser ZIP compression fallback and package coverage
+
+- Add an integration path with `CompressionStream` disabled to verify graceful, valid stored-entry fallback rather than a failed browser conversion.
+- Assert DEFLATE on EPUB navigation, DOCX document XML and ODT content XML; verify EPUB/ODT `mimetype` remains first and stored.
+- Reconcile historical changelog notes that described browser ZIP output as store-only before Stage 4.110.
+- Package version 0.4.73.
+
+## Stage 4.110 — browser ZIP DEFLATE compression
+
+- Add standards-compliant raw DEFLATE compression to the browser ZIP writer for compressible document resources.
+- Keep EPUB and ODT `mimetype` entries first and stored; avoid recompressing already-compressed image, media, archive and PDF payloads.
+- Fall back to valid stored entries when the browser lacks raw DEFLATE support or compression does not reduce size.
+- Convert package writers to asynchronous ZIP assembly and add browser assertions for entry order and compression methods.
+- Package version 0.4.72.
+
+## Stage 4.109 — EPUB navigation fallback correctness
+
+- Collect EPUB 3 navigation links only from a recognized `epub:type="toc"` nav; do not promote landmarks or page-list links into chapter TOC entries.
+- When the EPUB 3 navigation document has no TOC nav, use the NCX navigation map for source labels and hierarchy.
+- Add browser regression coverage with landmarks, page-list and NCX entries; verify that only the NCX editorial entry is retained.
+- Package version 0.4.71.
+
+## Stage 4.108 — Unicode-aware browser chapter analysis
+
+- Corrected browser long-chapter word counting to use Unicode property escapes for letters and numbers, so non-Latin text such as Cyrillic is counted as words rather than being ignored.
+- Added browser integration coverage for Russian chapter analysis and the localized 125-word report.
+- This is advisory analysis only; chapter content and split boundaries are not changed by the recommendation feature.
+
+## Stage 4.107 — browser chapter split target enforcement
+
+- Made the browser chapter splitter honor the configured target size instead of splitting at every heading regardless of size.
 - The target is measured against UTF-8 serialized HTML; splits occur only before existing H1–H6 headings and only after the current part reaches the threshold.
 - Paragraphs and other block elements remain intact; no synthetic headings or mid-paragraph splits are introduced.
 - Expanded browser integration coverage with a low target and chapter content that crosses the threshold.
