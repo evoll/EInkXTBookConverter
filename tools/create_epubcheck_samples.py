@@ -42,7 +42,7 @@ def main() -> int:
         ],
     )
 
-    epub2 = args.output_dir / "sample-epub2.epub2"
+    epub2 = args.output_dir / "sample-epub2.epub"
     epub3 = args.output_dir / "sample-epub3.epub"
     kepub = args.output_dir / "sample-kepub.kepub.epub"
     export_epub(book, epub2, version="2.0")
