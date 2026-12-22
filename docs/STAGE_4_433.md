@@ -6,5 +6,7 @@
 
 ## Validation
 
-- Flutter and Android CI validation pending.
-- Python Desktop already emits Kobo spans for KEPUB output; its behavior is unchanged.
+- `python tools/audit_web_version.py` and `git diff --check` pass locally.
+- Python CI passed unit tests, browser integration, web/desktop smoke checks, package and version audits, and Linux, Windows, Intel macOS and Apple Silicon macOS desktop bundles.
+- Flutter/Android CI passed Dart analysis, conversion and SAF policy tests, all Android APK builds and certificate checks, and universal APK installation and launch in the Android emulator.
+- Python Desktop and browser-local Web already emitted Kobo spans for KEPUB output; their behavior is unchanged.

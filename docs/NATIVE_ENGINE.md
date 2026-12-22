@@ -56,7 +56,7 @@ EPUB 2 output uses an OPF 2 package and NCX. EPUB 3 output uses an OPF 3 package
 
 Cross-format FB2-to-EPUB mapping keeps `title`, `subtitle`, `empty-line`, image and selected inline semantics using `data-einkxt-fb2-tag` markers. These markers are removed when exporting back to FB2. The markers are a compatibility aid, not a substitute for the native EPUB semantic structure.
 
-Current limitations: TOC hierarchy is flat; CSS is retained but not pruned or fully rewritten; multi-file spine documents are combined into one XHTML document; arbitrary inter-document links may need repair; KEPUB pagination spans are not generated; no official EPUBCheck run is bundled in CI yet.
+Current limitations: TOC hierarchy is flat; CSS is retained but not pruned or fully rewritten; multi-file spine documents are combined into one XHTML document; arbitrary inter-document links may need repair; no official EPUBCheck run is bundled in CI yet.
 
 ## PDF OCR
 

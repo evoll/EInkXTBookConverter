@@ -8,7 +8,7 @@
 - Imports EPUB 2 and EPUB 3 package versions.
 - Exports EPUB 2 with NCX and EPUB 3 with a Navigation Document.
 - Writes `mimetype` as the first ZIP entry with no compression.
-- Generates Kobo `koboSpan` reading-location markers for KEPUB exports in the Python/Desktop and Flutter/Android exporters; ordinary EPUB output is not modified.
+- Generates Kobo `koboSpan` reading-location markers for KEPUB exports in the Python/Desktop, browser-local Web and Flutter/Android exporters; ordinary EPUB output is not modified.
 - Generates navigation entries from marked FB2 titles and XHTML heading elements.
 - Rewrites FB2 image binary references into EPUB resource paths and re-embeds image resources when converting back to FB2.
 - Rejects archive packages above 512 MiB total uncompressed data and individual members above 128 MiB; rejects unsafe resolved paths.
