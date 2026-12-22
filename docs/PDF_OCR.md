@@ -5,7 +5,7 @@ This page records the shipped PDF OCR behavior by target. The static browser, of
 | Target | OCR location and languages | Page handling | PDF output |
 | --- | --- | --- | --- |
 | GitHub Pages browser | On-device browser processing; bundled Russian and English models | Auto mode OCRs pages with no or very little selectable text; all-page mode OCRs every page | Can preserve source PDF pages and add invisible selectable OCR text when the option is enabled; ordinary book-to-PDF output remains image-based |
-| Android offline | On-device Android processing; Russian and English models bundled in the APK | Off keeps selectable page text without OCR; auto OCRs pages with fewer than 24 non-whitespace selectable characters; all OCRs every page. Searchable PDF requires auto or all. | PDF-to-PDF can preserve source page artwork and add invisible OCR text when enabled; other selected outputs reflow selectable or recognized page text |
+| Android offline | On-device Android processing; Russian and English models bundled in the APK | Off keeps selectable page text without OCR; auto OCRs pages with fewer than 24 non-whitespace selectable characters; all OCRs every page. Searchable PDF requires auto or all. | PDF-to-PDF can preserve source page artwork and add invisible OCR text; PDF-to-EPUB can retain each full-page image with its extracted or OCR text in the same section |
 | Desktop and self-hosted native API | Native Tesseract; supported installed language models | Off, auto and all modes | Selectable reflowed PDF export; optional searchable PDF output that retains the original PDF page artwork |
 
 ## Safety limits
@@ -13,7 +13,7 @@ This page records the shipped PDF OCR behavior by target. The static browser, of
 | Target and route | Input size | Source pages | OCR pages | OCR render pixels per page | Recognized text |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | GitHub Pages browser | 256 MiB | 20,000 | 1,000 | 20 million | 16 Mi characters across selectable and OCR text |
-| Android offline | 128 MiB | 1,000 | 1,000 | 10 million | 16 Mi characters |
+| Android offline | 128 MiB | 1,000 | 1,000 | 10 million | 16 Mi characters; PDF-to-EPUB page images have a 64 MiB aggregate limit |
 | Desktop and self-hosted native PDF import | 256 MiB | 20,000 | 1,000 | 40 million | 16 Mi characters |
 | Desktop and self-hosted searchable PDF output | 256 MiB | 1,000 | 1,000 | 10 million | 16 Mi characters |
 
