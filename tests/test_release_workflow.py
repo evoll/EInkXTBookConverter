@@ -210,8 +210,9 @@ def test_android_emulator_smoke_uses_action_managed_boot_and_bounded_adb_command
     smoke_script = (root / "scripts" / "android-emulator-smoke.sh").read_text(encoding="utf-8")
 
     smoke = workflow.split("name: Verify universal APK installation and launch", 1)[1]
-    assert "runs-on: macos-15-intel" in workflow
-    assert "ANDROID_I_WANT_MY_TCG: \"yes\"" in smoke
+    assert "runs-on: ubuntu-latest" in workflow
+    assert "Enable KVM group permissions" in smoke
+    assert "ANDROID_I_WANT_MY_TCG" not in smoke
     assert "emulator-boot-timeout: 900" in smoke
     assert "script: bash scripts/android-emulator-smoke.sh" in smoke
     assert "timeout=int(sys.argv[1])" in smoke_script
