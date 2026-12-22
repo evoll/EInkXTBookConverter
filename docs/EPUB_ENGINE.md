@@ -8,6 +8,7 @@
 - Imports EPUB 2 and EPUB 3 package versions.
 - Exports EPUB 2 with NCX and EPUB 3 with a Navigation Document.
 - Writes `mimetype` as the first ZIP entry with no compression.
+- Generates Kobo `koboSpan` reading-location markers for KEPUB exports in the Python/Desktop and Flutter/Android exporters; ordinary EPUB output is not modified.
 - Generates navigation entries from marked FB2 titles and XHTML heading elements.
 - Rewrites FB2 image binary references into EPUB resource paths and re-embeds image resources when converting back to FB2.
 - Rejects archive packages above 512 MiB total uncompressed data and individual members above 128 MiB; rejects unsafe resolved paths.
@@ -23,7 +24,6 @@ EPUB 3 output includes the required title, identifier, language and `dcterms:mod
 - TOC entries are currently flat; nested heading levels will be implemented with the structure repair/TOC stage.
 - Multiple XHTML spine items are combined into one output XHTML document. Relative cross-document hyperlinks and fragment collisions are not fully repaired yet.
 - CSS is retained and linked, but selector pruning, URL rewriting and style conflict resolution are not implemented.
-- KEPUB output is currently an EPUB 3 package with `.kepub.epub` naming. Kobo-specific pagination spans are not yet generated.
 - The official EPUBCheck validator is not bundled; native tests re-open generated packages with the internal importer. Release CI should add EPUBCheck.
 
 ## Cross-spine internal links

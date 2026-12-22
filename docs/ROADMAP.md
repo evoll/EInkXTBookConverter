@@ -1,3 +1,9 @@
+## Stage 4.433 — Kobo spans in Android KEPUB exports
+
+- Generate `koboSpan` reading-location markers in KEPUB output from Flutter/Android, matching the existing Desktop capability.
+- Preserve text order across inline links and image placeholders and keep standard EPUB output unchanged.
+- Synchronize package version 0.4.433 with web stage 4.433 and Android build 4433.
+
 ## Stage 4.432 — preserve Android PDF pages in EPUB
 
 - Keep each rendered source page as a full-page image in a matching EPUB section, with selectable PDF text or offline OCR text following the image.
@@ -61,7 +67,7 @@
 - Desktop and the self-hosted native API support selectable reflowed PDF export and optional searchable PDF output that preserves source page artwork.
 - GitHub Pages now supports opt-in searchable OCR output for PDF input; normal book-to-PDF export remains image-based.
 - Android can OCR PDF input offline and can optionally retain original pages in a searchable PDF output.
-- Android PDF-to-ebook/document conversion still reflows recognized text; PDF-to-PDF can preserve original page artwork and add an invisible text layer. See [PDF OCR across platforms](PDF_OCR.md) for supported modes and safety limits.
+- Android PDF-to-EPUB can retain page images alongside extracted/OCR text; other PDF-to-book/document outputs keep reflowed text. PDF-to-PDF can preserve original page artwork and add an invisible text layer. See [PDF OCR across platforms](PDF_OCR.md) for modes and safety limits.
 
 ## Stage 4.423 — page-accurate searchable PDF overlays
 

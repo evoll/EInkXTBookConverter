@@ -11,4 +11,4 @@
 
 - Generated a browser PDF with English and Russian text and verified both strings are extractable with pypdf.
 - `python tools/audit_web_version.py`, `node --check` for both edited browser modules and `git diff --check` pass.
-- GitHub Actions has not yet run for this branch.
+- Final Python and Flutter Android GitHub Actions workflows passed for the merged PR.
