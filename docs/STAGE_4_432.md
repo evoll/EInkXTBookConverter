@@ -10,5 +10,5 @@
 
 ## Validation
 
-- Pending Flutter analysis, conversion and Android emulator CI.
+- Flutter analysis and conversion tests passed; all Android APK builds and the Android emulator launch passed; Python and desktop/web CI passed.
 - The OCR text is included after each page image; OCR words are not positioned over the image in this EPUB route.

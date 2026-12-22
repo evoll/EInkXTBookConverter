@@ -1,3 +1,9 @@
+## Stage 4.433 — Kobo spans in Android KEPUB exports
+
+- Generate Kobo reading-location spans in Flutter/Android KEPUB XHTML, splitting long text into Unicode-safe chunks and keeping links and inline images in their original order.
+- Keep ordinary EPUB and EPUB 2 serialization unchanged.
+- Synchronize package version 0.4.433, web stage 4.433 and Android build 4433.
+
 ## Stage 4.432 — preserve Android PDF pages in EPUB
 
 - Add offline Android PDF-to-EPUB output that embeds a full-page JPEG and the page's extracted or OCR text in each EPUB section.

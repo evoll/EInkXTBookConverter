@@ -1367,7 +1367,8 @@ class ConversionService {
             'fb3' => _writeFb3Package(outputBook),
             'fb3zip' => _writeFb3Zip(outputBook, fileName),
             'md' => Uint8List.fromList(utf8.encode(_writeText(outputBook, markdown: true))),
-            'epub' || 'kepub' => _writeEpub(outputBook, edits: edits),
+            'epub' => _writeEpub(outputBook, edits: edits),
+            'kepub' => _writeEpub(outputBook, kepub: true, edits: edits),
             'epub2' => _writeEpub(outputBook, epub2: true, edits: edits),
             'docx' => _writeDocx(_flattenLinksForOffice(outputBook)),
             'odt' => _writeOdt(_flattenLinksForOffice(outputBook)),
@@ -3217,7 +3218,15 @@ class ConversionService {
     return output.toString();
   }
 
-  Uint8List _writeEpub(BookContent book, {bool epub2 = false, Map<String, Object> edits = const {}}) {
+  Uint8List _writeEpub(
+    BookContent book, {
+    bool epub2 = false,
+    bool kepub = false,
+    Map<String, Object> edits = const {},
+  }) {
+    if (epub2 && kepub) {
+      throw const FormatException('KEPUB output requires EPUB 3.0.');
+    }
     final archive = Archive();
     final mime = utf8.encode('application/epub+zip');
     archive.add(ArchiveFile.noCompress('mimetype', mime.length, mime));
@@ -3255,6 +3264,35 @@ class ConversionService {
       source: _bookMetadata(book), edits: edits, epub: book.epubMetadata,
       epub2: epub2, coverId: coverId, escape: _escapeXml,
     );
+    var koboChapterNumber = 0;
+    var koboSpanNumber = 0;
+    String renderKepubText(String text) {
+      if (!kepub || text.isEmpty) return _escapeXml(text);
+      final output = StringBuffer();
+      final characters = text.runes.toList(growable: false);
+      var start = 0;
+      while (start < characters.length) {
+        var end = start + 500;
+        if (end < characters.length) {
+          for (var index = end; index > start; index--) {
+            if (characters[index] == 0x20) {
+              end = index;
+              break;
+            }
+          }
+        } else {
+          end = characters.length;
+        }
+        if (end <= start) end = start + 500;
+        if (end > characters.length) end = characters.length;
+        final chunk = String.fromCharCodes(characters, start, end);
+        koboSpanNumber++;
+        output.write('<span class="koboSpan" id="kobo.$koboChapterNumber.$koboSpanNumber">${_escapeXml(chunk)}</span>');
+        start = end;
+      }
+      return output.toString();
+    }
+
     String renderEpubInline(String value) {
       final output = StringBuffer();
       var cursor = 0;
@@ -3279,10 +3317,10 @@ class ConversionService {
           }
         }
         if (nextIndex < 0) {
-          output.write(_escapeXml(value.substring(cursor)));
+          output.write(renderKepubText(value.substring(cursor)));
           break;
         }
-        output.write(_escapeXml(value.substring(cursor, nextIndex)));
+        output.write(renderKepubText(value.substring(cursor, nextIndex)));
         if (nextAsset != null) {
           final href = epubAssets[nextAsset]!;
           output.write('<img src="../$href" alt="${_escapeXml(nextAsset.altText)}" />');
@@ -3300,6 +3338,8 @@ class ConversionService {
     final navigationRoots = <Map<String, dynamic>>[];
     final navigationStack = <Map<String, dynamic>>[];
     for (var index = 0; index < sections.length; index++) {
+      koboChapterNumber = index + 1;
+      koboSpanNumber = 0;
       final section = sections[index];
       final number = (index + 1).toString().padLeft(3, '0');
       final id = 'chapter-$number';
