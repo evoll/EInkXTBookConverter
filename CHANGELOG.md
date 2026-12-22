@@ -2,6 +2,7 @@
 
 - Generate EPUB 2, EPUB 3 and KEPUB samples with the offline Flutter conversion service.
 - Validate them using hash-pinned official EPUBCheck 5.4.0 in Android CI.
+- Remove the redundant stylesheet `type` attribute that EPUB 2's XHTML 1.1 DTD rejects.
 - Synchronize package version 0.4.435, web stage 4.435 and Android build 4435.
 
 ## Stage 4.434 — EPUBCheck validation in CI

@@ -3389,7 +3389,7 @@ class ConversionService {
           '<?xml version="1.0" encoding="UTF-8"?>'
           '$documentType'
           '<html xmlns="http://www.w3.org/1999/xhtml" $languageAttribute>'
-          '<head><title>${_escapeXml(heading)}</title><link rel="stylesheet" type="text/css" href="../style.css"/></head>'
+          '<head><title>${_escapeXml(heading)}</title><link rel="stylesheet" href="../style.css"/></head>'
           '$bodyOpen$chapterHeading$blocks$bodyClose</html>'));
     }
     final ncxManifest = epub2
