@@ -1,8 +1,10 @@
 ## Stage 4.435 — validate Android EPUB exports with EPUBCheck
 
-- Generate representative EPUB 2, EPUB 3 and KEPUB packages through the offline Flutter conversion service.
-- Validate Android-generated packages with hash-pinned official EPUBCheck 5.4.0.
-- Keep EPUB 2 XHTML 1.1-compatible by omitting the redundant CSS link `type` attribute.
+- Generate representative EPUB 2, EPUB 3 and KEPUB packages through the offline Flutter conversion service, including prose and ordered lists.
+- Validate Android-generated packages with hash-pinned official EPUBCheck 5.4.0 in Android CI.
+- Prevent prose beginning with a word from being mistaken for an alphabetic list marker.
+- Serialize EPUB 2 ordered-list markers without XHTML 1.1-forbidden `type`, `start` or `value` attributes.
+- Omit the redundant stylesheet link `type` attribute rejected by EPUB 2's XHTML 1.1 DTD.
 - Synchronize package version 0.4.435 with web stage 4.435 and Android build 4435.
 
 ## Stage 4.434 — EPUBCheck validation in CI
