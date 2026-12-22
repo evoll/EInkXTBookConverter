@@ -24,7 +24,7 @@ EPUB 3 output includes the required title, identifier, language and `dcterms:mod
 - TOC entries are currently flat; nested heading levels will be implemented with the structure repair/TOC stage.
 - Multiple XHTML spine items are combined into one output XHTML document. Relative cross-document hyperlinks and fragment collisions are not fully repaired yet.
 - CSS is retained and linked, but selector pruning, URL rewriting and style conflict resolution are not implemented.
-- The official EPUBCheck validator is not bundled; native tests re-open generated packages with the internal importer. Release CI should add EPUBCheck.
+- Pull request and release CI validate generated native EPUB 2, EPUB 3 and KEPUB sample packages with pinned official EPUBCheck 5.4.0. This smoke check does not certify every possible export or platform-specific exporter.
 
 ## Cross-spine internal links
 

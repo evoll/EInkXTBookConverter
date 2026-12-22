@@ -22,7 +22,7 @@ def test_tagged_release_uses_the_native_flutter_android_client():
     release_workflow = (root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
     flutter_workflow = (root / ".github" / "workflows" / "flutter-android.yml").read_text(encoding="utf-8")
 
-    assert "needs: [build, android]" in release_workflow
+    assert "needs: [build, android, epubcheck]" in release_workflow
     assert "android/" not in release_workflow
     assert "EInkXTBookConverter-android-" not in release_workflow
     assert "mobile/flutter" in release_workflow
@@ -35,7 +35,7 @@ def test_release_workflow_publishes_all_versioned_platform_installers():
     workflow = (root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
     package_script = (root / "tools" / "package_installers.py").read_text(encoding="utf-8")
 
-    assert "needs: [build, android]" in workflow
+    assert "needs: [build, android, epubcheck]" in workflow
     assert "EInkXTBookConverter-*-win-x64.exe" in workflow
     assert "EInkXTBookConverter-*-win-x64-portable.zip" in workflow
     assert "EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android" in workflow

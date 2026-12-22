@@ -1,3 +1,10 @@
+## Stage 4.434 — EPUBCheck validation in CI
+
+- Add pinned official EPUBCheck 5.4.0 validation of generated native EPUB 2, EPUB 3 and KEPUB samples to pull request and release workflows.
+- Verify the EPUBCheck distribution archive with its published SHA-256 digest.
+- Correct EPUB 2 OPF and XHTML metadata that EPUBCheck rejected.
+- Synchronize package version 0.4.434, web stage 4.434 and Android build 4434.
+
 ## Stage 4.433 — Kobo spans in Android KEPUB exports
 
 - Generate Kobo reading-location spans in Flutter/Android KEPUB XHTML, splitting long text into Unicode-safe chunks and keeping links and inline images in their original order.

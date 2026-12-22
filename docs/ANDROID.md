@@ -1,6 +1,6 @@
-## Current Android status — version 0.4.433, Stage 4.433 / build 4433
+## Current Android status — version 0.4.434, Stage 4.434 / build 4434
 
-KEPUB exports now include Kobo reading-location spans. Android has on-device PDF OCR for Russian and English. Off mode preserves selectable page text without OCR; auto OCRs pages with fewer than 24 non-whitespace selectable characters; all OCRs every page. PDF-to-PDF can preserve original page artwork and add an invisible searchable text layer when OCR mode is auto or all. PDF-to-EPUB can retain each full-page image with selectable or OCR text in the same section; users can disable image preservation to reflow text. The build metadata follows the synchronized project version. See [PDF OCR across platforms](PDF_OCR.md) for mode behavior and limits.
+KEPUB exports now include Kobo reading-location spans. CI validates native EPUB 2, EPUB 3 and KEPUB sample packages with pinned EPUBCheck 5.4.0. Android has on-device PDF OCR for Russian and English. Off mode preserves selectable page text without OCR; auto OCRs pages with fewer than 24 non-whitespace selectable characters; all OCRs every page. PDF-to-PDF can preserve original page artwork and add an invisible searchable text layer when OCR mode is auto or all. PDF-to-EPUB can retain each full-page image with selectable or OCR text in the same section; users can disable image preservation to reflow text. The build metadata follows the synchronized project version. See [PDF OCR across platforms](PDF_OCR.md) for mode behavior and limits.
 
 ## Stage 4.396 — localize Android lazy-read source errors
 
@@ -388,7 +388,7 @@ The adapter reuses bounded ZIP preflight and local-record validation, rejects du
 
 ## Stage 4.277 offline KEPUB compatibility
 
-The offline Flutter importer accepts Kobo `.kepub` and `.kepub.epub` files through the EPUB 3 package parser. The output selector includes KEPUB and writes a valid EPUB 3 ZIP package using the `.kepub.epub` extension and `application/epub+zip` MIME type. Existing EPUB ZIP preflight, CRC checks, metadata, chapter structure, links, lists and supported images are retained. This compatibility adapter does not generate Kobo-specific `koboSpan` reading-statistics markup; it should be treated as EPUB3-compatible KEPUB packaging rather than a full Kobo-optimized publisher pipeline. Kobo firmware and third-party corpus validation remains outstanding.
+The offline Flutter importer accepts Kobo `.kepub` and `.kepub.epub` files through the EPUB 3 package parser. The output selector includes KEPUB and writes an EPUB 3 ZIP package using the `.kepub.epub` extension and `application/epub+zip` MIME type. Existing EPUB ZIP preflight, CRC checks, metadata, chapter structure, links, lists and supported images are retained. Stage 4.433 added Kobo `koboSpan` reading-location markers to Android KEPUB output. Full proprietary KEPUB feature coverage and physical Kobo firmware validation remain outstanding.
 
 ## Stage 4.276 offline RTF text conversion
 
