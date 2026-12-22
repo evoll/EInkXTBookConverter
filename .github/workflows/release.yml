@@ -34,7 +34,7 @@ jobs:
           - os: windows-latest
             artifact: win-x64
             executable: dist/EInkXTBookConverter/EInkXTBookConverter.exe
-          - os: macos-latest
+          - os: macos-15
             artifact: osx-arm64
             executable: dist/EInkXTBookConverter.app/Contents/MacOS/EInkXTBookConverter
           - os: macos-15-intel
