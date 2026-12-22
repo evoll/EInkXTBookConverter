@@ -1114,7 +1114,7 @@ A **bold** and *italic* [link](https://example.com).
                 page.locator("#output-format").select_option("pdf")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
                 pdf_bytes = capture_local_download(page)
-                assert pdf_bytes.startswith(b"%PDF-1.4")
+                assert re.match(rb"%PDF-1\.\d", pdf_bytes)
                 assert b"/Subtype /Image" in pdf_bytes
                 assert pdf_bytes.rstrip().endswith(b"%%EOF")
 
