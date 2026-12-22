@@ -3158,7 +3158,10 @@ class ConversionService {
         continue;
       }
       final match = RegExp(r'^( *)([-*+]|[0-9]+|[A-Za-z]+)(?:\.\s+|\s+)').firstMatch(paragraph);
-      if (match == null) {
+      final marker = match?.group(2) ?? '';
+      final alphabeticMarkerWithoutPeriod = RegExp(r'^[A-Za-z]+$').hasMatch(marker) &&
+          !(match?.group(0)?.contains('.') ?? false);
+      if (match == null || alphabeticMarkerWithoutPeriod) {
         flushLists();
         output.write('<p>${renderInline(paragraph).replaceAll('\n', '<br />')}</p>');
         continue;
