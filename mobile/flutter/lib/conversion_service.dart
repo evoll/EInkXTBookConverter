@@ -3163,8 +3163,11 @@ class ConversionService {
         continue;
       }
       final match = RegExp(r'^( *)([-*+]|[0-9]+|[A-Za-z]+)(?:\.\s+|\s+)').firstMatch(paragraph);
-      final alphabeticMarkerWithoutPeriod =
-          RegExp(r'^[A-Za-z]+
+      final alphabeticMarker = match?.group(2);
+      final alphabeticMarkerWithoutPeriod = alphabeticMarker != null &&
+          alphabeticMarker.runes.every((rune) =>
+              (rune >= 0x41 && rune <= 0x5a) || (rune >= 0x61 && rune <= 0x7a)) &&
+          !(match?.group(0)?.contains('.') ?? false);
       if (match == null || alphabeticMarkerWithoutPeriod) {
         flushLists();
         output.write('<p>${renderInline(paragraph).replaceAll('\n', '<br />')}</p>');
