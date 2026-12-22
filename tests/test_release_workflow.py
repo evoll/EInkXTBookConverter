@@ -1,183 +1,4 @@
-from pathlib import Path
-import json
-import re
-import textwrap
-
-
-def test_release_workflow_embedded_python_scripts_compile():
-    workflow = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "release.yml"
-    source = workflow.read_text(encoding="utf-8")
-    scripts = re.findall(
-        r"(?m)^[ \t]*python - <<'PY'\n(.*?)^[ \t]*PY[ \t]*$",
-        source,
-        flags=re.DOTALL,
-    )
-    assert len(scripts) == 2
-    for index, script in enumerate(scripts):
-        compile(textwrap.dedent(script), f"release-workflow-script-{index}", "exec")
-
-
-def test_tagged_release_uses_the_native_flutter_android_client():
-    root = Path(__file__).resolve().parents[1]
-    release_workflow = (root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
-    flutter_workflow = (root / ".github" / "workflows" / "flutter-android.yml").read_text(encoding="utf-8")
-
-    assert "needs: [build, android]" in release_workflow
-    assert "android/" not in release_workflow
-    assert "EInkXTBookConverter-android-" not in release_workflow
-    assert "mobile/flutter" in release_workflow
-    assert "flutter build apk --release --target-platform android-arm64" in flutter_workflow
-    assert "flutter build apk --release --target-platform android-arm" in flutter_workflow
-
-
-def test_release_workflow_publishes_all_versioned_platform_installers():
-    root = Path(__file__).resolve().parents[1]
-    workflow = (root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
-    package_script = (root / "tools" / "package_installers.py").read_text(encoding="utf-8")
-
-    assert "needs: [build, android]" in workflow
-    assert "EInkXTBookConverter-*-win-x64.exe" in workflow
-    assert "EInkXTBookConverter-*-win-x64-portable.zip" in workflow
-    assert "EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android" in workflow
-    assert "EInkXTBookConverter-*-android-*.apk" in workflow
-    assert "flutter build apk --release --target-platform android-arm64" in workflow
-    assert "flutter build apk --release --target-platform android-arm" in workflow
-
-    assert 'EInkXTBookConverter-{version}-win-{arch}.exe' in package_script
-    assert 'EInkXTBookConverter-{args.version}-win-{arch}-portable.zip' in package_script
-    assert 'EInkXTBookConverter-{version}-osx-{arch}.dmg' in package_script
-    assert 'EInkXTBookConverter-{version}-osx-{arch}.pkg' in package_script
-    assert 'EInkXTBookConverter-{version}-linux-{arch}.deb' in package_script
-    assert 'EInkXTBookConverter-{version}-linux-{arch}.rpm' in package_script
-    assert 'EInkXTBookConverter-{version}-linux-{arch}.run' in package_script
-    assert "def build_macos_pkg(" in package_script
-    assert "def build_linux_rpm(" in package_script
-    assert "def build_linux_run(" in package_script
-
-
-def test_flutter_android_ci_builds_separate_versioned_arm_apks():
-    root = Path(__file__).resolve().parents[1]
-    workflow = (root / ".github" / "workflows" / "flutter-android.yml").read_text(encoding="utf-8")
-    pubspec = (root / "mobile" / "flutter" / "pubspec.yaml").read_text(encoding="utf-8")
-    package_version = next(
-        line.split('"')[1]
-        for line in (root / "pyproject.toml").read_text(encoding="utf-8").splitlines()
-        if line.startswith("version = ")
-    )
-    web_version = json.loads((root / "web" / "version.json").read_text(encoding="utf-8"))
-    expected_build = web_version["stage"].replace(".", "")
-
-    assert "flutter build apk --release --target-platform android-arm64" in workflow
-    assert "flutter build apk --release --target-platform android-arm" in workflow
-    assert "EInkXTBookConverter-${VERSION}-android-arm64.apk" in workflow
-    assert "EInkXTBookConverter-${VERSION}-android-arm.apk" in workflow
-    assert "EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android" in workflow
-    assert f"version: {package_version}+{expected_build}" in pubspec
-
-
-def test_conversion_helper_and_engine_status_are_centered():
-    root = Path(__file__).resolve().parents[1]
-    stylesheet = (root / "web" / "style.css").read_text(encoding="utf-8")
-
-    assert ".convert-panel{display:grid;" in stylesheet
-    assert '.convert-panel > p[data-i18n="convertHelp"],\n.convert-panel > #api-status{' in stylesheet
-    assert 'max-width:none;' in stylesheet
-    assert 'justify-self:stretch;' in stylesheet
-    assert 'text-align:center;' in stylesheet
-
-
-
-def test_release_publisher_runs_only_for_version_tags_and_uses_unambiguous_commands():
-    root = Path(__file__).resolve().parents[1]
-    workflow = (root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
-    publish = workflow.split("  publish:", 1)[1]
-
-    assert "if: startsWith(github.ref, 'refs/tags/v')" in publish
-    android_signing = workflow.split("name: Configure Android release signing when repository secrets are present", 1)[1].split("name: Resolve Flutter dependencies", 1)[0]
-    android_certificate_check = workflow.split("name: Verify all release APKs use the configured production certificate", 1)[1].split("uses: actions/upload-artifact", 1)[0]
-    assert "if: startsWith(github.ref, 'refs/tags/v')" in android_signing
-    assert "if: startsWith(github.ref, 'refs/tags/v')" in android_certificate_check
-    assert "if: startsWith(github.ref, 'refs/tags/v')" in workflow.split("name: Configure Android release signing when repository secrets are present", 1)[1].split("name: Resolve Flutter dependencies", 1)[0]
-    assert "if: startsWith(github.ref, 'refs/tags/v')" in workflow.split("name: Verify all release APKs use the configured production certificate", 1)[1].split("uses: actions/upload-artifact", 1)[0]
-    assert 'checksums.write(f"{digest}  {asset.name}\\n")' in workflow
-    assert 'gh release create "$RELEASE_TAG" release-assets/* --title "EInkXT Book Converter $RELEASE_TAG" --target "$GITHUB_SHA" --generate-notes' in publish
-    assert 'gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" -f tag_name="$RELEASE_TAG" -f target_commitish="$GITHUB_SHA" --jq .body > release-notes.md' in publish
-    assert 'gh release view "$RELEASE_TAG"' in publish
-    assert 'git push --force origin "$GITHUB_SHA:refs/tags/$RELEASE_TAG"' in publish
-    assert publish.index('git push --force origin "$GITHUB_SHA:refs/tags/$RELEASE_TAG"') < publish.index('if gh release view "$RELEASE_TAG"')
-    assert 'gh release upload "$RELEASE_TAG" release-assets/* --clobber' in publish
-    assert '--notes-file release-notes.md' in publish
-    assert "permissions:\n  contents: write\n  actions: read" in workflow
-
-
-def test_release_workflow_serializes_build_and_publish_runs_per_ref():
-    root = Path(__file__).resolve().parents[1]
-    workflow = (root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
-
-    assert "concurrency:\n  group: desktop-release-${{ github.ref }}\n  cancel-in-progress: false" in workflow
-
-
-def test_android_workflow_checks_production_certificate_fingerprint_for_every_apk():
-    root = Path(__file__).resolve().parents[1]
-    workflow = (root / ".github" / "workflows" / "flutter-android.yml").read_text(encoding="utf-8")
-
-    assert 'EINKXT_PRODUCTION_SIGNING_CONFIGURED=true' in workflow
-    assert 'EINKXT_PRODUCTION_SIGNING_CONFIGURED=false' in workflow
-    assert 'keytool -exportcert -rfc -storetype PKCS12' in workflow
-    assert 'openssl x509 -noout -fingerprint -sha256' in workflow
-    assert 'verify --print-certs "$APK"' in workflow
-    assert "certificate SHA-256 digest:" in workflow
-    assert "ANDROID_DEBUG_KEYSTORE_BASE64" in workflow
-    assert 'EINKXT_DEBUG_KEYSTORE_PATH' in workflow
-    assert "flutter build apk --debug" in workflow
-    assert "Verify Android debug APK certificate" in workflow
-    assert "EINKXT_DEBUG_SIGNING_CONFIGURED=true" in workflow
-    assert "EINKXT_DEBUG_SIGNING_CONFIGURED=false" in workflow
-    assert "EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android-debug.apk" in workflow
-    assert "Dedicated Android debug signing certificate verified." in workflow
-    assert "fdfdf542a13fd646805ec63b2aec22c98ce0fad9636a366722ba72517c2f94ad" in workflow
-    assert "683a8857b7d6f72a5bd4b1bec5feb104ddffbc463d0631d0f9426526b4511307" in workflow
-    assert 'signingConfigs.debug' in (root / "mobile" / "flutter" / "android" / "app" / "build.gradle").read_text(encoding="utf-8")
-    assert 'EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android-arm64.apk' in workflow
-    assert 'EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android-arm.apk' in workflow
-    assert 'EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android-universal.apk' in workflow
-    assert 'Production signing certificate verified for ARM64, ARMv7 and universal APKs.' in workflow
-
-
-
-def test_tagged_android_release_requires_and_verifies_production_signing():
-    root = Path(__file__).resolve().parents[1]
-    workflow = (root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
-
-    assert 'secrets.ANDROID_KEYSTORE_BASE64' in workflow
-    assert 'Production Android signing secrets are required for tagged releases.' in workflow
-    assert 'keytool -list -storetype PKCS12' in workflow
-    assert 'Verify all release APKs use the configured production certificate' in workflow
-    assert 'openssl x509 -noout -fingerprint -sha256' in workflow
-    assert 'android-arm64.apk' in workflow
-    assert 'android-arm.apk' in workflow
-    assert 'android-universal.apk' in workflow
-    assert 'All tagged-release APKs are signed by the configured production certificate.' in workflow
-
-
-
-
-def test_flutter_dependencies_target_current_dart_and_plugin_apis():
-    root = Path(__file__).resolve().parents[1]
-    pubspec = (root / "mobile" / "flutter" / "pubspec.yaml").read_text(encoding="utf-8")
-    main = (root / "mobile" / "flutter" / "lib" / "main.dart").read_text(encoding="utf-8")
-
-    assert 'sdk: \">=3.14.0 <4.0.0\"' in pubspec
-    assert 'file_picker: ^13.6.3' in pubspec
-    assert 'xml: ^7.2.0' in pubspec
-    assert 'markdown: ^7.4.0' in pubspec
-    assert 'flutter_lints: ^6.0.0' in pubspec
-    assert 'FilePicker.pickFiles(' in main
-    assert 'FilePicker.saveFile(' in main
-    assert 'file.readAsBytes()' in main
-    assert 'allowMultiple:' not in main
-    assert 'FilePicker.platform.pickFiles(' not in main
-    assert 'FilePicker.platform.saveFile(' not in main
+YªçŠx-®éÜj×¢ëiºÚ+Š§j[h‘éÜ¢éíçŽyN‹Z–‹­¦ëeŠw¬Õ™É½´Á…Ñ¡±¥ˆ¥µÁ½ÉÐA…Ñ )¥µÁ½ÉÐ©Í½¸)¥µÁ½ÉÐÉ”)¥µÁ½ÉÐÑ•áÑÝÉ…À(()‘•˜Ñ•ÍÑ}É•±•…Í•}Ý½É­™±½Ý}•µ‰•‘‘•‘}ÁåÑ¡½¹}ÍÉ¥ÁÑÍ}½µÁ¥±” ¤è(€€€Ý½É­™±½Ü€ôA…Ñ ¡}}™¥±•}|¤¹É•Í½±Ù” ¤¹Á…É•¹ÑÍlÅt€¼€ˆ¹¥Ñ¡Õˆˆ€¼€‰Ý½É­™±½ÝÌˆ€¼€‰É•±•…Í”¹åµ°ˆ(€€€Í½ÕÉ”€ôÝ½É­™±½Ü¹É•…‘}Ñ•áÐ¡•¹½‘¥¹œô‰ÕÑ˜´àˆ¤(€€€ÍÉ¥ÁÑÌ€ôÉ”¹™¥¹‘…±° (€€€€€€€Èˆ ý´¥ylqÑt©ÁåÑ¡½¸€´€ððAdq¸ ¸¨ü¥ylqÑt©AelqÑt¨ˆ°(€€€€€€€Í½ÕÉ”°(€€€€€€€™±…ÌõÉ”¹=Q10°(€€€€¤(€€€…ÍÍ•ÉÐ±•¸¡ÍÉ¥ÁÑÌ¤€ôô€È(€€€™½È¥¹‘•à°ÍÉ¥ÁÐ¥¸•¹Õµ•É…Ñ”¡ÍÉ¥ÁÑÌ¤è(€€€€€€€½µÁ¥±”¡Ñ•áÑÝÉ…À¹‘•‘•¹Ð¡ÍÉ¥ÁÐ¤°˜‰É•±•…Í”µÝ½É­™±½ÜµÍÉ¥ÁÐµí¥¹‘•áôˆ°€‰•á•Œˆ¤(()‘•˜Ñ•ÍÑ}Ñ…•‘}É•±•…Í•}ÕÍ•Í}Ñ¡•}¹…Ñ¥Ù•}™±ÕÑÑ•É}…¹‘É½¥‘}±¥•¹Ð ¤è(€€€É½½Ð€ôA…Ñ ¡}}™¥±•}|¤¹É•Í½±Ù” ¤¹Á…É•¹ÑÍlÅt(€€€É•±•…Í•}Ý½É­™±½Ü€ô€¡É½½Ð€¼€ˆ¹¥Ñ¡Õˆˆ€¼€‰Ý½É­™±½ÝÌˆ€¼€‰É•±•…Í”¹åµ°ˆ¤¹É•…‘}Ñ•áÐ¡•¹½‘¥¹œô‰ÕÑ˜´àˆ¤(€€€™±ÕÑÑ•É}Ý½É­™±½Ü€ô€¡É½½Ð€¼€ˆ¹¥Ñ¡Õˆˆ€¼€‰Ý½É­™±½ÝÌˆ€¼€‰™±ÕÑÑ•Èµ…¹‘É½¥¹åµ°ˆ¤¹É•…‘}Ñ•áÐ¡•¹½‘¥¹œô‰ÕÑ˜´àˆ¤((€€€…ÍÍ•ÉÐ€‰¹••‘Ìèm‰Õ¥±°…¹‘É½¥°•ÁÕ‰¡•­tˆ¥¸É•±•…Í•}Ý½É­™±½Ü(€€€…ÍÍ•ÉÐ€‰…¹‘É½¥¼ˆ¹½Ð¥¸É•±•…Í•}Ý½É­™±½Ü(€€€…ÍÍ•ÉÐ€‰%¹­aQ	½½­½¹Ù•ÉÑ•Èµ…¹‘É½¥´ˆ¹½Ð¥¸É•±•…Í•}Ý½É­™±½Ü(€€€…ÍÍ•ÉÐ€‰µ½‰¥±”½™±ÕÑÑ•Èˆ¥¸É•±•…Í•}Ý½É­™±½Ü(€€€…ÍÍ•ÉÐ€‰™±ÕÑÑ•È‰Õ¥±…Á¬€´µÉ•±•…Í”€´µÑ…É•ÐµÁ±…Ñ™½É´…¹‘É½¥µ…É´ØÐˆ¥¸™±ÕÑÑ•É}Ý½É­™±½Ü(€€€…ÍÍ•ÉÐ€‰™±ÕÑÑ•È‰Õ¥±…Á¬€´µÉ•±•…Í”€´µÑ…É•ÐµÁ±…Ñ™½É´…¹‘É½¥µ…É´ˆ¥¸™±ÕÑÑ•É}Ý½É­™±½Ü(()‘•˜Ñ•ÍÑ}É•±•…Í•}Ý½É­™±½Ý}ÁÕ‰±¥Í¡•Í}…±±}Ù•ÉÍ¥½¹•‘}Á±…Ñ™½Éµ}¥¹ÍÑ…±±•ÉÌ ¤è(€€€É½½Ð€ôA…Ñ ¡}}™¥±•}|¤¹É•Í½±Ù” ¤¹Á…É•¹ÑÍlÅt(€€€Ý½É­™±½Ü€ô€¡É½½Ð€¼€ˆ¹¥Ñ¡Õˆˆ€¼€‰Ý½É­™±½ÝÌˆ€¼€‰É•±•…Í”¹åµ°ˆ¤¹É•…‘}Ñ•áÐ¡•¹½‘¥¹œô‰ÕÑ˜´àˆ¤(€€€Á…­…•}ÍÉ¥ÁÐ€ô€¡É½½Ð€¼€‰Ñ½½±Ìˆ€¼€‰Á…­…•}¥¹ÍÑ…±±•ÉÌ¹Áäˆ¤¹É•…‘}Ñ•áÐ¡•¹½‘¥¹œô‰ÕÑ˜´àˆ¤((€€€…ÍÍ•ÉÐ€‰¹••‘Ìèm‰Õ¥±°…¹‘É½¥°•ÁÕ‰¡•­tˆ¥¸Ý½É­™±½Ü(€€€…ÍÍ•ÉÐ€‰%¹­aQ	½½­½¹Ù•ÉÑ•È´¨µÝ¥¸µàØÐ¹•á”ˆ¥¸Ý½É­™±½Ü(€€€…ÍÍ•ÉÐ€‰%¹­aQ	½½­½¹Ù•ÉÑ•È´¨µÝ¥¸µàØÐµÁ½ÉÑ…‰±”¹é¥Àˆ¥¸Ý½É­™±½Ü(€€€…ÍÍ•ÉÐ€‰%¹­aQ	½½­½¹Ù•ÉÑ•È´‘íìÍÑ•ÁÌ¹Á…­…”µÙ•ÉÍ¥½¸¹½ÕÑÁÕÑÌ¹Ù•ÉÍ¥½¸õôµ…¹‘É½¥ˆ¥¸Ý½É­™±½Ü(€€€…ÍÍ•ÉÐ€‰%¹­aQ	½½­½¹Ù•ÉÑ•È´¨µ…¹‘É½¥´¨¹…Á¬ˆ¥¸Ý½É­™±½Ü(€€€…ÍÍ•ÉÐ€‰™±ÕÑÑ•È‰Õ¥±…Á¬€´µÉ•±•…Í”€´µÑ…É•ÐµÁ±…Ñ™½É´…¹‘É½¥µ…É´ØÐˆ¥¸Ý½É­™±½Ü(€€€…ÍÍ•ÉÐ€‰™±ÕÑÑ•È‰Õ¥±…Á¬€´µÉ•±•…Í”€´µÑ…É•ÐµÁ±…Ñ™½É´…¹‘É½¥µ…É´ˆ¥¸Ý½É­™±½Ü((€€€…ÍÍ•ÉÐ€%¹­aQ	½½­½¹Ù•ÉÑ•ÈµíÙ•ÉÍ¥½¹ôµÝ¥¸µí…É¡ô¹•á”œ¥¸Á…­…•}ÍÉ¥ÁÐ(€€€…ÍÍ•ÉÐ€%¹­aQ	½½­½¹Ù•ÉÑ•Èµí…ÉÌ¹Ù•ÉÍ¥½¹ôµÝ¥¸µí…É¡ôµÁ½ÉÑ…‰±”¹é¥Àœ¥¸Á…­…•}ÍÉ¥ÁÐ(€€€…ÍÍ•ÉÐ€%¹­aQ	½½­½¹Ù•ÉÑ•ÈµíÙ•ÉÍ¥½¹ôµ½Íàµí…É¡ô¹‘µœœ¥¸Á…­…•}ÍÉ¥ÁÐ(€€€…ÍÍ•ÉÐ€%¹­aQ	½½­½¹Ù•ÉÑ•ÈµíÙ•ÉÍ¥½¹ôµ½Íàµí…É¡ô¹Á­œœ¥¸Á…­…•}ÍÉ¥ÁÐ(€€€…ÍÍ•ÉÐ€%¹­aQ	½½­½¹Ù•ÉÑ•ÈµíÙ•ÉÍ¥½¹ôµ±¥¹Õàµí…É¡ô¹‘•ˆœ¥¸Á…­…•}ÍÉ¥ÁÐ(€€€…ÍÍ•ÉÐ€%¹­aQ	½½­½¹Ù•ÉÑ•ÈµíÙ•ÉÍ¥½¹ôµ±¥¹Õàµí…É¡ô¹ÉÁ´œ¥¸Á…­…•}ÍÉ¥ÁÐ(€€€…ÍÍ•ÉÐ€%¹­aQ	½½­½¹Ù•ÉÑ•ÈµíÙ•ÉÍ¥½¹ôµ±¥¹Õàµí…É¡ô¹ÉÕ¸œ¥¸Á…­…•}ÍÉ¥ÁÐ(€€€…ÍÍ•ÉÐ€‰‘•˜‰Õ¥±‘}µ…½Í}Á­œ ˆ¥¸Á…­…•}ÍÉ¥ÁÐ(€€€…ÍÍ•ÉÐ€‰‘•˜‰Õ¥±‘}±¥¹Õá}ÉÁ´ ˆ¥¸Á…­…•}ÍÉ¥ÁÐ(€€€…ÍÍ•ÉÐ€‰‘•˜‰Õ¥±‘}±¥¹Õá}ÉÕ¸ ˆ¥¸Á…­…•}ÍÉ¥ÁÐ(()‘•˜Ñ•ÍÑ}™±ÕÑÑ•É}…¹‘É½¥‘}¥}‰Õ¥±‘Í}Í•Á…É…Ñ•}Ù•ÉÍ¥½¹•‘}…Éµ}…Á­Ì ¤è(€€€É½½Ð€ôA…Ñ ¡}}™¥±•}|¤¹É•Í½±Ù” ¤¹Á…É•¹ÑÍlÅt(€€€Ý½É­™±½Ü€ô€¡É½½Ð€¼€ˆ¹¥Ñ¡Õˆˆ€¼€‰Ý½É­™±½ÝÌˆ€¼€‰™±ÕÑÑ•Èµ…¹‘É½¥¹åµ°ˆ¤¹É•…‘}Ñ•áÐ¡•¹½‘¥¹œô‰ÕÑ˜´àˆ¤(€€€ÁÕ‰ÍÁ•Œ€ô€¡É½½Ð€¼€‰µ½‰¥±”ˆ€¼€‰™±ÕÑÑ•Èˆ€¼€‰ÁÕ‰ÍÁ•Œ¹å…µ°ˆ¤¹É•…‘}Ñ•áÐ¡•¹½‘¥¹œô‰ÕÑ˜´àˆ¤(€€€Á…­…•}Ù•ÉÍ¥½¸€ô¹•áÐ (€€€€€€€±¥¹”¹ÍÁ±¥Ð œˆœ¥lÅt(€€€€€€€™½È±¥¹”¥¸€¡É½½Ð€¼€‰ÁåÁÉ½©•Ð¹Ñ½µ°ˆ¤¹É•…‘}Ñ•áÐ¡•¹½‘¥¹œô‰ÕÑ˜´àˆ¤¹ÍÁ±¥Ñ±¥¹•Ì ¤(€€€€€€€¥˜±¥¹”¹ÍÑ…ÉÑÍÝ¥Ñ  ‰Ù•ÉÍ¥½¸€ô€ˆ¤(€€€€¤(€€€Ý•‰}Ù•ÉÍ¥½¸€ô©Í½¸¹±½…‘Ì ¡É½½Ð€¼€‰Ý•ˆˆ€¼€‰Ù•ÉÍ¥½¸¹©Í½¸ˆ¤¹É•…‘}Ñ•áÐ¡•¹½‘¥¹œô‰ÕÑ˜´àˆ¤¤(€€€•áÁ•Ñ•‘}‰Õ¥±€ôÝ•‰}Ù•ÉÍ¥½¹l‰ÍÑ…”‰t¹É•Á±…” ˆ¸ˆ°€ˆˆ¤((€€€…ÍÍ•ÉÐ€‰™±ÕÑÑ•È‰Õ¥±…Á¬€´µÉ•±•…Í”€´µÑ…É•ÐµÁ±…Ñ™½É´…¹‘É½¥µ…É´ØÐˆ¥¸Ý½É­™±½Ü(€€€…ÍÍ•ÉÐ€‰™±ÕÑÑ•È‰Õ¥±…Á¬€´µÉ•±•…Í”€´µÑ…É•ÐµÁ±…Ñ™½É´…¹‘É½¥µ…É´ˆ¥¸Ý½É­™±½Ü(€€€…ÍÍ•ÉÐ€‰%¹­aQ	½½­½¹Ù•ÉÑ•È´‘íYIM%=9ôµ…¹‘É½¥µ…É´ØÐ¹…Á¬ˆ¥¸Ý½É­™±½Ü(€€€…ÍÍ•ÉÐ€‰%¹­aQ	½½­½¹Ù•ÉÑ•È´‘íYIM%=9ôµ…¹‘É½¥µ…É´¹…Á¬ˆ¥¸Ý½É­™±½Ü(€€€…ÍÍ•ÉÐ€‰%¹­aQ	½½­½¹Ù•ÉÑ•È´‘íìÍÑ•ÁÌ¹Á…­…”µÙ•ÉÍ¥½¸¹½ÕÑÁÕÑÌ¹Ù•ÉÍ¥½¸õôµ…¹‘É½¥ˆ¥¸Ý½É­™±½Ü(€€€…ÍÍ•ÉÐ˜‰Ù•ÉÍ¥½¸èíÁ…­…•}Ù•ÉÍ¥½¹ô­í•áÁ•Ñ•‘}‰Õ¥±‘ôˆ¥¸ÁÕ‰ÍÁ•Œ(()‘•˜Ñ•ÍÑ}½¹Ù•ÉÍ¥½¹}¡•±Á•É}…¹‘}•¹¥¹•}ÍÑ…ÑÕÍ}…É•}•¹Ñ•É• ¤è(€€€É½½Ð€ôA…Ñ ¡}}™¥±•}|¤¹É•Í½±Ù” ¤¹Á…É•¹ÑÍlÅt(€€€ÍÑå±•Í¡••Ð€ô€¡É½½Ð€¼€‰Ý•ˆˆ€¼€‰ÍÑå±”¹ÍÌˆ¤¹É•…‘}Ñ•áÐ¡•¹½‘¥¹œô‰ÕÑ˜´àˆ¤((€€€…ÍÍ•ÉÐ€ˆ¹½¹Ù•ÉÐµÁ…¹•±í‘¥ÍÁ±…äéÉ¥ìˆ¥¸ÍÑå±•Í¡••Ð(€€€…ÍÍ•ÉÐ€œ¹½¹Ù•ÉÐµÁ…¹•°€øÁm‘…Ñ„µ¤Äá¸ô‰½¹Ù•ÉÑ!•±À‰t±q¸¹½¹Ù•ÉÐµÁ…¹•°€ø€…Á¤µÍÑ…ÑÕÍìœ¥¸ÍÑå±•Í¡••Ð(€€€…ÍÍ•ÉÐ€µ…àµÝ¥‘Ñ é¹½¹”ìœ¥¸ÍÑå±•Í¡••Ð(€€€…ÍÍ•ÉÐ€©ÕÍÑ¥™äµÍ•±˜éÍÑÉ•Ñ ìœ¥¸ÍÑå±•Í¡••Ð(€€€…ÍÍ•ÉÐ€Ñ•áÐµ…±¥¸é•¹Ñ•Èìœ¥¸ÍÑå±•Í¡••Ð((()‘•˜Ñ•ÍÑ}É•±•…Í•}ÁÕ‰±¥Í¡•É}ÉÕ¹Í}½¹±å}™½É}Ù•ÉÍ¥½¹}Ñ…Í}…¹‘}ÕÍ•Í}Õ¹…µ‰¥Õ½ÕÍ}½µµ…¹‘Ì ¤è(€€€É½½Ð€ôA…Ñ ¡}}™¥±•}|¤¹É•Í½±Ù” ¤¹Á…É•¹ÑÍlÅt(€€€Ý½É­™±½Ü€ô€¡É½½Ð€¼€ˆ¹¥Ñ¡Õˆˆ€¼€‰Ý½É­™±½ÝÌˆ€¼€‰É•±•…Í”¹åµ°ˆ¤¹É•…‘}Ñ•áÐ¡•¹½‘¥¹œô‰ÕÑ˜´àˆ¤(€€€ÁÕ‰±¥Í €ôÝ½É­™±½Ü¹ÍÁ±¥Ð ˆ€ÁÕ‰±¥Í èˆ°€Ä¥lÅt((€€€…ÍÍ•ÉÐ€‰¥˜èÍÑ…ÉÑÍ]¥Ñ ¡¥Ñ¡Õˆ¹É•˜°€É•™Ì½Ñ…Ì½Øœ¤ˆ¥¸ÁÕ‰±¥Í (€€€…¹‘É½¥‘}Í¥¹¥¹œ€ôÝ½É­™±½Ü¹ÍÁ±¥Ð ‰¹…µ”è½¹™¥ÕÉ”¹‘É½¥É•±•…Í”Í¥¹¥¹œÝ¡•¸É•Á½Í¥Ñ½ÉäÍ•É•ÑÌ…É”ÁÉ•Í•¹Ðˆ°€Ä¥lÅt¹ÍÁ±¥Ð ‰¹…µ”èI•Í½±Ù”±ÕÑÑ•È‘•Á•¹‘•¹¥•Ìˆ°€Ä¥lÁt(€€€…¹‘É½¥‘}•ÉÑ¥™¥…Ñ•}¡•¬€ôÝ½É­™±½Ü¹ÍÁ±¥Ð ‰¹…µ”èY•É¥™ä…±°É•±•…Í”A-ÌÕÍ”Ñ¡”½¹™¥ÕÉ•ÁÉ½‘ÕÑ¥½¸•ÉÑ¥™¥…Ñ”ˆ°€Ä¥lÅt¹ÍÁ±¥Ð ‰ÕÍ•Ìè…Ñ¥½¹Ì½ÕÁ±½…µ…ÉÑ¥™…Ðˆ°€Ä¥lÁt(€€€…ÍÍ•ÉÐ€‰¥˜èÍÑ…ÉÑÍ]¥Ñ ¡¥Ñ¡Õˆ¹É•˜°€É•™Ì½Ñ…Ì½Øœ¤ˆ¥¸…¹‘É½¥‘}Í¥¹¥¹œ(€€€…ÍÍ•ÉÐ€‰¥˜èÍÑ…ÉÑÍ]¥Ñ ¡¥Ñ¡Õˆ¹É•˜°€É•™Ì½Ñ…Ì½Øœ¤ˆ¥¸…¹‘É½¥‘}•ÉÑ¥™¥…Ñ•}¡•¬(€€€…ÍÍ•ÉÐ€‰¥˜èÍÑ…ÉÑÍ]¥Ñ ¡¥Ñ¡Õˆ¹É•˜°€É•™Ì½Ñ…Ì½Øœ¤ˆ¥¸Ý½É­™±½Ü¹ÍÁ±¥Ð ‰¹…µ”è½¹™¥ÕÉ”¹‘É½¥É•±•…Í”Í¥¹¥¹œÝ¡•¸É•Á½Í¥Ñ½ÉäÍ•É•ÑÌ…É”ÁÉ•Í•¹Ðˆ°€Ä¥lÅt¹ÍÁ±¥Ð ‰¹…µ”èI•Í½±Ù”±ÕÑÑ•È‘•Á•¹‘•¹¥•Ìˆ°€Ä¥lÁt(€€€…ÍÍ•ÉÐ€‰¥˜èÍÑ…ÉÑÍ]¥Ñ ¡¥Ñ¡Õˆ¹É•˜°€É•™Ì½Ñ…Ì½Øœ¤ˆ¥¸Ý½É­™±½Ü¹ÍÁ±¥Ð ‰¹…µ”èY•É¥™ä…±°É•±•…Í”A-ÌÕÍ”Ñ¡”½¹™¥ÕÉ•ÁÉ½‘ÕÑ¥½¸•ÉÑ¥™¥…Ñ”ˆ°€Ä¥lÅt¹ÍÁ±¥Ð ‰ÕÍ•Ìè…Ñ¥½¹Ì½ÕÁ±½…µ…ÉÑ¥™…Ðˆ°€Ä¥lÁt(€€€…ÍÍ•ÉÐ€¡•­ÍÕµÌ¹ÝÉ¥Ñ”¡˜‰í‘¥•ÍÑô€í…ÍÍ•Ð¹¹…µ•õqq¸ˆ¤œ¥¸Ý½É­™±½Ü(€€€…ÍÍ•ÉÐ€ É•±•…Í”É•…Ñ”€ˆ‘I1M}QˆÉ•±•…Í”µ…ÍÍ•ÑÌ¼¨€´µÑ¥Ñ±”€‰%¹­aP	½½¬½¹Ù•ÉÑ•È€‘I1M}Qˆ€´µÑ…É•Ð€ˆ‘%Q!U	}M!ˆ€´µ•¹•É…Ñ”µ¹½Ñ•Ìœ¥¸ÁÕ‰±¥Í (€€€…ÍÍ•ÉÐ€ …Á¤€‰É•Á½Ì¼‘í%Q!U	}IA=M%Q=Ieô½É•±•…Í•Ì½•¹•É…Ñ”µ¹½Ñ•Ìˆ€µ˜Ñ…}»^9æÚ$z{-®éÜj×lePicker.platform.saveFile(' not in main
     assert 'withData: true' not in main
 
 def test_flutter_android_toolchain_versions_are_pinned_to_current_compatible_stable_releases():
