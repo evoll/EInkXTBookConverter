@@ -3287,7 +3287,10 @@ class ConversionService {
         if (end > characters.length) end = characters.length;
         final chunk = String.fromCharCodes(characters, start, end);
         koboSpanNumber++;
-        output.write('<span class="koboSpan" id="kobo.$koboChapterNumber.$koboSpanNumber">${_escapeXml(chunk)}</span>');
+        output.write(
+          '<span class="koboSpan" id="kobo.$koboChapterNumber.$koboSpanNumber">'
+          '${_escapeXml(chunk)}</span>',
+        );
         start = end;
       }
       return output.toString();
