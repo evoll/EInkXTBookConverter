@@ -120,7 +120,13 @@ def _write_xhtml(book: BookDocument, version: str, resource_map: dict[str, str] 
     html = ET.Element(f'{{{XHTML_NS}}}html', {'{http://www.w3.org/XML/1998/namespace}lang': book.metadata.language or 'en'})
     head = ET.SubElement(html, f'{{{XHTML_NS}}}head')
     ET.SubElement(head, f'{{{XHTML_NS}}}title').text = book.metadata.title or 'Book'
-    ET.SubElement(head, f'{{{XHTML_NS}}}meta', {'charset': 'utf-8'})
+    if version == '2.0':
+        ET.SubElement(head, f'{{{XHTML_NS}}}meta', {
+            'http-equiv': 'Content-Type',
+            'content': 'application/xhtml+xml; charset=utf-8',
+        })
+    else:
+        ET.SubElement(head, f'{{{XHTML_NS}}}meta', {'charset': 'utf-8'})
     ET.SubElement(head, f'{{{XHTML_NS}}}link', {'rel':'stylesheet', 'type':'text/css', 'href':stylesheet_href})
     body = ET.SubElement(html, f'{{{XHTML_NS}}}body')
     selected = body_indices if body_indices is not None else list(range(len(book.bodies)))
@@ -246,8 +252,13 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None, c
         package_attrs.pop('prefix', None)  # EPUB 3 package extension declaration.
     # Retain package-level EPUB extensions (prefixes, rendition metadata, etc.)
     # while regenerating the structural attributes controlled by this exporter.
-    package_attrs.update({'version': version, 'unique-identifier': uid_id,
-                          '{http://www.w3.org/XML/1998/namespace}lang': book.metadata.language or 'en'})
+    package_attrs.update({'version': version, 'unique-identifier': uid_id})
+    package_lang_attr = '{http://www.w3.org/XML/1998/namespace}lang'
+    if version == '2.0':
+        # The EPUB 2 OPF schema does not allow xml:lang on the package element.
+        package_attrs.pop(package_lang_attr, None)
+    else:
+        package_attrs[package_lang_attr] = book.metadata.language or 'en'
     opf = ET.Element(f'{{{OPF_NS}}}package', package_attrs)
     metadata = ET.SubElement(opf, f'{{{OPF_NS}}}metadata',
                             dict(book.properties.get('epub_metadata_attributes', {})))

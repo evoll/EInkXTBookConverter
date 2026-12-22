@@ -2,6 +2,7 @@
 
 - Add official EPUBCheck 5.4.0 conformance smoke validation for native EPUB 2, EPUB 3 and KEPUB outputs in pull request and release workflows.
 - Verify the official distribution archive against its published SHA-256 digest before running it.
+- Fix EPUB 2 conformance issues found by EPUBCheck: remove unsupported package-level `xml:lang` and emit an XHTML 1.1-compatible Content-Type declaration.
 - Synchronize package version 0.4.434, web stage 4.434 and Android build 4434.
 
 ## Validation
