@@ -20,7 +20,7 @@ Future<void> main(List<String> args) async {
   sourceArchive.add(ArchiveFile.string('OEBPS/package.opf',
     '<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" xmlns:dc="http://purl.org/dc/elements/1.1/" version="3.0" unique-identifier="book-id"><metadata><dc:identifier id="book-id">urn:einkxt:android-epubcheck</dc:identifier><dc:title>Android EPUBCheck sample</dc:title><dc:creator>EInkXT Book Converter</dc:creator><dc:language>en</dc:language></metadata><manifest><item id="chapter" href="text/chapter.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="chapter"/></spine></package>'));
   sourceArchive.add(ArchiveFile.string('OEBPS/text/chapter.xhtml',
-    '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>Sample</title></head><body><h1>Chapter</h1><p>Text with <em>emphasis</em>.</p></body></html>'));
+    '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>Sample</title></head><body><h1>Chapter</h1><p>Text with <em>emphasis</em>.</p><ol><li>First point</li><li>Second point</li></ol></body></html>'));
   final input = Uint8List.fromList(ZipEncoder().encodeBytes(sourceArchive));
   const service = ConversionService();
   const formats = <String, String>{'epub2':'android-epub2.epub','epub':'android-epub3.epub','kepub':'android-kepub.epub'};
