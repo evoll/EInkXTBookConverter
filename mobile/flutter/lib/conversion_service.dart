@@ -3081,6 +3081,7 @@ class ConversionService {
     List<String> paragraphs,
     String Function(String) renderInline, {
     Map<int, String> listTypes = const <int, String>{},
+    bool epub2 = false,
   }) {
     final output = StringBuffer();
     final listStack = <Map<String, dynamic>>[];
@@ -3120,18 +3121,22 @@ class ConversionService {
       final type = node['type'] as String;
       final ordered = type != '-';
       final tag = ordered ? 'ol' : 'ul';
-      final typeAttribute = ordered && type != '1' ? ' type="$type"' : '';
+      final typeAttribute = !epub2 && ordered && type != '1' ? ' type="$type"' : '';
       final start = node['start'] as int;
-      final startAttribute = ordered && start != 1 ? ' start="$start"' : '';
+      final startAttribute = !epub2 && ordered && start != 1 ? ' start="$start"' : '';
       final items = (node['items'] as List<Map<String, dynamic>>).map((item) {
         final value = item['value'] as int;
         final expected = item['expected'] as int;
-        final valueAttribute = ordered && value != expected ? ' value="$value"' : '';
+        final valueAttribute = !epub2 && ordered && value != expected ? ' value="$value"' : '';
         final children = item['children'] as List<Map<String, dynamic>>;
         final nested = children.map(renderList).join();
-        return '<li$valueAttribute>${renderInline(item['text'] as String)}$nested</li>';
+        final marker = epub2 && ordered
+            ? '<span>${_escapeXml(_orderedListMarker(value, type))}</span>'
+            : '';
+        return '<li$valueAttribute>$marker${renderInline(item['text'] as String)}$nested</li>';
       }).join();
-      return '<$tag$typeAttribute$startAttribute>$items</$tag>';
+      final epub2OrderedStyle = epub2 && ordered ? ' style="list-style-type: none;"' : '';
+      return '<$tag$typeAttribute$startAttribute$epub2OrderedStyle>$items</$tag>';
     }
 
     void flushLists() {
@@ -3374,6 +3379,7 @@ class ConversionService {
         section.paragraphs,
         renderEpubInline,
         listTypes: section.listTypes,
+        epub2: epub2,
       );
       final headingLevel = section.level.clamp(1, 6);
       final chapterHeading = section.title.isEmpty ? '' : '<h$headingLevel>${renderEpubInline(section.title)}</h$headingLevel>';
