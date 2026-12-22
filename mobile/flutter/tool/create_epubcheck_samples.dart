@@ -25,7 +25,7 @@ Future<void> main(List<String> args) async {
   const service = ConversionService();
   const formats = <String, String>{'epub2':'android-epub2.epub','epub':'android-epub3.epub','kepub':'android-kepub.epub'};
   for (final entry in formats.entries) {
-    final result = await service.convert(fileName:'source.epub',input:input,outputFormat:entry.key);
+    final result = await service.convert(fileName:'source.epub',input:input,outputFormat:entry.key,splitChapters:true);
     if (result.bytes.isEmpty || result.mimeType != 'application/epub+zip') throw StateError('Invalid Android EPUB export.');
     final exported = ZipDecoder().decodeBytes(result.bytes);
     final chapter = exported.files.firstWhere((file) => file.name.startsWith('EPUB/text/') && file.name.endsWith('.xhtml'));
