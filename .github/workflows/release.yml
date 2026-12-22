@@ -287,9 +287,27 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  epubcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install the native EPUB exporter
+        run: python -m pip install -e .
+      - name: Generate EPUB 2, EPUB 3 and KEPUB samples
+        run: python tools/create_epubcheck_samples.py "$RUNNER_TEMP/epubcheck-samples"
+      - name: Validate generated packages with pinned EPUBCheck
+        run: bash tools/run_epubcheck_smoke.sh "$RUNNER_TEMP/epubcheck-samples"
+
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build, android]
+    needs: [build, android, epubcheck]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

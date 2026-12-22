@@ -1,9 +1,9 @@
 name: einkxt_book_converter
 description: Native offline ebook conversion for e-ink readers.
 publish_to: none
- # Stage 4.433: add Kobo reading-location spans to Android KEPUB exports.
+ # Stage 4.434: run pinned EPUBCheck against generated EPUB packages in CI.
  # Batch output reserves collision-safe temporary handoff files.
-version: 0.4.433+4433
+version: 0.4.434+4434
 environment:
   sdk: ">=3.14.0 <4.0.0"
 dependencies:
