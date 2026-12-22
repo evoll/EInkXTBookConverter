@@ -241,11 +241,16 @@ jobs:
 
   android-emulator-smoke:
     needs: flutter
-    runs-on: macos-15-intel
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - name: Check out repository smoke-test script
         uses: actions/checkout@v7
+      - name: Enable KVM group permissions
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
       - name: Set up Java for Android SDK tools
         uses: actions/setup-java@v5
         with:
@@ -258,8 +263,6 @@ jobs:
           path: android-artifacts
       - name: Verify universal APK installation and launch
         uses: reactivecircus/android-emulator-runner@v2
-        env:
-          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           arch: x86_64
