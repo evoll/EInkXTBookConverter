@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:archive/archive.dart';
@@ -26,6 +27,9 @@ Future<void> main(List<String> args) async {
   for (final entry in formats.entries) {
     final result = await service.convert(fileName:'source.epub',input:input,outputFormat:entry.key);
     if (result.bytes.isEmpty || result.mimeType != 'application/epub+zip') throw StateError('Invalid Android EPUB export.');
+    final exported = ZipDecoder().decodeBytes(result.bytes);
+    final chapter = exported.files.firstWhere((file) => file.name.endsWith('chapter-001.xhtml'));
+    stdout.writeln('Generated XHTML: ' + utf8.decode(chapter.content as List<int>));
     final output = File(outputDirectory.path + Platform.pathSeparator + entry.value);
     await output.writeAsBytes(result.bytes,flush:true);
     stdout.writeln(output.path);
