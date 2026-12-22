@@ -72,7 +72,7 @@
 ## Current cross-platform PDF gaps
 
 - Desktop and the self-hosted native API support selectable reflowed PDF export and optional searchable PDF output that preserves source page artwork.
-- GitHub Pages now supports opt-in searchable OCR output for PDF input; normal book-to-PDF export remains image-based.
+- GitHub Pages supports both opt-in source-preserving searchable PDF output for PDF input and reflowed book-to-PDF output with an invisible selectable text layer over the rendered page artwork.
 - Android can OCR PDF input offline and can optionally retain original pages in a searchable PDF output.
 - Android PDF-to-EPUB can retain page images alongside extracted/OCR text; other PDF-to-book/document outputs keep reflowed text. PDF-to-PDF can preserve original page artwork and add an invisible text layer. See [PDF OCR across platforms](PDF_OCR.md) for modes and safety limits.
 
