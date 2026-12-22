@@ -1,3 +1,10 @@
+## Stage 4.432 — preserve Android PDF pages in EPUB
+
+- Keep each rendered source page as a full-page image in a matching EPUB section, with selectable PDF text or offline OCR text following the image.
+- Allow users to disable page preservation and keep the existing reflowed-text conversion.
+- Limit PDF input to the existing Android page and OCR caps, each JPEG to 32 MiB and aggregate JPEG output to 64 MiB.
+- Synchronize package version 0.4.432, web stage 4.432 and Android build 4432.
+
 ## Stage 4.431 — selectable browser-generated PDF text
 
 - Keep raster pages as the visual layer and overlay invisible Unicode text captured from the same layout pass.

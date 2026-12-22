@@ -301,6 +301,85 @@ class ConversionService {
     List<Map<String, Object?>> approvals = const <Map<String, Object?>>[],
   }) => Isolate.run(() => _repairEpubInIsolate(fileName, input, approvals));
 
+  /// Builds an EPUB with one intact rendered PDF page and its extracted/OCR text per section.
+  Future<ConvertedBook> convertPdfPagesToEpub({
+    required String sourceFileName,
+    required String title,
+    required List<Object?> pages,
+    String pageLabel = 'Page',
+    bool epub2 = false,
+    Map<String, Object> metadataEdits = const {},
+    Map<String, Object> coverOverride = const {},
+  }) => Isolate.run(() {
+    if (pages.isEmpty || pages.length > 1000) {
+      throw const FormatException('PDF-to-EPUB output must contain between 1 and 1,000 pages.');
+    }
+    final sections = <BookSection>[];
+    final assets = <BookAsset>[];
+    var totalImageBytes = 0;
+    var totalTextChars = 0;
+    for (var index = 0; index < pages.length; index++) {
+      final rawPage = pages[index];
+      if (rawPage is! Map) throw const FormatException('PDF page data is invalid.');
+      final rawImage = rawPage['image'];
+      final image = rawImage is Uint8List
+          ? rawImage
+          : rawImage is List<int>
+              ? Uint8List.fromList(rawImage)
+              : null;
+      if (image == null || image.isEmpty || image.length > 32 * 1024 * 1024) {
+        throw const FormatException('A rendered PDF page image is missing or exceeds 32 MiB.');
+      }
+      if (image.length < 4 || image[0] != 0xff || image[1] != 0xd8 ||
+          image[image.length - 2] != 0xff || image[image.length - 1] != 0xd9) {
+        throw const FormatException('A rendered PDF page is not a valid JPEG image.');
+      }
+      totalImageBytes += image.length;
+      if (totalImageBytes > 64 * 1024 * 1024) {
+        throw const FormatException('Rendered PDF pages exceed the 64 MiB EPUB image limit.');
+      }
+      final rawText = rawPage['text'];
+      if (rawText is! String) throw const FormatException('PDF page text is invalid.');
+      final text = rawText;
+      totalTextChars += text.length;
+      if (totalTextChars > 16 * 1024 * 1024) {
+        throw const FormatException('PDF text exceeds the 16 Mi-character processing limit.');
+      }
+      final number = (index + 1).toString().padLeft(4, '0');
+      final marker = '\uFFF0einkxt-pdf-page-$number\uFFF1';
+      assets.add(BookAsset(
+        id: 'pdf-page-$number',
+        marker: marker,
+        mediaType: 'image/jpeg',
+        bytes: image,
+        altText: '$pageLabel ${index + 1}',
+      ));
+      final paragraphs = <String>[marker];
+      for (final paragraph in text.split(RegExp(r'\n\s*\n'))) {
+        final cleaned = paragraph.trim();
+        if (cleaned.isNotEmpty) paragraphs.add(cleaned);
+      }
+      sections.add(BookSection(title: '$pageLabel ${index + 1}', paragraphs: paragraphs));
+    }
+    final safeTitle = title.trim().isEmpty ? 'PDF document' : title.trim();
+    final book = _applyCoverOverride(BookContent(
+      title: safeTitle,
+      author: '',
+      paragraphs: const [],
+      language: 'und',
+      sections: sections,
+      assets: assets,
+    ), coverOverride);
+    final edits = validateMetadataEdits(metadataEdits);
+    final bytes = _writeEpub(book, epub2: epub2, edits: edits);
+    final stem = sourceFileName.replaceFirst(RegExp(r'\.pdf$', caseSensitive: false), '');
+    return ConvertedBook(
+      fileName: '${stem.isEmpty ? 'document' : stem}.epub',
+      bytes: bytes,
+      mimeType: 'application/epub+zip',
+    );
+  });
+
   ConvertedBook _repairEpubSync(
     String fileName,
     Uint8List input,

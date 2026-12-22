@@ -39,7 +39,7 @@ class MainActivity : FlutterActivity() {
         }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "einkxt/pdf_ocr")
             .setMethodCallHandler { call, result ->
-                if (call.method != "recognize" && call.method != "searchablePdf") {
+                if (call.method != "recognize" && call.method != "searchablePdf" && call.method != "renderForEpub") {
                     result.notImplemented()
                     return@setMethodCallHandler
                 }
@@ -53,10 +53,10 @@ class MainActivity : FlutterActivity() {
                 }
                 Thread {
                     try {
-                        val value: Any = if (call.method == "searchablePdf") {
-                            SearchablePdfEngine.create(this, bytes, language, mode, dpi)
-                        } else {
-                            PdfOcrEngine.recognize(this, bytes, language, dpi, mode)
+                        val value: Any = when (call.method) {
+                            "searchablePdf" -> SearchablePdfEngine.create(this, bytes, language, mode, dpi)
+                            "renderForEpub" -> PdfOcrEngine.renderForEpub(this, bytes, language, dpi, mode)
+                            else -> PdfOcrEngine.recognize(this, bytes, language, dpi, mode)
                         }
                         runOnUiThread { result.success(value) }
                     } catch (error: Exception) {

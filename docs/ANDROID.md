@@ -1,6 +1,6 @@
-## Current Android status — version 0.4.431, Stage 4.431 / build 4431
+## Current Android status — version 0.4.432, Stage 4.432 / build 4432
 
-Android has on-device PDF OCR for Russian and English. Off mode preserves selectable page text without OCR; auto OCRs pages with fewer than 24 non-whitespace selectable characters; all OCRs every page. PDF-to-PDF can preserve original page artwork and add an invisible searchable text layer when OCR mode is auto or all. Other selected output formats reflow selectable or recognized text. The build metadata follows the synchronized project version. See [PDF OCR across platforms](PDF_OCR.md) for mode behavior and limits.
+Android has on-device PDF OCR for Russian and English. Off mode preserves selectable page text without OCR; auto OCRs pages with fewer than 24 non-whitespace selectable characters; all OCRs every page. PDF-to-PDF can preserve original page artwork and add an invisible searchable text layer when OCR mode is auto or all. PDF-to-EPUB can retain each full-page image with selectable or OCR text in the same section; users can disable image preservation to reflow text. The build metadata follows the synchronized project version. See [PDF OCR across platforms](PDF_OCR.md) for mode behavior and limits.
 
 ## Stage 4.396 — localize Android lazy-read source errors
 

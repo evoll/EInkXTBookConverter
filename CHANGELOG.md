@@ -1,3 +1,10 @@
+## Stage 4.432 — preserve Android PDF pages in EPUB
+
+- Add offline Android PDF-to-EPUB output that embeds a full-page JPEG and the page's extracted or OCR text in each EPUB section.
+- Bound rendered page images to 32 MiB each and 64 MiB total, PDF pages to 1,000, page render to 10 megapixels and combined selectable/OCR text to 16 Mi characters.
+- Add a saved setting to keep PDF page images in EPUB, with an opt-out for reflowed text conversion.
+- Synchronize package version 0.4.432, web stage 4.432 and Android build 4432.
+
 ## Stage 4.431 — selectable browser-generated PDF text
 
 - Preserve the existing raster-rendered page appearance and add invisible searchable text in Latin and Cyrillic.

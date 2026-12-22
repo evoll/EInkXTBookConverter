@@ -322,6 +322,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   String _pdfOcrLanguage = 'rus+eng';
   int _pdfOcrDpi = 300;
   bool _searchablePdfOutput = false;
+  bool _preservePdfPagesInEpub = true;
 
   @override
   void initState() {
@@ -417,6 +418,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     'pdf_ocr_language': _pdfOcrLanguage,
     'pdf_ocr_dpi': _pdfOcrDpi,
     'pdf_searchable_output': _searchablePdfOutput,
+    'pdf_preserve_pages_epub': _preservePdfPagesInEpub,
   };
 
   Future<void> _saveConversionSettings() async {
@@ -519,6 +521,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               const {'rus+eng', 'rus', 'eng', 'deu+eng', 'fra+eng', 'spa+eng'});
             _pdfOcrDpi = intValue('pdf_ocr_dpi', _pdfOcrDpi, min: 150, max: 600);
             _searchablePdfOutput = boolValue('pdf_searchable_output', _searchablePdfOutput);
+            _preservePdfPagesInEpub = boolValue('pdf_preserve_pages_epub', _preservePdfPagesInEpub);
           });
         }
       }
@@ -992,6 +995,38 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         fileName: book.name.replaceFirst(RegExp(r'\.pdf$', caseSensitive: false), '_searchable.pdf'),
         bytes: bytes,
         mimeType: 'application/pdf',
+      );
+    }
+    if (sourceIsPdf &&
+        _preservePdfPagesInEpub &&
+        const {'epub3', 'epub2'}.contains(_output) &&
+        (const {'rus+eng', 'rus', 'eng'}.contains(_pdfOcrLanguage) ||
+            _pdfOcrMode == 'off' ||
+            !useServer)) {
+      if (_pdfOcrMode != 'off' &&
+          !const {'rus+eng', 'rus', 'eng'}.contains(_pdfOcrLanguage)) {
+        throw FormatException(_t(
+          'Офлайн EPUB с сохранением страниц поддерживает OCR только на русском и английском языках.',
+          'Offline page-preserving EPUB supports OCR in Russian and English only.',
+        ));
+      }
+      final pages = await _pdfOcrChannel.invokeListMethod<Object?>('renderForEpub', {
+        'bytes': inputBytes,
+        'language': _pdfOcrLanguage,
+        'dpi': _pdfOcrDpi,
+        'mode': _pdfOcrMode,
+      });
+      if (pages == null || pages.isEmpty) {
+        throw FormatException(_t('Не удалось подготовить страницы PDF для EPUB.', 'Could not prepare PDF pages for EPUB.'));
+      }
+      return _service.convertPdfPagesToEpub(
+        sourceFileName: book.name,
+        title: book.name.replaceFirst(RegExp(r'\.pdf$', caseSensitive: false), ''),
+        pages: pages,
+        pageLabel: _t('Страница', 'Page'),
+        epub2: _output == 'epub2',
+        metadataEdits: metadataEdits,
+        coverOverride: coverEdits,
       );
     }
     if (sourceIsPdf && !useServer) {
@@ -2301,6 +2336,19 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 _saveConversionSettings();
               },
             ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(_t('Сохранять страницы в EPUB', 'Keep PDF pages in EPUB')),
+              subtitle: Text(_t(
+                'Android добавляет страницу PDF как изображение и помещает распознанный текст в тот же раздел EPUB.',
+                'Android embeds each PDF page as an image and places its extracted or OCR text in the same EPUB section.',
+              )),
+              value: _preservePdfPagesInEpub,
+              onChanged: _busy ? null : (value) {
+                setState(() => _preservePdfPagesInEpub = value);
+                _saveConversionSettings();
+              },
+            ),
             _optionDropdown(_t('Режим OCR', 'OCR mode'), _pdfOcrMode, {
               'auto': _t('Авто; Android офлайн — все страницы', 'Auto; Android offline — all pages'),
               'all': _t('Все страницы', 'All pages'),
@@ -2329,8 +2377,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             ),
             Text(
               _t(
-                'Без сервера Android распознаёт включённым OCR все страницы PDF прямо на устройстве только на русском и английском языках. Для других языков подключите сервер. Текст переносится в книгу; исходная вёрстка скана не сохраняется.',
-                'Without a server, Android runs enabled OCR on every PDF page on-device in Russian or English only. Other languages require a configured server. Text is reflowed into the book; scanned page layout is not preserved.',
+                'Без сервера Android распознаёт PDF на русском и английском языках. EPUB может сохранять страницы изображениями вместе с текстом. Лимиты: 1 000 страниц и 64 МиБ изображений.',
+                'Without a server, Android recognizes PDFs in Russian and English. EPUB can preserve page images alongside text. Limits: 1,000 pages and 64 MiB of page images.',
               ),
               style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
