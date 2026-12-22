@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import io
 import os
+import re
 import socket
 import struct
 import subprocess
@@ -757,7 +758,7 @@ A **bold** and *italic* [link](https://example.com).
                 page.locator("#output-format").select_option("pdf")
                 page.wait_for_function("!document.querySelector('#convert-books').disabled")
                 browser_pdf = capture_local_download(page)
-                assert b"/MediaBox [0 0 420 595]" in browser_pdf
+                assert re.search(rb"/MediaBox\s*\[\s*0\s+0\s+420\s+595\s*\]", browser_pdf)
                 long_text = tmp_path / "long-chapter.txt"
                 long_text.write_text(" ".join(["word"] * 125), encoding="utf-8")
                 page.locator("#files").set_input_files(str(long_text))
