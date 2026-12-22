@@ -112,6 +112,10 @@ jobs:
         run: flutter analyze
       - name: Run conversion unit tests
         run: flutter test --reporter expanded
+      - name: Generate Android EPUBCheck samples
+        run: dart run tool/create_epubcheck_samples.dart "$RUNNER_TEMP/android-epubcheck-samples"
+      - name: Validate Android EPUB exports with pinned EPUBCheck
+        run: bash ../../tools/run_epubcheck_smoke.sh "$RUNNER_TEMP/android-epubcheck-samples"
       - name: Run Android SAF filename policy JVM tests
         shell: bash
         run: |

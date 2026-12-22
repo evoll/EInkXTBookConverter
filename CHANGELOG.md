@@ -1,3 +1,9 @@
+## Stage 4.435 — validate Android EPUB exports
+
+- Generate EPUB 2, EPUB 3 and KEPUB samples with the offline Flutter conversion service.
+- Validate them using hash-pinned official EPUBCheck 5.4.0 in Android CI.
+- Synchronize package version 0.4.435, web stage 4.435 and Android build 4435.
+
 ## Stage 4.434 — EPUBCheck validation in CI
 
 - Add pinned official EPUBCheck 5.4.0 validation of generated native EPUB 2, EPUB 3 and KEPUB samples to pull request and release workflows.
