@@ -22,7 +22,7 @@ Future<void> main(List<String> args) async {
     '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>Sample</title></head><body><h1>Chapter</h1><p>Text with <em>emphasis</em>.</p></body></html>'));
   final input = Uint8List.fromList(ZipEncoder().encodeBytes(sourceArchive));
   const service = ConversionService();
-  const formats = <String, String>{'epub2':'android-epub2.epub','epub3':'android-epub3.epub','kepub':'android-kepub.epub'};
+  const formats = <String, String>{'epub2':'android-epub2.epub','epub':'android-epub3.epub','kepub':'android-kepub.epub'};
   for (final entry in formats.entries) {
     final result = await service.convert(fileName:'source.epub',input:input,outputFormat:entry.key);
     if (result.bytes.isEmpty || result.mimeType != 'application/epub+zip') throw StateError('Invalid Android EPUB export.');
