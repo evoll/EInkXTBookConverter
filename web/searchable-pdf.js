@@ -64,14 +64,9 @@ async function loadPdfFonts(pdfDoc){
   if(!response.ok)throw Error('Could not load the bundled PDF OCR font: '+file);
   return new Uint8Array(await response.arrayBuffer());
  };
- const [latin,cyrillic]=await Promise.all([
-  load('noto-sans-latin-400-normal.woff2'),
-  load('noto-sans-cyrillic-400-normal.woff2')
- ]);
- return{
-  latin:await pdfDoc.embedFont(latin,{subset:true}),
-  cyrillic:await pdfDoc.embedFont(cyrillic,{subset:true})
- };
+ const unicode=await load('dejavu-sans.ttf');
+ const font=await pdfDoc.embedFont(unicode,{subset:true});
+ return{latin:font,cyrillic:font};
 }
 function splitFontRuns(text,fonts){
  const runs=[];
@@ -83,6 +78,18 @@ function splitFontRuns(text,fonts){
   else runs.push({font,text:character});
  }
  return runs;
+}
+export async function makeReflowedSearchablePdf(images,textPages,pageSize='A4'){
+ const sizes={A4:[595,842],A5:[420,595],A6:[298,420],LETTER:[612,792],LEGAL:[612,1008]},[width,height]=sizes[pageSize]||sizes.A4;
+ if(!Array.isArray(images)||!images.length||images.length!==textPages.length)throw Error('PDF page and text-layer counts do not match.');
+ const PDFLib=await loadPdfLibrary(),doc=await PDFLib.PDFDocument.create(),fonts=await loadPdfFonts(doc);
+ for(let i=0;i<images.length;i++){
+  const page=doc.addPage([width,height]),image=await doc.embedJpg(images[i]);page.drawImage(image,{x:0,y:0,width,height});
+  for(const line of textPages[i]){let x=Number(line.x)/2,y=Number(line.y)/2,size=Number(line.size)/2;if(!line.text||!Number.isFinite(x+y+size)||size<=0)continue;
+   for(const run of splitFontRuns(line.text,fonts)){try{page.drawText(run.text,{x,y,size,font:run.font,opacity:0});x+=run.font.widthOfTextAtSize(run.text,size);}catch{}}
+  }
+ }
+ return new Blob([await doc.save({useObjectStreams:false})],{type:'application/pdf'});
 }
 export async function makeSearchablePdf(file,opts={}){
  if(file.size>MAX_INPUT_BYTES)throw Error('PDF exceeds the 256 MiB browser limit.');

@@ -66,6 +66,16 @@ jobs:
           if tag != version:
               raise SystemExit(f"Release ref {candidate} does not match package version {version}")
           PY
+      - name: Vendor pinned searchable PDF engine
+        run: |
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP" pdf-lib@1.17.1
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP" @pdf-lib/fontkit@1.1.1
+          mkdir -p web/vendor/pdf-lib
+          tar -xzf "$RUNNER_TEMP/pdf-lib-1.17.1.tgz" -C web/vendor/pdf-lib --strip-components=2 package/dist/pdf-lib.min.js
+          tar -xzf "$RUNNER_TEMP/pdf-lib-fontkit-1.1.1.tgz" -C web/vendor/pdf-lib --strip-components=2 package/dist/fontkit.umd.min.js
+          test -s web/vendor/pdf-lib/pdf-lib.min.js
+          test -s web/vendor/pdf-lib/fontkit.umd.min.js
+          test -s web/vendor/pdf-lib/dejavu-sans.ttf
       - name: Install Linux Qt runtime libraries
         if: runner.os == 'Linux'
         run: |

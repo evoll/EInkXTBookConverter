@@ -1,7 +1,7 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.430.0';
-import {writeKf8} from './kf8-browser.js?v=4.430.0';
-import {makeSearchablePdf} from './searchable-pdf.js?v=4.430.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.431.0';
+import {writeKf8} from './kf8-browser.js?v=4.431.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.431.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -391,15 +391,15 @@ async function readPdf(file,opts={}){
 async function canvasJpeg(canvas){const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.86));if(!blob)throw Error('Could not encode PDF page image');return new Uint8Array(await blob.arrayBuffer());}
 function concatBytes(parts){const length=parts.reduce((n,p)=>n+p.length,0),out=new Uint8Array(length);let offset=0;for(const p of parts){out.set(p,offset);offset+=p.length;}return out;}
 async function renderPdfPages(b,pageSize='A4'){
- const pageSizes={A4:[595,842],A5:[420,595],A6:[298,420],LETTER:[612,792],LEGAL:[612,1008]};const points=pageSizes[pageSize]||pageSizes.A4;const W=Math.round(points[0]*2),H=Math.round(points[1]*2),M=Math.round(Math.min(W,H)*0.084),pages=[];let canvas,ctx,y,pageHasContent=false;
- const newCanvas=()=>{canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.fillStyle='#111';y=M;pageHasContent=false;};
- const finish=async()=>{if(pageHasContent)pages.push(await canvasJpeg(canvas));};
+ const pageSizes={A4:[595,842],A5:[420,595],A6:[298,420],LETTER:[612,792],LEGAL:[612,1008]};const points=pageSizes[pageSize]||pageSizes.A4;const W=Math.round(points[0]*2),H=Math.round(points[1]*2),M=Math.round(Math.min(W,H)*0.084),pages=[],textPages=[];let canvas,ctx,y,pageHasContent=false;
+ const newCanvas=()=>{canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.fillStyle='#111';y=M;pageHasContent=false;textPages.push([]);};
+ const finish=async()=>{if(pageHasContent)pages.push(await canvasJpeg(canvas));else textPages.pop();};
  const nextPage=async()=>{await finish();newCanvas();};
- const writeText=async(text,size=32,bold=false,italic=false)=>{ctx.font=(italic?'italic ':'')+(bold?'bold ':'')+size+'px serif';const max=W-M*2,lineHeight=Math.round(size*1.45),words=String(text).split(/\s+/);let line='';for(const word of words){if(!word)continue;const test=line?line+' '+word:word;if(ctx.measureText(test).width>max&&line){if(y>H-M)await nextPage();ctx.fillText(line,M,y);y+=lineHeight;line=word;}else line=test;}if(line){if(y>H-M)await nextPage();ctx.fillText(line,M,y);y+=lineHeight;}pageHasContent=true;};
+ const writeText=async(text,size=32,bold=false,italic=false)=>{ctx.font=(italic?'italic ':'')+(bold?'bold ':'')+size+'px serif';const max=W-M*2,lineHeight=Math.round(size*1.45),words=String(text).split(/\s+/);let line='';const draw=content=>{ctx.fillText(content,M,y);textPages.at(-1).push({text:content,x:M,y:H-y,size});};for(const word of words){if(!word)continue;const test=line?line+' '+word:word;if(ctx.measureText(test).width>max&&line){if(y>H-M)await nextPage();draw(line);y+=lineHeight;line=word;}else line=test;}if(line){if(y>H-M)await nextPage();draw(line);y+=lineHeight;}pageHasContent=true;};
  const renderNode=async(n,ch,book,style={})=>{if(n.nodeType===3){await writeText(n.nodeValue||'',style.size||32,!!style.bold,!!style.italic);return;}if(n.nodeType!==1)return;const tag=n.localName;if(/^h[1-6]$/.test(tag)){y+=18;await writeText(n.textContent.trim(),Math.max(34,52-Number(tag.slice(1))*2),true);y+=18;return;}if(tag==='img'){const resource=resourceForHref(ch,n.getAttribute('src')||'',book);if(resource){try{const image=new Image();image.src=toDataUri(resource);await image.decode();const max=W-M*2,maxH=H-M*2,width=Math.min(max,image.width),height=Math.min(maxH,width*image.height/image.width);if(y+height>H-M)await nextPage();ctx.drawImage(image,M,y,width,height);y+=height+20;pageHasContent=true;}catch{}}return;}if(tag==='br'){y+=44;return;}if(tag==='p'){for(const child of n.childNodes)await renderNode(child,ch,book,style);y+=18;return;}if(tag==='strong'||tag==='b'){for(const child of n.childNodes)await renderNode(child,ch,book,{...style,bold:true});return;}if(tag==='em'||tag==='i'){for(const child of n.childNodes)await renderNode(child,ch,book,{...style,italic:true});return;}if(tag==='li'){await writeText('• ',32,true);for(const child of n.childNodes)await renderNode(child,ch,book,style);y+=10;return;}if(tag==='ul'||tag==='ol'||tag==='section'||tag==='div'||tag==='blockquote'||tag==='td'||tag==='th'||tag==='tr'||tag==='table'){for(const child of n.childNodes)await renderNode(child,ch,book,style);if(tag==='blockquote')y+=16;return;}if(tag==='pre'){await writeText(n.textContent,28);y+=18;return;}for(const child of n.childNodes)await renderNode(child,ch,book,style);};
  newCanvas();await writeText(b.title,58,true);y+=30;
  for(let i=0;i<b.chapters.length;i++){const ch=b.chapters[i];if(ch.title){if(y>H-M)await nextPage();await writeText(ch.title,44,true);y+=20;}const d=new DOMParser().parseFromString('<html><body>'+sanitize(ch.html)+'</body></html>','text/html');for(const child of d.body.childNodes)await renderNode(child,ch,b,{});y+=24;}
- await finish();if(!pages.length)throw Error('PDF output has no pages');return pages;
+ await finish();if(!pages.length)throw Error('PDF output has no pages');return{pages,textPages};
 }
 function makePdf(pages,pageSize='A4'){
  const pageSizes={A4:[595,842],A5:[420,595],A6:[298,420],LETTER:[612,792],LEGAL:[612,1008]};const points=pageSizes[pageSize]||pageSizes.A4;const [pageW,pageH]=points;const pixelW=Math.round(pageW*2),pixelH=Math.round(pageH*2);
@@ -414,7 +414,7 @@ function makePdf(pages,pageSize='A4'){
  for(let id=1;id<objects.length;id++){offsets[id]=offset;const head=enc.encode(id+' 0 obj\n'),tail=enc.encode('\nendobj\n');parts.push(head,objects[id],tail);offset+=head.length+objects[id].length+tail.length;}
  const xrefOffset=offset,xref='xref\n0 '+objects.length+'\n0000000000 65535 f \n'+offsets.slice(1).map(v=>String(v).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size '+objects.length+' /Root 1 0 R >>\nstartxref\n'+xrefOffset+'\n%%EOF\n';parts.push(enc.encode(xref));return new Blob([concatBytes(parts)],{type:'application/pdf'});
 }
-async function toPdf(b,pageSize='A4'){return makePdf(await renderPdfPages(b,pageSize),pageSize);}
+async function toPdf(b,pageSize='A4'){const rendered=await renderPdfPages(b,pageSize);return makeReflowedSearchablePdf(rendered.pages,rendered.textPages,pageSize);}
 function fb3FindPart(packageMap,suffix){
  const found=[...packageMap.keys()].filter(path=>path.toLowerCase().endsWith(suffix.toLowerCase()));
  const canonical=found.filter(path=>path.toLowerCase()===suffix.toLowerCase());

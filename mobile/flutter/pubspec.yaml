@@ -1,9 +1,9 @@
 name: einkxt_book_converter
 description: Native offline ebook conversion for e-ink readers.
 publish_to: none
- # Stage 4.430: bound browser PDF text processing and include installed web module.
+ # Stage 4.431: bound browser PDF text processing and include installed web module.
  # Batch output reserves collision-safe temporary handoff files.
-version: 0.4.430+4430
+version: 0.4.431+4431
 environment:
   sdk: ">=3.14.0 <4.0.0"
 dependencies:
