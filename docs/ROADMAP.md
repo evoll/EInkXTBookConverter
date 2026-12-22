@@ -1,3 +1,9 @@
+## Stage 4.431 — selectable browser-generated PDF text
+
+- Keep raster pages as the visual layer and overlay invisible Unicode text captured from the same layout pass.
+- Bundle the pinned PDF engine and Latin/Cyrillic fonts in the installed Web package and GitHub Pages build.
+- Synchronize package version 0.4.431, web stage 4.431 and Android build 4431.
+
 ## Stage 4.430 — bound browser PDF text processing
 
 - Count selectable PDF text and OCR output together against the 16-million-character browser limit before continuing page processing.
