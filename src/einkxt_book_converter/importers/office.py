@@ -186,7 +186,8 @@ def _docx_numbering(archive: zipfile.ZipFile) -> dict[str, str]:
 
 
 def _docx_inline(node: ET.Element, archive: zipfile.ZipFile, relationships: dict[str, tuple[str, str]],
-                 resources: dict[str, tuple[str, bytes]]) -> list[ContentNode]:
+                 resources: dict[str, tuple[str, bytes]],
+                 note_refs: dict[tuple[str, str], list[int]] | None = None) -> list[ContentNode]:
     output: list[ContentNode] = []
     for item in node:
         local = _local(item.tag)
@@ -211,6 +212,24 @@ def _docx_inline(node: ET.Element, archive: zipfile.ZipFile, relationships: dict
                     children.append(ContentNode("span", text="\t"))
                 elif part in {"br", "cr"}:
                     children.append(ContentNode("br"))
+                elif part in {"footnoteReference", "endnoteReference"}:
+                    note_kind = "footnote" if part == "footnoteReference" else "endnote"
+                    note_id = child.attrib.get(f"{_W}id", "")
+                    reference = (note_kind, note_id)
+                    labels = (note_refs or {}).get(reference)
+                    if labels:
+                        occurrence = len(labels)
+                        labels.append(occurrence)
+                        target = f"docx-{note_kind}-{note_id}"
+                        ref_id = f"docx-{note_kind}-ref-{note_id}-{occurrence}"
+                        children.append(ContentNode("sup", children=[ContentNode(
+                            "a", text=str(labels[0]), attributes={
+                                "id": ref_id, "href": "#" + target,
+                                "epub:type": "noteref", "role": "doc-noteref",
+                            },
+                        )]))
+                    elif labels is not None:
+                        children.append(ContentNode("span", text=f"[{note_kind} unavailable]"))
                 elif part == "drawing":
                     for blip in child.iter():
                         if _local(blip.tag) != "blip":
@@ -267,7 +286,7 @@ def _docx_inline(node: ET.Element, archive: zipfile.ZipFile, relationships: dict
         elif local == "hyperlink":
             rid = item.attrib.get(f"{_R}id", "")
             target = relationships.get(rid, ("", ""))[0]
-            children = _docx_inline(item, archive, relationships, resources)
+            children = _docx_inline(item, archive, relationships, resources, note_refs)
             anchor = item.attrib.get(f"{_W}anchor", "")
             if anchor:
                 output.append(ContentNode("a", attributes={"href": "#" + anchor}, children=children))
@@ -276,13 +295,14 @@ def _docx_inline(node: ET.Element, archive: zipfile.ZipFile, relationships: dict
             else:
                 output.extend(children)
         elif local in {"smartTag", "sdt", "customXml", "ins", "del"}:
-            output.extend(_docx_inline(item, archive, relationships, resources))
+            output.extend(_docx_inline(item, archive, relationships, resources, note_refs))
     return output
 
 
 def _docx_paragraph(node: ET.Element, archive: zipfile.ZipFile,
                     relationships: dict[str, tuple[str, str]],
-                    resources: dict[str, tuple[str, bytes]]) -> tuple[ContentNode, str | None, int]:
+                    resources: dict[str, tuple[str, bytes]],
+                    note_refs: dict[tuple[str, str], list[int]] | None = None) -> tuple[ContentNode, str | None, int]:
     props = node.find(f"{_W}pPr")
     style = ""
     num_id: str | None = None
@@ -304,25 +324,81 @@ def _docx_paragraph(node: ET.Element, archive: zipfile.ZipFile,
                     level = 0
     heading = re.search(r"(?:heading|заголовок)[ _-]*([1-6])", style, re.IGNORECASE)
     tag = f"h{heading.group(1)}" if heading else ("h1" if style.casefold() == "title" else "p")
-    content = _docx_inline(node, archive, relationships, resources)
+    content = _docx_inline(node, archive, relationships, resources, note_refs)
     paragraph = ContentNode(tag, children=content)
     return paragraph, num_id, level
 
 
 def _docx_table(node: ET.Element, archive: zipfile.ZipFile,
                 relationships: dict[str, tuple[str, str]],
-                resources: dict[str, tuple[str, bytes]]) -> ContentNode:
+                resources: dict[str, tuple[str, bytes]],
+                note_refs: dict[tuple[str, str], list[int]] | None = None) -> ContentNode:
     table = ContentNode("table")
     for row in node.findall(f"{_W}tr"):
         row_node = ContentNode("tr")
         for cell in row.findall(f"{_W}tc"):
             cell_node = ContentNode("td")
             for paragraph in cell.findall(f"{_W}p"):
-                parsed, _num, _level = _docx_paragraph(paragraph, archive, relationships, resources)
+                parsed, _num, _level = _docx_paragraph(paragraph, archive, relationships, resources, note_refs)
                 cell_node.children.append(parsed)
             row_node.children.append(cell_node)
         table.children.append(row_node)
     return table
+
+
+def _docx_note_parts(archive: zipfile.ZipFile,
+                     relationships: dict[str, tuple[str, str]],
+                     resources: dict[str, tuple[str, bytes]]) -> tuple[list[ContentNode], dict[tuple[str, str], list[int]]]:
+    """Read Word footnotes/endnotes into semantic note nodes and reference labels."""
+    notes: list[ContentNode] = []
+    refs: dict[tuple[str, str], list[int]] = {}
+    for kind, filename, reference_tag in (
+        ("footnote", "word/footnotes.xml", "footnoteReference"),
+        ("endnote", "word/endnotes.xml", "endnoteReference"),
+    ):
+        relationship = next((target for target, relation_kind in relationships.values()
+                             if relation_kind == kind), None)
+        member = _safe_package_resource("word", relationship) if relationship else filename
+        try:
+            root = ET.fromstring(_read_office_member(archive, member))
+        except KeyError:
+            continue
+        except ET.ParseError as exc:
+            raise ValueError(f"DOCX {kind} part is invalid: {exc}") from exc
+
+        entries = []
+        labels: dict[str, int] = {}
+        for item in root.findall(f"{_W}{kind}"):
+            raw_id = item.attrib.get(f"{_W}id", "")
+            note_type = item.attrib.get(f"{_W}type", "")
+            if not raw_id or note_type in {"separator", "continuationSeparator", "continuationNotice"}:
+                continue
+            labels[raw_id] = len(labels) + 1
+            entries.append((raw_id, item))
+            refs[(kind, raw_id)] = [labels[raw_id]]
+
+        for raw_id, item in entries:
+            blocks: list[ContentNode] = []
+            for block in item:
+                local = _local(block.tag)
+                if local == "p":
+                    paragraph, _num, _level = _docx_paragraph(block, archive, relationships, resources, refs)
+                    blocks.append(paragraph)
+                elif local == "tbl":
+                    blocks.append(_docx_table(block, archive, relationships, resources, refs))
+            notes.append(ContentNode("aside", attributes={
+                "id": f"docx-{kind}-{raw_id}", "epub:type": kind,
+                "role": f"doc-{kind}",
+            }, children=blocks))
+
+        # References can appear inside either the main body or another note.
+        # Their visible label is the package order, not the source's arbitrary ID.
+        for paragraph in root.iter(f"{_W}p"):
+            for reference in paragraph.iter(f"{_W}{reference_tag}"):
+                raw_id = reference.attrib.get(f"{_W}id", "")
+                if raw_id and (kind, raw_id) not in refs:
+                    refs[(kind, raw_id)] = []
+    return notes, refs
 
 
 
@@ -358,7 +434,7 @@ def _extract_docx_cover(node: ContentNode, resources: dict[str, tuple[str, bytes
 
 
 def import_docx(path: Path) -> BookDocument:
-    """Import DOCX paragraphs, basic run formatting, tables and embedded images."""
+    """Import DOCX text, supported structure/resources, and semantic notes."""
     source = Path(path)
     _check_office_archive_file(source)
     try:
@@ -374,6 +450,12 @@ def import_docx(path: Path) -> BookDocument:
         relationships = _docx_relationships(archive)
         numbering = _docx_numbering(archive)
         resources: dict[str, tuple[str, bytes]] = {}
+        note_nodes, note_refs = _docx_note_parts(archive, relationships, resources)
+        for kind, reference_tag in (("footnote", "footnoteReference"), ("endnote", "endnoteReference")):
+            for reference in document.iter(f"{_W}{reference_tag}"):
+                note_id = reference.attrib.get(f"{_W}id", "")
+                if note_id:
+                    note_refs.setdefault((kind, note_id), [])
         body = document.find(f".//{_W}body")
         if body is None:
             raise ValueError("DOCX document has no main body.")
@@ -383,7 +465,7 @@ def import_docx(path: Path) -> BookDocument:
         for item in body:
             local = _local(item.tag)
             if local == "p":
-                paragraph, num_id, level = _docx_paragraph(item, archive, relationships, resources)
+                paragraph, num_id, level = _docx_paragraph(item, archive, relationships, resources, note_refs)
                 if num_id:
                     list_tag = numbering.get(num_id, "ul")
                     if active_list is None or active_num_id != num_id:
@@ -401,7 +483,8 @@ def import_docx(path: Path) -> BookDocument:
             elif local == "tbl":
                 active_list = None
                 active_num_id = None
-                blocks.append(_docx_table(item, archive, relationships, resources))
+                blocks.append(_docx_table(item, archive, relationships, resources, note_refs))
+        blocks.extend(note_nodes)
         metadata = _docx_core_metadata(archive, source.stem)
     body_node = ContentNode("body", children=blocks) if blocks else None
     cover = _extract_docx_cover(body_node, resources) if body_node is not None else None

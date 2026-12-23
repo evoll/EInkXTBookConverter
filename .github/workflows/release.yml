@@ -41,7 +41,7 @@ jobs:
               {"os": "macos-15", "artifact": "osx-arm64", "executable": "dist/EInkXTBookConverter.app/Contents/MacOS/EInkXTBookConverter"},
               {"os": "macos-15-intel", "artifact": "osx-x64", "executable": "dist/EInkXTBookConverter.app/Contents/MacOS/EInkXTBookConverter"},
           ]
-          if os.environ["RELEASE_REF"] == "refs/tags/v0.4.438":
+          if os.environ["RELEASE_REF"] in {"refs/tags/v0.4.438", "refs/tags/v0.4.439"}:
               targets = [target for target in targets if not target["artifact"].startswith("osx-")]
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               output.write("matrix=" + json.dumps({"include": targets}) + "\n")

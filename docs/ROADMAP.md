@@ -1,3 +1,10 @@
+## Stage 4.439 — preserve DOCX footnotes and endnotes
+
+- Import standard Word footnote/endnote package parts and map their references, note bodies and note kind into the shared semantic book model.
+- Export semantic footnotes/endnotes to native OOXML parts with relationships, content types, separator records and stable reference targets.
+- Cover round trips with repeated references and both note kinds. This stage covers the Python native engine used by Desktop and self-hosted API; offline Android and static browser adapters retain their documented limits.
+- Synchronize package version 0.4.439, web stage 4.439 and Android build 4439.
+
 ## Stage 4.438 — apply reader screen bounds across Desktop and Web
 
 - Use built-in reader width and height bounds in Desktop, browser-local Web and native API image optimization when the profile's default side limit is selected.

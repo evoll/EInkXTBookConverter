@@ -194,7 +194,8 @@ def _render_inline(node: ContentNode, parent: ET.Element, formatting: dict[str, 
                    images: dict[str, tuple[str, bytes, str]], image_relationships: dict[str, str],
                    relationships: list[dict[str, str]], relationship_ids: dict[tuple[str, str], str],
                    bookmark_names: dict[str, str], bookmark_ids: dict[str, int],
-                   diagnostics: list[str], image_counter: list[int]) -> None:
+                   diagnostics: list[str], image_counter: list[int],
+                   note_ids: dict[str, tuple[str, int]] | None = None) -> None:
     if node.text:
         _text_run(parent, node.text, formatting)
     for child in node.children:
@@ -226,6 +227,28 @@ def _render_inline(node: ContentNode, parent: ET.Element, formatting: dict[str, 
             _render_image(parent, child, images, image_relationships, diagnostics, image_counter)
         elif tag == "a":
             href = child.attributes.get("href", "")
+            note_kind = child.attributes.get("epub:type", "")
+            if note_kind == "noteref" or child.attributes.get("role") == "doc-noteref":
+                target_id = href[1:] if href.startswith("#") else ""
+                note_kind, note_number = (note_ids or {}).get(target_id, ("", 0))
+                note_tag = "footnoteReference" if note_kind == "footnote" else "endnoteReference"
+                if note_number:
+                    run = ET.SubElement(parent, _q(W_NS, "r"))
+                    properties = ET.SubElement(run, _q(W_NS, "rPr"))
+                    ET.SubElement(properties, _q(W_NS, "vertAlign"), {_q(W_NS, "val"): "superscript"})
+                    ET.SubElement(run, _q(W_NS, note_tag), {_q(W_NS, "id"): str(note_number)})
+                    if anchor_id:
+                        _bookmark(parent, anchor_id, bookmark_names, False, bookmark_ids)
+                    if child.tail:
+                        _text_run(parent, child.tail, formatting)
+                    continue
+                diagnostics.append("DOCX export kept a note reference as text because its note target was missing.")
+                _text_run(parent, child.text or "[Note unavailable]", child_formatting)
+                if anchor_id:
+                    _bookmark(parent, anchor_id, bookmark_names, False, bookmark_ids)
+                if child.tail:
+                    _text_run(parent, child.tail, formatting)
+                continue
             parsed = urlsplit(href)
             link_parent = parent
             link_attrs: dict[str, str] = {}
@@ -258,11 +281,11 @@ def _render_inline(node: ContentNode, parent: ET.Element, formatting: dict[str, 
                 link_parent = ET.SubElement(parent, _q(W_NS, "hyperlink"), link_attrs)
             _render_inline(child, link_parent, child_formatting, images, image_relationships,
                            relationships, relationship_ids, bookmark_names, bookmark_ids,
-                           diagnostics, image_counter)
+                           diagnostics, image_counter, note_ids)
         else:
             _render_inline(child, parent, child_formatting, images, image_relationships,
                            relationships, relationship_ids, bookmark_names, bookmark_ids,
-                           diagnostics, image_counter)
+                           diagnostics, image_counter, note_ids)
         if anchor_id:
             _bookmark(parent, anchor_id, bookmark_names, False, bookmark_ids)
         if child.tail:
@@ -275,7 +298,8 @@ def _paragraph(parent: ET.Element, node: ContentNode, *, style: str = "",
                image_relationships: dict[str, str],
                relationships: list[dict[str, str]], relationship_ids: dict[tuple[str, str], str],
                bookmark_names: dict[str, str], bookmark_ids: dict[str, int],
-               diagnostics: list[str], image_counter: list[int]) -> ET.Element:
+               diagnostics: list[str], image_counter: list[int],
+               note_ids: dict[str, tuple[str, int]] | None = None) -> ET.Element:
     paragraph = ET.SubElement(parent, _q(W_NS, "p"))
     properties = None
     if style or num_id is not None:
@@ -290,7 +314,7 @@ def _paragraph(parent: ET.Element, node: ContentNode, *, style: str = "",
     if anchor_id:
         _bookmark(paragraph, anchor_id, bookmark_names, True, bookmark_ids)
     _render_inline(node, paragraph, {}, images, image_relationships, relationships,
-                   relationship_ids, bookmark_names, bookmark_ids, diagnostics, image_counter)
+                   relationship_ids, bookmark_names, bookmark_ids, diagnostics, image_counter, note_ids)
     if anchor_id:
         _bookmark(paragraph, anchor_id, bookmark_names, False, bookmark_ids)
     return paragraph
@@ -330,6 +354,9 @@ def _render_table(node: ContentNode, parent: ET.Element, context: dict[str, obje
 def _render_block(node: ContentNode, parent: ET.Element, context: dict[str, object],
                   list_num_id: int | None = None, list_level: int = 0) -> None:
     tag = node.tag.rsplit("}", 1)[-1].lower()
+    note_kind = node.attributes.get("epub:type", "")
+    if note_kind in {"footnote", "endnote"} or node.attributes.get("role") in {"doc-footnote", "doc-endnote"}:
+        return
     if tag in {"body", "section", "div", "article", "html", "poem", "stanza", "thead", "tbody"}:
         if node.text and node.text.strip():
             _paragraph(parent, ContentNode("p", text=node.text), **context)
@@ -503,7 +530,7 @@ def _custom_properties(book: BookDocument) -> bytes:
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
 
-def _content_types(image_payloads: dict[str, tuple[str, bytes]]) -> bytes:
+def _content_types(image_payloads: dict[str, tuple[str, bytes]], note_kinds: set[str] | None = None) -> bytes:
     root = ET.Element(_q(CT_NS, "Types"))
     ET.SubElement(root, _q(CT_NS, "Default"), {"Extension": "rels", "ContentType": "application/vnd.openxmlformats-package.relationships+xml"})
     ET.SubElement(root, _q(CT_NS, "Default"), {"Extension": "xml", "ContentType": "application/xml"})
@@ -521,6 +548,40 @@ def _content_types(image_payloads: dict[str, tuple[str, bytes]]) -> bytes:
         ("docProps/custom.xml", "application/vnd.openxmlformats-officedocument.custom-properties+xml"),
     ):
         ET.SubElement(root, _q(CT_NS, "Override"), {"PartName": "/" + path, "ContentType": media})
+    for kind in sorted(note_kinds or set()):
+        filename = "footnotes" if kind == "footnote" else "endnotes"
+        ET.SubElement(root, _q(CT_NS, "Override"), {
+            "PartName": f"/word/{filename}.xml",
+            "ContentType": f"application/vnd.openxmlformats-officedocument.wordprocessingml.{filename}+xml",
+        })
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True)
+
+
+def _word_notes_xml(kind: str, notes: list[ContentNode], context: dict[str, object]) -> bytes:
+    root = ET.Element(_q(W_NS, f"{kind}s"))
+    for marker_type, marker_id, marker_name in (
+        ("separator", -1, "separator"), ("continuationSeparator", 0, "continuationSeparator"),
+    ):
+        note = ET.SubElement(root, _q(W_NS, kind), {
+            _q(W_NS, "type"): marker_type, _q(W_NS, "id"): str(marker_id),
+        })
+        paragraph = ET.SubElement(note, _q(W_NS, "p"))
+        run = ET.SubElement(paragraph, _q(W_NS, "r"))
+        ET.SubElement(run, _q(W_NS, marker_name))
+    for number, source in enumerate(notes, 1):
+        note = ET.SubElement(root, _q(W_NS, kind), {_q(W_NS, "id"): str(number)})
+        if source.text:
+            _paragraph(note, ContentNode("p", text=source.text), **context)
+        for child in source.children:
+            _render_block(child, note, context)
+        if not len(note):
+            ET.SubElement(note, _q(W_NS, "p"))
+        first_paragraph = note.find(_q(W_NS, "p"))
+        if first_paragraph is not None:
+            marker_run = ET.Element(_q(W_NS, "r"))
+            ET.SubElement(marker_run, _q(W_NS, f"{kind}Ref"))
+            insertion_index = 1 if first_paragraph.find(_q(W_NS, "pPr")) is not None else 0
+            first_paragraph.insert(insertion_index, marker_run)
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
 
@@ -548,7 +609,7 @@ def _app_properties() -> bytes:
 
 
 def export_docx(book: BookDocument, path: Path) -> None:
-    """Write a DOCX package with semantic text, lists, tables, links and embedded images."""
+    """Write a DOCX package with supported semantic text, structure, and resources."""
     image_payloads: dict[str, tuple[str, bytes]] = {}
     images: dict[str, tuple[str, bytes, str]] = {}
     image_relationships: dict[str, str] = {}
@@ -557,6 +618,18 @@ def export_docx(book: BookDocument, path: Path) -> None:
         {"id": "rId2", "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering", "target": "numbering.xml"},
     ]
     relationship_ids: dict[tuple[str, str], str] = {}
+    notes_by_kind = {"footnote": [], "endnote": []}
+    note_ids: dict[str, tuple[str, int]] = {}
+    for node in book.walk():
+        kind = node.attributes.get("epub:type", "")
+        if kind not in notes_by_kind:
+            role = node.attributes.get("role", "")
+            kind = "footnote" if role == "doc-footnote" else "endnote" if role == "doc-endnote" else ""
+        if kind not in notes_by_kind:
+            continue
+        notes_by_kind[kind].append(node)
+        if node.attributes.get("id"):
+            note_ids[node.attributes["id"]] = (kind, len(notes_by_kind[kind]))
     next_rid = 3
     image_sources = list(book.resources.items())
     if book.cover_bytes:
@@ -600,6 +673,7 @@ def export_docx(book: BookDocument, path: Path) -> None:
         "bookmark_ids": bookmark_ids,
         "diagnostics": diagnostics,
         "image_counter": image_counter,
+        "note_ids": note_ids,
     }
     if book.cover_bytes:
         cover_node = ContentNode("p", children=[ContentNode("img", attributes={"src": "cover", "alt": "Cover"})])
@@ -614,13 +688,27 @@ def export_docx(book: BookDocument, path: Path) -> None:
         _q(W_NS, "header"): "720", _q(W_NS, "footer"): "720", _q(W_NS, "gutter"): "0",
     })
 
+    note_kinds = {kind for kind, entries in notes_by_kind.items() if entries}
+    for kind in sorted(note_kinds):
+        rid = f"rId{next_rid}"
+        next_rid += 1
+        filename = "footnotes" if kind == "footnote" else "endnotes"
+        relationships.append({
+            "id": rid,
+            "type": f"http://schemas.openxmlformats.org/officeDocument/2006/relationships/{filename}",
+            "target": f"{filename}.xml",
+        })
+
     with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
-        archive.writestr("[Content_Types].xml", _content_types(image_payloads))
+        archive.writestr("[Content_Types].xml", _content_types(image_payloads, note_kinds))
         archive.writestr("_rels/.rels", _root_relationships())
         archive.writestr("word/document.xml", ET.tostring(document, encoding="utf-8", xml_declaration=True))
         archive.writestr("word/styles.xml", _styles_xml())
         archive.writestr("word/numbering.xml", _numbering_xml())
         archive.writestr("word/_rels/document.xml.rels", _docx_relationships_xml(relationships))
+        for kind in note_kinds:
+            filename = "footnotes" if kind == "footnote" else "endnotes"
+            archive.writestr(f"word/{filename}.xml", _word_notes_xml(kind, notes_by_kind[kind], context))
         archive.writestr("docProps/core.xml", _core_properties(book))
         archive.writestr("docProps/app.xml", _app_properties())
         archive.writestr("docProps/custom.xml", _custom_properties(book))
