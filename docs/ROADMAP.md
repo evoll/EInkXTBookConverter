@@ -1,3 +1,10 @@
+## Stage 4.438 — apply reader screen bounds across Desktop and Web
+
+- Use built-in reader width and height bounds in Desktop, browser-local Web and native API image optimization when the profile's default side limit is selected.
+- Keep a square maximum-side override when the user changes the size limit or selects the custom profile.
+- Make the Desktop size control switch to Custom on manual edits, matching Web and Android.
+- Synchronize package version 0.4.438, web stage 4.438 and Android build 4438.
+
 ## Stage 4.437 — enforce Android reader profile dimensions
 
 - Carry built-in reader profile width and height limits through Android conversion and local image preview.
