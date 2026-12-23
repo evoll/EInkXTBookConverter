@@ -9,6 +9,8 @@ from einkxt_book_converter.conversion.dispatcher import convert_file
 from einkxt_book_converter.exporters.docx import export_docx
 from einkxt_book_converter.importers.office import import_docx
 
+W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+
 
 def _all_text(book: BookDocument) -> str:
     def collect(node: ContentNode) -> str:
@@ -184,3 +186,82 @@ def test_native_dispatcher_converts_txt_to_docx_and_back(tmp_path: Path):
     assert "First paragraph." in _all_text(converted)
     assert "Second paragraph" in _all_text(converted)
     assert "Привет" in _all_text(converted)
+
+
+def test_native_docx_footnotes_and_endnotes_roundtrip(tmp_path: Path):
+    source = tmp_path / "notes-source.docx"
+    destination = tmp_path / "notes-export.docx"
+    note_document = f'''<?xml version="1.0" encoding="UTF-8"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+ xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>
+ <w:p><w:r><w:t>Body with footnote</w:t></w:r><w:r><w:footnoteReference w:id="7"/></w:r>
+  <w:r><w:t> and endnote</w:t><w:endnoteReference w:id="3"/></w:r></w:p>
+     <w:p><w:r><w:t>Second footnote reference</w:t><w:footnoteReference w:id="7"/></w:r></w:p>
+</w:body></w:document>'''
+    relationships = '''<?xml version="1.0" encoding="UTF-8"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+ <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/>
+ <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/endnotes" Target="endnotes.xml"/>
+</Relationships>'''
+    footnotes = f'''<?xml version="1.0" encoding="UTF-8"?>
+<w:footnotes xmlns:w="{W}">
+ <w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote>
+ <w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>
+ <w:footnote w:id="7"><w:p><w:r><w:t>Footnote text</w:t></w:r></w:p></w:footnote>
+</w:footnotes>'''
+    endnotes = f'''<?xml version="1.0" encoding="UTF-8"?>
+<w:endnotes xmlns:w="{W}">
+ <w:endnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:endnote>
+ <w:endnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:endnote>
+ <w:endnote w:id="3"><w:p><w:r><w:t>Endnote text</w:t></w:r></w:p></w:endnote>
+</w:endnotes>'''
+    with zipfile.ZipFile(source, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("word/document.xml", note_document)
+        archive.writestr("word/_rels/document.xml.rels", relationships)
+        archive.writestr("word/footnotes.xml", footnotes)
+        archive.writestr("word/endnotes.xml", endnotes)
+
+    imported = import_docx(source)
+    notes = [node for node in imported.walk() if node.attributes.get("epub:type") in {"footnote", "endnote"}]
+    refs = [node for node in imported.walk() if node.attributes.get("epub:type") == "noteref"]
+    assert {node.attributes["epub:type"] for node in notes} == {"footnote", "endnote"}
+    assert "Footnote text" in _all_text(imported)
+    assert "Endnote text" in _all_text(imported)
+    assert {node.text for node in refs} == {"1"}
+    assert {node.attributes["href"] for node in refs} == {"#docx-footnote-7", "#docx-endnote-3"}
+
+    export_docx(imported, destination)
+    with zipfile.ZipFile(destination) as archive:
+        assert {"word/footnotes.xml", "word/endnotes.xml"} <= set(archive.namelist())
+        document_xml = archive.read("word/document.xml").decode("utf-8")
+        assert 'w:footnoteReference w:id="1"' in document_xml
+        assert document_xml.count('w:footnoteReference w:id="1"') == 2
+        assert 'w:endnoteReference w:id="1"' in document_xml
+        assert "footnotes+xml" in archive.read("[Content_Types].xml").decode("utf-8")
+        assert "endnotes+xml" in archive.read("[Content_Types].xml").decode("utf-8")
+        assert "<w:footnoteRef" in archive.read("word/footnotes.xml").decode("utf-8")
+        assert "<w:endnoteRef" in archive.read("word/endnotes.xml").decode("utf-8")
+
+    restored = import_docx(destination)
+    restored_text = _all_text(restored)
+    assert "Footnote text" in restored_text and "Endnote text" in restored_text
+    restored_refs = [node for node in restored.walk() if node.attributes.get("epub:type") == "noteref"]
+    assert {node.attributes["epub:type"] for node in restored.walk()
+            if node.attributes.get("epub:type") in {"footnote", "endnote"}} == {"footnote", "endnote"}
+    assert {node.attributes["href"] for node in restored_refs} == {
+        "#docx-footnote-1", "#docx-endnote-1",
+    }
+
+
+def test_native_docx_keeps_unresolved_note_reference_visible(tmp_path: Path):
+    source = tmp_path / "missing-note.docx"
+    destination = tmp_path / "missing-note-export.docx"
+    document = f'''<?xml version="1.0" encoding="UTF-8"?>
+<w:document xmlns:w="{W}"><w:body><w:p><w:r><w:footnoteReference w:id="9"/></w:r></w:p></w:body></w:document>'''
+    with zipfile.ZipFile(source, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("word/document.xml", document)
+
+    imported = import_docx(source)
+    assert "[footnote unavailable]" in _all_text(imported)
+    export_docx(imported, destination)
+    assert "[footnote unavailable]" in _all_text(import_docx(destination))

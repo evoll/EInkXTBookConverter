@@ -1,3 +1,10 @@
+## Stage 4.439 — preserve DOCX footnotes and endnotes
+
+- Import Word footnote and endnote parts, ignore separator records, and retain each note as a semantic note with its references.
+- Export semantic footnotes/endnotes as native OOXML parts with relationships, content types, reference markers, and repeated references.
+- Keep custom note part paths safe by resolving them through the validated package relationship target.
+- Synchronize package version 0.4.439, web stage 4.439 and Android build 4439.
+
 ## Stage 4.438 — apply reader screen bounds across Desktop and Web
 
 - Use built-in reader width and height bounds in Desktop, browser-local Web and native API image optimization when the profile's default side limit is selected.

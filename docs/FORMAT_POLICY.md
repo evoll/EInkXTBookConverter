@@ -43,10 +43,11 @@ Do not store a book as a flat list of paragraphs.
 - Preserve paragraphs, heading levels, bold/italic/strike, code, super/subscript,
   tabs, explicit line breaks, hyperlinks, bookmarks, ordered/unordered lists,
   tables, and recognized embedded images where the semantic model can express them.
-- Native DOCX export is a supported semantic subset, not a full-fidelity Word
-  document serializer. Advanced fields, tracked changes, comments, footnotes and
-  endnotes, headers/footers, embedded fonts, and complex section/page layout are
-  not currently emitted or guaranteed to survive conversion.
+- Native DOCX import and export preserve semantic footnotes/endnotes and their
+  references in addition to the supported text, list, table, link and image
+  subset. This is not a full-fidelity Word serializer: advanced fields, tracked
+  changes, comments, headers/footers, embedded fonts, and complex section/page
+  layout are not currently emitted or guaranteed to survive conversion.
 - Re-import generated DOCX packages and verify text retention; validate package
   relationships and image targets before reporting successful output.
 
