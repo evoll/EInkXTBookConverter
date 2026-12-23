@@ -9,5 +9,7 @@
 
 ## Validation
 
-- Android Flutter CI: conversion, analysis, EPUBCheck and APK build jobs are required for completion.
+- Android Flutter CI passed conversion checks, analysis, EPUBCheck 5.4.0 validation, APK builds and API 35 emulator install/launch smoke.
+- Native CI passed the full test job, browser integration, web smoke, version audit, EPUBCheck smoke and desktop smoke jobs.
 - Cross-platform audit: the marker-based fallback is confined to Flutter's EPUB text reconstruction. Native/Desktop and browser importers retain semantic HTML/EPUB list nodes, so the same bare-token regression does not apply there.
+- Manual checks on a physical Android device for external SAF providers and TalkBack remain outstanding; the emulator smoke does not cover them.
