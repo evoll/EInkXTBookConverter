@@ -1,3 +1,9 @@
+## Stage 4.441 — Android offline DOCX notes
+
+- Added Android DOCX footnote/endnote import with relationship-based part resolution, repeated references and note bodies.
+- Kept notes in HTML and EPUB output with semantic references and backlinks; added readable notes to FB2, Office, TXT and Markdown exports. DOCX output writes native footnote/endnote parts.
+- Synchronized package version 0.4.441, web stage 4.441 and Android build 4441. Desktop release artifacts remain deferred.
+
 ## Stage 4.440 — preserve DOCX notes in browser conversion
 
 - Read Word footnotes and endnotes through their OPC relationships and preserve note bodies, note kind and repeated references in the browser's semantic HTML model.

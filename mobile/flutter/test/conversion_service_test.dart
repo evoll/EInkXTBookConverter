@@ -121,6 +121,7 @@ Uint8List _testDocx({
   bool withSecondImage = false,
   bool duplicateRelationshipId = false,
   bool conflictingImageContentType = false,
+  bool withNotes = false,
   String imageContentType = 'image/png',
   Uint8List? imageBytes,
   Uint8List? secondImageBytes,
@@ -130,6 +131,7 @@ Uint8List _testDocx({
       '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
       '<Default Extension="xml" ContentType="application/xml"/>'
       '${withImage ? '<Default Extension="png" ContentType="$imageContentType"/>${conflictingImageContentType ? '<Default Extension="png" ContentType="image/jpeg"/>' : ''}' : ''}'
+      '${withNotes ? '<Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/><Override PartName="/word/endnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.endnotes+xml"/>' : ''}'
       '</Types>'));
   archive.add(ArchiveFile.string('word/document.xml',
       '<?xml version="1.0"?>'
@@ -139,7 +141,7 @@ Uint8List _testDocx({
       'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
       '<w:body>'
       '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Первая глава</w:t></w:r></w:p>'
-      '<w:p><w:r><w:t>Первый </w:t></w:r><w:hyperlink><w:r><w:t>абзац</w:t></w:r></w:hyperlink><w:r><w:tab/><w:br/><w:t>Продолжение.</w:t></w:r></w:p>'
+      '<w:p><w:r><w:t>Первый </w:t></w:r>${withNotes ? '<w:r><w:footnoteReference w:id="7"/></w:r><w:r><w:t> повтор </w:t><w:endnoteReference w:id="3"/><w:t> и ещё </w:t><w:footnoteReference w:id="7"/></w:r>' : ''}<w:hyperlink><w:r><w:t>абзац</w:t></w:r></w:hyperlink><w:r><w:tab/><w:br/><w:t>Продолжение.</w:t></w:r></w:p>'
       '${withImage ? '<w:p><w:r><w:drawing><wp:inline><wp:docPr id="1" name="test-image" descr="Рисунок DOCX"/><a:graphic><a:graphicData><a:blip r:embed="rIdImage1"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>' : ''}'
       '${withSecondImage ? '<w:p><w:r><w:drawing><wp:inline><wp:docPr id="2" name="second-image" descr="Второй рисунок DOCX"/><a:graphic><a:graphicData><a:blip r:embed="rIdImage2"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>' : ''}'
       '<w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr><w:r><w:t>Подраздел 1.1</w:t></w:r></w:p>'
@@ -160,21 +162,35 @@ Uint8List _testDocx({
       '<dc:subject>Фантастика, Приключения</dc:subject><cp:keywords>Роман</cp:keywords>'
       '<dc:identifier>urn:docx:001</dc:identifier><dcterms:created>2021-11-12</dcterms:created>'
       '<dc:rights>Rights DOCX</dc:rights></cp:coreProperties>'));
-  if (withImage) {
+  if (withImage || withNotes) {
     archive.add(ArchiveFile.string(
       'word/_rels/document.xml.rels',
       '<?xml version="1.0"?>'
       '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-      '<Relationship Id="rIdImage1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/>'
+      '${withImage ? '<Relationship Id="rIdImage1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/>' : ''}'
       '${withSecondImage ? '<Relationship Id="rIdImage2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image2.png"/>' : ''}'
       '${duplicateRelationshipId ? '<Relationship Id="rIdImage1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image1.png"/>' : ''}'
+      '${withNotes ? '<Relationship Id="rIdFootnotes" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/><Relationship Id="rIdEndnotes" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/endnotes" Target="endnotes.xml"/>' : ''}'
       '</Relationships>',
     ));
-    final bytes = imageBytes ?? Uint8List.fromList(img.encodePng(img.Image(width: 2, height: 2)));
-    archive.add(ArchiveFile('word/media/image1.png', bytes.length, bytes));
+    if (withImage) {
+      final bytes = imageBytes ?? Uint8List.fromList(img.encodePng(img.Image(width: 2, height: 2)));
+      archive.add(ArchiveFile('word/media/image1.png', bytes.length, bytes));
+    }
     if (withSecondImage) {
       final second = secondImageBytes ?? Uint8List.fromList(img.encodePng(img.Image(width: 2, height: 2)));
       archive.add(ArchiveFile('word/media/image2.png', second.length, second));
+    }
+    if (withNotes) {
+      archive.add(ArchiveFile.string('word/footnotes.xml',
+          '<?xml version="1.0"?><w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+          '<w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote>'
+          '<w:footnote w:id="7"><w:p><w:r><w:t>Текст сноски 1.</w:t></w:r></w:p></w:footnote>'
+          '</w:footnotes>'));
+      archive.add(ArchiveFile.string('word/endnotes.xml',
+          '<?xml version="1.0"?><w:endnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+          '<w:endnote w:id="3"><w:p><w:r><w:t>Текст концевой сноски.</w:t></w:r></w:p></w:endnote>'
+          '</w:endnotes>'));
     }
   }
   if (extraName.isNotEmpty) archive.add(ArchiveFile.string(extraName, 'bad'));
@@ -559,6 +575,55 @@ void main() {
     expect(xml, contains('• Пункт списка'));
     expect(xml, contains('<title><p>Первая глава</p></title>'));
     expect(xml, contains('<title><p>Вторая глава</p></title>'));
+  });
+
+  test('preserves DOCX footnotes and endnotes in offline Android outputs', () async {
+    final input = _testDocx(withNotes: true);
+
+    final html = await service.convert(
+      fileName: 'notes.docx', input: input, outputFormat: 'html');
+    final htmlText = utf8.decode(html.bytes);
+    expect(htmlText, contains('role="doc-noteref"'));
+    expect(htmlText, contains('role="doc-footnote"'));
+    expect(htmlText, contains('role="doc-endnote"'));
+    expect(htmlText, contains('Текст сноски 1.'));
+    expect(htmlText, contains('Текст концевой сноски.'));
+    expect(RegExp(r'href="#docx-footnote-7"').allMatches(htmlText), hasLength(2));
+    expect(htmlText, contains('href="#docx-footnote-7-ref-2"'));
+
+    final epub = await service.convert(
+      fileName: 'notes.docx', input: input, outputFormat: 'epub');
+    final epubArchive = ZipDecoder().decodeBytes(epub.bytes, verify: true, throwOnError: true);
+    final chapter = utf8.decode(epubArchive.find('EPUB/text/chapter-001.xhtml')!.content);
+    final epubChapters = epubArchive.files
+        .where((entry) => entry.name.startsWith('EPUB/text/chapter-') && entry.name.endsWith('.xhtml'))
+        .map((entry) => utf8.decode(entry.content))
+        .join('\n');
+    expect(chapter, contains('epub:type="noteref"'));
+    expect(epubChapters, contains('epub:type="footnote"'));
+    expect(epubChapters, contains('epub:type="endnote"'));
+    expect(epubChapters, contains('Текст сноски 1.'));
+    expect(epubChapters, contains('Текст концевой сноски.'));
+
+    final docx = await service.convert(
+      fileName: 'notes.docx', input: input, outputFormat: 'docx');
+    final docxArchive = ZipDecoder().decodeBytes(docx.bytes, verify: true, throwOnError: true);
+    final document = utf8.decode(docxArchive.find('word/document.xml')!.content);
+    expect(RegExp(r'<w:footnoteReference w:id="7"').allMatches(document), hasLength(2));
+    expect(document, contains('<w:endnoteReference w:id="3"'));
+    expect(utf8.decode(docxArchive.find('word/footnotes.xml')!.content), contains('Текст сноски 1.'));
+    expect(utf8.decode(docxArchive.find('word/endnotes.xml')!.content), contains('Текст концевой сноски.'));
+    final docxRoundTrip = await service.convert(
+      fileName: 'notes-round-trip.docx', input: docx.bytes, outputFormat: 'txt');
+    expect(utf8.decode(docxRoundTrip.bytes), contains('Footnote 1: Текст сноски 1.'));
+    expect(utf8.decode(docxRoundTrip.bytes), contains('Endnote 1: Текст концевой сноски.'));
+
+    final text = await service.convert(
+      fileName: 'notes.docx', input: input, outputFormat: 'txt');
+    final textValue = utf8.decode(text.bytes);
+    expect(textValue, contains('[1]'));
+    expect(textValue, contains('Footnote 1: Текст сноски 1.'));
+    expect(textValue, contains('Endnote 1: Текст концевой сноски.'));
   });
 
   test('preserves composite multilevel DOCX numbering markers', () async {

@@ -238,6 +238,21 @@ class BookLink {
   final String label;
 }
 
+class BookNote {
+  const BookNote({
+    required this.id,
+    required this.kind,
+    required this.label,
+    required this.text,
+  });
+
+  final String id;
+  final String kind;
+  final String label;
+  final String text;
+  String get marker => '\uE000EINKXT_NOTE:$kind:$id\uE001';
+}
+
 class BookContent {
   const BookContent({
     required this.title,
@@ -247,6 +262,7 @@ class BookContent {
     this.sections = const <BookSection>[],
     this.assets = const <BookAsset>[],
     this.links = const <BookLink>[],
+    this.notes = const <BookNote>[],
     this.description = '',
     this.publisher = '',
     this.subjects = const <String>[],
@@ -264,6 +280,7 @@ class BookContent {
   final List<BookSection> sections;
   final List<BookAsset> assets;
   final List<BookLink> links;
+  final List<BookNote> notes;
   final String description;
   final String publisher;
   final List<String> subjects;
@@ -1230,6 +1247,7 @@ class ConversionService {
     sections: book.sections,
     assets: book.assets,
     links: book.links,
+    notes: book.notes,
     description: edits['description'] as String? ?? book.description,
     publisher: edits['publisher'] as String? ?? book.publisher,
     subjects: edits['subjects'] as List<String>? ?? book.subjects,
@@ -1276,6 +1294,7 @@ class ConversionService {
       isCover: coverId != null && asset.id == coverId,
     )).toList(growable: false),
     links: book.links,
+    notes: book.notes,
     description: book.description,
     publisher: book.publisher,
     subjects: book.subjects,
@@ -1587,6 +1606,7 @@ class ConversionService {
       sections: book.sections,
       assets: assets,
       links: book.links,
+      notes: book.notes,
       description: book.description,
       publisher: book.publisher,
       subjects: book.subjects,
@@ -3312,6 +3332,10 @@ class ConversionService {
     );
     var koboChapterNumber = 0;
     var koboSpanNumber = 0;
+    final noteReferenceCounts = <String, int>{};
+    String noteTarget(BookNote note) => 'docx-${note.kind}-${note.id}';
+    String noteReferenceId(BookNote note, int occurrence) =>
+        '${noteTarget(note)}-ref-$occurrence';
     String renderKepubText(String text) {
       if (!kepub || text.isEmpty) return _escapeXml(text);
       final output = StringBuffer();
@@ -3348,6 +3372,7 @@ class ConversionService {
       while (cursor < value.length) {
         BookAsset? nextAsset;
         BookLink? nextLink;
+        BookNote? nextNote;
         var nextIndex = -1;
         for (final asset in epubAssets.keys) {
           final index = value.indexOf(asset.marker, cursor);
@@ -3355,6 +3380,7 @@ class ConversionService {
             nextIndex = index;
             nextAsset = asset;
             nextLink = null;
+            nextNote = null;
           }
         }
         for (final link in book.links) {
@@ -3363,6 +3389,16 @@ class ConversionService {
             nextIndex = index;
             nextAsset = null;
             nextLink = link;
+            nextNote = null;
+          }
+        }
+        for (final note in book.notes) {
+          final index = value.indexOf(note.marker, cursor);
+          if (index >= 0 && (nextIndex < 0 || index < nextIndex)) {
+            nextIndex = index;
+            nextAsset = null;
+            nextLink = null;
+            nextNote = note;
           }
         }
         if (nextIndex < 0) {
@@ -3377,6 +3413,14 @@ class ConversionService {
         } else if (nextLink != null) {
           output.write('<a href="${_escapeXml(nextLink.href)}">${renderEpubInline(nextLink.label)}</a>');
           cursor = nextIndex + nextLink.marker.length;
+        } else if (nextNote != null) {
+          final occurrence = (noteReferenceCounts[nextNote.marker] ?? 0) + 1;
+          noteReferenceCounts[nextNote.marker] = occurrence;
+          final semantic = epub2 ? '' : ' epub:type="noteref" role="doc-noteref"';
+          output.write('<sup><a id="${_escapeXml(noteReferenceId(nextNote, occurrence))}" '
+              'href="#${_escapeXml(noteTarget(nextNote))}"$semantic>'
+              '${_escapeXml(nextNote.label)}</a></sup>');
+          cursor = nextIndex + nextNote.marker.length;
         }
       }
       return output.toString();
@@ -3432,12 +3476,26 @@ class ConversionService {
           ? '<body><div>'
           : '<body><section epub:type="bodymatter" xmlns:epub="http://www.idpf.org/2007/ops">';
       final bodyClose = epub2 ? '</div></body>' : '</section></body>';
+      final noteMarkup = index == sections.length - 1 && book.notes.isNotEmpty
+          ? '<section class="notes"><h2>Notes</h2>${book.notes.map((note) {
+              final target = _escapeXml(noteTarget(note));
+              final backlinks = List<String>.generate(
+                noteReferenceCounts[note.marker] ?? 0,
+                (backlinkIndex) => '<a href="#${_escapeXml(noteReferenceId(note, backlinkIndex + 1))}"'
+                    '${epub2 ? '' : ' epub:type="backlink" role="doc-backlink"'}>↩</a>',
+              ).join(' ');
+              final noteTag = epub2 ? 'div' : 'aside';
+              final noteSemantics = epub2 ? '' : ' epub:type="${_escapeXml(note.kind)}" role="doc-${_escapeXml(note.kind)}"';
+              return '<$noteTag id="$target"$noteSemantics><p>${renderEpubInline(note.text)}</p>'
+                  '${backlinks.isEmpty ? '' : '<p>$backlinks</p>'}</$noteTag>';
+            }).join()}</section>'
+          : '';
       archive.add(ArchiveFile.string('EPUB/$href',
           '<?xml version="1.0" encoding="UTF-8"?>'
           '$documentType'
           '<html xmlns="http://www.w3.org/1999/xhtml" $languageAttribute>'
           '<head><title>${_escapeXml(heading)}</title><link rel="stylesheet" href="../style.css"/></head>'
-          '$bodyOpen$chapterHeading$blocks$bodyClose</html>'));
+          '$bodyOpen$chapterHeading$blocks$noteMarkup$bodyClose</html>'));
     }
     final ncxManifest = epub2
         ? '<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>'
@@ -3785,6 +3843,7 @@ class ConversionService {
   String _wordParagraphText(
     XmlNode node, {
     Map<String, BookAsset> imageRelationships = const <String, BookAsset>{},
+    Map<String, String> noteReferenceMarkers = const <String, String>{},
   }) {
     if (node is! XmlElement) return '';
     final tag = node.name.local;
@@ -3792,6 +3851,11 @@ class ConversionService {
     if (tag == 't' || tag == 'delText') return node.innerText;
     if (tag == 'tab') return '\t';
     if (tag == 'br' || tag == 'cr') return '\n';
+    if (tag == 'footnoteReference' || tag == 'endnoteReference') {
+      final kind = tag == 'footnoteReference' ? 'footnote' : 'endnote';
+      final id = _officeAttribute(node, 'id');
+      return noteReferenceMarkers['$kind:$id'] ?? '';
+    }
     if (tag == 'drawing' || tag == 'pict') {
       String alt = '';
       for (final element in node.descendants.whereType<XmlElement>()) {
@@ -3816,7 +3880,11 @@ class ConversionService {
       return alt.isEmpty ? '' : '[Изображение: $alt]';
     }
     return node.children
-        .map((child) => _wordParagraphText(child, imageRelationships: imageRelationships))
+        .map((child) => _wordParagraphText(
+          child,
+          imageRelationships: imageRelationships,
+          noteReferenceMarkers: noteReferenceMarkers,
+        ))
         .join();
   }
 
@@ -3889,6 +3957,7 @@ class ConversionService {
     final assets = <BookAsset>[];
     final imageRelationships = <String, BookAsset>{};
     final imageAssetsByPath = <String, BookAsset>{};
+    final notePartPaths = <String, String>{};
     var totalImageBytes = 0;
     final relationshipXml = _officeXml(
       archive,
@@ -3905,9 +3974,19 @@ class ConversionService {
           throw FormatException('DOCX contains duplicate relationship identifier: $id');
         }
         final type = _officeAttribute(relationship, 'Type');
-        if (!type.endsWith('/image')) continue;
         final target = _officeAttribute(relationship, 'Target');
         final targetMode = _officeAttribute(relationship, 'TargetMode').toLowerCase();
+        final noteKind = type.endsWith('/footnotes')
+            ? 'footnote'
+            : type.endsWith('/endnotes') ? 'endnote' : '';
+        if (noteKind.isNotEmpty && id.isNotEmpty && target.isNotEmpty && targetMode != 'external') {
+          final noteUri = Uri.tryParse(target);
+          if (noteUri == null || (!noteUri.hasScheme && !noteUri.hasAuthority && !noteUri.path.startsWith('/'))) {
+            notePartPaths[noteKind] = _resolveEpubPath('word/document.xml', target);
+          }
+          continue;
+        }
+        if (!type.endsWith('/image')) continue;
         if (id.isEmpty || target.isEmpty || targetMode == 'external') continue;
         final uri = Uri.tryParse(target);
         if (uri != null && (uri.hasScheme || uri.hasAuthority || uri.path.startsWith('/'))) {
@@ -3936,6 +4015,38 @@ class ConversionService {
             totalImageBytes += asset.bytes.length;
           }
         }
+      }
+    }
+
+    final notes = <BookNote>[];
+    final noteReferenceMarkers = <String, String>{};
+    for (final kind in const ['footnote', 'endnote']) {
+      final defaultPart = kind == 'footnote' ? 'word/footnotes.xml' : 'word/endnotes.xml';
+      final part = notePartPaths[kind] ?? defaultPart;
+      final noteXml = _officeXml(archive, part, required: false);
+      if (noteXml.isEmpty) continue;
+      final noteDocument = XmlDocument.parse(noteXml);
+      var noteNumber = 0;
+      for (final entry in noteDocument.descendants.whereType<XmlElement>()
+          .where((element) => element.name.local == kind)) {
+        final id = _officeAttribute(entry, 'id');
+        final noteType = _officeAttribute(entry, 'type');
+        if (id.isEmpty || int.tryParse(id) == null || int.parse(id) < 1 ||
+            const {'separator', 'continuationSeparator', 'continuationNotice'}.contains(noteType)) {
+          continue;
+        }
+        noteNumber++;
+        final marker = '\uE000EINKXT_NOTE:$kind:$id\uE001';
+        final contentParagraphs = entry.descendants.whereType<XmlElement>()
+            .where((element) => element.name.local == 'p')
+            .map((paragraph) => _wordParagraphText(paragraph, imageRelationships: imageRelationships).trim())
+            .where((paragraph) => paragraph.isNotEmpty)
+            .toList(growable: false);
+        final text = contentParagraphs.isEmpty
+            ? entry.innerText.trim()
+            : contentParagraphs.join('\n');
+        notes.add(BookNote(id: id, kind: kind, label: '$noteNumber', text: text));
+        noteReferenceMarkers['$kind:$id'] = marker;
       }
     }
 
@@ -4103,6 +4214,7 @@ class ConversionService {
         final code = _wordParagraphText(
           paragraph,
           imageRelationships: imageRelationships,
+          noteReferenceMarkers: noteReferenceMarkers,
         );
         final block = _makePreformattedBlock(code);
         paragraphs.add(block);
@@ -4115,6 +4227,7 @@ class ConversionService {
       final value = _wordParagraphText(
         paragraph,
         imageRelationships: imageRelationships,
+        noteReferenceMarkers: noteReferenceMarkers,
       ).replaceAll('\u00a0', ' ').trim();
       if (isHeading) {
         flushSection();
@@ -4155,6 +4268,7 @@ class ConversionService {
       language: language.isEmpty ? 'und' : language,
       sections: sections,
       assets: assets,
+      notes: notes,
       description: description,
       publisher: publisher,
       subjects: subjects,
@@ -5143,6 +5257,11 @@ class ConversionService {
         .replaceAll('"', '&quot;')
         .replaceAll("'", '&#39;');
 
+    final noteReferenceCounts = <String, int>{};
+    String noteTarget(BookNote note) => 'docx-${note.kind}-${note.id}';
+    String noteReferenceId(BookNote note, int occurrence) =>
+        '${noteTarget(note)}-ref-$occurrence';
+
     String renderInline(String value) {
       if (value.startsWith(_preformattedMarker)) {
         final code = _preformattedCode(value);
@@ -5159,6 +5278,7 @@ class ConversionService {
         var nextIndex = value.length;
         BookAsset? nextAsset;
         BookLink? nextLink;
+        BookNote? nextNote;
         for (final asset in book.assets) {
           final index = value.indexOf(asset.marker, offset);
           if (index >= 0 && index < nextIndex) {
@@ -5173,6 +5293,16 @@ class ConversionService {
             nextIndex = index;
             nextLink = link;
             nextAsset = null;
+            nextNote = null;
+          }
+        }
+        for (final note in book.notes) {
+          final index = value.indexOf(note.marker, offset);
+          if (index >= 0 && index < nextIndex) {
+            nextIndex = index;
+            nextNote = note;
+            nextAsset = null;
+            nextLink = null;
           }
         }
         output.write(escapeHtml(value.substring(offset, nextIndex)).replaceAll('\n', '<br/>\n'));
@@ -5199,6 +5329,14 @@ class ConversionService {
               ? '<a href="${escapeHtml(nextLink.href)}">$label</a>'
               : label);
           offset = nextIndex + nextLink.marker.length;
+        } else if (nextNote != null) {
+          final occurrence = (noteReferenceCounts[nextNote.marker] ?? 0) + 1;
+          noteReferenceCounts[nextNote.marker] = occurrence;
+          final target = escapeHtml(noteTarget(nextNote));
+          output.write('<sup><a id="${escapeHtml(noteReferenceId(nextNote, occurrence))}" '
+              'href="#$target" role="doc-noteref">'
+              '${escapeHtml(nextNote.label)}</a></sup>');
+          offset = nextIndex + nextNote.marker.length;
         } else {
           break;
         }
@@ -5243,7 +5381,23 @@ class ConversionService {
             : '<p>${renderInline(paragraph)}</p>');
       }
     }
-    output.write('</main></body></html>');
+    output.write('</main>');
+    if (book.notes.isNotEmpty) {
+      output.write('<section class="notes" aria-label="Notes"><h2>Notes</h2>');
+      for (final note in book.notes) {
+        final target = escapeHtml(noteTarget(note));
+        final backlinks = List<String>.generate(
+          noteReferenceCounts[note.marker] ?? 0,
+          (index) => '<a href="#${escapeHtml(noteReferenceId(note, index + 1))}" '
+              'role="doc-backlink">↩</a>',
+        ).join(' ');
+        output.write('<aside id="$target" role="doc-${escapeHtml(note.kind)}">'
+            '<p>${renderInline(note.text)}</p>'
+            '${backlinks.isEmpty ? '' : '<p>$backlinks</p>'}</aside>');
+      }
+      output.write('</section>');
+    }
+    output.write('</body></html>');
     return output.toString();
   }
 
@@ -5260,8 +5414,12 @@ class ConversionService {
       paragraphs.addAll(book.paragraphs.map((value) =>
           value.startsWith(_preformattedMarker) ? _preformattedCode(value) : value));
     }
-    final body = paragraphs.map(_encodeRtfText).join(r'\par ');
-    return '{\\rtf1\\ansi\\deff0\\uc1 {\\fonttbl{\\f0\\fnil Arial;}}\\viewkind4\\f0\\fs22 $body\\par}';
+    for (final note in book.notes) {
+      paragraphs.add('${note.kind == 'footnote' ? 'Footnote' : 'Endnote'} ${note.label}: ${note.text}');
+    }
+    final renderedParagraphs = paragraphs.map((paragraph) =>
+        _encodeRtfText(_replaceNoteMarkersWithLabels(paragraph, book.notes))).join(r'\par ');
+    return '{\\rtf1\\ansi\\deff0\\uc1 {\\fonttbl{\\f0\\fnil Arial;}}\\viewkind4\\f0\\fs22 $renderedParagraphs\\par}';
   }
 
   BookContent _parseText(
@@ -5614,6 +5772,15 @@ class ConversionService {
     return result;
   }
 
+  String _replaceNoteMarkersWithLabels(String value, List<BookNote> notes) {
+    var result = value;
+    for (final note in notes) {
+      result = result.replaceAll(note.marker, note.kind == 'footnote'
+          ? '[${note.label}]' : '[endnote ${note.label}]');
+    }
+    return result;
+  }
+
   String _replaceLinkMarkersWithText(
     String value,
     List<BookLink> links,
@@ -5648,6 +5815,7 @@ class ConversionService {
         listTypes: section.listTypes,
       )).toList(growable: false),
       assets: book.assets,
+      notes: book.notes,
       description: book.description,
       publisher: book.publisher,
       subjects: book.subjects,
@@ -5661,12 +5829,16 @@ class ConversionService {
     String value,
     List<BookAsset> assets, [
     List<BookLink> links = const <BookLink>[],
+    List<BookNote> notes = const <BookNote>[],
+    Map<String, int>? noteReferenceCounts,
   ]) {
+    final referenceCounts = noteReferenceCounts ?? <String, int>{};
     final output = StringBuffer();
     var cursor = 0;
     while (cursor < value.length) {
       BookAsset? nextAsset;
       BookLink? nextLink;
+      BookNote? nextNote;
       var nextIndex = -1;
       for (final asset in assets) {
         final index = value.indexOf(asset.marker, cursor);
@@ -5674,6 +5846,7 @@ class ConversionService {
           nextIndex = index;
           nextAsset = asset;
           nextLink = null;
+          nextNote = null;
         }
       }
       for (final link in links) {
@@ -5682,6 +5855,16 @@ class ConversionService {
           nextIndex = index;
           nextAsset = null;
           nextLink = link;
+          nextNote = null;
+        }
+      }
+      for (final note in notes) {
+        final index = value.indexOf(note.marker, cursor);
+        if (index >= 0 && (nextIndex < 0 || index < nextIndex)) {
+          nextIndex = index;
+          nextAsset = null;
+          nextLink = null;
+          nextNote = note;
         }
       }
       if (nextIndex < 0) {
@@ -5693,8 +5876,16 @@ class ConversionService {
         output.write('<image l:href="#${_escapeXml(nextAsset.id)}"/>');
         cursor = nextIndex + nextAsset.marker.length;
       } else if (nextLink != null) {
-        output.write('<a l:href="${_escapeXml(nextLink.href)}">${_renderFb2Inline(nextLink.label, assets)}</a>');
+        output.write('<a l:href="${_escapeXml(nextLink.href)}">'
+            '${_renderFb2Inline(nextLink.label, assets, links, notes, noteReferenceCounts)}</a>');
         cursor = nextIndex + nextLink.marker.length;
+      } else if (nextNote != null) {
+        final occurrence = (referenceCounts[nextNote.marker] ?? 0) + 1;
+        referenceCounts[nextNote.marker] = occurrence;
+        output.write('<a type="note" id="docx-${_escapeXml(nextNote.kind)}-${_escapeXml(nextNote.id)}-ref-$occurrence" '
+            'l:href="#docx-${_escapeXml(nextNote.kind)}-${_escapeXml(nextNote.id)}">'
+            '${_escapeXml(nextNote.label)}</a>');
+        cursor = nextIndex + nextNote.marker.length;
       }
     }
     return output.toString();
@@ -5718,16 +5909,21 @@ class ConversionService {
         return '$fence$language\n$code${code.endsWith('\n') ? '' : '\n'}$fence';
       }
       if (value == _horizontalRuleMarker) return markdown ? '---' : '────────';
-      return _replaceLinkMarkersWithText(
+      var output = _replaceLinkMarkersWithText(
         _replaceAssetMarkersWithAlt(value, book.assets),
         book.links,
         book.assets,
         markdown: markdown,
       );
+      return _replaceNoteMarkersWithLabels(output, book.notes);
     }
+    final noteText = book.notes.isEmpty
+        ? ''
+        : '\n\n${book.notes.map((note) =>
+            '${note.kind == 'footnote' ? 'Footnote' : 'Endnote'} ${note.label}: ${render(note.text)}').join('\n\n')}';
     if (book.sections.isEmpty) {
       final paragraphs = book.paragraphs.map(render).join('\n\n');
-      return '$title$author$paragraphs\n';
+      return '$title$author$paragraphs$noteText\n';
     }
     final content = book.sections.map((section) {
       final heading = section.title.isEmpty
@@ -5736,7 +5932,7 @@ class ConversionService {
       final paragraphs = section.paragraphs.map(render).join('\n\n');
       return '$heading$paragraphs';
     }).where((value) => value.isNotEmpty).join('\n\n');
-    return '$title$author$content\n';
+    return '$title$author$content$noteText\n';
   }
 
   String _escapeXml(String value) => value
@@ -5757,12 +5953,13 @@ class ConversionService {
   }
 
   String _writeFb2(BookContent book) {
+    final noteReferenceCounts = <String, int>{};
     String renderFb2Paragraph(String value) {
       if (value.startsWith(_preformattedMarker)) {
         return '<p><code>${_escapeXml(_preformattedCode(value))}</code></p>';
       }
       if (value == _horizontalRuleMarker) return '<p>────────</p>';
-      return '<p>${_renderFb2Inline(value, book.assets, book.links)}</p>';
+      return '<p>${_renderFb2Inline(value, book.assets, book.links, book.notes, noteReferenceCounts)}</p>';
     }
 
     String renderHierarchy(List<BookSection> source) {
@@ -5792,7 +5989,7 @@ class ConversionService {
 
         final heading = section.title.isEmpty
             ? ''
-            : '<title><p>${_renderFb2Inline(section.title, book.assets, book.links)}</p></title>';
+            : '<title><p>${_renderFb2Inline(section.title, book.assets, book.links, book.notes, noteReferenceCounts)}</p></title>';
         final node = <String, dynamic>{
           'level': level,
           'items': <dynamic>[
@@ -5853,20 +6050,32 @@ class ConversionService {
     final documentIdentifier = book.identifier.isEmpty
         ? 'urn:einkxt:${DateTime.now().toUtc().microsecondsSinceEpoch}'
         : book.identifier;
+    final notesBody = book.notes.isEmpty ? '' : '<body name="notes"><section><title><p>Notes</p></title>'
+        '${book.notes.map((note) {
+          final backlinks = List<String>.generate(
+            noteReferenceCounts[note.marker] ?? 0,
+            (index) => '<a type="back" l:href="#docx-${_escapeXml(note.kind)}-${_escapeXml(note.id)}-ref-${index + 1}">↩</a>',
+          ).join(' ');
+          return '<p id="docx-${_escapeXml(note.kind)}-${_escapeXml(note.id)}">'
+              '${_escapeXml(note.kind == 'footnote' ? 'Footnote' : 'Endnote')} ${_escapeXml(note.label)}: '
+              '${_renderFb2Inline(note.text, book.assets, book.links, book.notes, noteReferenceCounts)} '
+              '$backlinks</p>';
+        }).join()}</section></body>';
     return '<?xml version="1.0" encoding="UTF-8"?>'
         '<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">'
         '<description><title-info><genre>other</genre>$author'
         '<book-title>${_escapeXml(book.title)}</book-title>$annotation$keywords$date$coverPage$copyright'
         '<lang>${_escapeXml(book.language)}</lang>$series</title-info>$publishInfo'
         '<document-info><id>${_escapeXml(documentIdentifier)}</id><program-used>EInkXT Flutter</program-used></document-info></description>'
-        '<body>$sections</body>$binaries</FictionBook>';
+        '<body>$sections</body>$notesBody$binaries</FictionBook>';
   }
 
   String _docxTextRuns(
     String value,
     Map<String, String> imageRelationshipIds,
-    Map<String, BookAsset> imagesByMarker,
-  ) {
+    Map<String, BookAsset> imagesByMarker, {
+    List<BookNote> notes = const <BookNote>[],
+  }) {
     String renderPlainText(String text) {
       final lines = text.split('\n');
       return lines.asMap().entries.map((line) {
@@ -5903,12 +6112,22 @@ class ConversionService {
     var cursor = 0;
     while (cursor < value.length) {
       String? nextMarker;
+      BookNote? nextNote;
       var nextIndex = -1;
       for (final marker in imageRelationshipIds.keys) {
         final index = value.indexOf(marker, cursor);
         if (index >= 0 && (nextIndex < 0 || index < nextIndex)) {
           nextIndex = index;
           nextMarker = marker;
+          nextNote = null;
+        }
+      }
+      for (final note in notes) {
+        final index = value.indexOf(note.marker, cursor);
+        if (index >= 0 && (nextIndex < 0 || index < nextIndex)) {
+          nextIndex = index;
+          nextMarker = note.marker;
+          nextNote = note;
         }
       }
       if (nextMarker == null || nextIndex < 0) {
@@ -5916,7 +6135,12 @@ class ConversionService {
         break;
       }
       output.write(renderPlainText(value.substring(cursor, nextIndex)));
-      output.write(renderImage(nextMarker, imageRelationshipIds[nextMarker]!));
+      if (nextNote != null) {
+        final referenceTag = nextNote.kind == 'footnote' ? 'footnoteReference' : 'endnoteReference';
+        output.write('<w:r><w:$referenceTag w:id="${_escapeXml(nextNote.id)}"/></w:r>');
+      } else {
+        output.write(renderImage(nextMarker, imageRelationshipIds[nextMarker]!));
+      }
       cursor = nextIndex + nextMarker.length;
     }
     return output.toString();
@@ -6003,7 +6227,7 @@ class ConversionService {
           ? ''
           : '<w:pPr>${style.isEmpty ? '' : '<w:pStyle w:val="${_escapeXml(style)}"/>'}$listProperties</w:pPr>';
       final paragraphText = value == _horizontalRuleMarker ? '────────' : normalizeImageMarkers(value);
-      body.write('<w:p>$properties${_docxTextRuns(paragraphText, imageRelationshipIds, imagesByMarker)}</w:p>');
+      body.write('<w:p>$properties${_docxTextRuns(paragraphText, imageRelationshipIds, imagesByMarker, notes: book.notes)}</w:p>');
     }
 
     void writeParagraphs(List<String> paragraphs, Map<int, String> listTypes) {
@@ -6105,8 +6329,30 @@ class ConversionService {
         '<dcterms:created xsi:type="dcterms:W3CDTF">${_escapeXml(book.date)}</dcterms:created>'
         '<dc:rights>${_escapeXml(book.rights)}</dc:rights>'
         '</cp:coreProperties>';
+    final noteKinds = book.notes.map((note) => note.kind).toSet();
     final contentTypeDefaults = imageContentTypes.entries.map((entry) =>
         '<Default Extension="${entry.key}" ContentType="${entry.value}"/>').join();
+    final noteContentTypes = noteKinds.map((kind) {
+      final part = kind == 'footnote' ? 'footnotes' : 'endnotes';
+      return '<Override PartName="/word/$part.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.$part+xml"/>';
+    }).join();
+    final noteRelationships = noteKinds.map((kind) {
+      final part = kind == 'footnote' ? 'footnotes' : 'endnotes';
+      return '<Relationship Id="rId$part" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/$part" Target="$part.xml"/>';
+    }).join();
+    String renderNotePart(String kind) {
+      final tag = kind == 'footnote' ? 'footnote' : 'endnote';
+      final referenceTag = kind == 'footnote' ? 'footnoteRef' : 'endnoteRef';
+      final notes = book.notes.where((note) => note.kind == kind);
+      final entries = notes.map((note) => '<w:$tag w:id="${_escapeXml(note.id)}"><w:p>'
+          '<w:r><w:$referenceTag/></w:r><w:r><w:t xml:space="preserve">${_escapeXml(note.text)}</w:t></w:r>'
+          '</w:p></w:$tag>').join();
+      return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+          '<w:${tag}s xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+          '<w:$tag w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:$tag>'
+          '<w:$tag w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:$tag>'
+          '$entries</w:${tag}s>';
+    }
     final archive = Archive();
     archive.add(ArchiveFile.string(
       '[Content_Types].xml',
@@ -6118,6 +6364,7 @@ class ConversionService {
       '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
       '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
       '<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>'
+      '$noteContentTypes'
       '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>'
       '<Override PartName="/docProps/custom.xml" ContentType="application/vnd.openxmlformats-officedocument.custom-properties+xml"/>'
       '</Types>',
@@ -6145,10 +6392,13 @@ class ConversionService {
       '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
       '<Relationship Id="rIdNumbering" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>'
       '$imageRelationships'
+      '$noteRelationships'
       '</Relationships>',
     ));
     archive.add(ArchiveFile.string('word/styles.xml', styles.toString()));
     archive.add(ArchiveFile.string('word/numbering.xml', numbering));
+    if (noteKinds.contains('footnote')) archive.add(ArchiveFile.string('word/footnotes.xml', renderNotePart('footnote')));
+    if (noteKinds.contains('endnote')) archive.add(ArchiveFile.string('word/endnotes.xml', renderNotePart('endnote')));
     archive.add(ArchiveFile.string('docProps/core.xml', core));
     archive.add(ArchiveFile.string(
       'docProps/custom.xml',
@@ -6220,13 +6470,18 @@ class ConversionService {
           }
         }
         if (nextMarker == null || nextIndex < 0) {
-          output.write(_odtTextContent(_replaceAssetMarkersWithAlt(
-            value.substring(cursor),
-            book.assets.where((asset) => !imagePaths.containsKey(asset.marker)).toList(growable: false),
+          output.write(_odtTextContent(_replaceNoteMarkersWithLabels(
+            _replaceAssetMarkersWithAlt(
+              value.substring(cursor),
+              book.assets.where((asset) => !imagePaths.containsKey(asset.marker)).toList(growable: false),
+            ),
+            book.notes,
           )));
           break;
         }
-        output.write(_odtTextContent(value.substring(cursor, nextIndex)));
+        output.write(_odtTextContent(_replaceNoteMarkersWithLabels(
+          value.substring(cursor, nextIndex), book.notes,
+        )));
         final asset = book.assets.firstWhere((candidate) => candidate.marker == nextMarker);
         final href = imagePaths[nextMarker]!;
         final extent = _officeImageExtent(asset);
@@ -6358,6 +6613,12 @@ class ConversionService {
       for (final section in book.sections) {
         if (section.title.isNotEmpty) addParagraph(section.title, headingLevel: section.level);
         writeParagraphs(section.paragraphs, section.listTypes);
+      }
+    }
+    if (book.notes.isNotEmpty) {
+      content.write('<text:h text:outline-level="2">Notes</text:h>');
+      for (final note in book.notes) {
+        content.write('<text:p>${_odtTextContent('${note.kind == 'footnote' ? 'Footnote' : 'Endnote'} ${note.label}: ${note.text}')}</text:p>');
       }
     }
     final contentXml = '<?xml version="1.0" encoding="UTF-8"?>'

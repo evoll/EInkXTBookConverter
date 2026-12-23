@@ -1,3 +1,9 @@
+## Stage 4.441 — preserve DOCX notes in offline Android conversion
+
+- Import Word footnotes and endnotes from relationship-resolved package parts in the Flutter converter, keeping repeated references and note bodies in the book model.
+- Preserve note references and bodies through Android HTML, EPUB 2/3, FB2, DOCX, ODT, RTF, TXT and Markdown exports.
+- Synchronize package version 0.4.441, Web stage 4.441 and Android build 4441. Desktop release artifacts remain deferred.
+
 ## Stage 4.440 — preserve DOCX notes in browser conversion
 
 - Read Word footnotes and endnotes through their OPC relationships and preserve note bodies, note kind and repeated references in the browser's semantic HTML model.
