@@ -915,7 +915,7 @@ export const BROWSER_PROFILE_BOUNDS={
  kobo_clara_bw:[1072,1448],pocketbook_era:[1264,1680],
  kindle_paperwhite:[1236,1648]
 };
-async function optimizeBrowserImage(data,media,opts){
+export async function optimizeBrowserImage(data,media,opts){
  const type=(media||'').toLowerCase().split(';')[0].trim();
  if(!['image/png','image/jpeg'].includes(type)||typeof createImageBitmap!=='function')return{data,media};
  if(type==='image/png'&&isAnimatedPng(data))return{data,media};
