@@ -505,6 +505,7 @@ A **bold** and *italic* [link](https://example.com).
                     else None,
                 )
                 page.on("pageerror", lambda error: errors.append(str(error)))
+                page.on("requestfailed", lambda request: errors.append(f"Request failed: {request.url} ({request.failure})"))
                 page.on("console", lambda message: errors.append(message.text) if message.type == "error" else None)
                 # GitHub Pages has no API route. Return an explicit unavailable status
                 # for capability detection so the browser does not log an expected 404.
@@ -1651,6 +1652,10 @@ def test_browser_batch_conversion_writes_to_selected_directory(tmp_path: Path):
             browser = playwright.chromium.launch(**options)
             try:
                 page = browser.new_page()
+                errors: list[str] = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                page.on("console", lambda message: errors.append(message.text) if message.type == "error" else None)
+                page.on("requestfailed", lambda request: errors.append(f"Request failed: {request.url} ({request.failure})"))
                 page.add_init_script("""(() => {
                     window.__testOutputFiles = {};
                     window.showDirectoryPicker = async () => ({
