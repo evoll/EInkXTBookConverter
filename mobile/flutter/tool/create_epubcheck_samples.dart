@@ -38,7 +38,7 @@ Future<void> main(List<String> args) async {
         !visibleText.contains('Second point')) {
       throw StateError('Android EPUB export changed prose or ordered-list content.');
     }
-    stdout.writeln('Generated XHTML: ${chapterXhtml}');
+    stdout.writeln('Generated XHTML: $chapterXhtml');
     final output = File(outputDirectory.path + Platform.pathSeparator + entry.value);
     await output.writeAsBytes(result.bytes,flush:true);
     stdout.writeln(output.path);
