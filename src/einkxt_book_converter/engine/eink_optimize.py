@@ -4,13 +4,16 @@ from io import BytesIO
 from typing import Literal
 from math import isfinite
 
-Profile = Literal["generic", "x4", "xteink_x3", "metalio_eink4", "metalio_eink4_plus", "x4_classic", "x4_pro", "crosspoint"]
+Profile = Literal["generic", "x4", "xteink_x3", "metalio_eink4", "metalio_eink4_plus", "kobo_clara_bw", "pocketbook_era", "kindle_paperwhite", "x4_classic", "x4_pro", "crosspoint"]
 PROFILES = {
     "generic": (1200, 1200),
     "x4": (800, 480),
     "xteink_x3": (792, 528),
     "metalio_eink4": (800, 480),
     "metalio_eink4_plus": (684, 1216),
+    "kobo_clara_bw": (1072, 1448),
+    "pocketbook_era": (1264, 1680),
+    "kindle_paperwhite": (1236, 1648),
 }
 
 
