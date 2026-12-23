@@ -62,7 +62,9 @@ def optimize_image(data: bytes, media_type: str, profile: Profile = "generic", *
     has_alpha = "A" in image.getbands() or "transparency" in image.info
     if has_alpha:
         image = image.convert("RGBA")
-    image.thumbnail((bound, bound), Image.Resampling.LANCZOS)
+    profile_bounds = PROFILES.get(profile, PROFILES["generic"])
+    resize_bounds = (max_side, max_side) if max_side is not None else profile_bounds
+    image.thumbnail(resize_bounds, Image.Resampling.LANCZOS)
     if not all(isfinite(v) and 0 <= v <= 4 for v in (brightness, contrast)):
         raise ValueError("Brightness and contrast must be between 0 and 4")
     if not isinstance(whiten_background, int) or not 0 <= whiten_background <= 100:
