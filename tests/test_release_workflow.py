@@ -17,11 +17,13 @@ def test_release_workflow_embedded_python_scripts_compile():
         compile(textwrap.dedent(script), f"release-workflow-script-{index}", "exec")
 
 
-def test_current_and_previous_releases_skip_deferred_macos_runners():
+def test_desktop_release_matrix_keeps_both_macos_targets_available():
     root = Path(__file__).resolve().parents[1]
     workflow = (root / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
 
-    assert 'if os.environ["RELEASE_REF"] in {"refs/tags/v0.4.438", "refs/tags/v0.4.439"}' in workflow
+    assert '"artifact": "osx-arm64"' in workflow
+    assert '"artifact": "osx-x64"' in workflow
+    assert 'if os.environ["RELEASE_REF"] in {"refs/tags/v0.4.438", "refs/tags/v0.4.439"}' not in workflow
 
 
 def test_tagged_release_uses_the_native_flutter_android_client():

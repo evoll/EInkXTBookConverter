@@ -1,3 +1,10 @@
+## Stage 4.440 — preserve DOCX notes in browser conversion
+
+- Read Word footnotes and endnotes through their OPC relationships and preserve note bodies, note kind and repeated references in the browser's semantic HTML model.
+- Keep note navigation and content through browser HTML and EPUB 3 exports, including package-relative note part targets.
+- Restore macOS targets to the desktop release matrix; defer release jobs until the complete product release.
+- Synchronize package version 0.4.440, Web stage 4.440 and Android build 4440. No desktop release artifacts are published during this development stage.
+
 ## Stage 4.439 — preserve DOCX footnotes and endnotes
 
 - Import Word footnote and endnote parts, ignore separator records, and retain each note as a semantic note with its references.
