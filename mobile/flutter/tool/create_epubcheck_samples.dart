@@ -31,7 +31,7 @@ Future<void> main(List<String> args) async {
     final chapter = exported.files.firstWhere((file) => file.name.startsWith('EPUB/text/') && file.name.endsWith('.xhtml'));
     final chapterXhtml = utf8.decode(chapter.content);
     final visibleText = chapterXhtml.replaceAll(RegExp(r'<[^>]+>'), ' ')
-        .replaceAll(RegExp(r'\\s+'), ' ').trim();
+        .replaceAll(RegExp(r'\s+'), ' ').trim();
     if (!visibleText.contains('Text with emphasis.') ||
         !visibleText.contains('2024 plans continue.') ||
         !visibleText.contains('First point') ||
