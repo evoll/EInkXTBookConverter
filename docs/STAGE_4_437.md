@@ -6,4 +6,5 @@
 
 ## Validation
 
-- CI validation pending.
+- GitHub Actions validation passed: Python tests, browser integration, EPUBCheck, web smoke, Desktop smoke, Linux x64/ARM64 and Windows builds.
+- Flutter analysis and conversion tests passed; all Android APK variants, EPUBCheck and Android SAF JVM checks passed.
