@@ -909,7 +909,13 @@ function processRasterPixels(pixels,width,height,options){
  }
 }
 
-export async function optimizeBrowserImage(data,media,opts){
+export const BROWSER_PROFILE_BOUNDS={
+ generic:[1200,1200],x4:[800,480],xteink_x3:[792,528],
+ metalio_eink4:[800,480],metalio_eink4_plus:[684,1216],
+ kobo_clara_bw:[1072,1448],pocketbook_era:[1264,1680],
+ kindle_paperwhite:[1236,1648]
+};
+async function optimizeBrowserImage(data,media,opts){
  const type=(media||'').toLowerCase().split(';')[0].trim();
  if(!['image/png','image/jpeg'].includes(type)||typeof createImageBitmap!=='function')return{data,media};
  if(type==='image/png'&&isAnimatedPng(data))return{data,media};
@@ -923,7 +929,11 @@ export async function optimizeBrowserImage(data,media,opts){
   ?opts.image_dither:opts.atkinson_dither?'atkinson':'none';
  const levels=[2,4,16,256].includes(opts.image_gray_levels)?opts.image_gray_levels:dither==='none'?256:16;
  const max=bounded(opts.image_max_side,64,10000,1200);
- const scale=Math.min(1,max/Math.max(bitmap.width,bitmap.height));
+ const profileBounds=BROWSER_PROFILE_BOUNDS[opts.image_profile];
+ const useProfileBounds=Boolean(profileBounds)&&max===Math.max(...profileBounds);
+ const widthBound=useProfileBounds?profileBounds[0]:max;
+ const heightBound=useProfileBounds?profileBounds[1]:max;
+ const scale=Math.min(1,widthBound/bitmap.width,heightBound/bitmap.height);
  const width=Math.max(1,Math.round(bitmap.width*scale)),height=Math.max(1,Math.round(bitmap.height*scale));
  const adjust=brightness!==1||contrast!==1||whitening!==0||opts.image_grayscale;
  let canvas,ctx;
