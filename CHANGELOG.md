@@ -1,3 +1,10 @@
+## Stage 4.436 — enforce reader image profile dimensions
+
+- Apply each built-in reader profile's width and height as the default image bounds when no explicit `max_side` override is supplied.
+- Preserve the explicit `max_side` override behavior for callers that request a custom square limit.
+- Add regression coverage for all built-in profiles and the X4 legacy aliases.
+- Synchronize package version 0.4.436, web stage 4.436 and Android build 4436.
+
 ## Stage 4.435 — validate Android EPUB exports
 
 - Generate EPUB 2, EPUB 3 and KEPUB samples, including prose and ordered lists, with the offline Flutter conversion service.
