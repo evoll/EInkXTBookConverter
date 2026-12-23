@@ -1,9 +1,9 @@
 name: einkxt_book_converter
 description: Native offline ebook conversion for e-ink readers.
 publish_to: none
- # Stage 4.435: validate Android-generated EPUB 2, EPUB 3 and KEPUB packages.
+ # Stage 4.436: validate Android-generated EPUB 2, EPUB 3 and KEPUB packages.
  # Batch output reserves collision-safe temporary handoff files.
-version: 0.4.435+4435
+version: 0.4.436+4436
 environment:
   sdk: ">=3.14.0 <4.0.0"
 dependencies:

@@ -43,6 +43,30 @@ def test_device_profiles_use_panel_bounds():
     assert max(Image.open(BytesIO(legacy)).size) == 800
 
 
+@pytest.mark.parametrize(
+    ("profile", "bounds"),
+    [
+        ("generic", (1200, 1200)),
+        ("x4", (800, 480)),
+        ("x4_classic", (800, 480)),
+        ("x4_pro", (800, 480)),
+        ("crosspoint", (800, 480)),
+        ("xteink_x3", (792, 528)),
+        ("metalio_eink4", (800, 480)),
+        ("metalio_eink4_plus", (684, 1216)),
+        ("kobo_clara_bw", (1072, 1448)),
+        ("pocketbook_era", (1264, 1680)),
+        ("kindle_paperwhite", (1236, 1648)),
+    ],
+)
+def test_builtin_profiles_bound_width_and_height_without_max_side(profile, bounds):
+    raw, media = optimize_image(make_image("RGB"), "image/png", profile=profile)
+    image = Image.open(BytesIO(raw))
+    assert media == "image/png"
+    assert image.width <= bounds[0]
+    assert image.height <= bounds[1]
+
+
 def test_cover_payload_stays_synchronized_with_optimized_resource():
     from einkxt_book_converter.book_model import BookDocument
     from einkxt_book_converter.engine.eink_optimize import optimize_document_images
