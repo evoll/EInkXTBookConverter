@@ -10,3 +10,4 @@
 ## Validation
 
 - Android Flutter CI: conversion, analysis, EPUBCheck and APK build jobs are required for completion.
+- Cross-platform audit: the marker-based fallback is confined to Flutter's EPUB text reconstruction. Native/Desktop and browser importers retain semantic HTML/EPUB list nodes, so the same bare-token regression does not apply there.
