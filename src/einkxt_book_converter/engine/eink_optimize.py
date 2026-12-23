@@ -41,7 +41,7 @@ def optimize_image(data: bytes, media_type: str, profile: Profile = "generic", *
                   dither: str | None = None) -> tuple[bytes, str]:
     """Resize PNG/JPEG images within bounds; preserve their media type and alpha.
 
-    `max_side` overrides the profile's largest dimension. Images are never stretched.
+    `max_side` overrides the profile bounds with a square limit. Images are never stretched.
     """
     profile = {"x4_classic": "x4", "x4_pro": "x4", "crosspoint": "x4"}.get(profile, profile)
     mt = (media_type or "").lower().split(";", 1)[0].strip()
@@ -56,8 +56,7 @@ def optimize_image(data: bytes, media_type: str, profile: Profile = "generic", *
         image.load()
     except Exception as exc:
         raise ValueError(f"Unsupported or damaged image: {exc}") from exc
-    bound = max_side or max(PROFILES.get(profile, PROFILES["generic"]))
-    if bound <= 0:
+    if max_side is not None and max_side <= 0:
         raise ValueError("max_side must be positive")
     has_alpha = "A" in image.getbands() or "transparency" in image.info
     if has_alpha:
