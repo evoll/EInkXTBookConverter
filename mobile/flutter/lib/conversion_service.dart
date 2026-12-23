@@ -1295,6 +1295,8 @@ class ConversionService {
     bool optimizeCoverImages = true,
     bool optimizeInteriorImages = true,
     int imageMaxSide = 0,
+    int imageMaxWidth = 0,
+    int imageMaxHeight = 0,
     bool grayscaleImages = false,
     bool atkinsonDither = false,
     RasterTone rasterTone = const RasterTone(),
@@ -1350,6 +1352,8 @@ class ConversionService {
         ? _processBookImages(
             metadataBook,
             maxSide: imageMaxSide,
+            maxWidth: imageMaxWidth,
+            maxHeight: imageMaxHeight,
             grayscale: grayscaleImages,
             atkinsonDither: atkinsonDither,
             rasterTone: rasterTone,
@@ -1471,6 +1475,8 @@ class ConversionService {
   Future<BookImagePreview> previewImage(BookAsset asset, {
     required bool optimize,
     required int maxSide,
+    int maxWidth = 0,
+    int maxHeight = 0,
     required bool grayscale,
     required RasterTone rasterTone,
     required int jpegQuality,
@@ -1481,7 +1487,8 @@ class ConversionService {
     if (!optimize) return BookImagePreview(originalSize: size);
     rasterTone.validate();
     final processed = _processImageAsset(asset,
-        maxSide: maxSide, grayscale: grayscale, atkinsonDither: false,
+        maxSide: maxSide, maxWidth: maxWidth, maxHeight: maxHeight,
+        grayscale: grayscale, atkinsonDither: false,
         rasterTone: rasterTone, jpegQuality: jpegQuality);
     return BookImagePreview(
       originalSize: size,
@@ -1523,6 +1530,8 @@ class ConversionService {
   BookContent _processBookImages(
     BookContent book, {
     required int maxSide,
+    required int maxWidth,
+    required int maxHeight,
     required bool grayscale,
     required bool atkinsonDither,
     required RasterTone rasterTone,
@@ -1551,7 +1560,7 @@ class ConversionService {
       if (asset.isCover && optimizeCover != optimizeInterior) {
         final interior = asset.copyWith(isCover: false);
         assets.add(optimizeInterior && !excluded
-            ? _processImageAsset(interior, maxSide: maxSide, grayscale: grayscale,
+            ? _processImageAsset(interior, maxSide: maxSide, maxWidth: maxWidth, maxHeight: maxHeight, grayscale: grayscale,
                 atkinsonDither: atkinsonDither, rasterTone: rasterTone, jpegQuality: jpegQuality)
             : interior);
         final cover = asset.copyWith(
@@ -1559,13 +1568,13 @@ class ConversionService {
           marker: uniqueValue('${asset.marker}__cover', usedMarkers),
         );
         assets.add(optimizeCover && !excluded
-            ? _processImageAsset(cover, maxSide: maxSide, grayscale: grayscale,
+            ? _processImageAsset(cover, maxSide: maxSide, maxWidth: maxWidth, maxHeight: maxHeight, grayscale: grayscale,
                 atkinsonDither: atkinsonDither, rasterTone: rasterTone, jpegQuality: jpegQuality)
             : cover);
       } else {
         final enabled = asset.isCover ? optimizeCover : optimizeInterior;
         assets.add(enabled && !excluded
-            ? _processImageAsset(asset, maxSide: maxSide, grayscale: grayscale,
+            ? _processImageAsset(asset, maxSide: maxSide, maxWidth: maxWidth, maxHeight: maxHeight, grayscale: grayscale,
                 atkinsonDither: atkinsonDither, rasterTone: rasterTone, jpegQuality: jpegQuality)
             : asset);
       }
@@ -1591,6 +1600,8 @@ class ConversionService {
   }
   BookAsset _processImageAsset(BookAsset asset, {
     required int maxSide,
+    required int maxWidth,
+    required int maxHeight,
     required bool grayscale,
     required bool atkinsonDither,
     required RasterTone rasterTone,
@@ -1608,15 +1619,30 @@ class ConversionService {
       throw FormatException('Не удалось декодировать изображение ${asset.id}.');
     }
     image = img.bakeOrientation(image);
-    final shouldResize = maxSide > 0 &&
-        (image.width > maxSide || image.height > maxSide);
+    final widthBound = maxWidth > 0 ? maxWidth : maxSide;
+    final heightBound = maxHeight > 0 ? maxHeight : maxSide;
+    final shouldResize = (widthBound > 0 && image.width > widthBound) ||
+        (heightBound > 0 && image.height > heightBound);
     // Avoid rewriting PNG files when no visual transformation is requested;
     // this retains ancillary chunks and source metadata.
     if (isPng && !shouldResize && !grayscale && !rasterTone.adjustsColor) return asset;
     if (shouldResize) {
-      final scale = maxSide / (image.width > image.height ? image.width : image.height);
-      final width = (image.width * scale).round().clamp(1, maxSide).toInt();
-      final height = (image.height * scale).round().clamp(1, maxSide).toInt();
+      var scale = 1.0;
+      if (widthBound > 0 && image.width > widthBound) {
+        scale = widthBound / image.width;
+      }
+      if (heightBound > 0 && image.height > heightBound) {
+        final heightScale = heightBound / image.height;
+        if (heightScale < scale) scale = heightScale;
+      }
+      final width = (image.width * scale).round().clamp(
+        1,
+        widthBound > 0 ? widthBound : image.width,
+      ).toInt();
+      final height = (image.height * scale).round().clamp(
+        1,
+        heightBound > 0 ? heightBound : image.height,
+      ).toInt();
       image = img.copyResize(
         image,
         width: width,
