@@ -40,6 +40,8 @@ jobs:
           - os: macos-15-intel
             artifact: osx-x64
             executable: dist/EInkXTBookConverter.app/Contents/MacOS/EInkXTBookConverter
+    # Defer the two macOS bundles for v0.4.438 while GitHub's macOS runners are being handled; later releases keep the full matrix.
+    if: ${{ github.ref != 'refs/tags/v0.4.438' || !startsWith(matrix.artifact, 'osx-') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
