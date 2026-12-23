@@ -229,11 +229,22 @@ String _collisionOutputFileName(String fileName, int index) {
 
 
 class _ReaderProfile {
-  const _ReaderProfile(this.id, this.name, this.screen, this.maxImageSide, this.jpegQuality, this.optimizeImages);
+  const _ReaderProfile(
+    this.id,
+    this.name,
+    this.screen,
+    this.maxImageSide,
+    this.maxImageWidth,
+    this.maxImageHeight,
+    this.jpegQuality,
+    this.optimizeImages,
+  );
   final String id;
   final String name;
   final String screen;
   final int maxImageSide;
+  final int maxImageWidth;
+  final int maxImageHeight;
   final int jpegQuality;
   final bool optimizeImages;
 }
@@ -335,18 +346,24 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   }
 
   static const _profiles = <_ReaderProfile>[
-    _ReaderProfile('generic', 'Универсальный', 'Максимальная сторона 1200 px', 1200, 84, false),
-    _ReaderProfile('x4', 'Xteink X4/X4C/X4 Pro', '800 × 480', 800, 88, true),
-    _ReaderProfile('xteink_x3', 'Xteink X3', '792 × 528', 792, 86, true),
-    _ReaderProfile('metalio_eink4', 'Metalio E-Ink 4', '800 × 480', 800, 88, true),
-    _ReaderProfile('metalio_eink4_plus', 'Metalio E-Ink 4 Plus', '684 × 1216', 1216, 90, true),
-    _ReaderProfile('kobo_clara_bw', 'Kobo Clara BW', '1072 × 1448', 1448, 90, true),
-    _ReaderProfile('pocketbook_era', 'PocketBook Era', '1264 × 1680', 1680, 90, true),
-    _ReaderProfile('kindle_paperwhite', 'Kindle Paperwhite', '1236 × 1648', 1648, 88, true),
-    _ReaderProfile('custom', 'Пользовательский', 'Ручные параметры', 0, 84, false),
+    _ReaderProfile('generic', 'Универсальный', 'Максимальная сторона 1200 px', 1200, 1200, 1200, 84, false),
+    _ReaderProfile('x4', 'Xteink X4/X4C/X4 Pro', '800 × 480', 800, 800, 480, 88, true),
+    _ReaderProfile('xteink_x3', 'Xteink X3', '792 × 528', 792, 792, 528, 86, true),
+    _ReaderProfile('metalio_eink4', 'Metalio E-Ink 4', '800 × 480', 800, 800, 480, 88, true),
+    _ReaderProfile('metalio_eink4_plus', 'Metalio E-Ink 4 Plus', '684 × 1216', 1216, 684, 1216, 90, true),
+    _ReaderProfile('kobo_clara_bw', 'Kobo Clara BW', '1072 × 1448', 1448, 1072, 1448, 90, true),
+    _ReaderProfile('pocketbook_era', 'PocketBook Era', '1264 × 1680', 1680, 1264, 1680, 90, true),
+    _ReaderProfile('kindle_paperwhite', 'Kindle Paperwhite', '1236 × 1648', 1648, 1236, 1648, 88, true),
+    _ReaderProfile('custom', 'Пользовательский', 'Ручные параметры', 0, 0, 0, 84, false),
   ];
 
   _ReaderProfile selectedProfileFor(String id) => _profiles.firstWhere((profile) => profile.id == id);
+
+  (int, int) get _imageResizeBounds {
+    if (_profile == 'custom') return (_imageMaxSide, _imageMaxSide);
+    final profile = selectedProfileFor(_profile);
+    return (profile.maxImageWidth, profile.maxImageHeight);
+  }
 
   bool get _useEnglish => _language == 'en' ||
       (_language == 'system' && !Platform.localeName.toLowerCase().startsWith('ru'));
@@ -1064,6 +1081,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       );
     }
     if (_canUseLocal(book)) {
+      final (imageMaxWidth, imageMaxHeight) = _imageResizeBounds;
       return _service.convert(
         fileName: conversionFileName,
         input: conversionBytes,
@@ -1072,6 +1090,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         optimizeCoverImages: _optimizeCoverImages,
         optimizeInteriorImages: _optimizeInteriorImages,
         imageMaxSide: _imageMaxSide,
+        imageMaxWidth: imageMaxWidth,
+        imageMaxHeight: imageMaxHeight,
         grayscaleImages: _grayscaleImages,
         rasterTone: _rasterTone,
         jpegQuality: _jpegQuality.round(),
@@ -1134,6 +1154,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     final encoding = _txtEncoding;
     final optimize = _optimizeImages;
     final maxSide = _imageMaxSide;
+    final (maxWidth, maxHeight) = _imageResizeBounds;
     final grayscale = _grayscaleImages;
     final tone = _rasterTone;
     final quality = _jpegQuality.round();
@@ -1220,6 +1241,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           }
           return _service.previewImage(
             asset, optimize: optimize && optimizeAsset, maxSide: maxSide,
+            maxWidth: maxWidth, maxHeight: maxHeight,
             grayscale: grayscale, rasterTone: tone, jpegQuality: quality,
           );
         },
