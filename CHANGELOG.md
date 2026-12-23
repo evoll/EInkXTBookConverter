@@ -4,6 +4,7 @@
 - Validate them using hash-pinned official EPUBCheck 5.4.0 in Android CI.
 - Keep prose beginning with words or numbers as paragraphs unless a list marker has its required period.
 - Keep EPUB 2 ordered lists within XHTML 1.1's permitted attributes while preserving visible numbering.
+- Update EPUB adapter documentation to match nested navigation, separate spine documents and cross-spine link rewriting.
 - Remove the redundant stylesheet `type` attribute rejected by EPUB 2's XHTML 1.1 DTD.
 - Synchronize package version 0.4.435, web stage 4.435 and Android build 4435.
 
