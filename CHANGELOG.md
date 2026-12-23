@@ -3,6 +3,7 @@
 - Generate EPUB 2, EPUB 3 and KEPUB samples, including prose and ordered lists, with the offline Flutter conversion service.
 - Validate them using hash-pinned official EPUBCheck 5.4.0 in Android CI.
 - Keep prose beginning with words or numbers as paragraphs unless a list marker has its required period.
+- Preserve Android EPUB ordered-list type metadata and avoid classifying ambiguous multi-letter prose markers as lists.
 - Keep EPUB 2 ordered lists within XHTML 1.1's permitted attributes while preserving visible numbering.
 - Update EPUB adapter documentation to match nested navigation, separate spine documents and cross-spine link rewriting.
 - Remove the redundant stylesheet `type` attribute rejected by EPUB 2's XHTML 1.1 DTD.
