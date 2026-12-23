@@ -18,10 +18,22 @@ PROFILES = {
 
 
 def image_optimization_settings(options) -> dict:
-    """Translate conversion options for both image export and preview."""
+    """Translate conversion options for export and preview, preserving panel bounds."""
+    selected_profile = options.image_profile
+    profile = selected_profile if selected_profile != "custom" else "generic"
+    max_side = options.image_max_side
+    profile_bounds = PROFILES.get(profile)
+    if (
+        selected_profile != "custom"
+        and profile_bounds is not None
+        and max_side == max(profile_bounds)
+    ):
+        # The matching side value is the preset default; let optimize_image use
+        # the full panel bounds. A changed value remains a square override.
+        max_side = None
     return {
-        "profile": options.image_profile if options.image_profile != "custom" else "generic",
-        "max_side": options.image_max_side,
+        "profile": profile,
+        "max_side": max_side,
         "grayscale": options.image_grayscale,
         "atkinson_dither": options.atkinson_dither,
         "jpeg_quality": options.jpeg_quality,
