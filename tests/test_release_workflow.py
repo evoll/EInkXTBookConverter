@@ -12,7 +12,7 @@ def test_release_workflow_embedded_python_scripts_compile():
         source,
         flags=re.DOTALL,
     )
-    assert len(scripts) == 3
+    assert len(scripts) == 4
     for index, script in enumerate(scripts):
         compile(textwrap.dedent(script), f"release-workflow-script-{index}", "exec")
 
