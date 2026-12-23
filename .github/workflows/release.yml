@@ -44,7 +44,7 @@ jobs:
           if os.environ["RELEASE_REF"] == "refs/tags/v0.4.438":
               targets = [target for target in targets if not target["artifact"].startswith("osx-")]
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write("matrix=" + json.dumps({"include": targets}) + "\\n")
+              output.write("matrix=" + json.dumps({"include": targets}) + "\n")
           PY
   build:
     needs: release-matrix
