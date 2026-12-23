@@ -72,8 +72,23 @@ jobs:
           npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP" pdf-lib@1.17.1
           npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP" @pdf-lib/fontkit@1.1.1
           mkdir -p web/vendor/pdf-lib
-          tar -xzf "$RUNNER_TEMP/pdf-lib-1.17.1.tgz" -C web/vendor/pdf-lib --strip-components=2 package/dist/pdf-lib.min.js
-          tar -xzf "$RUNNER_TEMP/pdf-lib-fontkit-1.1.1.tgz" -C web/vendor/pdf-lib --strip-components=2 package/dist/fontkit.umd.min.js
+          python - <<'PY'
+          import os
+          import tarfile
+          from pathlib import Path
+
+          destination = Path("web/vendor/pdf-lib")
+          destination.mkdir(parents=True, exist_ok=True)
+          for archive, member, output in (
+              ("pdf-lib-1.17.1.tgz", "package/dist/pdf-lib.min.js", "pdf-lib.min.js"),
+              ("pdf-lib-fontkit-1.1.1.tgz", "package/dist/fontkit.umd.min.js", "fontkit.umd.min.js"),
+          ):
+              with tarfile.open(Path(os.environ["RUNNER_TEMP"]) / archive, "r:gz") as package:
+                  source = package.extractfile(member)
+                  if source is None:
+                      raise SystemExit(f"Missing {member} in {archive}")
+                  (destination / output).write_bytes(source.read())
+          PY
           test -s web/vendor/pdf-lib/pdf-lib.min.js
           test -s web/vendor/pdf-lib/fontkit.umd.min.js
           test -s web/vendor/pdf-lib/dejavu-sans.ttf
