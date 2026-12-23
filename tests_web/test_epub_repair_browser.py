@@ -187,11 +187,11 @@ def make_odt(path: Path) -> None:
 
 
 def make_docx(path: Path) -> None:
-    document = '''<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>DOCX fixture</w:t></w:r></w:p><w:p><w:r><w:t>DOCX local conversion paragraph.</w:t></w:r></w:p><w:p><w:hyperlink w:anchor="docx_target"><w:r><w:t>Jump to bookmark</w:t></w:r></w:hyperlink></w:p><w:p><w:bookmarkStart w:id="0" w:name="docx_target"/><w:r><w:t>DOCX bookmark target.</w:t></w:r><w:bookmarkEnd w:id="0"/></w:p></w:body></w:document>'''
+    document = '''<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>DOCX fixture</w:t></w:r></w:p><w:p><w:r><w:t>DOCX local conversion paragraph. </w:t><w:footnoteReference w:id="7"/><w:t> and repeated </w:t><w:footnoteReference w:id="7"/><w:t> plus endnote </w:t><w:endnoteReference w:id="3"/></w:r></w:p><w:p><w:hyperlink w:anchor="docx_target"><w:r><w:t>Jump to bookmark</w:t></w:r></w:hyperlink></w:p><w:p><w:bookmarkStart w:id="0" w:name="docx_target"/><w:r><w:t>DOCX bookmark target.</w:t></w:r><w:bookmarkEnd w:id="0"/></w:p></w:body></w:document>'''
     styles = '''<?xml version="1.0"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/></w:style></w:styles>'''
-    rels = '''<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>'''
+    rels = '''<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdNotes1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/><Relationship Id="rIdNotes2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/endnotes" Target="endnotes.xml"/></Relationships>'''
     core = '''<?xml version="1.0"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>DOCX fixture</dc:title></cp:coreProperties>'''
-    types = '''<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'''
+    types = '''<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/><Override PartName="/word/endnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.endnotes+xml"/></Types>'''
     root_rels = '''<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'''
     with zipfile.ZipFile(path, "w") as archive:
         archive.writestr("[Content_Types].xml", types)
@@ -199,6 +199,8 @@ def make_docx(path: Path) -> None:
         archive.writestr("word/document.xml", document)
         archive.writestr("word/styles.xml", styles)
         archive.writestr("word/_rels/document.xml.rels", rels)
+        archive.writestr("word/footnotes.xml", '''<?xml version="1.0"?><w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:id="7"><w:p><w:r><w:t>Browser footnote body.</w:t></w:r></w:p></w:footnote></w:footnotes>''')
+        archive.writestr("word/endnotes.xml", '''<?xml version="1.0"?><w:endnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:endnote w:id="3"><w:p><w:r><w:t>Browser endnote body.</w:t></w:r></w:p></w:endnote></w:endnotes>''')
         archive.writestr("docProps/core.xml", core)
 
 
@@ -1235,6 +1237,34 @@ A **bold** and *italic* [link](https://example.com).
                 docx_html = capture_local_download(page).decode("utf-8")
                 assert 'href="#docx_target"' in docx_html
                 assert 'id="docx_target"' in docx_html
+                assert 'epub:type="noteref"' in docx_html
+                assert 'epub:type="footnote"' in docx_html
+                assert 'epub:type="endnote"' in docx_html
+                assert 'href="#docx-endnote-3"' in docx_html
+                assert 'href="#docx-endnote-ref-3-1"' in docx_html
+                assert docx_html.count('href="#docx-footnote-7"') == 2
+                assert 'href="#docx-footnote-ref-7-1"' in docx_html
+                assert 'href="#docx-footnote-ref-7-2"' in docx_html
+                assert "Browser footnote body." in docx_html
+                assert "Browser endnote body." in docx_html
+
+                page.locator("#files").set_input_files(str(docx_file))
+                page.locator("#output-format").select_option("epub3")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                docx_epub_path = tmp_path / "docx-notes.epub"
+                docx_epub_path.write_bytes(capture_local_download(page))
+                with zipfile.ZipFile(docx_epub_path) as archive:
+                    xhtml = "\n".join(archive.read(name).decode("utf-8") for name in archive.namelist() if name.endswith((".xhtml", ".html")))
+                    assert 'epub:type="noteref"' in xhtml
+                    assert 'epub:type="footnote"' in xhtml
+                    assert 'epub:type="endnote"' in xhtml
+                    assert 'href="#docx-endnote-3"' in xhtml
+                    assert 'href="#docx-endnote-ref-3-1"' in xhtml
+                    assert xhtml.count('href="#docx-footnote-7"') == 2
+                    assert 'href="#docx-footnote-ref-7-1"' in xhtml
+                    assert 'href="#docx-footnote-ref-7-2"' in xhtml
+                    assert "Browser footnote body." in xhtml
+                    assert "Browser endnote body." in xhtml
 
                 page.locator("#files").set_input_files(str(docx_file))
                 page.locator("#output-format").select_option("docx")

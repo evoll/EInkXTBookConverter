@@ -45,7 +45,9 @@ Do not store a book as a flat list of paragraphs.
   tables, and recognized embedded images where the semantic model can express them.
 - Native DOCX import and export preserve semantic footnotes/endnotes and their
   references in addition to the supported text, list, table, link and image
-  subset. This is not a full-fidelity Word serializer: advanced fields, tracked
+  subset. Browser-local DOCX import carries both note kinds and their references
+  into HTML and EPUB output; browser DOCX export does not yet recreate Word note
+  parts. This is not a full-fidelity Word serializer: advanced fields, tracked
   changes, comments, headers/footers, embedded fonts, and complex section/page
   layout are not currently emitted or guaranteed to survive conversion.
 - Re-import generated DOCX packages and verify text retention; validate package
