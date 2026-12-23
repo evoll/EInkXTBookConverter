@@ -517,7 +517,10 @@ A **bold** and *italic* [link](https://example.com).
                     ),
                 )
                 page.goto(base_url, wait_until="networkidle")
-                page.wait_for_function("document.querySelector('#api-status').textContent.includes('ready')")
+                try:
+                    page.wait_for_function("document.querySelector('#api-status').textContent.includes('ready')")
+                except Exception as error:
+                    pytest.fail(f"Browser did not initialize: {error}; browser errors: {errors}")
                 page.locator("details.settings > summary").click()
                 # Settings are grouped in collapsible sections; expand the
                 # available groups before exercising their individual controls.
@@ -1676,10 +1679,13 @@ def test_browser_batch_conversion_writes_to_selected_directory(tmp_path: Path):
                     ),
                 )
                 page.goto(base_url, wait_until="networkidle")
-                page.wait_for_function(
-                    "['ready', 'готов'].some(word => document.querySelector('#api-status').textContent.toLowerCase().includes(word))",
-                    timeout=30000,
-                )
+                try:
+                    page.wait_for_function(
+                        "['ready', 'готов'].some(word => document.querySelector('#api-status').textContent.toLowerCase().includes(word))",
+                        timeout=30000,
+                    )
+                except Exception as error:
+                    pytest.fail(f"Browser did not initialize: {error}; browser errors: {errors}")
                 assert page.locator("#choose-output-folder").is_visible()
                 page.locator("#choose-output-folder").click()
                 assert page.locator("#output-folder-status").inner_text() in {
