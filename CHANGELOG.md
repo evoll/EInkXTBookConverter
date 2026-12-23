@@ -1,3 +1,9 @@
+## Stage 4.437 — enforce Android reader profile dimensions
+
+- Carry built-in reader profile width and height limits through Android conversion and local image preview.
+- Preserve the manual custom profile as a square maximum-side setting.
+- Synchronize package version 0.4.437, web stage 4.437 and Android build 4437.
+
 ## Stage 4.436 — enforce reader image profile dimensions
 
 - Apply each built-in reader profile's width and height as the default image bounds when no explicit `max_side` override is supplied.
