@@ -3,7 +3,8 @@ import pytest
 
 PIL = pytest.importorskip("PIL")
 from PIL import Image
-from einkxt_book_converter.engine.eink_optimize import optimize_image
+from einkxt_book_converter.conversion_options import ConversionOptions
+from einkxt_book_converter.engine.eink_optimize import image_optimization_settings, optimize_image
 
 def make_image(mode, fmt='PNG'):
     image = Image.new(mode, (1600, 900), (120, 80, 40, 100) if mode == 'RGBA' else (120, 80, 40))
@@ -65,6 +66,14 @@ def test_builtin_profiles_bound_width_and_height_without_max_side(profile, bound
     assert media == "image/png"
     assert image.width <= bounds[0]
     assert image.height <= bounds[1]
+
+
+def test_conversion_settings_use_profile_bounds_and_keep_manual_square_override():
+    built_in = ConversionOptions(image_profile="x4", image_max_side=800).validate()
+    custom_side = ConversionOptions(image_profile="x4", image_max_side=700).validate()
+    assert image_optimization_settings(built_in)["max_side"] is None
+    assert image_optimization_settings(built_in)["profile"] == "x4"
+    assert image_optimization_settings(custom_side)["max_side"] == 700
 
 
 def test_cover_payload_stays_synchronized_with_optimized_resource():
