@@ -16,6 +16,14 @@ def test_web_device_profiles_are_localized_and_available():
     assert "profileKindlePaperwhite:'Kindle Paperwhite'" in app
 
 
+def test_browser_optimizer_uses_two_profile_dimensions_and_custom_square_limits():
+    converter = (ROOT / "web" / "local-converter.js").read_text(encoding="utf-8")
+    assert "x4:[800,480]" in converter
+    assert "metalio_eink4_plus:[684,1216]" in converter
+    assert "Math.min(1,widthBound/bitmap.width,heightBound/bitmap.height)" in converter
+    assert "max===Math.max(...profileBounds)" in converter
+
+
 def test_reader_profiles_apply_device_presets_and_manual_changes_become_custom():
     app = (ROOT / "web" / "app.js").read_text(encoding="utf-8")
     assert "kobo_clara_bw:{'max-side':1448,quality:90,optimize:true" in app
