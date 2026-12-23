@@ -6,4 +6,6 @@
 
 ## Validation
 
-- CI validation pending.
+- Passed: Python unit tests, browser integration, web/package smoke checks, EPUBCheck, version audit, Desktop smoke, Linux x64/ARM64 and Windows bundles.
+- Passed: Android analyzer and conversion tests, EPUBCheck, ARM32/ARM64/universal APK builds, certificate verification and emulator install/launch smoke.
+- macOS bundle runners remain outside this stage's validation gate.
