@@ -191,11 +191,13 @@ class MainWindow(QMainWindow):
             self.image_preset.addItem(en, key)
         self.image_preset_label = QLabel("Image processing preset")
         self._applying_image_preset = False
+        self._applying_image_profile = False
         self.image_profile = QComboBox()
         for label, key in [("Generic", "generic"), ("Xteink X4/X4C/X4 Pro", "x4"), ("Xteink X3", "xteink_x3"), ("Metalio E-Ink 4", "metalio_eink4"), ("Metalio E-Ink 4 Plus", "metalio_eink4_plus"), ("Kobo Clara BW", "kobo_clara_bw"), ("PocketBook Era", "pocketbook_era"), ("Kindle Paperwhite", "kindle_paperwhite"), ("Custom", "custom")]:
             self.image_profile.addItem(label, key)
         self.image_profile.currentIndexChanged.connect(self.apply_image_profile)
         self.image_max_side = QSpinBox(); self.image_max_side.setRange(64, 10000); self.image_max_side.setValue(1200)
+        self.image_max_side.valueChanged.connect(self._image_max_side_changed)
         self.grayscale = QCheckBox("Grayscale")
         self.grayscale.toggled.connect(lambda checked: self.optimize_images.setChecked(True) if checked else None)
         self.image_brightness = QDoubleSpinBox()
@@ -579,13 +581,24 @@ class MainWindow(QMainWindow):
         if profile == "custom":
             return
         defaults = ConversionOptions.image_profile_defaults(profile)
-        self.image_max_side.setValue(defaults["image_max_side"])
+        self._applying_image_profile = True
+        try:
+            self.image_max_side.setValue(defaults["image_max_side"])
+        finally:
+            self._applying_image_profile = False
         self.jpeg_quality.setValue(defaults["jpeg_quality"])
         if self.image_preset.currentData() == "custom":
             self.optimize_images.setChecked(defaults["optimize_images"])
             self.grayscale.setChecked(defaults["image_grayscale"])
             self.image_gray_levels.setCurrentIndex(0)
             self.image_dither.setCurrentIndex(0)
+
+    def _image_max_side_changed(self, _value: int) -> None:
+        if self._applying_image_profile or self.image_profile.currentData() == "custom":
+            return
+        custom_index = self.image_profile.findData("custom")
+        if custom_index >= 0:
+            self.image_profile.setCurrentIndex(custom_index)
 
     def apply_image_preset(self) -> None:
         values = IMAGE_PRESETS.get(self.image_preset.currentData())

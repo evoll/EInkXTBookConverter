@@ -1,7 +1,7 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.437.0';
-import {writeKf8} from './kf8-browser.js?v=4.437.0';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.437.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.438.0';
+import {writeKf8} from './kf8-browser.js?v=4.438.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.438.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -909,6 +909,12 @@ function processRasterPixels(pixels,width,height,options){
  }
 }
 
+export const BROWSER_PROFILE_BOUNDS={
+ generic:[1200,1200],x4:[800,480],xteink_x3:[792,528],
+ metalio_eink4:[800,480],metalio_eink4_plus:[684,1216],
+ kobo_clara_bw:[1072,1448],pocketbook_era:[1264,1680],
+ kindle_paperwhite:[1236,1648]
+};
 export async function optimizeBrowserImage(data,media,opts){
  const type=(media||'').toLowerCase().split(';')[0].trim();
  if(!['image/png','image/jpeg'].includes(type)||typeof createImageBitmap!=='function')return{data,media};
@@ -923,7 +929,11 @@ export async function optimizeBrowserImage(data,media,opts){
   ?opts.image_dither:opts.atkinson_dither?'atkinson':'none';
  const levels=[2,4,16,256].includes(opts.image_gray_levels)?opts.image_gray_levels:dither==='none'?256:16;
  const max=bounded(opts.image_max_side,64,10000,1200);
- const scale=Math.min(1,max/Math.max(bitmap.width,bitmap.height));
+ const profileBounds=BROWSER_PROFILE_BOUNDS[opts.image_profile];
+ const useProfileBounds=Boolean(profileBounds)&&max===Math.max(...profileBounds);
+ const widthBound=useProfileBounds?profileBounds[0]:max;
+ const heightBound=useProfileBounds?profileBounds[1]:max;
+ const scale=Math.min(1,widthBound/bitmap.width,heightBound/bitmap.height);
  const width=Math.max(1,Math.round(bitmap.width*scale)),height=Math.max(1,Math.round(bitmap.height*scale));
  const adjust=brightness!==1||contrast!==1||whitening!==0||opts.image_grayscale;
  let canvas,ctx;

@@ -505,6 +505,7 @@ A **bold** and *italic* [link](https://example.com).
                     else None,
                 )
                 page.on("pageerror", lambda error: errors.append(str(error)))
+                page.on("requestfailed", lambda request: errors.append(f"Request failed: {request.url} ({request.failure})"))
                 page.on("console", lambda message: errors.append(message.text) if message.type == "error" else None)
                 # GitHub Pages has no API route. Return an explicit unavailable status
                 # for capability detection so the browser does not log an expected 404.
@@ -517,7 +518,10 @@ A **bold** and *italic* [link](https://example.com).
                     ),
                 )
                 page.goto(base_url, wait_until="networkidle")
-                page.wait_for_function("document.querySelector('#api-status').textContent.includes('ready')")
+                try:
+                    page.wait_for_function("document.querySelector('#api-status').textContent.includes('ready')")
+                except Exception as error:
+                    pytest.fail(f"Browser did not initialize: {error}; browser errors: {errors}")
                 page.locator("details.settings > summary").click()
                 # Settings are grouped in collapsible sections; expand the
                 # available groups before exercising their individual controls.
@@ -1648,6 +1652,10 @@ def test_browser_batch_conversion_writes_to_selected_directory(tmp_path: Path):
             browser = playwright.chromium.launch(**options)
             try:
                 page = browser.new_page()
+                errors: list[str] = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                page.on("console", lambda message: errors.append(message.text) if message.type == "error" else None)
+                page.on("requestfailed", lambda request: errors.append(f"Request failed: {request.url} ({request.failure})"))
                 page.add_init_script("""(() => {
                     window.__testOutputFiles = {};
                     window.showDirectoryPicker = async () => ({
@@ -1676,10 +1684,13 @@ def test_browser_batch_conversion_writes_to_selected_directory(tmp_path: Path):
                     ),
                 )
                 page.goto(base_url, wait_until="networkidle")
-                page.wait_for_function(
-                    "['ready', 'готов'].some(word => document.querySelector('#api-status').textContent.toLowerCase().includes(word))",
-                    timeout=30000,
-                )
+                try:
+                    page.wait_for_function(
+                        "['ready', 'готов'].some(word => document.querySelector('#api-status').textContent.toLowerCase().includes(word))",
+                        timeout=30000,
+                    )
+                except Exception as error:
+                    pytest.fail(f"Browser did not initialize: {error}; browser errors: {errors}")
                 assert page.locator("#choose-output-folder").is_visible()
                 page.locator("#choose-output-folder").click()
                 assert page.locator("#output-folder-status").inner_text() in {
