@@ -1,3 +1,8 @@
+## Stage 4.472 — batch test checkpoint fix
+
+- Update the source guard to check bounded list slicing used by the batch runner.
+- Synchronize version 0.4.472 and Android build 4472. Desktop releases remain deferred.
+
 ## Stage 4.471 — large Android batch resumption
 
 - Use direct list slices for batch scheduling.

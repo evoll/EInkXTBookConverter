@@ -110,6 +110,7 @@ def test_android_concurrency_is_bounded_and_persisted() -> None:
     assert "runBookBatches<SelectedBook>" in converter
     assert "concurrency: _concurrentBooks" in converter
     assert "offset += concurrency" in runner
-    assert ".take(concurrency)" in runner
+    assert "offset + concurrency < snapshot.length" in runner
+    assert "snapshot.sublist(offset, end)" in runner
     assert "Future.wait<ConvertedBook?>" in converter
     assert "Books loaded and converted simultaneously" in MAIN
