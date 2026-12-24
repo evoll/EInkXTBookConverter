@@ -1,0 +1,213 @@
+[
+  {
+    "id": "white-nights",
+    "filename": "white-nights.txt",
+    "source": "https://raw.githubusercontent.com/d0rj/RusLit/4509680428729da225a73a22008133660f92bb7e/prose/Dostoevsky/%D0%91%D0%B5%D0%BB%D1%8B%D0%B5%20%D0%BD%D0%BE%D1%87%D0%B8.txt",
+    "sha256": "dd1a74446c5b2d92ae45693a8f4d0905d4dee77f969e5271542fb5bf9fd64dc9",
+    "credit": "RusLit; public-domain Russian originals",
+    "routes": [
+      "epub",
+      "fb2",
+      "fb3.zip"
+    ]
+  },
+  {
+    "id": "underground",
+    "filename": "underground.txt",
+    "source": "https://raw.githubusercontent.com/d0rj/RusLit/4509680428729da225a73a22008133660f92bb7e/prose/Dostoevsky/%D0%97%D0%B0%D0%BF%D0%B8%D1%81%D0%BA%D0%B8%20%D0%B8%D0%B7%20%D0%BF%D0%BE%D0%B4%D0%BF%D0%BE%D0%BB%D1%8C%D1%8F.txt",
+    "sha256": "f7091ec532a67bd28c9c7589614fa3c1d754475f50fa0b503dc9ef5686fee6f8",
+    "credit": "RusLit; public-domain Russian originals",
+    "routes": [
+      "epub",
+      "fb2",
+      "fb3.zip"
+    ]
+  },
+  {
+    "id": "captains-daughter",
+    "filename": "captains-daughter.txt",
+    "source": "https://raw.githubusercontent.com/d0rj/RusLit/4509680428729da225a73a22008133660f92bb7e/prose/Pushkin/%D0%9A%D0%B0%D0%BF%D0%B8%D1%82%D0%B0%D0%BD%D1%81%D0%BA%D0%B0%D1%8F%20%D0%B4%D0%BE%D1%87%D0%BA%D0%B0.txt",
+    "sha256": "515adac7fc6d756fc941820ce9071c5e7a2a3f1417d4cfadc0b89cdd35a83f0f",
+    "credit": "RusLit; public-domain Russian originals",
+    "routes": [
+      "epub",
+      "fb2",
+      "fb3.zip"
+    ]
+  },
+  {
+    "id": "war-peace-1",
+    "filename": "war-peace-1.txt",
+    "source": "https://raw.githubusercontent.com/d0rj/RusLit/4509680428729da225a73a22008133660f92bb7e/prose/Tolstoy/%D0%92%D0%BE%D0%B9%D0%BD%D0%B0%20%D0%B8%20%D0%BC%D0%B8%D1%80.%20%D0%A2%D0%BE%D0%BC%201.txt",
+    "sha256": "cd1d6af96810226e606d414ddde4badda88206d24cd945598b1321037c6c6578",
+    "credit": "RusLit; public-domain Russian originals",
+    "routes": [
+      "epub",
+      "fb2",
+      "fb3.zip"
+    ]
+  },
+  {
+    "id": "sample-docx",
+    "filename": "sample.docx",
+    "source": "https://github.com/clach04/sample_reading_media/releases/download/v0.2/sample_reading_media.zip",
+    "archive_sha256": "7563d57566e6a851e10ce75823751289faad3e013ae124cc5957000731eda592",
+    "member": "test_book_docx.docx",
+    "sha256": "0beea60dadfbd3a9e1e6d7920a5786186fb65a7c4cf517e1c5afc0215cad5dd4",
+    "credit": "sample_reading_media v0.2; LGPL-2.1; generated format samples",
+    "routes": [
+      "epub",
+      "fb2"
+    ]
+  },
+  {
+    "id": "sample-odt",
+    "filename": "sample.odt",
+    "source": "https://github.com/clach04/sample_reading_media/releases/download/v0.2/sample_reading_media.zip",
+    "archive_sha256": "7563d57566e6a851e10ce75823751289faad3e013ae124cc5957000731eda592",
+    "member": "test_book_odt.odt",
+    "sha256": "8452c1b7be608009f9f2661d894b83a3c9638c00f6c58c5de206f086be619ba0",
+    "credit": "sample_reading_media v0.2; LGPL-2.1; generated format samples",
+    "routes": [
+      "epub",
+      "fb2"
+    ]
+  },
+  {
+    "id": "sample-pdf",
+    "filename": "sample.pdf",
+    "source": "https://github.com/clach04/sample_reading_media/releases/download/v0.2/sample_reading_media.zip",
+    "archive_sha256": "7563d57566e6a851e10ce75823751289faad3e013ae124cc5957000731eda592",
+    "member": "test_book_pdf.pdf",
+    "sha256": "ebc9cfb6f017b65e0b6f6647527b8f045c477a381a662666c92936f80c05acfc",
+    "credit": "sample_reading_media v0.2; LGPL-2.1; generated format samples",
+    "routes": [
+      "epub",
+      "fb2"
+    ]
+  },
+  {
+    "id": "sample-rtf",
+    "filename": "sample.rtf",
+    "source": "https://github.com/clach04/sample_reading_media/releases/download/v0.2/sample_reading_media.zip",
+    "archive_sha256": "7563d57566e6a851e10ce75823751289faad3e013ae124cc5957000731eda592",
+    "member": "test_book_rtf.rtf",
+    "sha256": "14b2f7ad40cf631458e6bee958b23bb3fc4204ca71a964b05d9ad16fd852d5c2",
+    "credit": "sample_reading_media v0.2; LGPL-2.1; generated format samples",
+    "routes": [
+      "epub",
+      "fb2"
+    ]
+  },
+  {
+    "id": "sample-fb2",
+    "filename": "sample.fb2",
+    "source": "https://github.com/clach04/sample_reading_media/releases/download/v0.2/sample_reading_media.zip",
+    "archive_sha256": "7563d57566e6a851e10ce75823751289faad3e013ae124cc5957000731eda592",
+    "member": "test_book_fb2.fb2",
+    "sha256": "10bf31d1f5d1688ebe35845694e17751cb7ad77a93523531cfddc4c2966a7e52",
+    "credit": "sample_reading_media v0.2; LGPL-2.1; generated format samples",
+    "routes": [
+      "epub",
+      "fb2"
+    ]
+  },
+  {
+    "id": "sample-epub",
+    "filename": "sample.epub",
+    "source": "https://github.com/clach04/sample_reading_media/releases/download/v0.2/sample_reading_media.zip",
+    "archive_sha256": "7563d57566e6a851e10ce75823751289faad3e013ae124cc5957000731eda592",
+    "member": "test_book_epub.epub",
+    "sha256": "9912f57de5a43c861f06c9c4b433030bd5e75c661ec1f0557ff57649e672b29d",
+    "credit": "sample_reading_media v0.2; LGPL-2.1; generated format samples",
+    "routes": [
+      "epub",
+      "fb2"
+    ]
+  },
+  {
+    "id": "sample-html",
+    "filename": "sample.html",
+    "source": "https://github.com/clach04/sample_reading_media/releases/download/v0.2/sample_reading_media.zip",
+    "archive_sha256": "7563d57566e6a851e10ce75823751289faad3e013ae124cc5957000731eda592",
+    "member": "test_book_html.html",
+    "sha256": "53398ffd6cc738db0a18e3bfa0e102765ee15a1144618bd69c36016e5b2f24dc",
+    "credit": "sample_reading_media v0.2; LGPL-2.1; generated format samples",
+    "routes": [
+      "epub",
+      "fb2"
+    ]
+  },
+  {
+    "id": "sample-md",
+    "filename": "sample.md",
+    "source": "https://github.com/clach04/sample_reading_media/releases/download/v0.2/sample_reading_media.zip",
+    "archive_sha256": "7563d57566e6a851e10ce75823751289faad3e013ae124cc5957000731eda592",
+    "member": "test_book_md.md",
+    "sha256": "fd2f09767905d297aed708a99bb2081d358218c2996743d29e6d5fdcad465020",
+    "credit": "sample_reading_media v0.2; LGPL-2.1; generated format samples",
+    "routes": [
+      "epub",
+      "fb2"
+    ]
+  },
+  {
+    "id": "sample-txt",
+    "filename": "sample.txt",
+    "source": "https://github.com/clach04/sample_reading_media/releases/download/v0.2/sample_reading_media.zip",
+    "archive_sha256": "7563d57566e6a851e10ce75823751289faad3e013ae124cc5957000731eda592",
+    "member": "test_book_txt.txt",
+    "sha256": "fd2f09767905d297aed708a99bb2081d358218c2996743d29e6d5fdcad465020",
+    "credit": "sample_reading_media v0.2; LGPL-2.1; generated format samples",
+    "routes": [
+      "epub",
+      "fb2"
+    ]
+  },
+  {
+    "id": "sample-fb2-zip",
+    "filename": "sample.fb2.zip",
+    "source": "https://github.com/clach04/sample_reading_media/releases/download/v0.2/sample_reading_media.zip",
+    "archive_sha256": "7563d57566e6a851e10ce75823751289faad3e013ae124cc5957000731eda592",
+    "member": "source_test_book_fb2_dot_zip.fb2.zip",
+    "sha256": "465722d8b0f647f891481cabc88e5943e7b31ae27e41ed7189f07db4868200c2",
+    "credit": "sample_reading_media v0.2; LGPL-2.1; generated format sample",
+    "routes": [
+      "epub",
+      "fb2"
+    ]
+  },
+  {
+    "id": "standard-epub",
+    "filename": "pride.epub",
+    "source": "https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice/downloads/jane-austen_pride-and-prejudice.epub",
+    "sha256": "5ea413a356152cbb45e83231731e69f464a41b159285bb91522bdf3966621c94",
+    "credit": "Standard Ebooks, Pride and Prejudice; public domain in the US",
+    "routes": [
+      "epub",
+      "fb2"
+    ]
+  },
+  {
+    "id": "standard-kepub-epub",
+    "filename": "pride.kepub.epub",
+    "source": "https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice/downloads/jane-austen_pride-and-prejudice.kepub.epub",
+    "sha256": "d8b374293677472ac430df9e10590ca86149d95987b8e25711d7bd7488717f74",
+    "credit": "Standard Ebooks, Pride and Prejudice; public domain in the US",
+    "routes": [
+      "epub",
+      "fb2"
+    ]
+  },
+  {
+    "id": "standard-azw3",
+    "filename": "pride.azw3",
+    "source": "https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice/downloads/jane-austen_pride-and-prejudice.azw3",
+    "sha256": "3aa46e23e82b718d965e2919bb12655735d27fd1fc210343995b3e8d9aa9a8d3",
+    "credit": "Standard Ebooks, Pride and Prejudice; public domain in the US",
+    "routes": [
+      "epub",
+      "fb2"
+    ]
+  }
+]

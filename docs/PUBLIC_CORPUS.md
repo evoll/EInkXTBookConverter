@@ -32,6 +32,46 @@ of distinct source images, including the cover. Native conversion also performs
 its structural and text validation. Image placement, link targets, styling and
 visual fidelity require separate checks. Android and browser parity are outside
 this native corpus test.
-The corpus does not yet cover real DOCX, PDF or Russian-language editions.
-Use the [public release checklist](PUBLIC_RELEASE.md) for the remaining
-acceptance checks.
+The extended corpus below adds Russian TXT editions and public DOCX/PDF
+format fixtures. Use the [public release checklist](PUBLIC_RELEASE.md) for
+the remaining acceptance checks.
+
+## Russian and multi-format sources
+
+Run the extended native corpus with
+
+```sh
+python -m pip install -e ".[kfx]"
+python tools/extended_corpus_smoke.py --download --diagnostics --cache /path/to/cache --report /path/to/extended.json
+```
+
+Omit `--download` to use the verified cache. The manifest
+`tests/corpus/extended_sources.json` pins source files and archives by SHA-256.
+Downloads are limited to 64 MiB per file. A changed upstream edition fails
+verification. The sources are
+
+- [RusLit](https://github.com/d0rj/RusLit) supplies Russian originals by
+  Dostoevsky, Pushkin and Tolstoy in TXT. Review local copyright rules and
+  editorial material before redistribution.
+- [sample_reading_media](https://github.com/clach04/sample_reading_media)
+  supplies LGPL-licensed generated format samples for DOCX, ODT, PDF, RTF,
+  FB2, FB2.zip, EPUB, HTML, Markdown and TXT. These are small format fixtures,
+  not independently published books.
+- [Standard Ebooks](https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice)
+  supplies public-domain US editions of Pride and Prejudice in EPUB, KEPUB
+  and DRM-free AZW3. See its [copyright statement](https://standardebooks.org/about).
+
+No downloaded books are committed. The Russian text is also used to generate
+and reimport EPUB 2/3, KEPUB, FictionBook, Kindle and office formats. Generated
+files exercise our writers and readers and do not replace independent samples.
+The report compares non-whitespace text, available title and authors, and
+distinct image hashes after import. A missing source title or author is marked
+as unchecked. It does not measure image placement, links, notes, typography
+or visual fidelity. The optional diagnostic routes for PDF, KFX and Markdown
+report mismatches without failing the main check. PDF can add a title page
+heading, KFX uses the optional ebook-rs engine, and Markdown does not retain
+all metadata. Inspect these results separately. The workflow is manually
+triggered under **Public book corpus** and uploads JSON reports.
+
+Physical Android tests, browser-specific checks, scanned PDFs and OCR remain
+separate acceptance tasks.

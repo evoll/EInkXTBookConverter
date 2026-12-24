@@ -288,7 +288,7 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
     if (dst in {".fb2", ".fb3", ".epub", ".kepub", ".epub2", ".epub3"} or destination_name.endswith((".fb2.zip", ".fb3.zip"))) and book.bodies:
         original_text = _body_text_signature(book)
         verified_text = _body_text_signature(verified)
-        if book.source_format in {"epub", "epub2", "epub3", "kepub"} and (dst in {".fb2", ".fb3"} or destination_name.endswith((".fb2.zip", ".fb3.zip"))):
+        if book.source_format in {"epub", "epub2", "epub3", "kepub", "azw3", "azw8"} and (dst in {".fb2", ".fb3"} or destination_name.endswith((".fb2.zip", ".fb3.zip"))):
             # HTML block boundaries become FB sections and may move whitespace
             # between XML text/tail nodes. Compare every non-whitespace character.
             text_matches = "".join("".join(original_text).split()) == "".join("".join(verified_text).split())

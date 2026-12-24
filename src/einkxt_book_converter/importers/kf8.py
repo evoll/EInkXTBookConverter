@@ -10,7 +10,7 @@ from pathlib import Path
 
 from ..book_model import BookDocument, BookMetadata, ContentNode
 from .huffcdic import HuffCdic, HuffCdicError
-from .mobi import MobiImportError, _Markup, _image_type, _palm_doc
+from .mobi import MobiImportError, _Markup, _image_type, _palm_doc, _text_record_payload
 
 
 MAX_KF8_FILE_SIZE = 512 * 1024 * 1024
@@ -72,6 +72,31 @@ def _read_pdb(path: Path) -> list[bytes]:
     return [raw[offsets[i]:offsets[i + 1]] for i in range(count)]
 
 
+class _BodyMarkup(_Markup):
+    """Read XHTML body content without importing head metadata as prose."""
+    def __init__(self, resources):
+        super().__init__(resources)
+        self.in_body = False
+        self.found_body = False
+
+    def handle_starttag(self, tag, attrs):
+        if tag.lower() == "body":
+            self.in_body = True
+            self.found_body = True
+        elif self.in_body:
+            super().handle_starttag(tag, attrs)
+
+    def handle_endtag(self, tag):
+        if tag.lower() == "body":
+            self.in_body = False
+        elif self.in_body:
+            super().handle_endtag(tag)
+
+    def handle_data(self, data):
+        if self.in_body:
+            super().handle_data(data)
+
+
 def _parse_index(records: list[bytes], first_index: int):
     if first_index < 0 or first_index >= len(records):
         raise MobiImportError("KF8 index record index is out of range.")
@@ -104,6 +129,9 @@ def _parse_index(records: list[bytes], first_index: int):
         record = records[first_index + 1 + entry_record_count + i]
         pos = 0
         while pos < len(record):
+            # CNCX records may be padded to a four-byte boundary.
+            if len(record) - pos <= 3 and not any(record[pos:]):
+                break
             entry_offset = pos
             length, consumed = _varlen(record, pos)
             pos += consumed
@@ -208,6 +236,7 @@ def _decode_text(records: list[bytes], rec0: bytes, compression: int, text_len: 
         remaining = text_len - len(output)
         if remaining <= 0:
             break
+        record = _text_record_payload(record, rec0)
         if compression == 1:
             part = record[:remaining]
         elif compression == 2:
@@ -453,9 +482,11 @@ def import_kf8(path: Path) -> BookDocument:
             payload = raw_flow[source_at:source_at + frag_length]
             skeleton_bytes[insert_at:insert_at] = payload
         markup = skeleton_bytes.decode(codec, "replace")
-        parser = _Markup(record_map)
+        parser = _BodyMarkup(record_map)
         parser.feed(markup)
         parser.close()
+        if not parser.found_body:
+            raise MobiImportError("AZW3 XHTML section has no body.")
         doc.bodies.append(parser.root)
 
     # Resolve embedded resource URIs after parsing; embeds are 1-based.

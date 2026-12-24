@@ -1,3 +1,10 @@
+## Stage 4.447 — public-source format coverage
+
+- Add hash-pinned Russian classics, public format samples and Standard Ebooks editions to opt-in conversion checks.
+- Fix PalmDOC ASCII/back-reference decoding and MOBI/KF8 record trailers in Python and Web.
+- Handle aligned CNCX records and exclude KF8 head metadata from body text.
+- Synchronize version 0.4.447 and Android build 4447. Desktop releases remain deferred.
+
 ## Stage 4.446 — Android usability
 
 - Refresh Android navigation, import actions and queue rows with Material 3 surfaces.
