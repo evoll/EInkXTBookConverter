@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import hmac
 import mimetypes
 import os
 import re
@@ -124,6 +125,12 @@ app = FastAPI(title="EInkXT Book Converter API", version=__version__)
 
 @app.middleware("http")
 async def enforce_upload_content_length(request: Request, call_next):
+    # Optional authentication for self-hosted deployments. Keep the key out of URLs and logs.
+    key = os.environ.get("EINKXT_API_KEY", "").strip()
+    if key and request.url.path.startswith("/api/"):
+        supplied = request.headers.get("x-api-key", "")
+        if not hmac.compare_digest(supplied.encode("utf-8"), key.encode("utf-8")):
+            return JSONResponse(status_code=401, content={"detail": "A valid API key is required."})
     if request.url.path in {"/api/convert", "/api/chapter-split/preview", "/api/book-images", "/api/book-metadata"} or request.url.path.startswith("/api/epub/"):
         length = request.headers.get("content-length")
         if length:

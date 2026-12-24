@@ -2,6 +2,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:einkxt_book_converter/preference_values.dart';
 
 void main() {
+  test('server access requires explicit opt-in after migration', () {
+    expect(restoreServerOptIn({}), isFalse);
+    expect(restoreServerOptIn({'server_enabled': true}), isFalse);
+    expect(restoreServerOptIn({'server_enabled': true, 'server_opt_in': 'true'}), isFalse);
+    expect(restoreServerOptIn({'server_enabled': false, 'server_opt_in': true}), isFalse);
+    expect(restoreServerOptIn({'server_enabled': true, 'server_opt_in': true}), isTrue);
+  });
+
   group('restoreIntValue', () {
     test('accepts finite numeric values and rounds them', () {
       expect(restoreIntValue(42, 10, min: 1, max: 100), 42);

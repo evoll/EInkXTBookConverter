@@ -1,0 +1,16 @@
+services:
+  converter:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      EINKXT_API_KEY: ${EINKXT_API_KEY:?Set EINKXT_API_KEY in .env}
+      EINKXT_MAX_UPLOAD_MB: ${EINKXT_MAX_UPLOAD_MB:-128}
+      EINKXT_ENABLE_KFX: "0"
+      EINKXT_TEMP_DIR: /tmp/einkxt-converter
+    tmpfs:
+      - /tmp:rw,nosuid,size=1g
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped

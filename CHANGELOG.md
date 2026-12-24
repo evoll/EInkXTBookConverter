@@ -1,3 +1,11 @@
+## Stage 4.443 — public beta preparation
+
+- Disable Android server use by default and require explicit opt-in, including migration of legacy defaults.
+- Compact the Android import controls when books are queued and clarify local processing and server privacy.
+- Add an authenticated self-hosted API deployment bundle to tagged release packages, with Docker Compose and VPS instructions.
+- Add public beta acceptance checklist and two web layout proposals.
+- Synchronize version 0.4.443, Web stage 4.443 and Android build 4443. Desktop releases remain deferred.
+
 ## Stage 4.442 — compound archive import
 
 - Use Android document selection with display-name filtering for FB2.zip and FB3.zip; copy selected documents to the app cache on a worker.

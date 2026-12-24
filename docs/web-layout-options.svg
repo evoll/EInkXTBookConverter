@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="660" viewBox="0 0 1120 660" role="img" aria-label="Два варианта интерфейса веб-конвертера">
+<rect x="0" y="0" width="1120" height="660" rx="0" fill="#eef1f7" stroke="none"/>
+<text x="28" y="38" font-family="system-ui,Arial,sans-serif" font-size="24" font-weight="700" fill="#26334b">Варианты интерфейса Web</text>
+<text x="28" y="62" font-family="system-ui,Arial,sans-serif" font-size="14" font-weight="400" fill="#58657a">Схемы для обсуждения · элементы показаны условно</text>
+<rect x="24" y="82" width="528" height="552" rx="18" fill="#ffffff" stroke="#c9d1e0"/>
+<text x="42" y="112" font-family="system-ui,Arial,sans-serif" font-size="19" font-weight="700" fill="#26334b">A · Рабочая область</text>
+<rect x="38" y="128" width="500" height="40" rx="8" fill="#26334b" stroke="none"/>
+<text x="50" y="153" font-family="system-ui,Arial,sans-serif" font-size="15" font-weight="600" fill="#ffffff">EInkXT  /  Book Converter</text>
+<rect x="568" y="82" width="528" height="552" rx="18" fill="#ffffff" stroke="#c9d1e0"/>
+<text x="586" y="112" font-family="system-ui,Arial,sans-serif" font-size="19" font-weight="700" fill="#26334b">B · Пошаговый режим</text>
+<rect x="582" y="128" width="500" height="40" rx="8" fill="#26334b" stroke="none"/>
+<text x="594" y="153" font-family="system-ui,Arial,sans-serif" font-size="15" font-weight="600" fill="#ffffff">EInkXT  /  Book Converter</text>
+<rect x="38" y="180" width="302" height="132" rx="12" fill="#f2f0ff" stroke="#b9b2f6"/>
+<text x="52" y="204" font-family="system-ui,Arial,sans-serif" font-size="16" font-weight="700" fill="#26334b">Добавить книги</text>
+<text x="52" y="226" font-family="system-ui,Arial,sans-serif" font-size="13" font-weight="400" fill="#58657a">Перетащите файлы сюда</text>
+<rect x="52" y="244" width="126" height="40" rx="8" fill="#5144c7" stroke="none"/>
+<text x="66" y="269" font-family="system-ui,Arial,sans-serif" font-size="13" font-weight="600" fill="#ffffff">Выбрать файлы</text>
+<rect x="188" y="244" width="132" height="40" rx="8" fill="#ffffff" stroke="#b9b2f6"/>
+<text x="202" y="269" font-family="system-ui,Arial,sans-serif" font-size="13" font-weight="600" fill="#26334b">Папка</text>
+<rect x="38" y="322" width="302" height="210" rx="12" fill="#f7f8fb" stroke="#d3d9e5"/>
+<text x="52" y="347" font-family="system-ui,Arial,sans-serif" font-size="16" font-weight="700" fill="#26334b">Очередь · 2 книги</text>
+<rect x="50" y="361" width="278" height="52" rx="8" fill="#ffffff" stroke="#d3d9e5"/>
+<text x="60" y="384" font-family="system-ui,Arial,sans-serif" font-size="13" font-weight="600" fill="#26334b">Роман.fb2.zip</text>
+<text x="60" y="402" font-family="system-ui,Arial,sans-serif" font-size="11" font-weight="400" fill="#497357">Готово</text>
+<rect x="50" y="422" width="278" height="52" rx="8" fill="#ffffff" stroke="#d3d9e5"/>
+<text x="60" y="445" font-family="system-ui,Arial,sans-serif" font-size="13" font-weight="600" fill="#26334b">Сборник.epub</text>
+<text x="60" y="463" font-family="system-ui,Arial,sans-serif" font-size="11" font-weight="400" fill="#497357">Готово</text>
+<rect x="350" y="180" width="188" height="352" rx="12" fill="#f7f8fb" stroke="#d3d9e5"/>
+<text x="362" y="205" font-family="system-ui,Arial,sans-serif" font-size="15" font-weight="700" fill="#26334b">Параметры</text>
+<rect x="362" y="225" width="164" height="50" rx="8" fill="#ffffff" stroke="#d3d9e5"/>
+<text x="371" y="254" font-family="system-ui,Arial,sans-serif" font-size="12" font-weight="400" fill="#26334b">Выход: EPUB 3</text>
+<rect x="362" y="287" width="164" height="50" rx="8" fill="#ffffff" stroke="#d3d9e5"/>
+<text x="371" y="316" font-family="system-ui,Arial,sans-serif" font-size="12" font-weight="400" fill="#26334b">Профиль: X4</text>
+<rect x="362" y="349" width="164" height="50" rx="8" fill="#ffffff" stroke="#d3d9e5"/>
+<text x="371" y="378" font-family="system-ui,Arial,sans-serif" font-size="12" font-weight="400" fill="#26334b">Изображения</text>
+<rect x="38" y="546" width="500" height="48" rx="10" fill="#5144c7" stroke="none"/>
+<text x="190" y="576" font-family="system-ui,Arial,sans-serif" font-size="16" font-weight="700" fill="#ffffff">Конвертировать · 2</text>
+<text x="42" y="619" font-family="system-ui,Arial,sans-serif" font-size="13" font-weight="400" fill="#58657a">Для регулярных пакетных задач</text>
+<rect x="582" y="180" width="500" height="44" rx="8" fill="#f2f0ff" stroke="none"/>
+<text x="596" y="207" font-family="system-ui,Arial,sans-serif" font-size="14" font-weight="600" fill="#5144c7">1  Книги       2  Параметры       3  Результат</text>
+<rect x="582" y="236" width="500" height="296" rx="12" fill="#f7f8fb" stroke="#d3d9e5"/>
+<text x="600" y="269" font-family="system-ui,Arial,sans-serif" font-size="17" font-weight="700" fill="#26334b">Выберите исходные книги</text>
+<rect x="600" y="286" width="464" height="112" rx="12" fill="#ffffff" stroke="#b9b2f6"/>
+<text x="711" y="328" font-family="system-ui,Arial,sans-serif" font-size="15" font-weight="600" fill="#26334b">Перетащите файлы</text>
+<text x="702" y="354" font-family="system-ui,Arial,sans-serif" font-size="13" font-weight="400" fill="#58657a">или откройте папку</text>
+<text x="600" y="432" font-family="system-ui,Arial,sans-serif" font-size="15" font-weight="600" fill="#26334b">Добавлено 2 книги</text>
+<text x="600" y="457" font-family="system-ui,Arial,sans-serif" font-size="13" font-weight="400" fill="#58657a">Роман.fb2.zip  ·  Сборник.epub</text>
+<rect x="582" y="546" width="500" height="48" rx="10" fill="#5144c7" stroke="none"/>
+<text x="748" y="576" font-family="system-ui,Arial,sans-serif" font-size="16" font-weight="700" fill="#ffffff">Далее</text>
+<text x="586" y="619" font-family="system-ui,Arial,sans-serif" font-size="13" font-weight="400" fill="#58657a">Для первого знакомства с конвертером</text>
+</svg>

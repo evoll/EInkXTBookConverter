@@ -1,3 +1,7 @@
+## Current Android status — version 0.4.443, Stage 4.443 / build 4443
+
+Android uses local conversion by default. Server access requires explicit opt-in in Settings. Legacy default-enabled settings are reset once; the server address remains available. The optional server deployment archive is documented in [the server guide](../packaging/api-server/README.md).
+
 ## Current Android status — version 0.4.442, Stage 4.442 / build 4442
 
 Android file selection uses the Storage Access Framework and filters compound extensions by document name. Selected documents are copied to app cache before queueing. Folder imports retain relative paths and cache cleanup preserves files still in the queue.
