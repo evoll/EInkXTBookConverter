@@ -1,3 +1,9 @@
+## Stage 4.450 — well-formed browser EPUB export
+
+- Serialize browser chapter fragments as XHTML, including void elements and EPUB semantic attributes.
+- Add browser regression checks for cross-document notes and HTML line breaks in EPUB output.
+- Synchronize version 0.4.450 and Android build 4450. Desktop releases remain deferred.
+
 ## Stage 4.449 — cross-document navigation audits
 
 - Scope EPUB note IDs and backlink targets to their XHTML document in Web and Android.

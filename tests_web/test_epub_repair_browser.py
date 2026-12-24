@@ -556,6 +556,25 @@ A **bold** and *italic* [link](https://example.com).
                     assert bool(navigation["missing_backlinks"]) == wrong
                     assert bool(navigation["broken_backlinks"]) == wrong
                     assert bool(navigation["issues"]) == wrong
+                # XHTML export must serialize HTML void elements, entities and EPUB attributes as XML.
+                encoded = base64.b64encode(cross_spine_notes()).decode()
+                roundtrip = page.evaluate("""async data => {
+                    const {auditEpub, convertBook} = await import(new URL('local-converter.js', location.href).href);
+                    const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
+                    const input = new File([bytes], 'notes.epub');
+                    const output = await convertBook(input, 'epub3', {});
+                    const report = await auditEpub(new File([output.blob], output.filename));
+                    return report.navigation;
+                }""", encoded)
+                assert roundtrip["footnotes"] == 2
+                assert roundtrip["note_backlinks"] == 2
+                assert not roundtrip["issues"]
+                page.evaluate("""async () => {
+                    const {auditEpub, convertBook} = await import(new URL('local-converter.js', location.href).href);
+                    const input = new File(['<html><body><p>First<br>Second&nbsp;line</p></body></html>'], 'book.html');
+                    const output = await convertBook(input, 'epub3', {});
+                    await auditEpub(new File([output.blob], output.filename));
+                }""")
                 page.locator("details.settings > summary").click()
                 # Settings are grouped in collapsible sections; expand the
                 # available groups before exercising their individual controls.
