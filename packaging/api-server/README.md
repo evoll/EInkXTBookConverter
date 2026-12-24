@@ -1,5 +1,7 @@
 # EInkXT Book Converter — API server
 
+Русский · [English instructions](README.en.md)
+
 Самостоятельное развёртывание сервера конвертации на VPS с Docker Engine и Docker Compose.
 
 ## Запуск
