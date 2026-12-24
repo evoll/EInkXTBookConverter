@@ -1,3 +1,10 @@
+## Stage 4.452 — browser FictionBook internal links
+
+- Preserve chapter, heading, paragraph and inline anchor targets through browser FB2/FB3 exports.
+- Resolve internal links by source document and ID, including links to whole chapters.
+- Restore cross-chapter targets on EPUB export and test repeated IDs across documents.
+- Synchronize version 0.4.452 and Android build 4452. Desktop releases remain deferred.
+
 ## Stage 4.451 — browser public-edition navigation checks
 
 - Add a hash-pinned Chromium corpus check for EPUB 3 exports from public EPUB and KEPUB editions.
