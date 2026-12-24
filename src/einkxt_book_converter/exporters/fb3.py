@@ -36,7 +36,7 @@ def _make_fb3(book) -> bytes:
         export_fb2(book, fb2_path)
         root = ET.parse(fb2_path).getroot()
     description = next((e for e in root if local_name(e.tag) == "description"), None)
-    source_body = next((e for e in root if local_name(e.tag) == "body"), None)
+    source_bodies = [e for e in root if local_name(e.tag) == "body"]
     title_info = next((e for e in description if local_name(e.tag) == "title-info"), None) if description is not None else None
     document_info = next((e for e in description if local_name(e.tag) == "document-info"), None) if description is not None else None
 
@@ -122,10 +122,18 @@ def _make_fb3(book) -> bytes:
             result.append(convert_element(child))
         return result
 
-    if source_body is not None:
+    if len(source_bodies) == 1:
+        source_body = source_bodies[0]
         body.text, body.tail = source_body.text, source_body.tail
         for child in list(source_body):
             body.append(convert_element(child))
+    elif source_bodies:
+        # FB3 has one body part. Preserve every FB2/EPUB body in reading order.
+        for source_body in source_bodies:
+            section = ET.SubElement(body, _q(FB3_BODY_NS, "section"))
+            section.text, section.tail = source_body.text, source_body.tail
+            for child in list(source_body):
+                section.append(convert_element(child))
 
     content_types = ET.Element(_q(CONTENT_NS, "Types"))
     for ext, media in (("rels", "application/vnd.openxmlformats-package.relationships+xml"),

@@ -1,3 +1,10 @@
+## Stage 4.444 — real-book conversion checks
+
+- Fix native multi-body FB3 export, mixed-content duplication and cleanup tail loss.
+- Validate FB2.zip and FB3.zip text and add reproducible public-domain corpus smoke tests.
+- Run the corpus before public beta and retain physical Android and VPS checks in the acceptance checklist.
+- Synchronize version 0.4.444 and Android build 4444. Desktop releases remain deferred.
+
 ## Stage 4.443 — public beta preparation
 
 - Default Android to offline conversion and require explicit consent for server use.

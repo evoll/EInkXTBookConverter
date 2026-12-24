@@ -1,0 +1,6 @@
+[
+  {"id":"11","title":"Alice's Adventures in Wonderland","sha256":"8920c32185106b53e7a87c101b7908193ce1ad00048ee77e0aa60f2fa2dbf4ae"},
+  {"id":"1342","title":"Pride and Prejudice","sha256":"a36a798e6f65bda31880e50be6a758cba50e9488de98b98f0944e04d2a8e27ac"},
+  {"id":"21","title":"Three Hundred Aesop's Fables","sha256":"f942204862a58acc20e787383329e1667f002e2dd57923c197a64f10b7a4352e"},
+  {"id":"2600","title":"War and Peace","sha256":"c856e9e16693084763aa3fd68f1b1b6dbc41123db6c1e5bb48af78302f2f921e"}
+]
