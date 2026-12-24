@@ -211,4 +211,4 @@ The web application and API share the same origin. Selected books are uploaded o
 
 ## Self-hosted API and public beta
 
-Tagged releases include an API server archive for VPS deployment. See [server setup](packaging/api-server/README.md), [public beta checklist](docs/PUBLIC_RELEASE.md) and [Web interface proposals](docs/WEB_LAYOUT_OPTIONS.md).
+Tagged releases include an API server archive for VPS deployment. See [server setup](packaging/api-server/SERVER-README.RU.md), [public beta checklist](docs/PUBLIC_RELEASE.md) and [Web interface proposals](docs/WEB_LAYOUT_OPTIONS.md).

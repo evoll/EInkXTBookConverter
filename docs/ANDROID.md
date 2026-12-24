@@ -1,6 +1,6 @@
 ## Current Android status — version 0.4.443, Stage 4.443 / build 4443
 
-Android uses local conversion by default. Server access requires explicit opt-in in Settings. Legacy default-enabled settings are reset once; the server address remains available. The optional server deployment archive is documented in [the server guide](../packaging/api-server/README.md).
+Android uses local conversion by default. Server access requires explicit opt-in in Settings. Legacy default-enabled settings are reset once; the server address remains available. The optional server deployment archive is documented in [the server guide](../packaging/api-server/SERVER-README.RU.md).
 
 ## Current Android status — version 0.4.442, Stage 4.442 / build 4442
 

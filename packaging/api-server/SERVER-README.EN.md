@@ -1,6 +1,6 @@
 # EInkXT Book Converter — API server
 
-English · Russian instructions are in `SERVER-README.md` in the archive and `README.md` in the source directory.
+English · [Русская инструкция](SERVER-README.RU.md)
 
 Deploy your own conversion server on a VPS with Docker Engine and Docker Compose.
 

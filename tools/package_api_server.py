@@ -14,8 +14,8 @@ SERVER_FILES = {
     "compose.yaml": "compose.yaml",
     "env.example": "env.example",
     "Caddyfile.example": "Caddyfile.example",
-    "README.md": "SERVER-README.md",
-    "README.en.md": "README.en.md",
+    "SERVER-README.RU.md": "SERVER-README.RU.md",
+    "SERVER-README.EN.md": "SERVER-README.EN.md",
 }
 
 
