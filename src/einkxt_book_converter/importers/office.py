@@ -164,7 +164,7 @@ def _docx_relationships(archive: zipfile.ZipFile) -> dict[str, tuple[str, str]]:
     return result
 
 
-def _docx_numbering(archive: zipfile.ZipFile) -> dict[str, dict[int, tuple[str, int, str]]]:
+def _docx_numbering(archive: zipfile.ZipFile) -> dict[str, dict[int, tuple[str, int, str, bool]]]:
     """Resolve each numbering instance, including level and start overrides."""
     try:
         root = ET.fromstring(_read_office_member(archive, "word/numbering.xml"))
@@ -175,15 +175,17 @@ def _docx_numbering(archive: zipfile.ZipFile) -> dict[str, dict[int, tuple[str, 
         element = level.find(f"{_W}{name}")
         return element.get(f"{_W}val", default) if element is not None else default
 
-    def parse_level(level: ET.Element) -> tuple[str, int, str]:
+    def parse_level(level: ET.Element) -> tuple[str, int, str, bool]:
         fmt = level_value(level, "numFmt", "decimal")
         try:
             start = int(level_value(level, "start", "1"))
         except ValueError:
             start = 1
-        return fmt, start, level_value(level, "lvlText", "")
+        legal = level.find(f"{_W}isLgl")
+        is_legal = legal is not None and legal.get(f"{_W}val", "true").lower() not in {"0", "false", "off"}
+        return fmt, start, level_value(level, "lvlText", "")[:256], is_legal
 
-    abstracts: dict[str, dict[int, tuple[str, int, str]]] = {}
+    abstracts: dict[str, dict[int, tuple[str, int, str, bool]]] = {}
     for abstract in root.findall(f"{_W}abstractNum"):
         levels = {}
         for level in abstract.findall(f"{_W}lvl"):
@@ -213,13 +215,45 @@ def _docx_numbering(archive: zipfile.ZipFile) -> dict[str, dict[int, tuple[str, 
                 levels[index] = parse_level(replacement)
             start = override.find(f"{_W}startOverride")
             if start is not None:
-                fmt, _, marker = levels.get(index, ("decimal", 1, ""))
+                fmt, _, marker, legal = levels.get(index, ("decimal", 1, "", False))
                 try:
-                    levels[index] = (fmt, int(start.get(f"{_W}val", "1")), marker)
+                    levels[index] = (fmt, int(start.get(f"{_W}val", "1")), marker, legal)
                 except ValueError:
                     pass
         result[num_id] = levels
     return result
+
+
+def _format_docx_counter(value: int, fmt: str) -> str:
+    if fmt in {"lowerLetter", "upperLetter"} and 0 < value < 1000000:
+        letters = ""
+        while value:
+            value, digit = divmod(value - 1, 26)
+            letters = chr(65 + digit) + letters
+        return letters.lower() if fmt == "lowerLetter" else letters
+    if fmt in {"lowerRoman", "upperRoman"} and 0 < value < 4000:
+        roman = ""
+        for amount, symbol in ((1000, "M"), (900, "CM"), (500, "D"), (400, "CD"), (100, "C"),
+                               (90, "XC"), (50, "L"), (40, "XL"), (10, "X"), (9, "IX"),
+                               (5, "V"), (4, "IV"), (1, "I")):
+            count, value = divmod(value, amount)
+            roman += symbol * count
+        return roman.lower() if fmt == "lowerRoman" else roman
+    return str(value)
+
+
+def _docx_custom_marker(levels: dict[int, tuple[str, int, str, bool]], counters: dict[int, int], level: int) -> str:
+    fmt, _, marker, legal = levels.get(level, ("bullet", 1, "", False))
+    if fmt in {"bullet", "none"} or not marker:
+        return ""
+    # Native HTML list styles already represent the common single-level marker.
+    if marker == f"%{level + 1}.":
+        return ""
+    def substitute(match: re.Match[str]) -> str:
+        index = int(match.group(1)) - 1
+        other_fmt, start, _, _ = levels.get(index, ("decimal", 1, "", False))
+        return _format_docx_counter(counters.get(index, start), "decimal" if legal else other_fmt)
+    return re.sub(r"%([1-9])", substitute, marker)
 
 
 def _docx_inline(node: ET.Element, archive: zipfile.ZipFile, relationships: dict[str, tuple[str, str]],
@@ -501,6 +535,7 @@ def import_docx(path: Path) -> BookDocument:
         active_num_id: str | None = None
         list_stack: list[ContentNode] = []
         base_level = 0
+        number_counters: dict[str, dict[int, int]] = {}
         for item in body:
             local = _local(item.tag)
             if local == "p":
@@ -508,13 +543,13 @@ def import_docx(path: Path) -> BookDocument:
                 if num_id and num_id != "0":
                     level = max(0, min(8, level))
                     levels = numbering.get(num_id, {})
-                    fmt, start, _marker = levels.get(level, ("bullet", 1, ""))
+                    fmt, start, _marker, _legal = levels.get(level, ("bullet", 1, "", False))
                     list_tag = "ul" if fmt in {"bullet", "none"} else "ol"
                     types = {"lowerLetter": "a", "upperLetter": "A", "lowerRoman": "i", "upperRoman": "I"}
                     def make_list(tag: str, number_format: str, first: int) -> ContentNode:
                         attributes = {}
                         if tag == "ol":
-                            if number_format in types:
+                            if number_format in types and not _legal:
                                 attributes["type"] = types[number_format]
                             if first != 1:
                                 attributes["start"] = str(first)
@@ -546,6 +581,14 @@ def import_docx(path: Path) -> BookDocument:
                             list_stack[depth - 1].children[-1].children.append(replacement)
                         list_stack[depth] = current_list = replacement
                     paragraph.tag = "li"
+                    counters = number_counters.setdefault(num_id, {})
+                    for deeper in [index for index in counters if index > level]:
+                        del counters[deeper]
+                    counters[level] = counters.get(level, start - 1) + 1
+                    marker = _docx_custom_marker(levels, counters, level)
+                    if marker:
+                        paragraph.attributes["style"] = "list-style-type: none"
+                        paragraph.children.insert(0, ContentNode("span", text=marker + " "))
                     current_list.children.append(paragraph)
                 else:
                     active_list = None

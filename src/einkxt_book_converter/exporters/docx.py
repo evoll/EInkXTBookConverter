@@ -397,7 +397,11 @@ def _render_block(node: ContentNode, parent: ET.Element, context: dict[str, obje
                     children=[nested for nested in child.children
                               if nested.tag.rsplit("}", 1)[-1].lower() not in {"ul", "ol"}],
                 )
-                _paragraph(parent, inline_item, num_id=num_id, level=level, **context)
+                if child.attributes.get("style") == "list-style-type: none":
+                    # The source supplies an explicit composite marker.
+                    _paragraph(parent, inline_item, **context)
+                else:
+                    _paragraph(parent, inline_item, num_id=num_id, level=level, **context)
                 for nested in nested_lists:
                     _render_block(nested, parent, context, num_id, level + 1)
             else:

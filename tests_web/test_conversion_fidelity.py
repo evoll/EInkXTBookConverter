@@ -128,3 +128,25 @@ def test_browser_pdf_two_columns(browser_page, tmp_path):
       return [...files].filter(([p])=>p.endsWith('.xhtml')).map(([,b])=>new TextDecoder().decode(b)).join('');
     }""", base64.b64encode(source.read_bytes()).decode())
     assert 0 <= result.index("Left 4") < result.index("Right 0")
+
+
+def test_browser_composite_legal_numbering(browser_page, tmp_path):
+    source = tmp_path / "legal.docx"
+    def p(level):
+        return (f'<w:p><w:pPr><w:numPr><w:ilvl w:val="{level}"/><w:numId w:val="1"/>'
+                '</w:numPr></w:pPr><w:r><w:t>Text</w:t></w:r></w:p>')
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr("word/document.xml", f'<w:document xmlns:w="{W}"><w:body>'
+                         + p(0) + p(1) + p(1) + '</w:body></w:document>')
+        archive.writestr("word/numbering.xml", f'''<w:numbering xmlns:w="{W}">
+          <w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:numFmt w:val="upperRoman"/></w:lvl>
+          <w:lvl w:ilvl="1"><w:numFmt w:val="lowerLetter"/><w:lvlText w:val="%1.%2)"/><w:isLgl/></w:lvl>
+          </w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>''')
+    result = browser_page.evaluate("""async data => {
+      const {convertBook,unzip}=await import('./local-converter.js');
+      const file=new File([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],'legal.docx');
+      const output=await convertBook(file,'epub3',{});
+      const files=await unzip(new File([output.blob],output.filename));
+      return [...files].filter(([p])=>p.endsWith('.xhtml')).map(([,b])=>new TextDecoder().decode(b)).join('');
+    }""", base64.b64encode(source.read_bytes()).decode())
+    assert "1.1)" in result and "1.2)" in result

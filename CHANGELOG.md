@@ -1,3 +1,9 @@
+## Stage 4.461 — composite DOCX numbering
+
+- Preserve custom multilevel list markers and legal decimal numbering in native and browser imports.
+- Avoid duplicate numbering when exporting explicit markers to DOCX.
+- Synchronize version 0.4.461 and Android build 4461. Desktop releases remain deferred.
+
 ## Stage 4.460 — conversion fidelity and deployment
 
 - Bundle pinned browser OCR runtime and Russian/English models in VPS archives, using the same assets as Pages.
