@@ -1,3 +1,9 @@
+## Stage 4.466 — table export and ZIP input limits
+
+- Preserve merged cells in browser DOCX export and grouped rows and inline content in native DOCX export.
+- Reject oversized browser ZIP input before reading it into memory.
+- Synchronize version 0.4.466 and Android build 4466. Desktop releases remain deferred.
+
 ## Stage 4.465 — bounded browser ZIP decompression
 
 - Stop streaming ZIP decompression when output exceeds the declared member size.

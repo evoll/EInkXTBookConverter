@@ -166,7 +166,8 @@ def test_browser_docx_nested_merged_tables(browser_page, tmp_path):
     result = browser_page.evaluate("""async data => {
       const {convertBook,unzip}=await import('./local-converter.js');
       const file=new File([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],'table.docx');
-      const output=await convertBook(file,'epub3',{});
+      const docx=await convertBook(file,'docx',{});
+      const output=await convertBook(new File([docx.blob],'roundtrip.docx'),'epub3',{});
       const files=await unzip(new File([output.blob],output.filename));
       return [...files].filter(([p])=>p.endsWith('.xhtml')).map(([,b])=>new TextDecoder().decode(b)).join('');
     }""", base64.b64encode(source.read_bytes()).decode())

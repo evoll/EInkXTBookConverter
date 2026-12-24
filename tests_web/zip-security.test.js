@@ -84,3 +84,13 @@ test('bounds decompression by the declared ZIP member size', async () => {
   });
   await assert.rejects(unzip(oversized), /exceeds declared expanded size/);
 });
+
+test('rejects oversized ZIP input before reading it', async () => {
+  const {unzip: readZip} = await import('../web/local-converter.js');
+  let read = false;
+  await assert.rejects(readZip({
+    size: 512 * 1024 * 1024 + 1,
+    arrayBuffer: async () => { read = true; return new ArrayBuffer(0); }
+  }), /512 MiB/);
+  assert.equal(read, false);
+});

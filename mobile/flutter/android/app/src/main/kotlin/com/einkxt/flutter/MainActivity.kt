@@ -274,11 +274,19 @@ class MainActivity : FlutterActivity() {
                     try {
                         val totalBytes = longArrayOf(0L)
                         for (uri in uris.distinct()) {
-                            val name = queryDisplayName(uri) ?: continue
+                            val name = runCatching { queryDisplayName(uri) }.getOrNull()
+                            if (name == null) {
+                                entries.add(mapOf("readError" to "Document name is unavailable"))
+                                continue
+                            }
                             val lower = name.lowercase(Locale.ROOT)
                             if (name.contains('/') || name.contains('\\') || extensions.none { lower.endsWith(".$it") }) continue
                             if (entries.size >= 1000) throw IllegalStateException("Too many selected books.")
-                            entries.add(copyBookToCache(uri, name, name, entries.size, totalBytes))
+                            try {
+                                entries.add(copyBookToCache(uri, name, name, entries.size, totalBytes))
+                            } catch (error: Exception) {
+                                entries.add(mapOf("name" to name, "readError" to (error.message ?: "Read failed")))
+                            }
                         }
                         runOnUiThread {
                             pendingFileResult = null
@@ -370,21 +378,25 @@ class MainActivity : FlutterActivity() {
                     // Keep the picker busy until the handoff completes.
                     Thread {
                         val files = mutableListOf<Map<String, String>>()
-                        // Keep the active output tree, which requires a persisted read/write pair.
+                        // Never release an existing grant, especially the output tree's read/write grant.
                         val isActiveOutputTree = outputTreeUri == treeUri
+                        var acquiredReadGrant = false
                         var failure: Exception? = null
                         try {
                             if ((granted and Intent.FLAG_GRANT_READ_URI_PERMISSION) == 0) {
                                 throw SecurityException("The selected folder did not grant read access.")
                             }
-                            if (!isActiveOutputTree) {
-                                contentResolver.takePersistableUriPermission(treeUri, granted)
-                            }
-                            val persistedReadGrant = contentResolver.persistedUriPermissions.any { permission ->
+                            val alreadyPersisted = contentResolver.persistedUriPermissions.any { permission ->
                                 permission.uri == treeUri && permission.isReadPermission
                             }
-                            if (!persistedReadGrant) {
-                                throw SecurityException("Android did not persist access to the selected folder.")
+                            if (!isActiveOutputTree && !alreadyPersisted) {
+                                // Some providers only grant temporary read access. The files are
+                                // copied during this activity result, so that grant is sufficient.
+                                acquiredReadGrant = runCatching {
+                                    contentResolver.takePersistableUriPermission(
+                                        treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                    )
+                                }.isSuccess
                             }
                             collectBooks(
                                 treeUri,
@@ -401,9 +413,13 @@ class MainActivity : FlutterActivity() {
                             files.forEach { entry -> entry["path"]?.let { File(it).delete() } }
                             failure = error
                         } finally {
-                            if (!isActiveOutputTree) {
+                            if (acquiredReadGrant) {
                                 // The files are copied to cache; no input-tree grant is needed afterwards.
-                                runCatching { contentResolver.releasePersistableUriPermission(treeUri, granted) }
+                                runCatching {
+                                    contentResolver.releasePersistableUriPermission(
+                                        treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                    )
+                                }
                             }
                         }
                         runOnUiThread {
@@ -621,7 +637,12 @@ class MainActivity : FlutterActivity() {
                 if (extensions.isNotEmpty() && extensions.none { lower.endsWith(".$it") }) continue
                 if (fileCount[0] >= 1000) throw IllegalStateException("Selected folder contains more than 1000 supported books.")
                 val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId)
-                output.add(copyBookToCache(uri, displayName, relative, fileCount[0], totalBytes))
+                try {
+                    output.add(copyBookToCache(uri, displayName, relative, fileCount[0], totalBytes))
+                } catch (error: Exception) {
+                    // A single unreadable document must not discard the rest of the batch.
+                    output.add(mapOf("name" to displayName, "readError" to (error.message ?: "Read failed")))
+                }
                 fileCount[0]++
             }
         }
@@ -658,6 +679,7 @@ class MainActivity : FlutterActivity() {
                 }
             } ?: throw IllegalStateException("Unable to read selected document: $relative")
         } catch (error: Exception) {
+            totalBytes[0] -= fileBytes
             target.delete()
             throw error
         }

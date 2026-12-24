@@ -434,6 +434,15 @@ def _docx_table(node: ET.Element, archive: zipfile.ZipFile,
                 if id(origin) not in extended:
                     origin.attributes["rowspan"] = str(int(origin.attributes.get("rowspan", "1")) + 1)
                     extended.add(id(origin))
+                # Although Word normally emits an empty continuation cell,
+                # retain content from producers that place blocks here.
+                for block in cell:
+                    if block.tag == f"{_W}p":
+                        parsed, _num, _level = _docx_paragraph(block, archive, relationships, resources, note_refs)
+                        if parsed.children or parsed.text:
+                            origin.children.append(parsed)
+                    elif block.tag == f"{_W}tbl":
+                        origin.children.append(_docx_table(block, archive, relationships, resources, note_refs, depth + 1))
                 for i in range(column, column + span):
                     next_active[i] = origin
                 column += span

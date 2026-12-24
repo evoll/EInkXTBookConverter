@@ -190,62 +190,31 @@ def test_android_output_picker_errors_do_not_expose_platform_details() -> None:
 
 
 
-def test_import_folder_read_grant_is_released_after_recursive_copy() -> None:
-    source = (
-        ROOT
-        / "mobile"
-        / "flutter"
-        / "android"
-        / "app"
-        / "src"
-        / "main"
-        / "kotlin"
-        / "com"
-        / "einkxt"
-        / "flutter"
-        / "MainActivity.kt"
-    ).read_text(encoding="utf-8")
-    handler = source.split('if (requestCode == directoryRequestCode)', 1)[1].split(
-        'super.onActivityResult(requestCode, resultCode, data)', 1
+def _folder_import_handler() -> str:
+    source = (ROOT / "mobile/flutter/android/app/src/main/kotlin/com/einkxt/flutter/MainActivity.kt").read_text(encoding="utf-8")
+    return source.split("if (requestCode == directoryRequestCode)", 1)[1].split(
+        "super.onActivityResult(requestCode, resultCode, data)", 1
     )[0]
 
-    acquire = handler.index("contentResolver.takePersistableUriPermission(treeUri, granted)")
-    persisted_check = handler.index("contentResolver.persistedUriPermissions.any")
+
+def test_import_folder_accepts_temporary_read_grants_and_copies_off_ui_thread() -> None:
+    handler = _folder_import_handler()
+    assert "Thread {" in handler and "}.start()" in handler
+    assert "if ((granted and Intent.FLAG_GRANT_READ_URI_PERMISSION) == 0)" in handler
+    acquire = handler.index("acquiredReadGrant = runCatching")
     copy = handler.index("collectBooks(")
-    release = handler.index("contentResolver.releasePersistableUriPermission(treeUri, granted)")
-    cleanup = handler.index("files.forEach { entry -> entry[\"path\"]?.let { File(it).delete() } }")
-
-    assert acquire < persisted_check < copy < cleanup < release
-    assert "finally {" in handler[copy:release]
-    assert "no input-tree grant is needed afterwards." in handler
+    assert acquire < copy
+    assert "}.isSuccess" in handler[acquire:copy]
+    assert "throw SecurityException" not in handler[acquire:copy]
 
 
-
-def test_import_folder_preserves_read_grant_when_tree_is_batch_output_destination() -> None:
-    source = (
-        ROOT
-        / "mobile"
-        / "flutter"
-        / "android"
-        / "app"
-        / "src"
-        / "main"
-        / "kotlin"
-        / "com"
-        / "einkxt"
-        / "flutter"
-        / "MainActivity.kt"
-    ).read_text(encoding="utf-8")
-    handler = source.split('if (requestCode == directoryRequestCode)', 1)[1].split(
-        'super.onActivityResult(requestCode, resultCode, data)', 1
-    )[0]
-
-    preserve_existing_output_grant = handler.index("val isActiveOutputTree = outputTreeUri == treeUri")
-    conditional_acquire = handler.index("if (!isActiveOutputTree)")
-    grant_acquisition = handler.index("contentResolver.takePersistableUriPermission(treeUri, granted)")
-    release = handler.index("contentResolver.releasePersistableUriPermission(treeUri, granted)")
-    conditional_release = handler.index("if (!isActiveOutputTree)", release - 300)
-
-    assert preserve_existing_output_grant < conditional_acquire < grant_acquisition
-    assert grant_acquisition < conditional_release < release
-    assert "which requires a persisted read/write pair" in handler
+def test_import_folder_releases_only_grants_it_acquired() -> None:
+    handler = _folder_import_handler()
+    active = handler.index("val isActiveOutputTree = outputTreeUri == treeUri")
+    existing = handler.index("val alreadyPersisted =")
+    acquire = handler.index("if (!isActiveOutputTree && !alreadyPersisted)")
+    release = handler.index("contentResolver.releasePersistableUriPermission(")
+    assert active < existing < acquire < release
+    assert "if (acquiredReadGrant)" in handler[acquire:release]
+    assert "Intent.FLAG_GRANT_READ_URI_PERMISSION" in handler[release:release + 180]
+    assert handler.index("finally {") < release < handler.index("callback.success(files)")

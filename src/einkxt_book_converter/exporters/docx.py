@@ -331,7 +331,14 @@ def _render_table(node: ContentNode, parent: ET.Element, context: dict[str, obje
             _q(W_NS, "space"): "0", _q(W_NS, "color"): "auto",
         })
     active: dict[int, tuple[int, int]] = {}
-    for row_node in node.children:
+    rows = []
+    for child in node.children:
+        tag = child.tag.rsplit("}", 1)[-1].lower()
+        if tag in {"thead", "tbody", "tfoot"}:
+            rows.extend(child.children)
+        else:
+            rows.append(child)
+    for row_node in rows:
         if row_node.tag.rsplit("}", 1)[-1].lower() != "tr":
             continue
         row = ET.SubElement(table, _q(W_NS, "tr"))
@@ -370,15 +377,24 @@ def _render_table(node: ContentNode, parent: ET.Element, context: dict[str, obje
                 if height > 1:
                     ET.SubElement(props, _q(W_NS, "vMerge"), {_q(W_NS, "val"): "restart"})
                     following[column] = (width, height - 1)
-            if not cell_node.children:
-                _paragraph(cell, cell_node, **context)
-            else:
-                for block in cell_node.children:
-                    if block.tag.rsplit("}", 1)[-1].lower() in {"p", "h1", "h2", "h3", "h4", "h5", "h6"}:
-                        style = f"Heading{block.tag[1:]}" if block.tag.lower().startswith("h") and len(block.tag) == 2 else ""
-                        _paragraph(cell, block, style=style, **context)
-                    elif block.tag.rsplit("}", 1)[-1].lower() == "table":
+            inline = ContentNode("p", text=cell_node.text)
+            def flush_inline() -> None:
+                nonlocal inline
+                if inline.text or inline.children:
+                    _paragraph(cell, inline, **context)
+                inline = ContentNode("p")
+            for block in cell_node.children:
+                tag = block.tag.rsplit("}", 1)[-1].lower()
+                if tag in {"p", "h1", "h2", "h3", "h4", "h5", "h6", "table"}:
+                    flush_inline()
+                    if tag == "table":
                         _render_table(block, cell, context)
+                    else:
+                        _paragraph(cell, block, style=f"Heading{tag[1:]}" if tag != "p" else "", **context)
+                    inline.text = block.tail
+                else:
+                    inline.children.append(block)
+            flush_inline()
             if not list(cell) or list(cell)[-1].tag != _q(W_NS, "p"):
                 ET.SubElement(cell, _q(W_NS, "p"))
             column += width
