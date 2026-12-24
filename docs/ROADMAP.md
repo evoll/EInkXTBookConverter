@@ -1,3 +1,9 @@
+## Stage 4.453 — browser navigation test matrix
+
+- Run a focused EPUB and FictionBook navigation regression in Playwright Chromium, Firefox and WebKit.
+- Include the matrix in the source-checkpoint dependency list.
+- Synchronize version 0.4.453 and Android build 4453. Desktop releases remain deferred.
+
 ## Stage 4.452 — browser FictionBook internal links
 
 - Preserve chapter, heading, paragraph and inline anchor targets through browser FB2/FB3 exports.
