@@ -1,7 +1,7 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.460.0';
-import {writeKf8} from './kf8-browser.js?v=4.460.0';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.460.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.461.0';
+import {writeKf8} from './kf8-browser.js?v=4.461.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.461.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -411,7 +411,7 @@ function docxNumbering(bytes){
  const result=new Map();if(!bytes)return result;
  const d=xml(utf8.decode(bytes)),abstracts=new Map();
  const attr=(n,k)=>n?.getAttribute('w:'+k)||n?.getAttribute(k)||'';
- const level=n=>({format:attr(node(n,'numFmt'),'val')||'decimal',start:Number(attr(node(n,'start'),'val')||1)});
+ const level=n=>({format:attr(node(n,'numFmt'),'val')||'decimal',start:Number(attr(node(n,'start'),'val')||1),marker:attr(node(n,'lvlText'),'val').slice(0,256),legal:!!node(n,'isLgl')&&!['0','false','off'].includes(attr(node(n,'isLgl'),'val').toLowerCase())});
  for(const a of nodes(d,'abstractNum')){
   const levels=new Map();for(const l of [...a.children].filter(x=>x.localName==='lvl'))levels.set(Number(attr(l,'ilvl')),level(l));
   abstracts.set(attr(a,'abstractNumId'),levels);
@@ -428,23 +428,40 @@ function docxNumbering(bytes){
  }
  return result;
 }
+function formatDocxCounter(value,format){
+ if(['lowerLetter','upperLetter'].includes(format)&&value>0&&value<1000000){
+  let s='';while(value){value--;s=String.fromCharCode(65+value%26)+s;value=Math.floor(value/26);}return format==='lowerLetter'?s.toLowerCase():s;
+ }
+ if(['lowerRoman','upperRoman'].includes(format)&&value>0&&value<4000){
+  let s='';for(const [n,c] of [[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']]){s+=c.repeat(Math.floor(value/n));value%=n;}return format==='lowerRoman'?s.toLowerCase():s;
+ }
+ return String(value);
+}
 function restoreDocxLists(html,numbering){
  const d=new DOMParser().parseFromString('<html><body>'+html+'</body></html>','text/html');
  function visit(parent){
-  let active=null,stack=[],base=0;
+  let active=null,stack=[],base=0;const counters=new Map();
   for(const p of [...parent.children]){
    const id=p.getAttribute('data-docx-num');
    if(!id){active=null;stack=[];if(p.localName==='td'||p.localName==='tr'||p.localName==='table')visit(p);continue;}
    const depth=Math.max(0,Math.min(8,Number(p.getAttribute('data-docx-level'))||0));
    const cfg=numbering.get(id)?.get(depth)||{format:'bullet',start:1};
    const tag=['bullet','none'].includes(cfg.format)?'ul':'ol';
-   const make=()=>{const l=d.createElement(tag),type={lowerLetter:'a',upperLetter:'A',lowerRoman:'i',upperRoman:'I'}[cfg.format];if(tag==='ol'){if(type)l.type=type;if(cfg.start!==1)l.start=cfg.start;}return l;};
+   const make=()=>{const l=d.createElement(tag),type={lowerLetter:'a',upperLetter:'A',lowerRoman:'i',upperRoman:'I'}[cfg.format];if(tag==='ol'){if(type&&!cfg.legal)l.type=type;if(cfg.start!==1)l.start=cfg.start;}return l;};
    if(active!==id){const l=make();p.before(l);stack=[l];active=id;base=depth;}
    let index=Math.min(Math.max(0,depth-base),stack.length);
    stack=stack.slice(0,index+1);
    if(index===stack.length){const last=stack[index-1].lastElementChild;if(last){const l=make();last.append(l);stack.push(l);}else index--;}
    if(stack[index].localName!==tag){const l=make();stack[index].after(l);stack[index]=l;}
-   const li=d.createElement('li');li.append(...p.childNodes);stack[index].append(li);p.remove();
+   const li=d.createElement('li');li.append(...p.childNodes);
+   const counts=counters.get(id)||new Map(),levels=numbering.get(id);counters.set(id,counts);
+   for(const k of counts.keys())if(k>depth)counts.delete(k);
+   counts.set(depth,(counts.get(depth)??(cfg.start||1)-1)+1);
+   if(tag==='ol'&&cfg.marker&&cfg.marker!=='%'+(depth+1)+'.'){
+    const marker=cfg.marker.replace(/%([1-9])/g,(_,n)=>{const level=Number(n)-1,definition=levels?.get(level)||{format:'decimal',start:1};return formatDocxCounter(counts.get(level)??definition.start,cfg.legal?'decimal':definition.format);});
+    li.style.listStyleType='none';li.prepend(d.createTextNode(marker+' '));
+   }
+   stack[index].append(li);p.remove();
   }
  }
  visit(d.body);return d.body.innerHTML;
