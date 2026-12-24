@@ -164,24 +164,61 @@ def _docx_relationships(archive: zipfile.ZipFile) -> dict[str, tuple[str, str]]:
     return result
 
 
-def _docx_numbering(archive: zipfile.ZipFile) -> dict[str, str]:
+def _docx_numbering(archive: zipfile.ZipFile) -> dict[str, dict[int, tuple[str, int, str]]]:
+    """Resolve each numbering instance, including level and start overrides."""
     try:
         root = ET.fromstring(_read_office_member(archive, "word/numbering.xml"))
     except (KeyError, ET.ParseError):
         return {}
-    abstract_formats: dict[str, str] = {}
+
+    def level_value(level: ET.Element, name: str, default: str) -> str:
+        element = level.find(f"{_W}{name}")
+        return element.get(f"{_W}val", default) if element is not None else default
+
+    def parse_level(level: ET.Element) -> tuple[str, int, str]:
+        fmt = level_value(level, "numFmt", "decimal")
+        try:
+            start = int(level_value(level, "start", "1"))
+        except ValueError:
+            start = 1
+        return fmt, start, level_value(level, "lvlText", "")
+
+    abstracts: dict[str, dict[int, tuple[str, int, str]]] = {}
     for abstract in root.findall(f"{_W}abstractNum"):
-        abstract_id = abstract.attrib.get(f"{_W}abstractNumId", "")
-        num_fmt = abstract.find(f".//{_W}numFmt")
-        if abstract_id and num_fmt is not None:
-            abstract_formats[abstract_id] = num_fmt.attrib.get(f"{_W}val", "bullet")
-    result: dict[str, str] = {}
+        levels = {}
+        for level in abstract.findall(f"{_W}lvl"):
+            try:
+                index = int(level.get(f"{_W}ilvl", "0"))
+            except ValueError:
+                continue
+            if 0 <= index <= 8:
+                levels[index] = parse_level(level)
+        abstracts[abstract.get(f"{_W}abstractNumId", "")] = levels
+    result = {}
     for num in root.findall(f"{_W}num"):
-        num_id = num.attrib.get(f"{_W}numId", "")
+        num_id = num.get(f"{_W}numId", "")
         abstract = num.find(f"{_W}abstractNumId")
-        if num_id and abstract is not None:
-            fmt = abstract_formats.get(abstract.attrib.get(f"{_W}val", ""), "bullet")
-            result[num_id] = "ol" if fmt in {"decimal", "lowerLetter", "upperLetter", "lowerRoman", "upperRoman"} else "ul"
+        if not num_id or abstract is None:
+            continue
+        levels = dict(abstracts.get(abstract.get(f"{_W}val", ""), {}))
+        for override in num.findall(f"{_W}lvlOverride"):
+            try:
+                index = int(override.get(f"{_W}ilvl", "0"))
+            except ValueError:
+                continue
+            if not 0 <= index <= 8:
+                continue
+            replacement = override.find(f"{_W}lvl")
+            if replacement is not None:
+                levels[index] = parse_level(replacement)
+            start = override.find(f"{_W}startOverride")
+            if start is not None:
+                fmt, _, marker = levels.get(index, ("decimal", 1, ""))
+                try:
+                    levels[index] = (fmt, int(start.get(f"{_W}val", "1")), marker)
+                except ValueError:
+                    pass
+        result[num_id] = levels
     return result
 
 
@@ -462,20 +499,54 @@ def import_docx(path: Path) -> BookDocument:
         blocks: list[ContentNode] = []
         active_list: ContentNode | None = None
         active_num_id: str | None = None
+        list_stack: list[ContentNode] = []
+        base_level = 0
         for item in body:
             local = _local(item.tag)
             if local == "p":
                 paragraph, num_id, level = _docx_paragraph(item, archive, relationships, resources, note_refs)
-                if num_id:
-                    list_tag = numbering.get(num_id, "ul")
+                if num_id and num_id != "0":
+                    level = max(0, min(8, level))
+                    levels = numbering.get(num_id, {})
+                    fmt, start, _marker = levels.get(level, ("bullet", 1, ""))
+                    list_tag = "ul" if fmt in {"bullet", "none"} else "ol"
+                    types = {"lowerLetter": "a", "upperLetter": "A", "lowerRoman": "i", "upperRoman": "I"}
+                    def make_list(tag: str, number_format: str, first: int) -> ContentNode:
+                        attributes = {}
+                        if tag == "ol":
+                            if number_format in types:
+                                attributes["type"] = types[number_format]
+                            if first != 1:
+                                attributes["start"] = str(first)
+                        return ContentNode(tag, attributes=attributes)
                     if active_list is None or active_num_id != num_id:
-                        active_list = ContentNode(list_tag)
+                        active_list = make_list(list_tag, fmt, start)
                         blocks.append(active_list)
                         active_num_id = num_id
+                        list_stack = [active_list]
+                        base_level = level
+                    depth = max(0, level - base_level)
+                    depth = min(depth, len(list_stack))
+                    del list_stack[depth + 1:]
+                    if depth == len(list_stack):
+                        parent = list_stack[-1]
+                        if not parent.children:
+                            depth -= 1
+                        else:
+                            nested = make_list(list_tag, fmt, start)
+                            parent.children[-1].children.append(nested)
+                            list_stack.append(nested)
+                    current_list = list_stack[depth]
+                    if current_list.tag != list_tag:
+                        replacement = make_list(list_tag, fmt, start)
+                        if depth == 0:
+                            blocks.append(replacement)
+                            active_list = replacement
+                        else:
+                            list_stack[depth - 1].children[-1].children.append(replacement)
+                        list_stack[depth] = current_list = replacement
                     paragraph.tag = "li"
-                    if level:
-                        paragraph.attributes["data-list-level"] = str(level)
-                    active_list.children.append(paragraph)
+                    current_list.children.append(paragraph)
                 else:
                     active_list = None
                     active_num_id = None

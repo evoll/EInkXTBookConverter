@@ -1,7 +1,7 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.459.0';
-import {writeKf8} from './kf8-browser.js?v=4.459.0';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.459.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.460.0';
+import {writeKf8} from './kf8-browser.js?v=4.460.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.460.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -193,12 +193,36 @@ function htmlToMarkdown(html){
  return [...d.body.childNodes].map(render).join('').replace(/\n{3,}/g,'\n\n').trim();
 }
 function txtHtml(s,opts={}){const lines=s.replace(/\r\n?/g,'\n');let chunks;if(opts.txt_line_mode==='lines'||opts.paragraph_detection==='single-line')chunks=lines.split('\n').filter(x=>x.trim());else if(opts.paragraph_detection==='none')chunks=[lines];else chunks=lines.split(/\n[ \t]*\n+/).filter(x=>x.trim());return chunks.map(x=>'<p>'+esc(opts.txt_line_mode==='lines'||opts.paragraph_detection==='single-line'?x.trim():x.trim().replace(/[ \t]*\n[ \t]*/g,' '))+'</p>').join('');}
+async function epubFontEncryption(z,opf){
+ const bytes=z.get('META-INF/encryption.xml'),result=new Map();if(!bytes)return result;
+ const d=xml(utf8.decode(bytes)),id=opf.documentElement.getAttribute('unique-identifier');
+ const identifier=nodes(opf,'identifier').find(n=>n.getAttribute('id')===id)?.textContent||'';
+ for(const entry of nodes(d,'EncryptedData')){
+  const algorithm=node(entry,'EncryptionMethod')?.getAttribute('Algorithm'),uri=node(entry,'CipherReference')?.getAttribute('URI')||'';
+  if(!uri||/^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(uri))throw Error('Unsafe EPUB encryption reference.');
+  const path=pathResolve('',uri);if(!z.has(path)||result.has(path))throw Error('Duplicate or missing encrypted EPUB resource.');
+  let key,limit;
+  if(algorithm==='http://www.idpf.org/2008/embedding'){
+   const normalized=identifier.replace(/[ \t\r\n]/g,'');if(!normalized||!globalThis.crypto?.subtle)throw Error('EPUB font deobfuscation requires a unique identifier and a secure browser context.');
+   key=new Uint8Array(await crypto.subtle.digest('SHA-1',new TextEncoder().encode(normalized)));limit=1040;
+  }else if(algorithm==='http://ns.adobe.com/pdf/enc#RC'){
+   const hex=identifier.trim().replace(/^urn:uuid:/i,'').replace(/-/g,'');if(!/^[a-f0-9]{32}$/i.test(hex))throw Error('Invalid EPUB font UUID.');
+   key=Uint8Array.from(hex.match(/../g),x=>parseInt(x,16));limit=1024;
+  }else throw Error('Unsupported EPUB encryption algorithm: '+algorithm);
+  result.set(path,{key,limit});
+ }
+ return result;
+}
+function decodeEpubFont(data,{key,limit}){
+ const copy=data.slice();for(let i=0;i<Math.min(copy.length,limit);i++)copy[i]^=key[i%key.length];return copy;
+}
 async function readEpub(file){
  const z=await unzip(file),container=z.get('META-INF/container.xml');if(!container)throw Error('EPUB container.xml is missing');
  const opfRel=node(xml(utf8.decode(container)),'rootfile')?.getAttribute('full-path');if(!opfRel)throw Error('EPUB OPF path missing');
  const opfPath=cleanPath(opfRel),opf=z.get(opfPath);if(!opf)throw Error('EPUB OPF file missing');
- const d=xml(utf8.decode(opf)),base=pathBase(opfPath),manifest=new Map(),items=new Map();
+ const d=xml(utf8.decode(opf)),base=pathBase(opfPath),manifest=new Map(),items=new Map(),encrypted=await epubFontEncryption(z,d);
  for(const it of nodes(d,'item')){const id=it.getAttribute('id'),href=it.getAttribute('href'),media=it.getAttribute('media-type')||'';if(id&&href){const path=pathResolve(base,href);manifest.set(id,path);items.set(path,{media,properties:it.getAttribute('properties')||'',id});}}
+ for(const path of encrypted.keys()){const item=items.get(path);if(!item||!/^(?:font\/|application\/(?:vnd\.ms-opentype|font-woff|font-sfnt|x-font-))/i.test(item.media))throw Error('EPUB obfuscation is only supported for manifest font resources.');}
  const spinePaths=nodes(node(d,'spine')||d,'itemref').map(ref=>manifest.get(ref.getAttribute('idref'))).filter(Boolean),spineMap=new Map(spinePaths.map((p,i)=>[p,i])),navLabels=new Map(),navTocEntries=[],ncxTocEntries=[];
  for(const [path,item]of items){
   if(item.properties.split(/\s+/).includes('nav')){
@@ -228,7 +252,7 @@ async function readEpub(file){
  }
  const tocEntries=navTocEntries.length?navTocEntries:ncxTocEntries;
  const meta=node(d,'metadata'),book={title:val(meta||d,'title')||file.name,author:val(meta||d,'creator'),language:val(meta||d,'language')||'en',chapters:[],resources:[],spineMap,packageBase:base,tocEntries,epubMetadata:meta,epubUidId:d.documentElement.getAttribute('unique-identifier'),epubPrefix:d.documentElement.getAttribute('prefix')};
- for(const [path,item]of items){if(spineMap.has(path)||item.properties.split(/\s+/).includes('nav')||/ncx/i.test(item.media))continue;const data=z.get(path);if(!data)continue;const rel=base&&path.startsWith(base+'/')?path.slice(base.length+1):path;book.resources.push({sourcePath:path,path:'OEBPS/'+rel,media:item.media,data});}
+ for(const [path,item]of items){if(spineMap.has(path)||item.properties.split(/\s+/).includes('nav')||/ncx/i.test(item.media))continue;let data=z.get(path);if(!data)continue;if(encrypted.has(path)){if(!/^(?:font\/|application\/(?:vnd\.ms-opentype|font-woff|font-sfnt|x-font-))/i.test(item.media))throw Error('EPUB obfuscation is only supported for fonts.');data=decodeEpubFont(data,encrypted.get(path));}const rel=base&&path.startsWith(base+'/')?path.slice(base.length+1):path;book.resources.push({sourcePath:path,path:'OEBPS/'+rel,media:item.media,data});}
  // Metadata links can refer to package files outside the manifest.
  for(const link of [...(meta?.children||[])].filter(n=>n.localName==='link')){
   const href=link.getAttribute('href')||'';if(!href||/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(href))continue;
@@ -383,6 +407,48 @@ async function toOdt(b){const entries=[['mimetype',enc.encode('application/vnd.o
 function docxRels(bytes){const map=new Map();if(!bytes)return map;const d=xml(utf8.decode(bytes));for(const r of nodes(d,'Relationship')){const id=r.getAttribute('Id'),target=r.getAttribute('Target'),type=r.getAttribute('Type')||'';if(id&&target)map.set(id,{target,type});}return map;}
 function docxStyles(bytes){const map=new Map();if(!bytes)return map;const d=xml(utf8.decode(bytes));for(const st of nodes(d,'style')){const id=st.getAttribute('w:styleId')||st.getAttribute('styleId'),name=node(st,'name')?.getAttribute('w:val')||'',type=st.getAttribute('w:type')||'';if(id)map.set(id,{name,type});}return map;}
 function docxMediaType(path){const ext=path.split('.').pop().toLowerCase();return({'png':'image/png','jpg':'image/jpeg','jpeg':'image/jpeg','gif':'image/gif','svg':'image/svg+xml','bmp':'image/bmp','webp':'image/webp'})[ext]||'application/octet-stream';}
+function docxNumbering(bytes){
+ const result=new Map();if(!bytes)return result;
+ const d=xml(utf8.decode(bytes)),abstracts=new Map();
+ const attr=(n,k)=>n?.getAttribute('w:'+k)||n?.getAttribute(k)||'';
+ const level=n=>({format:attr(node(n,'numFmt'),'val')||'decimal',start:Number(attr(node(n,'start'),'val')||1)});
+ for(const a of nodes(d,'abstractNum')){
+  const levels=new Map();for(const l of [...a.children].filter(x=>x.localName==='lvl'))levels.set(Number(attr(l,'ilvl')),level(l));
+  abstracts.set(attr(a,'abstractNumId'),levels);
+ }
+ for(const n of nodes(d,'num')){
+  const levels=new Map(abstracts.get(attr(node(n,'abstractNumId'),'val'))||[]);
+  for(const o of [...n.children].filter(x=>x.localName==='lvlOverride')){
+   const index=Number(attr(o,'ilvl')),replacement=[...o.children].find(x=>x.localName==='lvl');
+   if(replacement)levels.set(index,level(replacement));
+   const start=[...o.children].find(x=>x.localName==='startOverride');
+   if(start)levels.set(index,{...(levels.get(index)||{format:'decimal'}),start:Number(attr(start,'val'))});
+  }
+  result.set(attr(n,'numId'),levels);
+ }
+ return result;
+}
+function restoreDocxLists(html,numbering){
+ const d=new DOMParser().parseFromString('<html><body>'+html+'</body></html>','text/html');
+ function visit(parent){
+  let active=null,stack=[],base=0;
+  for(const p of [...parent.children]){
+   const id=p.getAttribute('data-docx-num');
+   if(!id){active=null;stack=[];if(p.localName==='td'||p.localName==='tr'||p.localName==='table')visit(p);continue;}
+   const depth=Math.max(0,Math.min(8,Number(p.getAttribute('data-docx-level'))||0));
+   const cfg=numbering.get(id)?.get(depth)||{format:'bullet',start:1};
+   const tag=['bullet','none'].includes(cfg.format)?'ul':'ol';
+   const make=()=>{const l=d.createElement(tag),type={lowerLetter:'a',upperLetter:'A',lowerRoman:'i',upperRoman:'I'}[cfg.format];if(tag==='ol'){if(type)l.type=type;if(cfg.start!==1)l.start=cfg.start;}return l;};
+   if(active!==id){const l=make();p.before(l);stack=[l];active=id;base=depth;}
+   let index=Math.min(Math.max(0,depth-base),stack.length);
+   stack=stack.slice(0,index+1);
+   if(index===stack.length){const last=stack[index-1].lastElementChild;if(last){const l=make();last.append(l);stack.push(l);}else index--;}
+   if(stack[index].localName!==tag){const l=make();stack[index].after(l);stack[index]=l;}
+   const li=d.createElement('li');li.append(...p.childNodes);stack[index].append(li);p.remove();
+  }
+ }
+ visit(d.body);return d.body.innerHTML;
+}
 function docxRender(n,styles,rels,images,noteRefs=new Map()){
  if(n.nodeType===3)return esc(n.nodeValue||'');
  if(n.nodeType!==1)return'';
@@ -397,7 +463,10 @@ function docxRender(n,styles,rels,images,noteRefs=new Map()){
  if(tag==='t')return esc(n.textContent||'');
  if(tag==='tab')return'\\t';
  if(tag==='br'||tag==='cr')return'<br/>';
- if(tag==='p'){const style=node(n,'pPr')&&node(node(n,'pPr'),'pStyle'),id=style?.getAttribute('w:val')||'',name=styles.get(id)?.name||'',m=id.match(/Heading([1-6])/i)||name.match(/Heading\s*([1-6])/i);return m?'<h'+m[1]+'>'+children+'</h'+m[1]+'>':'<p>'+children+'</p>';}
+ if(tag==='p'){const props=node(n,'pPr'),style=props&&node(props,'pStyle'),id=style?.getAttribute('w:val')||'',name=styles.get(id)?.name||'',m=id.match(/Heading([1-6])/i)||name.match(/Heading\s*([1-6])/i);
+  if(m)return '<h'+m[1]+'>'+children+'</h'+m[1]+'>';
+  const num=props&&node(props,'numPr'),number=num&&node(num,'numId'),level=num&&node(num,'ilvl'),numId=number?.getAttribute('w:val')||'';
+  return numId&&numId!=='0'?'<p data-docx-num="'+esc(numId)+'" data-docx-level="'+esc(level?.getAttribute('w:val')||'0')+'">'+children+'</p>':'<p>'+children+'</p>'; }
  if(tag==='r'){const rp=node(n,'rPr'),bold=!!node(rp||n,'b'),italic=!!node(rp||n,'i'),strike=!!node(rp||n,'strike');return(bold?'<strong>':'')+(italic?'<em>':'')+(strike?'<del>':'')+children+(strike?'</del>':'')+(italic?'</em>':'')+(bold?'</strong>':'');}
  if(tag==='hyperlink'){const id=n.getAttribute('r:id'),rel=rels.get(id),anchor=n.getAttributeNS('http://schemas.openxmlformats.org/wordprocessingml/2006/main','anchor')||n.getAttribute('w:anchor')||n.getAttribute('anchor')||'',href=anchor?'#'+anchor:rel?.target||'';return href?'<a href="'+esc(href)+'">'+children+'</a>':children;}
  if(tag==='tbl')return'<table>'+children+'</table>';
@@ -430,7 +499,7 @@ async function readDocx(file){
  const d=xml(utf8.decode(doc)),body=node(d,'body');
  if(!body)throw Error('DOCX document body is missing');
  const core=z.get('docProps/core.xml'),meta=core?xml(utf8.decode(core)):null;
- const bodyHtml=[...body.childNodes].map(n=>docxRender(n,styles,rels,images,noteRefs)).join('');
+ const bodyHtml=restoreDocxLists([...body.childNodes].map(n=>docxRender(n,styles,rels,images,noteRefs)).join(''),docxNumbering(z.get('word/numbering.xml')));
  const noteHtml=notes.map(note=>{const parsed=noteRefs.get(note.kind+':'+note.id),backlinks=Array.from({length:parsed?.references||0},(_,index)=>'<a href="#docx-'+note.kind+'-ref-'+esc(note.id)+'-'+(index+1)+'" epub:type="backlink" role="doc-backlink">↩</a>').join(' ');return'<aside id="docx-'+note.kind+'-'+esc(note.id)+'" epub:type="'+note.kind+'" role="doc-'+note.kind+'">'+note.html+(backlinks?'<p>'+backlinks+'</p>':'')+'</aside>';}).join('');
  const html=bodyHtml+noteHtml;
  return{title:val(meta||d,'title')||file.name.replace(/\.docx$/i,''),author:val(meta||d,'creator'),language:val(meta||d,'language')||'en',chapters:[{title:'',html:sanitize(html)}],resources};
@@ -444,6 +513,24 @@ const core='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:corePrope
 const defaults=[['rels','application/vnd.openxmlformats-package.relationships+xml'],['xml','application/xml'],...([...contentTypes].map(ext=>[ext,docxMediaType('x.'+ext)]))].map(([ext,type])=>'<Default Extension="'+ext+'" ContentType="'+type+'"/>').join('');
 const ct='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'+defaults+'<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>';
 entries.push(['[Content_Types].xml',enc.encode(ct)],['_rels/.rels',enc.encode(rootRels)],['word/document.xml',enc.encode(documentXml)],['word/_rels/document.xml.rels',enc.encode(rels)],['word/styles.xml',enc.encode(styles)],['docProps/core.xml',enc.encode(core)]);entries.push(...mediaEntries);return zip(entries,'application/vnd.openxmlformats-officedocument.wordprocessingml.document');}
+function pdfSelectableText(content,page){
+ const [left,bottom,right,top]=page.view,width=right-left,height=top-bottom;
+ const items=content.items.filter(item=>item.str&&(!item.transform||
+  (item.transform[4]>=left&&item.transform[4]<=right&&item.transform[5]>=bottom&&item.transform[5]<=top)));
+ const format=entries=>{
+  const lines=[];let line='',lastY=null;
+  for(const item of entries){const y=item.transform?.[5]??lastY;if(lastY!==null&&y!==null&&Math.abs(y-lastY)>4){if(line.trim())lines.push(line.trim());line='';}
+   line+=(line?' ':'')+item.str;if(item.hasEOL){if(line.trim())lines.push(line.trim());line='';}lastY=y;}
+  if(line.trim())lines.push(line.trim());return lines.join('\n').trim();
+ };
+ if(page.rotate||width<=0||height<=0||items.length<6||items.length>20000||items.some(item=>!item.transform||item.dir==='rtl'||item.transform[0]<=0||Math.abs(item.transform[1])>item.transform[0]*.05))return format(items);
+ const midpoint=left+width/2,a=items.filter(i=>i.transform[4]<midpoint-width*.10),b=items.filter(i=>i.transform[4]>midpoint+width*.02);
+ if(a.length<3||b.length<3||a.length+b.length!==items.length)return format(items);
+ const ys=arr=>arr.map(i=>i.transform[5]),ay=ys(a),by=ys(b);
+ if(Math.min(Math.max(...ay),Math.max(...by))-Math.max(Math.min(...ay),Math.min(...by))<height*.10)return format(items);
+ const ordered=arr=>[...arr].sort((a,b)=>Math.abs(a.transform[5]-b.transform[5])>4?b.transform[5]-a.transform[5]:a.transform[4]-b.transform[4]);
+ return format(ordered(a))+'\n'+format(ordered(b));
+}
 async function readPdf(file,opts={}){
  if(file.size>256*1024*1024)throw Error('PDF exceeds the 256 MiB browser limit.');
  const mode=opts.pdf_ocr_mode||'auto',dpi=Math.max(150,Math.min(600,Number(opts.pdf_ocr_dpi)||300)),maxOcrPixels=20000000;
@@ -475,11 +562,7 @@ async function readPdf(file,opts={}){
    const page=await doc.getPage(i);
    let canvas=null;
    try{
-    const content=await page.getTextContent(),lines=[];
-    let line='',lastY=null;
-    for(const item of content.items){if(!item.str)continue;const y=item.transform?.[5]??lastY;if(lastY!==null&&y!==null&&Math.abs(y-lastY)>4){if(line.trim())lines.push(line.trim());line='';}line+=(line?' ':'')+item.str;if(item.hasEOL){if(line.trim())lines.push(line.trim());line='';}lastY=y;}
-    if(line.trim())lines.push(line.trim());
-    const selectable=lines.join('\n').trim();
+    const content=await page.getTextContent(),selectable=pdfSelectableText(content,page);
     const wantsOcr=mode==='all'||(mode==='auto'&&selectable.replace(/\s/g,'').length<24);
     let text=selectable;
     if(wantsOcr&&mode!=='off'){

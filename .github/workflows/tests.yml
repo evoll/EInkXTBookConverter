@@ -99,8 +99,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y wabt
           python tools/build_wasm_core.py
+      - name: Vendor pinned browser OCR runtime
+        run: python tools/browser_ocr_assets.py --output web/vendor
       - run: python -m playwright install --with-deps chromium
-      - run: python -m pytest -q tests_web/test_epub_repair_browser.py
+      - run: python -m pytest -q tests_web/test_epub_repair_browser.py tests_web/test_conversion_fidelity.py
 
   browser-navigation-matrix:
     runs-on: ubuntu-24.04
@@ -134,7 +136,7 @@ jobs:
           python /tmp/commonmark-spec/test/spec_tests.py --dump-tests --spec /tmp/commonmark-spec/spec.txt > /tmp/commonmark.json
       - name: Fetch and extract pinned GFM 0.29-gfm fixtures
         run: |
-          git clone --quiet --branch 0.29.0.gfm.13 --depth 1 https://github.com/github/cmark-gfm.git /tmp/cmark-gfm
+          git clone --quiet --branch 0.29.0.gfm.14 --depth 1 https://github.com/github/cmark-gfm.git /tmp/cmark-gfm
           python /tmp/cmark-gfm/test/spec_tests.py --dump-tests --spec /tmp/cmark-gfm/test/spec.txt > /tmp/gfm-core.json
           python /tmp/cmark-gfm/test/spec_tests.py --dump-tests --spec /tmp/cmark-gfm/test/extensions.txt > /tmp/gfm-extensions.json
       - name: Run upstream conformance suites
@@ -468,6 +470,10 @@ jobs:
           curl -fsS http://127.0.0.1:8000/vendor/pdfjs/build/pdf.worker.mjs > /tmp/served-pdf.worker.mjs
           cmp web/vendor/pdfjs/build/pdf.mjs /tmp/served-pdf.mjs
           cmp web/vendor/pdfjs/build/pdf.worker.mjs /tmp/served-pdf.worker.mjs
+          for asset in tesseract/tesseract.min.js tesseract/worker.min.js tesseract-core/tesseract-core-simd-lstm.wasm.js tessdata/eng.traineddata.gz tessdata/rus.traineddata.gz; do
+            curl -fsS "http://127.0.0.1:8000/vendor/$asset" > /tmp/served-ocr-asset
+            cmp "web/vendor/$asset" /tmp/served-ocr-asset
+          done
           printf 'API bundle conversion test.\n' > /tmp/sample.txt
           test "$(curl -s -o /dev/null -w '%{http_code}' -F 'file=@/tmp/sample.txt' -F 'output_format=fb2' http://127.0.0.1:8000/api/convert)" = 401
           curl -fsS -H "X-API-Key: $EINKXT_API_KEY" \

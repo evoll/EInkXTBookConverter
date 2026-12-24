@@ -1,6 +1,6 @@
 # Third-party notices
 
-## ebook-rs 0.20.x
+## ebook-rs 0.23.x
 
 EInkXT Book Converter optionally uses the `ebook-rs` Python extension (MIT License) for DRM-free KFX/KF10 container import/export. The project does not include or modify its source code; it depends on the published binary wheel.
 
@@ -12,7 +12,7 @@ See `licenses/ebook-rs-MIT.txt` for the full MIT license text.
 
 The native PDF OCR renderer uses `pypdfium2` and PDFium. `pypdfium2` is Apache-2.0/BSD-3-Clause; PDFium includes additional third-party license notices. The optional OCR caller is `pytesseract`; the actual Tesseract executable and language data are installed by the operator.
 
-The GitHub Pages build bundles Tesseract.js 6.0.1 and `tesseract.js-core` 6.1.2 under their Apache-2.0 licenses, plus the Russian and English model packages `@tesseract.js-data/rus` and `@tesseract.js-data/eng` 1.0.0 (MIT per their package metadata).
+The GitHub Pages build and VPS archive bundle Tesseract.js 7.0.0 and `tesseract.js-core` 7.0.0 under their Apache-2.0 licenses, plus the Russian and English model packages `@tesseract.js-data/rus` and `@tesseract.js-data/eng` 1.0.0 (MIT per their package metadata).
 
 The optional searchable PDF path bundles `pdf-lib` 1.17.1 and `@pdf-lib/fontkit` 1.1.1 under MIT. Its Unicode font is DejaVu Sans, distributed under the Bitstream Vera license; the complete notice is in `web/vendor/pdf-lib/DEJAVU-LICENSE.txt`. The font and licenses are packaged with the installed web assets and GitHub Pages output. Package sources: [Tesseract.js](https://github.com/naptha/tesseract.js), [Tesseract.js core](https://github.com/naptha/tesseract.js-core), [language data](https://github.com/naptha/tessdata).
 
