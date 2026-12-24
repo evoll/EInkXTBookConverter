@@ -98,3 +98,17 @@ def test_native_conversion_pipeline_writes_and_reimports_azw3(tmp_path):
     assert destination.is_file()
     imported = import_kf8(destination)
     assert any(node.text and "Native KF8 pipeline text" in node.text for node in imported.walk())
+
+
+def test_kf8_preserves_epub_semantic_attributes(tmp_path):
+    book = BookDocument(metadata=BookMetadata(title="Notes"), bodies=[
+        ContentNode("body", children=[
+            ContentNode("p", children=[ContentNode("a", text="1", attributes={
+                "id": "ref", "href": "#note", "epub:type": "noteref"})]),
+            ContentNode("aside", attributes={"id": "note", "epub:type": "footnote"}, children=[
+                ContentNode("p", text="Note ", children=[ContentNode("a", text="back", attributes={
+                    "href": "#ref", "epub:type": "backlink"})])])])])
+    output = tmp_path / "notes.azw3"
+    export_kf8(book, output)
+    restored = import_kf8(output)
+    assert {n.attributes.get("epub:type") for n in restored.walk()} >= {"noteref", "footnote", "backlink"}

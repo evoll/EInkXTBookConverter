@@ -207,11 +207,16 @@ def export_kf8(book: BookDocument, path: Path) -> None:
             raise ValueError("XHTML serialization did not produce a body.")
         pieces = []
         if body_element.text:
-            pieces.append("<p>" + body_element.text + "</p>")
+            from html import escape
+            pieces.append("<p>" + escape(body_element.text) + "</p>")
         for child in body_element:
+            # KF8 accepts unprefixed XHTML elements in the surrounding
+            # skeleton. Keep namespaced attributes (especially epub:type)
+            # intact so ElementTree emits their namespace declarations.
+            for element in child.iter():
+                if isinstance(element.tag, str) and element.tag.startswith("{" + XHTML_NS + "}"):
+                    element.tag = local_name(element.tag)
             serialized = ET.tostring(child, encoding="unicode")
-            serialized = serialized.replace("xhtml:", "").replace("epub:", "")
-            serialized = re.sub(r"ns\d+:", "", serialized)
             pieces.append(serialized)
         fragment = "".join(pieces).encode("utf-8") or b"<p></p>"
         body_fragments.append(fragment)

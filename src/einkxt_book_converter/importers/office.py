@@ -403,16 +403,56 @@ def _docx_paragraph(node: ET.Element, archive: zipfile.ZipFile,
 def _docx_table(node: ET.Element, archive: zipfile.ZipFile,
                 relationships: dict[str, tuple[str, str]],
                 resources: dict[str, tuple[str, bytes]],
-                note_refs: dict[tuple[str, str], list[int]] | None = None) -> ContentNode:
+                note_refs: dict[tuple[str, str], list[int]] | None = None,
+                depth: int = 0) -> ContentNode:
+    if depth > 64:
+        raise ValueError("DOCX table nesting exceeds the supported depth of 64.")
     table = ContentNode("table")
+    # Word represents vertical merges with a restart cell followed by
+    # continuation cells at the same grid positions in subsequent rows.
+    active: dict[int, ContentNode] = {}
     for row in node.findall(f"{_W}tr"):
         row_node = ContentNode("tr")
+        before = row.find(f"{_W}trPr/{_W}gridBefore")
+        try:
+            column = max(0, min(4096, int(before.get(f"{_W}val", "0")))) if before is not None else 0
+        except ValueError:
+            column = 0
+        next_active: dict[int, ContentNode] = {}
+        extended: set[int] = set()
         for cell in row.findall(f"{_W}tc"):
+            span_node = cell.find(f"{_W}tcPr/{_W}gridSpan")
+            merge = cell.find(f"{_W}tcPr/{_W}vMerge")
+            try:
+                span = max(1, min(4096, int(span_node.get(f"{_W}val", "1")))) if span_node is not None else 1
+            except ValueError:
+                span = 1
+            if column + span > 4096:
+                raise ValueError("DOCX table exceeds the supported width of 4096 grid columns.")
+            origin = active.get(column) if merge is not None and merge.get(f"{_W}val", "continue") != "restart" else None
+            if origin is not None and all(active.get(i) is origin for i in range(column, column + span)):
+                if id(origin) not in extended:
+                    origin.attributes["rowspan"] = str(int(origin.attributes.get("rowspan", "1")) + 1)
+                    extended.add(id(origin))
+                for i in range(column, column + span):
+                    next_active[i] = origin
+                column += span
+                continue
             cell_node = ContentNode("td")
-            for paragraph in cell.findall(f"{_W}p"):
-                parsed, _num, _level = _docx_paragraph(paragraph, archive, relationships, resources, note_refs)
-                cell_node.children.append(parsed)
+            if span > 1:
+                cell_node.attributes["colspan"] = str(span)
+            for block in cell:
+                if block.tag == f"{_W}p":
+                    parsed, _num, _level = _docx_paragraph(block, archive, relationships, resources, note_refs)
+                    cell_node.children.append(parsed)
+                elif block.tag == f"{_W}tbl":
+                    cell_node.children.append(_docx_table(block, archive, relationships, resources, note_refs, depth + 1))
             row_node.children.append(cell_node)
+            if merge is not None and merge.get(f"{_W}val", "continue") == "restart":
+                for i in range(column, column + span):
+                    next_active[i] = cell_node
+            column += span
+        active = next_active
         table.children.append(row_node)
     return table
 

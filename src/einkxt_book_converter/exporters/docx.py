@@ -330,15 +330,47 @@ def _render_table(node: ContentNode, parent: ET.Element, context: dict[str, obje
             _q(W_NS, "val"): "single", _q(W_NS, "sz"): "4",
             _q(W_NS, "space"): "0", _q(W_NS, "color"): "auto",
         })
+    active: dict[int, tuple[int, int]] = {}
     for row_node in node.children:
         if row_node.tag.rsplit("}", 1)[-1].lower() != "tr":
             continue
         row = ET.SubElement(table, _q(W_NS, "tr"))
+        following: dict[int, tuple[int, int]] = {}
+        column = 0
+
+        def append_continuations() -> None:
+            nonlocal column
+            while column in active:
+                width, remaining = active[column]
+                cell = ET.SubElement(row, _q(W_NS, "tc"))
+                props = ET.SubElement(cell, _q(W_NS, "tcPr"))
+                if width > 1:
+                    ET.SubElement(props, _q(W_NS, "gridSpan"), {_q(W_NS, "val"): str(width)})
+                ET.SubElement(props, _q(W_NS, "vMerge"))
+                ET.SubElement(cell, _q(W_NS, "p"))
+                if remaining > 1:
+                    following[column] = (width, remaining - 1)
+                column += width
+
         for cell_node in row_node.children:
             if cell_node.tag.rsplit("}", 1)[-1].lower() not in {"td", "th"}:
                 continue
+            append_continuations()
             cell = ET.SubElement(row, _q(W_NS, "tc"))
-            if not any(child.tag.rsplit("}", 1)[-1].lower() in {"p", "h1", "h2", "h3", "h4", "h5", "h6"} for child in cell_node.children):
+            def dimension(name: str) -> int:
+                try:
+                    return max(1, min(4096, int(cell_node.attributes.get(name, "1"))))
+                except ValueError:
+                    return 1
+            width, height = dimension("colspan"), dimension("rowspan")
+            if width > 1 or height > 1:
+                props = ET.SubElement(cell, _q(W_NS, "tcPr"))
+                if width > 1:
+                    ET.SubElement(props, _q(W_NS, "gridSpan"), {_q(W_NS, "val"): str(width)})
+                if height > 1:
+                    ET.SubElement(props, _q(W_NS, "vMerge"), {_q(W_NS, "val"): "restart"})
+                    following[column] = (width, height - 1)
+            if not cell_node.children:
                 _paragraph(cell, cell_node, **context)
             else:
                 for block in cell_node.children:
@@ -347,8 +379,11 @@ def _render_table(node: ContentNode, parent: ET.Element, context: dict[str, obje
                         _paragraph(cell, block, style=style, **context)
                     elif block.tag.rsplit("}", 1)[-1].lower() == "table":
                         _render_table(block, cell, context)
-            if not list(cell):
+            if not list(cell) or list(cell)[-1].tag != _q(W_NS, "p"):
                 ET.SubElement(cell, _q(W_NS, "p"))
+            column += width
+        append_continuations()
+        active = following
 
 
 def _render_block(node: ContentNode, parent: ET.Element, context: dict[str, object],

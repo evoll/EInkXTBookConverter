@@ -1,3 +1,9 @@
+## Stage 4.463 — nested tables and KF8 semantics
+
+- Preserve nested DOCX tables and merged cells on native import and export and browser import.
+- Preserve EPUB semantic attributes in native AZW3 output.
+- Add regression tests and synchronize version 0.4.463 and Android build 4463. Desktop releases remain deferred.
+
 ## Stage 4.462 — Android DOCX numbering overrides
 
 - Honor replacement numbering levels and legal decimal formatting in Android DOCX imports.

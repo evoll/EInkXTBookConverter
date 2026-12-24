@@ -1,7 +1,7 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.462.0';
-import {writeKf8} from './kf8-browser.js?v=4.462.0';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.462.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.463.0';
+import {writeKf8} from './kf8-browser.js?v=4.463.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.463.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -466,10 +466,35 @@ function restoreDocxLists(html,numbering){
  }
  visit(d.body);return d.body.innerHTML;
 }
+function docxTable(n,styles,rels,images,noteRefs){
+ const children=(el,tag)=>el?[...el.children].filter(x=>x.localName===tag):[];
+ const child=(el,tag)=>children(el,tag)[0];
+ const value=(el,def='')=>el?.getAttributeNS('http://schemas.openxmlformats.org/wordprocessingml/2006/main','val')??el?.getAttribute('w:val')??def;
+ const rows=[];let active=new Map();
+ for(const tr of children(n,'tr')){
+  const cells=[];let column=Math.max(0,Math.min(4096,Number(value(child(child(tr,'trPr'),'gridBefore'),'0'))||0));const next=new Map(),extended=new Set();
+  for(const tc of children(tr,'tc')){
+   const props=child(tc,'tcPr'),width=Math.max(1,Math.min(4096,Number(value(child(props,'gridSpan'),'1'))||1)),merge=child(props,'vMerge');
+   const origin=merge&&value(merge,'continue')!=='restart'?active.get(column):null;
+   if(origin&&Array.from({length:width},(_,i)=>active.get(column+i)).every(x=>x===origin)){
+    if(!extended.has(origin)){origin.height++;extended.add(origin);}
+    for(let i=0;i<width;i++)next.set(column+i,origin);
+   }else{
+    const cell={width,height:1,html:[...tc.children].filter(x=>x.localName!=='tcPr').map(x=>docxRender(x,styles,rels,images,noteRefs)).join('')};
+    cells.push(cell);
+    if(merge&&value(merge,'continue')==='restart')for(let i=0;i<width;i++)next.set(column+i,cell);
+   }
+   column+=width;
+  }
+  rows.push(cells);active=next;
+ }
+ return '<table>'+rows.map(cells=>'<tr>'+cells.map(c=>'<td'+(c.width>1?' colspan="'+c.width+'"':'')+(c.height>1?' rowspan="'+c.height+'"':'')+'>'+c.html+'</td>').join('')+'</tr>').join('')+'</table>';
+}
 function docxRender(n,styles,rels,images,noteRefs=new Map()){
  if(n.nodeType===3)return esc(n.nodeValue||'');
  if(n.nodeType!==1)return'';
  const tag=n.localName;
+ if(tag==='tbl')return docxTable(n,styles,rels,images,noteRefs);
  if(tag==='footnoteReference'||tag==='endnoteReference'){
   const kind=tag==='footnoteReference'?'footnote':'endnote',id=n.getAttribute('w:id')||n.getAttribute('id')||'',note=noteRefs.get(kind+':'+id);
   if(!note)return'<span>[ '+kind+' unavailable ]</span>';

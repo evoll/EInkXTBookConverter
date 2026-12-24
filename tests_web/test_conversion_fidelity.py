@@ -150,3 +150,25 @@ def test_browser_composite_legal_numbering(browser_page, tmp_path):
       return [...files].filter(([p])=>p.endsWith('.xhtml')).map(([,b])=>new TextDecoder().decode(b)).join('');
     }""", base64.b64encode(source.read_bytes()).decode())
     assert "1.1)" in result and "1.2)" in result
+
+
+def test_browser_docx_nested_merged_tables(browser_page, tmp_path):
+    source = tmp_path / "table.docx"
+    document = f"""<w:document xmlns:w="{W}"><w:body><w:tbl>
+    <w:tr><w:tc><w:tcPr><w:gridSpan w:val="2"/><w:vMerge w:val="restart"/></w:tcPr>
+    <w:p><w:r><w:t>Outer</w:t></w:r></w:p><w:tbl><w:tr><w:tc>
+    <w:p><w:r><w:t>Nested</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p/></w:tc></w:tr>
+    <w:tr><w:tc><w:tcPr><w:gridSpan w:val="2"/><w:vMerge/></w:tcPr><w:p/></w:tc>
+    <w:tc><w:p><w:r><w:t>Next</w:t></w:r></w:p></w:tc></w:tr>
+    </w:tbl></w:body></w:document>"""
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr("word/document.xml", document)
+    result = browser_page.evaluate("""async data => {
+      const {convertBook,unzip}=await import('./local-converter.js');
+      const file=new File([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],'table.docx');
+      const output=await convertBook(file,'epub3',{});
+      const files=await unzip(new File([output.blob],output.filename));
+      return [...files].filter(([p])=>p.endsWith('.xhtml')).map(([,b])=>new TextDecoder().decode(b)).join('');
+    }""", base64.b64encode(source.read_bytes()).decode())
+    assert 'colspan="2"' in result and 'rowspan="2"' in result
+    assert "Nested" in result and result.count("<table") == 2
