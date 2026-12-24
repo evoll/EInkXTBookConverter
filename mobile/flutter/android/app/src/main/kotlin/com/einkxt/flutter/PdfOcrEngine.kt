@@ -53,7 +53,7 @@ internal object PdfOcrEngine {
             for (index in 0 until document.numberOfPages) {
                 stripper.startPage = index + 1
                 stripper.endPage = index + 1
-                val selectable = stripper.getText(document).trim()
+                val selectable = stripper.extractCurrentPage(document)
                 totalChars += selectable.length
                 require(totalChars <= MAX_TEXT_CHARS) {
                     "PDF text exceeds the 16 Mi-character processing limit."
@@ -185,7 +185,7 @@ internal object PdfOcrEngine {
             for (index in 0 until document.numberOfPages) {
                 stripper.startPage = index + 1
                 stripper.endPage = index + 1
-                val selectable = stripper.getText(document).trim()
+                val selectable = stripper.extractCurrentPage(document)
                 totalChars += selectable.length
                 require(totalChars <= MAX_TEXT_CHARS) {
                     "PDF text exceeds the 16 Mi-character processing limit."

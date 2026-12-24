@@ -97,9 +97,9 @@ Do not store a book as a flat list of paragraphs.
   headings, footnotes, tables and images; report uncertain reconstruction.
 - OCR is an optional separate step for image-only pages. Never promise exact
   reflow reconstruction from arbitrary PDFs.
-- Android filters text baselines outside the page CropBox. Column reading order
-  on Android still depends on the PDF text stream; native and browser engines
-  additionally recognize some clear two-column layouts.
+- Android filters text baselines outside the page CropBox. All three engines
+  recognize some clear two-column layouts. Android falls back to PDFBox order
+  for rotated, right-to-left, ambiguous or incomplete text geometry.
 
 ### TXT
 - Detect encoding with confidence reporting; allow manual override.

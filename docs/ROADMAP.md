@@ -1,3 +1,9 @@
+## Stage 4.468 — Android PDF column ordering
+
+- Recover clear two-column LTR PDF reading order on Android using bounded glyph geometry.
+- Retain PDFBox output for ambiguous, rotated or RTL pages and whenever character inventories differ.
+- Add ordering and fallback tests and synchronize version 0.4.468 and Android build 4468. Desktop releases remain deferred.
+
 ## Stage 4.467 — Android archive handoff regression coverage
 
 - Exercise cached FB2.zip and FB3.zip through queue handoff, path retention and conversion.
