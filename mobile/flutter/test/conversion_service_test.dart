@@ -76,7 +76,7 @@ Uint8List _crossSpineNotesEpub({bool wrongBacklink = false}) {
   archive.add(ArchiveFile.noCompress('mimetype', mime.length, mime));
   archive.add(ArchiveFile.string('META-INF/container.xml',
       '<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
-      '<rootfiles><rootfile full-path="OEBPS/package.opf"/></rootfiles></container>'));
+      '<rootfiles><rootfile full-path="OEBPS/package.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'));
   archive.add(ArchiveFile.string('OEBPS/package.opf',
       '<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><manifest>'
       '<item id="a" href="a.xhtml" media-type="application/xhtml+xml"/>'
