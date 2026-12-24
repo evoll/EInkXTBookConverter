@@ -1,3 +1,9 @@
+## Stage 4.445 — corpus fidelity checks
+
+- Exercise FB2, FB2.zip, FB3, FB3.zip and EPUB with cleanup enabled and disabled.
+- Compare text, title, authors and original image hashes after conversion and FictionBook round trips.
+- Synchronize version 0.4.445 and Android build 4445. Desktop releases remain deferred.
+
 ## Stage 4.444 — real-book conversion checks
 
 - Preserve all source bodies in FB3 and restore generated list structures on import.

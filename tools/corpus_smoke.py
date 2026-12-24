@@ -13,11 +13,37 @@ from einkxt_book_converter.engine.native import convert_native, import_native_bo
 
 MANIFEST = Path(__file__).resolve().parents[1] / "tests/corpus/public_domain.json"
 MAX_BYTES = 32 * 1024 * 1024
+FORMATS = ("fb2", "fb2.zip", "fb3", "fb3.zip", "epub")
 
 
 def digest(path: Path) -> str:
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def fingerprint(book) -> dict:
+    images = {hashlib.sha256(data).hexdigest() for media, data in book.resources.values()
+              if media.lower().startswith("image/")}
+    if book.cover_bytes:
+        images.add(hashlib.sha256(book.cover_bytes).hexdigest())
+    # XML formats can move whitespace between text and tail nodes.
+    text = "".join(_normalized_text_signature(book).split()).encode("utf-8")
+    return {"text": hashlib.sha256(text).hexdigest(), "images": images,
+            "title": book.metadata.title, "authors": tuple(book.metadata.authors)}
+
+
+def compare(expected: dict, path: Path) -> dict:
+    actual = fingerprint(import_native_book(path))
+    return {"text_equal": actual["text"] == expected["text"],
+            "title_equal": actual["title"] == expected["title"],
+            "authors_equal": actual["authors"] == expected["authors"],
+            "images_expected": len(expected["images"]),
+            "images_retained": len(expected["images"] & actual["images"])}
+
+
+def passed(check: dict) -> bool:
+    return (check["text_equal"] and check["title_equal"] and check["authors_equal"]
+            and check["images_expected"] == check["images_retained"])
 
 
 def prepare(entry: dict, cache: Path, download: bool) -> Path:
@@ -68,21 +94,25 @@ def main() -> int:
                 book = import_native_book(source)
                 record.update(bodies=len(book.bodies), resources=len(book.resources),
                               text_characters=len(_normalized_text_signature(book)))
+                expected = fingerprint(book)
                 del book
             except Exception as exc:
                 record["error"] = str(exc)
                 continue
             for clean in (False, True):
-                for extension in ("fb2", "fb3.zip", "epub"):
+                for extension in FORMATS:
                     route = {"format": extension, "cleanup": clean}
                     record["routes"].append(route)
                     target = out / f'{entry["id"]}-{int(clean)}.{extension}'
                     started = time.monotonic()
                     try:
                         convert_native(source, target, clean=clean)
+                        route["output"] = compare(expected, target)
                         if extension != "epub":
-                            convert_native(target, out / f'{entry["id"]}-{int(clean)}-{extension}.epub', clean=False)
-                        route["ok"] = True
+                            returned = out / f'{entry["id"]}-{int(clean)}-{extension}.epub'
+                            convert_native(target, returned, clean=False)
+                            route["roundtrip"] = compare(expected, returned)
+                        route["ok"] = passed(route["output"]) and passed(route.get("roundtrip", route["output"]))
                     except Exception as exc:
                         route.update(ok=False, error=str(exc))
                     route["seconds"] = round(time.monotonic() - started, 3)
