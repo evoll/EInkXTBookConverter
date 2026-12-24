@@ -11,6 +11,7 @@ def test_server_bundle_contains_deployment_files_and_no_secrets(tmp_path, monkey
         "build/pdf.mjs": b"test runtime", "build/pdf.worker.mjs": b"test worker",
         "LICENSE": b"test license",
     })
+    monkeypatch.setattr(package_api_server, "browser_ocr_assets", lambda _: {"tessdata/rus.traineddata.gz": b"model"})
     package_api_server.package(output)
     with zipfile.ZipFile(output) as archive:
         names = set(archive.namelist())
@@ -20,7 +21,7 @@ def test_server_bundle_contains_deployment_files_and_no_secrets(tmp_path, monkey
             "Caddyfile.example", "pyproject.toml", "LICENSE",
             "src/einkxt_book_converter/webapp.py", "web/index.html",
             "web/vendor/pdfjs/build/pdf.mjs", "web/vendor/pdfjs/build/pdf.worker.mjs",
-            "web/vendor/pdfjs/LICENSE",
+            "web/vendor/pdfjs/LICENSE", "web/vendor/tessdata/rus.traineddata.gz",
         ):
             assert root + name in names
         assert not any(name.endswith(("/.env", ".p12", ".pem", ".key")) for name in names)
@@ -43,3 +44,11 @@ def test_server_bundle_rejects_unpinned_pdfjs_archive(tmp_path):
     archive.write_bytes(b"unexpected archive")
     with pytest.raises(ValueError, match="SHA-256"):
         pdfjs_assets(archive)
+
+
+def test_ocr_rejects_unpinned_archive(tmp_path):
+    import pytest
+    from tools.browser_ocr_assets import PACKAGES, browser_ocr_assets
+    (tmp_path / PACKAGES[0][0]).write_bytes(b"unexpected archive")
+    with pytest.raises(ValueError, match="SHA-256"):
+        browser_ocr_assets(tmp_path)

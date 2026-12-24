@@ -13,6 +13,11 @@ import subprocess
 import zipfile
 from pathlib import Path
 
+if __package__:
+    from .browser_ocr_assets import browser_ocr_assets
+else:
+    from browser_ocr_assets import browser_ocr_assets
+
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "EInkXTBookConverter-server"
 SERVER_FILES = {
@@ -78,23 +83,24 @@ def pdfjs_assets(tarball: Path | None = None) -> dict[str, bytes]:
     return assets
 
 
-def package(output: Path, pdfjs_tarball: Path | None = None) -> None:
+def package(output: Path, pdfjs_tarball: Path | None = None, ocr_archive_dir: Path | None = None) -> None:
     tracked = subprocess.check_output(
         ["git", "ls-files", "-z", "--", "src", "web", "pyproject.toml", "README.md", "LICENSE"],
         cwd=ROOT,
     ).decode().split("\0")
-    assets = pdfjs_assets(pdfjs_tarball)
+    assets = {"pdfjs/" + name: data for name, data in pdfjs_assets(pdfjs_tarball).items()}
+    assets.update(browser_ocr_assets(ocr_archive_dir))
     output.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as archive:
         for name in sorted(filter(None, tracked)):
-            if name.startswith("web/vendor/pdfjs/"):
+            if name.startswith(("web/vendor/pdfjs/", "web/vendor/tesseract/", "web/vendor/tesseract-core/", "web/vendor/tessdata/")):
                 continue
             path = ROOT / name
             if path.is_symlink() or not path.is_file():
                 raise ValueError(f"Unexpected source entry: {name}")
             archive.write(path, f"{PREFIX}/{name}")
         for name, data in sorted(assets.items()):
-            info = zipfile.ZipInfo(f"{PREFIX}/web/vendor/pdfjs/{name}")
+            info = zipfile.ZipInfo(f"{PREFIX}/web/vendor/{name}")
             info.create_system = 3
             info.external_attr = 0o100644 << 16
             info.compress_type = zipfile.ZIP_DEFLATED
@@ -107,5 +113,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--pdfjs-tarball", type=Path, help="Use a local copy of the pinned npm archive")
+    parser.add_argument("--ocr-archive-dir", type=Path, help="Directory containing the pinned OCR npm archives")
     args = parser.parse_args()
-    package(args.output, args.pdfjs_tarball)
+    package(args.output, args.pdfjs_tarball, args.ocr_archive_dir)

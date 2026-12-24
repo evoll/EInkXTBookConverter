@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import os
 import re
+import unicodedata
 from pathlib import Path
 
 from ..book_model import BookDocument, BookMetadata, ContentNode
@@ -21,6 +22,69 @@ MAX_PDF_EXTRACTED_TEXT_CHARS = 16 * 1024 * 1024
 MAX_PDF_OCR_PAGES = 1000
 MAX_PDF_OCR_PAGE_PIXELS = 40_000_000
 PDF_OCR_TIMEOUT_SECONDS = 120
+
+
+def _visible_page_text(page) -> str:
+    """Exclude text baselines outside an explicit PDF CropBox."""
+    media, crop = page.mediabox, page.cropbox
+    bounds = (float(crop.left), float(crop.bottom), float(crop.right), float(crop.top))
+    media_bounds = (float(media.left), float(media.bottom), float(media.right), float(media.top))
+    if bounds == media_bounds:
+        return page.extract_text() or ""
+    left, bottom, right, top = bounds
+    fragments = []
+
+    def visit(text, cm, tm, _font, _size):
+        if not text:
+            return
+        x = tm[4] * cm[0] + tm[5] * cm[2] + cm[4]
+        y = tm[4] * cm[1] + tm[5] * cm[3] + cm[5]
+        if left <= x <= right and bottom <= y <= top:
+            fragments.append(text)
+
+    page.extract_text(visitor_text=visit)
+    return "".join(fragments)
+
+
+def _ordered_page_text(page) -> str:
+    """Recover clear two-column LTR pages; otherwise retain pypdf order."""
+    original = _visible_page_text(page)
+    if int(page.get("/Rotate", 0) or 0) % 360:
+        return original
+    lines = []
+    unsupported = False
+    def visit(text, cm, tm, _font, _size):
+        nonlocal unsupported
+        if not text.strip():
+            return
+        parts = [part.strip() for part in text.splitlines() if part.strip()]
+        a = tm[0] * cm[0] + tm[1] * cm[2]
+        b = tm[0] * cm[1] + tm[1] * cm[3]
+        if len(parts) != 1 or a <= 0 or abs(b) > abs(a) * 0.05 or any(
+                unicodedata.bidirectional(c) in {"R", "AL"} for c in text):
+            unsupported = True
+            return
+        x = tm[4] * cm[0] + tm[5] * cm[2] + cm[4]
+        y = tm[4] * cm[1] + tm[5] * cm[3] + cm[5]
+        crop = page.cropbox
+        if float(crop.left) <= x <= float(crop.right) and float(crop.bottom) <= y <= float(crop.top):
+            lines.append((x, y, parts[0]))
+    page.extract_text(visitor_text=visit)
+    if unsupported or len(lines) < 6:
+        return original
+    width = float(page.cropbox.width)
+    if width <= 0:
+        return original
+    midpoint = float(page.cropbox.left) + width / 2
+    left = [line for line in lines if line[0] < midpoint - width * .10]
+    right = [line for line in lines if line[0] > midpoint + width * .02]
+    if len(left) < 3 or len(right) < 3 or len(left) + len(right) != len(lines):
+        return original
+    overlap = min(max(l[1] for l in left), max(l[1] for l in right)) - max(
+        min(l[1] for l in left), min(l[1] for l in right))
+    if overlap < float(page.cropbox.height) * .10:
+        return original
+    return "\n".join(line[2] for column in (left, right) for line in sorted(column, key=lambda l: (-l[1], l[0])))
 
 
 def import_pdf(path: Path, options=None) -> BookDocument:
@@ -82,7 +146,7 @@ def import_pdf(path: Path, options=None) -> BookDocument:
         try:
             for page_number, page in enumerate(reader.pages, start=1):
                 try:
-                    extracted = page.extract_text() or ''
+                    extracted = _ordered_page_text(page)
                 except Exception as exc:
                     raise PdfImportError(f'Text extraction failed on PDF page {page_number}.') from exc
 

@@ -1,3 +1,12 @@
+## Stage 4.460 — conversion fidelity and deployment
+
+- Bundle pinned browser OCR runtime and Russian/English models in VPS archives, using the same assets as Pages.
+- Upgrade browser OCR to Tesseract.js 7 and ebook-rs to 0.23.1. Test GFM against cmark-gfm 0.29.0.gfm.14.
+- Preserve mixed DOCX list levels and start overrides on native and browser import.
+- Decode supported EPUB font obfuscation and exclude PDF text outside the CropBox.
+- Recover clear two-column LTR PDF reading order on native import and add parallel conversion regression coverage.
+- Synchronize version 0.4.460 and Android build 4460. Desktop releases remain deferred.
+
 ## Stage 4.459 — CI checkpoint reliability
 
 - Keep desktop verification available through manual workflow dispatch.

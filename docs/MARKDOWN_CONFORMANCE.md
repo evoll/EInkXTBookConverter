@@ -41,7 +41,7 @@ normalized consistently with the specification runner.
 The `markdown-conformance` GitHub Actions job fetches and extracts:
 
 - CommonMark 0.31.2 from `commonmark/commonmark-spec`;
-- GFM 0.29-gfm.13 from `github/cmark-gfm`, including its core and extension
+- GFM 0.29-gfm.14 from `github/cmark-gfm`, including its core and extension
   examples.
 
 The runner validates every fixture record before execution and rejects empty or malformed datasets instead of silently skipping invalid records. It scans every supplied example even when the number of printed

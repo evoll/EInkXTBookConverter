@@ -1,6 +1,8 @@
 """Native EPUB 2/3 importer (ZIP + OPF + XHTML; no Calibre dependency)."""
 from __future__ import annotations
+import hashlib
 import posixpath
+import uuid
 import re
 import zipfile
 import xml.etree.ElementTree as ET
@@ -26,6 +28,52 @@ def _safe_member(base: str, href: str) -> str:
     if joined.startswith('../') or joined == '..' or joined.startswith('/'):
         raise EPUBImportError(f"Unsafe path in EPUB: {href}")
     return joined
+
+def _font_encryption(zf: zipfile.ZipFile, names: set[str], opf: ET.Element) -> dict[str, tuple[bytes, int]]:
+    """Resolve EPUB font obfuscation keys. Other encryption is not supported."""
+    if "META-INF/encryption.xml" not in names:
+        return {}
+    try:
+        root = ET.fromstring(zf.read("META-INF/encryption.xml"))
+    except ET.ParseError as exc:
+        raise EPUBImportError("Malformed EPUB encryption.xml.") from exc
+    identifier_id = opf.get("unique-identifier", "")
+    identifier = next(("".join(e.itertext()) for e in opf.iter()
+                       if local_name(e.tag) == "identifier" and e.get("id") == identifier_id), "")
+    result = {}
+    for entry in root.iter():
+        if local_name(entry.tag) != "EncryptedData":
+            continue
+        method = next((e.get("Algorithm", "") for e in entry.iter()
+                       if local_name(e.tag) == "EncryptionMethod"), "")
+        uri = next((e.get("URI", "") for e in entry.iter()
+                    if local_name(e.tag) == "CipherReference"), "")
+        if not uri or urlsplit(uri).scheme or urlsplit(uri).netloc or uri.startswith("/"):
+            raise EPUBImportError("Unsafe EPUB encrypted resource reference.")
+        member = _safe_member("", uri)
+        if member in result or member not in names:
+            raise EPUBImportError("Duplicate or missing EPUB encrypted resource.")
+        if method == "http://www.idpf.org/2008/embedding":
+            normalized = re.sub(r"[ \t\r\n]", "", identifier)
+            if not normalized:
+                raise EPUBImportError("Missing EPUB unique identifier for font deobfuscation.")
+            key, limit = hashlib.sha1(normalized.encode("utf-8")).digest(), 1040
+        elif method == "http://ns.adobe.com/pdf/enc#RC":
+            try:
+                key = uuid.UUID(identifier.strip().removeprefix("urn:uuid:")).bytes
+            except ValueError as exc:
+                raise EPUBImportError("Invalid EPUB UUID for Adobe font deobfuscation.") from exc
+            limit = 1024
+        else:
+            raise EPUBImportError(f"Unsupported EPUB encryption algorithm: {method}")
+        result[member] = key, limit
+    return result
+
+
+def _deobfuscate_font(data: bytes, key: bytes, limit: int) -> bytes:
+    prefix = bytes(value ^ key[index % len(key)] for index, value in enumerate(data[:limit]))
+    return prefix + data[limit:]
+
 
 def _text(parent: ET.Element, name: str) -> str:
     el = next((x for x in parent.iter() if local_name(x.tag) == name), None)
@@ -139,6 +187,7 @@ def import_epub(path: Path) -> BookDocument:
             if opf_path.startswith('../') or opf_path.startswith('/'):
                 raise EPUBImportError("Unsafe OPF path in container.xml.")
             opf = ET.fromstring(zf.read(opf_path))
+            font_encryption = _font_encryption(zf, names, opf)
             opf_dir = posixpath.dirname(opf_path)
             package_version = opf.attrib.get('version', '2.0')
             metadata_el = next((e for e in opf if local_name(e.tag) == 'metadata'), None)
@@ -200,8 +249,15 @@ def import_epub(path: Path) -> BookDocument:
                     continue
                 doc.properties['epub_manifest'].append({'id': item_id, 'href': href, 'media_type': media,
                     'properties': item.attrib.get('properties', ''), 'fallback': item.attrib.get('fallback', '')})
-                if media.startswith('image/') or media in {'font/ttf','font/otf','application/vnd.ms-opentype','application/font-woff','font/woff','font/woff2'}:
+                is_font = media.startswith("font/") or media in {
+                    "application/vnd.ms-opentype", "application/font-woff", "application/font-sfnt",
+                    "application/x-font-ttf", "application/x-font-opentype"}
+                if member in font_encryption and not is_font:
+                    raise EPUBImportError("EPUB obfuscation is only supported for font resources.")
+                if media.startswith('image/') or is_font:
                     data = zf.read(member)
+                    if member in font_encryption:
+                        data = _deobfuscate_font(data, *font_encryption[member])
                     doc.resources[resource_key] = (media, data)
                     if media.startswith('image/'):
                         priority = 0
