@@ -1,3 +1,10 @@
+## Stage 4.459 — CI checkpoint reliability
+
+- Run desktop package matrices only when explicitly selected in the test workflow.
+- Keep source checkpoint creation independent of optional desktop runners.
+- Add a regression guard for required web and API checks.
+- Synchronize version 0.4.459 and Android build 4459. No desktop release is published.
+
 ## Stage 4.458 — resume Android batches
 
 - Resume at the first unprocessed book after stopping a batch.

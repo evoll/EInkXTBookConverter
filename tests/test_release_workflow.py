@@ -304,3 +304,15 @@ def test_flutter_android_jvm_tests_retry_transient_corrupt_sdk_downloads():
     assert "InstallFailedException: Failed to install" in step
     assert "Retrying after a transient Android SDK download or metadata failure" in step
     assert "for ATTEMPT in 1 2 3" in step
+
+
+def test_source_checkpoint_does_not_depend_on_optional_desktop_bundles():
+    root = Path(__file__).resolve().parents[1]
+    workflow = (root / ".github/workflows/tests.yml").read_text(encoding="utf-8")
+    desktop = workflow.split("  desktop-bundle:", 1)[1].split("  release-archive-smoke:", 1)[0]
+    checkpoint = workflow.split("  source-checkpoint:", 1)[1].split("  api-server-bundle:", 1)[0]
+    assert "github.event_name == 'workflow_dispatch' && inputs.desktop_bundles" in desktop
+    needs = checkpoint.split("needs:", 1)[1].splitlines()[0]
+    assert "desktop-bundle" not in needs
+    for required in ("test", "browser-integration", "browser-navigation-matrix", "api-server-bundle"):
+        assert required in needs

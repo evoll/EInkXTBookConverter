@@ -1,3 +1,9 @@
+## Stage 4.459 — CI checkpoint reliability
+
+- Keep desktop verification available through manual workflow dispatch.
+- Require core tests for source checkpoints without waiting on optional desktop runners.
+- Synchronize version 0.4.459 and Android build 4459. Desktop releases remain deferred.
+
 ## Stage 4.458 — resume Android batches
 
 - Resume stopped batches without reprocessing completed books.
