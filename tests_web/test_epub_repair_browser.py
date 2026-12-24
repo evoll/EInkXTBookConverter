@@ -125,6 +125,25 @@ def make_epub(path: Path) -> None:
 
 
 
+def cross_spine_notes(*, wrong_backlink: bool = False) -> bytes:
+    """Two documents deliberately reuse IDs; links cross document boundaries."""
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w") as archive:
+        archive.writestr("mimetype", "application/epub+zip")
+        archive.writestr("META-INF/container.xml", '<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/package.opf"/></rootfiles></container>')
+        archive.writestr("OEBPS/package.opf", '<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><manifest><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/><item id="b" href="b.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="a"/><itemref idref="b"/></spine></package>')
+        for name, other in [("a", "b"), ("b", "a")]:
+            back = name if wrong_backlink and name == "b" else other
+            archive.writestr(
+                f"OEBPS/{name}.xhtml",
+                f'<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body>'
+                f'<a id="ref" epub:type="noteref" href="{other}.xhtml#note">1</a>'
+                f'<aside id="note" epub:type="footnote"><a epub:type="backlink" href="{back}.xhtml#ref">Back</a></aside>'
+                '</body></html>',
+            )
+    return output.getvalue()
+
+
 def make_eocd_comment_epub(path: Path, source: Path) -> None:
     """Place an EOCD signature-shaped record inside a valid ZIP comment."""
     fake_eocd = struct.pack("<IHHHHIIH", 0x06054B50, 0, 0, 0, 0, 0, 0, 0)
@@ -524,6 +543,19 @@ A **bold** and *italic* [link](https://example.com).
                     page.wait_for_function("document.querySelector('#api-status').textContent.includes('ready')")
                 except Exception as error:
                     pytest.fail(f"Browser did not initialize: {error}; browser errors: {errors}")
+                for wrong in (False, True):
+                    encoded = base64.b64encode(cross_spine_notes(wrong_backlink=wrong)).decode()
+                    navigation = page.evaluate("""async data => {
+                        const {auditEpub} = await import(new URL('local-converter.js', location.href).href);
+                        const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
+                        return (await auditEpub(new File([bytes], 'notes.epub'))).navigation;
+                    }""", encoded)
+                    assert navigation["footnotes"] == 2
+                    assert navigation["note_backlinks"] == 2
+                    assert not navigation["duplicate_ids"]
+                    assert bool(navigation["missing_backlinks"]) == wrong
+                    assert bool(navigation["broken_backlinks"]) == wrong
+                    assert bool(navigation["issues"]) == wrong
                 page.locator("details.settings > summary").click()
                 # Settings are grouped in collapsible sections; expand the
                 # available groups before exercising their individual controls.

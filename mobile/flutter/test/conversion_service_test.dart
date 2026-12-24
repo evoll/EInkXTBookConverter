@@ -70,6 +70,28 @@ Uint8List _testEpub({String chapterOne = 'Первая глава.', String chap
 }
 
 
+Uint8List _crossSpineNotesEpub({bool wrongBacklink = false}) {
+  final archive = Archive();
+  archive.add(ArchiveFile.string('META-INF/container.xml',
+      '<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
+      '<rootfiles><rootfile full-path="OEBPS/package.opf"/></rootfiles></container>'));
+  archive.add(ArchiveFile.string('OEBPS/package.opf',
+      '<package xmlns="http://www.idpf.org/2007/opf" version="3.0"><manifest>'
+      '<item id="a" href="a.xhtml" media-type="application/xhtml+xml"/>'
+      '<item id="b" href="b.xhtml" media-type="application/xhtml+xml"/>'
+      '</manifest><spine><itemref idref="a"/><itemref idref="b"/></spine></package>'));
+  for (final (name, other) in [('a', 'b'), ('b', 'a')]) {
+    final back = wrongBacklink && name == 'b' ? name : other;
+    archive.add(ArchiveFile.string('OEBPS/$name.xhtml',
+        '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body>'
+        '<a id="ref" epub:type="noteref" href="$other.xhtml#note">1</a>'
+        '<aside id="note" epub:type="footnote"><a epub:type="backlink" href="$back.xhtml#ref">Back</a></aside>'
+        '</body></html>'));
+  }
+  return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
+}
+
+
 Uint8List _testFb3({bool withImage = false, bool unsafeBodyTarget = false, String? extraName}) {
   final archive = Archive();
   archive.add(ArchiveFile.string('[Content_Types].xml',
@@ -3221,6 +3243,22 @@ $code````'''));
     expect(navigation['missing_backlinks'], isEmpty);
     expect(navigation['missing_fragments'], isEmpty);
     expect(navigation['internal_links'], 3);
+  });
+
+  test('audits cross-document notes with repeated IDs', () async {
+    for (final wrong in [false, true]) {
+      final report = await service.auditEpub(
+        fileName: 'cross-spine.epub',
+        input: _crossSpineNotesEpub(wrongBacklink: wrong),
+      );
+      final navigation = report['navigation'] as Map;
+      expect(navigation['footnotes'], 2);
+      expect(navigation['note_backlinks'], 2);
+      expect(navigation['duplicate_ids'], isEmpty);
+      expect((navigation['missing_backlinks'] as List).isNotEmpty, wrong);
+      expect((navigation['broken_backlinks'] as List).isNotEmpty, wrong);
+      expect(navigation['healthy'], !wrong);
+    }
   });
 
   test('analyzes EPUB structure offline in a worker isolate', () async {
