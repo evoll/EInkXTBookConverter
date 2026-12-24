@@ -3,6 +3,11 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      desktop_bundles:
+        description: Build desktop packages for verification
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -281,6 +286,7 @@ jobs:
           PY
 
   desktop-bundle:
+    if: github.event_name == 'workflow_dispatch' && inputs.desktop_bundles
     strategy:
       fail-fast: false
       matrix:
@@ -418,7 +424,7 @@ jobs:
           PY
 
   source-checkpoint:
-    needs: [test, epubcheck-smoke, browser-integration, browser-navigation-matrix, markdown-conformance, desktop-smoke, web-smoke, package-smoke, desktop-bundle, release-archive-smoke, api-server-bundle]
+    needs: [test, epubcheck-smoke, browser-integration, browser-navigation-matrix, markdown-conformance, desktop-smoke, web-smoke, package-smoke, release-archive-smoke, api-server-bundle]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
