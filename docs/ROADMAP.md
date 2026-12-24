@@ -1,3 +1,9 @@
+## Stage 4.458 — resume Android batches
+
+- Resume stopped batches without reprocessing completed books.
+- Retain collision-safe names and counts for the current session.
+- Synchronize version 0.4.458 and Android build 4458. Desktop releases remain deferred.
+
 ## Stage 4.457 — Android batch stopping
 
 - Stop scheduling new Android batches on request. Active conversions and saves finish first.

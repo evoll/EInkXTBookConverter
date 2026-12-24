@@ -284,6 +284,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   bool _busy = false;
   bool _cancelRequested = false;
   bool _batchCancelled = false;
+  String? _runSettingsSignature;
+  Set<String> _batchWrittenNames = <String>{};
   int _completedBooks = 0;
   int _savedBooks = 0;
   int _runTotal = 0;
@@ -1271,6 +1273,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     );
     if (!mounted || edits == null) return;
     setState(() {
+      _hasRun = false;
       final cover = (edits['coverOverride'] as Map?)?.cast<String, Object>() ?? const <String, Object>{};
       if (cover.isEmpty) {
         _coverEdits.remove(book);
@@ -1283,7 +1286,15 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     });
   }
 
-  Future<void> _convert() async {
+  String _batchSettingsSignature() => jsonEncode([
+    _conversionSettingsSnapshot(), _outputFolderLabel,
+    _serverUrlController.text,
+  ]);
+
+  bool get _canResumeBatch => _hasRun && _batchCancelled &&
+      _completedBooks < _runTotal && _runSettingsSignature == _batchSettingsSignature();
+
+  Future<void> _convert({bool resume = false}) async {
     if (_books.isEmpty || _busy || !_canConvertAll) return;
     if (_books.any((book) => book.relativeOutputDirectory.isNotEmpty) &&
         (!_saveToSelectedFolder || _outputFolderLabel == null)) {
@@ -1332,23 +1343,30 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       ));
       return;
     }
+    final continueRun = resume && _canResumeBatch;
     await _saveConversionSettings();
+    if (!mounted) return;
     setState(() {
       _busy = true;
       _cancelRequested = false;
       _batchCancelled = false;
-      _messages.clear();
-      _completedBooks = 0;
-      _savedBooks = 0;
-      _runTotal = _books.length;
+      if (!continueRun) {
+        _messages.clear();
+        _completedBooks = 0;
+        _savedBooks = 0;
+        _runTotal = _books.length;
+        _batchWrittenNames = <String>{};
+        _runSettingsSignature = _batchSettingsSignature();
+      }
       _hasRun = false;
     });
     try {
       String? outputFolder = _saveToSelectedFolder ? _outputFolderLabel : null;
-      final writtenOutputNames = <String>{};
+      final writtenOutputNames = _batchWrittenNames;
       await runBookBatches<SelectedBook>(
         books: _books,
         concurrency: _concurrentBooks,
+        startIndex: _completedBooks,
         shouldStop: () => _cancelRequested,
         runBatch: (batch) async {
           final failures = <SelectedBook, Object>{};
@@ -1489,6 +1507,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     );
     if (changes == null || !mounted || !_books.contains(book)) return;
     setState(() {
+      _hasRun = false;
       if (changes.isEmpty) {
         _metadataEdits.remove(book);
       } else {
@@ -2019,7 +2038,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     try {
       final label = await _batchOutputService.pickOutputDirectory();
       if (!mounted || label == null || label.isEmpty) return;
-      setState(() => _outputFolderLabel = label);
+      setState(() { _outputFolderLabel = label; _hasRun = false; });
       await _saveConversionSettings();
     } catch (_) {
       _showMessage(_t(
@@ -2641,14 +2660,17 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             child: FilledButton.icon(
             onPressed: _busy
                 ? (_cancelRequested ? null : () => setState(() => _cancelRequested = true))
-                : (_books.isEmpty || !_canConvertAll ? null : _convert),
+                : (_books.isEmpty || !_canConvertAll ? null : () => _convert(resume: _canResumeBatch)),
             icon: _busy ? const Icon(Icons.stop_circle_outlined) : const Icon(Icons.sync_rounded),
             label: Text(_busy
                 ? (_cancelRequested ? _t('Останавливается…', 'Stopping…') : _t('Остановить после текущей группы', 'Stop after current batch'))
-                : _t('Конвертировать (${_books.length})', 'Convert (${_books.length})'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                : (_canResumeBatch ? _t('Продолжить конвертацию', 'Resume conversion')
+                    : _t('Конвертировать (${_books.length})', 'Convert (${_books.length})')), textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             ),
           ),
         ),
+        if (!_busy && _canResumeBatch)
+          TextButton(onPressed: () => _convert(), child: Text(_t('Начать заново', 'Start over'))),
         const SizedBox(height: 8),
         Container(
           width: double.infinity,

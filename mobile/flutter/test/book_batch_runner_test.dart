@@ -35,6 +35,15 @@ void main() {
     expect(batches, [[1, 2], [3]]);
   });
 
+  test('resumes at the first unprocessed book without repeating earlier batches', () async {
+    final batches = <List<int>>[];
+    await runBookBatches<int>(books: [1, 2, 3, 4, 5], concurrency: 2, startIndex: 2,
+      shouldStop: () => false, runBatch: (batch) async { batches.add(batch); });
+    expect(batches, [[3, 4], [5]]);
+    await expectLater(runBookBatches<int>(books: [1], concurrency: 1, startIndex: 2,
+      shouldStop: () => false, runBatch: (_) async {}), throwsRangeError);
+  });
+
   test('does not start when stopped and rejects invalid concurrency', () async {
     var started = false;
     await runBookBatches<int>(books: [1], concurrency: 1, shouldStop: () => true,
