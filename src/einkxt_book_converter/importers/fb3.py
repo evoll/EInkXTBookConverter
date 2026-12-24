@@ -246,6 +246,16 @@ def _load_package(payload: bytes, source_format: str, _depth: int = 0) -> BookDo
             metadata.identifiers.append(document_id)
         doc = BookDocument(metadata=metadata, source_format=source_format)
         doc.properties["fb3_package_parts"] = [i.filename for i in infos]
+        # Retain all declared image resources, including cover art and
+        # alternate-resolution images that the body does not reference.
+        for target in image_relations.values():
+            if target not in names:
+                continue
+            data = archive.read(target)
+            media = mimetypes.guess_type(target)[0] or "application/octet-stream"
+            doc.resources[target] = (media, data)
+            if target.lower().endswith(("cover.jpg", "cover.jpeg", "cover.png")):
+                doc.cover_bytes, doc.cover_media_type = data, media
 
         def clone(element: ET.Element) -> ContentNode:
             tag = local_name(element.tag)
@@ -256,19 +266,18 @@ def _load_package(payload: bytes, source_format: str, _depth: int = 0) -> BookDo
                 target = image_relations.get(relation_key, source)
                 if target:
                     attrs["src"] = target
-                    if target in names:
+                    if target in names and target not in doc.resources:
                         payload_data = archive.read(target)
                         media = mimetypes.guess_type(target)[0] or "application/octet-stream"
                         doc.resources[target] = (media, payload_data)
-                        if target.lower().endswith(("cover.jpg", "cover.jpeg", "cover.png")) and doc.cover_bytes is None:
-                            doc.cover_bytes, doc.cover_media_type = payload_data, media
             return ContentNode(tag=tag, text=element.text, tail=element.tail, attributes=attrs,
                               children=[clone(child) for child in list(element)])
 
         body = ContentNode(tag="body", attributes={local_name(k): v for k, v in body_root.attrib.items()},
                            text=body_root.text, tail=body_root.tail,
                            children=[clone(child) for child in list(body_root)])
-        from .fb2 import restore_fb2_lists
+        from .fb2 import normalize_fictionbook_node, restore_fb2_lists
+        normalize_fictionbook_node(body)
         restore_ids = {}
         doc.bodies.append(restore_fb2_lists(body, restore_ids))
         if restore_ids:

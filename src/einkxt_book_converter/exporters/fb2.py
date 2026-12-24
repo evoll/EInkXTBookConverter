@@ -11,6 +11,8 @@ ET.register_namespace("", FB_NS)
 ET.register_namespace("epub", "http://www.idpf.org/2007/ops")
 
 def export_fb2(book: BookDocument, path: Path) -> None:
+    from ..engine.scoped_links import prepare_single_document_links
+    book = prepare_single_document_links(book)
     root = ET.Element(f"{{{FB_NS}}}FictionBook", book.properties.get("root_attributes", {}))
     auxiliary_nodes = book.properties.get("auxiliary_nodes", [])
     for auxiliary in auxiliary_nodes:
@@ -119,6 +121,21 @@ def export_fb2(book: BookDocument, path: Path) -> None:
                 used_fb2_ids.add(candidate)
                 return candidate
 
+    # HTML list items may be link targets, including EPUB endnotes. Encode
+    # their identity in the generated section ID so it survives FB2/FB3.
+    import json
+    list_item_ids = {}
+    for node in book.walk():
+        if local_name(node.tag) != "li" or not node.attributes.get("id"):
+            continue
+        attributes = {key: value for key, value in node.attributes.items()
+                      if key in {"id", "role", "data-task", "epub:type",
+                                 "{http://www.idpf.org/2007/ops}type"}}
+        payload = json.dumps(attributes, ensure_ascii=False, sort_keys=True).encode().hex()
+        generated = next_fb2_list_id("item_source_" + payload)
+        list_item_ids[id(node)] = generated
+        footnote_target_ids[node.attributes["id"]] = generated
+
     def is_fb2_inline_tag(tag_name):
         return tag_name in {"strong", "emphasis", "style", "a", "strikethrough",
                             "sub", "sup", "code", "image"}
@@ -157,7 +174,7 @@ def export_fb2(book: BookDocument, path: Path) -> None:
                 continue
             task_state = item.attributes.get("data-task")
             item_prefix = "item_" + task_state if task_state in {"checked", "unchecked"} else "item"
-            item_section = ET.SubElement(list_section, f"{{{FB_NS}}}section", {"id": next_fb2_list_id(item_prefix)})
+            item_section = ET.SubElement(list_section, f"{{{FB_NS}}}section", {"id": list_item_ids.get(id(item)) or next_fb2_list_id(item_prefix)})
             number = start_number + item_index - 1
             if list_tag == "ol":
                 list_marker, list_prefix_text = f"einkxt-list-item:ol:{number}", f"{number}. "

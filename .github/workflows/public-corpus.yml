@@ -19,6 +19,9 @@ jobs:
       - name: Check Russian and multi-format public sources
         if: always()
         run: python tools/extended_corpus_smoke.py --download --diagnostics --cache "$RUNNER_TEMP/extended-corpus" --report "$RUNNER_TEMP/extended-report.json"
+      - name: Check links and notes through round trips
+        if: always()
+        run: python tools/navigation_corpus_smoke.py --download --cache "$RUNNER_TEMP/navigation" --report "$RUNNER_TEMP/navigation-report.json"
       - name: Upload report
         if: always()
         uses: actions/upload-artifact@v4
@@ -27,4 +30,5 @@ jobs:
           path: |
             ${{ runner.temp }}/corpus-report.json
             ${{ runner.temp }}/extended-report.json
+            ${{ runner.temp }}/navigation-report.json
           if-no-files-found: warn

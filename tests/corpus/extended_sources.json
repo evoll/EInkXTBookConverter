@@ -209,5 +209,17 @@
       "epub",
       "fb2"
     ]
+  },
+  {
+    "id": "standard-castle-rackrent",
+    "filename": "castle-rackrent.epub",
+    "source": "https://standardebooks.org/ebooks/maria-edgeworth/castle-rackrent/downloads/maria-edgeworth_castle-rackrent.epub",
+    "sha256": "44ccecf1faed90d0df4d912a2943aec71cb515917331cee3f70ab0535b2f11a3",
+    "credit": "Standard Ebooks, Castle Rackrent; public domain in the US",
+    "routes": [
+      "epub",
+      "fb2",
+      "fb3.zip"
+    ]
   }
 ]

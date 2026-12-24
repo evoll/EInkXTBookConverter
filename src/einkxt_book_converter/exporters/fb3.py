@@ -92,6 +92,23 @@ def _make_fb3(book) -> bytes:
     image_relations: list[tuple[str, str]] = []
     binaries = {e.attrib.get("id"): e for e in root if local_name(e.tag) == "binary"}
     image_counter = 0
+    import hashlib
+    image_ids = {}
+
+    def add_image(data: bytes, media: str) -> str:
+        nonlocal image_counter
+        key = (media, hashlib.sha256(data).digest())
+        if key in image_ids:
+            return image_ids[key]
+        image_counter += 1
+        ext = {"image/jpeg": ".jpg", "image/png": ".png"}.get(media) or mimetypes.guess_extension(media) or ".bin"
+        is_cover = bool(book.cover_bytes and data == book.cover_bytes)
+        target = "fb3/img/cover" + ext if is_cover else f"fb3/img/image_{image_counter}{ext}"
+        rel_id = f"image_{image_counter}"
+        image_entries.append((target, data, media))
+        image_relations.append((rel_id, target))
+        image_ids[key] = rel_id
+        return rel_id
 
     def convert_element(element: ET.Element) -> ET.Element:
         nonlocal image_counter
@@ -108,12 +125,7 @@ def _make_fb3(book) -> bytes:
                     data = b""
                 if data:
                     media = binary.attrib.get("content-type", "application/octet-stream")
-                    ext = mimetypes.guess_extension(media) or ".bin"
-                    image_counter += 1
-                    target = f"fb3/img/image_{image_counter}{ext}"
-                    rel_id = f"image_{image_counter}"
-                    image_entries.append((target, data, media))
-                    image_relations.append((rel_id, target))
+                    rel_id = add_image(data, media)
                     attrs = {"src": rel_id}
                     tag = "img"
         result = ET.Element(_q(FB3_BODY_NS, tag), attrs)
@@ -134,6 +146,19 @@ def _make_fb3(book) -> bytes:
             section.text, section.tail = source_body.text, source_body.tail
             for child in list(source_body):
                 section.append(convert_element(child))
+
+    # Preserve unreferenced images as package resources too, including covers
+    # and alternate-resolution artwork from EPUB.
+    for binary in binaries.values():
+        if binary.text:
+            try:
+                data = base64.b64decode("".join(binary.text.split()), validate=True)
+            except (ValueError, base64.binascii.Error):
+                continue
+            if data:
+                add_image(data, binary.attrib.get("content-type", "application/octet-stream"))
+    if book.cover_bytes and book.cover_media_type:
+        add_image(book.cover_bytes, book.cover_media_type)
 
     content_types = ET.Element(_q(CONTENT_NS, "Types"))
     for ext, media in (("rels", "application/vnd.openxmlformats-package.relationships+xml"),
