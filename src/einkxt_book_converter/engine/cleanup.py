@@ -62,6 +62,12 @@ def clean_book(book: BookDocument) -> CleanupReport:
             clean(child)
             tag = _tag(child)
             if tag in safe_empty_inline and not (child.text or '').strip() and not child.children and not child.attributes:
+                # XML tails belong to the parent flow and must survive removal.
+                remainder = (child.text or '') + (child.tail or '')
+                if kept:
+                    kept[-1].tail = (kept[-1].tail or '') + remainder
+                else:
+                    parent.text = (parent.text or '') + remainder
                 report.changes.append(f"Removed empty inline element: {tag}")
                 continue
             kept.append(child)

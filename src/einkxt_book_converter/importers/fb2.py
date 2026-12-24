@@ -11,6 +11,107 @@ class FB2ImportError(ValueError):
 MAX_FB2_FILE_SIZE = 256 * 1024 * 1024
 MAX_FB2_BINARY_SIZE = 128 * 1024 * 1024
 
+
+def restore_fb2_lists(node, footnote_id_remap):
+    node.children = [restore_fb2_lists(child, footnote_id_remap) for child in node.children]
+    identifier = node.attributes.get("id", "")
+    if identifier.startswith("einkxt_footnote_label_") or identifier.startswith("einkxt_footnote_id_"):
+        try:
+            if identifier.startswith("einkxt_footnote_label_"):
+                label = bytes.fromhex(identifier[len("einkxt_footnote_label_"):]).decode("utf-8")
+                node.attributes["data-markdown-footnote-label"] = label
+            else:
+                original_id = bytes.fromhex(identifier[len("einkxt_footnote_id_"):]).decode("utf-8")
+                node.attributes["id"] = original_id
+                footnote_id_remap[identifier] = original_id
+            node.tag = "aside"
+            node.attributes["epub:type"] = "footnote"
+            node.attributes["{http://www.idpf.org/2007/ops}type"] = "footnote"
+            node.attributes["role"] = "doc-footnote"
+            content_children = []
+            for child in node.children:
+                if child.attributes.get("id", "").startswith("einkxt_list_content_"):
+                    content_children.extend(child.children)
+                else:
+                    content_children.append(child)
+            node.children = content_children
+            return node
+        except (ValueError, UnicodeDecodeError):
+            pass
+    if identifier.startswith("einkxt_list_div_"):
+        node.tag = "div"
+        node.children = [
+            grandchild
+            for child in node.children
+            for grandchild in (child.children if child.attributes.get("id", "").startswith("einkxt_list_content_") else [child])
+        ]
+        return node
+    if identifier.startswith("einkxt_list_quote_"):
+        restored_quote = ContentNode("blockquote")
+        for child in node.children:
+            child_id = child.attributes.get("id", "")
+            if child_id.startswith("einkxt_list_content_"):
+                restored_quote.children.extend(child.children)
+            else:
+                restored_quote.children.append(child)
+        return restored_quote
+    if identifier.startswith("einkxt_list_ul_") or identifier.startswith("einkxt_list_ol_"):
+        list_tag = "ol" if identifier.startswith("einkxt_list_ol_") else "ul"
+        restored_list = ContentNode(list_tag)
+        if list_tag == "ol":
+            parts = identifier.split("_")
+            if len(parts) > 5 and parts[3] == "start" and parts[4].isdigit():
+                restored_list.attributes["start"] = parts[4]
+        for item_section in node.children:
+            item_id = item_section.attributes.get("id", "")
+            if not item_id.startswith("einkxt_list_item_"):
+                continue
+            restored_item = ContentNode("li")
+            if item_id.startswith("einkxt_list_item_checked_"):
+                restored_item.attributes["data-task"] = "checked"
+            elif item_id.startswith("einkxt_list_item_unchecked_"):
+                restored_item.attributes["data-task"] = "unchecked"
+            for child in item_section.children:
+                child_id = child.attributes.get("id", "")
+                if child_id.startswith("einkxt_list_content_"):
+                    for paragraph in child.children:
+                        if local_name(paragraph.tag) != "p":
+                            restored_item.children.append(paragraph)
+                            continue
+                        style = paragraph.attributes.get("style", "")
+                        if style.startswith("einkxt-list-item:"):
+                            parts = style.split(":")
+                            task_state = parts[-1] if parts[-1] in {"checked", "unchecked"} else None
+                            if task_state:
+                                task_prefix = "[x] " if task_state == "checked" else "[ ] "
+                                if (paragraph.text or "").startswith(task_prefix):
+                                    paragraph.text = paragraph.text[len(task_prefix):]
+                            if len(parts) > 1 and parts[1] == "ul":
+                                prefix = "• "
+                            elif len(parts) > 2 and parts[1] == "ol":
+                                prefix = parts[2] + ". "
+                            else:
+                                prefix = ""
+                            if prefix and (paragraph.text or "").startswith(prefix):
+                                paragraph.text = paragraph.text[len(prefix):]
+                            paragraph.attributes.pop("style", None)
+                        restored_item.children.append(paragraph)
+                else:
+                    restored_item.children.append(child)
+            restored_list.children.append(restored_item)
+        return restored_list
+    if (local_name(node.tag) == "section"
+            and not identifier.startswith("einkxt_list_item_")
+            and any(child.attributes.get("id", "").startswith("einkxt_list_content_") for child in node.children)):
+        node.children = [
+            grandchild
+            for child in node.children
+            for grandchild in (child.children if child.attributes.get("id", "").startswith("einkxt_list_content_") else [child])
+        ]
+    return node
+
+
+
 def import_fb2(path: Path) -> BookDocument:
     path = Path(path)
     try:
@@ -180,109 +281,12 @@ def import_fb2(path: Path) -> BookDocument:
             normalize_xlink_href(child)
     footnote_id_remap = {}
 
-    def restore_fb2_lists(node):
-        node.children = [restore_fb2_lists(child) for child in node.children]
-        identifier = node.attributes.get("id", "")
-        if identifier.startswith("einkxt_footnote_label_") or identifier.startswith("einkxt_footnote_id_"):
-            try:
-                if identifier.startswith("einkxt_footnote_label_"):
-                    label = bytes.fromhex(identifier[len("einkxt_footnote_label_"):]).decode("utf-8")
-                    node.attributes["data-markdown-footnote-label"] = label
-                else:
-                    original_id = bytes.fromhex(identifier[len("einkxt_footnote_id_"):]).decode("utf-8")
-                    node.attributes["id"] = original_id
-                    footnote_id_remap[identifier] = original_id
-                node.tag = "aside"
-                node.attributes["epub:type"] = "footnote"
-                node.attributes["{http://www.idpf.org/2007/ops}type"] = "footnote"
-                node.attributes["role"] = "doc-footnote"
-                content_children = []
-                for child in node.children:
-                    if child.attributes.get("id", "").startswith("einkxt_list_content_"):
-                        content_children.extend(child.children)
-                    else:
-                        content_children.append(child)
-                node.children = content_children
-                return node
-            except (ValueError, UnicodeDecodeError):
-                pass
-        if identifier.startswith("einkxt_list_div_"):
-            node.tag = "div"
-            node.children = [
-                grandchild
-                for child in node.children
-                for grandchild in (child.children if child.attributes.get("id", "").startswith("einkxt_list_content_") else [child])
-            ]
-            return node
-        if identifier.startswith("einkxt_list_quote_"):
-            restored_quote = ContentNode("blockquote")
-            for child in node.children:
-                child_id = child.attributes.get("id", "")
-                if child_id.startswith("einkxt_list_content_"):
-                    restored_quote.children.extend(child.children)
-                elif local_name(child.tag) in {"ul", "ol", "blockquote"}:
-                    restored_quote.children.append(child)
-            return restored_quote
-        if identifier.startswith("einkxt_list_ul_") or identifier.startswith("einkxt_list_ol_"):
-            list_tag = "ol" if identifier.startswith("einkxt_list_ol_") else "ul"
-            restored_list = ContentNode(list_tag)
-            if list_tag == "ol":
-                parts = identifier.split("_")
-                if len(parts) > 5 and parts[3] == "start" and parts[4].isdigit():
-                    restored_list.attributes["start"] = parts[4]
-            for item_section in node.children:
-                item_id = item_section.attributes.get("id", "")
-                if not item_id.startswith("einkxt_list_item_"):
-                    continue
-                restored_item = ContentNode("li")
-                if item_id.startswith("einkxt_list_item_checked_"):
-                    restored_item.attributes["data-task"] = "checked"
-                elif item_id.startswith("einkxt_list_item_unchecked_"):
-                    restored_item.attributes["data-task"] = "unchecked"
-                for child in item_section.children:
-                    child_id = child.attributes.get("id", "")
-                    if child_id.startswith("einkxt_list_content_"):
-                        for paragraph in child.children:
-                            if local_name(paragraph.tag) != "p":
-                                restored_item.children.append(paragraph)
-                                continue
-                            style = paragraph.attributes.get("style", "")
-                            if style.startswith("einkxt-list-item:"):
-                                parts = style.split(":")
-                                task_state = parts[-1] if parts[-1] in {"checked", "unchecked"} else None
-                                if task_state:
-                                    task_prefix = "[x] " if task_state == "checked" else "[ ] "
-                                    if (paragraph.text or "").startswith(task_prefix):
-                                        paragraph.text = paragraph.text[len(task_prefix):]
-                                if len(parts) > 1 and parts[1] == "ul":
-                                    prefix = "• "
-                                elif len(parts) > 2 and parts[1] == "ol":
-                                    prefix = parts[2] + ". "
-                                else:
-                                    prefix = ""
-                                if prefix and (paragraph.text or "").startswith(prefix):
-                                    paragraph.text = paragraph.text[len(prefix):]
-                                paragraph.attributes.pop("style", None)
-                            restored_item.children.append(paragraph)
-                    elif local_name(child.tag) in {"ul", "ol"}:
-                        restored_item.children.append(child)
-                restored_list.children.append(restored_item)
-            return restored_list
-        if (local_name(node.tag) == "section"
-                and not identifier.startswith("einkxt_list_item_")
-                and any(child.attributes.get("id", "").startswith("einkxt_list_content_") for child in node.children)):
-            node.children = [
-                grandchild
-                for child in node.children
-                for grandchild in (child.children if child.attributes.get("id", "").startswith("einkxt_list_content_") else [child])
-            ]
-        return node
 
     for body in root:
         if local_name(body.tag) == "body":
             imported_body = from_element(body)
             normalize_xlink_href(imported_body)
-            imported_body = restore_fb2_lists(imported_body)
+            imported_body = restore_fb2_lists(imported_body, footnote_id_remap)
             doc.bodies.append(imported_body)
     if footnote_id_remap:
         for node in doc.walk():

@@ -1,3 +1,10 @@
+## Stage 4.444 — real-book conversion checks
+
+- Preserve all source bodies in FB3 and restore generated list structures on import.
+- Preserve XML text tails during cleanup and prevent duplicate mixed-content text in FB2.
+- Validate text in compound FictionBook outputs and add a hash-pinned, opt-in public-book smoke test.
+- Synchronize version 0.4.444 and Android build 4444. Desktop releases remain deferred.
+
 ## Stage 4.443 — public beta preparation
 
 - Disable Android server use by default and require explicit opt-in, including migration of legacy defaults.

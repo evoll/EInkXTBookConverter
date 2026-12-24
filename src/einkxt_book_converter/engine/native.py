@@ -276,19 +276,26 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
     else:
         raise NotImplementedError(f"Native exporter for {destination.suffix} is not available.")
     if dst in {".fb2", ".fb3", ".epub", ".kepub", ".epub2", ".epub3", ".azw3", ".azw8"} or destination_name.endswith((".fb2.zip", ".fb3.zip")):
-        if book.bodies and len(verified.bodies) != len(book.bodies):
+        is_fb3 = dst == ".fb3" or destination_name.endswith(".fb3.zip")
+        expected_bodies = 1 if is_fb3 and book.bodies else len(book.bodies)
+        if book.bodies and len(verified.bodies) != expected_bodies:
             destination.unlink(missing_ok=True)
             raise RuntimeError("Native export failed structural validation: body count changed.")
     if dst in {".fb2", ".fb3", ".epub", ".kepub", ".epub2", ".epub3"} or destination_name.endswith((".fb2.zip", ".fb3.zip")):
         if book.bodies and not verified.bodies:
             destination.unlink(missing_ok=True)
             raise RuntimeError("Native FictionBook export failed structure validation.")
-    if dst in {".fb2", ".fb3", ".epub", ".kepub", ".epub2", ".epub3"} and book.bodies:
+    if (dst in {".fb2", ".fb3", ".epub", ".kepub", ".epub2", ".epub3"} or destination_name.endswith((".fb2.zip", ".fb3.zip"))) and book.bodies:
         original_text = _body_text_signature(book)
         verified_text = _body_text_signature(verified)
-        if options is not None and getattr(options, "split_chapters", False):
-            # EPUB serializers may normalize inter-block whitespace when the
-            # source body is split into separate spine documents.
+        if book.source_format in {"epub", "epub2", "epub3", "kepub"} and (dst in {".fb2", ".fb3"} or destination_name.endswith((".fb2.zip", ".fb3.zip"))):
+            # HTML block boundaries become FB sections and may move whitespace
+            # between XML text/tail nodes. Compare every non-whitespace character.
+            text_matches = "".join("".join(original_text).split()) == "".join("".join(verified_text).split())
+        elif dst in {".epub", ".kepub", ".epub2", ".epub3"} and len(original_text) == len(verified_text):
+            text_matches = [" ".join(t.split()) for t in original_text] == [" ".join(t.split()) for t in verified_text]
+        elif len(original_text) != len(verified_text) or book.source_format in {"epub", "epub2", "epub3", "kepub"} or (options is not None and getattr(options, "split_chapters", False)):
+            # EPUB markup may normalize inter-block whitespace during serialization.
             text_matches = " ".join("".join(original_text).split()) == " ".join("".join(verified_text).split())
         else:
             text_matches = original_text == verified_text

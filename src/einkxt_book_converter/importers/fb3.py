@@ -234,7 +234,7 @@ def _load_package(payload: bytes, source_format: str, _depth: int = 0) -> BookDo
         if classification is not None:
             metadata.subjects.extend(_text(e) for e in classification if local_name(e.tag) == "subject" and _text(e))
         annotation = _child(description_root, "annotation")
-        metadata.description = " ".join(" ".join(_text(p).split()) for p in annotation if local_name(p.tag) == "p")
+        metadata.description = " ".join(" ".join(_text(p).split()) for p in (annotation if annotation is not None else ()) if local_name(p.tag) == "p")
         written = _child(description_root, "written")
         metadata.date = _text(_child(written, "date"))
         metadata.publisher = _text(_child(_child(description_root, "paper-publish-info"), "title"))
@@ -268,7 +268,14 @@ def _load_package(payload: bytes, source_format: str, _depth: int = 0) -> BookDo
         body = ContentNode(tag="body", attributes={local_name(k): v for k, v in body_root.attrib.items()},
                            text=body_root.text, tail=body_root.tail,
                            children=[clone(child) for child in list(body_root)])
-        doc.bodies.append(body)
+        from .fb2 import restore_fb2_lists
+        restore_ids = {}
+        doc.bodies.append(restore_fb2_lists(body, restore_ids))
+        if restore_ids:
+            for node in doc.walk():
+                href = node.attributes.get("href", "")
+                if href.startswith("#") and href[1:] in restore_ids:
+                    node.attributes["href"] = "#" + restore_ids[href[1:]]
         return doc
 
 

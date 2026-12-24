@@ -169,7 +169,8 @@ def export_fb2(book: BookDocument, path: Path) -> None:
             if item.text and item.text.strip():
                 content = ET.SubElement(item_section, f"{{{FB_NS}}}section", {"id": next_fb2_list_id("content")})
                 marker = list_marker + (":" + task_state if task_state else "")
-                content.append(fb2_list_paragraph(item, task_prefix + list_prefix_text + item.text, marker))
+                paragraph = ET.SubElement(content, f"{{{FB_NS}}}p", {"style": marker})
+                paragraph.text = task_prefix + list_prefix_text + item.text
                 first_content = False
 
             for child in item.children:
@@ -203,9 +204,8 @@ def export_fb2(book: BookDocument, path: Path) -> None:
                         marker = list_marker + (":" + task_state if task_state else "") if first_content else "einkxt-list-continuation"
                         prefix = (task_prefix + list_prefix_text) if first_content else ""
                         paragraph = ET.SubElement(content, f"{{{FB_NS}}}p", {"style": marker})
-                        paragraph.text = prefix + (child.text or "")
+                        paragraph.text = prefix
                         paragraph.append(mapped)
-                        paragraph.tail = child.tail
                         first_content = False
                     else:
                         content.append(mapped)
@@ -239,9 +239,7 @@ def export_fb2(book: BookDocument, path: Path) -> None:
                 )
                 if is_fb2_inline_tag(local_name(mapped.tag)):
                     paragraph = ET.SubElement(content_section, f"{{{FB_NS}}}p")
-                    paragraph.text = child.text
                     paragraph.append(mapped)
-                    paragraph.tail = child.tail
                 else:
                     content_section.append(mapped)
         if len(quote_section) == 0:
@@ -272,9 +270,7 @@ def export_fb2(book: BookDocument, path: Path) -> None:
                     content.append(mapped)
                 elif is_fb2_inline_tag(local_name(mapped.tag)):
                     paragraph = ET.SubElement(content, f"{{{FB_NS}}}p")
-                    paragraph.text = child.text
                     paragraph.append(mapped)
-                    paragraph.tail = child.tail
                 else:
                     content.append(mapped)
         if len(section) == 0:
@@ -295,9 +291,7 @@ def export_fb2(book: BookDocument, path: Path) -> None:
                 content = ET.SubElement(div_section, f"{{{FB_NS}}}section", {"id": next_fb2_list_id("content")})
                 if is_fb2_inline_tag(local_name(mapped.tag)):
                     paragraph = ET.SubElement(content, f"{{{FB_NS}}}p")
-                    paragraph.text = child.text
                     paragraph.append(mapped)
-                    paragraph.tail = child.tail
                 else:
                     content.append(mapped)
         if len(div_section) == 0:
@@ -359,7 +353,7 @@ def export_fb2(book: BookDocument, path: Path) -> None:
             title_el = ET.Element(f"{{{FB_NS}}}title", heading_attrs)
             paragraph = ET.SubElement(title_el, f"{{{FB_NS}}}p")
             paragraph.text = node.text
-            paragraph.tail = node.tail
+            title_el.tail = node.tail
             for child in node.children:
                 paragraph.append(fb2_node(child))
             return title_el
@@ -429,9 +423,8 @@ def export_fb2(book: BookDocument, path: Path) -> None:
                         content = ET.SubElement(section_el, f"{{{FB_NS}}}section", {"id": next_fb2_list_id("content")})
                         if is_fb2_inline_tag(mapped_tag):
                             paragraph = ET.SubElement(content, f"{{{FB_NS}}}p")
-                            paragraph.text = source_child.text
+                            # The mapped inline node already owns its text and tail.
                             paragraph.append(mapped)
-                            paragraph.tail = source_child.tail
                         else:
                             content.append(mapped)
             else:
