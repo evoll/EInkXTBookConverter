@@ -38,6 +38,28 @@ void main() {
     expect(result.readFailures, 0);
   });
 
+  test('retains queued compound archives when cache paths use aliases', () async {
+    final fb2 = await cacheEntry('Первый.fb2.zip', [1, 2, 3]);
+    final fb3 = await cacheEntry('Второй.fb3.zip', [4, 5]);
+    final unused = await cacheEntry('duplicate.fb2.zip', [1]);
+    final alias = '${tempDirectory.path}/./${File(fb2['path']!).uri.pathSegments.last}';
+    final entries = [
+      {...fb2, 'relativePath': 'Цикл/Первый.fb2.zip'},
+      {...fb3, 'relativePath': 'Цикл/Второй.fb3.zip'},
+    ];
+    final result = await service.readEntries(entries,
+      cacheRootPath: tempDirectory.path, allowedExtensions: {'.fb2.zip', '.fb3.zip'},
+      existingKeys: const {}, initialQueuedBytes: 0, initialQueuedBooks: 0);
+    expect(result.books.map((book) => book.relativePath),
+      ['Цикл/Первый.fb2.zip', 'Цикл/Второй.fb3.zip']);
+    await const FolderCacheHandoffService().cleanupUnusedEntries(
+      [{'path': alias}, fb3, unused], cacheRootPath: tempDirectory.path,
+      retainedPaths: result.books.map((book) => book.path).toSet());
+    expect(await File(fb2['path']!).exists(), isTrue);
+    expect(await File(fb3['path']!).exists(), isTrue);
+    expect(await File(unused['path']!).exists(), isFalse);
+  });
+
   test('enforces per-file, aggregate-byte and queue-count limits from metadata', () async {
     final fits = await cacheEntry('fits.epub', [1, 2, 3, 4]);
     final noRoom = await cacheEntry('no-room.epub', [2]);

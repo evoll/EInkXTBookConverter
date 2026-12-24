@@ -72,6 +72,14 @@ class FolderCacheHandoffService {
     } catch (_) {
       return;
     }
+    final canonicalRetained = <String>{};
+    for (final path in retainedPaths) {
+      try {
+        canonicalRetained.add(await File(path).resolveSymbolicLinks());
+      } catch (_) {
+        // A missing retained path cannot refer to an existing handoff.
+      }
+    }
     for (final entry in entries) {
       if (entry is! Map || entry['path'] is! String) continue;
       final path = entry['path'] as String;
@@ -79,6 +87,9 @@ class FolderCacheHandoffService {
       try {
         if (await FileSystemEntity.type(path, followLinks: false) != FileSystemEntityType.file) continue;
         final canonicalPath = await File(path).resolveSymbolicLinks();
+        // Android may expose the same cache through /data/user/0 and /data/data.
+        // Compare resolved paths before deleting a handoff retained by the queue.
+        if (canonicalRetained.contains(canonicalPath)) continue;
         final file = File(canonicalPath);
         final name = file.uri.pathSegments.last;
         const prefix = 'einkxt-folder-';

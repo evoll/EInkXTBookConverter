@@ -1465,6 +1465,27 @@ A **bold** and *italic* [link](https://example.com).
                 assert "Relationship chapter" in wrapped_fb3_text
                 assert "Image follows." in wrapped_fb3_text
 
+                # OPC relationships can point to nonstandard package part names.
+                custom_fb3 = tmp_path / "custom.fb3.zip"
+                with zipfile.ZipFile(custom_fb3, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                    archive.writestr("_rels/.rels", '<Relationships><Relationship Id="book" Type="urn:test/book" Target="parts/info.xml"/></Relationships>')
+                    archive.writestr("parts/_rels/info.xml.rels", '<Relationships><Relationship Id="body" Type="urn:test/body" Target="text.xml"/></Relationships>')
+                    archive.writestr("parts/info.xml", '<fb3-description><title><main>Custom parts</main></title><lang>ru</lang></fb3-description>')
+                    archive.writestr("parts/text.xml", '<fb3-body><section><p>Проверка связей</p></section></fb3-body>')
+                page.locator("#files").set_input_files(str(custom_fb3))
+                page.locator("#output-format").select_option("txt")
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                assert "Проверка связей" in capture_local_download(page).decode("utf-8")
+
+                # Archived FB2 may use the XML's legacy Windows-1251 encoding.
+                legacy_fb2 = tmp_path / "legacy.fb2.zip"
+                legacy_xml = '<?xml version="1.0" encoding="windows-1251"?><FictionBook><description><title-info><book-title>Проверка</book-title></title-info></description><body><section><p>Русский текст</p></section></body></FictionBook>'
+                with zipfile.ZipFile(legacy_fb2, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                    archive.writestr("nested/book.fb2", legacy_xml.encode("cp1251"))
+                page.locator("#files").set_input_files(str(legacy_fb2))
+                page.wait_for_function("!document.querySelector('#convert-books').disabled")
+                assert "Русский текст" in capture_local_download(page).decode("utf-8")
+
                 # Optional FB3 bibliographic blocks must not make a valid minimal package fail.
                 minimal_fb3_path = tmp_path / "minimal.fb3"
                 minimal_description = '''<?xml version="1.0" encoding="UTF-8"?>

@@ -1,7 +1,7 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.441.0';
-import {writeKf8} from './kf8-browser.js?v=4.441.0';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.441.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.442.0';
+import {writeKf8} from './kf8-browser.js?v=4.442.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.442.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -11,7 +11,7 @@ const cleanPath=p=>{const a=[];for(const x of p.replace(/\\/g,'/').split('/')){i
 const zipPath=p=>{if(p.startsWith('/')||p.includes('\\')||/^[a-z]:/i.test(p))throw Error('Unsafe absolute/backslash ZIP path');const parts=p.split('/');if(parts.some(x=>x==='..'))throw Error('ZIP path traversal is forbidden');return parts.filter(x=>x&&x!=='.').join('/');};
 function validateExtraFields(bytes,start,length,name){const end=start+length;if(start<0||end>bytes.length)throw Error('Truncated ZIP extra fields: '+name);let p=start;while(p<end){if(p+4>end)throw Error('Malformed ZIP extra field: '+name);const size=r16(bytes,p+2);p+=4;if(p+size>end)throw Error('Malformed ZIP extra field: '+name);p+=size;}}
 async function inflate(b){if(!('DecompressionStream'in globalThis))throw Error('This browser cannot decompress deflated ZIP entries.');return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());}
-async function unzip(input){
+export async function unzip(input){
  const b=input instanceof Uint8Array?input:new Uint8Array(await input.arrayBuffer());
  let e=-1;for(let i=b.length-22;i>=Math.max(0,b.length-65557);i--)if(r32(b,i)===0x06054b50&&i+22+r16(b,i+20)===b.length){e=i;break;}
  if(e<0)throw Error('Invalid ZIP: end directory not found');
@@ -25,6 +25,8 @@ async function unzip(input){
   if(p+46>off+cdSize||r32(b,p)!==0x02014b50)throw Error('Invalid ZIP central directory');
   const flags=r16(b,p+8),method=r16(b,p+10),crc=r32(b,p+16),cs=r32(b,p+20),us=r32(b,p+24),nl=r16(b,p+28),el=r16(b,p+30),cl=r16(b,p+32),lo=r32(b,p+42);
   if(p+46+nl+el+cl>off+cdSize)throw Error('Truncated ZIP directory entry');validateExtraFields(b,p+46+nl,el,'central directory');
+  const madeBy=r16(b,p+4)>>>8,externalAttributes=r32(b,p+38),unixType=(externalAttributes>>>16)&0xf000;
+  if(madeBy===3&&unixType!==0&&unixType!==0x8000&&unixType!==0x4000)throw Error('ZIP symbolic links and special files are unsupported');
   if(flags&1)throw Error('Encrypted ZIP entries are unsupported');
   if(flags&~0x080e)throw Error('Unsupported ZIP general-purpose flags');
   if(method!==0&&method!==8)throw Error('Unsupported ZIP compression method '+method);
@@ -37,6 +39,7 @@ async function unzip(input){
   if(lo+30>b.length||r32(b,lo)!==0x04034b50)throw Error('Invalid ZIP local header: '+name);
   const localFlags=r16(b,lo+6),localMethod=r16(b,lo+8),localNameLen=r16(b,lo+26),localExtraLen=r16(b,lo+28),localName=b.slice(lo+30,lo+30+localNameLen);validateExtraFields(b,lo+30+localNameLen,localExtraLen,name);
   if(localFlags!==flags||localMethod!==method||localNameLen!==nl||localName.some((v,j)=>v!==nameBytes[j]))throw Error('ZIP local/central header mismatch: '+name);
+  if(!(flags&8)&&(r32(b,lo+14)!==crc||r32(b,lo+18)!==cs||r32(b,lo+22)!==us))throw Error('ZIP local/central size or CRC mismatch: '+name);
   const start=lo+30+localNameLen+localExtraLen,end=start+cs;
   if(start>b.length||end>off||end>b.length)throw Error('Truncated or overlapping ZIP data: '+name);
   const packed=b.slice(start,end),data=method===0?packed:await inflate(packed);
@@ -502,18 +505,15 @@ function fb3ReadRelationships(packageMap,relsPath){
 async function readFb3(input,depth=0){
  if(depth>=3)throw Error('FB3 nested package depth exceeds the limit');
  const packageMap=await unzip(input);
- let bodyPath=fb3FindPart(packageMap,'fb3/body.xml'),descPath=fb3FindPart(packageMap,'fb3/description.xml');
- if(!bodyPath||!descPath){
-  const nested=[...packageMap.entries()].filter(([path])=>path.toLowerCase().endsWith('.fb3'));
-  if(nested.length!==1)throw Error('FB3 ZIP must contain one FB3 package');
-  return readFb3(nested[0][1],depth+1);
- }
  const rootRelationships=fb3ReadRelationships(packageMap,'_rels/.rels');
  const bookRelationship=rootRelationships.find(rel=>rel.type.toLowerCase().includes('/book')&&rel.mode==='internal');
- if(bookRelationship){
-  const target=fb3ResolveTarget('',bookRelationship.target);
-  if(!packageMap.has(target))throw Error('FB3 Book relationship target is missing: '+target);
-  descPath=target;
+ let descPath=bookRelationship?fb3ResolveTarget('',bookRelationship.target):fb3FindPart(packageMap,'fb3/description.xml');
+ if(bookRelationship&&!packageMap.has(descPath))throw Error('FB3 Book relationship target is missing: '+descPath);
+ let bodyPath=fb3FindPart(packageMap,'fb3/body.xml');
+ if(!descPath||!bodyPath){
+  const nested=[...packageMap.entries()].filter(([path])=>path.toLowerCase().endsWith('.fb3'));
+  if(!descPath&&nested.length===1)return readFb3(nested[0][1],depth+1);
+  if(!descPath)throw Error('FB3 ZIP must contain one FB3 package');
  }
  const descriptionRelationships=fb3ReadRelationships(packageMap,fb3RelationshipPart(descPath));
  const bodyRelationship=descriptionRelationships.find(rel=>rel.type.toLowerCase().includes('/body')&&rel.mode==='internal');
@@ -522,6 +522,7 @@ async function readFb3(input,depth=0){
   if(!packageMap.has(target))throw Error('FB3 body relationship target is missing: '+target);
   bodyPath=target;
  }
+ if(!bodyPath)throw Error('FB3 body part is missing');
  const bodyDoc=xml(utf8.decode(packageMap.get(bodyPath)));
  const descDoc=xml(utf8.decode(packageMap.get(descPath)));
  const body=bodyDoc.documentElement;
@@ -687,7 +688,7 @@ async function toFb3(b,opts={}){
  const core='<?xml version="1.0"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>'+esc(title)+'</dc:title><dc:creator>'+esc(authors.join(', '))+'</dc:creator><dc:description>'+esc(b.description||'')+'</dc:description></cp:coreProperties>';
  return zip([['[Content_Types].xml',types],['_rels/.rels',rootRels],['fb3/description.xml',description],['fb3/body.xml',bodyXml],['fb3/_rels/description.xml.rels',descRels],['fb3/_rels/body.xml.rels',bodyRels],['meta/core.xml',core],...imageEntries],'application/fictionbook3+zip');
 }
-async function parse(file,opts){const name=file.name.toLowerCase();if(name.endsWith('.pdf'))return readPdf(file,opts);const b=new Uint8Array(await file.arrayBuffer());if(name.endsWith('.fb2.zip')||name.endsWith('.fbz')){const z=await unzip(b),entries=[...z.entries()].filter(([p])=>p.toLowerCase().endsWith('.fb2'));if(entries.length!==1)throw Error('FB2 ZIP must contain exactly one .fb2 file');return readFb2(utf8.decode(entries[0][1]));}if(name.endsWith('.fb3.zip')||name.endsWith('.fb3'))return readFb3(b);if(/\.(?:epub[23]?|kepub)$/.test(name)){if(opts.repair_resources){const report=await auditEpub(file);if(report.unique_repairs.length){const repaired=await repairEpub(file);file=new File([repaired],file.name,{type:file.type||'application/epub+zip'});}}return readEpub(file);}if(name.endsWith('.mobi')||name.endsWith('.azw')||name.endsWith('.azw3')||name.endsWith('.azw8'))return readMobi(file);const s=decode(b,opts.txt_encoding||'auto');if(name.endsWith('.fb2'))return readFb2(s);if(name.endsWith('.odt'))return readOdt(file);if(name.endsWith('.docx'))return readDocx(file);if(name.endsWith('.rtf'))return{title:file.name.replace(/\.[^.]+$/,''),author:'',language:'en',chapters:[{title:'',html:txtHtml(rtfToText(s),opts)}]};if(name.endsWith('.md')||name.endsWith('.markdown'))return{title:file.name.replace(/\.[^.]+$/,''),author:'',language:'en',chapters:[{title:'',html:sanitize(mdHtml(s))}]};if(name.endsWith('.html')||name.endsWith('.htm')||name.endsWith('.xhtml')){const d=new DOMParser().parseFromString(s,'text/html'),author=d.querySelector('meta[name="author"],meta[property="article:author"]')?.getAttribute('content')||'';return{title:d.title||file.name,author,language:d.documentElement.lang||'en',chapters:[{title:'',html:sanitize(d.body.innerHTML)}]};}if(name.endsWith('.txt'))return{title:file.name.replace(/\.[^.]+$/,''),author:'',language:'en',chapters:[{title:'',html:txtHtml(s,opts)}]};throw Error('Unsupported browser input format: '+file.name);}
+async function parse(file,opts){const name=file.name.toLowerCase();if(name.endsWith('.pdf'))return readPdf(file,opts);const b=new Uint8Array(await file.arrayBuffer());if(name.endsWith('.fb2.zip')||name.endsWith('.fbz')){const z=await unzip(b),entries=[...z.entries()].filter(([p])=>p.toLowerCase().endsWith('.fb2'));if(entries.length!==1)throw Error('FB2 ZIP must contain exactly one .fb2 file');return readFb2(decode(entries[0][1]));}if(name.endsWith('.fb3.zip')||name.endsWith('.fb3'))return readFb3(b);if(/\.(?:epub[23]?|kepub)$/.test(name)){if(opts.repair_resources){const report=await auditEpub(file);if(report.unique_repairs.length){const repaired=await repairEpub(file);file=new File([repaired],file.name,{type:file.type||'application/epub+zip'});}}return readEpub(file);}if(name.endsWith('.mobi')||name.endsWith('.azw')||name.endsWith('.azw3')||name.endsWith('.azw8'))return readMobi(file);const s=decode(b,opts.txt_encoding||'auto');if(name.endsWith('.fb2'))return readFb2(s);if(name.endsWith('.odt'))return readOdt(file);if(name.endsWith('.docx'))return readDocx(file);if(name.endsWith('.rtf'))return{title:file.name.replace(/\.[^.]+$/,''),author:'',language:'en',chapters:[{title:'',html:txtHtml(rtfToText(s),opts)}]};if(name.endsWith('.md')||name.endsWith('.markdown'))return{title:file.name.replace(/\.[^.]+$/,''),author:'',language:'en',chapters:[{title:'',html:sanitize(mdHtml(s))}]};if(name.endsWith('.html')||name.endsWith('.htm')||name.endsWith('.xhtml')){const d=new DOMParser().parseFromString(s,'text/html'),author=d.querySelector('meta[name="author"],meta[property="article:author"]')?.getAttribute('content')||'';return{title:d.title||file.name,author,language:d.documentElement.lang||'en',chapters:[{title:'',html:sanitize(d.body.innerHTML)}]};}if(name.endsWith('.txt'))return{title:file.name.replace(/\.[^.]+$/,''),author:'',language:'en',chapters:[{title:'',html:txtHtml(s,opts)}]};throw Error('Unsupported browser input format: '+file.name);}
 function rewriteChapter(ch,index,b){
  const html=sanitize(ch.html);if(!ch.sourcePath||!b.resources?.length&&!b.spineMap)return html;
  const d=new DOMParser().parseFromString('<html><body>'+html+'</body></html>','text/html'),resourceMap=new Map((b.resources||[]).map(r=>[r.sourcePath,r.path]));

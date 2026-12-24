@@ -21,6 +21,9 @@ class MainActivity : FlutterActivity() {
     private val directoryChannel = "einkxt/directory"
     private val directoryRequestCode = 6108
     private val outputDirectoryRequestCode = 6109
+    private val fileRequestCode = 6110
+    private var pendingFileResult: MethodChannel.Result? = null
+    private var pendingFileExtensions: Set<String> = emptySet()
     private var pendingDirectoryResult: MethodChannel.Result? = null
     private var pendingOutputDirectoryResult: MethodChannel.Result? = null
     private var outputTreeUri: Uri? = null
@@ -115,7 +118,7 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "getFolderImportCacheRoot" -> result.success(cacheDir.canonicalPath)
                     "pickBooks" -> {
-                        if (pendingDirectoryResult != null) {
+                        if (pendingDirectoryResult != null || pendingFileResult != null) {
                             result.error("picker_busy", "A folder selection is already in progress.", null)
                             return@setMethodCallHandler
                         }
@@ -155,6 +158,37 @@ class MainActivity : FlutterActivity() {
                         } catch (error: Exception) {
                             pendingDirectoryResult = null
                             result.error("folder_picker_failed", error.message, null)
+                        }
+                    }
+                    "pickBookFiles" -> {
+                        if (pendingFileResult != null || pendingDirectoryResult != null) {
+                            result.error("picker_busy", "A book selection is already in progress.", null)
+                            return@setMethodCallHandler
+                        }
+                        val raw = call.argument<List<*>>("extensions").orEmpty()
+                        val extensions = raw.filterIsInstance<String>()
+                            .map { it.lowercase(Locale.ROOT).removePrefix(".") }
+                            .filter { it.matches(Regex("[a-z0-9][a-z0-9.+-]{0,31}")) }.toSet()
+                        if (raw.size > 128 || extensions.isEmpty()) {
+                            result.error("invalid_extensions", "A supported book extension list is required.", null)
+                            return@setMethodCallHandler
+                        }
+                        pendingFileExtensions = extensions
+                        pendingFileResult = result
+                        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            // Providers often report compound ebook names as application/zip.
+                            // Filter by display name after selection.
+                            type = "*/*"
+                            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        try {
+                            startActivityForResult(intent, fileRequestCode)
+                        } catch (error: Exception) {
+                            pendingFileResult = null
+                            pendingFileExtensions = emptySet()
+                            result.error("file_picker_failed", error.message, null)
                         }
                     }
                     "pickOutputDirectory" -> {
@@ -223,6 +257,45 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == fileRequestCode) {
+            val callback = pendingFileResult
+            val extensions = pendingFileExtensions
+            if (callback != null) {
+                val uris = mutableListOf<Uri>()
+                if (resultCode == RESULT_OK && data != null) {
+                    val clips = data.clipData
+                    if (clips != null) {
+                        for (index in 0 until clips.itemCount) clips.getItemAt(index).uri?.let { uris.add(it) }
+                    } else data.data?.let { uris.add(it) }
+                }
+                // Document providers can be slow. Copy on a worker so the UI remains responsive.
+                Thread {
+                    val entries = mutableListOf<Map<String, String>>()
+                    try {
+                        val totalBytes = longArrayOf(0L)
+                        for (uri in uris.distinct()) {
+                            val name = queryDisplayName(uri) ?: continue
+                            val lower = name.lowercase(Locale.ROOT)
+                            if (name.contains('/') || name.contains('\\') || extensions.none { lower.endsWith(".$it") }) continue
+                            if (entries.size >= 1000) throw IllegalStateException("Too many selected books.")
+                            entries.add(copyBookToCache(uri, name, name, entries.size, totalBytes))
+                        }
+                        runOnUiThread {
+                            pendingFileResult = null
+                            pendingFileExtensions = emptySet()
+                            callback.success(entries)
+                        }
+                    } catch (error: Exception) {
+                        entries.forEach { entry -> entry["path"]?.let { File(it).delete() } }
+                        runOnUiThread {
+                            pendingFileResult = null
+                            pendingFileExtensions = emptySet()
+                            callback.error("file_read_failed", error.message, null)
+                        }
+                    }
+                }.start()
+            }
+        }
         if (requestCode == outputDirectoryRequestCode) {
             val callback = pendingOutputDirectoryResult
             pendingOutputDirectoryResult = null
@@ -548,54 +621,54 @@ class MainActivity : FlutterActivity() {
                 if (extensions.isNotEmpty() && extensions.none { lower.endsWith(".$it") }) continue
                 if (fileCount[0] >= 1000) throw IllegalStateException("Selected folder contains more than 1000 supported books.")
                 val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId)
-                val target = File(cacheDir, "einkxt-folder-${System.nanoTime()}-${fileCount[0]}.bin")
-                var fileBytes = 0L
-                var firstFingerprint = 0x811c9dc5L
-                var secondFingerprint = 0x9e3779b9L
-                try {
-                    contentResolver.openInputStream(uri)?.use { input ->
-                        FileOutputStream(target).use { outputStream ->
-                            val buffer = ByteArray(64 * 1024)
-                            while (true) {
-                                val read = input.read(buffer)
-                                if (read < 0) break
-                                fileBytes += read
-                                totalBytes[0] += read
-                                if (fileBytes > 128L * 1024L * 1024L) {
-                                    throw IllegalStateException("A selected book exceeds the 128 MiB per-file import limit.")
-                                }
-                                if (totalBytes[0] > 256L * 1024L * 1024L) {
-                                    throw IllegalStateException("Selected folder exceeds the 256 MiB aggregate import limit.")
-                                }
-                                for (index in 0 until read) {
-                                    val value = (buffer[index].toInt() and 0xff).toLong()
-                                    firstFingerprint = ((firstFingerprint xor value) * 0x01000193L) and 0xffffffffL
-                                    secondFingerprint = ((secondFingerprint * 33L) xor (value + 0x9dL)) and 0xffffffffL
-                                }
-                                outputStream.write(buffer, 0, read)
-                            }
-                        }
-                    } ?: throw IllegalStateException("Unable to read selected document: $relative")
-                } catch (error: Exception) {
-                    target.delete()
-                    throw error
-                }
+                output.add(copyBookToCache(uri, displayName, relative, fileCount[0], totalBytes))
                 fileCount[0]++
-                val queuedName = displayName
-                val identityName = relative.lowercase(Locale.ROOT)
-                val fingerprint = firstFingerprint.toString(16).padStart(8, '0') +
-                    secondFingerprint.toString(16).padStart(8, '0')
-                output.add(
-                    mapOf(
-                        "name" to queuedName,
-                        "displayName" to relative,
-                        "relativePath" to relative,
-                        "path" to target.absolutePath,
-                        "deduplicationName" to identityName,
-                        "deduplicationKey" to "$identityName|$fileBytes|$fingerprint"
-                    )
-                )
             }
         }
     }
+    private fun copyBookToCache(
+        uri: Uri, name: String, relative: String, fileIndex: Int, totalBytes: LongArray
+    ): Map<String, String> {
+        val target = File(cacheDir, "einkxt-folder-${System.nanoTime()}-$fileIndex.bin")
+        var fileBytes = 0L
+        var firstFingerprint = 0x811c9dc5L
+        var secondFingerprint = 0x9e3779b9L
+        try {
+            contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(target).use { outputStream ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        fileBytes += read
+                        totalBytes[0] += read
+                        if (fileBytes > 128L * 1024L * 1024L) {
+                            throw IllegalStateException("A selected book exceeds the 128 MiB per-file import limit.")
+                        }
+                        if (totalBytes[0] > 256L * 1024L * 1024L) {
+                            throw IllegalStateException("Selected books exceed the 256 MiB aggregate import limit.")
+                        }
+                        for (index in 0 until read) {
+                            val value = (buffer[index].toInt() and 0xff).toLong()
+                            firstFingerprint = ((firstFingerprint xor value) * 0x01000193L) and 0xffffffffL
+                            secondFingerprint = ((secondFingerprint * 33L) xor (value + 0x9dL)) and 0xffffffffL
+                        }
+                        outputStream.write(buffer, 0, read)
+                    }
+                }
+            } ?: throw IllegalStateException("Unable to read selected document: $relative")
+        } catch (error: Exception) {
+            target.delete()
+            throw error
+        }
+        val identityName = relative.lowercase(Locale.ROOT)
+        val fingerprint = firstFingerprint.toString(16).padStart(8, '0') +
+            secondFingerprint.toString(16).padStart(8, '0')
+        return mapOf(
+            "name" to name, "displayName" to relative, "relativePath" to relative,
+            "path" to target.absolutePath, "deduplicationName" to identityName,
+            "deduplicationKey" to "$identityName|$fileBytes|$fingerprint"
+        )
+    }
+
 }

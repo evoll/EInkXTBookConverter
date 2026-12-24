@@ -89,3 +89,18 @@ def test_folder_import_defers_payload_reads_until_conversion() -> None:
     assert "file.readAsBytes()" not in reader
     assert "final inputBytes = await book.loadBytes(english: _useEnglish);" in main
     assert "input: inputBytes" in main
+
+
+def test_single_document_picker_accepts_compound_archive_names() -> None:
+    picker = SOURCE.split('"pickBookFiles" -> {', 1)[1].split('"pickOutputDirectory" -> {', 1)[0]
+    assert "Intent.ACTION_OPEN_DOCUMENT" in picker
+    assert 'type = "*/*"' in picker
+    assert "Intent.EXTRA_ALLOW_MULTIPLE" in picker
+    handler = SOURCE.split("if (requestCode == fileRequestCode)", 1)[1].split(
+        "if (requestCode == outputDirectoryRequestCode)", 1
+    )[0]
+    assert "queryDisplayName(uri)" in handler
+    assert 'lower.endsWith(".$it")' in handler
+    assert "copyBookToCache" in handler
+    assert "Thread {" in handler
+    assert "'pickBookFiles'" in FLUTTER_SOURCE

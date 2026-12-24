@@ -1,3 +1,9 @@
+## Stage 4.442 — repair compound archive import
+
+- Fix Android single-file and folder imports for FB2.zip and FB3.zip, including cache handoff and relative paths.
+- Cover archive path aliases, legacy FB2 encoding and custom FB3 package relationships in regression tests.
+- Synchronize version 0.4.442 and Android build 4442. Desktop releases remain deferred.
+
 ## Stage 4.441 — preserve DOCX notes in offline Android conversion
 
 - Import Word footnotes and endnotes from relationship-resolved package parts in the Flutter converter, keeping repeated references and note bodies in the book model.
