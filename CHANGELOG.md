@@ -1,3 +1,10 @@
+## Stage 4.458 — resume Android batches
+
+- Resume at the first unprocessed book after stopping a batch.
+- Preserve output name reservations and counts during a resumed run.
+- Offer a fresh run and disable resumption when settings or the queue change.
+- Synchronize version 0.4.458 and Android build 4458. Desktop releases remain deferred.
+
 ## Stage 4.457 — Android batch stopping
 
 - Allow stopping after the current conversion and save batch completes.

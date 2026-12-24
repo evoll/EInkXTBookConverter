@@ -3,12 +3,16 @@
 Future<void> runBookBatches<T>({
   required List<T> books,
   required int concurrency,
+  int startIndex = 0,
   required bool Function() shouldStop,
   required Future<void> Function(List<T> batch) runBatch,
 }) async {
   if (concurrency < 1) throw ArgumentError.value(concurrency, 'concurrency');
   final snapshot = List<T>.of(books, growable: false);
-  for (var offset = 0; offset < snapshot.length; offset += concurrency) {
+  if (startIndex < 0 || startIndex > snapshot.length) {
+    throw RangeError.range(startIndex, 0, snapshot.length, 'startIndex');
+  }
+  for (var offset = startIndex; offset < snapshot.length; offset += concurrency) {
     if (shouldStop()) break;
     await runBatch(snapshot.skip(offset).take(concurrency).toList(growable: false));
   }
