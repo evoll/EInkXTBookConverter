@@ -1294,7 +1294,9 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   bool get _canResumeBatch => _hasRun && _batchCancelled &&
       _completedBooks < _runTotal && _runSettingsSignature == _batchSettingsSignature();
 
-  Future<void> _convert({bool resume = false}) async {
+  Future<void> _convert() => _convertBatch();
+
+  Future<void> _convertBatch({bool resume = false}) async {
     if (_books.isEmpty || _busy || !_canConvertAll) return;
     if (_books.any((book) => book.relativeOutputDirectory.isNotEmpty) &&
         (!_saveToSelectedFolder || _outputFolderLabel == null)) {
@@ -2660,7 +2662,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             child: FilledButton.icon(
             onPressed: _busy
                 ? (_cancelRequested ? null : () => setState(() => _cancelRequested = true))
-                : (_books.isEmpty || !_canConvertAll ? null : () => _convert(resume: _canResumeBatch)),
+                : (_books.isEmpty || !_canConvertAll ? null : () => _convertBatch(resume: _canResumeBatch)),
             icon: _busy ? const Icon(Icons.stop_circle_outlined) : const Icon(Icons.sync_rounded),
             label: Text(_busy
                 ? (_cancelRequested ? _t('Останавливается…', 'Stopping…') : _t('Остановить после текущей группы', 'Stop after current batch'))
