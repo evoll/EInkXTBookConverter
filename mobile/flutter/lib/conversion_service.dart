@@ -160,10 +160,12 @@ class _OfficeNumberingLevel {
     required this.format,
     required this.start,
     required this.marker,
+    this.legal = false,
   });
   final String format;
   final int start;
   final String marker;
+  final bool legal;
 }
 
 class BookSection {
@@ -4098,6 +4100,19 @@ class ConversionService {
     final abstractNumbering = <String, Map<int, _OfficeNumberingLevel>>{};
     final numberToAbstract = <String, String>{};
     final numberStartOverrides = <String, Map<int, int>>{};
+    final numberLevelOverrides = <String, Map<int, _OfficeNumberingLevel>>{};
+    _OfficeNumberingLevel parseNumberLevel(XmlElement level, int index) {
+      XmlElement? child(String name) => level.childElements
+          .where((element) => element.name.local == name).firstOrNull;
+      final format = child('numFmt'), marker = child('lvlText'), start = child('start');
+      final legal = child('isLgl');
+      return _OfficeNumberingLevel(
+        format: format == null ? 'decimal' : _officeAttribute(format, 'val'),
+        start: start == null ? 1 : (int.tryParse(_officeAttribute(start, 'val')) ?? 1),
+        marker: marker == null ? '%${index + 1}.' : _officeAttribute(marker, 'val'),
+        legal: legal != null && !['0', 'false', 'off'].contains(_officeAttribute(legal, 'val').toLowerCase()),
+      );
+    }
     if (numberingXml.isNotEmpty) {
       final numberingDocument = XmlDocument.parse(numberingXml);
       for (final abstract in numberingDocument.descendants.whereType<XmlElement>()
@@ -4108,17 +4123,7 @@ class ConversionService {
         for (final level in abstract.descendants.whereType<XmlElement>()
             .where((element) => element.name.local == 'lvl')) {
           final levelIndex = int.tryParse(_officeAttribute(level, 'ilvl')) ?? 0;
-          final formatElement = level.descendants.whereType<XmlElement>()
-              .where((element) => element.name.local == 'numFmt').firstOrNull;
-          final markerElement = level.descendants.whereType<XmlElement>()
-              .where((element) => element.name.local == 'lvlText').firstOrNull;
-          final startElement = level.descendants.whereType<XmlElement>()
-              .where((element) => element.name.local == 'start').firstOrNull;
-          levels[levelIndex] = _OfficeNumberingLevel(
-            format: formatElement == null ? 'decimal' : _officeAttribute(formatElement, 'val'),
-            start: startElement == null ? 1 : (int.tryParse(_officeAttribute(startElement, 'val')) ?? 1),
-            marker: markerElement == null ? '%${levelIndex + 1}.' : _officeAttribute(markerElement, 'val'),
-          );
+          if (levelIndex >= 0 && levelIndex <= 8) levels[levelIndex] = parseNumberLevel(level, levelIndex);
         }
         abstractNumbering[abstractId] = levels;
       }
@@ -4130,9 +4135,14 @@ class ConversionService {
         if (numberId.isEmpty || abstractElement == null) continue;
         numberToAbstract[numberId] = _officeAttribute(abstractElement, 'val');
         final overrides = <int, int>{};
+        final levelOverrides = <int, _OfficeNumberingLevel>{};
         for (final override in number.descendants.whereType<XmlElement>()
             .where((element) => element.name.local == 'lvlOverride')) {
           final levelIndex = int.tryParse(_officeAttribute(override, 'ilvl')) ?? 0;
+          final replacement = override.childElements.where((element) => element.name.local == 'lvl').firstOrNull;
+          if (replacement != null && levelIndex >= 0 && levelIndex <= 8) {
+            levelOverrides[levelIndex] = parseNumberLevel(replacement, levelIndex);
+          }
           final startOverride = override.descendants.whereType<XmlElement>()
               .where((element) => element.name.local == 'startOverride').firstOrNull;
           if (startOverride != null) {
@@ -4140,6 +4150,7 @@ class ConversionService {
           }
         }
         numberStartOverrides[numberId] = overrides;
+        numberLevelOverrides[numberId] = levelOverrides;
       }
     }
 
@@ -4180,7 +4191,8 @@ class ConversionService {
           .where((element) => element.name.local == 'ilvl').firstOrNull;
       final levelIndex = levelElement == null ? 0 : (int.tryParse(_officeAttribute(levelElement, 'val')) ?? 0).clamp(0, 8).toInt();
       final abstractId = numberToAbstract[numberId];
-      final level = abstractId == null ? null : abstractNumbering[abstractId]?[levelIndex];
+      final level = numberLevelOverrides[numberId]?[levelIndex] ??
+          (abstractId == null ? null : abstractNumbering[abstractId]?[levelIndex]);
       final format = level?.format ?? 'bullet';
       final type = _officeListTypeForFormat(format);
       final key = '$numberId:$levelIndex';
@@ -4209,9 +4221,8 @@ class ConversionService {
       var renderedMarker = rawMarker;
       for (final placeholder in placeholders) {
         final referencedLevel = int.parse(placeholder.group(1)!) - 1;
-        final referencedLevelInfo = abstractId == null
-            ? null
-            : abstractNumbering[abstractId]?[referencedLevel];
+        final referencedLevelInfo = numberLevelOverrides[numberId]?[referencedLevel] ??
+            (abstractId == null ? null : abstractNumbering[abstractId]?[referencedLevel]);
         final referencedValue = referencedLevel == levelIndex
             ? current
             : listCounters['$numberId:$referencedLevel'] ?? referencedLevelInfo?.start ?? 1;
@@ -4219,7 +4230,7 @@ class ConversionService {
             (referencedLevel == levelIndex ? format : 'decimal');
         renderedMarker = renderedMarker.replaceAll(
           placeholder.group(0)!,
-          _officeFormattedNumber(referencedValue, referencedFormat),
+          _officeFormattedNumber(referencedValue, level?.legal == true ? 'decimal' : referencedFormat),
         );
       }
       return '$indentation$renderedMarker ';
@@ -4269,8 +4280,9 @@ class ConversionService {
         final numberId = numberElement == null ? '' : _officeAttribute(numberElement, 'val');
         final levelIndex = levelElement == null ? 0 : (int.tryParse(_officeAttribute(levelElement, 'val')) ?? 0).clamp(0, 8).toInt();
         final abstractId = numberToAbstract[numberId];
-        final level = abstractId == null ? null : abstractNumbering[abstractId]?[levelIndex];
-        final type = _officeListTypeForFormat(level?.format ?? 'bullet');
+        final level = numberLevelOverrides[numberId]?[levelIndex] ??
+            (abstractId == null ? null : abstractNumbering[abstractId]?[levelIndex]);
+        final type = _officeListTypeForFormat(level?.legal == true ? 'decimal' : (level?.format ?? 'bullet'));
         if (type != 'bullet') sectionListTypes[sectionParagraphs.length] = type;
       }
       paragraphs.add(text);

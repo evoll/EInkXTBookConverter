@@ -63,3 +63,16 @@ def test_legal_numbering_uses_decimal_for_all_levels(tmp_path):
           <w:lvl w:ilvl="1"><w:numFmt w:val="lowerLetter"/><w:lvlText w:val="%1.%2."/><w:isLgl/></w:lvl>
           </w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>''')
     assert "1.1." in " ".join(n.text or "" for n in import_docx(source).walk())
+
+
+def test_decimal_zero_marker_is_preserved(tmp_path):
+    source = tmp_path / "zero.docx"
+    with zipfile.ZipFile(source, 'w') as archive:
+        archive.writestr('word/document.xml', f'<w:document xmlns:w="{W}"><w:body>'
+                         '<w:p><w:pPr><w:numPr><w:numId w:val="1"/></w:numPr></w:pPr>'
+                         '<w:r><w:t>Chapter</w:t></w:r></w:p></w:body></w:document>')
+        archive.writestr('word/numbering.xml', f'<w:numbering xmlns:w="{W}">'
+                         '<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0">'
+                         '<w:numFmt w:val="decimalZero"/><w:lvlText w:val="%1."/></w:lvl></w:abstractNum>'
+                         '<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>')
+    assert "01." in " ".join(n.text or "" for n in import_docx(source).walk())

@@ -1,7 +1,7 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.461.0';
-import {writeKf8} from './kf8-browser.js?v=4.461.0';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.461.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.462.0';
+import {writeKf8} from './kf8-browser.js?v=4.462.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.462.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -435,7 +435,7 @@ function formatDocxCounter(value,format){
  if(['lowerRoman','upperRoman'].includes(format)&&value>0&&value<4000){
   let s='';for(const [n,c] of [[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']]){s+=c.repeat(Math.floor(value/n));value%=n;}return format==='lowerRoman'?s.toLowerCase():s;
  }
- return String(value);
+ return format==='decimalZero'?String(value).padStart(2,'0'):String(value);
 }
 function restoreDocxLists(html,numbering){
  const d=new DOMParser().parseFromString('<html><body>'+html+'</body></html>','text/html');
@@ -457,7 +457,7 @@ function restoreDocxLists(html,numbering){
    const counts=counters.get(id)||new Map(),levels=numbering.get(id);counters.set(id,counts);
    for(const k of counts.keys())if(k>depth)counts.delete(k);
    counts.set(depth,(counts.get(depth)??(cfg.start||1)-1)+1);
-   if(tag==='ol'&&cfg.marker&&cfg.marker!=='%'+(depth+1)+'.'){
+   if(tag==='ol'&&cfg.marker&&(cfg.marker!=='%'+(depth+1)+'.'||(cfg.format==='decimalZero'&&!cfg.legal))){
     const marker=cfg.marker.replace(/%([1-9])/g,(_,n)=>{const level=Number(n)-1,definition=levels?.get(level)||{format:'decimal',start:1};return formatDocxCounter(counts.get(level)??definition.start,cfg.legal?'decimal':definition.format);});
     li.style.listStyleType='none';li.prepend(d.createTextNode(marker+' '));
    }
