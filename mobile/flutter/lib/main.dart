@@ -2244,19 +2244,26 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         else
           Padding(
             padding: const EdgeInsets.only(bottom: 2),
-            child: Row(children: [
-              Expanded(child: OutlinedButton.icon(
+            child: LayoutBuilder(builder: (context, constraints) {
+              final files = OutlinedButton.icon(
                 onPressed: _busy ? null : _pickBooks,
                 icon: const Icon(Icons.insert_drive_file_outlined),
-                label: Text(_t('Файлы', 'Files')),
-              )),
-              const SizedBox(width: 8),
-              Expanded(child: OutlinedButton.icon(
+                label: Text(_t('Добавить файл', 'Add file')),
+              );
+              final folder = OutlinedButton.icon(
                 onPressed: _busy ? null : _pickFolder,
                 icon: const Icon(Icons.folder_outlined),
-                label: Text(_t('Папка', 'Folder')),
-              )),
-            ]),
+                label: Text(_t('Добавить папку', 'Add folder')),
+              );
+              if (constraints.maxWidth < 360) {
+                return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  files, const SizedBox(height: 8), folder,
+                ]);
+              }
+              return Row(children: [
+                Expanded(child: files), const SizedBox(width: 8), Expanded(child: folder),
+              ]);
+            }),
           ),
         if (_books.isNotEmpty) ...[
           const SizedBox(height: 12),
