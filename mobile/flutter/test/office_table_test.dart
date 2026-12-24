@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:einkxt_book_converter/conversion_service.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:xml/xml.dart';
 
 void main() {
   test('DOCX nested tables and merged cells survive EPUB and DOCX exports', () async {
@@ -36,11 +37,50 @@ void main() {
         } else if (format == 'docx') {
           expect(text, contains('<w:gridSpan w:val="2"/>'));
           expect(text, contains('<w:vMerge/>'));
+        } else if (format == 'fb3') {
+          expect(text, contains('colspan="2"'));
+          expect(text, contains('rowspan="2"'));
         }
       } else {
         final text = utf8.decode(result.bytes);
         expect(text, contains('Nested'));
         expect(text, isNot(contains('EINKXT_TABLE:')));
+        if (format == 'fb2') {
+          final document = XmlDocument.parse(text);
+          final cell = document.descendants.whereType<XmlElement>()
+              .firstWhere((element) => element.name.local == 'td');
+          expect(cell.getAttribute('colspan'), '2');
+          expect(cell.getAttribute('rowspan'), '2');
+          expect(cell.innerText, contains('Outer Nested'));
+        }
+      }
+    }
+  });
+
+  test('FictionBook table spans survive Android reimport and export', () async {
+    const source = '''<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">
+    <description><title-info><book-title>Table</book-title><lang>en</lang></title-info></description>
+    <body><section><title><p>Chapter</p></title><table>
+    <tr><th colspan="2" rowspan="2">Merged</th><td>First</td></tr>
+    <tr><td>Second</td></tr></table><p>After</p></section></body></FictionBook>''';
+    const service = ConversionService();
+    for (final format in ['fb2', 'epub', 'docx', 'fb3']) {
+      final result = await service.convert(fileName: 'table.fb2',
+          input: Uint8List.fromList(utf8.encode(source)), outputFormat: format);
+      final text = format == 'fb2' ? utf8.decode(result.bytes) :
+          ZipDecoder().decodeBytes(result.bytes, verify: true).files
+            .where((f) => f.isFile && (f.name.endsWith('.xhtml') ||
+                f.name == 'word/document.xml' || f.name == 'fb3/body.xml'))
+            .map((f) => utf8.decode(f.content)).join();
+      expect(text, contains('Merged'));
+      expect(text, contains('Second'));
+      expect(text, contains('After'));
+      if (format == 'docx') {
+        expect(text, contains('<w:gridSpan w:val="2"/>'));
+        expect(text, contains('<w:vMerge/>'));
+      } else {
+        expect(text, contains('colspan="2"'));
+        expect(text, contains('rowspan="2"'));
       }
     }
   });

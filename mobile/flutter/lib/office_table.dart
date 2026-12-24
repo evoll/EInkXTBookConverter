@@ -7,6 +7,46 @@ const _suffix = '\uE001';
 
 bool isOfficeTable(String value) => value.startsWith(_prefix) && value.endsWith(_suffix);
 
+String _encodeTable(Map<String, Object> table) =>
+    '$_prefix${base64.encode(utf8.encode(jsonEncode(table)))}$_suffix';
+
+/// Read FictionBook's HTML-like table cells into the same representation as
+/// Office tables. FictionBook cells contain inline content rather than blocks.
+String encodeFb2Table(XmlElement table, String Function(XmlNode) inline) {
+  int span(XmlElement cell, String name) {
+    final value = _attribute(cell, name);
+    final parsed = value.isEmpty ? 1 : int.tryParse(value);
+    if (parsed == null || parsed < 1 || parsed > 4096) {
+      throw const FormatException('Invalid FictionBook table span.');
+    }
+    return parsed;
+  }
+  final rows = <List<Map<String, Object>>>[];
+  final occupied = <int, int>{};
+  for (final row in table.childElements.where((e) => e.name.local == 'tr')) {
+    final cells = <Map<String, Object>>[];
+    var column = 0;
+    for (final cell in row.childElements.where((e) => e.name.local == 'td' || e.name.local == 'th')) {
+      while ((occupied[column] ?? 0) > 0) { column++; }
+      final width = span(cell, 'colspan'), height = span(cell, 'rowspan');
+      if (column + width > 4096 ||
+          List.generate(width, (i) => occupied[column + i] ?? 0).any((n) => n > 0)) {
+        throw const FormatException('Invalid FictionBook table grid.');
+      }
+      final value = inline(cell).trim();
+      cells.add(<String, Object>{'width': width, 'height': height, 'blocks': <Object>[if (value.isNotEmpty) value]});
+      if (height > 1) {
+        for (var i = 0; i < width; i++) { occupied[column + i] = height; }
+      }
+      column += width;
+    }
+    rows.add(cells);
+    occupied.updateAll((_, remaining) => remaining - 1);
+    occupied.removeWhere((_, remaining) => remaining <= 0);
+  }
+  return _encodeTable(<String, Object>{'rows': rows});
+}
+
 String _attribute(XmlElement element, String name) {
   for (final attribute in element.attributes) {
     if (attribute.name.local == name) return attribute.value;
@@ -68,7 +108,7 @@ String encodeOfficeTable(XmlElement table, String Function(XmlElement) paragraph
     }
     return <String, Object>{'rows': rows};
   }
-  return '$_prefix${base64.encode(utf8.encode(jsonEncode(parseTable(table, depth))))}$_suffix';
+  return _encodeTable(parseTable(table, depth));
 }
 
 Map<String, dynamic> _decode(String marker) =>
@@ -98,6 +138,25 @@ String officeTableHtml(String marker, String Function(String) inline) {
     return '<table>$rows</table>';
   }
   return render(_decode(marker));
+}
+
+/// FB2 cells accept inline elements only. Separate multiple paragraphs and
+/// nested tables with spaces so that their text remains readable and valid.
+String officeTableFb2(String marker, String Function(String) inline) {
+  String cellText(Map<String, dynamic> table) => (table['rows'] as List).map((row) =>
+      (row as List).map((cell) => (cell['blocks'] as List).map((block) =>
+          block is String ? inline(block) : cellText(block as Map<String, dynamic>)).join(' ')).join(' ')).join(' ');
+  final rows = (_decode(marker)['rows'] as List).map((row) {
+    final cells = (row as List).map((cell) {
+      final width = cell['width'] as int, height = cell['height'] as int;
+      final spans = (width > 1 ? ' colspan="$width"' : '') + (height > 1 ? ' rowspan="$height"' : '');
+      final content = (cell['blocks'] as List).map((block) =>
+          block is String ? inline(block) : cellText(block as Map<String, dynamic>)).join(' ');
+      return '<td$spans>$content</td>';
+    }).join();
+    return '<tr>${cells.isEmpty ? '<td/>' : cells}</tr>';
+  }).join();
+  return '<table>$rows</table>';
 }
 
 String officeTableDocx(String marker, String Function(String) paragraph) {

@@ -1,3 +1,9 @@
+## Stage 4.473 — Android FictionBook tables
+
+- Preserve table cell spans when importing and exporting FB2/FB3 on Android and when exporting DOCX tables to FictionBook.
+- Flatten nested tables inside FictionBook cells to readable inline text, as required by the FB2 cell schema.
+- Synchronize version 0.4.473 and Android build 4473. Desktop releases remain deferred.
+
 ## Stage 4.472 — batch test checkpoint fix
 
 - Update the source guard to check bounded list slicing used by the batch runner.

@@ -5733,6 +5733,12 @@ class ConversionService {
     if (body != null) {
       void collectFb2Block(XmlElement element, List<String> destination) {
         if (element.name.local == 'section') return;
+        if (element.name.local == 'table') {
+          final table = encodeFb2Table(element, fb2Inline);
+          destination.add(table);
+          if (!identical(destination, paragraphs)) paragraphs.add(table);
+          return;
+        }
         if (element.name.local == 'image') {
           final image = fb2Inline(element);
           if (image.isNotEmpty) {
@@ -6012,7 +6018,10 @@ class ConversionService {
   String _writeFb2(BookContent book) {
     final noteReferenceCounts = <String, int>{};
     String renderFb2Paragraph(String value) {
-      if (isOfficeTable(value)) value = officeTableText(value);
+      if (isOfficeTable(value)) {
+        return officeTableFb2(value, (text) =>
+            _renderFb2Inline(text, book.assets, book.links, book.notes, noteReferenceCounts));
+      }
       if (value.startsWith(_preformattedMarker)) {
         return '<p><code>${_escapeXml(_preformattedCode(value))}</code></p>';
       }
