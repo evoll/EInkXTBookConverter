@@ -9,6 +9,7 @@ import 'package:html/parser.dart' as html_parser;
 import 'package:image/image.dart' as img;
 
 import 'epub_metadata.dart';
+import 'office_table.dart';
 import 'raster_tone.dart';
 
 Map<String, Object?> _auditEpubInIsolate(String fileName, Uint8List input) =>
@@ -3221,6 +3222,11 @@ class ConversionService {
 
     for (var paragraphIndex = 0; paragraphIndex < paragraphs.length; paragraphIndex++) {
       final paragraph = paragraphs[paragraphIndex];
+      if (isOfficeTable(paragraph)) {
+        flushLists();
+        output.write(officeTableHtml(paragraph, renderInline));
+        continue;
+      }
       if (paragraph.startsWith(_preformattedMarker)) {
         flushLists();
         final code = _preformattedCode(paragraph);
@@ -4236,7 +4242,24 @@ class ConversionService {
       return '$indentation$renderedMarker ';
     }
 
-    for (final paragraph in body.descendants.whereType<XmlElement>().where((element) => element.name.local == 'p')) {
+    Iterable<XmlElement> officeBlocks(XmlElement parent) sync* {
+      for (final child in parent.childElements) {
+        if (child.name.local == 'p' || child.name.local == 'tbl') {
+          yield child;
+        } else {
+          yield* officeBlocks(child);
+        }
+      }
+    }
+    for (final paragraph in officeBlocks(body)) {
+      if (paragraph.name.local == 'tbl') {
+        final marker = encodeOfficeTable(paragraph, (element) => _wordParagraphText(
+          element, imageRelationships: imageRelationships, noteReferenceMarkers: noteReferenceMarkers));
+        paragraphs.add(marker);
+        sectionParagraphs.add(marker);
+        previousListLevels.clear();
+        continue;
+      }
       final styleElements = paragraph.descendants.whereType<XmlElement>()
           .where((element) => element.name.local == 'pStyle').toList(growable: false);
       final style = styleElements.isEmpty ? '' : _officeAttribute(styleElements.first, 'val');
@@ -5397,7 +5420,8 @@ class ConversionService {
           output.write('<h$level>${renderInline(section.title)}</h$level>');
         }
         for (final paragraph in section.paragraphs) {
-          output.write(paragraph.startsWith(_preformattedMarker) ||
+          output.write(isOfficeTable(paragraph) ? officeTableHtml(paragraph, renderInline) :
+              paragraph.startsWith(_preformattedMarker) ||
                   paragraph == _horizontalRuleMarker
               ? renderInline(paragraph)
               : '<p>${renderInline(paragraph)}</p>');
@@ -5406,7 +5430,8 @@ class ConversionService {
       }
     } else {
       for (final paragraph in book.paragraphs) {
-        output.write(paragraph.startsWith(_preformattedMarker) ||
+        output.write(isOfficeTable(paragraph) ? officeTableHtml(paragraph, renderInline) :
+            paragraph.startsWith(_preformattedMarker) ||
                 paragraph == _horizontalRuleMarker
             ? renderInline(paragraph)
             : '<p>${renderInline(paragraph)}</p>');
@@ -5439,11 +5464,11 @@ class ConversionService {
       for (final section in book.sections) {
         if (section.title.isNotEmpty) paragraphs.add(section.title);
         paragraphs.addAll(section.paragraphs.map((value) =>
-            value.startsWith(_preformattedMarker) ? _preformattedCode(value) : value));
+            value.startsWith(_preformattedMarker) ? _preformattedCode(value) : officeTableText(value)));
       }
     } else {
       paragraphs.addAll(book.paragraphs.map((value) =>
-          value.startsWith(_preformattedMarker) ? _preformattedCode(value) : value));
+          value.startsWith(_preformattedMarker) ? _preformattedCode(value) : officeTableText(value)));
     }
     for (final note in book.notes) {
       paragraphs.add('${note.kind == 'footnote' ? 'Footnote' : 'Endnote'} ${note.label}: ${note.text}');
@@ -5928,6 +5953,7 @@ class ConversionService {
         ? ''
         : '${markdown ? '*Автор: ' : 'Автор: '}${book.author}${markdown ? '*' : ''}\n\n';
     String render(String value) {
+      if (isOfficeTable(value)) value = officeTableText(value);
       if (value.startsWith(_preformattedMarker)) {
         final code = _preformattedCode(value);
         final language = _preformattedLanguage(value);
@@ -5986,6 +6012,7 @@ class ConversionService {
   String _writeFb2(BookContent book) {
     final noteReferenceCounts = <String, int>{};
     String renderFb2Paragraph(String value) {
+      if (isOfficeTable(value)) value = officeTableText(value);
       if (value.startsWith(_preformattedMarker)) {
         return '<p><code>${_escapeXml(_preformattedCode(value))}</code></p>';
       }
@@ -6264,6 +6291,12 @@ class ConversionService {
     void writeParagraphs(List<String> paragraphs, Map<int, String> listTypes) {
       for (var index = 0; index < paragraphs.length; index++) {
         final paragraph = paragraphs[index];
+        if (isOfficeTable(paragraph)) {
+          resetNumberingSequence();
+          body.write(officeTableDocx(paragraph, (value) =>
+              '<w:p>${_docxTextRuns(normalizeImageMarkers(value), imageRelationshipIds, imagesByMarker, notes: book.notes)}</w:p>'));
+          continue;
+        }
         if (paragraph.startsWith(_preformattedMarker)) {
           resetNumberingSequence();
           addParagraph(_preformattedCode(paragraph), style: 'CodeBlock');
@@ -6562,6 +6595,7 @@ class ConversionService {
       String? paragraphStyle,
       bool preformatted = false,
     }) {
+      if (isOfficeTable(value)) value = officeTableText(value);
       final text = preformatted
           ? _odtTextContent(value)
           : renderInline(value == _horizontalRuleMarker ? '────────' : value);

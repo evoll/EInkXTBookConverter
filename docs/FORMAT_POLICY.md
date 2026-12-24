@@ -50,11 +50,10 @@ Do not store a book as a flat list of paragraphs.
   parts. This is not a full-fidelity Word serializer: advanced fields, tracked
   changes, comments, headers/footers, embedded fonts, and complex section/page
   layout are not currently emitted or guaranteed to survive conversion.
-- Native and browser DOCX import preserve nested tables and horizontal and
-  vertical merges. Their DOCX exporters preserve these structures within the
-  supported semantic subset. Android currently reads DOCX table paragraphs
-  in document order and does not preserve table geometry or merged cells.
-  Complex Word table styling is not reproduced.
+- Native, browser and Android DOCX import preserve nested tables and horizontal
+  and vertical merges. DOCX, EPUB and HTML export retain these structures within
+  the supported semantic subset. Android exports to other formats flatten
+  table cells to text. Complex Word table styling is not reproduced.
 - Re-import generated DOCX packages and verify text retention; validate package
   relationships and image targets before reporting successful output.
 

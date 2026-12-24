@@ -1,3 +1,9 @@
+## Stage 4.469 — Android DOCX table structure
+
+- Preserve nested tables and merged cells in Android DOCX imports to EPUB, HTML and DOCX.
+- Flatten table content for other Android output formats without exposing internal markers.
+- Add conversion regression tests and synchronize version 0.4.469 and Android build 4469. Desktop releases remain deferred.
+
 ## Stage 4.468 — Android PDF column ordering
 
 - Recover clear two-column LTR PDF reading order on Android using bounded glyph geometry.
