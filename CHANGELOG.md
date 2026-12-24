@@ -1,3 +1,11 @@
+## Stage 4.451 — browser public-edition navigation checks
+
+- Add a hash-pinned Chromium corpus check for EPUB 3 exports from public EPUB and KEPUB editions.
+- Preserve explicit EPUB note references and backlinks through browser FB2 and FB3.zip round trips.
+- Resolve restored fragment links across generated EPUB chapters and validate the optional FictionBook routes.
+- Include the report in the manually triggered public corpus workflow.
+- Synchronize version 0.4.451 and Android build 4451. Desktop releases remain deferred.
+
 ## Stage 4.450 — well-formed browser EPUB export
 
 - Serialize browser chapter fragments as XHTML, including void elements and EPUB semantic attributes.
