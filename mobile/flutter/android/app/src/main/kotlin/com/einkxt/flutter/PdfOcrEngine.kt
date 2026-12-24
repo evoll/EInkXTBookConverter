@@ -9,7 +9,6 @@ import android.os.ParcelFileDescriptor
 import com.googlecode.tesseract.android.TessBaseAPI
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
-import com.tom_roush.pdfbox.text.PDFTextStripper
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -50,7 +49,7 @@ internal object PdfOcrEngine {
             require(document.numberOfPages in 1..MAX_PAGE_COUNT) {
                 "PDF must contain between 1 and 1,000 pages for page-preserving EPUB output."
             }
-            val stripper = PDFTextStripper()
+            val stripper = CropAwarePdfTextStripper()
             for (index in 0 until document.numberOfPages) {
                 stripper.startPage = index + 1
                 stripper.endPage = index + 1
@@ -182,7 +181,7 @@ internal object PdfOcrEngine {
             require(document.numberOfPages <= MAX_PAGE_COUNT) {
                 "PDF exceeds the 1,000-page offline processing limit."
             }
-            val stripper = PDFTextStripper()
+            val stripper = CropAwarePdfTextStripper()
             for (index in 0 until document.numberOfPages) {
                 stripper.startPage = index + 1
                 stripper.endPage = index + 1

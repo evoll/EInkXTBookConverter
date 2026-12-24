@@ -356,66 +356,66 @@ class MainActivity : FlutterActivity() {
         }
         if (requestCode == directoryRequestCode) {
             val callback = pendingDirectoryResult
-            pendingDirectoryResult = null
+            val extensions = pendingExtensions
             if (callback != null) {
                 val treeUri = data?.data
                 if (resultCode != RESULT_OK || treeUri == null || data == null) {
+                    pendingDirectoryResult = null
+                    pendingExtensions = emptySet()
                     callback.success(emptyList<Map<String, String>>())
                 } else {
-                    try {
-                        val granted = data.flags and
-                            (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-                        if ((granted and Intent.FLAG_GRANT_READ_URI_PERMISSION) == 0) {
-                            throw SecurityException("The selected folder did not grant read access.")
-                        }
+                    val granted = data.flags and
+                        (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                    // Enumeration and copying may involve cloud document providers.
+                    // Keep the picker busy until the handoff completes.
+                    Thread {
+                        val files = mutableListOf<Map<String, String>>()
+                        // Keep the active output tree, which requires a persisted read/write pair.
                         val isActiveOutputTree = outputTreeUri == treeUri
-                        if (!isActiveOutputTree) {
-                            contentResolver.takePersistableUriPermission(treeUri, granted)
-                        }
+                        var failure: Exception? = null
                         try {
+                            if ((granted and Intent.FLAG_GRANT_READ_URI_PERMISSION) == 0) {
+                                throw SecurityException("The selected folder did not grant read access.")
+                            }
+                            if (!isActiveOutputTree) {
+                                contentResolver.takePersistableUriPermission(treeUri, granted)
+                            }
                             val persistedReadGrant = contentResolver.persistedUriPermissions.any { permission ->
                                 permission.uri == treeUri && permission.isReadPermission
                             }
                             if (!persistedReadGrant) {
-                                throw SecurityException("Android did not persist access to the selected folder. Choose an accessible subfolder and try again.")
+                                throw SecurityException("Android did not persist access to the selected folder.")
                             }
-                            val files = mutableListOf<Map<String, String>>()
-                            try {
-                                val visited = mutableSetOf<String>()
-                                val budget = longArrayOf(0L)
-                                val count = intArrayOf(0)
-                                collectBooks(
-                                    treeUri,
-                                    DocumentsContract.getTreeDocumentId(treeUri),
-                                    "",
-                                    pendingExtensions,
-                                    files,
-                                    visited,
-                                    budget,
-                                    count,
-                                    0
-                                )
-                                callback.success(files)
-                            } catch (error: Exception) {
-                                files.forEach { entry -> entry["path"]?.let { File(it).delete() } }
-                                throw error
-                            }
+                            collectBooks(
+                                treeUri,
+                                DocumentsContract.getTreeDocumentId(treeUri),
+                                "",
+                                extensions,
+                                files,
+                                mutableSetOf(),
+                                longArrayOf(0L),
+                                intArrayOf(0),
+                                0
+                            )
+                        } catch (error: Exception) {
+                            files.forEach { entry -> entry["path"]?.let { File(it).delete() } }
+                            failure = error
                         } finally {
-                            // Preserve the read grant when this same tree is also the active
-                            // batch-output destination, which requires a persisted read/write pair.
                             if (!isActiveOutputTree) {
-                                // Imported bytes are copied into app cache; no input-tree grant is needed afterwards.
-                                runCatching {
-                                    contentResolver.releasePersistableUriPermission(treeUri, granted)
-                                }
+                                // The files are copied to cache; no input-tree grant is needed afterwards.
+                                runCatching { contentResolver.releasePersistableUriPermission(treeUri, granted) }
                             }
                         }
-                    } catch (error: Exception) {
-                        callback.error("folder_read_failed", error.message, null)
-                    }
+                        runOnUiThread {
+                            pendingDirectoryResult = null
+                            pendingExtensions = emptySet()
+                            val error = failure
+                            if (error == null) callback.success(files)
+                            else callback.error("folder_read_failed", error.message, null)
+                        }
+                    }.start()
                 }
             }
-            pendingExtensions = emptySet()
         }
         super.onActivityResult(requestCode, resultCode, data)
     }

@@ -1,3 +1,9 @@
+## Stage 4.464 — Android PDF crop and folder import
+
+- Filter PDF glyph baselines against the CropBox in Android text extraction.
+- Enumerate and copy selected folders off the UI thread while retaining the picker handoff.
+- Add crop boundary tests and synchronize version 0.4.464 and Android build 4464. Desktop releases remain deferred.
+
 ## Stage 4.463 — nested tables and KF8 semantics
 
 - Preserve nested DOCX tables and merged cells on native import and export and browser import.
