@@ -30,3 +30,8 @@ int restoreIntValue(
   if (value is! num || !value.isFinite) return safeFallback;
   return value.clamp(min, max).round();
 }
+
+/// Legacy builds enabled the server by default. Only restore explicit consent.
+bool restoreServerOptIn(Map<String, dynamic> settings) =>
+    restoreBoolValue(settings['server_opt_in'], false) &&
+    restoreBoolValue(settings['server_enabled'], false);

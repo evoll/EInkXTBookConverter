@@ -344,6 +344,13 @@ jobs:
           pattern: EInkXTBookConverter-*
           path: release-assets
           merge-multiple: true
+      - name: Package self-hosted API server
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          mkdir -p release-assets
+          python tools/package_api_server.py --output "release-assets/EInkXTBookConverter-${RELEASE_TAG}-api-server.zip"
       - name: Package source archive and checksums
         shell: bash
         env:

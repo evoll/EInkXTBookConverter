@@ -647,3 +647,14 @@ def test_web_api_keeps_kfx_on_native_backend(monkeypatch):
     )
     assert response.status_code == 400
     assert "KFX conversion requires the native backend" in response.json()["detail"]
+
+
+def test_optional_api_key_protects_all_api_routes(monkeypatch):
+    monkeypatch.setenv("EINKXT_API_KEY", "test-secret-key")
+    for route in ("/api/health", "/api/formats"):
+        assert client.get(route).status_code == 401
+        assert client.get(route, headers={"X-API-Key": "wrong"}).status_code == 401
+        assert client.get(route, headers={"X-API-Key": "test-secret-key"}).status_code == 200
+    assert client.post("/api/convert").status_code == 401
+    monkeypatch.delenv("EINKXT_API_KEY")
+    assert client.get("/api/health").status_code == 200

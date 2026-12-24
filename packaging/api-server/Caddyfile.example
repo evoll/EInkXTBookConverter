@@ -1,0 +1,4 @@
+# Replace with your DNS name. Point its A/AAAA records at the VPS.
+converter.example.com {
+    reverse_proxy 127.0.0.1:8000
+}

@@ -1,3 +1,11 @@
+## Stage 4.443 — public beta preparation
+
+- Default Android to offline conversion and require explicit consent for server use.
+- Include a self-hosted API deployment archive in tagged releases.
+- Improve Android import and queue presentation. Review the [Web layout options](WEB_LAYOUT_OPTIONS.md).
+- Follow the [public beta checklist](PUBLIC_RELEASE.md) for device, corpus, browser and VPS validation.
+- Synchronize version 0.4.443 and Android build 4443. Desktop releases remain deferred.
+
 ## Stage 4.442 — repair compound archive import
 
 - Fix Android single-file and folder imports for FB2.zip and FB3.zip, including cache handoff and relative paths.
