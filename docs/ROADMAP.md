@@ -1,3 +1,9 @@
+## Stage 4.477 — PDF table text preservation
+
+- Preserve table cell text and mixed inline content in native reflowed PDF exports.
+- Add a conversion regression covering headers, inline text and multiple cell paragraphs.
+- Synchronize version 0.4.477 and Android build 4477. Desktop releases remain deferred.
+
 ## Stage 4.476 — beta candidate preparation
 
 - Export explicitly marked browser footnotes and endnotes as native Word note parts.

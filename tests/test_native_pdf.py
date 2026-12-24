@@ -19,6 +19,24 @@ from einkxt_book_converter.conversion_options import ConversionOptions
 from pypdf import PdfReader
 
 
+def test_pdf_export_keeps_table_cells_and_mixed_inline_text(tmp_path):
+    source = tmp_path / "table.html"
+    output = tmp_path / "table.pdf"
+    source.write_text(
+        "<html><body><p>Introduction paragraph.</p>"
+        "<table><tr><th>HeaderAlpha</th><th>HeaderBeta</th></tr>"
+        "<tr><td>CellOne <em>Emphasis</em> TailOne</td>"
+        "<td><p>CellTwo</p><p>SecondParagraph</p></td></tr></table>"
+        "<p>Closing paragraph.</p></body></html>", encoding="utf-8"
+    )
+    convert_native(source, output, clean=False)
+    extracted = " ".join(page.extract_text() or "" for page in PdfReader(str(output)).pages)
+    words = ["Introduction", "HeaderAlpha", "HeaderBeta", "CellOne", "Emphasis",
+             "TailOne", "CellTwo", "SecondParagraph", "Closing"]
+    assert all(word in extracted for word in words)
+    assert [extracted.index(word) for word in words] == sorted(extracted.index(word) for word in words)
+
+
 def _make_text_pdf(path: Path, text: str = "A selectable-text PDF paragraph.") -> None:
     pdf = canvas.Canvas(str(path), pagesize=A4)
     pdf.setTitle("PDF Test Book")

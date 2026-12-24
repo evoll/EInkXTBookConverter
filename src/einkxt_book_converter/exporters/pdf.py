@@ -22,6 +22,15 @@ def _node_text(node: ContentNode) -> str:
 def _paragraphs(node: ContentNode):
     """Yield (kind, text) pairs in source order, omitting empty wrappers."""
     tag = node.tag.split("}")[-1].lower()
+    if tag == "tr":
+        cells = []
+        for child in node.children:
+            if child.tag.split("}")[-1].lower() in {"td", "th"}:
+                cell = " ".join(text for _, text in _paragraphs(child) if text)
+                cells.append(cell)
+        if cells:
+            yield ("p", " | ".join(cells))
+            return
     if tag in {"p", "h1", "h2", "h3", "h4", "h5", "h6", "title", "subtitle", "blockquote", "li", "pre"}:
         text = _node_text(node).strip()
         if text:
@@ -35,10 +44,24 @@ def _paragraphs(node: ContentNode):
     if tag in {"br", "hr"}:
         yield ("p", "")
         return
+    # Generic containers (including table cells) may contain text directly
+    # or mixed inline content. Keep it together until a block is encountered.
+    inline = {"span", "a", "em", "strong", "b", "i", "u", "sup", "sub", "code", "small"}
+    pending = [node.text or ""]
     for child in node.children:
-        yield from _paragraphs(child)
-        if child.tail and child.tail.strip():
-            yield ("p", child.tail.strip())
+        child_tag = child.tag.split("}")[-1].lower()
+        if child_tag in inline:
+            pending.append(_node_text(child))
+        else:
+            text = "".join(pending).strip()
+            if text:
+                yield ("p", text)
+            pending = []
+            yield from _paragraphs(child)
+        pending.append(child.tail or "")
+    text = "".join(pending).strip()
+    if text:
+        yield ("p", text)
 
 
 def _font_pair(reportlab_module: object) -> tuple[Path, Path]:
