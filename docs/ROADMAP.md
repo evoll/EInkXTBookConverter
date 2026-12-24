@@ -1,3 +1,10 @@
+## Stage 4.449 — cross-document navigation audits
+
+- Scope EPUB note IDs and backlink targets to their XHTML document in Web and Android.
+- Resolve cross-document noterefs and backlinks before reporting orphan or broken notes.
+- Add regression fixtures with repeated IDs across two documents and an incorrect backlink.
+- Synchronize version 0.4.449 and Android build 4449. Desktop releases remain deferred.
+
 ## Stage 4.448 — navigation and endnote preservation
 
 - Resolve EPUB spine links before FictionBook export and preserve IDs on list items.

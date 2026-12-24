@@ -772,20 +772,23 @@ class ConversionService {
     }
 
     final documents = <String, XmlDocument>{};
-    final documentIds = <String, Set<String>>{};
     final documentIdCounts = <String, Map<String, int>>{};
     final duplicateIds = <Map<String, Object?>>[];
     final missingFragments = <Map<String, Object?>>[];
     final navigationIssues = <Map<String, Object?>>[];
-    final localFragmentLinks = <({String source, String target, String? noterefId})>[];
     final noteIds = <String>{};
     final noterefTargets = <String, Set<String>>{};
     final backlinksByNote = <String, Set<String>>{};
-    final missingBacklinks = <String>{};
     final brokenBacklinks = <Map<String, String>>[];
+    final missingBacklinks = <String>{};
+    final orphanFootnotes = <String>{};
     var internalLinks = 0;
     var footnotes = 0;
     var noteBacklinks = 0;
+    String scoped(String path, String id) => '$path\u0000$id';
+    String scopedId(String key) => key.substring(key.indexOf('\u0000') + 1);
+    String scopedPath(String key) => key.substring(0, key.indexOf('\u0000'));
+
     for (final path in contentDocuments) {
       final file = files[path];
       if (file == null || !file.isFile) continue;
@@ -795,18 +798,14 @@ class ConversionService {
         final counts = <String, int>{};
         for (final element in document.descendants.whereType<XmlElement>()) {
           final id = element.getAttribute('id');
-          final legacyName = element.name.local.toLowerCase() == 'a'
-              ? element.getAttribute('name')
-              : null;
-          final identifiers = <String>{
+          final legacyName = element.name.local.toLowerCase() == 'a' ? element.getAttribute('name') : null;
+          for (final identifier in <String>{
             if (id != null && id.isNotEmpty) id,
             if (legacyName != null && legacyName.isNotEmpty) legacyName,
-          };
-          for (final identifier in identifiers) {
+          }) {
             counts.update(identifier, (count) => count + 1, ifAbsent: () => 1);
           }
         }
-        documentIds[path] = counts.keys.toSet();
         documentIdCounts[path] = counts;
         for (final entry in counts.entries.where((entry) => entry.value > 1)) {
           duplicateIds.add({'source': path, 'id': entry.key, 'count': entry.value});
@@ -815,6 +814,9 @@ class ConversionService {
         warnings.add('Не удалось разобрать XML-ресурс "$path".');
       }
     }
+
+    final links = <({String source, String targetPath, String fragment, String? refId})>[];
+    final backlinks = <({String source, String? note, String target})>[];
     for (final entry in documents.entries) {
       final path = entry.key;
       void visit(XmlElement element, String location, String? parentNote) {
@@ -825,16 +827,24 @@ class ConversionService {
           return '';
         }
         final id = attribute('id');
-        final relTokens = attribute('rel').toLowerCase().split(RegExp(r'\s+')).where((v) => v.isNotEmpty).toSet();
-        final typeTokens = attribute('type').toLowerCase().split(RegExp(r'\s+')).where((v) => v.isNotEmpty).toSet();
-        final isNote = typeTokens.intersection({'footnote', 'endnote'}).isNotEmpty ||
-            relTokens.intersection({'footnote', 'endnote'}).isNotEmpty;
-        final isNoteref = typeTokens.contains('noteref') || relTokens.contains('noteref');
-        final isBacklink = typeTokens.contains('backlink') || relTokens.contains('backlink');
-        final noteContext = isNote && id.isNotEmpty ? id : parentNote;
+        final tokens = <String>{};
+        for (final item in element.attributes) {
+          if ({'type', 'rel', 'role'}.contains(item.name.local.toLowerCase())) {
+            tokens.addAll(item.value.toLowerCase().split(RegExp(r'\s+')));
+          }
+        }
+        final isNote = tokens.intersection({'footnote', 'endnote', 'doc-footnote', 'doc-endnote'}).isNotEmpty;
+        final isNoteref = tokens.intersection({'noteref', 'doc-noteref'}).isNotEmpty;
+        final isBacklink = tokens.intersection({'backlink', 'doc-backlink'}).isNotEmpty;
+        final noteContext = isNote && id.isNotEmpty ? scoped(path, id) : parentNote;
         if (isNote) {
           footnotes++;
-          if (id.isNotEmpty) noteIds.add(id);
+          if (id.isNotEmpty) {
+            noteIds.add(scoped(path, id));
+          } else {
+            navigationIssues.add({'kind': 'footnote-without-id', 'source': path, 'target': '',
+              'message': 'Контейнер сноски не имеет ID.'});
+          }
         }
         final href = attribute('href').trim();
         if (href.isNotEmpty) {
@@ -843,34 +853,20 @@ class ConversionService {
             if (!uri.hasScheme && !uri.hasAuthority && !href.startsWith('//')) {
               internalLinks++;
               final targetPath = uri.path.isEmpty ? path : _resolveEpubPath(path, href);
-              if (uri.path.isEmpty && uri.fragment.isNotEmpty) {
-                final fragment = Uri.decodeComponent(uri.fragment);
-                localFragmentLinks.add((source: path, target: fragment, noterefId: isNoteref ? id : null));
-                if (isNoteref) noterefTargets.putIfAbsent(fragment, () => <String>{}).add(id);
+              final fragment = Uri.decodeComponent(uri.fragment);
+              if (uri.path.isNotEmpty && !(files[targetPath]?.isFile ?? false)) {
+                navigationIssues.add({'kind': 'broken-link', 'source': path, 'target': href,
+                  'message': 'Внутренняя ссылка указывает на отсутствующий файл.'});
+              }
+              if (fragment.isNotEmpty) {
+                links.add((source: path, targetPath: targetPath, fragment: fragment,
+                  refId: isNoteref ? (id.isEmpty ? '' : scoped(path, id)) : null));
                 if (isBacklink) {
-                  if (noteContext != null) {
-                    backlinksByNote.putIfAbsent(noteContext, () => <String>{}).add(fragment);
-                    noteBacklinks++;
-                  } else {
-                    brokenBacklinks.add({'source': location, 'target': fragment});
-                    navigationIssues.add({'kind': 'broken-backlink', 'source': location, 'target': fragment,
-                      'message': 'Обратная ссылка на сноску находится вне её контейнера.'});
-                  }
+                  backlinks.add((source: location, note: noteContext, target: scoped(targetPath, fragment)));
                 }
-              } else {
-                final targetFile = files[targetPath];
-                if (targetFile == null || !targetFile.isFile) {
-                  navigationIssues.add({'kind': 'broken-link', 'source': path, 'target': href,
-                    'message': 'Внутренняя ссылка указывает на отсутствующий файл.'});
-                } else if (uri.fragment.isNotEmpty && documentIds.containsKey(targetPath) &&
-                    !(documentIds[targetPath]?.contains(Uri.decodeComponent(uri.fragment)) ?? false)) {
-                  final fragment = Uri.decodeComponent(uri.fragment);
-                  final issue = {'source': path, 'target': href, 'resolved_target': targetPath,
-                    'fragment': fragment};
-                  missingFragments.add(issue);
-                  navigationIssues.add({'kind': 'missing-fragment', 'source': path, 'target': href,
-                    'message': 'Целевой фрагмент не найден в документе.'});
-                }
+              } else if (href.endsWith('#')) {
+                navigationIssues.add({'kind': 'empty-fragment', 'source': path, 'target': href,
+                  'message': 'Ссылка содержит пустой fragment.'});
               }
             }
           } on FormatException catch (_) {
@@ -885,37 +881,60 @@ class ConversionService {
       }
       visit(entry.value.rootElement, '$path/${entry.value.rootElement.name.local}', null);
     }
-    for (final link in localFragmentLinks) {
-      if (!(documentIds[link.source]?.contains(link.target) ?? false)) {
-        final issue = {'source': link.source, 'target': '#${link.target}',
-          'resolved_target': link.source, 'fragment': link.target};
+    for (final link in links) {
+      final counts = documentIdCounts[link.targetPath];
+      final count = counts?[link.fragment] ?? 0;
+      if (count == 0) {
+        final issue = {'source': link.source, 'target': '#${link.fragment}',
+          'resolved_target': link.targetPath, 'fragment': link.fragment};
         missingFragments.add(issue);
-        navigationIssues.add({'kind': 'missing-fragment', 'source': link.source, 'target': '#${link.target}',
-          'message': 'Внутренняя ссылка не найдена: #${link.target}'});
-      } else {
-        final count = documentIdCounts[link.source]?[link.target] ?? 0;
-        if (count > 1) {
-          navigationIssues.add({'kind': 'ambiguous-fragment', 'source': link.source, 'target': link.target,
-            'message': 'Внутренняя ссылка ведёт к неоднозначному ID.'});
+        navigationIssues.add({'kind': 'missing-fragment', ...issue,
+          'message': 'Целевой фрагмент не найден в документе.'});
+      } else if (count > 1) {
+        navigationIssues.add({'kind': 'ambiguous-fragment', 'source': link.source, 'target': link.fragment,
+          'message': 'Внутренняя ссылка ведёт к неоднозначному ID.'});
+      }
+      if (link.refId != null) {
+        final target = scoped(link.targetPath, link.fragment);
+        if (link.refId!.isEmpty) {
+          navigationIssues.add({'kind': 'noteref-without-id', 'source': link.source, 'target': link.fragment,
+            'message': 'Ссылка-примечание не имеет ID.'});
+        } else {
+          noterefTargets.putIfAbsent(target, () => <String>{}).add(link.refId!);
         }
-        if (link.noterefId != null && !noteIds.contains(link.target)) {
-          navigationIssues.add({'kind': 'noteref-target', 'source': link.source, 'target': link.target,
+        if (!noteIds.contains(target)) {
+          navigationIssues.add({'kind': 'noteref-target', 'source': link.source, 'target': link.fragment,
             'message': 'Ссылка-примечание ведёт не к распознанной сноске.'});
         }
       }
     }
-    final orphanFootnotes = noteIds.difference(noterefTargets.keys.toSet());
-    for (final noteId in orphanFootnotes) {
-      navigationIssues.add({'kind': 'orphan-footnote', 'source': '', 'target': noteId,
-        'message': 'Сноска не имеет входящей ссылки noteref: #$noteId'});
+    for (final back in backlinks) {
+      if (back.note == null) {
+        brokenBacklinks.add({'source': back.source, 'target': scopedId(back.target)});
+        navigationIssues.add({'kind': 'broken-backlink', 'source': back.source, 'target': scopedId(back.target),
+          'message': 'Обратная ссылка находится вне контейнера сноски.'});
+        continue;
+      }
+      backlinksByNote.putIfAbsent(back.note!, () => <String>{}).add(back.target);
+      noteBacklinks++;
     }
-    for (final noteId in noteIds.intersection(noterefTargets.keys.toSet())) {
-      final expected = noterefTargets[noteId]!.where((id) => id.isNotEmpty).toSet();
-      final actual = backlinksByNote[noteId] ?? <String>{};
-      if (!actual.containsAll(expected)) missingBacklinks.add(noteId);
+    for (final note in noteIds) {
+      final expected = noterefTargets[note];
+      if (expected == null) {
+        orphanFootnotes.add(scopedId(note));
+        navigationIssues.add({'kind': 'orphan-footnote', 'source': scopedPath(note), 'target': scopedId(note),
+          'message': 'Сноска не имеет входящей ссылки noteref.'});
+        continue;
+      }
+      final actual = backlinksByNote[note] ?? <String>{};
+      if (!actual.containsAll(expected)) {
+        missingBacklinks.add(scopedId(note));
+        navigationIssues.add({'kind': 'missing-backlink', 'source': scopedPath(note), 'target': scopedId(note),
+          'message': 'Для сноски отсутствует обратная ссылка.'});
+      }
       for (final target in actual.difference(expected)) {
-        brokenBacklinks.add({'source': noteId, 'target': target});
-        navigationIssues.add({'kind': 'broken-backlink', 'source': noteId, 'target': target,
+        brokenBacklinks.add({'source': scopedId(note), 'target': scopedId(target)});
+        navigationIssues.add({'kind': 'broken-backlink', 'source': scopedPath(note), 'target': scopedId(target),
           'message': 'Обратная ссылка не соответствует ссылке noteref.'});
       }
     }

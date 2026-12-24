@@ -1,7 +1,7 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.448.0';
-import {writeKf8} from './kf8-browser.js?v=4.448.0';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.448.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.449.0';
+import {writeKf8} from './kf8-browser.js?v=4.449.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.449.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -1224,26 +1224,66 @@ function replaceCssResource(text,target,replacement){
 }
 const EPUB_OPS_NS="http://www.idpf.org/2007/ops";
 function epubTypeTokens(element){let value="";for(const attribute of [...element.attributes])if((attribute.localName||attribute.name.split(":").pop()).toLowerCase()==="type"&&(attribute.namespaceURI===EPUB_OPS_NS||attribute.name.toLowerCase()==="epub:type"))value=attribute.value;return value.toLowerCase().split(/\s+/).filter(Boolean);}
-function isFootnoteElement(element){const rel=(element.getAttribute("rel")||"").toLowerCase().split(/\s+/),types=epubTypeTokens(element);return ["footnote","endnote"].some(token=>rel.includes(token)||types.includes(token));}
+function semanticTokens(element){return new Set([...epubTypeTokens(element),...(element.getAttribute("rel")||"").toLowerCase().split(/\s+/),...(element.getAttribute("role")||"").toLowerCase().split(/\s+/)]);}
+function isFootnoteElement(element){const t=semanticTokens(element);return ["footnote","endnote","doc-footnote","doc-endnote"].some(x=>t.has(x));}
 function noteAncestor(element){for(let current=element;current&&current.nodeType===1;current=current.parentElement)if(isFootnoteElement(current))return current.getAttribute("id")||"";return "";}
-function localFragment(value){if(value===null||value===undefined)return null;const text=String(value).trim();if(!text.startsWith("#"))return null;try{return decodeURIComponent(text.slice(1));}catch{return text.slice(1);}}
 function auditEpubNavigation(z,manifest){
  const result={footnotes:0,note_backlinks:0,orphan_footnotes:[],missing_backlinks:[],broken_backlinks:[],missing_fragments:[],duplicate_ids:[],issues:[]};
- for(const [path,item] of manifest){const media=(item.getAttribute("media-type")||"").toLowerCase();if(!/(?:html|xml|ncx)/.test(media))continue;const raw=z.get(path);if(!raw)continue;const content=xml(utf8.decode(raw)),elements=[...content.getElementsByTagName("*")],ids=new Map(),notes=new Map(),noterefTargets=new Map(),backlinksByNote=new Map(),links=[];
-  for(const element of elements){const id=element.getAttribute("id")||"",rel=(element.getAttribute("rel")||"").toLowerCase().split(/\s+/),types=epubTypeTokens(element),isNote=isFootnoteElement(element),isNoteref=rel.includes("noteref")||types.includes("noteref"),isBacklink=rel.includes("backlink")||types.includes("backlink");
-   if(id)ids.set(id,(ids.get(id)||0)+1);
-   if(isNote){result.footnotes++;if(id)notes.set(id,element);else result.issues.push({kind:"footnote-without-id",source:path,target:"",message:"Footnote/endnote container has no ID."});}
-   const href=element.getAttribute("href"),fragment=localFragment(href);
-   if(fragment!==null){if(!fragment){result.issues.push({kind:"empty-fragment",source:path,target:href,message:"Internal link has an empty fragment."});continue;}links.push({source:path,target:fragment});
-    if(isNoteref){if(id){if(!noterefTargets.has(fragment))noterefTargets.set(fragment,new Set());noterefTargets.get(fragment).add(id);}else result.issues.push({kind:"noteref-without-id",source:path,target:fragment,message:"Noteref link has no ID for its backlink."});}
-    if(isBacklink){const noteId=noteAncestor(element);if(noteId){if(!backlinksByNote.has(noteId))backlinksByNote.set(noteId,new Set());backlinksByNote.get(noteId).add(fragment);result.note_backlinks++;}else result.broken_backlinks.push({source:path,note:"",target:fragment});}
-   }
+ const documents=new Map(),notes=new Map(),refs=[],backs=[],links=[];
+ const key=(path,id)=>path+"\0"+id;
+ const issue=(kind,source,target,message)=>result.issues.push({kind,source,target,message});
+ const decodeFragment=s=>{try{return decodeURIComponent(s);}catch{return s;}};
+ for(const [path,item] of manifest){
+  const media=(item.getAttribute("media-type")||"").toLowerCase();if(!/(?:html|xml|ncx)/.test(media))continue;
+  const raw=z.get(path);if(!raw)continue;
+  const elements=[...xml(utf8.decode(raw)).getElementsByTagName("*")],ids=new Map();
+  documents.set(path,{elements,ids});
+  for(const el of elements){
+   const id=el.getAttribute("id")||"",name=el.localName==="a"?el.getAttribute("name")||"":"";
+   for(const ident of new Set([id,name].filter(Boolean)))ids.set(ident,(ids.get(ident)||0)+1);
+   if(isFootnoteElement(el)){result.footnotes++;if(id)notes.set(key(path,id),{path,id});else issue("footnote-without-id",path,"","Footnote/endnote container has no ID.");}
   }
-  for(const [id,count] of ids)if(count>1){result.duplicate_ids.push({source:path,id,count});result.issues.push({kind:"duplicate-id",source:path,target:id,message:"ID occurs "+count+" times in this XHTML document."});}
-  for(const link of links){if(!ids.has(link.target)){result.missing_fragments.push(link);result.issues.push({kind:"missing-fragment",source:path,target:link.target,message:"Internal fragment target does not exist."});}else if(ids.get(link.target)>1)result.issues.push({kind:"ambiguous-fragment",source:path,target:link.target,message:"Internal fragment target is duplicated."});}
-  for(const [noteId] of noterefTargets)if(!notes.has(noteId))result.issues.push({kind:"noteref-target",source:path,target:noteId,message:"Noteref does not target a recognized footnote/endnote."});
-  for(const [noteId] of notes){const expected=noterefTargets.get(noteId);if(!expected){result.orphan_footnotes.push({source:path,id:noteId});result.issues.push({kind:"orphan-footnote",source:path,target:noteId,message:"Footnote/endnote has no incoming noteref."});continue;}const actual=backlinksByNote.get(noteId)||new Set(),missing=[...expected].filter(id=>!actual.has(id)),broken=[...actual].filter(id=>!expected.has(id));if(missing.length){result.missing_backlinks.push({source:path,id:noteId,missing});result.issues.push({kind:"missing-backlink",source:path,target:noteId,message:"Missing backlink(s) for noteref ID(s): "+missing.join(", ")});}for(const target of broken){result.broken_backlinks.push({source:path,note:noteId,target});result.issues.push({kind:"broken-backlink",source:path,target:noteId+" -> "+target,message:"Backlink points to an unrelated noteref ID."});}}
-  for(const broken of result.broken_backlinks.filter(item=>item.source===path&&item.note===""))result.issues.push({kind:"broken-backlink",source:path,target:broken.target,message:"Backlink is outside a footnote/endnote container."});
+  for(const [id,count] of ids)if(count>1){result.duplicate_ids.push({source:path,id,count});issue("duplicate-id",path,id,"ID occurs "+count+" times in this XHTML document.");}
+ }
+ function resolve(path,href){
+  const hash=href.indexOf("#");if(hash<0)return null;
+  const fragment=decodeFragment(href.slice(hash+1));if(!fragment)return null;
+  const rawPath=href.slice(0,hash).split("?")[0];let targetPath=path;
+  if(rawPath){try{targetPath=pathResolve(pathBase(path),rawPath);}catch{return null;}}
+  return {path:targetPath,id:fragment,key:key(targetPath,fragment)};
+ }
+ for(const [path,{elements}] of documents)for(const el of elements){
+  const href=(el.getAttribute("href")||"").trim();if(!href||/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(href))continue;
+  const tokens=semanticTokens(el),isRef=tokens.has("noteref")||tokens.has("doc-noteref"),isBack=tokens.has("backlink")||tokens.has("doc-backlink");
+  if(!href.includes("#"))continue;
+  const target=resolve(path,href),id=el.getAttribute("id")||"";
+  if(!target){issue("empty-fragment",path,href,"Internal link has an empty or invalid fragment.");continue;}
+  links.push({path,target});
+  if(isRef){if(id)refs.push({source:key(path,id),target});else issue("noteref-without-id",path,target.id,"Noteref link has no ID for its backlink.");}
+  if(isBack){const noteId=noteAncestor(el);backs.push({path,note:noteId?key(path,noteId):"",target});}
+ }
+ for(const {path,target} of links){
+  const count=documents.get(target.path)?.ids.get(target.id)||0;
+  if(!count){result.missing_fragments.push({source:path,target:target.id});issue("missing-fragment",path,target.id,"Internal fragment target does not exist.");}
+  else if(count>1)issue("ambiguous-fragment",path,target.id,"Internal fragment target is duplicated.");
+ }
+ const expected=new Map(),actual=new Map();
+ for(const ref of refs){
+  if(!notes.has(ref.target.key)){issue("noteref-target",ref.target.path,ref.target.id,"Noteref does not target a recognized footnote/endnote.");continue;}
+  if(!expected.has(ref.target.key))expected.set(ref.target.key,new Set());
+  expected.get(ref.target.key).add(ref.source);
+ }
+ for(const back of backs){
+  if(!back.note){result.broken_backlinks.push({source:back.path,note:"",target:back.target.id});issue("broken-backlink",back.path,back.target.id,"Backlink is outside a footnote/endnote container.");continue;}
+  result.note_backlinks++;
+  if(!actual.has(back.note))actual.set(back.note,new Set());actual.get(back.note).add(back.target.key);
+ }
+ for(const [k,note] of notes){
+  const want=expected.get(k),got=actual.get(k)||new Set();
+  if(!want){result.orphan_footnotes.push({source:note.path,id:note.id});issue("orphan-footnote",note.path,note.id,"Footnote/endnote has no incoming noteref.");continue;}
+  const missing=[...want].filter(x=>!got.has(x)).map(x=>x.split("\0")[1]);
+  if(missing.length){result.missing_backlinks.push({source:note.path,id:note.id,missing});issue("missing-backlink",note.path,note.id,"Missing backlink(s) for noteref ID(s): "+missing.join(", "));}
+  for(const target of got)if(!want.has(target)){const id=target.split("\0")[1];result.broken_backlinks.push({source:note.path,note:note.id,target:id});issue("broken-backlink",note.path,note.id+" -> "+id,"Backlink points to an unrelated noteref ID.");}
  }
  return result;
 }
