@@ -442,14 +442,20 @@ jobs:
           export EINKXT_API_KEY=ci-test-key-0123456789
           docker compose config --quiet
           docker compose up -d --build
-          trap 'docker compose down --volumes' EXIT
+          trap 'status=$?; if [ "$status" -ne 0 ]; then docker compose logs --no-color; fi; docker compose down --volumes; exit "$status"' EXIT
           for attempt in $(seq 1 60); do
             if curl -fsS -H "X-API-Key: $EINKXT_API_KEY" http://127.0.0.1:8000/api/health > /tmp/health.json; then break; fi
             sleep 2
           done
           grep -q '"status":"ok"' /tmp/health.json
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/api/health)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'X-API-Key: incorrect' http://127.0.0.1:8000/api/health)" = 401
+          curl -fsS http://127.0.0.1:8000/vendor/pdfjs/build/pdf.mjs > /tmp/served-pdf.mjs
+          curl -fsS http://127.0.0.1:8000/vendor/pdfjs/build/pdf.worker.mjs > /tmp/served-pdf.worker.mjs
+          cmp web/vendor/pdfjs/build/pdf.mjs /tmp/served-pdf.mjs
+          cmp web/vendor/pdfjs/build/pdf.worker.mjs /tmp/served-pdf.worker.mjs
           printf 'API bundle conversion test.\n' > /tmp/sample.txt
+          test "$(curl -s -o /dev/null -w '%{http_code}' -F 'file=@/tmp/sample.txt' -F 'output_format=fb2' http://127.0.0.1:8000/api/convert)" = 401
           curl -fsS -H "X-API-Key: $EINKXT_API_KEY" \
             -F 'file=@/tmp/sample.txt' -F 'output_format=fb2' -F 'backend=native' \
             -F 'options={}' http://127.0.0.1:8000/api/convert > /tmp/result.fb2

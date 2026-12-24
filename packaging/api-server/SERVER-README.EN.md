@@ -22,3 +22,5 @@ In app settings, enable **Use server**, enter the HTTPS address and the same API
 Run `docker compose logs -f` to view logs and `docker compose down` to stop the service. To update, extract the new archive into a separate directory, securely copy your `.env` and rebuild the container. Keep the key private. For public access, configure request rate and body-size limits on the reverse proxy, monitor available storage and back up your configuration.
 
 OCR uses the installed Russian and English Tesseract models. KFX is disabled. Large files require sufficient memory, temporary storage and upload capacity. Increasing the upload limit also requires adjusting the reverse proxy and tmpfs. The first build downloads the base image and Python/OS packages.
+
+The archive includes the pinned PDF.js browser runtime, fonts and WebAssembly assets. Building an archive from source downloads the pinned npm tarball and verifies its SHA-256. For offline packaging, pass `--pdfjs-tarball /path/to/pdfjs-dist-6.5.438.tgz` to `tools/package_api_server.py`.
