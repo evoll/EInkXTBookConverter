@@ -1,3 +1,10 @@
+## Stage 4.456 — browser batch recovery
+
+- Continue converting remaining books after an individual browser conversion or save failure.
+- Report the success count and the filename and error for each failed book.
+- Cover a failed EPUB followed by a successful TXT in the browser test matrix.
+- Synchronize version 0.4.456 and Android build 4456. Desktop releases remain deferred.
+
 ## Stage 4.455 — browser EPUB conformance
 
 - Validate browser-generated EPUB 2, EPUB 3 and KEPUB with pinned EPUBCheck.

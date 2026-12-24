@@ -65,3 +65,39 @@ def test_local_navigation_across_browsers():
         server.shutdown()
         server.server_close()
         thread.join()
+
+
+def test_batch_continues_after_invalid_book():
+    playwright = pytest.importorskip("playwright.sync_api")
+    browser_name = os.environ.get("EINKXT_TEST_BROWSER", "chromium")
+    if browser_name not in {"chromium", "firefox", "webkit"}:
+        raise ValueError(f"Unknown browser: {browser_name}")
+    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=str(ROOT / "web")))
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        with playwright.sync_playwright() as runtime:
+            options = {"executable_path": os.environ["EINKXT_BROWSER_EXECUTABLE"]} if os.environ.get("EINKXT_BROWSER_EXECUTABLE") else {}
+            browser = getattr(runtime, browser_name).launch(**options)
+            try:
+                page = browser.new_page(accept_downloads=True)
+                page.goto(f"http://127.0.0.1:{server.server_port}/")
+                page.locator("#language-button").click()
+                page.locator('[data-language="en"]').click()
+                page.locator("#files").set_input_files([
+                    {"name": "broken.epub", "mimeType": "application/epub+zip", "buffer": b"invalid zip"},
+                    {"name": "valid.txt", "mimeType": "text/plain", "buffer": b"A valid book."},
+                ])
+                with page.expect_download() as download:
+                    page.locator("#convert-books").click()
+                assert download.value.suggested_filename.startswith("valid.")
+                page.wait_for_function("document.querySelector('#convert-report').textContent.includes('Succeeded: 1/2')")
+                report = page.locator("#convert-report").inner_text()
+                assert "Conversion failed" in report and "broken.epub" in report
+                assert page.locator("#convert-books").is_enabled()
+            finally:
+                browser.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join()

@@ -1,3 +1,10 @@
+## Stage 4.456 — browser batch recovery
+
+- Continue a browser batch after individual conversion or save failures.
+- Report per-file errors and the number of successful conversions.
+- Test recovery in Chromium, Firefox and WebKit.
+- Synchronize version 0.4.456 and Android build 4456. Desktop releases remain deferred.
+
 ## Stage 4.455 — browser EPUB conformance
 
 - Validate browser-generated EPUB 2, EPUB 3 and KEPUB with pinned EPUBCheck.
