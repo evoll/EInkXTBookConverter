@@ -106,7 +106,10 @@ def test_android_concurrency_is_bounded_and_persisted() -> None:
     assert "int _concurrentBooks = 1" in MAIN
     assert "'concurrent_books': _concurrentBooks" in settings
     assert "min: 1, max: 4" in MAIN
-    assert "offset += _concurrentBooks" in converter
-    assert ".take(_concurrentBooks)" in converter
+    runner = (ROOT / "mobile/flutter/lib/book_batch_runner.dart").read_text(encoding="utf-8")
+    assert "runBookBatches<SelectedBook>" in converter
+    assert "concurrency: _concurrentBooks" in converter
+    assert "offset += concurrency" in runner
+    assert ".take(concurrency)" in runner
     assert "Future.wait<ConvertedBook?>" in converter
     assert "Books loaded and converted simultaneously" in MAIN
