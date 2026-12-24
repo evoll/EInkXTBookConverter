@@ -1,3 +1,10 @@
+## Stage 4.442 — compound archive import
+
+- Use Android document selection with display-name filtering for FB2.zip and FB3.zip; copy selected documents to the app cache on a worker.
+- Preserve queued cache files across canonical path aliases and retain relative folder paths.
+- Decode archived FB2 with the same encoding detection as standalone FB2 and resolve custom FB3 relationship paths in the browser.
+- Synchronize version 0.4.442, Web stage 4.442 and Android build 4442. Desktop releases remain deferred.
+
 ## Stage 4.441 — Android offline DOCX notes
 
 - Added Android DOCX footnote/endnote import with relationship-based part resolution, repeated references and note bodies.

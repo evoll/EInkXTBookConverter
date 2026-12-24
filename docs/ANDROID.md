@@ -1,3 +1,9 @@
+## Current Android status — version 0.4.442, Stage 4.442 / build 4442
+
+Android file selection uses the Storage Access Framework and filters compound extensions by document name. Selected documents are copied to app cache before queueing. Folder imports retain relative paths and cache cleanup preserves files still in the queue.
+
+Physical-device document-provider verification remains outstanding.
+
 ## Current Android status — version 0.4.441, Stage 4.441 / build 4441
 
 Stage 4.441 adds offline DOCX footnote and endnote import through OPC relationships, keeps repeated references and note bodies in the book model, and carries them into HTML, EPUB 2/3, FB2, DOCX, ODT, RTF, TXT and Markdown output.

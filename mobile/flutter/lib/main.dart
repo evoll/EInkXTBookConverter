@@ -827,6 +827,16 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   }
   Future<void> _pickBooks() async {
     final allowed = _allowedInputExtensions.map((extension) => extension.replaceFirst('.', '')).toList()..sort();
+    if (Platform.isAndroid) {
+      try {
+        final entries = await _directoryChannel.invokeMethod<List<dynamic>>('pickBookFiles', {'extensions': allowed});
+        if (entries != null && entries.isNotEmpty) await _importSafEntries(entries);
+      } catch (_) {
+        _showMessage(_t('Не удалось прочитать выбранные файлы. Проверьте доступ и выберите их снова.',
+            'Could not read the selected files. Check access and select them again.'));
+      }
+      return;
+    }
     final List<PlatformFile> files;
     try {
       files = await FilePicker.pickFiles(
@@ -899,78 +909,80 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       );
       if (entries == null || entries.isEmpty) return;
 
-      final existingKeys = _books
-          .map((book) => book.deduplicationKey)
-          .toSet();
-      final initialQueuedBytes = _books.fold<int>(0, (total, book) => total + book.queuedSizeBytes);
-      final cacheRootPath = await _directoryChannel.invokeMethod<String>(
-        'getFolderImportCacheRoot',
-      );
-      if (cacheRootPath == null || cacheRootPath.isEmpty) {
-        throw StateError('Android folder-import cache root is unavailable.');
-      }
-      final imported = await _folderImportService.readEntries(
-        entries,
-        cacheRootPath: cacheRootPath,
-        allowedExtensions: _allowedInputExtensions,
-        existingKeys: existingKeys,
-        initialQueuedBytes: initialQueuedBytes,
-        initialQueuedBooks: _books.length,
-      );
-      final picked = imported.books
-          .map((book) => SelectedBook(
-                book.name,
-                null,
-                displayName: book.displayName,
-                relativePath: book.relativePath,
-                sourcePath: book.path,
-                sizeBytes: book.sizeBytes,
-                deduplicationKey: book.deduplicationKey,
-              ))
-          .toList(growable: false);
-      await _addBooks(picked);
-      await _folderCacheHandoff.cleanupUnusedEntries(
-        entries,
-        cacheRootPath: cacheRootPath,
-        retainedPaths: _books.map((book) => book.sourcePath).whereType<String>().toSet(),
-      );
-
-      if (imported.skippedUnsupported > 0) {
-        _showMessage(_t(
-          'Пропущено неподдерживаемых файлов в папке: ${imported.skippedUnsupported}.',
-          'Skipped unsupported files in folder: ${imported.skippedUnsupported}.',
-        ));
-      }
-      if (imported.skippedDuplicates > 0) {
-        _showMessage(_t(
-          'Пропущено повторяющихся файлов: ${imported.skippedDuplicates}.',
-          'Skipped duplicate files: ${imported.skippedDuplicates}.',
-        ));
-      }
-      if (imported.skippedLimits > 0) {
-        _showMessage(_t(
-          'Пропущено файлов из-за лимитов очереди или размера: ${imported.skippedLimits}.',
-          'Skipped files due to queue or file-size limits: ${imported.skippedLimits}.',
-        ));
-      }
-      if (imported.readFailures > 0) {
-        _showMessage(_t(
-          'Не удалось прочитать файлов из папки: ${imported.readFailures}.',
-          'Could not read files from folder: ${imported.readFailures}.',
-        ));
-      }
-      if (picked.isEmpty &&
-          imported.skippedUnsupported == 0 &&
-          imported.skippedDuplicates == 0 &&
-          imported.skippedLimits == 0 &&
-          imported.readFailures == 0) {
-        _showMessage(_t('В папке не найдено поддерживаемых книг.', 'No supported books were found in the folder.'));
-      }
+      await _importSafEntries(entries, fromFolder: true);
     } catch (_) {
       _showMessage(_t(
         'Не удалось открыть папку. Проверьте разрешение на доступ и попробуйте выбрать её снова.',
         'Could not open the folder. Check access permission and try selecting it again.',
       ));
+    }
+  }
+
+  Future<void> _importSafEntries(List<dynamic> entries, {bool fromFolder = false}) async {
+    final existingKeys = _books
+        .map((book) => book.deduplicationKey)
+        .toSet();
+    final initialQueuedBytes = _books.fold<int>(0, (total, book) => total + book.queuedSizeBytes);
+    final cacheRootPath = await _directoryChannel.invokeMethod<String>('getFolderImportCacheRoot');
+    if (cacheRootPath == null || cacheRootPath.isEmpty) {
+      throw StateError('Android book-import cache root is unavailable.');
+    }
+    final imported = await _folderImportService.readEntries(
+      entries,
+      cacheRootPath: cacheRootPath,
+      allowedExtensions: _allowedInputExtensions,
+      existingKeys: existingKeys,
+      initialQueuedBytes: initialQueuedBytes,
+      initialQueuedBooks: _books.length,
+    );
+    final picked = imported.books
+        .map((book) => SelectedBook(
+              book.name,
+              null,
+              displayName: book.displayName,
+              relativePath: book.relativePath,
+              sourcePath: book.path,
+              sizeBytes: book.sizeBytes,
+              deduplicationKey: book.deduplicationKey,
+            ))
+        .toList(growable: false);
+    await _addBooks(picked);
+    await _folderCacheHandoff.cleanupUnusedEntries(
+      entries,
+      cacheRootPath: cacheRootPath,
+      retainedPaths: _books.map((book) => book.sourcePath).whereType<String>().toSet(),
+    );
+
+    if (imported.skippedUnsupported > 0) {
+      _showMessage(_t(
+        'Пропущено неподдерживаемых файлов: ${imported.skippedUnsupported}.',
+        'Skipped unsupported files: ${imported.skippedUnsupported}.',
+      ));
+    }
+    if (imported.skippedDuplicates > 0) {
+      _showMessage(_t(
+        'Пропущено повторяющихся файлов: ${imported.skippedDuplicates}.',
+        'Skipped duplicate files: ${imported.skippedDuplicates}.',
+      ));
+    }
+    if (imported.skippedLimits > 0) {
+      _showMessage(_t(
+        'Пропущено файлов из-за лимитов очереди или размера: ${imported.skippedLimits}.',
+        'Skipped files due to queue or file-size limits: ${imported.skippedLimits}.',
+      ));
+    }
+    if (imported.readFailures > 0) {
+      _showMessage(_t(
+        'Не удалось прочитать файлов: ${imported.readFailures}.',
+        'Could not read files: ${imported.readFailures}.',
+      ));
+    }
+    if (fromFolder && picked.isEmpty &&
+        imported.skippedUnsupported == 0 &&
+        imported.skippedDuplicates == 0 &&
+        imported.skippedLimits == 0 &&
+        imported.readFailures == 0) {
+      _showMessage(_t('В папке не найдено поддерживаемых книг.', 'No supported books were found in the folder.'));
     }
   }
 
