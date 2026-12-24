@@ -78,10 +78,36 @@ void main() {
       if (format == 'docx') {
         expect(text, contains('<w:gridSpan w:val="2"/>'));
         expect(text, contains('<w:vMerge/>'));
+        expect(text, contains('<w:tblHeader/>'));
+        final roundTrip = await service.convert(fileName: 'table.docx', input: result.bytes, outputFormat: 'epub');
+        final epub = ZipDecoder().decodeBytes(roundTrip.bytes, verify: true);
+        final chapters = epub.files.where((f) => f.isFile && f.name.endsWith('.xhtml'))
+            .map((f) => utf8.decode(f.content)).join();
+        expect(chapters, contains('<th colspan="2" rowspan="2">'));
       } else {
         expect(text, contains('colspan="2"'));
         expect(text, contains('rowspan="2"'));
+        expect(text, contains('<th colspan="2" rowspan="2">'));
       }
+    }
+  });
+
+  test('FictionBook table links remain readable in Office exports', () async {
+    const source = '''<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"
+      xmlns:l="http://www.w3.org/1999/xlink">
+    <description><title-info><book-title>Links</book-title><lang>en</lang></title-info></description>
+    <body><section><table><tr><td><a l:href="https://example.org/book">Source</a></td></tr></table>
+    </section></body></FictionBook>''';
+    const service = ConversionService();
+    for (final format in ['docx', 'odt']) {
+      final result = await service.convert(fileName: 'links.fb2',
+          input: Uint8List.fromList(utf8.encode(source)), outputFormat: format);
+      final files = ZipDecoder().decodeBytes(result.bytes, verify: true);
+      final content = files.files.firstWhere((f) =>
+          f.name == (format == 'docx' ? 'word/document.xml' : 'content.xml'));
+      final text = utf8.decode(content.content);
+      expect(text, contains('Source (https://example.org/book)'));
+      expect(text, isNot(contains('EINKXT_LINK:')));
     }
   });
 }

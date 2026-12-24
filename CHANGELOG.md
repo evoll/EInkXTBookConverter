@@ -1,3 +1,9 @@
+## Stage 4.474 — Android table headers and links
+
+- Preserve FictionBook header cells through HTML, EPUB and FictionBook exports, and repeat header rows in Word.
+- Expand links inside table cells to readable destinations in Office exports.
+- Synchronize version 0.4.474 and Android build 4474. Desktop releases remain deferred.
+
 ## Stage 4.473 — Android FictionBook tables
 
 - Preserve table cell spans when importing and exporting FB2/FB3 on Android and when exporting DOCX tables to FictionBook.

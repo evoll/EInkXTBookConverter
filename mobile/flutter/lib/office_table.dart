@@ -34,7 +34,10 @@ String encodeFb2Table(XmlElement table, String Function(XmlNode) inline) {
         throw const FormatException('Invalid FictionBook table grid.');
       }
       final value = inline(cell).trim();
-      cells.add(<String, Object>{'width': width, 'height': height, 'blocks': <Object>[if (value.isNotEmpty) value]});
+      cells.add(<String, Object>{
+        'width': width, 'height': height, 'header': cell.name.local == 'th',
+        'blocks': <Object>[if (value.isNotEmpty) value],
+      });
       if (height > 1) {
         for (var i = 0; i < width; i++) { occupied[column + i] = height; }
       }
@@ -69,6 +72,8 @@ String encodeOfficeTable(XmlElement table, String Function(XmlElement) paragraph
       final cells = <Map<String, Object>>[];
       final next = <int, Map<String, Object>>{};
       final before = _child(row, 'trPr');
+      final headerNode = before == null ? null : _child(before, 'tblHeader');
+      final header = headerNode != null && !const {'0', 'false', 'off'}.contains(_attribute(headerNode, 'val'));
       var column = int.tryParse(before == null ? '' : _attribute(_child(before, 'gridBefore') ?? before, 'val')) ?? 0;
       if (column < 0 || column > 4096) throw const FormatException('Invalid DOCX table grid.');
       final extended = <Map<String, Object>>{};
@@ -95,7 +100,7 @@ String encodeOfficeTable(XmlElement table, String Function(XmlElement) paragraph
           (origin['blocks'] as List<Object>).addAll(blocks);
           for (var i = 0; i < span; i++) { next[column + i] = origin; }
         } else {
-          final item = <String, Object>{'width': span, 'height': 1, 'blocks': blocks};
+          final item = <String, Object>{'width': span, 'height': 1, 'header': header, 'blocks': blocks};
           cells.add(item);
           if (merge != null && _attribute(merge, 'val') == 'restart') {
             for (var i = 0; i < span; i++) { next[column + i] = item; }
@@ -122,16 +127,32 @@ String officeTableText(String marker) {
   return flatten(_decode(marker));
 }
 
+/// Apply text-only transformations to cells without altering their geometry.
+String mapOfficeTableText(String marker, String Function(String) transform) {
+  if (!isOfficeTable(marker)) return transform(marker);
+  Map<String, Object> mapTable(Map<String, dynamic> table) => <String, Object>{
+    'rows': (table['rows'] as List).map((row) => (row as List).map((cell) => <String, Object>{
+      'width': cell['width'] as int,
+      'height': cell['height'] as int,
+      'header': cell['header'] == true,
+      'blocks': (cell['blocks'] as List).map((block) =>
+          block is String ? transform(block) : mapTable(block as Map<String, dynamic>)).toList(),
+    }).toList()).toList(),
+  };
+  return _encodeTable(mapTable(_decode(marker)));
+}
+
 /// Render paragraphs through the caller's existing image/link/note renderer.
 String officeTableHtml(String marker, String Function(String) inline) {
   String render(Map<String, dynamic> table) {
     final rows = (table['rows'] as List).map((row) {
       final cells = (row as List).map((cell) {
         final width = cell['width'] as int, height = cell['height'] as int;
+        final tag = cell['header'] == true ? 'th' : 'td';
         final spans = (width > 1 ? ' colspan="$width"' : '') + (height > 1 ? ' rowspan="$height"' : '');
         final blocks = (cell['blocks'] as List).map((block) => block is String
             ? '<p>${inline(block)}</p>' : render(block as Map<String, dynamic>)).join();
-        return '<td$spans>$blocks</td>';
+        return '<$tag$spans>$blocks</$tag>';
       }).join();
       return '<tr>$cells</tr>';
     }).join();
@@ -149,10 +170,11 @@ String officeTableFb2(String marker, String Function(String) inline) {
   final rows = (_decode(marker)['rows'] as List).map((row) {
     final cells = (row as List).map((cell) {
       final width = cell['width'] as int, height = cell['height'] as int;
+      final tag = cell['header'] == true ? 'th' : 'td';
       final spans = (width > 1 ? ' colspan="$width"' : '') + (height > 1 ? ' rowspan="$height"' : '');
       final content = (cell['blocks'] as List).map((block) =>
           block is String ? inline(block) : cellText(block as Map<String, dynamic>)).join(' ');
-      return '<td$spans>$content</td>';
+      return '<$tag$spans>$content</$tag>';
     }).join();
     return '<tr>${cells.isEmpty ? '<td/>' : cells}</tr>';
   }).join();
@@ -165,6 +187,7 @@ String officeTableDocx(String marker, String Function(String) paragraph) {
     final rows = StringBuffer();
     var columns = 0;
     for (final row in table['rows'] as List) {
+      final rowCells = row as List;
       final next = <int, ({int width, int remaining})>{};
       final cells = StringBuffer();
       var column = 0;
@@ -177,7 +200,7 @@ String officeTableDocx(String marker, String Function(String) paragraph) {
           column += item.width;
         }
       }
-      for (final cell in row as List) {
+      for (final cell in rowCells) {
         continuations();
         final width = cell['width'] as int, height = cell['height'] as int;
         final props = (width > 1 ? '<w:gridSpan w:val="$width"/>' : '') +
@@ -192,7 +215,8 @@ String officeTableDocx(String marker, String Function(String) paragraph) {
       continuations();
       if (column > columns) columns = column;
       active..clear()..addAll(next);
-      rows.write('<w:tr>$cells</w:tr>');
+      final header = rowCells.isNotEmpty && rowCells.every((cell) => cell['header'] == true);
+      rows.write('<w:tr>${header ? '<w:trPr><w:tblHeader/></w:trPr>' : ''}$cells</w:tr>');
     }
     final grid = List<String>.filled(columns, '<w:gridCol w:w="2400"/>').join();
     return '<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/></w:tblPr><w:tblGrid>$grid</w:tblGrid>$rows</w:tbl>';

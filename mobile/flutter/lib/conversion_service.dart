@@ -5862,9 +5862,8 @@ class ConversionService {
 
   BookContent _flattenLinksForOffice(BookContent book) {
     if (book.links.isEmpty) return book;
-    String flatten(String value) => _replaceLinkMarkersWithText(
-      value, book.links, book.assets, markdown: false,
-    );
+    String flatten(String value) => mapOfficeTableText(value, (text) =>
+        _replaceLinkMarkersWithText(text, book.links, book.assets, markdown: false));
     return BookContent(
       title: book.title,
       author: book.author,
