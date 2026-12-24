@@ -13,9 +13,11 @@ EPUBCHECK_ZIP="$EPUBCHECK_ROOT/epubcheck-${EPUBCHECK_VERSION}.zip"
 SAMPLE_DIR="$1"
 
 mkdir -p "$EPUBCHECK_ROOT"
-curl --fail --location --retry 3 \
-  "https://github.com/w3c/epubcheck/releases/download/v${EPUBCHECK_VERSION}/epubcheck-${EPUBCHECK_VERSION}.zip" \
-  --output "$EPUBCHECK_ZIP"
+if [[ ! -f "$EPUBCHECK_ZIP" ]]; then
+  curl --fail --location --retry 3 \
+    "https://github.com/w3c/epubcheck/releases/download/v${EPUBCHECK_VERSION}/epubcheck-${EPUBCHECK_VERSION}.zip" \
+    --output "$EPUBCHECK_ZIP"
+fi
 printf '%s  %s\n' "$EPUBCHECK_SHA256" "$EPUBCHECK_ZIP" | sha256sum --check --status
 unzip -o -q "$EPUBCHECK_ZIP" -d "$EPUBCHECK_ROOT"
 EPUBCHECK_JAR="$(find "$EPUBCHECK_ROOT" -type f -name epubcheck.jar -print -quit)"

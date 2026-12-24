@@ -40,9 +40,9 @@ def test_local_navigation_across_browsers():
                     const {auditEpub, convertBook, unzip} = await import('./local-converter.js');
                     const file = new File([Uint8Array.from(atob(data), c => c.charCodeAt(0))], 'notes.epub');
                     const results = [];
-                    for (const format of ['epub3', 'fb2', 'fb3zip']) {
+                    for (const format of ['epub2', 'epub3', 'fb2', 'fb3zip']) {
                         const output = await convertBook(file, format, {});
-                        const epub = format === 'epub3' ? output :
+                        const epub = format.startsWith('epub') ? output :
                             await convertBook(new File([output.blob], output.filename), 'epub3', {});
                         const epubFile = new File([epub.blob], epub.filename);
                         const navigation = (await auditEpub(epubFile)).navigation;

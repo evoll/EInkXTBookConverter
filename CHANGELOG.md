@@ -1,3 +1,11 @@
+## Stage 4.455 — browser EPUB conformance
+
+- Validate browser-generated EPUB 2, EPUB 3 and KEPUB with pinned EPUBCheck.
+- Normalize HTML5 markup for EPUB 2 and preserve note semantics through class markers.
+- Retain vocabulary prefixes and package metadata resources in EPUB 3 exports.
+- Avoid inserting Kobo spans in text-only elements and preserve existing Kobo locations.
+- Synchronize version 0.4.455 and Android build 4455. Desktop releases remain deferred.
+
 ## Stage 4.454 — self-hosted PDF runtime
 
 - Include the pinned PDF.js runtime and supporting assets in the VPS server archive.
