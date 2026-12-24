@@ -1,7 +1,7 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.449.0';
-import {writeKf8} from './kf8-browser.js?v=4.449.0';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.449.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.450.0';
+import {writeKf8} from './kf8-browser.js?v=4.450.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.450.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -695,6 +695,12 @@ function rewriteChapter(ch,index,b){
  for(const el of d.body.querySelectorAll('[src],[href]'))for(const attr of ['src','href']){if(!el.hasAttribute(attr))continue;const href=el.getAttribute(attr)||'';if(!href||/^(https?:|data:|mailto:|#|\/\/)/i.test(href))continue;const match=href.match(/^([^?#]*)([?#].*)?$/),ref=match?.[1]||'',suffix=match?.[2]||'';if(!ref)continue;let target;try{target=pathResolve(pathBase(ch.sourcePath),ref);}catch{continue;}let out;if(b.spineMap?.has(target))out='OEBPS/text/chapter'+b.spineMap.get(target)+'.xhtml';else if(resourceMap.has(target))out=resourceMap.get(target);else continue;el.setAttribute(attr,relativePath('OEBPS/text/chapter'+index+'.xhtml',out)+suffix);}
  return d.body.innerHTML;
 }
+// HTML serialization emits void tags and named entities that are invalid in XHTML.
+function serializeXhtmlFragment(html){
+ const doc=new DOMParser().parseFromString('<html><body>'+html+'</body></html>','text/html');
+ const serializer=new XMLSerializer();
+ return [...doc.body.childNodes].map(node=>serializer.serializeToString(node)).join('');
+}
 function koboWrapHtml(html,chapterIndex){const d=new DOMParser().parseFromString('<html><body>'+sanitize(html)+'</body></html>','text/html'),walker=d.createTreeWalker(d.body,NodeFilter.SHOW_TEXT),texts=[];let n,count=0;while((n=walker.nextNode()))if(n.nodeValue.trim()&&!/^(script|style)$/i.test(n.parentElement?.tagName||''))texts.push(n);for(const textNode of texts){const span=d.createElement('span');span.className='koboSpan';span.id='kobo.'+(chapterIndex+1)+'.'+(++count);span.textContent=textNode.nodeValue;textNode.replaceWith(span);}return d.body.innerHTML;}
 const DC_METADATA='http://purl.org/dc/elements/1.1/';
 const OPF_METADATA='http://www.idpf.org/2007/opf';
@@ -872,7 +878,7 @@ async function toEpub(b,version,kepub=false,opts={}){
  const prefix=version==='3.0'&&b.epubPrefix?' prefix="'+esc(b.epubPrefix)+'"':'';
  entries.push(['OEBPS/content.opf',enc.encode('<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="'+version+'" unique-identifier="'+esc(metadata.uidId)+'"'+prefix+'>'+metadata.xml+'<manifest>'+chapManifest+resourceManifest+navItem+'</manifest><spine'+spineAttrs+'>'+spine+'</spine></package>')]);
  if(version==='3.0')entries.push(['OEBPS/nav.xhtml',enc.encode('<?xml version="1.0" encoding="UTF-8"?>'+nav)]);else entries.push(['OEBPS/toc.ncx',enc.encode('<?xml version="1.0" encoding="UTF-8"?>'+ncx)]);
- b.chapters.forEach((c,i)=>entries.push(['OEBPS/text/chapter'+i+'.xhtml',enc.encode('<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>'+esc(c.title)+'</title></head><body>'+(kepub?koboWrapHtml(rewriteChapter(c,i,b),i):rewriteChapter(c,i,b))+'</body></html>')]));
+ b.chapters.forEach((c,i)=>entries.push(['OEBPS/text/chapter'+i+'.xhtml',enc.encode('<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>'+esc(c.title)+'</title></head><body>'+serializeXhtmlFragment(kepub?koboWrapHtml(rewriteChapter(c,i,b),i):rewriteChapter(c,i,b))+'</body></html>')]));
  for(const r of b.resources||[])entries.push([r.path,r.data]);
  return zip(entries,'application/epub+zip',opts.output_compression||'standard');
 }
