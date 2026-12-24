@@ -72,6 +72,8 @@ Uint8List _testEpub({String chapterOne = 'Первая глава.', String chap
 
 Uint8List _crossSpineNotesEpub({bool wrongBacklink = false}) {
   final archive = Archive();
+  final mime = utf8.encode('application/epub+zip');
+  archive.add(ArchiveFile.noCompress('mimetype', mime.length, mime));
   archive.add(ArchiveFile.string('META-INF/container.xml',
       '<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
       '<rootfiles><rootfile full-path="OEBPS/package.opf"/></rootfiles></container>'));
