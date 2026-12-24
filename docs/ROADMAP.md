@@ -1,3 +1,9 @@
+## Stage 4.467 — Android archive handoff regression coverage
+
+- Exercise cached FB2.zip and FB3.zip through queue handoff, path retention and conversion.
+- Document table and PDF fidelity limits and link both VPS instructions.
+- Synchronize version 0.4.467 and Android build 4467. Desktop releases remain deferred.
+
 ## Stage 4.466 — table export and ZIP input limits
 
 - Preserve merged cells in browser DOCX export and grouped rows and inline content in native DOCX export.
