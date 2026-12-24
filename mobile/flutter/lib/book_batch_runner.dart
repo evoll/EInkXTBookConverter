@@ -14,6 +14,7 @@ Future<void> runBookBatches<T>({
   }
   for (var offset = startIndex; offset < snapshot.length; offset += concurrency) {
     if (shouldStop()) break;
-    await runBatch(snapshot.skip(offset).take(concurrency).toList(growable: false));
+    final end = offset + concurrency < snapshot.length ? offset + concurrency : snapshot.length;
+    await runBatch(snapshot.sublist(offset, end));
   }
 }

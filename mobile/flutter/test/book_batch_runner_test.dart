@@ -52,4 +52,19 @@ void main() {
     await expectLater(runBookBatches<int>(books: [1], concurrency: 0,
       shouldStop: () => false, runBatch: (_) async {}), throwsArgumentError);
   });
+
+  test('large batches resume without duplicates after cancellation', () async {
+    final books = List<int>.generate(1000, (index) => index);
+    final saved = <int>[];
+    await runBookBatches<int>(
+      books: books, concurrency: 4, shouldStop: () => saved.length >= 996,
+      runBatch: (batch) async { saved.addAll(batch); },
+    );
+    expect(saved.length, 996);
+    await runBookBatches<int>(
+      books: books, concurrency: 3, startIndex: saved.length, shouldStop: () => false,
+      runBatch: (batch) async { saved.addAll(batch); },
+    );
+    expect(saved, books);
+  });
 }

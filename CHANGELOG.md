@@ -1,3 +1,9 @@
+## Stage 4.471 — large Android batch resumption
+
+- Use direct list slices for batch scheduling.
+- Test cancellation and resumption of a 1,000-book queue without duplicates.
+- Synchronize version 0.4.471 and Android build 4471. Desktop releases remain deferred.
+
 ## Stage 4.470 — Android DOCX fixture correction
 
 - Include the required content-types part in the nested-table test fixture.
