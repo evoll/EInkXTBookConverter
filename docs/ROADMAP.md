@@ -1,3 +1,9 @@
+## Stage 4.462 — Android DOCX numbering overrides
+
+- Honor replacement numbering levels and legal decimal formatting in Android DOCX imports.
+- Preserve zero-padded DOCX numbers in native and browser imports.
+- Synchronize version 0.4.462 and Android build 4462. Desktop releases remain deferred.
+
 ## Stage 4.461 — composite DOCX numbering
 
 - Preserve custom multilevel list markers and legal decimal numbering in native and browser imports.

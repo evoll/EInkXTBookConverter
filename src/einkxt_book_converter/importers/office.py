@@ -239,7 +239,7 @@ def _format_docx_counter(value: int, fmt: str) -> str:
             count, value = divmod(value, amount)
             roman += symbol * count
         return roman.lower() if fmt == "lowerRoman" else roman
-    return str(value)
+    return f"{value:02d}" if fmt == "decimalZero" else str(value)
 
 
 def _docx_custom_marker(levels: dict[int, tuple[str, int, str, bool]], counters: dict[int, int], level: int) -> str:
@@ -247,7 +247,7 @@ def _docx_custom_marker(levels: dict[int, tuple[str, int, str, bool]], counters:
     if fmt in {"bullet", "none"} or not marker:
         return ""
     # Native HTML list styles already represent the common single-level marker.
-    if marker == f"%{level + 1}.":
+    if marker == f"%{level + 1}." and (fmt != "decimalZero" or legal):
         return ""
     def substitute(match: re.Match[str]) -> str:
         index = int(match.group(1)) - 1

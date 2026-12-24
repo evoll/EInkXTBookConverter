@@ -221,7 +221,7 @@ Uint8List _testDocx({
   return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
 }
 
-Uint8List _testDocxWithCompositeNumbering() {
+Uint8List _testDocxWithCompositeNumbering({bool legal = false}) {
   final source = ZipDecoder().decodeBytes(_testDocx());
   final archive = Archive();
   const originalList =
@@ -276,7 +276,7 @@ Uint8List _testDocxWithCompositeNumbering() {
     '<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimalZero"/>'
     '<w:lvlText w:val="%1."/></w:lvl>'
     '<w:lvl w:ilvl="1"><w:start w:val="1"/><w:numFmt w:val="lowerLetter"/>'
-    '<w:lvlText w:val="%1.%2)"/></w:lvl>'
+    '<w:lvlText w:val="%1.%2)"/>${legal ? '<w:isLgl/>' : ''}</w:lvl>'
     '<w:lvl w:ilvl="2"><w:start w:val="1"/><w:numFmt w:val="upperRoman"/>'
     '<w:lvlText w:val="%1.%2.%3."/></w:lvl>'
     '</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>'
@@ -663,6 +663,17 @@ void main() {
     expect(text, contains('01.b.I. Third level one'));
     expect(text, contains('01.b.II. Third level two'));
     expect(text, contains('02. Top level two'));
+  });
+
+  test('renders legal DOCX numbering with decimal ancestors', () async {
+    final result = await service.convert(
+      fileName: 'legal.docx',
+      input: _testDocxWithCompositeNumbering(legal: true),
+      outputFormat: 'txt',
+    );
+    final text = utf8.decode(result.bytes);
+    expect(text, contains('1.1) Nested one'));
+    expect(text, contains('1.2) Nested two'));
   });
 
   test('preserves DOCX Heading 2–3 boundaries in reading order', () async {
