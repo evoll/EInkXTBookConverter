@@ -163,7 +163,8 @@ def test_failed_batch_folder_write_disables_destination_for_remaining_books() ->
         "} else {\n            final savedUri = await FilePicker.saveFile(", 1
     )[0]
 
-    failure_handler = save_branch.split("} catch (_) {", 1)[1]
+    failure_handler = save_branch.split("} catch (error) {", 1)[1]
+    assert failure_handler.index("output_backup_retained") < failure_handler.index("outputFolder = null")
     disable_destination = failure_handler.index("outputFolder = null")
     fallback_picker = failure_handler.index("FilePicker.saveFile(")
     failure_message = failure_handler.split("FilePicker.saveFile(", 1)[0]
