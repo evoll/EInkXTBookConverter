@@ -1453,11 +1453,13 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           }
       });
     } finally {
-      if (mounted) setState(() {
-        _busy = false;
-        _hasRun = true;
-        _batchCancelled = _cancelRequested && _completedBooks < _runTotal;
-      });
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _hasRun = true;
+          _batchCancelled = _cancelRequested && _completedBooks < _runTotal;
+        });
+      }
     }
   }
 
