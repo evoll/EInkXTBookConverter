@@ -1,3 +1,8 @@
+## Stage 4.478 — candidate APK verification diagnostics
+
+- Verify candidate APK signatures and package metadata with explicit failure messages.
+- Synchronize version 0.4.478 and Android build 4478. Desktop releases remain deferred.
+
 ## Stage 4.477 — PDF table text preservation
 
 - Preserve table cell text and mixed inline content in native reflowed PDF exports.

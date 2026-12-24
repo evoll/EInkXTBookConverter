@@ -87,14 +87,8 @@ jobs:
           done
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
           AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)"
-          BUILD_NUMBER="${VERSION#0.}"
-          BUILD_NUMBER="${BUILD_NUMBER//./}"
           for apk in ../../dist/beta/*.apk; do
-            CERT="$("$APKSIGNER" verify --print-certs "$apk" | sed -nE 's/^.*certificate SHA-256 digest:[[:space:]]*([[:xdigit:]:]+).*$/\1/ip' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
-            [[ "$CERT" == "683a8857b7d6f72a5bd4b1bec5feb104ddffbc463d0631d0f9426526b4511307" ]]
-            BADGING="$("$AAPT" dump badging "$apk")"
-            grep -F "package: name='com.einkxt.flutter' versionCode='$BUILD_NUMBER'" <<< "$BADGING" > /dev/null
-            grep -F "versionName='$VERSION'" <<< "$BADGING" > /dev/null
+            python ../../tools/verify_candidate_apk.py --aapt "$AAPT" --apksigner "$APKSIGNER" --version "$VERSION" "$apk"
           done
       - name: Package VPS bundle and checksums
         env:
