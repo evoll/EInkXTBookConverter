@@ -15,6 +15,7 @@ SERVER_FILES = {
     "env.example": "env.example",
     "Caddyfile.example": "Caddyfile.example",
     "README.md": "SERVER-README.md",
+    "README.en.md": "README.en.md",
 }
 
 

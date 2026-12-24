@@ -1,0 +1,24 @@
+# EInkXT Book Converter — API server
+
+English · Russian instructions are in `SERVER-README.md` in the archive and `README.md` in the source directory.
+
+Deploy your own conversion server on a VPS with Docker Engine and Docker Compose.
+
+## Start
+
+1. Extract the archive and open the directory containing `compose.yaml`.
+2. Run `cp env.example .env`. Generate a random key with `openssl rand -hex 32` and set `EINKXT_API_KEY` in `.env` to that value. Restrict access with `chmod 600 .env`.
+3. Run `docker compose up -d --build`.
+4. Check the service locally with `curl -H "X-API-Key: YOUR_KEY" http://127.0.0.1:8000/api/health`. The response contains the status and version.
+
+The container is bound to the VPS loopback interface. To access it from your phone, configure an HTTPS reverse proxy. `Caddyfile.example` provides an example for Caddy installed on the VPS. Replace the domain, point its DNS records to the VPS and apply the Caddy configuration. Allow ports 80 and 443 for Caddy according to your firewall rules. Do not expose port 8000 to the internet.
+
+## Android
+
+In app settings, enable **Use server**, enter the HTTPS address and the same API key, then select **Test connection**. To send books that can also be converted locally to the server, enable **Prefer server conversion**. Books are transmitted when the server conversion route is used. Disabling the server returns to local processing.
+
+## Maintenance
+
+Run `docker compose logs -f` to view logs and `docker compose down` to stop the service. To update, extract the new archive into a separate directory, securely copy your `.env` and rebuild the container. Keep the key private. For public access, configure request rate and body-size limits on the reverse proxy, monitor available storage and back up your configuration.
+
+OCR uses the installed Russian and English Tesseract models. KFX is disabled. Large files require sufficient memory, temporary storage and upload capacity. Increasing the upload limit also requires adjusting the reverse proxy and tmpfs. The first build downloads the base image and Python/OS packages.
