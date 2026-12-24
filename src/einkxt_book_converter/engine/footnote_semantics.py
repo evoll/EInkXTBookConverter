@@ -20,43 +20,79 @@ def _walk(node: ContentNode):
     for child in node.children:
         yield from _walk(child)
 
+def _semantics(node: ContentNode) -> set[str]:
+    names = {"role", "rel", "type", "epub:type", EPUB_TYPE}
+    return {token.lower() for key, value in node.attributes.items() if key in names
+            for token in value.split()}
+
+
 def inspect_footnotes(book: BookDocument) -> FootnoteReport:
-    """Report recognized note/noteref nodes and backlink coverage; never mutates."""
+    """Inspect explicit note roles and links, resolving EPUB paths per spine document."""
+    from collections import Counter
+    import posixpath
+    from urllib.parse import unquote, urlsplit
+    from .scoped_links import _paths
+
     report = FootnoteReport()
-    ids: dict[str, ContentNode] = {}
-    refs: list[tuple[str, str]] = []
-    note_refs: dict[str, set[str]] = {}
-    for node in book.walk():
-        attrs = _attrs(node)
-        ident = attrs.get('id', '')
-        if ident:
-            ids[ident] = node
-        role = ' '.join((attrs.get('type', ''), attrs.get('role', ''), attrs.get('epub:type', ''), attrs.get('rel', ''))).lower()
-        if ident and any(x in role for x in ('footnote', 'endnote', 'doc-footnote', 'doc-endnote')):
-            report.note_ids.add(ident)
-        if ident and ('noteref' in role or 'doc-noteref' in role):
-            report.noteref_ids.add(ident)
-        href = attrs.get('href', '')
-        if href.startswith('#') and ('noteref' in role or 'doc-noteref' in role):
-            refs.append((ident, href[1:]))
-        if href.startswith('#') and 'backlink' in role:
-            note_refs.setdefault(href[1:], set()).add(ident)
-    for ref_id, target in refs:
-        if target not in report.note_ids:
-            report.noterefs_without_targets.add(ref_id or target)
-    for note_id in report.note_ids:
-        linked_refs = set(note_refs.get(note_id, set()))
-        note_node = ids.get(note_id)
-        if note_node:
-            for subnode in _walk(note_node):
-                subattrs = _attrs(subnode)
-                if 'backlink' in subattrs.get('rel', '').lower().split():
-                    target = subattrs.get('href', '')
-                    if target.startswith('#'):
-                        linked_refs.add(target[1:])
-        report.backlinks_by_note[note_id] = linked_refs
-        if not linked_refs:
-            report.notes_without_backlinks.add(note_id)
+    paths = _paths(book)
+    path_indices = {path: i for i, path in enumerate(paths) if path}
+    ids = [Counter(n.attributes["id"] for n in _walk(body) if n.attributes.get("id"))
+           for body in book.bodies]
+    global_ids = Counter()
+    for counts in ids:
+        global_ids.update(counts)
+    note_roles = {"footnote", "endnote", "doc-footnote", "doc-endnote"}
+    ref_roles = {"noteref", "doc-noteref"}
+    back_roles = {"backlink", "doc-backlink"}
+    refs = []
+    backlinks = []
+
+    def resolve(index, href):
+        parsed = urlsplit(href)
+        if parsed.scheme or parsed.netloc or not parsed.fragment:
+            return None
+        fragment = unquote(parsed.fragment)
+        if parsed.path:
+            path = posixpath.normpath(posixpath.join(posixpath.dirname(paths[index]), unquote(parsed.path)))
+            target = path_indices.get(path)
+            return (target, fragment) if target is not None and ids[target][fragment] == 1 else None
+        if ids[index][fragment] == 1:
+            return index, fragment
+        if not paths[index] and global_ids[fragment] == 1:
+            return next((i, fragment) for i, counts in enumerate(ids) if counts[fragment])
+        return None
+
+    for index, body in enumerate(book.bodies):
+        stack = [(body, None)]
+        while stack:
+            node, parent_note = stack.pop()
+            roles = _semantics(node)
+            ident = node.attributes.get("id", "")
+            context = (index, ident) if ident and roles & note_roles else parent_note
+            if ident and roles & note_roles:
+                report.note_ids.add(ident)
+            if ident and roles & ref_roles:
+                report.noteref_ids.add(ident)
+            href = node.attributes.get("href", node.attributes.get("{http://www.w3.org/1999/xlink}href", ""))
+            if href and roles & ref_roles:
+                refs.append(((index, ident), resolve(index, href)))
+            if href and roles & back_roles and context:
+                backlinks.append((context, resolve(index, href)))
+            stack.extend((child, context) for child in reversed(node.children))
+    notes = {(i, n.attributes["id"]) for i, body in enumerate(book.bodies) for n in _walk(body)
+             if n.attributes.get("id") and _semantics(n) & note_roles}
+    linked = {}
+    ref_targets = {ref: target for ref, target in refs if ref[1] and target in notes}
+    for context, target in backlinks:
+        if target and ref_targets.get(target) == context:
+            linked.setdefault(context, set()).add(target[1])
+    for ref, target in refs:
+        if target not in notes:
+            report.noterefs_without_targets.add(ref[1] or "(unnamed reference)")
+    for note in notes:
+        report.backlinks_by_note.setdefault(note[1], set()).update(linked.get(note, set()))
+        if not linked.get(note):
+            report.notes_without_backlinks.add(note[1])
     return report
 
 

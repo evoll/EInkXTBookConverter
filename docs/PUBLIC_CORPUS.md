@@ -59,7 +59,7 @@ verification. The sources are
   not independently published books.
 - [Standard Ebooks](https://standardebooks.org/ebooks/jane-austen/pride-and-prejudice)
   supplies public-domain US editions of Pride and Prejudice in EPUB, KEPUB
-  and DRM-free AZW3. See its [copyright statement](https://standardebooks.org/about).
+  and DRM-free AZW3, plus Castle Rackrent in EPUB with endnotes. See its [copyright statement](https://standardebooks.org/about).
 
 No downloaded books are committed. The Russian text is also used to generate
 and reimport EPUB 2/3, KEPUB, FictionBook, Kindle and office formats. Generated
@@ -75,3 +75,16 @@ triggered under **Public book corpus** and uploads JSON reports.
 
 Physical Android tests, browser-specific checks, scanned PDFs and OCR remain
 separate acceptance tasks.
+
+
+## Navigation and notes
+
+```sh
+python tools/navigation_corpus_smoke.py --download --cache /path/to/cache --report /path/to/navigation.json
+```
+
+This checks internal link resolution and explicit note/reference/backlink
+relationships for four Gutenberg editions and Standard Ebooks' Castle Rackrent.
+Each source is converted to EPUB, FB2 and FB3.zip with cleanup on and off,
+then returned to EPUB. The report compares link counts and note identities
+against the source. It does not validate visual layout or external URLs.

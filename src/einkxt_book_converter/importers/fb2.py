@@ -67,6 +67,18 @@ def restore_fb2_lists(node, footnote_id_remap):
             if not item_id.startswith("einkxt_list_item_"):
                 continue
             restored_item = ContentNode("li")
+            if item_id.startswith("einkxt_list_item_source_"):
+                import json
+                try:
+                    payload = item_id[len("einkxt_list_item_source_"):].rsplit("_", 1)[0]
+                    attributes = json.loads(bytes.fromhex(payload).decode("utf-8"))
+                    allowed = {"id", "role", "data-task", "epub:type", "{http://www.idpf.org/2007/ops}type"}
+                    if isinstance(attributes, dict) and isinstance(attributes.get("id"), str):
+                        restored_item.attributes.update({k: v for k, v in attributes.items()
+                                                         if k in allowed and isinstance(v, str)})
+                        footnote_id_remap[item_id] = attributes["id"]
+                except (ValueError, UnicodeDecodeError, TypeError):
+                    pass
             if item_id.startswith("einkxt_list_item_checked_"):
                 restored_item.attributes["data-task"] = "checked"
             elif item_id.startswith("einkxt_list_item_unchecked_"):
@@ -111,6 +123,81 @@ def restore_fb2_lists(node, footnote_id_remap):
     return node
 
 
+
+def normalize_fictionbook_node(node):
+    xlink_href = "{http://www.w3.org/1999/xlink}href"
+    # Store link/image destinations as the model's format-neutral href.
+    # The FB2 exporter restores the required XLink namespace on output.
+    if xlink_href in node.attributes:
+        node.attributes.setdefault("href", node.attributes[xlink_href])
+        del node.attributes[xlink_href]
+    # FB2 <cite> is the format's block-quotation construct; normalize it
+    # to the model's blockquote semantic node for Markdown round trips.
+    if local_name(node.tag) == "cite":
+        node.tag = "blockquote"
+    if local_name(node.tag) == "style" and node.attributes.get("name") == "einkxt:span":
+        node.tag = "span"
+        node.attributes.pop("name", None)
+    if local_name(node.tag) == "p" and node.attributes.get("style") == "einkxt:hr":
+        node.tag = "hr"
+        node.attributes.pop("style", None)
+    if local_name(node.tag) == "p" and node.attributes.get("style") == "einkxt:pre":
+        node.tag = "pre"
+        node.attributes.pop("style", None)
+    if local_name(node.tag) == "style" and node.attributes.get("name") == "einkxt:br":
+        node.tag = "br"
+        node.attributes.pop("name", None)
+    if local_name(node.tag) == "a":
+        marker = node.attributes.get("type", "")
+        if marker.startswith("einkxt-nref_"):
+            parts = marker.split("_", 3)
+            if len(parts) == 4:
+                try:
+                    label = bytes.fromhex(parts[1]).decode("utf-8")
+                    anchor_id = bytes.fromhex(parts[2]).decode("utf-8")
+                    title = bytes.fromhex(parts[3]).decode("utf-8")
+                    if label:
+                        node.attributes["data-markdown-footnote-ref"] = label
+                    node.attributes["epub:type"] = "noteref"
+                    node.attributes["{http://www.idpf.org/2007/ops}type"] = "noteref"
+                    if anchor_id:
+                        node.attributes["id"] = anchor_id
+                    if title:
+                        node.attributes["title"] = title
+                except (ValueError, UnicodeDecodeError):
+                    pass
+            node.attributes.pop("type", None)
+        elif marker.startswith("einkxt-bk_"):
+            parts = marker.split("_", 2)
+            if len(parts) == 3:
+                try:
+                    anchor_id = bytes.fromhex(parts[1]).decode("utf-8")
+                    title = bytes.fromhex(parts[2]).decode("utf-8")
+                    if anchor_id:
+                        node.attributes["id"] = anchor_id
+                    if title:
+                        node.attributes["title"] = title
+                    node.attributes["epub:type"] = "backlink"
+                    node.attributes["{http://www.idpf.org/2007/ops}type"] = "backlink"
+                    node.attributes["rel"] = "backlink"
+                except (ValueError, UnicodeDecodeError):
+                    pass
+            node.attributes.pop("type", None)
+        elif marker.startswith("einkxt-link_"):
+            parts = marker.split("_", 2)
+            if len(parts) == 3:
+                try:
+                    anchor_id = bytes.fromhex(parts[1]).decode("utf-8")
+                    title = bytes.fromhex(parts[2]).decode("utf-8")
+                    if anchor_id:
+                        node.attributes["id"] = anchor_id
+                    if title:
+                        node.attributes["title"] = title
+                except (ValueError, UnicodeDecodeError):
+                    pass
+            node.attributes.pop("type", None)
+    for child in node.children:
+        normalize_fictionbook_node(child)
 
 def import_fb2(path: Path) -> BookDocument:
     path = Path(path)
@@ -205,87 +292,13 @@ def import_fb2(path: Path) -> BookDocument:
         if generated_id and generated_id in doc.metadata.identifiers:
             doc.metadata.identifiers.remove(generated_id)
         doc.source_metadata_tree = from_element(description)
-    xlink_href = "{http://www.w3.org/1999/xlink}href"
-    def normalize_xlink_href(node):
-        # Store link/image destinations as the model's format-neutral href.
-        # The FB2 exporter restores the required XLink namespace on output.
-        if xlink_href in node.attributes:
-            node.attributes.setdefault("href", node.attributes[xlink_href])
-            del node.attributes[xlink_href]
-        # FB2 <cite> is the format's block-quotation construct; normalize it
-        # to the model's blockquote semantic node for Markdown round trips.
-        if local_name(node.tag) == "cite":
-            node.tag = "blockquote"
-        if local_name(node.tag) == "style" and node.attributes.get("name") == "einkxt:span":
-            node.tag = "span"
-            node.attributes.pop("name", None)
-        if local_name(node.tag) == "p" and node.attributes.get("style") == "einkxt:hr":
-            node.tag = "hr"
-            node.attributes.pop("style", None)
-        if local_name(node.tag) == "p" and node.attributes.get("style") == "einkxt:pre":
-            node.tag = "pre"
-            node.attributes.pop("style", None)
-        if local_name(node.tag) == "style" and node.attributes.get("name") == "einkxt:br":
-            node.tag = "br"
-            node.attributes.pop("name", None)
-        if local_name(node.tag) == "a":
-            marker = node.attributes.get("type", "")
-            if marker.startswith("einkxt-nref_"):
-                parts = marker.split("_", 3)
-                if len(parts) == 4:
-                    try:
-                        label = bytes.fromhex(parts[1]).decode("utf-8")
-                        anchor_id = bytes.fromhex(parts[2]).decode("utf-8")
-                        title = bytes.fromhex(parts[3]).decode("utf-8")
-                        if label:
-                            node.attributes["data-markdown-footnote-ref"] = label
-                        node.attributes["epub:type"] = "noteref"
-                        node.attributes["{http://www.idpf.org/2007/ops}type"] = "noteref"
-                        if anchor_id:
-                            node.attributes["id"] = anchor_id
-                        if title:
-                            node.attributes["title"] = title
-                    except (ValueError, UnicodeDecodeError):
-                        pass
-                node.attributes.pop("type", None)
-            elif marker.startswith("einkxt-bk_"):
-                parts = marker.split("_", 2)
-                if len(parts) == 3:
-                    try:
-                        anchor_id = bytes.fromhex(parts[1]).decode("utf-8")
-                        title = bytes.fromhex(parts[2]).decode("utf-8")
-                        if anchor_id:
-                            node.attributes["id"] = anchor_id
-                        if title:
-                            node.attributes["title"] = title
-                        node.attributes["epub:type"] = "backlink"
-                        node.attributes["{http://www.idpf.org/2007/ops}type"] = "backlink"
-                        node.attributes["rel"] = "backlink"
-                    except (ValueError, UnicodeDecodeError):
-                        pass
-                node.attributes.pop("type", None)
-            elif marker.startswith("einkxt-link_"):
-                parts = marker.split("_", 2)
-                if len(parts) == 3:
-                    try:
-                        anchor_id = bytes.fromhex(parts[1]).decode("utf-8")
-                        title = bytes.fromhex(parts[2]).decode("utf-8")
-                        if anchor_id:
-                            node.attributes["id"] = anchor_id
-                        if title:
-                            node.attributes["title"] = title
-                    except (ValueError, UnicodeDecodeError):
-                        pass
-                node.attributes.pop("type", None)
-        for child in node.children:
-            normalize_xlink_href(child)
     footnote_id_remap = {}
 
 
     for body in root:
         if local_name(body.tag) == "body":
             imported_body = from_element(body)
-            normalize_xlink_href(imported_body)
+            normalize_fictionbook_node(imported_body)
             imported_body = restore_fb2_lists(imported_body, footnote_id_remap)
             doc.bodies.append(imported_body)
     if footnote_id_remap:

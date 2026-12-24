@@ -1,3 +1,11 @@
+## Stage 4.448 — navigation and endnote preservation
+
+- Resolve EPUB spine links before FictionBook export and preserve IDs on list items.
+- Restore FictionBook link and note semantics consistently in FB2 and FB3.
+- Preserve unreferenced FB3 image resources and cover art.
+- Add a public-edition navigation corpus with 50 endnotes in Castle Rackrent.
+- Synchronize version 0.4.448 and Android build 4448. Desktop releases remain deferred.
+
 ## Stage 4.447 — public-source format coverage
 
 - Add hash-pinned Russian classics, public format samples and Standard Ebooks editions to opt-in conversion checks.
