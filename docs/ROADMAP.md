@@ -1,3 +1,10 @@
+## Stage 4.446 — Android usability
+
+- Improve file selection, queue readability and responsive conversion controls.
+- Show progress and saved-file counts in the fixed footer, with Russian and English labels.
+- Validate on compact and enlarged-text layouts in Flutter widget tests.
+- Synchronize version 0.4.446 and Android build 4446. Desktop releases remain deferred.
+
 ## Stage 4.445 — corpus fidelity checks
 
 - Expand real-book tests to all FictionBook archive variants and compare text, metadata and image hashes.

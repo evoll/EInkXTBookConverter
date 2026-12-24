@@ -1,3 +1,10 @@
+## Stage 4.446 — Android usability
+
+- Refresh Android navigation, import actions and queue rows with Material 3 surfaces.
+- Adapt conversion controls to narrow screens and enlarged text.
+- Show batch progress and the number of saved books in the fixed conversion footer.
+- Synchronize version 0.4.446 and Android build 4446. Desktop releases remain deferred.
+
 ## Stage 4.445 — corpus fidelity checks
 
 - Exercise FB2, FB2.zip, FB3, FB3.zip and EPUB with cleanup enabled and disabled.

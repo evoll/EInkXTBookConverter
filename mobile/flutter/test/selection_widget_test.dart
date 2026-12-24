@@ -235,9 +235,7 @@ void main() {
     expect(find.text('Конвертировать (0)'), findsOneWidget);
     expect(find.text('Добавьте файлы или папку'), findsOneWidget);
     expect(find.text('Добавить папку'), findsOneWidget);
-    expect(find.byWidgetPredicate(
-      (widget) => widget is CustomPaint && widget.foregroundPainter != null,
-    ), findsWidgets);
+    expect(find.byKey(const ValueKey('empty-import-card')), findsOneWidget);
     expect(find.byTooltip('Добавить папку'), findsOneWidget);
     expect(find.byIcon(Icons.language), findsNothing);
 

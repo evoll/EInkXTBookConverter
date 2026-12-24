@@ -281,6 +281,10 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   String _output = 'epub3';
   String _profile = 'generic';
   bool _busy = false;
+  int _completedBooks = 0;
+  int _savedBooks = 0;
+  int _runTotal = 0;
+  bool _hasRun = false;
   bool _optimizeImages = false;
   bool _optimizeCoverImages = true;
   bool _optimizeInteriorImages = true;
@@ -781,6 +785,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     if (!mounted) return;
     setState(() {
       _books.addAll(accepted);
+      _hasRun = false;
       _messages.clear();
       if (unsupported > 0) {
         _messages.add(_t('Пропущено неподдерживаемых файлов: $unsupported.', 'Skipped unsupported files: $unsupported.'));
@@ -817,14 +822,14 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   Future<void> _removeQueuedBook(int index) async {
     if (_busy || index < 0 || index >= _books.length) return;
     final book = _books[index];
-    setState(() { _books.removeAt(index); _metadataEdits.remove(book); _coverEdits.remove(book); _imageOptimizationEdits.remove(book); _messages.clear(); });
+    setState(() { _books.removeAt(index); _metadataEdits.remove(book); _coverEdits.remove(book); _imageOptimizationEdits.remove(book); _messages.clear(); _hasRun = false; });
     await _cleanupFolderHandoff(book);
   }
 
   Future<void> _clearQueue() async {
     if (_busy || _books.isEmpty) return;
     final queued = List<SelectedBook>.from(_books);
-    setState(() { _books.clear(); _metadataEdits.clear(); _coverEdits.clear(); _imageOptimizationEdits.clear(); _messages.clear(); });
+    setState(() { _books.clear(); _metadataEdits.clear(); _coverEdits.clear(); _imageOptimizationEdits.clear(); _messages.clear(); _hasRun = false; });
     for (final book in queued) { await _cleanupFolderHandoff(book); }
   }
   Future<void> _pickBooks() async {
@@ -1325,7 +1330,14 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       return;
     }
     await _saveConversionSettings();
-    setState(() { _busy = true; _messages.clear(); });
+    setState(() {
+      _busy = true;
+      _messages.clear();
+      _completedBooks = 0;
+      _savedBooks = 0;
+      _runTotal = _books.length;
+      _hasRun = false;
+    });
     try {
       String? outputFolder = _saveToSelectedFolder ? _outputFolderLabel : null;
       final writtenOutputNames = <String>{};
@@ -1412,6 +1424,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               }
               final savedDisplayPath = relativeDirectory.isEmpty ? savedFileName : '$relativeDirectory/$savedFileName';
               message = savedPath == null ? _t('${book.queueLabel}: сохранение отменено.', '${book.queueLabel}: saving was cancelled.') : _t('${book.queueLabel} → $savedDisplayPath: готово.', '${book.queueLabel} → $savedDisplayPath: complete.');
+              if (savedPath != null) _savedBooks++;
             } catch (error) {
               final detail = error is FormatException
                   ? error.message
@@ -1427,11 +1440,12 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             }
           }
           _messages.add(message);
+          _completedBooks++;
           if (mounted) setState(() {});
         }
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() { _busy = false; _hasRun = true; });
     }
   }
 
@@ -2172,67 +2186,82 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     );
   }
 
-  Widget _buildImportCard() =>
-    CustomPaint(
-          foregroundPainter: _DashedRoundedBorderPainter(
-            color: Theme.of(context).colorScheme.outlineVariant,
+  Widget _adaptivePair(Widget first, Widget second) => LayoutBuilder(
+    builder: (context, constraints) {
+      final minWidth = 350 * (MediaQuery.textScalerOf(context).scale(14) / 14);
+      if (constraints.maxWidth < minWidth) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          first, const SizedBox(height: 10), second,
+        ]);
+      }
+      return Row(children: [
+        Expanded(child: first), const SizedBox(width: 10), Expanded(child: second),
+      ]);
+    },
+  );
+
+  Widget _buildImportActions() => LayoutBuilder(builder: (context, constraints) {
+    final files = FilledButton.icon(
+      onPressed: _busy ? null : _pickBooks,
+      icon: const Icon(Icons.add_rounded),
+      label: Text(_t('Добавить файл', 'Add file')),
+    );
+    final folder = OutlinedButton.icon(
+      onPressed: _busy ? null : _pickFolder,
+      icon: const Icon(Icons.folder_open_outlined),
+      label: Text(_t('Добавить папку', 'Add folder')),
+    );
+    // Allow room for translated labels and large system font sizes.
+    final minWidth = 350 * (MediaQuery.textScalerOf(context).scale(14) / 14);
+    if (constraints.maxWidth < minWidth) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        files, const SizedBox(height: 8), folder,
+      ]);
+    }
+    return Row(children: [
+      Expanded(child: files), const SizedBox(width: 10), Expanded(child: folder),
+    ]);
+  });
+
+  Widget _buildImportCard() {
+    final colors = Theme.of(context).colorScheme;
+    return Card(
+      key: const ValueKey('empty-import-card'),
+      margin: EdgeInsets.zero,
+      color: colors.surfaceContainerLow,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
+        child: Column(children: [
+          Container(
+            width: 56, height: 56,
+            decoration: BoxDecoration(color: colors.primaryContainer, borderRadius: BorderRadius.circular(20)),
+            child: Icon(Icons.library_books_outlined, size: 28, color: colors.onPrimaryContainer),
           ),
-          child: Card(
-            margin: EdgeInsets.zero,
-            clipBehavior: Clip.antiAlias,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            color: Theme.of(context).colorScheme.surface,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 20, 14, 14),
-              child: Column(children: [
-                Container(
-                  width: 52, height: 52,
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primaryContainer,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Icon(Icons.library_books_outlined, size: 28, color: Theme.of(context).colorScheme.onPrimaryContainer),
-                ),
-                const SizedBox(height: 10),
-                Text(_t('Добавьте файлы или папку', 'Add files or a folder'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-                const SizedBox(height: 6),
-                Text(_t('EPUB · FB2 / FB3 · DOCX · PDF · TXT и другие форматы', 'EPUB · FB2 / FB3 · DOCX · PDF · TXT and more'), textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                const SizedBox(height: 8),
-                if (!_serverEnabled)
-                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Icon(Icons.phone_android_rounded, size: 16, color: Theme.of(context).colorScheme.onSurfaceVariant),
-                    const SizedBox(width: 5),
-                    Flexible(child: Text(_t('Локальная обработка', 'On-device processing'), style: Theme.of(context).textTheme.bodySmall)),
-                  ]),
-                const SizedBox(height: 16),
-                LayoutBuilder(builder: (context, constraints) {
-                  final addFile = OutlinedButton.icon(
-                    onPressed: _busy ? null : _pickBooks,
-                    icon: const Icon(Icons.insert_drive_file_outlined),
-                    label: Text(_t('Добавить файл', 'Add file')),
-                  );
-                  final addFolder = OutlinedButton.icon(
-                    onPressed: _busy ? null : _pickFolder,
-                    icon: const Icon(Icons.folder_outlined),
-                    label: Text(_t('Добавить папку', 'Add folder')),
-                  );
-                  if (constraints.maxWidth < 360) {
-                    return Column(children: [
-                      SizedBox(width: double.infinity, child: addFile),
-                      const SizedBox(height: 8),
-                      SizedBox(width: double.infinity, child: addFolder),
-                    ]);
-                  }
-                  return Row(children: [
-                    Expanded(child: addFile),
-                    const SizedBox(width: 10),
-                    Expanded(child: addFolder),
-                  ]);
-                }),
-              ]),
-            ),
-          ),
-        );
+          const SizedBox(height: 12),
+          Text(_t('Добавьте файлы или папку', 'Add files or a folder'),
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          Text(_t('Выберите книги для конвертации. Можно добавить несколько файлов сразу.',
+              'Choose books to convert. You can add multiple files at once.'),
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant)),
+          const SizedBox(height: 10),
+          if (!_serverEnabled)
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(Icons.phone_android_rounded, size: 16, color: colors.primary),
+              const SizedBox(width: 6),
+              Flexible(child: Text(_t('Локальная обработка', 'On-device processing'),
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(color: colors.primary))),
+            ]),
+          const SizedBox(height: 18),
+          _buildImportActions(),
+        ]),
+      ),
+    );
+  }
 
   Widget _buildConverterPage(BuildContext context) {
     final selectedProfile = _profiles.firstWhere((profile) => profile.id == _profile);
@@ -2242,29 +2271,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         if (_books.isEmpty)
           _buildImportCard()
         else
-          Padding(
-            padding: const EdgeInsets.only(bottom: 2),
-            child: LayoutBuilder(builder: (context, constraints) {
-              final files = OutlinedButton.icon(
-                onPressed: _busy ? null : _pickBooks,
-                icon: const Icon(Icons.insert_drive_file_outlined),
-                label: Text(_t('Добавить файл', 'Add file')),
-              );
-              final folder = OutlinedButton.icon(
-                onPressed: _busy ? null : _pickFolder,
-                icon: const Icon(Icons.folder_outlined),
-                label: Text(_t('Добавить папку', 'Add folder')),
-              );
-              if (constraints.maxWidth < 360) {
-                return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  files, const SizedBox(height: 8), folder,
-                ]);
-              }
-              return Row(children: [
-                Expanded(child: files), const SizedBox(width: 8), Expanded(child: folder),
-              ]);
-            }),
-          ),
+          _buildImportActions(),
         if (_books.isNotEmpty) ...[
           const SizedBox(height: 12),
           Card(
@@ -2303,14 +2310,12 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                         decoration: BoxDecoration(color: accent.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(10)),
                         child: Icon(Icons.description_outlined, color: accent),
                       ),
-                      title: Text(book.queueLabel, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      subtitle: Text(_useEnglish ? '${(book.queuedSizeBytes / 1024).toStringAsFixed(1)} KB' : '${(book.queuedSizeBytes / 1024).toStringAsFixed(1)} КБ'),
-                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(color: accent.withValues(alpha: 0.13), borderRadius: BorderRadius.circular(8)),
-                          child: Text(_formatBadge(book.name), style: TextStyle(color: accent, fontSize: 11, fontWeight: FontWeight.w700)),
-                        ),
+                      title: Text(book.queueLabel, maxLines: 2, overflow: TextOverflow.ellipsis),
+                      subtitle: Text(
+                        '${_formatBadge(book.name)} · ${_bookSizeLabel(book.queuedSizeBytes)}',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                      ),
+                      trailing:
                         PopupMenuButton<String>(
                           tooltip: _t('Действия с файлом ${book.queueLabel}', 'Actions for ${book.queueLabel}'),
                           onSelected: (value) {
@@ -2334,7 +2339,6 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                             child: Text(_t('Удалить файл ${book.queueLabel}', 'Remove ${book.queueLabel}')),
                           )],
                         ),
-                      ]),
                     ),
                   ),
                   if (index != _books.length - 1) const Divider(height: 1, indent: 64),
@@ -2353,17 +2357,16 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               Expanded(child: Text(_t('Параметры конвертации', 'Conversion settings'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
             ]),
             const SizedBox(height: 10),
-            Row(children: [
-              Expanded(child: DropdownButtonFormField<String>(
+            _adaptivePair(
+              DropdownButtonFormField<String>(
                 key: ValueKey('output-$_output'),
                 initialValue: _output,
                 isExpanded: true,
                 decoration: InputDecoration(labelText: _t('Формат вывода', 'Output format')),
                 items: _outputItems(),
                 onChanged: _busy ? null : (value) { if (value != null) { setState(() => _output = value); _saveConversionSettings(); } },
-              )),
-              const SizedBox(width: 10),
-              Expanded(child: DropdownButtonFormField<String>(
+              ),
+              DropdownButtonFormField<String>(
                 key: ValueKey('profile-$_profile'),
                 initialValue: _profile,
                 isExpanded: true,
@@ -2374,14 +2377,13 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                   setState(() => _applyReaderProfile(value));
                   _saveConversionSettings();
                 },
-              )),
-            ]),
-            const SizedBox(height: 10),
-            Row(children: [
-              Expanded(child: OutlinedButton.icon(onPressed: _busy ? null : _showAdvancedSettings, icon: const Icon(Icons.tune_rounded), label: Text(_t('Доп. настройки', 'Advanced')))),
-              const SizedBox(width: 10),
-              Expanded(child: OutlinedButton.icon(onPressed: _busy ? null : _showBookParameters, icon: const Icon(Icons.menu_book_outlined), label: Text(_t('Параметры книги', 'Book options')))),
-            ]),
+              ),
+            ),
+            const SizedBox(height: 12),
+            _adaptivePair(
+              OutlinedButton.icon(onPressed: _busy ? null : _showAdvancedSettings, icon: const Icon(Icons.tune_rounded), label: Text(_t('Доп. настройки', 'Advanced'))),
+              OutlinedButton.icon(onPressed: _busy ? null : _showBookParameters, icon: const Icon(Icons.menu_book_outlined), label: Text(_t('Параметры книги', 'Book options'))),
+            ),
             const SizedBox(height: 8),
             Text(_t('Экран: ${selectedProfile.screen}', 'Screen: ${selectedProfile.screen}'), style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ]),
@@ -2534,45 +2536,71 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     ],
   );
 
-  Widget _buildTopTabs() => Container(
-    decoration: BoxDecoration(
-      color: Theme.of(context).colorScheme.surface,
-      border: Border(bottom: BorderSide(color: Theme.of(context).dividerColor.withValues(alpha: 0.45))),
+  Widget _buildTopTabs() => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Row(children: [
+          _topTab(0, Icons.sync_rounded, _t('Конвертер', 'Converter')),
+          _topTab(1, Icons.settings_outlined, _t('Настройки', 'Settings')),
+        ]),
+      ),
     ),
-    child: Row(children: [
-      _topTab(0, Icons.sync_rounded, _t('Конвертер', 'Converter')),
-      _topTab(1, Icons.settings_outlined, _t('Настройки', 'Settings')),
-    ]),
   );
 
   Widget _topTab(int index, IconData icon, String label) {
     final selected = _selectedTab == index;
-    final primary = Theme.of(context).colorScheme.primary;
+    final colors = Theme.of(context).colorScheme;
+    final foreground = selected ? colors.onSecondaryContainer : colors.onSurfaceVariant;
     return Expanded(child: Semantics(
       container: true,
       button: true,
       selected: selected,
       label: label,
-      child: InkWell(
-      excludeFromSemantics: true,
-      onTap: () => setState(() => _selectedTab = index),
-      child: Container(
-        height: 56,
-        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: selected ? primary : Colors.transparent, width: 3))),
-        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Icon(icon, size: 22, color: selected ? primary : Theme.of(context).colorScheme.onSurfaceVariant),
-          const SizedBox(width: 6),
-          Flexible(child: Text(
-            label,
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: selected ? primary : Theme.of(context).colorScheme.onSurfaceVariant, fontWeight: selected ? FontWeight.w700 : FontWeight.w500),
-          )),
-        ]),
-      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          excludeFromSemantics: true,
+          borderRadius: BorderRadius.circular(24),
+          onTap: () => setState(() => _selectedTab = index),
+          child: AnimatedContainer(
+            duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 180),
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            decoration: BoxDecoration(
+              color: selected ? colors.secondaryContainer : Colors.transparent,
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(icon, size: 20, color: foreground),
+              const SizedBox(width: 6),
+              Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: foreground, fontWeight: selected ? FontWeight.w700 : FontWeight.w500))),
+            ]),
+          ),
+        ),
       ),
     ));
+  }
+
+  String _conversionStatus() {
+    if (_busy) return _t('Обработано: $_completedBooks из $_runTotal', 'Processed: $_completedBooks of $_runTotal');
+    if (_hasRun) return _t('Сохранено: $_savedBooks из $_runTotal', 'Saved: $_savedBooks of $_runTotal');
+    if (_books.isEmpty) return _t('Добавьте книги для начала', 'Add books to get started');
+    return _canConvertAll ? _t('Готово к конвертации', 'Ready to convert')
+        : _t('Для части файлов требуется сервер', 'A server is required for some files');
+  }
+
+  String _bookSizeLabel(int bytes) {
+    final megabytes = bytes >= 1024 * 1024;
+    final size = (bytes / (megabytes ? 1024 * 1024 : 1024)).toStringAsFixed(1);
+    final unit = megabytes ? _t('МБ', 'MB') : _t('КБ', 'KB');
+    return '$size $unit';
   }
 
   Widget _buildConverterFooter() => SafeArea(
@@ -2592,11 +2620,13 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         ),
         SizedBox(
           width: double.infinity,
-          height: 54,
-          child: FilledButton.icon(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 54),
+            child: FilledButton.icon(
             onPressed: _books.isEmpty || _busy || !_canConvertAll ? null : _convert,
             icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.sync_rounded),
-            label: Text(_busy ? _t('Конвертация…', 'Converting…') : _t('Конвертировать (${_books.length})', 'Convert (${_books.length})'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            label: Text(_busy ? _t('Конвертация…', 'Converting…') : _t('Конвертировать (${_books.length})', 'Convert (${_books.length})'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            ),
           ),
         ),
         const SizedBox(height: 8),
@@ -2605,15 +2635,15 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(12)),
           child: Row(children: [
-            Icon(_busy ? Icons.hourglass_top_rounded : Icons.note_add_outlined, size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant),
+            Icon(_busy ? Icons.hourglass_top_rounded : _hasRun
+                ? (_savedBooks == _runTotal ? Icons.task_alt_rounded : Icons.info_outline_rounded)
+                : Icons.note_add_outlined,
+              size: 20, color: Theme.of(context).colorScheme.onSurfaceVariant),
             const SizedBox(width: 8),
             Expanded(child: Semantics(
               liveRegion: true,
-              label: _busy ? _t('Выполняется конвертация', 'Conversion in progress') : (_books.isEmpty ? _t('Добавьте книги для начала', 'Add books to get started') : (_canConvertAll ? _t('Готово к конвертации', 'Ready to convert') : _t('Для части файлов требуется сервер', 'A server is required for some files'))),
-              child: ExcludeSemantics(child: Text(
-                _busy ? _t('Выполняется конвертация', 'Conversion in progress') : (_books.isEmpty ? _t('Добавьте книги для начала', 'Add books to get started') : (_canConvertAll ? _t('Готово к конвертации', 'Ready to convert') : _t('Для части файлов требуется сервер', 'A server is required for some files'))),
-                style: Theme.of(context).textTheme.bodySmall,
-              )),
+              label: _conversionStatus(),
+              child: ExcludeSemantics(child: Text(_conversionStatus(), style: Theme.of(context).textTheme.bodySmall)),
             )),
             IconButton(
               visualDensity: VisualDensity.compact,
@@ -2622,6 +2652,13 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               icon: const Icon(Icons.info_outline_rounded, size: 20),
             ),
           ]),
+        ),
+        if (_busy && _runTotal > 0) Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: LinearProgressIndicator(
+            value: _completedBooks / _runTotal,
+            semanticsLabel: _t('Ход конвертации', 'Conversion progress'),
+          ),
         ),
       ]),
     ),
@@ -2659,7 +2696,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           ],
         ),
       ],
-      bottom: PreferredSize(preferredSize: const Size.fromHeight(56), child: _buildTopTabs()),
+      bottom: PreferredSize(preferredSize: const Size.fromHeight(64), child: _buildTopTabs()),
     ),
     body: SafeArea(
       top: false,
@@ -2670,40 +2707,5 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     ),
     bottomNavigationBar: _selectedTab == 0 ? _buildConverterFooter() : null,
   );
-}
-
-/// Draws the dotted upload target used by the Android reference layout.
-class _DashedRoundedBorderPainter extends CustomPainter {
-  const _DashedRoundedBorderPainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (size.width <= 0 || size.height <= 0) return;
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5
-      ..strokeCap = StrokeCap.round;
-    final rect = Offset.zero & size;
-    final path = Path()
-      ..addRRect(RRect.fromRectAndRadius(
-        rect.deflate(1.5),
-        const Radius.circular(16),
-      ));
-    for (final metric in path.computeMetrics()) {
-      var distance = 0.0;
-      while (distance < metric.length) {
-        final end = (distance + 7.0).clamp(0.0, metric.length).toDouble();
-        canvas.drawPath(metric.extractPath(distance, end), paint);
-        distance = end + 5.0;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _DashedRoundedBorderPainter oldDelegate) =>
-      oldDelegate.color != color;
 }
 
