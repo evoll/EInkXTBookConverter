@@ -1,3 +1,9 @@
+## Stage 4.457 — Android batch stopping
+
+- Stop scheduling new Android batches on request. Active conversions and saves finish first.
+- Preserve completed outputs and show the saved count.
+- Synchronize version 0.4.457 and Android build 4457. Desktop releases remain deferred.
+
 ## Stage 4.456 — browser batch recovery
 
 - Continue a browser batch after individual conversion or save failures.

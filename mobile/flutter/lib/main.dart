@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'conversion_service.dart';
 import 'conversion_error_message.dart';
 import 'batch_output_service.dart';
+import 'book_batch_runner.dart';
 import 'folder_cache_handoff.dart';
 import 'folder_import_service.dart';
 import 'image_preview_sheet.dart';
@@ -281,6 +282,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   String _output = 'epub3';
   String _profile = 'generic';
   bool _busy = false;
+  bool _cancelRequested = false;
+  bool _batchCancelled = false;
   int _completedBooks = 0;
   int _savedBooks = 0;
   int _runTotal = 0;
@@ -1332,6 +1335,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     await _saveConversionSettings();
     setState(() {
       _busy = true;
+      _cancelRequested = false;
+      _batchCancelled = false;
       _messages.clear();
       _completedBooks = 0;
       _savedBooks = 0;
@@ -1341,111 +1346,120 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     try {
       String? outputFolder = _saveToSelectedFolder ? _outputFolderLabel : null;
       final writtenOutputNames = <String>{};
-      for (var offset = 0; offset < _books.length; offset += _concurrentBooks) {
-        final batch = _books.skip(offset).take(_concurrentBooks).toList(growable: false);
-        final failures = <SelectedBook, Object>{};
-        final convertedBooks = await Future.wait<ConvertedBook?>(batch.map((book) async {
-          try { return await _convertOneBook(book); }
-          catch (error) { failures[book] = error; return null; }
-        }));
-        for (var index = 0; index < batch.length; index++) {
-          final book = batch[index];
-          final converted = convertedBooks[index];
-          String message;
-          if (converted == null) {
-            final error = failures[book];
-            message = localizedConversionFailureMessage(
-              queueLabel: book.queueLabel,
-              error: error,
-              english: _useEnglish,
-            );
-          } else {
-            try {
-              String? savedPath;
-              var requestedFileName = converted.fileName;
-              final relativeDirectory = book.relativeOutputDirectory;
-              String outputIdentity(String name) => '$relativeDirectory/$name'.toLowerCase();
-              if (!writtenOutputNames.add(outputIdentity(requestedFileName))) {
-                for (var index = 2;; index++) {
-                  final candidate = _collisionOutputFileName(converted.fileName, index);
-                  if (writtenOutputNames.add(outputIdentity(candidate))) {
-                    requestedFileName = candidate;
-                    break;
+      await runBookBatches<SelectedBook>(
+        books: _books,
+        concurrency: _concurrentBooks,
+        shouldStop: () => _cancelRequested,
+        runBatch: (batch) async {
+          final failures = <SelectedBook, Object>{};
+          final convertedBooks = await Future.wait<ConvertedBook?>(batch.map((book) async {
+            try { return await _convertOneBook(book); }
+            catch (error) { failures[book] = error; return null; }
+          }));
+          for (var index = 0; index < batch.length; index++) {
+            final book = batch[index];
+            final converted = convertedBooks[index];
+            String message;
+            if (converted == null) {
+              final error = failures[book];
+              message = localizedConversionFailureMessage(
+                queueLabel: book.queueLabel,
+                error: error,
+                english: _useEnglish,
+              );
+            } else {
+              try {
+                String? savedPath;
+                var requestedFileName = converted.fileName;
+                final relativeDirectory = book.relativeOutputDirectory;
+                String outputIdentity(String name) => '$relativeDirectory/$name'.toLowerCase();
+                if (!writtenOutputNames.add(outputIdentity(requestedFileName))) {
+                  for (var index = 2;; index++) {
+                    final candidate = _collisionOutputFileName(converted.fileName, index);
+                    if (writtenOutputNames.add(outputIdentity(candidate))) {
+                      requestedFileName = candidate;
+                      break;
+                    }
                   }
                 }
-              }
-              final overwriteExisting = _overwriteExisting &&
-                  requestedFileName.toLowerCase() == converted.fileName.toLowerCase();
-              if (outputFolder != null) {
-                try {
-                  savedPath = await _batchOutputService.saveFile(fileName: requestedFileName, bytes: converted.bytes, mimeType: converted.mimeType, overwrite: overwriteExisting, relativeDirectory: relativeDirectory);
-                } catch (_) {
-                  if (relativeDirectory.isNotEmpty) rethrow;
-                  // A revoked SAF grant invalidates the batch destination for every remaining book.
-                  outputFolder = null;
-                  _outputFolderLabel = null;
-                  _messages.add(_t(
-                    'Не удалось сохранить файл в выбранную папку. Выберите место сохранения в открывшемся диалоге.',
-                    'Could not save to the selected folder. Choose a save location in the file dialog.',
-                  ));
+                final overwriteExisting = _overwriteExisting &&
+                    requestedFileName.toLowerCase() == converted.fileName.toLowerCase();
+                if (outputFolder != null) {
+                  try {
+                    savedPath = await _batchOutputService.saveFile(fileName: requestedFileName, bytes: converted.bytes, mimeType: converted.mimeType, overwrite: overwriteExisting, relativeDirectory: relativeDirectory);
+                  } catch (_) {
+                    if (relativeDirectory.isNotEmpty) rethrow;
+                    // A revoked SAF grant invalidates the batch destination for every remaining book.
+                    outputFolder = null;
+                    _outputFolderLabel = null;
+                    _messages.add(_t(
+                      'Не удалось сохранить файл в выбранную папку. Выберите место сохранения в открывшемся диалоге.',
+                      'Could not save to the selected folder. Choose a save location in the file dialog.',
+                    ));
+                    final savedUri = await FilePicker.saveFile(fileName: requestedFileName, bytes: converted.bytes, mimeType: converted.mimeType);
+                    savedPath = savedUri?.toString();
+                  }
+                } else {
+                  if (relativeDirectory.isNotEmpty) {
+                    throw StateError(_t(
+                      'Доступ к папке назначения потерян. Выберите папку повторно и запустите пакетную конвертацию ещё раз.',
+                      'Output folder access was lost. Choose the folder again and restart batch conversion.',
+                    ));
+                  }
                   final savedUri = await FilePicker.saveFile(fileName: requestedFileName, bytes: converted.bytes, mimeType: converted.mimeType);
                   savedPath = savedUri?.toString();
                 }
-              } else {
-                if (relativeDirectory.isNotEmpty) {
-                  throw StateError(_t(
-                    'Доступ к папке назначения потерян. Выберите папку повторно и запустите пакетную конвертацию ещё раз.',
-                    'Output folder access was lost. Choose the folder again and restart batch conversion.',
-                  ));
+                var savedFileName = requestedFileName;
+                if (savedPath != null) {
+                  try {
+                    final actualName = await _directoryChannel.invokeMethod<String>(
+                      'queryOutputFileName',
+                      {'uri': savedPath},
+                    );
+                    if (actualName != null && actualName.isNotEmpty) savedFileName = actualName;
+                  } catch (_) {
+                    // Keep the requested filename if a provider cannot report the saved display name.
+                  }
                 }
-                final savedUri = await FilePicker.saveFile(fileName: requestedFileName, bytes: converted.bytes, mimeType: converted.mimeType);
-                savedPath = savedUri?.toString();
-              }
-              var savedFileName = requestedFileName;
-              if (savedPath != null) {
-                try {
-                  final actualName = await _directoryChannel.invokeMethod<String>(
-                    'queryOutputFileName',
-                    {'uri': savedPath},
-                  );
-                  if (actualName != null && actualName.isNotEmpty) savedFileName = actualName;
-                } catch (_) {
-                  // Keep the requested filename if a provider cannot report the saved display name.
+                if (savedPath != null && _openAfterConversion) {
+                  try { await _directoryChannel.invokeMethod<void>('openOutputFile', {'uri': savedPath, 'mimeType': converted.mimeType}); }
+                  catch (_) {
+                    _messages.add(_t(
+                      'Файл сохранён, но открыть его не удалось. Откройте его вручную в приложении для чтения.',
+                      'The file was saved but could not be opened. Open it manually in a reading app.',
+                    ));
+                  }
                 }
+                final savedDisplayPath = relativeDirectory.isEmpty ? savedFileName : '$relativeDirectory/$savedFileName';
+                message = savedPath == null ? _t('${book.queueLabel}: сохранение отменено.', '${book.queueLabel}: saving was cancelled.') : _t('${book.queueLabel} → $savedDisplayPath: готово.', '${book.queueLabel} → $savedDisplayPath: complete.');
+                if (savedPath != null) _savedBooks++;
+              } catch (error) {
+                final detail = error is FormatException
+                    ? error.message
+                    : error is StateError
+                        ? error.message
+                        : null;
+                message = detail == null
+                    ? _t(
+                        '${book.queueLabel}: не удалось сохранить файл. Проверьте доступ к месту сохранения и попробуйте снова.',
+                        '${book.queueLabel}: could not save the file. Check access to the save location and try again.',
+                      )
+                    : '${book.queueLabel}: $detail';
               }
-              if (savedPath != null && _openAfterConversion) {
-                try { await _directoryChannel.invokeMethod<void>('openOutputFile', {'uri': savedPath, 'mimeType': converted.mimeType}); }
-                catch (_) {
-                  _messages.add(_t(
-                    'Файл сохранён, но открыть его не удалось. Откройте его вручную в приложении для чтения.',
-                    'The file was saved but could not be opened. Open it manually in a reading app.',
-                  ));
-                }
-              }
-              final savedDisplayPath = relativeDirectory.isEmpty ? savedFileName : '$relativeDirectory/$savedFileName';
-              message = savedPath == null ? _t('${book.queueLabel}: сохранение отменено.', '${book.queueLabel}: saving was cancelled.') : _t('${book.queueLabel} → $savedDisplayPath: готово.', '${book.queueLabel} → $savedDisplayPath: complete.');
-              if (savedPath != null) _savedBooks++;
-            } catch (error) {
-              final detail = error is FormatException
-                  ? error.message
-                  : error is StateError
-                      ? error.message
-                      : null;
-              message = detail == null
-                  ? _t(
-                      '${book.queueLabel}: не удалось сохранить файл. Проверьте доступ к месту сохранения и попробуйте снова.',
-                      '${book.queueLabel}: could not save the file. Check access to the save location and try again.',
-                    )
-                  : '${book.queueLabel}: $detail';
             }
+            _messages.add(message);
+            _completedBooks++;
+            if (mounted) setState(() {});
           }
-          _messages.add(message);
-          _completedBooks++;
-          if (mounted) setState(() {});
-        }
-      }
+      });
     } finally {
-      if (mounted) setState(() { _busy = false; _hasRun = true; });
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _hasRun = true;
+          _batchCancelled = _cancelRequested && _completedBooks < _runTotal;
+        });
+      }
     }
   }
 
@@ -2589,7 +2603,9 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   }
 
   String _conversionStatus() {
+    if (_busy && _cancelRequested) return _t('Остановка после текущей группы…', 'Stopping after the current batch…');
     if (_busy) return _t('Обработано: $_completedBooks из $_runTotal', 'Processed: $_completedBooks of $_runTotal');
+    if (_hasRun && _batchCancelled) return _t('Остановлено. Сохранено: $_savedBooks из $_runTotal', 'Stopped. Saved: $_savedBooks of $_runTotal');
     if (_hasRun) return _t('Сохранено: $_savedBooks из $_runTotal', 'Saved: $_savedBooks of $_runTotal');
     if (_books.isEmpty) return _t('Добавьте книги для начала', 'Add books to get started');
     return _canConvertAll ? _t('Готово к конвертации', 'Ready to convert')
@@ -2623,9 +2639,13 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 54),
             child: FilledButton.icon(
-            onPressed: _books.isEmpty || _busy || !_canConvertAll ? null : _convert,
-            icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.sync_rounded),
-            label: Text(_busy ? _t('Конвертация…', 'Converting…') : _t('Конвертировать (${_books.length})', 'Convert (${_books.length})'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            onPressed: _busy
+                ? (_cancelRequested ? null : () => setState(() => _cancelRequested = true))
+                : (_books.isEmpty || !_canConvertAll ? null : _convert),
+            icon: _busy ? const Icon(Icons.stop_circle_outlined) : const Icon(Icons.sync_rounded),
+            label: Text(_busy
+                ? (_cancelRequested ? _t('Останавливается…', 'Stopping…') : _t('Остановить после текущей группы', 'Stop after current batch'))
+                : _t('Конвертировать (${_books.length})', 'Convert (${_books.length})'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             ),
           ),
         ),

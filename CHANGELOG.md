@@ -1,3 +1,10 @@
+## Stage 4.457 — Android batch stopping
+
+- Allow stopping after the current conversion and save batch completes.
+- Preserve completed outputs and report the saved count when stopped.
+- Add batch scheduling tests and synchronize version 0.4.457, Android build 4457.
+- Desktop releases remain deferred.
+
 ## Stage 4.456 — browser batch recovery
 
 - Continue converting remaining books after an individual browser conversion or save failure.
