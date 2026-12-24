@@ -1,3 +1,9 @@
+## Stage 4.479 — Android package version metadata
+
+- Bind the Android Gradle version name and code to Flutter’s synchronized version.
+- Verify the production APK metadata in the candidate workflow.
+- Synchronize version 0.4.479 and Android build 4479. Desktop releases remain deferred.
+
 ## Stage 4.478 — candidate APK verification diagnostics
 
 - Verify candidate APK signatures and package metadata with explicit failure messages.

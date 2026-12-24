@@ -25,7 +25,7 @@ def make_project(root: Path, version: str = "0.4.108", stage: str = "4.147") -> 
         f"name: einkxt_book_converter\nversion: {version}+{stage.replace(".", "")}\n", encoding="utf-8"
     )
     (root / "mobile" / "flutter" / "android" / "app" / "build.gradle").write_text(
-        "android { defaultConfig { } }\n", encoding="utf-8"
+        "android {\n defaultConfig {\n versionCode flutter.versionCode\n versionName flutter.versionName\n }\n}\n", encoding="utf-8"
     )
     (root / "src" / "einkxt_book_converter" / "__init__.py").write_text(
         f'__version__ = "{version}"\n', encoding="utf-8"
@@ -61,6 +61,13 @@ def make_project(root: Path, version: str = "0.4.108", stage: str = "4.147") -> 
 def test_web_build_version_audit_accepts_synchronized_metadata(tmp_path):
     make_project(tmp_path)
     assert audit_web_build(tmp_path) == []
+
+
+def test_web_build_version_audit_rejects_hardcoded_android_version(tmp_path):
+    make_project(tmp_path)
+    gradle = tmp_path / "mobile/flutter/android/app/build.gradle"
+    gradle.write_text(gradle.read_text().replace("flutter.versionCode", "1"))
+    assert any("versionCode" in error for error in audit_web_build(tmp_path))
 
 
 def test_web_build_version_audit_rejects_manifest_drift(tmp_path):
