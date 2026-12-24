@@ -1,3 +1,9 @@
+## Stage 4.475 — Android document replacement recovery
+
+- Restore the previous SAF document when a provider throws during replacement.
+- Report the backup filename if restoration also fails. Cover provider failures with JVM tests.
+- Synchronize version 0.4.475 and Android build 4475. Desktop releases remain deferred.
+
 ## Stage 4.474 — Android table headers and links
 
 - Preserve FictionBook header cells through HTML, EPUB and FictionBook exports, and repeat header rows in Word.

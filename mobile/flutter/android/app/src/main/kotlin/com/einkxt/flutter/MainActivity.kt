@@ -247,6 +247,8 @@ class MainActivity : FlutterActivity() {
                             val overwrite = call.argument<Boolean>("overwrite") ?: false
                             val relativeDirectory = call.argument<String>("relativeDirectory") ?: ""
                             result.success(saveOutputFile(fileName, tempPath, overwrite, relativeDirectory))
+                        } catch (error: SafBackupRetained) {
+                            result.error("output_backup_retained", error.message, error.backupName)
                         } catch (error: Exception) {
                             result.error("output_save_failed", error.message, null)
                         }
@@ -479,19 +481,11 @@ class MainActivity : FlutterActivity() {
         }
         if (existing == null) return destination.toString()
 
-        val backupName = ".einkxt-backup-${java.util.UUID.randomUUID()}.tmp"
-        val backup = DocumentsContract.renameDocument(contentResolver, existing, backupName)
-            ?: run {
-                runCatching { DocumentsContract.deleteDocument(contentResolver, destination) }
-                throw IllegalStateException("The existing file could not be staged for replacement; it was not overwritten.")
-            }
-        val renamed = DocumentsContract.renameDocument(contentResolver, destination, safeName)
-        if (renamed == null) {
-            runCatching { DocumentsContract.renameDocument(contentResolver, backup, safeName) }
-            runCatching { DocumentsContract.deleteDocument(contentResolver, destination) }
-            throw IllegalStateException("The new file could not be renamed. The previous file was restored when supported by the provider.")
-        }
-        runCatching { DocumentsContract.deleteDocument(contentResolver, backup) }
+        val renamed = SafReplacement.replace(
+            existing, destination, ".einkxt-backup-${java.util.UUID.randomUUID()}.tmp", safeName,
+            rename = { document, name -> DocumentsContract.renameDocument(contentResolver, document, name) },
+            delete = { document -> DocumentsContract.deleteDocument(contentResolver, document); Unit }
+        )
         return renamed.toString()
     }
 

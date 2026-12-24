@@ -1407,7 +1407,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 if (outputFolder != null) {
                   try {
                     savedPath = await _batchOutputService.saveFile(fileName: requestedFileName, bytes: converted.bytes, mimeType: converted.mimeType, overwrite: overwriteExisting, relativeDirectory: relativeDirectory);
-                  } catch (_) {
+                  } catch (error) {
+                    if (error is PlatformException && error.code == 'output_backup_retained') rethrow;
                     if (relativeDirectory.isNotEmpty) rethrow;
                     // A revoked SAF grant invalidates the batch destination for every remaining book.
                     outputFolder = null;
@@ -1454,7 +1455,12 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 message = savedPath == null ? _t('${book.queueLabel}: сохранение отменено.', '${book.queueLabel}: saving was cancelled.') : _t('${book.queueLabel} → $savedDisplayPath: готово.', '${book.queueLabel} → $savedDisplayPath: complete.');
                 if (savedPath != null) _savedBooks++;
               } catch (error) {
-                final detail = error is FormatException
+                final detail = error is PlatformException && error.code == 'output_backup_retained'
+                    ? _t(
+                        'Замена не удалась. Предыдущий файл сохранён под именем ${error.details}.',
+                        'Replacement failed. The previous file is retained as ${error.details}.',
+                      )
+                    : error is FormatException
                     ? error.message
                     : error is StateError
                         ? error.message

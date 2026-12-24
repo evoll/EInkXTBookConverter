@@ -61,7 +61,7 @@ void main() {
     const source = '''<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">
     <description><title-info><book-title>Table</book-title><lang>en</lang></title-info></description>
     <body><section><title><p>Chapter</p></title><table>
-    <tr><th colspan="2" rowspan="2">Merged</th><td>First</td></tr>
+    <tr><th colspan="2" rowspan="2">Merged</th><th>First</th></tr>
     <tr><td>Second</td></tr></table><p>After</p></section></body></FictionBook>''';
     const service = ConversionService();
     for (final format in ['fb2', 'epub', 'docx', 'fb3']) {
