@@ -25,10 +25,13 @@ uses only the cache. Neither command modifies source books. Temporary
 conversions are removed after the run. The report records failures and elapsed
 time without including book text.
 
-Each EPUB is converted to FB2, FB3.zip and EPUB with cleanup enabled and
-disabled. FB2 and FB3.zip are also converted back to EPUB. Native conversion
-performs its structural and text validation. These checks do not establish
-visual fidelity, complete image/link preservation, Android or browser parity.
+Each EPUB is converted to FB2, FB2.zip, FB3, FB3.zip and EPUB with cleanup
+enabled and disabled. All FictionBook outputs are converted back to EPUB.
+The report compares non-whitespace text, title, authors and the SHA-256 hashes
+of distinct source images, including the cover. Native conversion also performs
+its structural and text validation. Image placement, link targets, styling and
+visual fidelity require separate checks. Android and browser parity are outside
+this native corpus test.
 The corpus does not yet cover real DOCX, PDF or Russian-language editions.
 Use the [public release checklist](PUBLIC_RELEASE.md) for the remaining
 acceptance checks.

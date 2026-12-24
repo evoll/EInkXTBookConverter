@@ -1,3 +1,9 @@
+## Stage 4.445 — corpus fidelity checks
+
+- Expand real-book tests to all FictionBook archive variants and compare text, metadata and image hashes.
+- Continue public beta acceptance with DOCX/PDF corpus coverage, physical Android tests and VPS deployment validation.
+- Synchronize version 0.4.445 and Android build 4445. Desktop releases remain deferred.
+
 ## Stage 4.444 — real-book conversion checks
 
 - Fix native multi-body FB3 export, mixed-content duplication and cleanup tail loss.
