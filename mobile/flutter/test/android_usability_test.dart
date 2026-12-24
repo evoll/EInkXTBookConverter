@@ -14,9 +14,9 @@ void main() {
 
     await tester.pumpWidget(MaterialApp(
       theme: ThemeData(useMaterial3: true, brightness: Brightness.dark),
-      home: MediaQuery(
-        data: const MediaQueryData(size: Size(320, 800), textScaler: TextScaler.linear(1.4)),
-        child: const ConverterHome(initialLanguage: 'ru'),
+      home: const MediaQuery(
+        data: MediaQueryData(size: Size(320, 800), textScaler: TextScaler.linear(1.4)),
+        child: ConverterHome(initialLanguage: 'ru'),
       ),
     ));
     await tester.pumpAndSettle();
