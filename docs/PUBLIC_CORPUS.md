@@ -88,3 +88,20 @@ relationships for four Gutenberg editions and Standard Ebooks' Castle Rackrent.
 Each source is converted to EPUB, FB2 and FB3.zip with cleanup on and off,
 then returned to EPUB. The report compares link counts and note identities
 against the source. It does not validate visual layout or external URLs.
+
+
+## Browser navigation
+
+Run with Playwright and its Chromium browser installed
+
+```sh
+python -m pip install playwright
+python -m playwright install chromium
+python tools/browser_navigation_corpus.py --download --fictionbook-diagnostics --cache /path/to/cache --report /path/to/browser-navigation.json
+```
+
+This checks the pinned Standard Ebooks EPUB and KEPUB editions through browser-local
+EPUB 3 export. Castle Rackrent must contain 50 explicit notes and backlinks.
+The optional FictionBook round trips check note and backlink counts and
+fragment issues through FB2 and FB3.zip. With this option, regressions also
+fail the check. The check does not compare visual layout or every link identity.

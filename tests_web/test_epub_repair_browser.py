@@ -562,13 +562,19 @@ A **bold** and *italic* [link](https://example.com).
                     const {auditEpub, convertBook} = await import(new URL('local-converter.js', location.href).href);
                     const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
                     const input = new File([bytes], 'notes.epub');
-                    const output = await convertBook(input, 'epub3', {});
-                    const report = await auditEpub(new File([output.blob], output.filename));
-                    return report.navigation;
+                    const results = [];
+                    for (const format of ['epub3', 'fb2', 'fb3zip']) {
+                        const output = await convertBook(input, format, {});
+                        const epub = format === 'epub3' ? output :
+                            await convertBook(new File([output.blob], output.filename), 'epub3', {});
+                        results.push((await auditEpub(new File([epub.blob], epub.filename))).navigation);
+                    }
+                    return results;
                 }""", encoded)
-                assert roundtrip["footnotes"] == 2
-                assert roundtrip["note_backlinks"] == 2
-                assert not roundtrip["issues"]
+                for navigation in roundtrip:
+                    assert navigation["footnotes"] == 2
+                    assert navigation["note_backlinks"] == 2
+                    assert not navigation["issues"]
                 page.evaluate("""async () => {
                     const {auditEpub, convertBook} = await import(new URL('local-converter.js', location.href).href);
                     const input = new File(['<html><body><p>First<br>Second&nbsp;line</p></body></html>'], 'book.html');
