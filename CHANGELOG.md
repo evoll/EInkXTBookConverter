@@ -1,3 +1,10 @@
+## Stage 4.454 — self-hosted PDF runtime
+
+- Include the pinned PDF.js runtime and supporting assets in the VPS server archive.
+- Verify the upstream archive SHA-256 and support offline packaging from a local tarball.
+- Test served PDF assets and rejection of unauthenticated API requests in the container smoke job.
+- Synchronize version 0.4.454 and Android build 4454. Desktop releases remain deferred.
+
 ## Stage 4.453 — browser navigation test matrix
 
 - Run a focused EPUB and FictionBook navigation regression in Playwright Chromium, Firefox and WebKit.
