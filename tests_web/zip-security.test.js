@@ -1,9 +1,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const {deflateRawSync} = require('node:zlib');
 
 // A stored ZIP with the known CRC-32 of the ASCII payload "123456789".
 function archive(name, options = {}) {
-  const nameBytes = Buffer.from(name), payload = Buffer.from('123456789');
+  const nameBytes = Buffer.from(name), payload = options.packed ?? Buffer.from('123456789');
   const localSize = 30 + nameBytes.length + payload.length;
   const centralSize = 46 + nameBytes.length;
   const bytes = Buffer.alloc(localSize + centralSize + 22);
@@ -12,7 +13,7 @@ function archive(name, options = {}) {
   bytes.writeUInt16LE(options.method ?? 0, 8);
   bytes.writeUInt32LE(0xcbf43926, 14);
   bytes.writeUInt32LE(payload.length, 18);
-  bytes.writeUInt32LE(payload.length, 22);
+  bytes.writeUInt32LE(options.expandedSize ?? 9, 22);
   bytes.writeUInt16LE(nameBytes.length, 26);
   nameBytes.copy(bytes, 30);
   payload.copy(bytes, 30 + nameBytes.length);
@@ -23,7 +24,7 @@ function archive(name, options = {}) {
   bytes.writeUInt16LE(options.method ?? 0, c + 10);
   bytes.writeUInt32LE(0xcbf43926, c + 16);
   bytes.writeUInt32LE(payload.length, c + 20);
-  bytes.writeUInt32LE(payload.length, c + 24);
+  bytes.writeUInt32LE(options.expandedSize ?? 9, c + 24);
   bytes.writeUInt16LE(nameBytes.length, c + 28);
   bytes.writeUInt32LE(options.attributes ?? 0, c + 38);
   nameBytes.copy(bytes, c + 46);
@@ -73,4 +74,13 @@ test('rejects multi-disk archives', async () => {
   const bytes = archive('book.fb2');
   bytes.writeUInt16LE(1, bytes.length - 18);
   await assert.rejects(unzip(bytes), /Multi-disk/);
+});
+
+test('bounds decompression by the declared ZIP member size', async () => {
+  const valid = archive('book.fb2', {method: 8, packed: deflateRawSync(Buffer.from('123456789'))});
+  assert.equal(Buffer.from((await unzip(valid)).get('book.fb2')).toString(), '123456789');
+  const oversized = archive('book.fb2', {
+    method: 8, packed: deflateRawSync(Buffer.from('123456789'.repeat(10000))), expandedSize: 9
+  });
+  await assert.rejects(unzip(oversized), /exceeds declared expanded size/);
 });

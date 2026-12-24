@@ -1,7 +1,7 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.464.0';
-import {writeKf8} from './kf8-browser.js?v=4.464.0';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.464.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.465.0';
+import {writeKf8} from './kf8-browser.js?v=4.465.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.465.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -10,7 +10,21 @@ const w16=(b,o,v)=>{b[o]=v&255;b[o+1]=v>>>8&255;},w32=(b,o,v)=>{w16(b,o,v);w16(b
 const cleanPath=p=>{const a=[];for(const x of p.replace(/\\/g,'/').split('/')){if(!x||x==='.')continue;if(x==='..'){if(!a.length)throw Error('Path escapes package root');a.pop();}else a.push(x);}return a.join('/');};
 const zipPath=p=>{if(p.startsWith('/')||p.includes('\\')||/^[a-z]:/i.test(p))throw Error('Unsafe absolute/backslash ZIP path');const parts=p.split('/');if(parts.some(x=>x==='..'))throw Error('ZIP path traversal is forbidden');return parts.filter(x=>x&&x!=='.').join('/');};
 function validateExtraFields(bytes,start,length,name){const end=start+length;if(start<0||end>bytes.length)throw Error('Truncated ZIP extra fields: '+name);let p=start;while(p<end){if(p+4>end)throw Error('Malformed ZIP extra field: '+name);const size=r16(bytes,p+2);p+=4;if(p+size>end)throw Error('Malformed ZIP extra field: '+name);p+=size;}}
-async function inflate(b){if(!('DecompressionStream'in globalThis))throw Error('This browser cannot decompress deflated ZIP entries.');return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());}
+async function inflate(b,expected){
+ if(!('DecompressionStream'in globalThis))throw Error('This browser cannot decompress deflated ZIP entries.');
+ const reader=new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+ const chunks=[];let size=0;
+ try{
+  while(true){const {value,done}=await reader.read();if(done)break;
+   size+=value.length;
+   if(size>expected){await reader.cancel();throw Error('ZIP member exceeds declared expanded size');}
+   chunks.push(value);
+  }
+ }finally{reader.releaseLock();}
+ const result=new Uint8Array(size);let offset=0;
+ for(const chunk of chunks){result.set(chunk,offset);offset+=chunk.length;}
+ return result;
+}
 export async function unzip(input){
  const b=input instanceof Uint8Array?input:new Uint8Array(await input.arrayBuffer());
  let e=-1;for(let i=b.length-22;i>=Math.max(0,b.length-65557);i--)if(r32(b,i)===0x06054b50&&i+22+r16(b,i+20)===b.length){e=i;break;}
@@ -42,7 +56,7 @@ export async function unzip(input){
   if(!(flags&8)&&(r32(b,lo+14)!==crc||r32(b,lo+18)!==cs||r32(b,lo+22)!==us))throw Error('ZIP local/central size or CRC mismatch: '+name);
   const start=lo+30+localNameLen+localExtraLen,end=start+cs;
   if(start>b.length||end>off||end>b.length)throw Error('Truncated or overlapping ZIP data: '+name);
-  const packed=b.slice(start,end),data=method===0?packed:await inflate(packed);
+  const packed=b.slice(start,end),data=method===0?packed:await inflate(packed,us);
   if(data.length!==us||crc32(data)!==crc)throw Error('ZIP CRC/size verification failed: '+name);
   ranges.push([lo,end,name]);m.set(name,data);p+=46+nl+el+cl;
  }

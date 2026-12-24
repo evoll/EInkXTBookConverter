@@ -1,3 +1,9 @@
+## Stage 4.465 — bounded browser ZIP decompression
+
+- Stop streaming ZIP decompression when output exceeds the declared member size.
+- Test valid deflate data and forged expanded sizes.
+- Synchronize version 0.4.465 and Android build 4465. Desktop releases remain deferred.
+
 ## Stage 4.464 — Android PDF crop and folder import
 
 - Filter PDF glyph baselines against the CropBox in Android text extraction.
