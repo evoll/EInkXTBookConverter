@@ -173,3 +173,38 @@ def test_browser_docx_nested_merged_tables(browser_page, tmp_path):
     }""", base64.b64encode(source.read_bytes()).decode())
     assert 'colspan="2"' in result and 'rowspan="2"' in result
     assert "Nested" in result and result.count("<table") == 2
+
+
+def test_browser_docx_exports_native_notes(browser_page, tmp_path):
+    import io
+    import xml.etree.ElementTree as ET
+
+    source = b'''<html><body><h1>Chapter</h1>
+    <p>Text <a id="r1" role="doc-noteref" href="#n1">1</a>
+    and <a id="r2" role="doc-noteref" href="#n2">2</a>.</p>
+    <aside id="n1" role="doc-footnote"><p>Footnote text. <a href="https://example.org/source">Source</a>
+    <a role="doc-backlink" href="#r1">Back</a></p></aside>
+    <aside id="n2" role="doc-endnote"><p>Endnote text.
+    <a role="doc-backlink" href="#r2">Back</a></p></aside></body></html>'''
+    encoded = browser_page.evaluate("""async data => {
+      const {convertBook} = await import(new URL('local-converter.js', location.href).href);
+      const input = new File([Uint8Array.from(atob(data), c => c.charCodeAt(0))], 'notes.html');
+      const result = await convertBook(input, 'docx', {});
+      const bytes = new Uint8Array(await result.blob.arrayBuffer());
+      let s = ''; for (let i=0; i<bytes.length; i+=8192) s += String.fromCharCode(...bytes.slice(i,i+8192));
+      return btoa(s);
+    }""", base64.b64encode(source).decode())
+    with zipfile.ZipFile(io.BytesIO(base64.b64decode(encoded))) as archive:
+        document = ET.fromstring(archive.read("word/document.xml"))
+        rels = archive.read("word/_rels/document.xml.rels").decode()
+        types = archive.read("[Content_Types].xml").decode()
+        assert 'Target="https://example.org/source"' in rels
+        for kind, body in [("footnote", "Footnote text."), ("endnote", "Endnote text.")]:
+            refs = document.findall(f".//{{{W}}}{kind}Reference")
+            assert len(refs) == 1
+            note = ET.fromstring(archive.read(f"word/{kind}s.xml"))
+            assert body in "".join(note.itertext())
+            assert body not in "".join(document.itertext())
+            assert f'Target="{kind}s.xml"' in rels
+            assert f'PartName="/word/{kind}s.xml"' in types
+            assert "Back" not in "".join(note.itertext())

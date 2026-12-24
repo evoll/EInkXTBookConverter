@@ -1,0 +1,50 @@
+# Android and Web beta candidate
+
+The **Prepare Android and VPS beta candidate** workflow is manually triggered.
+It builds three production-signed Android APKs, a self-hosted server archive
+with Russian and English instructions, and SHA-256 checksums. It uploads
+workflow artifacts only. It creates no tag, GitHub Release or desktop installer.
+The workflow fails if the production signing secrets are absent or the certificate
+differs from the pinned production identity. Normal development builds may use
+the debug identity and are not suitable for distribution.
+
+## Candidate validation
+
+1. Run the workflow on the intended commit. Download the candidate artifact.
+2. Run `sha256sum -c SHA256SUMS` from the extracted directory.
+3. On a physical Android device, install the signed APK and update it from the
+   previous production version. Verify settings persist, then convert single
+   FB2.zip and FB3.zip files and nested folders from local and cloud providers.
+4. Test cancellation, resumption, duplicate names and low storage. Confirm that
+   a failed replacement leaves the original or reports the backup filename.
+5. Deploy the server archive on a clean VPS using `SERVER-README.EN.md` or
+   `SERVER-README.RU.md`. Verify HTTPS, rejection without the API key and a
+   successful conversion with the key. Test with the production domain.
+6. Test the deployed web application in real Chrome, Firefox and Safari,
+   including file and folder selection and downloads. Folder saving depends
+   on browser capabilities.
+7. Record results in the release checklist. Publish only after the required
+   checks pass. Desktop installers remain a separate decision.
+
+The asset audit checks archive contents, architecture and version. The workflow
+separately verifies APK signatures with Android build tools. Neither check
+replaces an installation or an independent VPS test.
+
+## Comparing conversion engines
+
+Install the native dependencies and optionally `ebook-convert` and `pandoc`
+on the test machine. Use local, lawfully obtained source files:
+
+```sh
+python tools/compare_engines.py book.html book.docx \
+  --formats epub docx --engines native calibre pandoc --report comparison.json
+```
+
+The report records source SHA-256, external engine versions, elapsed time,
+text and token retention, identical image hashes, metadata equality and
+structural count differences. Missing engines are marked unavailable and
+conversion failures are recorded per route. Engines may not support every
+format. Counts include representation differences and are diagnostic rather
+than proof of loss. Image re-encoding changes hashes. The tool does not
+measure visual fidelity, peak memory or independently validate link targets.
+Inspect representative outputs and use EPUBCheck for EPUB conformance.

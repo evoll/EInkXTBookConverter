@@ -1,3 +1,10 @@
+## Stage 4.476 — beta candidate preparation
+
+- Export explicitly marked browser footnotes and endnotes as native Word note parts.
+- Keep HTML head metadata out of book text and validate DOCX text at block boundaries.
+- Add local engine comparison and an opt-in production-signed Android/VPS candidate workflow with checksums.
+- Synchronize version 0.4.476 and Android build 4476. Desktop releases remain deferred.
+
 ## Stage 4.475 — Android document replacement recovery
 
 - Restore the previous SAF document when a provider throws during replacement.

@@ -1,0 +1,111 @@
+name: Prepare Android and VPS beta candidate
+
+# Builds downloadable candidate artifacts only. No tag or GitHub Release is created.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: beta-candidate-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.50.3"
+          cache: true
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "9.9.4"
+      - name: Install Android compile SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" --channel=3 "platforms;android-37.0"
+      - name: Verify version and configure production signing
+        id: version
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/audit_web_version.py
+          for variable in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [[ -z "${!variable:-}" ]]; then
+              echo "Missing production signing secret: $variable" >&2
+              exit 1
+            fi
+          done
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/einkxt-release.p12"
+          FINGERPRINT="$(keytool -exportcert -rfc -storetype PKCS12 -keystore "$RUNNER_TEMP/einkxt-release.p12" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" | openssl x509 -noout -fingerprint -sha256 | sed 's/.*=//;s/://g' | tr '[:upper:]' '[:lower:]')"
+          [[ "$FINGERPRINT" == "683a8857b7d6f72a5bd4b1bec5feb104ddffbc463d0631d0f9426526b4511307" ]]
+          echo "EINKXT_KEYSTORE_PATH=$RUNNER_TEMP/einkxt-release.p12" >> "$GITHUB_ENV"
+          echo "EINKXT_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "EINKXT_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "EINKXT_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+          VERSION="$(awk '/^version: / {print $2; exit}' mobile/flutter/pubspec.yaml | cut -d+ -f1)"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Test and build Android candidate
+        working-directory: mobile/flutter
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python ../../tools/prepare_android_ocr_models.py
+          flutter pub get --enforce-lockfile
+          flutter analyze
+          flutter test
+          mkdir -p ../../dist/beta
+          for target in arm64 arm universal; do
+            if [[ "$target" == universal ]]; then
+              flutter build apk --release
+            else
+              flutter build apk --release --target-platform "android-$target"
+            fi
+            cp build/app/outputs/flutter-apk/app-release.apk "../../dist/beta/EInkXTBookConverter-${VERSION}-android-${target}.apk"
+          done
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -n 1)"
+          BUILD_NUMBER="${VERSION#0.}"
+          BUILD_NUMBER="${BUILD_NUMBER//./}"
+          for apk in ../../dist/beta/*.apk; do
+            CERT="$("$APKSIGNER" verify --print-certs "$apk" | sed -nE 's/^.*certificate SHA-256 digest:[[:space:]]*([[:xdigit:]:]+).*$/\1/ip' | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+            [[ "$CERT" == "683a8857b7d6f72a5bd4b1bec5feb104ddffbc463d0631d0f9426526b4511307" ]]
+            BADGING="$("$AAPT" dump badging "$apk")"
+            grep -F "package: name='com.einkxt.flutter' versionCode='$BUILD_NUMBER'" <<< "$BADGING" > /dev/null
+            grep -F "versionName='$VERSION'" <<< "$BADGING" > /dev/null
+          done
+      - name: Package VPS bundle and checksums
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/package_api_server.py --output "dist/beta/EInkXTBookConverter-${VERSION}-server.zip"
+          python tools/audit_beta_assets.py dist/beta --version "$VERSION" --write-checksums
+      - uses: actions/upload-artifact@v7
+        with:
+          name: EInkXTBookConverter-${{ steps.version.outputs.version }}-beta-candidate
+          path: dist/beta/*
+          if-no-files-found: error

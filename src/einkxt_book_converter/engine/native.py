@@ -49,8 +49,8 @@ def _text_tokens_preserved(source, exported, minimum_retention: float = 0.7) -> 
     import re
     from collections import Counter
 
-    source_tokens = Counter(re.findall(r"\w+", _normalized_text_signature(source).casefold()))
-    exported_tokens = Counter(re.findall(r"\w+", _normalized_text_signature(exported).casefold()))
+    source_tokens = Counter(re.findall(r"\w+", _semantic_text_signature(source).casefold()))
+    exported_tokens = Counter(re.findall(r"\w+", _semantic_text_signature(exported).casefold()))
     total = sum(source_tokens.values())
     if not total:
         return True
@@ -59,6 +59,21 @@ def _text_tokens_preserved(source, exported, minimum_retention: float = 0.7) -> 
     # selects a format-appropriate threshold to catch truncation without
     # rejecting legitimate layout changes.
     return retained / total >= minimum_retention
+
+
+def _semantic_text_signature(book) -> str:
+    """Separate block boundaries without inserting spaces inside inline words."""
+    blocks = {"body", "section", "div", "article", "p", "title", "subtitle",
+              "h1", "h2", "h3", "h4", "h5", "h6", "li", "tr", "td", "th",
+              "table", "blockquote", "pre", "v", "br", "aside", "text-author"}
+
+    def collect(node):
+        boundary = " " if node.tag.rsplit("}", 1)[-1].lower() in blocks else ""
+        return boundary + (node.text or "") + "".join(
+            collect(child) + (child.tail or "") for child in node.children
+        ) + boundary
+
+    return " ".join(" ".join(collect(body) for body in book.bodies).split())
 
 
 def _serialized_text_preserved(expected_text: str, destination: Path, minimum_retention: float = 0.9) -> bool:

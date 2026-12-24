@@ -983,9 +983,21 @@ def import_html(path: Path) -> BookDocument:
             self.dropped = 0
             self.resource_bytes = 0
             self.resource_warnings = []
+            self.in_head = False
+            self.in_title = False
+            self.page_title = []
 
         def handle_starttag(self, tag, attrs):
             tag = tag.lower()
+            if self.in_head and tag == "body":
+                self.in_head = self.in_title = False
+            if tag == "head":
+                self.in_head = True
+                return
+            if self.in_head:
+                if tag == "title":
+                    self.in_title = True
+                return
             if tag in self.DROP:
                 self.dropped += 1
                 return
@@ -1042,6 +1054,12 @@ def import_html(path: Path) -> BookDocument:
             self.resource_bytes = sum(len(payload) for _media, payload in value.values())
 
         def handle_endtag(self, tag):
+            if self.in_head:
+                if tag.lower() == "title":
+                    self.in_title = False
+                elif tag.lower() == "head":
+                    self.in_head = self.in_title = False
+                return
             if tag.lower() in self.DROP:
                 self.dropped = max(0, self.dropped - 1)
                 return
@@ -1053,6 +1071,10 @@ def import_html(path: Path) -> BookDocument:
                     break
 
         def handle_data(self, data):
+            if self.in_head:
+                if self.in_title:
+                    self.page_title.append(data)
+                return
             if self.dropped or not data:
                 return
             parent = self.stack[-1]
@@ -1074,7 +1096,9 @@ def import_html(path: Path) -> BookDocument:
     builder.close()
     title_node = next((node for node in [builder.root, *list(_walk_nodes(builder.root))]
                        if node.tag.lower() == "title"), None)
-    title = " ".join((title_node.text or "").split()) if title_node else source.stem
+    title = " ".join("".join(builder.page_title).split()) or (
+        " ".join((title_node.text or "").split()) if title_node else source.stem
+    )
     book = BookDocument(metadata=BookMetadata(title=title or source.stem),
                         bodies=[builder.root] if builder.root.children else [],
                         resources=builder.resources, source_format="html")

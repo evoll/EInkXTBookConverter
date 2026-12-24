@@ -46,14 +46,14 @@ Do not store a book as a flat list of paragraphs.
 - Native DOCX import and export preserve semantic footnotes/endnotes and their
   references in addition to the supported text, list, table, link and image
   subset. Browser-local DOCX import carries both note kinds and their references
-  into HTML and EPUB output; browser DOCX export does not yet recreate Word note
-  parts. This is not a full-fidelity Word serializer: advanced fields, tracked
+  into HTML and EPUB output. Browser DOCX export recreates explicitly marked
+  footnotes and endnotes as Word note parts. This is not a full-fidelity Word serializer: advanced fields, tracked
   changes, comments, headers/footers, embedded fonts, and complex section/page
   layout are not currently emitted or guaranteed to survive conversion.
 - Native, browser and Android DOCX import preserve nested tables and horizontal
   and vertical merges. DOCX, EPUB and HTML export retain these structures within
-  the supported semantic subset. Android exports to other formats flatten
-  table cells to text. Complex Word table styling is not reproduced.
+  the supported semantic subset. Android preserves cell spans in FB2/FB3;
+  other Android output formats may flatten table cells to text. Complex Word table styling is not reproduced.
 - Re-import generated DOCX packages and verify text retention; validate package
   relationships and image targets before reporting successful output.
 
