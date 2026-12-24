@@ -94,7 +94,11 @@ def package(output: Path, pdfjs_tarball: Path | None = None) -> None:
                 raise ValueError(f"Unexpected source entry: {name}")
             archive.write(path, f"{PREFIX}/{name}")
         for name, data in sorted(assets.items()):
-            archive.writestr(f"{PREFIX}/web/vendor/pdfjs/{name}", data)
+            info = zipfile.ZipInfo(f"{PREFIX}/web/vendor/pdfjs/{name}")
+            info.create_system = 3
+            info.external_attr = 0o100644 << 16
+            info.compress_type = zipfile.ZIP_DEFLATED
+            archive.writestr(info, data)
         for source, target in SERVER_FILES.items():
             archive.write(ROOT / "packaging/api-server" / source, f"{PREFIX}/{target}")
 

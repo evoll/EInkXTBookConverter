@@ -25,6 +25,8 @@ def test_server_bundle_contains_deployment_files_and_no_secrets(tmp_path, monkey
             assert root + name in names
         assert not any(name.endswith(("/.env", ".p12", ".pem", ".key")) for name in names)
         assert b"EINKXT_API_KEY" in archive.read(root + "compose.yaml")
+        for name in ("build/pdf.mjs", "build/pdf.worker.mjs", "LICENSE"):
+            assert (archive.getinfo(root + "web/vendor/pdfjs/" + name).external_attr >> 16) & 0o777 == 0o644
         english = archive.read(root + "SERVER-README.EN.md").decode("utf-8")
         assert "docker compose up -d --build" in english
         assert "Test connection" in english
