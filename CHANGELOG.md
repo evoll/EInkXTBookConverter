@@ -1,3 +1,9 @@
+## Stage 4.481 — VPS conversion capacity
+
+- Run conversions outside the API event loop with a bounded per-process concurrency limit.
+- Return HTTP 503 and Retry-After when conversion slots are busy.
+- Synchronize version 0.4.481 and Android build 4481. Desktop releases remain deferred.
+
 ## Stage 4.480 — VPS candidate verification
 
 - Exercise the exact packaged VPS archive with Docker Compose and HTTP conversion checks.

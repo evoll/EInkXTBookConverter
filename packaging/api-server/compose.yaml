@@ -6,6 +6,7 @@ services:
     environment:
       EINKXT_API_KEY: ${EINKXT_API_KEY:?Set EINKXT_API_KEY in .env}
       EINKXT_MAX_UPLOAD_MB: ${EINKXT_MAX_UPLOAD_MB:-128}
+      EINKXT_CONCURRENT_CONVERSIONS: ${EINKXT_CONCURRENT_CONVERSIONS:-2}
       EINKXT_ENABLE_KFX: "0"
       EINKXT_TEMP_DIR: /tmp/einkxt-converter
     tmpfs:

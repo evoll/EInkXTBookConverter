@@ -6,6 +6,7 @@ import mimetypes
 import os
 import re
 import tempfile
+import threading
 import zipfile
 import unicodedata
 from dataclasses import asdict
@@ -83,6 +84,17 @@ def _max_upload_bytes() -> int:
     except ValueError:
         value = 128
     return max(1, min(value, 2048)) * 1024 * 1024
+
+
+def _conversion_slots() -> threading.BoundedSemaphore:
+    try:
+        limit = int(os.environ.get("EINKXT_CONCURRENT_CONVERSIONS", "2"))
+    except ValueError:
+        limit = 2
+    return threading.BoundedSemaphore(max(1, min(limit, 8)))
+
+
+_CONVERSION_SLOTS = _conversion_slots()
 
 
 def _safe_filename(filename: str | None) -> str:
@@ -686,13 +698,16 @@ async def convert(
             raise HTTPException(status_code=400, detail="Uploaded file is empty.")
         try:
             destination.parent.mkdir()
-            convert_file(
-                source_path,
-                destination,
-                clean=conversion_options.cleanup,
-                backend=backend,
-                options=conversion_options,
-            )
+            if not _CONVERSION_SLOTS.acquire(blocking=False):
+                raise HTTPException(status_code=503, detail="Conversion capacity is busy. Retry later.",
+                                    headers={"Retry-After": "5"})
+            try:
+                await run_in_threadpool(
+                    convert_file, source_path, destination,
+                    clean=conversion_options.cleanup, backend=backend, options=conversion_options,
+                )
+            finally:
+                _CONVERSION_SLOTS.release()
         except (OSError, RuntimeError, ValueError, NotImplementedError) as exc:
             raise HTTPException(
                 status_code=422,
