@@ -33,6 +33,7 @@ jobs:
           node --check web/kf8-browser.js
           node --check web/huffcdic-browser.js
           node tests_web/test_huffcdic_browser.mjs
+          node --test tests_web/zip-security.test.js
 
   test:
     runs-on: ubuntu-latest
