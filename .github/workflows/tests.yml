@@ -32,6 +32,7 @@ jobs:
           node --check web/mobi-browser.js
           node --check web/kf8-browser.js
           node --check web/huffcdic-browser.js
+          node --test tests_web/test_mobi_records.mjs
           node tests_web/test_huffcdic_browser.mjs
           node --test tests_web/zip-security.test.js
 

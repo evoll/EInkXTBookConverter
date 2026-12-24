@@ -11,6 +11,37 @@ class MobiImportError(ValueError):
 
 MAX_MOBI_FILE_SIZE = 512 * 1024 * 1024
 
+def _text_record_payload(record: bytes, header: bytes) -> bytes:
+    """Remove optional MOBI record trailers before decompressing text."""
+    if len(header) < 0xF4 or struct.unpack_from('>I', header, 20)[0] < 0xE4:
+        return record
+    flags = struct.unpack_from('>H', header, 0xF2)[0]
+    end = len(record)
+    for bit in range(1, 16):
+        if not flags & (1 << bit):
+            continue
+        size = 0
+        consumed = 0
+        for index in range(end - 1, max(-1, end - 5), -1):
+            value = record[index]
+            size |= (value & 0x7F) << (7 * consumed)
+            consumed += 1
+            if value & 0x80:
+                break
+        else:
+            raise MobiImportError('Invalid MOBI trailing-data length.')
+        if size < consumed or size > end:
+            raise MobiImportError('MOBI trailing data exceeds its text record.')
+        end -= size
+    if flags & 1:
+        if not end:
+            raise MobiImportError('Missing MOBI multibyte trailer.')
+        size = (record[end - 1] & 3) + 1
+        if size > end:
+            raise MobiImportError('Invalid MOBI multibyte trailer length.')
+        end -= size
+    return record[:end]
+
 def _palm_doc(data: bytes, max_output: int | None = None) -> bytes:
     """Decode PalmDOC compression with an optional strict expansion limit."""
     out = bytearray(); i = 0
@@ -29,7 +60,7 @@ def _palm_doc(data: bytes, max_output: int | None = None) -> bytes:
             out.extend((0x20, c ^ 0x80))
             if max_output is not None and len(out) > max_output:
                 raise MobiImportError('PalmDOC output exceeds the declared text length.')
-        elif 0x40 <= c <= 0x7F:
+        elif 0x80 <= c <= 0xBF:
             if i >= len(data): raise MobiImportError('Truncated PalmDOC back-reference.')
             pair = (c << 8) | data[i]; i += 1
             distance = (pair >> 3) & 0x7FF; length = (pair & 7) + 3
@@ -190,6 +221,7 @@ def import_mobi(path: Path) -> BookDocument:
     for record in records[1:1+text_records]:
         remaining=text_len-produced
         if remaining <= 0: break
+        record = _text_record_payload(record, rec0)
         if compression==1:
             part=record[:remaining]
         elif compression==2:

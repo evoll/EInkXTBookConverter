@@ -75,7 +75,7 @@ def test_rejects_record_offset_into_header(tmp_path):
 
 def test_palm_doc_enforces_expansion_limit():
     # 32 literal bytes followed by a 10-byte back-reference.
-    compressed = b''.join(bytes([8]) + b'12345678' for _ in range(4)) + bytes([0x41, 0x07])
+    compressed = b''.join(bytes([8]) + b'12345678' for _ in range(4)) + bytes([0x81, 0x07])
     with pytest.raises(MobiImportError, match='exceeds the declared'):
         _palm_doc(compressed, max_output=40)
 
@@ -241,3 +241,18 @@ def test_native_dispatch_accepts_legacy_azw_extension(tmp_path):
     imported = import_fb2(output)
     extracted = " ".join(node.text or "" for node in imported.walk())
     assert "AZW format text retained." in extracted
+
+
+def test_palm_doc_ascii_and_back_reference():
+    assert _palm_doc(b"@AZz~abc\x80\x18") == b"@AZz~abcabc"
+
+
+def test_mobi_text_record_trailers():
+    from einkxt_book_converter.importers.mobi import _text_record_payload
+    header = bytearray(0xF4)
+    struct.pack_into('>I', header, 20, 0xE4)
+    struct.pack_into('>H', header, 0xF2, 3)
+    assert _text_record_payload(b"hello" + b"\x00" + b"x\x82", header) == b"hello"
+    with pytest.raises(MobiImportError, match='trailing'):
+        _text_record_payload(b"bad", header)
+    assert _text_record_payload(b"abc", b"short") == b"abc"

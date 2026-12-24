@@ -209,3 +209,17 @@ def test_import_mobi_dispatches_combo_file_to_kf8(tmp_path):
     book = import_mobi(source)
     assert book.source_format == "azw3"
     assert any(node.tag == "p" and node.text == "KF8 native" for node in book.walk())
+
+
+def test_kf8_cncx_alignment_padding_and_body_only(tmp_path):
+    from einkxt_book_converter.importers.kf8 import _parse_index, _BodyMarkup
+    first, entry = _indx([(1, 1, 1, 0), (0, 0, 0, 1)], "0", 1, [0], cnc_count=1)
+    records = [first, entry, _varlen(3) + b"abc" + b"\x00\x00"]
+    _entries, phrases = _parse_index(records, 0)
+    assert phrases == {0: "abc"}
+    parser = _BodyMarkup({})
+    parser.feed("<html><head><title>Metadata</title></head><body><p>Text</p></body></html>")
+    parser.close()
+    assert parser.found_body
+    assert len(parser.root.children) == 1
+    assert parser.root.children[0].text == "Text"
