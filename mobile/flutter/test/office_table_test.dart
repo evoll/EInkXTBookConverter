@@ -12,7 +12,14 @@ void main() {
     <w:p><w:r><w:t>Outer</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>Nested</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p/>
     </w:tc></w:tr><w:tr><w:tc><w:tcPr><w:gridSpan w:val="2"/><w:vMerge/></w:tcPr><w:p/></w:tc>
     <w:tc><w:p><w:r><w:t>Next</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>''';
-    final archive = Archive()..add(ArchiveFile.string('word/document.xml', xml));
+    final archive = Archive()
+      ..add(ArchiveFile.string('[Content_Types].xml',
+          '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+          '<Default Extension="xml" ContentType="application/xml"/>'
+          '<Override PartName="/word/document.xml" '
+          'ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+          '</Types>'))
+      ..add(ArchiveFile.string('word/document.xml', xml));
     final input = Uint8List.fromList(ZipEncoder().encodeBytes(archive));
     const service = ConversionService();
     for (final format in ['epub', 'html', 'docx', 'txt', 'fb2', 'fb3', 'odt', 'rtf']) {

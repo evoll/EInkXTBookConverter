@@ -1,3 +1,8 @@
+## Stage 4.470 — Android DOCX fixture correction
+
+- Include the required content-types part in the nested-table test fixture.
+- Synchronize version 0.4.470 and Android build 4470. Desktop releases remain deferred.
+
 ## Stage 4.469 — Android DOCX table structure
 
 - Preserve nested tables and merged cells in Android DOCX imports to EPUB, HTML and DOCX.
