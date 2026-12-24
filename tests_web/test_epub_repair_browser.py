@@ -137,6 +137,9 @@ def cross_spine_notes(*, wrong_backlink: bool = False) -> bytes:
             archive.writestr(
                 f"OEBPS/{name}.xhtml",
                 f'<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body>'
+                f'<h2 id="heading">Heading</h2><p><span id="inline">Target</span>'
+                f'<a href="{other}.xhtml">Chapter</a><a href="{other}.xhtml#heading">Heading</a>'
+                f'<a href="{other}.xhtml#inline">Inline</a></p>'
                 f'<a id="ref" epub:type="noteref" href="{other}.xhtml#note">1</a>'
                 f'<aside id="note" epub:type="footnote"><a epub:type="backlink" href="{back}.xhtml#ref">Back</a></aside>'
                 '</body></html>',
@@ -567,7 +570,14 @@ A **bold** and *italic* [link](https://example.com).
                         const output = await convertBook(input, format, {});
                         const epub = format === 'epub3' ? output :
                             await convertBook(new File([output.blob], output.filename), 'epub3', {});
-                        results.push((await auditEpub(new File([epub.blob], epub.filename))).navigation);
+                        const epubFile = new File([epub.blob], epub.filename);
+                        if (format !== 'epub3') {
+                            const html = await convertBook(epubFile, 'html', {});
+                            const doc = new DOMParser().parseFromString(await html.blob.text(), 'text/html');
+                            const links = [...doc.querySelectorAll('a[href^="chapter"]')];
+                            if (links.length < 6) throw Error('Cross-document links were lost: ' + links.length);
+                        }
+                        results.push((await auditEpub(epubFile)).navigation);
                     }
                     return results;
                 }""", encoded)
@@ -575,6 +585,29 @@ A **bold** and *italic* [link](https://example.com).
                     assert navigation["footnotes"] == 2
                     assert navigation["note_backlinks"] == 2
                     assert not navigation["issues"]
+                # Browser FictionBook output must also be readable by the native engine.
+                from einkxt_book_converter.engine.native import import_native_book
+                from einkxt_book_converter.engine.footnote_semantics import inspect_footnotes
+                from einkxt_book_converter.engine.scoped_links import audit_scoped_links
+                for format in ("fb2", "fb3zip"):
+                    encoded_output = page.evaluate("""async ({data, format}) => {
+                        const {convertBook} = await import(new URL('local-converter.js', location.href).href);
+                        const input = new File([Uint8Array.from(atob(data), c => c.charCodeAt(0))], 'notes.epub');
+                        const output = await convertBook(input, format, {});
+                        const bytes = new Uint8Array(await output.blob.arrayBuffer());
+                        let text = '';
+                        for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.slice(i, i + 8192));
+                        return btoa(text);
+                    }""", {"data": encoded, "format": format})
+                    path = tmp_path / ("browser-notes.fb2" if format == "fb2" else "browser-notes.fb3.zip")
+                    path.write_bytes(base64.b64decode(encoded_output))
+                    book = import_native_book(path)
+                    notes = inspect_footnotes(book)
+                    assert len(notes.note_ids) == 2
+                    assert len(notes.noteref_ids) == 2
+                    assert not notes.notes_without_backlinks
+                    assert not notes.noterefs_without_targets
+                    assert not audit_scoped_links(book).missing
                 page.evaluate("""async () => {
                     const {auditEpub, convertBook} = await import(new URL('local-converter.js', location.href).href);
                     const input = new File(['<html><body><p>First<br>Second&nbsp;line</p></body></html>'], 'book.html');

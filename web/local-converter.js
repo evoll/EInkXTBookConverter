@@ -1,7 +1,7 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.451.0';
-import {writeKf8} from './kf8-browser.js?v=4.451.0';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.451.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.452.0';
+import {writeKf8} from './kf8-browser.js?v=4.452.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.452.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -249,7 +249,8 @@ function restoredFictionBookHref(href){
 }
 function restoredFictionBookAnchor(href,type,children){
  const ref=/^einkxt-nref_([^_]*)_([^_]*)_/.exec(type||''),back=/^einkxt-bk_/.test(type||'');
- const id=ref?unhexText(ref[2]):'';
+ const link=/^einkxt-link_([^_]*)_/.exec(type||'');
+ const id=ref?unhexText(ref[2]):link?unhexText(link[1]):'';
  return '<a'+(id?' id="'+esc(id)+'"':'')+(ref?' epub:type="noteref" role="doc-noteref"':back?' epub:type="backlink"':'')+' href="'+esc(restoredFictionBookHref(href))+'">'+children+'</a>';
 }
 function restoredFictionBookNote(id,children){
@@ -259,57 +260,69 @@ function restoredFictionBookNote(id,children){
 function readFb2(s){
  const d=xml(s),title=val(d,'book-title'),author=nodes(d,'author').map(a=>['first-name','middle-name','last-name'].map(n=>val(a,n)).filter(Boolean).join(' ')).find(Boolean)||'',resources=[],imageMap=new Map();
  for(const bin of nodes(d,'binary')){const id=bin.getAttribute('id');if(!id)continue;const media=bin.getAttribute('content-type')||'application/octet-stream',ext=({'image/jpeg':'jpg','image/png':'png','image/gif':'gif','image/svg+xml':'svg','image/webp':'webp'})[media]||'bin',safeId=id.replace(/[^a-zA-Z0-9._-]/g,'_'),path='OEBPS/images/'+safeId+'.'+ext;try{const data=b64bytes(bin.textContent);resources.push({sourcePath:path,path,media,data});imageMap.set(id,path);}catch{continue;}}
- const render=n=>{if(n.nodeType===3)return esc(n.nodeValue||'');if(n.nodeType!==1)return'';const tag=n.localName,children=[...n.childNodes].map(render).join('');if(tag==='image'){const ref=fb2ImageHref(n).replace(/^#/,'');const path=imageMap.get(ref);return path?'<img src="../images/'+path.split('/').pop()+'"/>':'';}if(tag==='p')return'<p>'+children+'</p>';if(tag==='emphasis')return'<em>'+children+'</em>';if(tag==='strong')return'<strong>'+children+'</strong>';if(tag==='strikethrough')return'<del>'+children+'</del>';if(tag==='title')return'<h2>'+children+'</h2>';if(tag==='subtitle')return'<h3>'+children+'</h3>';if(tag==='empty-line')return'<br/>';if(tag==='a'){const href=n.getAttributeNS('http://www.w3.org/1999/xlink','href')||n.getAttribute('l:href')||'';return restoredFictionBookAnchor(href,n.getAttribute('type')||'',children);}if(tag==='section')return restoredFictionBookNote(n.getAttribute('id')||'',children);return children;};
- const chapters=[];for(const sec of nodes(d,'body').flatMap(body=>[...body.children].filter(x=>x.localName==='section'))){const titleNode=[...sec.children].find(x=>x.localName==='title'),titleText=titleNode?.textContent.trim()||'';chapters.push({title:titleText,html:sanitize(restoredFictionBookNote(sec.getAttribute('id')||'',[...sec.children].filter(x=>x!==titleNode).map(render).join('')))});}
+ const render=n=>{if(n.nodeType===3)return esc(n.nodeValue||'');if(n.nodeType!==1)return'';const tag=n.localName,children=[...n.childNodes].map(render).join('');if(tag==='image'){const ref=fb2ImageHref(n).replace(/^#/,'');const path=imageMap.get(ref);return path?'<img src="../images/'+path.split('/').pop()+'"/>':'';}if(tag==='p')return'<p'+(n.getAttribute('id')?' id="'+esc(n.getAttribute('id'))+'"':'')+'>'+children+'</p>';if(tag==='emphasis')return'<em>'+children+'</em>';if(tag==='strong')return'<strong>'+children+'</strong>';if(tag==='strikethrough')return'<del>'+children+'</del>';if(tag==='title')return'<h2>'+children+'</h2>';if(tag==='subtitle')return'<h3>'+children+'</h3>';if(tag==='empty-line')return'<br/>';if(tag==='a'){const href=n.getAttributeNS('http://www.w3.org/1999/xlink','href')||n.getAttribute('l:href')||'';return restoredFictionBookAnchor(href,n.getAttribute('type')||'',children);}if(tag==='section')return restoredFictionBookNote(n.getAttribute('id')||'',children);return children;};
+ const chapters=[];for(const sec of nodes(d,'body').flatMap(body=>[...body.children].filter(x=>x.localName==='section'))){const titleNode=[...sec.children].find(x=>x.localName==='title'),titleText=titleNode?.textContent.trim()||'';chapters.push({title:titleText,html:sanitize((sec.getAttribute('id')&&!sec.getAttribute('id').startsWith('einkxt_footnote_id_')?'<span id="'+esc(sec.getAttribute('id'))+'"></span>':'')+restoredFictionBookNote(sec.getAttribute('id')||'',[...sec.children].filter(x=>x!==titleNode).map(render).join('')))});}
  const book={title:title||'Untitled',author,language:val(d,'lang')||'en',chapters:chapters.length?chapters:[{title:'',html:'<p>'+esc(d.documentElement.textContent)+'</p>'}],resources};
  const coverNode=nodes(d,'coverpage')[0],coverImage=coverNode?nodes(d,'image')[0]:null,coverId=coverImage?fb2ImageHref(coverImage).replace(/^#/,''):'',coverPath=imageMap.get(coverId),coverResource=resources.find(r=>r.path===coverPath);
  if(coverResource){book.coverData=coverResource.data;book.coverMediaType=coverResource.media;}
  return book;
 }
-function fictionBookNotes(book){
- const docs=[],targets=new Map(),notes=[],key=(path,id)=>path+'\0'+id;
+function fictionBookTargets(book){
+ const paths=[],targets=new Map(),globalIds=new Map(),notes=[],key=(path,id)=>path+'\0'+id;
  for(const [index,ch] of book.chapters.entries()){
   const doc=new DOMParser().parseFromString('<html><body>'+sanitize(ch.html)+'</body></html>','text/html');
   const path=ch.sourcePath||'@'+index;
-  docs.push({doc,path});
+  paths.push(path);
+  targets.set(key(path,''),{target:'einkxt_chapter_'+index});
   for(const el of doc.body.querySelectorAll('[id]')){
-   const tokens=semanticTokens(el),id=el.id;
+   const tokens=semanticTokens(el),id=el.id;if(!id)continue;
    const note=['footnote','endnote','doc-footnote','doc-endnote'].some(t=>tokens.has(t));
    const ref=tokens.has('noteref')||tokens.has('doc-noteref');
-   if(!id||(!note&&!ref))continue;
-   const generated='einkxt_'+(note?'note':'ref')+'_'+index+'_'+targets.size;
+   const generated='einkxt_'+(note?'note':ref?'ref':'anchor')+'_'+index+'_'+targets.size;
    const target=note?'einkxt_footnote_id_'+hexText(generated):generated;
-   targets.set(key(path,id),{target,generated,note});
+   const entry={target,generated,note,ref};
+   targets.set(key(path,id),entry);
+   globalIds.set(id,globalIds.has(id)?null:entry);
    if(note)notes.push({index,id,section:target,html:el.innerHTML});
   }
  }
  const resolve=(index,href)=>{
-  const path=docs[index].path,hash=href.indexOf('#');if(hash<0)return null;
-  let dest=path;const raw=href.slice(0,hash);
+  if(!href||/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(href))return null;
+  const path=paths[index],hash=href.indexOf('#'),raw=(hash<0?href:href.slice(0,hash)).split('?')[0];
+  let dest=path;
   if(raw){if(path.startsWith('@'))return null;try{dest=pathResolve(pathBase(path),raw);}catch{return null;}}
-  let id=href.slice(hash+1);try{id=decodeURIComponent(id);}catch{}
-  return targets.get(key(dest,id))||null;
+  let id=hash<0?'':href.slice(hash+1);try{id=decodeURIComponent(id);}catch{}
+  return targets.get(key(dest,id))||(!raw&&id?globalIds.get(id):null)||null;
  };
- return {docs,targets,notes,resolve};
+ return {paths,targets,notes,resolve};
 }
 function htmlToFb2(ch,index,b,imageIds,context,fragment=null){
  const d=new DOMParser().parseFromString('<html><body>'+sanitize(fragment===null?ch.html:fragment)+'</body></html>','text/html');
- const render=n=>{if(n.nodeType===3)return esc(n.nodeValue||'');if(n.nodeType!==1)return'';const tag=n.localName,tokens=semanticTokens(n);
- if(fragment===null&&context?.targets.get(context.docs[index].path+'\0'+(n.id||''))?.note)return '';
- const children=[...n.childNodes].map(render).join('');if(tag==='img'){const href=n.getAttribute('src')||'';let target;try{target=ch.sourcePath?pathResolve(pathBase(ch.sourcePath),href):pathResolve('OEBPS/text',href);}catch{return'';}const id=imageIds.get(target);return id?'<image l:href="#'+esc(id)+'"/>':'';}if(tag==='p')return'<p>'+children+'</p>';if(tag==='strong')return'<strong>'+children+'</strong>';if(tag==='em')return'<emphasis>'+children+'</emphasis>';if(tag==='del')return'<strikethrough>'+children+'</strikethrough>';if(/^h[1-6]$/.test(tag))return'<subtitle><p>'+children+'</p></subtitle>';if(tag==='br')return'<empty-line/>';if(tag==='a'){
-  let href=n.getAttribute('href')||'';const target=context?.resolve(index,href),own=context?.targets.get(context.docs[index].path+'\0'+(n.id||''));
+ const renderCore=n=>{if(n.nodeType===3)return esc(n.nodeValue||'');if(n.nodeType!==1)return'';const tag=n.localName,tokens=semanticTokens(n);
+ if(fragment===null&&context?.targets.get(context.paths[index]+'\0'+(n.id||''))?.note)return '';
+ const children=[...n.childNodes].map(render).join('');if(tag==='img'){const href=n.getAttribute('src')||'';let target;try{target=ch.sourcePath?pathResolve(pathBase(ch.sourcePath),href):pathResolve('OEBPS/text',href);}catch{return'';}const id=imageIds.get(target);return id?'<image l:href="#'+esc(id)+'"/>':'';}if(tag==='p'){const own=n.id?context?.targets.get(context.paths[index]+'\0'+n.id):null;return'<p'+(own?' id="'+esc(own.generated)+'"':'')+'>'+children+'</p>';}if(tag==='strong')return'<strong>'+children+'</strong>';if(tag==='em')return'<emphasis>'+children+'</emphasis>';if(tag==='del')return'<strikethrough>'+children+'</strikethrough>';if(/^h[1-6]$/.test(tag))return'<subtitle><p>'+children+'</p></subtitle>';if(tag==='br')return'<empty-line/>';if(tag==='a'){
+  let href=n.getAttribute('href')||'';const target=context?.resolve(index,href),own=n.id?context?.targets.get(context.paths[index]+'\0'+n.id):null;
   const ref=tokens.has('noteref')||tokens.has('doc-noteref'),back=tokens.has('backlink')||tokens.has('doc-backlink');
   if(target)href='#'+target.target;
-  const type=ref&&own?'einkxt-nref__'+hexText(own.generated)+'_':back?'einkxt-bk__':null;
+  const type=ref&&own?'einkxt-nref__'+hexText(own.generated)+'_':back?'einkxt-bk__':own?'einkxt-link_'+hexText(own.generated)+'_':null;
   return'<a'+(type?' type="'+type+'"':'')+' l:href="'+esc(href)+'">'+children+'</a>';
  }if(tag==='li')return'<p>• '+children+'</p>';return children;};
+ const render=n=>{
+  if(n.nodeType!==1)return renderCore(n);
+  const own=n.id?context?.targets.get(context.paths[index]+'\0'+n.id):null;
+  if(!own||own.note||['a','p'].includes(n.localName))return renderCore(n);
+  const marker=['span','sup','sub','strong','em','del','i','b'].includes(n.localName)
+   ?'<a type="einkxt-link_'+hexText(own.generated)+'_" l:href="#'+esc(own.generated)+'"></a>'
+   :'<p id="'+esc(own.generated)+'"></p>';
+  return marker+renderCore(n);
+ };
  return [...d.body.childNodes].map(render).join('');
 }
 function toFb2(b,opts={}){
- const noteContext=fictionBookNotes(b);
+ const noteContext=fictionBookTargets(b);
  const images=(b.resources||[]).filter(r=>/^image\//i.test(r.media||'')),imageIds=new Map(),binaries=[];
  images.forEach((r,i)=>{const id='img'+(i+1);imageIds.set(r.sourcePath||r.path,id);imageIds.set(r.path,id);binaries.push('<binary id="'+id+'" content-type="'+esc(r.media)+'">'+bytesB64(r.data)+'</binary>');});
- const body=b.chapters.map((c,i)=>'<section>'+(c.title?'<title><p>'+esc(c.title)+'</p></title>':'')+htmlToFb2(c,i,b,imageIds,noteContext)+'</section>').join('');
+ const body=b.chapters.map((c,i)=>'<section id="einkxt_chapter_'+i+'">'+(c.title?'<title><p>'+esc(c.title)+'</p></title>':'')+htmlToFb2(c,i,b,imageIds,noteContext)+'</section>').join('');
  const noteSections=noteContext.notes.map(note=>{
   let content=htmlToFb2(b.chapters[note.index],note.index,b,imageIds,noteContext,note.html);
   if(!/^\s*<(?:p|subtitle|empty-line|table|section|image)(?:\s|>|\/)/.test(content))content='<p>'+content+'</p>';
@@ -660,7 +673,7 @@ async function readFb3(input,depth=0){
    return'<img src="../images/'+esc(basenamePath(resource.path))+'" alt="'+esc(alt)+'"/>';
   }
   const children=[...n.childNodes].map(render).join('');
-  if(tag==='p')return'<p>'+children+'</p>';
+  if(tag==='p')return'<p'+(n.getAttribute('id')?' id="'+esc(n.getAttribute('id'))+'"':'')+'>'+children+'</p>';
   if(tag==='strong'||tag==='b')return'<strong>'+children+'</strong>';
   if(tag==='em'||tag==='emphasis'||tag==='i')return'<em>'+children+'</em>';
   if(tag==='del'||tag==='strikethrough')return'<del>'+children+'</del>';
@@ -677,7 +690,7 @@ async function readFb3(input,depth=0){
  };
  const sections=[...body.children].filter(element=>element.localName.toLowerCase()==='section');
  const chapters=sections.length
-  ?sections.map(section=>({title:'',html:sanitize(restoredFictionBookNote(section.getAttribute('id')||'',[...section.childNodes].map(render).join('')))}))
+  ?sections.map(section=>({title:'',html:sanitize((section.getAttribute('id')&&!section.getAttribute('id').startsWith('einkxt_footnote_id_')?'<span id="'+esc(section.getAttribute('id'))+'"></span>':'')+restoredFictionBookNote(section.getAttribute('id')||'',[...section.childNodes].map(render).join('')))}))
   :[{title:'',html:sanitize([...body.childNodes].map(render).join(''))}];
  const book={title,author:authors.join(', '),language,chapters,resources};
  if(description)book.description=description;
