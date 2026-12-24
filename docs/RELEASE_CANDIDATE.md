@@ -26,7 +26,7 @@ the debug identity and are not suitable for distribution.
 7. Record results in the release checklist. Publish only after the required
    checks pass. Desktop installers remain a separate decision.
 
-The asset audit checks archive contents, architecture and version. The workflow
+The candidate workflow also starts the exact VPS archive with Docker Compose and checks authentication, static assets and a TXT → FB2 → FB2 ZIP → EPUB conversion over HTTP. The asset audit checks archive contents, CRC integrity, unsafe paths, credential filenames, architecture and version. The workflow
 separately verifies APK signatures with Android build tools. Neither check
 replaces an installation or an independent VPS test.
 

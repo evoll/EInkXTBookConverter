@@ -18,6 +18,30 @@ SERVER_FILES = (
 )
 
 
+def audit_archive_members(archive: zipfile.ZipFile) -> set[str]:
+    """Reject ambiguous, unsafe or damaged archives before distribution."""
+    seen = set()
+    members = set()
+    for info in archive.infolist():
+        name = info.filename
+        parts = name.rstrip("/").split("/")
+        if (not name or "\\" in name or name.startswith("/") or
+                any(part in {"", ".", ".."} for part in parts) or
+                (info.external_attr >> 16) & 0o170000 == 0o120000):
+            raise ValueError(f"Unsafe archive member: {name!r}")
+        normalized = name.rstrip("/").casefold()
+        if normalized in seen:
+            raise ValueError(f"Duplicate archive member: {name!r}")
+        seen.add(normalized)
+        if parts[-1].lower() == ".env" or parts[-1].lower().endswith((".p12", ".pfx", ".pem", ".key", ".jks", ".keystore")):
+            raise ValueError(f"Credential file in archive: {name!r}")
+        members.add(name)
+    damaged = archive.testzip()
+    if damaged:
+        raise ValueError(f"Corrupt archive member: {damaged!r}")
+    return members
+
+
 def audit_assets(directory: Path, version: str) -> dict[str, str]:
     import json
     import re
@@ -35,7 +59,7 @@ def audit_assets(directory: Path, version: str) -> dict[str, str]:
         if not path.is_file() or path.is_symlink():
             raise ValueError(f"Missing regular asset: {name}")
         with zipfile.ZipFile(path) as archive:
-            members = set(archive.namelist())
+            members = audit_archive_members(archive)
             if name in expected:
                 required = {"AndroidManifest.xml", "classes.dex"} | {
                     f"lib/{abi}/libapp.so" for abi in expected[name]

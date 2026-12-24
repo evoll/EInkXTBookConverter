@@ -1,3 +1,9 @@
+## Stage 4.480 — VPS candidate verification
+
+- Exercise the exact packaged VPS archive with Docker Compose and HTTP conversion checks.
+- Reject unsafe, duplicate, damaged and credential-bearing archive entries.
+- Synchronize version 0.4.480 and Android build 4480. Desktop releases remain deferred.
+
 ## Stage 4.479 — Android package version metadata
 
 - Bind the Android Gradle version name and code to Flutter’s synchronized version.

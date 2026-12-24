@@ -3,7 +3,7 @@ import zipfile
 
 import pytest
 
-from tools.audit_beta_assets import SERVER_FILES, SERVER_ROOT, audit_assets
+from tools.audit_beta_assets import SERVER_FILES, SERVER_ROOT, audit_archive_members, audit_assets
 
 VERSION = "0.4.999"
 
@@ -42,3 +42,16 @@ def test_beta_assets_reject_missing_apk(tmp_path):
     next(tmp_path.glob("*-arm64.apk")).unlink()
     with pytest.raises(ValueError, match="Missing regular asset"):
         audit_assets(tmp_path, VERSION)
+
+
+@pytest.mark.parametrize("names", [
+    ["root/../escape"], ["/absolute"], ["root\\escape"], ["root/.env"],
+    ["root/private.p12"], ["root/Book", "root/book"], ["root/book", "root/book"],
+])
+def test_archive_rejects_unsafe_or_ambiguous_members(tmp_path, names):
+    path = tmp_path / "unsafe.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        for name in names:
+            archive.writestr(name, b"test")
+    with zipfile.ZipFile(path) as archive, pytest.raises(ValueError):
+        audit_archive_members(archive)

@@ -98,6 +98,31 @@ jobs:
           set -euo pipefail
           python tools/package_api_server.py --output "dist/beta/EInkXTBookConverter-${VERSION}-server.zip"
           python tools/audit_beta_assets.py dist/beta --version "$VERSION" --write-checksums
+      - name: Test the exact VPS candidate with Docker Compose
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORK="$(mktemp -d)"
+          export EINKXT_API_KEY="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+          unzip -q "dist/beta/EInkXTBookConverter-${VERSION}-server.zip" -d "$WORK"
+          cd "$WORK/EInkXTBookConverter-server"
+          PROJECT="einkxt-candidate-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          cleanup() {
+            status=$?
+            if [[ "$status" -ne 0 ]]; then docker compose -p "$PROJECT" logs --no-color || true; fi
+            docker compose -p "$PROJECT" down --volumes || true
+            rm -rf "$WORK"
+            exit "$status"
+          }
+          trap cleanup EXIT
+          docker compose -p "$PROJECT" up -d --build
+          for attempt in $(seq 1 60); do
+            if curl -fsS -H "X-API-Key: $EINKXT_API_KEY" http://127.0.0.1:8000/api/health >/dev/null; then break; fi
+            sleep 2
+          done
+          python "$GITHUB_WORKSPACE/tools/smoke_api_http.py" --version "$VERSION"
       - uses: actions/upload-artifact@v7
         with:
           name: EInkXTBookConverter-${{ steps.version.outputs.version }}-beta-candidate
