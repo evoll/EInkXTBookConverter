@@ -1,3 +1,9 @@
+## Stage 4.487 — DOCX outline styles
+
+- Resolve DOCX paragraph outline levels through custom style inheritance.
+- Honor direct outline overrides, including body text, and handle cyclic styles.
+- Synchronize version 0.4.487 and Android build 4487. Desktop releases remain deferred.
+
 ## Stage 4.486 — independent document review
 
 - Add hash-pinned independent DOCX and two-column PDF samples to the extended corpus.

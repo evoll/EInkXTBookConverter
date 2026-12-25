@@ -370,6 +370,60 @@ def _docx_inline(node: ET.Element, archive: zipfile.ZipFile, relationships: dict
     return output
 
 
+def _docx_outline_styles(archive: zipfile.ZipFile) -> dict[str, int | None]:
+    """Resolve paragraph outline levels through Word's style inheritance."""
+    cached = getattr(archive, "_einkxt_outline_styles", None)
+    if cached is not None:
+        return cached
+    try:
+        root = ET.fromstring(_read_office_member(archive, "word/styles.xml"))
+    except (KeyError, ET.ParseError):
+        root = None
+
+    def outline(props: ET.Element | None) -> int | None:
+        element = props.find(f"{_W}outlineLvl") if props is not None else None
+        if element is None:
+            return None
+        try:
+            value = int(element.get(f"{_W}val", ""))
+        except ValueError:
+            return None
+        return value if 0 <= value <= 9 else None
+
+    definitions: dict[str, tuple[str, int | None]] = {}
+    if root is not None:
+        for style in root.findall(f"{_W}style"):
+            if style.get(f"{_W}type") != "paragraph":
+                continue
+            name = style.get(f"{_W}styleId", "")
+            parent = style.find(f"{_W}basedOn")
+            if name:
+                definitions[name] = (
+                    parent.get(f"{_W}val", "") if parent is not None else "",
+                    outline(style.find(f"{_W}pPr")),
+                )
+    resolved: dict[str, int | None] = {}
+    for name in definitions:
+        chain: set[str] = set()
+        current = name
+        value = None
+        while current in definitions and current not in chain:
+            if current in resolved:
+                value = resolved[current]
+                break
+            chain.add(current)
+            parent, level = definitions[current]
+            if level is not None:
+                value = level
+                break
+            current = parent
+        # Every style traversed before the first explicit level inherits it.
+        for visited in chain:
+            resolved[visited] = value
+    archive._einkxt_outline_styles = resolved
+    return resolved
+
+
 def _docx_paragraph(node: ET.Element, archive: zipfile.ZipFile,
                     relationships: dict[str, tuple[str, str]],
                     resources: dict[str, tuple[str, bytes]],
@@ -394,7 +448,19 @@ def _docx_paragraph(node: ET.Element, archive: zipfile.ZipFile,
                 except ValueError:
                     level = 0
     heading = re.search(r"(?:heading|заголовок)[ _-]*([1-6])", style, re.IGNORECASE)
-    tag = f"h{heading.group(1)}" if heading else ("h1" if style.casefold() == "title" else "p")
+    outline = _docx_outline_styles(archive).get(style)
+    direct = props.find(f"{_W}outlineLvl") if props is not None else None
+    if direct is not None:
+        try:
+            value = int(direct.get(f"{_W}val", ""))
+            if 0 <= value <= 9:
+                outline = value
+        except ValueError:
+            pass
+    if outline is not None:
+        tag = f"h{min(outline + 1, 6)}" if outline < 9 else "p"
+    else:
+        tag = f"h{heading.group(1)}" if heading else ("h1" if style.casefold() == "title" else "p")
     content = _docx_inline(node, archive, relationships, resources, note_refs)
     paragraph = ContentNode(tag, children=content)
     return paragraph, num_id, level
