@@ -88,6 +88,8 @@ class FolderImportService {
 
     for (final entry in entries) {
       if (entry is! Map) { readFailures++; continue; }
+      if (entry['unsupported'] == 'true') { skippedUnsupported++; continue; }
+      if (entry.containsKey('readError')) { readFailures++; continue; }
       final rawPath = entry['path'];
       final rawName = entry['name'];
       if (rawPath is! String || rawPath.isEmpty || rawName is! String || rawName.isEmpty) {

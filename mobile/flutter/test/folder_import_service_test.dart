@@ -95,6 +95,20 @@ void main() {
     expect(await File(valid['path']!).exists(), isTrue);
   });
 
+  test('counts provider errors and unsupported selections separately', () async {
+    final valid = await cacheEntry('Book.fb2.zip', [1, 2]);
+    final result = await service.readEntries([
+      {'name': 'unknown.zip', 'unsupported': 'true'},
+      {'readError': 'Document name is unavailable'},
+      {'name': 'unreadable.fb2.zip', 'readError': 'Read failed'},
+      valid,
+    ], cacheRootPath: tempDirectory.path, allowedExtensions: {'.fb2.zip'},
+      existingKeys: const {}, initialQueuedBytes: 0, initialQueuedBooks: 0);
+    expect(result.books.single.name, 'Book.fb2.zip');
+    expect(result.skippedUnsupported, 1);
+    expect(result.readFailures, 2);
+  });
+
   test('accepts empty files and preserves their path', () async {
     final empty = await cacheEntry('empty.txt', const []);
     final result = await service.readEntries([empty], cacheRootPath: tempDirectory.path, allowedExtensions: {'txt'}, existingKeys: const {}, initialQueuedBytes: 10, initialQueuedBooks: 0);

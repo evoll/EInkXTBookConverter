@@ -276,13 +276,16 @@ class MainActivity : FlutterActivity() {
                     try {
                         val totalBytes = longArrayOf(0L)
                         for (uri in uris.distinct()) {
-                            val name = runCatching { queryDisplayName(uri) }.getOrNull()
+                            val providerName = runCatching { queryDisplayName(uri) }.getOrNull()
+                            val name = SafInputPolicy.resolveName(providerName, uri.lastPathSegment, extensions)
                             if (name == null) {
-                                entries.add(mapOf("readError" to "Document name is unavailable"))
+                                if (providerName.isNullOrBlank()) {
+                                    entries.add(mapOf("readError" to "Document name is unavailable"))
+                                } else {
+                                    entries.add(mapOf("name" to providerName, "unsupported" to "true"))
+                                }
                                 continue
                             }
-                            val lower = name.lowercase(Locale.ROOT)
-                            if (name.contains('/') || name.contains('\\') || extensions.none { lower.endsWith(".$it") }) continue
                             if (entries.size >= 1000) throw IllegalStateException("Too many selected books.")
                             try {
                                 entries.add(copyBookToCache(uri, name, name, entries.size, totalBytes))
@@ -627,8 +630,7 @@ class MainActivity : FlutterActivity() {
                     collectBooks(treeUri, documentId, relative, extensions, output, visited, totalBytes, fileCount, depth + 1)
                     continue
                 }
-                val lower = displayName.lowercase(Locale.ROOT)
-                if (extensions.isNotEmpty() && extensions.none { lower.endsWith(".$it") }) continue
+                if (!SafInputPolicy.isSupportedName(displayName, extensions)) continue
                 if (fileCount[0] >= 1000) throw IllegalStateException("Selected folder contains more than 1000 supported books.")
                 val uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId)
                 try {

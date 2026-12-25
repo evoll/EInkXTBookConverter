@@ -1,3 +1,10 @@
+## Stage 4.508 — Android document selection diagnostics
+
+- Accept supported compound ebook names from provider URI segments when display names are missing.
+- Report unsupported selections separately from document read failures.
+- Cover SAF name resolution and import errors with Kotlin and Dart tests.
+- Synchronize version 0.4.508 and Android build 4508. Desktop releases remain deferred.
+
 ## Stage 4.507 — Markdown block preservation
 
 - Preserve literal blank lines in native Markdown code blocks.
