@@ -36,7 +36,7 @@ from .engine.preservation import apply_preservation_options
 from .importers.fb2 import import_fb2
 from .importers.fb2_archive import import_fb2_zip
 from .importers.fb3 import import_fb3
-from .importers.epub import import_epub
+from .importers.epub import import_epub, validate_epub_archive
 from .importers.mobi import import_mobi
 from .importers.kfx import import_kfx, import_azw8
 from .importers.kf8 import import_kf8
@@ -95,6 +95,18 @@ def _conversion_slots() -> threading.BoundedSemaphore:
 
 
 _CONVERSION_SLOTS = _conversion_slots()
+
+
+
+async def _run_book_task(function, *args, **kwargs):
+    """Run expensive book work off the event loop under the shared capacity limit."""
+    if not _CONVERSION_SLOTS.acquire(blocking=False):
+        raise HTTPException(status_code=503, detail="Conversion capacity is busy. Retry later.",
+                            headers={"Retry-After": "5"})
+    try:
+        return await run_in_threadpool(function, *args, **kwargs)
+    finally:
+        _CONVERSION_SLOTS.release()
 
 
 def _safe_filename(filename: str | None) -> str:
@@ -250,7 +262,7 @@ async def _save_upload(file: UploadFile, target: Path, *, empty_message: str = "
                 size += len(chunk)
                 if size > limit:
                     raise HTTPException(status_code=413, detail="Upload exceeds the configured size limit.")
-                stream.write(chunk)
+                await run_in_threadpool(stream.write, chunk)
     finally:
         await file.close()
     if size == 0:
@@ -282,7 +294,7 @@ async def inspect_metadata_upload(file: UploadFile = File(...), options: str = F
     with tempfile.TemporaryDirectory(prefix="einkxt-metadata-", dir=_temporary_root()) as directory:
         source = await _save_upload(file, Path(directory) / name)
         try:
-            book = await run_in_threadpool(import_native_book, source, selected)
+            book = await _run_book_task(import_native_book, source, selected)
         except (OSError, RuntimeError, ValueError, zipfile.BadZipFile) as error:
             raise HTTPException(
                 status_code=422,
@@ -342,7 +354,7 @@ async def inspect_images_upload(
     with tempfile.TemporaryDirectory(prefix="einkxt-images-", dir=_temporary_root()) as directory:
         source = await _save_upload(file, Path(directory) / name)
         try:
-            return await run_in_threadpool(_render_book_image_preview, source, selected, index, processed)
+            return await _run_book_task(_render_book_image_preview, source, selected, index, processed)
         except (OSError, RuntimeError, ValueError, zipfile.BadZipFile) as error:
             raise HTTPException(
                 status_code=422,
@@ -423,23 +435,102 @@ def _temporary_root() -> str | None:
     return root or None
 
 
+def _audit_epub_response(source: Path, temporary):
+    try:
+        book, report, suggestions = audit_epub_file(source)
+        return JSONResponse(_audit_payload(book, report, suggestions))
+    except (OSError, ValueError, zipfile.BadZipFile, RuntimeError) as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=f"EPUB audit failed: {_public_exception_detail(exc, temporary.name, source)}",
+        ) from exc
+
+
 @app.post("/api/epub/audit")
 async def audit_epub_upload(file: UploadFile = File(...)):
     """Validate EPUB structure and report broken package resources on the server."""
     temporary = tempfile.TemporaryDirectory(prefix="einkxt-epub-audit-", dir=_temporary_root())
     try:
         source = await _save_epub_upload(file, Path(temporary.name))
-        try:
-            book, report, suggestions = audit_epub_file(source)
-        except (OSError, ValueError, zipfile.BadZipFile, RuntimeError) as exc:
-            raise HTTPException(
-                status_code=422,
-                detail=f"EPUB audit failed: {_public_exception_detail(exc, temporary.name, source)}",
-            ) from exc
-        payload = _audit_payload(book, report, suggestions)
-        return JSONResponse(payload)
+        return await _run_book_task(_audit_epub_response, source, temporary)
     finally:
         temporary.cleanup()
+
+
+def _repair_epub(source: Path, workdir: Path, approvals: str, temporary):
+    try:
+        book, report, suggestions = audit_epub_file(source)
+        try:
+            requested_approvals = json.loads(approvals)
+        except (TypeError, json.JSONDecodeError) as exc:
+            raise HTTPException(status_code=400, detail="Invalid EPUB repair approvals JSON.") from exc
+        if not isinstance(requested_approvals, list):
+            raise HTTPException(status_code=400, detail="EPUB repair approvals must be a JSON array.")
+        css_approved = {}
+        content_approved = {}
+        ambiguous = {
+            (item.source, item.target, item.body_index, item.attribute): item
+            for item in suggestions if item.candidates and not item.replacement
+        }
+        for item in suggestions:
+            if item.replacement:
+                if item.body_index is None:
+                    css_approved[(item.source, item.target)] = item.replacement
+                elif item.attribute is not None:
+                    content_approved[(item.body_index, item.attribute, item.target)] = item.replacement
+        for approval in requested_approvals:
+            if not isinstance(approval, dict):
+                raise HTTPException(status_code=400, detail="Each EPUB repair approval must be an object.")
+            approval_source, target, candidate = (approval.get(key) for key in ("source", "target", "candidate"))
+            body_index, attribute = approval.get("body_index"), approval.get("attribute")
+            if not all(isinstance(value, str) and value for value in (approval_source, target, candidate)):
+                raise HTTPException(status_code=400, detail="EPUB repair approval is missing source, target or candidate.")
+            if ((body_index is not None and (type(body_index) is not int or body_index < 0))
+                    or (attribute is not None and not isinstance(attribute, str))):
+                raise HTTPException(status_code=400, detail="Invalid EPUB repair approval location.")
+            suggestion = ambiguous.get((approval_source, target, body_index, attribute))
+            if suggestion is None or candidate not in suggestion.candidates:
+                raise HTTPException(status_code=409, detail="EPUB repair approval is stale or not an audited candidate.")
+            if body_index is None:
+                css_approved[(approval_source, target)] = candidate
+            else:
+                content_approved[(body_index, attribute, target)] = candidate
+        applied_css = apply_css_resource_repairs(book, css_approved)
+        applied_content = apply_content_resource_repairs(book, content_approved)
+        applied = applied_css + applied_content
+        if not applied:
+            raise HTTPException(status_code=409, detail="No unique, applicable EPUB resource repairs were found.")
+        output = workdir / f"{source.stem}_repaired.epub"
+        export_epub(book, output, version="3.0")
+        # Re-import the exact emitted package and verify ZIP CRCs plus EPUB resource findings.
+        with zipfile.ZipFile(output) as archive:
+            bad_member = archive.testzip()
+            names = archive.namelist()
+            if bad_member:
+                raise RuntimeError(f"ZIP checksum failure in {bad_member}")
+            if not names or names[0] != "mimetype" or archive.getinfo("mimetype").compress_type != zipfile.ZIP_STORED:
+                raise RuntimeError("EPUB mimetype must be the first uncompressed ZIP member.")
+            if archive.read("mimetype") != b"application/epub+zip":
+                raise RuntimeError("Invalid EPUB mimetype.")
+        _verified_book, verified_report, _verified_suggestions = audit_epub_file(output)
+        if verified_report.missing_manifest_resources:
+            raise RuntimeError("Repaired EPUB still has missing manifest resources.")
+        response_name = output.name
+        return FileResponse(
+            output,
+            filename=response_name,
+            media_type="application/epub+zip",
+            background=BackgroundTask(temporary.cleanup),
+            headers={"X-EInkXT-Repairs-Applied": str(applied),
+                     "X-EInkXT-Remaining-Resource-Issues": str(len(verified_report.missing))},
+        )
+    except HTTPException:
+        raise
+    except (OSError, ValueError, zipfile.BadZipFile, RuntimeError, KeyError) as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=f"EPUB repair failed: {_public_exception_detail(exc, temporary.name)}",
+        ) from exc
 
 
 @app.post("/api/epub/repair")
@@ -452,79 +543,32 @@ async def repair_epub_upload(
     workdir = Path(temporary.name)
     try:
         source = await _save_epub_upload(file, workdir)
-        try:
-            book, report, suggestions = audit_epub_file(source)
-            try:
-                requested_approvals = json.loads(approvals)
-            except (TypeError, json.JSONDecodeError) as exc:
-                raise HTTPException(status_code=400, detail="Invalid EPUB repair approvals JSON.") from exc
-            if not isinstance(requested_approvals, list):
-                raise HTTPException(status_code=400, detail="EPUB repair approvals must be a JSON array.")
-            css_approved = {}
-            content_approved = {}
-            ambiguous = {
-                (item.source, item.target, item.body_index, item.attribute): item
-                for item in suggestions if item.candidates and not item.replacement
-            }
-            for item in suggestions:
-                if item.replacement:
-                    if item.body_index is None:
-                        css_approved[(item.source, item.target)] = item.replacement
-                    elif item.attribute is not None:
-                        content_approved[(item.body_index, item.attribute, item.target)] = item.replacement
-            for approval in requested_approvals:
-                if not isinstance(approval, dict):
-                    raise HTTPException(status_code=400, detail="Each EPUB repair approval must be an object.")
-                source, target, candidate = (approval.get(key) for key in ("source", "target", "candidate"))
-                body_index, attribute = approval.get("body_index"), approval.get("attribute")
-                if not all(isinstance(value, str) and value for value in (source, target, candidate)):
-                    raise HTTPException(status_code=400, detail="EPUB repair approval is missing source, target or candidate.")
-                suggestion = ambiguous.get((source, target, body_index, attribute))
-                if suggestion is None or candidate not in suggestion.candidates:
-                    raise HTTPException(status_code=409, detail="EPUB repair approval is stale or not an audited candidate.")
-                if body_index is None:
-                    css_approved[(source, target)] = candidate
-                else:
-                    content_approved[(body_index, attribute, target)] = candidate
-            applied_css = apply_css_resource_repairs(book, css_approved)
-            applied_content = apply_content_resource_repairs(book, content_approved)
-            applied = applied_css + applied_content
-            if not applied:
-                raise HTTPException(status_code=409, detail="No unique, applicable EPUB resource repairs were found.")
-            output = workdir / f"{source.stem}_repaired.epub"
-            export_epub(book, output, version="3.0")
-            # Re-import the exact emitted package and verify ZIP CRCs plus EPUB resource findings.
-            with zipfile.ZipFile(output) as archive:
-                bad_member = archive.testzip()
-                names = archive.namelist()
-                if bad_member:
-                    raise RuntimeError(f"ZIP checksum failure in {bad_member}")
-                if not names or names[0] != "mimetype" or archive.getinfo("mimetype").compress_type != zipfile.ZIP_STORED:
-                    raise RuntimeError("EPUB mimetype must be the first uncompressed ZIP member.")
-                if archive.read("mimetype") != b"application/epub+zip":
-                    raise RuntimeError("Invalid EPUB mimetype.")
-            _verified_book, verified_report, _verified_suggestions = audit_epub_file(output)
-            if verified_report.missing_manifest_resources:
-                raise RuntimeError("Repaired EPUB still has missing manifest resources.")
-            response_name = output.name
-            return FileResponse(
-                output,
-                filename=response_name,
-                media_type="application/epub+zip",
-                background=BackgroundTask(temporary.cleanup),
-                headers={"X-EInkXT-Repairs-Applied": str(applied),
-                         "X-EInkXT-Remaining-Resource-Issues": str(len(verified_report.missing))},
-            )
-        except HTTPException:
-            raise
-        except (OSError, ValueError, zipfile.BadZipFile, RuntimeError, KeyError) as exc:
-            raise HTTPException(
-                status_code=422,
-                detail=f"EPUB repair failed: {_public_exception_detail(exc, temporary.name)}",
-            ) from exc
+        return await _run_book_task(_repair_epub, source, workdir, approvals, temporary)
     except Exception:
         temporary.cleanup()
         raise
+
+
+def _verify_epub(source: Path, temporary):
+    try:
+        with zipfile.ZipFile(source) as archive:
+            validate_epub_archive(archive)
+            bad_member = archive.testzip()
+            if bad_member:
+                raise HTTPException(status_code=422, detail=f"ZIP checksum failure in {bad_member}")
+            if not archive.namelist() or archive.namelist()[0] != "mimetype":
+                raise HTTPException(status_code=422, detail="EPUB mimetype is not the first ZIP member.")
+            if archive.getinfo("mimetype").compress_type != zipfile.ZIP_STORED or archive.read("mimetype") != b"application/epub+zip":
+                raise HTTPException(status_code=422, detail="Invalid EPUB mimetype member.")
+        book, report, suggestions = audit_epub_file(source)
+    except (OSError, ValueError, zipfile.BadZipFile, RuntimeError) as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=f"EPUB verification failed: {_public_exception_detail(exc, temporary.name, source)}",
+        ) from exc
+    payload = _audit_payload(book, report, suggestions)
+    payload["zip_crc_verified"] = True
+    return JSONResponse(payload)
 
 
 @app.post("/api/epub/verify")
@@ -533,24 +577,7 @@ async def verify_epub_upload(file: UploadFile = File(...)):
     temporary = tempfile.TemporaryDirectory(prefix="einkxt-epub-verify-", dir=_temporary_root())
     try:
         source = await _save_epub_upload(file, Path(temporary.name))
-        with zipfile.ZipFile(source) as archive:
-            bad_member = archive.testzip()
-            if bad_member:
-                raise HTTPException(status_code=422, detail=f"ZIP checksum failure in {bad_member}")
-            if not archive.namelist() or archive.namelist()[0] != "mimetype":
-                raise HTTPException(status_code=422, detail="EPUB mimetype is not the first ZIP member.")
-            if archive.getinfo("mimetype").compress_type != zipfile.ZIP_STORED or archive.read("mimetype") != b"application/epub+zip":
-                raise HTTPException(status_code=422, detail="Invalid EPUB mimetype member.")
-        try:
-            book, report, suggestions = audit_epub_file(source)
-        except (OSError, ValueError, zipfile.BadZipFile, RuntimeError) as exc:
-            raise HTTPException(
-                status_code=422,
-                detail=f"EPUB verification failed: {_public_exception_detail(exc, temporary.name, source)}",
-            ) from exc
-        payload = _audit_payload(book, report, suggestions)
-        payload["zip_crc_verified"] = True
-        return JSONResponse(payload)
+        return await _run_book_task(_verify_epub, source, temporary)
     finally:
         temporary.cleanup()
 
@@ -612,6 +639,51 @@ def _import_book_for_preview(source: Path, options: ConversionOptions):
     return book
 
 
+def _chapter_preview(source: Path, name: str, options: str, temporary):
+    try:
+        option_data = json.loads(options)
+        if not isinstance(option_data, dict):
+            raise ValueError("Conversion options must be a JSON object.")
+        selected_options = ConversionOptions.from_dict(option_data)
+        book = _import_book_for_preview(source, selected_options)
+        plan = preview_chapter_splits(book, target_kb=selected_options.split_target_kb)
+    except HTTPException:
+        raise
+    except (OSError, ValueError, RuntimeError, zipfile.BadZipFile) as exc:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Chapter preview failed: {_public_exception_detail(exc, temporary.name, source)}",
+        ) from exc
+
+    def node_text(node):
+        return (node.text or "") + "".join(node_text(child) + (child.tail or "") for child in node.children)
+
+    entries = []
+    for item in plan:
+        body = book.bodies[item.source_body_index] if item.source_body_index < len(book.bodies) else None
+        nodes = body.children[item.first_node_index:item.last_node_index + 1] if body else []
+        text_content = " ".join(node_text(node) for node in nodes)
+        words = len(re.findall(r"\w+", text_content))
+        entries.append({
+            "source_body_index": item.source_body_index,
+            "first_node_index": item.first_node_index,
+            "last_node_index": item.last_node_index,
+            "title": item.title,
+            "estimated_text_bytes": item.estimated_text_bytes,
+            "estimated_kb": round(item.estimated_text_bytes / 1024, 1),
+            "words": words,
+            "exceeds_target": item.exceeds_target,
+        })
+    return JSONResponse({
+        "file": name,
+        "chapter_count": len(entries),
+        "target_kb": selected_options.split_target_kb,
+        "proposed_splits": entries,
+        "long_sections": [item for item in entries if item["exceeds_target"]]
+            if selected_options.suggest_chapter_splits else [],
+    })
+
+
 @app.post("/api/chapter-split/preview")
 async def preview_chapter_split_upload(
     file: UploadFile = File(...),
@@ -629,53 +701,12 @@ async def preview_chapter_split_upload(
                     size += len(chunk)
                     if size > _max_upload_bytes():
                         raise HTTPException(status_code=413, detail="Upload exceeds the configured size limit.")
-                    stream.write(chunk)
+                    await run_in_threadpool(stream.write, chunk)
         finally:
             await file.close()
         if size == 0:
             raise HTTPException(status_code=400, detail="Uploaded book is empty.")
-        try:
-            option_data = json.loads(options)
-            if not isinstance(option_data, dict):
-                raise ValueError("Conversion options must be a JSON object.")
-            selected_options = ConversionOptions.from_dict(option_data)
-            book = _import_book_for_preview(source, selected_options)
-            plan = preview_chapter_splits(book, target_kb=selected_options.split_target_kb)
-        except HTTPException:
-            raise
-        except (OSError, ValueError, RuntimeError, zipfile.BadZipFile) as exc:
-            raise HTTPException(
-                status_code=422,
-                detail=f"Chapter preview failed: {_public_exception_detail(exc, temporary.name, source)}",
-            ) from exc
-
-        def node_text(node):
-            return (node.text or "") + "".join(node_text(child) + (child.tail or "") for child in node.children)
-
-        entries = []
-        for item in plan:
-            body = book.bodies[item.source_body_index] if item.source_body_index < len(book.bodies) else None
-            nodes = body.children[item.first_node_index:item.last_node_index + 1] if body else []
-            text_content = " ".join(node_text(node) for node in nodes)
-            words = len(re.findall(r"\w+", text_content))
-            entries.append({
-                "source_body_index": item.source_body_index,
-                "first_node_index": item.first_node_index,
-                "last_node_index": item.last_node_index,
-                "title": item.title,
-                "estimated_text_bytes": item.estimated_text_bytes,
-                "estimated_kb": round(item.estimated_text_bytes / 1024, 1),
-                "words": words,
-                "exceeds_target": item.exceeds_target,
-            })
-        return JSONResponse({
-            "file": name,
-            "chapter_count": len(entries),
-            "target_kb": selected_options.split_target_kb,
-            "proposed_splits": entries,
-            "long_sections": [item for item in entries if item["exceeds_target"]]
-                if selected_options.suggest_chapter_splits else [],
-        })
+        return await _run_book_task(_chapter_preview, source, name, options, temporary)
     finally:
         temporary.cleanup()
 
@@ -741,7 +772,7 @@ async def convert(
                 size += len(chunk)
                 if size > limit:
                     raise HTTPException(status_code=413, detail="Upload exceeds the configured size limit.")
-                stream.write(chunk)
+                await run_in_threadpool(stream.write, chunk)
         await file.close()
         if size == 0:
             raise HTTPException(status_code=400, detail="Uploaded file is empty.")

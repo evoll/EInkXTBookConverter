@@ -1,3 +1,10 @@
+## Stage 4.510 — bounded server book operations
+
+- Run metadata, previews, EPUB audits, repair and verification off the API event loop.
+- Share conversion capacity across expensive book operations and document HTTP 503 behavior.
+- Validate EPUB archive limits before CRC checks and fix approved repair source handling.
+- Synchronize version 0.4.510 and Android build 4510. Desktop releases remain deferred.
+
 ## Stage 4.509 — long Unicode upload names
 
 - Preserve compound ebook extensions when bounding UTF-8 filenames in the API.

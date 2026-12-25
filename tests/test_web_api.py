@@ -682,3 +682,59 @@ def test_long_unicode_upload_preserves_compound_extension():
     )
     assert converted.status_code == 200
     assert "Проверка книги." in converted.content.decode("utf-8")
+
+
+def test_epub_verify_rejects_invalid_zip():
+    response = client.post("/api/epub/verify", files={"file": ("broken.epub", b"not a zip")})
+    assert response.status_code == 422
+
+
+def test_repair_approved_source_does_not_replace_uploaded_path(tmp_path, monkeypatch):
+    import einkxt_book_converter.webapp as webapp
+
+    suggestion = ResourceRepairSuggestion(
+        source="styles/book.css", target="missing.png", replacement=None,
+        candidates=("images/a.png", "images/b.png"), reason="ambiguous",
+    )
+    report = SimpleNamespace(missing_manifest_resources=[], missing=[])
+
+    def audit(path):
+        return BookDocument(), report, [suggestion] if path.name == "book.epub" else []
+
+    def export(book, path, **kwargs):
+        with zipfile.ZipFile(path, "w") as archive:
+            archive.writestr("mimetype", b"application/epub+zip", compress_type=zipfile.ZIP_STORED)
+
+    monkeypatch.setattr(webapp, "audit_epub_file", audit)
+    monkeypatch.setattr(webapp, "apply_css_resource_repairs", lambda book, repairs: len(repairs))
+    monkeypatch.setattr(webapp, "apply_content_resource_repairs", lambda book, repairs: 0)
+    monkeypatch.setattr(webapp, "export_epub", export)
+    approvals = [{"source": "styles/book.css", "target": "missing.png", "candidate": "images/a.png"}]
+    response = client.post("/api/epub/repair", files={"file": ("book.epub", b"test")},
+                           data={"approvals": json.dumps(approvals)})
+    assert response.status_code == 200, response.text
+    assert response.headers["X-EInkXT-Repairs-Applied"] == "1"
+    assert "book_repaired.epub" in response.headers["content-disposition"]
+
+    approvals[0]["body_index"] = []
+    response = client.post("/api/epub/repair", files={"file": ("book.epub", b"test")},
+                           data={"approvals": json.dumps(approvals)})
+    assert response.status_code == 400
+
+
+def test_epub_verify_checks_archive_limits_before_crc(monkeypatch):
+    import einkxt_book_converter.importers.epub as epub
+
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w") as archive:
+        archive.writestr("mimetype", b"application/epub+zip")
+        archive.writestr("oversized", b"123456789")
+    monkeypatch.setattr(epub, "MAX_MEMBER", 5)
+
+    def unexpected_crc(self):
+        raise AssertionError("CRC must not run before archive validation")
+
+    monkeypatch.setattr(zipfile.ZipFile, "testzip", unexpected_crc)
+    response = client.post("/api/epub/verify", files={"file": ("book.epub", data.getvalue())})
+    assert response.status_code == 422
+    assert "128 MiB" in response.json()["detail"]

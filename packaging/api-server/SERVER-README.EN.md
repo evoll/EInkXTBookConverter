@@ -27,7 +27,7 @@ Run `docker compose logs -f` to view logs and `docker compose down` to stop the 
 
 OCR uses the installed Russian and English Tesseract models. KFX is disabled. Large files require sufficient memory, temporary storage and upload capacity. Increasing the upload limit also requires adjusting the reverse proxy and tmpfs. The first build downloads the base image and Python/OS packages.
 
-The server allows two simultaneous conversions by default. Set `EINKXT_CONCURRENT_CONVERSIONS` in `.env` to a value from 1 to 8, then recreate the container. When all slots are busy, conversion requests receive HTTP 503 with a Retry-After header. Choose a limit appropriate for the VPS memory and CPU.
+The server allows two simultaneous book operations by default, including conversion, metadata inspection, previews and EPUB audits. Set `EINKXT_CONCURRENT_CONVERSIONS` in `.env` to a value from 1 to 8, then recreate the container. When all slots are busy, book requests receive HTTP 503 with a Retry-After header. Choose a limit appropriate for the VPS memory and CPU.
 
 The archive includes the pinned PDF.js browser runtime, fonts and WebAssembly assets. Building an archive from source downloads the pinned npm tarball and verifies its SHA-256. For offline packaging, pass `--pdfjs-tarball /path/to/pdfjs-dist-6.5.438.tgz` to `tools/package_api_server.py`.
 

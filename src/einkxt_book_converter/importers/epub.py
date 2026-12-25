@@ -141,42 +141,48 @@ def _sanitize_active_markup(root: ET.Element, diagnostics: list[str], context: s
     visit(root)
 
 
+def validate_epub_archive(zf: zipfile.ZipFile) -> list[zipfile.ZipInfo]:
+    """Validate ZIP metadata before reading or decompressing EPUB members."""
+    infos = zf.infolist()
+    if len(infos) > MAX_MEMBERS:
+        raise EPUBImportError("EPUB contains more than 100,000 ZIP members.")
+    if any(info.flag_bits & 0x1 for info in infos):
+        raise EPUBImportError("Encrypted ZIP members are not supported in EPUB.")
+    if any(info.compress_type not in {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED} for info in infos):
+        raise EPUBImportError("EPUB uses an unsupported ZIP compression method.")
+    member_names = [info.filename for info in infos]
+    if len(member_names) != len(set(member_names)):
+        raise EPUBImportError("EPUB contains duplicate ZIP member names.")
+    normalized_member_names = set()
+    for member_name in member_names:
+        normalized_name = member_name.rstrip('/')
+        parts = normalized_name.split('/')
+        if (not normalized_name or member_name.startswith('/') or '\\' in member_name
+                or '\x00' in member_name or any(part in {'', '.', '..'} for part in parts)):
+            raise EPUBImportError("EPUB contains an unsafe ZIP member path.")
+        if normalized_name in normalized_member_names:
+            raise EPUBImportError("EPUB contains colliding normalized ZIP member paths.")
+        normalized_member_names.add(normalized_name)
+    if sum(i.file_size for i in infos) > MAX_TOTAL_UNCOMPRESSED:
+        raise EPUBImportError("EPUB exceeds the 512 MiB uncompressed safety limit.")
+    if any(i.file_size > MAX_MEMBER for i in infos):
+        raise EPUBImportError("EPUB contains a member larger than 128 MiB.")
+    if any(
+        info.file_size
+        and (not info.compress_size or info.file_size / info.compress_size > MAX_EXPANSION_RATIO)
+        for info in infos
+    ):
+        raise EPUBImportError(
+            f"EPUB ZIP member exceeds the {MAX_EXPANSION_RATIO}:1 expansion-ratio limit."
+        )
+    return infos
+
+
 def import_epub(path: Path) -> BookDocument:
     path = Path(path)
     try:
         with zipfile.ZipFile(path) as zf:
-            infos = zf.infolist()
-            if len(infos) > MAX_MEMBERS:
-                raise EPUBImportError("EPUB contains more than 100,000 ZIP members.")
-            if any(info.flag_bits & 0x1 for info in infos):
-                raise EPUBImportError("Encrypted ZIP members are not supported in EPUB.")
-            if any(info.compress_type not in {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED} for info in infos):
-                raise EPUBImportError("EPUB uses an unsupported ZIP compression method.")
-            member_names = [info.filename for info in infos]
-            if len(member_names) != len(set(member_names)):
-                raise EPUBImportError("EPUB contains duplicate ZIP member names.")
-            normalized_member_names = set()
-            for member_name in member_names:
-                normalized_name = member_name.rstrip('/')
-                parts = normalized_name.split('/')
-                if (not normalized_name or member_name.startswith('/') or '\\' in member_name
-                        or '\x00' in member_name or any(part in {'', '.', '..'} for part in parts)):
-                    raise EPUBImportError("EPUB contains an unsafe ZIP member path.")
-                if normalized_name in normalized_member_names:
-                    raise EPUBImportError("EPUB contains colliding normalized ZIP member paths.")
-                normalized_member_names.add(normalized_name)
-            if sum(i.file_size for i in infos) > MAX_TOTAL_UNCOMPRESSED:
-                raise EPUBImportError("EPUB exceeds the 512 MiB uncompressed safety limit.")
-            if any(i.file_size > MAX_MEMBER for i in infos):
-                raise EPUBImportError("EPUB contains a member larger than 128 MiB.")
-            if any(
-                info.file_size
-                and (not info.compress_size or info.file_size / info.compress_size > MAX_EXPANSION_RATIO)
-                for info in infos
-            ):
-                raise EPUBImportError(
-                    f"EPUB ZIP member exceeds the {MAX_EXPANSION_RATIO}:1 expansion-ratio limit."
-                )
+            infos = validate_epub_archive(zf)
             names = set(i.filename for i in infos)
             mimetype_issue = None
             if not infos or infos[0].filename != 'mimetype':
