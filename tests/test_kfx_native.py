@@ -36,6 +36,18 @@ def test_native_kfx_export_import_roundtrip(tmp_path):
     assert any(node.text and "Second chapter survives." in node.text for node in imported.walk())
 
 
+def test_kfx_does_not_insert_xhtml_head_title_into_body(tmp_path):
+    from einkxt_book_converter.engine.native import _normalized_text_signature
+    source = BookDocument(metadata=BookMetadata(title="MetadataOnly", language="ru"),
+        bodies=[ContentNode("body", children=[ContentNode("p", text="Настоящий текст.")])])
+    path = tmp_path / "book.kfx"
+    export_kfx(source, path)
+    restored = import_kfx(path)
+    assert restored.metadata.title == "MetadataOnly"
+    assert "MetadataOnly" not in _normalized_text_signature(restored)
+    assert "Настоящий текст." in _normalized_text_signature(restored)
+
+
 def test_azw8_magic_routes_kfx_container(tmp_path):
     path = tmp_path / "book.azw8"
     export_kfx(_sample_book(), path)

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
+import json
 import os
 import time
 import urllib.error
@@ -29,14 +31,25 @@ def download_model(language: str, expected_sha: str, expected_size: int) -> byte
         "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/"
         f"{UPSTREAM_REVISION}/{language}.traineddata"
     )
-    request = urllib.request.Request(
-        url, headers={"User-Agent": "EInkXT-Book-Converter/OCR-model-fetch"}
-    )
+    blob_url = f"https://api.github.com/repos/tesseract-ocr/tessdata_fast/git/blobs/{expected_sha}"
     error: Exception | None = None
-    for attempt in range(1, 4):
+    for attempt, endpoint in enumerate((url, blob_url, url, blob_url, url, blob_url), 1):
         try:
+            request = urllib.request.Request(endpoint, headers={
+                "User-Agent": "EInkXT-Book-Converter/OCR-model-fetch",
+                "Accept": "application/vnd.github+json" if endpoint == blob_url else "application/octet-stream",
+            })
             with urllib.request.urlopen(request, timeout=90) as response:
-                data = response.read(expected_size + 1)
+                if endpoint == blob_url:
+                    payload = response.read(expected_size * 2 + 4097)
+                    if len(payload) > expected_size * 2 + 4096:
+                        raise RuntimeError("GitHub blob response exceeds the size limit.")
+                    document = json.loads(payload)
+                    if not isinstance(document, dict) or document.get("encoding") != "base64" or not isinstance(document.get("content"), str):
+                        raise RuntimeError("Unexpected GitHub blob encoding.")
+                    data = base64.b64decode("".join(document["content"].split()), validate=True)
+                else:
+                    data = response.read(expected_size + 1)
             if len(data) != expected_size:
                 raise RuntimeError(
                     f"{language}.traineddata size mismatch: expected {expected_size}, got {len(data)}"
@@ -47,10 +60,10 @@ def download_model(language: str, expected_sha: str, expected_size: int) -> byte
                     f"{language}.traineddata integrity check failed: expected {expected_sha}, got {actual_sha}"
                 )
             return data
-        except (OSError, urllib.error.URLError, RuntimeError) as caught:
+        except (OSError, urllib.error.URLError, RuntimeError, ValueError, KeyError) as caught:
             error = caught
-            if attempt < 3:
-                time.sleep(attempt * 2)
+            if attempt < 6:
+                time.sleep(min(attempt * 2, 10))
     raise RuntimeError(f"Could not download verified {language} OCR model: {error}") from error
 
 

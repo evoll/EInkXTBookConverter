@@ -1,3 +1,10 @@
+## Stage 4.500 — KFX XHTML parsing
+
+- Normalize generated XHTML namespace prefixes for the ebook-rs adapter.
+- Prevent metadata titles from leaking into KFX body text.
+- Retry pinned Android OCR downloads through the GitHub blob API and cache verified models in CI.
+- Synchronize version 0.4.500 and Android build 4500. Desktop releases remain deferred.
+
 ## Stage 4.499 — inferred titles in PDF exports
 
 - Keep filename-derived titles in PDF metadata without inserting them into body text.

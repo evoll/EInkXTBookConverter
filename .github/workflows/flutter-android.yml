@@ -104,6 +104,11 @@ jobs:
             echo "EINKXT_PRODUCTION_SIGNING_CONFIGURED=false" >> "$GITHUB_ENV"
             echo "Production keystore secrets are not configured; Gradle will use its installable debug certificate."
           fi
+      - name: Cache pinned Android OCR models
+        uses: actions/cache@v4
+        with:
+          path: mobile/flutter/android/app/src/main/assets/tessdata
+          key: android-ocr-models-${{ hashFiles('tools/prepare_android_ocr_models.py') }}
       - name: Prepare pinned offline Android OCR language data
         run: python ../../tools/prepare_android_ocr_models.py
       - name: Resolve Flutter dependencies

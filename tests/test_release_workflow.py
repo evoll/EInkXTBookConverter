@@ -32,7 +32,11 @@ def test_tagged_release_uses_the_native_flutter_android_client():
     flutter_workflow = (root / ".github" / "workflows" / "flutter-android.yml").read_text(encoding="utf-8")
 
     assert "needs: [build, android, epubcheck]" in release_workflow
-    assert "android/" not in release_workflow
+    import re
+    # The Flutter platform directory may appear inside mobile/flutter/android/.
+    # Reject paths rooted at the former top-level Android project.
+    assert not re.search(r"(?m)(?:^|[\s\"'])android/", release_workflow)
+    assert "working-directory: android" not in release_workflow
     assert "EInkXTBookConverter-android-" not in release_workflow
     assert "mobile/flutter" in release_workflow
     assert "flutter build apk --release --target-platform android-arm64" in flutter_workflow
