@@ -505,7 +505,10 @@ def _prepare_epub_markdown_navigation(book: BookDocument) -> None:
             href = node.attributes.get("href", "")
             if not href:
                 continue
-            parsed = urlsplit(href)
+            try:
+                parsed = urlsplit(href)
+            except ValueError:
+                continue
             if parsed.scheme or parsed.netloc or href.startswith("//"):
                 continue
             if not parsed.path:
@@ -571,7 +574,10 @@ def export_markdown(book: BookDocument, path: Path) -> None:
         else:
             continue
         src = node.attributes.get(attribute, '')
-        parsed = urlsplit(src)
+        try:
+            parsed = urlsplit(src)
+        except ValueError:
+            continue
         # Only relative resource paths are eligible. Pure fragment links are
         # document anchors, not resource filenames.
         binary_fragment_candidate = tag in {'img', 'image'} and not parsed.path and parsed.fragment in resource_lookup

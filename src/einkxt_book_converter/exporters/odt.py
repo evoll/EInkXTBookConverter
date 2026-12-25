@@ -192,7 +192,12 @@ def _render_node(node: ContentNode, parent: ET.Element, images: dict[str, str],
         return
     if tag in {"img", "image"}:
         source = attributes.get("src", attributes.get("href", ""))
-        resource = images.get(source) or images.get(unquote(urlsplit(source).path))
+        resource = images.get(source)
+        if resource is None:
+            try:
+                resource = images.get(unquote(urlsplit(source).path))
+            except ValueError:
+                pass
         if resource:
             frame = ET.SubElement(parent, _q(DRAW_NS, "frame"), {
                 _q(DRAW_NS, "style-name"): "Graphics",
@@ -374,7 +379,10 @@ def export_odt(book: BookDocument, path: Path) -> None:
         filename = f"Pictures/image-{index}{extension}"
         image_payloads[filename] = (media_type, payload)
         image_map[key] = filename
-        image_map[unquote(urlsplit(key).path)] = filename
+        try:
+            image_map[unquote(urlsplit(key).path)] = filename
+        except ValueError:
+            pass
         image_map[posixpath.basename(key)] = filename
     if book.cover_bytes:
         media_type = book.cover_media_type or "image/jpeg"

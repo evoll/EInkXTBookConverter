@@ -1,3 +1,9 @@
+## Stage 4.497 — malformed link export recovery
+
+- Preserve readable text when malformed URLs cannot become Office hyperlinks.
+- Continue ebook exports and HTML image import when URL authorities are malformed.
+- Synchronize version 0.4.497 and Android build 4497. Desktop releases remain deferred.
+
 ## Stage 4.496 — malformed URL handling
 
 - Remove malformed EPUB link attributes with diagnostics.

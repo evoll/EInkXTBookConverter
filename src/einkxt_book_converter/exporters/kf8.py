@@ -173,7 +173,10 @@ def export_kf8(book: BookDocument, path: Path) -> None:
     for node in book.walk():
         for attr in ("src", "href"):
             value = node.attributes.get(attr, "")
-            local_path = urlsplit(value).path
+            try:
+                local_path = urlsplit(value).path
+            except ValueError:
+                continue
             if local_path in book.resources and local_path not in resource_map:
                 raise ValueError(
                     f"KF8 native writer cannot yet package referenced non-image resource {local_path!r}.")

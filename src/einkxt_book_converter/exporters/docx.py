@@ -139,7 +139,10 @@ def _render_image(parent: ET.Element, node: ContentNode, images: dict[str, tuple
     source = node.attributes.get("src", node.attributes.get("href", ""))
     resource = images.get(source)
     if resource is None:
-        normalized = unquote(urlsplit(source).path)
+        try:
+            normalized = unquote(urlsplit(source).path)
+        except ValueError:
+            normalized = ""
         resource = images.get(normalized) or images.get(posixpath.basename(normalized))
     if resource is None:
         alt = node.attributes.get("alt", "").strip()
@@ -249,7 +252,11 @@ def _render_inline(node: ContentNode, parent: ET.Element, formatting: dict[str, 
                 if child.tail:
                     _text_run(parent, child.tail, formatting)
                 continue
-            parsed = urlsplit(href)
+            try:
+                parsed = urlsplit(href)
+                _ = parsed.port
+            except ValueError:
+                parsed = urlsplit("")
             link_parent = parent
             link_attrs: dict[str, str] = {}
             if href.startswith("#") and len(href) > 1:
@@ -710,7 +717,10 @@ def export_docx(book: BookDocument, path: Path) -> None:
                 "target": package_path.removeprefix("word/"),
             })
         images[key] = record
-        images[unquote(urlsplit(key).path)] = record
+        try:
+            images[unquote(urlsplit(key).path)] = record
+        except ValueError:
+            pass
         images[posixpath.basename(key)] = record
 
     document = ET.Element(_q(W_NS, "document"))

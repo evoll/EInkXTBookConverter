@@ -1020,7 +1020,11 @@ def import_html(path: Path) -> BookDocument:
                 self._embed_image(node, attrs["src"])
 
         def _embed_image(self, node, url):
-            parsed = urlsplit(url)
+            try:
+                parsed = urlsplit(url)
+            except ValueError:
+                self.resource_warnings.append("Ignored a malformed image URL.")
+                return
             if parsed.scheme or parsed.netloc or not parsed.path or parsed.path.startswith("/"):
                 return
             candidate = (source.parent / unquote(parsed.path)).resolve()
