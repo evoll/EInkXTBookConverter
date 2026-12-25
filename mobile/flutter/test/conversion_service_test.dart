@@ -344,6 +344,19 @@ Uint8List _testOdt({
 void main() {
   const service = ConversionService();
 
+  test('preserves direct FB2 paragraphs around sections', () async {
+    const source = '<FictionBook><body><p>Before section</p><section><title><p>Chapter</p></title>'
+        '<p>Inside section</p></section><p>After section</p></body>'
+        '<binary id="unused">VU5JUVVFQklOQVJZ</binary></FictionBook>';
+    final result = await service.convert(
+      fileName: 'book.fb2', input: Uint8List.fromList(utf8.encode(source)), outputFormat: 'txt',
+    );
+    final text = utf8.decode(result.bytes);
+    expect(text.indexOf('Before section'), lessThan(text.indexOf('Inside section')));
+    expect(text.indexOf('Inside section'), lessThan(text.indexOf('After section')));
+    expect(text, isNot(contains('VU5JUVVFQklOQVJZ')));
+  });
+
   test('rejects excessive FB2 XML nesting', () async {
     final open = List.filled(300, '<section>').join();
     final close = List.filled(300, '</section>').join();

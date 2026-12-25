@@ -6180,13 +6180,27 @@ class ConversionService {
         flushSectionSegment();
       }
 
-      for (final child in body.childElements) {
-        if (child.name.local == 'section') {
-          collectFb2Section(child);
-        } else {
-          collectFb2Block(child, paragraphs);
+      var directParagraphs = <String>[];
+      void flushDirectParagraphs() {
+        if (directParagraphs.isNotEmpty) {
+          sections.add(BookSection(
+            title: '',
+            paragraphs: List<String>.unmodifiable(directParagraphs),
+            level: 1,
+          ));
+          directParagraphs = <String>[];
         }
       }
+
+      for (final child in body.childElements) {
+        if (child.name.local == 'section') {
+          flushDirectParagraphs();
+          collectFb2Section(child);
+        } else {
+          collectFb2Block(child, directParagraphs);
+        }
+      }
+      flushDirectParagraphs();
       if (paragraphs.isEmpty && body.innerText.trim().isNotEmpty) {
         paragraphs.add(body.innerText.trim());
       }

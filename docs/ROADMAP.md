@@ -1,3 +1,9 @@
+## Stage 4.556 — Android FB2 body ordering
+
+- Preserve direct FB2 paragraphs before, between and after sections in Android exports.
+- Add an Android regression test for mixed body content and binary exclusion.
+- Synchronize version 0.4.556 and Android build 4556. Desktop releases remain deferred.
+
 ## Stage 4.555 — Browser FB2 body ordering
 
 - Preserve paragraphs outside sections in their original reading order.
