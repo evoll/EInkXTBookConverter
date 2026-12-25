@@ -1,3 +1,11 @@
+## Stage 4.555 — Browser FB2 body ordering
+
+- Preserve paragraphs outside sections in their original reading order.
+- Exclude metadata and binary payloads from the fallback body text.
+- Add a browser regression test for mixed direct paragraphs and sections.
+- Fix Dart analyzer interpolation in the XML depth test.
+- Synchronize version 0.4.555 and Android build 4555. Desktop releases remain deferred.
+
 ## Stage 4.554 — FB3 cover export
 
 - Write explicit cover relationships in native, browser and Android FB3 exports.

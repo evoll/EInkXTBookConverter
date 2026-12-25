@@ -922,3 +922,17 @@ def test_browser_fb3_roundtrip_preserves_cover_only_image(browser_page):
       return [...files].filter(([name])=>name.endsWith('.opf')).map(([,data])=>new TextDecoder().decode(data)).join('');
     }""")
     assert 'properties="cover-image"' in result
+
+
+def test_browser_fb2_preserves_direct_body_paragraphs_without_binary_text(browser_page):
+    result = browser_page.evaluate("""async () => {
+      const {convertBook,unzip}=await import('./local-converter.js');
+      const xml='<FictionBook><description><title-info><book-title>Metadata</book-title></title-info></description>'
+        +'<body><p>Before section</p><section><title><p>Chapter</p></title><p>Inside section</p></section>'
+        +'<p>After section</p></body><binary id="unused">VU5JUVVFQklOQVJZ</binary></FictionBook>';
+      const output=await convertBook(new File([xml],'book.fb2'),'epub3',{});
+      const files=await unzip(new File([output.blob],output.filename));
+      return [...files].filter(([name])=>name.endsWith('.xhtml')).map(([,data])=>new TextDecoder().decode(data)).join('');
+    }""")
+    assert result.index("Before section") < result.index("Inside section") < result.index("After section")
+    assert "VU5JUVVFQklOQVJZ" not in result

@@ -347,7 +347,7 @@ void main() {
   test('rejects excessive FB2 XML nesting', () async {
     final open = List.filled(300, '<section>').join();
     final close = List.filled(300, '</section>').join();
-    final source = '<FictionBook><body>${open}Text${close}</body></FictionBook>';
+    final source = '<FictionBook><body>${open}Text$close</body></FictionBook>';
     await expectLater(
       service.convert(fileName: 'book.fb2', input: Uint8List.fromList(utf8.encode(source)), outputFormat: 'epub'),
       throwsA(isA<FormatException>().having((e) => e.message, 'message', contains('nesting'))),
