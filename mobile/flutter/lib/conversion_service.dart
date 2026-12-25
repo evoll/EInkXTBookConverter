@@ -2417,6 +2417,33 @@ class ConversionService {
     final binaryXml = StringBuffer();
     var imageCount = 0;
     var totalImageBytes = 0;
+    final embeddedImages = <String, String>{};
+    String? embedImage(String target) {
+      if (target.isEmpty) return null;
+      final existing = embeddedImages[target];
+      if (existing != null) return existing;
+      final imageFile = fileAt(target);
+      if (imageFile == null || !imageFile.isFile || imageFile.size <= 0 ||
+          imageFile.size > _maxEpubEntryBytes ||
+          imageFile.size > _maxEpubImageAssetsBytes - totalImageBytes) return null;
+      final imageBytes = Uint8List.fromList(imageFile.content);
+      final mediaType = _fb3MediaType(target);
+      if (!_officeImageSignatureMatches(imageBytes, mediaType)) return null;
+      final dimensions = _officeRasterDimensions(imageBytes, mediaType);
+      if (dimensions == null || dimensions[0] * dimensions[1] > _maxImagePixels) return null;
+      final decoded = img.decodeImage(imageBytes);
+      if (decoded == null || decoded.width != dimensions[0] || decoded.height != dimensions[1]) return null;
+      imageCount++;
+      totalImageBytes += imageBytes.length;
+      final binaryId = 'fb3-image-$imageCount';
+      binaryXml.write('<binary id="$binaryId" content-type="$mediaType">${base64.encode(imageBytes)}</binary>');
+      embeddedImages[target] = binaryId;
+      return binaryId;
+    }
+    final coverObject = descriptionRoot.descendants.whereType<XmlElement>().where((element) =>
+        element.name.local == 'object' && (element.getAttribute('link') ?? '').toLowerCase() == 'cover').firstOrNull;
+    final coverTarget = imageTargets[coverObject?.getAttribute('id') ?? ''] ?? '';
+    final coverBinary = embedImage(coverTarget);
     String convertBodyNode(XmlNode node, {int depth = 0}) {
       if (depth > 256) throw const FormatException('FB3 XML nesting exceeds the 256-level safety limit.');
       if (node is XmlText) return _escapeXml(node.value);
@@ -2430,27 +2457,8 @@ class ConversionService {
         final relationId = source.startsWith('#') ? source.substring(1) : source;
         final target = imageTargets[relationId] ??
             (source.isNotEmpty && !source.startsWith('#') ? _fb3ResolveTarget(source, bodyPath) : '');
-        final imageFile = target.isEmpty ? null : fileAt(target);
-        if (imageFile != null && imageFile.isFile && imageFile.size > 0 &&
-            imageFile.size <= _maxEpubEntryBytes &&
-            imageFile.size <= _maxEpubImageAssetsBytes - totalImageBytes) {
-          final imageBytes = Uint8List.fromList(imageFile.content);
-          final mediaType = _fb3MediaType(target);
-          if (_officeImageSignatureMatches(imageBytes, mediaType)) {
-            final dimensions = _officeRasterDimensions(imageBytes, mediaType);
-            if (dimensions != null && dimensions[0] * dimensions[1] <= _maxImagePixels) {
-              final decoded = img.decodeImage(imageBytes);
-              if (decoded != null && decoded.width == dimensions[0] && decoded.height == dimensions[1]) {
-                imageCount++;
-                totalImageBytes += imageBytes.length;
-                final binaryId = 'fb3-image-$imageCount';
-                binaryXml.write('<binary id="$binaryId" content-type="$mediaType">${base64.encode(imageBytes)}</binary>');
-                return '<image l:href="#$binaryId"/>';
-              }
-            }
-          }
-        }
-        return _escapeXml(node.getAttribute('alt') ?? '');
+        final binaryId = embedImage(target);
+        return binaryId != null ? '<image l:href="#$binaryId"/>' : _escapeXml(node.getAttribute('alt') ?? '');
       }
       final attributes = StringBuffer();
       for (final attribute in node.attributes) {
@@ -2478,6 +2486,7 @@ class ConversionService {
       }
     }
     fb2.write('<book-title>${_escapeXml(title.isEmpty ? _stem(fileName) : title)}</book-title>');
+    if (coverBinary != null) fb2.write('<coverpage><image l:href="#$coverBinary"/></coverpage>');
     if (description.isNotEmpty) fb2.write('<annotation><p>${_escapeXml(description)}</p></annotation>');
     if (subjects.isNotEmpty) fb2.write('<keywords>${_escapeXml(subjects.join(', '))}</keywords>');
     if (date.isNotEmpty) fb2.write('<date>${_escapeXml(date)}</date>');

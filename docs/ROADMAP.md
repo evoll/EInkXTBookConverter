@@ -1,3 +1,10 @@
+## Stage 4.550 — Android FB3 cover preservation
+
+- Resolve the FB3 cover relationship even when the image is absent from the body.
+- Reuse embedded images for repeated references and enforce the existing image limits.
+- Add an Android regression test for cover-only images.
+- Synchronize version 0.4.550 and Android build 4550. Desktop releases remain deferred.
+
 ## Stage 4.549 — FB3 relationship ambiguity checks
 
 - Reject multiple internal Book or body relationships in native, browser and Android imports.

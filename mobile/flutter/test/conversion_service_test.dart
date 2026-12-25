@@ -94,7 +94,7 @@ Uint8List _crossSpineNotesEpub({bool wrongBacklink = false}) {
 }
 
 
-Uint8List _testFb3({bool withImage = false, bool unsafeBodyTarget = false, bool duplicateBook = false,
+Uint8List _testFb3({bool withImage = false, bool withCover = false, bool unsafeBodyTarget = false, bool duplicateBook = false,
     bool duplicateBody = false, String? extraName}) {
   final archive = Archive();
   archive.add(ArchiveFile.string('[Content_Types].xml',
@@ -113,7 +113,8 @@ Uint8List _testFb3({bool withImage = false, bool unsafeBodyTarget = false, bool 
       '<?xml version="1.0"?><fb3-description xmlns="http://www.fictionbook.org/FictionBook3/description" version="1.0">'
       '<title><main>FB3 тестовая книга</main></title>'
       '<fb3-relations><subject id="author-1" link="author"><title><main>Автор FB3</main></title>'
-      '<first-name>Автор</first-name><last-name>FB3</last-name></subject></fb3-relations>'
+      '<first-name>Автор</first-name><last-name>FB3</last-name></subject>'
+      '${withCover ? '<object id="image1" link="cover"/>' : ''}</fb3-relations>'
       '<fb3-classification><subject>Фантастика</subject></fb3-classification>'
       '<lang>ru</lang><annotation><p>Описание FB3.</p></annotation>'
       '<written><date value="2024-01-02">2024-01-02</date></written>'
@@ -132,9 +133,9 @@ Uint8List _testFb3({bool withImage = false, bool unsafeBodyTarget = false, bool 
       '</Relationships>'));
   archive.add(ArchiveFile.string('fb3/_rels/body.xml.rels',
       '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-      '${withImage ? '<Relationship Id="image1" Type="http://www.fictionbook.org/FictionBook3/relationships/image" Target="/fb3/img/pixel.png"/>' : ''}'
+      '${withImage || withCover ? '<Relationship Id="image1" Type="http://www.fictionbook.org/FictionBook3/relationships/image" Target="/fb3/img/pixel.png"/>' : ''}'
       '</Relationships>'));
-  if (withImage) {
+  if (withImage || withCover) {
     final pixel = Uint8List.fromList(img.encodePng(img.Image(width: 1, height: 1)));
     archive.add(ArchiveFile('fb3/img/pixel.png', pixel.length, pixel));
   }
@@ -3193,6 +3194,15 @@ $code````'''));
       outputFormat: 'txt',
     );
     expect(utf8.decode(converted.bytes), contains('Short KEPUB extension.'));
+  });
+
+  test('preserves an FB3 cover even when it is absent from the body', () async {
+    final result = await service.convert(
+      fileName: 'book.fb3', input: _testFb3(withCover: true), outputFormat: 'epub',
+    );
+    final archive = ZipDecoder().decodeBytes(result.bytes, verify: true, throwOnError: true);
+    final opf = archive.files.firstWhere((file) => file.name.endsWith('.opf'));
+    expect(utf8.decode(opf.content), contains('cover-image'));
   });
 
   test('rejects ambiguous FB3 Book and body relationships', () async {
