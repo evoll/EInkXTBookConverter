@@ -205,7 +205,7 @@ def _load_package(payload: bytes, source_format: str, _depth: int = 0) -> BookDo
             source_part = _source_part_from_relationships(rels_path)
             for rel in rel_root:
                 if (local_name(rel.tag) == "Relationship"
-                        and "body" in rel.attrib.get("Type", "").lower()
+                        and rel.attrib.get("Type", "").rstrip("/").rsplit("/", 1)[-1].lower() == "body"
                         and rel.attrib.get("TargetMode", "").lower() != "external"):
                     if body_path is not None:
                         raise FB3ImportError("FB3 package has ambiguous body relationships.")

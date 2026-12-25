@@ -2320,8 +2320,10 @@ class ConversionService {
       final type = relation['type']!.toLowerCase();
       if (relation['mode'] == 'internal' &&
           (type.endsWith('/book') || type.contains('description'))) {
+        if (descriptionPath.isNotEmpty) {
+          throw const FormatException('FB3 содержит неоднозначные Book relationships.');
+        }
         descriptionPath = relation['target']!;
-        break;
       }
     }
     if (descriptionPath.isEmpty) descriptionPath = findPart('fb3/description.xml');
@@ -2333,9 +2335,11 @@ class ConversionService {
     var bodyPath = '';
     for (final relation in descriptionRelations.values) {
       if (relation['mode'] == 'internal' &&
-          relation['type']!.toLowerCase().contains('/body')) {
+          relation['type']!.toLowerCase().endsWith('/body')) {
+        if (bodyPath.isNotEmpty) {
+          throw const FormatException('FB3 содержит неоднозначные body relationships.');
+        }
         bodyPath = relation['target']!;
-        break;
       }
     }
     if (bodyPath.isEmpty) {

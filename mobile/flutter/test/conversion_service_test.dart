@@ -94,7 +94,8 @@ Uint8List _crossSpineNotesEpub({bool wrongBacklink = false}) {
 }
 
 
-Uint8List _testFb3({bool withImage = false, bool unsafeBodyTarget = false, String? extraName}) {
+Uint8List _testFb3({bool withImage = false, bool unsafeBodyTarget = false, bool duplicateBook = false,
+    bool duplicateBody = false, String? extraName}) {
   final archive = Archive();
   archive.add(ArchiveFile.string('[Content_Types].xml',
       '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
@@ -106,6 +107,7 @@ Uint8List _testFb3({bool withImage = false, bool unsafeBodyTarget = false, Strin
   archive.add(ArchiveFile.string('_rels/.rels',
       '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
       '<Relationship Id="book" Type="http://www.fictionbook.org/FictionBook3/relationships/Book" Target="fb3/description.xml"/>'
+      '${duplicateBook ? '<Relationship Id="other" Type="http://www.fictionbook.org/FictionBook3/relationships/Book" Target="fb3/description.xml"/>' : ''}'
       '</Relationships>'));
   archive.add(ArchiveFile.string('fb3/description.xml',
       '<?xml version="1.0"?><fb3-description xmlns="http://www.fictionbook.org/FictionBook3/description" version="1.0">'
@@ -126,6 +128,7 @@ Uint8List _testFb3({bool withImage = false, bool unsafeBodyTarget = false, Strin
       '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
       '<Relationship Id="body" Type="http://www.fictionbook.org/FictionBook3/relationships/body" '
       'Target="${unsafeBodyTarget ? '../../escape.xml' : 'body.xml'}"/>'
+      '${duplicateBody ? '<Relationship Id="other" Type="http://www.fictionbook.org/FictionBook3/relationships/body" Target="body.xml"/>' : ''}'
       '</Relationships>'));
   archive.add(ArchiveFile.string('fb3/_rels/body.xml.rels',
       '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
@@ -3190,6 +3193,15 @@ $code````'''));
       outputFormat: 'txt',
     );
     expect(utf8.decode(converted.bytes), contains('Short KEPUB extension.'));
+  });
+
+  test('rejects ambiguous FB3 Book and body relationships', () async {
+    for (final input in [_testFb3(duplicateBook: true), _testFb3(duplicateBody: true)]) {
+      await expectLater(
+        service.convert(fileName: 'book.fb3', input: input, outputFormat: 'txt'),
+        throwsA(isA<FormatException>().having((e) => e.message, 'message', contains('неоднозначные'))),
+      );
+    }
   });
 
   test('imports FB3 OPC packages with metadata and body structure', () async {

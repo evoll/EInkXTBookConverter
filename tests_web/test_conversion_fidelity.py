@@ -875,3 +875,25 @@ def test_browser_fb2_resource_names_do_not_collide_after_sanitization(browser_pa
       return [...files.keys()].filter(name=>name.toLowerCase().endsWith('.png'));
     }""")
     assert len(result) == 2 and len({name.lower() for name in result}) == 2
+
+
+@pytest.mark.parametrize("duplicate_part", ["book", "body"])
+def test_browser_rejects_ambiguous_fb3_relationships(browser_page, tmp_path, duplicate_part):
+    source = tmp_path / "ambiguous.fb3"
+    rel_ns = "http://schemas.openxmlformats.org/package/2006/relationships"
+    def rels(kind, target, duplicate):
+        first = f'<Relationship Id="one" Type="https://example.org/{kind}" Target="{target}"/>'
+        second = f'<Relationship Id="two" Type="https://example.org/{kind}" Target="{target}"/>' if duplicate else ""
+        return f'<Relationships xmlns="{rel_ns}">{first}{second}</Relationships>'
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr("_rels/.rels", rels("Book", "fb3/description.xml", duplicate_part == "book"))
+        archive.writestr("fb3/description.xml", "<fb3-description><title><main>Book</main></title></fb3-description>")
+        archive.writestr("fb3/_rels/description.xml.rels", rels("body", "body.xml", duplicate_part == "body"))
+        archive.writestr("fb3/body.xml", "<fb3-body><section><p>Text</p></section></fb3-body>")
+    result = browser_page.evaluate("""async data => {
+      const {convertBook}=await import('./local-converter.js');
+      const file=new File([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],'book.fb3');
+      try { await convertBook(file,'epub3',{}); return 'accepted'; }
+      catch (error) { return String(error); }
+    }""", base64.b64encode(source.read_bytes()).decode())
+    assert "ambiguous" in result

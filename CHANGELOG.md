@@ -1,3 +1,10 @@
+## Stage 4.549 — FB3 relationship ambiguity checks
+
+- Reject multiple internal Book or body relationships in native, browser and Android imports.
+- Match the relationship type by its final component.
+- Add browser and Android regression coverage.
+- Synchronize version 0.4.549 and Android build 4549. Desktop releases remain deferred.
+
 ## Stage 4.548 — FB3 cover relationships
 
 - Identify native FB3 covers from the description's cover relation regardless of image filename.

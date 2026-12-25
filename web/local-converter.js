@@ -1,9 +1,9 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.548.0';
-import {writeKf8} from './kf8-browser.js?v=4.548.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.549.0';
+import {writeKf8} from './kf8-browser.js?v=4.549.0';
 import MarkdownIt from './vendor/markdown-it/markdown-it.esm.min.mjs';
 import markdownFootnotes from './vendor/markdown-it/markdown-it-footnote.mjs';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.548.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.549.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -1396,7 +1396,9 @@ async function readFb3(input,depth=0){
  if(depth>=3)throw Error('FB3 nested package depth exceeds the limit');
  const packageMap=await unzip(input);
  const rootRelationships=fb3ReadRelationships(packageMap,'_rels/.rels');
- const bookRelationship=rootRelationships.find(rel=>rel.type.toLowerCase().includes('/book')&&rel.mode==='internal');
+ const bookRelationships=rootRelationships.filter(rel=>rel.type.toLowerCase().endsWith('/book')&&rel.mode==='internal');
+ if(bookRelationships.length>1)throw Error('FB3 package has ambiguous Book relationships');
+ const bookRelationship=bookRelationships[0];
  let descPath=bookRelationship?fb3ResolveTarget('',bookRelationship.target):fb3FindPart(packageMap,'fb3/description.xml');
  if(bookRelationship&&!packageMap.has(descPath))throw Error('FB3 Book relationship target is missing: '+descPath);
  let bodyPath=fb3FindPart(packageMap,'fb3/body.xml');
@@ -1406,7 +1408,9 @@ async function readFb3(input,depth=0){
   if(!descPath)throw Error('FB3 ZIP must contain one FB3 package');
  }
  const descriptionRelationships=fb3ReadRelationships(packageMap,fb3RelationshipPart(descPath));
- const bodyRelationship=descriptionRelationships.find(rel=>rel.type.toLowerCase().includes('/body')&&rel.mode==='internal');
+ const bodyRelationships=descriptionRelationships.filter(rel=>rel.type.toLowerCase().endsWith('/body')&&rel.mode==='internal');
+ if(bodyRelationships.length>1)throw Error('FB3 package has ambiguous body relationships');
+ const bodyRelationship=bodyRelationships[0];
  if(bodyRelationship){
   const target=fb3ResolveTarget(descPath,bodyRelationship.target);
   if(!packageMap.has(target))throw Error('FB3 body relationship target is missing: '+target);
