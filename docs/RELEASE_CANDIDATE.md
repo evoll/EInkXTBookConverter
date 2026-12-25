@@ -59,3 +59,23 @@ format. Counts include representation differences and are diagnostic rather
 than proof of loss. Image re-encoding changes hashes. The tool does not
 measure visual fidelity or peak memory.
 Inspect representative outputs and use EPUBCheck for EPUB conformance.
+
+## Recording release readiness
+
+Copy `docs/RELEASE_ACCEPTANCE.template.json` outside the candidate directory.
+Set its version and commit from `candidate-manifest.json`. Record each check
+as `pass`, `fail`, `pending` or `deferred`, with a test result or reason
+in the evidence field. The Android install/update P0 may be deferred with
+an explicit reason. Other checks must pass for the readiness result.
+
+```sh
+python tools/assess_release_readiness.py /path/to/candidate /path/to/acceptance.json \
+  --report /path/to/readiness.json
+```
+
+The command verifies candidate checksums and structure, compares the evidence
+with the candidate commit and version, and prints the assessment. Exit code
+0 means all required recorded checks passed, 2 means checks remain open, and
+1 means the input or candidate is invalid. The tool does not verify the truth
+of manually entered evidence or publish a release. Keep evidence and reports
+outside the candidate directory to preserve its checksum manifest.

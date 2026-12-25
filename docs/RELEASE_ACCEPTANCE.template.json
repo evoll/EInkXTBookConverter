@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "version": null,
+  "commit": null,
+  "checks": {
+    "candidate_workflow": {
+      "status": "pending",
+      "evidence": ""
+    },
+    "android_file_providers": {
+      "status": "pending",
+      "evidence": ""
+    },
+    "android_batch_recovery": {
+      "status": "pending",
+      "evidence": ""
+    },
+    "browser_chrome": {
+      "status": "pending",
+      "evidence": ""
+    },
+    "browser_firefox": {
+      "status": "pending",
+      "evidence": ""
+    },
+    "browser_safari": {
+      "status": "pending",
+      "evidence": ""
+    },
+    "vps_https_auth_conversion": {
+      "status": "pending",
+      "evidence": ""
+    },
+    "visual_document_review": {
+      "status": "pending",
+      "evidence": ""
+    },
+    "ru_en_documentation": {
+      "status": "pending",
+      "evidence": ""
+    },
+    "android_install_update_p0": {
+      "status": "pending",
+      "evidence": ""
+    }
+  }
+}

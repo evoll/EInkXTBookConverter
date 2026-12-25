@@ -1,3 +1,10 @@
+## Stage 4.539 — Release acceptance assessment
+
+- Add a commit-bound acceptance checklist and an offline candidate readiness assessment.
+- Verify candidate checksums and structure before evaluating recorded evidence.
+- Keep the owner-deferred Android installation check visible and document assessment limitations.
+- Synchronize version 0.4.539 and Android build 4539. Desktop releases remain deferred.
+
 ## Stage 4.538 — Beta candidate provenance
 
 - Include a versioned candidate manifest with the source commit, Android build and GitHub Actions run in Android/VPS candidate artifacts.
