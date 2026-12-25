@@ -28,3 +28,14 @@ def test_diagnostic_failures_do_not_hide_required_failures():
     assert summarize("navigation", {"books": [book]}, {"11"})["ok"]
     routes[0]["ok"] = False
     assert not summarize("navigation", {"books": [book]}, {"11"})["ok"]
+
+def test_summary_exposes_optional_diagnostics_without_failing_acceptance():
+    routes = [{"format": fmt, "cleanup": clean, "ok": True}
+              for fmt, clean in expected_routes("navigation", "11")]
+    book = {"id": "11", "routes": routes, "derived": [
+        {"format": "pdf", "diagnostic": True, "ok": False, "error": "conversion failed"},
+        {"format": "md", "diagnostic": True, "ok": True},
+    ]}
+    result = summarize("navigation", {"books": [book]}, {"11"})
+    assert result["ok"] and result["diagnostic_checks"] == 2
+    assert result["diagnostic_failures"][0]["format"] == "pdf"

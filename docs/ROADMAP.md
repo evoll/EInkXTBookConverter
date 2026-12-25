@@ -1,3 +1,9 @@
+## Stage 4.502 — optional corpus diagnostics
+
+- Include optional conversion failures and their details in the combined corpus summary.
+- Keep diagnostic failures separate from required acceptance checks.
+- Synchronize version 0.4.502 and Android build 4502. Desktop releases remain deferred.
+
 ## Stage 4.501 — KFX output validation
 
 - Reject KFX exports with substantial extracted text loss.

@@ -38,6 +38,8 @@ def summarize(kind: str, report: dict, expected: set[str]) -> dict:
         raise ValueError(f"{kind}: missing or empty books list")
     seen, failures = set(), []
     checks = 0
+    diagnostic_checks = 0
+    diagnostic_failures = []
     for book in books:
         ident = book.get("id")
         if not isinstance(ident, str) or ident in seen:
@@ -65,6 +67,10 @@ def summarize(kind: str, report: dict, expected: set[str]) -> dict:
                     failures.append({"id": ident, "reason": "incomplete derived routes"})
             for route in [*routes, *book.get("derived", [])]:
                 if route.get("diagnostic"):
+                    diagnostic_checks += 1
+                    if route.get("ok") is not True:
+                        diagnostic_failures.append({"id": ident, "format": route.get("format"),
+                                                    "error": route.get("error"), "check": route.get("check")})
                     continue
                 checks += 1
                 if route.get("ok") is not True:
@@ -72,7 +78,8 @@ def summarize(kind: str, report: dict, expected: set[str]) -> dict:
                                      "format": route.get("format"), "cleanup": route.get("cleanup")})
     missing, extra = sorted(expected - seen), sorted(seen - expected)
     return {"books": len(seen), "checks": checks, "missing": missing, "unexpected": extra,
-            "failures": failures, "ok": not (missing or extra or failures)}
+            "failures": failures, "diagnostic_checks": diagnostic_checks,
+            "diagnostic_failures": diagnostic_failures, "ok": not (missing or extra or failures)}
 
 
 def main() -> int:

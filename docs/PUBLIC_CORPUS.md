@@ -68,10 +68,11 @@ The report compares non-whitespace text, available title and authors, and
 distinct image hashes after import. A missing source title or author is marked
 as unchecked. It does not measure image placement, links, notes, typography
 or visual fidelity. The optional diagnostic routes for PDF, KFX and Markdown
-report mismatches without failing the main check. PDF can add a title page
-heading, KFX uses the optional ebook-rs engine, and Markdown does not retain
-all metadata. Inspect these results separately. The workflow is manually
-triggered under **Public book corpus** and uploads JSON reports.
+report mismatches without failing the main check. PDF preserves explicit title headings, KFX uses the optional ebook-rs engine,
+and Markdown does not retain all metadata. Filename-derived titles are kept
+as PDF metadata without being inserted into the body. Inspect these results separately. The workflow is manually
+triggered under **Public book corpus** and uploads JSON reports. The combined
+summary lists optional diagnostic failures separately from required checks.
 
 Physical Android tests, browser-specific checks, scanned PDFs and OCR remain
 separate acceptance tasks.
