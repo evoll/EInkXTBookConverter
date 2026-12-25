@@ -1016,6 +1016,33 @@ void main() {
     expect(text, contains('[^footnote-1]: Shared note.'));
   });
 
+  test('imports explicitly linked notes outside the EPUB spine', () async {
+    final archive = Archive();
+    final mime = utf8.encode('application/epub+zip');
+    archive.add(ArchiveFile.noCompress('mimetype', mime.length, mime));
+    archive.add(ArchiveFile.string('META-INF/container.xml',
+        '<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
+        '<rootfiles><rootfile full-path="book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>'));
+    archive.add(ArchiveFile.string('book.opf',
+        '<package xmlns="http://www.idpf.org/2007/opf" version="3.0">'
+        '<metadata/><manifest><item id="body" href="body.xhtml" media-type="application/xhtml+xml"/>'
+        '<item id="notes" href="notes.xhtml" media-type="application/xhtml+xml"/></manifest>'
+        '<spine><itemref idref="body"/></spine></package>'));
+    archive.add(ArchiveFile.string('body.xhtml',
+        '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">'
+        '<body><p>Text <a epub:type="noteref" href="notes.xhtml#n">1</a>.</p></body></html>'));
+    archive.add(ArchiveFile.string('notes.xhtml',
+        '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">'
+        '<body><aside epub:type="footnote" id="n"><p>Outside note.</p>'
+        '<a epub:type="backlink" href="body.xhtml">↩</a></aside></body></html>'));
+    final result = await service.convert(fileName: 'book.epub',
+        input: Uint8List.fromList(ZipEncoder().encodeBytes(archive)), outputFormat: 'md');
+    final text = utf8.decode(result.bytes);
+    expect(RegExp(r'\[\^footnote-1\]').allMatches(text).length, 2);
+    expect(text, contains('[^footnote-1]: Outside note.'));
+    expect(text, isNot(contains('↩')));
+  });
+
   test('preserves standard FB2 note references and bodies in EPUB', () async {
     const fb2 = '<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" '
         'xmlns:l="http://www.w3.org/1999/xlink">'

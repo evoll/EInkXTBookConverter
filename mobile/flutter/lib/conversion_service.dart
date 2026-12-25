@@ -2959,20 +2959,62 @@ class ConversionService {
       final text = node.children.map(noteText).join();
       return node.name.local == 'p' ? '$text\n' : text;
     }
-    for (final path in readingOrder.toSet()) {
+    final spinePaths = readingOrder.toSet();
+    final manifestXhtmlPaths = <String>{};
+    for (final item in items.values) {
+      final mediaType = (item.getAttribute('media-type') ?? '').toLowerCase();
+      final href = item.getAttribute('href') ?? '';
+      if (href.isEmpty || !const {'application/xhtml+xml', 'text/html'}.contains(mediaType)) {
+        continue;
+      }
+      try {
+        manifestXhtmlPaths.add(_resolveEpubPath(opfPath, href));
+      } on FormatException {
+        // External manifest references are never fetched.
+      }
+    }
+    final extraNotePaths = <String>{};
+    void indexNotes(String path, {required bool discoverLinks}) {
       final document = XmlDocument.parse(_epubText(archive, path));
       for (final element in document.descendants.whereType<XmlElement>()) {
         final kind = epubNoteKind(element);
         final id = element.getAttribute('id');
-        if (kind == null || id == null || id.isEmpty) continue;
-        final key = '$path#$id';
-        if (notesByTarget.containsKey(key)) continue;
-        final number = notes.length + 1;
-        final note = BookNote(id: 'epub-note-$number', kind: kind,
-            label: '$number', text: noteText(element).trim());
-        notes.add(note);
-        notesByTarget[key] = note;
+        if (kind != null && id != null && id.isNotEmpty) {
+          final key = '$path#$id';
+          if (!notesByTarget.containsKey(key)) {
+            final number = notes.length + 1;
+            final note = BookNote(id: 'epub-note-$number', kind: kind,
+                label: '$number', text: noteText(element).trim());
+            notes.add(note);
+            notesByTarget[key] = note;
+          }
+        }
+        if (!discoverLinks || element.name.local != 'a') continue;
+        final semantics = element.attributes
+            .where((attribute) => attribute.name.local == 'type' || attribute.name.local == 'role')
+            .expand((attribute) => attribute.value.toLowerCase().split(RegExp(r'\s+')));
+        if (!semantics.contains('noteref') && !semantics.contains('doc-noteref')) continue;
+        final href = element.getAttribute('href') ?? '';
+        final uri = Uri.tryParse(href);
+        if (uri == null || uri.hasScheme || uri.hasAuthority || uri.fragment.isEmpty) continue;
+        try {
+          final target = _resolveEpubPath(path, href);
+          if (!spinePaths.contains(target) && manifestXhtmlPaths.contains(target)) {
+            extraNotePaths.add(target);
+          }
+        } on FormatException {
+          // Invalid local references remain ordinary text.
+        }
       }
+    }
+    for (final path in spinePaths) {
+      indexNotes(path, discoverLinks: true);
+    }
+    if (extraNotePaths.length > _maxEpubSpineItems) {
+      throw const FormatException('EPUB содержит слишком много документов сносок.');
+    }
+    for (final path in extraNotePaths) {
+      indexNotes(path, discoverLinks: false);
     }
 
     String plainText(
@@ -2984,7 +3026,9 @@ class ConversionService {
       if (node is! XmlElement) return '';
       final tag = node.name.local.toLowerCase();
       if (tag == 'script' || tag == 'style' || tag == 'noscript' || tag == 'nav' ||
-          epubNoteKind(node) != null || epubBacklink(node)) return '';
+          epubNoteKind(node) != null || epubBacklink(node)) {
+        return '';
+      }
       if (tag == 'a' && basePath != null) {
         final rawHref = node.getAttribute('href') ?? '';
         final uri = Uri.tryParse(rawHref);
@@ -3077,7 +3121,9 @@ class ConversionService {
         if (node is! XmlElement) return;
         final tag = node.name.local.toLowerCase();
         if (tag == 'script' || tag == 'style' || tag == 'noscript' || tag == 'nav' ||
-            epubNoteKind(node) != null || epubBacklink(node)) return;
+            epubNoteKind(node) != null || epubBacklink(node)) {
+          return;
+        }
         if (const {'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'title'}.contains(tag) && firstHeading) {
           firstHeading = false;
           final heading = plainText(node, basePath: chapterPath).trim();
@@ -3194,6 +3240,7 @@ class ConversionService {
       'META-INF/container.xml',
       opfPath,
       ...readingOrder,
+      ...extraNotePaths,
       ...assetsByPath.keys,
     };
     if (navigationPath != null) parsedPaths.add(navigationPath);

@@ -400,15 +400,28 @@ def _markdown_footnote_definitions(book: BookDocument) -> list[str]:
         # Backlinks are navigational in EPUB/FB2, but Markdown footnote syntax
         # regenerates them implicitly and should not show an extra arrow.
         def strip_backlinks(parent):
-            parent.children = [child for child in parent.children
-                               if not (child.tag.split('}')[-1].lower() == 'a' and
-                                       _markdown_semantics(child) & {'backlink', 'doc-backlink'})]
+            kept = []
             for child in parent.children:
+                if (child.tag.split('}')[-1].lower() == 'a' and
+                        _markdown_semantics(child) & {'backlink', 'doc-backlink'}):
+                    # XML tail text belongs to the surrounding prose.
+                    if child.tail:
+                        if kept:
+                            kept[-1].tail = (kept[-1].tail or '') + child.tail
+                        else:
+                            parent.text = (parent.text or '') + child.tail
+                    continue
                 strip_backlinks(child)
+                kept.append(child)
+            parent.children = kept
         strip_backlinks(clone)
         rendered_blocks = []
+        if clone.text and clone.text.strip():
+            rendered_blocks.append(_escape_md(clone.text.strip()))
         for child in clone.children:
             rendered_blocks.extend(_blocks(child, True))
+            if child.tail and child.tail.strip():
+                rendered_blocks.append(_escape_md(child.tail.strip()))
         content = '\n\n'.join(part for part in rendered_blocks if part.strip()).strip()
         lines = content.splitlines() or ['']
         first = f'[^' + label.replace('\\', '\\\\').replace(']', '\\]') + ']: ' + lines[0]

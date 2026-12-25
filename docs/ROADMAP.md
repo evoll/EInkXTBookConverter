@@ -1,3 +1,10 @@
+## Stage 4.521 — Android external note documents
+
+- Resolve explicitly linked EPUB note documents outside the spine without fetching external resources.
+- Correct Dart analyzer control-flow warnings from Stage 4.520.
+- Preserve surrounding text when removing native Markdown note backlinks.
+- Synchronize version 0.4.521 and Android build 4521. Desktop releases remain deferred.
+
 ## Stage 4.520 — native semantic Markdown notes
 
 - Export explicitly linked native EPUB and FB2 notes as named Markdown footnotes.

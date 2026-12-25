@@ -65,3 +65,18 @@ def test_epub_semantic_notes_export_to_markdown(tmp_path):
     assert "↩" not in content
     parsed = import_markdown(markdown)
     assert sum(bool(n.attributes.get("data-markdown-footnote-ref")) for n in parsed.walk()) == 1
+
+
+def test_markdown_note_backlinks_preserve_surrounding_text():
+    from einkxt_book_converter.book_model import BookDocument, ContentNode
+    from einkxt_book_converter.exporters.text import render_text
+
+    back = ContentNode('a', text='↩', tail=' after',
+                       attributes={'role': 'doc-backlink', 'href': '#r'})
+    note = ContentNode('aside', attributes={'data-markdown-footnote-label': 'n'},
+                       children=[ContentNode('p', text='Before ', children=[back])])
+    book = BookDocument(bodies=[ContentNode('body', children=[note])])
+    result = render_text(book, markdown=True)
+    assert '[^n]: Before  after' in result
+    assert '↩' not in result
+    assert back.tail == ' after'
