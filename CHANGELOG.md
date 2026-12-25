@@ -1,3 +1,10 @@
+## Stage 4.548 — FB3 cover relationships
+
+- Identify native FB3 covers from the description's cover relation regardless of image filename.
+- Retain the conventional cover filename fallback for packages without a cover relation.
+- Verify EPUB cover metadata when the FB3 cover is named frontispiece.png.
+- Synchronize version 0.4.548 and Android build 4548. Desktop releases remain deferred.
+
 ## Stage 4.547 — Relocated FB3 package parts
 
 - Resolve the native FB3 description from the package Book relationship.

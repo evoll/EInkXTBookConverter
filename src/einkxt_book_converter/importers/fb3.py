@@ -261,16 +261,27 @@ def _load_package(payload: bytes, source_format: str, _depth: int = 0) -> BookDo
             metadata.identifiers.append(document_id)
         doc = BookDocument(metadata=metadata, source_format=source_format)
         doc.properties["fb3_package_parts"] = [i.filename for i in infos]
+        cover_ids = {
+            element.attrib.get("id", "")
+            for element in description_root.iter()
+            if (local_name(element.tag) == "object" and element.attrib.get("link", "").lower() == "cover"
+                and element.attrib.get("id"))
+        }
         # Retain all declared image resources, including cover art and
         # alternate-resolution images that the body does not reference.
-        for target in image_relations.values():
+        for relation_id, target in image_relations.items():
             if target not in names:
                 continue
             data = archive.read(target)
             media = mimetypes.guess_type(target)[0] or "application/octet-stream"
             doc.resources[target] = (media, data)
-            if target.lower().endswith(("cover.jpg", "cover.jpeg", "cover.png")):
+            if relation_id in cover_ids and not doc.cover_bytes:
                 doc.cover_bytes, doc.cover_media_type = data, media
+        if not doc.cover_bytes and not cover_ids:
+            for target, (media, data) in doc.resources.items():
+                if posixpath.basename(target).lower() in {"cover.jpg", "cover.jpeg", "cover.png"}:
+                    doc.cover_bytes, doc.cover_media_type = data, media
+                    break
 
         def clone(element: ET.Element) -> ContentNode:
             tag = local_name(element.tag)

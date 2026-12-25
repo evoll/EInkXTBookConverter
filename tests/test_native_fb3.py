@@ -338,3 +338,23 @@ def test_fb3_rejects_missing_book_relationship_target(tmp_path):
             archive.writestr(name, data)
     with pytest.raises(FB3ImportError, match="description relationship target is missing"):
         import_fb3(source)
+
+
+def test_fb3_cover_relation_does_not_require_a_cover_filename(tmp_path):
+    source = tmp_path / "named-image.fb3"
+    _make_fb3(source)
+    with zipfile.ZipFile(source) as archive:
+        members = {name: archive.read(name) for name in archive.namelist()}
+    members["fb3/img/frontispiece.png"] = members.pop("fb3/img/cover.png")
+    members["fb3/_rels/body.xml.rels"] = members["fb3/_rels/body.xml.rels"].replace(
+        b"/fb3/img/cover.png", b"/fb3/img/frontispiece.png")
+    with zipfile.ZipFile(source, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, data in members.items():
+            archive.writestr(name, data)
+    book = import_fb3(source)
+    assert book.cover_bytes == members["fb3/img/frontispiece.png"]
+    assert book.cover_media_type == "image/png"
+    output = tmp_path / "book.epub"
+    convert_native(source, output, clean=False)
+    with zipfile.ZipFile(output) as archive:
+        assert b'cover-image' in archive.read("OEBPS/content.opf")
