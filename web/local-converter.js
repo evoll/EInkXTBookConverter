@@ -1,9 +1,9 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.552.0';
-import {writeKf8} from './kf8-browser.js?v=4.552.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.553.0';
+import {writeKf8} from './kf8-browser.js?v=4.553.0';
 import MarkdownIt from './vendor/markdown-it/markdown-it.esm.min.mjs';
 import markdownFootnotes from './vendor/markdown-it/markdown-it-footnote.mjs';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.552.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.553.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -73,6 +73,11 @@ export async function unzip(input){
 async function deflateRawBytes(data){if(typeof CompressionStream!=='function')return null;try{const stream=new Blob([data]).stream().pipeThrough(new CompressionStream('deflate-raw'));return new Uint8Array(await new Response(stream).arrayBuffer());}catch{return null;}}
 async function zip(entries,mime='application/epub+zip',compressionMode='standard'){const locals=[],centrals=[];let offset=0;for(const [name0,data0]of entries){const name=cleanPath(name0),nb=enc.encode(name),data=data0 instanceof Uint8Array?data0:enc.encode(data0),crc=crc32(data),alreadyCompressed=/\.(?:jpe?g|png|gif|webp|avif|bmp|woff2?|zip|gz|bz2|xz|7z|pdf|mp3|m4a|mp4|webm|ogg)$/i.test(name);let packed=data,method=0;if(compressionMode!=='fast'&&name!=='mimetype'&&!alreadyCompressed&&data.length>=128){const candidate=await deflateRawBytes(data);const minimumSaving=compressionMode==='maximum'?0:8;if(candidate&&candidate.length+minimumSaving<data.length){packed=candidate;method=8;}}const l=new Uint8Array(30+nb.length+packed.length);w32(l,0,0x04034b50);w16(l,4,20);w16(l,6,0x800);w16(l,8,method);w32(l,14,crc);w32(l,18,packed.length);w32(l,22,data.length);w16(l,26,nb.length);l.set(nb,30);l.set(packed,30+nb.length);locals.push(l);const c=new Uint8Array(46+nb.length);w32(c,0,0x02014b50);w16(c,4,20);w16(c,6,20);w16(c,8,0x800);w16(c,10,method);w32(c,16,crc);w32(c,20,packed.length);w32(c,24,data.length);w16(c,28,nb.length);w32(c,42,offset);c.set(nb,46);centrals.push(c);offset+=l.length;}const cd=centrals.reduce((a,x)=>a+x.length,0),e=new Uint8Array(22);w32(e,0,0x06054b50);w16(e,8,entries.length);w16(e,10,entries.length);w32(e,12,cd);w32(e,16,offset);return new Blob([...locals,...centrals,e],{type:mime});}
 function xml(s){const d=new DOMParser().parseFromString(s,'application/xml');if(d.querySelector('parsererror'))throw Error('Malformed XML');return d;}
+function validateFictionBookDepth(root){
+ const stack=[[root,1]];
+ while(stack.length){const [element,depth]=stack.pop();if(depth>256)throw Error('FictionBook XML nesting exceeds the 256-level safety limit');
+  for(let child=element.firstElementChild;child;child=child.nextElementSibling)stack.push([child,depth+1]);}
+}
 const nodes=(d,n)=>[...d.getElementsByTagName('*')].filter(x=>x.localName===n),node=(d,n)=>nodes(d,n)[0],val=(d,n)=>node(d,n)?.textContent.trim()||'';
 const pathBase=p=>p.includes('/')?p.slice(0,p.lastIndexOf('/')):'';
 function relativePath(from,to){const a=pathBase(from).split('/').filter(Boolean),b=to.split('/').filter(Boolean);while(a.length&&b.length&&a[0]===b[0]){a.shift();b.shift();}return [...a.map(()=> '..'),...b].join('/')||basenamePath(to);}
@@ -546,6 +551,7 @@ function restoredFictionBookNote(id,children){
 }
 function readFb2(s){
  const d=xml(s),title=val(d,'book-title'),author=nodes(d,'author').map(a=>['first-name','middle-name','last-name'].map(n=>val(a,n)).filter(Boolean).join(' ')).find(Boolean)||'',resources=[],imageMap=new Map();
+ validateFictionBookDepth(d.documentElement);
  const noteTargets=new Set(nodes(d,'a').filter(a=>a.getAttribute('type')==='note')
   .map(a=>fb2ImageHref(a)).filter(href=>href.startsWith('#')).map(href=>href.slice(1)));
  const binaryIds=new Set(),resourcePaths=new Set();
@@ -1419,6 +1425,7 @@ async function readFb3(input,depth=0){
  if(!bodyPath)throw Error('FB3 body part is missing');
  const bodyDoc=xml(utf8.decode(packageMap.get(bodyPath)));
  const descDoc=xml(utf8.decode(packageMap.get(descPath)));
+ validateFictionBookDepth(bodyDoc.documentElement);validateFictionBookDepth(descDoc.documentElement);
  const body=bodyDoc.documentElement;
  if(body.localName!=='fb3-body'||descDoc.documentElement.localName!=='fb3-description')throw Error('Invalid FB3 body or description root element');
  const imageRelationships=fb3ReadRelationships(packageMap,fb3RelationshipPart(bodyPath));

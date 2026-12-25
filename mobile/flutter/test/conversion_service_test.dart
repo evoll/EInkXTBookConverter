@@ -344,6 +344,14 @@ Uint8List _testOdt({
 void main() {
   const service = ConversionService();
 
+  test('rejects excessive FB2 XML nesting', () async {
+    final source = '<FictionBook><body>' + '<section>' * 300 + 'Text' + '</section>' * 300 + '</body></FictionBook>';
+    await expectLater(
+      service.convert(fileName: 'book.fb2', input: Uint8List.fromList(utf8.encode(source)), outputFormat: 'epub'),
+      throwsA(isA<FormatException>().having((e) => e.message, 'message', contains('nesting'))),
+    );
+  });
+
   test('rejects duplicate FB2 binary resource IDs', () async {
     const source = '<FictionBook><body><p>Text</p></body>'
         '<binary id="same">YQ==</binary><binary id="same">Yg==</binary></FictionBook>';

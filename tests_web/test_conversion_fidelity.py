@@ -897,3 +897,13 @@ def test_browser_rejects_ambiguous_fb3_relationships(browser_page, tmp_path, dup
       catch (error) { return String(error); }
     }""", base64.b64encode(source.read_bytes()).decode())
     assert "ambiguous" in result
+
+
+def test_browser_rejects_deep_fictionbook_xml(browser_page):
+    result = browser_page.evaluate("""async () => {
+      const {convertBook}=await import('./local-converter.js');
+      const xml='<FictionBook><body>'+'<section>'.repeat(300)+'Text'+'</section>'.repeat(300)+'</body></FictionBook>';
+      try { await convertBook(new File([xml],'book.fb2'),'epub3',{}); return 'accepted'; }
+      catch (error) { return String(error); }
+    }""")
+    assert "nesting" in result

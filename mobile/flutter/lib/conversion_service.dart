@@ -2281,11 +2281,14 @@ class ConversionService {
       if (file == null || !file.isFile) throw FormatException('FB3 не содержит файл $path.');
       final content = file.content;
       if (content.length != file.size) throw FormatException('Повреждённая ZIP-запись FB3: $path');
+      final XmlDocument document;
       try {
-        return XmlDocument.parse(utf8.decode(content, allowMalformed: false));
+        document = XmlDocument.parse(utf8.decode(content, allowMalformed: false));
       } catch (_) {
         throw const FormatException('Некорректный XML FB3.');
       }
+      _validateFictionBookDepth(document.rootElement);
+      return document;
     }
     Map<String, Map<String, String>> readRelationships(String sourcePart) {
       final path = _fb3RelationshipPath(sourcePart);
@@ -2318,7 +2321,9 @@ class ConversionService {
     final mediaDefaults = <String, String>{};
     if (fileAt('[Content_Types].xml') != null) {
       final types = readXml('[Content_Types].xml').rootElement;
-      if (types.name.local != 'Types') throw const FormatException('Некорректный FB3 Content Types.');
+      if (types.name.local != 'Types') {
+        throw const FormatException('Некорректный FB3 Content Types.');
+      }
       for (final item in types.childElements) {
         final media = (item.getAttribute('ContentType') ?? '').trim().toLowerCase();
         if (media.isEmpty) continue;
@@ -2447,7 +2452,9 @@ class ConversionService {
       final imageFile = fileAt(target);
       if (imageFile == null || !imageFile.isFile || imageFile.size <= 0 ||
           imageFile.size > _maxEpubEntryBytes ||
-          imageFile.size > _maxEpubImageAssetsBytes - totalImageBytes) return null;
+          imageFile.size > _maxEpubImageAssetsBytes - totalImageBytes) {
+        return null;
+      }
       final imageBytes = Uint8List.fromList(imageFile.content);
       final mediaType = mediaFor(target);
       if (!_officeImageSignatureMatches(imageBytes, mediaType)) return null;
@@ -5885,8 +5892,22 @@ class ConversionService {
     return _parseFb2(_decode(Uint8List.fromList(fb2Entry.content)), fileName);
   }
 
+  void _validateFictionBookDepth(XmlElement root) {
+    final stack = <(XmlElement, int)>[(root, 1)];
+    while (stack.isNotEmpty) {
+      final (element, depth) = stack.removeLast();
+      if (depth > 256) {
+        throw const FormatException('FictionBook XML nesting exceeds the 256-level safety limit.');
+      }
+      for (final child in element.childElements) {
+        stack.add((child, depth + 1));
+      }
+    }
+  }
+
   BookContent _parseFb2(String text, String fileName) {
     final document = XmlDocument.parse(text);
+    _validateFictionBookDepth(document.rootElement);
     XmlElement? titleInfo;
     XmlElement? mainBody;
     XmlElement? fallbackBody;

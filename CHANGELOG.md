@@ -1,3 +1,11 @@
+## Stage 4.553 — Cross-platform FictionBook XML depth
+
+- Check FB2 and FB3 XML nesting before recursive browser and Android processing.
+- Use the same 256-level limit as native imports.
+- Correct Dart analyzer findings in the FB3 media-type and image handling code.
+- Add browser and Flutter regression tests.
+- Synchronize version 0.4.553 and Android build 4553. Desktop releases remain deferred.
+
 ## Stage 4.552 — FictionBook XML nesting limits
 
 - Validate XML depth iteratively before native FB2 and FB3 recursive processing.
