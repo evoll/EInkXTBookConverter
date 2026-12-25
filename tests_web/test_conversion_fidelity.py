@@ -1006,7 +1006,8 @@ def test_browser_fb2_metadata_survives_epub_and_fb2(browser_page):
       const files=await unzip(new File([epub.blob],epub.filename));
       const opf=new TextDecoder().decode([...files].find(([name])=>name.endsWith('.opf'))[1]);
       const fb2=await convertBook(file,'fb2',{});
-      return {metadata,opf,fb2:await fb2.blob.text()};
+      const restored=await convertBook(new File([epub.blob],epub.filename),'fb2',{});
+      return {metadata,opf,fb2:await fb2.blob.text(),restored:await restored.blob.text()};
     }""")
     assert result["metadata"]["authors"] == ["Pen Name"]
     assert result["metadata"]["subjects"] == ["Fantasy", "One", "Two"]
@@ -1014,3 +1015,5 @@ def test_browser_fb2_metadata_survives_epub_and_fb2(browser_page):
     assert result["metadata"]["series_index"] == "2"
     assert "Описание" in result["opf"] and "Press" in result["opf"] and "Rights" in result["opf"]
     assert "Rights" in result["fb2"] and 'name="Series"' in result["fb2"]
+    assert "Описание" in result["restored"] and "Press" in result["restored"]
+    assert "Rights" in result["restored"] and 'name="Series"' in result["restored"]

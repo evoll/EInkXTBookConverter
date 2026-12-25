@@ -1,9 +1,9 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.564.0';
-import {writeKf8} from './kf8-browser.js?v=4.564.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.565.0';
+import {writeKf8} from './kf8-browser.js?v=4.565.0';
 import MarkdownIt from './vendor/markdown-it/markdown-it.esm.min.mjs';
 import markdownFootnotes from './vendor/markdown-it/markdown-it-footnote.mjs';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.564.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.565.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -515,6 +515,13 @@ async function readEpub(file){
  }
  const tocEntries=navTocEntries.length?navTocEntries:ncxTocEntries;
  const meta=node(d,'metadata'),book={title:val(meta||d,'title')||file.name,author:val(meta||d,'creator'),language:val(meta||d,'language')||'en',chapters:[],resources:[],spineMap,packageBase:base,tocEntries,epubMetadata:meta,epubUidId:d.documentElement.getAttribute('unique-identifier'),epubPrefix:d.documentElement.getAttribute('prefix')};
+ // Populate the shared book fields for non-EPUB exporters as well.
+ const sharedMetadata=sourceBookMetadata(book);
+ book.authors=sharedMetadata.authors;
+ book.author=book.authors.join('; ');
+ book.identifiers=sharedMetadata.identifiers;
+ book.identifier=book.identifiers[0]||'';
+ for(const field of ['subjects','description','publisher','date','rights','series','series_index'])book[field]=sharedMetadata[field];
  for(const [path,item]of items){if(spineMap.has(path)||item.properties.split(/\s+/).includes('nav')||/ncx/i.test(item.media))continue;let data=z.get(path);if(!data)continue;if(encrypted.has(path)){if(!/^(?:font\/|application\/(?:vnd\.ms-opentype|font-woff|font-sfnt|x-font-))/i.test(item.media))throw Error('EPUB obfuscation is only supported for fonts.');data=decodeEpubFont(data,encrypted.get(path));}const rel=base&&path.startsWith(base+'/')?path.slice(base.length+1):path;book.resources.push({sourcePath:path,path:'OEBPS/'+rel,media:item.media,data});}
  // Metadata links can refer to package files outside the manifest.
  for(const link of [...(meta?.children||[])].filter(n=>n.localName==='link')){

@@ -1,3 +1,10 @@
+## Stage 4.565 — Browser EPUB metadata
+
+- Populate shared metadata fields when importing EPUB in the browser.
+- Preserve authors, identifiers, subjects, description, publisher, date, rights and series in supported exports.
+- Extend the EPUB to FB2 metadata round-trip regression.
+- Synchronize version 0.4.565 and Android build 4565. Desktop releases remain deferred.
+
 ## Stage 4.564 — Embedded Android FictionBook notes
 
 - Exclude indexed note targets from prose even when they occur in the main body.
