@@ -259,3 +259,9 @@ header{padding-bottom:18px}
 @media(max-width:650px){.shell{padding:16px 14px 20px}.hero{margin:24px auto 20px}.hero h1{font-size:clamp(34px,9vw,48px);letter-spacing:-1.6px}.workbench{gap:12px}.source-panel{padding:14px}.drop{min-height:164px;padding:22px 14px}.convert-panel{padding:15px}.settings>summary{padding:13px 14px}.file-item{flex-wrap:wrap}.file-item>span{flex-basis:calc(100% - 48px)}.file-item small{margin-left:2px}.file-item .file-inspect{margin-left:auto}}
 @media(max-width:420px){.brand{font-size:14px}.source-panel{padding:12px}.file-item{gap:7px}.file-item .file-inspect{font-size:11px;padding:5px 7px}.queue-count{min-width:40px;padding-inline:9px}}
 @supports selector(details:has(*)){.setting-group:has(#backend-control[hidden]){display:none}}
+
+#server-auth{margin:12px 0;text-align:left}
+#server-auth[hidden],#server-auth [hidden]{display:none}
+#server-auth label{display:flex;flex-direction:column;gap:6px;margin-bottom:8px;color:var(--muted)}
+#server-auth input{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);font:inherit}
+#server-auth-status:empty{display:none}

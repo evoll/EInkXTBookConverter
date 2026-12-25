@@ -13,6 +13,10 @@ Deploy your own conversion server on a VPS with Docker Engine and Docker Compose
 
 The container is bound to the VPS loopback interface. To access it from your phone, configure an HTTPS reverse proxy. `Caddyfile.example` provides an example for Caddy installed on the VPS. Replace the domain, point its DNS records to the VPS and apply the Caddy configuration. Allow ports 80 and 443 for Caddy according to your firewall rules. Do not expose port 8000 to the internet.
 
+## Web browser
+
+Open the server’s HTTPS address in your browser. Enter the API key when prompted and select **Connect**. The key stays in page memory and must be entered again after a reload. **Disconnect** clears it. HTTP key entry is allowed only on loopback.
+
 ## Android
 
 In app settings, enable **Use server**, enter the HTTPS address and the same API key, then select **Test connection**. To send books that can also be converted locally to the server, enable **Prefer server conversion**. Books are transmitted when the server conversion route is used. Disabling the server returns to local processing.

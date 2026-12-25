@@ -1,3 +1,10 @@
+## Stage 4.483 — protected self-hosted web access
+
+- Add in-memory API-key entry and disconnect for protected self-hosted web deployments.
+- Restrict key transport to HTTPS or loopback and same-origin API endpoints.
+- Verify authenticated conversion in a real browser against the native API.
+- Synchronize version 0.4.483 and Android build 4483. Desktop releases remain deferred.
+
 ## Stage 4.482 — streaming upload limits
 
 - Bound multipart request streams before parsing, including requests without Content-Length.

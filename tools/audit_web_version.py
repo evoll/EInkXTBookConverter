@@ -88,6 +88,8 @@ def audit_web_build(root: Path = ROOT) -> list[str]:
 
         data_files = project.get("tool", {}).get("setuptools", {}).get("data-files", {})
         web_assets = data_files.get("share/einkxt-book-converter/web", [])
+        if "web/server-api.js" not in web_assets:
+            errors.append("web/server-api.js is not included in installed web assets")
         if "web/version.json" not in web_assets:
             errors.append("web/version.json is not included in installed web assets")
 

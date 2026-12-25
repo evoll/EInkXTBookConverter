@@ -39,7 +39,7 @@ jobs:
           node --check web/huffcdic-browser.js
           node --test tests_web/test_mobi_records.mjs
           node tests_web/test_huffcdic_browser.mjs
-          node --test tests_web/zip-security.test.js
+          node --test tests_web/zip-security.test.js tests_web/test_server_api.mjs
 
   test:
     runs-on: ubuntu-latest
@@ -102,7 +102,7 @@ jobs:
       - name: Vendor pinned browser OCR runtime
         run: python tools/browser_ocr_assets.py --output web/vendor
       - run: python -m playwright install --with-deps chromium
-      - run: python -m pytest -q tests_web/test_epub_repair_browser.py tests_web/test_conversion_fidelity.py
+      - run: python -m pytest -q tests_web/test_epub_repair_browser.py tests_web/test_conversion_fidelity.py tests_web/test_server_auth_browser.py
 
   browser-navigation-matrix:
     runs-on: ubuntu-24.04

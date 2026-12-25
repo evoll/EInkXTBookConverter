@@ -85,9 +85,9 @@ def test_web_frontend_uses_local_engine_and_optional_same_origin_api():
     assert "from './local-converter.js" in script
     assert "convertBook(file,outputSelect.value" in script
     assert "auditEpub(file)" in script
-    assert "fetch('/api/health'" in script
-    assert "fetch('/api/formats'" in script
-    assert "fetch('/api/convert'" in script
+    assert "serverApi.request('/api/health'" in script
+    assert "serverApi.request('/api/formats'" in script
+    assert "serverApi.request('/api/convert'" in script
     assert "refreshKfxFeature" in script and "kfxConfigured&&health.features?.kfx===true" in script
     assert "output_compression:$('#output-compression').value" in script and "cleanup:$('#cleanup').checked" in script
     assert "cleanBrowserMarkup" in engine and "opts.cleanup!==false" in engine
@@ -476,7 +476,7 @@ def test_browser_uses_local_wasm_routes_and_zip_engine():
     assert "WebAssembly.instantiate(bytes)" in script
     assert "convertBook(file,outputSelect.value" in script
     assert "postFile('/api/" not in script
-    assert "request('/api/" not in script
+    assert "fetch('/api/" not in script
     assert "JSZip" not in engine
     assert "function unzip(input)" in engine
     assert "function zip(entries" in engine

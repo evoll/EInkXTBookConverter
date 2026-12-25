@@ -18,7 +18,7 @@ def make_project(root: Path, version: str = "0.4.108", stage: str = "4.147") -> 
     (root / "pyproject.toml").write_text(
         f'[project]\nversion = "{version}"\n'
         '[tool.setuptools.data-files]\n'
-        '"share/einkxt-book-converter/web" = ["web/version.json"]\n',
+        '"share/einkxt-book-converter/web" = ["web/version.json", "web/server-api.js"]\n',
         encoding="utf-8",
     )
     (root / "mobile" / "flutter" / "pubspec.yaml").write_text(
