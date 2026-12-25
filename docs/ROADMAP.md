@@ -1,3 +1,10 @@
+## Stage 4.561 — Browser FB2 metadata
+
+- Read FB2 authors, annotation, keywords, publisher, date, identifier and series.
+- Preserve rights in browser FB2 and EPUB exports.
+- Add a browser metadata inspection and export regression test.
+- Synchronize version 0.4.561 and Android build 4561. Desktop releases remain deferred.
+
 ## Stage 4.560 — FB3 body order and notes
 
 - Preserve direct browser FB3 paragraphs around sections.

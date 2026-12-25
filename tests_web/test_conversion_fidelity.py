@@ -989,3 +989,28 @@ def test_browser_fb3_standard_note_semantics(browser_page, tmp_path):
     }""", base64.b64encode(source.read_bytes()).decode())
     assert result.count("[^footnote-1]") == 2
     assert "Unique note" in result
+
+
+def test_browser_fb2_metadata_survives_epub_and_fb2(browser_page):
+    result = browser_page.evaluate("""async () => {
+      const {convertBook,unzip,inspectBookMetadata}=await import('./local-converter.js');
+      const xml='<FictionBook><description><title-info><author><nickname>Pen Name</nickname></author>'
+        +'<book-title>Book</book-title><annotation><p>Описание</p></annotation><keywords>One, Two</keywords>'
+        +'<date>2024-01-02</date><lang>ru</lang><sequence name="Series" number="2"/>'
+        +'</title-info><document-info><id>urn:test:1</id></document-info>'
+        +'<publish-info><publisher>Press</publisher></publish-info><custom-info info-type="rights">Rights</custom-info>'
+        +'</description><body><p>Text</p></body></FictionBook>';
+      const file=new File([xml],'book.fb2');
+      const metadata=await inspectBookMetadata(file);
+      const epub=await convertBook(file,'epub3',{});
+      const files=await unzip(new File([epub.blob],epub.filename));
+      const opf=new TextDecoder().decode([...files].find(([name])=>name.endsWith('.opf'))[1]);
+      const fb2=await convertBook(file,'fb2',{});
+      return {metadata,opf,fb2:await fb2.blob.text()};
+    }""")
+    assert result["metadata"]["authors"] == ["Pen Name"]
+    assert result["metadata"]["subjects"] == ["One", "Two"]
+    assert result["metadata"]["series"] == "Series"
+    assert result["metadata"]["series_index"] == "2"
+    assert "Описание" in result["opf"] and "Press" in result["opf"] and "Rights" in result["opf"]
+    assert "Rights" in result["fb2"] and 'name="Series"' in result["fb2"]

@@ -1,9 +1,9 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.560.0';
-import {writeKf8} from './kf8-browser.js?v=4.560.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.561.0';
+import {writeKf8} from './kf8-browser.js?v=4.561.0';
 import MarkdownIt from './vendor/markdown-it/markdown-it.esm.min.mjs';
 import markdownFootnotes from './vendor/markdown-it/markdown-it-footnote.mjs';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.560.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.561.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -558,7 +558,10 @@ function readFb2(s){
  const d=xml(s);
  if(d.documentElement.localName!=='FictionBook')throw Error('The XML root is not FictionBook');
  validateFictionBookDepth(d.documentElement);
- const title=val(d,'book-title'),author=nodes(d,'author').map(a=>['first-name','middle-name','last-name'].map(n=>val(a,n)).filter(Boolean).join(' ')).find(Boolean)||'',resources=[],imageMap=new Map();
+ const titleInfo=node(d,'title-info'),publishInfo=node(d,'publish-info'),documentInfo=node(d,'document-info');
+ const title=titleInfo?val(titleInfo,'book-title'):'',authors=titleInfo?nodes(titleInfo,'author').map(a=>
+  ['first-name','middle-name','last-name'].map(n=>val(a,n)).filter(Boolean).join(' ')||val(a,'nickname')).filter(Boolean):[];
+ const author=authors.join('; '),resources=[],imageMap=new Map();
  const noteTargets=new Set(nodes(d,'a').filter(a=>a.getAttribute('type')==='note')
   .map(a=>fb2ImageHref(a)).filter(href=>href.startsWith('#')).map(href=>href.slice(1)));
  const binaryIds=new Set(),resourcePaths=new Set();
@@ -588,7 +591,18 @@ function readFb2(s){
   }
   flush();
  }
- const book={title:title||'Untitled',author,language:val(d,'lang')||'en',chapters:chapters.length?chapters:[{title:'',html:''}],resources};
+ const book={title:title||'Untitled',author,authors,language:val(titleInfo||d,'lang')||'en',chapters:chapters.length?chapters:[{title:'',html:''}],resources};
+ const annotation=titleInfo&&node(titleInfo,'annotation'),sequence=titleInfo&&node(titleInfo,'sequence');
+ const descriptionInfo=node(d,'description');
+ const rights=descriptionInfo&&nodes(descriptionInfo,'custom-info').find(item=>item.getAttribute('info-type')==='rights');
+ book.description=annotation?.textContent.trim().replace(/\s+/g,' ')||'';
+ book.subjects=(titleInfo?val(titleInfo,'keywords'):'').split(/[,;]/).map(value=>value.trim()).filter(Boolean);
+ book.publisher=publishInfo?val(publishInfo,'publisher'):'';
+ book.date=titleInfo?val(titleInfo,'date'):'';
+ book.identifier=(documentInfo?val(documentInfo,'id'):'')||(publishInfo?val(publishInfo,'isbn'):'');
+ book.rights=rights?.textContent.trim()||'';
+ book.series=sequence?.getAttribute('name')||'';
+ book.series_index=sequence?.getAttribute('number')||'';
  const coverNode=nodes(d,'coverpage')[0],coverImage=coverNode?nodes(coverNode,'image')[0]:null,coverId=coverImage?fb2ImageHref(coverImage).replace(/^#/,''):'',coverPath=imageMap.get(coverId),coverResource=resources.find(r=>r.path===coverPath);
  if(coverResource){book.coverData=coverResource.data;book.coverMediaType=coverResource.media;}
  return book;
@@ -708,11 +722,11 @@ function toFb2(b,opts={}){
   return '<section id="'+esc(note.section)+'">'+content+'</section>';
  }).join('');
  const coverResource=images.find(r=>r.data===b.coverData),coverId=coverResource?imageIds.get(coverResource.sourcePath||coverResource.path):null,coverXml=coverId?'<coverpage><image l:href="#'+esc(coverId)+'"/></coverpage>':'';
- const edits=metadataOverrides(opts.metadata_overrides),authors=Object.hasOwn(edits,'authors')?edits.authors:(b.author?[b.author]:[]),authorsXml=opts.preserve_metadata===false?'':(authors.length?authors:['Unknown']).map(author=>'<author><nickname>'+esc(author)+'</nickname></author>').join(''),
+ const edits=metadataOverrides(opts.metadata_overrides),authors=Object.hasOwn(edits,'authors')?edits.authors:(b.authors?.length?b.authors:b.author?[b.author]:[]),authorsXml=opts.preserve_metadata===false?'':(authors.length?authors:['Unknown']).map(author=>'<author><nickname>'+esc(author)+'</nickname></author>').join(''),
   description=Object.hasOwn(edits,'description')?edits.description:(b.description||''),subjects=Object.hasOwn(edits,'subjects')?edits.subjects:(b.subjects||[]),date=Object.hasOwn(edits,'date')?edits.date:(b.date||''),publisher=Object.hasOwn(edits,'publisher')?edits.publisher:(b.publisher||''),series=Object.hasOwn(edits,'series')?edits.series:(b.series||''),seriesIndex=Object.hasOwn(edits,'series_index')?edits.series_index:(b.series_index||''),
   identifiers=Object.hasOwn(edits,'identifiers')?edits.identifiers:(b.identifier?[b.identifier]:[]),identifier=identifiers.find(value=>!/\s/.test(value))||crypto.randomUUID(),
-  annotation=description?'<annotation><p>'+esc(description)+'</p></annotation>':'',keywords=subjects.length?'<keywords>'+esc(subjects.join(', '))+'</keywords>':'',dateXml=date?'<date>'+esc(date)+'</date>':'',sequence=series?'<sequence name="'+esc(series)+'"'+(seriesIndex?' number="'+esc(seriesIndex)+'"':'')+'/>' : '',publishInfo=publisher?'<publish-info><publisher>'+esc(publisher)+'</publisher></publish-info>':'';
- return '<?xml version="1.0" encoding="UTF-8"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink"><description><title-info><genre match="0">unrecognised</genre>'+authorsXml+'<book-title>'+esc(b.title)+'</book-title>'+annotation+keywords+dateXml+coverXml+'<lang>'+esc(b.language||'en')+'</lang>'+sequence+'</title-info>'+publishInfo+'<document-info><id>'+esc(identifier)+'</id><version>1.0</version></document-info></description><body>'+body+noteSections+'</body>'+binaries.join('')+'</FictionBook>';
+  annotation=description?'<annotation><p>'+esc(description)+'</p></annotation>':'',rights=b.rights?'<custom-info info-type="rights">'+esc(b.rights)+'</custom-info>':'',keywords=subjects.length?'<keywords>'+esc(subjects.join(', '))+'</keywords>':'',dateXml=date?'<date>'+esc(date)+'</date>':'',sequence=series?'<sequence name="'+esc(series)+'"'+(seriesIndex?' number="'+esc(seriesIndex)+'"':'')+'/>' : '',publishInfo=publisher?'<publish-info><publisher>'+esc(publisher)+'</publisher></publish-info>':'';
+ return '<?xml version="1.0" encoding="UTF-8"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink"><description><title-info><genre match="0">unrecognised</genre>'+authorsXml+'<book-title>'+esc(b.title)+'</book-title>'+annotation+keywords+dateXml+coverXml+'<lang>'+esc(b.language||'en')+'</lang>'+sequence+'</title-info><document-info><id>'+esc(identifier)+'</id><version>1.0</version></document-info>'+publishInfo+rights+'</description><body>'+body+noteSections+'</body>'+binaries.join('')+'</FictionBook>';
 }
 function odtStyleMap(styleSources){const map=new Map(),definitions=new Map(),sources=Array.isArray(styleSources)?styleSources:[styleSources];for(const bytes of sources){if(!bytes)continue;const d=xml(utf8.decode(bytes));for(const st of nodes(d,'style')){const name=st.getAttribute('name')||st.getAttribute('style:name'),family=st.getAttribute('family')||st.getAttribute('style:family');if(!name||(family&&family!=='text'))continue;const p=node(st,'text-properties'),read=(plain,qualified)=>p?(p.hasAttribute(qualified)?p.getAttribute(qualified):p.hasAttribute(plain)?p.getAttribute(plain):null):null;definitions.set(name,{parent:st.getAttribute('parent-style-name')||st.getAttribute('style:parent-style-name')||'',bold:read('font-weight','fo:font-weight'),italic:read('font-style','fo:font-style'),strike:read('text-line-through-style','style:text-line-through-style'),position:read('text-position','style:text-position')});}}const resolve=(name,seen=new Set())=>{if(map.has(name))return map.get(name);if(seen.has(name))return{};const def=definitions.get(name);if(!def)return{};const next=new Set(seen);next.add(name);const f={...resolve(def.parent,next)};if(def.bold!==null)f.bold=['bold','700','800','900'].includes(def.bold.toLowerCase());if(def.italic!==null)f.italic=['italic','oblique'].includes(def.italic.toLowerCase());if(def.strike!==null)f.strike=def.strike!==''&&def.strike.toLowerCase()!=='none';if(def.position!==null){const value=def.position.toLowerCase();f.sup=value.startsWith('super');f.sub=value.startsWith('sub');}map.set(name,f);return f;};for(const name of definitions.keys())resolve(name);return map;}
 function odtListStyleMap(sources){
@@ -1699,7 +1713,7 @@ const DC_METADATA='http://purl.org/dc/elements/1.1/';
 const OPF_METADATA='http://www.idpf.org/2007/opf';
 const metadataTerms={
  title:'title',authors:'creator',language:'language',identifiers:'identifier',
- subjects:'subject',description:'description',publisher:'publisher',date:'date'
+ subjects:'subject',description:'description',publisher:'publisher',date:'date',rights:'rights'
 };
 const listMetadata=new Set(['authors','identifiers','subjects']);
 const epubOutputs=new Set(['epub2','epub3','kepub']);
@@ -1735,6 +1749,7 @@ function sourceBookMetadata(book){
   description:dcValues('description')[0]||book.description||'',
   publisher:dcValues('publisher')[0]||book.publisher||'',
   date:dcValues('date')[0]||book.date||'',
+  rights:dcValues('rights')[0]||book.rights||'',
   series:metadataText(series)||legacy('calibre:series')||book.series||'',
   series_index:metadataText(seriesIndex)||legacy('calibre:series_index')||book.series_index||''
  };
@@ -1831,7 +1846,7 @@ function epubMetadataXml(book,version,opts,coverMeta){
  const language=metadata.language||'und';
  if(!dcNodes('title').length)add('title',title);
  if(!dcNodes('language').length)add('language',language);
- for(const field of ['authors','subjects','description','publisher','date']){
+ for(const field of ['authors','subjects','description','publisher','date','rights']){
   const term=metadataTerms[field];
   if(dcNodes(term).length||!metadata[field])continue;
   for(const value of Array.isArray(metadata[field])?metadata[field]:[metadata[field]])add(term,value);
@@ -2212,7 +2227,7 @@ function applyBookMetadata(book,values){
  const edits=metadataOverrides(values);
  if(Object.hasOwn(edits,'title'))book.title=edits.title;
  if(Object.hasOwn(edits,'authors')){book.authors=edits.authors;book.author=edits.authors.join('; ');}
- for(const field of ['language','description','publisher','date','series','series_index'])if(Object.hasOwn(edits,field))book[field]=edits[field];
+ for(const field of ['language','description','publisher','date','rights','series','series_index'])if(Object.hasOwn(edits,field))book[field]=edits[field];
  if(Object.hasOwn(edits,'subjects'))book.subjects=edits.subjects;
  if(Object.hasOwn(edits,'identifiers')){book.identifiers=edits.identifiers;book.identifier=edits.identifiers[0]||'';}
  return book;
