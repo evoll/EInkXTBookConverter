@@ -3950,6 +3950,50 @@ class ConversionService {
       }
     }
     final document = XmlDocument.parse(_officeXml(archive, 'word/document.xml'));
+    // Word permits custom paragraph styles to inherit an outline level.
+    final styleParents = <String, String>{};
+    final styleOutlines = <String, int>{};
+    var defaultParagraphStyle = '';
+    final styleXml = _officeXml(archive, 'word/styles.xml', required: false);
+    if (styleXml.isNotEmpty) {
+      final styleDocument = XmlDocument.parse(styleXml);
+      for (final style in styleDocument.descendants.whereType<XmlElement>()
+          .where((element) => element.name.local == 'style')) {
+        if (_officeAttribute(style, 'type') != 'paragraph') continue;
+        final id = _officeAttribute(style, 'styleId');
+        if (id.isEmpty) continue;
+        if (['1', 'true', 'on'].contains(_officeAttribute(style, 'default').toLowerCase())) {
+          defaultParagraphStyle = id;
+        }
+        final parent = style.childElements.where((e) => e.name.local == 'basedOn').firstOrNull;
+        if (parent != null) styleParents[id] = _officeAttribute(parent, 'val');
+        final props = style.childElements.where((e) => e.name.local == 'pPr').firstOrNull;
+        final outline = props?.childElements.where((e) => e.name.local == 'outlineLvl').firstOrNull;
+        final level = outline == null ? null : int.tryParse(_officeAttribute(outline, 'val'));
+        if (level != null && level >= 0 && level <= 9) styleOutlines[id] = level;
+      }
+    }
+    final resolvedOutlines = <String, int?>{};
+    int? styleOutline(String id) {
+      final chain = <String>{};
+      var current = id;
+      int? result;
+      while (current.isNotEmpty && chain.add(current)) {
+        if (resolvedOutlines.containsKey(current)) {
+          result = resolvedOutlines[current];
+          break;
+        }
+        if (styleOutlines.containsKey(current)) {
+          result = styleOutlines[current];
+          break;
+        }
+        current = styleParents[current] ?? '';
+      }
+      for (final visited in chain) {
+        resolvedOutlines[visited] = result;
+      }
+      return result;
+    }
     XmlElement? body;
     for (final element in document.descendants.whereType<XmlElement>()) {
       if (element.name.local == 'body') { body = element; break; }
@@ -4260,9 +4304,9 @@ class ConversionService {
         previousListLevels.clear();
         continue;
       }
-      final styleElements = paragraph.descendants.whereType<XmlElement>()
-          .where((element) => element.name.local == 'pStyle').toList(growable: false);
-      final style = styleElements.isEmpty ? '' : _officeAttribute(styleElements.first, 'val');
+      final props = paragraph.childElements.where((element) => element.name.local == 'pPr').firstOrNull;
+      final styleElement = props?.childElements.where((element) => element.name.local == 'pStyle').firstOrNull;
+      final style = styleElement == null ? defaultParagraphStyle : _officeAttribute(styleElement, 'val');
       if (_isPreformattedOfficeStyle(style)) {
         final code = _wordParagraphText(
           paragraph,
@@ -4275,8 +4319,16 @@ class ConversionService {
         previousListLevels.clear();
         continue;
       }
-      final headingMatch = RegExp(r'^Heading\s*([1-9])$', caseSensitive: false).firstMatch(style);
-      final isHeading = style.toLowerCase() == 'title' || headingMatch != null;
+      final headingMatch = RegExp(r'^(?:Heading|Заголовок)[ _-]*([1-9])$', caseSensitive: false).firstMatch(style);
+      final directOutline = props?.childElements.where((element) => element.name.local == 'outlineLvl').firstOrNull;
+      final directLevel = directOutline == null ? null : int.tryParse(_officeAttribute(directOutline, 'val'));
+      final outline = directLevel != null && directLevel >= 0 && directLevel <= 9
+          ? directLevel : styleOutline(style);
+      final headingLevel = outline != null
+          ? (outline < 9 ? outline + 1 : 0)
+          : headingMatch != null ? int.parse(headingMatch.group(1)!)
+          : style.toLowerCase() == 'title' ? 1 : 0;
+      final isHeading = headingLevel > 0;
       final value = _wordParagraphText(
         paragraph,
         imageRelationships: imageRelationships,
@@ -4285,7 +4337,7 @@ class ConversionService {
       if (isHeading) {
         flushSection();
         sectionTitle = value;
-        sectionLevel = headingMatch == null ? 1 : int.parse(headingMatch.group(1)!);
+        sectionLevel = headingLevel;
         continue;
       }
       if (value.isEmpty) continue;

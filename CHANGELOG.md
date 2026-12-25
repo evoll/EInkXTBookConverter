@@ -1,3 +1,10 @@
+## Stage 4.489 — Android DOCX outline styles
+
+- Resolve custom Word paragraph outlines through inherited styles on Android.
+- Honor direct outline overrides and terminate cyclic style chains.
+- Add a Flutter regression test for inherited headings and body overrides.
+- Synchronize version 0.4.489 and Android build 4489. Desktop releases remain deferred.
+
 ## Stage 4.488 — DOCX inherited text formatting
 
 - Preserve inherited Word paragraph and character formatting in native and browser imports.
