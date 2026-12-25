@@ -535,7 +535,7 @@ def test_browser_markdown_notes_outside_epub_spine(browser_page, tmp_path):
         for chapter in ("a", "b"):
             archive.writestr(f"text/{chapter}.xhtml", '<html><body><p>Text <a role="doc-noteref" href="../notes.xhtml#n%C3%B4te">1</a></p></body></html>')
         archive.writestr("notes.xhtml", '''<html><body><aside id="nôte" role="doc-footnote">
-          <p>Outside <strong>note</strong>. <img src="images/pixel.png" alt="pixel"/></p><a role="doc-backlink" href="text/a.xhtml">Back</a>
+          Before <em>inline</em> after.<p>Outside <strong>note</strong>. <img src="images/pixel.png" alt="pixel"/></p><a role="doc-backlink" href="text/a.xhtml">Back</a>
           </aside></body></html>''')
         archive.writestr("images/pixel.png", base64.b64decode(
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII="))
@@ -548,9 +548,21 @@ def test_browser_markdown_notes_outside_epub_spine(browser_page, tmp_path):
         const converted=await convertBook(file,format,{});
         const roundtrip=await convertBook(new File([converted.blob],converted.filename),'md',{});
         outputs[format]=await roundtrip.blob.text();
+        if(format==='odt')outputs.odtBytes=btoa(Array.from(new Uint8Array(await converted.blob.arrayBuffer()),c=>String.fromCharCode(c)).join(''));
       }
       return outputs;
     }""", base64.b64encode(source.read_bytes()).decode())
+    import io
+    import xml.etree.ElementTree as ET
+    odt_bytes = base64.b64decode(result.pop("odtBytes"))
+    with zipfile.ZipFile(io.BytesIO(odt_bytes)) as archive:
+        root = ET.fromstring(archive.read("content.xml"))
+        ns = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}"
+        body = root.find(".//" + ns + "note-body")
+        assert body is not None
+        assert not (body.text or "").strip()
+        assert all(child.tag == ns + "p" for child in body)
+        assert "Before" in "".join(body.itertext())
     for text in result.values():
         assert text.count("[^footnote-1]") == 3, result
         assert "Outside **note**" in text

@@ -1,3 +1,11 @@
+## Stage 4.527 — valid OpenDocument note blocks
+
+- Wrap bare text and inline markup in paragraphs inside native and browser ODT note bodies.
+- Preserve mixed inline content and subsequent paragraphs in linked notes.
+- Add native and browser regression checks for ODF note-body structure.
+- Add an optional LibreOffice interoperability test using an isolated profile.
+- Synchronize version 0.4.527 and Android build 4527. Desktop releases remain deferred.
+
 ## Stage 4.526 — OpenDocument notes
 
 - Import and export ODT footnotes and endnotes as native note elements in Desktop, Web and Android.

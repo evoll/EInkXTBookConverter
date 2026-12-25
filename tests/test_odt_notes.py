@@ -37,3 +37,22 @@ def test_odt_unreferenced_note_stays_as_valid_blocks(tmp_path):
         root = ET.fromstring(archive.read('content.xml'))
         assert not root.findall('.//' + T + 'p/' + T + 'p')
         assert 'Unreferenced text' in ''.join(root.itertext())
+
+
+def test_odt_wraps_inline_note_content_in_blocks(tmp_path):
+    from einkxt_book_converter.book_model import BookDocument, ContentNode
+    book = BookDocument(bodies=[ContentNode('body', children=[
+        ContentNode('p', text='Text', children=[
+            ContentNode('a', text='1', attributes={'href': '#n', 'role': 'doc-noteref'})]),
+        ContentNode('aside', text='Before ', attributes={'id': 'n', 'role': 'doc-footnote'}, children=[
+            ContentNode('strong', text='bold', tail=' after'),
+            ContentNode('p', text='Second paragraph')])])])
+    output = tmp_path / 'inline.odt'
+    export_odt(book, output)
+    with zipfile.ZipFile(output) as archive:
+        root = ET.fromstring(archive.read('content.xml'))
+        body = root.find('.//' + T + 'note-body')
+        assert body is not None
+        assert [child.tag for child in body] == [T + 'p', T + 'p']
+        assert ''.join(body[0].itertext()) == 'Before bold after'
+        assert ''.join(body[1].itertext()) == 'Second paragraph'

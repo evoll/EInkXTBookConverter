@@ -57,6 +57,15 @@ Do not store a book as a flat list of paragraphs.
 - Re-import generated DOCX packages and verify text retention; validate package
   relationships and image targets before reporting successful output.
 
+### ODT
+
+- Preserve referenced footnotes and endnotes as ODF note elements and repeated
+  references as note references. Keep unreferenced note content readable.
+- Wrap inline note content in paragraphs, retaining supported formatting.
+- To check interoperability with an installed LibreOffice Writer, run
+  `EINKXT_TEST_LIBREOFFICE=1 python -m pytest -q tests/test_odt_libreoffice.py`.
+  The test uses an isolated LibreOffice profile and checks the resulting Word note.
+
 ### EPUB 2
 - Preserve the OCF ZIP container, OPF package, manifest, spine order,
   metadata, XHTML content documents, CSS, images, and NCX navigation.

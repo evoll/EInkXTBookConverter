@@ -1,9 +1,9 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.526.0';
-import {writeKf8} from './kf8-browser.js?v=4.526.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.527.0';
+import {writeKf8} from './kf8-browser.js?v=4.527.0';
 import MarkdownIt from './vendor/markdown-it/markdown-it.esm.min.mjs';
 import markdownFootnotes from './vendor/markdown-it/markdown-it-footnote.mjs';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.526.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.527.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -740,7 +740,23 @@ function htmlToOdt(ch,b,imageIds){
    const target='einkxt-'+note.key,label=String(note.id);
    if(b.odtEmittedNotes.has(target))return '<text:note-ref text:ref-name="'+esc(target)+'" text:reference-format="text">'+label+'</text:note-ref>';
    b.odtEmittedNotes.add(target);
-   const html=/<(?:p|div|section|li|table|h[1-6])(?:\s|>)/i.test(note.html)?note.html:'<p>'+note.html+'</p>';
+   // ODF note bodies require blocks, including when a source note mixes
+   // bare text or inline markup with paragraphs.
+   const source=new DOMParser().parseFromString('<html><body>'+sanitize(note.html)+'</body></html>','text/html');
+   const normalized=source.createElement('div');
+   const appendBlocks=nodes=>{
+    let paragraph=null;
+    for(const child of nodes){
+     const name=child.nodeType===1?child.localName:'';
+     if(['div','section','article','aside'].includes(name)){paragraph=null;appendBlocks([...child.childNodes]);continue;}
+     if(/^(?:p|h[1-6]|ul|ol|table|blockquote|pre)$/.test(name)){paragraph=null;normalized.append(child.cloneNode(true));continue;}
+     if(!paragraph&&child.nodeType===3&&!child.textContent.trim())continue;
+     if(!paragraph){paragraph=source.createElement('p');normalized.append(paragraph);}
+     paragraph.append(child.cloneNode(true));
+    }
+   };
+   appendBlocks([...source.body.childNodes]);
+   const html=normalized.innerHTML||'<p></p>';
    const content=htmlToOdt({...b.chapters[note.index],html},b,imageIds);
    return '<text:note text:id="'+esc(target)+'" text:note-class="'+note.kind+'"><text:note-citation>'+label+'</text:note-citation><text:note-body>'+content+'</text:note-body></text:note>';
   }

@@ -108,7 +108,32 @@ def _render_node(node: ContentNode, parent: ET.Element, images: dict[str, str],
             _q(TEXT_NS, "id"): anchor_id, _q(TEXT_NS, "note-class"): kind})
         ET.SubElement(note, _q(TEXT_NS, "note-citation")).text = attributes["label"]
         body = ET.SubElement(note, _q(TEXT_NS, "note-body"))
-        _render_children(node, body, images, diagnostics)
+        # ODF note bodies contain blocks. HTML/FB2 notes may contain bare
+        # text and inline elements, so collect those into paragraphs.
+        paragraph = None
+
+        def append_inline_text(text):
+            nonlocal paragraph
+            if not text or (paragraph is None and not text.strip()):
+                return
+            if paragraph is None:
+                paragraph = ET.SubElement(body, _q(TEXT_NS, "p"))
+            _append_text(paragraph, text)
+
+        append_inline_text(node.text)
+        block_tags = {"p", "title", "subtitle", "empty-line", "v", "text-author", "date",
+                      "blockquote", "pre", "aside", "footnote", "ul", "ol", "table",
+                      "body", "section", "div", "article", "poem", "stanza"}
+        for child in node.children:
+            child_tag = child.tag.rsplit("}", 1)[-1].lower()
+            if child_tag in block_tags or re.fullmatch(r"h[1-6]", child_tag):
+                paragraph = None
+                _render_node(child, body, images, diagnostics)
+            else:
+                if paragraph is None:
+                    paragraph = ET.SubElement(body, _q(TEXT_NS, "p"))
+                _render_node(child, paragraph, images, diagnostics)
+            append_inline_text(child.tail)
         if not len(body):
             ET.SubElement(body, _q(TEXT_NS, "p"))
         return
