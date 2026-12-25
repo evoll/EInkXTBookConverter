@@ -101,16 +101,16 @@ def test_epub_linked_notes_outside_spine_export_to_markdown(tmp_path):
         for chapter in ('a', 'b'):
             archive.writestr(f'OEBPS/text/{chapter}.xhtml', '''<html xmlns="http://www.w3.org/1999/xhtml"
               xmlns:epub="http://www.idpf.org/2007/ops"><body><p>Text
-              <a epub:type="noteref" href="../notes.xhtml#n">1</a>.</p></body></html>''')
+              <a epub:type="noteref" href="../notes.xhtml#n%C3%B4te">1</a>.</p></body></html>''')
         archive.writestr('OEBPS/notes.xhtml', '''<html xmlns="http://www.w3.org/1999/xhtml"
-          xmlns:epub="http://www.idpf.org/2007/ops"><body><aside id="n" epub:type="footnote">
+          xmlns:epub="http://www.idpf.org/2007/ops"><body><aside id="nôte" epub:type="footnote">
           <p>Outside note.</p><a epub:type="backlink" href="text/a.xhtml">↩</a></aside></body></html>''')
     book = import_epub(source)
     result = render_text(book, markdown=True)
     assert result.count('[^footnote-1]') == 3
     assert '[^footnote-1]: Outside note\\.' in result
     assert '↩' not in result
-    assert any(n.attributes.get('href') == 'notes.xhtml#n' for n in book.walk())
+    assert any(n.attributes.get('href') == 'notes.xhtml#n%C3%B4te' for n in book.walk())
     destination = tmp_path / 'out.md'
     export_markdown(book, destination)
     exported = destination.read_text(encoding='utf-8')

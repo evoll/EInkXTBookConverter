@@ -1,9 +1,9 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.522.0';
-import {writeKf8} from './kf8-browser.js?v=4.522.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.523.0';
+import {writeKf8} from './kf8-browser.js?v=4.523.0';
 import MarkdownIt from './vendor/markdown-it/markdown-it.esm.min.mjs';
 import markdownFootnotes from './vendor/markdown-it/markdown-it-footnote.mjs';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.522.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.523.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -341,6 +341,7 @@ function htmlToMarkdown(html){
 function markdownChapters(book){
  const docs=book.chapters.map(ch=>new DOMParser().parseFromString(sanitize(ch.html),'text/html'));
  const candidates=new Map(),used=new Set(),references=[],counters={footnote:0,endnote:0};
+ const externalDocuments=new Map();
  const key=(path,id)=>path+'\u0000'+id;
  for(const [index,doc] of docs.entries()){
   const path=book.chapters[index].sourcePath||'@'+index;
@@ -362,13 +363,35 @@ function markdownChapters(book){
   for(const link of doc.body.querySelectorAll('a[href]')){
    if(!['noteref','doc-noteref'].some(t=>semanticTokens(link).has(t))&&!link.hasAttribute('data-markdown-footnote-ref'))continue;
    const href=link.getAttribute('href'),hash=href.indexOf('#');if(hash<0)continue;
-   const relative=href.slice(0,hash),id=href.slice(hash+1);
+   const relative=href.slice(0,hash);let id;
+   try{id=decodeURIComponent(href.slice(hash+1));}catch{continue;}
    let target=path;
    if(relative){
     if(!chapter.sourcePath||/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(relative))continue;
     try{target=pathResolve(pathBase(path),relative);}catch{continue;}
    }
-   const candidate=candidates.get(key(target,id));
+   // EPUB note documents may be manifest resources outside the spine.
+   // Load only explicitly linked local XHTML resources, then sanitize the note.
+   const targetKey=key(target,id);
+   if(!candidates.has(targetKey)&&relative){
+    if(!externalDocuments.has(target)){
+     const resource=(book.resources||[]).find(r=>r.sourcePath===target&&/^(?:application\/xhtml\+xml|text\/html)$/i.test(r.media||''));
+     const document=resource?new DOMParser().parseFromString(utf8.decode(resource.data),'text/html'):null;
+     externalDocuments.set(target,document);
+    }
+    const source=externalDocuments.get(target)?.getElementById(id);
+    if(source){
+     const tokens=semanticTokens(source);
+     const kind=['endnote','doc-endnote'].some(t=>tokens.has(t))?'endnote':
+      ['footnote','doc-footnote'].some(t=>tokens.has(t))?'footnote':'';
+     if(kind){
+      const holder=doc.createElement('div');holder.innerHTML=sanitize(source.outerHTML);
+      const note=holder.firstElementChild;
+      if(note){doc.body.append(note);candidates.set(targetKey,{note,kind,original:note.getAttribute('data-markdown-footnote-label')||'',referenced:false});}
+     }
+    }
+   }
+   const candidate=candidates.get(targetKey);
    if(candidate){candidate.referenced=true;references.push({link,candidate});}
   }
  }

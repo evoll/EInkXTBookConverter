@@ -1,3 +1,10 @@
+## Stage 4.523 — browser external EPUB notes
+
+- Resolve explicitly linked notes from local non-spine XHTML resources in Markdown exports.
+- Decode percent-encoded note fragments and preserve formatted note text.
+- Test shared notes across chapters without retaining backlinks.
+- Synchronize version 0.4.523 and Android build 4523. Desktop releases remain deferred.
+
 ## Stage 4.522 — native external EPUB notes
 
 - Resolve explicitly linked semantic notes from non-spine EPUB resources for Markdown export.

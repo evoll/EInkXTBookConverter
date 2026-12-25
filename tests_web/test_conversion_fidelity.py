@@ -520,3 +520,27 @@ def test_browser_standard_fb2_notes_are_semantic(browser_page):
     assert '[^footnote-1]' in result['markdown']
     assert 'Note text' in result['markdown'] and 'Second note' in result['markdown']
     assert '↩' not in result['markdown']
+
+
+def test_browser_markdown_notes_outside_epub_spine(browser_page, tmp_path):
+    source = tmp_path / "external-notes.epub"
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr("META-INF/container.xml", '<container><rootfile full-path="book.opf"/></container>')
+        archive.writestr("book.opf", '''<package><metadata><title>Notes</title></metadata><manifest>
+          <item id="a" href="text/a.xhtml" media-type="application/xhtml+xml"/>
+          <item id="b" href="text/b.xhtml" media-type="application/xhtml+xml"/>
+          <item id="n" href="notes.xhtml" media-type="application/xhtml+xml"/>
+          </manifest><spine><itemref idref="a"/><itemref idref="b"/></spine></package>''')
+        for chapter in ("a", "b"):
+            archive.writestr(f"text/{chapter}.xhtml", '<html><body><p>Text <a role="doc-noteref" href="../notes.xhtml#n%C3%B4te">1</a></p></body></html>')
+        archive.writestr("notes.xhtml", '''<html><body><aside id="nôte" role="doc-footnote">
+          <p>Outside <strong>note</strong>.</p><a role="doc-backlink" href="text/a.xhtml">Back</a>
+          </aside></body></html>''')
+    result = browser_page.evaluate("""async data => {
+      const {convertBook}=await import('./local-converter.js');
+      const file=new File([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],'notes.epub');
+      return await (await convertBook(file,'md',{})).blob.text();
+    }""", base64.b64encode(source.read_bytes()).decode())
+    assert result.count("[^footnote-1]") == 3
+    assert "Outside **note**" in result
+    assert "Back" not in result

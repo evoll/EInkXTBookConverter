@@ -1030,10 +1030,10 @@ void main() {
         '<spine><itemref idref="body"/></spine></package>'));
     archive.add(ArchiveFile.string('body.xhtml',
         '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">'
-        '<body><p>Text <a epub:type="noteref" href="notes.xhtml#n">1</a>.</p></body></html>'));
+        '<body><p>Text <a epub:type="noteref" href="notes.xhtml#n%C3%B4te">1</a>.</p></body></html>'));
     archive.add(ArchiveFile.string('notes.xhtml',
         '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">'
-        '<body><aside epub:type="footnote" id="n"><p>Outside note.</p>'
+        '<body><aside epub:type="footnote" id="nôte"><p>Outside note.</p>'
         '<a epub:type="backlink" href="body.xhtml">↩</a></aside></body></html>'));
     final result = await service.convert(fileName: 'book.epub',
         input: Uint8List.fromList(ZipEncoder().encodeBytes(archive)), outputFormat: 'md');
