@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+from urllib.parse import unquote
 
 from einkxt_book_converter.engine.native import (
     _semantic_text_signature, convert_native, import_native_book,
@@ -33,7 +34,7 @@ def snapshot(book) -> dict:
     for node in book.walk():
         tag = local_name(node.tag).lower()
         counts[tag] += 1
-        attrs = {local_name(k).lower(): v for k, v in node.attributes.items()}
+        attrs = {local_name(k).split(":")[-1].lower(): v for k, v in node.attributes.items()}
         if attrs.get("id"):
             ids.add(attrs["id"])
         semantics = " ".join((attrs.get("type", ""), attrs.get("role", "")))
@@ -43,7 +44,7 @@ def snapshot(book) -> dict:
                 counts["link:fragment" if "#" in href else "link:other"] += 1
                 targets[href] += 1
                 if href.startswith("#") and len(href) > 1:
-                    fragments.append(href[1:])
+                    fragments.append(unquote(href[1:]))
             if "noteref" in semantics or attrs.get("type") == "note":
                 counts["note:reference"] += 1
         if tag in {"aside", "section", "note"} and any(

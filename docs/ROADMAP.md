@@ -1,3 +1,10 @@
+## Stage 4.493 — conservative PDF column reordering
+
+- Accept two-column PDF reordering only when it preserves every extracted word.
+- Fall back to the original extraction when PDF visitors omit text.
+- Decode URL fragments and namespace prefixes in conversion link diagnostics.
+- Synchronize version 0.4.493 and Android build 4493. Desktop releases remain deferred.
+
 ## Stage 4.492 — conversion link diagnostics
 
 - Compare link target strings and report added and removed examples.

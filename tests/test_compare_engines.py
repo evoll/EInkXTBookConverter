@@ -90,3 +90,14 @@ def test_comparison_detects_changed_link_targets_with_same_link_count():
     assert result["links"]["lost_examples"] == {"#present": 1}
     assert result["links"]["added_examples"] == {"#missing": 1}
     assert result["links"]["unresolved_local_fragments"] == [0, 1]
+
+
+def test_link_diagnostics_decode_fragment_and_namespaced_note_type():
+    book = BookDocument(bodies=[ContentNode("body", children=[
+        ContentNode("p", text="Target", attributes={"id": "сноска"}),
+        ContentNode("a", text="1", attributes={"href": "#%D1%81%D0%BD%D0%BE%D1%81%D0%BA%D0%B0",
+                                              "epub:type": "noteref"}),
+    ])])
+    result = compare.snapshot(book)
+    assert result["unresolved_local_fragments"] == 0
+    assert result["counts"]["note:reference"] == 1

@@ -7,6 +7,7 @@ from __future__ import annotations
 import os
 import re
 import unicodedata
+from collections import Counter
 from pathlib import Path
 
 from ..book_model import BookDocument, BookMetadata, ContentNode
@@ -84,12 +85,15 @@ def _ordered_page_text(page) -> str:
         min(l[1] for l in left), min(l[1] for l in right))
     if overlap < float(page.cropbox.height) * .10:
         return original
-    return "\n".join(line[2] for column in (left, right) for line in sorted(column, key=lambda l: (-l[1], l[0])))
+    reordered = "\n".join(line[2] for column in (left, right)
+                          for line in sorted(column, key=lambda l: (-l[1], l[0])))
+    # PDF visitors can omit text emitted by nested forms or unusual operators.
+    # Reordering is safe only when every extracted word is still present.
+    return reordered if Counter(reordered.split()) == Counter(original.split()) else original
 
 
 def _pdf_heading_nodes(page, extracted: str) -> list[ContentNode] | None:
     """Recover clearly larger bold headings only when they occur in extracted order."""
-    from collections import Counter
     sizes: Counter[float] = Counter()
     candidates = []
     def visit(text, _cm, _tm, font, size):
