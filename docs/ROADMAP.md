@@ -1,3 +1,10 @@
+## Stage 4.562 — FB2 metadata fidelity
+
+- Read FB2 genres and date attributes in browser and Android imports.
+- Preserve multiple Android authors and nickname-only authors.
+- Write Android rights in the FB2 description and test metadata round trips.
+- Synchronize version 0.4.562 and Android build 4562. Desktop releases remain deferred.
+
 ## Stage 4.561 — Browser FB2 metadata
 
 - Read FB2 authors, annotation, keywords, publisher, date, identifier and series.

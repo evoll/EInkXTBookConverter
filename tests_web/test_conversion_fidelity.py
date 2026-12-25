@@ -994,7 +994,7 @@ def test_browser_fb3_standard_note_semantics(browser_page, tmp_path):
 def test_browser_fb2_metadata_survives_epub_and_fb2(browser_page):
     result = browser_page.evaluate("""async () => {
       const {convertBook,unzip,inspectBookMetadata}=await import('./local-converter.js');
-      const xml='<FictionBook><description><title-info><author><nickname>Pen Name</nickname></author>'
+      const xml='<FictionBook><description><title-info><genre>Fantasy</genre><genre match="0">Ignored</genre><author><nickname>Pen Name</nickname></author>'
         +'<book-title>Book</book-title><annotation><p>Описание</p></annotation><keywords>One, Two</keywords>'
         +'<date>2024-01-02</date><lang>ru</lang><sequence name="Series" number="2"/>'
         +'</title-info><document-info><id>urn:test:1</id></document-info>'
@@ -1009,7 +1009,7 @@ def test_browser_fb2_metadata_survives_epub_and_fb2(browser_page):
       return {metadata,opf,fb2:await fb2.blob.text()};
     }""")
     assert result["metadata"]["authors"] == ["Pen Name"]
-    assert result["metadata"]["subjects"] == ["One", "Two"]
+    assert result["metadata"]["subjects"] == ["Fantasy", "One", "Two"]
     assert result["metadata"]["series"] == "Series"
     assert result["metadata"]["series_index"] == "2"
     assert "Описание" in result["opf"] and "Press" in result["opf"] and "Rights" in result["opf"]

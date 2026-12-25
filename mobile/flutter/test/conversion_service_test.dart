@@ -1146,6 +1146,25 @@ void main() {
     expect(chapters, contains('Текст сноски.'));
   });
 
+  test('preserves FB2 authors, genres, date and rights', () async {
+    const source = '<FictionBook><description><title-info><genre>Fantasy</genre>'
+        '<genre match="0">Ignored</genre><author><nickname>Pen Name</nickname></author>'
+        '<author><first-name>Second</first-name><last-name>Author</last-name></author>'
+        '<book-title>Book</book-title><keywords>One, Two</keywords>'
+        '<date value="2024-01-02">January</date><lang>en</lang></title-info>'
+        '<custom-info info-type="rights">Rights text</custom-info></description>'
+        '<body><p>Text</p></body></FictionBook>';
+    final result = await service.convert(
+      fileName: 'metadata.fb2', input: Uint8List.fromList(utf8.encode(source)), outputFormat: 'fb2');
+    final text = utf8.decode(result.bytes);
+    expect(text, contains('<first-name>Pen</first-name>'));
+    expect(text, contains('<first-name>Second</first-name>'));
+    expect(text, contains('Fantasy, One, Two'));
+    expect(text, contains('2024-01-02'));
+    expect(text, contains('Rights text'));
+    expect(text, isNot(contains('Ignored')));
+  });
+
   test('preserves auxiliary FB2 bodies without duplicating indexed notes', () async {
     const source = '<FictionBook xmlns:l="http://www.w3.org/1999/xlink">'
         '<body><section><p>Main <a type="note" l:href="#n1">1</a></p></section></body>'

@@ -1,9 +1,9 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.561.0';
-import {writeKf8} from './kf8-browser.js?v=4.561.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.562.0';
+import {writeKf8} from './kf8-browser.js?v=4.562.0';
 import MarkdownIt from './vendor/markdown-it/markdown-it.esm.min.mjs';
 import markdownFootnotes from './vendor/markdown-it/markdown-it-footnote.mjs';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.561.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.562.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -596,9 +596,11 @@ function readFb2(s){
  const descriptionInfo=node(d,'description');
  const rights=descriptionInfo&&nodes(descriptionInfo,'custom-info').find(item=>item.getAttribute('info-type')==='rights');
  book.description=annotation?.textContent.trim().replace(/\s+/g,' ')||'';
- book.subjects=(titleInfo?val(titleInfo,'keywords'):'').split(/[,;]/).map(value=>value.trim()).filter(Boolean);
+ const genres=titleInfo?nodes(titleInfo,'genre').filter(item=>item.getAttribute('match')!=='0').map(item=>item.textContent.trim()).filter(Boolean):[];
+ book.subjects=[...new Set([...genres,...(titleInfo?val(titleInfo,'keywords'):'').split(/[,;]/).map(value=>value.trim()).filter(Boolean)])];
  book.publisher=publishInfo?val(publishInfo,'publisher'):'';
- book.date=titleInfo?val(titleInfo,'date'):'';
+ const dateElement=titleInfo&&node(titleInfo,'date');
+ book.date=dateElement?.getAttribute('value')||dateElement?.textContent.trim()||'';
  book.identifier=(documentInfo?val(documentInfo,'id'):'')||(publishInfo?val(publishInfo,'isbn'):'');
  book.rights=rights?.textContent.trim()||'';
  book.series=sequence?.getAttribute('name')||'';

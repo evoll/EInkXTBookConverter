@@ -5939,18 +5939,18 @@ class ConversionService {
     }
     final foundTitle = childText(titleInfo, 'book-title');
     final title = foundTitle.isEmpty ? _stem(fileName) : foundTitle;
-    XmlElement? firstAuthor;
+    final authors = <String>[];
     for (final child in titleInfo?.childElements ?? const <XmlElement>[]) {
-      if (child.name.local == 'author') {
-        firstAuthor = child;
-        break;
-      }
+      if (child.name.local != 'author') continue;
+      final name = [
+        childText(child, 'first-name'),
+        childText(child, 'middle-name'),
+        childText(child, 'last-name'),
+      ].where((part) => part.isNotEmpty).join(' ');
+      final authorName = name.isEmpty ? childText(child, 'nickname') : name;
+      if (authorName.isNotEmpty && !authors.contains(authorName)) authors.add(authorName);
     }
-    final author = <String>[
-      childText(firstAuthor, 'first-name'),
-      childText(firstAuthor, 'middle-name'),
-      childText(firstAuthor, 'last-name'),
-    ].where((part) => part.isNotEmpty).join(' ');
+    final author = authors.join('; ');
     XmlElement? publishInfo;
     XmlElement? documentInfo;
     for (final element in document.descendants.whereType<XmlElement>()) {
@@ -5959,20 +5959,26 @@ class ConversionService {
     }
     final description = childText(titleInfo, 'annotation');
     final keywordText = childText(titleInfo, 'keywords');
-    final subjects = keywordText
-        .split(RegExp(r'[,;]'))
-        .map((value) => value.trim())
-        .where((value) => value.isNotEmpty)
-        .toSet()
-        .toList(growable: false);
+    final subjects = <String>{};
+    for (final child in titleInfo?.childElements ?? const <XmlElement>[]) {
+      if (child.name.local == 'genre' && child.getAttribute('match') != '0') {
+        final genre = child.innerText.trim();
+        if (genre.isNotEmpty) subjects.add(genre);
+      }
+    }
+    subjects.addAll(keywordText.split(RegExp(r'[,;]'))
+        .map((value) => value.trim()).where((value) => value.isNotEmpty));
     final publisher = childText(publishInfo, 'publisher');
     final identifier = childText(documentInfo, 'id').isNotEmpty
         ? childText(documentInfo, 'id')
         : childText(publishInfo, 'isbn');
-    final date = childText(titleInfo, 'date');
+    final dateElement = titleInfo?.childElements.where((element) => element.name.local == 'date').firstOrNull;
+    final date = dateElement?.getAttribute('value') ?? childText(titleInfo, 'date');
     var rights = childText(titleInfo, 'copyright');
     if (rights.isEmpty) {
-      for (final customInfo in titleInfo?.childElements ?? const <XmlElement>[]) {
+      final descriptionElement = document.rootElement.childElements
+          .where((element) => element.name.local == 'description').firstOrNull;
+      for (final customInfo in descriptionElement?.childElements ?? const <XmlElement>[]) {
         if (customInfo.name.local == 'custom-info' &&
             customInfo.getAttribute('info-type') == 'rights') {
           rights = customInfo.innerText.trim();
@@ -6230,7 +6236,7 @@ class ConversionService {
       notes: notes,
       description: description,
       publisher: publisher,
-      subjects: subjects,
+      subjects: subjects.toList(growable: false),
       identifier: identifier,
       date: date,
       rights: rights,
@@ -6565,9 +6571,10 @@ class ConversionService {
     return '<?xml version="1.0" encoding="UTF-8"?>'
         '<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">'
         '<description><title-info><genre>other</genre>$author'
-        '<book-title>${_escapeXml(book.title)}</book-title>$annotation$keywords$date$coverPage$copyright'
-        '<lang>${_escapeXml(book.language)}</lang>$series</title-info>$publishInfo'
-        '<document-info><id>${_escapeXml(documentIdentifier)}</id><program-used>EInkXT Flutter</program-used></document-info></description>'
+        '<book-title>${_escapeXml(book.title)}</book-title>$annotation$keywords$date$coverPage'
+        '<lang>${_escapeXml(book.language)}</lang>$series</title-info>'
+        '<document-info><id>${_escapeXml(documentIdentifier)}</id><program-used>EInkXT Flutter</program-used></document-info>'
+        '$publishInfo$copyright</description>'
         '<body>$sections</body>$notesBody$binaries</FictionBook>';
   }
 
