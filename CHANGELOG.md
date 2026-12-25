@@ -1,3 +1,10 @@
+## Stage 4.546 — FB2 resource validation across platforms
+
+- Reject duplicate FB2 binary IDs in browser and offline Android imports.
+- Prevent distinct browser FB2 image IDs from colliding after filename sanitization.
+- Add browser and Flutter regression tests.
+- Synchronize version 0.4.546 and Android build 4546. Desktop releases remain deferred.
+
 ## Stage 4.545 — FB2 resource identity
 
 - Reject duplicate binary IDs instead of silently replacing earlier resources.

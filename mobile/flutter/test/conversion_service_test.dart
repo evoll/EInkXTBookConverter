@@ -338,6 +338,15 @@ Uint8List _testOdt({
 void main() {
   const service = ConversionService();
 
+  test('rejects duplicate FB2 binary resource IDs', () async {
+    const source = '<FictionBook><body><p>Text</p></body>'
+        '<binary id="same">YQ==</binary><binary id="same">Yg==</binary></FictionBook>';
+    await expectLater(
+      service.convert(fileName: 'book.fb2', input: Uint8List.fromList(utf8.encode(source)), outputFormat: 'epub'),
+      throwsA(isA<FormatException>().having((e) => e.message, 'message', contains('Duplicate FB2 binary'))),
+    );
+  });
+
   test('inspects source metadata and updates only the exported EPUB', () async {
     final input = _testEpub();
     final source = await service.inspectBookMetadata(fileName: 'book.epub', input: input);

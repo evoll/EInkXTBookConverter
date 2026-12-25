@@ -850,3 +850,28 @@ def test_browser_odt_list_style_override(browser_page, tmp_path):
     with zipfile.ZipFile(io.BytesIO(base64.b64decode(encoded))) as archive:
         root = ET.fromstring(archive.read("content.xml"))
     assert root.findall(".//" + t + "list-item")[-1].get(t + "style-override") == "NumberedListLowerRoman"
+
+
+def test_browser_rejects_duplicate_fb2_binary_ids(browser_page):
+    result = browser_page.evaluate("""async () => {
+      const {convertBook}=await import('./local-converter.js');
+      const xml='<FictionBook><body><p>Text</p></body><binary id="same">YQ==</binary><binary id="same">Yg==</binary></FictionBook>';
+      try { await convertBook(new File([xml],'book.fb2'),'epub3',{}); return 'accepted'; }
+      catch (error) { return String(error); }
+    }""")
+    assert "Duplicate FB2 binary" in result
+
+
+def test_browser_fb2_resource_names_do_not_collide_after_sanitization(browser_page):
+    result = browser_page.evaluate("""async () => {
+      const {convertBook,unzip}=await import('./local-converter.js');
+      const pixel='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII=';
+      const xml='<FictionBook xmlns:l="http://www.w3.org/1999/xlink"><body><section><p>'
+        +'<image l:href="#a?"/><image l:href="#a_"/></p></section></body>'
+        +'<binary id="a?" content-type="image/png">'+pixel+'</binary>'
+        +'<binary id="a_" content-type="image/png">'+pixel+'</binary></FictionBook>';
+      const output=await convertBook(new File([xml],'book.fb2'),'epub3',{});
+      const files=await unzip(new File([output.blob],output.filename));
+      return [...files.keys()].filter(name=>name.toLowerCase().endsWith('.png'));
+    }""")
+    assert len(result) == 2 and len({name.lower() for name in result}) == 2

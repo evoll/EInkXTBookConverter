@@ -5929,10 +5929,14 @@ class ConversionService {
     final assets = <BookAsset>[];
     final links = <BookLink>[];
     final assetsById = <String, BookAsset>{};
+    final binaryIds = <String>{};
     var totalImageAssetBytes = 0;
     for (final binary in document.descendants.whereType<XmlElement>()) {
       if (binary.name.local != 'binary') continue;
       final id = binary.getAttribute('id') ?? '';
+      if (id.isNotEmpty && !binaryIds.add(id)) {
+        throw const FormatException('Duplicate FB2 binary resource ID.');
+      }
       final mediaType = (binary.getAttribute('content-type') ?? '').toLowerCase();
       if (id.length > 80 ||
           !RegExp(r'^[A-Za-z_][A-Za-z0-9._-]*$').hasMatch(id) ||

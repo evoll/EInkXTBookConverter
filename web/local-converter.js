@@ -1,9 +1,9 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.545.0';
-import {writeKf8} from './kf8-browser.js?v=4.545.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.546.0';
+import {writeKf8} from './kf8-browser.js?v=4.546.0';
 import MarkdownIt from './vendor/markdown-it/markdown-it.esm.min.mjs';
 import markdownFootnotes from './vendor/markdown-it/markdown-it-footnote.mjs';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.545.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.546.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -548,7 +548,8 @@ function readFb2(s){
  const d=xml(s),title=val(d,'book-title'),author=nodes(d,'author').map(a=>['first-name','middle-name','last-name'].map(n=>val(a,n)).filter(Boolean).join(' ')).find(Boolean)||'',resources=[],imageMap=new Map();
  const noteTargets=new Set(nodes(d,'a').filter(a=>a.getAttribute('type')==='note')
   .map(a=>fb2ImageHref(a)).filter(href=>href.startsWith('#')).map(href=>href.slice(1)));
- for(const bin of nodes(d,'binary')){const id=bin.getAttribute('id');if(!id)continue;const media=bin.getAttribute('content-type')||'application/octet-stream',ext=({'image/jpeg':'jpg','image/png':'png','image/gif':'gif','image/svg+xml':'svg','image/webp':'webp'})[media]||'bin',safeId=id.replace(/[^a-zA-Z0-9._-]/g,'_'),path='OEBPS/images/'+safeId+'.'+ext;try{const data=b64bytes(bin.textContent);resources.push({sourcePath:path,path,media,data});imageMap.set(id,path);}catch{continue;}}
+ const binaryIds=new Set(),resourcePaths=new Set();
+ for(const bin of nodes(d,'binary')){const id=bin.getAttribute('id');if(!id)continue;if(binaryIds.has(id))throw Error('Duplicate FB2 binary resource ID: '+id);binaryIds.add(id);const media=bin.getAttribute('content-type')||'application/octet-stream',ext=({'image/jpeg':'jpg','image/png':'png','image/gif':'gif','image/svg+xml':'svg','image/webp':'webp'})[media]||'bin',safeId=id.replace(/[^a-zA-Z0-9._-]/g,'_')||'image';let path='OEBPS/images/'+safeId+'.'+ext,number=1;while(resourcePaths.has(path.toLowerCase()))path='OEBPS/images/'+safeId+'-'+(number++)+'.'+ext;try{const data=b64bytes(bin.textContent);resourcePaths.add(path.toLowerCase());resources.push({sourcePath:path,path,media,data});imageMap.set(id,path);}catch{continue;}}
  const render=n=>{if(n.nodeType===3)return esc(n.nodeValue||'');if(n.nodeType!==1)return'';const tag=n.localName,children=[...n.childNodes].map(render).join('');if(tag==='image'){const ref=fb2ImageHref(n).replace(/^#/,'');const path=imageMap.get(ref);return path?'<img src="../images/'+path.split('/').pop()+'"/>':'';}if(tag==='p'){
   const id=n.getAttribute('id')||'';
   return noteTargets.has(id)?'<aside id="'+esc(id)+'" epub:type="footnote" role="doc-footnote"><p>'+children+'</p></aside>':
