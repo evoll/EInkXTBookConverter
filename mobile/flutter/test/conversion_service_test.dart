@@ -982,6 +982,25 @@ void main() {
     expect(markdown, isNot(contains('Сноска не должна')));
   });
 
+  test('preserves named Markdown notes and ignores fenced code definitions', () async {
+    const markdown = 'Text[^alpha] and again[^alpha].\n\n'
+        '```\n[^code]: literal\n```\n\n'
+        '[^alpha]: A note.\n\n    Second paragraph.';
+    final input = Uint8List.fromList(utf8.encode(markdown));
+    final epub = await service.convert(fileName: 'notes.md', input: input, outputFormat: 'epub');
+    final archive = ZipDecoder().decodeBytes(epub.bytes);
+    final chapters = archive.files.where((file) => file.name.endsWith('.xhtml'))
+        .map((file) => utf8.decode(file.content as List<int>)).join();
+    expect(RegExp('role="doc-noteref"').allMatches(chapters).length, 2);
+    expect(chapters, contains('A note.'));
+    expect(chapters, contains('Second paragraph.'));
+    expect(chapters, contains('[^code]: literal'));
+    final output = await service.convert(fileName: 'notes.epub', input: epub.bytes, outputFormat: 'md');
+    final text = utf8.decode(output.bytes);
+    expect(RegExp(r'\[\^footnote-1\]').allMatches(text).length, 3);
+    expect(text, contains('[^footnote-1]: A note.'));
+  });
+
   test('preserves standard FB2 note references and bodies in EPUB', () async {
     const fb2 = '<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" '
         'xmlns:l="http://www.w3.org/1999/xlink">'

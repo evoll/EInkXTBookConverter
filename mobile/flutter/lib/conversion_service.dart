@@ -256,6 +256,19 @@ class BookNote {
   String get marker => '\uE000EINKXT_NOTE:$kind:$id\uE001';
 }
 
+class _MarkdownNoteSyntax extends md.InlineSyntax {
+  _MarkdownNoteSyntax(this.notes) : super(r'\[\^([^\]\s]+)\]');
+  final Map<String, BookNote> notes;
+
+  @override
+  bool onMatch(md.InlineParser parser, Match match) {
+    final note = notes[match[1]];
+    if (note == null) return false;
+    parser.addNode(md.Text(note.marker));
+    return true;
+  }
+}
+
 class BookContent {
   const BookContent({
     required this.title,
@@ -4699,8 +4712,6 @@ class ConversionService {
   }
 
   BookContent _parseMarkdown(String text, String fileName) {
-    final document = md.Document(extensionSet: md.ExtensionSet.gitHubFlavored);
-    final nodes = document.parse(text);
     String plainText(md.Node node, {bool skipNestedLists = false}) {
       if (node is md.Element) {
         if (node.tag == 'img') return node.attributes['alt'] ?? '';
@@ -4712,6 +4723,62 @@ class ConversionService {
       }
       return node.textContent;
     }
+
+    final lines = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n').split('\n');
+    final definitions = <String, String>{};
+    final bodyLines = <String>[];
+    String? fence;
+    final fencePattern = RegExp(r'^ {0,3}(\x60{3,}|~{3,})');
+    final definitionPattern = RegExp(r'^ {0,3}\[\^([^\]\s]+)\]:[ \t]*(.*)$');
+    for (var i = 0; i < lines.length; i++) {
+      final line = lines[i];
+      final fenceMatch = fencePattern.firstMatch(line)?.group(1);
+      if (fence != null) {
+        bodyLines.add(line);
+        if (fenceMatch != null && fenceMatch[0] == fence[0] &&
+            fenceMatch.length >= fence.length &&
+            line.trim().replaceFirst(fenceMatch, '').trim().isEmpty) {
+          fence = null;
+        }
+        continue;
+      }
+      if (fenceMatch != null) {
+        fence = fenceMatch;
+        bodyLines.add(line);
+        continue;
+      }
+      final match = definitionPattern.firstMatch(line);
+      if (match == null) {
+        bodyLines.add(line);
+        continue;
+      }
+      final content = <String>[match[2] ?? ''];
+      while (i + 1 < lines.length) {
+        final next = lines[i + 1];
+        if (next.startsWith('    ') || next.startsWith('\t')) {
+          content.add(next.startsWith('\t') ? next.substring(1) : next.substring(4));
+          i++;
+        } else if (next.trim().isEmpty && i + 2 < lines.length &&
+            (lines[i + 2].startsWith('    ') || lines[i + 2].startsWith('\t'))) {
+          content.add('');
+          i++;
+        } else {
+          break;
+        }
+      }
+      definitions.putIfAbsent(match[1]!, () => content.join('\n'));
+      bodyLines.add('');
+    }
+    final notes = <String, BookNote>{};
+    for (final entry in definitions.entries) {
+      final content = md.Document(extensionSet: md.ExtensionSet.gitHubFlavored).parse(entry.value)
+          .map((node) => plainText(node).trim()).where((value) => value.isNotEmpty).join('\n\n');
+      notes[entry.key] = BookNote(id: 'md-note-${notes.length + 1}',
+          kind: 'footnote', label: entry.key, text: content);
+    }
+    final document = md.Document(extensionSet: md.ExtensionSet.gitHubFlavored,
+        inlineSyntaxes: [_MarkdownNoteSyntax(notes)]);
+    final nodes = document.parse(bodyLines.join('\n'));
 
     var title = _stem(fileName);
     var titleFound = false;
@@ -4801,7 +4868,8 @@ class ConversionService {
       collect(node);
     }
     flushSection();
-    return BookContent(title: title, author: '', paragraphs: paragraphs, sections: sections);
+    return BookContent(title: title, author: '', paragraphs: paragraphs, sections: sections,
+        notes: notes.values.toList(growable: false));
   }
 
   BookContent _parseHtml(String text, String fileName) {
@@ -6037,6 +6105,19 @@ class ConversionService {
   }
 
   String _writeText(BookContent book, {bool markdown = false}) {
+    final noteLabels = <BookNote, String>{};
+    final usedLabels = <String>{};
+    for (final note in book.notes) {
+      final base = note.id.startsWith('md-note-') && RegExp(r'^[^\]\s]+$').hasMatch(note.label)
+          ? note.label : '${note.kind}-${noteLabels.length + 1}';
+      var label = base;
+      var suffix = 2;
+      while (!usedLabels.add(label)) {
+        label = '$base-$suffix';
+        suffix++;
+      }
+      noteLabels[note] = label;
+    }
     final title = markdown ? '# ${book.title}\n\n' : '';
     final author = book.author.isEmpty
         ? ''
@@ -6061,12 +6142,21 @@ class ConversionService {
         book.assets,
         markdown: markdown,
       );
+      if (markdown) {
+        for (final note in book.notes) {
+          output = output.replaceAll(note.marker, '[^${noteLabels[note]}]');
+        }
+        return output;
+      }
       return _replaceNoteMarkersWithLabels(output, book.notes);
     }
     final noteText = book.notes.isEmpty
         ? ''
-        : '\n\n${book.notes.map((note) =>
-            '${note.kind == 'footnote' ? 'Footnote' : 'Endnote'} ${note.label}: ${render(note.text)}').join('\n\n')}';
+        : '\n\n${book.notes.map((note) {
+            final body = render(note.text);
+            if (markdown) return '[^${noteLabels[note]}]: ${body.replaceAll('\n', '\n    ')}';
+            return '${note.kind == 'footnote' ? 'Footnote' : 'Endnote'} ${note.label}: $body';
+          }).join('\n\n')}';
     if (book.sections.isEmpty) {
       final paragraphs = book.paragraphs.map(render).join('\n\n');
       return '$title$author$paragraphs$noteText\n';

@@ -1,3 +1,10 @@
+## Stage 4.518 — Android Markdown notes
+
+- Import named Markdown footnotes on Android using the Markdown inline parser.
+- Export note references and definitions to Markdown, including repeated references.
+- Leave fenced code definitions literal and cover the EPUB and Markdown paths in tests.
+- Synchronize version 0.4.518 and Android build 4518. Desktop releases remain deferred.
+
 ## Stage 4.517 — standard FictionBook notes
 
 - Recognize standard FB2 note links targeting sections or paragraphs.
