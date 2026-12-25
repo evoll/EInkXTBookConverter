@@ -340,3 +340,31 @@ def test_browser_commonmark_reference_links_and_nested_emphasis(browser_page):
     assert 'href="https://example.test/guide"' in result
     assert 'href="javascript:' not in result
     assert "<script>" not in result
+
+
+@pytest.mark.parametrize("epub_format", ["epub2", "epub3"])
+def test_browser_markdown_tasks_and_footnotes_roundtrip(browser_page, epub_format):
+    result = browser_page.evaluate(r"""async format => {
+      const {convertBook,unzip,auditEpub}=await import('./local-converter.js');
+      const source='- [x] Done\n- [ ] Pending\n\nText[^alpha] and again[^alpha].\n\n[^alpha]: A **rich** note.\n\n    Second paragraph.';
+      const file=new File([source],'notes.md');
+      const epub=await convertBook(file,format,{});
+      const files=await unzip(new File([epub.blob],epub.filename));
+      const chapter=new TextDecoder().decode(files.get('OEBPS/text/chapter0.xhtml'));
+      const audit=await auditEpub(new File([epub.blob],epub.filename));
+      const md=await convertBook(new File([epub.blob],epub.filename),'md',{});
+      const again=await convertBook(new File([await md.blob.text()],'again.md'),'epub3',{});
+      return {chapter,markdown:await md.blob.text(),audit,
+        again:await auditEpub(new File([again.blob],again.filename))};
+    }""", epub_format)
+    assert 'task-checked' in result['chapter']
+    assert 'task-unchecked' in result['chapter']
+    if epub_format == "epub3":
+        assert 'data-markdown-footnote-label="alpha"' in result['chapter']
+    assert result['audit']['navigation']['footnotes'] == 1
+    assert result['audit']['navigation']['note_backlinks'] == 2
+    assert '- [x] Done' in result['markdown']
+    assert '- [ ] Pending' in result['markdown']
+    assert result['markdown'].count('[^alpha]') == 3
+    assert '**rich**' in result['markdown'] and 'Second paragraph' in result['markdown']
+    assert result['again']['navigation']['footnotes'] == 1

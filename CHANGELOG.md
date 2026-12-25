@@ -1,3 +1,10 @@
+## Stage 4.513 — browser Markdown notes and tasks
+
+- Add offline Markdown footnotes and task lists to browser conversion.
+- Preserve task state and footnote labels through EPUB 2/3 and Markdown round trips.
+- Pin and package the footnote plugin with its license and integrity checks.
+- Synchronize version 0.4.513 and Android build 4513. Desktop releases remain deferred.
+
 ## Stage 4.512 — bundled browser Markdown parser
 
 - Replace the browser's custom Markdown parser with a pinned offline markdown-it bundle.

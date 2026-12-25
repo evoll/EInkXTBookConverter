@@ -23,3 +23,5 @@ Android's optional searchable-PDF writer uses PDFBox Android 2.0.27.0 (Apache Li
 ## Browser Markdown
 
 The browser includes markdown-it 15.2.1 under the MIT license. See `web/vendor/markdown-it/LICENSE.txt` and `web/vendor/markdown-it/THIRD-PARTY-LICENSES.txt` and [markdown-it](https://github.com/markdown-it/markdown-it).
+
+The browser includes [markdown-it-footnote 4.0.0](https://github.com/markdown-it/markdown-it-footnote) under the MIT license. See `web/vendor/markdown-it/FOOTNOTE-LICENSE.txt`. The npm archive SHA-256 is `319e1c784b74a73b473e76a1bb725d3770c5a2e409dfd8c30c504f3a2712e272`.
