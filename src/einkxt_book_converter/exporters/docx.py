@@ -422,7 +422,8 @@ def _render_list_item(node: ContentNode, parent: ET.Element, context: dict[str, 
                       num_id: int, level: int) -> None:
     """Keep block order within a list item and number only its first paragraph."""
     numbered = False
-    suppress_marker = node.attributes.get("style") == "list-style-type: none"
+    suppress_marker = (node.attributes.get("style") == "list-style-type: none"
+                       or node.attributes.get("data-odt-list-header") == "true")
     inline = ContentNode("p", text=node.text)
 
     def paragraph(block: ContentNode) -> None:
@@ -513,20 +514,25 @@ def _render_block(node: ContentNode, parent: ET.Element, context: dict[str, obje
             return int(value) if value.isascii() and value.isdecimal() and len(value) < 10 and int(value) > 0 else fallback
         current = positive(node.attributes.get("start", ""), 1)
         numbers = context.get("list_numbers")
-        def allocate(start: int) -> int:
+        def allocate(start: int, selected: int) -> int:
             if numbers is None:
-                return 1 if tag == "ul" else 2
-            numbers.append((abstract_id, level, start))
+                return 1 if selected == 0 else 2
+            numbers.append((selected, level, start))
             return len(numbers) + 2
-        num_id = allocate(current)
+        active_format = abstract_id
+        num_id = allocate(current, active_format)
         for child in node.children:
             if child.tag.rsplit("}", 1)[-1].lower() == "li":
                 explicit = positive(child.attributes.get("value", ""), current)
-                if explicit != current:
+                item_format = {"1": 1, "a": 2, "A": 3, "i": 4, "I": 5, "bullet": 0}.get(
+                    child.attributes.get("data-odt-list-format", ""), abstract_id)
+                if explicit != current or item_format != active_format:
                     current = explicit
-                    num_id = allocate(current)
+                    active_format = item_format
+                    num_id = allocate(current, active_format)
                 _render_list_item(child, parent, context, num_id, level)
-                current += 1
+                if child.attributes.get("data-odt-list-header") != "true":
+                    current += 1
             else:
                 _render_block(child, parent, context)
         return

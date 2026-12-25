@@ -72,7 +72,13 @@ def _render_list_item(node: ContentNode, parent: ET.Element, images: dict[str, s
                       diagnostics: list[str], start: str = "") -> None:
     value = node.attributes.get("value", "") or start
     attrs = {_q(TEXT_NS, "start-value"): value} if value.isdecimal() and len(value) < 10 and int(value) > 0 else {}
-    item = ET.SubElement(parent, _q(TEXT_NS, "list-item"), attrs)
+    override = {"1": "NumberedList", "a": "NumberedListLowerAlpha", "A": "NumberedListUpperAlpha",
+                "i": "NumberedListLowerRoman", "I": "NumberedListUpperRoman", "bullet": "BulletList"}.get(
+                    node.attributes.get("data-odt-list-format", ""))
+    if override:
+        attrs[_q(TEXT_NS, "style-override")] = override
+    header = node.attributes.get("data-odt-list-header") == "true"
+    item = ET.SubElement(parent, _q(TEXT_NS, "list-header" if header else "list-item"), {} if header else attrs)
     paragraph = None
 
     def append_text(text):
@@ -216,7 +222,8 @@ def _render_node(node: ContentNode, parent: ET.Element, images: dict[str, str],
             if child.tag.rsplit("}", 1)[-1].lower() == "li":
                 _render_list_item(child, list_element, images, diagnostics,
                                   attributes.get("start", "") if first_item and tag == "ol" else "")
-                first_item = False
+                if child.attributes.get("data-odt-list-header") != "true":
+                    first_item = False
             else:
                 _render_node(child, list_element, images, diagnostics)
             _append_text(list_element, child.tail)

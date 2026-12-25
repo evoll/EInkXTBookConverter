@@ -980,7 +980,7 @@ def _odt_node(element: ET.Element, archive: zipfile.ZipFile,
         return ContentNode("a", text=label, attributes={"id": ref_id, "href": "#" + target,
                            "epub:type": "noteref", "role": "doc-noteref"})
     mapping = {
-        "p": "p", "h": "h1", "list": "ul", "list-item": "li",
+        "p": "p", "h": "h1", "list": "ul", "list-item": "li", "list-header": "li",
         "table": "table", "table-row": "tr", "table-cell": "td",
         "span": "span", "a": "a", "section": "section",
         "line-break": "br", "tab": "span", "s": "span",
@@ -1043,7 +1043,20 @@ def _odt_node(element: ET.Element, archive: zipfile.ZipFile,
                     list_state["ids"][ident] = current
         elif list_state is not None:
             list_state["last"][list_depth] = (list_style, None)
+    elif local == "list-header":
+        attributes["data-odt-list-header"] = "true"
+        attributes["style"] = "list-style-type: none"
     elif local == "list-item":
+        override = element.get(text_ns + "style-override", "")
+        if override:
+            levels = (list_styles or {}).get(override, {})
+            fmt, _ = levels.get(list_depth, levels.get(1, ("", "")))
+            if fmt in {"1", "a", "A", "i", "I", "bullet"}:
+                attributes["data-odt-list-format"] = fmt
+                if fmt != "bullet":
+                    attributes["type"] = fmt
+                else:
+                    attributes["style"] = "list-style-type: disc"
         value = element.get(text_ns + "start-value", "")
         if value.isdecimal() and len(value) < 10 and int(value) > 0:
             attributes["value"] = value

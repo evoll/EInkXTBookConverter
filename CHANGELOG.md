@@ -1,3 +1,10 @@
+## Stage 4.537 — OpenDocument list headers and item styles
+
+- Preserve unnumbered list headers and per-item list style overrides in native and Web ODT conversion.
+- Apply item styles in DOCX export and Android ODT import.
+- Add regression coverage for headers, numbering starts and style overrides.
+- Synchronize version 0.4.537 and Android build 4537. Desktop releases remain deferred.
+
 ## Stage 4.536 — DOCX nested lists and continuation paragraphs
 
 - Preserve the order of paragraphs, nested lists and tables within native DOCX list items.

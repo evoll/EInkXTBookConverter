@@ -3065,15 +3065,18 @@ $code````'''));
         'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0">'
         '<office:automatic-styles><text:list-style style:name="N">'
         '<text:list-level-style-number text:level="1" style:num-format="1"/>'
+        '</text:list-style><text:list-style style:name="Roman">'
+        '<text:list-level-style-number text:level="1" style:num-format="i"/>'
         '</text:list-style></office:automatic-styles><office:body><office:text>'
         '<text:list xml:id="first" text:style-name="N">'
+        '<text:list-header><text:p>List heading</text:p></text:list-header>'
         '<text:list-item><text:p>First</text:p></text:list-item>'
         '<text:list-item><text:p>Second</text:p></text:list-item></text:list>'
         '<text:list text:style-name="N"><text:list-item><text:p>Independent</text:p></text:list-item></text:list>'
         '<text:list text:style-name="N" text:continue-numbering="true">'
         '<text:list-item><text:p>Continued</text:p></text:list-item></text:list>'
         '<text:list text:style-name="N" text:continue-list="first">'
-        '<text:list-item><text:p>Referenced</text:p></text:list-item></text:list>'
+        '<text:list-item text:style-override="Roman"><text:p>Referenced</text:p></text:list-item></text:list>'
         '</office:text></office:body></office:document-content>';
     final archive = Archive()
       ..add(ArchiveFile.noCompress('mimetype', 39, utf8.encode('application/vnd.oasis.opendocument.text')))
@@ -3085,6 +3088,8 @@ $code````'''));
     );
     final output = ZipDecoder().decodeBytes(result.bytes);
     final xml = utf8.decode(output.find('content.xml')!.content);
+    expect(xml, contains('List heading'));
+    expect(xml, contains('text:style-name="ListLowerRoman"'));
     final starts = RegExp(r'<text:list-item text:start-value="(\d+)">')
         .allMatches(xml).map((match) => int.parse(match.group(1)!)).toList();
     expect(starts, [1, 2, 1, 2, 3]);

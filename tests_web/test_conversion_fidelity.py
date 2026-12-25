@@ -793,3 +793,60 @@ def test_browser_docx_numbering_uses_namespace_not_prefix(browser_page, tmp_path
       return [list?.type,list?.start,list?.textContent.trim()];
     }""", base64.b64encode(rewritten.getvalue()).decode())
     assert result == ["A", 3, "First"]
+
+
+def test_browser_odt_list_header_and_start(browser_page, tmp_path):
+    import zipfile
+    import xml.etree.ElementTree as ET
+    from pathlib import Path
+
+    T = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}"
+    content = (Path(__file__).resolve().parents[1] / "tests/fixtures/odt-list-header.xml").read_bytes()
+    source = tmp_path / "source.odt"
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr("mimetype", "application/vnd.oasis.opendocument.text")
+        archive.writestr("content.xml", content)
+    encoded = browser_page.evaluate("""async data => {
+      const {convertBook}=await import('./local-converter.js');
+      const file=new File([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],'source.odt');
+      const result=await convertBook(file,'odt',{});
+      return btoa(Array.from(new Uint8Array(await result.blob.arrayBuffer()),c=>String.fromCharCode(c)).join(''));
+    }""", base64.b64encode(source.read_bytes()).decode())
+    output = tmp_path / "browser.odt"
+    output.write_bytes(base64.b64decode(encoded))
+    with zipfile.ZipFile(output) as archive:
+        root = ET.fromstring(archive.read("content.xml"))
+    header = root.find(".//" + T + "list-header")
+    assert header is not None
+    assert ["".join(n.itertext()) for n in header] == ["List heading", "Second heading"]
+    assert root.find(".//" + T + "list-item").get(T + "start-value") == "3"
+
+
+def test_browser_odt_list_style_override(browser_page, tmp_path):
+    import io
+    import zipfile
+    import xml.etree.ElementTree as ET
+    from pathlib import Path
+
+    t = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}"
+    content = (Path(__file__).resolve().parents[1] / "tests/fixtures/odt-list-header.xml").read_text()
+    content = content.replace(
+        '</text:list-style></office:automatic-styles>',
+        '</text:list-style><text:list-style style:name="Roman">'
+        '<text:list-level-style-number text:level="1" style:num-format="i"/>'
+        '</text:list-style></office:automatic-styles>',
+    ).replace('<text:list-item><text:p>Second item',
+              '<text:list-item text:style-override="Roman"><text:p>Second item')
+    source = tmp_path / "source.odt"
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr("mimetype", "application/vnd.oasis.opendocument.text")
+        archive.writestr("content.xml", content)
+    encoded = browser_page.evaluate("""async data => {
+      const {convertBook}=await import('./local-converter.js');
+      const file=new File([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],'source.odt');
+      const result=await convertBook(file,'odt',{});
+      return btoa(Array.from(new Uint8Array(await result.blob.arrayBuffer()),c=>String.fromCharCode(c)).join(''));
+    }""", base64.b64encode(source.read_bytes()).decode())
+    with zipfile.ZipFile(io.BytesIO(base64.b64decode(encoded))) as archive:
+        root = ET.fromstring(archive.read("content.xml"))
+    assert root.findall(".//" + t + "list-item")[-1].get(t + "style-override") == "NumberedListLowerRoman"

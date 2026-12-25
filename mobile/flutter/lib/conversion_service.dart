@@ -4758,10 +4758,24 @@ class ConversionService {
         end = previous?.end;
       }
       var current = end ?? ((level?.start ?? 1) - 1);
+      for (final header in list.childElements.where((element) => element.name.local == 'list-header')) {
+        for (final block in header.childElements) {
+          if (block.name.local == 'p' || block.name.local == 'h') {
+            addParagraph(_odtParagraphText(block,
+              imageAssetsByHref: imageAssetsByHref, notesById: notesById));
+          } else if (block.name.local == 'list') {
+            processList(block, depth + 1, styleName);
+          }
+        }
+      }
       for (final item in list.childElements.where((element) => element.name.local == 'list-item')) {
         final explicitStart = int.tryParse(_officeAttribute(item, 'start-value'));
         current = explicitStart != null && explicitStart > 0 ? explicitStart : current + 1;
-        final prefix = '${List<String>.filled(depth.clamp(0, 8).toInt(), '    ').join()}${listMarker(styleName, depth, current)}';
+        final override = _officeAttribute(item, 'style-override');
+        final itemStyle = odtListStyles.containsKey(override) ? override : styleName;
+        final itemLevel = odtListStyles[itemStyle]?[depth] ?? odtListStyles[itemStyle]?[0];
+        final itemType = _officeListTypeForFormat(itemLevel?.format ?? 'bullet');
+        final prefix = '${List<String>.filled(depth.clamp(0, 8).toInt(), '    ').join()}${listMarker(itemStyle, depth, current)}';
         var firstParagraph = true;
         for (final child in item.childElements) {
           if (child.name.local == 'p' || child.name.local == 'h') {
@@ -4772,11 +4786,11 @@ class ConversionService {
             ).replaceAll('\u00a0', ' ').trim();
             if (value.isNotEmpty) {
               addParagraph(firstParagraph ? '$prefix$value' : '${List<String>.filled((depth + 1).clamp(0, 9).toInt(), '    ').join()}$value',
-                  listType: firstParagraph ? type : null);
+                  listType: firstParagraph ? itemType : null);
               firstParagraph = false;
             }
           } else if (child.name.local == 'list') {
-            processList(child, depth + 1, styleName);
+            processList(child, depth + 1, itemStyle);
           }
         }
       }
