@@ -97,7 +97,9 @@ jobs:
         run: |
           set -euo pipefail
           python tools/package_api_server.py --output "dist/beta/EInkXTBookConverter-${VERSION}-server.zip"
+          cp tools/verify_candidate_checksums.py dist/beta/verify-checksums.py
           python tools/audit_beta_assets.py dist/beta --version "$VERSION" --write-checksums
+          python dist/beta/verify-checksums.py
       - name: Test the exact VPS candidate with Docker Compose
         env:
           VERSION: ${{ steps.version.outputs.version }}

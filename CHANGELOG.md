@@ -1,3 +1,10 @@
+## Stage 4.490 — portable candidate checksum verification
+
+- Ship a Python checksum verifier alongside Android and VPS candidate assets.
+- Verify all listed files and reject unlisted entries during candidate packaging.
+- Document cross-platform verification and the limits of unsigned checksums.
+- Synchronize version 0.4.490 and Android build 4490. Desktop releases remain deferred.
+
 ## Stage 4.489 — Android DOCX outline styles
 
 - Resolve custom Word paragraph outlines through inherited styles on Android.

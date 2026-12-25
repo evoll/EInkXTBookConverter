@@ -11,7 +11,10 @@ the debug identity and are not suitable for distribution.
 ## Candidate validation
 
 1. Run the workflow on the intended commit. Download the candidate artifact.
-2. Run `sha256sum -c SHA256SUMS` from the extracted directory.
+2. From the extracted directory run `python verify-checksums.py` on Windows,
+   macOS or Linux. Alternatively, run `sha256sum -c SHA256SUMS` where available.
+   The Python verifier also rejects unlisted entries. Checksums detect file
+   changes relative to the manifest and do not authenticate its origin.
 3. On a physical Android device, install the signed APK and update it from the
    previous production version. Verify settings persist, then convert single
    FB2.zip and FB3.zip files and nested folders from local and cloud providers.

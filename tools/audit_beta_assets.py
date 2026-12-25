@@ -80,6 +80,11 @@ def audit_assets(directory: Path, version: str) -> dict[str, str]:
                     raise ValueError(f"{name}: version mismatch")
         with path.open("rb") as stream:
             hashes[name] = hashlib.file_digest(stream, "sha256").hexdigest()
+    verifier = directory / "verify-checksums.py"
+    if verifier.is_symlink() or not verifier.is_file():
+        raise ValueError("Missing regular asset: verify-checksums.py")
+    with verifier.open("rb") as stream:
+        hashes[verifier.name] = hashlib.file_digest(stream, "sha256").hexdigest()
     return hashes
 
 

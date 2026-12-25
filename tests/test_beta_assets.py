@@ -9,6 +9,7 @@ VERSION = "0.4.999"
 
 
 def make_assets(directory, *, missing=None, wrong_version=False):
+    (directory / "verify-checksums.py").write_text("# verifier", encoding="utf-8")
     for target, abis in [("arm64", ["arm64-v8a"]), ("arm", ["armeabi-v7a"]),
                          ("universal", ["arm64-v8a", "armeabi-v7a", "x86_64"])]:
         with zipfile.ZipFile(directory / f"EInkXTBookConverter-{VERSION}-android-{target}.apk", "w") as archive:
@@ -26,7 +27,7 @@ def make_assets(directory, *, missing=None, wrong_version=False):
 def test_beta_assets_checksums_and_universal_architectures(tmp_path):
     make_assets(tmp_path)
     hashes = audit_assets(tmp_path, VERSION)
-    assert len(hashes) == 4
+    assert len(hashes) == 5
     assert all(len(value) == 64 for value in hashes.values())
 
 
