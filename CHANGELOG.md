@@ -1,3 +1,9 @@
+## Stage 4.501 — KFX output validation
+
+- Reject KFX exports with substantial extracted text loss.
+- Normalize generated XHTML for any registered namespace prefix.
+- Synchronize version 0.4.501 and Android build 4501. Desktop releases remain deferred.
+
 ## Stage 4.500 — KFX XHTML parsing
 
 - Normalize generated XHTML namespace prefixes for the ebook-rs adapter.

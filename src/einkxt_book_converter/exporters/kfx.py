@@ -25,10 +25,12 @@ def _normalize_xhtml_prefixes(source: Path, destination: Path) -> None:
         for entry in incoming.infolist():
             data = incoming.read(entry)
             if entry.filename.lower().endswith((".xhtml", ".html")):
-                declaration = b'xmlns:xhtml="http://www.w3.org/1999/xhtml"'
-                if declaration in data:
-                    data = data.replace(declaration, b'xmlns="http://www.w3.org/1999/xhtml" ' + declaration, 1)
-                    data = re.sub(rb'(<\/?)xhtml:', rb'\1', data)
+                declaration = re.search(rb'xmlns:([A-Za-z_][\w.-]*)="http://www.w3.org/1999/xhtml"', data)
+                if declaration:
+                    prefix = declaration.group(1)
+                    data = data.replace(declaration.group(0),
+                        b'xmlns="http://www.w3.org/1999/xhtml" ' + declaration.group(0), 1)
+                    data = re.sub(rb'(<\/?)' + re.escape(prefix) + rb':', rb'\1', data)
             outgoing.writestr(entry, data)
 
 

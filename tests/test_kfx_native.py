@@ -48,6 +48,38 @@ def test_kfx_does_not_insert_xhtml_head_title_into_body(tmp_path):
     assert "Настоящий текст." in _normalized_text_signature(restored)
 
 
+def test_native_kfx_rejects_truncated_output(tmp_path, monkeypatch):
+    from einkxt_book_converter.engine.native import convert_native
+    source = tmp_path / "source.txt"
+    destination = tmp_path / "book.kfx"
+    source.write_text("One two three four five six seven eight nine ten.", encoding="utf-8")
+    monkeypatch.setattr("einkxt_book_converter.engine.native.export_kfx",
+                        lambda book, path: path.write_bytes(b"CONT"))
+    monkeypatch.setattr("einkxt_book_converter.engine.native.import_kfx",
+                        lambda path: BookDocument(bodies=[ContentNode("body", text="One two.")]))
+    with pytest.raises(RuntimeError, match="KFX export failed text validation"):
+        convert_native(source, destination, clean=False)
+    assert not destination.exists()
+
+
+def test_kfx_normalizes_any_generated_xhtml_prefix(tmp_path):
+    import zipfile
+    import xml.etree.ElementTree as ET
+    from einkxt_book_converter.exporters.kfx import _normalize_xhtml_prefixes
+    source, destination = tmp_path / "source.epub", tmp_path / "normalized.epub"
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr("chapter.xhtml", '<ns0:html xmlns:ns0="http://www.w3.org/1999/xhtml">'
+            '<ns0:head><ns0:title>Title</ns0:title></ns0:head><ns0:body><ns0:p>Body</ns0:p>'
+            '</ns0:body></ns0:html>')
+        archive.writestr("styles/book.css", "p { color: black }")
+    _normalize_xhtml_prefixes(source, destination)
+    with zipfile.ZipFile(destination) as archive:
+        xml = archive.read("chapter.xhtml")
+        assert b"<html " in xml and b"<head>" in xml
+        assert ET.fromstring(xml).tag == "{http://www.w3.org/1999/xhtml}html"
+        assert archive.read("styles/book.css") == b"p { color: black }"
+
+
 def test_azw8_magic_routes_kfx_container(tmp_path):
     path = tmp_path / "book.azw8"
     export_kfx(_sample_book(), path)

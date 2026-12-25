@@ -321,6 +321,9 @@ def convert_native(source: Path, destination: Path, *, clean: bool = True, optio
     if dst in {".mobi", ".azw", ".kfx"} and book.bodies and not verified.bodies:
         destination.unlink(missing_ok=True)
         raise RuntimeError("Native MOBI export failed text validation.")
+    if dst == ".kfx" and book.bodies and not _text_tokens_preserved(book, verified, minimum_retention=0.9):
+        destination.unlink(missing_ok=True)
+        raise RuntimeError("Native KFX export failed text validation: extracted text changed.")
     if dst == ".txt" and book.bodies:
         expected_text = render_text(book, markdown=False)
         if not verified.bodies or not _serialized_text_preserved(expected_text, destination):
