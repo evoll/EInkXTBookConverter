@@ -80,3 +80,39 @@ def test_markdown_note_backlinks_preserve_surrounding_text():
     assert '[^n]: Before  after' in result
     assert '↩' not in result
     assert back.tail == ' after'
+
+
+def test_epub_linked_notes_outside_spine_export_to_markdown(tmp_path):
+    import zipfile
+    from einkxt_book_converter.importers.epub import import_epub
+    from einkxt_book_converter.exporters.text import render_text, export_markdown
+
+    source = tmp_path / 'notes.epub'
+    with zipfile.ZipFile(source, 'w') as archive:
+        archive.writestr('mimetype', 'application/epub+zip')
+        archive.writestr('META-INF/container.xml', '''<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+          <rootfiles><rootfile full-path="OEBPS/book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>''')
+        archive.writestr('OEBPS/book.opf', '''<package xmlns="http://www.idpf.org/2007/opf" version="3.0">
+          <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Notes</dc:title></metadata>
+          <manifest><item id="a" href="text/a.xhtml" media-type="application/xhtml+xml"/>
+          <item id="b" href="text/b.xhtml" media-type="application/xhtml+xml"/>
+          <item id="n" href="notes.xhtml" media-type="application/xhtml+xml"/></manifest>
+          <spine><itemref idref="a"/><itemref idref="b"/></spine></package>''')
+        for chapter in ('a', 'b'):
+            archive.writestr(f'OEBPS/text/{chapter}.xhtml', '''<html xmlns="http://www.w3.org/1999/xhtml"
+              xmlns:epub="http://www.idpf.org/2007/ops"><body><p>Text
+              <a epub:type="noteref" href="../notes.xhtml#n">1</a>.</p></body></html>''')
+        archive.writestr('OEBPS/notes.xhtml', '''<html xmlns="http://www.w3.org/1999/xhtml"
+          xmlns:epub="http://www.idpf.org/2007/ops"><body><aside id="n" epub:type="footnote">
+          <p>Outside note.</p><a epub:type="backlink" href="text/a.xhtml">↩</a></aside></body></html>''')
+    book = import_epub(source)
+    result = render_text(book, markdown=True)
+    assert result.count('[^footnote-1]') == 3
+    assert '[^footnote-1]: Outside note\\.' in result
+    assert '↩' not in result
+    assert any(n.attributes.get('href') == 'notes.xhtml#n' for n in book.walk())
+    destination = tmp_path / 'out.md'
+    export_markdown(book, destination)
+    exported = destination.read_text(encoding='utf-8')
+    assert exported.count('[^footnote-1]') == 3
+    assert 'Outside note' in exported and '↩' not in exported

@@ -1,3 +1,11 @@
+## Stage 4.522 — native external EPUB notes
+
+- Resolve explicitly linked semantic notes from non-spine EPUB resources for Markdown export.
+- Keep Android EPUB note indexing separate from the archive used for content extraction.
+- Preserve shared note references across chapters and omit backlinks.
+- Retain surrounding text when removing note navigation links.
+- Synchronize version 0.4.522 and Android build 4522. Desktop releases remain deferred.
+
 ## Stage 4.521 — Android external note documents
 
 - Resolve explicitly linked EPUB note documents outside the spine without fetching external resources.

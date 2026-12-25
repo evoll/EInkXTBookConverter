@@ -440,6 +440,67 @@ def _prepare_semantic_markdown_notes(book: BookDocument) -> None:
     """Assign Markdown labels to explicitly linked semantic notes on an export copy."""
     from ..engine.scoped_links import _paths
     paths = _paths(book)
+    # EPUB permits linked note documents outside the spine. Import only
+    # explicitly referenced semantic notes from the already loaded resources.
+    if book.source_format == 'epub' and book.resources:
+        import xml.etree.ElementTree as ET
+        from ..xml_nodes import from_element
+        from ..importers.epub import _sanitize_active_markup
+        resources = {posixpath.normpath(unquote(name)): value
+                     for name, value in book.resources.items()
+                     if value[0].lower() in {'application/xhtml+xml', 'text/html'}}
+        cached: dict[str, dict[str, ContentNode]] = {}
+        imported: dict[tuple[str, str], tuple[int, str]] = {}
+        occupied = {node.attributes.get('id', '') for node in book.walk()}
+        for index, body in enumerate(book.bodies):
+            for ref in list(_walk_node(body)):
+                if ref.tag.rsplit('}', 1)[-1].lower() != 'a' or not (
+                    _markdown_semantics(ref) & {'noteref', 'doc-noteref'}
+                ):
+                    continue
+                try:
+                    href = urlsplit(ref.attributes.get('href', ''))
+                except ValueError:
+                    continue
+                if href.scheme or href.netloc or not href.path or not href.fragment:
+                    continue
+                # The importer normalizes non-spine links to manifest paths.
+                path = posixpath.normpath(unquote(href.path))
+                if path not in resources:
+                    path = posixpath.normpath(posixpath.join(posixpath.dirname(paths[index]), unquote(href.path)))
+                if path not in resources:
+                    continue
+                if path not in cached:
+                    try:
+                        root = ET.fromstring(resources[path][1])
+                    except ET.ParseError:
+                        cached[path] = {}
+                    else:
+                        _sanitize_active_markup(root, book.diagnostics, path)
+                        candidates = from_element(root)
+                        cached[path] = {
+                            node.attributes['id']: node for node in _walk_node(candidates)
+                            if node.attributes.get('id') and _markdown_semantics(node) &
+                            {'footnote', 'endnote', 'doc-footnote', 'doc-endnote'}
+                        }
+                target_key = path, unquote(href.fragment)
+                if target_key[1] not in cached[path]:
+                    continue
+                if target_key not in imported:
+                    number = len(imported) + 1
+                    ident = f'einkxt-external-note-{number}'
+                    while ident in occupied:
+                        number += 1
+                        ident = f'einkxt-external-note-{number}'
+                    occupied.add(ident)
+                    note = deepcopy(cached[path][target_key[1]])
+                    note.attributes['id'] = ident
+                    note.tail = None
+                    body.children.append(note)
+                    imported[target_key] = index, ident
+                owner, ident = imported[target_key]
+                relative = '' if owner == index else posixpath.relpath(paths[owner], posixpath.dirname(paths[index]) or '.')
+                ref.attributes['href'] = relative + '#' + ident
     path_indices = {path: i for i, path in enumerate(paths) if path}
     targets: dict[tuple[int, str], ContentNode] = {}
     global_ids: dict[str, list[int]] = {}
@@ -503,6 +564,7 @@ def render_text(book: BookDocument, markdown: bool = False) -> str:
     if markdown and any(
         _markdown_semantics(node) & {'footnote', 'endnote', 'doc-footnote', 'doc-endnote'}
         and not node.attributes.get('data-markdown-footnote-label')
+        or (book.source_format == 'epub' and _markdown_semantics(node) & {'noteref', 'doc-noteref'})
         for node in book.walk()
     ):
         book = deepcopy(book)

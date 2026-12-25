@@ -2974,8 +2974,11 @@ class ConversionService {
       }
     }
     final extraNotePaths = <String>{};
+    // _epubText releases each decoded entry. Use a separate ZIP view for
+    // indexing so the main archive remains readable during prose extraction.
+    final noteArchive = ZipDecoder().decodeBytes(bytes, throwOnError: true);
     void indexNotes(String path, {required bool discoverLinks}) {
-      final document = XmlDocument.parse(_epubText(archive, path));
+      final document = XmlDocument.parse(_epubText(noteArchive, path));
       for (final element in document.descendants.whereType<XmlElement>()) {
         final kind = epubNoteKind(element);
         final id = element.getAttribute('id');
