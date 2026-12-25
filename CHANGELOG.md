@@ -1,3 +1,10 @@
+## Stage 4.540 — API cleanup and corpus downloads
+
+- Clean up upload and response temporary files when a request is canceled or sending fails.
+- Retry pinned raw GitHub corpus sources through a second CDN after transient failures. Source hashes remain mandatory.
+- Add regression tests for cancellation and download fallback.
+- Synchronize version 0.4.540 and Android build 4540. Desktop releases remain deferred.
+
 ## Stage 4.539 — Release acceptance assessment
 
 - Add a commit-bound acceptance checklist and an offline candidate readiness assessment.

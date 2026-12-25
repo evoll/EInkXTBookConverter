@@ -49,3 +49,33 @@ def test_corpus_tools_import_as_package():
     from importlib import import_module
     for name in ("corpus_smoke", "extended_corpus_smoke", "navigation_corpus_smoke", "browser_navigation_corpus"):
         assert import_module("tools." + name).main
+
+
+def test_pinned_raw_github_falls_back_to_cdn_on_service_failure(monkeypatch):
+    from tools import extended_corpus_smoke as corpus
+
+    calls = []
+    def fetch(url, limit, agent):
+        calls.append(url)
+        if len(calls) == 1:
+            raise urllib.error.HTTPError(url, 503, "busy", {}, None)
+        return b"pinned bytes"
+
+    corpus.fetch.cache_clear()
+    monkeypatch.setattr(corpus, "download_bytes", fetch)
+    revision = "a" * 40
+    url = f"https://raw.githubusercontent.com/owner/repo/{revision}/book.txt"
+    assert corpus.fetch(url) == b"pinned bytes"
+    assert calls == [url, f"https://cdn.jsdelivr.net/gh/owner/repo@{revision}/book.txt"]
+    corpus.fetch.cache_clear()
+
+
+def test_corpus_fallback_does_not_hide_missing_source(monkeypatch):
+    from tools import extended_corpus_smoke as corpus
+
+    def missing(url, *args):
+        raise urllib.error.HTTPError(url, 404, "missing", {}, None)
+
+    monkeypatch.setattr(corpus, "download_bytes", missing)
+    with pytest.raises(urllib.error.HTTPError):
+        corpus.fetch("https://raw.githubusercontent.com/owner/repo/" + "b" * 40 + "/book.txt")

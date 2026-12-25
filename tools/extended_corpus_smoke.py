@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import tempfile
 import urllib.parse
+import urllib.error
 import zipfile
 
 if __package__:
@@ -35,7 +36,20 @@ def fetch(url: str) -> bytes:
     if parsed.scheme != "https" or parsed.hostname not in HOSTS:
         raise ValueError("Source must be an approved HTTPS host")
     for _ in range(3):
-        data = download_bytes(url, MAX_BYTES, "EInkXT-Book-Converter-corpus/1")
+        try:
+            data = download_bytes(url, MAX_BYTES, "EInkXT-Book-Converter-corpus/1")
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+            # A second CDN can serve the same immutable Git revision.
+            if isinstance(error, urllib.error.HTTPError) and error.code not in {408, 429, 500, 502, 503, 504}:
+                raise
+            parts = urllib.parse.urlsplit(url)
+            segments = parts.path.lstrip("/").split("/", 3)
+            if (parts.hostname != "raw.githubusercontent.com" or len(segments) != 4
+                    or not re.fullmatch(r"[0-9a-f]{40}", segments[2])):
+                raise
+            owner, repo, revision, path = segments
+            mirror = f"https://cdn.jsdelivr.net/gh/{owner}/{repo}@{revision}/{path}"
+            data = download_bytes(mirror, MAX_BYTES, "EInkXT-Book-Converter-corpus/1")
         # Standard Ebooks may serve an HTML page containing a download refresh.
         if parsed.hostname == "standardebooks.org" and b"<!doctype html" in data[:200].lower():
             match = re.search(rb'<meta http-equiv="refresh" content="0; url=([^"]+)"', data)

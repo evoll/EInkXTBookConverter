@@ -767,3 +767,72 @@ def test_chapter_preview_rejects_disabled_kfx(monkeypatch, tmp_path):
     with pytest.raises(HTTPException) as error:
         webapp._import_book_for_preview(tmp_path / "book.kfx", ConversionOptions())
     assert error.value.status_code == 415
+
+
+def test_cancelled_upload_releases_temporary_directory(tmp_path, monkeypatch):
+    import pytest
+    import asyncio
+    from einkxt_book_converter import webapp
+
+    monkeypatch.setenv("EINKXT_TEMP_DIR", str(tmp_path))
+    original = webapp.tempfile.TemporaryDirectory
+    retained = []
+
+    def track_directory(*args, **kwargs):
+        directory = original(*args, **kwargs)
+        retained.append(directory)
+        return directory
+
+    monkeypatch.setattr(webapp.tempfile, "TemporaryDirectory", track_directory)
+
+    class CancelledUpload:
+        filename = "book.txt"
+        closed = False
+
+        async def read(self, size):
+            raise asyncio.CancelledError()
+
+        async def close(self):
+            self.closed = True
+
+    upload = CancelledUpload()
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(webapp.convert(upload, "epub3", "{}", "native"))
+    assert upload.closed
+    assert retained and not list(tmp_path.iterdir())
+
+
+def test_temporary_response_cleans_up_on_send_failure(tmp_path, monkeypatch):
+    import asyncio
+    import tempfile
+    import pytest
+    from einkxt_book_converter import webapp
+
+    directory = tempfile.TemporaryDirectory(dir=tmp_path)
+    path = __import__("pathlib").Path(directory.name) / "book.epub"
+    path.write_bytes(b"book")
+    response = webapp._TemporaryFileResponse(path, temporary=directory)
+
+    async def fail_send(self, scope, receive, send):
+        raise asyncio.CancelledError()
+
+    monkeypatch.setattr(webapp.FileResponse, "__call__", fail_send)
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(response({}, None, None))
+    assert not list(tmp_path.iterdir())
+
+
+def test_cancelled_repair_releases_temporary_directory(tmp_path, monkeypatch):
+    import asyncio
+    import pytest
+    from einkxt_book_converter import webapp
+
+    monkeypatch.setenv("EINKXT_TEMP_DIR", str(tmp_path))
+
+    async def cancelled(*args):
+        raise asyncio.CancelledError()
+
+    monkeypatch.setattr(webapp, "_save_epub_upload", cancelled)
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(webapp.repair_epub_upload(object(), "[]"))
+    assert not list(tmp_path.iterdir())

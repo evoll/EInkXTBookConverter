@@ -19,7 +19,6 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
-from starlette.background import BackgroundTask
 
 from .engine.resource_audit import (
     audit_epub_file,
@@ -86,6 +85,20 @@ def _conversion_slots() -> threading.BoundedSemaphore:
 
 
 _CONVERSION_SLOTS = _conversion_slots()
+
+
+class _TemporaryFileResponse(FileResponse):
+    """Keep the temporary directory until sending finishes or fails."""
+
+    def __init__(self, path, *, temporary, **kwargs):
+        super().__init__(path, **kwargs)
+        self.temporary = temporary
+
+    async def __call__(self, scope, receive, send):
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            self.temporary.cleanup()
 
 
 
@@ -507,11 +520,11 @@ def _repair_epub(source: Path, workdir: Path, approvals: str, temporary):
         if verified_report.missing_manifest_resources:
             raise RuntimeError("Repaired EPUB still has missing manifest resources.")
         response_name = output.name
-        return FileResponse(
+        return _TemporaryFileResponse(
             output,
+            temporary=temporary,
             filename=response_name,
             media_type="application/epub+zip",
-            background=BackgroundTask(temporary.cleanup),
             headers={"X-EInkXT-Repairs-Applied": str(applied),
                      "X-EInkXT-Remaining-Resource-Issues": str(len(verified_report.missing))},
         )
@@ -535,7 +548,7 @@ async def repair_epub_upload(
     try:
         source = await _save_epub_upload(file, workdir)
         return await _run_book_task(_repair_epub, source, workdir, approvals, temporary)
-    except Exception:
+    except BaseException:
         temporary.cleanup()
         raise
 
@@ -728,6 +741,7 @@ async def convert(
     destination = workdir / "output" / output_name
     size = 0
     limit = _max_upload_bytes()
+    handed_off = False
     try:
         with source_path.open("wb") as stream:
             while True:
@@ -761,16 +775,20 @@ async def convert(
         if not destination.is_file() or destination.stat().st_size == 0:
             raise HTTPException(status_code=500, detail="Converter produced no output.")
         media_type = mimetypes.guess_type(output_name)[0] or "application/octet-stream"
-        return FileResponse(
+        response = _TemporaryFileResponse(
             destination,
+            temporary=temporary,
             filename=output_name,
             media_type=media_type,
-            background=BackgroundTask(temporary.cleanup),
         )
-    except Exception:
+        handed_off = True
+        return response
+    finally:
+        # Cancellation inherits from BaseException on supported Python versions.
+        # Release temporary storage before awaiting the upload close.
+        if not handed_off:
+            temporary.cleanup()
         await file.close()
-        temporary.cleanup()
-        raise
 
 
 def run() -> int:
