@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 from pathlib import Path
 import sys
@@ -27,6 +28,32 @@ REQUIRED = (
     "ru_en_documentation",
 )
 DEFERABLE = ("android_install_update_p0",)
+
+
+def with_workflow_run(manifest: dict, evidence: dict, run: dict) -> dict:
+    """Attach an exported GitHub Actions run without changing the evidence file."""
+    if not isinstance(run, dict):
+        raise ValueError("Invalid workflow run")
+    repository = run.get("repository")
+    if (not isinstance(repository, dict) or repository.get("full_name") != manifest["repository"]
+            or run.get("head_sha") != manifest["commit"]
+            or str(run.get("id")) != manifest["workflow_run_id"]
+            or str(run.get("run_attempt")) != manifest["workflow_run_attempt"]
+            or run.get("path") != ".github/workflows/beta-candidate.yml"):
+        raise ValueError("Workflow run does not match the candidate provenance")
+    status = run.get("status")
+    conclusion = run.get("conclusion")
+    if not isinstance(status, str) or not status:
+        raise ValueError("Invalid workflow status")
+    updated = copy.deepcopy(evidence)
+    if not isinstance(updated, dict) or not isinstance(updated.get("checks"), dict):
+        raise ValueError("Invalid acceptance evidence")
+    result = "pending" if status != "completed" else "pass" if conclusion == "success" else "fail"
+    updated["checks"]["candidate_workflow"] = {
+        "status": result,
+        "evidence": f'{manifest["workflow_url"]} — {status}, conclusion: {conclusion}',
+    }
+    return updated
 
 
 def assess(manifest: dict, evidence: dict) -> dict:
@@ -62,13 +89,16 @@ def main() -> int:
     parser.add_argument("candidate", type=Path)
     parser.add_argument("evidence", type=Path)
     parser.add_argument("--report", type=Path)
+    parser.add_argument("--workflow-run", type=Path, help="GitHub Actions run JSON exported for this candidate")
     args = parser.parse_args()
     try:
         candidate = args.candidate.resolve()
         evidence_path = args.evidence.resolve()
-        if evidence_path.is_relative_to(candidate) or (args.report and args.report.resolve().is_relative_to(candidate)):
+        if (evidence_path.is_relative_to(candidate) or
+                (args.report and args.report.resolve().is_relative_to(candidate)) or
+                (args.workflow_run and args.workflow_run.resolve().is_relative_to(candidate))):
             raise ValueError("Evidence and reports must be outside the checksummed candidate directory")
-        if args.report and args.report.resolve() == evidence_path:
+        if args.report and args.report.resolve() in {evidence_path, args.workflow_run.resolve() if args.workflow_run else None}:
             raise ValueError("Report must not overwrite acceptance evidence")
         verify(candidate)
         manifest = json.loads((candidate / "candidate-manifest.json").read_text(encoding="utf-8"))
@@ -76,6 +106,11 @@ def main() -> int:
         if evidence_path.stat().st_size > 64 * 1024:
             raise ValueError("Acceptance evidence exceeds the 64 KiB limit")
         evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+        if args.workflow_run:
+            if args.workflow_run.stat().st_size > 1024 * 1024:
+                raise ValueError("Workflow run JSON exceeds the 1 MiB limit")
+            run = json.loads(args.workflow_run.read_text(encoding="utf-8"))
+            evidence = with_workflow_run(manifest, evidence, run)
         report = assess(manifest, evidence)
         output = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
         if args.report:

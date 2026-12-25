@@ -79,3 +79,17 @@ with the candidate commit and version, and prints the assessment. Exit code
 1 means the input or candidate is invalid. The tool does not verify the truth
 of manually entered evidence or publish a release. Keep evidence and reports
 outside the candidate directory to preserve its checksum manifest.
+
+To include the candidate workflow result, export the matching GitHub Actions
+run attempt as JSON using an authenticated GitHub CLI:
+
+```sh
+gh api repos/OWNER/REPO/actions/runs/RUN_ID/attempts/ATTEMPT > workflow-run.json
+python tools/assess_release_readiness.py /path/to/candidate /path/to/acceptance.json \
+  --workflow-run workflow-run.json --report readiness.json
+```
+
+The assessment checks the repository, commit, run ID, attempt and workflow
+path against the candidate manifest. A completed successful run marks only
+the workflow check as passed. An unfinished run remains pending. The local
+JSON is evidence supplied by the operator and is not independently authenticated.

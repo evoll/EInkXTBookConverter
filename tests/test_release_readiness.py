@@ -85,3 +85,22 @@ def test_readiness_cli_checks_candidate_and_external_evidence(tmp_path):
     assert subprocess.run(command, capture_output=True).returncode == 2
     (candidate / "verify-checksums.py").write_text("tampered")
     assert subprocess.run(command, capture_output=True).returncode == 1
+
+
+def test_workflow_evidence_is_bound_to_candidate_and_attempt():
+    from tools.assess_release_readiness import with_workflow_run
+
+    manifest, evidence = sample()
+    run = {"repository": {"full_name": manifest["repository"]}, "head_sha": manifest["commit"],
+           "id": 123, "run_attempt": 1, "path": ".github/workflows/beta-candidate.yml",
+           "status": "completed", "conclusion": "success"}
+    updated = with_workflow_run(manifest, evidence, run)
+    assert updated["checks"]["candidate_workflow"]["status"] == "pass"
+    assert evidence["checks"]["candidate_workflow"]["status"] == "pending"
+    assert not assess(manifest, updated)["ready"]
+    assert with_workflow_run(manifest, evidence, dict(run, status="in_progress"))["checks"]["candidate_workflow"]["status"] == "pending"
+    assert with_workflow_run(manifest, evidence, dict(run, conclusion="failure"))["checks"]["candidate_workflow"]["status"] == "fail"
+    for change in ({"head_sha": "b" * 40}, {"id": 124}, {"run_attempt": 2},
+                   {"path": ".github/workflows/tests.yml"}, {"repository": {"full_name": "other/repo"}}):
+        with pytest.raises(ValueError, match="provenance"):
+            with_workflow_run(manifest, evidence, dict(run, **change))

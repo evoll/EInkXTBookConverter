@@ -1,3 +1,10 @@
+## Stage 4.542 — Candidate workflow evidence
+
+- Accept an exported GitHub Actions run attempt in the release readiness assessment.
+- Match repository, source commit, workflow path, run ID and attempt to the candidate manifest.
+- Keep unfinished runs pending and failed runs blocked. Manual acceptance remains separate.
+- Synchronize version 0.4.542 and Android build 4542. Desktop releases remain deferred.
+
 ## Stage 4.541 — Packaged FictionBook ZIP smoke tests
 
 - Exercise FB3 ZIP creation and conversion to EPUB through the packaged HTTP API.
