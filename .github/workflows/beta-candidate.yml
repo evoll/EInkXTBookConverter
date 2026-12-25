@@ -3,6 +3,8 @@ name: Prepare Android and VPS beta candidate
 # Builds downloadable candidate artifacts only. No tag or GitHub Release is created.
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -13,6 +15,7 @@ concurrency:
 
 jobs:
   candidate:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[beta-candidate]')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:

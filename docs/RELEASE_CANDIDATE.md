@@ -1,6 +1,7 @@
 # Android and Web beta candidate
 
-The **Prepare Android and VPS beta candidate** workflow is manually triggered.
+The **Prepare Android and VPS beta candidate** workflow can be started manually or by a main commit whose message contains
+`[beta-candidate]`. Ordinary pushes skip the candidate job.
 It builds three production-signed Android APKs, a self-hosted server archive
 with Russian and English instructions, and SHA-256 checksums. It uploads
 workflow artifacts only. It creates no tag, GitHub Release or desktop installer.

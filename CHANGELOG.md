@@ -1,3 +1,9 @@
+## Stage 4.503 — explicit candidate CI dispatch
+
+- Allow a signed Android and VPS candidate build from an explicitly marked main commit.
+- Keep ordinary pushes free of candidate builds and retain manual dispatch.
+- Synchronize version 0.4.503 and Android build 4503. Desktop releases remain deferred.
+
 ## Stage 4.502 — optional corpus diagnostics
 
 - Include optional conversion failures and their details in the combined corpus summary.

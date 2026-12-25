@@ -320,3 +320,12 @@ def test_source_checkpoint_does_not_depend_on_optional_desktop_bundles():
     assert "desktop-bundle" not in needs
     for required in ("test", "browser-integration", "browser-navigation-matrix", "api-server-bundle"):
         assert required in needs
+
+def test_candidate_requires_manual_dispatch_or_explicit_main_commit_marker():
+    root = Path(__file__).resolve().parents[1]
+    workflow = (root / ".github/workflows/beta-candidate.yml").read_text(encoding="utf-8")
+    assert "workflow_dispatch:" in workflow
+    assert "branches: [main]" in workflow
+    assert "github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[beta-candidate]')" in workflow
+    assert "contents: read" in workflow
+    assert "gh release" not in workflow
