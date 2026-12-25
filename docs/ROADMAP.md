@@ -1,3 +1,9 @@
+## Stage 4.491 — Android DOCX style reload fix
+
+- Reuse the parsed Word styles part for language and outline detection.
+- Avoid reading a cleared ZIP entry twice during Android DOCX import.
+- Synchronize version 0.4.491 and Android build 4491. Desktop releases remain deferred.
+
 ## Stage 4.490 — portable candidate checksum verification
 
 - Ship a Python checksum verifier alongside Android and VPS candidate assets.

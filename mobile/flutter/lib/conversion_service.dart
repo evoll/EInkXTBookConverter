@@ -3672,19 +3672,6 @@ class ConversionService {
     return '';
   }
 
-  String _officeLanguage(Archive archive, String path) {
-    final xml = _officeXml(archive, path, required: false);
-    if (xml.isEmpty) return '';
-    final document = XmlDocument.parse(xml);
-    for (final element in document.descendants.whereType<XmlElement>()) {
-      if (element.name.local == 'lang') {
-        final value = _officeAttribute(element, 'val');
-        if (value.isNotEmpty) return value;
-      }
-    }
-    return '';
-  }
-
   static const _officeImageTypes = <String, String>{
     'png': 'image/png',
     'jpg': 'image/jpeg',
@@ -3954,9 +3941,16 @@ class ConversionService {
     final styleParents = <String, String>{};
     final styleOutlines = <String, int>{};
     var defaultParagraphStyle = '';
+    var styleLanguage = '';
     final styleXml = _officeXml(archive, 'word/styles.xml', required: false);
     if (styleXml.isNotEmpty) {
       final styleDocument = XmlDocument.parse(styleXml);
+      for (final element in styleDocument.descendants.whereType<XmlElement>()) {
+        if (element.name.local == 'lang') {
+          styleLanguage = _officeAttribute(element, 'val');
+          if (styleLanguage.isNotEmpty) break;
+        }
+      }
       for (final style in styleDocument.descendants.whereType<XmlElement>()
           .where((element) => element.name.local == 'style')) {
         if (_officeAttribute(style, 'type') != 'paragraph') continue;
@@ -4136,7 +4130,7 @@ class ConversionService {
     final author = metadata['creator'] ?? '';
     final language = metadata['language']?.isNotEmpty == true
         ? metadata['language']!
-        : _officeLanguage(archive, 'word/styles.xml');
+        : styleLanguage;
     final description = metadata['description'] ?? '';
     final publisher = metadata['publisher'] ?? '';
     final subjects = _splitMetadataSubjects([
