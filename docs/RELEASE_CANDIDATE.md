@@ -16,6 +16,10 @@ the debug identity and are not suitable for distribution.
    macOS or Linux. Alternatively, run `sha256sum -c SHA256SUMS` where available.
    The Python verifier also rejects unlisted entries. Checksums detect file
    changes relative to the manifest and do not authenticate its origin.
+   Read `candidate-manifest.json` for the version, stage, Android build number,
+   source commit and workflow run URL. Compare the commit and run with the
+   intended GitHub Actions run. This record is covered by SHA256SUMS and is
+   informational; it does not independently authenticate the publisher.
 3. On a physical Android device, install the signed APK and update it from the
    previous production version. Verify settings persist, then convert single
    FB2.zip and FB3.zip files and nested folders from local and cloud providers.

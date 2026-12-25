@@ -42,7 +42,9 @@ def audit_archive_members(archive: zipfile.ZipFile) -> set[str]:
     return members
 
 
-def audit_assets(directory: Path, version: str) -> dict[str, str]:
+def audit_assets(directory: Path, version: str, *, commit: str | None = None,
+                 repository: str | None = None, run_id: str | None = None,
+                 run_attempt: str | None = None) -> dict[str, str]:
     import json
     import re
     if not re.fullmatch(r"0\.4\.\d+", version):
@@ -80,6 +82,29 @@ def audit_assets(directory: Path, version: str) -> dict[str, str]:
                     raise ValueError(f"{name}: version mismatch")
         with path.open("rb") as stream:
             hashes[name] = hashlib.file_digest(stream, "sha256").hexdigest()
+    try:
+        from .create_candidate_manifest import candidate_manifest
+    except ImportError:
+        from create_candidate_manifest import candidate_manifest
+    provenance = directory / "candidate-manifest.json"
+    if provenance.is_symlink() or not provenance.is_file():
+        raise ValueError("Missing regular asset: candidate-manifest.json")
+    if provenance.stat().st_size > 64 * 1024:
+        raise ValueError("Candidate manifest exceeds the 64 KiB limit")
+    record = json.loads(provenance.read_text(encoding="utf-8"))
+    try:
+        expected_record = candidate_manifest(version, record["repository"], record["commit"],
+                                             record["workflow_run_id"], record["workflow_run_attempt"])
+    except (KeyError, TypeError) as exc:
+        raise ValueError("Invalid candidate manifest") from exc
+    if record != expected_record:
+        raise ValueError("Candidate manifest does not match the candidate version or provenance schema")
+    for key, expected in (("commit", commit), ("repository", repository),
+                          ("workflow_run_id", run_id), ("workflow_run_attempt", run_attempt)):
+        if expected is not None and record[key] != expected:
+            raise ValueError(f"Candidate manifest {key} does not match the expected build")
+    with provenance.open("rb") as stream:
+        hashes[provenance.name] = hashlib.file_digest(stream, "sha256").hexdigest()
     verifier = directory / "verify-checksums.py"
     if verifier.is_symlink() or not verifier.is_file():
         raise ValueError("Missing regular asset: verify-checksums.py")
@@ -93,8 +118,13 @@ def main() -> int:
     parser.add_argument("directory", type=Path)
     parser.add_argument("--version", required=True)
     parser.add_argument("--write-checksums", action="store_true")
+    parser.add_argument("--commit")
+    parser.add_argument("--repository")
+    parser.add_argument("--run-id")
+    parser.add_argument("--run-attempt")
     args = parser.parse_args()
-    hashes = audit_assets(args.directory, args.version)
+    hashes = audit_assets(args.directory, args.version, commit=args.commit, repository=args.repository,
+                          run_id=args.run_id, run_attempt=args.run_attempt)
     output = "".join(f"{digest}  {name}\n" for name, digest in sorted(hashes.items()))
     if args.write_checksums:
         (args.directory / "SHA256SUMS").write_text(output, encoding="utf-8")

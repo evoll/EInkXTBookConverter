@@ -1,9 +1,9 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.537.0';
-import {writeKf8} from './kf8-browser.js?v=4.537.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.538.0';
+import {writeKf8} from './kf8-browser.js?v=4.538.0';
 import MarkdownIt from './vendor/markdown-it/markdown-it.esm.min.mjs';
 import markdownFootnotes from './vendor/markdown-it/markdown-it-footnote.mjs';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.537.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.538.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -312,24 +312,6 @@ function htmlToMarkdown(html){
    });
    const row=values=>'| '+values.join(' | ')+' |';
    return [row(header),row(separator),...rows.slice(1).map(r=>row(cells(r)))].join('\n')+'\n\n';
-  }
-  if(tag==='li'&&n.getAttribute('data-odt-list-header')==='true'){
-   const blocks=[...n.childNodes].map(render).join('');
-   return '<text:list-header>'+(blocks.startsWith('<text:p')||blocks.startsWith('<text:h')?blocks:'<text:p>'+blocks+'</text:p>')+'</text:list-header>';
-  }
-  if(tag==='li'){
-   const parent=n.parentElement,items=parent?[...parent.children].filter(x=>x.localName==='li'&&!x.hasAttribute('data-odt-list-header')):[];
-   const raw=n.getAttribute('value')||(items[0]===n&&parent?.localName==='ol'?parent.getAttribute('start')||'':'');
-   const override={'1':'NumberedList','a':'NumberedListLowerAlpha','A':'NumberedListUpperAlpha','i':'NumberedListLowerRoman','I':'NumberedListUpperRoman','bullet':'BulletList'}[n.getAttribute('data-odt-list-format')];
-   const start=(/^\d{1,9}$/.test(raw)&&Number(raw)>0?' text:start-value="'+raw+'"':'')+(override?' text:style-override="'+override+'"':'');
-   let content='',inline='';
-   const flush=()=>{if(inline){content+='<text:p>'+inline+'</text:p>';inline='';}};
-   for(const child of n.childNodes){
-    if(child.nodeType===1&&/^(?:p|h[1-6]|ul|ol|table|blockquote|pre)$/.test(child.localName)){flush();content+=render(child);}
-    else inline+=render(child);
-   }
-   flush();
-   return marks(id,'<text:list-item'+start+'>'+(content||'<text:p/>')+'</text:list-item>');
   }
   const children=[...n.childNodes].map(render).join('');
   if(/^h[1-6]$/.test(tag))return '#'.repeat(Number(tag.slice(1)))+' '+children.trim()+'\n\n';
@@ -841,10 +823,15 @@ function htmlToOdt(ch,b,imageIds){
    const custom=note.odtCustomLabel?' text:label="'+esc(note.odtCustomLabel)+'"':'';
    return '<text:note text:id="'+esc(target)+'" text:note-class="'+note.kind+'"><text:note-citation'+custom+'>'+label+'</text:note-citation><text:note-body>'+content+'</text:note-body></text:note>';
   }
+  if(tag==='li'&&n.getAttribute('data-odt-list-header')==='true'){
+   const blocks=[...n.childNodes].map(render).join('');
+   return '<text:list-header>'+(blocks.startsWith('<text:p')||blocks.startsWith('<text:h')?blocks:'<text:p>'+blocks+'</text:p>')+'</text:list-header>';
+  }
   if(tag==='li'){
-   const parent=n.parentElement,items=parent?[...parent.children].filter(x=>x.localName==='li'):[];
+   const parent=n.parentElement,items=parent?[...parent.children].filter(x=>x.localName==='li'&&!x.hasAttribute('data-odt-list-header')):[];
    const raw=n.getAttribute('value')||(items[0]===n&&parent?.localName==='ol'?parent.getAttribute('start')||'':'');
-   const start=/^\d{1,9}$/.test(raw)&&Number(raw)>0?' text:start-value="'+raw+'"':'';
+   const override={'1':'NumberedList','a':'NumberedListLowerAlpha','A':'NumberedListUpperAlpha','i':'NumberedListLowerRoman','I':'NumberedListUpperRoman','bullet':'BulletList'}[n.getAttribute('data-odt-list-format')];
+   const start=(/^\d{1,9}$/.test(raw)&&Number(raw)>0?' text:start-value="'+raw+'"':'')+(override?' text:style-override="'+override+'"':'');
    let content='',inline='';
    const flush=()=>{if(inline){content+='<text:p>'+inline+'</text:p>';inline='';}};
    for(const child of n.childNodes){

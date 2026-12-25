@@ -1,3 +1,10 @@
+## Stage 4.538 — Beta candidate provenance
+
+- Include a versioned candidate manifest with the source commit, Android build and GitHub Actions run in Android/VPS candidate artifacts.
+- Validate the manifest against the candidate version and include it in SHA256SUMS.
+- Document the limits of checksum and provenance verification.
+- Synchronize version 0.4.538 and Android build 4538. Desktop releases remain deferred.
+
 ## Stage 4.537 — OpenDocument list headers and item styles
 
 - Preserve unnumbered list headers and per-item list style overrides in native and Web ODT conversion.

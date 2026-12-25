@@ -106,7 +106,10 @@ jobs:
           set -euo pipefail
           python tools/package_api_server.py --output "dist/beta/EInkXTBookConverter-${VERSION}-server.zip"
           cp tools/verify_candidate_checksums.py dist/beta/verify-checksums.py
-          python tools/audit_beta_assets.py dist/beta --version "$VERSION" --write-checksums
+          python tools/create_candidate_manifest.py dist/beta --version "$VERSION"
+          python tools/audit_beta_assets.py dist/beta --version "$VERSION" --write-checksums \
+            --commit "$GITHUB_SHA" --repository "$GITHUB_REPOSITORY" \
+            --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT"
           python dist/beta/verify-checksums.py
       - name: Test the exact VPS candidate with Docker Compose
         env:
