@@ -1027,7 +1027,7 @@ void main() {
         'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">'
         '<office:body><office:text><text:p>Text'
         '<text:note text:id="custom" text:note-class="footnote">'
-        '<text:note-citation>* &amp; †</text:note-citation>'
+        '<text:note-citation text:label="* &amp; †">* &amp; †</text:note-citation>'
         '<text:note-body><text:p>Note.</text:p></text:note-body></text:note>'
         ' again<text:note-ref text:ref-name="custom">* &amp; †</text:note-ref>'
         '</text:p></office:text></office:body></office:document-content>'));

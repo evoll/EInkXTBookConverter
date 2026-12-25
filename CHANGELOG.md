@@ -1,3 +1,10 @@
+## Stage 4.529 — OpenDocument custom citation labels
+
+- Preserve the ODF text:label attribute for custom note citations across native, Web and Android conversion.
+- Keep automatic numbering for notes without an explicit custom label.
+- Cover custom labels and repeated references in regression tests.
+- Synchronize version 0.4.529 and Android build 4529. Desktop releases remain deferred.
+
 ## Stage 4.528 — custom OpenDocument note citations
 
 - Preserve custom ODT note citations and repeated reference labels in native and browser conversions.

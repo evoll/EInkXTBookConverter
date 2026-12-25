@@ -70,6 +70,7 @@ def test_odt_roundtrip_preserves_custom_note_citation(tmp_path):
             if info.filename == 'content.xml':
                 root = ET.fromstring(data)
                 root.find('.//' + T + 'note-citation').text = '* & †'
+                root.find('.//' + T + 'note-citation').set(T + 'label', '* & †')
                 root.find('.//' + T + 'note-ref').text = '* & †'
                 data = ET.tostring(root, encoding='utf-8', xml_declaration=True)
             dst.writestr(info, data)
@@ -78,4 +79,5 @@ def test_odt_roundtrip_preserves_custom_note_citation(tmp_path):
     with zipfile.ZipFile(output) as archive:
         root = ET.fromstring(archive.read('content.xml'))
         assert root.find('.//' + T + 'note-citation').text == '* & †'
+        assert root.find('.//' + T + 'note-citation').get(T + 'label') == '* & †'
         assert root.find('.//' + T + 'note-ref').text == '* & †'

@@ -906,6 +906,9 @@ def _odt_node(element: ET.Element, archive: zipfile.ZipFile,
             body = next((child for child in element if _local(child.tag) == "note-body"), None)
             note = ContentNode("aside", attributes={"id": target, "epub:type": kind,
                 "role": "doc-" + kind, "data-odt-note-label": label})
+            custom_label = citation.get(text_ns + "label", "") if citation is not None else ""
+            if custom_label:
+                note.attributes["data-odt-custom-label"] = custom_label
             if body is not None:
                 for child in body:
                     converted = _odt_node(child, archive, resources, text_styles, note_state)

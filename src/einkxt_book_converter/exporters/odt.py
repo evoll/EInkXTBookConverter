@@ -106,7 +106,10 @@ def _render_node(node: ContentNode, parent: ET.Element, images: dict[str, str],
         kind = attributes["kind"]
         note = ET.SubElement(parent, _q(TEXT_NS, "note"), {
             _q(TEXT_NS, "id"): anchor_id, _q(TEXT_NS, "note-class"): kind})
-        ET.SubElement(note, _q(TEXT_NS, "note-citation")).text = attributes["label"]
+        citation_attrs = {}
+        if attributes.get("custom-label"):
+            citation_attrs[_q(TEXT_NS, "label")] = attributes["custom-label"]
+        ET.SubElement(note, _q(TEXT_NS, "note-citation"), citation_attrs).text = attributes["label"]
         body = ET.SubElement(note, _q(TEXT_NS, "note-body"))
         # ODF note bodies contain blocks. HTML/FB2 notes may contain bare
         # text and inline elements, so collect those into paragraphs.
@@ -462,13 +465,15 @@ def _prepare_odt_notes(book: BookDocument) -> BookDocument:
                     source = targets[target]
                     kind = "endnote" if semantic_tokens(source) & {"endnote", "doc-endnote"} else "footnote"
                     counters[kind] += 1
-                    label = source.attributes.get("data-odt-note-label") or str(counters[kind])
+                    label = (source.attributes.get("data-odt-custom-label")
+                             or source.attributes.get("data-odt-note-label") or str(counters[kind]))
                     note_id = f"einkxt-{kind}-{counters[kind]}"
                     emitted[target] = note_id, label
                     note = deepcopy(source)
                     strip_backlinks(note)
                     note.tag = "odt-note"
-                    note.attributes = {"id": note_id, "kind": kind, "label": label}
+                    note.attributes = {"id": note_id, "kind": kind, "label": label,
+                                       "custom-label": source.attributes.get("data-odt-custom-label", "")}
                     note.tail = child.tail
                 else:
                     note_id, label = emitted[target]

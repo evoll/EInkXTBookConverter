@@ -247,12 +247,14 @@ class BookNote {
     required this.kind,
     required this.label,
     required this.text,
+    this.customLabel = false,
   });
 
   final String id;
   final String kind;
   final String label;
   final String text;
+  final bool customLabel;
   String get marker => '\uE000EINKXT_NOTE:$kind:$id\uE001';
 }
 
@@ -4684,7 +4686,10 @@ class ConversionService {
         node, imageAssetsByHref: imageAssetsByHref,
       ).trim()).where((value) => value.isNotEmpty).join('\n');
       notesById[id] = BookNote(id: 'odt-note-${notesById.length + 1}', kind: kind,
-          label: citation?.innerText.trim().isNotEmpty == true ? citation!.innerText.trim() : '${notesById.length + 1}',
+          label: citation != null && _officeAttribute(citation, 'label').isNotEmpty
+              ? _officeAttribute(citation, 'label')
+              : citation?.innerText.trim().isNotEmpty == true ? citation!.innerText.trim() : '${notesById.length + 1}',
+          customLabel: citation != null && _officeAttribute(citation, 'label').isNotEmpty,
           text: text);
     }
 
@@ -6872,8 +6877,9 @@ class ConversionService {
         final id = 'einkxt-${nextNote.kind}-${book.notes.indexOf(nextNote) + 1}';
         final label = _escapeXml(nextNote.label);
         if (emittedNotes.add(nextNote.marker)) {
+          final custom = nextNote.customLabel ? ' text:label="$label"' : '';
           output.write('<text:note text:id="$id" text:note-class="${nextNote.kind}">'
-              '<text:note-citation>$label</text:note-citation><text:note-body>');
+              '<text:note-citation$custom>$label</text:note-citation><text:note-body>');
           for (final paragraph in nextNote.text.split('\n')) {
             output.write('<text:p>${renderInline(paragraph)}</text:p>');
           }

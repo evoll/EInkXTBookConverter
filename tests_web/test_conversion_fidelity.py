@@ -615,6 +615,7 @@ def test_browser_odt_custom_note_citation(browser_page, tmp_path):
             if info.filename == "content.xml":
                 root = ET.fromstring(data)
                 root.find(".//" + ns + "note-citation").text = "* & †"
+                root.find(".//" + ns + "note-citation").set(ns + "label", "* & †")
                 root.find(".//" + ns + "note-ref").text = "* & †"
                 data = ET.tostring(root, encoding="utf-8", xml_declaration=True)
             dst.writestr(info, data)
@@ -627,4 +628,5 @@ def test_browser_odt_custom_note_citation(browser_page, tmp_path):
     with zipfile.ZipFile(io.BytesIO(base64.b64decode(encoded))) as archive:
         root = ET.fromstring(archive.read("content.xml"))
         assert root.find(".//" + ns + "note-citation").text == "* & †"
+        assert root.find(".//" + ns + "note-citation").get(ns + "label") == "* & †"
         assert root.find(".//" + ns + "note-ref").text == "* & †"
