@@ -39,3 +39,12 @@ def test_summary_exposes_optional_diagnostics_without_failing_acceptance():
     result = summarize("navigation", {"books": [book]}, {"11"})
     assert result["ok"] and result["diagnostic_checks"] == 2
     assert result["diagnostic_failures"][0]["format"] == "pdf"
+
+def test_public_corpus_workflow_requires_explicit_dispatch_or_marker():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    workflow = (root / ".github/workflows/public-corpus.yml").read_text(encoding="utf-8")
+    assert "workflow_dispatch:" in workflow
+    assert "branches: [main]" in workflow
+    assert "github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[public-corpus]')" in workflow
+    assert "contents: read" in workflow

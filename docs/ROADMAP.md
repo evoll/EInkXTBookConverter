@@ -1,3 +1,9 @@
+## Stage 4.504 — explicit public corpus CI
+
+- Allow a full public corpus run from an explicitly marked main commit.
+- Keep manual dispatch and skip ordinary pushes.
+- Synchronize version 0.4.504 and Android build 4504. Desktop releases remain deferred.
+
 ## Stage 4.503 — explicit candidate CI dispatch
 
 - Allow a signed Android and VPS candidate build from an explicitly marked main commit.

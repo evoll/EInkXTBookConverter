@@ -71,7 +71,8 @@ or visual fidelity. The optional diagnostic routes for PDF, KFX and Markdown
 report mismatches without failing the main check. PDF preserves explicit title headings, KFX uses the optional ebook-rs engine,
 and Markdown does not retain all metadata. Filename-derived titles are kept
 as PDF metadata without being inserted into the body. Inspect these results separately. The workflow is manually
-triggered under **Public book corpus** and uploads JSON reports. The combined
+triggered under **Public book corpus** or by a main commit containing
+`[public-corpus]`. Ordinary pushes skip the corpus job. It uploads JSON reports. The combined
 summary lists optional diagnostic failures separately from required checks.
 
 Physical Android tests, browser-specific checks, scanned PDFs and OCR remain

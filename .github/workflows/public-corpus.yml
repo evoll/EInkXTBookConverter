@@ -1,12 +1,15 @@
 name: Public book corpus
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
 
 jobs:
   corpus:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[public-corpus]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
