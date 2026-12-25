@@ -2314,6 +2314,28 @@ class ConversionService {
       return result;
     }
 
+    final mediaOverrides = <String, String>{};
+    final mediaDefaults = <String, String>{};
+    if (fileAt('[Content_Types].xml') != null) {
+      final types = readXml('[Content_Types].xml').rootElement;
+      if (types.name.local != 'Types') throw const FormatException('Некорректный FB3 Content Types.');
+      for (final item in types.childElements) {
+        final media = (item.getAttribute('ContentType') ?? '').trim().toLowerCase();
+        if (media.isEmpty) continue;
+        if (item.name.local == 'Override') {
+          final part = item.getAttribute('PartName') ?? '';
+          if (part.isNotEmpty) mediaOverrides[_fb3ResolveTarget(part, '').toLowerCase()] = media;
+        } else if (item.name.local == 'Default') {
+          final extension = (item.getAttribute('Extension') ?? '').toLowerCase();
+          if (extension.isNotEmpty) mediaDefaults[extension] = media;
+        }
+      }
+    }
+    String mediaFor(String target) {
+      final extension = target.split('.').last.toLowerCase();
+      return mediaOverrides[target.toLowerCase()] ?? mediaDefaults[extension] ?? _fb3MediaType(target);
+    }
+
     final rootRelations = readRelationships('');
     var descriptionPath = '';
     for (final relation in rootRelations.values) {
@@ -2427,7 +2449,7 @@ class ConversionService {
           imageFile.size > _maxEpubEntryBytes ||
           imageFile.size > _maxEpubImageAssetsBytes - totalImageBytes) return null;
       final imageBytes = Uint8List.fromList(imageFile.content);
-      final mediaType = _fb3MediaType(target);
+      final mediaType = mediaFor(target);
       if (!_officeImageSignatureMatches(imageBytes, mediaType)) return null;
       final dimensions = _officeRasterDimensions(imageBytes, mediaType);
       if (dimensions == null || dimensions[0] * dimensions[1] > _maxImagePixels) return null;

@@ -1,3 +1,10 @@
+## Stage 4.551 — FB3 declared image media types
+
+- Read OPC content type overrides and defaults for native and Android FB3 images.
+- Reuse native image bytes for repeated relationships to the same part.
+- Test cover images with a nonstandard filename extension.
+- Synchronize version 0.4.551 and Android build 4551. Desktop releases remain deferred.
+
 ## Stage 4.550 — Android FB3 cover preservation
 
 - Resolve the FB3 cover relationship even when the image is absent from the body.

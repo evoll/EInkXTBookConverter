@@ -167,6 +167,23 @@ def _read_relationships(archive: zipfile.ZipFile, path: str):
             raise FB3ImportError(f"FB3 relationship has an invalid TargetMode in {path}.")
     return root
 
+
+def _package_media_types(archive: zipfile.ZipFile, names: set[str]):
+    overrides, defaults = {}, {}
+    if "[Content_Types].xml" not in names:
+        return overrides, defaults
+    root = _parse(archive.read("[Content_Types].xml"), "[Content_Types].xml")
+    if local_name(root.tag) != "Types":
+        raise FB3ImportError("Invalid FB3 content types root.")
+    for element in root:
+        kind = local_name(element.tag)
+        media = element.attrib.get("ContentType", "").strip().lower()
+        if kind == "Override" and element.attrib.get("PartName") and media:
+            overrides[_safe_target(element.attrib["PartName"])] = media
+        elif kind == "Default" and element.attrib.get("Extension") and media:
+            defaults[element.attrib["Extension"].lower()] = media
+    return overrides, defaults
+
 def _load_package(payload: bytes, source_format: str, _depth: int = 0) -> BookDocument:
     if _depth >= 3:
         raise FB3ImportError("FB3 nested package depth exceeds the limit.")
@@ -261,6 +278,13 @@ def _load_package(payload: bytes, source_format: str, _depth: int = 0) -> BookDo
             metadata.identifiers.append(document_id)
         doc = BookDocument(metadata=metadata, source_format=source_format)
         doc.properties["fb3_package_parts"] = [i.filename for i in infos]
+        media_overrides, media_defaults = _package_media_types(archive, names)
+
+        def media_for(target):
+            extension = posixpath.splitext(target)[1].lstrip(".").lower()
+            return (media_overrides.get(target) or media_defaults.get(extension)
+                    or mimetypes.guess_type(target)[0] or "application/octet-stream")
+
         cover_ids = {
             element.attrib.get("id", "")
             for element in description_root.iter()
@@ -272,9 +296,9 @@ def _load_package(payload: bytes, source_format: str, _depth: int = 0) -> BookDo
         for relation_id, target in image_relations.items():
             if target not in names:
                 continue
-            data = archive.read(target)
-            media = mimetypes.guess_type(target)[0] or "application/octet-stream"
-            doc.resources[target] = (media, data)
+            if target not in doc.resources:
+                doc.resources[target] = (media_for(target), archive.read(target))
+            media, data = doc.resources[target]
             if relation_id in cover_ids and not doc.cover_bytes:
                 doc.cover_bytes, doc.cover_media_type = data, media
         if not doc.cover_bytes and not cover_ids:
@@ -294,7 +318,7 @@ def _load_package(payload: bytes, source_format: str, _depth: int = 0) -> BookDo
                     attrs["src"] = target
                     if target in names and target not in doc.resources:
                         payload_data = archive.read(target)
-                        media = mimetypes.guess_type(target)[0] or "application/octet-stream"
+                        media = media_for(target)
                         doc.resources[target] = (media, payload_data)
             return ContentNode(tag=tag, text=element.text, tail=element.tail, attributes=attrs,
                               children=[clone(child) for child in list(element)])

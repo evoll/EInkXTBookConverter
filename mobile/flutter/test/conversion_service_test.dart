@@ -94,7 +94,8 @@ Uint8List _crossSpineNotesEpub({bool wrongBacklink = false}) {
 }
 
 
-Uint8List _testFb3({bool withImage = false, bool withCover = false, bool unsafeBodyTarget = false, bool duplicateBook = false,
+Uint8List _testFb3({bool withImage = false, bool withCover = false, bool typedImage = false,
+    bool unsafeBodyTarget = false, bool duplicateBook = false,
     bool duplicateBody = false, String? extraName}) {
   final archive = Archive();
   archive.add(ArchiveFile.string('[Content_Types].xml',
@@ -103,6 +104,7 @@ Uint8List _testFb3({bool withImage = false, bool withCover = false, bool unsafeB
       '<Default Extension="xml" ContentType="application/xml"/>'
       '<Override PartName="/fb3/description.xml" ContentType="application/fb3-description+xml"/>'
       '<Override PartName="/fb3/body.xml" ContentType="application/fb3-body+xml"/>'
+      '${typedImage ? '<Override PartName="/fb3/img/pixel.bin" ContentType="image/png"/>' : ''}'
       '</Types>'));
   archive.add(ArchiveFile.string('_rels/.rels',
       '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
@@ -133,11 +135,11 @@ Uint8List _testFb3({bool withImage = false, bool withCover = false, bool unsafeB
       '</Relationships>'));
   archive.add(ArchiveFile.string('fb3/_rels/body.xml.rels',
       '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-      '${withImage || withCover ? '<Relationship Id="image1" Type="http://www.fictionbook.org/FictionBook3/relationships/image" Target="/fb3/img/pixel.png"/>' : ''}'
+      '${withImage || withCover ? '<Relationship Id="image1" Type="http://www.fictionbook.org/FictionBook3/relationships/image" Target="/fb3/img/pixel.${typedImage ? 'bin' : 'png'}"/>' : ''}'
       '</Relationships>'));
   if (withImage || withCover) {
     final pixel = Uint8List.fromList(img.encodePng(img.Image(width: 1, height: 1)));
-    archive.add(ArchiveFile('fb3/img/pixel.png', pixel.length, pixel));
+    archive.add(ArchiveFile('fb3/img/pixel.${typedImage ? 'bin' : 'png'}', pixel.length, pixel));
   }
   if (extraName != null) archive.add(ArchiveFile.string(extraName, 'unsafe'));
   return Uint8List.fromList(ZipEncoder().encodeBytes(archive));
@@ -3198,7 +3200,7 @@ $code````'''));
 
   test('preserves an FB3 cover even when it is absent from the body', () async {
     final result = await service.convert(
-      fileName: 'book.fb3', input: _testFb3(withCover: true), outputFormat: 'epub',
+      fileName: 'book.fb3', input: _testFb3(withCover: true, typedImage: true), outputFormat: 'epub',
     );
     final archive = ZipDecoder().decodeBytes(result.bytes, verify: true, throwOnError: true);
     final opf = archive.files.firstWhere((file) => file.name.endsWith('.opf'));

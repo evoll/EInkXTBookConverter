@@ -358,3 +358,24 @@ def test_fb3_cover_relation_does_not_require_a_cover_filename(tmp_path):
     convert_native(source, output, clean=False)
     with zipfile.ZipFile(output) as archive:
         assert b'cover-image' in archive.read("OEBPS/content.opf")
+
+
+def test_fb3_content_types_and_repeated_image_targets(tmp_path):
+    source = tmp_path / "typed-image.fb3"
+    _make_fb3(source)
+    with zipfile.ZipFile(source) as archive:
+        members = {name: archive.read(name) for name in archive.namelist()}
+    members["fb3/img/art.bin"] = members.pop("fb3/img/cover.png")
+    members["[Content_Types].xml"] = members["[Content_Types].xml"].replace(
+        b"</Types>", b'<Override PartName="/fb3/img/art.bin" ContentType="image/png"/></Types>')
+    relations = members["fb3/_rels/body.xml.rels"].replace(b"/fb3/img/cover.png", b"/fb3/img/art.bin")
+    members["fb3/_rels/body.xml.rels"] = relations.replace(
+        b"</Relationships>",
+        b'<Relationship Id="other" Type="https://example.org/image" Target="/fb3/img/art.bin"/></Relationships>')
+    with zipfile.ZipFile(source, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, data in members.items():
+            archive.writestr(name, data)
+    book = import_fb3(source)
+    media, data = book.resources["fb3/img/art.bin"]
+    assert media == "image/png" and book.cover_media_type == media
+    assert book.cover_bytes is data
