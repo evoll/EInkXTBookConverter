@@ -1,3 +1,9 @@
+## Stage 4.531 — LibreOffice custom note interoperability
+
+- Verify footnote and endnote custom labels through a Writer resave.
+- Cover Unicode and numeric custom labels and repeated note references.
+- Synchronize version 0.4.531 and Android build 4531. Desktop releases remain deferred.
+
 ## Stage 4.530 — Android citation test correction
 
 - Update the Android regression assertion to include the ODF custom citation label attribute.
