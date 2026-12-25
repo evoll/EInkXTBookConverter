@@ -1,3 +1,10 @@
+## Stage 4.552 — FictionBook XML nesting limits
+
+- Validate XML depth iteratively before native FB2 and FB3 recursive processing.
+- Reject inputs deeper than 256 levels with a format-specific error.
+- Add regression tests for deeply nested FB2 and FB3 documents.
+- Synchronize version 0.4.552 and Android build 4552. Desktop releases remain deferred.
+
 ## Stage 4.551 — FB3 declared image media types
 
 - Read OPC content type overrides and defaults for native and Android FB3 images.

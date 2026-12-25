@@ -379,3 +379,20 @@ def test_fb3_content_types_and_repeated_image_targets(tmp_path):
     media, data = book.resources["fb3/img/art.bin"]
     assert media == "image/png" and book.cover_media_type == media
     assert book.cover_bytes is data
+
+
+def test_fb3_rejects_excessive_xml_nesting(tmp_path):
+    import pytest
+    from einkxt_book_converter.importers.fb3 import FB3ImportError
+
+    source = tmp_path / "deep.fb3"
+    _make_fb3(source)
+    with zipfile.ZipFile(source) as archive:
+        members = {name: archive.read(name) for name in archive.namelist()}
+    members["fb3/body.xml"] = (b"<fb3-body>" + b"<section>" * 300 + b"text"
+                               + b"</section>" * 300 + b"</fb3-body>")
+    with zipfile.ZipFile(source, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, data in members.items():
+            archive.writestr(name, data)
+    with pytest.raises(FB3ImportError, match="nesting"):
+        import_fb3(source)

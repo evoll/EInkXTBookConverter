@@ -3,7 +3,7 @@ import xml.etree.ElementTree as ET
 import base64
 from pathlib import Path
 from ..book_model import BookDocument, ContentNode, BookMetadata
-from ..xml_nodes import from_element, local_name
+from ..xml_nodes import from_element, local_name, validate_xml_depth
 
 class FB2ImportError(ValueError):
     pass
@@ -250,6 +250,10 @@ def import_fb2_bytes(payload: bytes) -> BookDocument:
 
 
 def _fb2_from_root(root: ET.Element) -> BookDocument:
+    try:
+        validate_xml_depth(root)
+    except ValueError as exc:
+        raise FB2ImportError(str(exc)) from exc
     if local_name(root.tag) != "FictionBook":
         raise FB2ImportError("The XML root is not FictionBook.")
     doc = BookDocument(source_format="fb2")

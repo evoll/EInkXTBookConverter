@@ -11,7 +11,7 @@ from urllib.parse import unquote
 import xml.etree.ElementTree as ET
 
 from ..book_model import BookDocument, BookMetadata, ContentNode
-from ..xml_nodes import local_name
+from ..xml_nodes import local_name, validate_xml_depth
 
 FB3_BODY_NS = "http://www.fictionbook.org/FictionBook3/body"
 FB3_DESC_NS = "http://www.fictionbook.org/FictionBook3/description"
@@ -92,8 +92,12 @@ def _relationships_for_part(part: str) -> str:
 
 def _parse(data: bytes, label: str) -> ET.Element:
     try:
-        return ET.fromstring(data)
+        root = ET.fromstring(data)
+        validate_xml_depth(root)
+        return root
     except ET.ParseError as exc:
+        raise FB3ImportError(f"Invalid FB3 XML in {label}: {exc}") from exc
+    except ValueError as exc:
         raise FB3ImportError(f"Invalid FB3 XML in {label}: {exc}") from exc
 
 

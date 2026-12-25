@@ -68,3 +68,9 @@ def test_duplicate_fb2_binary_ids_are_not_silently_overwritten(tmp_path):
     for read, source in ((fb2.import_fb2, plain), (fb2_archive.import_fb2_zip, zipped)):
         with pytest.raises(fb2.FB2ImportError, match="Duplicate FB2 binary"):
             read(source)
+
+
+def test_fb2_rejects_excessive_xml_nesting_before_recursive_import():
+    payload = b"<FictionBook><body>" + b"<section>" * 300 + b"text" + b"</section>" * 300 + b"</body></FictionBook>"
+    with pytest.raises(fb2.FB2ImportError, match="nesting"):
+        fb2.import_fb2_bytes(payload)
