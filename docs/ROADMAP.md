@@ -1,3 +1,11 @@
+## Stage 4.543 — In-memory FB2 ZIP import
+
+- Parse the validated FB2 ZIP member directly from bounded bytes.
+- Avoid reopening an open temporary file, which can fail on Windows.
+- Bound plain FB2 reads even if the file grows after its size check.
+- Test archive import and XML and size validation.
+- Synchronize version 0.4.543 and Android build 4543. Desktop releases remain deferred.
+
 ## Stage 4.542 — Candidate workflow evidence
 
 - Accept an exported GitHub Actions run attempt in the release readiness assessment.

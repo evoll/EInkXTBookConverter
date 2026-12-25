@@ -12,6 +12,20 @@ MAX_FB2_FILE_SIZE = 256 * 1024 * 1024
 MAX_FB2_BINARY_SIZE = 128 * 1024 * 1024
 
 
+class _BoundedFB2Reader:
+    def __init__(self, stream):
+        self.stream = stream
+        self.remaining = MAX_FB2_FILE_SIZE
+
+    def read(self, size=-1):
+        limit = self.remaining + 1
+        data = self.stream.read(limit if size < 0 else min(size, limit))
+        self.remaining -= len(data)
+        if self.remaining < 0:
+            raise FB2ImportError("FB2 file exceeds the 256 MiB input safety limit.")
+        return data
+
+
 def restore_fb2_lists(node, footnote_id_remap):
     node.children = [restore_fb2_lists(child, footnote_id_remap) for child in node.children]
     identifier = node.attributes.get("id", "")
@@ -217,9 +231,25 @@ def import_fb2(path: Path) -> BookDocument:
     if file_size > MAX_FB2_FILE_SIZE:
         raise FB2ImportError("FB2 file exceeds the 256 MiB input safety limit.")
     try:
-        root = ET.parse(path).getroot()
+        with path.open("rb") as stream:
+            root = ET.parse(_BoundedFB2Reader(stream)).getroot()
     except (ET.ParseError, OSError) as exc:
         raise FB2ImportError(f"Invalid or unreadable FB2: {exc}") from exc
+    return _fb2_from_root(root)
+
+
+def import_fb2_bytes(payload: bytes) -> BookDocument:
+    """Import an already bounded FB2 payload without a temporary file."""
+    if len(payload) > MAX_FB2_FILE_SIZE:
+        raise FB2ImportError("FB2 file exceeds the 256 MiB input safety limit.")
+    try:
+        root = ET.fromstring(payload)
+    except ET.ParseError as exc:
+        raise FB2ImportError(f"Invalid or unreadable FB2: {exc}") from exc
+    return _fb2_from_root(root)
+
+
+def _fb2_from_root(root: ET.Element) -> BookDocument:
     if local_name(root.tag) != "FictionBook":
         raise FB2ImportError("The XML root is not FictionBook.")
     doc = BookDocument(source_format="fb2")

@@ -1,11 +1,10 @@
 """Safe importer for ZIP-compressed FictionBook 2 (.fb2.zip / .fbz)."""
 from __future__ import annotations
 
-import tempfile
 import zipfile
 from pathlib import Path, PurePosixPath
 
-from .fb2 import import_fb2
+from .fb2 import import_fb2_bytes
 
 MAX_MEMBERS = 10000
 MAX_TOTAL_SIZE = 256 * 1024 * 1024
@@ -69,9 +68,6 @@ def import_fb2_zip(path: Path):
         raise
     except (OSError, zipfile.BadZipFile, RuntimeError, EOFError) as exc:
         raise FB2ArchiveError(f"Invalid or unreadable FB2 ZIP: {exc}") from exc
-    with tempfile.NamedTemporaryFile(suffix=".fb2") as temporary:
-        temporary.write(payload)
-        temporary.flush()
-        book = import_fb2(Path(temporary.name))
+    book = import_fb2_bytes(payload)
     book.source_format = "fb2.zip"
     return book
