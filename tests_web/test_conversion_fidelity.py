@@ -271,7 +271,7 @@ def test_browser_markdown_preserves_nested_lists_and_table_alignment(browser_pag
     assert "4. Fourth" in result["markdown"]
     assert ":---:" in result["markdown"] and "---:" in result["markdown"]
     assert re.search(r'<ol[^>]* start="4"', result["chapters"])
-    assert "<ul><li>Nested</li></ul>" in result["chapters"]
+    assert re.search(r"<ul>\s*<li>Nested</li>\s*</ul>", result["chapters"]), result["chapters"]
     assert "<table" in result["chapters"]
 
 
@@ -305,7 +305,7 @@ def test_browser_markdown_hard_breaks_survive_roundtrip(browser_page):
       return {markdown, chapters};
     }""")
     assert "First  \nSecond" in result["markdown"]
-    assert re.search(r"First<br\s*/?>Second", result["chapters"])
+    assert re.search(r"First<br\s*/?>\s*Second", result["chapters"])
 
 
 def test_browser_markdown_preserves_escaped_link_labels(browser_page):
@@ -321,3 +321,22 @@ def test_browser_markdown_preserves_escaped_link_labels(browser_page):
     }""")
     assert "[Book] *notes*</a>" in result
     assert "\ue000" not in result
+
+
+def test_browser_commonmark_reference_links_and_nested_emphasis(browser_page):
+    result = browser_page.evaluate("""async () => {
+      const {convertBook, unzip} = await import('./local-converter.js');
+      const source = ['Setext heading', '==============', '',
+        '**bold *nested* text** and [reference][ref].', '',
+        '[ref]: https://example.test/guide', '',
+        '[unsafe](javascript:alert(1))', '', '<script>alert(1)</script>'].join(String.fromCharCode(10));
+      const epub = await convertBook(new File([source], 'source.md'), 'epub3');
+      const files = await unzip(new File([epub.blob], epub.filename));
+      return [...files].filter(([name]) => name.endsWith('.xhtml'))
+        .map(([, bytes]) => new TextDecoder().decode(bytes)).join('');
+    }""")
+    assert re.search(r"<h1[^>]*>Setext heading</h1>", result)
+    assert re.search(r"<strong>bold <em>nested</em> text</strong>", result)
+    assert 'href="https://example.test/guide"' in result
+    assert 'href="javascript:' not in result
+    assert "<script>" not in result

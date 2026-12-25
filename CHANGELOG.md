@@ -1,3 +1,10 @@
+## Stage 4.512 — bundled browser Markdown parser
+
+- Replace the browser's custom Markdown parser with a pinned offline markdown-it bundle.
+- Cover reference links, nested emphasis, setext headings and unsafe link handling.
+- Include licenses and verify bundle integrity and package inclusion.
+- Synchronize version 0.4.512 and Android build 4512. Desktop releases remain deferred.
+
 ## Stage 4.511 — preview and Markdown fidelity
 
 - Reuse conversion importers and source options for chapter previews.

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "einkxt-book-converter"
-version = "0.4.511"
+version = "0.4.512"
 description = "Ebook conversion and conservative markup cleanup"
 readme = "README.md"
 requires-python = ">=3.15.2"
@@ -35,6 +35,9 @@ where = ["src"]
   "web/server-api.js",
   "web/local-converter.js",
   "web/searchable-pdf.js",
+  "web/vendor/markdown-it/markdown-it.esm.min.mjs",
+  "web/vendor/markdown-it/LICENSE.txt",
+  "web/vendor/markdown-it/THIRD-PARTY-LICENSES.txt",
   "web/vendor/pdf-lib/pdf-lib.min.js",
   "web/vendor/pdf-lib/fontkit.umd.min.js",
   "web/vendor/pdf-lib/LICENSE.md",
