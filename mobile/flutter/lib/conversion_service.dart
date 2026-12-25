@@ -6570,7 +6570,7 @@ class ConversionService {
         }).join()}</section></body>';
     return '<?xml version="1.0" encoding="UTF-8"?>'
         '<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">'
-        '<description><title-info><genre>other</genre>$author'
+        '<description><title-info><genre match="0">unrecognised</genre>$author'
         '<book-title>${_escapeXml(book.title)}</book-title>$annotation$keywords$date$coverPage'
         '<lang>${_escapeXml(book.language)}</lang>$series</title-info>'
         '<document-info><id>${_escapeXml(documentIdentifier)}</id><program-used>EInkXT Flutter</program-used></document-info>'

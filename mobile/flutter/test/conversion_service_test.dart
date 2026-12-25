@@ -1163,6 +1163,12 @@ void main() {
     expect(text, contains('2024-01-02'));
     expect(text, contains('Rights text'));
     expect(text, isNot(contains('Ignored')));
+    final roundTrip = await service.convert(
+      fileName: 'metadata.fb2', input: result.bytes, outputFormat: 'fb2');
+    final repeated = utf8.decode(roundTrip.bytes);
+    expect(repeated, contains('<keywords>Fantasy, One, Two</keywords>'));
+    expect(repeated, isNot(contains('<keywords>other')));
+    expect(repeated, isNot(contains('<keywords>unrecognised')));
   });
 
   test('preserves auxiliary FB2 bodies without duplicating indexed notes', () async {

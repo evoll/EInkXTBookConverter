@@ -1,3 +1,10 @@
+## Stage 4.563 — Android FB2 genre round trips
+
+- Mark the generated FB2 genre as a placeholder with zero match weight.
+- Prevent placeholder genres from becoming subjects on repeated conversion.
+- Extend the Android metadata round-trip regression test.
+- Synchronize version 0.4.563 and Android build 4563. Desktop releases remain deferred.
+
 ## Stage 4.562 — FB2 metadata fidelity
 
 - Read FB2 genres and date attributes in browser and Android imports.
