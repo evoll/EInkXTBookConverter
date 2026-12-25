@@ -2530,10 +2530,10 @@ class ConversionService {
 
   Uint8List _writeFb3Package(BookContent book) {
     final fb2 = XmlDocument.parse(_writeFb2(book));
-    XmlElement? sourceBody;
+    final sourceBodies = <XmlElement>[];
     final binaries = <String, XmlElement>{};
     for (final element in fb2.descendants.whereType<XmlElement>()) {
-      if (element.name.local == 'body' && sourceBody == null) sourceBody = element;
+      if (element.name.local == 'body') sourceBodies.add(element);
       if (element.name.local == 'binary') {
         final id = element.getAttribute('id') ?? '';
         if (id.isNotEmpty) binaries[id] = element;
@@ -2606,7 +2606,10 @@ class ConversionService {
       return '<$tag$attributes>$children</$tag>';
     }
 
-    final bodyContent = sourceBody?.children.map(convertNode).join() ?? '';
+    final bodyContent = sourceBodies.map((body) {
+      final content = body.children.map(convertNode).join();
+      return sourceBodies.length > 1 ? '<section>$content</section>' : content;
+    }).join();
     final authorXml = _splitAuthors(book.author).asMap().entries.map((entry) {
       final parts = entry.value.split(RegExp(r'\s+'));
       return '<subject id="einkxt-author-${entry.key + 1}" link="author">'

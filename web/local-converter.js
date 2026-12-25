@@ -1,9 +1,9 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.557.0';
-import {writeKf8} from './kf8-browser.js?v=4.557.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.558.0';
+import {writeKf8} from './kf8-browser.js?v=4.558.0';
 import MarkdownIt from './vendor/markdown-it/markdown-it.esm.min.mjs';
 import markdownFootnotes from './vendor/markdown-it/markdown-it-footnote.mjs';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.557.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.558.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -1561,7 +1561,7 @@ async function readFb3(input,depth=0){
  return book;
 }
 async function toFb3(b,opts={}){
- const fb2Doc=xml(toFb2(b,opts)),fb2Body=nodes(fb2Doc,'body')[0],binaryMap=new Map(nodes(fb2Doc,'binary').map(item=>[item.getAttribute('id'),item])),imageEntries=[],imageRels=[],contentDefaults=new Map([['rels','application/vnd.openxmlformats-package.relationships+xml'],['xml','application/xml']]);let imageIndex=0,coverRelationId='';
+ const fb2Doc=xml(toFb2(b,opts)),fb2Bodies=nodes(fb2Doc,'body'),binaryMap=new Map(nodes(fb2Doc,'binary').map(item=>[item.getAttribute('id'),item])),imageEntries=[],imageRels=[],contentDefaults=new Map([['rels','application/vnd.openxmlformats-package.relationships+xml'],['xml','application/xml']]);let imageIndex=0,coverRelationId='';
  const coverImage=nodes(fb2Doc,'coverpage')[0]?.getElementsByTagNameNS('http://www.gribuser.ru/xml/fictionbook/2.0','image')[0];
  const coverBinaryId=(coverImage?.getAttributeNS('http://www.w3.org/1999/xlink','href')||'').replace(/^#/,'');
  const imageIds=new Map();
@@ -1601,7 +1601,8 @@ async function toFb3(b,opts={}){
   const children=[...n.childNodes].map(serializeNode).join('');
   return children?'<'+tag+attributes+'>'+children+'</'+tag+'>':'<'+tag+attributes+'/>';
  };
- const bodyXml='<?xml version="1.0" encoding="UTF-8"?><fb3-body xmlns="http://www.fictionbook.org/FictionBook3/body" xmlns:xlink="http://www.w3.org/1999/xlink">'+[...fb2Body.childNodes].map(serializeNode).join('')+'</fb3-body>';
+ const bodyContent=fb2Bodies.map(body=>{const content=[...body.childNodes].map(serializeNode).join('');return fb2Bodies.length>1?'<section>'+content+'</section>':content;}).join('');
+ const bodyXml='<?xml version="1.0" encoding="UTF-8"?><fb3-body xmlns="http://www.fictionbook.org/FictionBook3/body" xmlns:xlink="http://www.w3.org/1999/xlink">'+bodyContent+'</fb3-body>';
  const title=val(fb2Doc,'book-title')||b.title||'Untitled',language=val(fb2Doc,'lang')||b.language||'und';
  const fb2Authors=nodes(fb2Doc,'author').map(author=>['first-name','middle-name','last-name'].map(name=>val(author,name)).filter(Boolean).join(' ').trim()).filter(Boolean);
  const authors=fb2Authors.length?fb2Authors:String(b.author||'').split(/\s*[;,]\s*/).map(author=>author.trim()).filter(Boolean);

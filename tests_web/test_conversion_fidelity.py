@@ -945,3 +945,16 @@ def test_browser_rejects_non_fictionbook_xml_with_fb2_extension(browser_page):
       catch (error) { return String(error); }
     }""")
     assert "FictionBook" in result
+
+
+def test_browser_fb3_export_keeps_note_body(browser_page):
+    result = browser_page.evaluate("""async () => {
+      const {convertBook,unzip}=await import('./local-converter.js');
+      const xml='<FictionBook xmlns:l="http://www.w3.org/1999/xlink">'
+        +'<body><section><p>Text <a type="note" l:href="#n1">1</a></p></section></body>'
+        +'<body name="notes"><section id="n1"><p>Unique note text</p></section></body></FictionBook>';
+      const output=await convertBook(new File([xml],'book.fb2'),'fb3',{});
+      const files=await unzip(new File([output.blob],output.filename));
+      return new TextDecoder().decode(files.get('fb3/body.xml'));
+    }""")
+    assert "Unique note text" in result

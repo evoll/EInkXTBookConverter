@@ -1146,6 +1146,20 @@ void main() {
     expect(chapters, contains('Текст сноски.'));
   });
 
+  test('keeps FB2 note bodies in FB3 exports', () async {
+    const source = '<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" '
+        'xmlns:l="http://www.w3.org/1999/xlink">'
+        '<description><title-info><book-title>Заметки</book-title></title-info></description>'
+        '<body><section><p>Текст <a type="note" l:href="#n1">1</a>.</p></section></body>'
+        '<body name="notes"><section><p id="n1">Уникальная сноска.</p></section></body>'
+        '</FictionBook>';
+    final result = await service.convert(
+      fileName: 'notes.fb2', input: Uint8List.fromList(utf8.encode(source)), outputFormat: 'fb3');
+    final archive = ZipDecoder().decodeBytes(result.bytes);
+    final body = archive.files.firstWhere((file) => file.name == 'fb3/body.xml');
+    expect(utf8.decode(body.content as List<int>), contains('Уникальная сноска.'));
+  });
+
   test('decodes UTF-16 big-endian and UTF-32 little-endian BOMs', () async {
     final utf16 = <int>[0xFE, 0xFF];
     for (final unit in 'BE текст'.codeUnits) {

@@ -1,3 +1,9 @@
+## Stage 4.558 — FB3 note bodies
+
+- Preserve all FB2 bodies in browser and Android FB3 exports.
+- Add regression tests for note text in the exported FB3 body.
+- Synchronize version 0.4.558 and Android build 4558. Desktop releases remain deferred.
+
 ## Stage 4.557 — FictionBook root validation
 
 - Reject non-FictionBook XML in browser and Android FB2 imports.
