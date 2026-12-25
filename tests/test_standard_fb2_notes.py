@@ -19,3 +19,49 @@ def test_standard_fictionbook_note_links_promote_referenced_sections(tmp_path):
     assert second.tag == "aside" and second.children[0].text.strip() == "Second note."
     assert second.children[0].children[0].attributes["role"] == "doc-backlink"
     assert any(n.attributes.get("id") == "unused" and n.tag.endswith("section") for n in nodes)
+
+
+def test_standard_fb2_notes_export_as_markdown_without_backlinks(tmp_path):
+    from einkxt_book_converter.exporters.text import export_markdown, render_text
+    from einkxt_book_converter.importers.text import import_markdown
+
+    source = tmp_path / "source.fb2"
+    source.write_text('''<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"
+      xmlns:l="http://www.w3.org/1999/xlink">
+      <body><section><p>Text <a id="r1" type="note" l:href="#n1">1</a>
+      and <a type="note" l:href="#n1">1</a>.</p></section></body>
+      <body name="notes"><section id="n1"><p>Note body.
+      <a type="back" l:href="#r1">↩</a></p></section></body></FictionBook>''', encoding="utf-8")
+    book = import_fb2(source)
+    rendered = render_text(book, markdown=True)
+    assert rendered.count("[^footnote-1]") == 3
+    assert "Note body" in rendered and "↩" not in rendered
+    assert not any(n.attributes.get("data-markdown-footnote-label") for n in book.walk())
+    output = tmp_path / "out.md"
+    export_markdown(book, output)
+    parsed = import_markdown(output)
+    assert sum(bool(n.attributes.get("data-markdown-footnote-ref")) for n in parsed.walk()) == 2
+
+
+def test_epub_semantic_notes_export_to_markdown(tmp_path):
+    from einkxt_book_converter.book_model import BookDocument, BookMetadata, ContentNode
+    from einkxt_book_converter.exporters.epub import export_epub
+    from einkxt_book_converter.exporters.text import export_markdown
+    from einkxt_book_converter.importers.epub import import_epub
+    from einkxt_book_converter.importers.text import import_markdown
+
+    ref = ContentNode("a", text="1", attributes={"id": "r", "href": "#n", "role": "doc-noteref"})
+    back = ContentNode("a", text="↩", attributes={"href": "#r", "role": "doc-backlink"})
+    note = ContentNode("aside", attributes={"id": "n", "role": "doc-footnote"},
+                       children=[ContentNode("p", text="Note text ", children=[back])])
+    book = BookDocument(metadata=BookMetadata(title="Notes", language="en"),
+                        bodies=[ContentNode("body", children=[ContentNode("p", children=[ref]), note])])
+    epub = tmp_path / "source.epub"
+    export_epub(book, epub)
+    markdown = tmp_path / "result.md"
+    export_markdown(import_epub(epub), markdown)
+    content = markdown.read_text(encoding="utf-8")
+    assert "[^footnote-1]" in content and "Note text" in content
+    assert "↩" not in content
+    parsed = import_markdown(markdown)
+    assert sum(bool(n.attributes.get("data-markdown-footnote-ref")) for n in parsed.walk()) == 1

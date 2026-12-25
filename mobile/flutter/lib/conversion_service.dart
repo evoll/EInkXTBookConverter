@@ -2929,6 +2929,52 @@ class ConversionService {
       return null;
     }
 
+    // Index note targets before reading prose, including targets in later
+    // spine documents. Paths scope IDs to their XHTML document.
+    final notes = <BookNote>[];
+    final notesByTarget = <String, BookNote>{};
+    String? epubNoteKind(XmlElement element) {
+      final tokens = element.attributes
+          .where((attribute) => attribute.name.local == 'type' || attribute.name.local == 'role')
+          .expand((attribute) => attribute.value.toLowerCase().split(RegExp(r'\s+')))
+          .toSet();
+      if (tokens.contains('footnote') || tokens.contains('doc-footnote')) return 'footnote';
+      if (tokens.contains('endnote') || tokens.contains('doc-endnote')) return 'endnote';
+      // Our EPUB 2 writer has no EPUB 3 semantics.
+      final id = element.getAttribute('id') ?? '';
+      if (element.name.local == 'div' && id.startsWith('docx-footnote-')) return 'footnote';
+      if (element.name.local == 'div' && id.startsWith('docx-endnote-')) return 'endnote';
+      return null;
+    }
+    bool epubBacklink(XmlElement element) {
+      final tokens = element.attributes
+          .where((attribute) => attribute.name.local == 'type' || attribute.name.local == 'role')
+          .expand((attribute) => attribute.value.toLowerCase().split(RegExp(r'\s+')));
+      return tokens.contains('backlink') || tokens.contains('doc-backlink') ||
+          (element.name.local == 'a' && element.innerText.trim() == '↩');
+    }
+    String noteText(XmlNode node) {
+      if (node is XmlText) return node.value;
+      if (node is! XmlElement || epubBacklink(node)) return '';
+      final text = node.children.map(noteText).join();
+      return node.name.local == 'p' ? '$text\n' : text;
+    }
+    for (final path in readingOrder.toSet()) {
+      final document = XmlDocument.parse(_epubText(archive, path));
+      for (final element in document.descendants.whereType<XmlElement>()) {
+        final kind = epubNoteKind(element);
+        final id = element.getAttribute('id');
+        if (kind == null || id == null || id.isEmpty) continue;
+        final key = '$path#$id';
+        if (notesByTarget.containsKey(key)) continue;
+        final number = notes.length + 1;
+        final note = BookNote(id: 'epub-note-$number', kind: kind,
+            label: '$number', text: noteText(element).trim());
+        notes.add(note);
+        notesByTarget[key] = note;
+      }
+    }
+
     String plainText(
       XmlNode node, {
       bool skipNestedLists = false,
@@ -2937,7 +2983,21 @@ class ConversionService {
       if (node is XmlText) return node.value;
       if (node is! XmlElement) return '';
       final tag = node.name.local.toLowerCase();
-      if (tag == 'script' || tag == 'style' || tag == 'noscript' || tag == 'nav') return '';
+      if (tag == 'script' || tag == 'style' || tag == 'noscript' || tag == 'nav' ||
+          epubNoteKind(node) != null || epubBacklink(node)) return '';
+      if (tag == 'a' && basePath != null) {
+        final rawHref = node.getAttribute('href') ?? '';
+        final uri = Uri.tryParse(rawHref);
+        if (uri != null && !uri.hasScheme && !uri.hasAuthority && uri.fragment.isNotEmpty) {
+          try {
+            final path = _resolveEpubPath(basePath, rawHref);
+            final note = notesByTarget['$path#${Uri.decodeComponent(uri.fragment)}'];
+            if (note != null) return note.marker;
+          } on FormatException {
+            // Unsafe local references remain ordinary text.
+          }
+        }
+      }
       if (tag == 'img') {
         final altText = node.getAttribute('alt')?.trim() ?? '';
         final source = node.getAttribute('src')?.trim() ?? '';
@@ -3016,7 +3076,8 @@ class ConversionService {
       }) {
         if (node is! XmlElement) return;
         final tag = node.name.local.toLowerCase();
-        if (tag == 'script' || tag == 'style' || tag == 'noscript' || tag == 'nav') return;
+        if (tag == 'script' || tag == 'style' || tag == 'noscript' || tag == 'nav' ||
+            epubNoteKind(node) != null || epubBacklink(node)) return;
         if (const {'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'title'}.contains(tag) && firstHeading) {
           firstHeading = false;
           final heading = plainText(node, basePath: chapterPath).trim();
@@ -3153,6 +3214,7 @@ class ConversionService {
       sections: sections,
       assets: assets,
       links: links,
+      notes: notes,
       description: description,
       publisher: publisher,
       subjects: subjects,
@@ -3373,6 +3435,9 @@ class ConversionService {
     var koboChapterNumber = 0;
     var koboSpanNumber = 0;
     final noteReferenceCounts = <String, int>{};
+    final noteReferencePaths = <String, List<String>>{};
+    var currentChapterPath = '';
+    final notesChapterPath = 'chapter-${sections.length.toString().padLeft(3, '0')}.xhtml';
     String noteTarget(BookNote note) => 'docx-${note.kind}-${note.id}';
     String noteReferenceId(BookNote note, int occurrence) =>
         '${noteTarget(note)}-ref-$occurrence';
@@ -3456,9 +3521,11 @@ class ConversionService {
         } else if (nextNote != null) {
           final occurrence = (noteReferenceCounts[nextNote.marker] ?? 0) + 1;
           noteReferenceCounts[nextNote.marker] = occurrence;
+          (noteReferencePaths[nextNote.marker] ??= <String>[]).add(currentChapterPath);
           final semantic = epub2 ? '' : ' epub:type="noteref" role="doc-noteref"';
+          final targetPath = currentChapterPath == notesChapterPath ? '' : notesChapterPath;
           output.write('<sup><a id="${_escapeXml(noteReferenceId(nextNote, occurrence))}" '
-              'href="#${_escapeXml(noteTarget(nextNote))}"$semantic>'
+              'href="$targetPath#${_escapeXml(noteTarget(nextNote))}"$semantic>'
               '${_escapeXml(nextNote.label)}</a></sup>');
           cursor = nextIndex + nextNote.marker.length;
         }
@@ -3476,6 +3543,7 @@ class ConversionService {
       final section = sections[index];
       final number = (index + 1).toString().padLeft(3, '0');
       final id = 'chapter-$number';
+      currentChapterPath = '$id.xhtml';
       final href = 'text/$id.xhtml';
       final heading = section.title.isEmpty ? 'Chapter ${index + 1}' : section.title;
       chapterItems.add('<item id="$id" href="$href" media-type="application/xhtml+xml"/>');
@@ -3521,7 +3589,7 @@ class ConversionService {
               final target = _escapeXml(noteTarget(note));
               final backlinks = List<String>.generate(
                 noteReferenceCounts[note.marker] ?? 0,
-                (backlinkIndex) => '<a href="#${_escapeXml(noteReferenceId(note, backlinkIndex + 1))}"'
+                (backlinkIndex) => '<a href="${_escapeXml(noteReferencePaths[note.marker]![backlinkIndex])}#${_escapeXml(noteReferenceId(note, backlinkIndex + 1))}"'
                     '${epub2 ? '' : ' epub:type="backlink" role="doc-backlink"'}>↩</a>',
               ).join(' ');
               final noteTag = epub2 ? 'div' : 'aside';

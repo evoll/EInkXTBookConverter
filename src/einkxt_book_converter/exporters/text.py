@@ -87,6 +87,12 @@ def _raw_html(node: ContentNode) -> str:
 def _inline(node: ContentNode, markdown: bool) -> str:
     tag = node.tag.split('}')[-1].lower()
     text = node.text or ''
+    def prose(value: str) -> str:
+        # XML indentation inside ordinary paragraphs is collapsible whitespace.
+        return re.sub(r'[ \t]*\n[ \t]*', ' ', value) if markdown and tag not in {
+            'code', 'pre', 'raw', 'html'
+        } else value
+    text = prose(text)
     if tag in {'img', 'image'}:
         alt = node.attributes.get('alt', '[image]')
         src = node.attributes.get('src', '')
@@ -101,7 +107,7 @@ def _inline(node: ContentNode, markdown: bool) -> str:
         value = _escape_md(text) if markdown and tag not in {'code', 'pre'} else text
     for child in node.children:
         value += _inline(child, markdown)
-        tail = child.tail or ''
+        tail = prose(child.tail or '')
         value += _escape_md(tail) if markdown else tail
     if not markdown:
         return value
@@ -396,7 +402,7 @@ def _markdown_footnote_definitions(book: BookDocument) -> list[str]:
         def strip_backlinks(parent):
             parent.children = [child for child in parent.children
                                if not (child.tag.split('}')[-1].lower() == 'a' and
-                                       'backlink' in child.attributes.get('rel', '').lower().split())]
+                                       _markdown_semantics(child) & {'backlink', 'doc-backlink'})]
             for child in parent.children:
                 strip_backlinks(child)
         strip_backlinks(clone)
@@ -411,7 +417,83 @@ def _markdown_footnote_definitions(book: BookDocument) -> list[str]:
     return definitions
 
 
+def _markdown_semantics(node: ContentNode) -> set[str]:
+    return {token.lower() for key, value in node.attributes.items()
+            if key.rsplit('}', 1)[-1].split(':')[-1] in {'role', 'rel', 'type'}
+            for token in value.split()}
+
+
+def _prepare_semantic_markdown_notes(book: BookDocument) -> None:
+    """Assign Markdown labels to explicitly linked semantic notes on an export copy."""
+    from ..engine.scoped_links import _paths
+    paths = _paths(book)
+    path_indices = {path: i for i, path in enumerate(paths) if path}
+    targets: dict[tuple[int, str], ContentNode] = {}
+    global_ids: dict[str, list[int]] = {}
+    used = {n.attributes['data-markdown-footnote-label'].casefold() for n in book.walk()
+            if n.attributes.get('data-markdown-footnote-label')}
+    for index, body in enumerate(book.bodies):
+        for node in _walk_node(body):
+            ident = node.attributes.get('id', '')
+            if ident and _markdown_semantics(node) & {'footnote', 'endnote', 'doc-footnote', 'doc-endnote'}:
+                targets[index, ident] = node
+                global_ids.setdefault(ident, []).append(index)
+    references: list[tuple[ContentNode, tuple[int, str]]] = []
+    for index, body in enumerate(book.bodies):
+        for node in _walk_node(body):
+            if node.tag.rsplit('}', 1)[-1].lower() != 'a' or not (
+                _markdown_semantics(node) & {'noteref', 'doc-noteref'}
+            ):
+                continue
+            try:
+                href = urlsplit(node.attributes.get('href', ''))
+            except ValueError:
+                continue
+            if href.scheme or href.netloc or not href.fragment:
+                continue
+            ident = unquote(href.fragment)
+            target_index = index
+            if href.path:
+                target_index = path_indices.get(
+                    posixpath.normpath(posixpath.join(posixpath.dirname(paths[index]), unquote(href.path))), -1)
+            elif (index, ident) not in targets and not paths[index] and len(global_ids.get(ident, [])) == 1:
+                target_index = global_ids[ident][0]
+            key = target_index, ident
+            if key in targets:
+                references.append((node, key))
+    labels: dict[tuple[int, str], str] = {}
+    counters = {'footnote': 0, 'endnote': 0}
+    for _, key in references:
+        if key in labels:
+            continue
+        note = targets[key]
+        label = note.attributes.get('data-markdown-footnote-label', '')
+        if not label:
+            kind = 'endnote' if _markdown_semantics(note) & {'endnote', 'doc-endnote'} else 'footnote'
+            while True:
+                counters[kind] += 1
+                label = f'{kind}-{counters[kind]}'
+                if label.casefold() not in used:
+                    break
+            used.add(label.casefold())
+            note.tag = 'aside'
+            note.attributes['data-markdown-footnote-label'] = label
+            if note.text:
+                note.children.insert(0, ContentNode('p', text=note.text))
+                note.text = None
+        labels[key] = label
+    for ref, key in references:
+        ref.attributes['data-markdown-footnote-ref'] = labels[key]
+
+
 def render_text(book: BookDocument, markdown: bool = False) -> str:
+    if markdown and any(
+        _markdown_semantics(node) & {'footnote', 'endnote', 'doc-footnote', 'doc-endnote'}
+        and not node.attributes.get('data-markdown-footnote-label')
+        for node in book.walk()
+    ):
+        book = deepcopy(book)
+        _prepare_semantic_markdown_notes(book)
     sections=[]
     inferred_title = bool(book.properties.get("title_inferred_from_filename"))
     if book.metadata.title and book.source_format not in {'md', 'markdown'} and not inferred_title:
@@ -550,6 +632,7 @@ def export_markdown(book: BookDocument, path: Path) -> None:
     # exports to different locations remain independent and the caller's model
     # retains its original resource identifiers.
     export_book = deepcopy(book)
+    _prepare_semantic_markdown_notes(export_book)
     _prepare_epub_markdown_navigation(export_book)
     resource_dir = path.parent / f"{path.stem}_resources"
     if resource_dir.is_symlink():

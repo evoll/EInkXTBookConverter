@@ -1,3 +1,11 @@
+## Stage 4.520 — native semantic Markdown notes
+
+- Export explicitly linked native EPUB and FB2 notes as named Markdown footnotes.
+- Preserve repeated references and remove navigation backlinks from definitions.
+- Restore Android EPUB note targets across spine documents and fix cross-chapter note links.
+- Normalize XML indentation in Markdown prose while retaining code whitespace.
+- Synchronize version 0.4.520 and Android build 4520. Desktop releases remain deferred.
+
 ## Stage 4.519 — Android FB2 helper scope
 
 - Move the FB2 backlink filtering helper into the FB2 importer.

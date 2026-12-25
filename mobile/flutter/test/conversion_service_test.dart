@@ -1001,6 +1001,21 @@ void main() {
     expect(text, contains('[^footnote-1]: A note.'));
   });
 
+  test('resolves EPUB notes across chapters on Android', () async {
+    const markdown = '# First\n\nText[^alpha].\n\n# Second\n\nAgain[^alpha].\n\n[^alpha]: Shared note.';
+    final epub = await service.convert(fileName: 'notes.md',
+        input: Uint8List.fromList(utf8.encode(markdown)), outputFormat: 'epub');
+    final archive = ZipDecoder().decodeBytes(epub.bytes);
+    final chapters = archive.files.where((file) => file.name.contains('/text/chapter-') && file.name.endsWith('.xhtml'))
+        .map((file) => utf8.decode(file.content as List<int>)).toList();
+    expect(chapters.length, greaterThan(1));
+    expect(chapters.first, contains('href="chapter-'));
+    final result = await service.convert(fileName: 'notes.epub', input: epub.bytes, outputFormat: 'md');
+    final text = utf8.decode(result.bytes);
+    expect(RegExp(r'\[\^footnote-1\]').allMatches(text).length, 3);
+    expect(text, contains('[^footnote-1]: Shared note.'));
+  });
+
   test('preserves standard FB2 note references and bodies in EPUB', () async {
     const fb2 = '<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" '
         'xmlns:l="http://www.w3.org/1999/xlink">'
