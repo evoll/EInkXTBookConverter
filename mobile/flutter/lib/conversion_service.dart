@@ -4757,7 +4757,7 @@ class ConversionService {
           previous?.style == styleName) {
         end = previous?.end;
       }
-      var current = end == null ? (level?.start ?? 1) - 1 : end;
+      var current = end ?? ((level?.start ?? 1) - 1);
       for (final item in list.childElements.where((element) => element.name.local == 'list-item')) {
         final explicitStart = int.tryParse(_officeAttribute(item, 'start-value'));
         current = explicitStart != null && explicitStart > 0 ? explicitStart : current + 1;

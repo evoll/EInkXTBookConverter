@@ -1,3 +1,11 @@
+## Stage 4.535 — DOCX list export and package interoperability
+
+- Preserve ordered-list formats, starts, restarts and nested levels in native and Web DOCX exports.
+- Write default package namespaces for content types and relationships so LibreOffice can open native DOCX files.
+- Correct the Android analyzer warning in ODT continuation handling.
+- Add native, browser and LibreOffice list regression tests.
+- Synchronize version 0.4.535 and Android build 4535. Desktop releases remain deferred.
+
 ## Stage 4.534 — Continued OpenDocument lists
 
 - Preserve explicit and style-based list continuation in native, Web and Android ODT imports.

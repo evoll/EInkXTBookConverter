@@ -685,3 +685,29 @@ def test_browser_odt_continued_numbering(browser_page, tmp_path):
         (None, None), (None, None), ("a", None), (None, "2"), (None, "3"),
         (None, "8"), (None, "10"),
     ]
+
+
+def test_browser_docx_preserves_ordered_list_formats_and_restarts(browser_page, tmp_path):
+    import xml.etree.ElementTree as ET
+    import zipfile
+    from einkxt_book_converter.importers.office import import_docx
+
+    source = b'<html><body><ol type="A" start="3"><li>First<ol type="i" start="4"><li>Nested</li></ol></li><li value="8">Jump</li><li>After</li></ol><ol><li>Independent</li></ol><ul><li>Bullet</li></ul></body></html>'
+    encoded = browser_page.evaluate("""async data => {
+      const {convertBook}=await import('./local-converter.js');
+      const file=new File([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],'source.html');
+      const result=await convertBook(file,'docx',{});
+      return btoa(Array.from(new Uint8Array(await result.blob.arrayBuffer()),c=>String.fromCharCode(c)).join(''));
+    }""", base64.b64encode(source).decode())
+    output = tmp_path / "browser.docx"
+    output.write_bytes(base64.b64decode(encoded))
+    w = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    with zipfile.ZipFile(output) as archive:
+        numbering = ET.fromstring(archive.read("word/numbering.xml"))
+        assert {"upperLetter", "lowerRoman", "decimal", "bullet"} <= {
+            node.get(w + "val") for node in numbering.iter(w + "numFmt")}
+        assert {"3", "4", "8"} <= {node.get(w + "val") for node in numbering.iter(w + "startOverride")}
+    lists = [node for node in import_docx(output).walk() if node.tag in {"ol", "ul"}]
+    assert [(node.tag, node.attributes.get("type"), node.attributes.get("start")) for node in lists] == [
+        ("ol", "A", "3"), ("ol", "i", "4"), ("ol", "A", "8"), ("ol", None, None), ("ul", None, None),
+    ]

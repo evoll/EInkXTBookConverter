@@ -124,6 +124,14 @@ def _bookmark(parent: ET.Element, original: str, names: dict[str, str], start: b
     ET.SubElement(parent, _q(W_NS, tag), attrs)
 
 
+def _package_xml(root: ET.Element, prefix: str) -> bytes:
+    # Office package readers may require the package namespace to be the default.
+    data = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+    name = prefix.encode("ascii")
+    return data.replace(b"<" + name + b":", b"<").replace(b"</" + name + b":", b"</").replace(
+        b"xmlns:" + name + b"=", b"xmlns=")
+
+
 def _docx_relationships_xml(relationships: list[dict[str, str]]) -> bytes:
     root = ET.Element(_q(REL_NS, "Relationships"))
     for item in relationships:
@@ -131,7 +139,7 @@ def _docx_relationships_xml(relationships: list[dict[str, str]]) -> bytes:
         if item.get("external"):
             attrs["TargetMode"] = "External"
         ET.SubElement(root, _q(REL_NS, "Relationship"), attrs)
-    return ET.tostring(root, encoding="utf-8", xml_declaration=True)
+    return _package_xml(root, "rel")
 
 
 def _render_image(parent: ET.Element, node: ContentNode, images: dict[str, tuple[str, bytes, str]],
@@ -306,7 +314,8 @@ def _paragraph(parent: ET.Element, node: ContentNode, *, style: str = "",
                relationships: list[dict[str, str]], relationship_ids: dict[tuple[str, str], str],
                bookmark_names: dict[str, str], bookmark_ids: dict[str, int],
                diagnostics: list[str], image_counter: list[int],
-               note_ids: dict[str, tuple[str, int]] | None = None) -> ET.Element:
+               note_ids: dict[str, tuple[str, int]] | None = None,
+               list_numbers: list | None = None) -> ET.Element:
     paragraph = ET.SubElement(parent, _q(W_NS, "p"))
     properties = None
     if style or num_id is not None:
@@ -441,13 +450,25 @@ def _render_block(node: ContentNode, parent: ET.Element, context: dict[str, obje
         _paragraph(parent, node, style=f"Heading{tag[1]}", **context)
         return
     if tag in {"ul", "ol"}:
-        num_id = 1 if tag == "ul" else 2
+        formats = {"1": 1, "a": 2, "A": 3, "i": 4, "I": 5}
+        abstract_id = formats.get(node.attributes.get("type", "1"), 1) if tag == "ol" else 0
+        level = min(8, list_level)
+        def positive(value: str, fallback: int) -> int:
+            return int(value) if value.isascii() and value.isdecimal() and len(value) < 10 and int(value) > 0 else fallback
+        current = positive(node.attributes.get("start", ""), 1)
+        numbers = context.get("list_numbers")
+        def allocate(start: int) -> int:
+            if numbers is None:
+                return 1 if tag == "ul" else 2
+            numbers.append((abstract_id, level, start))
+            return len(numbers) + 2
+        num_id = allocate(current)
         for child in node.children:
             if child.tag.rsplit("}", 1)[-1].lower() == "li":
-                try:
-                    level = int(child.attributes.get("data-list-level", "0"))
-                except ValueError:
-                    level = 0
+                explicit = positive(child.attributes.get("value", ""), current)
+                if explicit != current:
+                    current = explicit
+                    num_id = allocate(current)
                 nested_lists = [nested for nested in child.children
                                 if nested.tag.rsplit("}", 1)[-1].lower() in {"ul", "ol"}]
                 inline_item = ContentNode(
@@ -456,10 +477,10 @@ def _render_block(node: ContentNode, parent: ET.Element, context: dict[str, obje
                               if nested.tag.rsplit("}", 1)[-1].lower() not in {"ul", "ol"}],
                 )
                 if child.attributes.get("style") == "list-style-type: none":
-                    # The source supplies an explicit composite marker.
                     _paragraph(parent, inline_item, **context)
                 else:
                     _paragraph(parent, inline_item, num_id=num_id, level=level, **context)
+                current += 1
                 for nested in nested_lists:
                     _render_block(nested, parent, context, num_id, level + 1)
             else:
@@ -524,10 +545,11 @@ def _styles_xml() -> bytes:
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
 
-def _numbering_xml() -> bytes:
+def _numbering_xml(instances: list[tuple[int, int, int]] | None = None) -> bytes:
     root = ET.Element(_q(W_NS, "numbering"))
     bullet_chars = ("•", "◦", "▪", "▫", "●", "○", "■", "□", "‣")
-    for abstract_id, fmt in ((0, "bullet"), (1, "decimal")):
+    formats = ("bullet", "decimal", "lowerLetter", "upperLetter", "lowerRoman", "upperRoman")
+    for abstract_id, fmt in enumerate(formats):
         abstract = ET.SubElement(root, _q(W_NS, "abstractNum"), {_q(W_NS, "abstractNumId"): str(abstract_id)})
         ET.SubElement(abstract, _q(W_NS, "multiLevelType"), {_q(W_NS, "val"): "multilevel"})
         for level_index in range(9):
@@ -541,12 +563,17 @@ def _numbering_xml() -> bytes:
             tabs = ET.SubElement(ppr, _q(W_NS, "tabs"))
             position = 720 * (level_index + 1)
             ET.SubElement(tabs, _q(W_NS, "tab"), {_q(W_NS, "val"): "num", _q(W_NS, "pos"): str(position)})
-            ET.SubElement(ppr, _q(W_NS, "ind"), {
-                _q(W_NS, "left"): str(position), _q(W_NS, "hanging"): "360",
-            })
-    for num_id, abstract_id in ((1, 0), (2, 1)):
+            ET.SubElement(ppr, _q(W_NS, "ind"), {_q(W_NS, "left"): str(position), _q(W_NS, "hanging"): "360"})
+    for num_id, abstract_id, level, start in [
+        (1, 0, 0, 1), (2, 1, 0, 1),
+        *((index + 3, abstract_id, level, start)
+          for index, (abstract_id, level, start) in enumerate(instances or [])),
+    ]:
         num = ET.SubElement(root, _q(W_NS, "num"), {_q(W_NS, "numId"): str(num_id)})
         ET.SubElement(num, _q(W_NS, "abstractNumId"), {_q(W_NS, "val"): str(abstract_id)})
+        if start != 1:
+            override = ET.SubElement(num, _q(W_NS, "lvlOverride"), {_q(W_NS, "ilvl"): str(level)})
+            ET.SubElement(override, _q(W_NS, "startOverride"), {_q(W_NS, "val"): str(start)})
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
 
@@ -616,7 +643,7 @@ def _content_types(image_payloads: dict[str, tuple[str, bytes]], note_kinds: set
             "PartName": f"/word/{filename}.xml",
             "ContentType": f"application/vnd.openxmlformats-officedocument.wordprocessingml.{filename}+xml",
         })
-    return ET.tostring(root, encoding="utf-8", xml_declaration=True)
+    return _package_xml(root, "ct")
 
 
 def _word_notes_xml(kind: str, notes: list[ContentNode], context: dict[str, object]) -> bytes:
@@ -657,10 +684,12 @@ def _root_relationships() -> bytes:
     ):
         ET.SubElement(root, _q(REL_NS, "Relationship"), {
             "Id": rid,
-            "Type": f"http://schemas.openxmlformats.org/officeDocument/2006/relationships/{kind}",
+            "Type": ("http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties"
+                     if kind == "core-properties" else
+                     f"http://schemas.openxmlformats.org/officeDocument/2006/relationships/{kind}"),
             "Target": target,
         })
-    return ET.tostring(root, encoding="utf-8", xml_declaration=True)
+    return _package_xml(root, "rel")
 
 
 def _app_properties() -> bytes:
@@ -776,6 +805,7 @@ def export_docx(book: BookDocument, path: Path) -> None:
         "diagnostics": diagnostics,
         "image_counter": image_counter,
         "note_ids": note_ids,
+        "list_numbers": [],
     }
     if book.cover_bytes:
         cover_node = ContentNode("p", children=[ContentNode("img", attributes={"src": "cover", "alt": "Cover"})])
@@ -808,7 +838,7 @@ def export_docx(book: BookDocument, path: Path) -> None:
         archive.writestr("_rels/.rels", _root_relationships())
         archive.writestr("word/document.xml", ET.tostring(document, encoding="utf-8", xml_declaration=True))
         archive.writestr("word/styles.xml", _styles_xml())
-        archive.writestr("word/numbering.xml", _numbering_xml())
+        archive.writestr("word/numbering.xml", _numbering_xml(context["list_numbers"]))
         archive.writestr("word/_rels/document.xml.rels", _docx_relationships_xml(relationships))
         for kind in note_kinds:
             filename = "footnotes" if kind == "footnote" else "endnotes"
