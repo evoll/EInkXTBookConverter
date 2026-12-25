@@ -1,3 +1,10 @@
+## Stage 4.485 — beta acceptance coverage
+
+- Test native storage failures and recovery across a 120-book library.
+- Exercise folder import, keyboard labels and simulated quota recovery in the browser matrix.
+- Add independently generated DOCX/PDF fixtures and HTTPS reverse-proxy candidate smoke checks.
+- Synchronize version 0.4.485 and Android build 4485. Desktop releases remain deferred.
+
 ## Stage 4.484 — server failure recovery
 
 - Explain server capacity and upload-limit errors in the browser.

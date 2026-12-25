@@ -123,6 +123,7 @@ jobs:
             sleep 2
           done
           python "$GITHUB_WORKSPACE/tools/smoke_api_http.py" --version "$VERSION"
+          bash "$GITHUB_WORKSPACE/tools/smoke_vps_https.sh" "$VERSION" "$PWD"
       - uses: actions/upload-artifact@v7
         with:
           name: EInkXTBookConverter-${{ steps.version.outputs.version }}-beta-candidate

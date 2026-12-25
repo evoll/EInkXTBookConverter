@@ -120,7 +120,7 @@ jobs:
       - name: Check browser navigation and FictionBook round trips
         env:
           EINKXT_TEST_BROWSER: ${{ matrix.browser }}
-        run: python -m pytest -q tests_web/test_navigation_matrix.py
+        run: python -m pytest -q tests_web/test_navigation_matrix.py tests_web/test_folder_acceptance.py
 
   markdown-conformance:
     runs-on: ubuntu-latest
