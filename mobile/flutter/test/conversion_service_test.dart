@@ -1171,6 +1171,24 @@ void main() {
     expect(repeated, isNot(contains('<keywords>unrecognised')));
   });
 
+  test('does not duplicate notes embedded in the main FictionBook body', () async {
+    const source = '<FictionBook xmlns:l="http://www.w3.org/1999/xlink">'
+        '<body><section><p>Text <a type="note" l:href="#n1">1</a>.</p></section>'
+        '<section id="n1"><p>Embedded note text.</p></section></body></FictionBook>';
+    final fb2 = await service.convert(
+      fileName: 'notes.fb2', input: Uint8List.fromList(utf8.encode(source)), outputFormat: 'fb2');
+    final text = utf8.decode(fb2.bytes);
+    expect(text.split('Embedded note text.').length - 1, 1);
+    final fb3 = await service.convert(
+      fileName: 'notes.fb2', input: Uint8List.fromList(utf8.encode(source)), outputFormat: 'fb3');
+    final epub = await service.convert(
+      fileName: 'notes.fb3', input: fb3.bytes, outputFormat: 'epub');
+    final archive = ZipDecoder().decodeBytes(epub.bytes);
+    final chapters = archive.files.where((file) => file.name.endsWith('.xhtml'))
+        .map((file) => utf8.decode(file.content as List<int>)).join();
+    expect(chapters.split('Embedded note text.').length - 1, 1);
+  });
+
   test('preserves auxiliary FB2 bodies without duplicating indexed notes', () async {
     const source = '<FictionBook xmlns:l="http://www.w3.org/1999/xlink">'
         '<body><section><p>Main <a type="note" l:href="#n1">1</a></p></section></body>'

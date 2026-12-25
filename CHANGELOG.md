@@ -1,3 +1,9 @@
+## Stage 4.564 — Embedded Android FictionBook notes
+
+- Exclude indexed note targets from prose even when they occur in the main body.
+- Test FB2 and FB3 conversion with an embedded note.
+- Synchronize version 0.4.564 and Android build 4564. Desktop releases remain deferred.
+
 ## Stage 4.563 — Android FB2 genre round trips
 
 - Mark the generated FB2 genre as a placeholder with zero match weight.

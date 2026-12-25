@@ -6133,7 +6133,7 @@ class ConversionService {
     for (final body in bodies) {
       final auxiliary = !identical(body, primaryBody);
       bool isIndexedNote(XmlElement element) =>
-          auxiliary && noteByTarget.containsKey(element.getAttribute('id'));
+          noteByTarget.containsKey(element.getAttribute('id'));
       void collectFb2Block(XmlElement element, List<String> destination) {
         if (element.name.local == 'section' || isIndexedNote(element)) return;
         if (element.name.local == 'table') {
