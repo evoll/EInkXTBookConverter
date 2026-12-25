@@ -105,3 +105,32 @@ EPUB 3 export. Castle Rackrent must contain 50 explicit notes and backlinks.
 The optional FictionBook round trips check note and backlink counts and
 fragment issues through FB2 and FB3.zip. With this option, regressions also
 fail the check. The check does not compare visual layout or every link identity.
+
+## Independent DOCX and PDF acceptance
+
+The extended manifest includes two DOCX examples from
+[docx-a11y](https://github.com/ThirstyHead/docx-a11y) (MIT repository license)
+and a two-column PDF from [Sample-PDF-files](https://github.com/fynepdf/Sample-PDF-files)
+(CC0). Downloads are hash-verified and are not committed. The DOCX checks
+require tables and images in the imported source. The PDF check requires
+extractable text. These are sample documents, not a substitute for review of
+arbitrary production files.
+
+Run just these sources with
+
+```sh
+python tools/extended_corpus_smoke.py --download --cache /path/to/cache \
+  --id bread-docx --id bread-accessibility-docx --id two-column-pdf \
+  --report /path/to/office-pdf.json
+```
+
+For visual review of a local PDF, install the `pdf-ocr` extra and run
+
+```sh
+python tools/render_conversion_review.py input.pdf --output new-review-directory --pages 6
+```
+
+Open `index.html` in the output directory. It compares rendered source pages
+with PDF pages produced through EPUB reflow. Page counts and images can
+differ. The report does not assign a visual-fidelity score. The source remains
+unchanged. Review links, notes, reading order and tables manually.

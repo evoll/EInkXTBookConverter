@@ -89,15 +89,32 @@ def main() -> int:
     parser.add_argument("--download", action="store_true")
     parser.add_argument("--report", type=Path)
     parser.add_argument("--diagnostics", action="store_true", help="Also measure lossy or optional derived formats")
+    parser.add_argument("--id", action="append", default=[], help="Run only this corpus ID; repeatable")
     args = parser.parse_args()
+    entries = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    unknown = set(args.id) - {entry["id"] for entry in entries}
+    if unknown:
+        parser.error("Unknown corpus IDs: " + ", ".join(sorted(unknown)))
     books = []
     with tempfile.TemporaryDirectory(prefix="einkxt-extended-") as directory:
-        for entry in json.loads(MANIFEST.read_text(encoding="utf-8")):
+        for entry in entries:
+            if args.id and entry["id"] not in args.id:
+                continue
             result = {"id": entry["id"], "routes": []}
             books.append(result)
             try:
                 source = prepare(entry, args.cache, args.download)
-                expected = fingerprint(import_native_book(source))
+                book = import_native_book(source)
+                tags = {node.tag.lower() for node in book.walk()}
+                missing = set(entry.get("required_tags", [])) - tags
+                if missing:
+                    raise ValueError("Source is missing expected structures: " + ", ".join(sorted(missing)))
+                from einkxt_book_converter.engine.native import _normalized_text_signature
+                if len(_normalized_text_signature(book)) < entry.get("min_text_characters", 0):
+                    raise ValueError("Source text is shorter than expected")
+                expected = fingerprint(book)
+                result["source_sha256"] = entry["sha256"]
+                del book
             except Exception as exc:
                 result["error"] = str(exc)
                 continue

@@ -221,5 +221,52 @@
       "fb2",
       "fb3.zip"
     ]
+  },
+  {
+    "id": "bread-docx",
+    "filename": "bread.docx",
+    "source": "https://raw.githubusercontent.com/ThirstyHead/docx-a11y/main/examples/No%20Knead%20Bread.docx",
+    "sha256": "b6d501b8f30802780651fadde6cf1ef4e9f4caadea317a423d2edcf3dd272744",
+    "credit": "docx-a11y example, MIT repository license",
+    "routes": [
+      "epub",
+      "fb2"
+    ],
+    "required_tags": [
+      "h1",
+      "table",
+      "img"
+    ]
+  },
+  {
+    "id": "bread-accessibility-docx",
+    "filename": "bread-test.docx",
+    "source": "https://raw.githubusercontent.com/ThirstyHead/docx-a11y/main/examples/No%20Knead%20Bread-test.docx",
+    "sha256": "b24c06cbbb4659e467929b0560c11b88ae4139be3ed6746f628829f21db6b69b",
+    "credit": "docx-a11y accessibility test example, MIT repository license",
+    "routes": [
+      "epub",
+      "fb2"
+    ],
+    "required_tags": [
+      "table",
+      "img"
+    ]
+  },
+  {
+    "id": "two-column-pdf",
+    "filename": "columns.pdf",
+    "source": "https://raw.githubusercontent.com/fynepdf/Sample-PDF-files/main/samples/sample-two-column.pdf",
+    "sha256": "e8de0c07ddcf0c55176d742f3ede362129a68d621c83632bacd138dc5c159b74",
+    "credit": "Sample-PDF-files, CC0 1.0",
+    "routes": [
+      "epub",
+      "fb2"
+    ],
+    "min_text_characters": 1000,
+    "required_tags": [
+      "h1",
+      "h2"
+    ]
   }
 ]

@@ -94,6 +94,9 @@ Do not store a book as a flat list of paragraphs.
 - Preserve page geometry when PDF is the target.
 - When converting PDF to reflowable formats, extract reading order, paragraphs,
   headings, footnotes, tables and images; report uncertain reconstruction.
+- Native text import recognizes standalone bold headings when their font size
+  is clearly larger than the dominant body text. This heuristic does not
+  reconstruct the original page layout.
 - OCR is an optional separate step for image-only pages. Never promise exact
   reflow reconstruction from arbitrary PDFs.
 - Android filters text baselines outside the page CropBox. All three engines

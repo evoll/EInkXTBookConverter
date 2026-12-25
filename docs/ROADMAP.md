@@ -1,3 +1,10 @@
+## Stage 4.486 — independent document review
+
+- Add hash-pinned independent DOCX and two-column PDF samples to the extended corpus.
+- Recover clear standalone bold PDF headings in native text import.
+- Generate local source/reflow PDF previews for visual inspection.
+- Synchronize version 0.4.486 and Android build 4486. Desktop releases remain deferred.
+
 ## Stage 4.485 — beta acceptance coverage
 
 - Test native storage failures and recovery across a 120-book library.

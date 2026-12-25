@@ -87,6 +87,50 @@ def _ordered_page_text(page) -> str:
     return "\n".join(line[2] for column in (left, right) for line in sorted(column, key=lambda l: (-l[1], l[0])))
 
 
+def _pdf_heading_nodes(page, extracted: str) -> list[ContentNode] | None:
+    """Recover clearly larger bold headings only when they occur in extracted order."""
+    from collections import Counter
+    sizes: Counter[float] = Counter()
+    candidates = []
+    def visit(text, _cm, _tm, font, size):
+        label = " ".join((text or "").split())
+        if not label or not isinstance(size, (int, float)) or not 0 < size < 200:
+            return
+        sizes[round(size, 1)] += len(label)
+        font_name = str((font or {}).get("/BaseFont", "")).lower()
+        if ("bold" in font_name or "black" in font_name) and len(label) <= 120 and "\n" not in text.strip():
+            candidates.append((label, size))
+    page.extract_text(visitor_text=visit)
+    if not sizes or not candidates or len(candidates) > 200:
+        return None
+    body_size = sizes.most_common(1)[0][0]
+    headings = [(label, size) for label, size in candidates if size >= body_size * 1.1]
+    if not headings:
+        return None
+    # Match in extraction order, preserving existing paragraph boundaries.
+    position = 0
+    nodes = []
+    def add_paragraphs(fragment):
+        for chunk in re.split(r"\n[ \t]*\n+", fragment):
+            lines = [line.strip() for line in chunk.splitlines() if line.strip()]
+            if lines:
+                nodes.append(ContentNode("p", text=" ".join(lines)))
+    for label, size in headings:
+        pattern = r"\s+".join(re.escape(word) for word in label.split())
+        match = re.search(r"(?m)^[ \t]*" + pattern + r"[ \t]*$", extracted[position:])
+        if not match:
+            continue
+        start, end = position + match.start(), position + match.end()
+        add_paragraphs(extracted[position:start])
+        nodes.append(ContentNode("h1" if size >= body_size * 1.4 else "h2", text=label))
+        position = end
+    if not nodes:
+        return None
+    add_paragraphs(extracted[position:])
+    return nodes
+
+
+
 def import_pdf(path: Path, options=None) -> BookDocument:
     path = Path(path)
     try:
@@ -219,6 +263,11 @@ def import_pdf(path: Path, options=None) -> BookDocument:
                 if not extracted.strip():
                     pages_without_text += 1
                     continue
+                if not should_ocr:
+                    structured = _pdf_heading_nodes(page, extracted)
+                    if structured:
+                        paragraphs.extend(structured)
+                        continue
                 # Preserve blank-line paragraph boundaries. Single line breaks are
                 # treated as PDF line wraps; this is conservative for prose but can
                 # affect poetry and other intentionally line-oriented content.
