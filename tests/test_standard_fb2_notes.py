@@ -106,7 +106,8 @@ def test_epub_linked_notes_outside_spine_export_to_markdown(tmp_path, kind):
           <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Notes</dc:title></metadata>
           <manifest><item id="a" href="text/a.xhtml" media-type="application/xhtml+xml"/>
           <item id="b" href="text/b.xhtml" media-type="application/xhtml+xml"/>
-          <item id="n" href="notes.xhtml" media-type="application/xhtml+xml"/></manifest>
+          <item id="n" href="notes.xhtml" media-type="application/xhtml+xml"/>
+          <item id="image" href="images/pixel.png" media-type="image/png"/></manifest>
           <spine><itemref idref="a"/><itemref idref="b"/></spine></package>''')
         for chapter in ('a', 'b'):
             archive.writestr(f'OEBPS/text/{chapter}.xhtml', '''<html xmlns="http://www.w3.org/1999/xhtml"
@@ -114,7 +115,10 @@ def test_epub_linked_notes_outside_spine_export_to_markdown(tmp_path, kind):
               <a epub:type="noteref" href="../notes.xhtml#n%C3%B4te">1</a>.</p></body></html>''')
         archive.writestr('OEBPS/notes.xhtml', f'''<html xmlns="http://www.w3.org/1999/xhtml"
           xmlns:epub="http://www.idpf.org/2007/ops"><body><aside id="nôte" epub:type="{kind}">
-          <p>Outside note.</p><a epub:type="backlink" href="text/a.xhtml">↩</a></aside></body></html>''')
+          <p>Outside note.<img src="images/pixel.png" alt="pixel"/></p><a epub:type="backlink" href="text/a.xhtml">↩</a></aside></body></html>''')
+        import base64
+        archive.writestr('OEBPS/images/pixel.png', base64.b64decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII='))
     book = import_epub(source)
     result = render_text(book, markdown=True)
     assert result.count(f'[^{kind}-1]') == 3
@@ -137,3 +141,15 @@ def test_epub_linked_notes_outside_spine_export_to_markdown(tmp_path, kind):
     roundtrip = render_text(restored_book, markdown=True)
     assert roundtrip.count('[^footnote-1]') == 3
     assert 'Outside note' in roundtrip and '↩' not in roundtrip
+    from einkxt_book_converter.exporters.docx import export_docx
+    from einkxt_book_converter.importers.office import import_docx
+    docx = tmp_path / 'out.docx'
+    export_docx(book, docx)
+    word_roundtrip = render_text(import_docx(docx), markdown=True)
+    with zipfile.ZipFile(docx) as archive:
+        part = 'footnotes' if kind == 'footnote' else 'endnotes'
+        assert b'drawing' in archive.read(f'word/{part}.xml')
+        assert b'/image' in archive.read(f'word/_rels/{part}.xml.rels')
+    assert list((tmp_path / 'out_resources').glob('*.png'))
+    assert word_roundtrip.count(f'[^{kind}-1]') == 3
+    assert 'Outside note' in word_roundtrip

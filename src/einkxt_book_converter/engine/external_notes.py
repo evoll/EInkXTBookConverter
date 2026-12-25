@@ -79,6 +79,18 @@ def materialize_external_epub_notes(book: BookDocument) -> None:
                     ident = fresh_id('einkxt-external-note')
                     note = deepcopy(cached[path][target_key[1]])
                     note.attributes['id'] = ident
+                    # Match the importer's manifest-relative image paths.
+                    for child in walk(note):
+                        if child.tag.rsplit('}', 1)[-1].lower() != 'img':
+                            continue
+                        src = child.attributes.get('src', '')
+                        try:
+                            image = urlsplit(src)
+                        except ValueError:
+                            continue
+                        if src and not image.scheme and not image.netloc and image.path:
+                            child.attributes['src'] = posixpath.normpath(
+                                posixpath.join(posixpath.dirname(path), unquote(image.path)))
                     note.tag = 'aside'
                     kinds = semantic_tokens(note)
                     note.attributes['{http://www.idpf.org/2007/ops}type'] = (

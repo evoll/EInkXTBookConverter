@@ -1,9 +1,9 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.524.0';
-import {writeKf8} from './kf8-browser.js?v=4.524.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.525.0';
+import {writeKf8} from './kf8-browser.js?v=4.525.0';
 import MarkdownIt from './vendor/markdown-it/markdown-it.esm.min.mjs';
 import markdownFootnotes from './vendor/markdown-it/markdown-it-footnote.mjs';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.524.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.525.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -340,7 +340,7 @@ function htmlToMarkdown(html){
 }
 function markdownChapters(book){
  const docs=book.chapters.map(ch=>new DOMParser().parseFromString(sanitize(ch.html),'text/html'));
- const candidates=new Map(),used=new Set(),references=[],counters={footnote:0,endnote:0};
+ const candidates=new Map(),globalCandidates=new Map(),used=new Set(),references=[],counters={footnote:0,endnote:0};
  const externalDocuments=new Map();
  const key=(path,id)=>path+'\u0000'+id;
  for(const [index,doc] of docs.entries()){
@@ -355,7 +355,11 @@ function markdownChapters(book){
     ['footnote','doc-footnote'].some(t=>tokens.has(t))?'footnote':'';
    const encoded=[...note.classList].find(name=>name.startsWith('einkxt-md-label-'))?.slice('einkxt-md-label-'.length)||'';
    const original=note.getAttribute('data-markdown-footnote-label')||unhexText(encoded);
-   if(note.id&&(kind||original))candidates.set(key(path,note.id),{note,kind:kind||'footnote',original,referenced:false});
+   if(note.id&&(kind||original)){
+    const candidate={note,kind:kind||'footnote',original,referenced:false};
+    candidates.set(key(path,note.id),candidate);
+    globalCandidates.set(note.id,globalCandidates.has(note.id)?null:candidate);
+   }
   }
  }
  for(const [index,doc] of docs.entries()){
@@ -387,11 +391,18 @@ function markdownChapters(book){
      if(kind){
       const holder=doc.createElement('div');holder.innerHTML=sanitize(source.outerHTML);
       const note=holder.firstElementChild;
-      if(note){doc.body.append(note);candidates.set(targetKey,{note,kind,original:note.getAttribute('data-markdown-footnote-label')||'',referenced:false});}
+      if(note){
+       for(const image of note.querySelectorAll('img[src]')){
+        let imagePath;try{imagePath=pathResolve(pathBase(target),image.getAttribute('src'));}catch{continue;}
+        const resource=(book.resources||[]).find(r=>r.sourcePath===imagePath&&/^image\/(?:png|jpeg|gif|webp)$/i.test(r.media||''));
+        if(resource)image.setAttribute('src',toDataUri(resource));
+       }
+       doc.body.append(note);candidates.set(targetKey,{note,kind,original:note.getAttribute('data-markdown-footnote-label')||'',referenced:false});
+      }
      }
     }
    }
-   const candidate=candidates.get(targetKey);
+   const candidate=candidates.get(targetKey)||(!relative&&!chapter.sourcePath?globalCandidates.get(id):null);
    if(candidate){candidate.referenced=true;references.push({link,candidate});}
   }
  }
@@ -553,6 +564,58 @@ function readFb2(s){
  if(coverResource){book.coverData=coverResource.data;book.coverMediaType=coverResource.media;}
  return book;
 }
+// Materialize explicitly linked local EPUB notes outside the spine before
+// serializers that require a single document or native note parts.
+function materializeExternalNotes(book){
+ if(!book.chapters?.some(ch=>ch.sourcePath)||!book.resources?.length)return book;
+ const resources=new Map(book.resources.filter(r=>/^(?:application\/xhtml\+xml|text\/html)$/i.test(r.media||'')).map(r=>[r.sourcePath,r]));
+ if(!resources.size)return book;
+ const docs=book.chapters.map(ch=>new DOMParser().parseFromString('<html><body>'+sanitize(ch.html)+'</body></html>','text/html'));
+ const occupied=new Set(docs.flatMap(doc=>[...doc.body.querySelectorAll('[id]')].map(el=>el.id)));
+ const sources=new Map(),notes=new Map();let sequence=0;
+ const fresh=prefix=>{let id;do{id=prefix+'-'+(++sequence);}while(occupied.has(id));occupied.add(id);return id;};
+ const localHref=(from,to,id)=> (from===to?'':relativePath(from,to))+'#'+encodeURIComponent(id);
+ for(const [index,doc] of docs.entries()){
+  const chapter=book.chapters[index];
+  for(const link of doc.body.querySelectorAll('a[href]')){
+   const tokens=semanticTokens(link);
+   if(!tokens.has('noteref')&&!tokens.has('doc-noteref'))continue;
+   const href=link.getAttribute('href')||'',hash=href.indexOf('#');
+   if(hash<=0)continue;
+   let path,id;
+   try{path=pathResolve(pathBase(chapter.sourcePath||''),href.slice(0,hash));id=decodeURIComponent(href.slice(hash+1));}catch{continue;}
+   const resource=resources.get(path);if(!resource||!id)continue;
+   if(!sources.has(path))sources.set(path,new DOMParser().parseFromString(utf8.decode(resource.data),'text/html'));
+   const original=sources.get(path).getElementById(id);if(!original)continue;
+   const kinds=semanticTokens(original);
+   if(!['footnote','endnote','doc-footnote','doc-endnote'].some(t=>kinds.has(t)))continue;
+   const key=path+'\0'+id;
+   let note=notes.get(key);
+   if(!note){
+    const holder=doc.createElement('div');holder.innerHTML=sanitize(original.outerHTML);
+    const copy=holder.firstElementChild;if(!copy)continue;
+    // Resource URLs in the note are relative to its own XHTML document.
+    for(const image of copy.querySelectorAll('img[src]')){
+     const src=image.getAttribute('src')||'';
+     if(/^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(src))continue;
+     try{const resolved=pathResolve(pathBase(path),src);
+      image.setAttribute('src',relativePath(chapter.sourcePath,resolved));
+     }catch{image.removeAttribute('src');}
+    }
+    const target=fresh('einkxt-external-note');copy.id=target;
+    for(const back of copy.querySelectorAll('a')){const t=semanticTokens(back);if(t.has('backlink')||t.has('doc-backlink'))back.remove();}
+    doc.body.append(copy);note={index,target,element:copy};notes.set(key,note);
+   }
+   const refId=link.id||fresh('einkxt-external-ref');link.id=refId;
+   link.setAttribute('href',localHref(chapter.sourcePath,book.chapters[note.index].sourcePath,note.target));
+   const back=doc.createElement('a');back.setAttribute('role','doc-backlink');back.setAttribute('epub:type','backlink');
+   back.setAttribute('href',localHref(book.chapters[note.index].sourcePath,chapter.sourcePath,refId));back.textContent='↩';
+   note.element.append(back);
+  }
+ }
+ if(!notes.size)return book;
+ return {...book,chapters:book.chapters.map((chapter,index)=>({...chapter,html:docs[index].body.innerHTML}))};
+}
 function fictionBookTargets(book){
  const paths=[],targets=new Map(),globalIds=new Map(),notes=[],key=(path,id)=>path+'\0'+id;
  for(const [index,ch] of book.chapters.entries()){
@@ -605,6 +668,7 @@ function htmlToFb2(ch,index,b,imageIds,context,fragment=null){
  return [...d.body.childNodes].map(render).join('');
 }
 function toFb2(b,opts={}){
+ b=materializeExternalNotes(b);
  const noteContext=fictionBookTargets(b);
  const images=(b.resources||[]).filter(r=>/^image\//i.test(r.media||'')),imageIds=new Map(),binaries=[];
  images.forEach((r,i)=>{const id='img'+(i+1);imageIds.set(r.sourcePath||r.path,id);imageIds.set(r.path,id);binaries.push('<binary id="'+id+'" content-type="'+esc(r.media)+'">'+bytesB64(r.data)+'</binary>');});
@@ -888,6 +952,7 @@ function renderDocxTable(table,render,style){
 }
 // Promote explicitly marked EPUB/HTML notes into native Word note parts.
 function prepareWordNotes(book){
+ book=materializeExternalNotes(book);
  const context=fictionBookTargets(book), docs=book.chapters.map(ch=>new DOMParser().parseFromString('<html><body>'+sanitize(ch.html)+'</body></html>','text/html'));
  const targets=new Map(), notes=[], byKey=new Map(), counters={footnote:0,endnote:0};
  for(const [index,doc] of docs.entries()){

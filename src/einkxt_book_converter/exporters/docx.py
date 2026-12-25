@@ -672,6 +672,43 @@ def _app_properties() -> bytes:
 
 def export_docx(book: BookDocument, path: Path) -> None:
     """Write a DOCX package with supported semantic text, structure, and resources."""
+    original_book = book
+    original_diagnostic_count = len(book.diagnostics)
+    if book.source_format == 'epub':
+        from copy import deepcopy
+        from ..engine.external_notes import materialize_external_epub_notes, semantic_tokens
+        from ..engine.scoped_links import prepare_single_document_links
+        if any(semantic_tokens(node) & {'noteref', 'doc-noteref', 'footnote', 'endnote',
+                                        'doc-footnote', 'doc-endnote'} for node in book.walk()):
+            book = deepcopy(book)
+            materialize_external_epub_notes(book)
+
+            def strip_note_backlinks(node):
+                kept = []
+                for child in node.children:
+                    if child.tag.rsplit('}', 1)[-1].lower() == 'a' and semantic_tokens(child) & {'backlink', 'doc-backlink'}:
+                        if child.tail:
+                            if kept:
+                                kept[-1].tail = (kept[-1].tail or '') + child.tail
+                            else:
+                                node.text = (node.text or '') + child.tail
+                    else:
+                        strip_note_backlinks(child)
+                        kept.append(child)
+                node.children = kept
+
+            for node in book.walk():
+                kinds = semantic_tokens(node)
+                if kinds & {'footnote', 'endnote', 'doc-footnote', 'doc-endnote'}:
+                    # Word manages return navigation through native note parts.
+                    strip_note_backlinks(node)
+                if kinds & {'footnote', 'doc-footnote'}:
+                    node.attributes['epub:type'] = 'footnote'
+                elif kinds & {'endnote', 'doc-endnote'}:
+                    node.attributes['epub:type'] = 'endnote'
+                elif kinds & {'noteref', 'doc-noteref'}:
+                    node.attributes['epub:type'] = 'noteref'
+            book = prepare_single_document_links(book)
     image_payloads: dict[str, tuple[str, bytes]] = {}
     images: dict[str, tuple[str, bytes, str]] = {}
     image_relationships: dict[str, str] = {}
@@ -754,9 +791,11 @@ def export_docx(book: BookDocument, path: Path) -> None:
     })
 
     note_kinds = {kind for kind, entries in notes_by_kind.items() if entries}
+    # Render note parts before serializing relationships: notes can contain
+    # images and hyperlinks that add relationship IDs.
+    note_parts = {kind: _word_notes_xml(kind, notes_by_kind[kind], context) for kind in sorted(note_kinds)}
     for kind in sorted(note_kinds):
-        rid = f"rId{next_rid}"
-        next_rid += 1
+        rid = f"rId{len(relationships) + 1}"
         filename = "footnotes" if kind == "footnote" else "endnotes"
         relationships.append({
             "id": rid,
@@ -773,10 +812,16 @@ def export_docx(book: BookDocument, path: Path) -> None:
         archive.writestr("word/_rels/document.xml.rels", _docx_relationships_xml(relationships))
         for kind in note_kinds:
             filename = "footnotes" if kind == "footnote" else "endnotes"
-            archive.writestr(f"word/{filename}.xml", _word_notes_xml(kind, notes_by_kind[kind], context))
+            archive.writestr(f"word/{filename}.xml", note_parts[kind])
+            note_relationships = [rel for rel in relationships
+                                  if rel['type'].rsplit('/', 1)[-1] in {'image', 'hyperlink'}]
+            if note_relationships:
+                archive.writestr(f"word/_rels/{filename}.xml.rels", _docx_relationships_xml(note_relationships))
         archive.writestr("docProps/core.xml", _core_properties(book))
         archive.writestr("docProps/app.xml", _app_properties())
         archive.writestr("docProps/custom.xml", _custom_properties(book))
         for package_path, (_media, payload) in image_payloads.items():
             archive.writestr(package_path, payload)
-    book.diagnostics.extend(diagnostics)
+    if book is not original_book:
+        original_book.diagnostics.extend(book.diagnostics[original_diagnostic_count:])
+    original_book.diagnostics.extend(diagnostics)

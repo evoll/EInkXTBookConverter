@@ -146,7 +146,8 @@ def _inline(node: ContentNode, markdown: bool) -> str:
         # by the parser; the extension syntax already carries superscript
         # presentation, so retain the reference marker rather than nesting
         # the generated HTML anchor in literal raw HTML.
-        if any(child.attributes.get('data-markdown-footnote-ref') for child in node.children):
+        if any(child.attributes.get('data-markdown-footnote-ref')
+               for child in _walk_node(node)):
             return value
         return _raw_html(node)
     if markdown and tag not in _INTERNAL_TAGS:

@@ -1,3 +1,12 @@
+## Stage 4.525 — browser FictionBook and Word note round trips
+
+- Materialize linked non-spine EPUB notes before native and browser FB2 and DOCX exports.
+- Preserve native Word note references through nested superscript wrappers.
+- Preserve shared references, formatted note bodies, images and backlinks.
+- Write image and hyperlink relationships for native Word note parts.
+- Resolve unique cross-section note IDs in single-document Markdown exports.
+- Synchronize version 0.4.525 and Android build 4525. Desktop releases remain deferred.
+
 ## Stage 4.524 — EPUB notes in FictionBook exports
 
 - Materialize explicitly linked non-spine EPUB notes before native FB2 export.
