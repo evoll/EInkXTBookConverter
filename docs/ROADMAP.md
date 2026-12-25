@@ -1,3 +1,10 @@
+## Stage 4.547 — Relocated FB3 package parts
+
+- Resolve the native FB3 description from the package Book relationship.
+- Resolve body and image relationships relative to the actual relocated parts.
+- Reject ambiguous Book and body relationships and test a relocated package.
+- Synchronize version 0.4.547 and Android build 4547. Desktop releases remain deferred.
+
 ## Stage 4.546 — FB2 resource validation across platforms
 
 - Reject duplicate FB2 binary IDs in browser and offline Android imports.

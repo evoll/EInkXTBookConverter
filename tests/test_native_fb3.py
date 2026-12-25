@@ -278,3 +278,63 @@ def test_fb3_export_uses_real_utc_creation_timestamp(tmp_path):
     assert timestamp.utcoffset().total_seconds() == 0
     assert timestamp.year >= 2026
     assert created.text != "2000-01-01T00:00:00"
+
+
+def test_fb3_resolves_relocated_book_body_and_image_from_opc_root(tmp_path):
+    source = tmp_path / "relocated.fb3"
+    _make_fb3(source)
+    with zipfile.ZipFile(source) as archive:
+        members = {name: archive.read(name) for name in archive.namelist()}
+    relocated = {
+        "_rels/.rels": members["_rels/.rels"].replace(b"fb3/description.xml", b"metadata/book.xml"),
+        "metadata/book.xml": members["fb3/description.xml"],
+        "metadata/_rels/book.xml.rels": members["fb3/_rels/description.xml.rels"].replace(
+            b'Target="body.xml"', b'Target="../content/story.xml"'),
+        "content/story.xml": members["fb3/body.xml"],
+        "content/_rels/story.xml.rels": members["fb3/_rels/body.xml.rels"].replace(
+            b'Target="/fb3/img/cover.png"', b'Target="../art/cover.png"'),
+        "art/cover.png": members["fb3/img/cover.png"],
+    }
+    with zipfile.ZipFile(source, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, data in relocated.items():
+            archive.writestr(name, data)
+    book = import_fb3(source)
+    assert book.metadata.title == "FB3 sample"
+    assert book.metadata.authors == ["Test Author"]
+    assert len(book.resources) == 1
+    assert "FB3 native package" in "".join(node.text or "" for node in book.walk())
+
+
+def test_fb3_rejects_ambiguous_book_relationships(tmp_path):
+    import pytest
+    from einkxt_book_converter.importers.fb3 import FB3ImportError
+
+    source = tmp_path / "ambiguous-book.fb3"
+    _make_fb3(source)
+    with zipfile.ZipFile(source) as archive:
+        members = {name: archive.read(name) for name in archive.namelist()}
+    members["_rels/.rels"] = members["_rels/.rels"].replace(
+        b"</Relationships>",
+        b'<Relationship Id="other" Type="http://www.fictionbook.org/FictionBook3/relationships/Book" Target="fb3/description.xml"/></Relationships>',
+    )
+    with zipfile.ZipFile(source, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, data in members.items():
+            archive.writestr(name, data)
+    with pytest.raises(FB3ImportError, match="ambiguous Book"):
+        import_fb3(source)
+
+
+def test_fb3_rejects_missing_book_relationship_target(tmp_path):
+    import pytest
+    from einkxt_book_converter.importers.fb3 import FB3ImportError
+
+    source = tmp_path / "missing-book.fb3"
+    _make_fb3(source)
+    with zipfile.ZipFile(source) as archive:
+        members = {name: archive.read(name) for name in archive.namelist()}
+    members["_rels/.rels"] = members["_rels/.rels"].replace(b"fb3/description.xml", b"missing.xml")
+    with zipfile.ZipFile(source, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, data in members.items():
+            archive.writestr(name, data)
+    with pytest.raises(FB3ImportError, match="description relationship target is missing"):
+        import_fb3(source)

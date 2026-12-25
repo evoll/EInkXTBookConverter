@@ -85,6 +85,11 @@ def _source_part_from_relationships(rels_path: str) -> str:
     return posixpath.join(posixpath.dirname(parent), name[:-5])
 
 
+def _relationships_for_part(part: str) -> str:
+    directory, name = posixpath.split(part)
+    return posixpath.join(directory, "_rels", name + ".rels")
+
+
 def _parse(data: bytes, label: str) -> ET.Element:
     try:
         return ET.fromstring(data)
@@ -173,21 +178,28 @@ def _load_package(payload: bytes, source_format: str, _depth: int = 0) -> BookDo
         infos = _validate(archive)
         names = {i.filename for i in infos}
         # A .fb3.zip is commonly a ZIP wrapper around one .fb3 package.
-        if "fb3/body.xml" not in names and not any(n.endswith("/fb3/body.xml") for n in names):
+        if "_rels/.rels" not in names and "fb3/body.xml" not in names and not any(n.endswith("/fb3/body.xml") for n in names):
             nested = [i for i in infos if not i.is_dir() and i.filename.lower().endswith(".fb3")]
             if len(nested) == 1:
                 nested_bytes = archive.read(nested[0])
                 return _load_package(nested_bytes, "fb3.zip", _depth + 1)
-        body_path = _find_part(infos, "fb3/body.xml")
-        description_path = _find_part(infos, "fb3/description.xml")
-        body_root = _parse(archive.read(body_path), body_path)
+        description_path = None
+        if "_rels/.rels" in names:
+            for rel in _read_relationships(archive, "_rels/.rels"):
+                if (local_name(rel.tag) == "Relationship"
+                        and rel.attrib.get("Type", "").rstrip("/").rsplit("/", 1)[-1].lower() == "book"
+                        and rel.attrib.get("TargetMode", "").lower() != "external"):
+                    if description_path is not None:
+                        raise FB3ImportError("FB3 package has ambiguous Book relationships.")
+                    description_path = _resolve_target(rel.attrib.get("Target", ""), "")
+                    if description_path not in names:
+                        raise FB3ImportError(f"FB3 description relationship target is missing: {description_path}.")
+        description_path = description_path or _find_part(infos, "fb3/description.xml")
         description_root = _parse(archive.read(description_path), description_path)
-        if local_name(body_root.tag) != "fb3-body" or local_name(description_root.tag) != "fb3-description":
-            raise FB3ImportError("FB3 body/description root element is invalid.")
+        body_path = None
 
         # Resolve OPC relationship targets relative to their source parts.
-        rels_path = _relationship_part(infos, "fb3/_rels/description.xml.rels")
-        body_target = ""
+        rels_path = _relationship_part(infos, _relationships_for_part(description_path))
         if rels_path:
             rel_root = _read_relationships(archive, rels_path)
             source_part = _source_part_from_relationships(rels_path)
@@ -195,15 +207,18 @@ def _load_package(payload: bytes, source_format: str, _depth: int = 0) -> BookDo
                 if (local_name(rel.tag) == "Relationship"
                         and "body" in rel.attrib.get("Type", "").lower()
                         and rel.attrib.get("TargetMode", "").lower() != "external"):
-                    body_target = _resolve_target(rel.attrib.get("Target", ""), source_part)
-                    if body_target not in names:
-                        raise FB3ImportError(f"FB3 body relationship target is missing: {body_target}.")
-                    if body_target != body_path:
-                        body_root = _parse(archive.read(body_target), body_target)
-                    break
+                    if body_path is not None:
+                        raise FB3ImportError("FB3 package has ambiguous body relationships.")
+                    body_path = _resolve_target(rel.attrib.get("Target", ""), source_part)
+                    if body_path not in names:
+                        raise FB3ImportError(f"FB3 body relationship target is missing: {body_path}.")
+        body_path = body_path or _find_part(infos, "fb3/body.xml")
+        body_root = _parse(archive.read(body_path), body_path)
+        if local_name(body_root.tag) != "fb3-body" or local_name(description_root.tag) != "fb3-description":
+            raise FB3ImportError("FB3 body/description root element is invalid.")
 
         image_relations = {}
-        rels_path = _relationship_part(infos, "fb3/_rels/body.xml.rels")
+        rels_path = _relationship_part(infos, _relationships_for_part(body_path))
         if rels_path:
             rel_root = _read_relationships(archive, rels_path)
             source_part = _source_part_from_relationships(rels_path)
