@@ -62,3 +62,25 @@ def test_column_reordering_falls_back_if_visitor_omits_text():
             return original
 
     assert _ordered_page_text(Page()) == "L1 R1 L2 R2 L3 R3 omitted"
+
+
+def test_column_reordering_allows_unseparated_extraction_fragments():
+    from types import SimpleNamespace
+    from einkxt_book_converter.importers.pdf import _ordered_page_text
+
+    class Page:
+        mediabox = cropbox = SimpleNamespace(left=0, bottom=0, right=1000, top=1000,
+                                             width=1000, height=1000)
+
+        def get(self, *_):
+            return 0
+
+        def extract_text(self, visitor_text=None):
+            original = "L1R1L2R2L3R3"
+            if visitor_text is not None:
+                for y, left, right in [(800, "L1", "R1"), (600, "L2", "R2"), (400, "L3", "R3")]:
+                    for x, text in [(50, left), (550, right)]:
+                        visitor_text(text, [1, 0, 0, 1, 0, 0], [1, 0, 0, 1, x, y], None, 10)
+            return original
+
+    assert _ordered_page_text(Page()) == "L1\nL2\nL3\nR1\nR2\nR3"

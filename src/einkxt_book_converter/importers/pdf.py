@@ -88,8 +88,10 @@ def _ordered_page_text(page) -> str:
     reordered = "\n".join(line[2] for column in (left, right)
                           for line in sorted(column, key=lambda l: (-l[1], l[0])))
     # PDF visitors can omit text emitted by nested forms or unusual operators.
-    # Reordering is safe only when every extracted word is still present.
-    return reordered if Counter(reordered.split()) == Counter(original.split()) else original
+    # Some pypdf versions concatenate adjacent visitor fragments without a
+    # separator. Compare non-whitespace characters to tolerate that behavior.
+    compact = lambda value: "".join(value.split())
+    return reordered if Counter(compact(reordered)) == Counter(compact(original)) else original
 
 
 def _pdf_heading_nodes(page, extracted: str) -> list[ContentNode] | None:

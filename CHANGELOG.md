@@ -1,3 +1,10 @@
+## Stage 4.494 — PDF extraction compatibility
+
+- Compare non-whitespace characters when validating reordered PDF columns.
+- Handle pypdf versions that concatenate adjacent text fragments without spaces.
+- Add a regression test for concatenated fragments.
+- Synchronize version 0.4.494 and Android build 4494. Desktop releases remain deferred.
+
 ## Stage 4.493 — conservative PDF column reordering
 
 - Accept two-column PDF reordering only when it preserves every extracted word.
