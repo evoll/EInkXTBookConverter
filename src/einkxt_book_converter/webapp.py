@@ -133,6 +133,40 @@ def _web_directory() -> Path:
 
 app = FastAPI(title="EInkXT Book Converter API", version=__version__)
 
+_MULTIPART_OVERHEAD = 2 * 1024 * 1024
+
+
+def _is_upload_path(path: str) -> bool:
+    return path in {"/api/convert", "/api/chapter-split/preview", "/api/book-images",
+                    "/api/book-metadata"} or path.startswith("/api/epub/")
+
+
+class UploadStreamLimit:
+    """Bound multipart data as it arrives, including requests without Content-Length."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or not _is_upload_path(scope["path"]):
+            return await self.app(scope, receive, send)
+        limit = _max_upload_bytes() + _MULTIPART_OVERHEAD
+        received = 0
+
+        async def limited_receive():
+            nonlocal received
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > limit:
+                    raise HTTPException(status_code=413, detail="Upload exceeds the configured size limit.")
+            return message
+
+        await self.app(scope, limited_receive, send)
+
+
+app.add_middleware(UploadStreamLimit)
+
 # Browser requests are same-origin: the UI and native API are served by this app.
 
 @app.middleware("http")
@@ -143,11 +177,13 @@ async def enforce_upload_content_length(request: Request, call_next):
         supplied = request.headers.get("x-api-key", "")
         if not hmac.compare_digest(supplied.encode("utf-8"), key.encode("utf-8")):
             return JSONResponse(status_code=401, content={"detail": "A valid API key is required."})
-    if request.url.path in {"/api/convert", "/api/chapter-split/preview", "/api/book-images", "/api/book-metadata"} or request.url.path.startswith("/api/epub/"):
+    if _is_upload_path(request.url.path):
         length = request.headers.get("content-length")
         if length:
             try:
-                if int(length) > _max_upload_bytes() + 2 * 1024 * 1024:
+                if int(length) < 0:
+                    return JSONResponse(status_code=400, content={"detail": "Invalid Content-Length header."})
+                if int(length) > _max_upload_bytes() + _MULTIPART_OVERHEAD:
                     return JSONResponse(status_code=413, content={"detail": "Upload exceeds the configured size limit."})
             except ValueError:
                 return JSONResponse(status_code=400, content={"detail": "Invalid Content-Length header."})

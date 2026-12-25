@@ -1,3 +1,9 @@
+## Stage 4.482 — streaming upload limits
+
+- Bound multipart request streams before parsing, including requests without Content-Length.
+- Reject negative Content-Length and add chunked-upload regression coverage.
+- Synchronize version 0.4.482 and Android build 4482. Desktop releases remain deferred.
+
 ## Stage 4.481 — VPS conversion capacity
 
 - Run conversions outside the API event loop with a bounded per-process concurrency limit.
