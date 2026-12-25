@@ -1,5 +1,5 @@
-import {createServerApi} from './server-api.js?v=4.483.0';
-import {convertBook,auditEpub,repairEpub,verifyEpub,previewChapterSplit,inspectBookImages,optimizeBrowserImage,inspectBookMetadata} from './local-converter.js?v=4.483.0';
+import {createServerApi,serverFailure} from './server-api.js?v=4.484.0';
+import {convertBook,auditEpub,repairEpub,verifyEpub,previewChapterSplit,inspectBookImages,optimizeBrowserImage,inspectBookMetadata} from './local-converter.js?v=4.484.0';
 'use strict';
 
 // Narrow, query-gated hook used only by the Android instrumentation suite.
@@ -259,8 +259,7 @@ async function requestNativePreview(formFields={}){
  for(const [key,value] of Object.entries(formFields))form.append(key,String(value));
  const response=await serverApi.request('/api/book-images',{method:'POST',body:form,signal:previewRequest.signal});
  if(!response.ok){
-  const payload=await response.json().catch(()=>({}));
-  throw new Error(payload.detail||response.statusText);
+  throw new Error(await handleServerFailure(response));
  }
  return response;
 }
@@ -426,8 +425,8 @@ async function openMetadataEditor(file){
    form.append('file',file,file.name);
    form.append('options',JSON.stringify(optionsPayload()));
    const response=await serverApi.request('/api/book-metadata',{method:'POST',body:form,signal:request.signal});
+   if(!response.ok)throw new Error(await handleServerFailure(response));
    const result=await response.json();
-   if(!response.ok)throw new Error(result.detail||response.statusText);
    metadata=result.metadata;
   }else{
    metadata=await inspectBookMetadata(file,optionsPayload());
@@ -545,27 +544,30 @@ if(chooseOutputFolderButton){
  });
 }
 function optionsPayload(){return {cleanup:$('#cleanup').checked,output_compression:$('#output-compression').value,repair_resources:$('#repair-resources').checked,image_profile:$('#profile').value,image_max_side:Number($('#max-side').value),jpeg_quality:Number($('#quality').value),optimize_images:$('#optimize').checked,optimize_cover_images:$('#optimize-cover').checked,optimize_interior_images:$('#optimize-interior').checked,image_grayscale:$('#gray').checked,image_brightness:tonalValue('image-brightness'),image_contrast:tonalValue('image-contrast'),image_whiten_background:tonalValue('image-whitening'),image_gray_levels:Number($('#image-gray-levels').value)||null,image_dither:$('#image-dither').value,atkinson_dither:$('#image-dither').value==='atkinson',split_chapters:$('#split-enabled').checked,preserve_metadata:$('#preserve-metadata').checked,preserve_styles:$('#preserve-styles').checked,preserve_internal_links:$('#preserve-links').checked,preserve_footnotes:$('#preserve-footnotes').checked,preserve_cover:$('#preserve-cover').checked,embed_fonts:$('#embed-fonts').checked,rebuild_toc:$('#rebuild-toc').checked,split_target_kb:Number($('#split').value),long_section_threshold_words:Number($('#long-section-threshold').value),suggest_chapter_splits:$('#suggest-chapter-splits').checked,paragraph_detection:$('#paragraphs').value,pdf_page_size:$('#pdf-page-size').value,pdf_searchable:$('#pdf-searchable').checked,pdf_ocr_mode:$('#pdf-ocr-mode').value,pdf_ocr_language:$('#pdf-ocr-languages').value,pdf_ocr_dpi:Number($('#pdf-ocr-dpi').value),txt_encoding:$('#txt-encoding').value,txt_line_mode:$('#txt-line-mode').value};}
-async function convertOne(file){let result;const imageExclusions=[...(imageOptimizationEdits.get(file)||[])];if(imageExclusions.length&&backendSelect.value==='calibre')throw new Error(t().imageEditNativeOnly);const metadataOverride=metadataEdits.get(file)||{},coverOverride=coverEdits.get(file)||{},hasMetadataEdits=Object.keys(metadataOverride).length>0,hasCoverEdit=Object.keys(coverOverride).length>0;if(hasCoverEdit&&backendSelect.value==='calibre')throw new Error(t().coverEditNativeOnly);const nativeCoverRoute=!hasCoverEdit||serverImagePreview&&serverBackends.has('native');const forceBrowserSearchablePdf=outputSelect.value==='pdf'&&$('#pdf-searchable').checked&&/\.pdf$/i.test(file.name);if(!forceBrowserSearchablePdf&&serverAvailable&&serverFormats.has(outputSelect.value)&&nativeCoverRoute&&(!hasMetadataEdits||serverMetadata&&backendSelect.value!=='calibre')){const form=new FormData(),serverOptions=optionsPayload();delete serverOptions.pdf_searchable;form.append('file',file,file.name);form.append('output_format',outputSelect.value);form.append('options',JSON.stringify({...serverOptions,metadata_overrides:metadataOverride,cover_override:coverOverride,image_optimization_exclusions:imageExclusions}));form.append('backend',serverBackends.has(backendSelect.value)?backendSelect.value:'native');const response=await serverApi.request('/api/convert',{method:'POST',body:form});if(!response.ok){let detail=response.statusText;try{detail=(await response.json()).detail||detail;}catch{}throw new Error(detail);}const disposition=response.headers.get('content-disposition')||'',match=disposition.match(/filename\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i);const filename=match?decodeURIComponent(match[1]||match[2]):file.name.replace(/\.[^.]+$/,'')+'.'+({epub2:'epub',epub3:'epub',kepub:'kepub.epub',fb2:'fb2',fb2zip:'fb2.zip',fb3:'fb3',fb3zip:'fb3.zip',txt:'txt',md:'md',mobi:'mobi',azw:'azw',azw3:'azw3',azw8:'azw8',pdf:'pdf',kfx:'kfx'}[outputSelect.value]||outputSelect.value);result={blob:await response.blob(),filename};}else{result=await convertBook(file,outputSelect.value,{...optionsPayload(),metadata_overrides:metadataOverride,cover_override:coverOverride,image_optimization_exclusions:imageExclusions,onProgress:progress=>{convertReport.textContent=t().convertRunning+'\n'+file.name+'\n'+t().pdfOcrProgress(progress);}});}const relativeDirectory=fileRelativeDirectory(file);if(selectedOutputDirectory){try{const savedName=await saveBlobToDirectory(selectedOutputDirectory,result.blob,result.filename,relativeDirectory);convertReport.textContent+='\n'+t().outputFolderSaved+': '+(relativeDirectory?relativeDirectory+'/':'')+savedName;}catch(error){if(relativeDirectory)throw error;await downloadBlob(result.blob,result.filename);convertReport.textContent+='\n'+t().outputFolderSaveFallback+': '+result.filename;}}else await downloadBlob(result.blob,result.filename);if(result.structure?.long_sections?.length&&optionsPayload().suggest_chapter_splits){const ru=resolvedLanguage()==='ru';convertReport.textContent+='\n'+(ru?'\nДлинные главы — проверьте возможность разделения:':'\nLong chapters — review possible split points:')+'\n'+result.structure.long_sections.map(x=>'• '+(x.title||(ru?'Без названия':'Untitled'))+': '+x.words+' '+(ru?'слов':'words')+(x.candidates?.length?'\n  '+(ru?'Возможные места разделения: ':'Possible split points: ')+x.candidates.join('; '):'')).join('\n');}}
+async function convertOne(file){let result;const imageExclusions=[...(imageOptimizationEdits.get(file)||[])];if(imageExclusions.length&&backendSelect.value==='calibre')throw new Error(t().imageEditNativeOnly);const metadataOverride=metadataEdits.get(file)||{},coverOverride=coverEdits.get(file)||{},hasMetadataEdits=Object.keys(metadataOverride).length>0,hasCoverEdit=Object.keys(coverOverride).length>0;if(hasCoverEdit&&backendSelect.value==='calibre')throw new Error(t().coverEditNativeOnly);const nativeCoverRoute=!hasCoverEdit||serverImagePreview&&serverBackends.has('native');const forceBrowserSearchablePdf=outputSelect.value==='pdf'&&$('#pdf-searchable').checked&&/\.pdf$/i.test(file.name);if(!forceBrowserSearchablePdf&&serverAvailable&&serverFormats.has(outputSelect.value)&&nativeCoverRoute&&(!hasMetadataEdits||serverMetadata&&backendSelect.value!=='calibre')){const form=new FormData(),serverOptions=optionsPayload();delete serverOptions.pdf_searchable;form.append('file',file,file.name);form.append('output_format',outputSelect.value);form.append('options',JSON.stringify({...serverOptions,metadata_overrides:metadataOverride,cover_override:coverOverride,image_optimization_exclusions:imageExclusions}));form.append('backend',serverBackends.has(backendSelect.value)?backendSelect.value:'native');const response=await serverApi.request('/api/convert',{method:'POST',body:form});if(!response.ok)throw new Error(await handleServerFailure(response));const disposition=response.headers.get('content-disposition')||'',match=disposition.match(/filename\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i);const filename=match?decodeURIComponent(match[1]||match[2]):file.name.replace(/\.[^.]+$/,'')+'.'+({epub2:'epub',epub3:'epub',kepub:'kepub.epub',fb2:'fb2',fb2zip:'fb2.zip',fb3:'fb3',fb3zip:'fb3.zip',txt:'txt',md:'md',mobi:'mobi',azw:'azw',azw3:'azw3',azw8:'azw8',pdf:'pdf',kfx:'kfx'}[outputSelect.value]||outputSelect.value);result={blob:await response.blob(),filename};}else{result=await convertBook(file,outputSelect.value,{...optionsPayload(),metadata_overrides:metadataOverride,cover_override:coverOverride,image_optimization_exclusions:imageExclusions,onProgress:progress=>{convertReport.textContent=t().convertRunning+'\n'+file.name+'\n'+t().pdfOcrProgress(progress);}});}const relativeDirectory=fileRelativeDirectory(file);if(selectedOutputDirectory){try{const savedName=await saveBlobToDirectory(selectedOutputDirectory,result.blob,result.filename,relativeDirectory);convertReport.textContent+='\n'+t().outputFolderSaved+': '+(relativeDirectory?relativeDirectory+'/':'')+savedName;}catch(error){if(relativeDirectory)throw error;await downloadBlob(result.blob,result.filename);convertReport.textContent+='\n'+t().outputFolderSaveFallback+': '+result.filename;}}else await downloadBlob(result.blob,result.filename);if(result.structure?.long_sections?.length&&optionsPayload().suggest_chapter_splits){const ru=resolvedLanguage()==='ru';convertReport.textContent+='\n'+(ru?'\nДлинные главы — проверьте возможность разделения:':'\nLong chapters — review possible split points:')+'\n'+result.structure.long_sections.map(x=>'• '+(x.title||(ru?'Без названия':'Untitled'))+': '+x.words+' '+(ru?'слов':'words')+(x.candidates?.length?'\n  '+(ru?'Возможные места разделения: ':'Possible split points: ')+x.candidates.join('; '):'')).join('\n');}}
 previewButton.addEventListener('click',async()=>{if(!selectedFiles.length){convertReport.hidden=false;convertReport.textContent=t().previewNoFiles;return;}previewButton.disabled=true;convertReport.hidden=false;convertReport.textContent=t().previewRunning;const ru=resolvedLanguage()==='ru';try{const reports=[];for(const file of selectedFiles){if(file.name.toLowerCase().endsWith('.kfx'))throw new Error(ru?'Предпросмотр KFX пока недоступен в браузере; сама конвертация выполняется через сервер.':'KFX preview is not available in the browser; conversion itself is available through the server.');const result=await previewChapterSplit(file,optionsPayload());const splits=result.proposed_splits||[],entries=result.chapter_entries||[],long=result.long_sections||[],issues=(result.issues||[]).filter(x=>x.kind==='long-section'||x.kind==='missing-heading'),structureSplits=result.split_proposals||[];const lines=[file.name,t().previewDone,(ru?'Глав: ':'Chapters: ')+result.chapter_count,(ru?'Заголовков верхнего уровня: ':'Top-level headings: ')+(result.heading_count??0),(ru?'Структурных узлов: ':'Structure nodes: ')+(result.section_count??0),(ru?'Предлагаемых разделений по размеру: ':'Size-based split points: ')+splits.length];if(entries.length)lines.push('',ru?'Структура глав:':'Chapter outline:',...entries.map((x,i)=>(i+1)+'. '+(x.title||(ru?'Без названия':'Untitled'))+' — ~'+(x.estimated_text_bytes/1024).toFixed(1)+' KB'+(x.exceeds_target?(ru?' (выше целевого размера; внутренняя обрезка не выполняется)':' (over target; no internal cut)'):'')));if(splits.length)lines.push(...splits.map(x=>'• '+(x.chapter||(ru?'Без названия':'Untitled'))+' → '+(ru?'перед «':'before “')+x.before+(ru?'»':'”')+' ('+Math.round(x.bytes_before/1024)+' KB)'));if(issues.length)lines.push('',ru?'Предупреждения структуры:':'Structure warnings:',...issues.map(x=>'• '+x.kind+' · '+x.location+': '+x.message));if(structureSplits.length)lines.push('',ru?'Предложения по разделению длинных узлов:':'Long-section split proposals:',...structureSplits.map(x=>'• '+x.title+' (~'+x.estimated_words+' '+(ru?'слов':'words')+'): '+(x.boundary_titles.length?x.boundary_titles.join('; '):x.reason)));if(long.length)lines.push('',ru?'Длинные главы:':'Long chapters:',...long.map(x=>'• '+(x.title||(ru?'Без названия':'Untitled'))+': '+x.words+' '+(ru?'слов':'words')+(x.candidates?.length?' — '+x.candidates.join('; '):'')));if(!splits.length&&!long.length&&!issues.length)lines.push(ru?'Проблем структуры и подходящих мест для разделения не найдено.':'No structural warnings or suitable split points found.');reports.push(lines.join('\n'));}convertReport.textContent=reports.join('\n\n'+'='.repeat(40)+'\n\n');}catch(error){convertReport.textContent=t().previewFailed+': '+error.message;}finally{previewButton.disabled=false;}});
 convertButton.addEventListener('click',async()=>{
  if(!selectedFiles.length){convertReport.textContent=t().convertNoFiles;return;}
  if(selectedFiles.some(file=>fileRelativeDirectory(file))&&!selectedOutputDirectory){convertReport.hidden=false;convertReport.textContent=resolvedLanguage()==='ru'?'Выберите папку назначения, чтобы сохранить структуру подпапок.':'Choose an output folder to preserve the subfolder structure.';return;}
  if(!supportsMetadataOutput()&&selectedFiles.some(file=>metadataEdits.has(file))){convertReport.hidden=false;convertReport.textContent=t().metadataOutput;return;}
- const files=selectedFiles.slice(),failures=[];
+ const files=selectedFiles.slice(),failures=[];let attempted=0;
  convertButton.disabled=true;convertReport.hidden=false;convertReport.textContent=t().convertRunning;
  try{
   for(const file of files){
+   attempted++;
    const label=(fileRelativeDirectory(file)?fileRelativeDirectory(file)+'/':'')+file.name;
    convertReport.textContent+='\n'+label;
    try{await convertOne(file);}
    catch(error){
     window.__lastConversionErrorStack=error?.stack||String(error);
     failures.push({label,message:error?.message||String(error)});
+    if(serverAuthRejected)break;
    }
   }
   if(failures.length){
    const ru=resolvedLanguage()==='ru';
-   convertReport.textContent+='\n'+(ru?'Успешно: ':'Succeeded: ')+(files.length-failures.length)+'/'+files.length;
+   convertReport.textContent+='\n'+(ru?'Успешно: ':'Succeeded: ')+(attempted-failures.length)+'/'+files.length;
+   if(attempted<files.length)convertReport.textContent+='\n'+(ru?'Остались в очереди: ':'Remaining in queue: ')+(files.length-attempted);
    for(const failure of failures)convertReport.textContent+='\n'+t().convertFailed+': '+failure.label+' — '+failure.message;
   }else convertReport.textContent+='\n'+t().convertDone;
  }finally{refreshConvertButton();}
@@ -576,8 +578,18 @@ auditButton.addEventListener('click',async()=>{if(!selectedEpubs.length)return;a
 repairButton.addEventListener('click',async()=>{if(!lastAudit.length)return;repairButton.disabled=true;verifyButton.disabled=true;lastRepaired=[];try{for(let fileIndex=0;fileIndex<lastAudit.length;fileIndex++){const item=lastAudit[fileIndex],approvals=[...repairChoices.querySelectorAll('select[data-file-index="'+fileIndex+'"]')].filter(select=>select.value).map(select=>{const issue=item.report.ambiguous_repairs[Number(select.dataset.repairIndex)];return{source:issue.source,target:issue.target,kind:issue.kind,attribute:issue.attribute,candidate:select.value};});if(!item.report.unique_repairs.length&&!approvals.length)continue;const blob=await repairEpub(item.file,approvals),name=item.file.name.replace(/\.epub$/i,'')+'_repaired.epub',repaired=new File([blob],name,{type:'application/epub+zip'});lastRepaired.push(repaired);await downloadBlob(blob,name);}if(!lastRepaired.length)throw Error(resolvedLanguage()==='ru'?'Не выбрано ни одного исправления.':'No repairs were selected.');auditReport.textContent+='\n\n'+(resolvedLanguage()==='ru'?'Исправленных файлов: ':'Repaired files: ')+lastRepaired.length+'\n'+(resolvedLanguage()==='ru'?'Копии скачаны.':'Repaired copies downloaded.');verifyButton.disabled=false;}catch(error){auditReport.textContent+='\n\n'+t().auditFailed+': '+error.message;}finally{repairButton.disabled=false;}});
 verifyButton.addEventListener('click',async()=>{if(!lastRepaired.length)return;verifyButton.disabled=true;try{const results=[];for(const file of lastRepaired){const report=await verifyEpub(file);results.push(renderAudit(file.name,report)+'\n\n'+(report.zip_crc_verified?'ZIP CRC: OK':'ZIP CRC: failed'));}auditReport.textContent=results.join('\n\n'+'='.repeat(50)+'\n\n');}catch(error){auditReport.textContent=t().auditFailed+': '+error.message;}finally{verifyButton.disabled=false;}});
 const authForm=$('#server-auth'),keyInput=$('#server-key'),connectButton=$('#server-connect'),disconnectButton=$('#server-disconnect'),authStatus=$('#server-auth-status');
-let authMessage='',connectionAttempt=0;
+let authMessage='',connectionAttempt=0,serverAuthRejected=false;
 function refreshAuthMessage(){authStatus.textContent=authMessage?t()[authMessage]:'';}
+async function handleServerFailure(response){
+ if(response.status===401){
+  serverAuthRejected=true;++connectionAttempt;serverApi.clearKey();serverAvailable=false;serverImagePreview=false;serverMetadata=false;
+  serverFormats=new Set();serverInputExtensions=new Set();serverBackends=new Set(['native']);
+  authForm.hidden=false;keyInput.value='';keyInput.parentElement.hidden=false;
+  connectButton.hidden=false;disconnectButton.hidden=true;
+  authMessage='serverKeyInvalid';refreshAuthMessage();refreshBackend();
+ }
+ return serverFailure(response,resolvedLanguage());
+}
 async function connectServer(){
  const attempt=++connectionAttempt;
  serverAvailable=false;serverImagePreview=false;serverMetadata=false;
@@ -598,6 +610,7 @@ async function connectServer(){
   serverInputExtensions=new Set((payload.input_extensions||[]).map(value=>String(value).toLowerCase()));
   serverBackends=new Set(Array.isArray(payload.available_backends)?payload.available_backends:['native']);
   serverAvailable=serverFormats.size>0;
+  if(serverAvailable)serverAuthRejected=false;
   serverImagePreview=serverAvailable&&health.features?.book_images===true;
   serverMetadata=serverAvailable&&health.features?.book_metadata===true;
   refreshKfxFeature(kfxConfigured&&health.features?.kfx===true&&serverFormats.has('kfx'));
@@ -618,11 +631,11 @@ authForm.addEventListener('submit',async event=>{
  finally{connectButton.disabled=false;refreshAuthMessage();}
 });
 disconnectButton.addEventListener('click',()=>{
- ++connectionAttempt;serverApi.clearKey();keyInput.value='';keyInput.parentElement.hidden=false;
+ ++connectionAttempt;serverAuthRejected=false;serverApi.clearKey();keyInput.value='';keyInput.parentElement.hidden=false;
  connectButton.hidden=false;disconnectButton.hidden=true;authMessage='';refreshAuthMessage();
  connectServer();
 });
 loadSettings();applyLanguage();
 loadWebVersion();
 connectServer();
-(async()=>{try{const response=await fetch(new URL('wasm/format_core.wasm.b64?v=4.483.0',document.baseURI));if(!response.ok)throw new Error('WASM fetch failed');const bytes=Uint8Array.from(atob((await response.text()).trim()),c=>c.charCodeAt(0));const {instance}=await WebAssembly.instantiate(bytes);wasmCore=instance.exports;if(!wasmCore.supports_input||!wasmCore.conversion_route)throw new Error('WASM ABI mismatch');refreshBackend();}catch(error){apiStatus.textContent=t().wasmUnavailable+': '+error.message;convertReport.hidden=false;convertReport.textContent=t().wasmUnavailable+': '+error.message;}})();
+(async()=>{try{const response=await fetch(new URL('wasm/format_core.wasm.b64?v=4.484.0',document.baseURI));if(!response.ok)throw new Error('WASM fetch failed');const bytes=Uint8Array.from(atob((await response.text()).trim()),c=>c.charCodeAt(0));const {instance}=await WebAssembly.instantiate(bytes);wasmCore=instance.exports;if(!wasmCore.supports_input||!wasmCore.conversion_route)throw new Error('WASM ABI mismatch');refreshBackend();}catch(error){apiStatus.textContent=t().wasmUnavailable+': '+error.message;convertReport.hidden=false;convertReport.textContent=t().wasmUnavailable+': '+error.message;}})();

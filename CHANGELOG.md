@@ -1,3 +1,10 @@
+## Stage 4.484 — server failure recovery
+
+- Explain server capacity and upload-limit errors in the browser.
+- Clear rejected credentials and stop a batch before subsequent books switch conversion routes.
+- Test busy and unauthorized responses in a real browser.
+- Synchronize version 0.4.484 and Android build 4484. Desktop releases remain deferred.
+
 ## Stage 4.483 — protected self-hosted web access
 
 - Add in-memory API-key entry and disconnect for protected self-hosted web deployments.

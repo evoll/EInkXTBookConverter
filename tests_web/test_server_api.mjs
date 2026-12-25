@@ -29,3 +29,12 @@ test('keys require HTTPS or loopback HTTP and reject control characters',()=>{
   const secure=createServerApi({origin:'https://books.example'});
   for(const key of ['', 'a b', 'a\nb'])assert.throws(()=>secure.setKey(key),/Invalid/);
 });
+
+test('server failures give actionable localized messages without retrying',async()=>{
+  const {serverFailure}=await import('../web/server-api.js');
+  assert.match(await serverFailure(new Response('{}',{status:503,headers:{'Retry-After':'5'}}),'ru'),/через 5 с/);
+  assert.match(await serverFailure(new Response('{}',{status:401})),/Connect again/);
+  assert.match(await serverFailure(new Response('{}',{status:413})),/upload limit/);
+  assert.equal(await serverFailure(new Response('{"detail":"Unavailable backend"}',{status:503})),'Unavailable backend');
+  assert.match(await serverFailure(new Response('not json',{status:503,headers:{'Retry-After':'invalid'}})),/HTTP 503/);
+});

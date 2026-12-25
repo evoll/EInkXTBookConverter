@@ -66,6 +66,26 @@ def test_protected_server_connect_convert_disconnect():
                     page.locator("#convert-books").click()
                 converts = [r for r in requests if r.url.endswith("/api/convert")]
                 assert converts and converts[-1].header_value("x-api-key") == "browser-test-key"
+                page.route("**/api/convert", lambda route: route.fulfill(
+                    status=503, content_type="application/json",
+                    headers={"Retry-After": "5"}, body='{"detail":"busy"}'))
+                page.locator("#convert-books").click()
+                page.wait_for_function("document.querySelector('#convert-report').textContent.includes('5 s')")
+                page.unroute("**/api/convert")
+                page.locator('input[type="file"]').first.set_input_files([
+                    {"name": "first.txt", "mimeType": "text/plain", "buffer": b"First"},
+                    {"name": "second.txt", "mimeType": "text/plain", "buffer": b"Second"},
+                ])
+                page.route("**/api/convert", lambda route: route.fulfill(
+                    status=401, content_type="application/json", body='{"detail":"unauthorized"}'))
+                page.locator("#convert-books").click()
+                page.locator("#server-key").wait_for(state="visible")
+                page.wait_for_function("document.querySelector('#convert-report').textContent.includes('Remaining in queue:')")
+                assert page.locator("#server-disconnect").is_hidden()
+                page.unroute("**/api/convert")
+                page.locator("#server-key").fill("browser-test-key")
+                page.locator("#server-connect").click()
+                page.locator("#server-disconnect").wait_for(state="visible")
                 page.locator("#server-disconnect").click()
                 page.locator("#server-key").wait_for(state="visible")
                 assert requests[-1].header_value("x-api-key") is None

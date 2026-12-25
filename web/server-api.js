@@ -24,3 +24,20 @@ export function createServerApi({origin, fetchImpl=globalThis.fetch}) {
     }
   };
 }
+
+// Never retry a conversion automatically. A repeated POST may duplicate work.
+export async function serverFailure(response, language='en') {
+  const ru=language==='ru';
+  if(response.status===401)
+    return ru?'Ключ API отклонён. Подключитесь снова.':'API key rejected. Connect again.';
+  if(response.status===413)
+    return ru?'Файл превышает лимит сервера.':'The file exceeds the server upload limit.';
+  const retry=response.headers.get('Retry-After');
+  if(response.status===503 && retry && /^[0-9]{1,6}$/.test(retry)){
+    const seconds=Number(retry);
+    return ru?'Сервер занят. Повторите попытку через '+seconds+' с.':'Server busy. Try again in '+seconds+' s.';
+  }
+  const payload=await response.json().catch(()=>({}));
+  return typeof payload.detail==='string' && payload.detail ? payload.detail :
+    (ru?'Ошибка сервера (HTTP '+response.status+').':'Server error (HTTP '+response.status+').');
+}
