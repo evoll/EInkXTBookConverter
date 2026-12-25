@@ -18,7 +18,8 @@ python tools/corpus_smoke.py --download --cache /path/to/cache --report /path/to
 python tools/corpus_smoke.py --cache /path/to/cache
 ```
 
-The first command downloads missing editions over HTTPS, limits each download
+The first command downloads missing editions over HTTPS, retries transient HTTP and
+interrupted-download failures, limits each download
 to 32 MiB and verifies its pinned hash. A changed upstream edition fails the
 check and requires review before updating the manifest. The second command
 uses only the cache. Neither command modifies source books. Temporary

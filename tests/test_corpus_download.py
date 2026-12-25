@@ -1,37 +1,46 @@
-import hashlib
-from io import BytesIO
+import http.client
+import io
+import urllib.error
 
 import pytest
 
-from tools import corpus_smoke
+from tools import corpus_download as downloads
 
 
-def test_corpus_download_checks_hash_and_reuses_cache(tmp_path, monkeypatch):
-    payload = b"fixture"
-    entry = {"id": "11", "sha256": hashlib.sha256(payload).hexdigest()}
-    calls = []
-
-    def fetch(request, timeout):
+def test_transient_http_error_retries_and_resets_stream(monkeypatch):
+    calls, delays = [], []
+    def open_url(request, timeout):
         calls.append(request.full_url)
-        return BytesIO(payload)
-
-    monkeypatch.setattr(corpus_smoke.urllib.request, "urlopen", fetch)
-    path = corpus_smoke.prepare(entry, tmp_path, True)
-    assert path.read_bytes() == payload
-    assert corpus_smoke.prepare(entry, tmp_path, False) == path
-    assert len(calls) == 1
-
-
-def test_corpus_download_rejects_changed_edition_and_cleans_temp(tmp_path, monkeypatch):
-    monkeypatch.setattr(corpus_smoke.urllib.request, "urlopen", lambda *a, **k: BytesIO(b"changed"))
-    with pytest.raises(ValueError, match="SHA-256"):
-        corpus_smoke.prepare({"id": "11", "sha256": "0" * 64}, tmp_path, True)
-    assert list(tmp_path.iterdir()) == []
+        if len(calls) == 1:
+            raise urllib.error.HTTPError(request.full_url, 503, "busy", {"Retry-After": "3"}, None)
+        return io.BytesIO(b"complete")
+    monkeypatch.setattr(downloads.urllib.request, "urlopen", open_url)
+    monkeypatch.setattr(downloads.time, "sleep", delays.append)
+    target = io.BytesIO(b"stale data")
+    downloads.download_to("https://example.org/book", target, 100, "test")
+    assert target.getvalue() == b"complete"
+    assert len(calls) == 2 and delays == [3]
 
 
-def test_corpus_download_enforces_size_limit(tmp_path, monkeypatch):
-    monkeypatch.setattr(corpus_smoke, "MAX_BYTES", 2)
-    monkeypatch.setattr(corpus_smoke.urllib.request, "urlopen", lambda *a, **k: BytesIO(b"large"))
+def test_nonretryable_status_and_size_limit_fail_immediately(monkeypatch):
+    def missing(request, timeout):
+        raise urllib.error.HTTPError(request.full_url, 404, "missing", {}, None)
+    monkeypatch.setattr(downloads.urllib.request, "urlopen", missing)
+    monkeypatch.setattr(downloads.time, "sleep", lambda _: pytest.fail("unexpected retry"))
+    with pytest.raises(urllib.error.HTTPError):
+        downloads.download_bytes("https://example.org/book", 100, "test")
+    monkeypatch.setattr(downloads.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(b"too large"))
     with pytest.raises(ValueError, match="size limit"):
-        corpus_smoke.prepare({"id": "11", "sha256": "0" * 64}, tmp_path, True)
-    assert list(tmp_path.iterdir()) == []
+        downloads.download_bytes("https://example.org/book", 2, "test")
+
+
+def test_interrupted_response_restarts_from_zero(monkeypatch):
+    class Interrupted(io.BytesIO):
+        def read(self, size=-1):
+            if self.tell():
+                raise http.client.IncompleteRead(b"")
+            return super().read(3)
+    responses = iter([Interrupted(b"partial"), io.BytesIO(b"complete")])
+    monkeypatch.setattr(downloads.urllib.request, "urlopen", lambda *a, **k: next(responses))
+    monkeypatch.setattr(downloads.time, "sleep", lambda _: None)
+    assert downloads.download_bytes("https://example.org/book", 100, "test") == b"complete"

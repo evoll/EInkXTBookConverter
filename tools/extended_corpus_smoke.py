@@ -10,10 +10,10 @@ from pathlib import Path
 import re
 import tempfile
 import urllib.parse
-import urllib.request
 import zipfile
 
 from corpus_smoke import fingerprint, passed, compare
+from corpus_download import download_bytes
 from einkxt_book_converter.engine.native import convert_native, import_native_book
 
 MANIFEST = Path(__file__).resolve().parents[1] / "tests/corpus/extended_sources.json"
@@ -31,11 +31,7 @@ def fetch(url: str) -> bytes:
     if parsed.scheme != "https" or parsed.hostname not in HOSTS:
         raise ValueError("Source must be an approved HTTPS host")
     for _ in range(3):
-        request = urllib.request.Request(url, headers={"User-Agent": "EInkXT-Book-Converter-corpus/1"})
-        with urllib.request.urlopen(request, timeout=60) as response:
-            data = response.read(MAX_BYTES + 1)
-        if len(data) > MAX_BYTES:
-            raise ValueError("Download exceeds corpus size limit")
+        data = download_bytes(url, MAX_BYTES, "EInkXT-Book-Converter-corpus/1")
         # Standard Ebooks may serve an HTML page containing a download refresh.
         if parsed.hostname == "standardebooks.org" and b"<!doctype html" in data[:200].lower():
             match = re.search(rb'<meta http-equiv="refresh" content="0; url=([^"]+)"', data)

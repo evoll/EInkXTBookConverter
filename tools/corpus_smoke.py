@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 import tempfile
 import time
-import urllib.request
+from corpus_download import download_to
 
 from einkxt_book_converter.engine.native import convert_native, import_native_book, _normalized_text_signature
 
@@ -57,18 +57,11 @@ def prepare(entry: dict, cache: Path, download: bool) -> Path:
         raise ValueError("Missing or changed cached book; use --download to fetch it")
     cache.mkdir(parents=True, exist_ok=True)
     url = f"https://www.gutenberg.org/ebooks/{book_id}.epub3.images"
-    request = urllib.request.Request(url, headers={"User-Agent": "EInkXT-Book-Converter-corpus-test/1"})
     with tempfile.NamedTemporaryFile(dir=cache, delete=False) as tmp:
         temp = Path(tmp.name)
     try:
-        with temp.open("wb") as tmp:
-            with urllib.request.urlopen(request, timeout=60) as response:
-                total = 0
-                while chunk := response.read(64 * 1024):
-                    total += len(chunk)
-                    if total > MAX_BYTES:
-                        raise ValueError("Download exceeds corpus size limit")
-                    tmp.write(chunk)
+        with temp.open("wb") as stream:
+            download_to(url, stream, MAX_BYTES, "EInkXT-Book-Converter-corpus-test/1")
         if digest(temp) != entry["sha256"]:
             raise ValueError("Downloaded edition differs from pinned SHA-256")
         temp.replace(path)

@@ -1,3 +1,9 @@
+## Stage 4.505 — resilient public corpus downloads
+
+- Retry transient HTTP and interrupted-download failures with bounded backoff.
+- Reset partial downloads before retrying and retain pinned SHA-256 verification.
+- Synchronize version 0.4.505 and Android build 4505. Desktop releases remain deferred.
+
 ## Stage 4.504 — explicit public corpus CI
 
 - Allow a full public corpus run from an explicitly marked main commit.
