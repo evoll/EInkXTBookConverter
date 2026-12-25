@@ -345,7 +345,9 @@ void main() {
   const service = ConversionService();
 
   test('rejects excessive FB2 XML nesting', () async {
-    final source = '<FictionBook><body>' + '<section>' * 300 + 'Text' + '</section>' * 300 + '</body></FictionBook>';
+    final open = List.filled(300, '<section>').join();
+    final close = List.filled(300, '</section>').join();
+    final source = '<FictionBook><body>${open}Text${close}</body></FictionBook>';
     await expectLater(
       service.convert(fileName: 'book.fb2', input: Uint8List.fromList(utf8.encode(source)), outputFormat: 'epub'),
       throwsA(isA<FormatException>().having((e) => e.message, 'message', contains('nesting'))),
@@ -3213,6 +3215,11 @@ $code````'''));
     final archive = ZipDecoder().decodeBytes(result.bytes, verify: true, throwOnError: true);
     final opf = archive.files.firstWhere((file) => file.name.endsWith('.opf'));
     expect(utf8.decode(opf.content), contains('cover-image'));
+    final fb3 = await service.convert(fileName: 'book.fb3', input: _testFb3(withCover: true), outputFormat: 'fb3');
+    final restored = await service.convert(fileName: fb3.fileName, input: fb3.bytes, outputFormat: 'epub');
+    final restoredArchive = ZipDecoder().decodeBytes(restored.bytes, verify: true, throwOnError: true);
+    final restoredOpf = restoredArchive.files.firstWhere((file) => file.name.endsWith('.opf'));
+    expect(utf8.decode(restoredOpf.content), contains('cover-image'));
   });
 
   test('rejects ambiguous FB3 Book and body relationships', () async {

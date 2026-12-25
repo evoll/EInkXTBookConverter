@@ -1,3 +1,12 @@
+## Stage 4.554 — FB3 cover export
+
+- Write explicit cover relationships in native, browser and Android FB3 exports.
+- Include cover-only images and reuse image relationships for repeated references.
+- Correct browser FB2 cover lookup to search inside the cover page.
+- Add native, browser and Android cover round-trip tests.
+- Fix Dart analyzer findings in the XML depth regression test.
+- Synchronize version 0.4.554 and Android build 4554. Desktop releases remain deferred.
+
 ## Stage 4.553 — Cross-platform FictionBook XML depth
 
 - Check FB2 and FB3 XML nesting before recursive browser and Android processing.

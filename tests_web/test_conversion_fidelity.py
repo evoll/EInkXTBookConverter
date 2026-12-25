@@ -907,3 +907,18 @@ def test_browser_rejects_deep_fictionbook_xml(browser_page):
       catch (error) { return String(error); }
     }""")
     assert "nesting" in result
+
+
+def test_browser_fb3_roundtrip_preserves_cover_only_image(browser_page):
+    result = browser_page.evaluate("""async () => {
+      const {convertBook,unzip}=await import('./local-converter.js');
+      const pixel='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l3sAAAAASUVORK5CYII=';
+      const xml='<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">'
+        +'<description><title-info><book-title>Book</book-title><coverpage><image l:href="#cover"/></coverpage></title-info></description>'
+        +'<body><section><p>Text only</p></section></body><binary id="cover" content-type="image/png">'+pixel+'</binary></FictionBook>';
+      const fb3=await convertBook(new File([xml],'book.fb2'),'fb3',{});
+      const epub=await convertBook(new File([fb3.blob],fb3.filename),'epub3',{});
+      const files=await unzip(new File([epub.blob],epub.filename));
+      return [...files].filter(([name])=>name.endsWith('.opf')).map(([,data])=>new TextDecoder().decode(data)).join('');
+    }""")
+    assert 'properties="cover-image"' in result

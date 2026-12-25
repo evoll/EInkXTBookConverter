@@ -396,3 +396,25 @@ def test_fb3_rejects_excessive_xml_nesting(tmp_path):
             archive.writestr(name, data)
     with pytest.raises(FB3ImportError, match="nesting"):
         import_fb3(source)
+
+
+def test_fb3_export_keeps_cover_relationship_without_body_reference(tmp_path):
+    import xml.etree.ElementTree as ET
+
+    source = tmp_path / "source.fb3"
+    _make_fb3(source)
+    with zipfile.ZipFile(source) as archive:
+        members = {name: archive.read(name) for name in archive.namelist()}
+    members["fb3/body.xml"] = (f'<fb3-body xmlns="{FB3_BODY_NS}"><section><p>Text only</p>'
+                               '</section></fb3-body>').encode()
+    with zipfile.ZipFile(source, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, data in members.items():
+            archive.writestr(name, data)
+    output = tmp_path / "output.fb3"
+    convert_native(source, output, clean=False)
+    with zipfile.ZipFile(output) as archive:
+        description = ET.fromstring(archive.read("fb3/description.xml"))
+    covers = [element for element in description.iter()
+              if element.tag.endswith("}object") and element.get("link") == "cover"]
+    assert len(covers) == 1
+    assert import_fb3(output).cover_bytes == import_fb3(source).cover_bytes

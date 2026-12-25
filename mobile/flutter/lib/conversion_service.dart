@@ -2543,6 +2543,46 @@ class ConversionService {
     final imageRelations = <Map<String, String>>[];
     var imageCount = 0;
     var totalImageBytes = 0;
+    final imageIds = <String, String>{};
+    String? addImage(String id) {
+      final existing = imageIds[id];
+      if (existing != null) return existing;
+      final binary = binaries[id];
+      if (binary == null) return null;
+      Uint8List data;
+      try {
+        data = Uint8List.fromList(base64.decode(binary.innerText.replaceAll(RegExp(r'\s+'), '')));
+      } on FormatException {
+        return null;
+      }
+      final mediaType = (binary.getAttribute('content-type') ?? '').toLowerCase();
+      if (data.isEmpty || data.length > _maxEpubEntryBytes || !_officeImageSignatureMatches(data, mediaType)) {
+        return null;
+      }
+      final dimensions = _officeRasterDimensions(data, mediaType);
+      if (dimensions == null || dimensions[0] * dimensions[1] > _maxImagePixels) return null;
+      final extension = switch (mediaType) {
+        'image/png' => 'png',
+        'image/jpeg' => 'jpg',
+        'image/gif' => 'gif',
+        'image/webp' => 'webp',
+        _ => '',
+      };
+      if (extension.isEmpty) return null;
+      if (data.length > _maxEpubImageAssetsBytes - totalImageBytes || imageCount >= _maxEpubEntries) {
+        throw const FormatException('FB3 image resources exceed the supported limit.');
+      }
+      imageCount++;
+      totalImageBytes += data.length;
+      final target = 'fb3/img/image_$imageCount.$extension';
+      final relationId = 'image_$imageCount';
+      imageEntries.add(<String, Object>{'target': target, 'bytes': data, 'mediaType': mediaType});
+      imageRelations.add(<String, String>{'id': relationId, 'target': target});
+      imageIds[id] = relationId;
+      return relationId;
+    }
+    final coverAsset = book.assets.where((asset) => asset.isCover).firstOrNull;
+    final coverRelation = coverAsset == null ? null : addImage(coverAsset.id);
     String convertNode(XmlNode node) {
       if (node is XmlText) return _escapeXml(node.value);
       if (node is! XmlElement) return '';
@@ -2553,51 +2593,8 @@ class ConversionService {
             .map((attribute) => attribute.value)
             .firstOrNull ?? '';
         final id = href.startsWith('#') ? href.substring(1) : href;
-        final binary = binaries[id];
-        if (binary != null) {
-          try {
-            final data = Uint8List.fromList(base64.decode(binary.innerText.replaceAll(RegExp(r'\s+'), '')));
-            final mediaType = (binary.getAttribute('content-type') ?? '').toLowerCase();
-            if (data.isNotEmpty && data.length <= _maxEpubEntryBytes &&
-                _officeImageSignatureMatches(data, mediaType)) {
-              final dimensions = _officeRasterDimensions(data, mediaType);
-              if (dimensions != null && dimensions[0] * dimensions[1] <= _maxImagePixels) {
-                final extension = switch (mediaType) {
-                  'image/png' => 'png',
-                  'image/jpeg' => 'jpg',
-                  'image/gif' => 'gif',
-                  'image/webp' => 'webp',
-                  _ => '',
-                };
-                if (extension.isNotEmpty) {
-                  if (data.length > _maxEpubImageAssetsBytes - totalImageBytes) {
-                    throw const FormatException('FB3 image resources exceed the 64 MiB aggregate limit.');
-                  }
-                  if (imageCount >= _maxEpubEntries) {
-                    throw const FormatException('FB3 contains too many image resources.');
-                  }
-                  imageCount++;
-                  totalImageBytes += data.length;
-                  final target = 'fb3/img/image_$imageCount.$extension';
-                  final relationId = 'image_$imageCount';
-                  imageEntries.add(<String, Object>{
-                    'target': target,
-                    'bytes': data,
-                    'mediaType': mediaType,
-                  });
-                  imageRelations.add(<String, String>{
-                    'id': relationId,
-                    'target': target,
-                  });
-                  return '<img src="$relationId"/>';
-                }
-              }
-            }
-          } on Object {
-            // Invalid or unsupported source images are omitted rather than copied unchecked.
-          }
-        }
-        return '';
+        final relationId = addImage(id);
+        return relationId == null ? '' : '<img src="$relationId"/>';
       }
       final attributes = StringBuffer();
       for (final attribute in node.attributes) {
@@ -2634,7 +2631,7 @@ class ConversionService {
         '<fb3-description xmlns="$_fb3DescriptionNamespace" version="1.0">'
         '<title><main>${_escapeXml(book.title)}</main></title>'
         '${annotationXml.isEmpty ? '' : annotationXml}'
-        '<fb3-relations>$authorXml</fb3-relations>'
+        '<fb3-relations>$authorXml${coverRelation == null ? '' : '<object id="$coverRelation" link="cover"/>'}</fb3-relations>'
         '<fb3-classification><class contents="standalone">novel</class>$subjectsXml</fb3-classification>'
         '<lang>${_escapeXml(book.language.isEmpty ? 'und' : book.language)}</lang>'
         '$dateXml$publisherXml'

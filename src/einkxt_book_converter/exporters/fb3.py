@@ -158,7 +158,8 @@ def _make_fb3(book) -> bytes:
             if data:
                 add_image(data, binary.attrib.get("content-type", "application/octet-stream"))
     if book.cover_bytes and book.cover_media_type:
-        add_image(book.cover_bytes, book.cover_media_type)
+        cover_relation = add_image(book.cover_bytes, book.cover_media_type)
+        ET.SubElement(relations, _q(FB3_DESC_NS, "object"), {"id": cover_relation, "link": "cover"})
 
     content_types = ET.Element(_q(CONTENT_NS, "Types"))
     for ext, media in (("rels", "application/vnd.openxmlformats-package.relationships+xml"),

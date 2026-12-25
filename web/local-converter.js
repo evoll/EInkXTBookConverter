@@ -1,9 +1,9 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.553.0';
-import {writeKf8} from './kf8-browser.js?v=4.553.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.554.0';
+import {writeKf8} from './kf8-browser.js?v=4.554.0';
 import MarkdownIt from './vendor/markdown-it/markdown-it.esm.min.mjs';
 import markdownFootnotes from './vendor/markdown-it/markdown-it-footnote.mjs';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.553.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.554.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -567,7 +567,7 @@ function readFb2(s){
  }return children;};
  const chapters=[];for(const sec of nodes(d,'body').flatMap(body=>[...body.children].filter(x=>x.localName==='section'))){if(noteTargets.has(sec.getAttribute('id')||'')){chapters.push({title:'',html:sanitize(render(sec))});continue;}const titleNode=[...sec.children].find(x=>x.localName==='title'),titleText=titleNode?.textContent.trim()||'';chapters.push({title:titleText,html:sanitize((sec.getAttribute('id')&&!sec.getAttribute('id').startsWith('einkxt_footnote_id_')?'<span id="'+esc(sec.getAttribute('id'))+'"></span>':'')+restoredFictionBookNote(sec.getAttribute('id')||'',[...sec.children].filter(x=>x!==titleNode).map(render).join('')))});}
  const book={title:title||'Untitled',author,language:val(d,'lang')||'en',chapters:chapters.length?chapters:[{title:'',html:'<p>'+esc(d.documentElement.textContent)+'</p>'}],resources};
- const coverNode=nodes(d,'coverpage')[0],coverImage=coverNode?nodes(d,'image')[0]:null,coverId=coverImage?fb2ImageHref(coverImage).replace(/^#/,''):'',coverPath=imageMap.get(coverId),coverResource=resources.find(r=>r.path===coverPath);
+ const coverNode=nodes(d,'coverpage')[0],coverImage=coverNode?nodes(coverNode,'image')[0]:null,coverId=coverImage?fb2ImageHref(coverImage).replace(/^#/,''):'',coverPath=imageMap.get(coverId),coverResource=resources.find(r=>r.path===coverPath);
  if(coverResource){book.coverData=coverResource.data;book.coverMediaType=coverResource.media;}
  return book;
 }
@@ -1542,6 +1542,20 @@ async function toFb3(b,opts={}){
  const fb2Doc=xml(toFb2(b,opts)),fb2Body=nodes(fb2Doc,'body')[0],binaryMap=new Map(nodes(fb2Doc,'binary').map(item=>[item.getAttribute('id'),item])),imageEntries=[],imageRels=[],contentDefaults=new Map([['rels','application/vnd.openxmlformats-package.relationships+xml'],['xml','application/xml']]);let imageIndex=0,coverRelationId='';
  const coverImage=nodes(fb2Doc,'coverpage')[0]?.getElementsByTagNameNS('http://www.gribuser.ru/xml/fictionbook/2.0','image')[0];
  const coverBinaryId=(coverImage?.getAttributeNS('http://www.w3.org/1999/xlink','href')||'').replace(/^#/,'');
+ const imageIds=new Map();
+ function addBinary(id){
+  if(imageIds.has(id))return imageIds.get(id);
+  const binary=binaryMap.get(id);
+  if(!binary?.textContent)return '';
+  try{
+   const data=b64bytes(binary.textContent),media=binary.getAttribute('content-type')||'application/octet-stream',ext=({'image/jpeg':'jpg','image/png':'png','image/gif':'gif','image/svg+xml':'svg','image/webp':'webp'})[media]||'bin';
+   imageIndex++;const target='fb3/img/image_'+imageIndex+'.'+ext,relationId='image_'+imageIndex;
+   imageEntries.push([target,data]);
+   imageRels.push('<Relationship Id="'+relationId+'" Type="http://www.fictionbook.org/FictionBook3/relationships/image" Target="/'+target+'"/>');
+   contentDefaults.set(ext,media);imageIds.set(id,relationId);return relationId;
+  }catch{return '';}
+ }
+ coverRelationId=addBinary(coverBinaryId);
  const serializeNode=n=>{
   if(n.nodeType===3)return esc(n.nodeValue||'');
   if(n.nodeType!==1)return'';
@@ -1554,15 +1568,10 @@ async function toFb3(b,opts={}){
   if(tag==='image'){
    const href=n.getAttributeNS('http://www.w3.org/1999/xlink','href')||'',id=href.replace(/^#/,'').trim(),binary=binaryMap.get(id);
    if(binary?.textContent){
-    try{
-     const data=b64bytes(binary.textContent),media=binary.getAttribute('content-type')||'application/octet-stream',ext=({'image/jpeg':'jpg','image/png':'png','image/gif':'gif','image/svg+xml':'svg','image/webp':'webp'})[media]||'bin';
-     imageIndex++;const target='fb3/img/image_'+imageIndex+'.'+ext,relationId='image_'+imageIndex;
-     imageEntries.push([target,data]);
-     imageRels.push('<Relationship Id="'+relationId+'" Type="http://www.fictionbook.org/FictionBook3/relationships/image" Target="/'+target+'"/>');
-     if(id===coverBinaryId)coverRelationId=relationId;
-     contentDefaults.set(ext,media);attrObject.src=relationId;
+     const relationId=addBinary(id);
+     if(relationId){attrObject.src=relationId;
      return'<img'+Object.entries(attrObject).map(([key,value])=>' '+key+'="'+esc(value)+'"').join('')+'/>';
-    }catch{}
+     }
    }
    return'';
   }
