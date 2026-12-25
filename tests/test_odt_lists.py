@@ -61,3 +61,18 @@ def test_odt_list_styles_use_definitions_not_style_names(tmp_path):
             dst.writestr(info, data)
     first = next(node for node in import_odt(opaque).walk() if node.tag == "ol")
     assert first.attributes["type"] == "A"
+
+
+def test_odt_continued_numbering_and_independent_lists(tmp_path):
+    from pathlib import Path
+
+    source = tmp_path / "continued.odt"
+    fixture = Path(__file__).parent / "fixtures" / "odt-continued-lists.xml"
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr("mimetype", "application/vnd.oasis.opendocument.text")
+        archive.writestr("content.xml", fixture.read_bytes())
+    lists = [node for node in import_odt(source).walk() if node.tag == "ol"]
+    assert [(node.attributes.get("type"), node.attributes.get("start")) for node in lists] == [
+        (None, None), (None, None), ("a", None), (None, "2"), (None, "3"),
+        (None, "8"), (None, "10"),
+    ]

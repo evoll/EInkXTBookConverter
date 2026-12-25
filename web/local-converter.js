@@ -1,9 +1,9 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.533.0';
-import {writeKf8} from './kf8-browser.js?v=4.533.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.534.0';
+import {writeKf8} from './kf8-browser.js?v=4.534.0';
 import MarkdownIt from './vendor/markdown-it/markdown-it.esm.min.mjs';
 import markdownFootnotes from './vendor/markdown-it/markdown-it-footnote.mjs';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.533.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.534.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -734,13 +734,31 @@ function odtRender(n,styles,imagePaths,noteState,listDepth=0,inheritedStyle=''){
    const body=[...n.children].find(x=>x.localName==='note-body');
    label=citation?.textContent||'1';
    const kind=attr('note-class')==='endnote'?'endnote':'footnote';
-   const html=body?[...body.childNodes].map(x=>odtRender(x,styles,imagePaths,noteState)).join(''):'';
+   const bodyState={...noteState,listLast:new Map(),listIds:new Map()};
+   const html=body?[...body.childNodes].map(x=>odtRender(x,styles,imagePaths,bodyState)).join(''):'';
    noteState.notes.push({target,kind,label,html,customLabel:citation?.getAttributeNS(tn,'label')||citation?.getAttribute('text:label')||''});
   }
   const refs=noteState.refs.get(target)||[];refs.push(ref);noteState.refs.set(target,refs);
   return '<sup><a id="'+esc(ref)+'" href="#'+esc(target)+'" role="doc-noteref">'+esc(label)+'</a></sup>';
  }
  const listStyle=tag==='list'?(attr('style-name')||inheritedStyle):inheritedStyle;
+ let listInfo;
+ if(tag==='list'){
+  const level=noteState.listStyles.get(listStyle)?.get(listDepth+1)||noteState.listStyles.get(listStyle)?.get(1);
+  const format=level?.format||(/number|^ordered/i.test(listStyle)?'1':'bullet');
+  const positive=v=>/^\d{1,9}$/.test(v||'')&&Number(v)>0?Number(v):null;
+  const items=[...n.children].filter(x=>x.localName==='list-item'),explicit=positive(items[0]?.getAttributeNS(tn,'start-value'));
+  const continuation=attr('continue-list'),previous=noteState.listLast.get(listDepth);
+  let end=continuation?noteState.listIds.get(continuation):null;
+  if(!continuation&&['true','1'].includes(attr('continue-numbering'))&&previous?.style===listStyle)end=previous.end;
+  const start=explicit||(end!=null?end+1:null)||positive(level?.start)||1;
+  listInfo={format,start,showStart:!!(explicit||end!=null||positive(level?.start))};
+  let current=start-1;
+  for(const item of items)current=positive(item.getAttributeNS(tn,'start-value'))||current+1;
+  noteState.listLast.set(listDepth,{style:listStyle,end:format==='bullet'?null:current});
+  const id=n.getAttributeNS('http://www.w3.org/XML/1998/namespace','id');
+  if(id&&format!=='bullet')noteState.listIds.set(id,current);
+ }
  const children=[...n.childNodes].map(x=>odtRender(x,styles,imagePaths,noteState,listDepth+(tag==='list'?1:0),listStyle)).join('');
  if(tag==='p')return'<p>'+children+'</p>';
  if(tag==='h'){const level=Math.max(1,Math.min(6,Number(attr('outline-level')||1)));return'<h'+level+'>'+children+'</h'+level+'>';}
@@ -749,12 +767,9 @@ function odtRender(n,styles,imagePaths,noteState,listDepth=0,inheritedStyle=''){
  if(tag==='span'){const f=styles.get(attr('style-name')),tags=[['strong',f?.bold],['em',f?.italic],['del',f?.strike],['sup',f?.sup],['sub',f?.sub]].filter(x=>x[1]).map(x=>x[0]);return tags.map(t=>'<'+t+'>').join('')+children+tags.slice().reverse().map(t=>'</'+t+'>').join('');}
  if(tag==='a'){const href=n.getAttributeNS('http://www.w3.org/1999/xlink','href')||n.getAttribute('xlink:href')||'';return'<a href="'+esc(href)+'">'+children+'</a>';}
  if(tag==='list'){
-  const levels=noteState.listStyles.get(listStyle),level=levels?.get(listDepth+1)||levels?.get(1);
-  const format=level?.format||(/number|^ordered/i.test(listStyle)?'1':'bullet');
+  const {format,start,showStart}=listInfo;
   if(format==='bullet')return'<ul>'+children+'</ul>';
-  const first=[...n.children].find(x=>x.localName==='list-item');
-  const start=first?.getAttributeNS(tn,'start-value')||level?.start||'';
-  return '<ol'+(format==='1'?'':' type="'+format+'"')+(/^\d{1,9}$/.test(start)&&Number(start)>0?' start="'+start+'"':'')+'>'+children+'</ol>';
+  return '<ol'+(format==='1'?'':' type="'+format+'"')+(showStart?' start="'+start+'"':'')+'>'+children+'</ol>';
  }
  if(tag==='list-item'){
   const value=attr('start-value');
@@ -769,7 +784,7 @@ function odtRender(n,styles,imagePaths,noteState,listDepth=0,inheritedStyle=''){
  if(tag==='image'){const href=n.getAttributeNS('http://www.w3.org/1999/xlink','href')||n.getAttribute('xlink:href')||'',path=cleanPath(href),out=imagePaths.get(path);return out?'<img src="../images/'+out.split('/').pop()+'"/>':'';}
  return children;
 }
-async function readOdt(file){const z=await unzip(file),mime=z.get('mimetype');if(!mime||utf8.decode(mime).trim()!=='application/vnd.oasis.opendocument.text')throw Error('Invalid ODT mimetype');const content=z.get('content.xml');if(!content)throw Error('ODT content.xml is missing');const d=xml(utf8.decode(content)),body=node(d,'text');if(!body)throw Error('ODT office:text body is missing');const styles=odtStyleMap([content,z.get('styles.xml')]),resources=[],imagePaths=new Map();for(const path of z.keys()){if(!path.startsWith('Pictures/'))continue;const data=z.get(path);if(!data)continue;const name=path.split('/').pop(),out='OEBPS/images/'+name;resources.push({sourcePath:out,path:out,media:({'png':'image/png','jpg':'image/jpeg','jpeg':'image/jpeg','gif':'image/gif','svg':'image/svg+xml','webp':'image/webp'})[name.split('.').pop().toLowerCase()]||'application/octet-stream',data});imagePaths.set(path,out);}const meta=z.get('meta.xml'),md=meta?xml(utf8.decode(meta)):null;const state={serial:0,refSerial:0,notes:[],refs:new Map(),listStyles:odtListStyleMap([content,z.get('styles.xml')])};
+async function readOdt(file){const z=await unzip(file),mime=z.get('mimetype');if(!mime||utf8.decode(mime).trim()!=='application/vnd.oasis.opendocument.text')throw Error('Invalid ODT mimetype');const content=z.get('content.xml');if(!content)throw Error('ODT content.xml is missing');const d=xml(utf8.decode(content)),body=node(d,'text');if(!body)throw Error('ODT office:text body is missing');const styles=odtStyleMap([content,z.get('styles.xml')]),resources=[],imagePaths=new Map();for(const path of z.keys()){if(!path.startsWith('Pictures/'))continue;const data=z.get(path);if(!data)continue;const name=path.split('/').pop(),out='OEBPS/images/'+name;resources.push({sourcePath:out,path:out,media:({'png':'image/png','jpg':'image/jpeg','jpeg':'image/jpeg','gif':'image/gif','svg':'image/svg+xml','webp':'image/webp'})[name.split('.').pop().toLowerCase()]||'application/octet-stream',data});imagePaths.set(path,out);}const meta=z.get('meta.xml'),md=meta?xml(utf8.decode(meta)):null;const state={serial:0,refSerial:0,notes:[],refs:new Map(),listLast:new Map(),listIds:new Map(),listStyles:odtListStyleMap([content,z.get('styles.xml')])};
 const main=[...body.childNodes].map(n=>odtRender(n,styles,imagePaths,state)).join('');
 const notes=state.notes.map(n=>'<aside id="'+esc(n.target)+'" role="doc-'+n.kind+'" data-odt-note-label="'+esc(n.label)+'" data-odt-custom-label="'+esc(n.customLabel)+'">'+n.html+(state.refs.get(n.target)||[]).map(id=>'<a role="doc-backlink" href="#'+esc(id)+'">↩</a>').join('')+'</aside>').join('');
 const chapters=[{title:'',html:sanitize(main+notes)}];return{title:val(md||d,'title')||file.name.replace(/\\.odt$/i,''),author:val(md||d,'creator'),language:val(md||d,'language')||'en',chapters,resources};}
@@ -815,6 +830,19 @@ function htmlToOdt(ch,b,imageIds){
    const content=htmlToOdt({...b.chapters[note.index],html},b,imageIds);
    const custom=note.odtCustomLabel?' text:label="'+esc(note.odtCustomLabel)+'"':'';
    return '<text:note text:id="'+esc(target)+'" text:note-class="'+note.kind+'"><text:note-citation'+custom+'>'+label+'</text:note-citation><text:note-body>'+content+'</text:note-body></text:note>';
+  }
+  if(tag==='li'){
+   const parent=n.parentElement,items=parent?[...parent.children].filter(x=>x.localName==='li'):[];
+   const raw=n.getAttribute('value')||(items[0]===n&&parent?.localName==='ol'?parent.getAttribute('start')||'':'');
+   const start=/^\d{1,9}$/.test(raw)&&Number(raw)>0?' text:start-value="'+raw+'"':'';
+   let content='',inline='';
+   const flush=()=>{if(inline){content+='<text:p>'+inline+'</text:p>';inline='';}};
+   for(const child of n.childNodes){
+    if(child.nodeType===1&&/^(?:p|h[1-6]|ul|ol|table|blockquote|pre)$/.test(child.localName)){flush();content+=render(child);}
+    else inline+=render(child);
+   }
+   flush();
+   return marks(id,'<text:list-item'+start+'>'+(content||'<text:p/>')+'</text:list-item>');
   }
   const children=[...n.childNodes].map(render).join('');
   if(tag==='p')return'<text:p>'+marks(id,children)+'</text:p>';

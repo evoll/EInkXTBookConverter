@@ -660,3 +660,28 @@ def test_browser_odt_preserves_ordered_list_formats(browser_page, tmp_path):
     assert [(node.attributes.get("type"), node.attributes.get("start")) for node in lists] == [
         ("A", "3"), ("i", "4")]
     assert lists[0].children[1].attributes["value"] == "8"
+
+
+def test_browser_odt_continued_numbering(browser_page, tmp_path):
+    import zipfile
+    from pathlib import Path
+    from einkxt_book_converter.importers.office import import_odt
+
+    source = tmp_path / "source.odt"
+    fixture = Path(__file__).resolve().parents[1] / "tests/fixtures/odt-continued-lists.xml"
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr("mimetype", "application/vnd.oasis.opendocument.text")
+        archive.writestr("content.xml", fixture.read_bytes())
+    encoded = browser_page.evaluate("""async data => {
+      const {convertBook}=await import('./local-converter.js');
+      const file=new File([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],'source.odt');
+      const result=await convertBook(file,'odt',{});
+      return btoa(Array.from(new Uint8Array(await result.blob.arrayBuffer()),c=>String.fromCharCode(c)).join(''));
+    }""", base64.b64encode(source.read_bytes()).decode())
+    output = tmp_path / "browser.odt"
+    output.write_bytes(base64.b64decode(encoded))
+    lists = [node for node in import_odt(output).walk() if node.tag == "ol"]
+    assert [(node.attributes.get("type"), node.attributes.get("start")) for node in lists] == [
+        (None, None), (None, None), ("a", None), (None, "2"), (None, "3"),
+        (None, "8"), (None, "10"),
+    ]

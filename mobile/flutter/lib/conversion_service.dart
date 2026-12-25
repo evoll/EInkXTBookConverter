@@ -4640,7 +4640,7 @@ class ConversionService {
     final stylesXml = _officeXml(archive, 'styles.xml', required: false);
     if (stylesXml.isNotEmpty) listStyleDocuments.add(XmlDocument.parse(stylesXml));
     final odtListStyles = <String, Map<int, _OfficeNumberingLevel>>{};
-    for (final styleDocument in listStyleDocuments) {
+    for (final styleDocument in listStyleDocuments.reversed) {
       for (final listStyle in styleDocument.descendants.whereType<XmlElement>()
           .where((element) => element.name.local == 'list-style')) {
         final styleName = _officeAttribute(listStyle, 'name');
@@ -4699,7 +4699,8 @@ class ConversionService {
     var sectionLevel = 1;
     var sectionParagraphs = <String>[];
     var sectionListTypes = <int, String>{};
-    final listCounters = <String, int>{};
+    final lastLists = <int, ({String style, int? end})>{};
+    final listEnds = <String, int>{};
 
     void flushSection() {
       if (sectionTitle.isNotEmpty || sectionParagraphs.isNotEmpty) {
@@ -4743,15 +4744,23 @@ class ConversionService {
       return '$label${level?.marker.isNotEmpty == true ? level!.marker : '.'} ';
     }
 
-    void processList(XmlElement list, int depth) {
-      final styleName = _officeAttribute(list, 'style-name');
-      final counterKey = '$styleName:$depth';
+    void processList(XmlElement list, int depth, [String inheritedStyle = '']) {
+      final ownStyle = _officeAttribute(list, 'style-name');
+      final styleName = ownStyle.isEmpty ? inheritedStyle : ownStyle;
+      final level = odtListStyles[styleName]?[depth] ?? odtListStyles[styleName]?[0];
+      final type = _officeListTypeForFormat(level?.format ?? 'bullet');
+      final continuation = _officeAttribute(list, 'continue-list');
+      final previous = lastLists[depth];
+      int? end = continuation.isEmpty ? null : listEnds[continuation];
+      if (continuation.isEmpty &&
+          const {'true', '1'}.contains(_officeAttribute(list, 'continue-numbering').toLowerCase()) &&
+          previous?.style == styleName) {
+        end = previous?.end;
+      }
+      var current = end == null ? (level?.start ?? 1) - 1 : end;
       for (final item in list.childElements.where((element) => element.name.local == 'list-item')) {
         final explicitStart = int.tryParse(_officeAttribute(item, 'start-value'));
-        final current = explicitStart ?? (listCounters[counterKey] ?? 0) + 1;
-        listCounters[counterKey] = current;
-        final level = odtListStyles[styleName]?[depth] ?? odtListStyles[styleName]?[0];
-        final type = _officeListTypeForFormat(level?.format ?? 'bullet');
+        current = explicitStart != null && explicitStart > 0 ? explicitStart : current + 1;
         final prefix = '${List<String>.filled(depth.clamp(0, 8).toInt(), '    ').join()}${listMarker(styleName, depth, current)}';
         var firstParagraph = true;
         for (final child in item.childElements) {
@@ -4767,10 +4776,13 @@ class ConversionService {
               firstParagraph = false;
             }
           } else if (child.name.local == 'list') {
-            processList(child, depth + 1);
+            processList(child, depth + 1, styleName);
           }
         }
       }
+      lastLists[depth] = (style: styleName, end: type == 'bullet' ? null : current);
+      final id = _officeAttribute(list, 'id');
+      if (id.isNotEmpty && type != 'bullet') listEnds[id] = current;
     }
 
     void processBlock(XmlElement element) {

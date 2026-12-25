@@ -1,3 +1,10 @@
+## Stage 4.534 — Continued OpenDocument lists
+
+- Preserve explicit and style-based list continuation in native, Web and Android ODT imports.
+- Serialize browser ODT list items and their starting values as semantic ODF elements.
+- Add regression fixtures for independent lists, nested levels, referenced continuations and item overrides.
+- Synchronize version 0.4.534 and Android build 4534. Desktop releases remain deferred.
+
 ## Stage 4.533 — OpenDocument ordered lists
 
 - Preserve decimal, alphabetic and Roman ODT list formats, starts and item overrides in native and Web conversion.
