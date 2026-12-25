@@ -1017,6 +1017,28 @@ void main() {
     expect(text, contains('Second paragraph.'));
   });
 
+  test('preserves custom OpenDocument note citations and references', () async {
+    final archive = Archive();
+    final mime = utf8.encode('application/vnd.oasis.opendocument.text');
+    archive.add(ArchiveFile.noCompress('mimetype', mime.length, mime));
+    archive.add(ArchiveFile.string('content.xml',
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+        'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0">'
+        '<office:body><office:text><text:p>Text'
+        '<text:note text:id="custom" text:note-class="footnote">'
+        '<text:note-citation>* &amp; †</text:note-citation>'
+        '<text:note-body><text:p>Note.</text:p></text:note-body></text:note>'
+        ' again<text:note-ref text:ref-name="custom">* &amp; †</text:note-ref>'
+        '</text:p></office:text></office:body></office:document-content>'));
+    final input = Uint8List.fromList(ZipEncoder().encodeBytes(archive));
+    final result = await service.convert(fileName: 'custom.odt', input: input, outputFormat: 'odt');
+    final output = ZipDecoder().decodeBytes(result.bytes);
+    final xml = utf8.decode(output.find('content.xml')!.content as List<int>);
+    expect(xml, contains('<text:note-citation>* &amp; †</text:note-citation>'));
+    expect(xml, contains('>* &amp; †</text:note-ref>'));
+  });
+
   test('resolves EPUB notes across chapters on Android', () async {
     const markdown = '# First\n\nText[^alpha].\n\n# Second\n\nAgain[^alpha].\n\n[^alpha]: Shared note.';
     final epub = await service.convert(fileName: 'notes.md',

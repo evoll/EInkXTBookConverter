@@ -1,9 +1,9 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.527.0';
-import {writeKf8} from './kf8-browser.js?v=4.527.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.528.0';
+import {writeKf8} from './kf8-browser.js?v=4.528.0';
 import MarkdownIt from './vendor/markdown-it/markdown-it.esm.min.mjs';
 import markdownFootnotes from './vendor/markdown-it/markdown-it-footnote.mjs';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.527.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.528.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -701,7 +701,7 @@ function odtRender(n,styles,imagePaths,noteState){
    label=citation?.textContent||'1';
    const kind=attr('note-class')==='endnote'?'endnote':'footnote';
    const html=body?[...body.childNodes].map(x=>odtRender(x,styles,imagePaths,noteState)).join(''):'';
-   noteState.notes.push({target,kind,html});
+   noteState.notes.push({target,kind,label,html});
   }
   const refs=noteState.refs.get(target)||[];refs.push(ref);noteState.refs.set(target,refs);
   return '<sup><a id="'+esc(ref)+'" href="#'+esc(target)+'" role="doc-noteref">'+esc(label)+'</a></sup>';
@@ -726,7 +726,7 @@ function odtRender(n,styles,imagePaths,noteState){
 }
 async function readOdt(file){const z=await unzip(file),mime=z.get('mimetype');if(!mime||utf8.decode(mime).trim()!=='application/vnd.oasis.opendocument.text')throw Error('Invalid ODT mimetype');const content=z.get('content.xml');if(!content)throw Error('ODT content.xml is missing');const d=xml(utf8.decode(content)),body=node(d,'text');if(!body)throw Error('ODT office:text body is missing');const styles=odtStyleMap([content,z.get('styles.xml')]),resources=[],imagePaths=new Map();for(const path of z.keys()){if(!path.startsWith('Pictures/'))continue;const data=z.get(path);if(!data)continue;const name=path.split('/').pop(),out='OEBPS/images/'+name;resources.push({sourcePath:out,path:out,media:({'png':'image/png','jpg':'image/jpeg','jpeg':'image/jpeg','gif':'image/gif','svg':'image/svg+xml','webp':'image/webp'})[name.split('.').pop().toLowerCase()]||'application/octet-stream',data});imagePaths.set(path,out);}const meta=z.get('meta.xml'),md=meta?xml(utf8.decode(meta)):null;const state={serial:0,refSerial:0,notes:[],refs:new Map()};
 const main=[...body.childNodes].map(n=>odtRender(n,styles,imagePaths,state)).join('');
-const notes=state.notes.map(n=>'<aside id="'+esc(n.target)+'" role="doc-'+n.kind+'">'+n.html+(state.refs.get(n.target)||[]).map(id=>'<a role="doc-backlink" href="#'+esc(id)+'">↩</a>').join('')+'</aside>').join('');
+const notes=state.notes.map(n=>'<aside id="'+esc(n.target)+'" role="doc-'+n.kind+'" data-odt-note-label="'+esc(n.label)+'">'+n.html+(state.refs.get(n.target)||[]).map(id=>'<a role="doc-backlink" href="#'+esc(id)+'">↩</a>').join('')+'</aside>').join('');
 const chapters=[{title:'',html:sanitize(main+notes)}];return{title:val(md||d,'title')||file.name.replace(/\\.odt$/i,''),author:val(md||d,'creator'),language:val(md||d,'language')||'en',chapters,resources};}
 function htmlToOdt(ch,b,imageIds){
  const d=new DOMParser().parseFromString('<html><body>'+sanitize(ch.html)+'</body></html>','text/html');
@@ -737,7 +737,7 @@ function htmlToOdt(ch,b,imageIds){
   const tag=n.localName,id=n.getAttribute('id')||'';
   const note=b.wordNotes?.get(n.getAttribute('data-einkxt-word-note'));
   if(note){
-   const target='einkxt-'+note.key,label=String(note.id);
+   const target='einkxt-'+note.key,label=esc(note.odtLabel||String(note.id));
    if(b.odtEmittedNotes.has(target))return '<text:note-ref text:ref-name="'+esc(target)+'" text:reference-format="text">'+label+'</text:note-ref>';
    b.odtEmittedNotes.add(target);
    // ODF note bodies require blocks, including when a source note mixes
@@ -1040,7 +1040,8 @@ function prepareWordNotes(book){
     const id=++counters[found.kind], copy=found.el.cloneNode(true);
     for(const link of copy.querySelectorAll('a')){const t=semanticTokens(link);if(t.has('backlink')||t.has('doc-backlink'))link.remove();}
     const key=found.kind+'-'+id;
-    note={key,kind:found.kind,id,index:found.index,html:copy.innerHTML};byKey.set(target,note);notes.push(note);
+    note={key,kind:found.kind,id,index:found.index,html:copy.innerHTML,
+     odtLabel:found.el.getAttribute('data-odt-note-label')||''};byKey.set(target,note);notes.push(note);
    }
    const marker=doc.createElement('span');marker.setAttribute('data-einkxt-word-note',note.key);anchor.replaceWith(marker);
   }

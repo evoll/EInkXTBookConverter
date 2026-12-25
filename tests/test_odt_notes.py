@@ -56,3 +56,26 @@ def test_odt_wraps_inline_note_content_in_blocks(tmp_path):
         assert [child.tag for child in body] == [T + 'p', T + 'p']
         assert ''.join(body[0].itertext()) == 'Before bold after'
         assert ''.join(body[1].itertext()) == 'Second paragraph'
+
+
+def test_odt_roundtrip_preserves_custom_note_citation(tmp_path):
+    source = tmp_path / 'source.md'
+    source.write_text('Text[^a] again[^a].\n\n[^a]: Note.\n', encoding='utf-8')
+    original = tmp_path / 'original.odt'
+    export_odt(import_markdown(source), original)
+    custom = tmp_path / 'custom.odt'
+    with zipfile.ZipFile(original) as src, zipfile.ZipFile(custom, 'w') as dst:
+        for info in src.infolist():
+            data = src.read(info.filename)
+            if info.filename == 'content.xml':
+                root = ET.fromstring(data)
+                root.find('.//' + T + 'note-citation').text = '* & †'
+                root.find('.//' + T + 'note-ref').text = '* & †'
+                data = ET.tostring(root, encoding='utf-8', xml_declaration=True)
+            dst.writestr(info, data)
+    output = tmp_path / 'roundtrip.odt'
+    export_odt(import_odt(custom), output)
+    with zipfile.ZipFile(output) as archive:
+        root = ET.fromstring(archive.read('content.xml'))
+        assert root.find('.//' + T + 'note-citation').text == '* & †'
+        assert root.find('.//' + T + 'note-ref').text == '* & †'

@@ -1,3 +1,10 @@
+## Stage 4.528 — custom OpenDocument note citations
+
+- Preserve custom ODT note citations and repeated reference labels in native and browser conversions.
+- Verify escaped citation text with native and browser regression tests.
+- Extend optional LibreOffice checks to reimport a Writer-resaved ODT.
+- Synchronize version 0.4.528 and Android build 4528. Desktop releases remain deferred.
+
 ## Stage 4.527 — valid OpenDocument note blocks
 
 - Wrap bare text and inline markup in paragraphs inside native and browser ODT note bodies.

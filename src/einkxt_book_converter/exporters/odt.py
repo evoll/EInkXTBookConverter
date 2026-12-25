@@ -462,7 +462,7 @@ def _prepare_odt_notes(book: BookDocument) -> BookDocument:
                     source = targets[target]
                     kind = "endnote" if semantic_tokens(source) & {"endnote", "doc-endnote"} else "footnote"
                     counters[kind] += 1
-                    label = str(counters[kind])
+                    label = source.attributes.get("data-odt-note-label") or str(counters[kind])
                     note_id = f"einkxt-{kind}-{counters[kind]}"
                     emitted[target] = note_id, label
                     note = deepcopy(source)

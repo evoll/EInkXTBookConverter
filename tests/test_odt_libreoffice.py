@@ -8,6 +8,8 @@ import zipfile
 import pytest
 
 from einkxt_book_converter.exporters.odt import export_odt
+from einkxt_book_converter.exporters.text import render_text
+from einkxt_book_converter.importers.office import import_odt
 from einkxt_book_converter.importers.text import import_markdown
 
 
@@ -37,3 +39,19 @@ def test_odt_notes_open_in_libreoffice(tmp_path):
         text = "".join(notes[0].itertext())
         assert "rich" in text and "Second paragraph." in text
         assert notes[0].find(".//" + ns + "b") is not None
+
+    resaved = tmp_path / "resaved"
+    resaved.mkdir()
+    subprocess.run([executable, f"-env:UserInstallation={profile}", "--headless",
+                    "--convert-to", "odt", "--outdir", str(resaved), str(odt)],
+                   check=True, capture_output=True, timeout=60)
+    with zipfile.ZipFile(resaved / "source.odt") as archive:
+        root = ET.fromstring(archive.read("content.xml"))
+        ns = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}"
+        note = root.find(".//" + ns + "note")
+        ref = root.find(".//" + ns + "note-ref")
+        assert note is not None and ref is not None
+        assert ref.get(ns + "ref-name") == note.get(ns + "id")
+    markdown = render_text(import_odt(resaved / "source.odt"), markdown=True)
+    assert markdown.count("[^footnote-1]") == 3
+    assert "**rich**" in markdown and "Second paragraph" in markdown

@@ -595,3 +595,36 @@ def test_odt_notes_cross_platform(browser_page, tmp_path):
     markdown = render_text(import_odt(browser_odt), markdown=True)
     assert markdown.count("[^footnote-1]") == 3
     assert "**rich**" in markdown
+
+
+def test_browser_odt_custom_note_citation(browser_page, tmp_path):
+    import io
+    import xml.etree.ElementTree as ET
+    from einkxt_book_converter.exporters.odt import export_odt
+    from einkxt_book_converter.importers.text import import_markdown
+
+    source = tmp_path / "source.md"
+    source.write_text("Text[^a] again[^a].\n\n[^a]: Note.\n", encoding="utf-8")
+    original = tmp_path / "original.odt"
+    export_odt(import_markdown(source), original)
+    ns = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}"
+    custom = io.BytesIO()
+    with zipfile.ZipFile(original) as src, zipfile.ZipFile(custom, "w") as dst:
+        for info in src.infolist():
+            data = src.read(info.filename)
+            if info.filename == "content.xml":
+                root = ET.fromstring(data)
+                root.find(".//" + ns + "note-citation").text = "* & †"
+                root.find(".//" + ns + "note-ref").text = "* & †"
+                data = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+            dst.writestr(info, data)
+    encoded = browser_page.evaluate("""async data => {
+      const {convertBook}=await import('./local-converter.js');
+      const file=new File([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],'custom.odt');
+      const result=await convertBook(file,'odt',{});
+      return btoa(Array.from(new Uint8Array(await result.blob.arrayBuffer()),c=>String.fromCharCode(c)).join(''));
+    }""", base64.b64encode(custom.getvalue()).decode())
+    with zipfile.ZipFile(io.BytesIO(base64.b64decode(encoded))) as archive:
+        root = ET.fromstring(archive.read("content.xml"))
+        assert root.find(".//" + ns + "note-citation").text == "* & †"
+        assert root.find(".//" + ns + "note-ref").text == "* & †"

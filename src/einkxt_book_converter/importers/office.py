@@ -904,7 +904,8 @@ def _odt_node(element: ET.Element, archive: zipfile.ZipFile,
             citation = next((child for child in element if _local(child.tag) == "note-citation"), None)
             label = "".join(citation.itertext()) if citation is not None else str(len(note_state["notes"]) + 1)
             body = next((child for child in element if _local(child.tag) == "note-body"), None)
-            note = ContentNode("aside", attributes={"id": target, "epub:type": kind, "role": "doc-" + kind})
+            note = ContentNode("aside", attributes={"id": target, "epub:type": kind,
+                "role": "doc-" + kind, "data-odt-note-label": label})
             if body is not None:
                 for child in body:
                     converted = _odt_node(child, archive, resources, text_styles, note_state)
