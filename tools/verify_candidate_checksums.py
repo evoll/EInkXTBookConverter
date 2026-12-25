@@ -15,6 +15,7 @@ def verify(directory: Path) -> int:
     if manifest.stat().st_size > 64 * 1024:
         raise ValueError("SHA256SUMS exceeds the 64 KiB limit.")
     seen: set[str] = set()
+    exact_names: set[str] = set()
     for line in manifest.read_text(encoding="utf-8").splitlines():
         match = re.fullmatch(r"([0-9a-fA-F]{64})  ([A-Za-z0-9][A-Za-z0-9._-]*)", line)
         if not match:
@@ -23,6 +24,7 @@ def verify(directory: Path) -> int:
         if name.casefold() in seen or name.casefold() == "sha256sums":
             raise ValueError(f"Duplicate or reserved checksum name: {name}")
         seen.add(name.casefold())
+        exact_names.add(name)
         path = directory / name
         if path.is_symlink() or not path.is_file():
             raise ValueError(f"Missing regular file: {name}")
@@ -33,7 +35,7 @@ def verify(directory: Path) -> int:
     if not seen:
         raise ValueError("Empty checksum manifest.")
     for path in directory.iterdir():
-        if path.name.casefold() != "sha256sums" and path.name.casefold() not in seen:
+        if path.name != "SHA256SUMS" and path.name not in exact_names:
             raise ValueError(f"Unlisted candidate entry: {path.name}")
     return len(seen)
 

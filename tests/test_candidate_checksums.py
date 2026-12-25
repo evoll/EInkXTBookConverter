@@ -43,3 +43,17 @@ def test_candidate_checksums_reject_symlink(tmp_path):
     (tmp_path / "SHA256SUMS").write_text(hashlib.sha256(b"data").hexdigest() + "  link\n")
     with pytest.raises(ValueError, match="regular"):
         verify(tmp_path)
+
+
+@pytest.mark.parametrize("extra", ["BOOK.APK", "sha256sums"])
+def test_candidate_checksums_reject_case_variant_unlisted_entries(tmp_path, extra):
+    file = tmp_path / "book.apk"
+    file.write_bytes(b"candidate")
+    manifest = tmp_path / "SHA256SUMS"
+    manifest.write_text(hashlib.sha256(file.read_bytes()).hexdigest() + "  book.apk\n")
+    target = tmp_path / extra
+    if target.exists():
+        pytest.skip("Filesystem is case insensitive")
+    target.write_bytes(b"unlisted")
+    with pytest.raises(ValueError, match="Unlisted"):
+        verify(tmp_path)

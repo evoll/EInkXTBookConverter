@@ -1,3 +1,9 @@
+## Stage 4.544 — Candidate checksum filename validation
+
+- Reject unlisted files whose names differ only by case from a listed file or SHA256SUMS.
+- Cover case-variant entries in checksum verification tests.
+- Synchronize version 0.4.544 and Android build 4544. Desktop releases remain deferred.
+
 ## Stage 4.543 — In-memory FB2 ZIP import
 
 - Parse the validated FB2 ZIP member directly from bounded bytes.
