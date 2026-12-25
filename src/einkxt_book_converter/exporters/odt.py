@@ -142,7 +142,8 @@ def _render_node(node: ContentNode, parent: ET.Element, images: dict[str, str],
         return
     if tag == "odt-note-ref":
         ref = ET.SubElement(parent, _q(TEXT_NS, "note-ref"), {
-            _q(TEXT_NS, "ref-name"): attributes["target"], _q(TEXT_NS, "reference-format"): "text"})
+            _q(TEXT_NS, "ref-name"): attributes["target"], _q(TEXT_NS, "reference-format"): "text",
+            _q(TEXT_NS, "note-class"): attributes["kind"]})
         ref.text = attributes["label"]
         return
 
@@ -477,7 +478,10 @@ def _prepare_odt_notes(book: BookDocument) -> BookDocument:
                     note.tail = child.tail
                 else:
                     note_id, label = emitted[target]
-                    note = ContentNode("odt-note-ref", attributes={"target": note_id, "label": label}, tail=child.tail)
+                    note = ContentNode("odt-note-ref", attributes={
+                        "target": note_id, "label": label,
+                        "kind": "endnote" if semantic_tokens(targets[target]) & {"endnote", "doc-endnote"} else "footnote",
+                    }, tail=child.tail)
                 children.append(note)
             else:
                 if kinds & {"footnote", "endnote", "doc-footnote", "doc-endnote"}:

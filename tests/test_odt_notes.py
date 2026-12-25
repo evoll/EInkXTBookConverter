@@ -21,6 +21,7 @@ def test_odt_preserves_repeated_notes_and_formatted_bodies(tmp_path):
         assert len(notes) == len(refs) == 1
         assert notes[0].get(T + 'note-class') == 'footnote'
         assert refs[0].get(T + 'ref-name') == notes[0].get(T + 'id')
+        assert refs[0].get(T + 'note-class') == 'footnote'
     result = render_text(import_odt(output), markdown=True)
     assert result.count('[^footnote-1]') == 3
     assert '**rich**' in result and '↩' not in result

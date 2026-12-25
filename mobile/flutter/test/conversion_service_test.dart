@@ -1037,6 +1037,7 @@ void main() {
     final xml = utf8.decode(output.find('content.xml')!.content as List<int>);
     expect(xml, contains('<text:note-citation text:label="* &amp; †">* &amp; †</text:note-citation>'));
     expect(xml, contains('>* &amp; †</text:note-ref>'));
+    expect(xml, contains('text:note-class="footnote" text:reference-format="text"'));
   });
 
   test('resolves EPUB notes across chapters on Android', () async {

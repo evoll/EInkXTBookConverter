@@ -1,9 +1,9 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.531.0';
-import {writeKf8} from './kf8-browser.js?v=4.531.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.532.0';
+import {writeKf8} from './kf8-browser.js?v=4.532.0';
 import MarkdownIt from './vendor/markdown-it/markdown-it.esm.min.mjs';
 import markdownFootnotes from './vendor/markdown-it/markdown-it-footnote.mjs';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.531.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.532.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -738,7 +738,7 @@ function htmlToOdt(ch,b,imageIds){
   const note=b.wordNotes?.get(n.getAttribute('data-einkxt-word-note'));
   if(note){
    const target='einkxt-'+note.key,label=esc(note.odtCustomLabel||note.odtLabel||String(note.id));
-   if(b.odtEmittedNotes.has(target))return '<text:note-ref text:ref-name="'+esc(target)+'" text:reference-format="text">'+label+'</text:note-ref>';
+   if(b.odtEmittedNotes.has(target))return '<text:note-ref text:ref-name="'+esc(target)+'" text:note-class="'+note.kind+'" text:reference-format="text">'+label+'</text:note-ref>';
    b.odtEmittedNotes.add(target);
    // ODF note bodies require blocks, including when a source note mixes
    // bare text or inline markup with paragraphs.

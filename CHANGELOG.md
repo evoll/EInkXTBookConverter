@@ -1,3 +1,9 @@
+## Stage 4.532 — ODF note reference classes
+
+- Write the note class on repeated ODT references in native, Web and Android exports.
+- Verify footnote and endnote reference classes through LibreOffice resaves.
+- Synchronize version 0.4.532 and Android build 4532. Desktop releases remain deferred.
+
 ## Stage 4.531 — LibreOffice custom note interoperability
 
 - Verify footnote and endnote custom labels through a Writer resave.

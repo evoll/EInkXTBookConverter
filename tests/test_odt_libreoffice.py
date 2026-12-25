@@ -80,6 +80,7 @@ def test_custom_odt_labels_survive_libreoffice(tmp_path, kind, label):
                 citation.set(ns + "label", label)
                 citation.text = label
                 root.find(".//" + ns + "note-ref").text = label
+                root.find(".//" + ns + "note-ref").set(ns + "note-class", kind)
                 data = ET.tostring(root, encoding="utf-8", xml_declaration=True)
             dst.writestr(info, data)
     converted = tmp_path / "converted.odt"
@@ -99,3 +100,4 @@ def test_custom_odt_labels_survive_libreoffice(tmp_path, kind, label):
         assert citation.get(ns + "label") == label
         assert reference.text == label
         assert reference.get(ns + "ref-name") == note.get(ns + "id")
+        assert reference.get(ns + "note-class") == kind

@@ -6885,7 +6885,7 @@ class ConversionService {
           }
           output.write('</text:note-body></text:note>');
         } else {
-          output.write('<text:note-ref text:ref-name="$id" text:reference-format="text">$label</text:note-ref>');
+          output.write('<text:note-ref text:ref-name="$id" text:note-class="${nextNote.kind}" text:reference-format="text">$label</text:note-ref>');
         }
         cursor = nextIndex + nextNote.marker.length;
       }

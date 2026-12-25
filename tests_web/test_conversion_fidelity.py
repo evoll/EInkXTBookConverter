@@ -630,3 +630,4 @@ def test_browser_odt_custom_note_citation(browser_page, tmp_path):
         assert root.find(".//" + ns + "note-citation").text == "* & †"
         assert root.find(".//" + ns + "note-citation").get(ns + "label") == "* & †"
         assert root.find(".//" + ns + "note-ref").text == "* & †"
+        assert root.find(".//" + ns + "note-ref").get(ns + "note-class") == "footnote"
