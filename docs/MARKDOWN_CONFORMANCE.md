@@ -80,8 +80,12 @@ python tools/run_markdown_conformance.py \
 - Raw HTML is retained where represented by the model. GFM-disallowed raw HTML
   tag names are escaped by the parser and represented as literal text rather
   than active elements.
-- CommonMark and GFM do not standardize footnote syntax. Any footnote support
-  in ebook formats is separate from this Markdown dialect.
+- CommonMark and GFM do not standardize footnote syntax. The converter supports
+  named Markdown footnotes as a project extension. Browser conversion uses
+  markdown-it-footnote and preserves named notes through EPUB 2/3 and Markdown.
+- The browser disables raw HTML in Markdown. The native importer supports
+  filtered raw HTML and project heading attributes. The native upstream
+  conformance results above do not establish browser conformance.
 - The converter supports a limited project heading-attribute extension on ATX
   headings: ID, class, and safe key/value attributes. Setext headings,
   attributes inside blockquotes/lists, and arbitrary attribute-list grammars

@@ -368,3 +368,45 @@ def test_browser_markdown_tasks_and_footnotes_roundtrip(browser_page, epub_forma
     assert result['markdown'].count('[^alpha]') == 3
     assert '**rich**' in result['markdown'] and 'Second paragraph' in result['markdown']
     assert result['again']['navigation']['footnotes'] == 1
+
+
+def test_browser_markdown_rejects_unsafe_link_schemes(browser_page):
+    result = browser_page.evaluate(r"""async () => {
+      const {convertBook,unzip}=await import('./local-converter.js');
+      const source='[safe](https://example.test/a) [relative](../chapter#x) '+
+        '[blob](blob:https://example.test/id) [file](file:///etc/passwd) '+
+        '[js](javascript:alert(1)) [data](data:image/png;base64,AAAA) '+
+        '![png](data:image/png;base64,AAAA) ![svg](data:image/svg+xml,evil)';
+      const output=await convertBook(new File([source],'security.md'),'epub3',{});
+      const files=await unzip(new File([output.blob],output.filename));
+      const chapter=new TextDecoder().decode(files.get('OEBPS/text/chapter0.xhtml'));
+      const doc=new DOMParser().parseFromString(chapter,'text/html');
+      return {links:[...doc.querySelectorAll('a[href]')].map(a=>a.getAttribute('href')),
+        images:[...doc.querySelectorAll('img[src]')].map(a=>a.getAttribute('src')), text:doc.body.textContent};
+    }""")
+    assert result['links'] == ['https://example.test/a', '../chapter#x']
+    assert not any('svg' in image for image in result['images'])
+    assert 'blob' in result['text'] and 'file' in result['text']
+
+
+def test_browser_markdown_footnotes_are_unique_across_chapters(browser_page, tmp_path):
+    source = tmp_path / "duplicate-notes.epub"
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr("META-INF/container.xml", '<container><rootfile full-path="book.opf"/></container>')
+        archive.writestr("book.opf", '''<package><metadata><title>Notes</title></metadata><manifest>
+          <item id="a" href="a.xhtml" media-type="application/xhtml+xml"/>
+          <item id="b" href="b.xhtml" media-type="application/xhtml+xml"/>
+          </manifest><spine><itemref idref="a"/><itemref idref="b"/></spine></package>''')
+        for chapter, extra in [("a", '<a role="doc-noteref" href="b.xhtml#note">2</a>'), ("b", "")]:
+            archive.writestr(chapter + ".xhtml", f'''<html><body>
+              <p>{chapter} <a role="doc-noteref" href="#note">1</a>{extra}</p>
+              <aside id="note" role="doc-footnote" data-markdown-footnote-label="alpha">
+              <p>Note {chapter}</p></aside></body></html>''')
+    result = browser_page.evaluate("""async data => {
+      const {convertBook}=await import('./local-converter.js');
+      const file=new File([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],'notes.epub');
+      return await (await convertBook(file,'md',{})).blob.text();
+    }""", base64.b64encode(source.read_bytes()).decode())
+    assert result.count("[^alpha]") == 2
+    assert result.count("[^alpha-2]") == 3
+    assert "Note a" in result and "Note b" in result

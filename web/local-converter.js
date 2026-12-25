@@ -1,9 +1,9 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.513.0';
-import {writeKf8} from './kf8-browser.js?v=4.513.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.514.0';
+import {writeKf8} from './kf8-browser.js?v=4.514.0';
 import MarkdownIt from './vendor/markdown-it/markdown-it.esm.min.mjs';
 import markdownFootnotes from './vendor/markdown-it/markdown-it-footnote.mjs';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.513.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.514.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -187,6 +187,26 @@ function toRtf(book){
 }
 // Raw HTML is disabled. The resulting markup is also sanitized on import.
 const markdownParser=new MarkdownIt({html:false,linkify:true});
+const mdDefaultValidateLink=markdownParser.validateLink.bind(markdownParser);
+function markdownUrlAllowed(value,allowRasterData=false){
+ const normalized=String(value||'').replace(/[\x00-\x20\x7f]/g,'');
+ const scheme=/^([a-z][a-z0-9+.-]*):/i.exec(normalized)?.[1]?.toLowerCase();
+ if(!scheme||['http','https','mailto','tel','ftp'].includes(scheme))return true;
+ return allowRasterData&&/^data:image\/(?:png|jpeg|gif|webp|avif|bmp)(?:;[^,]*)?,/i.test(normalized);
+}
+markdownParser.validateLink=value=>mdDefaultValidateLink(value)&&markdownUrlAllowed(value,true);
+markdownParser.core.ruler.after('linkify','einkxt_nested_schemes',state=>{
+ for(const block of state.tokens){
+  if(block.type!=='inline'||!block.children)continue;
+  const children=block.children;
+  for(let i=1;i<children.length-2;i++){
+   const open=children[i],previous=children[i-1];
+   if(open.type!=='link_open'||open.markup!=='linkify'||previous.type!=='text'||
+      !/[a-z][a-z0-9+.-]*:$/i.test(previous.content)||children[i+2].type!=='link_close')continue;
+   children.splice(i+2,1);children.splice(i,1);i--;
+  }
+ }
+});
 markdownParser.use(markdownFootnotes,{inline:false});
 const mdRules=markdownParser.renderer.rules;
 const mdLabel=meta=>String(meta.label||meta.id+1);
@@ -221,7 +241,13 @@ markdownParser.core.ruler.after('inline','einkxt_task_lists',state=>{
   marker.type='html_inline';marker.content='<span class="task-checkbox">'+marker.content+'</span>';
  }
 });
-function mdHtml(source){return markdownParser.render(source.replace(/\r\n?/g,'\n'));}
+function mdHtml(source){
+ const rendered=markdownParser.render(source.replace(/\r\n?/g,'\n'));
+ const doc=new DOMParser().parseFromString(rendered,'text/html');
+ for(const link of doc.body.querySelectorAll('a[href]'))if(!markdownUrlAllowed(link.getAttribute('href')))link.removeAttribute('href');
+ for(const image of doc.body.querySelectorAll('img[src]'))if(!markdownUrlAllowed(image.getAttribute('src'),true))image.removeAttribute('src');
+ return doc.body.innerHTML;
+}
 function markdownEscape(value){
  return String(value||'').replace(/([\\\x60*{}\[\]()#+\-.!_>~|])/g,'\\$1');
 }
@@ -230,13 +256,13 @@ function htmlToMarkdown(html){
  for(const note of d.body.querySelectorAll('[class*="einkxt-md-label-"]')){
   const encoded=[...note.classList].find(name=>name.startsWith('einkxt-md-label-'))?.slice('einkxt-md-label-'.length)||'';
   const label=unhexText(encoded);
-  if(label)note.setAttribute('data-markdown-footnote-label',label);
+  if(label&&!note.hasAttribute('data-markdown-footnote-label'))note.setAttribute('data-markdown-footnote-label',label);
  }
  const notes=[...d.body.querySelectorAll('[data-markdown-footnote-label]')];
  const noteLabels=new Map(notes.filter(n=>n.id).map(n=>[n.id,n.getAttribute('data-markdown-footnote-label')]));
  for(const link of d.body.querySelectorAll('a[href^="#"]')){
   const label=noteLabels.get(link.getAttribute('href').slice(1));
-  if(label&&(semanticTokens(link).has('noteref')||link.hasAttribute('data-markdown-footnote-ref')))link.setAttribute('data-markdown-footnote-ref',label);
+  if(label&&!link.hasAttribute('data-markdown-footnote-ref')&&['noteref','doc-noteref'].some(t=>semanticTokens(link).has(t)))link.setAttribute('data-markdown-footnote-ref',label);
  }
  const mdFootLabel=value=>String(value).replace(/\\/g,'\\\\').replace(/\]/g,'\\]');
  const render=n=>{
@@ -300,6 +326,40 @@ function htmlToMarkdown(html){
   return '[^'+mdFootLabel(note.getAttribute('data-markdown-footnote-label'))+']: '+lines[0]+lines.slice(1).map(line=>'\n    '+line).join('');
  });
  return [body,...definitions].filter(Boolean).join('\n\n');
+}
+function markdownChapters(book){
+ const docs=book.chapters.map(ch=>new DOMParser().parseFromString(sanitize(ch.html),'text/html'));
+ const notes=new Map(),used=new Set();
+ const key=(path,id)=>path+'\u0000'+id;
+ for(const [index,doc] of docs.entries()){
+  const path=book.chapters[index].sourcePath||'@'+index;
+  for(const note of doc.body.querySelectorAll('[data-markdown-footnote-label],[class*="einkxt-md-label-"]')){
+   const encoded=[...note.classList].find(name=>name.startsWith('einkxt-md-label-'))?.slice('einkxt-md-label-'.length)||'';
+   const original=note.getAttribute('data-markdown-footnote-label')||unhexText(encoded);
+   if(!original||!note.id)continue;
+   let label=original,suffix=2;
+   while(used.has(label))label=original+'-'+suffix++;
+   used.add(label);
+   note.setAttribute('data-markdown-footnote-label',label);
+   notes.set(key(path,note.id),label);
+  }
+ }
+ for(const [index,doc] of docs.entries()){
+  const chapter=book.chapters[index],path=chapter.sourcePath||'@'+index;
+  for(const link of doc.body.querySelectorAll('a[href]')){
+   if(!['noteref','doc-noteref'].some(t=>semanticTokens(link).has(t))&&!link.hasAttribute('data-markdown-footnote-ref'))continue;
+   const href=link.getAttribute('href'),hash=href.indexOf('#');if(hash<0)continue;
+   const relative=href.slice(0,hash),id=href.slice(hash+1);
+   let target=path;
+   if(relative){
+    if(!chapter.sourcePath||/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(relative))continue;
+    try{target=pathResolve(pathBase(path),relative);}catch{continue;}
+   }
+   const label=notes.get(key(target,id));
+   if(label)link.setAttribute('data-markdown-footnote-ref',label);
+  }
+ }
+ return docs.map(doc=>htmlToMarkdown(doc.body.innerHTML));
 }
 function txtHtml(s,opts={}){const lines=s.replace(/\r\n?/g,'\n');let chunks;if(opts.txt_line_mode==='lines'||opts.paragraph_detection==='single-line')chunks=lines.split('\n').filter(x=>x.trim());else if(opts.paragraph_detection==='none')chunks=[lines];else chunks=lines.split(/\n[ \t]*\n+/).filter(x=>x.trim());return chunks.map(x=>'<p>'+esc(opts.txt_line_mode==='lines'||opts.paragraph_detection==='single-line'?x.trim():x.trim().replace(/[ \t]*\n[ \t]*/g,' '))+'</p>').join('');}
 async function epubFontEncryption(z,opf){
@@ -1710,7 +1770,7 @@ function applyBookMetadata(book,values){
  if(Object.hasOwn(edits,'identifiers')){book.identifiers=edits.identifiers;book.identifier=edits.identifiers[0]||'';}
  return book;
 }
-export async function convertBook(file,output,opts={}){const edits=metadataOverrides(opts.metadata_overrides);if(edits&&Object.keys(edits).length&&!epubOutputs.has(output)&&!['fb2','fb2zip','fb3','fb3zip','mobi','azw','azw3','azw8'].includes(output))throw Error('Metadata edits require EPUB, FB2, FB3, MOBI or AZW3 conversion.');if(['fb3','fb3zip','mobi','azw','azw3','azw8'].includes(output)&&(Object.hasOwn(edits,'series')||Object.hasOwn(edits,'series_index')))throw Error('This output format does not support series metadata edits.');if(opts.cover_override&&Object.keys(opts.cover_override).length&&!['epub2','epub3','kepub','fb2','fb2zip','fb3','fb3zip','mobi','azw','azw3','azw8'].includes(output))throw Error('Cover edits require EPUB, FB2, FB3, MOBI or KF8 output.');if(output==='pdf'&&opts.pdf_searchable===true&&/\.pdf$/i.test(file.name)){const blob=await makeSearchablePdf(file,opts);return{blob,filename:file.name.replace(/\.pdf$/i,'')+'.pdf',structure:null};}let b=await applyBrowserOptions(await parse(file,opts),opts);applyBrowserCoverOverride(b,opts.cover_override);if(epubOutputs.has(output))ensureEpubCoverResource(b);if(!epubOutputs.has(output)&&['fb2','fb2zip','fb3','fb3zip','mobi','azw','azw3','azw8'].includes(output))b=applyBookMetadata(b,edits);const structure=analyzeBrowserStructure(b,opts);let blob,ext;if(output==='fb2zip'){blob=await zip([['book.fb2',enc.encode(toFb2(b,opts))]],'application/zip',opts.output_compression||'standard');ext='fb2.zip';}else if(output==='fb3'||output==='fb3zip'){const inner=await toFb3(b,opts),bytes=new Uint8Array(await inner.arrayBuffer());if(output==='fb3zip'){blob=await zip([['book.fb3',bytes]],'application/zip',opts.output_compression||'standard');ext='fb3.zip';}else{blob=inner;ext='fb3';}}else if(output==='epub3'||output==='epub2'){blob=await toEpub(b,output==='epub2'?'2.0':'3.0',false,opts);ext='epub';}else if(output==='kepub'){blob=await toEpub(b,'3.0',true,opts);ext='kepub.epub';}else if(output==='fb2'){blob=new Blob([toFb2(b,opts)],{type:'application/xml'});ext='fb2';}else if(output==='txt'){blob=new Blob([toTxt(b)],{type:'text/plain;charset=utf-8'});ext='txt';}else if(output==='md'){blob=new Blob(['# '+markdownEscape(b.title)+'\n\n'+b.chapters.map(c=>(c.title?'## '+markdownEscape(c.title)+'\n\n':'')+htmlToMarkdown(c.html)).join('\n\n')+'\n'],{type:'text/markdown;charset=utf-8'});ext='md';}else if(output==='rtf'){blob=new Blob([toRtf(b)],{type:'application/rtf'});ext='rtf';}else if(output==='odt'){blob=await toOdt(b);ext='odt';}else if(output==='docx'){blob=await toDocx(b);ext='docx';}else if(output==='html'){blob=new Blob([toHtml(b)],{type:'text/html;charset=utf-8'});ext='html';}else if(output==='mobi'||output==='azw'){blob=new Blob([writeMobi(b)],{type:'application/x-mobipocket-ebook'});ext=output;}else if(output==='azw3'){blob=new Blob([writeKf8(b)],{type:'application/vnd.amazon.ebook'});ext='azw3';}else if(output==='azw8'){blob=new Blob([writeKf8(b)],{type:'application/vnd.amazon.ebook'});ext='azw8';}else if(output==='pdf'){blob=await toPdf(b,opts.pdf_page_size||'A4');ext='pdf';}else throw Error('This output format is not yet available in browser mode: '+output);return{blob,filename:file.name.replace(/\.(?:fb2\.zip|fb3\.zip|fbz|[^.]+)$/i,'')+'.'+ext,structure};}
+export async function convertBook(file,output,opts={}){const edits=metadataOverrides(opts.metadata_overrides);if(edits&&Object.keys(edits).length&&!epubOutputs.has(output)&&!['fb2','fb2zip','fb3','fb3zip','mobi','azw','azw3','azw8'].includes(output))throw Error('Metadata edits require EPUB, FB2, FB3, MOBI or AZW3 conversion.');if(['fb3','fb3zip','mobi','azw','azw3','azw8'].includes(output)&&(Object.hasOwn(edits,'series')||Object.hasOwn(edits,'series_index')))throw Error('This output format does not support series metadata edits.');if(opts.cover_override&&Object.keys(opts.cover_override).length&&!['epub2','epub3','kepub','fb2','fb2zip','fb3','fb3zip','mobi','azw','azw3','azw8'].includes(output))throw Error('Cover edits require EPUB, FB2, FB3, MOBI or KF8 output.');if(output==='pdf'&&opts.pdf_searchable===true&&/\.pdf$/i.test(file.name)){const blob=await makeSearchablePdf(file,opts);return{blob,filename:file.name.replace(/\.pdf$/i,'')+'.pdf',structure:null};}let b=await applyBrowserOptions(await parse(file,opts),opts);applyBrowserCoverOverride(b,opts.cover_override);if(epubOutputs.has(output))ensureEpubCoverResource(b);if(!epubOutputs.has(output)&&['fb2','fb2zip','fb3','fb3zip','mobi','azw','azw3','azw8'].includes(output))b=applyBookMetadata(b,edits);const structure=analyzeBrowserStructure(b,opts);let blob,ext;if(output==='fb2zip'){blob=await zip([['book.fb2',enc.encode(toFb2(b,opts))]],'application/zip',opts.output_compression||'standard');ext='fb2.zip';}else if(output==='fb3'||output==='fb3zip'){const inner=await toFb3(b,opts),bytes=new Uint8Array(await inner.arrayBuffer());if(output==='fb3zip'){blob=await zip([['book.fb3',bytes]],'application/zip',opts.output_compression||'standard');ext='fb3.zip';}else{blob=inner;ext='fb3';}}else if(output==='epub3'||output==='epub2'){blob=await toEpub(b,output==='epub2'?'2.0':'3.0',false,opts);ext='epub';}else if(output==='kepub'){blob=await toEpub(b,'3.0',true,opts);ext='kepub.epub';}else if(output==='fb2'){blob=new Blob([toFb2(b,opts)],{type:'application/xml'});ext='fb2';}else if(output==='txt'){blob=new Blob([toTxt(b)],{type:'text/plain;charset=utf-8'});ext='txt';}else if(output==='md'){blob=new Blob(['# '+markdownEscape(b.title)+'\n\n'+markdownChapters(b).map((content,index)=>(b.chapters[index].title?'## '+markdownEscape(b.chapters[index].title)+'\n\n':'')+content).join('\n\n')+'\n'],{type:'text/markdown;charset=utf-8'});ext='md';}else if(output==='rtf'){blob=new Blob([toRtf(b)],{type:'application/rtf'});ext='rtf';}else if(output==='odt'){blob=await toOdt(b);ext='odt';}else if(output==='docx'){blob=await toDocx(b);ext='docx';}else if(output==='html'){blob=new Blob([toHtml(b)],{type:'text/html;charset=utf-8'});ext='html';}else if(output==='mobi'||output==='azw'){blob=new Blob([writeMobi(b)],{type:'application/x-mobipocket-ebook'});ext=output;}else if(output==='azw3'){blob=new Blob([writeKf8(b)],{type:'application/vnd.amazon.ebook'});ext='azw3';}else if(output==='azw8'){blob=new Blob([writeKf8(b)],{type:'application/vnd.amazon.ebook'});ext='azw8';}else if(output==='pdf'){blob=await toPdf(b,opts.pdf_page_size||'A4');ext='pdf';}else throw Error('This output format is not yet available in browser mode: '+output);return{blob,filename:file.name.replace(/\.(?:fb2\.zip|fb3\.zip|fbz|[^.]+)$/i,'')+'.'+ext,structure};}
 function isExternalEpubUrl(value){const s=String(value||"").trim();return !s||s.startsWith("#")||/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(s);}
 function epubReferencePath(value){const s=String(value||"").trim(),path=s.split("#")[0].split("?")[0];try{return decodeURIComponent(path);}catch{return path;}}
 function srcsetTokens(value){const tokens=[];let index=0;while(index<value.length){while(index<value.length&&(value[index]===","||/\s/.test(value[index])))index++;const start=index;while(index<value.length&&!/\s/.test(value[index]))index++;const raw=value.slice(start,index),url=raw.replace(/,+$/,"");if(url)tokens.push({url,start,end:start+url.length});if(raw.endsWith(","))continue;while(index<value.length&&value[index]!==",")index++;if(index<value.length)index++;}return tokens;}

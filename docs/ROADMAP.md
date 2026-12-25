@@ -1,3 +1,11 @@
+## Stage 4.514 — browser Markdown URL filtering
+
+- Restrict Markdown links to supported URL schemes and raster data images.
+- Prevent rejected nested URLs from becoming unrelated automatic links.
+- Preserve distinct footnote labels and cross-chapter references in Markdown exports.
+- Add browser regression coverage for unsafe schemes and multi-chapter notes.
+- Synchronize version 0.4.514 and Android build 4514. Desktop releases remain deferred.
+
 ## Stage 4.513 — browser Markdown notes and tasks
 
 - Add offline Markdown footnotes and task lists to browser conversion.
