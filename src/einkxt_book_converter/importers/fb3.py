@@ -330,10 +330,11 @@ def _load_package(payload: bytes, source_format: str, _depth: int = 0) -> BookDo
         body = ContentNode(tag="body", attributes={local_name(k): v for k, v in body_root.attrib.items()},
                            text=body_root.text, tail=body_root.tail,
                            children=[clone(child) for child in list(body_root)])
-        from .fb2 import normalize_fictionbook_node, restore_fb2_lists
+        from .fb2 import normalize_fictionbook_node, promote_fictionbook_notes, restore_fb2_lists
         normalize_fictionbook_node(body)
         restore_ids = {}
         doc.bodies.append(restore_fb2_lists(body, restore_ids))
+        promote_fictionbook_notes(doc)
         if restore_ids:
             for node in doc.walk():
                 href = node.attributes.get("href", "")

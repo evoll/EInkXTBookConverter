@@ -222,6 +222,27 @@ def normalize_fictionbook_node(node):
     for child in node.children:
         normalize_fictionbook_node(child)
 
+def promote_fictionbook_notes(doc):
+    # Standard FictionBook note links target sections in a notes body.
+    # Promote only referenced sections, keeping ordinary section IDs intact.
+    note_targets = {
+        node.attributes["href"][1:]
+        for node in doc.walk()
+        if node.tag.rsplit("}", 1)[-1] == "a"
+        and node.attributes.get("role") == "doc-noteref"
+        and node.attributes.get("href", "").startswith("#")
+    }
+    for node in doc.walk():
+        tag = node.tag.rsplit("}", 1)[-1]
+        if tag in {"section", "p"} and node.attributes.get("id") in note_targets:
+            if tag == "p":
+                paragraph = ContentNode("p", text=node.text, children=node.children)
+                node.text, node.children = None, [paragraph]
+            node.tag = "aside"
+            node.attributes["epub:type"] = "footnote"
+            node.attributes["role"] = "doc-footnote"
+
+
 def import_fb2(path: Path) -> BookDocument:
     path = Path(path)
     try:
@@ -349,24 +370,7 @@ def _fb2_from_root(root: ET.Element) -> BookDocument:
             normalize_fictionbook_node(imported_body)
             imported_body = restore_fb2_lists(imported_body, footnote_id_remap)
             doc.bodies.append(imported_body)
-    # Standard FictionBook note links target sections in a notes body.
-    # Promote only referenced sections, keeping ordinary section IDs intact.
-    note_targets = {
-        node.attributes["href"][1:]
-        for node in doc.walk()
-        if node.tag.rsplit("}", 1)[-1] == "a"
-        and node.attributes.get("role") == "doc-noteref"
-        and node.attributes.get("href", "").startswith("#")
-    }
-    for node in doc.walk():
-        tag = node.tag.rsplit("}", 1)[-1]
-        if tag in {"section", "p"} and node.attributes.get("id") in note_targets:
-            if tag == "p":
-                paragraph = ContentNode("p", text=node.text, children=node.children)
-                node.text, node.children = None, [paragraph]
-            node.tag = "aside"
-            node.attributes["epub:type"] = "footnote"
-            node.attributes["role"] = "doc-footnote"
+    promote_fictionbook_notes(doc)
     if footnote_id_remap:
         for node in doc.walk():
             href = node.attributes.get("href", "")

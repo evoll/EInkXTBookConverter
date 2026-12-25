@@ -958,3 +958,34 @@ def test_browser_fb3_export_keeps_note_body(browser_page):
       return new TextDecoder().decode(files.get('fb3/body.xml'));
     }""")
     assert "Unique note text" in result
+
+
+def test_browser_fb3_preserves_direct_body_order(browser_page, tmp_path):
+    source = tmp_path / "mixed.fb3"
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr("_rels/.rels", '<Relationships><Relationship Id="b" Type="https://example.org/Book" Target="fb3/description.xml"/></Relationships>')
+        archive.writestr("fb3/description.xml", "<fb3-description><title><main>Book</main></title></fb3-description>")
+        archive.writestr("fb3/_rels/description.xml.rels", '<Relationships><Relationship Id="b" Type="https://example.org/body" Target="body.xml"/></Relationships>')
+        archive.writestr("fb3/body.xml", "<fb3-body><p>Before</p><section><p>Chapter</p></section><p>After</p></fb3-body>")
+    result = browser_page.evaluate("""async data => {
+      const {convertBook}=await import('./local-converter.js');
+      const file=new File([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],'book.fb3');
+      return (await convertBook(file,'txt',{})).blob.text();
+    }""", base64.b64encode(source.read_bytes()).decode())
+    assert result.index("Before") < result.index("Chapter") < result.index("After")
+
+
+def test_browser_fb3_standard_note_semantics(browser_page, tmp_path):
+    source = tmp_path / "notes.fb3"
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr("_rels/.rels", '<Relationships><Relationship Id="b" Type="https://example.org/Book" Target="fb3/description.xml"/></Relationships>')
+        archive.writestr("fb3/description.xml", "<fb3-description><title><main>Book</main></title></fb3-description>")
+        archive.writestr("fb3/_rels/description.xml.rels", '<Relationships><Relationship Id="b" Type="https://example.org/body" Target="body.xml"/></Relationships>')
+        archive.writestr("fb3/body.xml", '<fb3-body><section><p>Text <a type="note" href="#n1">1</a>.</p></section><section id="n1"><p>Unique note.</p></section></fb3-body>')
+    result = browser_page.evaluate("""async data => {
+      const {convertBook}=await import('./local-converter.js');
+      const file=new File([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],'book.fb3');
+      return (await convertBook(file,'md',{})).blob.text();
+    }""", base64.b64encode(source.read_bytes()).decode())
+    assert result.count("[^footnote-1]") == 2
+    assert "Unique note" in result

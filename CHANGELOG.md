@@ -1,3 +1,10 @@
+## Stage 4.560 — FB3 body order and notes
+
+- Preserve direct browser FB3 paragraphs around sections.
+- Promote standard note references when importing native and browser FB3.
+- Add mixed-body and semantic-note regression tests.
+- Synchronize version 0.4.560 and Android build 4560. Desktop releases remain deferred.
+
 ## Stage 4.559 — Android auxiliary FB2 bodies
 
 - Read all top-level FB2 bodies in source order on Android.

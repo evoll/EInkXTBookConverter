@@ -1,9 +1,9 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.559.0';
-import {writeKf8} from './kf8-browser.js?v=4.559.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.560.0';
+import {writeKf8} from './kf8-browser.js?v=4.560.0';
 import MarkdownIt from './vendor/markdown-it/markdown-it.esm.min.mjs';
 import markdownFootnotes from './vendor/markdown-it/markdown-it-footnote.mjs';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.559.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.560.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -1513,6 +1513,9 @@ async function readFb3(input,depth=0){
  const documentInfo=node(descDoc,'document-info');
  const identifier=documentInfo?.getAttribute('id')||(documentInfo?val(documentInfo,'id'):'');
  const rights=val(descDoc,'rights');
+ const noteTargets=new Set(nodes(body,'a').filter(a=>a.getAttribute('type')==='note')
+  .map(a=>a.getAttribute('href')||a.getAttributeNS('http://www.w3.org/1999/xlink','href')||'')
+  .filter(href=>href.startsWith('#')).map(href=>href.slice(1)));
  const render=n=>{
   if(n.nodeType===3)return esc(n.nodeValue||'');
   if(n.nodeType!==1)return'';
@@ -1528,7 +1531,11 @@ async function readFb3(input,depth=0){
    return'<img src="../images/'+esc(basenamePath(resource.path))+'" alt="'+esc(alt)+'"/>';
   }
   const children=[...n.childNodes].map(render).join('');
-  if(tag==='p')return'<p'+(n.getAttribute('id')?' id="'+esc(n.getAttribute('id'))+'"':'')+'>'+children+'</p>';
+  if(tag==='p'){
+   const id=n.getAttribute('id')||'';
+   return noteTargets.has(id)?'<aside id="'+esc(id)+'" epub:type="footnote" role="doc-footnote"><p>'+children+'</p></aside>':
+    '<p'+(id?' id="'+esc(id)+'"':'')+'>'+children+'</p>';
+  }
   if(tag==='strong'||tag==='b')return'<strong>'+children+'</strong>';
   if(tag==='em'||tag==='emphasis'||tag==='i')return'<em>'+children+'</em>';
   if(tag==='del'||tag==='strikethrough')return'<del>'+children+'</del>';
@@ -1536,17 +1543,31 @@ async function readFb3(input,depth=0){
   if(tag==='title')return'<h2>'+children+'</h2>';
   if(tag==='br')return'<br/>';
   if(tag==='a'){
-   const href=n.getAttribute('href')||n.getAttribute('src')||'';
+   const href=n.getAttribute('href')||n.getAttributeNS('http://www.w3.org/1999/xlink','href')||n.getAttribute('src')||'';
    return href?restoredFictionBookAnchor(href,n.getAttribute('type')||'',children,n.getAttribute('id')||''):children;
   }
-  if(tag==='section')return restoredFictionBookNote(n.getAttribute('id')||'',children);
+  if(tag==='section'){
+   const id=n.getAttribute('id')||'';
+   return noteTargets.has(id)?'<aside id="'+esc(id)+'" epub:type="footnote" role="doc-footnote">'+children+'</aside>':restoredFictionBookNote(id,children);
+  }
   if(tag==='div'||tag==='body'||tag==='fb3-body')return children;
   return children;
  };
- const sections=[...body.children].filter(element=>element.localName.toLowerCase()==='section');
- const chapters=sections.length
-  ?sections.map(section=>({title:'',html:sanitize((section.getAttribute('id')&&!section.getAttribute('id').startsWith('einkxt_footnote_id_')?'<span id="'+esc(section.getAttribute('id'))+'"></span>':'')+restoredFictionBookNote(section.getAttribute('id')||'',[...section.childNodes].map(render).join('')))}))
-  :[{title:'',html:sanitize([...body.childNodes].map(render).join(''))}];
+ const chapters=[];let direct=[];
+ const flushDirect=()=>{if(direct.length){chapters.push({title:'',html:sanitize(direct.join(''))});direct=[];}};
+ for(const child of body.childNodes){
+  if(child.nodeType!==1||child.localName.toLowerCase()!=='section'){
+   if(child.nodeType===1||(child.nodeType===3&&child.nodeValue.trim()))direct.push(render(child));
+   continue;
+  }
+  flushDirect();
+  const id=child.getAttribute('id')||'';
+  chapters.push({title:'',html:sanitize(noteTargets.has(id)?render(child):
+   (id&&!id.startsWith('einkxt_footnote_id_')?'<span id="'+esc(id)+'"></span>':'')+
+   restoredFictionBookNote(id,[...child.childNodes].map(render).join('')))});
+ }
+ flushDirect();
+ if(!chapters.length)chapters.push({title:'',html:''});
  const book={title,author:authors.join(', '),language,chapters,resources};
  if(description)book.description=description;
  if(publisher)book.publisher=publisher;

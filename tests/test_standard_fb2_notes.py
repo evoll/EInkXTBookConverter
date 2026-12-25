@@ -160,3 +160,20 @@ def test_epub_linked_notes_outside_spine_export_to_markdown(tmp_path, kind):
     odt_roundtrip = render_text(import_odt(odt), markdown=True)
     assert odt_roundtrip.count(f'[^{kind}-1]') == 3
     assert 'Outside note' in odt_roundtrip
+
+
+def test_native_fb3_roundtrip_preserves_standard_note_semantics(tmp_path):
+    from einkxt_book_converter.exporters.fb3 import export_fb3
+    from einkxt_book_converter.exporters.text import render_text
+    from einkxt_book_converter.importers.fb3 import import_fb3
+
+    source = tmp_path / "source.fb2"
+    source.write_text('''<FictionBook xmlns:l="http://www.w3.org/1999/xlink">
+      <body><section><p>Text <a type="note" l:href="#n1">1</a>.</p></section></body>
+      <body name="notes"><section id="n1"><p>Unique note.</p></section></body>
+      </FictionBook>''', encoding="utf-8")
+    target = tmp_path / "output.fb3"
+    export_fb3(import_fb2(source), target)
+    rendered = render_text(import_fb3(target), markdown=True)
+    assert '[^footnote-1]' in rendered
+    assert '[^footnote-1]: Unique note' in rendered
