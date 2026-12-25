@@ -1,3 +1,10 @@
+## Stage 4.541 — Packaged FictionBook ZIP smoke tests
+
+- Exercise FB3 ZIP creation and conversion to EPUB through the packaged HTTP API.
+- Check that malformed FB3 ZIP inputs return a validation error.
+- Test the smoke script against the real API application in the local test suite.
+- Synchronize version 0.4.541 and Android build 4541. Desktop releases remain deferred.
+
 ## Stage 4.540 — API cleanup and corpus downloads
 
 - Clean up upload and response temporary files when a request is canceled or sending fails.

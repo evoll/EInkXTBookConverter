@@ -33,6 +33,14 @@ def multipart(filename, content, output):
     return b"".join(parts), f"multipart/form-data; boundary={boundary}"
 
 
+def check_epub(body, phrase):
+    with zipfile.ZipFile(io.BytesIO(body)) as archive:
+        if archive.testzip() is not None or archive.read("mimetype") != b"application/epub+zip":
+            raise RuntimeError("Invalid EPUB archive")
+        if not any(phrase.encode() in archive.read(n) for n in archive.namelist() if n.endswith(".xhtml")):
+            raise RuntimeError("Converted EPUB lost source text")
+
+
 def smoke(base, key, version):
     def require(condition, message):
         if not condition:
@@ -58,11 +66,17 @@ def smoke(base, key, version):
     data, content_type = multipart("sample.fb2.zip", zipped.getvalue(), "epub3")
     status, body = request(base, "/api/convert", key, data, content_type)
     require(status == 200, f"FB2 ZIP to EPUB failed ({status})")
-    with zipfile.ZipFile(io.BytesIO(body)) as archive:
-        require(archive.testzip() is None and archive.read("mimetype") == b"application/epub+zip",
-                "Invalid EPUB archive")
-        require(any(phrase.encode() in archive.read(n) for n in archive.namelist() if n.endswith(".xhtml")),
-                "Converted EPUB lost source text")
+    check_epub(body, phrase)
+    data, content_type = multipart("sample.txt", phrase.encode(), "fb3zip")
+    status, fb3zip = request(base, "/api/convert", key, data, content_type)
+    require(status == 200 and zipfile.is_zipfile(io.BytesIO(fb3zip)), f"TXT to FB3 ZIP failed ({status})")
+    data, content_type = multipart("sample.fb3.zip", fb3zip, "epub3")
+    status, body = request(base, "/api/convert", key, data, content_type)
+    require(status == 200, f"FB3 ZIP to EPUB failed ({status})")
+    check_epub(body, phrase)
+    data, content_type = multipart("broken.fb3.zip", b"not a zip", "epub3")
+    status, _ = request(base, "/api/convert", key, data, content_type)
+    require(status == 422, f"Malformed FB3 ZIP returned {status}")
 
 
 def main():
