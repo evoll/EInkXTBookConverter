@@ -1,3 +1,10 @@
+## Stage 4.516 — portable Markdown images
+
+- Embed local raster images in browser Markdown exports without fetching remote resources.
+- Materialize inline raster images as EPUB resources before conversion.
+- Test image bytes through HTML, EPUB and Markdown round trips.
+- Synchronize version 0.4.516 and Android build 4516. Desktop releases remain deferred.
+
 ## Stage 4.515 — semantic notes in Markdown exports
 
 - Export referenced HTML, EPUB and Office footnotes and endnotes as named Markdown notes.

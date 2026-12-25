@@ -475,3 +475,26 @@ def test_browser_markdown_link_destinations_titles_and_image_alt(browser_page):
     assert result['src'] == 'https://example.test/p(1).png'
     assert result['alt'] == 'A [square] & B'
     assert result['imageTitle'] == 'Picture'
+
+
+def test_browser_embedded_images_survive_markdown_and_epub(browser_page):
+    result = browser_page.evaluate("""async () => {
+      const {convertBook,unzip}=await import('./local-converter.js');
+      const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l2cAAAAASUVORK5CYII=';
+      const opts={optimize_images:false};
+      const source=new File(['<p><img alt="Pixel" src="data:image/png;base64,'+png+'"></p>'],'image.html');
+      const first=await convertBook(source,'epub3',opts);
+      const files=await unzip(new File([first.blob],first.filename));
+      const chapter=new TextDecoder().decode(files.get('OEBPS/text/chapter0.xhtml'));
+      const md=await convertBook(new File([first.blob],first.filename),'md',opts);
+      const text=await md.blob.text();
+      const second=await convertBook(new File([text],'image.md'),'epub3',opts);
+      const again=await unzip(new File([second.blob],second.filename));
+      const chapter2=new TextDecoder().decode(again.get('OEBPS/text/chapter0.xhtml'));
+      const image=[...again].find(([name])=>name.endsWith('.png'));
+      return {chapter,chapter2,text,image:image?btoa(String.fromCharCode(...image[1])):null,png};
+    }""")
+    assert 'data:image' not in result['chapter'] and '../images/' in result['chapter']
+    assert 'data:image/png;base64,' in result['text']
+    assert 'data:image' not in result['chapter2'] and '../images/' in result['chapter2']
+    assert result['image'] == result['png']
