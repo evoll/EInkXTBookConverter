@@ -102,8 +102,21 @@ def _safe_filename(filename: str | None) -> str:
     raw = Path(raw).name
     raw = unicodedata.normalize("NFC", raw).replace("\\", "_").replace("/", "_")
     raw = "".join("_" if ord(ch) < 32 or ord(ch) == 127 else ch for ch in raw)
-    raw = raw.strip(" .")[:180]
-    return raw or "book"
+    raw = raw.strip(" .") or "book"
+    # Filesystems limit names in bytes. Preserve compound ebook extensions
+    # when shortening long Unicode titles so format detection still works.
+    limit = 180
+    if len(raw.encode("utf-8")) <= limit:
+        return raw
+    compound = next((suffix for suffix in (".fb2.zip", ".fb3.zip", ".kepub.epub")
+                     if raw.lower().endswith(suffix)), "")
+    suffix = raw[-len(compound):] if compound else Path(raw).suffix
+    if len(suffix.encode("utf-8")) > 32:
+        suffix = ""
+    stem = raw[:-len(suffix)] if suffix else raw
+    budget = limit - len(suffix.encode("utf-8"))
+    stem = stem.encode("utf-8")[:budget].decode("utf-8", errors="ignore").rstrip(" .")
+    return (stem or "book") + suffix
 
 
 def _public_exception_detail(error: Exception, *private_paths: str | Path) -> str:

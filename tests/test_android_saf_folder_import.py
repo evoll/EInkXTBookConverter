@@ -6,6 +6,9 @@ ROOT = Path(__file__).resolve().parents[1]
 FLUTTER_SOURCE = (
     ROOT / "mobile" / "flutter" / "lib" / "main.dart"
 ).read_text(encoding="utf-8")
+INPUT_POLICY = (
+    ROOT / "mobile/flutter/android/app/src/main/kotlin/com/einkxt/flutter/SafInputPolicy.kt"
+).read_text(encoding="utf-8")
 SOURCE = (
     ROOT
     / "mobile"
@@ -50,10 +53,11 @@ def test_folder_picker_normalizes_and_bounds_supported_extensions() -> None:
 def test_compound_ebook_extensions_remain_supported_by_folder_traversal() -> None:
     traversal = SOURCE.split("private fun collectBooks", 1)[1]
 
-    assert 'lower.endsWith(".$it")' in traversal
+    assert 'SafInputPolicy.isSupportedName(displayName, extensions)' in traversal
+    assert 'lower.endsWith(".$normalized")' in INPUT_POLICY
     assert "'.fb2.zip'" in FLUTTER_SOURCE
     assert "extension.replaceFirst('.', '')" in FLUTTER_SOURCE
-    assert "extensions.isNotEmpty()" in traversal
+    assert 'normalized.isNotEmpty()' in INPUT_POLICY
     assert "fileCount[0] >= 1000" in traversal
     assert "fileBytes > 128L * 1024L * 1024L" in traversal
     assert "totalBytes[0] > 256L * 1024L * 1024L" in traversal
@@ -100,7 +104,7 @@ def test_single_document_picker_accepts_compound_archive_names() -> None:
         "if (requestCode == outputDirectoryRequestCode)", 1
     )[0]
     assert "queryDisplayName(uri)" in handler
-    assert 'lower.endsWith(".$it")' in handler
+    assert 'SafInputPolicy.resolveName(providerName, uri.lastPathSegment, extensions)' in handler
     assert "copyBookToCache" in handler
     assert "Thread {" in handler
     assert "'pickBookFiles'" in FLUTTER_SOURCE

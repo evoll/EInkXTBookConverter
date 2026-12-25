@@ -1,3 +1,9 @@
+## Stage 4.509 — long Unicode upload names
+
+- Preserve compound ebook extensions when bounding UTF-8 filenames in the API.
+- Test conversion of long Cyrillic archive names and update SAF policy source checks.
+- Synchronize version 0.4.509 and Android build 4509. Desktop releases remain deferred.
+
 ## Stage 4.508 — Android document selection diagnostics
 
 - Accept supported compound ebook names from provider URI segments when display names are missing.

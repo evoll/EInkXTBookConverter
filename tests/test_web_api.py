@@ -658,3 +658,27 @@ def test_optional_api_key_protects_all_api_routes(monkeypatch):
     assert client.post("/api/convert").status_code == 401
     monkeypatch.delenv("EINKXT_API_KEY")
     assert client.get("/api/health").status_code == 200
+
+
+def test_long_unicode_upload_preserves_compound_extension():
+    from einkxt_book_converter.webapp import _safe_filename
+
+    original = "Книга😀" * 100 + ".FB2.ZIP"
+    safe = _safe_filename(original)
+    assert safe.endswith(".FB2.ZIP")
+    assert len(safe.encode("utf-8")) <= 180
+    assert _safe_filename(r"..\..\book.fb3.zip") == "book.fb3.zip"
+
+    packed = client.post(
+        "/api/convert",
+        files={"file": ("source.txt", "Проверка книги.".encode(), "text/plain")},
+        data={"output_format": "fb2zip", "backend": "native"},
+    )
+    assert packed.status_code == 200
+    converted = client.post(
+        "/api/convert",
+        files={"file": (original, packed.content, "application/zip")},
+        data={"output_format": "txt", "backend": "native"},
+    )
+    assert converted.status_code == 200
+    assert "Проверка книги." in converted.content.decode("utf-8")
