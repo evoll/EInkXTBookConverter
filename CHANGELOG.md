@@ -1,3 +1,8 @@
+## Stage 4.530 — Android citation test correction
+
+- Update the Android regression assertion to include the ODF custom citation label attribute.
+- Synchronize version 0.4.530 and Android build 4530. Desktop releases remain deferred.
+
 ## Stage 4.529 — OpenDocument custom citation labels
 
 - Preserve the ODF text:label attribute for custom note citations across native, Web and Android conversion.

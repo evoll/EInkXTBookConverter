@@ -1035,7 +1035,7 @@ void main() {
     final result = await service.convert(fileName: 'custom.odt', input: input, outputFormat: 'odt');
     final output = ZipDecoder().decodeBytes(result.bytes);
     final xml = utf8.decode(output.find('content.xml')!.content as List<int>);
-    expect(xml, contains('<text:note-citation>* &amp; †</text:note-citation>'));
+    expect(xml, contains('<text:note-citation text:label="* &amp; †">* &amp; †</text:note-citation>'));
     expect(xml, contains('>* &amp; †</text:note-ref>'));
   });
 
