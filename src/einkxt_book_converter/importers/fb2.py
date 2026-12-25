@@ -149,7 +149,16 @@ def normalize_fictionbook_node(node):
         node.attributes.pop("name", None)
     if local_name(node.tag) == "a":
         marker = node.attributes.get("type", "")
-        if marker.startswith("einkxt-nref_"):
+        if marker == "note" and node.attributes.get("href", "").startswith("#"):
+            node.attributes["epub:type"] = "noteref"
+            node.attributes["role"] = "doc-noteref"
+            node.attributes.pop("type", None)
+        elif marker == "back" and node.attributes.get("href", "").startswith("#"):
+            node.attributes["epub:type"] = "backlink"
+            node.attributes["role"] = "doc-backlink"
+            node.attributes["rel"] = "backlink"
+            node.attributes.pop("type", None)
+        elif marker.startswith("einkxt-nref_"):
             parts = marker.split("_", 3)
             if len(parts) == 4:
                 try:
@@ -301,6 +310,24 @@ def import_fb2(path: Path) -> BookDocument:
             normalize_fictionbook_node(imported_body)
             imported_body = restore_fb2_lists(imported_body, footnote_id_remap)
             doc.bodies.append(imported_body)
+    # Standard FictionBook note links target sections in a notes body.
+    # Promote only referenced sections, keeping ordinary section IDs intact.
+    note_targets = {
+        node.attributes["href"][1:]
+        for node in doc.walk()
+        if node.tag.rsplit("}", 1)[-1] == "a"
+        and node.attributes.get("role") == "doc-noteref"
+        and node.attributes.get("href", "").startswith("#")
+    }
+    for node in doc.walk():
+        tag = node.tag.rsplit("}", 1)[-1]
+        if tag in {"section", "p"} and node.attributes.get("id") in note_targets:
+            if tag == "p":
+                paragraph = ContentNode("p", text=node.text, children=node.children)
+                node.text, node.children = None, [paragraph]
+            node.tag = "aside"
+            node.attributes["epub:type"] = "footnote"
+            node.attributes["role"] = "doc-footnote"
     if footnote_id_remap:
         for node in doc.walk():
             href = node.attributes.get("href", "")

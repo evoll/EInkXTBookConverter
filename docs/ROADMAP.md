@@ -1,3 +1,10 @@
+## Stage 4.517 — standard FictionBook notes
+
+- Recognize standard FB2 note links targeting sections or paragraphs.
+- Preserve referenced notes and recognize backlinks in native, browser and Android conversion.
+- Add regression tests for section and paragraph targets and repeated references.
+- Synchronize version 0.4.517 and Android build 4517. Desktop releases remain deferred.
+
 ## Stage 4.516 — portable Markdown images
 
 - Embed local raster images in browser Markdown exports without fetching remote resources.

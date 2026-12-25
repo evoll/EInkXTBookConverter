@@ -982,6 +982,24 @@ void main() {
     expect(markdown, isNot(contains('Сноска не должна')));
   });
 
+  test('preserves standard FB2 note references and bodies in EPUB', () async {
+    const fb2 = '<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" '
+        'xmlns:l="http://www.w3.org/1999/xlink">'
+        '<description><title-info><book-title>Заметки</book-title></title-info></description>'
+        '<body><section><p>Текст <a type="note" l:href="#n1">1</a> '
+        'и снова <a type="note" l:href="#n1">1</a>.</p></section></body>'
+        '<body name="notes"><section><p id="n1">Текст сноски.</p></section></body>'
+        '</FictionBook>';
+    final result = await service.convert(
+      fileName: 'notes.fb2', input: Uint8List.fromList(utf8.encode(fb2)), outputFormat: 'epub');
+    final archive = ZipDecoder().decodeBytes(result.bytes);
+    final chapters = archive.files.where((file) => file.name.endsWith('.xhtml'))
+        .map((file) => utf8.decode(file.content as List<int>)).join();
+    expect(RegExp('role="doc-noteref"').allMatches(chapters).length, 2);
+    expect(RegExp('role="doc-footnote"').allMatches(chapters).length, 1);
+    expect(chapters, contains('Текст сноски.'));
+  });
+
   test('decodes UTF-16 big-endian and UTF-32 little-endian BOMs', () async {
     final utf16 = <int>[0xFE, 0xFF];
     for (final unit in 'BE текст'.codeUnits) {

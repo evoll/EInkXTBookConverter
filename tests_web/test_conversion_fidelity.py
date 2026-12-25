@@ -498,3 +498,25 @@ def test_browser_embedded_images_survive_markdown_and_epub(browser_page):
     assert 'data:image/png;base64,' in result['text']
     assert 'data:image' not in result['chapter2'] and '../images/' in result['chapter2']
     assert result['image'] == result['png']
+
+
+def test_browser_standard_fb2_notes_are_semantic(browser_page):
+    source = '''<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"
+      xmlns:l="http://www.w3.org/1999/xlink">
+      <description><title-info><book-title>Notes</book-title></title-info></description>
+      <body><section><title><p>Chapter</p></title>
+      <p>Text <a id="r1" type="note" l:href="#n1">[1]</a> <a type="note" l:href="#n2">[2]</a>.</p></section></body>
+      <body name="notes"><section id="n1"><title><p>1</p></title><p>Note text.</p></section>
+      <section><p id="n2">Second note. <a type="back" l:href="#r1">↩</a></p></section></body>
+      </FictionBook>'''
+    result = browser_page.evaluate("""async source => {
+      const {convertBook,auditEpub}=await import('./local-converter.js');
+      const epub=await convertBook(new File([source],'notes.fb2'),'epub3',{});
+      const audit=await auditEpub(new File([epub.blob],epub.filename));
+      const md=await convertBook(new File([epub.blob],epub.filename),'md',{});
+      return {navigation:audit.navigation,markdown:await md.blob.text()};
+    }""", source)
+    assert result['navigation']['footnotes'] == 2
+    assert '[^footnote-1]' in result['markdown']
+    assert 'Note text' in result['markdown'] and 'Second note' in result['markdown']
+    assert '↩' not in result['markdown']

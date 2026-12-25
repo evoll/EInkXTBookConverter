@@ -4084,6 +4084,12 @@ class ConversionService {
     }
 
     final notes = <BookNote>[];
+    String fb2NoteText(XmlNode node) {
+      if (node is XmlText) return node.value;
+      if (node is! XmlElement) return '';
+      if (node.name.local == 'a' && node.getAttribute('type') == 'back') return '';
+      return node.children.map(fb2NoteText).join();
+    }
     final noteReferenceMarkers = <String, String>{};
     for (final kind in const ['footnote', 'endnote']) {
       final defaultPart = kind == 'footnote' ? 'word/footnotes.xml' : 'word/endnotes.xml';
@@ -5736,6 +5742,33 @@ class ConversionService {
       return null;
     }
 
+    final noteByTarget = <String, BookNote>{};
+    final noteReferences = <String, String>{};
+    for (final element in document.descendants.whereType<XmlElement>()) {
+      if (element.name.local != 'a' || element.getAttribute('type') != 'note') continue;
+      final href = element.attributes.where((a) => a.name.local == 'href').firstOrNull?.value ?? '';
+      if (href.startsWith('#') && href.length > 1) {
+        noteReferences.putIfAbsent(href.substring(1), () => element.innerText.trim());
+      }
+    }
+    final notes = <BookNote>[];
+    for (final element in document.descendants.whereType<XmlElement>()) {
+      if (element.name.local != 'section' && element.name.local != 'p') continue;
+      final id = element.getAttribute('id') ?? '';
+      if (!noteReferences.containsKey(id) || noteByTarget.containsKey(id)) continue;
+      final blocks = element.descendants.whereType<XmlElement>()
+          .where((child) => const {'p', 'v', 'subtitle'}.contains(child.name.local))
+          .map((child) => fb2NoteText(child).trim()).where((value) => value.isNotEmpty).toList();
+      final note = BookNote(
+        id: 'fb2-note-${notes.length + 1}',
+        kind: 'footnote',
+        label: noteReferences[id]!.isEmpty ? '${notes.length + 1}' : noteReferences[id]!,
+        text: element.name.local == 'p' || blocks.isEmpty ? fb2NoteText(element).trim() : blocks.join('\n\n'),
+      );
+      notes.add(note);
+      noteByTarget[id] = note;
+    }
+
     String fb2Inline(XmlNode node) {
       if (node is XmlText) return node.value;
       if (node is! XmlElement) return '';
@@ -5758,6 +5791,10 @@ class ConversionService {
             href = attribute.value;
             break;
           }
+        }
+        if (node.getAttribute('type') == 'note' && href.startsWith('#')) {
+          final note = noteByTarget[href.substring(1)];
+          if (note != null) return note.marker;
         }
         final safeHref = safeFb2Href(href);
         if (safeHref == null || label.trim().isEmpty) return label;
@@ -5861,6 +5898,7 @@ class ConversionService {
       sections: sections,
       assets: assets,
       links: links,
+      notes: notes,
       description: description,
       publisher: publisher,
       subjects: subjects,
