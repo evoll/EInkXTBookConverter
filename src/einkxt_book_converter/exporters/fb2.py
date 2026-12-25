@@ -12,6 +12,28 @@ ET.register_namespace("epub", "http://www.idpf.org/2007/ops")
 
 def export_fb2(book: BookDocument, path: Path) -> None:
     from ..engine.scoped_links import prepare_single_document_links
+    # Linked EPUB note documents may be outside the spine. Materialize
+    # referenced notes on an export copy before flattening document links.
+    if book.source_format == 'epub':
+        from copy import deepcopy
+        from ..engine.external_notes import materialize_external_epub_notes, semantic_tokens
+        if any(semantic_tokens(node) & {'noteref', 'doc-noteref', 'footnote', 'endnote',
+                                        'doc-footnote', 'doc-endnote'} for node in book.walk()):
+            book = deepcopy(book)
+            materialize_external_epub_notes(book)
+            for node in book.walk():
+                # Preserve existing EPUB structures and multi-token types.
+                if '{http://www.idpf.org/2007/ops}type' in node.attributes or 'epub:type' in node.attributes:
+                    continue
+                kinds = semantic_tokens(node)
+                if kinds & {'doc-footnote', 'doc-endnote'}:
+                    node.tag = 'aside'
+                    node.attributes['{http://www.idpf.org/2007/ops}type'] = (
+                        'endnote' if kinds & {'endnote', 'doc-endnote'} else 'footnote')
+                elif kinds & {'doc-noteref'}:
+                    node.attributes['{http://www.idpf.org/2007/ops}type'] = 'noteref'
+                elif kinds & {'doc-backlink'}:
+                    node.attributes['{http://www.idpf.org/2007/ops}type'] = 'backlink'
     book = prepare_single_document_links(book)
     root = ET.Element(f"{{{FB_NS}}}FictionBook", book.properties.get("root_attributes", {}))
     auxiliary_nodes = book.properties.get("auxiliary_nodes", [])
@@ -91,7 +113,7 @@ def export_fb2(book: BookDocument, path: Path) -> None:
     for node in book.walk():
         label = node.attributes.get("data-markdown-footnote-label", "")
         epub_type = node.attributes.get("epub:type", node.attributes.get("{http://www.idpf.org/2007/ops}type", ""))
-        is_footnote = bool(label) or (local_name(node.tag) == "aside" and epub_type == "footnote")
+        is_footnote = bool(label) or (local_name(node.tag) == "aside" and epub_type in {"footnote", "endnote"})
         if is_footnote:
             original_id = node.attributes.get("id", "")
             if label:
@@ -352,7 +374,7 @@ def export_fb2(book: BookDocument, path: Path) -> None:
             return fb2_div_node(node)
         if tag == "aside" and (
                 node.attributes.get("data-markdown-footnote-label")
-                or node.attributes.get("epub:type", node.attributes.get("{http://www.idpf.org/2007/ops}type", "")) == "footnote"
+                or node.attributes.get("epub:type", node.attributes.get("{http://www.idpf.org/2007/ops}type", "")) in {"footnote", "endnote"}
         ):
             return fb2_footnote_node(node)
         if tag in {"ul", "ol"}:

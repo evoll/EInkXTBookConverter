@@ -1,3 +1,10 @@
+## Stage 4.524 — EPUB notes in FictionBook exports
+
+- Materialize explicitly linked non-spine EPUB notes before native FB2 export.
+- Recognize role-based footnotes, endnotes and backlinks when writing FictionBook.
+- Reuse the external-note resolver for Markdown and FB2 without modifying the source book.
+- Synchronize version 0.4.524 and Android build 4524. Desktop releases remain deferred.
+
 ## Stage 4.523 — browser external EPUB notes
 
 - Resolve explicitly linked notes from local non-spine XHTML resources in Markdown exports.

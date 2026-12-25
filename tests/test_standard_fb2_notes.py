@@ -1,3 +1,5 @@
+import pytest
+
 from einkxt_book_converter.importers.fb2 import import_fb2
 
 
@@ -65,6 +67,13 @@ def test_epub_semantic_notes_export_to_markdown(tmp_path):
     assert "↩" not in content
     parsed = import_markdown(markdown)
     assert sum(bool(n.attributes.get("data-markdown-footnote-ref")) for n in parsed.walk()) == 1
+    from einkxt_book_converter.exporters.fb2 import export_fb2
+    from einkxt_book_converter.importers.fb2 import import_fb2
+    from einkxt_book_converter.exporters.text import render_text
+    fb2 = tmp_path / 'role-notes.fb2'
+    export_fb2(import_epub(epub), fb2)
+    restored = render_text(import_fb2(fb2), markdown=True)
+    assert '[^footnote-1]' in restored and 'Note text' in restored
 
 
 def test_markdown_note_backlinks_preserve_surrounding_text():
@@ -82,7 +91,8 @@ def test_markdown_note_backlinks_preserve_surrounding_text():
     assert back.tail == ' after'
 
 
-def test_epub_linked_notes_outside_spine_export_to_markdown(tmp_path):
+@pytest.mark.parametrize('kind', ['footnote', 'endnote'])
+def test_epub_linked_notes_outside_spine_export_to_markdown(tmp_path, kind):
     import zipfile
     from einkxt_book_converter.importers.epub import import_epub
     from einkxt_book_converter.exporters.text import render_text, export_markdown
@@ -102,17 +112,28 @@ def test_epub_linked_notes_outside_spine_export_to_markdown(tmp_path):
             archive.writestr(f'OEBPS/text/{chapter}.xhtml', '''<html xmlns="http://www.w3.org/1999/xhtml"
               xmlns:epub="http://www.idpf.org/2007/ops"><body><p>Text
               <a epub:type="noteref" href="../notes.xhtml#n%C3%B4te">1</a>.</p></body></html>''')
-        archive.writestr('OEBPS/notes.xhtml', '''<html xmlns="http://www.w3.org/1999/xhtml"
-          xmlns:epub="http://www.idpf.org/2007/ops"><body><aside id="nôte" epub:type="footnote">
+        archive.writestr('OEBPS/notes.xhtml', f'''<html xmlns="http://www.w3.org/1999/xhtml"
+          xmlns:epub="http://www.idpf.org/2007/ops"><body><aside id="nôte" epub:type="{kind}">
           <p>Outside note.</p><a epub:type="backlink" href="text/a.xhtml">↩</a></aside></body></html>''')
     book = import_epub(source)
     result = render_text(book, markdown=True)
-    assert result.count('[^footnote-1]') == 3
-    assert '[^footnote-1]: Outside note\\.' in result
+    assert result.count(f'[^{kind}-1]') == 3
+    assert f'[^{kind}-1]: Outside note\\.' in result
     assert '↩' not in result
     assert any(n.attributes.get('href') == 'notes.xhtml#n%C3%B4te' for n in book.walk())
     destination = tmp_path / 'out.md'
     export_markdown(book, destination)
     exported = destination.read_text(encoding='utf-8')
-    assert exported.count('[^footnote-1]') == 3
+    assert exported.count(f'[^{kind}-1]') == 3
     assert 'Outside note' in exported and '↩' not in exported
+    from einkxt_book_converter.exporters.fb2 import export_fb2
+    from einkxt_book_converter.importers.fb2 import import_fb2
+    fb2 = tmp_path / 'out.fb2'
+    export_fb2(book, fb2)
+    restored_book = import_fb2(fb2)
+    from einkxt_book_converter.engine.scoped_links import audit_scoped_links
+    links = audit_scoped_links(restored_book)
+    assert links.internal == links.resolved == 4
+    roundtrip = render_text(restored_book, markdown=True)
+    assert roundtrip.count('[^footnote-1]') == 3
+    assert 'Outside note' in roundtrip and '↩' not in roundtrip
