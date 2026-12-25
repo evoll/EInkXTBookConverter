@@ -6120,12 +6120,16 @@ class ConversionService {
       }
       return node.children.map(fb2Inline).join();
     }
-    final body = mainBody ?? fallbackBody;
+    final primaryBody = mainBody ?? fallbackBody;
+    final bodies = document.rootElement.childElements.where((element) => element.name.local == 'body');
     final paragraphs = <String>[];
     final sections = <BookSection>[];
-    if (body != null) {
+    for (final body in bodies) {
+      final auxiliary = !identical(body, primaryBody);
+      bool isIndexedNote(XmlElement element) =>
+          auxiliary && noteByTarget.containsKey(element.getAttribute('id'));
       void collectFb2Block(XmlElement element, List<String> destination) {
-        if (element.name.local == 'section') return;
+        if (element.name.local == 'section' || isIndexedNote(element)) return;
         if (element.name.local == 'table') {
           final table = encodeFb2Table(element, fb2Inline);
           destination.add(table);
@@ -6154,6 +6158,7 @@ class ConversionService {
       }
 
       void collectFb2Section(XmlElement section, {int level = 1}) {
+        if (isIndexedNote(section)) return;
         var sectionTitle = '';
         for (final child in section.childElements) {
           if (child.name.local == 'title' && sectionTitle.isEmpty) {
@@ -6209,7 +6214,7 @@ class ConversionService {
         }
       }
       flushDirectParagraphs();
-      if (paragraphs.isEmpty && body.innerText.trim().isNotEmpty) {
+      if (!auxiliary && paragraphs.isEmpty && body.innerText.trim().isNotEmpty) {
         paragraphs.add(body.innerText.trim());
       }
     }

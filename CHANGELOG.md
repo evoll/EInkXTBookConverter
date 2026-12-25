@@ -1,3 +1,10 @@
+## Stage 4.559 — Android auxiliary FB2 bodies
+
+- Read all top-level FB2 bodies in source order on Android.
+- Skip indexed note targets in auxiliary bodies to avoid duplicate notes.
+- Test preservation of unreferenced auxiliary text.
+- Synchronize version 0.4.559 and Android build 4559. Desktop releases remain deferred.
+
 ## Stage 4.558 — FB3 note bodies
 
 - Preserve all FB2 bodies in browser and Android FB3 exports.

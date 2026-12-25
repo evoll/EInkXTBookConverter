@@ -1146,6 +1146,18 @@ void main() {
     expect(chapters, contains('Текст сноски.'));
   });
 
+  test('preserves auxiliary FB2 bodies without duplicating indexed notes', () async {
+    const source = '<FictionBook xmlns:l="http://www.w3.org/1999/xlink">'
+        '<body><section><p>Main <a type="note" l:href="#n1">1</a></p></section></body>'
+        '<body name="notes"><section><p id="n1">Referenced note.</p>'
+        '<p>Unreferenced appendix.</p></section></body></FictionBook>';
+    final result = await service.convert(
+      fileName: 'aux.fb2', input: Uint8List.fromList(utf8.encode(source)), outputFormat: 'fb2');
+    final text = utf8.decode(result.bytes);
+    expect(text, contains('Unreferenced appendix.'));
+    expect(text.split('Referenced note.').length - 1, 1);
+  });
+
   test('keeps FB2 note bodies in FB3 exports', () async {
     const source = '<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" '
         'xmlns:l="http://www.w3.org/1999/xlink">'
