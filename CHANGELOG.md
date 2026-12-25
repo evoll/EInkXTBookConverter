@@ -1,3 +1,8 @@
+## Stage 4.519 — Android FB2 helper scope
+
+- Move the FB2 backlink filtering helper into the FB2 importer.
+- Synchronize version 0.4.519 and Android build 4519. Desktop releases remain deferred.
+
 ## Stage 4.518 — Android Markdown notes
 
 - Import named Markdown footnotes on Android using the Markdown inline parser.

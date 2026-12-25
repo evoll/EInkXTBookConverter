@@ -4097,12 +4097,6 @@ class ConversionService {
     }
 
     final notes = <BookNote>[];
-    String fb2NoteText(XmlNode node) {
-      if (node is XmlText) return node.value;
-      if (node is! XmlElement) return '';
-      if (node.name.local == 'a' && node.getAttribute('type') == 'back') return '';
-      return node.children.map(fb2NoteText).join();
-    }
     final noteReferenceMarkers = <String, String>{};
     for (final kind in const ['footnote', 'endnote']) {
       final defaultPart = kind == 'footnote' ? 'word/footnotes.xml' : 'word/endnotes.xml';
@@ -5810,6 +5804,12 @@ class ConversionService {
       return null;
     }
 
+    String fb2NoteText(XmlNode node) {
+      if (node is XmlText) return node.value;
+      if (node is! XmlElement) return '';
+      if (node.name.local == 'a' && node.getAttribute('type') == 'back') return '';
+      return node.children.map(fb2NoteText).join();
+    }
     final noteByTarget = <String, BookNote>{};
     final noteReferences = <String, String>{};
     for (final element in document.descendants.whereType<XmlElement>()) {
