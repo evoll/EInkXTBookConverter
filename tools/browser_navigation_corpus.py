@@ -9,7 +9,10 @@ import json
 from pathlib import Path
 import threading
 
-from extended_corpus_smoke import MANIFEST, prepare
+if __package__:
+    from .extended_corpus_smoke import MANIFEST, prepare
+else:
+    from extended_corpus_smoke import MANIFEST, prepare
 
 ROOT = Path(__file__).resolve().parents[1]
 

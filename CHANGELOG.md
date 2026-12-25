@@ -1,3 +1,9 @@
+## Stage 4.506 — corpus tool import compatibility
+
+- Support both package imports in tests and direct command-line execution.
+- Add an import regression test for all corpus tools.
+- Synchronize version 0.4.506 and Android build 4506. Desktop releases remain deferred.
+
 ## Stage 4.505 — resilient public corpus downloads
 
 - Retry transient HTTP and interrupted-download failures with bounded backoff.

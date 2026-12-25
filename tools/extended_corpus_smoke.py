@@ -12,8 +12,12 @@ import tempfile
 import urllib.parse
 import zipfile
 
-from corpus_smoke import fingerprint, passed, compare
-from corpus_download import download_bytes
+if __package__:
+    from .corpus_smoke import fingerprint, passed, compare
+    from .corpus_download import download_bytes
+else:
+    from corpus_smoke import fingerprint, passed, compare
+    from corpus_download import download_bytes
 from einkxt_book_converter.engine.native import convert_native, import_native_book
 
 MANIFEST = Path(__file__).resolve().parents[1] / "tests/corpus/extended_sources.json"

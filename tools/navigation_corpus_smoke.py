@@ -6,8 +6,12 @@ import json
 from pathlib import Path
 import tempfile
 
-from corpus_smoke import prepare as prepare_gutenberg
-from extended_corpus_smoke import MANIFEST as EXTENDED_MANIFEST, prepare as prepare_extended
+if __package__:
+    from .corpus_smoke import prepare as prepare_gutenberg
+    from .extended_corpus_smoke import MANIFEST as EXTENDED_MANIFEST, prepare as prepare_extended
+else:
+    from corpus_smoke import prepare as prepare_gutenberg
+    from extended_corpus_smoke import MANIFEST as EXTENDED_MANIFEST, prepare as prepare_extended
 from einkxt_book_converter.engine.native import convert_native, import_native_book
 from einkxt_book_converter.engine.scoped_links import audit_scoped_links
 from einkxt_book_converter.engine.footnote_semantics import inspect_footnotes

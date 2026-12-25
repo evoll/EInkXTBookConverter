@@ -7,7 +7,10 @@ import json
 from pathlib import Path
 import tempfile
 import time
-from corpus_download import download_to
+if __package__:
+    from .corpus_download import download_to
+else:
+    from corpus_download import download_to
 
 from einkxt_book_converter.engine.native import convert_native, import_native_book, _normalized_text_signature
 

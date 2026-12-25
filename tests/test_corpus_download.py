@@ -44,3 +44,8 @@ def test_interrupted_response_restarts_from_zero(monkeypatch):
     monkeypatch.setattr(downloads.urllib.request, "urlopen", lambda *a, **k: next(responses))
     monkeypatch.setattr(downloads.time, "sleep", lambda _: None)
     assert downloads.download_bytes("https://example.org/book", 100, "test") == b"complete"
+
+def test_corpus_tools_import_as_package():
+    from importlib import import_module
+    for name in ("corpus_smoke", "extended_corpus_smoke", "navigation_corpus_smoke", "browser_navigation_corpus"):
+        assert import_module("tools." + name).main
