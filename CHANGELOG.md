@@ -1,3 +1,9 @@
+## Stage 4.566 — FictionBook regression corrections
+
+- Keep unreferenced Android notes out of main prose while preserving other auxiliary bodies.
+- Fix the browser body-order test to distinguish content from generated chapter labels.
+- Synchronize version 0.4.566 and Android build 4566. Desktop releases remain deferred.
+
 ## Stage 4.565 — Browser EPUB metadata
 
 - Populate shared metadata fields when importing EPUB in the browser.

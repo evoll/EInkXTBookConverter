@@ -6132,6 +6132,8 @@ class ConversionService {
     final sections = <BookSection>[];
     for (final body in bodies) {
       final auxiliary = !identical(body, primaryBody);
+      // A notes body is indexed above. Unreferenced notes are not main prose.
+      if (auxiliary && body.getAttribute('name')?.toLowerCase() == 'notes') continue;
       bool isIndexedNote(XmlElement element) =>
           noteByTarget.containsKey(element.getAttribute('id'));
       void collectFb2Block(XmlElement element, List<String> destination) {
