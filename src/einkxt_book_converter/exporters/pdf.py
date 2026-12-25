@@ -132,7 +132,9 @@ def export_pdf(book: BookDocument, path: Path, *, page_size: str = "A4") -> None
         author=", ".join(book.metadata.authors),
     )
     story = []
-    if book.metadata.title:
+    # A filename-derived title is useful PDF metadata, but was not part of
+    # the source text and must not be inserted into the reading order.
+    if book.metadata.title and not book.properties.get("title_inferred_from_filename"):
         story.append(Paragraph(escape(book.metadata.title), styles["BookTitle"]))
     if book.metadata.authors:
         story.append(Paragraph(escape(", ".join(book.metadata.authors)), styles["BookAuthor"]))

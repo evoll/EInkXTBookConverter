@@ -883,6 +883,7 @@ def import_markdown(path: Path, *, encoding: str = "auto") -> BookDocument:
 
     source_path = Path(path).resolve()
     book = BookDocument(metadata=BookMetadata(title=source_path.stem), source_format='md')
+    book.properties["title_inferred_from_filename"] = True
     book.properties["text_encoding"] = used_encoding
     book.bodies = [builder.root] if builder.root.children or builder.root.text else []
     # Keep ordinary raw HTML, but remove executable attributes and dangerous

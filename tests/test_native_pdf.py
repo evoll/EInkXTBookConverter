@@ -89,6 +89,42 @@ def test_native_pdf_export_validates_text_output(tmp_path):
     assert destination.read_bytes().startswith(b"%PDF-")
 
 
+def test_pdf_does_not_insert_filename_as_body_title(tmp_path):
+    source = tmp_path / "filename-only.txt"
+    destination = tmp_path / "book.pdf"
+    source.write_text("Actual book text.", encoding="utf-8")
+    convert_native(source, destination, clean=False)
+    reader = PdfReader(str(destination))
+    assert reader.metadata.title == "filename-only"
+    assert "filename-only" not in " ".join(page.extract_text() or "" for page in reader.pages)
+
+
+def test_markdown_filename_is_not_added_to_pdf_body(tmp_path):
+    source = tmp_path / "markdown-name.md"
+    destination = tmp_path / "book.pdf"
+    source.write_text("# Actual heading\n\nActual body.\n", encoding="utf-8")
+    convert_native(source, destination, clean=False)
+    reader = PdfReader(str(destination))
+    assert reader.metadata.title == "markdown-name"
+    text = " ".join(page.extract_text() or "" for page in reader.pages)
+    assert "Actual heading" in text
+    assert "markdown-name" not in text
+
+
+def test_explicit_title_edit_clears_filename_inference(tmp_path):
+    from einkxt_book_converter.engine.metadata_edit import apply_metadata_overrides
+    from einkxt_book_converter.exporters.pdf import export_pdf
+    from einkxt_book_converter.importers.text import import_txt
+    source = tmp_path / "source.txt"
+    source.write_text("Body text.", encoding="utf-8")
+    book = import_txt(source)
+    apply_metadata_overrides(book, {"title": "Explicit title"})
+    assert not book.properties.get("title_inferred_from_filename")
+    destination = tmp_path / "book.pdf"
+    export_pdf(book, destination)
+    assert "Explicit title" in " ".join(page.extract_text() or "" for page in PdfReader(str(destination)).pages)
+
+
 def test_pdf_export_rejects_text_loss(tmp_path, monkeypatch):
     source = tmp_path / "source.txt"
     destination = tmp_path / "broken.pdf"

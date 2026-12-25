@@ -1,3 +1,9 @@
+## Stage 4.499 — inferred titles in PDF exports
+
+- Keep filename-derived titles in PDF metadata without inserting them into body text.
+- Mark Markdown filename titles as inferred and clear that flag when explicitly edited.
+- Synchronize version 0.4.499 and Android build 4499. Desktop releases remain deferred.
+
 ## Stage 4.498 — malformed resource audit recovery
 
 - Report malformed resource URLs in content and CSS without aborting audits.

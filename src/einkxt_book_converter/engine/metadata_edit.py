@@ -132,6 +132,8 @@ def _remove_epub_metadata(metadata: ContentNode, overrides: dict) -> None:
 def apply_metadata_overrides(book: BookDocument, overrides: dict[str, str | list[str]]) -> None:
     for field, value in overrides.items():
         setattr(book.metadata, field, value.copy() if isinstance(value, list) else value)
+    if "title" in overrides:
+        book.properties.pop("title_inferred_from_filename", None)
     if overrides.get("series_index") and not book.metadata.series:
         raise ValueError("A series index requires a series name.")
     if "series" in overrides and not book.metadata.series:
