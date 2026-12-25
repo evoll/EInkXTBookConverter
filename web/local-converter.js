@@ -1,9 +1,9 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.514.0';
-import {writeKf8} from './kf8-browser.js?v=4.514.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.515.0';
+import {writeKf8} from './kf8-browser.js?v=4.515.0';
 import MarkdownIt from './vendor/markdown-it/markdown-it.esm.min.mjs';
 import markdownFootnotes from './vendor/markdown-it/markdown-it-footnote.mjs';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.514.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.515.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -251,6 +251,14 @@ function mdHtml(source){
 function markdownEscape(value){
  return String(value||'').replace(/([\\\x60*{}\[\]()#+\-.!_>~|])/g,'\\$1');
 }
+function markdownDestination(value){
+ const source=String(value||''),encoded=source.replace(/[\x00-\x20\x7f\\<>"]/g,c=>encodeURIComponent(c));
+ return /[()\s\x00-\x1f\x7f\\<>"]/.test(source)?'<'+encoded+'>':encoded;
+}
+function markdownTitle(value){
+ const title=String(value||'').replace(/[\r\n\t]+/g,' ').replace(/\\/g,'\\\\').replace(/"/g,'\\"');
+ return title?' "'+title+'"':'';
+}
 function htmlToMarkdown(html){
  const d=new DOMParser().parseFromString(sanitize(html),'text/html'),tick=String.fromCharCode(96);
  for(const note of d.body.querySelectorAll('[class*="einkxt-md-label-"]')){
@@ -271,7 +279,7 @@ function htmlToMarkdown(html){
   const tag=n.localName;
   if(n.hasAttribute('data-markdown-footnote-label')||n.classList.contains('task-checkbox'))return'';
   if(tag==='a'&&n.getAttribute('data-markdown-footnote-ref'))return '[^'+mdFootLabel(n.getAttribute('data-markdown-footnote-ref'))+']';
-  if(tag==='a'&&(n.getAttribute('rel')||'').split(/\s+/).includes('backlink'))return'';
+  if(tag==='a'&&['backlink','doc-backlink'].some(t=>semanticTokens(n).has(t)))return'';
   if(tag==='code'){
    const value=n.textContent||'',runs=value.match(/\x60+/g)||[];
    const fence=tick.repeat(runs.reduce((length,run)=>Math.max(length,run.length+1),1));
@@ -311,8 +319,11 @@ function htmlToMarkdown(html){
   if(tag==='strong'||tag==='b')return'**'+children+'**';
   if(tag==='em'||tag==='i')return'*'+children+'*';
   if(tag==='del'||tag==='s')return'~~'+children+'~~';
-  if(tag==='a')return'['+children+']('+(n.getAttribute('href')||'')+')';
-  if(tag==='img')return'!['+(n.getAttribute('alt')||'')+']('+(n.getAttribute('src')||'')+')';
+  if(tag==='a'){
+   const href=n.getAttribute('href');
+   return href?'['+children+']('+markdownDestination(href)+markdownTitle(n.getAttribute('title'))+')':children;
+  }
+  if(tag==='img')return'!['+markdownEscape(n.getAttribute('alt')||'')+']('+markdownDestination(n.getAttribute('src'))+markdownTitle(n.getAttribute('title'))+')';
   if(tag==='br')return'  \n';
   if(tag==='blockquote')return children.split('\n').filter(Boolean).map(x=>'> '+x).join('\n')+'\n\n';
   return children;
@@ -329,19 +340,17 @@ function htmlToMarkdown(html){
 }
 function markdownChapters(book){
  const docs=book.chapters.map(ch=>new DOMParser().parseFromString(sanitize(ch.html),'text/html'));
- const notes=new Map(),used=new Set();
+ const candidates=new Map(),used=new Set(),references=[],counters={footnote:0,endnote:0};
  const key=(path,id)=>path+'\u0000'+id;
  for(const [index,doc] of docs.entries()){
   const path=book.chapters[index].sourcePath||'@'+index;
-  for(const note of doc.body.querySelectorAll('[data-markdown-footnote-label],[class*="einkxt-md-label-"]')){
+  for(const note of doc.body.querySelectorAll('[id]')){
+   const tokens=semanticTokens(note);
+   const kind=['endnote','doc-endnote'].some(t=>tokens.has(t))?'endnote':
+    ['footnote','doc-footnote'].some(t=>tokens.has(t))?'footnote':'';
    const encoded=[...note.classList].find(name=>name.startsWith('einkxt-md-label-'))?.slice('einkxt-md-label-'.length)||'';
    const original=note.getAttribute('data-markdown-footnote-label')||unhexText(encoded);
-   if(!original||!note.id)continue;
-   let label=original,suffix=2;
-   while(used.has(label))label=original+'-'+suffix++;
-   used.add(label);
-   note.setAttribute('data-markdown-footnote-label',label);
-   notes.set(key(path,note.id),label);
+   if(note.id&&(kind||original))candidates.set(key(path,note.id),{note,kind:kind||'footnote',original,referenced:false});
   }
  }
  for(const [index,doc] of docs.entries()){
@@ -355,10 +364,19 @@ function markdownChapters(book){
     if(!chapter.sourcePath||/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(relative))continue;
     try{target=pathResolve(pathBase(path),relative);}catch{continue;}
    }
-   const label=notes.get(key(target,id));
-   if(label)link.setAttribute('data-markdown-footnote-ref',label);
+   const candidate=candidates.get(key(target,id));
+   if(candidate){candidate.referenced=true;references.push({link,candidate});}
   }
  }
+ for(const candidate of candidates.values()){
+  if(!candidate.original&&!candidate.referenced)continue;
+  const base=candidate.original||candidate.kind+'-'+(++counters[candidate.kind]);
+  let label=base,suffix=2;
+  while(used.has(label))label=base+'-'+suffix++;
+  used.add(label);candidate.label=label;
+  candidate.note.setAttribute('data-markdown-footnote-label',label);
+ }
+ for(const {link,candidate} of references)link.setAttribute('data-markdown-footnote-ref',candidate.label);
  return docs.map(doc=>htmlToMarkdown(doc.body.innerHTML));
 }
 function txtHtml(s,opts={}){const lines=s.replace(/\r\n?/g,'\n');let chunks;if(opts.txt_line_mode==='lines'||opts.paragraph_detection==='single-line')chunks=lines.split('\n').filter(x=>x.trim());else if(opts.paragraph_detection==='none')chunks=[lines];else chunks=lines.split(/\n[ \t]*\n+/).filter(x=>x.trim());return chunks.map(x=>'<p>'+esc(opts.txt_line_mode==='lines'||opts.paragraph_detection==='single-line'?x.trim():x.trim().replace(/[ \t]*\n[ \t]*/g,' '))+'</p>').join('');}

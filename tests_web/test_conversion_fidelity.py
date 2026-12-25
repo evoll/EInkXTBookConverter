@@ -410,3 +410,68 @@ def test_browser_markdown_footnotes_are_unique_across_chapters(browser_page, tmp
     assert result.count("[^alpha]") == 2
     assert result.count("[^alpha-2]") == 3
     assert "Note a" in result and "Note b" in result
+
+
+def test_browser_semantic_notes_export_to_markdown_and_back(browser_page):
+    result = browser_page.evaluate("""async () => {
+      const {convertBook,auditEpub}=await import('./local-converter.js');
+      const html='<p>One <a role="doc-noteref" href="#n1">1</a> and again '+
+        '<a role="doc-noteref" href="#n1">1</a>; end <a role="doc-noteref" href="#n2">2</a>.</p>'+
+        '<aside id="n1" role="doc-footnote"><p>A <strong>rich</strong> note. '+
+        '<a role="doc-backlink" href="#r">Back</a></p></aside>'+
+        '<aside id="n2" role="doc-endnote"><p>End text.</p></aside>'+
+        '<aside id="orphan" role="doc-footnote"><p>Unreferenced text.</p></aside>';
+      const md=await convertBook(new File([html],'notes.html'),'md',{});
+      const text=await md.blob.text();
+      const epub=await convertBook(new File([text],'notes.md'),'epub3',{});
+      const audit=await auditEpub(new File([epub.blob],epub.filename));
+      return {text,navigation:audit.navigation};
+    }""")
+    assert result['text'].count('[^footnote-1]') == 3
+    assert result['text'].count('[^endnote-1]') == 2
+    assert '**rich**' in result['text'] and 'Unreferenced text' in result['text']
+    assert 'Back' not in result['text']
+    assert result['navigation']['footnotes'] == 2
+    assert result['navigation']['note_backlinks'] == 3
+
+
+def test_browser_docx_notes_survive_markdown_roundtrip(browser_page, tmp_path):
+    source = tmp_path / "word-notes.docx"
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr("word/document.xml", f'''<w:document xmlns:w="{W}"><w:body>
+          <w:p><w:r><w:t>Text</w:t><w:footnoteReference w:id="7"/></w:r></w:p>
+          </w:body></w:document>''')
+        archive.writestr("word/footnotes.xml", f'''<w:footnotes xmlns:w="{W}">
+          <w:footnote w:id="7"><w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Примечание</w:t></w:r>
+          </w:p></w:footnote></w:footnotes>''')
+    result = browser_page.evaluate("""async data => {
+      const {convertBook,auditEpub}=await import('./local-converter.js');
+      const file=new File([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],'notes.docx');
+      const md=await convertBook(file,'md',{}), text=await md.blob.text();
+      const epub=await convertBook(new File([text],'notes.md'),'epub3',{});
+      return {text,navigation:(await auditEpub(new File([epub.blob],epub.filename))).navigation};
+    }""", base64.b64encode(source.read_bytes()).decode())
+    assert result['text'].count('[^footnote-1]') == 2
+    assert '**Примечание**' in result['text']
+    assert result['navigation']['footnotes'] == 1
+    assert result['navigation']['note_backlinks'] == 1
+
+
+def test_browser_markdown_link_destinations_titles_and_image_alt(browser_page):
+    result = browser_page.evaluate("""async () => {
+      const {convertBook}=await import('./local-converter.js');
+      const html='<p><a href="https://example.test/a(b)?q=two words" title="A &quot;quote&quot;">Link</a> '+
+        '<img src="https://example.test/p(1).png" alt="A [square] &amp; B" title="Picture"/></p>';
+      const md=await convertBook(new File([html],'source.html'),'md',{});
+      const text=await md.blob.text();
+      const out=await convertBook(new File([text],'source.md'),'html',{});
+      const doc=new DOMParser().parseFromString(await out.blob.text(),'text/html');
+      const a=doc.querySelector('a'),img=doc.querySelector('img');
+      return {text,href:a?.getAttribute('href'),title:a?.getAttribute('title'),
+        src:img?.getAttribute('src'),alt:img?.getAttribute('alt'),imageTitle:img?.getAttribute('title')};
+    }""")
+    assert result['href'] == 'https://example.test/a(b)?q=two%20words'
+    assert result['title'] == 'A "quote"'
+    assert result['src'] == 'https://example.test/p(1).png'
+    assert result['alt'] == 'A [square] & B'
+    assert result['imageTitle'] == 'Picture'

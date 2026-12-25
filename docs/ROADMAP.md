@@ -1,3 +1,11 @@
+## Stage 4.515 — semantic notes in Markdown exports
+
+- Export referenced HTML, EPUB and Office footnotes and endnotes as named Markdown notes.
+- Preserve repeated references and formatted note bodies while removing navigation backlinks.
+- Keep unreferenced note text in the document body.
+- Preserve Markdown link destinations, titles and image alt text on export.
+- Synchronize version 0.4.515 and Android build 4515. Desktop releases remain deferred.
+
 ## Stage 4.514 — browser Markdown URL filtering
 
 - Restrict Markdown links to supported URL schemes and raster data images.
