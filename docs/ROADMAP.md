@@ -1,3 +1,9 @@
+## Stage 4.545 — FB2 resource identity
+
+- Reject duplicate binary IDs instead of silently replacing earlier resources.
+- Test the same validation for plain and ZIP-compressed FB2.
+- Synchronize version 0.4.545 and Android build 4545. Desktop releases remain deferred.
+
 ## Stage 4.544 — Candidate checksum filename validation
 
 - Reject unlisted files whose names differ only by case from a listed file or SHA256SUMS.

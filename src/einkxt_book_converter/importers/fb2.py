@@ -255,11 +255,16 @@ def _fb2_from_root(root: ET.Element) -> BookDocument:
     doc = BookDocument(source_format="fb2")
     doc.properties["root_attributes"] = dict(root.attrib)
     doc.properties["auxiliary_nodes"] = [from_element(e) for e in root if local_name(e.tag) not in {"description", "body", "binary"}]
+    binary_ids = set()
     for binary in root:
         if local_name(binary.tag) != "binary":
             continue
         binary_id = binary.attrib.get("id")
         media = binary.attrib.get("content-type", "application/octet-stream")
+        if binary_id:
+            if binary_id in binary_ids:
+                raise FB2ImportError(f"Duplicate FB2 binary resource ID: {binary_id!r}.")
+            binary_ids.add(binary_id)
         if binary_id and binary.text:
             try:
                 encoded = "".join(binary.text.split())

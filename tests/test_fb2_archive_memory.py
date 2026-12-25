@@ -54,3 +54,17 @@ def test_fb2_path_read_stays_bounded_if_file_grows_after_stat(tmp_path, monkeypa
     monkeypatch.setattr(fb2, "MAX_FB2_FILE_SIZE", 20)
     with pytest.raises(fb2.FB2ImportError, match="safety limit"):
         fb2.import_fb2(source)
+
+
+def test_duplicate_fb2_binary_ids_are_not_silently_overwritten(tmp_path):
+    payload = (b'<FictionBook><body><p>Text</p></body>'
+               b'<binary id="image" content-type="image/png">YQ==</binary>'
+               b'<binary id="image" content-type="image/png">Yg==</binary></FictionBook>')
+    plain = tmp_path / "book.fb2"
+    plain.write_bytes(payload)
+    zipped = tmp_path / "book.fb2.zip"
+    with zipfile.ZipFile(zipped, "w") as archive:
+        archive.writestr("book.fb2", payload)
+    for read, source in ((fb2.import_fb2, plain), (fb2_archive.import_fb2_zip, zipped)):
+        with pytest.raises(fb2.FB2ImportError, match="Duplicate FB2 binary"):
+            read(source)
