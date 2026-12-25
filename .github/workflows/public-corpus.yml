@@ -30,6 +30,15 @@ jobs:
       - name: Check browser EPUB navigation and collect FictionBook diagnostics
         if: always()
         run: python tools/browser_navigation_corpus.py --download --fictionbook-diagnostics --cache "$RUNNER_TEMP/extended-corpus" --report "$RUNNER_TEMP/browser-navigation-report.json"
+      - name: Summarize coverage and failures
+        if: always()
+        run: |
+          python tools/summarize_corpus_reports.py \
+            --corpus "$RUNNER_TEMP/corpus-report.json" \
+            --extended "$RUNNER_TEMP/extended-report.json" \
+            --navigation "$RUNNER_TEMP/navigation-report.json" \
+            --browser-navigation "$RUNNER_TEMP/browser-navigation-report.json" \
+            --report "$RUNNER_TEMP/corpus-summary.json"
       - name: Upload report
         if: always()
         uses: actions/upload-artifact@v4
@@ -40,4 +49,5 @@ jobs:
             ${{ runner.temp }}/extended-report.json
             ${{ runner.temp }}/navigation-report.json
             ${{ runner.temp }}/browser-navigation-report.json
+            ${{ runner.temp }}/corpus-summary.json
           if-no-files-found: warn

@@ -1,0 +1,30 @@
+import pytest
+
+from tools.summarize_corpus_reports import expected_routes, summarize
+
+
+def test_summary_detects_missing_and_duplicate_routes():
+    routes = [{"format": fmt, "cleanup": clean, "ok": True}
+              for fmt, clean in expected_routes("navigation", "11")]
+    report = {"books": [{"id": "11", "routes": routes}]}
+    assert summarize("navigation", report, {"11"})["ok"]
+    routes.pop()
+    result = summarize("navigation", report, {"11", "other"})
+    assert not result["ok"] and result["missing"] == ["other"]
+    assert result["failures"][0]["reason"] == "incomplete or duplicate routes"
+
+
+def test_summary_requires_browser_diagnostics_and_rejects_duplicate_ids():
+    book = {"id": "standard-epub", "ok": True}
+    assert not summarize("browser-navigation", {"books": [book]}, {book["id"]})["ok"]
+    with pytest.raises(ValueError, match="duplicate"):
+        summarize("browser-navigation", {"books": [book, book]}, {book["id"]})
+
+
+def test_diagnostic_failures_do_not_hide_required_failures():
+    routes = [{"format": fmt, "cleanup": clean, "ok": True}
+              for fmt, clean in expected_routes("navigation", "11")]
+    book = {"id": "11", "routes": routes, "derived": [{"diagnostic": True, "ok": False}]}
+    assert summarize("navigation", {"books": [book]}, {"11"})["ok"]
+    routes[0]["ok"] = False
+    assert not summarize("navigation", {"books": [book]}, {"11"})["ok"]

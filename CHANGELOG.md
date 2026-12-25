@@ -1,3 +1,10 @@
+## Stage 4.495 — combined public corpus acceptance
+
+- Summarize the native, extended, navigation and browser corpus reports.
+- Reject missing books, incomplete routes and failed required checks.
+- Upload the summary with individual reports in the public corpus workflow.
+- Synchronize version 0.4.495 and Android build 4495. Desktop releases remain deferred.
+
 ## Stage 4.494 — PDF extraction compatibility
 
 - Compare non-whitespace characters when validating reordered PDF columns.

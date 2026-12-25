@@ -134,3 +134,20 @@ Open `index.html` in the output directory. It compares rendered source pages
 with PDF pages produced through EPUB reflow. Page counts and images can
 differ. The report does not assign a visual-fidelity score. The source remains
 unchanged. Review links, notes, reading order and tables manually.
+
+## Combined acceptance summary
+
+After producing the four reports, validate coverage and summarize failures with
+
+```sh
+python tools/summarize_corpus_reports.py \
+  --corpus corpus-report.json --extended extended-report.json \
+  --navigation navigation-report.json --browser-navigation browser-navigation-report.json \
+  --report corpus-summary.json
+```
+
+The summary checks pinned book IDs, required conversion routes and browser
+FictionBook diagnostics. Optional diagnostic conversions do not fail the
+summary. The command exits unsuccessfully for missing reports, incomplete
+coverage or failed required checks. The public corpus workflow uploads the
+summary with the individual reports.
