@@ -31,7 +31,10 @@ def _normalize(base: str, target: str) -> str | None:
     target = target.strip()
     if not target or target.startswith("#"):
         return None
-    parsed = urlsplit(target)
+    try:
+        parsed = urlsplit(target)
+    except ValueError:
+        return None
     if parsed.scheme.lower() in _EXTERNAL or parsed.netloc:
         return None
     path = unquote(parsed.path)
@@ -45,7 +48,10 @@ def _resource_target(target: str) -> bool:
     target = target.strip()
     if not target or target.startswith("#"):
         return False
-    parsed = urlsplit(target)
+    try:
+        parsed = urlsplit(target)
+    except ValueError:
+        return True  # Report malformed URLs as unresolved references.
     return not (parsed.scheme.lower() in _EXTERNAL or parsed.netloc) and bool(parsed.path)
 
 
@@ -152,6 +158,13 @@ def audit_epub_resources(book: BookDocument) -> ResourceAudit:
         for target in _css_refs(css):
             result.checked += 1
             result.css_checked += 1
+            try:
+                urlsplit(target)
+            except ValueError:
+                issue = f"{href} -> {target} (malformed URL)"
+                result.missing_css_references.append(issue)
+                result.missing.append(issue)
+                continue
             normalized = _normalize(href, target)
             if normalized is None:
                 continue
@@ -163,7 +176,13 @@ def audit_epub_resources(book: BookDocument) -> ResourceAudit:
     for body_index, location, attr, target, source_doc in _content_resource_refs(book):
         result.checked += 1
         result.content_checked += 1
-        parsed = urlsplit(target)
+        try:
+            parsed = urlsplit(target)
+        except ValueError:
+            issue = f"{location} @{attr} -> {target} (malformed URL)"
+            result.missing_content_references.append(issue)
+            result.missing.append(issue)
+            continue
         path = unquote(parsed.path)
         # Importers may normalize image URLs to an OPF-relative manifest href.
         if path in resources or path in spine_paths:
@@ -239,7 +258,10 @@ def suggest_resource_repairs(book: BookDocument) -> list[ResourceRepairSuggestio
                 suggestions.append(_suggest(href, target, normalized, by_basename))
 
     for body_index, location, attr, target, source_doc in _content_resource_refs(book):
-        path = unquote(urlsplit(target).path)
+        try:
+            path = unquote(urlsplit(target).path)
+        except ValueError:
+            continue
         if path in available:
             continue
         normalized = _normalize(source_doc, target) if source_doc else posixpath.normpath(path)
@@ -416,7 +438,10 @@ class ResourceUsageReport:
 
 def _resolve_available_resource(base: str, target: str, available: set[str]) -> str | None:
     """Resolve a local URL to an existing package resource, preferring exact package hrefs."""
-    parsed = urlsplit(target)
+    try:
+        parsed = urlsplit(target)
+    except ValueError:
+        return None
     if parsed.scheme.lower() in _EXTERNAL or parsed.netloc or not parsed.path:
         return None
     path = unquote(parsed.path)
@@ -433,7 +458,10 @@ def _metadata_resource_paths(value, available: set[str]) -> set[str]:
         if value in available:
             found.add(value)
         else:
-            path = unquote(urlsplit(value).path)
+            try:
+                path = unquote(urlsplit(value).path)
+            except ValueError:
+                return found
             if path in available:
                 found.add(path)
     elif isinstance(value, dict):
@@ -543,10 +571,15 @@ def apply_resource_pruning(book: BookDocument, approved_paths: list[str] | tuple
     manifest = book.properties.get("epub_manifest")
     if isinstance(manifest, list):
         removed_set = set(removed)
+        def removed_href(item):
+            if not isinstance(item, dict):
+                return False
+            try:
+                return unquote(urlsplit(str(item.get("href", ""))).path) in removed_set
+            except ValueError:
+                return False
         book.properties["epub_manifest"] = [
-            item for item in manifest
-            if not isinstance(item, dict)
-            or unquote(urlsplit(str(item.get("href", ""))).path) not in removed_set
+            item for item in manifest if not removed_href(item)
         ]
     book.diagnostics.append(f"Removed {len(removed)} explicitly approved unused resource(s).")
     if "resource_usage" in book.properties:

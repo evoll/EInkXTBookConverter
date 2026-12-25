@@ -1,3 +1,9 @@
+## Stage 4.498 — malformed resource audit recovery
+
+- Report malformed resource URLs in content and CSS without aborting audits.
+- Exclude malformed URLs from repair suggestions and preserve invalid manifest entries during pruning.
+- Synchronize version 0.4.498 and Android build 4498. Desktop releases remain deferred.
+
 ## Stage 4.497 — malformed link export recovery
 
 - Preserve readable text when malformed URLs cannot become Office hyperlinks.
