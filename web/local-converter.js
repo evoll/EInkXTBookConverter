@@ -1,9 +1,9 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.532.0';
-import {writeKf8} from './kf8-browser.js?v=4.532.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.533.0';
+import {writeKf8} from './kf8-browser.js?v=4.533.0';
 import MarkdownIt from './vendor/markdown-it/markdown-it.esm.min.mjs';
 import markdownFootnotes from './vendor/markdown-it/markdown-it-footnote.mjs';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.532.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.533.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -312,6 +312,19 @@ function htmlToMarkdown(html){
    });
    const row=values=>'| '+values.join(' | ')+' |';
    return [row(header),row(separator),...rows.slice(1).map(r=>row(cells(r)))].join('\n')+'\n\n';
+  }
+  if(tag==='li'){
+   const parent=n.parentElement,items=parent?[...parent.children].filter(x=>x.localName==='li'):[];
+   const raw=n.getAttribute('value')||(items[0]===n&&parent?.localName==='ol'?parent.getAttribute('start')||'':'');
+   const start=/^\d{1,9}$/.test(raw)&&Number(raw)>0?' text:start-value="'+raw+'"':'';
+   let content='',inline='';
+   const flush=()=>{if(inline){content+='<text:p>'+inline+'</text:p>';inline='';}};
+   for(const child of n.childNodes){
+    if(child.nodeType===1&&/^(?:p|h[1-6]|ul|ol|table|blockquote|pre)$/.test(child.localName)){flush();content+=render(child);}
+    else inline+=render(child);
+   }
+   flush();
+   return marks(id,'<text:list-item'+start+'>'+(content||'<text:p/>')+'</text:list-item>');
   }
   const children=[...n.childNodes].map(render).join('');
   if(/^h[1-6]$/.test(tag))return '#'.repeat(Number(tag.slice(1)))+' '+children.trim()+'\n\n';
@@ -686,7 +699,28 @@ function toFb2(b,opts={}){
  return '<?xml version="1.0" encoding="UTF-8"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink"><description><title-info><genre match="0">unrecognised</genre>'+authorsXml+'<book-title>'+esc(b.title)+'</book-title>'+annotation+keywords+dateXml+coverXml+'<lang>'+esc(b.language||'en')+'</lang>'+sequence+'</title-info>'+publishInfo+'<document-info><id>'+esc(identifier)+'</id><version>1.0</version></document-info></description><body>'+body+noteSections+'</body>'+binaries.join('')+'</FictionBook>';
 }
 function odtStyleMap(styleSources){const map=new Map(),definitions=new Map(),sources=Array.isArray(styleSources)?styleSources:[styleSources];for(const bytes of sources){if(!bytes)continue;const d=xml(utf8.decode(bytes));for(const st of nodes(d,'style')){const name=st.getAttribute('name')||st.getAttribute('style:name'),family=st.getAttribute('family')||st.getAttribute('style:family');if(!name||(family&&family!=='text'))continue;const p=node(st,'text-properties'),read=(plain,qualified)=>p?(p.hasAttribute(qualified)?p.getAttribute(qualified):p.hasAttribute(plain)?p.getAttribute(plain):null):null;definitions.set(name,{parent:st.getAttribute('parent-style-name')||st.getAttribute('style:parent-style-name')||'',bold:read('font-weight','fo:font-weight'),italic:read('font-style','fo:font-style'),strike:read('text-line-through-style','style:text-line-through-style'),position:read('text-position','style:text-position')});}}const resolve=(name,seen=new Set())=>{if(map.has(name))return map.get(name);if(seen.has(name))return{};const def=definitions.get(name);if(!def)return{};const next=new Set(seen);next.add(name);const f={...resolve(def.parent,next)};if(def.bold!==null)f.bold=['bold','700','800','900'].includes(def.bold.toLowerCase());if(def.italic!==null)f.italic=['italic','oblique'].includes(def.italic.toLowerCase());if(def.strike!==null)f.strike=def.strike!==''&&def.strike.toLowerCase()!=='none';if(def.position!==null){const value=def.position.toLowerCase();f.sup=value.startsWith('super');f.sub=value.startsWith('sub');}map.set(name,f);return f;};for(const name of definitions.keys())resolve(name);return map;}
-function odtRender(n,styles,imagePaths,noteState){
+function odtListStyleMap(sources){
+ const result=new Map(),tn='urn:oasis:names:tc:opendocument:xmlns:text:1.0',sn='urn:oasis:names:tc:opendocument:xmlns:style:1.0';
+ for(const bytes of [...sources].reverse()){
+  if(!bytes)continue;
+  for(const style of nodes(xml(utf8.decode(bytes)),'list-style')){
+   const name=style.getAttributeNS(sn,'name')||style.getAttribute('style:name')||'';
+   if(!name)continue;
+   const levels=new Map();
+   for(const level of style.children){
+    const depth=Number(level.getAttributeNS(tn,'level')||level.getAttribute('text:level'));
+    if(!Number.isInteger(depth)||depth<1||depth>10)continue;
+    if(level.localName==='list-level-style-number'){
+     const format=level.getAttributeNS(sn,'num-format')||level.getAttribute('style:num-format')||'1';
+     levels.set(depth,{format:['1','a','A','i','I'].includes(format)?format:'1',start:level.getAttributeNS(tn,'start-value')||''});
+    }else if(['list-level-style-bullet','list-level-style-image'].includes(level.localName))levels.set(depth,{format:'bullet'});
+   }
+   result.set(name,levels);
+  }
+ }
+ return result;
+}
+function odtRender(n,styles,imagePaths,noteState,listDepth=0,inheritedStyle=''){
  if(n.nodeType===3)return esc(n.nodeValue||'');
  if(n.nodeType!==1)return'';
  const tag=n.localName,tn='urn:oasis:names:tc:opendocument:xmlns:text:1.0';
@@ -706,15 +740,26 @@ function odtRender(n,styles,imagePaths,noteState){
   const refs=noteState.refs.get(target)||[];refs.push(ref);noteState.refs.set(target,refs);
   return '<sup><a id="'+esc(ref)+'" href="#'+esc(target)+'" role="doc-noteref">'+esc(label)+'</a></sup>';
  }
- const children=[...n.childNodes].map(x=>odtRender(x,styles,imagePaths,noteState)).join('');
+ const listStyle=tag==='list'?(attr('style-name')||inheritedStyle):inheritedStyle;
+ const children=[...n.childNodes].map(x=>odtRender(x,styles,imagePaths,noteState,listDepth+(tag==='list'?1:0),listStyle)).join('');
  if(tag==='p')return'<p>'+children+'</p>';
  if(tag==='h'){const level=Math.max(1,Math.min(6,Number(attr('outline-level')||1)));return'<h'+level+'>'+children+'</h'+level+'>';}
  if(tag==='bookmark'||tag==='bookmark-start'){const name=attr('name');return name?'<span id="'+esc(name)+'"></span>':'';}
  if(tag==='bookmark-end')return'';
  if(tag==='span'){const f=styles.get(attr('style-name')),tags=[['strong',f?.bold],['em',f?.italic],['del',f?.strike],['sup',f?.sup],['sub',f?.sub]].filter(x=>x[1]).map(x=>x[0]);return tags.map(t=>'<'+t+'>').join('')+children+tags.slice().reverse().map(t=>'</'+t+'>').join('');}
  if(tag==='a'){const href=n.getAttributeNS('http://www.w3.org/1999/xlink','href')||n.getAttribute('xlink:href')||'';return'<a href="'+esc(href)+'">'+children+'</a>';}
- if(tag==='list')return'<ul>'+children+'</ul>';
- if(tag==='list-item')return'<li>'+children+'</li>';
+ if(tag==='list'){
+  const levels=noteState.listStyles.get(listStyle),level=levels?.get(listDepth+1)||levels?.get(1);
+  const format=level?.format||(/number|^ordered/i.test(listStyle)?'1':'bullet');
+  if(format==='bullet')return'<ul>'+children+'</ul>';
+  const first=[...n.children].find(x=>x.localName==='list-item');
+  const start=first?.getAttributeNS(tn,'start-value')||level?.start||'';
+  return '<ol'+(format==='1'?'':' type="'+format+'"')+(/^\d{1,9}$/.test(start)&&Number(start)>0?' start="'+start+'"':'')+'>'+children+'</ol>';
+ }
+ if(tag==='list-item'){
+  const value=attr('start-value');
+  return '<li'+(/^\d{1,9}$/.test(value)&&Number(value)>0?' value="'+value+'"':'')+'>'+children+'</li>';
+ }
  if(tag==='table')return'<table>'+children+'</table>';
  if(tag==='table-row')return'<tr>'+children+'</tr>';
  if(tag==='table-cell'||tag==='table-header-cell')return'<td>'+children+'</td>';
@@ -724,10 +769,20 @@ function odtRender(n,styles,imagePaths,noteState){
  if(tag==='image'){const href=n.getAttributeNS('http://www.w3.org/1999/xlink','href')||n.getAttribute('xlink:href')||'',path=cleanPath(href),out=imagePaths.get(path);return out?'<img src="../images/'+out.split('/').pop()+'"/>':'';}
  return children;
 }
-async function readOdt(file){const z=await unzip(file),mime=z.get('mimetype');if(!mime||utf8.decode(mime).trim()!=='application/vnd.oasis.opendocument.text')throw Error('Invalid ODT mimetype');const content=z.get('content.xml');if(!content)throw Error('ODT content.xml is missing');const d=xml(utf8.decode(content)),body=node(d,'text');if(!body)throw Error('ODT office:text body is missing');const styles=odtStyleMap([content,z.get('styles.xml')]),resources=[],imagePaths=new Map();for(const path of z.keys()){if(!path.startsWith('Pictures/'))continue;const data=z.get(path);if(!data)continue;const name=path.split('/').pop(),out='OEBPS/images/'+name;resources.push({sourcePath:out,path:out,media:({'png':'image/png','jpg':'image/jpeg','jpeg':'image/jpeg','gif':'image/gif','svg':'image/svg+xml','webp':'image/webp'})[name.split('.').pop().toLowerCase()]||'application/octet-stream',data});imagePaths.set(path,out);}const meta=z.get('meta.xml'),md=meta?xml(utf8.decode(meta)):null;const state={serial:0,refSerial:0,notes:[],refs:new Map()};
+async function readOdt(file){const z=await unzip(file),mime=z.get('mimetype');if(!mime||utf8.decode(mime).trim()!=='application/vnd.oasis.opendocument.text')throw Error('Invalid ODT mimetype');const content=z.get('content.xml');if(!content)throw Error('ODT content.xml is missing');const d=xml(utf8.decode(content)),body=node(d,'text');if(!body)throw Error('ODT office:text body is missing');const styles=odtStyleMap([content,z.get('styles.xml')]),resources=[],imagePaths=new Map();for(const path of z.keys()){if(!path.startsWith('Pictures/'))continue;const data=z.get(path);if(!data)continue;const name=path.split('/').pop(),out='OEBPS/images/'+name;resources.push({sourcePath:out,path:out,media:({'png':'image/png','jpg':'image/jpeg','jpeg':'image/jpeg','gif':'image/gif','svg':'image/svg+xml','webp':'image/webp'})[name.split('.').pop().toLowerCase()]||'application/octet-stream',data});imagePaths.set(path,out);}const meta=z.get('meta.xml'),md=meta?xml(utf8.decode(meta)):null;const state={serial:0,refSerial:0,notes:[],refs:new Map(),listStyles:odtListStyleMap([content,z.get('styles.xml')])};
 const main=[...body.childNodes].map(n=>odtRender(n,styles,imagePaths,state)).join('');
 const notes=state.notes.map(n=>'<aside id="'+esc(n.target)+'" role="doc-'+n.kind+'" data-odt-note-label="'+esc(n.label)+'" data-odt-custom-label="'+esc(n.customLabel)+'">'+n.html+(state.refs.get(n.target)||[]).map(id=>'<a role="doc-backlink" href="#'+esc(id)+'">↩</a>').join('')+'</aside>').join('');
 const chapters=[{title:'',html:sanitize(main+notes)}];return{title:val(md||d,'title')||file.name.replace(/\\.odt$/i,''),author:val(md||d,'creator'),language:val(md||d,'language')||'en',chapters,resources};}
+function odtListStylesXml(){
+ const formats=[['BulletList',''],['NumberedList','1'],['NumberedListLowerAlpha','a'],['NumberedListUpperAlpha','A'],['NumberedListLowerRoman','i'],['NumberedListUpperRoman','I']];
+ return formats.map(([name,format])=>{
+  let levels='';
+  for(let level=1;level<=10;level++)levels+=format
+   ?'<text:list-level-style-number text:level="'+level+'" style:num-format="'+format+'" style:num-suffix="."/>'
+   :'<text:list-level-style-bullet text:level="'+level+'" text:bullet-char="•"/>';
+  return '<text:list-style style:name="'+name+'">'+levels+'</text:list-style>';
+ }).join('');
+}
 function htmlToOdt(ch,b,imageIds){
  const d=new DOMParser().parseFromString('<html><body>'+sanitize(ch.html)+'</body></html>','text/html');
  const marks=(id,content)=>id?'<text:bookmark-start text:name="'+esc(id)+'"/>'+content+'<text:bookmark-end text:name="'+esc(id)+'"/>':content;
@@ -778,8 +833,11 @@ function htmlToOdt(ch,b,imageIds){
    const frame=imageId?'<draw:frame draw:style-name="Graphics" draw:name="'+imageId+'" text:anchor-type="as-char"><draw:image xlink:href="Pictures/'+imageId.split('/').pop()+'" xlink:type="simple" xlink:show="embed" xlink:actuate="onLoad"/></draw:frame>':'';
    return marks(id,frame);
   }
-  if(tag==='li')return marks(id,'<text:list-item><text:p>'+children+'</text:p></text:list-item>');
-  if(tag==='ul'||tag==='ol')return marks(id,'<text:list>'+children+'</text:list>');
+  if(tag==='ul'||tag==='ol'){
+   const names={'1':'NumberedList','a':'NumberedListLowerAlpha','A':'NumberedListUpperAlpha','i':'NumberedListLowerRoman','I':'NumberedListUpperRoman'};
+   const style=tag==='ol'?(names[n.getAttribute('type')||'1']||names['1']):'BulletList';
+   return marks(id,'<text:list text:style-name="'+style+'">'+children+'</text:list>');
+  }
   if(tag==='table')return marks(id,'<table:table>'+children+'</table:table>');
   if(tag==='tr')return marks(id,'<table:table-row>'+children+'</table:table-row>');
   if(tag==='td'||tag==='th')return marks(id,'<table:table-cell><text:p>'+children+'</text:p></table:table-cell>');
@@ -787,7 +845,7 @@ function htmlToOdt(ch,b,imageIds){
  };
  return [...d.body.childNodes].map(render).join('');
 }
-async function toOdt(b){b=prepareWordNotes(b);b.odtEmittedNotes=new Set();const entries=[['mimetype',enc.encode('application/vnd.oasis.opendocument.text')]],images=(b.resources||[]).filter(r=>/^image\//i.test(r.media||'')),imageIds=new Map(),pictureEntries=[],manifestItems=[];images.forEach((r,i)=>{const ext=(r.path.split('.').pop()||'bin').toLowerCase(),name='img'+(i+1)+'.'+ext,path='Pictures/'+name;imageIds.set(r.sourcePath||r.path,name);imageIds.set(r.path,name);pictureEntries.push([path,r.data]);manifestItems.push('<manifest:file-entry manifest:full-path="'+path+'" manifest:media-type="'+esc(r.media)+'"/>');});const content='<?xml version="1.0" encoding="UTF-8"?><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.2"><office:automatic-styles><style:style style:name="Emphasis" style:family="text"><style:text-properties fo:font-style="italic"/></style:style><style:style style:name="Strong" style:family="text"><style:text-properties fo:font-weight="bold"/></style:style><style:style style:name="Strike" style:family="text"><style:text-properties style:text-line-through-style="solid"/></style:style><style:style style:name="Superscript" style:family="text"><style:text-properties style:text-position="super 58%"/></style:style><style:style style:name="Subscript" style:family="text"><style:text-properties style:text-position="sub 58%"/></style:style></office:automatic-styles><office:body><office:text><text:h text:outline-level="1">'+esc(b.title)+'</text:h>'+b.chapters.map(c=>htmlToOdt(c,b,imageIds)).join('')+'</office:text></office:body></office:document-content>';const meta='<?xml version="1.0" encoding="UTF-8"?><office:document-meta xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" office:version="1.2"><office:meta><dc:title>'+esc(b.title)+'</dc:title><dc:creator>'+esc(b.author||'')+'</dc:creator><dc:language>'+esc(b.language||'en')+'</dc:language></office:meta></office:document-meta>';const styles='<?xml version="1.0" encoding="UTF-8"?><office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" office:version="1.2"><office:styles><style:default-style style:family="paragraph"><style:paragraph-properties/></style:default-style></office:styles></office:document-styles>';entries.push(['content.xml',enc.encode(content)],['meta.xml',enc.encode(meta)],['styles.xml',enc.encode(styles)],['META-INF/manifest.xml',enc.encode('<?xml version="1.0" encoding="UTF-8"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2"><manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>'+manifestItems.join('')+'</manifest:manifest>')]);entries.push(...pictureEntries);return zip(entries,'application/vnd.oasis.opendocument.text');}
+async function toOdt(b){b=prepareWordNotes(b);b.odtEmittedNotes=new Set();const entries=[['mimetype',enc.encode('application/vnd.oasis.opendocument.text')]],images=(b.resources||[]).filter(r=>/^image\//i.test(r.media||'')),imageIds=new Map(),pictureEntries=[],manifestItems=[];images.forEach((r,i)=>{const ext=(r.path.split('.').pop()||'bin').toLowerCase(),name='img'+(i+1)+'.'+ext,path='Pictures/'+name;imageIds.set(r.sourcePath||r.path,name);imageIds.set(r.path,name);pictureEntries.push([path,r.data]);manifestItems.push('<manifest:file-entry manifest:full-path="'+path+'" manifest:media-type="'+esc(r.media)+'"/>');});const content='<?xml version="1.0" encoding="UTF-8"?><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.2"><office:automatic-styles><style:style style:name="Emphasis" style:family="text"><style:text-properties fo:font-style="italic"/></style:style><style:style style:name="Strong" style:family="text"><style:text-properties fo:font-weight="bold"/></style:style><style:style style:name="Strike" style:family="text"><style:text-properties style:text-line-through-style="solid"/></style:style><style:style style:name="Superscript" style:family="text"><style:text-properties style:text-position="super 58%"/></style:style><style:style style:name="Subscript" style:family="text"><style:text-properties style:text-position="sub 58%"/></style:style></office:automatic-styles><office:body><office:text><text:h text:outline-level="1">'+esc(b.title)+'</text:h>'+b.chapters.map(c=>htmlToOdt(c,b,imageIds)).join('')+'</office:text></office:body></office:document-content>';const meta='<?xml version="1.0" encoding="UTF-8"?><office:document-meta xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" office:version="1.2"><office:meta><dc:title>'+esc(b.title)+'</dc:title><dc:creator>'+esc(b.author||'')+'</dc:creator><dc:language>'+esc(b.language||'en')+'</dc:language></office:meta></office:document-meta>';const styles='<?xml version="1.0" encoding="UTF-8"?><office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" office:version="1.2"><office:styles><style:default-style style:family="paragraph"><style:paragraph-properties/></style:default-style></office:styles></office:document-styles>';entries.push(['content.xml',enc.encode(content.replace('<office:automatic-styles>','<office:automatic-styles>'+odtListStylesXml()))],['meta.xml',enc.encode(meta)],['styles.xml',enc.encode(styles)],['META-INF/manifest.xml',enc.encode('<?xml version="1.0" encoding="UTF-8"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2"><manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>'+manifestItems.join('')+'</manifest:manifest>')]);entries.push(...pictureEntries);return zip(entries,'application/vnd.oasis.opendocument.text');}
 function docxRels(bytes){const map=new Map();if(!bytes)return map;const d=xml(utf8.decode(bytes));for(const r of nodes(d,'Relationship')){const id=r.getAttribute('Id'),target=r.getAttribute('Target'),type=r.getAttribute('Type')||'';if(id&&target)map.set(id,{target,type});}return map;}
 const wordNs='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 function wordChild(el,name){return el?[...el.children].find(x=>x.localName===name):undefined;}

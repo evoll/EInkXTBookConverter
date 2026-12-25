@@ -881,10 +881,38 @@ def _odt_text_style_semantics(roots: list[ET.Element]) -> dict[str, tuple[str, .
     return resolved
 
 
+def _odt_list_styles(roots: list[ET.Element]) -> dict[str, dict[int, tuple[str, str]]]:
+    text = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}"
+    style = "{urn:oasis:names:tc:opendocument:xmlns:style:1.0}"
+    result: dict[str, dict[int, tuple[str, str]]] = {}
+    for root in reversed(roots):
+        for definition in root.iter(text + "list-style"):
+            name = definition.get(style + "name", "")
+            if not name:
+                continue
+            levels = result.setdefault(name, {})
+            for level in definition:
+                try:
+                    depth = int(level.get(text + "level", "0"))
+                except ValueError:
+                    continue
+                if not 1 <= depth <= 10:
+                    continue
+                if level.tag == text + "list-level-style-number":
+                    fmt = level.get(style + "num-format", "1")
+                    levels[depth] = (fmt if fmt in {"1", "a", "A", "i", "I"} else "1",
+                                     level.get(text + "start-value", ""))
+                elif level.tag in {text + "list-level-style-bullet", text + "list-level-style-image"}:
+                    levels[depth] = ("bullet", "")
+    return result
+
+
 def _odt_node(element: ET.Element, archive: zipfile.ZipFile,
               resources: dict[str, tuple[str, bytes]],
               text_styles: dict[str, tuple[str, ...]] | None = None,
-              note_state: dict | None = None) -> ContentNode | None:
+              note_state: dict | None = None,
+              list_styles: dict[str, dict[int, tuple[str, str]]] | None = None,
+              list_depth: int = 0, inherited_list_style: str = "") -> ContentNode | None:
     local = _local(element.tag)
     text_ns = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}"
     if local in {"note", "note-ref"} and note_state is not None:
@@ -911,7 +939,7 @@ def _odt_node(element: ET.Element, archive: zipfile.ZipFile,
                 note.attributes["data-odt-custom-label"] = custom_label
             if body is not None:
                 for child in body:
-                    converted = _odt_node(child, archive, resources, text_styles, note_state)
+                    converted = _odt_node(child, archive, resources, text_styles, note_state, list_styles)
                     if converted is not None:
                         note.children.append(converted)
             note_state["notes"].append(note)
@@ -950,10 +978,25 @@ def _odt_node(element: ET.Element, archive: zipfile.ZipFile,
             return None
 
     attributes: dict[str, str] = {}
+    list_style = inherited_list_style
     if local == "list":
-        list_style = element.attrib.get("{urn:oasis:names:tc:opendocument:xmlns:text:1.0}style-name", "")
-        if "number" in list_style.lower() or list_style.lower().startswith("ordered"):
+        list_style = element.get(text_ns + "style-name", "") or inherited_list_style
+        levels = (list_styles or {}).get(list_style, {})
+        fmt, start = levels.get(list_depth + 1, levels.get(1, ("", "")))
+        if fmt in {"1", "a", "A", "i", "I"} or (not fmt and (
+                "number" in list_style.lower() or list_style.lower().startswith("ordered"))):
             tag = "ol"
+            if fmt and fmt != "1":
+                attributes["type"] = fmt
+            first = next((child for child in element if _local(child.tag) == "list-item"), None)
+            if first is not None:
+                start = first.get(text_ns + "start-value", "") or start
+            if start.isdecimal() and len(start) < 10 and int(start) > 0:
+                attributes["start"] = start
+    elif local == "list-item":
+        value = element.get(text_ns + "start-value", "")
+        if value.isdecimal() and len(value) < 10 and int(value) > 0:
+            attributes["value"] = value
     if local == "h":
         level = element.attrib.get("{urn:oasis:names:tc:opendocument:xmlns:text:1.0}outline-level", "1")
         try:
@@ -977,7 +1020,8 @@ def _odt_node(element: ET.Element, archive: zipfile.ZipFile,
             attributes["id"] = name
     node = ContentNode(tag, text=element.text, attributes=attributes)
     for child in element:
-        converted = _odt_node(child, archive, resources, text_styles, note_state)
+        converted = _odt_node(child, archive, resources, text_styles, note_state, list_styles,
+                              list_depth + (1 if local == "list" else 0), list_style)
         if converted is not None:
             converted.tail = child.tail
             node.children.append(converted)
@@ -1014,6 +1058,7 @@ def import_odt(path: Path) -> BookDocument:
         except (KeyError, ET.ParseError):
             pass
         text_styles = _odt_text_style_semantics(style_roots)
+        list_styles = _odt_list_styles(style_roots)
         resources: dict[str, tuple[str, bytes]] = {}
         text_body = next((node for node in root.iter() if _local(node.tag) == "text"), None)
         if text_body is None:
@@ -1021,7 +1066,7 @@ def import_odt(path: Path) -> BookDocument:
         body = ContentNode("body")
         note_state = {"notes": [], "references": {}, "serial": 0, "ref_serial": 0}
         for child in text_body:
-            parsed = _odt_node(child, archive, resources, text_styles, note_state)
+            parsed = _odt_node(child, archive, resources, text_styles, note_state, list_styles)
             if parsed is not None:
                 body.children.append(parsed)
         for note in note_state["notes"]:

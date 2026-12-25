@@ -1,3 +1,10 @@
+## Stage 4.533 — OpenDocument ordered lists
+
+- Preserve decimal, alphabetic and Roman ODT list formats, starts and item overrides in native and Web conversion.
+- Read list definitions by style rather than relying on style names.
+- Preserve nested list blocks and add native, browser and Android regression coverage.
+- Synchronize version 0.4.533 and Android build 4533. Desktop releases remain deferred.
+
 ## Stage 4.532 — ODF note reference classes
 
 - Write the note class on repeated ODT references in native, Web and Android exports.

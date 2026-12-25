@@ -69,17 +69,33 @@ def _bookmark(parent: ET.Element, name: str, start: bool) -> None:
 
 
 def _render_list_item(node: ContentNode, parent: ET.Element, images: dict[str, str],
-                      diagnostics: list[str]) -> None:
-    item = ET.SubElement(parent, _q(TEXT_NS, "list-item"))
-    has_block = any(child.tag.rsplit("}", 1)[-1].lower() in {"p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "table"} for child in node.children)
-    if not has_block:
-        paragraph = ET.SubElement(item, _q(TEXT_NS, "p"))
-        _append_text(paragraph, node.text)
-        for child in node.children:
+                      diagnostics: list[str], start: str = "") -> None:
+    value = node.attributes.get("value", "") or start
+    attrs = {_q(TEXT_NS, "start-value"): value} if value.isdecimal() and len(value) < 10 and int(value) > 0 else {}
+    item = ET.SubElement(parent, _q(TEXT_NS, "list-item"), attrs)
+    paragraph = None
+
+    def append_text(text):
+        nonlocal paragraph
+        if not text or (paragraph is None and not text.strip()):
+            return
+        if paragraph is None:
+            paragraph = ET.SubElement(item, _q(TEXT_NS, "p"))
+        _append_text(paragraph, text)
+
+    append_text(node.text)
+    for child in node.children:
+        tag = child.tag.rsplit("}", 1)[-1].lower()
+        if tag in {"p", "ul", "ol", "table", "blockquote", "pre"} or re.fullmatch(r"h[1-6]", tag):
+            paragraph = None
+            _render_node(child, item, images, diagnostics)
+        else:
+            if paragraph is None:
+                paragraph = ET.SubElement(item, _q(TEXT_NS, "p"))
             _render_node(child, paragraph, images, diagnostics)
-            _append_text(paragraph, child.tail)
-    else:
-        _render_children(node, item, images, diagnostics)
+        append_text(child.tail)
+    if not len(item):
+        ET.SubElement(item, _q(TEXT_NS, "p"))
 
 
 def _render_table_cell(node: ContentNode, parent: ET.Element, images: dict[str, str],
@@ -189,12 +205,18 @@ def _render_node(node: ContentNode, parent: ET.Element, images: dict[str, str],
             _bookmark(heading, anchor_id, False)
         return
     if tag in {"ul", "ol"}:
+        formats = {"1": "NumberedList", "a": "NumberedListLowerAlpha", "A": "NumberedListUpperAlpha",
+                   "i": "NumberedListLowerRoman", "I": "NumberedListUpperRoman"}
+        style = formats.get(attributes.get("type", "1"), "NumberedList") if tag == "ol" else "BulletList"
         list_element = ET.SubElement(parent, _q(TEXT_NS, "list"), {
-            _q(TEXT_NS, "style-name"): "NumberedList" if tag == "ol" else "BulletList",
+            _q(TEXT_NS, "style-name"): style,
         })
+        first_item = True
         for child in node.children:
             if child.tag.rsplit("}", 1)[-1].lower() == "li":
-                _render_list_item(child, list_element, images, diagnostics)
+                _render_list_item(child, list_element, images, diagnostics,
+                                  attributes.get("start", "") if first_item and tag == "ol" else "")
+                first_item = False
             else:
                 _render_node(child, list_element, images, diagnostics)
             _append_text(list_element, child.tail)
@@ -343,17 +365,20 @@ def _automatic_styles(root: ET.Element) -> None:
             _q(FO_NS, "font-weight"): "bold",
             _q(FO_NS, "font-size"): f"{max(12, 20 - level)}pt",
         })
-    for name, bullet in (("BulletList", True), ("NumberedList", False)):
+    for name, number_format in (("BulletList", ""), ("NumberedList", "1"),
+                                ("NumberedListLowerAlpha", "a"), ("NumberedListUpperAlpha", "A"),
+                                ("NumberedListLowerRoman", "i"), ("NumberedListUpperRoman", "I")):
         list_style = ET.SubElement(automatic, _q(TEXT_NS, "list-style"), {_q(STYLE_NS, "name"): name})
-        if bullet:
-            ET.SubElement(list_style, _q(TEXT_NS, "list-level-style-bullet"), {
-                _q(TEXT_NS, "level"): "1", _q(TEXT_NS, "bullet-char"): "•",
-            })
-        else:
-            ET.SubElement(list_style, _q(TEXT_NS, "list-level-style-number"), {
-                _q(TEXT_NS, "level"): "1", _q(STYLE_NS, "num-format"): "1",
-                _q(STYLE_NS, "num-suffix"): ".",
-            })
+        for level in range(1, 11):
+            if not number_format:
+                ET.SubElement(list_style, _q(TEXT_NS, "list-level-style-bullet"), {
+                    _q(TEXT_NS, "level"): str(level), _q(TEXT_NS, "bullet-char"): "•",
+                })
+            else:
+                ET.SubElement(list_style, _q(TEXT_NS, "list-level-style-number"), {
+                    _q(TEXT_NS, "level"): str(level), _q(STYLE_NS, "num-format"): number_format,
+                    _q(STYLE_NS, "num-suffix"): ".",
+                })
 
 
 def _metadata_xml(book: BookDocument) -> bytes:

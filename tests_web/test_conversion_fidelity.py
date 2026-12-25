@@ -631,3 +631,32 @@ def test_browser_odt_custom_note_citation(browser_page, tmp_path):
         assert root.find(".//" + ns + "note-citation").get(ns + "label") == "* & †"
         assert root.find(".//" + ns + "note-ref").text == "* & †"
         assert root.find(".//" + ns + "note-ref").get(ns + "note-class") == "footnote"
+
+
+def test_browser_odt_preserves_ordered_list_formats(browser_page, tmp_path):
+    import io
+    import xml.etree.ElementTree as ET
+    from einkxt_book_converter.book_model import BookDocument, ContentNode
+    from einkxt_book_converter.exporters.odt import export_odt
+    from einkxt_book_converter.importers.office import import_odt
+
+    book = BookDocument(bodies=[ContentNode("body", children=[
+        ContentNode("ol", attributes={"type": "A", "start": "3"}, children=[
+            ContentNode("li", text="First", children=[
+                ContentNode("ol", attributes={"type": "i", "start": "4"},
+                            children=[ContentNode("li", text="Nested")])]),
+            ContentNode("li", text="Jump", attributes={"value": "8"})])])])
+    original = tmp_path / "source.odt"
+    export_odt(book, original)
+    encoded = browser_page.evaluate("""async data => {
+      const {convertBook}=await import('./local-converter.js');
+      const file=new File([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],'source.odt');
+      const result=await convertBook(file,'odt',{});
+      return btoa(Array.from(new Uint8Array(await result.blob.arrayBuffer()),c=>String.fromCharCode(c)).join(''));
+    }""", base64.b64encode(original.read_bytes()).decode())
+    output = tmp_path / "browser.odt"
+    output.write_bytes(base64.b64decode(encoded))
+    lists = [node for node in import_odt(output).walk() if node.tag == "ol"]
+    assert [(node.attributes.get("type"), node.attributes.get("start")) for node in lists] == [
+        ("A", "3"), ("i", "4")]
+    assert lists[0].children[1].attributes["value"] == "8"

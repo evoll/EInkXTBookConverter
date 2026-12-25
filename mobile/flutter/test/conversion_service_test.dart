@@ -2945,6 +2945,33 @@ $code````'''));
     expect(markdown, isNot(contains('выделенным$paragraphBreak' 'курсивом')));
   });
 
+  test('round trips ODT lists with opaque style names and explicit starts', () async {
+    final archive = Archive();
+    final mime = utf8.encode('application/vnd.oasis.opendocument.text');
+    archive.add(ArchiveFile.noCompress('mimetype', mime.length, mime));
+    archive.add(ArchiveFile.string('content.xml',
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+        'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" '
+        'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0">'
+        '<office:automatic-styles><text:list-style style:name="Opaque42">'
+        '<text:list-level-style-number text:level="1" style:num-format="A" style:num-suffix="."/>'
+        '</text:list-style></office:automatic-styles><office:body><office:text>'
+        '<text:list text:style-name="Opaque42"><text:list-item text:start-value="3">'
+        '<text:p>Third</text:p></text:list-item><text:list-item text:start-value="8">'
+        '<text:p>Eighth</text:p></text:list-item></text:list>'
+        '</office:text></office:body></office:document-content>'));
+    final input = Uint8List.fromList(ZipEncoder().encodeBytes(archive));
+    final result = await service.convert(fileName: 'lists.odt', input: input, outputFormat: 'odt');
+    final output = ZipDecoder().decodeBytes(result.bytes);
+    final xml = utf8.decode(output.find('content.xml')!.content as List<int>);
+    expect(xml, contains('style:num-format="A"'));
+    expect(xml, contains('text:start-value="3"'));
+    expect(xml, contains('text:start-value="8"'));
+    expect(xml, contains('Third'));
+    expect(xml, contains('Eighth'));
+  });
+
   test('exports HTML ordered and nested lists as semantic DOCX and ODT lists', () async {
     const source = '<html><body><h1>Списки</h1>'
         '<ol type="A" start="3"><li>Третий пункт</li>'
