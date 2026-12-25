@@ -551,3 +551,21 @@ def test_mixed_nested_markdown_containers_keep_semantic_parentage_roundtrip(
             if tag in {"blockquote", "ul", "ol", "li"}
         )
         assert actual_containers == tuple(expected), (phrase, actual, rendered, rendered_html)
+
+
+@pytest.mark.parametrize("code", [
+    "first\n\n\n\nlast",
+    "  indented\n\n\n  last\n",
+    "before\n```\n````\nafter",
+])
+def test_markdown_preserves_literal_blank_lines_in_fenced_code(tmp_path, code):
+    source = tmp_path / "source.md"
+    source.write_text("before\n\n``````python\n" + code + "\n``````\n\nafter\n", encoding="utf-8")
+    original = import_markdown(source)
+    rendered = render_text(original, markdown=True)
+    target = tmp_path / "roundtrip.md"
+    target.write_text(rendered, encoding="utf-8")
+    restored = import_markdown(target)
+    def code_text(book):
+        return next(node.text for node in book.walk() if node.tag == "code")
+    assert code_text(restored) == code_text(original)

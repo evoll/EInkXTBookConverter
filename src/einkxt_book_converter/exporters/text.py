@@ -423,8 +423,9 @@ def render_text(book: BookDocument, markdown: bool = False) -> str:
         sections.extend(_blocks(body, markdown))
     if markdown:
         sections.extend(_markdown_footnote_definitions(book))
-    # Collapse excessive blank lines without flattening paragraph boundaries.
-    return re.sub(r'\n{3,}', '\n\n', '\n\n'.join(s for s in sections if s.strip())).strip() + '\n'
+    # Blocks already define their separators. Global newline normalization
+    # would also alter literal blank lines inside fenced code and pre text.
+    return '\n\n'.join(s for s in sections if s.strip()).strip() + '\n'
 
 
 def _write(book: BookDocument, path: Path, markdown: bool) -> None:

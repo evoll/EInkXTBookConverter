@@ -1,3 +1,10 @@
+## Stage 4.507 — Markdown block preservation
+
+- Preserve literal blank lines in native Markdown code blocks.
+- Respect fence length and language in browser Markdown conversion.
+- Preserve nested lists, ordered-list starts and table alignment in browser Markdown.
+- Synchronize version 0.4.507 and Android build 4507. Desktop releases remain deferred.
+
 ## Stage 4.506 — corpus tool import compatibility
 
 - Support both package imports in tests and direct command-line execution.

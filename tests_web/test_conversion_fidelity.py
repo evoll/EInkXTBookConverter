@@ -233,3 +233,43 @@ def test_browser_docx_inherited_outline_and_run_styles(browser_page, tmp_path):
     }""", base64.b64encode(source.read_bytes()).decode())
     assert re.search(r'<h3\b[^>]*><em>Styled</em></h3>', result)
     assert re.search(r'<p\b[^>]*>Body</p>', result)
+
+
+def test_browser_markdown_preserves_long_fences_and_blank_lines(browser_page):
+    result = browser_page.evaluate("""async () => {
+      const {convertBook, unzip} = await import('./local-converter.js');
+      const fence = String.fromCharCode(96);
+      const code = 'first\\n\\n\\n' + fence.repeat(3) + '\\nlast';
+      const source = fence.repeat(5) + 'python\\n' + code + '\\n' + fence.repeat(5) + '\\n';
+      const output = await convertBook(new File([source], 'example.md'), 'md');
+      const markdown = await output.blob.text();
+      const epub = await convertBook(new File([markdown], 'roundtrip.md'), 'epub3');
+      const files = await unzip(new File([epub.blob], epub.filename));
+      const chapters = [...files].filter(([name]) => name.endsWith('.xhtml'))
+        .map(([, bytes]) => new TextDecoder().decode(bytes)).join('');
+      return {markdown, chapters};
+    }""")
+    assert "````python" in result["markdown"]
+    assert "first\n\n\n```\nlast" in result["markdown"]
+    assert "first\n\n\n```\nlast" in result["chapters"]
+
+
+def test_browser_markdown_preserves_nested_lists_and_table_alignment(browser_page):
+    result = browser_page.evaluate("""async () => {
+      const {convertBook, unzip} = await import('./local-converter.js');
+      const html = '<ol start="4"><li>Fourth<ul><li>Nested</li></ul></li><li>Fifth</li></ol>' +
+        '<table><thead><tr><th align="center">Name</th><th align="right">Value</th></tr></thead>' +
+        '<tbody><tr><td>A</td><td>42</td></tr></tbody></table>';
+      const output = await convertBook(new File([html], 'source.html'), 'md');
+      const markdown = await output.blob.text();
+      const epub = await convertBook(new File([markdown], 'roundtrip.md'), 'epub3');
+      const files = await unzip(new File([epub.blob], epub.filename));
+      const chapters = [...files].filter(([name]) => name.endsWith('.xhtml'))
+        .map(([, bytes]) => new TextDecoder().decode(bytes)).join('');
+      return {markdown, chapters};
+    }""")
+    assert "4. Fourth" in result["markdown"]
+    assert ":---:" in result["markdown"] and "---:" in result["markdown"]
+    assert re.search(r'<ol[^>]* start="4"', result["chapters"])
+    assert "<ul><li>Nested</li></ul>" in result["chapters"]
+    assert "<table" in result["chapters"]
