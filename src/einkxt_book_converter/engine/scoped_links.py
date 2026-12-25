@@ -55,7 +55,11 @@ def audit_scoped_links(book: BookDocument) -> ScopedLinkReport:
             if not link:
                 continue
             value = link[1]
-            parsed = urlsplit(value)
+            try:
+                parsed = urlsplit(value)
+            except ValueError:
+                report.missing.append(value)
+                continue
             if parsed.scheme or parsed.netloc or value.startswith("//") or not value:
                 continue
             fragment = unquote(parsed.fragment)
@@ -120,7 +124,10 @@ def prepare_single_document_links(book: BookDocument) -> BookDocument:
             if not link:
                 continue
             key, value = link
-            parsed = urlsplit(value)
+            try:
+                parsed = urlsplit(value)
+            except ValueError:
+                continue
             if parsed.scheme or parsed.netloc:
                 continue
             target_index = index

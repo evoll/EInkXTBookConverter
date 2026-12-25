@@ -1,3 +1,9 @@
+## Stage 4.496 — malformed URL handling
+
+- Remove malformed EPUB link attributes with diagnostics.
+- Keep navigation audits and EPUB export usable when links contain invalid URL authorities.
+- Synchronize version 0.4.496 and Android build 4496. Desktop releases remain deferred.
+
 ## Stage 4.495 — combined public corpus acceptance
 
 - Summarize the native, extended, navigation and browser corpus reports.

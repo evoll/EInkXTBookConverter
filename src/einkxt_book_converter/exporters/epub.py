@@ -64,7 +64,10 @@ def _node_to_xhtml(node: ContentNode, resource_map: dict[str, str] | None = None
             # Local Markdown assets and imported EPUB manifest resources can be
             # referenced by either image src or ordinary download href. Resolve
             # only the path component and preserve query/fragment suffixes.
-            parsed_value = urlsplit(value)
+            try:
+                parsed_value = urlsplit(value)
+            except ValueError:
+                continue
             resource_path = parsed_value.path
             if resource_path in resource_map:
                 value = resource_map[resource_path]
@@ -89,7 +92,10 @@ def _node_to_xhtml(node: ContentNode, resource_map: dict[str, str] | None = None
                 if current_chapter and target_chapter != current_chapter:
                     value = posixpath.basename(target_chapter) + '#' + fragment
         elif k == 'href' and source_link_map and source_chapter_href:
-            parsed_link = urlsplit(value)
+            try:
+                parsed_link = urlsplit(value)
+            except ValueError:
+                continue
             if not parsed_link.scheme and not parsed_link.netloc and not value.startswith('//'):
                 source_path = unquote(parsed_link.path)
                 target_source = posixpath.normpath(posixpath.join(

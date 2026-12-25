@@ -66,6 +66,19 @@ def test_note_containers_are_not_individual_notes():
     assert inspect_footnotes(book).note_ids == {"note-1"}
 
 
+def test_malformed_links_do_not_abort_navigation_or_rewrite():
+    from einkxt_book_converter.engine.navigation_audit import audit_navigation, apply_fragment_repairs
+    book = sample()
+    book.bodies[0].children.append(ContentNode("a", attributes={
+        "href": "http://[invalid", "{http://www.idpf.org/2007/ops}type": "noteref"}))
+    assert "http://[invalid" in audit_scoped_links(book).missing
+    assert any(issue.kind == "malformed-url" for issue in audit_navigation(book).issues)
+    assert inspect_footnotes(book).noterefs_without_targets
+    assert any(n.attributes.get("href") == "http://[invalid" for n in prepare_single_document_links(book).walk())
+    book.bodies[0].children.append(ContentNode("a", attributes={"href": "#missing"}))
+    assert apply_fragment_repairs(book, {"missing": "ref"}) == 1
+
+
 def test_fb3_preserves_unreferenced_images_and_cover(tmp_path: Path):
     cover = b"cover bytes"
     alternate = b"alternate image bytes"

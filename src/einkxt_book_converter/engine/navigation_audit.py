@@ -77,7 +77,12 @@ def audit_navigation(book: BookDocument) -> NavigationAudit:
                     notes.add(ident)
             href = attrs.get('href') or attrs.get('src')
             if href:
-                parsed = urlsplit(href)
+                try:
+                    parsed = urlsplit(href)
+                except ValueError:
+                    result.issues.append(NavigationIssue('malformed-url', loc, href,
+                        'Некорректный URL ссылки.'))
+                    continue
                 # Only a fragment-only URL is a document-local fragment here.
                 if parsed.fragment and not parsed.scheme and not parsed.netloc and not parsed.path:
                     result.internal_links += 1
@@ -180,7 +185,10 @@ def apply_fragment_repairs(book: BookDocument, approved: dict[str, str]) -> int:
             if key.rsplit('}', 1)[-1].split(':')[-1].lower() != 'href':
                 continue
             value = node.attributes[key]
-            parsed = urlsplit(value)
+            try:
+                parsed = urlsplit(value)
+            except ValueError:
+                continue
             # Never rewrite fragments on external or cross-document URLs.
             if parsed.scheme or parsed.netloc or parsed.path or not parsed.fragment:
                 continue

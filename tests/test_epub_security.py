@@ -65,3 +65,18 @@ def test_epub_import_sanitizes_svg_and_css_resources(tmp_path):
     css = book.resources["Styles/unsafe.css"][1].decode("utf-8").lower()
     assert "<script" not in svg and "onload" not in svg and "javascript:" not in svg
     assert "@import" not in css and "https://evil.example" not in css
+
+
+def test_malformed_url_does_not_abort_epub_import(tmp_path):
+    source = tmp_path / "malformed.epub"
+    _write_security_epub(source)
+    with zipfile.ZipFile(source) as archive:
+        entries = [(entry, archive.read(entry)) for entry in archive.infolist()]
+    with zipfile.ZipFile(source, "w") as archive:
+        for entry, content in entries:
+            if entry.filename.endswith("chapter.xhtml"):
+                content = content.replace(b"https://example.com", b"http://[invalid")
+            archive.writestr(entry, content)
+    book = import_epub(source)
+    assert any("malformed href URL" in message for message in book.diagnostics)
+    assert not any("[invalid" in value for node in book.walk() for value in node.attributes.values())

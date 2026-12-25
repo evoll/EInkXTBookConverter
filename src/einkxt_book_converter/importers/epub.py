@@ -97,7 +97,12 @@ def _sanitize_active_markup(root: ET.Element, diagnostics: list[str], context: s
                 diagnostics.append(f"Removed active attribute {name!r} from {context}.")
                 continue
             if name in {"href", "src", "action", "xlink:href"}:
-                scheme = urlsplit(value.strip()).scheme.lower()
+                try:
+                    scheme = urlsplit(value.strip()).scheme.lower()
+                except ValueError:
+                    del element.attrib[attr]
+                    diagnostics.append(f"Removed malformed {name} URL from {context}.")
+                    continue
                 if scheme in {"javascript", "vbscript", "file"}:
                     del element.attrib[attr]
                     diagnostics.append(f"Removed unsafe {name} URL from {context}.")
@@ -117,7 +122,13 @@ def _sanitize_active_markup(root: ET.Element, diagnostics: list[str], context: s
                 continue
             if tag == "link":
                 href = child.attrib.get("href", "").strip()
-                if urlsplit(href).scheme.lower() in {"http", "https"} or href.startswith("//"):
+                try:
+                    scheme = urlsplit(href).scheme.lower()
+                except ValueError:
+                    parent.remove(child)
+                    diagnostics.append(f"Removed malformed resource link from {context}.")
+                    continue
+                if scheme in {"http", "https"} or href.startswith("//"):
                     parent.remove(child)
                     diagnostics.append(f"Removed external stylesheet/resource link from {context}.")
                     continue

@@ -48,7 +48,10 @@ def inspect_footnotes(book: BookDocument) -> FootnoteReport:
     backlinks = []
 
     def resolve(index, href):
-        parsed = urlsplit(href)
+        try:
+            parsed = urlsplit(href)
+        except ValueError:
+            return None
         if parsed.scheme or parsed.netloc or not parsed.fragment:
             return None
         fragment = unquote(parsed.fragment)
