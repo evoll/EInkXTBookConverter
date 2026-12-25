@@ -1,7 +1,7 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.487.0';
-import {writeKf8} from './kf8-browser.js?v=4.487.0';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.487.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.488.0';
+import {writeKf8} from './kf8-browser.js?v=4.488.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.488.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -423,7 +423,51 @@ function htmlToOdt(ch,b,imageIds){
 }
 async function toOdt(b){const entries=[['mimetype',enc.encode('application/vnd.oasis.opendocument.text')]],images=(b.resources||[]).filter(r=>/^image\//i.test(r.media||'')),imageIds=new Map(),pictureEntries=[],manifestItems=[];images.forEach((r,i)=>{const ext=(r.path.split('.').pop()||'bin').toLowerCase(),name='img'+(i+1)+'.'+ext,path='Pictures/'+name;imageIds.set(r.sourcePath||r.path,name);imageIds.set(r.path,name);pictureEntries.push([path,r.data]);manifestItems.push('<manifest:file-entry manifest:full-path="'+path+'" manifest:media-type="'+esc(r.media)+'"/>');});const content='<?xml version="1.0" encoding="UTF-8"?><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.2"><office:automatic-styles><style:style style:name="Emphasis" style:family="text"><style:text-properties fo:font-style="italic"/></style:style><style:style style:name="Strong" style:family="text"><style:text-properties fo:font-weight="bold"/></style:style><style:style style:name="Strike" style:family="text"><style:text-properties style:text-line-through-style="solid"/></style:style><style:style style:name="Superscript" style:family="text"><style:text-properties style:text-position="super 58%"/></style:style><style:style style:name="Subscript" style:family="text"><style:text-properties style:text-position="sub 58%"/></style:style></office:automatic-styles><office:body><office:text><text:h text:outline-level="1">'+esc(b.title)+'</text:h>'+b.chapters.map(c=>htmlToOdt(c,b,imageIds)).join('')+'</office:text></office:body></office:document-content>';const meta='<?xml version="1.0" encoding="UTF-8"?><office:document-meta xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:dc="http://purl.org/dc/elements/1.1/" office:version="1.2"><office:meta><dc:title>'+esc(b.title)+'</dc:title><dc:creator>'+esc(b.author||'')+'</dc:creator><dc:language>'+esc(b.language||'en')+'</dc:language></office:meta></office:document-meta>';const styles='<?xml version="1.0" encoding="UTF-8"?><office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" office:version="1.2"><office:styles><style:default-style style:family="paragraph"><style:paragraph-properties/></style:default-style></office:styles></office:document-styles>';entries.push(['content.xml',enc.encode(content)],['meta.xml',enc.encode(meta)],['styles.xml',enc.encode(styles)],['META-INF/manifest.xml',enc.encode('<?xml version="1.0" encoding="UTF-8"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2"><manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>'+manifestItems.join('')+'</manifest:manifest>')]);entries.push(...pictureEntries);return zip(entries,'application/vnd.oasis.opendocument.text');}
 function docxRels(bytes){const map=new Map();if(!bytes)return map;const d=xml(utf8.decode(bytes));for(const r of nodes(d,'Relationship')){const id=r.getAttribute('Id'),target=r.getAttribute('Target'),type=r.getAttribute('Type')||'';if(id&&target)map.set(id,{target,type});}return map;}
-function docxStyles(bytes){const map=new Map();if(!bytes)return map;const d=xml(utf8.decode(bytes));for(const st of nodes(d,'style')){const id=st.getAttribute('w:styleId')||st.getAttribute('styleId'),name=node(st,'name')?.getAttribute('w:val')||'',type=st.getAttribute('w:type')||'';if(id)map.set(id,{name,type});}return map;}
+const wordNs='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+function wordChild(el,name){return el?[...el.children].find(x=>x.localName===name):undefined;}
+function wordVal(el,def=''){return el?.getAttributeNS(wordNs,'val')??el?.getAttribute('w:val')??def;}
+function wordRunProps(props){
+ const out={};if(!props)return out;
+ for(const key of ['b','i','strike','dstrike']){const el=wordChild(props,key);if(el)out[key]=!['0','false','off'].includes(wordVal(el,'true').toLowerCase());}
+ const align=wordChild(props,'vertAlign');if(align)out.vertAlign=wordVal(align,'baseline');
+ return out;
+}
+function docxStyles(bytes){
+ const map=new Map();if(!bytes)return map;
+ const d=xml(utf8.decode(bytes));let defaultParagraph='';
+ for(const st of nodes(d,'style')){
+  const id=st.getAttributeNS(wordNs,'styleId')||st.getAttribute('w:styleId')||st.getAttribute('styleId');
+  const type=st.getAttributeNS(wordNs,'type')||st.getAttribute('w:type')||'';
+  if(!id)continue;
+  const pp=wordChild(st,'pPr'),outline=wordVal(pp&&wordChild(pp,'outlineLvl'));
+  map.set(id,{name:wordVal(wordChild(st,'name')),type,parent:wordVal(wordChild(st,'basedOn')),
+   outline:/^[0-9]$/.test(outline)?Number(outline):null,run:wordRunProps(wordChild(st,'rPr'))});
+  if(type==='paragraph'&&['1','true','on'].includes(st.getAttributeNS(wordNs,'default')||''))defaultParagraph=id;
+ }
+ const resolved=new Map();
+ function resolve(id){
+  if(resolved.has(id))return resolved.get(id);
+  const chain=[],seen=new Set();let current=id;const kind=map.get(id)?.type;
+  while(map.has(current)&&map.get(current).type===kind&&!seen.has(current)&&!resolved.has(current)){
+   seen.add(current);chain.push(current);current=map.get(current).parent;
+  }
+  let value={...(map.get(current)?.type===kind?resolved.get(current)||{}:{})};
+  for(const key of chain.reverse()){
+   const style=map.get(key);value={...value};
+   if(style.outline!==null)value.outline=style.outline;
+   for(const [prop,enabled] of Object.entries(style.run)){
+    if(prop==='vertAlign')value[prop]=enabled;
+    else if(enabled)value[prop]=!value[prop];
+   }
+   resolved.set(key,value);
+  }
+  return resolved.get(id)||{};
+ }
+ for(const id of map.keys())resolve(id);
+ for(const [id,style] of map)style.resolved=resolved.get(id)||{};
+ map.defaultParagraph=defaultParagraph;
+ return map;
+}
 function docxMediaType(path){const ext=path.split('.').pop().toLowerCase();return({'png':'image/png','jpg':'image/jpeg','jpeg':'image/jpeg','gif':'image/gif','svg':'image/svg+xml','bmp':'image/bmp','webp':'image/webp'})[ext]||'application/octet-stream';}
 function docxNumbering(bytes){
  const result=new Map();if(!bytes)return result;
@@ -513,7 +557,8 @@ function docxTable(n,styles,rels,images,noteRefs){
  return '<table>'+rows.map(cells=>'<tr>'+cells.map(c=>'<td'+(c.width>1?' colspan="'+c.width+'"':'')+(c.height>1?' rowspan="'+c.height+'"':'')+'>'+c.html+'</td>').join('')+'</tr>').join('')+'</table>';
 }
 function docxRender(n,styles,rels,images,noteRefs=new Map()){
- if(n.nodeType===3)return esc(n.nodeValue||'');
+ // Word text is carried by w:t; XML indentation between elements is not content.
+ if(n.nodeType===3)return'';
  if(n.nodeType!==1)return'';
  const tag=n.localName;
  if(tag==='tbl')return docxTable(n,styles,rels,images,noteRefs);
@@ -527,11 +572,24 @@ function docxRender(n,styles,rels,images,noteRefs=new Map()){
  if(tag==='t')return esc(n.textContent||'');
  if(tag==='tab')return'\\t';
  if(tag==='br'||tag==='cr')return'<br/>';
- if(tag==='p'){const props=node(n,'pPr'),style=props&&node(props,'pStyle'),id=style?.getAttribute('w:val')||'',name=styles.get(id)?.name||'',m=id.match(/Heading([1-6])/i)||name.match(/Heading\s*([1-6])/i);
-  if(m)return '<h'+m[1]+'>'+children+'</h'+m[1]+'>';
+ if(tag==='p'){const props=wordChild(n,'pPr'),style=wordChild(props,'pStyle'),id=wordVal(style)||styles.defaultParagraph||'',name=styles.get(id)?.name||'',m=id.match(/(?:Heading|Заголовок)[ _-]*([1-6])/i)||name.match(/(?:Heading|Заголовок)\s*([1-6])/i);
+  const direct=wordVal(wordChild(props,'outlineLvl')),outline=/^[0-9]$/.test(direct)?Number(direct):styles.get(id)?.resolved?.outline;
+  const heading=outline!=null?(outline<9?Math.min(outline+1,6):0):m?Number(m[1]):id.toLowerCase()==='title'?1:0;
+  if(heading)return '<h'+heading+'>'+children+'</h'+heading+'>';
   const num=props&&node(props,'numPr'),number=num&&node(num,'numId'),level=num&&node(num,'ilvl'),numId=number?.getAttribute('w:val')||'';
   return numId&&numId!=='0'?'<p data-docx-num="'+esc(numId)+'" data-docx-level="'+esc(level?.getAttribute('w:val')||'0')+'">'+children+'</p>':'<p>'+children+'</p>'; }
- if(tag==='r'){const rp=node(n,'rPr'),bold=!!node(rp||n,'b'),italic=!!node(rp||n,'i'),strike=!!node(rp||n,'strike');return(bold?'<strong>':'')+(italic?'<em>':'')+(strike?'<del>':'')+children+(strike?'</del>':'')+(italic?'</em>':'')+(bold?'</strong>':'');}
+ if(tag==='r'){
+  const rp=wordChild(n,'rPr');let paragraph=n.parentElement;
+  while(paragraph&&paragraph.localName!=='p')paragraph=paragraph.parentElement;
+  const pp=wordChild(paragraph,'pPr'),pid=wordVal(wordChild(pp,'pStyle'))||styles.defaultParagraph||'';
+  const base=styles.get(pid)?.resolved||{},values={...base};
+  const character=styles.get(wordVal(wordChild(rp,'rStyle')))?.resolved||{};
+  for(const key of ['b','i','strike','dstrike'])if(character[key])values[key]=!values[key];
+  if(character.vertAlign)values.vertAlign=character.vertAlign;
+  Object.assign(values,wordRunProps(rp));
+  const tags=[values.b?'strong':'',values.i?'em':'',values.strike||values.dstrike?'del':'',values.vertAlign==='superscript'?'sup':values.vertAlign==='subscript'?'sub':''].filter(Boolean);
+  return tags.map(t=>'<'+t+'>').join('')+children+tags.slice().reverse().map(t=>'</'+t+'>').join('');
+ }
  if(tag==='hyperlink'){const id=n.getAttribute('r:id'),rel=rels.get(id),anchor=n.getAttributeNS('http://schemas.openxmlformats.org/wordprocessingml/2006/main','anchor')||n.getAttribute('w:anchor')||n.getAttribute('anchor')||'',href=anchor?'#'+anchor:rel?.target||'';return href?'<a href="'+esc(href)+'">'+children+'</a>':children;}
  if(tag==='tbl')return'<table>'+children+'</table>';
  if(tag==='tr')return'<tr>'+children+'</tr>';

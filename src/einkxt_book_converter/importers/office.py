@@ -256,9 +256,61 @@ def _docx_custom_marker(levels: dict[int, tuple[str, int, str, bool]], counters:
     return re.sub(r"%([1-9])", substitute, marker)
 
 
+def _docx_run_styles(archive: zipfile.ZipFile) -> tuple[dict[str, dict[str, object]], str]:
+    """Resolve Word run-property style toggles without recursively walking styles."""
+    cached = getattr(archive, "_einkxt_run_styles", None)
+    if cached is not None:
+        return cached
+    try:
+        root = ET.fromstring(_read_office_member(archive, "word/styles.xml"))
+    except (KeyError, ET.ParseError):
+        root = None
+    definitions = {}
+    default_paragraph = ""
+    if root is not None:
+        for style in root.findall(f"{_W}style"):
+            kind = style.get(f"{_W}type", "")
+            name = style.get(f"{_W}styleId", "")
+            if kind not in {"paragraph", "character"} or not name:
+                continue
+            parent = style.find(f"{_W}basedOn")
+            definitions[name] = (kind, parent.get(f"{_W}val", "") if parent is not None else "",
+                                 style.find(f"{_W}rPr"))
+            if kind == "paragraph" and style.get(f"{_W}default", "").lower() in {"1", "true", "on"}:
+                default_paragraph = name
+    resolved: dict[str, dict[str, object]] = {}
+    for name in definitions:
+        chain = []
+        seen = set()
+        current = name
+        kind = definitions[name][0]
+        while current in definitions and current not in seen and definitions[current][0] == kind:
+            if current in resolved:
+                break
+            seen.add(current)
+            chain.append(current)
+            current = definitions[current][1]
+        values = dict(resolved.get(current, {})) if current in definitions and definitions[current][0] == kind else {}
+        for entry in reversed(chain):
+            props = definitions[entry][2]
+            if props is not None:
+                for key in ("b", "i", "strike", "dstrike"):
+                    element = props.find(f"{_W}{key}")
+                    if element is not None and element.get(f"{_W}val", "true").lower() not in {"0", "false", "off"}:
+                        values[key] = not values.get(key, False)
+                align = props.find(f"{_W}vertAlign")
+                if align is not None:
+                    values["vertAlign"] = align.get(f"{_W}val", "baseline")
+            resolved[entry] = dict(values)
+    result = resolved, default_paragraph
+    archive._einkxt_run_styles = result
+    return result
+
+
 def _docx_inline(node: ET.Element, archive: zipfile.ZipFile, relationships: dict[str, tuple[str, str]],
                  resources: dict[str, tuple[str, bytes]],
-                 note_refs: dict[tuple[str, str], list[int]] | None = None) -> list[ContentNode]:
+                 note_refs: dict[tuple[str, str], list[int]] | None = None,
+                 run_style: dict[str, object] | None = None) -> list[ContentNode]:
     output: list[ContentNode] = []
     for item in node:
         local = _local(item.tag)
@@ -343,21 +395,34 @@ def _docx_inline(node: ET.Element, archive: zipfile.ZipFile, relationships: dict
                         children.append(ContentNode("img", attributes={"src": member, "alt": ""}))
             if not children:
                 continue
+            values = dict(run_style or {})
             if props is not None:
-                if props.find(f"{_W}b") is not None:
-                    children = [ContentNode("strong", children=children)]
-                if props.find(f"{_W}i") is not None:
-                    children = [ContentNode("em", children=children)]
-                if props.find(f"{_W}strike") is not None or props.find(f"{_W}dstrike") is not None:
-                    children = [ContentNode("del", children=children)]
-                if props.find(f"{_W}vertAlign") is not None:
-                    align = props.find(f"{_W}vertAlign").attrib.get(f"{_W}val", "")
-                    children = [ContentNode("sup" if align == "superscript" else "sub", children=children)]
+                style = props.find(f"{_W}rStyle")
+                if style is not None:
+                    styles, _default = _docx_run_styles(archive)
+                    for key, value in styles.get(style.get(f"{_W}val", ""), {}).items():
+                        if key == "vertAlign":
+                            values[key] = value
+                        elif value:
+                            values[key] = not values.get(key, False)
+                for key in ("b", "i", "strike", "dstrike"):
+                    element = props.find(f"{_W}{key}")
+                    if element is not None:
+                        values[key] = element.get(f"{_W}val", "true").lower() not in {"0", "false", "off"}
+                align = props.find(f"{_W}vertAlign")
+                if align is not None:
+                    values["vertAlign"] = align.get(f"{_W}val", "baseline")
+            for enabled, tag in ((values.get("b"), "strong"), (values.get("i"), "em"),
+                                 (values.get("strike") or values.get("dstrike"), "del"),
+                                 (values.get("vertAlign") == "superscript", "sup"),
+                                 (values.get("vertAlign") == "subscript", "sub")):
+                if enabled:
+                    children = [ContentNode(tag, children=children)]
             output.extend(children)
         elif local == "hyperlink":
             rid = item.attrib.get(f"{_R}id", "")
             target = relationships.get(rid, ("", ""))[0]
-            children = _docx_inline(item, archive, relationships, resources, note_refs)
+            children = _docx_inline(item, archive, relationships, resources, note_refs, run_style)
             anchor = item.attrib.get(f"{_W}anchor", "")
             if anchor:
                 output.append(ContentNode("a", attributes={"href": "#" + anchor}, children=children))
@@ -366,7 +431,7 @@ def _docx_inline(node: ET.Element, archive: zipfile.ZipFile, relationships: dict
             else:
                 output.extend(children)
         elif local in {"smartTag", "sdt", "customXml", "ins", "del"}:
-            output.extend(_docx_inline(item, archive, relationships, resources, note_refs))
+            output.extend(_docx_inline(item, archive, relationships, resources, note_refs, run_style))
     return output
 
 
@@ -461,7 +526,9 @@ def _docx_paragraph(node: ET.Element, archive: zipfile.ZipFile,
         tag = f"h{min(outline + 1, 6)}" if outline < 9 else "p"
     else:
         tag = f"h{heading.group(1)}" if heading else ("h1" if style.casefold() == "title" else "p")
-    content = _docx_inline(node, archive, relationships, resources, note_refs)
+    styles, default_style = _docx_run_styles(archive)
+    content = _docx_inline(node, archive, relationships, resources, note_refs,
+                           styles.get(style or default_style, {}))
     paragraph = ContentNode(tag, children=content)
     return paragraph, num_id, level
 

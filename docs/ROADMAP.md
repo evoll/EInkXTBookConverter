@@ -1,3 +1,10 @@
+## Stage 4.488 — DOCX inherited text formatting
+
+- Preserve inherited Word paragraph and character formatting in native and browser imports.
+- Honor explicit formatting off and baseline settings, including inherited heading levels in Web.
+- Ignore XML indentation between Word elements and cover style cycles in regression tests.
+- Synchronize version 0.4.488 and Android build 4488. Desktop releases remain deferred.
+
 ## Stage 4.487 — DOCX outline styles
 
 - Resolve DOCX paragraph outline levels through custom style inheritance.

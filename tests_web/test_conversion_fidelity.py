@@ -208,3 +208,28 @@ def test_browser_docx_exports_native_notes(browser_page, tmp_path):
             assert f'Target="{kind}s.xml"' in rels
             assert f'PartName="/word/{kind}s.xml"' in types
             assert "Back" not in "".join(note.itertext())
+
+
+def test_browser_docx_inherited_outline_and_run_styles(browser_page, tmp_path):
+    source = tmp_path / "styles.docx"
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr("word/styles.xml", f'''<w:styles xmlns:w="{W}">
+          <w:style w:type="paragraph" w:styleId="Base"><w:pPr><w:outlineLvl w:val="2"/></w:pPr><w:rPr><w:b/></w:rPr></w:style>
+          <w:style w:type="paragraph" w:styleId="Custom"><w:basedOn w:val="Base"/></w:style>
+          <w:style w:type="character" w:styleId="Emphasis"><w:rPr><w:i/></w:rPr></w:style>
+        </w:styles>''')
+        archive.writestr("word/document.xml", f'''<w:document xmlns:w="{W}"><w:body>
+          <w:p><w:pPr><w:pStyle w:val="Custom"/></w:pPr>
+          <w:r><w:rPr><w:rStyle w:val="Emphasis"/><w:b w:val="0"/></w:rPr><w:t>Styled</w:t></w:r></w:p>
+          <w:p><w:pPr><w:pStyle w:val="Custom"/><w:outlineLvl w:val="9"/></w:pPr>
+          <w:r><w:rPr><w:b w:val="false"/></w:rPr><w:t>Body</w:t></w:r></w:p>
+        </w:body></w:document>''')
+    result = browser_page.evaluate("""async data => {
+      const {convertBook,unzip}=await import('./local-converter.js');
+      const file=new File([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],'styles.docx');
+      const output=await convertBook(file,'epub3',{});
+      const files=await unzip(new File([output.blob],output.filename));
+      return [...files].filter(([p])=>p.endsWith('.xhtml')).map(([,b])=>new TextDecoder().decode(b)).join('');
+    }""", base64.b64encode(source.read_bytes()).decode())
+    assert re.search(r'<h3\b[^>]*><em>Styled</em></h3>', result)
+    assert re.search(r'<p\b[^>]*>Body</p>', result)
