@@ -936,3 +936,12 @@ def test_browser_fb2_preserves_direct_body_paragraphs_without_binary_text(browse
     }""")
     assert result.index("Before section") < result.index("Inside section") < result.index("After section")
     assert "VU5JUVVFQklOQVJZ" not in result
+
+
+def test_browser_rejects_non_fictionbook_xml_with_fb2_extension(browser_page):
+    result = browser_page.evaluate("""async () => {
+      const {convertBook}=await import('./local-converter.js');
+      try { await convertBook(new File(['<other><p>Text</p></other>'],'book.fb2'),'epub3',{}); return 'accepted'; }
+      catch (error) { return String(error); }
+    }""")
+    assert "FictionBook" in result

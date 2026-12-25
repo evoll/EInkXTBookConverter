@@ -1,3 +1,11 @@
+## Stage 4.557 — FictionBook root validation
+
+- Reject non-FictionBook XML in browser and Android FB2 imports.
+- Check browser depth before metadata traversal and bound traversal memory.
+- Use an iterator stack for Android XML depth validation.
+- Add browser and Android root validation tests.
+- Synchronize version 0.4.557 and Android build 4557. Desktop releases remain deferred.
+
 ## Stage 4.556 — Android FB2 body ordering
 
 - Preserve direct FB2 paragraphs before, between and after sections in Android exports.

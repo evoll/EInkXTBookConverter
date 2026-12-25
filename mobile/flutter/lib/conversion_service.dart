@@ -5890,20 +5890,25 @@ class ConversionService {
   }
 
   void _validateFictionBookDepth(XmlElement root) {
-    final stack = <(XmlElement, int)>[(root, 1)];
+    final stack = <Iterator<XmlElement>>[root.childElements.iterator];
     while (stack.isNotEmpty) {
-      final (element, depth) = stack.removeLast();
-      if (depth > 256) {
+      final children = stack.last;
+      if (!children.moveNext()) {
+        stack.removeLast();
+        continue;
+      }
+      if (stack.length >= 256) {
         throw const FormatException('FictionBook XML nesting exceeds the 256-level safety limit.');
       }
-      for (final child in element.childElements) {
-        stack.add((child, depth + 1));
-      }
+      stack.add(children.current.childElements.iterator);
     }
   }
 
   BookContent _parseFb2(String text, String fileName) {
     final document = XmlDocument.parse(text);
+    if (document.rootElement.name.local != 'FictionBook') {
+      throw const FormatException('The XML root is not FictionBook.');
+    }
     _validateFictionBookDepth(document.rootElement);
     XmlElement? titleInfo;
     XmlElement? mainBody;

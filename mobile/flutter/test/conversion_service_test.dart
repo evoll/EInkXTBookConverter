@@ -344,6 +344,14 @@ Uint8List _testOdt({
 void main() {
   const service = ConversionService();
 
+  test('rejects XML without a FictionBook root', () async {
+    await expectLater(
+      service.convert(fileName: 'book.fb2', input: Uint8List.fromList(utf8.encode('<other><p>Text</p></other>')),
+          outputFormat: 'txt'),
+      throwsA(isA<FormatException>().having((e) => e.message, 'message', contains('FictionBook'))),
+    );
+  });
+
   test('preserves direct FB2 paragraphs around sections', () async {
     const source = '<FictionBook><body><p>Before section</p><section><title><p>Chapter</p></title>'
         '<p>Inside section</p></section><p>After section</p></body>'
