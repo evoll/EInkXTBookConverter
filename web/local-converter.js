@@ -1,9 +1,9 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.535.0';
-import {writeKf8} from './kf8-browser.js?v=4.535.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.536.0';
+import {writeKf8} from './kf8-browser.js?v=4.536.0';
 import MarkdownIt from './vendor/markdown-it/markdown-it.esm.min.mjs';
 import markdownFootnotes from './vendor/markdown-it/markdown-it-footnote.mjs';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.535.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.536.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -924,7 +924,7 @@ function docxMediaType(path){const ext=path.split('.').pop().toLowerCase();retur
 function docxNumbering(bytes){
  const result=new Map();if(!bytes)return result;
  const d=xml(utf8.decode(bytes)),abstracts=new Map();
- const attr=(n,k)=>n?.getAttribute('w:'+k)||n?.getAttribute(k)||'';
+ const attr=(n,k)=>n?.getAttributeNS(wordNs,k)||n?.getAttribute('w:'+k)||n?.getAttribute(k)||'';
  const level=n=>({format:attr(node(n,'numFmt'),'val')||'decimal',start:Number(attr(node(n,'start'),'val')||1),marker:attr(node(n,'lvlText'),'val').slice(0,256),legal:!!node(n,'isLgl')&&!['0','false','off'].includes(attr(node(n,'isLgl'),'val').toLowerCase())});
  for(const a of nodes(d,'abstractNum')){
   const levels=new Map();for(const l of [...a.children].filter(x=>x.localName==='lvl'))levels.set(Number(attr(l,'ilvl')),level(l));
@@ -954,18 +954,29 @@ function formatDocxCounter(value,format){
 function restoreDocxLists(html,numbering){
  const d=new DOMParser().parseFromString('<html><body>'+html+'</body></html>','text/html');
  function visit(parent){
-  let active=null,stack=[],base=0;const counters=new Map();
+  let stack=[],stackIds=[],base=0;const counters=new Map();
   for(const p of [...parent.children]){
    const id=p.getAttribute('data-docx-num');
-   if(!id){active=null;stack=[];if(p.localName==='td'||p.localName==='tr'||p.localName==='table')visit(p);continue;}
+   if(!id){
+    const left=Number(p.getAttribute('data-docx-indent')),target=stack.findLastIndex((_,index)=>left===720*(base+index+1));
+    if(p.hasAttribute('data-docx-indent')&&target>=0&&stack[target].lastElementChild){
+     p.removeAttribute('data-docx-indent');stack[target].lastElementChild.append(p);stack=stack.slice(0,target+1);stackIds=stackIds.slice(0,target+1);continue;
+    }
+    p.removeAttribute('data-docx-indent');stack=[];stackIds=[];if(p.localName==='td'||p.localName==='tr'||p.localName==='table')visit(p);continue;
+   }
    const depth=Math.max(0,Math.min(8,Number(p.getAttribute('data-docx-level'))||0));
    const cfg=numbering.get(id)?.get(depth)||{format:'bullet',start:1};
    const tag=['bullet','none'].includes(cfg.format)?'ul':'ol';
    const make=()=>{const l=d.createElement(tag),type={lowerLetter:'a',upperLetter:'A',lowerRoman:'i',upperRoman:'I'}[cfg.format];if(tag==='ol'){if(type&&!cfg.legal)l.type=type;if(cfg.start!==1)l.start=cfg.start;}return l;};
-   if(active!==id){const l=make();p.before(l);stack=[l];active=id;base=depth;}
+   if(!stack.length||depth<base){const l=make();p.before(l);stack=[l];stackIds=[id];base=depth;}
    let index=Math.min(Math.max(0,depth-base),stack.length);
-   stack=stack.slice(0,index+1);
-   if(index===stack.length){const last=stack[index-1].lastElementChild;if(last){const l=make();last.append(l);stack.push(l);}else index--;}
+   if(index===0&&stackIds[0]!==id){const l=make();p.before(l);stack=[l];stackIds=[id];base=depth;}
+   else if(index>0&&(index===stack.length||stackIds[index]!==id)){
+    const last=stack[index-1].lastElementChild;
+    if(last){const l=make();last.append(l);stack.splice(index,stack.length-index,l);stackIds.splice(index,stackIds.length-index,id);}
+    else index--;
+   }
+   stack=stack.slice(0,index+1);stackIds=stackIds.slice(0,index+1);
    if(stack[index].localName!==tag){const l=make();stack[index].after(l);stack[index]=l;}
    const li=d.createElement('li');li.append(...p.childNodes);
    const counts=counters.get(id)||new Map(),levels=numbering.get(id);counters.set(id,counts);
@@ -1015,7 +1026,7 @@ function docxRender(n,styles,rels,images,noteRefs=new Map()){
  const tag=n.localName;
  if(tag==='tbl')return docxTable(n,styles,rels,images,noteRefs);
  if(tag==='footnoteReference'||tag==='endnoteReference'){
-  const kind=tag==='footnoteReference'?'footnote':'endnote',id=n.getAttribute('w:id')||n.getAttribute('id')||'',note=noteRefs.get(kind+':'+id);
+  const kind=tag==='footnoteReference'?'footnote':'endnote',id=n.getAttributeNS(wordNs,'id')||n.getAttribute('w:id')||n.getAttribute('id')||'',note=noteRefs.get(kind+':'+id);
   if(!note)return'<span>[ '+kind+' unavailable ]</span>';
   const occurrence=++note.references;
   return'<sup><a id="docx-'+kind+'-ref-'+esc(id)+'-'+occurrence+'" href="#docx-'+kind+'-'+esc(id)+'" epub:type="noteref" role="doc-noteref">'+note.label+'</a></sup>';
@@ -1028,8 +1039,10 @@ function docxRender(n,styles,rels,images,noteRefs=new Map()){
   const direct=wordVal(wordChild(props,'outlineLvl')),outline=/^[0-9]$/.test(direct)?Number(direct):styles.get(id)?.resolved?.outline;
   const heading=outline!=null?(outline<9?Math.min(outline+1,6):0):m?Number(m[1]):id.toLowerCase()==='title'?1:0;
   if(heading)return '<h'+heading+'>'+children+'</h'+heading+'>';
-  const num=props&&node(props,'numPr'),number=num&&node(num,'numId'),level=num&&node(num,'ilvl'),numId=number?.getAttribute('w:val')||'';
-  return numId&&numId!=='0'?'<p data-docx-num="'+esc(numId)+'" data-docx-level="'+esc(level?.getAttribute('w:val')||'0')+'">'+children+'</p>':'<p>'+children+'</p>'; }
+  const num=props&&node(props,'numPr'),number=num&&node(num,'numId'),level=num&&node(num,'ilvl'),numId=wordVal(number);
+  const ind=wordChild(props,'ind'),left=ind?.getAttributeNS(wordNs,'start')||ind?.getAttributeNS(wordNs,'left')||ind?.getAttribute('w:left')||'';
+  const continuation=/^\d{1,7}$/.test(left)&&!ind?.hasAttributeNS(wordNs,'hanging')&&!ind?.hasAttributeNS(wordNs,'firstLine')?' data-docx-indent="'+left+'"':'';
+  return numId&&numId!=='0'?'<p data-docx-num="'+esc(numId)+'" data-docx-level="'+esc(wordVal(level,'0'))+'">'+children+'</p>':'<p'+continuation+'>'+children+'</p>'; }
  if(tag==='r'){
   const rp=wordChild(n,'rPr');let paragraph=n.parentElement;
   while(paragraph&&paragraph.localName!=='p')paragraph=paragraph.parentElement;
@@ -1042,11 +1055,11 @@ function docxRender(n,styles,rels,images,noteRefs=new Map()){
   const tags=[values.b?'strong':'',values.i?'em':'',values.strike||values.dstrike?'del':'',values.vertAlign==='superscript'?'sup':values.vertAlign==='subscript'?'sub':''].filter(Boolean);
   return tags.map(t=>'<'+t+'>').join('')+children+tags.slice().reverse().map(t=>'</'+t+'>').join('');
  }
- if(tag==='hyperlink'){const id=n.getAttribute('r:id'),rel=rels.get(id),anchor=n.getAttributeNS('http://schemas.openxmlformats.org/wordprocessingml/2006/main','anchor')||n.getAttribute('w:anchor')||n.getAttribute('anchor')||'',href=anchor?'#'+anchor:rel?.target||'';return href?'<a href="'+esc(href)+'">'+children+'</a>':children;}
+ if(tag==='hyperlink'){const id=n.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id')||n.getAttribute('r:id'),rel=rels.get(id),anchor=n.getAttributeNS('http://schemas.openxmlformats.org/wordprocessingml/2006/main','anchor')||n.getAttribute('w:anchor')||n.getAttribute('anchor')||'',href=anchor?'#'+anchor:rel?.target||'';return href?'<a href="'+esc(href)+'">'+children+'</a>':children;}
  if(tag==='tbl')return'<table>'+children+'</table>';
  if(tag==='tr')return'<tr>'+children+'</tr>';
  if(tag==='tc')return'<td>'+children+'</td>';
- if(tag==='drawing'){const blip=node(n,'blip'),id=blip?.getAttribute('r:embed'),path=images.get(id);return path?'<img src="../images/'+path.split('/').pop()+'"/>':'';}
+ if(tag==='drawing'){const blip=node(n,'blip'),id=blip?.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','embed')||blip?.getAttribute('r:embed'),path=images.get(id);return path?'<img src="../images/'+path.split('/').pop()+'"/>':'';}
  if(tag==='bookmarkStart'){const name=n.getAttributeNS('http://schemas.openxmlformats.org/wordprocessingml/2006/main','name')||n.getAttribute('w:name')||n.getAttribute('name')||'';return name?'<span id="'+esc(name)+'"></span>':'';}
  if(tag==='body'||tag==='document'||tag==='tblGrid'||tag==='pPr'||tag==='rPr'||tag==='sectPr'||tag==='bookmarkEnd'||tag==='proofErr')return children;
  if(tag==='sdt'||tag==='sdtContent'||tag==='smartTag')return children;
@@ -1064,7 +1077,7 @@ async function readDocx(file){
   if(!bytes)continue;
   const noteRoot=xml(utf8.decode(bytes));let label=0;
   for(const entry of nodes(noteRoot,kind)){
-   const id=entry.getAttribute('w:id')||entry.getAttribute('id')||'',type=entry.getAttribute('w:type')||entry.getAttribute('type')||'';
+   const id=entry.getAttributeNS(wordNs,'id')||entry.getAttribute('w:id')||entry.getAttribute('id')||'',type=entry.getAttributeNS(wordNs,'type')||entry.getAttribute('w:type')||entry.getAttribute('type')||'';
    if(!id||['separator','continuationSeparator','continuationNotice'].includes(type))continue;
    const note={id,label:++label,references:0,html:''};noteRefs.set(kind+':'+id,note);
    notes.push({kind,...note,html:[...entry.childNodes].map(child=>docxRender(child,styles,rels,images,noteRefs)).join('')});
@@ -1172,7 +1185,10 @@ function htmlToDocx(ch,b,imageIds,imageSizes,drawingIds,linkIds,bookmarkIds,chap
   const props='<w:numPr><w:ilvl w:val="'+listContext.level+'"/><w:numId w:val="'+listContext.id+'"/></w:numPr>';
   let result='',inline='',numbered=false;
   const number=paragraph=>{
-   if(numbered)return paragraph;
+   if(numbered){
+    const indent='<w:ind w:left="'+(720*(listContext.level+1))+'"/>';
+    return paragraph.includes('<w:pPr>')?paragraph.replace('</w:pPr>',indent+'</w:pPr>'):paragraph.replace('<w:p>','<w:p><w:pPr>'+indent+'</w:pPr>');
+   }
    numbered=true;
    return paragraph.includes('<w:pPr>')?paragraph.replace('<w:pPr>','<w:pPr>'+props):paragraph.replace('<w:p>','<w:p><w:pPr>'+props+'</w:pPr>');
   };

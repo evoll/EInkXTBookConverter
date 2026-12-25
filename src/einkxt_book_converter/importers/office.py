@@ -714,8 +714,8 @@ def import_docx(path: Path) -> BookDocument:
             raise ValueError("DOCX document has no main body.")
         blocks: list[ContentNode] = []
         active_list: ContentNode | None = None
-        active_num_id: str | None = None
         list_stack: list[ContentNode] = []
+        list_num_ids: list[str] = []
         base_level = 0
         number_counters: dict[str, dict[int, int]] = {}
         for item in body:
@@ -736,23 +736,30 @@ def import_docx(path: Path) -> BookDocument:
                             if first != 1:
                                 attributes["start"] = str(first)
                         return ContentNode(tag, attributes=attributes)
-                    if active_list is None or active_num_id != num_id:
+                    if active_list is None or level < base_level:
                         active_list = make_list(list_tag, fmt, start)
                         blocks.append(active_list)
-                        active_num_id = num_id
                         list_stack = [active_list]
+                        list_num_ids = [num_id]
                         base_level = level
-                    depth = max(0, level - base_level)
-                    depth = min(depth, len(list_stack))
-                    del list_stack[depth + 1:]
-                    if depth == len(list_stack):
-                        parent = list_stack[-1]
-                        if not parent.children:
-                            depth -= 1
-                        else:
+                    depth = min(max(0, level - base_level), len(list_stack))
+                    if depth == 0 and list_num_ids[0] != num_id:
+                        active_list = make_list(list_tag, fmt, start)
+                        blocks.append(active_list)
+                        list_stack = [active_list]
+                        list_num_ids = [num_id]
+                        base_level = level
+                    elif depth > 0 and (depth == len(list_stack) or list_num_ids[depth] != num_id):
+                        parent = list_stack[depth - 1]
+                        if parent.children:
                             nested = make_list(list_tag, fmt, start)
                             parent.children[-1].children.append(nested)
-                            list_stack.append(nested)
+                            list_stack[depth:] = [nested]
+                            list_num_ids[depth:] = [num_id]
+                        else:
+                            depth -= 1
+                    del list_stack[depth + 1:]
+                    del list_num_ids[depth + 1:]
                     current_list = list_stack[depth]
                     if current_list.tag != list_tag:
                         replacement = make_list(list_tag, fmt, start)
@@ -773,12 +780,30 @@ def import_docx(path: Path) -> BookDocument:
                         paragraph.children.insert(0, ContentNode("span", text=marker + " "))
                     current_list.children.append(paragraph)
                 else:
-                    active_list = None
-                    active_num_id = None
-                    blocks.append(paragraph)
+                    props = item.find(f"{_W}pPr")
+                    indent = props.find(f"{_W}ind") if props is not None else None
+                    raw_left = (indent.get(f"{_W}start") or indent.get(f"{_W}left") or "") if indent is not None else ""
+                    try:
+                        left = int(raw_left)
+                    except ValueError:
+                        left = -1
+                    target = next((index for index in range(len(list_stack) - 1, -1, -1)
+                                   if left == 720 * (base_level + index + 1)), None)
+                    if (paragraph.tag == "p" and target is not None and list_stack[target].children
+                            and indent is not None and f"{_W}hanging" not in indent.attrib
+                            and f"{_W}firstLine" not in indent.attrib):
+                        list_stack[target].children[-1].children.append(paragraph)
+                        del list_stack[target + 1:]
+                        del list_num_ids[target + 1:]
+                    else:
+                        active_list = None
+                        list_stack = []
+                        list_num_ids = []
+                        blocks.append(paragraph)
             elif local == "tbl":
                 active_list = None
-                active_num_id = None
+                list_stack = []
+                list_num_ids = []
                 blocks.append(_docx_table(item, archive, relationships, resources, note_refs))
         blocks.extend(note_nodes)
         metadata = _docx_core_metadata(archive, source.stem)

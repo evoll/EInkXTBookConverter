@@ -401,10 +401,10 @@ def _render_table(node: ContentNode, parent: ET.Element, context: dict[str, obje
                 inline = ContentNode("p")
             for block in cell_node.children:
                 tag = block.tag.rsplit("}", 1)[-1].lower()
-                if tag in {"p", "h1", "h2", "h3", "h4", "h5", "h6", "table"}:
+                if tag in {"p", "h1", "h2", "h3", "h4", "h5", "h6", "table", "ul", "ol"}:
                     flush_inline()
-                    if tag == "table":
-                        _render_table(block, cell, context)
+                    if tag in {"table", "ul", "ol"}:
+                        _render_block(block, cell, context)
                     else:
                         _paragraph(cell, block, style=f"Heading{tag[1:]}" if tag != "p" else "", **context)
                     inline.text = block.tail
@@ -416,6 +416,62 @@ def _render_table(node: ContentNode, parent: ET.Element, context: dict[str, obje
             column += width
         append_continuations()
         active = following
+
+
+def _render_list_item(node: ContentNode, parent: ET.Element, context: dict[str, object],
+                      num_id: int, level: int) -> None:
+    """Keep block order within a list item and number only its first paragraph."""
+    numbered = False
+    suppress_marker = node.attributes.get("style") == "list-style-type: none"
+    inline = ContentNode("p", text=node.text)
+
+    def paragraph(block: ContentNode) -> None:
+        nonlocal numbered
+        if not numbered and node.attributes.get("id") and not block.attributes.get("id"):
+            block = ContentNode(block.tag, text=block.text,
+                                attributes={**block.attributes, "id": node.attributes["id"]},
+                                children=list(block.children))
+        tag = block.tag.rsplit("}", 1)[-1].lower()
+        style = (f"Heading{tag[1:]}" if re.fullmatch(r"h[1-6]", tag)
+                 else {"blockquote": "Quote", "pre": "CodeBlock"}.get(tag, ""))
+        if not numbered and not suppress_marker:
+            _paragraph(parent, block, style=style, num_id=num_id, level=level, **context)
+        else:
+            result = _paragraph(parent, block, style=style, **context)
+            if numbered:
+                props = result.find(_q(W_NS, "pPr"))
+                if props is None:
+                    props = ET.Element(_q(W_NS, "pPr"))
+                    result.insert(0, props)
+                ET.SubElement(props, _q(W_NS, "ind"), {_q(W_NS, "left"): str(720 * (level + 1))})
+        numbered = True
+
+    def flush() -> None:
+        nonlocal inline
+        if (inline.text and inline.text.strip()) or inline.children:
+            paragraph(inline)
+        inline = ContentNode("p")
+
+    for child in node.children:
+        tag = child.tag.rsplit("}", 1)[-1].lower()
+        if tag in {"ul", "ol", "table", "p", "blockquote", "pre"} or re.fullmatch(r"h[1-6]", tag):
+            flush()
+            if tag in {"ul", "ol", "table"}:
+                if not numbered:
+                    paragraph(ContentNode("p"))
+                _render_block(child, parent, context, num_id, level + 1)
+            else:
+                paragraph(child)
+            inline.text = child.tail
+        else:
+            copy = ContentNode(child.tag, text=child.text, attributes=dict(child.attributes),
+                               children=list(child.children))
+            inline.children.append(copy)
+            if child.tail:
+                copy.tail = child.tail
+    flush()
+    if not numbered:
+        paragraph(ContentNode("p"))
 
 
 def _render_block(node: ContentNode, parent: ET.Element, context: dict[str, object],
@@ -469,20 +525,8 @@ def _render_block(node: ContentNode, parent: ET.Element, context: dict[str, obje
                 if explicit != current:
                     current = explicit
                     num_id = allocate(current)
-                nested_lists = [nested for nested in child.children
-                                if nested.tag.rsplit("}", 1)[-1].lower() in {"ul", "ol"}]
-                inline_item = ContentNode(
-                    "li", text=child.text, attributes=dict(child.attributes),
-                    children=[nested for nested in child.children
-                              if nested.tag.rsplit("}", 1)[-1].lower() not in {"ul", "ol"}],
-                )
-                if child.attributes.get("style") == "list-style-type: none":
-                    _paragraph(parent, inline_item, **context)
-                else:
-                    _paragraph(parent, inline_item, num_id=num_id, level=level, **context)
+                _render_list_item(child, parent, context, num_id, level)
                 current += 1
-                for nested in nested_lists:
-                    _render_block(nested, parent, context, num_id, level + 1)
             else:
                 _render_block(child, parent, context)
         return

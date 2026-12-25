@@ -711,3 +711,85 @@ def test_browser_docx_preserves_ordered_list_formats_and_restarts(browser_page, 
     assert [(node.tag, node.attributes.get("type"), node.attributes.get("start")) for node in lists] == [
         ("ol", "A", "3"), ("ol", "i", "4"), ("ol", "A", "8"), ("ol", None, None), ("ul", None, None),
     ]
+
+
+def test_browser_docx_list_item_block_order(browser_page, tmp_path):
+    import xml.etree.ElementTree as ET
+    import zipfile
+
+    source = b'<html><body><ol><li><p>Lead</p><p>Second</p><ol><li>Nested</li></ol><p>Final</p></li><li>Next</li></ol></body></html>'
+    encoded = browser_page.evaluate("""async data => {
+      const {convertBook}=await import('./local-converter.js');
+      const file=new File([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],'source.html');
+      const result=await convertBook(file,'docx',{});
+      return btoa(Array.from(new Uint8Array(await result.blob.arrayBuffer()),c=>String.fromCharCode(c)).join(''));
+    }""", base64.b64encode(source).decode())
+    output = tmp_path / "browser.docx"
+    output.write_bytes(base64.b64decode(encoded))
+    w = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    with zipfile.ZipFile(output) as archive:
+        paragraphs = list(ET.fromstring(archive.read("word/document.xml")).iter(w + "p"))
+    texts = ["".join(n.itertext()) for n in paragraphs]
+    assert texts[-5:] == ["Lead", "Second", "Nested", "Final", "Next"]
+    assert [p.find("./" + w + "pPr/" + w + "numPr") is not None for p in paragraphs[-5:]] == [
+        True, False, True, False, True,
+    ]
+
+
+def test_browser_docx_import_nests_distinct_numbering_instances(browser_page):
+    source = b'<html><body><ol type="A" start="3"><li>Outer<ol type="i" start="4"><li>Inner</li></ol></li><li>Next</li></ol></body></html>'
+    result = browser_page.evaluate("""async data => {
+      const {convertBook}=await import('./local-converter.js');
+      const source=new File([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],'source.html');
+      const docx=await convertBook(source,'docx',{});
+      const html=await convertBook(new File([docx.blob],'source.docx'),'html',{});
+      const doc=new DOMParser().parseFromString(await html.blob.text(),'text/html');
+      const outer=doc.querySelector('ol[type="A"]');
+      const inner=outer?.querySelector(':scope > li > ol[type="i"]');
+      return [outer?.start,inner?.start,outer?.children.length,inner?.textContent.trim()];
+    }""", base64.b64encode(source).decode())
+    assert result == [3, 4, 2, "Inner"]
+
+
+def test_browser_docx_import_restores_list_continuation_paragraphs(browser_page):
+    source = b'<html><body><ol><li>Lead<p>Second</p><ol><li>Nested</li></ol><p>Final</p></li><li>Next</li></ol><p>Outside</p></body></html>'
+    result = browser_page.evaluate("""async data => {
+      const {convertBook}=await import('./local-converter.js');
+      const source=new File([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],'source.html');
+      const docx=await convertBook(source,'docx',{});
+      const html=await convertBook(new File([docx.blob],'source.docx'),'html',{});
+      const doc=new DOMParser().parseFromString(await html.blob.text(),'text/html');
+      const item=doc.querySelector('ol > li');
+      return [...item.children].map(x=>[x.localName,x.textContent.trim()]);
+    }""", base64.b64encode(source).decode())
+    assert result == [["p", "Second"], ["ol", "Nested"], ["p", "Final"]]
+
+
+def test_browser_docx_numbering_uses_namespace_not_prefix(browser_page, tmp_path):
+    import io
+    import zipfile
+    from einkxt_book_converter.book_model import BookDocument, ContentNode
+    from einkxt_book_converter.exporters.docx import export_docx
+
+    original = tmp_path / "source.docx"
+    export_docx(BookDocument(bodies=[ContentNode("body", children=[
+        ContentNode("ol", attributes={"type": "A", "start": "3"},
+                    children=[ContentNode("li", text="First")]),
+    ])]), original)
+    rewritten = io.BytesIO()
+    with zipfile.ZipFile(original) as src, zipfile.ZipFile(rewritten, "w") as dst:
+        for entry in src.infolist():
+            data = src.read(entry.filename)
+            if entry.filename.startswith("word/") and entry.filename.endswith(".xml"):
+                data = data.replace(b"xmlns:w=", b"xmlns:z=").replace(b"<w:", b"<z:").replace(
+                    b"</w:", b"</z:").replace(b" w:", b" z:")
+            dst.writestr(entry, data)
+    result = browser_page.evaluate("""async data => {
+      const {convertBook}=await import('./local-converter.js');
+      const file=new File([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],'source.docx');
+      const html=await convertBook(file,'html',{});
+      const doc=new DOMParser().parseFromString(await html.blob.text(),'text/html');
+      const list=doc.querySelector('ol');
+      return [list?.type,list?.start,list?.textContent.trim()];
+    }""", base64.b64encode(rewritten.getvalue()).decode())
+    assert result == ["A", 3, "First"]

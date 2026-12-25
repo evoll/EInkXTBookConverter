@@ -1,3 +1,10 @@
+## Stage 4.536 — DOCX nested lists and continuation paragraphs
+
+- Preserve the order of paragraphs, nested lists and tables within native DOCX list items.
+- Restore nested lists with distinct numbering instances in native and Web imports.
+- Reattach directly indented continuation paragraphs to their list items and preserve their indentation on export.
+- Add native and browser regression coverage. Synchronize version 0.4.536 and Android build 4536. Desktop releases remain deferred.
+
 ## Stage 4.535 — DOCX list export and package interoperability
 
 - Preserve ordered-list formats, starts, restarts and nested levels in native and Web DOCX exports.
