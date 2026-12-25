@@ -76,3 +76,17 @@ def test_html_head_may_omit_closing_tag(tmp_path):
     book = import_native_book(source)
     assert book.metadata.title == "Title"
     assert _semantic_text_signature(book) == "Content"
+
+
+def test_comparison_detects_changed_link_targets_with_same_link_count():
+    def book(target):
+        return BookDocument(metadata=BookMetadata(title="A"), bodies=[
+            ContentNode("body", children=[
+                ContentNode("p", text="Target", attributes={"id": "present"}),
+                ContentNode("a", text="link", attributes={"href": target}),
+            ])])
+    result = compare.compare(compare.snapshot(book("#present")), compare.snapshot(book("#missing")))
+    assert result["links"]["source"] == result["links"]["output"] == 1
+    assert result["links"]["lost_examples"] == {"#present": 1}
+    assert result["links"]["added_examples"] == {"#missing": 1}
+    assert result["links"]["unresolved_local_fragments"] == [0, 1]

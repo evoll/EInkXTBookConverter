@@ -45,9 +45,12 @@ python tools/compare_engines.py book.html book.docx \
 
 The report records source SHA-256, external engine versions, elapsed time,
 text and token retention, identical image hashes, metadata equality and
-structural count differences. Missing engines are marked unavailable and
+structural count differences. Link diagnostics compare target strings and count
+unresolved fragment-only links against IDs in the imported book. Rewritten targets
+can be valid and IDs in different source documents can collide. Inspect examples
+before treating differences as broken links. Missing engines are marked unavailable and
 conversion failures are recorded per route. Engines may not support every
 format. Counts include representation differences and are diagnostic rather
 than proof of loss. Image re-encoding changes hashes. The tool does not
-measure visual fidelity, peak memory or independently validate link targets.
+measure visual fidelity or peak memory.
 Inspect representative outputs and use EPUBCheck for EPUB conformance.

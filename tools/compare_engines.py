@@ -27,15 +27,23 @@ def snapshot(book) -> dict:
     text = _semantic_text_signature(book)
     tokens = Counter(re.findall(r"\w+", text.casefold()))
     counts = Counter()
+    targets = Counter()
+    ids = set()
+    fragments = []
     for node in book.walk():
         tag = local_name(node.tag).lower()
         counts[tag] += 1
         attrs = {local_name(k).lower(): v for k, v in node.attributes.items()}
+        if attrs.get("id"):
+            ids.add(attrs["id"])
         semantics = " ".join((attrs.get("type", ""), attrs.get("role", "")))
         if tag == "a":
             href = attrs.get("href", "")
             if href:
                 counts["link:fragment" if "#" in href else "link:other"] += 1
+                targets[href] += 1
+                if href.startswith("#") and len(href) > 1:
+                    fragments.append(href[1:])
             if "noteref" in semantics or attrs.get("type") == "note":
                 counts["note:reference"] += 1
         if tag in {"aside", "section", "note"} and any(
@@ -51,6 +59,8 @@ def snapshot(book) -> dict:
         "tokens": tokens,
         "counts": counts,
         "images": images,
+        "link_targets": targets,
+        "unresolved_local_fragments": sum(fragment not in ids for fragment in fragments),
         "metadata": {"title": book.metadata.title, "authors": list(book.metadata.authors),
                      "language": book.metadata.language},
     }
@@ -61,12 +71,25 @@ def compare(expected: dict, actual: dict) -> dict:
     total = sum(source_tokens.values())
     retained = sum((source_tokens & output_tokens).values())
     keys = sorted(expected["counts"].keys() | actual["counts"].keys())
+    lost_links = expected["link_targets"] - actual["link_targets"]
+    added_links = actual["link_targets"] - expected["link_targets"]
     return {
         "text_equal_ignoring_whitespace": expected["text_hash"] == actual["text_hash"],
         "tokens_retained": retained, "tokens_source": total,
         "images_source": len(expected["images"]),
         "images_identical": len(expected["images"] & actual["images"]),
         "metadata_equal": expected["metadata"] == actual["metadata"],
+        "links": {
+            "source": sum(expected["link_targets"].values()),
+            "output": sum(actual["link_targets"].values()),
+            "lost": sum(lost_links.values()),
+            "added": sum(added_links.values()),
+            "lost_examples": dict(sorted(lost_links.items())[:20]),
+            "added_examples": dict(sorted(added_links.items())[:20]),
+            "unresolved_local_fragments": [
+                expected["unresolved_local_fragments"], actual["unresolved_local_fragments"],
+            ],
+        },
         "structure_counts": {key: [expected["counts"][key], actual["counts"][key]]
                              for key in keys if expected["counts"][key] != actual["counts"][key]},
     }

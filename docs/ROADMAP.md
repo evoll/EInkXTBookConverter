@@ -1,3 +1,10 @@
+## Stage 4.492 — conversion link diagnostics
+
+- Compare link target strings and report added and removed examples.
+- Count unresolved fragment-only links in each imported book.
+- Document limitations of link comparisons across rewritten document paths.
+- Synchronize version 0.4.492 and Android build 4492. Desktop releases remain deferred.
+
 ## Stage 4.491 — Android DOCX style reload fix
 
 - Reuse the parsed Word styles part for language and outline detection.
