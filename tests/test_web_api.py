@@ -738,3 +738,32 @@ def test_epub_verify_checks_archive_limits_before_crc(monkeypatch):
     response = client.post("/api/epub/verify", files={"file": ("book.epub", data.getvalue())})
     assert response.status_code == 422
     assert "128 MiB" in response.json()["detail"]
+
+
+def test_chapter_preview_uses_conversion_import_options(monkeypatch, tmp_path):
+    import einkxt_book_converter.webapp as webapp
+    from einkxt_book_converter.conversion_options import ConversionOptions
+
+    options = ConversionOptions.from_dict({"pdf_ocr_mode": "off", "pdf_ocr_dpi": 450, "cleanup": False})
+    source = tmp_path / "scan.pdf"
+    observed = []
+
+    def importer(path, selected):
+        observed.append((path, selected))
+        return BookDocument()
+
+    monkeypatch.setattr(webapp, "import_native_book", importer)
+    webapp._import_book_for_preview(source, options)
+    assert observed == [(source, options)]
+
+
+def test_chapter_preview_rejects_disabled_kfx(monkeypatch, tmp_path):
+    import einkxt_book_converter.webapp as webapp
+    from fastapi import HTTPException
+    import pytest
+    from einkxt_book_converter.conversion_options import ConversionOptions
+
+    monkeypatch.delenv("EINKXT_ENABLE_KFX", raising=False)
+    with pytest.raises(HTTPException) as error:
+        webapp._import_book_for_preview(tmp_path / "book.kfx", ConversionOptions())
+    assert error.value.status_code == 415

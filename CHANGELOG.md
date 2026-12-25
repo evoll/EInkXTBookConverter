@@ -1,3 +1,10 @@
+## Stage 4.511 — preview and Markdown fidelity
+
+- Reuse conversion importers and source options for chapter previews.
+- Preserve literal Markdown punctuation, inline code delimiters and hard breaks in the browser.
+- Add browser round-trip and preview option regression tests.
+- Synchronize version 0.4.511 and Android build 4511. Desktop releases remain deferred.
+
 ## Stage 4.510 — bounded server book operations
 
 - Run metadata, previews, EPUB audits, repair and verification off the API event loop.

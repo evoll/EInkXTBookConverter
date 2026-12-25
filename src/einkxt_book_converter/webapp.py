@@ -33,16 +33,7 @@ from .engine.cleanup import clean_book
 from .engine.eink_optimize import image_optimization_settings, optimize_image
 from .engine.native import import_native_book
 from .engine.preservation import apply_preservation_options
-from .importers.fb2 import import_fb2
-from .importers.fb2_archive import import_fb2_zip
-from .importers.fb3 import import_fb3
-from .importers.epub import import_epub, validate_epub_archive
-from .importers.mobi import import_mobi
-from .importers.kfx import import_kfx, import_azw8
-from .importers.kf8 import import_kf8
-from .importers.pdf import import_pdf
-from .importers.text import import_txt, import_markdown, import_html
-from .importers.office import import_docx, import_odt, import_rtf
+from .importers.epub import validate_epub_archive
 from .exporters.epub import export_epub
 
 from .conversion.calibre import find_ebook_convert
@@ -583,18 +574,16 @@ async def verify_epub_upload(file: UploadFile = File(...)):
 
 
 def _import_book_for_preview(source: Path, options: ConversionOptions):
-    name = source.name.lower()
     suffix = source.suffix.lower()
-    if name.endswith((".fb2.zip", ".fbz")):
-        book = import_fb2_zip(source)
-    elif name.endswith(".fb3.zip") or suffix == ".fb3":
-        book = import_fb3(source)
-    elif suffix == ".fb2":
-        book = import_fb2(source)
-    elif suffix == ".pdf":
-        book = import_pdf(source)
-    elif suffix in {".html", ".htm", ".xhtml"}:
-        book = import_html(source)
+    if suffix == ".kfx" and not _kfx_enabled():
+        raise HTTPException(status_code=415, detail="KFX support is disabled.")
+    try:
+        # Use the conversion importer so preview respects PDF OCR, text
+        # encoding and other source-specific options.
+        book = import_native_book(source, options)
+    except NotImplementedError as exc:
+        raise HTTPException(status_code=415, detail=f"Unsupported preview input: {suffix or '(none)'}") from exc
+    if suffix in {".html", ".htm", ".xhtml"}:
         for body in book.bodies:
             while len(body.children) == 1 and body.children[0].tag.rsplit("}", 1)[-1].lower() in {"html", "body"}:
                 wrapper = body.children[0]
@@ -607,30 +596,6 @@ def _import_book_for_preview(source: Path, options: ConversionOptions):
                     ]
                 else:
                     body.children = list(wrapper.children)
-    elif suffix == ".docx":
-        book = import_docx(source)
-    elif suffix == ".odt":
-        book = import_odt(source)
-    elif suffix == ".rtf":
-        book = import_rtf(source)
-    elif suffix == ".txt":
-        book = import_txt(source, encoding=options.txt_encoding,
-                          line_mode=options.txt_line_mode,
-                          paragraph_detection=options.paragraph_detection)
-    elif suffix in {".md", ".markdown"}:
-        book = import_markdown(source, encoding=options.txt_encoding)
-    elif suffix in {".mobi", ".azw"}:
-        book = import_mobi(source)
-    elif suffix == ".kfx" and _kfx_enabled():
-        book = import_kfx(source)
-    elif suffix == ".azw3":
-        book = import_kf8(source)
-    elif suffix == ".azw8":
-        book = import_azw8(source)
-    elif suffix in {".epub", ".epub2", ".epub3", ".kepub"} or name.endswith(".kepub.epub"):
-        book = import_epub(source)
-    else:
-        raise HTTPException(status_code=415, detail=f"Unsupported preview input: {suffix or '(none)'}")
     apply_preservation_options(book, options)
     if options.cleanup:
         report = clean_book(book)

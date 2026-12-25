@@ -273,3 +273,51 @@ def test_browser_markdown_preserves_nested_lists_and_table_alignment(browser_pag
     assert re.search(r'<ol[^>]* start="4"', result["chapters"])
     assert "<ul><li>Nested</li></ul>" in result["chapters"]
     assert "<table" in result["chapters"]
+
+
+def test_browser_markdown_escapes_literal_text_and_code_delimiters(browser_page):
+    result = browser_page.evaluate("""async () => {
+      const {convertBook, unzip} = await import('./local-converter.js');
+      const html = '<p>Literal *stars* [brackets] and ' + String.fromCharCode(96) +
+        'ticks' + String.fromCharCode(96) + '.</p><p><code>a' +
+        String.fromCharCode(96) + 'b</code></p>';
+      const output = await convertBook(new File([html], 'source.html'), 'md');
+      const markdown = await output.blob.text();
+      const epub = await convertBook(new File([markdown], 'roundtrip.md'), 'epub3');
+      const files = await unzip(new File([epub.blob], epub.filename));
+      const chapters = [...files].filter(([name]) => name.endsWith('.xhtml'))
+        .map(([, bytes]) => new TextDecoder().decode(bytes)).join('');
+      return {markdown, chapters};
+    }""")
+    assert "Literal *stars* [brackets] and `ticks`." in result["chapters"]
+    assert re.search(r"<code[^>]*>a`b</code>", result["chapters"])
+
+
+def test_browser_markdown_hard_breaks_survive_roundtrip(browser_page):
+    result = browser_page.evaluate("""async () => {
+      const {convertBook, unzip} = await import('./local-converter.js');
+      const output = await convertBook(new File(['<p>First<br>Second</p>'], 'source.html'), 'md');
+      const markdown = await output.blob.text();
+      const epub = await convertBook(new File([markdown], 'roundtrip.md'), 'epub3');
+      const files = await unzip(new File([epub.blob], epub.filename));
+      const chapters = [...files].filter(([name]) => name.endsWith('.xhtml'))
+        .map(([, bytes]) => new TextDecoder().decode(bytes)).join('');
+      return {markdown, chapters};
+    }""")
+    assert "First  \nSecond" in result["markdown"]
+    assert re.search(r"First<br\s*/?>Second", result["chapters"])
+
+
+def test_browser_markdown_preserves_escaped_link_labels(browser_page):
+    result = browser_page.evaluate("""async () => {
+      const {convertBook, unzip} = await import('./local-converter.js');
+      const html = '<p><a href="https://example.test/path">[Book] *notes*</a></p>';
+      const output = await convertBook(new File([html], 'source.html'), 'md');
+      const markdown = await output.blob.text();
+      const epub = await convertBook(new File([markdown], 'roundtrip.md'), 'epub3');
+      const files = await unzip(new File([epub.blob], epub.filename));
+      return [...files].filter(([name]) => name.endsWith('.xhtml'))
+        .map(([, bytes]) => new TextDecoder().decode(bytes)).join('');
+    }""")
+    assert "[Book] *notes*</a>" in result
+    assert "\ue000" not in result
