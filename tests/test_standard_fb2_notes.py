@@ -153,3 +153,10 @@ def test_epub_linked_notes_outside_spine_export_to_markdown(tmp_path, kind):
     assert list((tmp_path / 'out_resources').glob('*.png'))
     assert word_roundtrip.count(f'[^{kind}-1]') == 3
     assert 'Outside note' in word_roundtrip
+    from einkxt_book_converter.exporters.odt import export_odt
+    from einkxt_book_converter.importers.office import import_odt
+    odt = tmp_path / 'out.odt'
+    export_odt(book, odt)
+    odt_roundtrip = render_text(import_odt(odt), markdown=True)
+    assert odt_roundtrip.count(f'[^{kind}-1]') == 3
+    assert 'Outside note' in odt_roundtrip

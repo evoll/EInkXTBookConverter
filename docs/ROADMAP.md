@@ -1,3 +1,10 @@
+## Stage 4.526 — OpenDocument notes
+
+- Import and export ODT footnotes and endnotes as native note elements in Desktop, Web and Android.
+- Preserve repeated references through ODF note references and retain formatted note bodies.
+- Materialize linked EPUB notes outside the spine for ODT export and keep unreferenced notes readable.
+- Synchronize version 0.4.526 and Android build 4526. Desktop releases remain deferred.
+
 ## Stage 4.525 — browser FictionBook and Word note round trips
 
 - Materialize linked non-spine EPUB notes before native and browser FB2 and DOCX exports.

@@ -883,8 +883,38 @@ def _odt_text_style_semantics(roots: list[ET.Element]) -> dict[str, tuple[str, .
 
 def _odt_node(element: ET.Element, archive: zipfile.ZipFile,
               resources: dict[str, tuple[str, bytes]],
-              text_styles: dict[str, tuple[str, ...]] | None = None) -> ContentNode | None:
+              text_styles: dict[str, tuple[str, ...]] | None = None,
+              note_state: dict | None = None) -> ContentNode | None:
     local = _local(element.tag)
+    text_ns = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}"
+    if local in {"note", "note-ref"} and note_state is not None:
+        raw_id = element.get(text_ns + ("id" if local == "note" else "ref-name"), "")
+        if not raw_id:
+            note_state["serial"] += 1
+            raw_id = f"generated-{note_state['serial']}"
+        target = "odt-note-" + raw_id
+        refs = note_state["references"].setdefault(target, [])
+        ref_id = f"odt-ref-{note_state['ref_serial'] + 1}"
+        note_state["ref_serial"] += 1
+        refs.append(ref_id)
+        if local == "note":
+            kind = element.get(text_ns + "note-class", "footnote")
+            if kind not in {"footnote", "endnote"}:
+                kind = "footnote"
+            citation = next((child for child in element if _local(child.tag) == "note-citation"), None)
+            label = "".join(citation.itertext()) if citation is not None else str(len(note_state["notes"]) + 1)
+            body = next((child for child in element if _local(child.tag) == "note-body"), None)
+            note = ContentNode("aside", attributes={"id": target, "epub:type": kind, "role": "doc-" + kind})
+            if body is not None:
+                for child in body:
+                    converted = _odt_node(child, archive, resources, text_styles, note_state)
+                    if converted is not None:
+                        note.children.append(converted)
+            note_state["notes"].append(note)
+        else:
+            label = "".join(element.itertext()) or "1"
+        return ContentNode("a", text=label, attributes={"id": ref_id, "href": "#" + target,
+                           "epub:type": "noteref", "role": "doc-noteref"})
     mapping = {
         "p": "p", "h": "h1", "list": "ul", "list-item": "li",
         "table": "table", "table-row": "tr", "table-cell": "td",
@@ -943,7 +973,7 @@ def _odt_node(element: ET.Element, archive: zipfile.ZipFile,
             attributes["id"] = name
     node = ContentNode(tag, text=element.text, attributes=attributes)
     for child in element:
-        converted = _odt_node(child, archive, resources, text_styles)
+        converted = _odt_node(child, archive, resources, text_styles, note_state)
         if converted is not None:
             converted.tail = child.tail
             node.children.append(converted)
@@ -985,10 +1015,16 @@ def import_odt(path: Path) -> BookDocument:
         if text_body is None:
             raise ValueError("ODT document has no office:text body.")
         body = ContentNode("body")
+        note_state = {"notes": [], "references": {}, "serial": 0, "ref_serial": 0}
         for child in text_body:
-            parsed = _odt_node(child, archive, resources, text_styles)
+            parsed = _odt_node(child, archive, resources, text_styles, note_state)
             if parsed is not None:
                 body.children.append(parsed)
+        for note in note_state["notes"]:
+            for ref_id in note_state["references"].get(note.attributes["id"], []):
+                note.children.append(ContentNode("a", text="↩", attributes={
+                    "href": "#" + ref_id, "epub:type": "backlink", "role": "doc-backlink"}))
+            body.children.append(note)
         book = BookDocument(metadata=metadata, bodies=[body] if body.children else [],
                             resources=resources, source_format="odt")
     return book

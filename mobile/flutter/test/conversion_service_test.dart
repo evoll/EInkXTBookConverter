@@ -1001,6 +1001,22 @@ void main() {
     expect(text, contains('[^footnote-1]: A note.'));
   });
 
+  test('round trips native OpenDocument notes on Android', () async {
+    const markdown = 'Text[^alpha] and again[^alpha].\n\n[^alpha]: A note.\n\n    Second paragraph.';
+    final odt = await service.convert(fileName: 'notes.md',
+        input: Uint8List.fromList(utf8.encode(markdown)), outputFormat: 'odt');
+    final archive = ZipDecoder().decodeBytes(odt.bytes);
+    final xml = utf8.decode(archive.find('content.xml')!.content as List<int>);
+    expect(RegExp(r'<text:note ').allMatches(xml), hasLength(1));
+    expect(RegExp(r'<text:note-ref ').allMatches(xml), hasLength(1));
+    expect(xml, contains('Second paragraph.'));
+    final output = await service.convert(fileName: 'notes.odt', input: odt.bytes, outputFormat: 'md');
+    final text = utf8.decode(output.bytes);
+    expect(RegExp(r'\[\^footnote-1\]').allMatches(text), hasLength(3));
+    expect(text, contains('A note.'));
+    expect(text, contains('Second paragraph.'));
+  });
+
   test('resolves EPUB notes across chapters on Android', () async {
     const markdown = '# First\n\nText[^alpha].\n\n# Second\n\nAgain[^alpha].\n\n[^alpha]: Shared note.';
     final epub = await service.convert(fileName: 'notes.md',

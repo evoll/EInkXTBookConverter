@@ -544,7 +544,7 @@ def test_browser_markdown_notes_outside_epub_spine(browser_page, tmp_path):
       const file=new File([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],'notes.epub');
       const direct=await (await convertBook(file,'md',{})).blob.text();
       const outputs={direct};
-      for(const format of ['fb2','docx']){
+      for(const format of ['fb2','docx','odt']){
         const converted=await convertBook(file,format,{});
         const roundtrip=await convertBook(new File([converted.blob],converted.filename),'md',{});
         outputs[format]=await roundtrip.blob.text();
@@ -556,3 +556,30 @@ def test_browser_markdown_notes_outside_epub_spine(browser_page, tmp_path):
         assert "Outside **note**" in text
         assert "Back" not in text
         assert "data:image/png;base64," in text
+
+
+def test_odt_notes_cross_platform(browser_page, tmp_path):
+    from einkxt_book_converter.exporters.odt import export_odt
+    from einkxt_book_converter.exporters.text import render_text
+    from einkxt_book_converter.importers.office import import_odt
+    from einkxt_book_converter.importers.text import import_markdown
+
+    source = tmp_path / "source.md"
+    source.write_text("Text[^alpha] and again[^alpha].\n\n[^alpha]: A **rich** note.\n", encoding="utf-8")
+    native = tmp_path / "native.odt"
+    export_odt(import_markdown(source), native)
+    result = browser_page.evaluate("""async data => {
+      const {convertBook}=await import('./local-converter.js');
+      const file=new File([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],'native.odt');
+      const markdown=await (await convertBook(file,'md',{})).blob.text();
+      const odt=await convertBook(new File(['Text[^a] and again[^a].\\n\\n[^a]: A **rich** note.'],'source.md'),'odt',{});
+      const bytes=new Uint8Array(await odt.blob.arrayBuffer());
+      return {markdown,odt:btoa(Array.from(bytes,c=>String.fromCharCode(c)).join(''))};
+    }""", base64.b64encode(native.read_bytes()).decode())
+    assert result["markdown"].count("[^footnote-1]") == 3
+    assert "**rich**" in result["markdown"]
+    browser_odt = tmp_path / "browser.odt"
+    browser_odt.write_bytes(base64.b64decode(result["odt"]))
+    markdown = render_text(import_odt(browser_odt), markdown=True)
+    assert markdown.count("[^footnote-1]") == 3
+    assert "**rich**" in markdown

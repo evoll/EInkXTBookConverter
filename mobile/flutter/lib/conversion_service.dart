@@ -4512,10 +4512,15 @@ class ConversionService {
   String _odtParagraphText(
     XmlNode node, {
     Map<String, BookAsset> imageAssetsByHref = const <String, BookAsset>{},
+    Map<String, BookNote> notesById = const <String, BookNote>{},
   }) {
     if (node is XmlText) return node.value;
     if (node is! XmlElement) return '';
     switch (node.name.local) {
+      case 'note':
+      case 'note-ref':
+        final id = _officeAttribute(node, node.name.local == 'note' ? 'id' : 'ref-name');
+        return notesById[id]?.marker ?? node.innerText;
       case 's':
         final count = int.tryParse(_officeAttribute(node, 'c')) ?? 1;
         return List<String>.filled(count.clamp(1, 1000).toInt(), ' ').join();
@@ -4542,7 +4547,7 @@ class ConversionService {
         return '';
       default:
         return node.children
-            .map((child) => _odtParagraphText(child, imageAssetsByHref: imageAssetsByHref))
+            .map((child) => _odtParagraphText(child, imageAssetsByHref: imageAssetsByHref, notesById: notesById))
             .join();
     }
   }
@@ -4665,6 +4670,24 @@ class ConversionService {
       }
     }
 
+    final notesById = <String, BookNote>{};
+    for (final element in document.descendants.whereType<XmlElement>()
+        .where((node) => node.name.local == 'note')) {
+      final id = _officeAttribute(element, 'id');
+      if (id.isEmpty || notesById.containsKey(id)) {
+        continue;
+      }
+      final kind = _officeAttribute(element, 'note-class') == 'endnote' ? 'endnote' : 'footnote';
+      final citation = element.childElements.where((node) => node.name.local == 'note-citation').firstOrNull;
+      final body = element.childElements.where((node) => node.name.local == 'note-body').firstOrNull;
+      final text = body == null ? '' : body.childElements.map((node) => _odtParagraphText(
+        node, imageAssetsByHref: imageAssetsByHref,
+      ).trim()).where((value) => value.isNotEmpty).join('\n');
+      notesById[id] = BookNote(id: 'odt-note-${notesById.length + 1}', kind: kind,
+          label: citation?.innerText.trim().isNotEmpty == true ? citation!.innerText.trim() : '${notesById.length + 1}',
+          text: text);
+    }
+
     final paragraphs = <String>[];
     final sections = <BookSection>[];
     var sectionTitle = '';
@@ -4731,6 +4754,7 @@ class ConversionService {
             final value = _odtParagraphText(
               child,
               imageAssetsByHref: imageAssetsByHref,
+              notesById: notesById,
             ).replaceAll('\u00a0', ' ').trim();
             if (value.isNotEmpty) {
               addParagraph(firstParagraph ? '$prefix$value' : '${List<String>.filled((depth + 1).clamp(0, 9).toInt(), '    ').join()}$value',
@@ -4749,6 +4773,7 @@ class ConversionService {
         final value = _odtParagraphText(
           element,
           imageAssetsByHref: imageAssetsByHref,
+          notesById: notesById,
         ).replaceAll('\u00a0', ' ').trim();
         if (value.isEmpty) return;
         flushSection();
@@ -4762,6 +4787,7 @@ class ConversionService {
           final code = _odtParagraphText(
             element,
             imageAssetsByHref: imageAssetsByHref,
+            notesById: notesById,
           );
           final block = _makePreformattedBlock(code);
           paragraphs.add(block);
@@ -4771,6 +4797,7 @@ class ConversionService {
         addParagraph(_odtParagraphText(
           element,
           imageAssetsByHref: imageAssetsByHref,
+          notesById: notesById,
         ));
         return;
       }
@@ -4814,6 +4841,7 @@ class ConversionService {
       language: language.isEmpty ? 'und' : language,
       sections: sections,
       assets: assets,
+      notes: notesById.values.toList(growable: false),
       description: description,
       publisher: publisher,
       subjects: subjects,
@@ -6820,7 +6848,45 @@ class ConversionService {
       imageContentTypes[path] = asset.mediaType;
     }
 
-    String renderInline(String value) {
+    final emittedNotes = <String>{};
+    late String Function(String) renderInline;
+
+    String renderNoteText(String value) {
+      final output = StringBuffer();
+      var cursor = 0;
+      while (cursor < value.length) {
+        BookNote? nextNote;
+        var nextIndex = -1;
+        for (final note in book.notes) {
+          final index = value.indexOf(note.marker, cursor);
+          if (index >= 0 && (nextIndex < 0 || index < nextIndex)) {
+            nextIndex = index;
+            nextNote = note;
+          }
+        }
+        if (nextNote == null) {
+          output.write(_odtTextContent(value.substring(cursor)));
+          break;
+        }
+        output.write(_odtTextContent(value.substring(cursor, nextIndex)));
+        final id = 'einkxt-${nextNote.kind}-${book.notes.indexOf(nextNote) + 1}';
+        final label = _escapeXml(nextNote.label);
+        if (emittedNotes.add(nextNote.marker)) {
+          output.write('<text:note text:id="$id" text:note-class="${nextNote.kind}">'
+              '<text:note-citation>$label</text:note-citation><text:note-body>');
+          for (final paragraph in nextNote.text.split('\n')) {
+            output.write('<text:p>${renderInline(paragraph)}</text:p>');
+          }
+          output.write('</text:note-body></text:note>');
+        } else {
+          output.write('<text:note-ref text:ref-name="$id" text:reference-format="text">$label</text:note-ref>');
+        }
+        cursor = nextIndex + nextNote.marker.length;
+      }
+      return output.toString();
+    }
+
+    renderInline = (String value) {
       final output = StringBuffer();
       var cursor = 0;
       while (cursor < value.length) {
@@ -6834,18 +6900,13 @@ class ConversionService {
           }
         }
         if (nextMarker == null || nextIndex < 0) {
-          output.write(_odtTextContent(_replaceNoteMarkersWithLabels(
-            _replaceAssetMarkersWithAlt(
-              value.substring(cursor),
-              book.assets.where((asset) => !imagePaths.containsKey(asset.marker)).toList(growable: false),
-            ),
-            book.notes,
+          output.write(renderNoteText(_replaceAssetMarkersWithAlt(
+            value.substring(cursor),
+            book.assets.where((asset) => !imagePaths.containsKey(asset.marker)).toList(growable: false),
           )));
           break;
         }
-        output.write(_odtTextContent(_replaceNoteMarkersWithLabels(
-          value.substring(cursor, nextIndex), book.notes,
-        )));
+        output.write(renderNoteText(value.substring(cursor, nextIndex)));
         final asset = book.assets.firstWhere((candidate) => candidate.marker == nextMarker);
         final href = imagePaths[nextMarker]!;
         final extent = _officeImageExtent(asset);
@@ -6859,7 +6920,7 @@ class ConversionService {
         cursor = nextIndex + nextMarker.length;
       }
       return output.toString();
-    }
+    };
 
     final content = StringBuffer();
     const listStyleNames = <String, String>{
@@ -6980,9 +7041,10 @@ class ConversionService {
         writeParagraphs(section.paragraphs, section.listTypes);
       }
     }
-    if (book.notes.isNotEmpty) {
+    final remainingNotes = book.notes.where((note) => !emittedNotes.contains(note.marker));
+    if (remainingNotes.isNotEmpty) {
       content.write('<text:h text:outline-level="2">Notes</text:h>');
-      for (final note in book.notes) {
+      for (final note in remainingNotes) {
         content.write('<text:p>${_odtTextContent('${note.kind == 'footnote' ? 'Footnote' : 'Endnote'} ${note.label}: ${note.text}')}</text:p>');
       }
     }

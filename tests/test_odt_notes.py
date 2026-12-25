@@ -1,0 +1,39 @@
+import xml.etree.ElementTree as ET
+import zipfile
+
+from einkxt_book_converter.exporters.odt import export_odt
+from einkxt_book_converter.exporters.text import render_text
+from einkxt_book_converter.importers.office import import_odt
+from einkxt_book_converter.importers.text import import_markdown
+
+T = '{urn:oasis:names:tc:opendocument:xmlns:text:1.0}'
+
+
+def test_odt_preserves_repeated_notes_and_formatted_bodies(tmp_path):
+    source = tmp_path / 'source.md'
+    source.write_text('Text[^alpha] and again[^alpha].\n\n[^alpha]: A **rich** note.\n', encoding='utf-8')
+    output = tmp_path / 'notes.odt'
+    export_odt(import_markdown(source), output)
+    with zipfile.ZipFile(output) as archive:
+        root = ET.fromstring(archive.read('content.xml'))
+        notes = root.findall('.//' + T + 'note')
+        refs = root.findall('.//' + T + 'note-ref')
+        assert len(notes) == len(refs) == 1
+        assert notes[0].get(T + 'note-class') == 'footnote'
+        assert refs[0].get(T + 'ref-name') == notes[0].get(T + 'id')
+    result = render_text(import_odt(output), markdown=True)
+    assert result.count('[^footnote-1]') == 3
+    assert '**rich**' in result and '↩' not in result
+
+
+def test_odt_unreferenced_note_stays_as_valid_blocks(tmp_path):
+    from einkxt_book_converter.book_model import BookDocument, ContentNode
+    book = BookDocument(bodies=[ContentNode('body', children=[
+        ContentNode('aside', attributes={'id': 'unused', 'role': 'doc-footnote'},
+                    children=[ContentNode('p', text='Unreferenced text')])])])
+    output = tmp_path / 'unused.odt'
+    export_odt(book, output)
+    with zipfile.ZipFile(output) as archive:
+        root = ET.fromstring(archive.read('content.xml'))
+        assert not root.findall('.//' + T + 'p/' + T + 'p')
+        assert 'Unreferenced text' in ''.join(root.itertext())

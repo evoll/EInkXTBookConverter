@@ -102,6 +102,22 @@ def _render_node(node: ContentNode, parent: ET.Element, images: dict[str, str],
     attributes = node.attributes
     anchor_id = attributes.get("id", "")
 
+    if tag == "odt-note":
+        kind = attributes["kind"]
+        note = ET.SubElement(parent, _q(TEXT_NS, "note"), {
+            _q(TEXT_NS, "id"): anchor_id, _q(TEXT_NS, "note-class"): kind})
+        ET.SubElement(note, _q(TEXT_NS, "note-citation")).text = attributes["label"]
+        body = ET.SubElement(note, _q(TEXT_NS, "note-body"))
+        _render_children(node, body, images, diagnostics)
+        if not len(body):
+            ET.SubElement(body, _q(TEXT_NS, "p"))
+        return
+    if tag == "odt-note-ref":
+        ref = ET.SubElement(parent, _q(TEXT_NS, "note-ref"), {
+            _q(TEXT_NS, "ref-name"): attributes["target"], _q(TEXT_NS, "reference-format"): "text"})
+        ref.text = attributes["label"]
+        return
+
     if tag in {"body", "section", "div", "article", "html", "poem", "stanza"}:
         if anchor_id:
             _bookmark(parent, anchor_id, True)
@@ -368,8 +384,91 @@ def _manifest_xml(images: dict[str, tuple[str, bytes]]) -> bytes:
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
 
+def _prepare_odt_notes(book: BookDocument) -> BookDocument:
+    from copy import deepcopy
+    from ..engine.external_notes import materialize_external_epub_notes, semantic_tokens
+    from ..engine.scoped_links import prepare_single_document_links
+
+    if not any(semantic_tokens(n) & {"noteref", "doc-noteref", "footnote", "endnote",
+                                     "doc-footnote", "doc-endnote"} for n in book.walk()):
+        return book
+    book = deepcopy(book)
+    materialize_external_epub_notes(book)
+    book = prepare_single_document_links(book)
+    targets = {}
+    for node in book.walk():
+        kinds = semantic_tokens(node)
+        if node.attributes.get("id") and kinds & {"footnote", "endnote", "doc-footnote", "doc-endnote"}:
+            targets[node.attributes["id"]] = node
+    emitted = {}
+    counters = {"footnote": 0, "endnote": 0}
+
+    def strip_backlinks(node):
+        kept = []
+        for child in node.children:
+            if child.tag.rsplit("}", 1)[-1].lower() == "a" and semantic_tokens(child) & {"backlink", "doc-backlink"}:
+                if child.tail:
+                    if kept:
+                        kept[-1].tail = (kept[-1].tail or "") + child.tail
+                    else:
+                        node.text = (node.text or "") + child.tail
+            else:
+                strip_backlinks(child)
+                kept.append(child)
+        node.children = kept
+
+    def rewrite(parent):
+        children = []
+        for child in parent.children:
+            ident = child.attributes.get("id", "")
+            if ident in targets and targets[ident] is child:
+                # The note is emitted at its first reference, where ODF requires it.
+                if child.tail:
+                    if children:
+                        children[-1].tail = (children[-1].tail or "") + child.tail
+                    else:
+                        parent.text = (parent.text or "") + child.tail
+                continue
+            kinds = semantic_tokens(child)
+            href = child.attributes.get("href", "")
+            target = unquote(href[1:]) if href.startswith("#") else ""
+            if child.tag.rsplit("}", 1)[-1].lower() == "a" and kinds & {"noteref", "doc-noteref"} and target in targets:
+                if target not in emitted:
+                    source = targets[target]
+                    kind = "endnote" if semantic_tokens(source) & {"endnote", "doc-endnote"} else "footnote"
+                    counters[kind] += 1
+                    label = str(counters[kind])
+                    note_id = f"einkxt-{kind}-{counters[kind]}"
+                    emitted[target] = note_id, label
+                    note = deepcopy(source)
+                    strip_backlinks(note)
+                    note.tag = "odt-note"
+                    note.attributes = {"id": note_id, "kind": kind, "label": label}
+                    note.tail = child.tail
+                else:
+                    note_id, label = emitted[target]
+                    note = ContentNode("odt-note-ref", attributes={"target": note_id, "label": label}, tail=child.tail)
+                children.append(note)
+            else:
+                if kinds & {"footnote", "endnote", "doc-footnote", "doc-endnote"}:
+                    # An unreferenced note remains readable as ordinary blocks.
+                    child.tag = "div"
+                rewrite(child)
+                children.append(child)
+        parent.children = children
+
+    # Keep unreferenced notes readable as ordinary blocks.
+    referenced = {unquote(n.attributes.get("href", "")[1:]) for n in book.walk()
+                  if n.attributes.get("href", "").startswith("#") and semantic_tokens(n) & {"noteref", "doc-noteref"}}
+    targets = {key: value for key, value in targets.items() if key in referenced}
+    for body in book.bodies:
+        rewrite(body)
+    return book
+
+
 def export_odt(book: BookDocument, path: Path) -> None:
     """Write an ODT package with metadata, semantic blocks, links, bookmarks and images."""
+    book = _prepare_odt_notes(book)
     image_payloads: dict[str, tuple[str, bytes]] = {}
     image_map: dict[str, str] = {}
     for index, (key, (media_type, payload)) in enumerate(book.resources.items(), 1):
