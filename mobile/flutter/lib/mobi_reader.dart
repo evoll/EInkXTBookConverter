@@ -430,7 +430,9 @@ int? _kfStart(Uint8List data) {
     final offset = _u32(data, 78 + i * 8);
     if (offset >= tableEnd && offset <= data.length - 8 &&
         latin1.decode(data.sublist(offset, offset + 8)) == 'BOUNDARY' &&
-        isHeader(_u32(data, 78 + (i + 1) * 8))) return i + 1;
+        isHeader(_u32(data, 78 + (i + 1) * 8))) {
+      return i + 1;
+    }
   }
   return null;
 }

@@ -1,3 +1,8 @@
+## Stage 4.590 — KF8 analyzer correction
+
+- Add a block around the combo-boundary return flagged by Dart analysis.
+- Synchronize version 0.4.590 and Android build 4590. Desktop releases remain deferred.
+
 ## Stage 4.589 — Android combo MOBI/KF8 import
 
 - Locate the KF8 segment after a BOUNDARY record and read its relative indices without copying the input file.
