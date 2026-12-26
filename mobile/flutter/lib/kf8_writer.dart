@@ -93,7 +93,7 @@ Uint8List writeKf8({
   String? coverKey;
   if (cover != null && const {'image/png', 'image/jpeg', 'image/gif', 'image/webp'}.contains(coverMediaType)) {
     if (cover.length > maxBytes - imageBytes) throw const FormatException('KF8 cover exceeds the safety limit.');
-    coverKey = 'data:' + coverMediaType! + ';base64,' + base64.encode(cover);
+    coverKey = 'data:${coverMediaType!};base64,${base64.encode(cover)}';
     if (!images.containsKey(coverKey)) imageBytes += cover.length;
     images.putIfAbsent(coverKey, () => cover);
   }
@@ -109,7 +109,7 @@ Uint8List writeKf8({
     return result.padLeft(4, '0');
   }
   fragment = fragment.replaceAllMapped(imagePattern, (match) {
-    return 'src="kindle:embed:' + base32(indexes[match[1]]!) + '?mime=' + match[2]! + '"';
+    return 'src="kindle:embed:${base32(indexes[match[1]]!)}?mime=${match[2]!}"';
   });
   const skeleton = '<html><head></head><body></body></html>';
   final skel = ascii.encode(skeleton), frag = utf8.encode(fragment.isEmpty ? '<p></p>' : fragment);

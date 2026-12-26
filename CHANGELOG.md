@@ -1,3 +1,8 @@
+## Stage 4.592 — KF8 writer analyzer correction
+
+- Use Dart interpolation for cover and embedded-image URIs.
+- Synchronize version 0.4.592 and Android build 4592. Desktop releases remain deferred.
+
 ## Stage 4.591 — Offline Android standalone KF8 export
 
 - Write basic unencrypted AZW3/AZW8 books with metadata, raster images and a cover locally.
