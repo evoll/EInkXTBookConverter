@@ -1,3 +1,9 @@
+## Stage 4.602 — Browser KF8 navigation import
+
+- Restore individual KF8 navigation labels, levels and heading destinations in browser imports.
+- Preserve heading IDs and remove temporary markers before exporting EPUB.
+- Test KF8-to-EPUB navigation within one section and synchronize version 0.4.602, Android build 4602.
+
 ## Stage 4.601 — KF8 imported heading anchors
 
 - Restore navigation anchors on the corresponding headings when importing KF8.

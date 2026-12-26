@@ -1241,3 +1241,22 @@ def test_browser_kf8_navigation_targets_headings_within_one_body(browser_page, t
         assert len(links) == 2 and links[0] != links[1]
         assert links[0].endswith("#existing")
         assert "#einkxt-kf8-heading-" in links[1]
+
+
+def test_browser_kf8_import_restores_heading_navigation(browser_page):
+    result = browser_page.evaluate("""async () => {
+      const {writeKf8,readKf8}=await import('./kf8-browser.js');
+      const {convertBook,unzip}=await import('./local-converter.js');
+      const bytes=writeKf8({title:'Книга',chapters:[{title:'',
+        html:'<h1 id="first">Первый</h1><p>Текст</p><h2 id="second">Второй</h2>'
+      }],resources:[]});
+      const file=new File([bytes],'book.azw3');
+      const book=await readKf8(file);
+      const converted=await convertBook(file,'epub3',{rebuild_toc:false});
+      const zip=await unzip(converted.blob);
+      const nav=[...zip].find(([name])=>name.endsWith('/nav.xhtml'));
+      return {toc:book.tocEntries,html:book.chapters[0].html,nav:new TextDecoder().decode(nav[1])};
+    }""")
+    assert [entry["fragment"] for entry in result["toc"]] == ["first", "second"]
+    assert "#first" in result["nav"] and "#second" in result["nav"]
+    assert "data-einkxt-kf8-nav-" not in result["html"]
