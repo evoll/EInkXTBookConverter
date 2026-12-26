@@ -47,7 +47,7 @@ def test_extracts_image_records_and_maps_recindex(tmp_path):
     rec1_start=struct.unpack_from('>I',raw,86)[0]
     rec0=bytes(raw[rec0_start:rec1_start])
     rec1=bytes(raw[rec1_start:])
-    # MOBI image index is the Palm record index; first resource is record 2.
+    # Legacy EInkXT output used the absolute Palm record number.
     rec0=bytearray(rec0)
     struct.pack_into('>I',rec0,0x6C,2)
     rec0=bytes(rec0)

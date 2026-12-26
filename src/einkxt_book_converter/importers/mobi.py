@@ -85,9 +85,10 @@ def _image_type(data: bytes) -> str | None:
 
 class _Markup(HTMLParser):
     VOID = {'br','hr','img','meta','link','input'}
-    def __init__(self, record_resources=None):
+    def __init__(self, record_resources=None, image_start=0):
         super().__init__(convert_charrefs=True); self.root=ContentNode('body'); self.stack=[self.root]
         self.record_resources = record_resources or {}
+        self.image_start = image_start
     def handle_starttag(self, tag, attrs):
         attributes={k:v for k,v in attrs if k and v is not None}
         if tag.lower() == 'img':
@@ -95,7 +96,9 @@ class _Markup(HTMLParser):
             src=attributes.get('src', '')
             resource_name=None
             if ri is not None and ri.isdigit():
-                resource_name=self.record_resources.get(int(ri))
+                resource_name=self.record_resources.get(self.image_start + int(ri) - 1) if self.image_start > 0 and int(ri) > 0 else None
+                if resource_name is None:
+                    resource_name=self.record_resources.get(int(ri))
             if resource_name is None and src.startswith('kindle:embed:'):
                 token=src.split(':', 2)[2].split('?', 1)[0]
                 try:
@@ -250,7 +253,10 @@ def import_mobi(path: Path) -> BookDocument:
             ext={'image/jpeg':'jpg','image/png':'png','image/gif':'gif','image/bmp':'bmp','image/webp':'webp'}[media]
             name=f'images/mobi-record-{ri}.{ext}'
             resources[name]=(media,data); record_map[ri]=name
-    parser=_Markup(record_map); parser.feed(markup); parser.close()
+    # Older EInkXT exports left first-non-text unset and used absolute
+    # Palm record numbers for recindex. Preserve that interpretation.
+    first_nontext = struct.unpack_from('>I', rec0, 0x50)[0] if len(rec0) >= 0x54 else 0
+    parser=_Markup(record_map, image_start if first_nontext else 0); parser.feed(markup); parser.close()
     cover_bytes=None; cover_media=None
     if cover_offset is not None and image_start != 0xFFFFFFFF and image_start < len(records):
         ci=image_start+cover_offset

@@ -6,6 +6,32 @@ from einkxt_book_converter.exporters.mobi import export_mobi
 from einkxt_book_converter.importers.mobi import import_mobi
 
 
+def test_mobi6_uses_relative_image_indices_for_multiple_text_records(tmp_path):
+    images = {
+        "images/a.png": ("image/png", b"\x89PNG\r\n\x1a\nfirst"),
+        "images/b.gif": ("image/gif", b"GIF89asecond"),
+    }
+    book = BookDocument(metadata=BookMetadata(title="Images"), resources=images,
+        bodies=[ContentNode("body", children=[
+            ContentNode("p", text="x" * 9000),
+            ContentNode("img", attributes={"src": "images/a.png"}),
+            ContentNode("img", attributes={"src": "images/b.gif"}),
+        ])])
+    output = tmp_path / "images.mobi"
+    export_mobi(book, output)
+    raw = output.read_bytes()
+    header = int.from_bytes(raw[78:82], "big")
+    assert int.from_bytes(raw[header + 8:header + 10], "big") > 1
+    records = int.from_bytes(raw[76:78], "big")
+    text = b"".join(raw[int.from_bytes(raw[78+i*8:82+i*8], "big"):
+                        int.from_bytes(raw[86+i*8:90+i*8], "big")]
+                    for i in range(1, records - 2))
+    assert b'recindex="1"' in text and b'recindex="2"' in text
+    imported = import_mobi(output)
+    nodes = [node for node in imported.walk() if node.tag == "img"]
+    assert [imported.resources[node.attributes["src"]] for node in nodes] == list(images.values())
+
+
 def test_native_mobi_export_roundtrips_text_metadata_and_cover(tmp_path):
     image = b"\x89PNG\r\n\x1a\n" + b"synthetic-image-data"
     book = BookDocument(

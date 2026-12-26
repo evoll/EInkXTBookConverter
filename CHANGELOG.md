@@ -1,3 +1,10 @@
+## Stage 4.597 — MOBI6 image and header interoperability
+
+- Write relative image indices, first-non-text records and explicit absent dictionary/NCX indices on all platforms.
+- Read standard relative indices while retaining the legacy absolute-index fallback for older exports.
+- Verify native, Android and browser MOBI6 outputs with KindleUnpack, including extracted images.
+- Synchronize version 0.4.597 and Android build 4597. Desktop releases remain deferred.
+
 ## Stage 4.596 — KF8 external reader compatibility
 
 - Write full INDX headers, fragment CNCX references and explicit absent-guide markers across native, Android and Web.

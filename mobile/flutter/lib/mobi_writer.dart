@@ -41,7 +41,7 @@ Uint8List writeMobi6({
   for (var attempt = 0; attempt < 8; attempt++) {
     final rendered = html.replaceAllMapped(imagePattern, (match) {
       final index = imageIndexes[match[1]]!;
-      return 'recindex="${1 + textCount + index}"';
+      return 'recindex="${1 + index}"';
     });
     textBytes = Uint8List.fromList(utf8.encode(rendered));
     if (textBytes.length > maxBytes) throw const FormatException('MOBI text exceeds the 128 MiB limit.');
@@ -94,10 +94,14 @@ Uint8List writeMobi6({
   h.setUint32(28, 65001);
   h.setUint32(32, 1);
   h.setUint32(36, 6);
+  h.setUint32(0x28, 0xffffffff);
+  h.setUint32(0x2c, 0xffffffff);
   h.setUint32(0x54, 248 + exth.length);
   h.setUint32(0x58, titleBytes.length);
+  h.setUint32(0x50, 1 + textCount);
   h.setUint32(0x6c, imageKeys.isEmpty ? 0xffffffff : 1 + textCount);
   h.setUint32(0x80, 0x40);
+  h.setUint32(0xf4, 0xffffffff); // No NCX index is written.
   header.setRange(248, 248 + exth.length, exth);
   header.setRange(248 + exth.length, header.length, titleBytes);
   final records = <Uint8List>[header];

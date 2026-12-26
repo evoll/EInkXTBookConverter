@@ -95,6 +95,22 @@ void main() {
     expect(assets.first.bytes, image);
   });
 
+  test('resolves relative MOBI image indices after multiple text records', () async {
+    final png = base64.decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==');
+    final gif = base64.decode('R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==');
+    final html = '<html><body><p>${'Текст ' * 2000}</p>'
+        '<img src="data:image/png;base64,${base64.encode(png)}"/>'
+        '<img src="data:image/gif;base64,${base64.encode(gif)}"/></body></html>';
+    final bytes = writeMobi6(html: html, title: 'Book', author: '', language: 'ru',
+      publisher: '', description: '', identifier: '', subjects: const [], date: '');
+    final source = readMobi6(bytes);
+    expect(source.imageStart, greaterThan(2));
+    expect(source.html, contains('recindex="1"'));
+    expect(source.html, contains('recindex="2"'));
+    final assets = await const ConversionService().inspectBookImages(fileName: 'book.mobi', input: bytes);
+    expect(assets.map((a) => a.bytes).toList(), [png, gif]);
+  });
+
   test('writes local MOBI6 and AZW with metadata and reads them back', () async {
     const service = ConversionService();
     final input = Uint8List.fromList(utf8.encode('Текст для электронной книги.'));

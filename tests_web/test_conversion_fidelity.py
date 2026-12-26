@@ -1195,3 +1195,28 @@ def test_browser_kf8_with_kindleunpack(browser_page, tmp_path):
         [sys.executable, str(ROOT / "tools/verify_kf8_unpack.py"), str(path)],
         check=True,
     )
+
+
+def test_browser_mobi6_with_kindleunpack(browser_page, tmp_path):
+    pytest.importorskip("mobi")
+    import subprocess
+    import sys
+
+    data = browser_page.evaluate("""async () => {
+      const {writeMobi,readMobi}=await import('./mobi-browser.js');
+      const image=Uint8Array.from(atob(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=='
+      ),c=>c.charCodeAt(0));
+      const bytes=writeMobi({title:'Книга',language:'ru',
+        chapters:[{sourcePath:'OEBPS/text/ch.xhtml',html:'<p>Проверка текста.</p><img src="../images/a.png"/>'}],
+        resources:[{path:'OEBPS/images/a.png',media:'image/png',data:image}]});
+      const book=await readMobi(new File([bytes],'book.mobi'));
+      return {bytes:Array.from(bytes),images:book.resources.length,html:book.chapters[0].html};
+    }""")
+    assert data["images"] == 1 and "<img" in data["html"]
+    path = tmp_path / "browser.mobi"
+    path.write_bytes(bytes(data["bytes"]))
+    subprocess.run(
+        [sys.executable, str(ROOT / "tools/verify_mobi6_unpack.py"), str(path)],
+        check=True,
+    )

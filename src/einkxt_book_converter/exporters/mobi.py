@@ -116,7 +116,7 @@ def export_mobi(book: BookDocument, path: Path) -> None:
     for _ in range(8):
         image_start = 1 + text_count
         resource_index = {
-            name: image_start + index
+            name: 1 + index
             for index, (name, _media, _data) in enumerate(image_records)
         }
         body_markup = "".join(_serialize(body, resource_index) for body in book.bodies) or "<p></p>"
@@ -134,7 +134,7 @@ def export_mobi(book: BookDocument, path: Path) -> None:
     image_start = 1 + len(text_parts)
     # One final render validates the exact record indices and resulting split.
     resource_index = {
-        name: image_start + index
+        name: 1 + index
         for index, (name, _media, _data) in enumerate(image_records)
     }
     body_markup = "".join(_serialize(body, resource_index) for body in book.bodies) or "<p></p>"
@@ -186,8 +186,11 @@ def export_mobi(book: BookDocument, path: Path) -> None:
     struct.pack_into(">I", mobi, 12, 65001)  # UTF-8
     struct.pack_into(">I", mobi, 16, 1)  # unique ID
     struct.pack_into(">I", mobi, 20, 6)  # MOBI6
+    struct.pack_into(">II", mobi, 0x18, 0xFFFFFFFF, 0xFFFFFFFF)  # No dictionary indices.
+    struct.pack_into(">I", mobi, 0x40, image_start)  # First non-text record.
     struct.pack_into(">I", mobi, 0x5C, image_start if image_records else 0xFFFFFFFF)
     struct.pack_into(">I", mobi, 0x70, 0x40 if exth_records else 0)
+    struct.pack_into(">I", mobi, 0xE4, 0xFFFFFFFF)  # No NCX index is written.
     exth = _exth(exth_records) if exth_records else b""
     title_offset = len(palm) + len(mobi) + len(exth)
     struct.pack_into(">II", mobi, 0x44, title_offset, len(title_bytes))

@@ -5095,7 +5095,7 @@ class ConversionService {
 
   BookContent _parseMobi(Uint8List input, String fileName) {
     final source = isKf8(input) ? readKf8(input) : readMobi6(input);
-    final book = _parseHtml(source.html, fileName, mobiImages: source.images, mobiCoverIndex: source.coverIndex);
+    final book = _parseHtml(source.html, fileName, mobiImages: source.images, mobiCoverIndex: source.coverIndex, mobiImageStart: source.imageStart);
     final assets = [...book.assets];
     final coverIndex = source.coverIndex;
     if (coverIndex != null && !assets.any((asset) => asset.isCover)) {
@@ -5119,7 +5119,7 @@ class ConversionService {
     );
   }
 
-  BookContent _parseHtml(String text, String fileName, {Map<int, Uint8List> mobiImages = const {}, int? mobiCoverIndex}) {
+  BookContent _parseHtml(String text, String fileName, {Map<int, Uint8List> mobiImages = const {}, int? mobiCoverIndex, int? mobiImageStart}) {
     final document = html_parser.parse(text);
     final forbidden = <String>{
       'script', 'style', 'noscript', 'template', 'iframe', 'frame',
@@ -5219,6 +5219,10 @@ class ConversionService {
           var source = node.attributes['src']?.trim() ?? '';
           if (mobiImages.isNotEmpty) {
             var index = int.tryParse(node.attributes['recindex'] ?? '');
+            if (index != null && index > 0 && mobiImageStart != null) {
+              final relative = mobiImageStart + index - 1;
+              if (mobiImages.containsKey(relative)) index = relative;
+            }
             if (index == null && source.startsWith('kindle:embed:')) {
               index = int.tryParse(source.substring(13).split('?').first, radix: 32);
             }

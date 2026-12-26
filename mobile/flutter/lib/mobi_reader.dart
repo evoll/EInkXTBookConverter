@@ -7,7 +7,7 @@ import 'huffcdic.dart';
 class MobiSource {
   const MobiSource(this.html, this.title, this.author, this.language, this.images, {
     this.publisher = '', this.description = '', this.identifier = '',
-    this.subjects = const [], this.date = '', this.coverIndex, this.rawText,
+    this.subjects = const [], this.date = '', this.coverIndex, this.rawText, this.imageStart,
   });
   final String html;
   final String title;
@@ -20,6 +20,7 @@ class MobiSource {
   final List<String> subjects;
   final String date;
   final int? coverIndex;
+  final int? imageStart;
   final Uint8List? rawText;
 }
 
@@ -226,7 +227,8 @@ MobiSource readMobi6(Uint8List data, {bool allowKf8 = false, int recordStart = 0
   if (!images.containsKey(coverIndex)) coverIndex = null;
   final rawText = text.takeBytes();
   return MobiSource(allowKf8 ? '' : _decodeMobi(rawText, encoding), title, author, language, images,
-      publisher: publisher, description: description, identifier: identifier, subjects: subjects, date: date, coverIndex: coverIndex, rawText: allowKf8 ? rawText : null);
+      publisher: publisher, description: description, identifier: identifier, subjects: subjects, date: date, coverIndex: coverIndex, rawText: allowKf8 ? rawText : null,
+      imageStart: allowKf8 || header.length < 0x70 || _u32(header, 0x50) == 0 ? null : _u32(header, 0x6c));
 }
 
 
