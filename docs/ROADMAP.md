@@ -1,3 +1,10 @@
+## Stage 4.615 — PDF paragraph spacing recovery
+
+- Recover paragraph breaks from repeated baseline spacing and unambiguous consecutive text lines in native PDF reflow, without dropping text or changing its order.
+- Keep existing paragraph breaks and fall back for unsupported geometry or ambiguous text fragments.
+- Visually compare both pages of the pinned public two-column PDF before and after reflow; retain footer text rather than removing it automatically.
+- Synchronize version 0.4.615 and Android build 4615. Desktop releases remain deferred.
+
 ## Stage 4.614 — Android document-scoped KF8 anchors
 
 - Preserve separately scoped duplicate IDs when flattening KF8 chapters into the offline Android model.

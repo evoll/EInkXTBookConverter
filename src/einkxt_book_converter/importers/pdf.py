@@ -47,6 +47,38 @@ def _visible_page_text(page) -> str:
     return "".join(fragments)
 
 
+def _paragraph_spacing(text: str, rows: list[tuple[float, float, str, float]]) -> str:
+    """Retain visual paragraph gaps when adjacent text lines are unambiguous.
+
+    Never remove content or change its reading order here. Pages without a
+    repeated baseline spacing, with ambiguous duplicate lines, or with complex
+    visitor fragments retain their existing paragraph breaks.
+    """
+    lines = text.splitlines(keepends=True)
+    locations: dict[str, list[int]] = {}
+    for i, line in enumerate(lines):
+        locations.setdefault(line.strip(), []).append(i)
+    pairs = []
+    leading: dict[float, Counter] = {}
+    for (x1, y1, first, size1), (x2, y2, second, size2) in zip(rows, rows[1:]):
+        a, b = locations.get(first, []), locations.get(second, [])
+        if len(a) != 1 or len(b) != 1 or b[0] != a[0] + 1:
+            continue
+        if abs(x1 - x2) > 2 or abs(size1 - size2) > .1 or size1 <= 0:
+            continue
+        gap = y1 - y2
+        if not size1 * .8 <= gap <= size1 * 4:
+            continue
+        size = round(size1, 1)
+        leading.setdefault(size, Counter())[round(gap, 1)] += 1
+        pairs.append((b[0], size, gap))
+    typical = {size: counter.most_common(1)[0][0] for size, counter in leading.items()
+               if counter.most_common(1)[0][1] >= 3}
+    breaks = {index for index, size, gap in pairs
+              if size in typical and typical[size] * 1.30 <= gap <= typical[size] * 3}
+    return "".join(("\n" if i in breaks else "") + line for i, line in enumerate(lines))
+
+
 def _ordered_page_text(page) -> str:
     """Recover clear two-column LTR pages; otherwise retain pypdf order."""
     original = _visible_page_text(page)
@@ -54,7 +86,7 @@ def _ordered_page_text(page) -> str:
         return original
     lines = []
     unsupported = False
-    def visit(text, cm, tm, _font, _size):
+    def visit(text, cm, tm, _font, size):
         nonlocal unsupported
         if not text.strip():
             return
@@ -69,29 +101,32 @@ def _ordered_page_text(page) -> str:
         y = tm[4] * cm[1] + tm[5] * cm[3] + cm[5]
         crop = page.cropbox
         if float(crop.left) <= x <= float(crop.right) and float(crop.bottom) <= y <= float(crop.top):
-            lines.append((x, y, parts[0]))
+            lines.append((x, y, parts[0], float(size or 0)))
     page.extract_text(visitor_text=visit)
     if unsupported or len(lines) < 6:
         return original
+    spaced_original = _paragraph_spacing(original, lines)
     width = float(page.cropbox.width)
     if width <= 0:
-        return original
+        return spaced_original
     midpoint = float(page.cropbox.left) + width / 2
     left = [line for line in lines if line[0] < midpoint - width * .10]
     right = [line for line in lines if line[0] > midpoint + width * .02]
     if len(left) < 3 or len(right) < 3 or len(left) + len(right) != len(lines):
-        return original
+        return spaced_original
     overlap = min(max(l[1] for l in left), max(l[1] for l in right)) - max(
         min(l[1] for l in left), min(l[1] for l in right))
     if overlap < float(page.cropbox.height) * .10:
-        return original
-    reordered = "\n".join(line[2] for column in (left, right)
-                          for line in sorted(column, key=lambda l: (-l[1], l[0])))
+        return spaced_original
+    ordered_rows = [line for column in (left, right)
+                    for line in sorted(column, key=lambda l: (-l[1], l[0]))]
+    reordered = "\n".join(line[2] for line in ordered_rows)
     # PDF visitors can omit text emitted by nested forms or unusual operators.
     # Some pypdf versions concatenate adjacent visitor fragments without a
     # separator. Compare non-whitespace characters to tolerate that behavior.
     compact = lambda value: "".join(value.split())
-    return reordered if Counter(compact(reordered)) == Counter(compact(original)) else original
+    return (_paragraph_spacing(reordered, ordered_rows)
+            if Counter(compact(reordered)) == Counter(compact(original)) else spaced_original)
 
 
 def _pdf_heading_nodes(page, extracted: str) -> list[ContentNode] | None:

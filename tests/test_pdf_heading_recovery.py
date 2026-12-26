@@ -34,3 +34,17 @@ def test_regular_text_is_not_promoted_to_heading(tmp_path):
     pdf.save()
     book = import_pdf(source)
     assert all(n.tag == "p" for n in book.bodies[0].children)
+
+
+def test_pdf_visual_spacing_recovers_paragraphs_without_text_loss(tmp_path):
+    source = tmp_path / "paragraphs.pdf"
+    pdf = canvas.Canvas(str(source), pagesize=A4)
+    pdf.setFont("Helvetica", 10)
+    lines = ["First paragraph starts here.", "The second line continues.",
+             "The third line continues.", "The fourth line ends it.",
+             "Second paragraph begins here.", "Its last line follows."]
+    for y, line in zip((760, 746, 732, 718, 697, 683), lines):
+        pdf.drawString(60, y, line)
+    pdf.save()
+    nodes = import_pdf(source).bodies[0].children
+    assert [n.text for n in nodes] == [" ".join(lines[:4]), " ".join(lines[4:])]
