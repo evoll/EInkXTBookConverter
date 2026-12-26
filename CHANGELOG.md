@@ -1,3 +1,8 @@
+## Stage 4.583 — Dart analyzer correction
+
+- Remove a redundant nullable initialization flagged by Flutter analysis.
+- Synchronize version 0.4.583 and Android build 4583. Desktop releases remain deferred.
+
 ## Stage 4.582 — Android HUFF/CDIC import
 
 - Decode bounded HUFF/CDIC MOBI6 text locally, with dictionary and recursion limits.

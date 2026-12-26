@@ -140,7 +140,7 @@ MobiSource readMobi6(Uint8List data) {
   if (length > 128 * 1024 * 1024 || textRecords < 1 || textRecords >= count) {
     throw const FormatException('Invalid MOBI text length or record count.');
   }
-  HuffCdicDecoder? huff = null;
+  HuffCdicDecoder? huff;
   if (compression == 17480) {
     if (header.length < 120 || headerLength < 0x68) {
       throw const FormatException('MOBI header has no HUFF/CDIC indices.');
