@@ -1,3 +1,9 @@
+## Stage 4.606 — Kindle routes in public corpus
+
+- Check MOBI6 and KF8 conversions of independent DOCX and two-column PDF samples.
+- Include both cleanup settings in the existing public-corpus fidelity checks.
+- Synchronize version 0.4.606 and Android build 4606. Desktop releases remain deferred.
+
 ## Stage 4.605 — Preserve source KF8 contents
 
 - Retain source EPUB and KF8 navigation labels, hierarchy and valid element targets when TOC rebuilding is disabled.

@@ -230,7 +230,9 @@
     "credit": "docx-a11y example, MIT repository license",
     "routes": [
       "epub",
-      "fb2"
+      "fb2",
+      "mobi",
+      "azw3"
     ],
     "required_tags": [
       "h1",
@@ -246,7 +248,9 @@
     "credit": "docx-a11y accessibility test example, MIT repository license",
     "routes": [
       "epub",
-      "fb2"
+      "fb2",
+      "mobi",
+      "azw3"
     ],
     "required_tags": [
       "table",
@@ -261,7 +265,9 @@
     "credit": "Sample-PDF-files, CC0 1.0",
     "routes": [
       "epub",
-      "fb2"
+      "fb2",
+      "mobi",
+      "azw3"
     ],
     "min_text_characters": 1000,
     "required_tags": [
