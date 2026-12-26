@@ -1,3 +1,10 @@
+## Stage 4.572 — Browser source buffering limits
+
+- Route ZIP, Office, EPUB and MOBI sources directly to their format readers.
+- Reject oversized text, FB2, RTF and HTML before buffering in the browser.
+- Add a browser regression for duplicate reads and oversized input.
+- Synchronize version 0.4.572 and Android build 4572. Desktop releases remain deferred.
+
 ## Stage 4.571 — Office and FB3 archive snapshots
 
 - Read DOCX and ODT through the bounded source snapshot.

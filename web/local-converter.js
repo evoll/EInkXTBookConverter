@@ -1,9 +1,9 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.571.0';
-import {writeKf8} from './kf8-browser.js?v=4.571.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.572.0';
+import {writeKf8} from './kf8-browser.js?v=4.572.0';
 import MarkdownIt from './vendor/markdown-it/markdown-it.esm.min.mjs';
 import markdownFootnotes from './vendor/markdown-it/markdown-it-footnote.mjs';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.571.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.572.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -1670,7 +1670,40 @@ async function toFb3(b,opts={}){
  const core='<?xml version="1.0"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>'+esc(title)+'</dc:title><dc:creator>'+esc(authors.join(', '))+'</dc:creator><dc:description>'+esc(b.description||'')+'</dc:description></cp:coreProperties>';
  return zip([['[Content_Types].xml',types],['_rels/.rels',rootRels],['fb3/description.xml',description],['fb3/body.xml',bodyXml],['fb3/_rels/description.xml.rels',descRels],['fb3/_rels/body.xml.rels',bodyRels],['meta/core.xml',core],...imageEntries],'application/fictionbook3+zip');
 }
-async function parse(file,opts){const name=file.name.toLowerCase();if(name.endsWith('.pdf'))return readPdf(file,opts);const b=new Uint8Array(await file.arrayBuffer());if(name.endsWith('.fb2.zip')||name.endsWith('.fbz')){const z=await unzip(b),entries=[...z.entries()].filter(([p])=>p.toLowerCase().endsWith('.fb2'));if(entries.length!==1)throw Error('FB2 ZIP must contain exactly one .fb2 file');return readFb2(decode(entries[0][1]));}if(name.endsWith('.fb3.zip')||name.endsWith('.fb3'))return readFb3(b);if(/\.(?:epub[23]?|kepub)$/.test(name)){if(opts.repair_resources){const report=await auditEpub(file);if(report.unique_repairs.length){const repaired=await repairEpub(file);file=new File([repaired],file.name,{type:file.type||'application/epub+zip'});}}return readEpub(file);}if(name.endsWith('.mobi')||name.endsWith('.azw')||name.endsWith('.azw3')||name.endsWith('.azw8'))return readMobi(file);const s=decode(b,opts.txt_encoding||'auto');if(name.endsWith('.fb2'))return readFb2(s);if(name.endsWith('.odt'))return readOdt(file);if(name.endsWith('.docx'))return readDocx(file);if(name.endsWith('.rtf'))return{title:file.name.replace(/\.[^.]+$/,''),author:'',language:'en',chapters:[{title:'',html:txtHtml(rtfToText(s),opts)}]};if(name.endsWith('.md')||name.endsWith('.markdown'))return{title:file.name.replace(/\.[^.]+$/,''),author:'',language:'en',chapters:[{title:'',html:sanitize(mdHtml(s))}]};if(name.endsWith('.html')||name.endsWith('.htm')||name.endsWith('.xhtml')){const d=new DOMParser().parseFromString(s,'text/html'),author=d.querySelector('meta[name="author"],meta[property="article:author"]')?.getAttribute('content')||'';return{title:d.title||file.name,author,language:d.documentElement.lang||'en',chapters:[{title:'',html:sanitize(d.body.innerHTML)}]};}if(name.endsWith('.txt'))return{title:file.name.replace(/\.[^.]+$/,''),author:'',language:'en',chapters:[{title:'',html:txtHtml(s,opts)}]};throw Error('Unsupported browser input format: '+file.name);}
+async function parse(file,opts){
+ const name=file.name.toLowerCase();
+ if(name.endsWith('.pdf'))return readPdf(file,opts);
+ // Package readers perform their own bounded ZIP read. Avoid buffering the
+ // same source here before handing it to those readers.
+ if(name.endsWith('.fb3.zip')||name.endsWith('.fb3'))return readFb3(file);
+ if(/\.(?:epub[23]?|kepub)$/.test(name)){
+  if(opts.repair_resources){const report=await auditEpub(file);if(report.unique_repairs.length){const repaired=await repairEpub(file);file=new File([repaired],file.name,{type:file.type||'application/epub+zip'});}}
+  return readEpub(file);
+ }
+ if(name.endsWith('.odt'))return readOdt(file);
+ if(name.endsWith('.docx'))return readDocx(file);
+ if(/\.(?:mobi|azw|azw3|azw8)$/.test(name))return readMobi(file);
+ if(name.endsWith('.fb2.zip')||name.endsWith('.fbz')){
+  const z=await unzip(file),entries=[...z.entries()].filter(([p])=>p.toLowerCase().endsWith('.fb2'));
+  if(entries.length!==1)throw Error('FB2 ZIP must contain exactly one .fb2 file');
+  return readFb2(decode(entries[0][1]));
+ }
+ const supported=/\.(?:fb2|rtf|md|markdown|html|htm|xhtml|txt)$/.test(name);
+ if(!supported)throw Error('Unsupported browser input format: '+file.name);
+ const limit=/\.(?:html|htm|xhtml)$/.test(name)?32:/\.rtf$/.test(name)?128:256;
+ if(file.size>limit*1024*1024)throw Error('Input exceeds the '+limit+' MiB browser limit');
+ const b=new Uint8Array(await file.arrayBuffer());
+ if(b.byteLength>limit*1024*1024)throw Error('Input exceeds the '+limit+' MiB browser limit');
+ const s=decode(b,opts.txt_encoding||'auto');
+ if(name.endsWith('.fb2'))return readFb2(s);
+ if(name.endsWith('.rtf'))return{title:file.name.replace(/\.[^.]+$/,''),author:'',language:'en',chapters:[{title:'',html:txtHtml(rtfToText(s),opts)}]};
+ if(name.endsWith('.md')||name.endsWith('.markdown'))return{title:file.name.replace(/\.[^.]+$/,''),author:'',language:'en',chapters:[{title:'',html:sanitize(mdHtml(s))}]};
+ if(name.endsWith('.html')||name.endsWith('.htm')||name.endsWith('.xhtml')){
+  const d=new DOMParser().parseFromString(s,'text/html'),author=d.querySelector('meta[name="author"],meta[property="article:author"]')?.getAttribute('content')||'';
+  return{title:d.title||file.name,author,language:d.documentElement.lang||'en',chapters:[{title:'',html:sanitize(d.body.innerHTML)}]};
+ }
+ return{title:file.name.replace(/\.[^.]+$/,''),author:'',language:'en',chapters:[{title:'',html:txtHtml(s,opts)}]};
+}
 function rewriteChapter(ch,index,b){
  const html=sanitize(ch.html);
  if(!ch.sourcePath&&b.generatedIdPaths){

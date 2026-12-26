@@ -1043,3 +1043,23 @@ def test_browser_rejects_excessive_html_nesting(browser_page):
       catch (error) { return String(error); }
     }""")
     assert "nesting" in result
+
+
+def test_browser_package_sources_are_read_once_and_text_is_bounded(browser_page):
+    result = browser_page.evaluate("""async () => {
+      const {convertBook}=await import('./local-converter.js');
+      const original=await convertBook(new File(['Hello world'],'source.txt'),'epub3');
+      const file=new File([original.blob],'source.epub');
+      const read=file.arrayBuffer.bind(file);
+      let reads=0;
+      file.arrayBuffer=async()=>{reads++;return read();};
+      await convertBook(file,'txt');
+      let oversizedReads=0, message='';
+      const oversized={name:'large.txt',size:257*1024*1024,
+        arrayBuffer:async()=>{oversizedReads++;throw Error('unexpected read');}};
+      try{await convertBook(oversized,'txt');}catch(e){message=e.message;}
+      return {reads,oversizedReads,message};
+    }""")
+    assert result["reads"] == 1
+    assert result["oversizedReads"] == 0
+    assert "256 MiB" in result["message"]
