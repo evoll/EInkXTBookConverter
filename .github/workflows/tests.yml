@@ -87,6 +87,8 @@ jobs:
         with:
           python-version-file: .python-version
       - run: python -m pip install -e ".[test,browser-test,web]"
+      - name: Install independent KF8 reader
+        run: python -m pip install mobi==0.4.1
       - name: Vendor pinned PDF.js for browser integration
         run: |
           npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP" pdfjs-dist@6.5.438

@@ -49,21 +49,30 @@ def _make_index(tag_rows, entries, *, cnc_count=1, label_tag=None):
         raise ValueError("KF8 output index is limited to 2,000 entries per index.")
     tagx = b"TAGX" + struct.pack(">II", 12 + 4 * len(tag_rows), 1)
     tagx += b"".join(bytes(row) for row in tag_rows)
-    first = bytearray(56)
+    header_size = 192
+    first = bytearray(header_size)
     first[:4] = b"INDX"
-    struct.pack_into(">I", first, 4, 56)
+    struct.pack_into(">I", first, 4, header_size)
     struct.pack_into(">I", first, 24, 1)
     struct.pack_into(">I", first, 52, cnc_count)
-    first_record = bytes(first) + tagx
 
+    cnc_records = []
     cnc_data = bytearray()
     cnc_offsets = {}
     if cnc_count:
         for entry_index, (_name, _tag_values, label) in enumerate(entries):
             encoded = str(label).encode("utf-8")
-            cnc_offsets[entry_index] = len(cnc_data)
-            cnc_data.extend(_varlen(len(encoded)))
-            cnc_data.extend(encoded)
+            phrase = _varlen(len(encoded)) + encoded
+            if len(phrase) > 0xFFFF:
+                raise ValueError("KF8 CNCX phrase exceeds its record limit.")
+            if len(cnc_data) + len(phrase) > 0xFFFF:
+                cnc_records.append(bytes(cnc_data))
+                cnc_data.clear()
+            cnc_offsets[entry_index] = len(cnc_records) * 0x10000 + len(cnc_data)
+            cnc_data.extend(phrase)
+        cnc_records.append(bytes(cnc_data))
+    struct.pack_into(">I", first, 52, len(cnc_records))
+    first_record = bytes(first) + tagx
 
     entry_payload = bytearray()
     entry_offsets = []
@@ -71,7 +80,7 @@ def _make_index(tag_rows, entries, *, cnc_count=1, label_tag=None):
         name_bytes = str(name).encode("ascii")
         if len(name_bytes) > 255:
             raise ValueError("KF8 index entry name is too long.")
-        entry_offsets.append(56 + len(entry_payload))
+        entry_offsets.append(header_size + len(entry_payload))
         control = 0
         value_bytes = bytearray()
         for tag, values_per_entry, mask, end_flags in tag_rows:
@@ -92,20 +101,21 @@ def _make_index(tag_rows, entries, *, cnc_count=1, label_tag=None):
                 value_bytes.extend(_varlen(int(value)))
         entry_payload.extend(bytes([len(name_bytes)]) + name_bytes + bytes([control]) + value_bytes)
 
-    if len(cnc_data) > 0xFFFF or len(entry_payload) + 56 > MAX_INDEX_ENTRY_RECORD:
+    if len(entry_payload) + header_size > MAX_INDEX_ENTRY_RECORD:
         raise ValueError("KF8 index exceeds the supported single-record size.")
-    entry_record = bytearray(56 + len(entry_payload) + 4 + 2 * len(entries))
+    entry_record = bytearray(header_size + len(entry_payload) + 4 + 2 * len(entries))
     entry_record[:4] = b"INDX"
-    idxt_offset = 56 + len(entry_payload)
+    struct.pack_into(">I", entry_record, 4, header_size)
+    idxt_offset = header_size + len(entry_payload)
     struct.pack_into(">I", entry_record, 20, idxt_offset)
     struct.pack_into(">I", entry_record, 24, len(entries))
-    entry_record[56:56 + len(entry_payload)] = entry_payload
+    entry_record[header_size:header_size + len(entry_payload)] = entry_payload
     entry_record[idxt_offset:idxt_offset + 4] = b"IDXT"
     for i, offset in enumerate(entry_offsets):
         if offset > 0xFFFF:
             raise ValueError("KF8 IDXT entry offset exceeds 16-bit limit.")
         struct.pack_into(">H", entry_record, idxt_offset + 4 + i * 2, offset)
-    return first_record, bytes(entry_record), bytes(cnc_data), cnc_offsets
+    return first_record, bytes(entry_record), cnc_records, cnc_offsets
 
 
 def _heading_entries(book: BookDocument):
@@ -240,7 +250,7 @@ def export_kf8(book: BookDocument, path: Path) -> None:
             str(skeleton_offset + insert_at),
             {2: [body_index], 3: [body_index], 4: [body_index],
              6: [0, len(fragment)]},
-            "",
+            f"kindle:pos:fid:{_base32(body_index)}:off:0000000000",
         ))
         cursor += len(skeleton) + len(fragment)
     raw_flow = b"".join(raw_flow_parts)
@@ -258,12 +268,12 @@ def export_kf8(book: BookDocument, path: Path) -> None:
         skel_rows, skeleton_entries, cnc_count=0)
     frag_rows = [(2, 1, 1, 0), (3, 1, 2, 0), (4, 1, 4, 0),
                  (6, 2, 8, 0), (0, 0, 0, 1)]
-    frag_first, frag_entry, _frag_cncx, _ = _make_index(
-        frag_rows, fragment_entries, cnc_count=0)
+    frag_first, frag_entry, frag_cncx, _ = _make_index(
+        frag_rows, fragment_entries, label_tag=2)
 
     heading_items = _heading_entries(book)
     ncx_rows = [(3, 1, 1, 0), (4, 1, 2, 0), (6, 2, 4, 0),
-                (0, 0, 0, 1)]
+                (21, 1, 8, 0), (22, 1, 16, 0), (23, 1, 32, 0), (0, 0, 0, 1)]
     ncx_entries = []
     for index, (label, level, body_index) in enumerate(heading_items):
         target_body = max(0, min(int(body_index), len(book.bodies) - 1))
@@ -272,6 +282,19 @@ def export_kf8(book: BookDocument, path: Path) -> None:
             {3: [index], 4: [level], 6: [target_body, 0]},
             label,
         ))
+    # NCX levels must start at zero and cannot skip a parent level.
+    stack = []
+    for index, (_name, values, _label) in enumerate(ncx_entries):
+        level = min(max(0, values[4][0]), len(stack))
+        values[4] = [level]
+        del stack[level:]
+        if stack:
+            parent = stack[-1]
+            values[21] = [parent]
+            parent_values = ncx_entries[parent][1]
+            parent_values.setdefault(22, [index])
+            parent_values[23] = [index]
+        stack.append(index)
     ncx_first, ncx_entry, cnc_data, _ = _make_index(
         ncx_rows, ncx_entries, label_tag=3)
 
@@ -281,11 +304,11 @@ def export_kf8(book: BookDocument, path: Path) -> None:
     fdst_index = 1 + len(text_parts)
     skel_index = fdst_index + 1
     frag_index = fdst_index + 3
-    ncx_index = fdst_index + 5
-    resource_start = fdst_index + 8
+    ncx_index = fdst_index + 5 + len(frag_cncx)
+    resource_start = ncx_index + 2 + len(cnc_data)
 
     records = [None, *text_parts, bytes(fdst), skel_first, skel_entry,
-               frag_first, frag_entry, ncx_first, ncx_entry, cnc_data]
+               frag_first, frag_entry, *frag_cncx, ncx_first, ncx_entry, *cnc_data]
     for _href, _media, data, _embed in resources:
         records.append(data)
 
@@ -335,6 +358,7 @@ def export_kf8(book: BookDocument, path: Path) -> None:
     struct.pack_into(">I", rec0, 244, ncx_index)
     struct.pack_into(">I", rec0, 248, frag_index)
     struct.pack_into(">I", rec0, 252, skel_index)
+    struct.pack_into(">I", rec0, 260, 0xFFFFFFFF)
     rec0.extend(exth)
     rec0.extend(title_bytes)
     records[0] = bytes(rec0)

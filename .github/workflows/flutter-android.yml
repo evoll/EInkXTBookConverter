@@ -128,6 +128,8 @@ jobs:
           python ../../tools/mobile_mobi_interop.py create "$EINKXT_MOBI_INTEROP_DIR"
           flutter test --reporter expanded
           python ../../tools/mobile_mobi_interop.py verify "$EINKXT_MOBI_INTEROP_DIR"
+          python -m pip install mobi==0.4.1
+          python ../../tools/verify_kf8_unpack.py "$EINKXT_MOBI_INTEROP_DIR/chapters.azw3" "$EINKXT_MOBI_INTEROP_DIR/android-chapters.azw3"
       - name: Generate Android EPUBCheck samples
         run: dart run tool/create_epubcheck_samples.dart "$RUNNER_TEMP/android-epubcheck-samples"
       - name: Validate Android EPUB exports with pinned EPUBCheck

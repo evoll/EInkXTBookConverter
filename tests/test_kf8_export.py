@@ -3,9 +3,20 @@ from pathlib import Path
 import zipfile
 
 from einkxt_book_converter.book_model import BookDocument, BookMetadata, ContentNode
-from einkxt_book_converter.exporters.kf8 import export_kf8
-from einkxt_book_converter.importers.kf8 import import_kf8
+from einkxt_book_converter.exporters.kf8 import export_kf8, _make_index
+from einkxt_book_converter.importers.kf8 import import_kf8, _parse_index
 from einkxt_book_converter.engine.native import can_convert_native
+
+
+def test_kf8_index_splits_unicode_cncx_records():
+    rows = [(3, 1, 1, 0), (0, 0, 0, 1)]
+    entries = [(str(i), {3: [i]}, "Ж" * 250 + str(i)) for i in range(300)]
+    first, entry, labels, offsets = _make_index(rows, entries, label_tag=3)
+    assert len(labels) > 1
+    assert int.from_bytes(first[52:56], "big") == len(labels)
+    parsed, cncx = _parse_index([first, entry, *labels], 0)
+    assert len(parsed) == len(entries)
+    assert cncx[offsets[299]] == entries[299][2]
 
 
 def test_native_kf8_export_roundtrip_metadata_toc_cover_and_image(tmp_path):

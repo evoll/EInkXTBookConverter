@@ -1,3 +1,10 @@
+## Stage 4.596 — KF8 external reader compatibility
+
+- Write full INDX headers, fragment CNCX references and explicit absent-guide markers across native, Android and Web.
+- Normalize NCX levels and write parent/child links for external readers.
+- Verify native, Android and browser chapter fixtures with pinned KindleUnpack (mobi 0.4.1) in CI.
+- Synchronize version 0.4.596 and Android build 4596. Desktop releases remain deferred.
+
 ## Stage 4.595 — KF8 XHTML and browser navigation
 
 - Write namespace-qualified XHTML skeletons with escaped UTF-8 titles and byte-based fragment offsets.

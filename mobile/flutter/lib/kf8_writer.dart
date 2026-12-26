@@ -28,7 +28,7 @@ typedef _Entry = ({String name, Map<int, List<int>> values, String label});
 (List<int>, List<int>, List<List<int>>) _index(
   List<List<int>> rows,
   List<_Entry> entries, {
-  bool navigation = false,
+  int? labelTag,
 }) {
   if (entries.isEmpty || entries.length > 2000) {
     throw const FormatException('KF8 index entry count is out of range.');
@@ -40,10 +40,11 @@ typedef _Entry = ({String name, Map<int, List<int>> values, String label});
   for (final row in rows) {
     tagx.add(row);
   }
-  final first = Uint8List(56);
+  const headerSize = 192;
+  final first = Uint8List(headerSize);
   first.setRange(0, 4, ascii.encode('INDX'));
   final header = ByteData.sublistView(first);
-  header.setUint32(4, 56);
+  header.setUint32(4, headerSize);
   header.setUint32(24, 1);
   final labels = <List<int>>[];
   final payload = BytesBuilder(copy: false);
@@ -51,7 +52,7 @@ typedef _Entry = ({String name, Map<int, List<int>> values, String label});
   var labelRecord = BytesBuilder(copy: false);
   for (final entry in entries) {
     var labelOffset = 0;
-    if (navigation) {
+    if (labelTag != null) {
       final label = utf8.encode(
         String.fromCharCodes(entry.label.runes.take(256)),
       );
@@ -67,12 +68,12 @@ typedef _Entry = ({String name, Map<int, List<int>> values, String label});
     if (name.length > 255) {
       throw const FormatException('KF8 index name is too long.');
     }
-    offsets.add(56 + payload.length);
+    offsets.add(headerSize + payload.length);
     var control = 0;
     final values = BytesBuilder(copy: false);
     for (final row in rows) {
       if ((row[3] & 1) != 0 || row[2] == 0) continue;
-      final items = navigation && row[0] == 3
+      final items = labelTag != null && row[0] == labelTag
           ? [labelOffset]
           : entry.values[row[0]];
       if (items == null || items.isEmpty) continue;
@@ -90,19 +91,20 @@ typedef _Entry = ({String name, Map<int, List<int>> values, String label});
       ..add([control])
       ..add(values.takeBytes());
   }
-  if (navigation) labels.add(labelRecord.takeBytes());
-  if (56 + payload.length > 60000) {
+  if (labelTag != null) labels.add(labelRecord.takeBytes());
+  if (headerSize + payload.length > 60000) {
     throw const FormatException('KF8 index record is too large.');
   }
   header.setUint32(52, labels.length);
   final entryBytes = payload.takeBytes();
-  final idxt = 56 + entryBytes.length;
+  final idxt = headerSize + entryBytes.length;
   final record = Uint8List(idxt + 4 + offsets.length * 2);
   record.setRange(0, 4, ascii.encode('INDX'));
   final fields = ByteData.sublistView(record);
+  fields.setUint32(4, headerSize);
   fields.setUint32(20, idxt);
   fields.setUint32(24, entries.length);
-  record.setRange(56, idxt, entryBytes);
+  record.setRange(headerSize, idxt, entryBytes);
   record.setRange(idxt, idxt + 4, ascii.encode('IDXT'));
   for (var i = 0; i < offsets.length; i++) {
     fields.setUint16(idxt + 4 + i * 2, offsets[i]);
@@ -255,7 +257,7 @@ Uint8List writeKf8({
         4: [i],
         6: [0, frag.length],
       },
-      label: '',
+      label: 'kindle:pos:fid:${base32(i)}:off:0000000000',
     ));
     final label = i < sections.length && sections[i].label.trim().isNotEmpty
         ? sections[i].label.trim()
@@ -293,20 +295,39 @@ Uint8List writeKf8({
     [4, 1, 4, 0],
     [6, 2, 8, 0],
     [0, 0, 0, 1],
-  ], fragEntries);
+  ], fragEntries, labelTag: 2);
+  final navStack = <int>[];
+  for (var i = 0; i < navEntries.length; i++) {
+    final values = navEntries[i].values;
+    final level = (values[4]!.first).clamp(0, navStack.length).toInt();
+    values[4] = [level];
+    if (navStack.length > level) navStack.removeRange(level, navStack.length);
+    if (navStack.isNotEmpty) {
+      final parent = navStack.last;
+      values[21] = [parent];
+      final parentValues = navEntries[parent].values;
+      parentValues.putIfAbsent(22, () => [i]);
+      parentValues[23] = [i];
+    }
+    navStack.add(i);
+  }
   final navIndex = _index(
     [
       [3, 1, 1, 0],
       [4, 1, 2, 0],
       [6, 2, 4, 0],
+      [21, 1, 8, 0],
+      [22, 1, 16, 0],
+      [23, 1, 32, 0],
       [0, 0, 0, 1],
     ],
     navEntries,
-    navigation: true,
+    labelTag: 3,
   );
   final textCount = (raw.length + 4095) ~/ 4096;
   final fdstIndex = 1 + textCount,
-      resourceStart = fdstIndex + 7 + navIndex.$3.length;
+      ncxIndex = fdstIndex + 5 + fragIndex.$3.length,
+      resourceStart = ncxIndex + 2 + navIndex.$3.length;
   final exthBody = BytesBuilder(copy: false);
   var exthCount = 0;
   void addExth(int type, List<int> bytes) {
@@ -353,9 +374,10 @@ Uint8List writeKf8({
   h.setUint32(0x6c, images.isEmpty ? 0xffffffff : resourceStart);
   h.setUint32(0x80, 0x40);
   h.setUint32(192, fdstIndex);
-  h.setUint32(244, fdstIndex + 5);
+  h.setUint32(244, ncxIndex);
   h.setUint32(248, fdstIndex + 3);
   h.setUint32(252, fdstIndex + 1);
+  h.setUint32(260, 0xffffffff);
   header.setRange(264, 268, ascii.encode('EXTH'));
   h.setUint32(268, 12 + exth.length);
   h.setUint32(272, exthCount);
@@ -372,6 +394,7 @@ Uint8List writeKf8({
     skelIndex.$2,
     fragIndex.$1,
     fragIndex.$2,
+    ...fragIndex.$3,
     navIndex.$1,
     navIndex.$2,
     ...navIndex.$3,

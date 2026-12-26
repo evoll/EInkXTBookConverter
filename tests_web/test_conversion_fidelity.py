@@ -1174,3 +1174,24 @@ def test_browser_kf8_writes_xml_compatible_fragments(browser_page):
     assert result["errors"] == 0
     assert result["breaks"] == 1
     assert "А\u00a0Б" in result["text"]
+
+
+def test_browser_kf8_with_kindleunpack(browser_page, tmp_path):
+    pytest.importorskip("mobi")
+    import subprocess
+    import sys
+
+    data = browser_page.evaluate("""async () => {
+      const {writeKf8}=await import('./kf8-browser.js');
+      return Array.from(writeKf8({title:'Главы',language:'ru',resources:[],
+        chapters:[
+          {title:'Первая глава',html:'<h1>Первая глава</h1><p>Первый текст.</p>'},
+          {title:'Вторая глава',html:'<h2>Вторая глава</h2><p>Второй текст.</p>'}
+        ]}));
+    }""")
+    path = tmp_path / "browser.azw3"
+    path.write_bytes(bytes(data))
+    subprocess.run(
+        [sys.executable, str(ROOT / "tools/verify_kf8_unpack.py"), str(path)],
+        check=True,
+    )
