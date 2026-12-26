@@ -5,6 +5,7 @@ FDST and skeleton/fragment structures. It does not remove DRM or process KFX.
 """
 from __future__ import annotations
 
+import re
 import struct
 from pathlib import Path
 
@@ -366,6 +367,8 @@ def import_kf8(path: Path) -> BookDocument:
         if fid is not None and section is not None:
             fragment_section_by_fid[fid] = section
     native_toc = []
+    heading_targets = {}
+    resolved_anchors = set()
     ncx_index = _u32(rec0, 244) if 248 <= 16 + mobi_length else 0xFFFFFFFF
     if ncx_index not in (0, 0xFFFFFFFF) and ncx_index < len(records) and records[ncx_index][:4] == b"INDX":
         ncx_entries, ncx_pool = _parse_index(records, ncx_index)
@@ -381,6 +384,9 @@ def import_kf8(path: Path) -> BookDocument:
                                "level": max(1, min(int(heading_level) + 1, 6)),
                                "body_index": int(body_index), "anchor": f"kf8-toc-{entry_index}",
                                "parent": (tags.get(21) or [None])[0]})
+            if len(position) >= 2 and fid in fragment_section_by_fid:
+                heading_targets.setdefault(fid, {}).setdefault(position[1], []).append(
+                    native_toc[-1])
     metadata = BookMetadata(title=path.stem)
     title_offset, title_length = struct.unpack_from(">II", rec0, 100) if len(rec0) >= 108 else (0, 0)
     if title_length and title_offset + title_length <= len(rec0):
@@ -480,6 +486,34 @@ def import_kf8(path: Path) -> BookDocument:
                     or source_at < flow0_start or source_at + frag_length > flow0_end):
                 raise MobiImportError("AZW3 fragment coordinates are outside primary FDST flow.")
             payload = raw_flow[source_at:source_at + frag_length]
+            fid = (ftags.get(4) or [None])[0]
+            targets = heading_targets.get(fid, {})
+            if targets:
+                # Resolve targets at heading boundaries without changing heading text.
+                from html import unescape
+                pieces = []
+                last = 0
+                for match in re.finditer(rb"<h[1-6]\b[^>]*>", payload, re.IGNORECASE):
+                    items = targets.get(match.end(), [])
+                    if not items:
+                        continue
+                    tag = match.group()
+                    existing = re.search(rb"""\sid\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))""",
+                                         tag, re.IGNORECASE)
+                    if existing:
+                        anchor = unescape(next(v for v in existing.groups() if v is not None)
+                                          .decode(codec, "replace"))
+                    else:
+                        anchor = items[0]["anchor"]
+                        tag = tag[:-1] + f' id="{anchor}">'.encode("ascii")
+                    pieces.extend((payload[last:match.start()], tag))
+                    for item in items:
+                        item["anchor"] = anchor
+                        resolved_anchors.add(item["index"])
+                    last = match.end()
+                if pieces:
+                    pieces.append(payload[last:])
+                    payload = b"".join(pieces)
             skeleton_bytes[insert_at:insert_at] = payload
         markup = skeleton_bytes.decode(codec, "replace")
         parser = _BodyMarkup(record_map)
@@ -520,7 +554,7 @@ def import_kf8(path: Path) -> BookDocument:
     if native_toc:
         for item in native_toc:
             body_index = item["body_index"]
-            if 0 <= body_index < len(doc.bodies):
+            if item["index"] not in resolved_anchors and 0 <= body_index < len(doc.bodies):
                 doc.bodies[body_index].children.insert(
                     0, ContentNode("span", attributes={"id": item["anchor"]}))
         doc.properties["native_toc_entries"] = native_toc

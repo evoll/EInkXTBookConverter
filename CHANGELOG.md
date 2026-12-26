@@ -1,3 +1,9 @@
+## Stage 4.601 — KF8 imported heading anchors
+
+- Restore navigation anchors on the corresponding headings when importing KF8.
+- Preserve existing heading IDs and retain the section-start fallback for other targets.
+- Test multiple navigation entries within one section and synchronize version 0.4.601, Android build 4601.
+
 ## Stage 4.600 — KF8 heading navigation within a section
 
 - Write byte-accurate KF8 navigation targets for individual headings in native and browser exports.

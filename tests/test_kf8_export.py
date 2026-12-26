@@ -177,3 +177,48 @@ def test_kf8_navigation_targets_headings_within_one_body(tmp_path):
         assert len(links) == 2 and links[0] != links[1]
         assert links[0].endswith("#existing")
         assert "#einkxt-kf8-heading-" in links[1]
+
+
+def test_kf8_import_places_navigation_anchors_at_each_heading(tmp_path):
+    book = BookDocument(metadata=BookMetadata(title="Книга"), bodies=[
+        ContentNode("body", children=[
+            ContentNode("h1", text="Первый"),
+            ContentNode("p", text="Текст между заголовками"),
+            ContentNode("h2", text="Второй"),
+        ])
+    ])
+    output = tmp_path / "headings.azw3"
+    export_kf8(book, output)
+    restored = import_kf8(output)
+    entries = restored.properties["native_toc_entries"]
+    headings = [n for n in restored.walk() if n.tag in ("h1", "h2")]
+    assert len(entries) == len(headings) == 2
+    for heading, entry in zip(headings, entries):
+        assert heading.attributes.get("id") == entry["anchor"]
+    assert not restored.bodies[0].children[0].attributes.get("id", "").startswith("kf8-toc-")
+
+
+def test_kf8_to_epub_navigation_keeps_heading_destinations(tmp_path):
+    import xml.etree.ElementTree as ET
+    from einkxt_book_converter.exporters.epub import export_epub
+
+    source = BookDocument(metadata=BookMetadata(title="Book"), bodies=[
+        ContentNode("body", children=[
+            ContentNode("h1", text="First", attributes={"id": "first"}),
+            ContentNode("p", text="Text"),
+            ContentNode("h2", text="Second", attributes={"id": "second"}),
+        ])
+    ])
+    kindle = tmp_path / "source.azw3"
+    export_kf8(source, kindle)
+    restored = import_kf8(kindle)
+    epub = tmp_path / "restored.epub"
+    export_epub(restored, epub)
+    with zipfile.ZipFile(epub) as archive:
+        nav_name = next(n for n in archive.namelist() if n.endswith("/nav.xhtml"))
+        nav = ET.fromstring(archive.read(nav_name))
+        links = [e.attrib.get("href", "") for e in nav.iter() if e.tag.endswith("}a")]
+        assert any(link.endswith("#first") for link in links)
+        assert any(link.endswith("#second") for link in links)
+        assert any(b'id="first"' in archive.read(n) and b'id="second"' in archive.read(n)
+                   for n in archive.namelist() if n.endswith(".xhtml") and n != nav_name)
