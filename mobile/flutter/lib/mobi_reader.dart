@@ -455,8 +455,8 @@ MobiSource readKf8(Uint8List data) {
       break;
     }
   }
-  final targets = <int, ({int length, List<({int start, String id})> anchors})>{};
-  final bodies = StringBuffer('<html><body>');
+  final targets = <int, ({int section, int length, List<({int start, String id})> anchors})>{};
+  final bodies = <String>[];
   final bodyPattern = RegExp(r'<body\b[^>]*>([\s\S]*?)</body\s*>', caseSensitive: false);
   for (final skeleton in skeletons) {
     final nav = navigation[sectionIndex++];
@@ -492,7 +492,7 @@ MobiSource readKf8(Uint8List data) {
               tag.start + id.start, tag.start + id.end), encoding);
           anchors.add((start: tag.start, id: kf8DecodeAttribute(value)));
         }
-        targets[fid] = (length: size, anchors: anchors);
+        targets[fid] = (section: bodies.length, length: size, anchors: anchors);
       }
       final next = Uint8List(section.length + size);
       next.setRange(0, insert, section);
@@ -502,53 +502,104 @@ MobiSource readKf8(Uint8List data) {
     }
     final match = bodyPattern.firstMatch(_decodeMobi(section, encoding));
     if (match == null) throw const FormatException('KF8 section has no body.');
-    final content = match.group(1)!;
+    var content = match.group(1)!;
     if (nav != null && !RegExp(r'<h[1-6](?:\s|>)', caseSensitive: false).hasMatch(content)) {
       final label = const HtmlEscape(HtmlEscapeMode.element).convert(nav.label);
-      bodies.write('<h${nav.level}>$label</h${nav.level}>');
+      content = '<h${nav.level}>$label</h${nav.level}>$content';
     }
-    bodies.write(content);
+    bodies.add(content);
   }
-  if (bodies.length == '<html><body>'.length) throw const FormatException('KF8 has no readable sections.');
-  bodies.write('</body></html>');
-  var html = bodies.toString();
-  if (hasLinks) {
-    // The mobile model flattens spine documents. Never resolve a position to
-    // an ambiguous duplicate ID in the merged document.
-    final unique = <String>{}, duplicate = <String>{};
-    for (final tag in kf8OpeningTag.allMatches(html)) {
-      final id = kf8Attribute(tag.group(0)!, 'id');
-      if (id != null) {
+  if (bodies.isEmpty || bodies.every((body) => body.isEmpty)) {
+    throw const FormatException('KF8 has no readable sections.');
+  }
+  if (hasLinks || bodies.length > 1) {
+    // IDs are scoped to KF8 XHTML sections. Give repeated IDs distinct names
+    // before flattening the spine into the mobile HTML model.
+    final owners = <String, Set<int>>{};
+    final ambiguous = <(int, String)>{};
+    var ids = 0;
+    for (var section = 0; section < bodies.length; section++) {
+      for (final tag in kf8OpeningTag.allMatches(bodies[section])) {
+        final id = kf8Attribute(tag.group(0)!, 'id');
+        if (id == null) continue;
+        if (++ids > 100000) throw const FormatException('KF8 anchor count exceeds safety limit.');
         final value = kf8DecodeAttribute(id.value);
-        if (!unique.add(value)) duplicate.add(value);
-      }
-    }
-    html = html.replaceAllMapped(kf8OpeningTag, (match) {
-      final tag = match.group(0)!;
-      if (!RegExp(r'^<a(?:\s|>)', caseSensitive: false).hasMatch(tag)) return tag;
-      final href = kf8Attribute(tag, 'href');
-      if (href == null) return tag;
-      final position = positionPattern.firstMatch(href.value);
-      if (position == null) return tag;
-      final fid = int.tryParse(position.group(1)!, radix: 32);
-      final off = int.tryParse(position.group(2)!, radix: 32);
-      final target = targets[fid];
-      if (target == null || off == null || off <= 0 || off > target.length) return tag;
-      var lo = 0, hi = target.anchors.length;
-      while (lo < hi) {
-        final mid = (lo + hi) ~/ 2;
-        if (target.anchors[mid].start <= off) {
-          lo = mid + 1;
-        } else {
-          hi = mid;
+        if (!owners.putIfAbsent(value, () => <int>{}).add(section)) {
+          ambiguous.add((section, value));
         }
       }
-      if (lo == 0) return tag;
-      final id = target.anchors[lo - 1].id;
-      if (!unique.contains(id) || duplicate.contains(id)) return tag;
-      return tag.replaceRange(href.start, href.end, '#${Uri.encodeComponent(id)}');
-    });
+    }
+    final generated = <(int, String), String>{};
+    final reserved = owners.keys.toSet();
+    var serial = 0;
+    for (final entry in owners.entries) {
+      if (entry.value.length < 2) continue;
+      for (final section in entry.value) {
+        if (ambiguous.contains((section, entry.key))) continue;
+        String id;
+        do {
+          id = 'einkxt-kf8-anchor-${++serial}';
+        } while (!reserved.add(id));
+        generated[(section, entry.key)] = id;
+      }
+    }
+    String? resolvedId(int section, String id) {
+      if (owners[id]?.contains(section) != true || ambiguous.contains((section, id))) return null;
+      return generated[(section, id)] ?? id;
+    }
+    for (var section = 0; section < bodies.length; section++) {
+      bodies[section] = bodies[section].replaceAllMapped(kf8OpeningTag, (match) {
+        var tag = match.group(0)!;
+        if (RegExp(r'^<a(?:\s|>)', caseSensitive: false).hasMatch(tag)) {
+          final href = kf8Attribute(tag, 'href');
+          if (href != null) {
+            String? resolved;
+            final position = positionPattern.firstMatch(href.value);
+            if (position != null) {
+              final fid = int.tryParse(position.group(1)!, radix: 32);
+              final off = int.tryParse(position.group(2)!, radix: 32);
+              final target = targets[fid];
+              if (target != null && off != null && off > 0 && off <= target.length) {
+                var lo = 0, hi = target.anchors.length;
+                while (lo < hi) {
+                  final mid = (lo + hi) ~/ 2;
+                  if (target.anchors[mid].start <= off) {
+                    lo = mid + 1;
+                  } else {
+                    hi = mid;
+                  }
+                }
+                if (lo > 0) resolved = resolvedId(target.section, target.anchors[lo - 1].id);
+              }
+            } else if (href.value.startsWith('#')) {
+              final value = kf8DecodeAttribute(href.value.substring(1));
+              try {
+                final id = value.contains('%') ? Uri.decodeComponent(value) : value;
+                final candidates = owners[id];
+                if (candidates?.contains(section) == true) {
+                  resolved = resolvedId(section, id);
+                } else if (candidates?.length == 1) {
+                  resolved = resolvedId(candidates!.first, id);
+                }
+              } on ArgumentError {
+                // Invalid percent escapes remain unresolved.
+              } on FormatException {
+                // Invalid percent escapes remain unresolved.
+              }
+            }
+            if (resolved != null) {
+              tag = tag.replaceRange(href.start, href.end, '#${Uri.encodeComponent(resolved)}');
+            }
+          }
+        }
+        final id = kf8Attribute(tag, 'id');
+        final name = id == null ? null : generated[(section, kf8DecodeAttribute(id.value))];
+        if (name != null) tag = tag.replaceRange(id!.start, id.end, name);
+        return tag;
+      });
+    }
   }
+  final html = '<html><body>${bodies.join()}</body></html>';
   final firstImage = _u32(header, 108);
   final images = <int, Uint8List>{};
   for (final entry in source.images.entries) { images[entry.key - firstImage + 1] = entry.value; }

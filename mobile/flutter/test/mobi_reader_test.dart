@@ -108,6 +108,31 @@ void main() {
     expect(restored, contains('href="https://example.org/"'));
   });
 
+  test('KF8 reader scopes repeated IDs before merging chapter bodies', () async {
+    const html = '<html><body><main><section><h1>One</h1>'
+        '<a href="#same" role="doc-noteref">1</a><aside id="same" role="doc-footnote">First note</aside>'
+        '</section><section><h2>Two</h2><a href="#same" role="doc-noteref">2</a>'
+        '<aside id="same" role="doc-footnote">Second note</aside></section></main></body></html>';
+    final bytes = writeKf8(html: html, title: 'Book', author: '', language: 'en',
+      publisher: '', description: '', identifier: '', subjects: const [], date: '',
+      sectionOffsets: [html.indexOf('<section>'), html.lastIndexOf('<section>')],
+      sections: const [(label: 'One', level: 1), (label: 'Two', level: 2)]);
+    final restored = readKf8(bytes).html;
+    final refs = RegExp(r'href="#([^"]+)"').allMatches(restored).map((m) => m.group(1)!).toList();
+    final ids = RegExp(r'<aside id="([^"]+)"').allMatches(restored).map((m) => m.group(1)!).toList();
+    expect(ids, hasLength(2));
+    expect(ids.toSet(), hasLength(2));
+    expect(refs, ids);
+    const service = ConversionService();
+    final converted = await service.convert(fileName: 'scoped.azw3', input: bytes, outputFormat: 'epub');
+    final archive = ZipDecoder().decodeBytes(converted.bytes, verify: true, throwOnError: true);
+    final chapters = archive.files.where((entry) => entry.name.startsWith('EPUB/text/chapter-') &&
+        entry.name.endsWith('.xhtml')).map((entry) => utf8.decode(entry.content)).join();
+    expect(RegExp('role="doc-noteref"').allMatches(chapters), hasLength(2));
+    expect(chapters, contains('First note'));
+    expect(chapters, contains('Second note'));
+  });
+
   test('round trips native MOBI and KF8 interoperability fixtures', () async {
     final directory = Platform.environment['EINKXT_MOBI_INTEROP_DIR']!;
     final input = await File('$directory/native.mobi').readAsBytes();

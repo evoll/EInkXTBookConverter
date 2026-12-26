@@ -1,3 +1,10 @@
+## Stage 4.614 — Android document-scoped KF8 anchors
+
+- Preserve separately scoped duplicate IDs when flattening KF8 chapters into the offline Android model.
+- Rewrite resolvable local and positional references to their correct renamed targets; do not guess when duplicate IDs occur within the same XHTML section.
+- Add a two-chapter repeated-note-ID regression, including conversion to EPUB.
+- Synchronize version 0.4.614 and Android build 4614. Desktop releases remain deferred.
+
 ## Stage 4.613 — Shared raster resources in Kindle combo files
 
 - Recover missing KF8 raster resource slots from the validated legacy resource range before the combo boundary.
