@@ -315,8 +315,8 @@ def export_kf8(book: BookDocument, path: Path) -> None:
     exth_entries = []
     def add_exth(kind: int, value: bytes):
         exth_entries.append(struct.pack(">II", kind, 8 + len(value)) + value)
-    if book.metadata.authors:
-        add_exth(100, ";".join(book.metadata.authors).encode("utf-8"))
+    for author in book.metadata.authors:
+        add_exth(100, author.encode("utf-8"))
     if book.metadata.publisher:
         add_exth(101, book.metadata.publisher.encode("utf-8"))
     if book.metadata.description:

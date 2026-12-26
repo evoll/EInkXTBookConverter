@@ -1511,7 +1511,7 @@ class ConversionService {
   Map<String, Object> _bookMetadata(BookContent book) => {
     'title': book.title,
     'language': book.language,
-    'authors': book.author.isEmpty ? <String>[] : [book.author],
+    'authors': book.author.split(';').map((name) => name.trim()).where((name) => name.isNotEmpty).toList(),
     'identifiers': book.identifier.isEmpty ? <String>[] : [book.identifier],
     'subjects': book.subjects,
     'description': book.description,
@@ -2804,7 +2804,7 @@ class ConversionService {
         .map((element) => element.innerText.trim())
         .toList(growable: false);
     final metadataTitle = metadataValue('title');
-    final author = metadataValue('creator');
+    final author = metadataValues('creator').join('; ');
     final language = metadataValue('language');
     final description = metadataValue('description');
     final publisher = metadataValue('publisher');

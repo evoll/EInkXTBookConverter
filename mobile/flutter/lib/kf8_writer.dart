@@ -341,8 +341,10 @@ Uint8List writeKf8({
     exthCount++;
   }
 
+  for (final name in author.split(';').map((s) => s.trim()).where((s) => s.isNotEmpty)) {
+    addExth(100, utf8.encode(name));
+  }
   for (final field in <int, String>{
-    100: author,
     101: publisher,
     103: description,
     104: identifier,

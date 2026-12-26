@@ -127,6 +127,41 @@ void main() {
     }
   });
 
+  test('writes separate EXTH author records for MOBI6 and KF8', () async {
+    const service = ConversionService();
+    for (final format in ['mobi', 'azw3']) {
+      final output = await service.convert(fileName: 'book.txt',
+        input: Uint8List.fromList(utf8.encode('Текст книги.')),
+        outputFormat: format, metadataEdits: const {'authors': ['Первый', 'Второй']});
+      final bytes = output.bytes, view = ByteData.sublistView(bytes);
+      final header = view.getUint32(78);
+      final exth = header + 16 + view.getUint32(header + 20);
+      var pos = exth + 12;
+      final authors = <String>[];
+      for (var i = 0; i < view.getUint32(exth + 8); i++) {
+        final type = view.getUint32(pos), size = view.getUint32(pos + 4);
+        if (type == 100) authors.add(utf8.decode(bytes.sublist(pos + 8, pos + size)));
+        pos += size;
+      }
+      expect(authors, ['Первый', 'Второй']);
+      final metadata = await service.inspectBookMetadata(fileName: 'book.$format', input: bytes);
+      expect(metadata['authors'], ['Первый', 'Второй']);
+    }
+  });
+
+  test('preserves multiple EPUB creators when converting to Kindle formats', () async {
+    const service = ConversionService();
+    final epub = await service.convert(fileName: 'book.txt',
+      input: Uint8List.fromList(utf8.encode('Текст книги.')),
+      outputFormat: 'epub', metadataEdits: const {'authors': ['Первый', 'Второй']});
+    for (final format in ['mobi', 'azw3']) {
+      final output = await service.convert(fileName: epub.fileName,
+        input: epub.bytes, outputFormat: format);
+      final metadata = await service.inspectBookMetadata(fileName: 'book.$format', input: output.bytes);
+      expect(metadata['authors'], ['Первый', 'Второй']);
+    }
+  });
+
 
   test('decodes bounded HUFF/CDIC and rejects recursive phrases', () {
     final (huff, cdic) = huffFixture();

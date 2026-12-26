@@ -1,3 +1,10 @@
+## Stage 4.598 — Multiple-author Kindle metadata
+
+- Preserve all EPUB creators in the Android book model and metadata inspector.
+- Write separate EXTH author records for Android MOBI6/KF8 and native KF8 exports.
+- Test explicit metadata edits and EPUB/native/Android-to-Kindle conversion with two authors.
+- Synchronize version 0.4.598 and Android build 4598. Desktop releases remain deferred.
+
 ## Stage 4.597 — MOBI6 image and header interoperability
 
 - Write relative image indices, first-non-text records and explicit absent dictionary/NCX indices on all platforms.

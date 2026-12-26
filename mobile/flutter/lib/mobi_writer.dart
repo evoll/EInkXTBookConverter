@@ -65,7 +65,10 @@ Uint8List writeMobi6({
     exthParts.add(record);
     exthCount++;
   }
-  for (final field in <int, String>{100: author, 101: publisher, 103: description,
+  for (final name in author.split(';').map((s) => s.trim()).where((s) => s.isNotEmpty)) {
+    addMetadata(100, utf8.encode(name));
+  }
+  for (final field in <int, String>{101: publisher, 103: description,
     104: identifier, 106: date, 503: actualTitle, 524: language}.entries) {
     addMetadata(field.key, utf8.encode(field.value));
   }

@@ -19,6 +19,27 @@ def test_kf8_index_splits_unicode_cncx_records():
     assert cncx[offsets[299]] == entries[299][2]
 
 
+def test_kf8_writes_separate_author_records(tmp_path):
+    book = BookDocument(metadata=BookMetadata(title="Book", authors=["Первый", "Второй"]),
+                        bodies=[ContentNode("body", children=[ContentNode("p", text="Текст")])])
+    output = tmp_path / "authors.azw3"
+    export_kf8(book, output)
+    raw = output.read_bytes()
+    header = int.from_bytes(raw[78:82], "big")
+    exth = header + 16 + int.from_bytes(raw[header + 20:header + 24], "big")
+    count = int.from_bytes(raw[exth + 8:exth + 12], "big")
+    pos = exth + 12
+    authors = []
+    for _ in range(count):
+        kind = int.from_bytes(raw[pos:pos + 4], "big")
+        size = int.from_bytes(raw[pos + 4:pos + 8], "big")
+        if kind == 100:
+            authors.append(raw[pos + 8:pos + size].decode("utf-8"))
+        pos += size
+    assert authors == ["Первый", "Второй"]
+    assert import_kf8(output).metadata.authors == authors
+
+
 def test_native_kf8_export_roundtrip_metadata_toc_cover_and_image(tmp_path):
     image = bytes([0x89]) + b"PNG\r\n\x1a\n" + b"TEST_IMAGE"
     body = ContentNode("body", children=[
