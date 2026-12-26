@@ -1,3 +1,10 @@
+## Stage 4.608 — Native KF8 internal links
+
+- Encode resolvable local and cross-document hyperlinks using KF8 fragment positions.
+- Recover these targets in native imports and keep document-scoped IDs through EPUB export.
+- Verify note references, backlinks and duplicate IDs with native round trips and KindleUnpack.
+- Synchronize version 0.4.608 and Android build 4608. Desktop releases remain deferred.
+
 ## Stage 4.607 — Independent corpus extraction
 
 - Verify selected public DOCX/PDF Kindle outputs with pinned KindleUnpack in CI.

@@ -264,3 +264,60 @@ def test_kf8_preserves_source_toc_labels_and_nonheading_targets(tmp_path):
     book.properties["rebuild_toc"] = True
     export_kf8(book, output)
     assert [e["label"] for e in import_kf8(output).properties["native_toc_entries"]] == ["Original heading"]
+
+
+def test_kf8_cross_document_links_keep_document_scoped_targets(tmp_path):
+    import xml.etree.ElementTree as ET
+    from einkxt_book_converter.exporters.epub import export_epub
+
+    book = BookDocument(metadata=BookMetadata(title="Links"), bodies=[
+        ContentNode("body", children=[
+            ContentNode("h1", text="First", attributes={"id": "same"}),
+            ContentNode("a", text="Note", attributes={"href": "notes.xhtml#same", "id": "ref"}),
+            ContentNode("a", text="Local", attributes={"href": "#same"}),
+            ContentNode("a", text="External", attributes={"href": "https://example.org/"}),
+        ]),
+        ContentNode("body", children=[
+            ContentNode("h2", text="Second", attributes={"id": "same"}),
+            ContentNode("a", text="Back", attributes={"href": "chapter.xhtml#ref"}),
+        ]),
+    ], properties={"epub_spine_files": ["text/chapter.xhtml", "text/notes.xhtml"]})
+    output = tmp_path / "links.azw3"
+    export_kf8(book, output)
+    restored = import_kf8(output)
+    links = {node.text: node.attributes["href"] for node in restored.walk()
+             if node.tag == "a"}
+    assert links == {
+        "Note": "kf8-section-0002.xhtml#same",
+        "Local": "kf8-section-0001.xhtml#same",
+        "Back": "kf8-section-0001.xhtml#ref",
+        "External": "https://example.org/",
+    }
+    epub = tmp_path / "links.epub"
+    export_epub(restored, epub)
+    with zipfile.ZipFile(epub) as archive:
+        actual = {}
+        for name in archive.namelist():
+            if "/text/" in name and name.endswith(".xhtml"):
+                for node in ET.fromstring(archive.read(name)).iter():
+                    if node.tag.endswith("}a"):
+                        actual[node.text] = node.attrib["href"]
+        assert actual["Note"].endswith("chapter-0002.xhtml#same")
+        assert actual["Local"].endswith("chapter-0001.xhtml#same")
+        assert actual["Back"].endswith("chapter-0001.xhtml#ref")
+    mobi = pytest.importorskip("mobi")
+    import shutil
+    root, unpacked = mobi.extract(str(output))
+    try:
+        with zipfile.ZipFile(unpacked) as archive:
+            links = {}
+            for name in archive.namelist():
+                if name.startswith("OEBPS/Text/") and name.endswith(".xhtml"):
+                    for node in ET.fromstring(archive.read(name)).iter():
+                        if node.tag.endswith("}a"):
+                            links[node.text] = node.attrib["href"]
+            assert links["Note"] == "part0001.xhtml#same"
+            assert links["Local"] == "part0000.xhtml#same"
+            assert links["Back"] == "part0000.xhtml#ref"
+    finally:
+        shutil.rmtree(root)

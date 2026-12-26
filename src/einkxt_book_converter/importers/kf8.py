@@ -21,6 +21,51 @@ MAX_INDEX_ENTRIES = 100_000
 MAX_CNCX_PHRASES = 100_000
 
 
+
+_POSITION_LINK = re.compile(rb"kindle:pos:fid:([0-9A-V]{1,8}):off:([0-9A-V]{1,10})", re.IGNORECASE)
+_TAG = re.compile(rb"""<[a-zA-Z](?:[^>"']|"[^"]*"|'[^']*')*>""")
+_ID = re.compile(rb"""\sid\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))""", re.IGNORECASE)
+
+
+def _position_key(value: str):
+    try:
+        match = _POSITION_LINK.fullmatch(value.encode("ascii"))
+    except UnicodeEncodeError:
+        return None
+    if match:
+        return tuple(int(part, 32) for part in match.groups())
+    return None
+
+
+def _link_anchors(payload: bytes, offsets, codec: str):
+    """Resolve position references to their nearest preceding element ID."""
+    from html import unescape
+
+    targets = sorted({offset for offset in offsets if 0 <= offset <= len(payload)})
+    result = {}
+    if not targets:
+        return result
+    cursor = 0
+    anchor = ""
+    for match in _TAG.finditer(payload):
+        while cursor < len(targets) and targets[cursor] < match.start():
+            result[targets[cursor]] = anchor
+            cursor += 1
+        identifier = _ID.search(match.group())
+        if identifier:
+            anchor = unescape(next(value for value in identifier.groups() if value is not None)
+                              .decode(codec, "replace"))
+        while cursor < len(targets) and targets[cursor] <= match.end():
+            # A zero offset denotes the fragment start, not its first anchor.
+            result[targets[cursor]] = anchor if targets[cursor] else ""
+            cursor += 1
+        if cursor == len(targets):
+            break
+    while cursor < len(targets):
+        result[targets[cursor]] = anchor if targets[cursor] else ""
+        cursor += 1
+    return result
+
 def _u16(data: bytes, offset: int) -> int:
     if offset < 0 or offset + 2 > len(data):
         raise MobiImportError("Truncated KF8 16-bit field.")
@@ -366,6 +411,19 @@ def import_kf8(path: Path) -> BookDocument:
         section = (ftags.get(3) or [None])[0]
         if fid is not None and section is not None:
             fragment_section_by_fid[fid] = section
+    link_offsets = {}
+    link_count = 0
+    for match in re.finditer(rb"""\shref\s*=\s*["'](kindle:pos:fid:[0-9A-V]{1,8}:off:[0-9A-V]{1,10})["']""",
+                             raw_flow, re.IGNORECASE):
+        fid, position = _position_key(match.group(1).decode("ascii"))
+        if fid in fragment_section_by_fid:
+            offsets = link_offsets.setdefault(fid, set())
+            if position not in offsets:
+                link_count += 1
+                if link_count > MAX_INDEX_ENTRIES:
+                    raise MobiImportError("KF8 internal link target limit exceeded.")
+                offsets.add(position)
+    link_destinations = {}
     native_toc = []
     heading_targets = {}
     resolved_anchors = set()
@@ -488,6 +546,9 @@ def import_kf8(path: Path) -> BookDocument:
             payload = raw_flow[source_at:source_at + frag_length]
             fid = (ftags.get(4) or [None])[0]
             targets = heading_targets.get(fid, {})
+            if fid in link_offsets:
+                for position, anchor in _link_anchors(payload, link_offsets[fid], codec).items():
+                    link_destinations[(fid, position)] = (len(doc.bodies), anchor)
             if targets:
                 # Resolve targets at element boundaries without changing content.
                 from html import unescape
@@ -553,6 +614,21 @@ def import_kf8(path: Path) -> BookDocument:
                     node.attributes[attr] = target
     if not doc.bodies:
         raise MobiImportError("AZW3 skeleton/fragment indices produced no readable XHTML sections.")
+
+    if link_destinations:
+        from urllib.parse import quote
+        spine = [f"kf8-section-{index + 1:04d}.xhtml" for index in range(len(doc.bodies))]
+        resolved_links = 0
+        for node in doc.walk():
+            key = _position_key(node.attributes.get("href", ""))
+            destination = link_destinations.get(key)
+            if destination is None:
+                continue
+            body_index, anchor = destination
+            node.attributes["href"] = spine[body_index] + ("#" + quote(anchor, safe="") if anchor else "")
+            resolved_links += 1
+        if resolved_links:
+            doc.properties["epub_spine_files"] = spine
     if native_toc:
         for item in native_toc:
             body_index = item["body_index"]

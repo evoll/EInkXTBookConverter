@@ -118,6 +118,66 @@ def _make_index(tag_rows, entries, *, cnc_count=1, label_tag=None):
     return first_record, bytes(entry_record), cnc_records, cnc_offsets
 
 
+
+def _position_uri(body_index: int, offset: int) -> str:
+    return f"kindle:pos:fid:{_base32(body_index)}:off:{_base32(offset, 10)}"
+
+
+def _prepare_internal_links(bodies, spine):
+    """Replace resolvable local links with fixed-width placeholders."""
+    ids_by_body = [{element.get("id") for element in body.iter() if element.get("id")}
+                   for body in bodies]
+    id_owners = {}
+    for body_index, identifiers in enumerate(ids_by_body):
+        for identifier in identifiers:
+            id_owners.setdefault(identifier, []).append(body_index)
+    source_paths = [posixpath.normpath(unquote(href.split("#", 1)[0].split("?", 1)[0]))
+                    for href in spine]
+    path_owners = {href: index for index, href in enumerate(source_paths) if index < len(bodies)}
+    existing_hrefs = {element.get("href") for body in bodies for element in body.iter()
+                      if element.get("href")}
+    placeholders = {}
+    width = len(_position_uri(0, 0))
+    serial = 0
+    for body_index, body in enumerate(bodies):
+        for element in body.iter():
+            if local_name(element.tag) != "a":
+                continue
+            href = element.get("href", "")
+            try:
+                parsed = urlsplit(href)
+            except ValueError:
+                continue
+            if not href or parsed.scheme or parsed.netloc or parsed.query:
+                continue
+            anchor = unquote(parsed.fragment)
+            target = body_index
+            if parsed.path:
+                if body_index >= len(source_paths):
+                    continue
+                path = posixpath.normpath(posixpath.join(
+                    posixpath.dirname(source_paths[body_index]), unquote(parsed.path)))
+                target = path_owners.get(path)
+                if target is None:
+                    continue
+            elif not anchor:
+                continue
+            elif anchor not in ids_by_body[body_index]:
+                owners = id_owners.get(anchor, [])
+                if len(owners) != 1:
+                    continue
+                target = owners[0]
+            if anchor and anchor not in ids_by_body[target]:
+                continue
+            while True:
+                serial += 1
+                placeholder = "einkxt:link:" + str(serial).zfill(width - len("einkxt:link:"))
+                if placeholder not in existing_hrefs:
+                    break
+            placeholders[placeholder.encode("ascii")] = (target, anchor)
+            element.set("href", placeholder)
+    return placeholders
+
 def _valid_image(media: str, data: bytes) -> bool:
     if media == "image/jpeg":
         return data.startswith(b"\xff\xd8\xff")
@@ -182,6 +242,8 @@ def export_kf8(book: BookDocument, path: Path) -> None:
     # Each source body gets its own skeleton/fragment pair so the importer
     # and native conversion validation preserve the spine/body count.
     body_fragments = []
+    body_elements = []
+    headings_by_body = []
     heading_targets = []
     anchor_targets = {}
     preserve_toc = not book.properties.get("rebuild_toc", False) and (
@@ -225,6 +287,11 @@ def export_kf8(book: BookDocument, path: Path) -> None:
                 element.set("id", anchor)
                 used_ids.add(anchor)
             headings.append((label, int(tag[1]) - 1))
+        body_elements.append(body_element)
+        headings_by_body.append(headings)
+
+    placeholders = _prepare_internal_links(body_elements, book.properties.get("epub_spine_files", []))
+    for body_index, (body_element, headings) in enumerate(zip(body_elements, headings_by_body)):
         pieces = []
         if body_element.text:
             from html import escape
@@ -240,9 +307,9 @@ def export_kf8(book: BookDocument, path: Path) -> None:
             pieces.append(serialized)
         fragment = "".join(pieces).encode("utf-8") or b"<p></p>"
         body_fragments.append(fragment)
-        if preserve_toc:
+        if preserve_toc or placeholders:
             from html import unescape
-            for tag in re.finditer(rb"<[a-zA-Z][^>]*>", fragment):
+            for tag in re.finditer(rb"""<[a-zA-Z](?:[^>"']|"[^"]*"|'[^']*')*>""", fragment):
                 identifier = re.search(rb'\sid="([^"]+)"', tag.group(), re.IGNORECASE)
                 if identifier:
                     anchor = unescape(identifier.group(1).decode("utf-8"))
@@ -253,6 +320,26 @@ def export_kf8(book: BookDocument, path: Path) -> None:
             raise ValueError("Cannot locate KF8 headings in serialized XHTML.")
         heading_targets.extend((item[0], item[1], body_index, match.end())
                                for item, match in zip(headings, positions) if item)
+
+    if placeholders:
+        def resolve_link(match):
+            target = placeholders.get(match.group(1))
+            if target is None:
+                return match.group()
+            body_index, anchor = target
+            offset = anchor_targets.get((body_index, anchor)) if anchor else 0
+            if offset is None:
+                raise ValueError("Cannot locate KF8 internal link target in serialized XHTML.")
+            return b' href="' + _position_uri(body_index, offset).encode("ascii") + b'"'
+
+        # Both values have the same encoded length, keeping NCX and fragment
+        # offsets valid even when links precede their own destination.
+        def replace_anchor(match):
+            return re.sub(rb' href="(einkxt:link:[0-9]+)"', resolve_link, match.group())
+
+        body_fragments = [re.sub(rb"""<a\b(?:[^<>"']|"[^"]*"|'[^']*')*>""",
+                                 replace_anchor, fragment, flags=re.IGNORECASE)
+                          for fragment in body_fragments]
 
     raw_flow_parts = []
     skeleton_entries = []
