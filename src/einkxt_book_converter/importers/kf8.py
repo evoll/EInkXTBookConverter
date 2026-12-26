@@ -349,7 +349,12 @@ def _find_kf8_combo_record(records: list[bytes], old_rec0: bytes) -> int | None:
 
 
 def import_kf8(path: Path) -> BookDocument:
-    records = _read_pdb(path)
+    path = Path(path)
+    return _import_kf8_records(path, _read_pdb(path))
+
+
+def _import_kf8_records(path: Path, records: list[bytes]) -> BookDocument:
+    """Import a previously validated PalmDB record snapshot without re-reading it."""
     rec0 = records[0]
     if len(rec0) < 40 or rec0[16:20] != b"MOBI":
         raise MobiImportError("AZW3 record 0 has no MOBI header.")
@@ -529,8 +534,6 @@ def import_kf8(path: Path) -> BookDocument:
         first_fid = frag_cursor
         selected = fragments[frag_cursor:frag_cursor + num_frag]
         frag_cursor += num_frag
-        if not num_frag:
-            continue
         if offset < flow0_start or offset + length > flow0_end:
             raise MobiImportError("AZW3 skeleton is outside primary FDST flow.")
         reconstruction_work += length

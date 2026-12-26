@@ -246,3 +246,33 @@ def test_kf8_reconstruction_work_limit(tmp_path, monkeypatch):
     monkeypatch.setattr(kf8, "MAX_RECONSTRUCTION_WORK", 100)
     with pytest.raises(MobiImportError, match="reconstruction exceeds"):
         import_kf8(source)
+
+
+def test_mobi_dispatch_reuses_snapshot_for_kf8_and_combo(tmp_path, monkeypatch):
+    from einkxt_book_converter.importers.mobi import import_mobi
+    from tools.kf8_regression_fixture import combo_book, multifragment_book
+    original = Path.open
+    for name, create in (("standalone.azw3", multifragment_book), ("combined.mobi", combo_book)):
+        source = tmp_path / name
+        create(source)
+        reads = []
+        def counted_open(path, *args, **kwargs):
+            if path == source and args and args[0] == "rb":
+                reads.append(path)
+            return original(path, *args, **kwargs)
+        with monkeypatch.context() as patch:
+            patch.setattr(Path, "open", counted_open)
+            book = import_mobi(source)
+        assert reads == [source]
+        assert book.source_format == "azw3"
+        assert any(node.text == "Second text" for node in book.walk())
+
+
+def test_kf8_keeps_complete_skeleton_without_fragments(tmp_path):
+    from tools.kf8_regression_fixture import skeleton_only_book
+    source = tmp_path / "skeleton.azw3"
+    skeleton_only_book(source)
+    book = import_kf8(source)
+    assert len(book.bodies) == 2
+    assert [node.text for node in book.walk() if node.tag == "p"] == [
+        "Skeleton-only text", "Inserted text"]

@@ -54,6 +54,8 @@ def main() -> None:
             ContentNode("body", children=[ContentNode("h2", text="Вторая глава"), ContentNode("p", text="Второй текст.")]),
         ])
         export_kf8(chapters, root / "chapters.azw3")
+        from kf8_regression_fixture import skeleton_only_book
+        skeleton_only_book(root / "skeleton-only.azw3")
         (root / "combo.mobi").write_bytes(combine_mobi_kf8(
             (root / "native.mobi").read_bytes(), (root / "native.azw3").read_bytes()))
     elif action == "verify":

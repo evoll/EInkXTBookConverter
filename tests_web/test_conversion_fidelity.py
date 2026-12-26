@@ -1389,3 +1389,40 @@ def test_browser_kf8_multiple_fragments_keep_markup_navigation_and_row_id(browse
     assert all(item[1] for item in result["headings"])
     assert result["paragraphs"] == ["First text Next", "Second text"]
     assert result["link"] == "#target"
+
+
+def test_browser_mobi_combo_prefers_modern_kf8_content(browser_page, tmp_path):
+    from tools.kf8_regression_fixture import combo_book
+    source = tmp_path / "combined.mobi"
+    combo_book(source)
+    result = browser_page.evaluate("""async input=>{
+      const {readMobi}=await import('./mobi-browser.js');
+      const {readKf8}=await import('./kf8-browser.js');
+      const {convertBook,unzip}=await import('./local-converter.js');
+      const bytes=Uint8Array.from(atob(input),c=>c.charCodeAt(0));
+      const file=new File([bytes],'combined.mobi');
+      let reads=0;
+      const wrapped={name:file.name,size:file.size,arrayBuffer:async()=>{reads++;return file.arrayBuffer();}};
+      const book=await readMobi(wrapped),direct=await readKf8(file);
+      const converted=await convertBook(file,'epub3',{rebuild_toc:false});
+      const zip=await unzip(converted.blob);
+      return {reads,html:book.chapters.map(c=>c.html).join(''),direct:direct.chapters.map(c=>c.html).join(''),
+        epub:[...zip].filter(([p])=>p.endsWith('.xhtml')).map(([,b])=>new TextDecoder().decode(b)).join('')};
+    }""", base64.b64encode(source.read_bytes()).decode())
+    assert result["reads"] == 1
+    assert result["html"] == result["direct"]
+    assert "First text" in result["epub"] and "Second text" in result["epub"]
+    assert "Legacy-only text" not in result["epub"]
+    assert 'href="#target"' in result["html"]
+
+
+def test_browser_kf8_keeps_complete_skeleton_without_fragments(browser_page, tmp_path):
+    from tools.kf8_regression_fixture import skeleton_only_book
+    source = tmp_path / "skeleton.azw3"
+    skeleton_only_book(source)
+    result = browser_page.evaluate("""async input=>{
+      const {readKf8}=await import('./kf8-browser.js');
+      const book=await readKf8(new File([Uint8Array.from(atob(input),c=>c.charCodeAt(0))],'skeleton.azw3'));
+      return book.chapters.map(c=>new DOMParser().parseFromString(c.html,'text/html').body.textContent);
+    }""", base64.b64encode(source.read_bytes()).decode())
+    assert result == ["FirstSkeleton-only text", "SecondInserted text"]

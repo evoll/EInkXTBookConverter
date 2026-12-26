@@ -459,7 +459,6 @@ MobiSource readKf8(Uint8List data) {
     if (pair.length < 2 || num > fragments.length - cursor || num > 4096) {
       throw const FormatException('Invalid KF8 skeleton.');
     }
-    if (num == 0) continue;
     final offset = pair[0], length = pair[1];
     if (offset < flowStart || offset + length > flowEnd) throw const FormatException('Invalid KF8 skeleton range.');
     work += length;

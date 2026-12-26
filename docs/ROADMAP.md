@@ -1,3 +1,10 @@
+## Stage 4.612 — KF8 combo and complete skeleton interoperability
+
+- Prefer the modern KF8 segment when browser-local input contains a valid MOBI/KF8 combo; preserve the already-read source buffer.
+- Reuse the validated PalmDB record snapshot for native MOBI-to-KF8 dispatch instead of reopening the file.
+- Retain complete XHTML skeletons without inserted fragments across native, Web and offline Android readers.
+- Add distinct legacy/modern content and complete-skeleton fixtures; synchronize version 0.4.612 and Android build 4612. Desktop releases remain deferred.
+
 ## Stage 4.611 — Android KF8 positional note links
 
 - Encode resolvable local note references and backlinks as byte-accurate KF8 fragment positions in the offline Android writer.

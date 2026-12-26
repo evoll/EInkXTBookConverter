@@ -135,6 +135,9 @@ void main() {
       sections: const [(label: 'One', level: 1), (label: 'Two', level: 2)]);
     await File('$directory/android-links.azw3').writeAsBytes(linked);
 
+    final skeletonOnly = readKf8(await File('$directory/skeleton-only.azw3').readAsBytes());
+    expect(skeletonOnly.html, contains('Skeleton-only text'));
+    expect(skeletonOnly.html, contains('Inserted text'));
     final combo = await File('$directory/combo.mobi').readAsBytes();
     final combined = await service.convert(fileName: 'combo.mobi', input: combo, outputFormat: 'mobi');
     await File('$directory/android-from-combo.mobi').writeAsBytes(combined.bytes);

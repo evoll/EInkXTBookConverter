@@ -50,3 +50,55 @@ def multifragment_book(path: Path) -> None:
         table.extend(struct.pack(">II", position, i))
         position += len(record)
     path.write_bytes(bytes(header) + bytes(table) + b"".join(records))
+
+
+def combo_book(path: Path) -> None:
+    from einkxt_book_converter.book_model import BookDocument, BookMetadata, ContentNode
+    from einkxt_book_converter.exporters.mobi import export_mobi
+    from tools.mobile_mobi_interop import combine_mobi_kf8
+
+    legacy = path.with_suffix(".legacy.mobi")
+    modern = path.with_suffix(".modern.azw3")
+    old = BookDocument(metadata=BookMetadata(title="Legacy"), bodies=[
+        ContentNode("body", children=[ContentNode("p", text="Legacy-only text")])
+    ])
+    export_mobi(old, legacy)
+    multifragment_book(modern)
+    path.write_bytes(combine_mobi_kf8(legacy.read_bytes(), modern.read_bytes()))
+
+
+def skeleton_only_book(path: Path) -> None:
+    """A primary XHTML skeleton can be complete without inserted fragments."""
+    first = b"<html><body><h1>First</h1><p>Skeleton-only text</p></body></html>"
+    second = b"<html><body><h2>Second</h2><p></p></body></html>"
+    fragment = b"Inserted text"
+    raw = first + second + fragment
+    offset = len(first)
+    skel, skel_data, _, _ = _make_index(
+        [(1, 1, 1, 0), (6, 2, 2, 0), (0, 0, 0, 1)],
+        [("0", {1: [0], 6: [0, len(first)]}, ""),
+         ("1", {1: [1], 6: [offset, len(second)]}, "")], cnc_count=0)
+    frag, frag_data, frag_labels, _ = _make_index(
+        [(2, 1, 1, 0), (3, 1, 2, 0), (4, 1, 4, 0), (6, 2, 8, 0), (0, 0, 0, 1)],
+        [(str(offset + second.index(b"</p>")), {2: [0], 3: [1], 4: [0], 6: [0, len(fragment)]},
+          "kindle:pos:fid:0000:off:0000000000")], label_tag=2)
+    header = bytearray(264)
+    struct.pack_into(">H", header, 0, 1)
+    struct.pack_into(">IHH", header, 4, len(raw), 1, 4096)
+    header[16:20] = b"MOBI"
+    struct.pack_into(">III", header, 20, 248, 248, 65001)
+    struct.pack_into(">I", header, 36, 8)
+    struct.pack_into(">I", header, 108, 0xffffffff)
+    struct.pack_into(">I", header, 192, 2)
+    struct.pack_into(">III", header, 244, 0xffffffff, 5, 3)
+    fdst = b"FDST" + struct.pack(">IIII", 20, 1, 0, len(raw))
+    records = [bytes(header), raw, fdst, skel, skel_data, frag, frag_data, *frag_labels]
+    pdb = bytearray(78)
+    pdb[60:68] = b"BOOKMOBI"
+    struct.pack_into(">H", pdb, 76, len(records))
+    table = bytearray()
+    position = 78 + len(records) * 8
+    for i, record in enumerate(records):
+        table.extend(struct.pack(">II", position, i))
+        position += len(record)
+    path.write_bytes(bytes(pdb) + bytes(table) + b"".join(records))
