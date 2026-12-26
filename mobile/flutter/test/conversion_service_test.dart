@@ -365,6 +365,31 @@ void main() {
     expect(text, isNot(contains('VU5JUVVFQklOQVJZ')));
   });
 
+  for (final extension in ['docx', 'odt', 'epub']) {
+    test('rejects excessive $extension XML nesting', () async {
+      final deep = '<root>${'<item>' * 300}text${'</item>' * 300}</root>';
+      final archive = Archive();
+      if (extension == 'epub') {
+        final original = ZipDecoder().decodeBytes(_testEpub());
+        for (final file in original.files) {
+          archive.add(file.name == 'OEBPS/text/one.xhtml'
+              ? ArchiveFile.string(file.name, deep)
+              : file);
+        }
+      } else {
+        if (extension == 'odt') {
+          archive.add(ArchiveFile.string('mimetype', 'application/vnd.oasis.opendocument.text'));
+        }
+        archive.add(ArchiveFile.string(extension == 'docx' ? 'word/document.xml' : 'content.xml', deep));
+      }
+      final bytes = Uint8List.fromList(ZipEncoder().encodeBytes(archive));
+      await expectLater(
+        service.convert(fileName: 'deep.$extension', input: bytes, outputFormat: 'fb2'),
+        throwsA(isA<FormatException>().having((e) => e.message, 'message', contains('nesting'))),
+      );
+    });
+  }
+
   test('rejects excessive FB2 XML nesting', () async {
     final open = List.filled(300, '<section>').join();
     final close = List.filled(300, '</section>').join();

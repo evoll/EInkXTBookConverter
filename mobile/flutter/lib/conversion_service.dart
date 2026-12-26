@@ -493,7 +493,7 @@ class ConversionService {
         final updated = replaceCss(css, target, replacement);
         if (updated != css) updates[source] = Uint8List.fromList(utf8.encode(updated));
       } else {
-        final document = XmlDocument.parse(utf8.decode(sourceBytes, allowMalformed: false));
+        final document = _parseBoundedXml(utf8.decode(sourceBytes, allowMalformed: false));
         final attributeName = issue['attribute']?.toString() ?? '';
         final beforeIssueChanges = changedReferences;
         for (final element in document.descendants.whereType<XmlElement>()) {
@@ -595,13 +595,13 @@ class ConversionService {
       if (bytes.length != file.size) throw FormatException('Повреждённая ZIP-запись EPUB: $path');
       return utf8.decode(bytes, allowMalformed: false);
     }
-    final container = XmlDocument.parse(readPart('META-INF/container.xml'));
+    final container = _parseBoundedXml(readPart('META-INF/container.xml'));
     final rootfile = container.descendants.whereType<XmlElement>().firstWhere(
       (e) => e.name.local == 'rootfile' && e.getAttribute('media-type') == 'application/oebps-package+xml',
       orElse: () => throw const FormatException('В EPUB не найден OPF rootfile.'),
     );
     final opfPath = _resolveEpubPath('', rootfile.getAttribute('full-path') ?? '');
-    final opf = XmlDocument.parse(readPart(opfPath));
+    final opf = _parseBoundedXml(readPart(opfPath));
     XmlElement? manifest;
     XmlElement? spine;
     for (final element in opf.descendants.whereType<XmlElement>()) {
@@ -714,7 +714,7 @@ class ConversionService {
       final file = files[path];
       if (file == null || !file.isFile) continue;
       try {
-        final document = XmlDocument.parse(utf8.decode(file.content, allowMalformed: false));
+        final document = _parseBoundedXml(utf8.decode(file.content, allowMalformed: false));
         for (final element in document.descendants.whereType<XmlElement>()) {
           for (final attribute in element.attributes) {
             final name = attribute.name.local.toLowerCase();
@@ -811,7 +811,7 @@ class ConversionService {
       final file = files[path];
       if (file == null || !file.isFile) continue;
       try {
-        final document = XmlDocument.parse(utf8.decode(file.content, allowMalformed: false));
+        final document = _parseBoundedXml(utf8.decode(file.content, allowMalformed: false));
         documents[path] = document;
         final counts = <String, int>{};
         for (final element in document.descendants.whereType<XmlElement>()) {
@@ -2287,7 +2287,7 @@ class ConversionService {
       } catch (_) {
         throw const FormatException('Некорректный XML FB3.');
       }
-      _validateFictionBookDepth(document.rootElement);
+      _validateXmlDepth(document.rootElement);
       return document;
     }
     Map<String, Map<String, String>> readRelationships(String sourcePart) {
@@ -2529,7 +2529,7 @@ class ConversionService {
   }
 
   Uint8List _writeFb3Package(BookContent book) {
-    final fb2 = XmlDocument.parse(_writeFb2(book));
+    final fb2 = _parseBoundedXml(_writeFb2(book));
     final sourceBodies = <XmlElement>[];
     final binaries = <String, XmlElement>{};
     for (final element in fb2.descendants.whereType<XmlElement>()) {
@@ -2753,7 +2753,7 @@ class ConversionService {
       throw const FormatException('EPUB содержит неверную или сжатую запись mimetype.');
     }
 
-    final container = XmlDocument.parse(_epubText(archive, 'META-INF/container.xml'));
+    final container = _parseBoundedXml(_epubText(archive, 'META-INF/container.xml'));
     XmlElement? rootfile;
     for (final candidate in container.descendants.whereType<XmlElement>()) {
       if (candidate.name.local == 'rootfile' &&
@@ -2767,7 +2767,7 @@ class ConversionService {
       throw const FormatException('В EPUB не найден rootfile OPF-пакета.');
     }
     final opfPath = _resolveEpubPath('', packageReference);
-    final opf = XmlDocument.parse(_epubText(archive, opfPath));
+    final opf = _parseBoundedXml(_epubText(archive, opfPath));
     XmlElement? metadata;
     XmlElement? manifest;
     XmlElement? spine;
@@ -2862,7 +2862,7 @@ class ConversionService {
     }
     final navigationLevels = <String, int>{};
     if (navigationPath != null && archive.find(navigationPath) != null) {
-      final navigation = XmlDocument.parse(_epubText(archive, navigationPath));
+      final navigation = _parseBoundedXml(_epubText(archive, navigationPath));
       XmlElement? toc;
       for (final element in navigation.descendants.whereType<XmlElement>()) {
         if (element.name.local.toLowerCase() == 'nav') {
@@ -3022,7 +3022,7 @@ class ConversionService {
     // indexing so the main archive remains readable during prose extraction.
     final noteArchive = ZipDecoder().decodeBytes(bytes, throwOnError: true);
     void indexNotes(String path, {required bool discoverLinks}) {
-      final document = XmlDocument.parse(_epubText(noteArchive, path));
+      final document = _parseBoundedXml(_epubText(noteArchive, path));
       for (final element in document.descendants.whereType<XmlElement>()) {
         final kind = epubNoteKind(element);
         final id = element.getAttribute('id');
@@ -3125,7 +3125,7 @@ class ConversionService {
     }
 
     for (final chapterPath in readingOrder) {
-      final chapter = XmlDocument.parse(_epubText(archive, chapterPath));
+      final chapter = _parseBoundedXml(_epubText(archive, chapterPath));
       XmlElement? body;
       for (final element in chapter.descendants.whereType<XmlElement>()) {
         if (element.name.local.toLowerCase() == 'body') { body = element; break; }
@@ -3820,7 +3820,7 @@ class ConversionService {
   Map<String, String> _officeMetadataMap(Archive archive, String path) {
     final xml = _officeXml(archive, path, required: false);
     if (xml.isEmpty) return const <String, String>{};
-    final document = XmlDocument.parse(xml);
+    final document = _parseBoundedXml(xml);
     final values = <String, String>{};
     for (final element in document.descendants.whereType<XmlElement>()) {
       final value = element.innerText.trim();
@@ -4079,7 +4079,7 @@ class ConversionService {
 
   BookContent _parseDocx(Uint8List bytes, String fileName) {
     final archive = _decodeOfficeArchive(bytes, 'DOCX');
-    final contentTypesDocument = XmlDocument.parse(_officeXml(archive, '[Content_Types].xml'));
+    final contentTypesDocument = _parseBoundedXml(_officeXml(archive, '[Content_Types].xml'));
     final defaultImageTypes = <String, String>{};
     final overrideImageTypes = <String, String>{};
     for (final entry in contentTypesDocument.descendants.whereType<XmlElement>()) {
@@ -4111,7 +4111,7 @@ class ConversionService {
         }
       }
     }
-    final document = XmlDocument.parse(_officeXml(archive, 'word/document.xml'));
+    final document = _parseBoundedXml(_officeXml(archive, 'word/document.xml'));
     // Word permits custom paragraph styles to inherit an outline level.
     final styleParents = <String, String>{};
     final styleOutlines = <String, int>{};
@@ -4119,7 +4119,7 @@ class ConversionService {
     var styleLanguage = '';
     final styleXml = _officeXml(archive, 'word/styles.xml', required: false);
     if (styleXml.isNotEmpty) {
-      final styleDocument = XmlDocument.parse(styleXml);
+      final styleDocument = _parseBoundedXml(styleXml);
       for (final element in styleDocument.descendants.whereType<XmlElement>()) {
         if (element.name.local == 'lang') {
           styleLanguage = _officeAttribute(element, 'val');
@@ -4205,7 +4205,7 @@ class ConversionService {
       required: false,
     );
     if (relationshipXml.isNotEmpty) {
-      final relationships = XmlDocument.parse(relationshipXml);
+      final relationships = _parseBoundedXml(relationshipXml);
       final seenRelationshipIds = <String>{};
       for (final relationship in relationships.descendants.whereType<XmlElement>()
           .where((element) => element.name.local == 'Relationship')) {
@@ -4265,7 +4265,7 @@ class ConversionService {
       final part = notePartPaths[kind] ?? defaultPart;
       final noteXml = _officeXml(archive, part, required: false);
       if (noteXml.isEmpty) continue;
-      final noteDocument = XmlDocument.parse(noteXml);
+      final noteDocument = _parseBoundedXml(noteXml);
       var noteNumber = 0;
       for (final entry in noteDocument.descendants.whereType<XmlElement>()
           .where((element) => element.name.local == kind)) {
@@ -4293,7 +4293,7 @@ class ConversionService {
     final metadata = _officeMetadataMap(archive, 'docProps/core.xml');
     final customProperties = _officeXml(archive, 'docProps/custom.xml', required: false);
     if (customProperties.isNotEmpty) {
-      final customDocument = XmlDocument.parse(customProperties);
+      final customDocument = _parseBoundedXml(customProperties);
       for (final property in customDocument.descendants.whereType<XmlElement>()
           .where((element) => element.name.local == 'property')) {
         final key = _officeAttribute(property, 'name').toLowerCase();
@@ -4333,7 +4333,7 @@ class ConversionService {
       );
     }
     if (numberingXml.isNotEmpty) {
-      final numberingDocument = XmlDocument.parse(numberingXml);
+      final numberingDocument = _parseBoundedXml(numberingXml);
       for (final abstract in numberingDocument.descendants.whereType<XmlElement>()
           .where((element) => element.name.local == 'abstractNum')) {
         final abstractId = _officeAttribute(abstract, 'abstractNumId');
@@ -4609,7 +4609,7 @@ class ConversionService {
     final manifestXml = _officeXml(archive, 'META-INF/manifest.xml', required: false);
     final manifestMediaTypes = <String, String>{};
     if (manifestXml.isNotEmpty) {
-      final manifestDocument = XmlDocument.parse(manifestXml);
+      final manifestDocument = _parseBoundedXml(manifestXml);
       for (final entry in manifestDocument.descendants.whereType<XmlElement>()
           .where((element) => element.name.local == 'file-entry')) {
         final fullPath = _officeAttribute(entry, 'full-path');
@@ -4623,7 +4623,7 @@ class ConversionService {
         }
       }
     }
-    final document = XmlDocument.parse(_officeXml(archive, 'content.xml'));
+    final document = _parseBoundedXml(_officeXml(archive, 'content.xml'));
     final imageAltByHref = <String, String>{};
     for (final frame in document.descendants.whereType<XmlElement>()
         .where((element) => element.name.local == 'frame')) {
@@ -4680,7 +4680,7 @@ class ConversionService {
     }
     final listStyleDocuments = <XmlDocument>[document];
     final stylesXml = _officeXml(archive, 'styles.xml', required: false);
-    if (stylesXml.isNotEmpty) listStyleDocuments.add(XmlDocument.parse(stylesXml));
+    if (stylesXml.isNotEmpty) listStyleDocuments.add(_parseBoundedXml(stylesXml));
     final odtListStyles = <String, Map<int, _OfficeNumberingLevel>>{};
     for (final styleDocument in listStyleDocuments.reversed) {
       for (final listStyle in styleDocument.descendants.whereType<XmlElement>()
@@ -5892,7 +5892,13 @@ class ConversionService {
     return _parseFb2(_decode(Uint8List.fromList(fb2Entry.content)), fileName);
   }
 
-  void _validateFictionBookDepth(XmlElement root) {
+  XmlDocument _parseBoundedXml(String text) {
+    final document = XmlDocument.parse(text);
+    _validateXmlDepth(document.rootElement, format: 'XML');
+    return document;
+  }
+
+  void _validateXmlDepth(XmlElement root, {String format = 'FictionBook XML'}) {
     final stack = <Iterator<XmlElement>>[root.childElements.iterator];
     while (stack.isNotEmpty) {
       final children = stack.last;
@@ -5901,7 +5907,7 @@ class ConversionService {
         continue;
       }
       if (stack.length >= 256) {
-        throw const FormatException('FictionBook XML nesting exceeds the 256-level safety limit.');
+        throw FormatException('$format nesting exceeds the 256-level safety limit.');
       }
       stack.add(children.current.childElements.iterator);
     }
@@ -5912,7 +5918,7 @@ class ConversionService {
     if (document.rootElement.name.local != 'FictionBook') {
       throw const FormatException('The XML root is not FictionBook.');
     }
-    _validateFictionBookDepth(document.rootElement);
+    _validateXmlDepth(document.rootElement);
     XmlElement? titleInfo;
     XmlElement? mainBody;
     XmlElement? fallbackBody;

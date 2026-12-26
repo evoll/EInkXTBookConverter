@@ -10,6 +10,7 @@ from urllib.parse import unquote, urlsplit
 from pathlib import Path
 
 from ..book_model import BookDocument, BookMetadata, ContentNode
+from ..xml_nodes import validate_xml_depth
 
 
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
@@ -23,6 +24,13 @@ MAX_OFFICE_TOTAL_SIZE = 512 * 1024 * 1024
 MAX_OFFICE_MEMBERS = 100_000
 MAX_OFFICE_EXPANSION_RATIO = 1000
 MAX_RTF_FILE_SIZE = 128 * 1024 * 1024
+
+
+def _parse_office_xml(data: bytes) -> ET.Element:
+    """Bound nesting before recursive DOCX/ODT structure processing."""
+    root = ET.fromstring(data)
+    validate_xml_depth(root)
+    return root
 
 
 def _check_office_archive_file(source: Path) -> None:
@@ -117,7 +125,7 @@ def _xml_text(root: ET.Element, local: str) -> str:
 def _docx_core_metadata(archive: zipfile.ZipFile, fallback: str) -> BookMetadata:
     metadata = BookMetadata(title=fallback)
     try:
-        root = ET.fromstring(_read_office_member(archive, "docProps/core.xml"))
+        root = _parse_office_xml(_read_office_member(archive, "docProps/core.xml"))
     except (KeyError, ET.ParseError):
         return metadata
     metadata.title = _xml_text(root, "title") or fallback
@@ -132,7 +140,7 @@ def _docx_core_metadata(archive: zipfile.ZipFile, fallback: str) -> BookMetadata
     metadata.identifiers = [part.strip() for part in identifier.split(";") if part.strip()] if identifier else []
     metadata.date = _xml_text(root, "created") or _xml_text(root, "modified")
     try:
-        custom = ET.fromstring(_read_office_member(archive, "docProps/custom.xml"))
+        custom = _parse_office_xml(_read_office_member(archive, "docProps/custom.xml"))
     except (KeyError, ET.ParseError):
         custom = None
     if custom is not None:
@@ -150,7 +158,7 @@ def _docx_core_metadata(archive: zipfile.ZipFile, fallback: str) -> BookMetadata
 
 def _docx_relationships(archive: zipfile.ZipFile) -> dict[str, tuple[str, str]]:
     try:
-        root = ET.fromstring(_read_office_member(archive, "word/_rels/document.xml.rels"))
+        root = _parse_office_xml(_read_office_member(archive, "word/_rels/document.xml.rels"))
     except (KeyError, ET.ParseError):
         return {}
     result: dict[str, tuple[str, str]] = {}
@@ -167,7 +175,7 @@ def _docx_relationships(archive: zipfile.ZipFile) -> dict[str, tuple[str, str]]:
 def _docx_numbering(archive: zipfile.ZipFile) -> dict[str, dict[int, tuple[str, int, str, bool]]]:
     """Resolve each numbering instance, including level and start overrides."""
     try:
-        root = ET.fromstring(_read_office_member(archive, "word/numbering.xml"))
+        root = _parse_office_xml(_read_office_member(archive, "word/numbering.xml"))
     except (KeyError, ET.ParseError):
         return {}
 
@@ -262,7 +270,7 @@ def _docx_run_styles(archive: zipfile.ZipFile) -> tuple[dict[str, dict[str, obje
     if cached is not None:
         return cached
     try:
-        root = ET.fromstring(_read_office_member(archive, "word/styles.xml"))
+        root = _parse_office_xml(_read_office_member(archive, "word/styles.xml"))
     except (KeyError, ET.ParseError):
         root = None
     definitions = {}
@@ -441,7 +449,7 @@ def _docx_outline_styles(archive: zipfile.ZipFile) -> dict[str, int | None]:
     if cached is not None:
         return cached
     try:
-        root = ET.fromstring(_read_office_member(archive, "word/styles.xml"))
+        root = _parse_office_xml(_read_office_member(archive, "word/styles.xml"))
     except (KeyError, ET.ParseError):
         root = None
 
@@ -613,7 +621,7 @@ def _docx_note_parts(archive: zipfile.ZipFile,
                              if relation_kind == kind), None)
         member = _safe_package_resource("word", relationship) if relationship else filename
         try:
-            root = ET.fromstring(_read_office_member(archive, member))
+            root = _parse_office_xml(_read_office_member(archive, member))
         except KeyError:
             continue
         except ET.ParseError as exc:
@@ -697,7 +705,7 @@ def import_docx(path: Path) -> BookDocument:
     with archive:
         _validate_office_archive(archive, source)
         try:
-            document = ET.fromstring(_read_office_member(archive, "word/document.xml"))
+            document = _parse_office_xml(_read_office_member(archive, "word/document.xml"))
         except (KeyError, ET.ParseError) as exc:
             raise ValueError(f"DOCX document.xml is missing or invalid: {exc}") from exc
         relationships = _docx_relationships(archive)
@@ -823,7 +831,7 @@ def import_docx(path: Path) -> BookDocument:
 def _odt_metadata(archive: zipfile.ZipFile, fallback: str) -> BookMetadata:
     metadata = BookMetadata(title=fallback)
     try:
-        root = ET.fromstring(_read_office_member(archive, "meta.xml"))
+        root = _parse_office_xml(_read_office_member(archive, "meta.xml"))
     except (KeyError, ET.ParseError):
         return metadata
     metadata.title = _xml_text(root, "title") or fallback
@@ -1111,13 +1119,13 @@ def import_odt(path: Path) -> BookDocument:
     with archive:
         _validate_office_archive(archive, source)
         try:
-            root = ET.fromstring(_read_office_member(archive, "content.xml"))
+            root = _parse_office_xml(_read_office_member(archive, "content.xml"))
         except (KeyError, ET.ParseError) as exc:
             raise ValueError(f"ODT content.xml is missing or invalid: {exc}") from exc
         metadata = _odt_metadata(archive, source.stem)
         style_roots = [root]
         try:
-            style_roots.append(ET.fromstring(_read_office_member(archive, "styles.xml")))
+            style_roots.append(_parse_office_xml(_read_office_member(archive, "styles.xml")))
         except (KeyError, ET.ParseError):
             pass
         text_styles = _odt_text_style_semantics(style_roots)

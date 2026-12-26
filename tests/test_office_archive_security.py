@@ -69,3 +69,15 @@ def test_rtf_import_reads_plain_text_without_calibre(tmp_path: Path):
     extracted = " ".join(node.text or "" for node in book.walk())
     assert "Hello" in extracted
     assert "world" in extracted
+
+
+@pytest.mark.parametrize("importer,member", [
+    (office.import_docx, "word/document.xml"),
+    (office.import_odt, "content.xml"),
+])
+def test_office_import_rejects_excessive_xml_nesting(tmp_path, importer, member):
+    source = tmp_path / "deep.zip"
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr(member, "<root>" + "<item>" * 300 + "text" + "</item>" * 300 + "</root>")
+    with pytest.raises(ValueError, match="nesting exceeds"):
+        importer(source)

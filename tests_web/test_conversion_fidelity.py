@@ -1017,3 +1017,19 @@ def test_browser_fb2_metadata_survives_epub_and_fb2(browser_page):
     assert "Rights" in result["fb2"] and 'name="Series"' in result["fb2"]
     assert "Описание" in result["restored"] and "Press" in result["restored"]
     assert "Rights" in result["restored"] and 'name="Series"' in result["restored"]
+
+
+@pytest.mark.parametrize("extension,member", [("docx", "word/document.xml"), ("odt", "content.xml")])
+def test_browser_rejects_excessive_office_xml_nesting(browser_page, tmp_path, extension, member):
+    source = tmp_path / ("deep." + extension)
+    with zipfile.ZipFile(source, "w") as archive:
+        if extension == "odt":
+            archive.writestr("mimetype", "application/vnd.oasis.opendocument.text")
+        archive.writestr(member, "<root>" + "<item>" * 300 + "text" + "</item>" * 300 + "</root>")
+    result = browser_page.evaluate("""async ({data,extension}) => {
+      const {convertBook}=await import('./local-converter.js');
+      const file=new File([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],'book.'+extension);
+      try { await convertBook(file,'epub3',{}); return 'accepted'; }
+      catch (error) { return String(error); }
+    }""", {"data": base64.b64encode(source.read_bytes()).decode(), "extension": extension})
+    assert "nesting" in result

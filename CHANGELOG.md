@@ -1,3 +1,10 @@
+## Stage 4.568 — XML depth across document formats
+
+- Bound native DOCX and ODT XML before recursive processing.
+- Validate browser XML documents and Android EPUB/Office XML before recursive traversal.
+- Add native, browser and Android depth regression tests.
+- Synchronize version 0.4.568 and Android build 4568. Desktop releases remain deferred.
+
 ## Stage 4.567 — Native EPUB XML depth
 
 - Validate XML nesting before recursive EPUB sanitization and model conversion.
