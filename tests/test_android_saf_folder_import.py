@@ -59,8 +59,12 @@ def test_compound_ebook_extensions_remain_supported_by_folder_traversal() -> Non
     assert "extension.replaceFirst('.', '')" in FLUTTER_SOURCE
     assert 'normalized.isNotEmpty()' in INPUT_POLICY
     assert "fileCount[0] >= 1000" in traversal
-    assert "fileBytes > 128L * 1024L * 1024L" in traversal
-    assert "totalBytes[0] > 256L * 1024L * 1024L" in traversal
+    copy_policy = (ROOT / "mobile/flutter/android/app/src/main/kotlin/com/einkxt/flutter/SafInputCopy.kt").read_text(encoding="utf-8")
+    assert "copyBookToCache(" in traversal
+    assert "SafInputCopy.copy(input, output, 256L * 1024 * 1024 - totalBytes[0])" in SOURCE
+    assert "maxFileBytes: Long = 128L * 1024 * 1024" in copy_policy
+    assert "count.toLong() > maxFileBytes - size" in copy_policy
+    assert "count.toLong() > availableBytes - size" in copy_policy
 
 
 def test_saf_folder_traversal_fails_closed_when_provider_cannot_enumerate() -> None:

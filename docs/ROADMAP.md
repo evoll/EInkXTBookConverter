@@ -1,3 +1,9 @@
+## Stage 4.577 — SAF regression contract correction
+
+- Update the Python source contract to check the extracted bounded copy policy.
+- Retain the Kotlin behavioral tests for byte fidelity and limits.
+- Synchronize version 0.4.577 and Android build 4577. Desktop releases remain deferred.
+
 ## Stage 4.576 — Android SAF copy verification
 
 - Share bounded stream copying for individual and folder document selections.
