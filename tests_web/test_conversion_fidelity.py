@@ -1309,3 +1309,64 @@ def test_browser_epub_to_kf8_keeps_editorial_navigation(browser_page, tmp_path):
     toc = import_kf8(target).properties["native_toc_entries"]
     assert [(e["label"], e["level"], e["anchor"]) for e in toc] == [
         ("Editorial title", 1, "chapter"), ("Passage", 2, "passage")]
+
+
+def test_browser_kf8_preserves_scoped_internal_links(browser_page, tmp_path):
+    from einkxt_book_converter.importers.kf8 import import_kf8
+    import xml.etree.ElementTree as ET
+
+    result = browser_page.evaluate("""async () => {
+      const {writeKf8,readKf8}=await import('./kf8-browser.js');
+      const {convertBook,unzip}=await import('./local-converter.js');
+      const bytes=writeKf8({title:'Книга',chapters:[
+        {sourcePath:'OEBPS/text/a.xhtml',html:'<h1 id="same">Первый</h1><p id="ссылка">Текст <a href="#same">Local A</a> <a href="b.xhtml#same">Next</a> <a href="b.xhtml">Top</a> <a href="https://example.org/">External</a></p>'},
+        {sourcePath:'OEBPS/text/b.xhtml',html:'<h1 id="same">Второй</h1><p title=">"><a href="#same">Local B</a> <a href="a.xhtml#%D1%81%D1%81%D1%8B%D0%BB%D0%BA%D0%B0">Back</a></p>'}
+      ],resources:[]});
+      const file=new File([bytes],'book.azw3');
+      const book=await readKf8(file);
+      const converted=await convertBook(file,'epub3',{rebuild_toc:false});
+      const zip=await unzip(converted.blob);
+      return {raw:Array.from(bytes),chapters:book.chapters.map(c=>c.html),
+        epub:[...zip].filter(([p])=>/text\\/chapter\\d+\\.xhtml$/.test(p)).map(([p,b])=>[p,new TextDecoder().decode(b)])};
+    }""")
+    target = tmp_path / "links.azw3"
+    target.write_bytes(bytes(result["raw"]))
+    native = import_kf8(target)
+    assert len(native.bodies) == 2
+    native_links = {node.text: node.attributes["href"] for node in native.walk()
+                    if node.tag == "a"}
+    assert native_links["Next"].endswith("0002.xhtml#same")
+    assert native_links["Local A"].endswith("0001.xhtml#same")
+    assert native_links["Local B"].endswith("0002.xhtml#same")
+    assert native_links["Back"].split("#")[0].endswith("0001.xhtml")
+    assert len(result["epub"]) == 2
+    chapters = dict(result["epub"])
+    def links(path):
+        root = ET.fromstring(chapters[path])
+        return {e.text: e.attrib["href"] for e in root.iter()
+                if e.tag.endswith("}a") and "href" in e.attrib}
+    assert links("OEBPS/text/chapter0.xhtml") == {
+        "Local A": "#same", "Next": "chapter1.xhtml#same",
+        "Top": "chapter1.xhtml", "External": "https://example.org/",
+    }
+    assert links("OEBPS/text/chapter1.xhtml") == {
+        "Local B": "#same", "Back": "chapter0.xhtml#%D1%81%D1%81%D1%8B%D0%BB%D0%BA%D0%B0",
+    }
+
+    mobi = pytest.importorskip("mobi")
+    import shutil
+    root, unpacked = mobi.extract(str(target))
+    try:
+        with zipfile.ZipFile(unpacked) as archive:
+            external_links = {}
+            for name in archive.namelist():
+                if name.startswith("OEBPS/Text/") and name.endswith(".xhtml"):
+                    for node in ET.fromstring(archive.read(name)).iter():
+                        if node.tag.endswith("}a"):
+                            external_links[node.text] = node.attrib["href"]
+            assert external_links["Next"] == "part0001.xhtml#same"
+            assert external_links["Local A"] == "part0000.xhtml#same"
+            assert external_links["Local B"] == "part0001.xhtml#same"
+            assert external_links["External"] == "https://example.org/"
+    finally:
+        shutil.rmtree(root)

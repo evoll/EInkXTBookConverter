@@ -1,3 +1,10 @@
+## Stage 4.609 — Browser KF8 internal links
+
+- Encode document-scoped links as byte-accurate KF8 fragment positions in browser-local exports.
+- Restore internal destinations and backlinks when converting KF8 to EPUB; retain external URLs and Unicode anchors.
+- Exercise duplicate IDs in separate spine documents, native import and independent KindleUnpack extraction.
+- Synchronize version 0.4.609 and Android build 4609. Desktop releases remain deferred.
+
 ## Stage 4.608 — Native KF8 internal links
 
 - Encode resolvable local and cross-document hyperlinks using KF8 fragment positions.

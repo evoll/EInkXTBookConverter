@@ -1,5 +1,5 @@
 /* Bounded browser-local KF8/AZW3 XHTML skeleton/fragment importer. */
-import {createHuffDecoder} from './huffcdic-browser.js?v=4.608.0';
+import {createHuffDecoder} from './huffcdic-browser.js?v=4.609.0';
 const MAX_FILE=512*1024*1024,MAX_TEXT=256*1024*1024,utf8=new TextDecoder("utf-8");
 const r16=(b,o)=>(b[o]<<8)|b[o+1],r32=(b,o)=>((b[o]*0x1000000)+(b[o+1]<<16)+(b[o+2]<<8)+b[o+3])>>>0;
 const dec=(b,c)=>new TextDecoder(c,{fatal:false}).decode(b);
@@ -48,6 +48,27 @@ function readNavigation(records,index,fragments){
  return result;
 }
 function decodeFlow(records,r0,codec){const comp=r16(r0,0),length=r32(r0,4),count=r16(r0,8);if(length>MAX_TEXT||!count||1+count>records.length)throw Error("Invalid KF8 text length or record count.");const parts=[],huff=comp===17480?createHuffDecoder(records,r0):null;let total=0;for(const rec of records.slice(1,1+count)){const left=length-total;if(left<=0)break;const payload=textRecordPayload(rec,r0);let p;if(comp===1)p=payload.slice(0,left);else if(comp===2)p=palmDoc(payload,left);else if(comp===17480)p=huff.decode(payload,left);else throw Error("Unsupported KF8 compression "+comp);parts.push(p);total+=p.length;}if(total!==length)throw Error("Declared KF8 text length does not match decoded text.");return join(parts);}
+// Tokenize opening-tag attributes so text resembling an ID inside another attribute is ignored.
+function kfIdAttribute(tag){
+ const name=tag.match(/^<[a-z][^\s/>]*/i);if(!name)return null;
+ const re=/\s+([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
+ re.lastIndex=name[0].length;
+ for(let a;(a=re.exec(tag));){
+  if(a[1].toLowerCase()!=="id")continue;
+  const value=a[2]??a[3]??a[4];if(!value)return null;
+  return {value,index:a.index+a[0].lastIndexOf(value)};
+ }
+ return null;
+}
+function kfHasPositionLinks(raw){
+ const token=new TextEncoder().encode("kindle:pos:fid:");
+ for(let i=0;i+token.length<=raw.length;i++){
+  if((raw[i]|32)!==token[0])continue;
+  let j=1;while(j<token.length&&(raw[i+j]|32)===token[j])j++;
+  if(j===token.length)return true;
+ }
+ return false;
+}
 function safeHtml(bytes,codec){const d=new DOMParser().parseFromString(dec(bytes,codec),"text/html");d.querySelectorAll("script,iframe,object,embed,form,base,style,meta[http-equiv]").forEach(n=>n.remove());for(const e of d.body.querySelectorAll("*"))for(const a of [...e.attributes])if(/^on/i.test(a.name)||["srcdoc","srcset","style"].includes(a.name.toLowerCase())||(["href","src","xlink:href"].includes(a.name.toLowerCase())&&/^\s*(javascript|vbscript):/i.test(a.value)))e.removeAttribute(a.name);return d;}
 export async function readKf8(file,sourceBytes=null){
  if(file.size>512*1024*1024)throw Error("AZW3 exceeds the 512 MiB browser limit.");
@@ -57,7 +78,7 @@ export async function readKf8(file,sourceBytes=null){
  const fdstIndex=r32(r0,192),ncxIndex=r32(r0,244),fragIndex=r32(r0,248),skelIndex=r32(r0,252);if([fdstIndex,fragIndex,skelIndex].some(i=>i>=records.length))throw Error("KF8 FDST/SKEL/FRAG index out of range.");const fdst=records[fdstIndex];if(fdst.length<12||utf8.decode(fdst.slice(0,4))!=="FDST")throw Error("KF8 FDST record missing.");const flowCount=r32(fdst,8);if(!flowCount||flowCount>1024||12+flowCount*8>fdst.length)throw Error("Invalid KF8 FDST table.");const flows=[];for(let i=0;i<flowCount;i++)flows.push([r32(fdst,12+i*8),r32(fdst,16+i*8)]);const [flowStart,flowEnd]=flows[0];if(flowStart>flowEnd||flowEnd>raw.length)throw Error("KF8 primary flow outside decoded text.");
  const skeletons=parseIndex(records,skelIndex),fragments=parseIndex(records,fragIndex);let cursor=0;const resourceStart=r0.length>=112?r32(r0,108):0xffffffff,resources=[],recordMap=new Map();if(resourceStart!==0xffffffff&&resourceStart<records.length)for(let i=resourceStart;i<records.length;i++){const data=records[i],m=media(data);if(m){const p="kf8/images/resource-"+i+"."+ext(m);resources.push({sourcePath:p,path:p,media:m,data});recordMap.set(i,p);recordMap.set(String(i-resourceStart+1),p);}}
  const navigation=readNavigation(records,ncxIndex,fragments);
- const chapters=[],tocEntries=[],navigationByFid=new Map();let work=0,sectionIndex=0;
+ const chapters=[],tocEntries=[],navigationByFid=new Map(),linkTargets=new Map(),chapterIds=[];let work=0,sectionIndex=0,anchorCount=0;const hasPositionLinks=kfHasPositionLinks(raw);
  for(const entries of navigation.values())for(const item of entries){
   if(item.offset===null)continue;
   if(!navigationByFid.has(item.fid))navigationByFid.set(item.fid,new Map());
@@ -80,15 +101,29 @@ export async function readKf8(file,sourceBytes=null){
    work+=skeleton.length+fl;if(work>512*1024*1024)throw Error("KF8 reconstruction exceeds safety limit.");
    let payload=raw.subarray(source,source+fl);
    const fid=fr.tags[4]?.[0],targets=navigationByFid.get(fid)||new Map();
+   if(hasPositionLinks&&fid!==undefined){
+    const anchors=[],sourceText=dec(payload,"windows-1252");
+    for(const match of sourceText.matchAll(/<[a-z](?:[^<>"']|"[^"]*"|'[^']*')*>/gi)){
+     const id=kfIdAttribute(match[0]);
+     if(!id)continue;
+     if(++anchorCount>100000)throw Error("KF8 internal anchor count exceeds safety limit.");
+     const {value}=id,start=match.index+id.index;
+     let anchor=dec(payload.subarray(start,start+value.length),codec);
+     if(anchor.includes("&"))anchor=new DOMParser().parseFromString("<body>"+anchor.replace(/</g,"&lt;")+"</body>","text/html").body.textContent;
+     if(anchor)anchors.push({start:match.index,end:match.index+match[0].length,anchor});
+    }
+    linkTargets.set(fid,{bodyIndex:chapters.length,length:payload.length,anchors});
+   }
    if(targets.size){
     // Windows-1252 decoding provides one character per byte for ASCII tag offsets.
     const sourceText=new TextDecoder("windows-1252").decode(payload),lower=sourceText.toLowerCase(),parts=[];let last=0;
-    for(const match of sourceText.matchAll(/<[a-z][^>]*>/gi)){
+    for(const match of sourceText.matchAll(/<[a-z](?:[^<>"']|"[^"]*"|'[^']*')*>/gi)){
      const end=match.index+match[0].length,items=targets.get(end);
      if(!items||(!/\sid\s*=/i.test(match[0])&&!/^<h[1-6]\b/i.test(match[0])))continue;
      let marker="data-einkxt-kf8-nav-"+markerEntries.size;
      while(lower.includes(marker))marker+="x";
-     parts.push(payload.subarray(last,end-1),kfEnc.encode(" "+marker+'=""'));last=end-1;
+     const at=match[0].endsWith("/>")?end-2:end-1;
+     parts.push(payload.subarray(last,at),kfEnc.encode(" "+marker+'=""'));last=at;
      markerEntries.set(marker,items);
     }
     if(parts.length){parts.push(payload.subarray(last));payload=join(parts);}
@@ -112,10 +147,34 @@ export async function readKf8(file,sourceBytes=null){
    if(m){let index=0;for(const ch of m[1].toLowerCase())index=index*32+"0123456789abcdefghijklmnopqrstuv".indexOf(ch);const p=recordMap.get(String(index));if(p){img.setAttribute("src","../"+p.slice(4));continue;}}
    img.remove();
   }
+  chapterIds.push(usedIds);
   chapters.push({title:d.body.querySelector("h1,h2,h3,h4,h5,h6")?.textContent.trim()||"",html:d.body.innerHTML,sourcePath:"kf8/text/chapter"+chapters.length+".xhtml"});
  }
+ // KF8 positional hyperlinks use fragment-relative byte offsets, not document IDs.
+ const base32=value=>{let n=0;for(const c of value.toLowerCase()){n=n*32+"0123456789abcdefghijklmnopqrstuv".indexOf(c);if(!Number.isSafeInteger(n))return null;}return n;};
+ for(let i=0;i<chapters.length;i++){
+  const ch=chapters[i];if(!/kindle:pos:fid:/i.test(ch.html))continue;
+  const d=new DOMParser().parseFromString("<html><body>"+ch.html+"</body></html>","text/html");
+  for(const a of d.body.querySelectorAll("a[href]")){
+   const m=(a.getAttribute("href")||"").match(/^kindle:pos:fid:([0-9a-v]+):off:([0-9a-v]+)$/i);
+   if(!m)continue;
+   const dest=linkTargets.get(base32(m[1])),off=base32(m[2]);
+   if(!dest||off===null||off>dest.length)continue;
+   let anchor="";
+   if(off){
+    // Select the nearest preceding tag with an ID, including positions inside its opening tag.
+    let lo=0,hi=dest.anchors.length;
+    while(lo<hi){const mid=(lo+hi)>>>1;if(dest.anchors[mid].start<off)lo=mid+1;else hi=mid;}
+    anchor=dest.anchors[lo-1]?.anchor||"";
+    if(!anchor||!chapterIds[dest.bodyIndex]?.has(anchor))continue;
+   }
+   const target=dest.bodyIndex===i&&anchor?"":"chapter"+dest.bodyIndex+".xhtml";
+   a.setAttribute("href",target+(anchor?"#"+encodeURIComponent(anchor):""));
+  }
+  ch.html=d.body.innerHTML;
+ }
  if(!chapters.length)throw Error("KF8 skeleton/fragment records produced no readable chapters.");const titleOff=r0.length>=108?r32(r0,100):0,titleLen=r0.length>=108?r32(r0,104):0;let title=file.name.replace(/\.[^.]+$/,""),author="",authors=[],language="en",publisher="",description="",identifiers=[],subjects=[],date="",coverOff=null;if(titleLen&&titleOff+titleLen<=r0.length)title=dec(r0.slice(titleOff,titleOff+titleLen),codec).replace(/[\0 ]+$/g,"").trim();const exStart=16+ml;if(r0.length>=132&&(r32(r0,128)&64)&&utf8.decode(r0.slice(exStart,exStart+4))==="EXTH"){const ex=r0.slice(exStart),size=r32(ex,4),n=r32(ex,8);if(size>=12&&size<=ex.length){let p=12;for(let i=0;i<Math.min(n,1024)&&p+8<=size;i++){const k=r32(ex,p),s=r32(ex,p+4);if(s<8||p+s>size)break;const raw=ex.slice(p+8,p+s),v=dec(raw,codec).replace(/[\0 ]+$/g,"").trim();if(k===100&&v){authors.push(v);if(!author)author=v;}else if(k===101&&!publisher)publisher=v;else if(k===103&&!description)description=v;else if(k===104&&v)identifiers.push(v);else if(k===105&&v)subjects.push(v);else if(k===106&&!date)date=v;else if(k===503&&v)title=v;else if(k===524&&v)language=v;else if(k===201&&s>=12)coverOff=r32(ex,p+8);p+=s;}}}
- const book={title,author,authors,language,publisher,description,identifiers,identifier:identifiers[0]||"",subjects,date,chapters,resources,tocEntries};if(coverOff!==null&&resourceStart!==0xffffffff){const data=records[resourceStart+coverOff];if(data&&media(data)){book.coverData=data;book.coverMediaType=media(data);}}return book;
+ const book={title,author,authors,language,publisher,description,identifiers,identifier:identifiers[0]||"",subjects,date,chapters,resources,tocEntries,spineMap:new Map(chapters.map((c,i)=>[c.sourcePath,i]))};if(coverOff!==null&&resourceStart!==0xffffffff){const data=records[resourceStart+coverOff];if(data&&media(data)){book.coverData=data;book.coverMediaType=media(data);}}return book;
 }
 
 const kfEnc=new TextEncoder();
@@ -148,7 +207,39 @@ function kfMakeIndex(rows,entries,{cncCount=0,labelTag=null}={}){
  for(let i=0;i<entries.length;i++){const [name,tagValues]=entries[i],nameBytes=kfEnc.encode(String(name));if(nameBytes.length>255)throw Error("KF8 index entry name too long.");entryOffsets.push(headerSize+payloadLength);let control=0;const valuesBytes=[];for(const [tag,per,mask,end]of rows){if(end&1||!mask)continue;let values=[...(tagValues[tag]||[])];if(!values.length)continue;if(tag===labelTag)values=[cncOffsets.get(Number(values[0]))];if(values.length%per||values.length/per!==1||(mask&(mask-1))!==0)throw Error("Unsupported KF8 TAGX value shape.");control|=mask;for(const v of values)valuesBytes.push(kfVarlen(Number(v)));}const part=kfJoin([Uint8Array.of(nameBytes.length),nameBytes,Uint8Array.of(control),...valuesBytes]);payload.push(part);payloadLength+=part.length;}
  if(headerSize+payloadLength>60000)throw Error("KF8 index record exceeds size limit.");const entry=new Uint8Array(headerSize+payloadLength+4+2*entries.length);entry.set(kfEnc.encode("INDX"));kfU32(entry,4,headerSize);const idxt=headerSize+payloadLength;kfU32(entry,20,idxt);kfU32(entry,24,entries.length);let at=headerSize;for(const p of payload){entry.set(p,at);at+=p.length;}entry.set(kfEnc.encode("IDXT"),idxt);for(let i=0;i<entryOffsets.length;i++){if(entryOffsets[i]>65535)throw Error("KF8 IDXT offset exceeds 16-bit range.");kfU16(entry,idxt+4+i*2,entryOffsets[i]);}return[kfJoin([first,tagx]),entry,cncRecords];
 }
-function kfRenderFragment(book,ch,embedMap,collectAnchors=false){
+function kfPositionUri(bodyIndex,offset){return "kindle:pos:fid:"+kfBase32(bodyIndex)+":off:"+kfBase32(offset,10);}
+function kfPrepareLinks(chapters,bodies){
+ const idSets=bodies.map(body=>new Set([...body.querySelectorAll("[id]")].map(e=>e.id))),owners=new Map(),paths=new Map();
+ const normalized=path=>decodeURIComponent(new URL(path,"https://ebook.invalid/").pathname);
+ for(let i=0;i<chapters.length;i++){
+  for(const id of idSets[i]){if(!owners.has(id))owners.set(id,[]);owners.get(id).push(i);}
+  if(chapters[i].sourcePath)try{paths.set(normalized(chapters[i].sourcePath),i);}catch{}
+ }
+ const existing=new Set(bodies.flatMap(body=>[...body.querySelectorAll("a[href]")].map(e=>e.getAttribute("href")))),placeholders=new Map();
+ const width=kfPositionUri(0,0).length,prefix="einkxt:link:";let serial=0;
+ for(let i=0;i<bodies.length;i++)for(const a of bodies[i].querySelectorAll("a[href]")){
+  const href=a.getAttribute("href")||"";if(!href||/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(href))continue;
+  let target=i,anchor;
+  try{
+   const url=new URL(href,new URL(chapters[i].sourcePath||"chapter.xhtml","https://ebook.invalid/"));
+   if(url.origin!=="https://ebook.invalid"||url.search)continue;
+   anchor=decodeURIComponent(url.hash.slice(1));
+   if(!href.startsWith("#")){
+    if(!chapters[i].sourcePath)continue;
+    target=paths.get(decodeURIComponent(url.pathname));if(target===undefined)continue;
+   }else if(anchor&&!idSets[i].has(anchor)){
+    const candidates=owners.get(anchor)||[];if(candidates.length!==1)continue;target=candidates[0];
+   }
+  }catch{continue;}
+  if(anchor&&!idSets[target].has(anchor))continue;
+  if(!anchor&&href.startsWith("#"))continue;
+  let placeholder;do{placeholder=prefix+String(++serial).padStart(width-prefix.length,"0");}while(existing.has(placeholder));
+  placeholders.set(placeholder,{target,anchor});a.setAttribute("href",placeholder);
+ }
+ return placeholders;
+}
+
+function kfPrepareFragment(book,ch,embedMap){
  const d=new DOMParser().parseFromString("<html><body>"+(ch.html||"")+"</body></html>","text/html");
  d.querySelectorAll("script,iframe,object,embed,form,style").forEach(n=>n.remove());
  for(const e of d.body.querySelectorAll("*"))for(const a of [...e.attributes])if(/^on/i.test(a.name)||["srcdoc","srcset","style"].includes(a.name.toLowerCase())||(["href","src","xlink:href"].includes(a.name.toLowerCase())&&/^\s*(javascript|vbscript):/i.test(a.value)))e.removeAttribute(a.name);
@@ -161,9 +252,12 @@ function kfRenderFragment(book,ch,embedMap,collectAnchors=false){
   if(label&&!h.id){let id="einkxt-kf8-heading-"+number;while(used.has(id))id="einkxt-kf8-heading-"+(++number);h.id=id;used.add(id);}
   headings.push(label?{label,level:Number(h.tagName.slice(1))-1}:null);
  }
- const serializer=new XMLSerializer(),xhtml=[...d.body.childNodes].map(n=>serializer.serializeToString(n)).join("")||"<p></p>";
+ return {body:d.body,headings};
+}
+function kfRenderFragment({body,headings},collectAnchors){
+ const serializer=new XMLSerializer(),xhtml=[...body.childNodes].map(n=>serializer.serializeToString(n)).join("")||"<p></p>";
  let last=0,offset=0,i=0;const targets=[];
- for(const match of xhtml.matchAll(/<h[1-6]\b[^>]*>/gi)){
+ for(const match of xhtml.matchAll(/<h[1-6]\b(?:[^<>"']|"[^"]*"|'[^']*')*>/gi)){
   const end=match.index+match[0].length;offset+=kfEnc.encode(xhtml.slice(last,end)).length;last=end;
   const h=headings[i++];if(h)targets.push({...h,offset});
  }
@@ -171,20 +265,29 @@ function kfRenderFragment(book,ch,embedMap,collectAnchors=false){
  const anchors=new Map();
  if(collectAnchors){
   let previous=0,bytes=0;
-  for(const match of xhtml.matchAll(/<[a-z][^>]*>/gi)){
+  for(const match of xhtml.matchAll(/<[a-z](?:[^<>"']|"[^"]*"|'[^']*')*>/gi)){
    const end=match.index+match[0].length;
    bytes+=kfEnc.encode(xhtml.slice(previous,end)).length;previous=end;
-   const id=match[0].match(/\sid="([^"]+)"/i)?.[1];
+   const id=kfIdAttribute(match[0])?.value;
    if(id){const value=id.includes("&")?new DOMParser().parseFromString('<x id="'+id+'"/>',"application/xml").documentElement.getAttribute("id"):id;
     if(value&&!anchors.has(value))anchors.set(value,bytes);}
   }
  }
- return {data:kfEnc.encode(xhtml),headings:targets,anchors};
+ return {xhtml,headings:targets,anchors};
 }
 export function writeKf8(book,opts={}){
  const chapters=book.chapters||[];if(!chapters.length)throw Error("Cannot export an empty book to AZW3.");const title=String(book.title||"Untitled").trim()||"Untitled",titleBytes=kfEnc.encode(title);if(titleBytes.length>65535)throw Error("AZW3 title exceeds 65535 UTF-8 bytes.");
  const images=[],embedMap=new Map();for(const r of book.resources||[]){const m=media(r.data);if(!m||m!==r.media)continue;if(!kfValidImage(m,r.data))throw Error("AZW3 image has an invalid signature.");const uri="kindle:embed:"+kfBase32(images.length+1)+"?mime="+m;embedMap.set(r,uri);images.push(r);}if(book.coverData&&!images.some(r=>r.data===book.coverData)){const m=media(book.coverData);if(m&&kfValidImage(m,book.coverData))images.push({sourcePath:"OEBPS/images/cover."+ext(m),path:"OEBPS/images/cover."+ext(m),media:m,data:book.coverData});}const coverIndex=book.coverData?images.findIndex(r=>r.data===book.coverData):-1;
- const skeletonText='<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>'+title.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")+'</title></head><body></body></html>',skeleton=kfEnc.encode(skeletonText),insertAt=kfEnc.encode(skeletonText.slice(0,skeletonText.indexOf("</body>"))).length,rendered=chapters.map(ch=>kfRenderFragment(book,ch,embedMap,opts.rebuild_toc===false&&!opts.split_chapters)),fragments=rendered.map(r=>r.data);
+ const skeletonText='<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>'+title.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")+'</title></head><body></body></html>',skeleton=kfEnc.encode(skeletonText),insertAt=kfEnc.encode(skeletonText.slice(0,skeletonText.indexOf("</body>"))).length,prepared=chapters.map(ch=>kfPrepareFragment(book,ch,embedMap));
+ const placeholders=kfPrepareLinks(chapters,prepared.map(r=>r.body));
+ const rendered=prepared.map(r=>kfRenderFragment(r,placeholders.size>0||(opts.rebuild_toc===false&&!opts.split_chapters)));
+ const fragments=rendered.map(r=>kfEnc.encode(r.xhtml.replace(/<a\b(?:[^<>"']|"[^"]*"|'[^']*')*>/gi,tag=>
+  tag.replace(/ href="(einkxt:link:[0-9]+)"/g,(whole,key)=>{
+   const link=placeholders.get(key);if(!link)return whole;
+   const offset=link.anchor?rendered[link.target].anchors.get(link.anchor):0;
+   if(offset===undefined)throw Error("Cannot locate KF8 internal link target in serialized XHTML.");
+   return ' href="'+kfPositionUri(link.target,offset)+'"';
+  }))));
  const flowParts=[],skelEntries=[],fragEntries=[];let cursor=0;for(let i=0;i<fragments.length;i++){const frag=fragments[i],off=cursor;flowParts.push(skeleton,frag);skelEntries.push([String(i),{1:[1],6:[off,skeleton.length]},""]);fragEntries.push([String(off+insertAt),{2:[i],3:[i],4:[i],6:[0,frag.length]},"kindle:pos:fid:"+kfBase32(i)+":off:0000000000"]);cursor+=skeleton.length+frag.length;}
  const rawFlow=kfJoin(flowParts);if(rawFlow.length>256*1024*1024)throw Error("AZW3 text exceeds 256 MiB.");
  const fdst=new Uint8Array(20);fdst.set(kfEnc.encode("FDST"));kfU32(fdst,4,20);kfU32(fdst,8,1);kfU32(fdst,12,0);kfU32(fdst,16,rawFlow.length);
