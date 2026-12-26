@@ -1,3 +1,8 @@
+## Stage 4.585 — MOBI writer analyzer corrections
+
+- Use Dart interpolation for cover and record references and the output-name test.
+- Synchronize version 0.4.585 and Android build 4585. Desktop releases remain deferred.
+
 ## Stage 4.584 — Offline Android MOBI6 export
 
 - Write unencrypted MOBI6/AZW with bounded uncompressed text and image records.

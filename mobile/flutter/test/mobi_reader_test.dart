@@ -63,7 +63,7 @@ void main() {
     for (final format in ['mobi', 'azw']) {
       final result = await service.convert(fileName: 'book.txt', input: input, outputFormat: format,
         metadataEdits: const {'title': 'Название', 'authors': ['Автор'], 'publisher': 'Издатель'});
-      expect(result.fileName, 'book.' + format);
+      expect(result.fileName, 'book.$format');
       final source = readMobi6(result.bytes);
       expect(source.title, 'Название');
       expect(source.author, 'Автор');

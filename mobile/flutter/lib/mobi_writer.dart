@@ -31,7 +31,7 @@ Uint8List writeMobi6({
   }
   String? coverKey;
   if (cover != null && const {'image/png', 'image/jpeg', 'image/gif', 'image/webp'}.contains(coverMediaType)) {
-    coverKey = 'data:' + coverMediaType! + ';base64,' + base64.encode(cover);
+    coverKey = 'data:${coverMediaType!};base64,${base64.encode(cover)}';
     imageData.putIfAbsent(coverKey, () => cover);
   }
   final imageKeys = imageData.keys.toList(growable: false);
@@ -41,7 +41,7 @@ Uint8List writeMobi6({
   for (var attempt = 0; attempt < 8; attempt++) {
     final rendered = html.replaceAllMapped(imagePattern, (match) {
       final index = imageIndexes[match[1]]!;
-      return 'recindex="' + (1 + textCount + index).toString() + '"';
+      return 'recindex="${1 + textCount + index}"';
     });
     textBytes = Uint8List.fromList(utf8.encode(rendered));
     if (textBytes.length > maxBytes) throw const FormatException('MOBI text exceeds the 128 MiB limit.');
