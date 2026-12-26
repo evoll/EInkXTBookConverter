@@ -1,3 +1,10 @@
+## Stage 4.613 — Shared raster resources in Kindle combo files
+
+- Recover missing KF8 raster resource slots from the validated legacy resource range before the combo boundary.
+- Restore recognized cover records using relative resource indices without reopening or decoding legacy prose.
+- Keep modern resources authoritative when both segments contain a record at the same relative index.
+- Add native, browser and Android shared-cover/illustration checks; synchronize version 0.4.613 and Android build 4613. Desktop releases remain deferred.
+
 ## Stage 4.612 — KF8 combo and complete skeleton interoperability
 
 - Prefer the modern KF8 segment when browser-local input contains a valid MOBI/KF8 combo; preserve the already-read source buffer.

@@ -54,8 +54,12 @@ def main() -> None:
             ContentNode("body", children=[ContentNode("h2", text="Вторая глава"), ContentNode("p", text="Второй текст.")]),
         ])
         export_kf8(chapters, root / "chapters.azw3")
-        from kf8_regression_fixture import skeleton_only_book
+        if __package__:
+            from .kf8_regression_fixture import skeleton_only_book, shared_resource_combo
+        else:
+            from kf8_regression_fixture import skeleton_only_book, shared_resource_combo
         skeleton_only_book(root / "skeleton-only.azw3")
+        shared_resource_combo(root / "shared-images.mobi")
         (root / "combo.mobi").write_bytes(combine_mobi_kf8(
             (root / "native.mobi").read_bytes(), (root / "native.azw3").read_bytes()))
     elif action == "verify":
@@ -71,6 +75,10 @@ def main() -> None:
         first = next(entry["body_index"] for entry in toc if entry["label"] == "Первая глава")
         second = next(entry["body_index"] for entry in toc if entry["label"] == "Вторая глава")
         assert first < second, toc
+        shared = import_mobi(root / "android-shared-images.mobi")
+        assert shared.cover_bytes == IMAGE
+        assert any(shared.resources.get(node.attributes.get("src"), (None, None))[1] == ILLUSTRATION
+                   for node in shared.walk() if node.tag == "img")
         linked = import_kf8(root / "android-links.azw3")
         links = {node.text: node.attributes["href"] for node in linked.walk()
                  if node.tag == "a"}

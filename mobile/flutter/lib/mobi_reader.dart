@@ -8,7 +8,7 @@ import 'kf8_markup.dart';
 class MobiSource {
   const MobiSource(this.html, this.title, this.author, this.language, this.images, {
     this.publisher = '', this.description = '', this.identifier = '',
-    this.subjects = const [], this.identifiers = const [], this.date = '', this.coverIndex, this.rawText, this.imageStart,
+    this.subjects = const [], this.identifiers = const [], this.date = '', this.coverIndex, this.rawText, this.imageStart, this.coverOffset,
   });
   final String html;
   final String title;
@@ -23,6 +23,7 @@ class MobiSource {
   final String date;
   final int? coverIndex;
   final int? imageStart;
+  final int? coverOffset;
   final Uint8List? rawText;
 }
 
@@ -101,6 +102,16 @@ String _decodeMobi(Uint8List data, int encoding) {
     0x2dc,0x2122,0x161,0x203a,0x153,0x9d,0x17e,0x178,
   ];
   return String.fromCharCodes(data.map((b) => b >= 0x80 && b < 0xa0 ? cp1252[b - 0x80] : b));
+}
+
+bool _mobiRaster(Uint8List bytes) {
+  final jpeg = bytes.length >= 3 && bytes[0] == 0xff && bytes[1] == 0xd8 && bytes[2] == 0xff;
+  final png = bytes.length >= 8 && latin1.decode(bytes.sublist(0, 8)) == '\x89PNG\r\n\x1a\n';
+  final gif = bytes.length >= 6 && (latin1.decode(bytes.sublist(0, 6)) == 'GIF87a' ||
+      latin1.decode(bytes.sublist(0, 6)) == 'GIF89a');
+  final webp = bytes.length >= 12 && latin1.decode(bytes.sublist(0, 4)) == 'RIFF' &&
+      latin1.decode(bytes.sublist(8, 12)) == 'WEBP';
+  return jpeg || png || gif || webp;
 }
 
 /// Supports MOBI6 with uncompressed, PalmDOC and HUFF/CDIC text.
@@ -220,20 +231,14 @@ MobiSource readMobi6(Uint8List data, {bool allowKf8 = false, int recordStart = 0
       if (coverOffset != null && coverOffset < count - firstImage) coverIndex = firstImage + coverOffset;
       for (var i = firstImage; i < count; i++) {
         final bytes = record(i);
-        final jpeg = bytes.length >= 3 && bytes[0] == 0xff && bytes[1] == 0xd8 && bytes[2] == 0xff;
-        final png = bytes.length >= 8 && latin1.decode(bytes.sublist(0, 8)) == '\x89PNG\r\n\x1a\n';
-        final gif = bytes.length >= 6 && (latin1.decode(bytes.sublist(0, 6)) == 'GIF87a' ||
-            latin1.decode(bytes.sublist(0, 6)) == 'GIF89a');
-        final webp = bytes.length >= 12 && latin1.decode(bytes.sublist(0, 4)) == 'RIFF' &&
-            latin1.decode(bytes.sublist(8, 12)) == 'WEBP';
-        if (jpeg || png || gif || webp) images[i] = bytes;
+        if (_mobiRaster(bytes)) images[i] = bytes;
       }
     }
   }
   if (!images.containsKey(coverIndex)) coverIndex = null;
   final rawText = text.takeBytes();
   return MobiSource(allowKf8 ? '' : _decodeMobi(rawText, encoding), title, author, language, images,
-      publisher: publisher, description: description, identifier: identifier, identifiers: identifiers, subjects: subjects, date: date, coverIndex: coverIndex, rawText: allowKf8 ? rawText : null,
+      publisher: publisher, description: description, identifier: identifier, identifiers: identifiers, subjects: subjects, date: date, coverIndex: coverIndex, rawText: allowKf8 ? rawText : null, coverOffset: coverOffset,
       imageStart: allowKf8 || header.length < 0x70 || _u32(header, 0x50) == 0 ? null : _u32(header, 0x6c));
 }
 
@@ -547,10 +552,24 @@ MobiSource readKf8(Uint8List data) {
   final firstImage = _u32(header, 108);
   final images = <int, Uint8List>{};
   for (final entry in source.images.entries) { images[entry.key - firstImage + 1] = entry.value; }
-  final cover = source.coverIndex;
+  if (recordStart > 0) {
+    final legacyHeader = Uint8List.sublistView(data, offsets[0], offsets[1]);
+    if (legacyHeader.length >= 112) {
+      final legacyStart = _u32(legacyHeader, 108);
+      if (legacyStart >= 1 + _u16(legacyHeader, 8) && legacyStart < recordStart - 1) {
+        for (var i = legacyStart; i < recordStart - 1; i++) {
+          final relative = i - legacyStart + 1;
+          if (images.containsKey(relative)) continue;
+          final bytes = Uint8List.sublistView(data, offsets[i], offsets[i + 1]);
+          if (_mobiRaster(bytes)) images[relative] = bytes;
+        }
+      }
+    }
+  }
+  final cover = source.coverOffset == null ? null : source.coverOffset! + 1;
   return MobiSource(html, source.title, source.author, source.language, images,
       publisher: source.publisher, description: source.description, identifier: source.identifier, identifiers: source.identifiers,
-      subjects: source.subjects, date: source.date, coverIndex: cover == null ? null : cover - firstImage + 1);
+      subjects: source.subjects, date: source.date, coverIndex: cover != null && images.containsKey(cover) ? cover : null);
 }
 
 

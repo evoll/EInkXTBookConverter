@@ -55,7 +55,10 @@ def multifragment_book(path: Path) -> None:
 def combo_book(path: Path) -> None:
     from einkxt_book_converter.book_model import BookDocument, BookMetadata, ContentNode
     from einkxt_book_converter.exporters.mobi import export_mobi
-    from tools.mobile_mobi_interop import combine_mobi_kf8
+    if __package__:
+        from .mobile_mobi_interop import combine_mobi_kf8
+    else:
+        from mobile_mobi_interop import combine_mobi_kf8
 
     legacy = path.with_suffix(".legacy.mobi")
     modern = path.with_suffix(".modern.azw3")
@@ -102,3 +105,42 @@ def skeleton_only_book(path: Path) -> None:
         table.extend(struct.pack(">II", position, i))
         position += len(record)
     path.write_bytes(bytes(pdb) + bytes(table) + b"".join(records))
+
+
+def shared_resource_combo(path: Path) -> None:
+    from einkxt_book_converter.book_model import BookDocument, BookMetadata, ContentNode
+    from einkxt_book_converter.exporters.mobi import export_mobi
+    from einkxt_book_converter.exporters.kf8 import export_kf8
+    if __package__:
+        from .mobile_mobi_interop import combine_mobi_kf8, IMAGE, ILLUSTRATION
+    else:
+        from mobile_mobi_interop import combine_mobi_kf8, IMAGE, ILLUSTRATION
+
+    book = BookDocument(metadata=BookMetadata(title="Shared images"), bodies=[
+        ContentNode("body", children=[ContentNode("p", text="Modern text"),
+                                      ContentNode("image", attributes={"href": "images/figure.gif"})])
+    ], resources={"images/figure.gif": ("image/gif", ILLUSTRATION),
+                  "images/einkxt-cover": ("image/png", IMAGE)},
+       cover_bytes=IMAGE, cover_media_type="image/png")
+    legacy = path.with_suffix(".legacy.mobi")
+    modern = path.with_suffix(".modern.azw3")
+    export_mobi(book, legacy)
+    export_kf8(book, modern)
+    data = modern.read_bytes()
+    count = struct.unpack_from(">H", data, 76)[0]
+    offsets = [struct.unpack_from(">I", data, 78 + i * 8)[0] for i in range(count)]
+    offsets.append(len(data))
+    records = [data[offsets[i]:offsets[i + 1]] for i in range(count)]
+    header = bytearray(records[0])
+    resource_start = struct.unpack_from(">I", header, 108)[0]
+    struct.pack_into(">I", header, 108, 0xffffffff)
+    records = [bytes(header), *records[1:resource_start]]
+    pdb = bytearray(data[:78])
+    struct.pack_into(">H", pdb, 76, len(records))
+    table = bytearray()
+    position = 78 + len(records) * 8
+    for i, record in enumerate(records):
+        table.extend(struct.pack(">II", position, i))
+        position += len(record)
+    modern_data = bytes(pdb) + bytes(table) + b"".join(records)
+    path.write_bytes(combine_mobi_kf8(legacy.read_bytes(), modern_data))

@@ -356,6 +356,7 @@ def import_kf8(path: Path) -> BookDocument:
 def _import_kf8_records(path: Path, records: list[bytes]) -> BookDocument:
     """Import a previously validated PalmDB record snapshot without re-reading it."""
     rec0 = records[0]
+    shared_resources = []
     if len(rec0) < 40 or rec0[16:20] != b"MOBI":
         raise MobiImportError("AZW3 record 0 has no MOBI header.")
     mobi_length = _u32(rec0, 20)
@@ -370,6 +371,9 @@ def _import_kf8_records(path: Path, records: list[bytes]) -> BookDocument:
             raise MobiImportError("Input is MOBI6, not a standalone or combo KF8/AZW3 book.")
         # KF8 index fields are relative to the KF8 record-0 segment. Slicing
         # at its record-0 preserves those indices without rebasing.
+        legacy_start = _u32(rec0, 108) if len(rec0) >= 112 else 0xFFFFFFFF
+        if 1 + _u16(rec0, 8) <= legacy_start < kf8_record0 - 1:
+            shared_resources = records[legacy_start:kf8_record0 - 1]
         records = records[kf8_record0:]
         rec0 = records[0]
         if len(rec0) < 40 or rec0[16:20] != b"MOBI":
@@ -506,9 +510,23 @@ def _import_kf8_records(path: Path, records: list[bytes]) -> BookDocument:
             record_map[ri] = name
             record_map[str(ri - resource_start + 1)] = name
 
-    if cover_offset is not None and resource_start != 0xFFFFFFFF:
-        cover_record = resource_start + cover_offset
-        cover_name = record_map.get(cover_record)
+    # Some combo files store all raster records before the KF8 boundary.
+    # Retain modern resources when present and fill missing relative slots
+    # from the validated legacy resource range without decoding legacy prose.
+    for index, data in enumerate(shared_resources, start=1):
+        key = str(index)
+        if key in record_map:
+            continue
+        media = _image_type(data)
+        if not media:
+            continue
+        ext = {"image/jpeg": "jpg", "image/png": "png", "image/gif": "gif",
+               "image/bmp": "bmp", "image/webp": "webp"}[media]
+        name = f"images/kf8-shared-{index}.{ext}"
+        doc.resources[name] = (media, data)
+        record_map[key] = name
+    if cover_offset is not None:
+        cover_name = record_map.get(str(cover_offset + 1))
         if cover_name and cover_name in doc.resources:
             doc.cover_media_type, doc.cover_bytes = doc.resources[cover_name]
 

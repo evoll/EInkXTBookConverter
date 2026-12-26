@@ -1426,3 +1426,19 @@ def test_browser_kf8_keeps_complete_skeleton_without_fragments(browser_page, tmp
       return book.chapters.map(c=>new DOMParser().parseFromString(c.html,'text/html').body.textContent);
     }""", base64.b64encode(source.read_bytes()).decode())
     assert result == ["FirstSkeleton-only text", "SecondInserted text"]
+
+
+def test_browser_kf8_combo_recovers_shared_cover_and_illustration(browser_page, tmp_path):
+    from tools.kf8_regression_fixture import shared_resource_combo
+    from tools.mobile_mobi_interop import IMAGE, ILLUSTRATION
+    source = tmp_path / "shared.mobi"
+    shared_resource_combo(source)
+    result = browser_page.evaluate("""async input=>{
+      const {readMobi}=await import('./mobi-browser.js');
+      const book=await readMobi(new File([Uint8Array.from(atob(input),c=>c.charCodeAt(0))],'shared.mobi'));
+      const d=new DOMParser().parseFromString(book.chapters[0].html,'text/html');
+      const path=d.querySelector('img')?.getAttribute('src');
+      return {cover:Array.from(book.coverData||[]),figure:Array.from(book.resources.find(r=>path?.endsWith(r.path.slice(4)))?.data||[])};
+    }""", base64.b64encode(source.read_bytes()).decode())
+    assert bytes(result["cover"]) == IMAGE
+    assert bytes(result["figure"]) == ILLUSTRATION

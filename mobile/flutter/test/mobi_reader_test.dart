@@ -138,6 +138,9 @@ void main() {
     final skeletonOnly = readKf8(await File('$directory/skeleton-only.azw3').readAsBytes());
     expect(skeletonOnly.html, contains('Skeleton-only text'));
     expect(skeletonOnly.html, contains('Inserted text'));
+    final shared = await File('$directory/shared-images.mobi').readAsBytes();
+    final sharedOutput = await service.convert(fileName: 'shared-images.mobi', input: shared, outputFormat: 'mobi');
+    await File('$directory/android-shared-images.mobi').writeAsBytes(sharedOutput.bytes);
     final combo = await File('$directory/combo.mobi').readAsBytes();
     final combined = await service.convert(fileName: 'combo.mobi', input: combo, outputFormat: 'mobi');
     await File('$directory/android-from-combo.mobi').writeAsBytes(combined.bytes);

@@ -276,3 +276,14 @@ def test_kf8_keeps_complete_skeleton_without_fragments(tmp_path):
     assert len(book.bodies) == 2
     assert [node.text for node in book.walk() if node.tag == "p"] == [
         "Skeleton-only text", "Inserted text"]
+
+
+def test_kf8_combo_recovers_shared_cover_and_illustration(tmp_path):
+    from tools.kf8_regression_fixture import shared_resource_combo
+    from tools.mobile_mobi_interop import IMAGE, ILLUSTRATION
+    source = tmp_path / "shared.mobi"
+    shared_resource_combo(source)
+    book = import_kf8(source)
+    assert book.cover_bytes == IMAGE
+    assert any(book.resources.get(node.attributes.get("src"), (None, None))[1] == ILLUSTRATION
+               for node in book.walk() if node.tag == "img")
