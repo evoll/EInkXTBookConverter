@@ -6,6 +6,7 @@ import 'package:einkxt_book_converter/conversion_service.dart';
 import 'package:einkxt_book_converter/mobi_reader.dart';
 import 'package:einkxt_book_converter/huffcdic.dart';
 import 'package:einkxt_book_converter/mobi_writer.dart';
+import 'package:einkxt_book_converter/kf8_writer.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:archive/archive.dart';
 
@@ -79,6 +80,10 @@ void main() {
     final chapters = await File('$directory/chapters.azw3').readAsBytes();
     final navigable = await service.convert(fileName: 'chapters.azw3', input: chapters, outputFormat: 'azw3');
     await File('$directory/android-chapters.azw3').writeAsBytes(navigable.bytes);
+    final inline = writeKf8(html: '<html><body><h1>Первый</h1><p>Текст</p><h2>Второй</h2></body></html>',
+      title: 'Книга', author: '', language: 'ru', publisher: '', description: '',
+      identifier: '', subjects: const [], date: '');
+    await File('$directory/android-inline.azw3').writeAsBytes(inline);
     final combo = await File('$directory/combo.mobi').readAsBytes();
     final combined = await service.convert(fileName: 'combo.mobi', input: combo, outputFormat: 'mobi');
     await File('$directory/android-from-combo.mobi').writeAsBytes(combined.bytes);

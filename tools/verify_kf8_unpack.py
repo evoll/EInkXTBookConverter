@@ -33,9 +33,30 @@ def verify(path):
         shutil.rmtree(root)
 
 
+
+def verify_inline(path):
+    root, output = mobi.extract(path)
+    try:
+        with zipfile.ZipFile(output) as archive:
+            ncx = ET.fromstring(archive.read("OEBPS/toc.ncx"))
+            links = [node.attrib["src"] for node in ncx.iter() if node.tag.endswith("}content")]
+            ns = {"n": "http://www.daisy.org/z3986/2005/ncx/"}
+            labels = [node.text for node in ncx.findall(".//n:navLabel/n:text", ns)]
+            assert labels == ["Первый", "Второй"], labels
+            assert len(links) == 2 and links[0] != links[1] and all("#" in link for link in links), links
+            for link in links:
+                filename, anchor = link.split("#", 1)
+                document = ET.fromstring(archive.read("OEBPS/" + filename))
+                assert any(node.attrib.get("id") == anchor for node in document.iter()), link
+    finally:
+        shutil.rmtree(root)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
+    parser.add_argument("--inline", action="store_true")
     parser.add_argument("files", nargs="+")
-    for filename in parser.parse_args().files:
-        verify(filename)
+    args = parser.parse_args()
+    for filename in args.files:
+        (verify_inline if args.inline else verify)(filename)
         print(f"KindleUnpack verified {filename}")

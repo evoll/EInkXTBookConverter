@@ -38,6 +38,23 @@ void main() {
     expect(readKf8(bytes).html, contains('Текст'));
   });
 
+  test('writes distinct navigation entries for headings in one fragment', () {
+    final bytes = writeKf8(
+      html: '<html><body><h1 id="first">Первый</h1><p>Текст</p><h2>Второй</h2></body></html>',
+      title: 'Книга', author: '', language: 'ru', publisher: '', description: '',
+      identifier: '', subjects: const [], date: '',
+    );
+    final pdb = ByteData.sublistView(bytes);
+    final header = pdb.getUint32(78);
+    final navIndex = pdb.getUint32(header + 244);
+    final entryOffset = pdb.getUint32(78 + (navIndex + 1) * 8);
+    expect(pdb.getUint32(entryOffset + 24), 2);
+    final flowEnd = pdb.getUint32(94);
+    final text = utf8.decode(bytes.sublist(pdb.getUint32(86), flowEnd));
+    expect(text, contains('<h1 id="first">Первый</h1>'));
+    expect(text, contains('<h2 id="einkxt-kf8-heading-2">Второй</h2>'));
+  });
+
   test('writes separate KF8 sections and navigation with Unicode labels', () {
     const prefix = '<html><body><header>Книга</header><main>';
     const first = '<section><h1>Первая</h1><p>Один</p></section>';

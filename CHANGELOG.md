@@ -1,3 +1,9 @@
+## Stage 4.603 — Android KF8 heading navigation
+
+- Write individual heading targets when Android exports a single KF8 section with multiple headings.
+- Preserve existing IDs and calculate UTF-8 byte offsets for generated heading anchors.
+- Check Android output with KindleUnpack in CI and synchronize version 0.4.603, Android build 4603.
+
 ## Stage 4.602 — Browser KF8 navigation import
 
 - Restore individual KF8 navigation labels, levels and heading destinations in browser imports.

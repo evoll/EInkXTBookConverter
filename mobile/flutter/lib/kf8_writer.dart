@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:html/parser.dart' as html_parser;
+
 Uint8List _be32(int value) {
   final bytes = Uint8List(4);
   ByteData.sublistView(bytes).setUint32(0, value);
@@ -235,47 +237,78 @@ Uint8List writeKf8({
   final skelEntries = <_Entry>[],
       fragEntries = <_Entry>[],
       navEntries = <_Entry>[];
+  final headingPattern = RegExp(
+    r'<h([1-6])\b[^>]*>([\s\S]*?)</h\1\s*>',
+    caseSensitive: false,
+  );
   for (var i = 0; i < fragments.length; i++) {
-    final frag = utf8.encode(fragments[i].isEmpty ? '<p></p>' : fragments[i]);
+    var markup = fragments[i].isEmpty ? '<p></p>' : fragments[i];
+    final selected = <({String label, int level, int offset})>[];
+    final usedIds = RegExp(r'''\sid\s*=\s*(?:"([^"]*)"|'([^']*)')''', caseSensitive: false)
+        .allMatches(markup)
+        .map((m) => m.group(1) ?? m.group(2) ?? '')
+        .toSet();
+    final rebuilt = StringBuffer();
+    var last = 0, byteOffset = 0;
+    for (final heading in headingPattern.allMatches(markup)) {
+      if (navEntries.length + selected.length >= 2000) break;
+      final label = html_parser.parseFragment(heading.group(2)!).text?.trim() ?? '';
+      if (label.isEmpty) continue;
+      if (sections.isNotEmpty && (i >= sections.length || label != sections[i].label.trim())) continue;
+      if (sections.isNotEmpty && selected.isNotEmpty) break;
+      final openEnd = markup.indexOf('>', heading.start) + 1;
+      final opening = markup.substring(heading.start, openEnd);
+      final preceding = markup.substring(last, openEnd - 1);
+      rebuilt.write(preceding);
+      byteOffset += utf8.encode(preceding).length;
+      if (!RegExp(r'\sid\s*=', caseSensitive: false).hasMatch(opening)) {
+        var id = 'einkxt-kf8-heading-${navEntries.length + selected.length + 1}';
+        while (usedIds.contains(id)) { id += 'x'; }
+        usedIds.add(id);
+        final attribute = ' id="$id"';
+        rebuilt.write(attribute);
+        byteOffset += utf8.encode(attribute).length;
+      }
+      rebuilt.write('>');
+      byteOffset++;
+      selected.add((label: label, level: sections.isNotEmpty
+          ? (sections[i].level - 1).clamp(0, 5).toInt()
+          : int.parse(heading.group(1)!) - 1, offset: byteOffset));
+      last = openEnd;
+    }
+    if (selected.isNotEmpty) {
+      rebuilt.write(markup.substring(last));
+      markup = rebuilt.toString();
+    }
+    final frag = utf8.encode(markup);
     if (flow.length + skel.length + frag.length > maxBytes) {
       throw const FormatException('KF8 text exceeds the safety limit.');
     }
     final offset = flow.length;
     skelEntries.add((
       name: i.toString(),
-      values: {
-        1: [1],
-        6: [offset, skel.length],
-      },
+      values: {1: [1], 6: [offset, skel.length]},
       label: '',
     ));
     fragEntries.add((
       name: (offset + insert).toString(),
-      values: {
-        2: [i],
-        3: [i],
-        4: [i],
-        6: [0, frag.length],
-      },
+      values: {2: [i], 3: [i], 4: [i], 6: [0, frag.length]},
       label: 'kindle:pos:fid:${base32(i)}:off:0000000000',
     ));
-    final label = i < sections.length && sections[i].label.trim().isNotEmpty
-        ? sections[i].label.trim()
-        : title;
-    final level = i < sections.length
-        ? (sections[i].level - 1).clamp(0, 5).toInt()
-        : 0;
-    navEntries.add((
-      name: i.toString(),
-      values: {
-        4: [level],
-        6: [i, 0],
-      },
-      label: label,
-    ));
-    flow
-      ..add(skel)
-      ..add(frag);
+    if (selected.isEmpty) {
+      final label = i < sections.length && sections[i].label.trim().isNotEmpty
+          ? sections[i].label.trim() : title;
+      selected.add((label: label, level: i < sections.length
+          ? (sections[i].level - 1).clamp(0, 5).toInt() : 0, offset: 0));
+    }
+    for (final heading in selected) {
+      navEntries.add((
+        name: navEntries.length.toString(),
+        values: {4: [heading.level], 6: [i, heading.offset]},
+        label: heading.label,
+      ));
+    }
+    flow..add(skel)..add(frag);
   }
   final raw = flow.takeBytes();
   final fdst = Uint8List(20);
