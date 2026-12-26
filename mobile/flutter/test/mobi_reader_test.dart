@@ -57,6 +57,23 @@ Uint8List mobiFixture({int compression = 1, int encryption = 0, int version = 6}
 }
 
 void main() {
+  test('writes local MOBI6 and AZW with metadata and reads them back', () async {
+    const service = ConversionService();
+    final input = Uint8List.fromList(utf8.encode('Текст для электронной книги.'));
+    for (final format in ['mobi', 'azw']) {
+      final result = await service.convert(fileName: 'book.txt', input: input, outputFormat: format,
+        metadataEdits: const {'title': 'Название', 'authors': ['Автор'], 'publisher': 'Издатель'});
+      expect(result.fileName, 'book.' + format);
+      final source = readMobi6(result.bytes);
+      expect(source.title, 'Название');
+      expect(source.author, 'Автор');
+      expect(source.publisher, 'Издатель');
+      final restored = await service.convert(fileName: result.fileName, input: result.bytes, outputFormat: 'txt');
+      expect(utf8.decode(restored.bytes), contains('Текст для электронной книги.'));
+    }
+  });
+
+
   test('decodes bounded HUFF/CDIC and rejects recursive phrases', () {
     final (huff, cdic) = huffFixture();
     final decoder = HuffCdicDecoder(huff, [cdic]);

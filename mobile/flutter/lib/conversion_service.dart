@@ -10,6 +10,7 @@ import 'package:image/image.dart' as img;
 
 import 'epub_metadata.dart';
 import 'mobi_reader.dart';
+import 'mobi_writer.dart';
 import 'office_table.dart';
 import 'raster_tone.dart';
 
@@ -1116,7 +1117,7 @@ class ConversionService {
   }
 
   static const supportedInputs = <String>{'txt', 'md', 'markdown', 'fb2', 'fb2zip', 'fb3', 'fb3zip', 'epub', 'kepub', 'docx', 'odt', 'rtf', 'html', 'htm', 'xhtml', 'mobi', 'azw'};
-  static const supportedOutputs = <String>{'txt', 'md', 'html', 'fb2', 'fb2zip', 'fb3', 'fb3zip', 'epub', 'epub2', 'kepub', 'docx', 'odt', 'rtf'};
+  static const supportedOutputs = <String>{'txt', 'md', 'html', 'fb2', 'fb2zip', 'fb3', 'fb3zip', 'epub', 'epub2', 'kepub', 'docx', 'odt', 'rtf', 'mobi', 'azw'};
 
   Map<String, Object?> _analyzeStructureSync(
     String fileName,
@@ -1380,15 +1381,15 @@ class ConversionService {
     }
     rasterTone.validate();
     final edits = validateMetadataEdits(metadataEdits);
-    if (edits.isNotEmpty && !const {'epub', 'epub2', 'kepub', 'fb2', 'fb2zip', 'fb3', 'fb3zip'}.contains(target)) {
+    if (edits.isNotEmpty && !const {'epub', 'epub2', 'kepub', 'fb2', 'fb2zip', 'fb3', 'fb3zip', 'mobi', 'azw'}.contains(target)) {
       throw const FormatException('Metadata edits require EPUB, FB2 or FB3 conversion.');
     }
-    if (const {'fb3', 'fb3zip'}.contains(target) &&
+    if (const {'fb3', 'fb3zip', 'mobi', 'azw'}.contains(target) &&
         (edits.containsKey('series') || edits.containsKey('series_index'))) {
-      throw const FormatException('FB3 does not support series metadata edits.');
+      throw const FormatException('This format does not support series metadata edits.');
     }
     if (coverOverride.isNotEmpty &&
-        !const {'epub', 'epub2', 'kepub', 'fb2', 'fb2zip', 'fb3', 'fb3zip'}.contains(target)) {
+        !const {'epub', 'epub2', 'kepub', 'fb2', 'fb2zip', 'fb3', 'fb3zip', 'mobi', 'azw'}.contains(target)) {
       throw const FormatException('Изменение обложки требует вывода в EPUB, FB2 или FB3.');
     }
     final splitEpubChapters = splitChapters && const {'epub', 'epub2', 'kepub'}.contains(target);
@@ -1402,10 +1403,10 @@ class ConversionService {
       paragraphDetection: paragraphDetection,
     );
     final book = _applyCoverOverride(importedBook, coverOverride);
-    final metadataBook = const {'fb2', 'fb2zip', 'fb3', 'fb3zip'}.contains(target)
+    final metadataBook = const {'fb2', 'fb2zip', 'fb3', 'fb3zip', 'mobi', 'azw'}.contains(target)
         ? _applyBookMetadataEdits(book, edits)
         : book;
-    final outputBook = optimizeImages && const {'fb2', 'fb2zip', 'fb3', 'fb3zip', 'epub', 'epub2', 'kepub', 'docx', 'odt'}.contains(target)
+    final outputBook = optimizeImages && const {'fb2', 'fb2zip', 'fb3', 'fb3zip', 'epub', 'epub2', 'kepub', 'docx', 'odt', 'mobi', 'azw'}.contains(target)
         ? _processBookImages(
             metadataBook,
             maxSide: imageMaxSide,
@@ -1423,6 +1424,7 @@ class ConversionService {
     final bytes = (isMarkdown && target == 'md') || (isEpub && target == 'epub' && !optimizeImages && !splitEpubChapters && edits.isEmpty && coverOverride.isEmpty)
         ? Uint8List.fromList(input)
         : switch (target) {
+            'mobi' || 'azw' => _writeMobi(outputBook),
             'fb2' => Uint8List.fromList(utf8.encode(_writeFb2(outputBook))),
             'fb2zip' => _writeFb2Zip(outputBook, fileName),
             'fb3' => _writeFb3Package(outputBook),
@@ -1447,6 +1449,7 @@ class ConversionService {
       },
       bytes: bytes,
       mimeType: switch (target) {
+        'mobi' || 'azw' => 'application/x-mobipocket-ebook',
         'fb2' => 'application/x-fictionbook+xml',
         'fb2zip' || 'fb3' || 'fb3zip' => 'application/zip',
         'epub' || 'epub2' || 'kepub' => 'application/epub+zip',
@@ -5667,6 +5670,17 @@ class ConversionService {
       }
     }
     return output.toString();
+  }
+
+  Uint8List _writeMobi(BookContent book) {
+    BookAsset? cover;
+    for (final asset in book.assets) {
+      if (asset.isCover) { cover = asset; break; }
+    }
+    return writeMobi6(html: _writeHtml(book), title: book.title, author: book.author,
+      language: book.language, publisher: book.publisher, description: book.description,
+      identifier: book.identifier, subjects: book.subjects, date: book.date,
+      cover: cover?.bytes, coverMediaType: cover?.mediaType);
   }
 
   String _writeHtml(BookContent book) {

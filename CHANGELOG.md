@@ -1,3 +1,10 @@
+## Stage 4.584 — Offline Android MOBI6 export
+
+- Write unencrypted MOBI6/AZW with bounded uncompressed text and image records.
+- Preserve supported metadata and embedded raster images; add local output choices.
+- Test local conversion and metadata round trips.
+- Synchronize version 0.4.584 and Android build 4584. Desktop releases remain deferred.
+
 ## Stage 4.583 — Dart analyzer correction
 
 - Remove a redundant nullable initialization flagged by Flutter analysis.
