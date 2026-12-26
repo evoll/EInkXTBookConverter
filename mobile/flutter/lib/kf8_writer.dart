@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:html/parser.dart' as html_parser;
 
+import 'kf8_markup.dart';
+
 Uint8List _be32(int value) {
   final bytes = Uint8List(4);
   ByteData.sublistView(bytes).setUint32(0, value);
@@ -203,19 +205,59 @@ Uint8List writeKf8({
   final indexes = <String, int>{
     for (var i = 0; i < keys.length; i++) keys[i]: i + 1,
   };
-  const alphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUV';
-  String base32(int value) {
-    var result = '';
-    while (value > 0) {
-      result = alphabet[value & 31] + result;
-      value >>= 5;
-    }
-    return result.padLeft(4, '0');
-  }
-
   for (var i = 0; i < fragments.length; i++) {
     fragments[i] = fragments[i].replaceAllMapped(imagePattern, (match) {
-      return 'src="kindle:embed:${base32(indexes[match[1]]!)}?mime=${match[2]!}"';
+      return 'src="kindle:embed:${kf8Base32(indexes[match[1]]!)}?mime=${match[2]!}"';
+    });
+  }
+  final owners = <String, Set<int>>{};
+  final existingHrefs = <String>{};
+  var anchorCount = 0;
+  for (var i = 0; i < fragments.length; i++) {
+    for (final tag in kf8OpeningTag.allMatches(fragments[i])) {
+      final markup = tag.group(0)!;
+      final id = kf8Attribute(markup, 'id');
+      if (id != null) {
+        if (++anchorCount > 100000) throw const FormatException('KF8 anchor count exceeds safety limit.');
+        owners.putIfAbsent(kf8DecodeAttribute(id.value), () => <int>{}).add(i);
+      }
+      final href = kf8Attribute(markup, 'href');
+      if (href != null && href.value.startsWith('einkxt:link:')) {
+        existingHrefs.add(href.value);
+        if (existingHrefs.length > 100000) throw const FormatException('KF8 link count exceeds safety limit.');
+      }
+    }
+  }
+  final placeholders = <String, ({int target, String anchor})>{};
+  const prefix = 'einkxt:link:';
+  final width = kf8PositionUri(0, 0).length;
+  var serial = 0;
+  for (var i = 0; i < fragments.length; i++) {
+    fragments[i] = fragments[i].replaceAllMapped(kf8OpeningTag, (match) {
+      final tag = match.group(0)!;
+      if (!RegExp(r'^<a(?:\s|>)', caseSensitive: false).hasMatch(tag)) return tag;
+      final href = kf8Attribute(tag, 'href');
+      if (href == null || !href.value.startsWith('#')) return tag;
+      late final String anchor;
+      try {
+        final decoded = kf8DecodeAttribute(href.value.substring(1));
+        anchor = decoded.contains('%') ? Uri.decodeComponent(decoded) : decoded;
+      } on ArgumentError {
+        return tag;
+      } on FormatException {
+        return tag;
+      }
+      final candidates = owners[anchor];
+      final target = candidates == null ? null :
+          candidates.contains(i) ? i : candidates.length == 1 ? candidates.first : null;
+      if (target == null) return tag;
+      if (placeholders.length >= 100000) throw const FormatException('KF8 link count exceeds safety limit.');
+      late String key;
+      do {
+        key = '$prefix${(++serial).toString().padLeft(width - prefix.length, '0')}';
+      } while (existingHrefs.contains(key));
+      placeholders[key] = (target: target, anchor: anchor);
+      return tag.replaceRange(href.start, href.end, key);
     });
   }
   final actualTitle = title.trim().isEmpty ? 'Untitled' : title.trim();
@@ -238,7 +280,7 @@ Uint8List writeKf8({
       fragEntries = <_Entry>[],
       navEntries = <_Entry>[];
   final headingPattern = RegExp(
-    r'<h([1-6])\b[^>]*>([\s\S]*?)</h\1\s*>',
+    r"""<h([1-6])\b(?:[^<>"']|"[^"]*"|'[^']*')*>([\s\S]*?)</h\1\s*>""",
     caseSensitive: false,
   );
   for (var i = 0; i < fragments.length; i++) {
@@ -256,12 +298,12 @@ Uint8List writeKf8({
       if (label.isEmpty) continue;
       if (sections.isNotEmpty && (i >= sections.length || label != sections[i].label.trim())) continue;
       if (sections.isNotEmpty && selected.isNotEmpty) break;
-      final openEnd = markup.indexOf('>', heading.start) + 1;
+      final openEnd = heading.start + kf8OpeningTag.matchAsPrefix(markup, heading.start)!.group(0)!.length;
       final opening = markup.substring(heading.start, openEnd);
       final preceding = markup.substring(last, openEnd - 1);
       rebuilt.write(preceding);
       byteOffset += utf8.encode(preceding).length;
-      if (!RegExp(r'\sid\s*=', caseSensitive: false).hasMatch(opening)) {
+      if (kf8Attribute(opening, 'id') == null) {
         var id = 'einkxt-kf8-heading-${navEntries.length + selected.length + 1}';
         while (usedIds.contains(id)) { id += 'x'; }
         usedIds.add(id);
@@ -280,21 +322,7 @@ Uint8List writeKf8({
       rebuilt.write(markup.substring(last));
       markup = rebuilt.toString();
     }
-    final frag = utf8.encode(markup);
-    if (flow.length + skel.length + frag.length > maxBytes) {
-      throw const FormatException('KF8 text exceeds the safety limit.');
-    }
-    final offset = flow.length;
-    skelEntries.add((
-      name: i.toString(),
-      values: {1: [1], 6: [offset, skel.length]},
-      label: '',
-    ));
-    fragEntries.add((
-      name: (offset + insert).toString(),
-      values: {2: [i], 3: [i], 4: [i], 6: [0, frag.length]},
-      label: 'kindle:pos:fid:${base32(i)}:off:0000000000',
-    ));
+    fragments[i] = markup;
     if (selected.isEmpty) {
       final label = i < sections.length && sections[i].label.trim().isNotEmpty
           ? sections[i].label.trim() : title;
@@ -308,6 +336,47 @@ Uint8List writeKf8({
         label: heading.label,
       ));
     }
+  }
+  final anchorOffsets = <Map<String, int>>[];
+  if (placeholders.isNotEmpty) {
+    for (final markup in fragments) {
+      final anchors = <String, int>{};
+      var last = 0, offset = 0;
+      for (final tag in kf8OpeningTag.allMatches(markup)) {
+        offset += utf8.encode(markup.substring(last, tag.end)).length;
+        last = tag.end;
+        final id = kf8Attribute(tag.group(0)!, 'id');
+        if (id != null) anchors.putIfAbsent(kf8DecodeAttribute(id.value), () => offset);
+      }
+      anchorOffsets.add(anchors);
+    }
+  }
+  for (var i = 0; i < fragments.length; i++) {
+    final markup = placeholders.isEmpty ? fragments[i] : fragments[i].replaceAllMapped(kf8OpeningTag, (match) {
+      final tag = match.group(0)!;
+      if (!RegExp(r'^<a(?:\s|>)', caseSensitive: false).hasMatch(tag)) return tag;
+      final href = kf8Attribute(tag, 'href');
+      final link = href == null ? null : placeholders[href.value];
+      if (link == null) return tag;
+      final offset = anchorOffsets[link.target][link.anchor];
+      if (offset == null) throw const FormatException('Missing KF8 link target.');
+      return tag.replaceRange(href!.start, href.end, kf8PositionUri(link.target, offset));
+    });
+    final frag = utf8.encode(markup);
+    if (flow.length + skel.length + frag.length > maxBytes) {
+      throw const FormatException('KF8 text exceeds the safety limit.');
+    }
+    final offset = flow.length;
+    skelEntries.add((
+      name: i.toString(),
+      values: {1: [1], 6: [offset, skel.length]},
+      label: '',
+    ));
+    fragEntries.add((
+      name: (offset + insert).toString(),
+      values: {2: [i], 3: [i], 4: [i], 6: [0, frag.length]},
+      label: kf8PositionUri(i, 0),
+    ));
     flow..add(skel)..add(frag);
   }
   final raw = flow.takeBytes();

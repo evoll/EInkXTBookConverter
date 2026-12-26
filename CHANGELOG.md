@@ -1,3 +1,10 @@
+## Stage 4.611 — Android KF8 positional note links
+
+- Encode resolvable local note references and backlinks as byte-accurate KF8 fragment positions in the offline Android writer.
+- Restore position links to unambiguous element IDs when reading KF8 and retain semantic HTML notes, including repeated references, in EPUB conversion.
+- Retain separate chapter fragments for books with notes; keep Unicode IDs and external hyperlinks intact.
+- Add Android regression and native/KindleUnpack interoperability checks; synchronize version 0.4.611 and Android build 4611. Desktop releases remain deferred.
+
 ## Stage 4.610 — Multi-fragment KF8 reconstruction
 
 - Use fragment table row IDs rather than sequence numbers for NCX and position destinations in native and browser imports; align Android NCX lookup.

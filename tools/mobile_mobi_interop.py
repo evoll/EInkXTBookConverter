@@ -69,6 +69,11 @@ def main() -> None:
         first = next(entry["body_index"] for entry in toc if entry["label"] == "Первая глава")
         second = next(entry["body_index"] for entry in toc if entry["label"] == "Вторая глава")
         assert first < second, toc
+        linked = import_kf8(root / "android-links.azw3")
+        links = {node.text: node.attributes["href"] for node in linked.walk()
+                 if node.tag == "a"}
+        assert links["Note"].endswith("0002.xhtml#note"), links
+        assert links["Back"].endswith("0001.xhtml#ref"), links
         for book in books:
             assert book.metadata.title == "Книга"
             assert book.metadata.authors == ["Автор"]

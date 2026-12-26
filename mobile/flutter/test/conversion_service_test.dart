@@ -676,6 +676,25 @@ void main() {
     expect(xml, contains('<title><p>Вторая глава</p></title>'));
   });
 
+  test('preserves semantic HTML notes and repeated references through KF8', () async {
+    final source = Uint8List.fromList(utf8.encode(
+      '<html><body><h1>Chapter</h1><p>Text <a role="doc-noteref" href="#note">a</a>.</p>'
+      '<h2>Next chapter</h2><p>Again <a role="doc-noteref" href="#note">a</a>.</p>'
+      '<section class="notes"><h2>Notes</h2><aside id="note" role="doc-footnote">'
+      '<p>Note content.</p><a role="doc-backlink" href="#ref">Back</a></aside></section>'
+      '<p><a href="#missing">Unresolved</a></p></body></html>'));
+    final kindle = await service.convert(fileName: 'notes.html', input: source, outputFormat: 'azw3');
+    final epub = await service.convert(fileName: 'notes.azw3', input: kindle.bytes, outputFormat: 'epub');
+    final archive = ZipDecoder().decodeBytes(epub.bytes, verify: true, throwOnError: true);
+    final chapters = archive.files.where((entry) => entry.name.startsWith('EPUB/text/chapter-') &&
+        entry.name.endsWith('.xhtml')).map((entry) => utf8.decode(entry.content)).join();
+    expect(RegExp('role="doc-noteref"').allMatches(chapters), hasLength(2));
+    expect(RegExp(r'Note content\.').allMatches(chapters), hasLength(1));
+    expect(chapters, contains('role="doc-footnote"'));
+    expect(chapters, contains('Unresolved'));
+    expect(chapters, isNot(contains('>Back<')));
+  });
+
   test('preserves DOCX footnotes and endnotes in offline Android outputs', () async {
     final input = _testDocx(withNotes: true);
 

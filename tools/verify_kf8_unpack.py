@@ -52,11 +52,29 @@ def verify_inline(path):
         shutil.rmtree(root)
 
 
+def verify_links(path):
+    root, output = mobi.extract(path)
+    try:
+        with zipfile.ZipFile(output) as archive:
+            links = {}
+            for name in archive.namelist():
+                if name.startswith("OEBPS/Text/") and name.endswith(".xhtml"):
+                    for node in ET.fromstring(archive.read(name)).iter():
+                        if node.tag.endswith("}a"):
+                            links[node.text] = node.attrib["href"]
+            assert links["Note"] == "part0001.xhtml#note", links
+            assert links["Back"] == "part0000.xhtml#ref", links
+    finally:
+        shutil.rmtree(root)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--inline", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--inline", action="store_true")
+    mode.add_argument("--links", action="store_true")
     parser.add_argument("files", nargs="+")
     args = parser.parse_args()
     for filename in args.files:
-        (verify_inline if args.inline else verify)(filename)
+        (verify_inline if args.inline else verify_links if args.links else verify)(filename)
         print(f"KindleUnpack verified {filename}")

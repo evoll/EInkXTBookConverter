@@ -131,6 +131,7 @@ jobs:
           python -m pip install mobi==0.4.1
           python ../../tools/verify_kf8_unpack.py "$EINKXT_MOBI_INTEROP_DIR/chapters.azw3" "$EINKXT_MOBI_INTEROP_DIR/android-chapters.azw3"
           python ../../tools/verify_kf8_unpack.py --inline "$EINKXT_MOBI_INTEROP_DIR/android-inline.azw3"
+          python ../../tools/verify_kf8_unpack.py --links "$EINKXT_MOBI_INTEROP_DIR/android-links.azw3"
           python ../../tools/verify_mobi6_unpack.py "$EINKXT_MOBI_INTEROP_DIR/native.mobi" "$EINKXT_MOBI_INTEROP_DIR/android.mobi" "$EINKXT_MOBI_INTEROP_DIR/android-from-kf8.mobi"
       - name: Generate Android EPUBCheck samples
         run: dart run tool/create_epubcheck_samples.dart "$RUNNER_TEMP/android-epubcheck-samples"

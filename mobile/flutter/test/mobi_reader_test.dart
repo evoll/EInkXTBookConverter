@@ -90,6 +90,24 @@ void main() {
     expect(source.html, contains('<h2>Second label</h2>'));
   });
 
+  test('KF8 writer encodes local links to position targets across fragments', () {
+    const html = '<html><body><main><section><h1>One</h1><p id="ref">Текст '
+        '<a href="#сноска">Note</a></p></section>'
+        '<section><h2>Two</h2><aside id="сноска"><a href="#ref">Back</a></aside>'
+        '<a href="https://example.org/">External</a></section></main></body></html>';
+    final bytes = writeKf8(html: html, title: 'Book', author: '', language: 'en',
+      publisher: '', description: '', identifier: '', subjects: const [], date: '',
+      sectionOffsets: [html.indexOf('<section>'), html.lastIndexOf('<section>')],
+      sections: const [(label: 'One', level: 1), (label: 'Two', level: 2)]);
+    final raw = latin1.decode(bytes);
+    expect(raw, contains('href="kindle:pos:fid:0001:off:'));
+    expect(raw, contains('href="kindle:pos:fid:0000:off:'));
+    final restored = readKf8(bytes).html;
+    expect(restored, contains('href="#${Uri.encodeComponent('сноска')}"'));
+    expect(restored, contains('href="#ref"'));
+    expect(restored, contains('href="https://example.org/"'));
+  });
+
   test('round trips native MOBI and KF8 interoperability fixtures', () async {
     final directory = Platform.environment['EINKXT_MOBI_INTEROP_DIR']!;
     final input = await File('$directory/native.mobi').readAsBytes();
@@ -108,6 +126,15 @@ void main() {
       title: 'Книга', author: '', language: 'ru', publisher: '', description: '',
       identifier: '', subjects: const [], date: '');
     await File('$directory/android-inline.azw3').writeAsBytes(inline);
+    const linkedHtml = '<html><body><main><section><h1>One</h1><p id="ref">Текст '
+        '<a href="#note">Note</a></p></section><section><h2>Two</h2>'
+        '<aside id="note">Сноска <a href="#ref">Back</a></aside></section></main></body></html>';
+    final linked = writeKf8(html: linkedHtml, title: 'Book', author: '', language: 'en',
+      publisher: '', description: '', identifier: '', subjects: const [], date: '',
+      sectionOffsets: [linkedHtml.indexOf('<section>'), linkedHtml.lastIndexOf('<section>')],
+      sections: const [(label: 'One', level: 1), (label: 'Two', level: 2)]);
+    await File('$directory/android-links.azw3').writeAsBytes(linked);
+
     final combo = await File('$directory/combo.mobi').readAsBytes();
     final combined = await service.convert(fileName: 'combo.mobi', input: combo, outputFormat: 'mobi');
     await File('$directory/android-from-combo.mobi').writeAsBytes(combined.bytes);

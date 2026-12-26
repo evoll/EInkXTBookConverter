@@ -5138,6 +5138,9 @@ class ConversionService {
     };
     final assets = <BookAsset>[];
     final links = <BookLink>[];
+    final notes = <BookNote>[];
+    final noteTargets = <html_dom.Element>{};
+    final noteReferences = <html_dom.Element, BookNote>{};
     final assetsByDataUri = <String, BookAsset>{};
     final mobiImageUris = <int, String>{};
     var totalImageAssetBytes = 0;
@@ -5218,13 +5221,81 @@ class ConversionService {
       return null;
     }
 
+    Set<String> semantics(html_dom.Element element) =>
+        [element.attributes['role'] ?? '', element.attributes['epub:type'] ?? '']
+            .expand((value) => value.toLowerCase().split(RegExp(r'\s+')))
+            .toSet();
+
+    String? noteKind(html_dom.Element element) {
+      final tokens = semantics(element);
+      if (tokens.contains('footnote') || tokens.contains('doc-footnote')) return 'footnote';
+      if (tokens.contains('endnote') || tokens.contains('doc-endnote')) return 'endnote';
+      return null;
+    }
+
+    String noteText(html_dom.Node node, int depth) {
+      if (depth > 256) {
+        throw const FormatException('HTML/XHTML nesting exceeds the 256-level safety limit.');
+      }
+      if (node is html_dom.Text) return node.data;
+      if (node is! html_dom.Element || forbidden.contains(node.localName)) return '';
+      final tokens = semantics(node);
+      if (tokens.contains('backlink') || tokens.contains('doc-backlink')) return '';
+      final text = node.nodes.map((child) => noteText(child, depth + 1)).join();
+      return node.localName == 'p' ? '$text\n' : text;
+    }
+
+    // Only explicit semantic references to a unique in-document note target
+    // are promoted. Ordinary or ambiguous fragment links remain readable.
+    final noteElements = <String, html_dom.Element>{};
+    final duplicateIds = <String>{};
+    final seenIds = <String>{};
+    for (final element in document.querySelectorAll('[id]')) {
+      final id = element.id;
+      if (id.isEmpty) continue;
+      if (!seenIds.add(id)) duplicateIds.add(id);
+      if (noteKind(element) != null) noteElements[id] = element;
+    }
+    final notesById = <String, BookNote>{};
+    for (final anchor in document.querySelectorAll('a[href]')) {
+      final tokens = semantics(anchor);
+      if (!tokens.contains('noteref') && !tokens.contains('doc-noteref')) continue;
+      final href = anchor.attributes['href'] ?? '';
+      if (!href.startsWith('#') || href.length > 2048) continue;
+      late final String id;
+      try {
+        final fragment = href.substring(1);
+        id = fragment.contains('%') ? Uri.decodeComponent(fragment) : fragment;
+      } on ArgumentError {
+        continue;
+      } on FormatException {
+        continue;
+      }
+      final target = noteElements[id];
+      if (target == null || duplicateIds.contains(id)) continue;
+      final label = anchor.text.trim();
+      final note = notesById.putIfAbsent(id, () {
+        final number = notes.length + 1;
+        final result = BookNote(id: 'html-note-$number', kind: noteKind(target)!,
+            label: label.isEmpty ? '$number' : label,
+            customLabel: label.isNotEmpty && !RegExp(r'^\d+$').hasMatch(label),
+            text: noteText(target, 0).trim());
+        notes.add(result);
+        noteTargets.add(target);
+        return result;
+      });
+      noteReferences[anchor] = note;
+    }
+
     String plainText(html_dom.Node node, {bool skipNestedLists = false, int depth = 0}) {
       if (depth > 256) {
         throw const FormatException('HTML/XHTML nesting exceeds the 256-level safety limit.');
       }
       if (node is html_dom.Element) {
         final tag = node.localName?.toLowerCase() ?? '';
-        if (forbidden.contains(tag)) return '';
+        if (forbidden.contains(tag) || noteTargets.contains(node)) return '';
+        final note = noteReferences[node];
+        if (note != null) return note.marker;
         if (tag == 'img') {
           final altText = node.attributes['alt']?.trim() ?? '';
           var source = node.attributes['src']?.trim() ?? '';
@@ -5357,13 +5428,19 @@ class ConversionService {
       }
       if (node is! html_dom.Element) return;
       final tag = node.localName?.toLowerCase() ?? '';
-      if (forbidden.contains(tag)) return;
+      if (forbidden.contains(tag) || noteTargets.contains(node)) return;
       if (RegExp(r'^h[1-6]$').hasMatch(tag)) {
         flushSection();
         sectionTitle = plainText(node, depth: depth).trim();
         sectionLevel = int.parse(tag.substring(1));
         sectionParagraphs = <String>[];
         sectionListTypes = <int, String>{};
+        return;
+      }
+      if (tag == 'section' && node.classes.contains('notes') &&
+          node.children.any(noteTargets.contains) &&
+          node.children.every((child) => noteTargets.contains(child) ||
+              RegExp(r'^h[1-6]$').hasMatch(child.localName ?? ''))) {
         return;
       }
       if (tag == 'img') {
@@ -5479,6 +5556,7 @@ class ConversionService {
       sections: sections,
       assets: assets,
       links: links,
+      notes: notes,
       description: description,
       publisher: publisher,
       subjects: subjects,
@@ -5717,9 +5795,7 @@ class ConversionService {
       if (asset.isCover) { cover = asset; break; }
     }
     final offsets = <int>[];
-    // Keep note references in one XHTML document until cross-section Kindle
-    // position links can be generated for them.
-    final html = _writeHtml(book, sectionOffsets: book.notes.isEmpty ? offsets : null);
+    final html = _writeHtml(book, sectionOffsets: offsets);
     final sections = book.sections.take(offsets.length)
         .map((section) => (label: section.title, level: section.level)).toList();
     return writeKf8(html: html, sectionOffsets: offsets, sections: sections,
