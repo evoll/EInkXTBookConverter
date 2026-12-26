@@ -1,3 +1,10 @@
+## Stage 4.582 — Android HUFF/CDIC import
+
+- Decode bounded HUFF/CDIC MOBI6 text locally, with dictionary and recursion limits.
+- Add synthetic dictionary, recursion and full-package regression tests.
+- Correct the EXTH regression to inspect the identifiers list returned by the metadata API.
+- Synchronize version 0.4.582 and Android build 4582. Desktop releases remain deferred.
+
 ## Stage 4.581 — Android MOBI metadata
 
 - Preserve EXTH publisher, description, identifiers, subjects and date in local MOBI6 import.

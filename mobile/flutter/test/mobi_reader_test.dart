@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:einkxt_book_converter/conversion_service.dart';
 import 'package:einkxt_book_converter/mobi_reader.dart';
+import 'package:einkxt_book_converter/huffcdic.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:archive/archive.dart';
 
@@ -36,7 +37,62 @@ Uint8List mobiFixture({int compression = 1, int encryption = 0, int version = 6}
   return result;
 }
 
+(Uint8List, Uint8List) huffFixture({bool recursive = false}) {
+  final huff = Uint8List(24 + 1024 + 256);
+  huff.setRange(0, 4, ascii.encode('HUFF'));
+  final h = ByteData.sublistView(huff);
+  h.setUint32(8, 24);
+  h.setUint32(12, 1048);
+  for (var i = 0; i < 256; i++) { h.setUint32(24 + i * 4, (i << 8) | 0x88); }
+  final cdic = Uint8List(21);
+  cdic.setRange(0, 4, ascii.encode('CDIC'));
+  final c = ByteData.sublistView(cdic);
+  c.setUint32(4, cdic.length);
+  c.setUint32(8, 1);
+  c.setUint32(12, 0);
+  c.setUint16(16, 2);
+  c.setUint16(18, recursive ? 1 : 0x8001);
+  cdic[20] = recursive ? 0 : 65;
+  return (huff, cdic);
+}
+
 void main() {
+  test('decodes bounded HUFF/CDIC and rejects recursive phrases', () {
+    final (huff, cdic) = huffFixture();
+    final decoder = HuffCdicDecoder(huff, [cdic]);
+    expect(utf8.decode(decoder.decode(Uint8List.fromList([0]), 1)), 'A');
+    final (badHuff, badCdic) = huffFixture(recursive: true);
+    final recursive = HuffCdicDecoder(badHuff, [badCdic]);
+    expect(() => recursive.decode(Uint8List.fromList([0]), 1), throwsFormatException);
+    expect(() => HuffCdicDecoder(Uint8List(20), [cdic]), throwsFormatException);
+  });
+
+  test('imports HUFF/CDIC text in a MOBI6 package', () {
+    final original = mobiFixture(compression: 17480);
+    final table = ByteData.sublistView(original);
+    final start = table.getUint32(78), textStart = table.getUint32(86);
+    final header = Uint8List.fromList(original.sublist(start, textStart));
+    final view = ByteData.sublistView(header);
+    view.setUint32(4, 1);
+    view.setUint32(112, 2);
+    view.setUint32(116, 2);
+    final (huff, cdic) = huffFixture();
+    const first = 110;
+    final bytes = Uint8List(first + header.length + 1 + huff.length + cdic.length);
+    bytes.setRange(60, 68, ascii.encode('BOOKMOBI'));
+    final offsets = ByteData.sublistView(bytes);
+    offsets.setUint16(76, 4);
+    offsets.setUint32(78, first);
+    offsets.setUint32(86, first + header.length);
+    offsets.setUint32(94, first + header.length + 1);
+    offsets.setUint32(102, first + header.length + 1 + huff.length);
+    bytes.setRange(first, first + header.length, header);
+    final huffStart = first + header.length + 1;
+    bytes.setRange(huffStart, huffStart + huff.length, huff);
+    bytes.setRange(huffStart + huff.length, bytes.length, cdic);
+    expect(readMobi6(bytes).html, 'A');
+  });
+
   test('reads MOBI6 metadata and converts locally to EPUB and text', () async {
     final bytes = mobiFixture();
     final source = readMobi6(bytes);
@@ -96,7 +152,7 @@ void main() {
     final result = await const ConversionService().convert(fileName: 'book.mobi', input: bytes, outputFormat: 'epub');
     final metadata = await const ConversionService().inspectBookMetadata(fileName: result.fileName, input: result.bytes);
     expect(metadata['publisher'], 'Издатель');
-    expect(metadata['identifier'], 'urn:test:book');
+    expect(metadata['identifiers'], contains('urn:test:book'));
   });
 
   test('preserves a referenced embedded image in EPUB output', () async {

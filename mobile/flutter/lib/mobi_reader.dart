@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'huffcdic.dart';
+
 /// Text and metadata from an unencrypted MOBI6/PalmDOC database.
 class MobiSource {
   const MobiSource(this.html, this.title, this.author, this.language, this.images, {
@@ -96,8 +98,8 @@ String _decodeMobi(Uint8List data, int encoding) {
   return String.fromCharCodes(data.map((b) => b >= 0x80 && b < 0xa0 ? cp1252[b - 0x80] : b));
 }
 
-/// Supports MOBI6 with uncompressed or PalmDOC text. DRM, KF8 and HUFF/CDIC
-/// require the optional server. All record offsets and expansions are bounded.
+/// Supports MOBI6 with uncompressed, PalmDOC and HUFF/CDIC text.
+/// DRM and KF8 require the optional server. Record expansions are bounded.
 MobiSource readMobi6(Uint8List data) {
   if (data.length > 128 * 1024 * 1024 || data.length < 86) {
     throw const FormatException('MOBI input is too large or truncated.');
@@ -129,7 +131,7 @@ MobiSource readMobi6(Uint8List data) {
     throw const FormatException('KF8/AZW3 requires the optional conversion server.');
   }
   final compression = _u16(header, 0);
-  if (compression != 1 && compression != 2) {
+  if (compression != 1 && compression != 2 && compression != 17480) {
     throw const FormatException('This MOBI compression requires the optional conversion server.');
   }
   final length = _u32(header, 4);
@@ -138,12 +140,24 @@ MobiSource readMobi6(Uint8List data) {
   if (length > 128 * 1024 * 1024 || textRecords < 1 || textRecords >= count) {
     throw const FormatException('Invalid MOBI text length or record count.');
   }
+  HuffCdicDecoder? huff = null;
+  if (compression == 17480) {
+    if (header.length < 120 || headerLength < 0x68) {
+      throw const FormatException('MOBI header has no HUFF/CDIC indices.');
+    }
+    final index = _u32(header, 112), records = _u32(header, 116);
+    if (records < 2 || index >= count || records > count - index) {
+      throw const FormatException('Invalid HUFF/CDIC record range.');
+    }
+    huff = HuffCdicDecoder(record(index), [for (var i = 1; i < records; i++) record(index + i)]);
+  }
   final text = BytesBuilder(copy: false);
   var produced = 0;
   for (var i = 1; i <= textRecords && produced < length; i++) {
     final part = _recordText(record(i), header);
     final remaining = length - produced;
     final decoded = compression == 2 ? _palmDoc(part, remaining < 1048576 ? remaining : 1048576)
+        : compression == 17480 ? huff!.decode(part, remaining)
         : Uint8List.sublistView(part, 0, part.length < remaining ? part.length : remaining);
     text.add(decoded);
     produced += decoded.length;
