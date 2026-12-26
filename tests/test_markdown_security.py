@@ -208,3 +208,14 @@ def test_safe_raw_html_inline_attributes_survive_ebook_roundtrip(
     assert mark.text == "highlight"
     markdown = render_text(converted, markdown=True)
     assert '<mark data-label="A &amp; B">highlight</mark>' in markdown
+
+
+@pytest.mark.parametrize("extension", ["html", "md"])
+def test_deep_html_markup_is_rejected_before_recursive_model_walk(tmp_path, extension):
+    from einkxt_book_converter.importers.text import import_html, import_markdown
+
+    source = tmp_path / ("deep." + extension)
+    source.write_text("<div>" * 300 + "text" + "</div>" * 300, encoding="utf-8")
+    importer = import_html if extension == "html" else import_markdown
+    with pytest.raises(ValueError, match="nesting exceeds"):
+        importer(source)

@@ -1,3 +1,10 @@
+## Stage 4.569 — HTML nesting limits
+
+- Bound native HTML and Markdown-rendered HTML trees before recursive model traversal.
+- Apply the browser depth limit to sanitized HTML input.
+- Add native and browser regression coverage for deeply nested markup.
+- Synchronize version 0.4.569 and Android build 4569. Desktop releases remain deferred.
+
 ## Stage 4.568 — XML depth across document formats
 
 - Bound native DOCX and ODT XML before recursive processing.

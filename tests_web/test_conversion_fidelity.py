@@ -1033,3 +1033,13 @@ def test_browser_rejects_excessive_office_xml_nesting(browser_page, tmp_path, ex
       catch (error) { return String(error); }
     }""", {"data": base64.b64encode(source.read_bytes()).decode(), "extension": extension})
     assert "nesting" in result
+
+
+def test_browser_rejects_excessive_html_nesting(browser_page):
+    result = browser_page.evaluate("""async () => {
+      const {convertBook}=await import('./local-converter.js');
+      const html='<div>'.repeat(300)+'Text'+'</div>'.repeat(300);
+      try { await convertBook(new File([html],'book.html'),'epub3',{}); return 'accepted'; }
+      catch (error) { return String(error); }
+    }""")
+    assert "nesting" in result

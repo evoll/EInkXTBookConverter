@@ -735,6 +735,8 @@ def import_markdown(path: Path, *, encoding: str = "auto") -> BookDocument:
                 last.tail = (last.tail or '') + value
 
         def handle_starttag(self, tag, attrs):
+            if tag not in self.VOID and len(self.stack) >= 256:
+                raise ValueError("Markdown HTML nesting exceeds the 256-level safety limit.")
             # markdown-it renders GFM task markers as disabled checkbox inputs.
             # Convert that presentation back to the model's task-state
             # attribute instead of retaining an incidental HTML input node.
@@ -1004,6 +1006,8 @@ def import_html(path: Path) -> BookDocument:
                 return
             if self.dropped:
                 return
+            if tag not in self.VOID and len(self.stack) >= 256:
+                raise ValueError("HTML nesting exceeds the 256-level safety limit.")
             attrs = {key.lower(): value for key, value in attrs if value is not None}
             attrs = {key: value for key, value in attrs.items()
                      if key in {"href", "src", "alt", "title", "colspan", "rowspan", "start", "value"}

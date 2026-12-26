@@ -1,9 +1,9 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.568.0';
-import {writeKf8} from './kf8-browser.js?v=4.568.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.569.0';
+import {writeKf8} from './kf8-browser.js?v=4.569.0';
 import MarkdownIt from './vendor/markdown-it/markdown-it.esm.min.mjs';
 import markdownFootnotes from './vendor/markdown-it/markdown-it-footnote.mjs';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.568.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.569.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -95,7 +95,7 @@ function relativePath(from,to){const a=pathBase(from).split('/').filter(Boolean)
 const basenamePath=p=>p.split('/').pop();
 const pathResolve=(base,href)=>cleanPath((base?base+'/':'')+decodeURIComponent((href||'').split('#')[0].split('?')[0]));
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function sanitize(html){const d=new DOMParser().parseFromString('<html><body>'+html+'</body></html>','text/html');d.querySelectorAll('script,iframe,object,embed,form,base').forEach(x=>x.remove());for(const e of d.body.querySelectorAll('*'))for(const a of [...e.attributes])if(/^on/i.test(a.name)||((a.name==='src'||a.name==='href')&&/^\s*javascript:/i.test(a.value)))e.removeAttribute(a.name);return d.body.innerHTML;}
+function sanitize(html){const d=new DOMParser().parseFromString('<html><body>'+html+'</body></html>','text/html');validateXmlDepth(d.body,'HTML');d.querySelectorAll('script,iframe,object,embed,form,base').forEach(x=>x.remove());for(const e of d.body.querySelectorAll('*'))for(const a of [...e.attributes])if(/^on/i.test(a.name)||((a.name==='src'||a.name==='href')&&/^\s*javascript:/i.test(a.value)))e.removeAttribute(a.name);return d.body.innerHTML;}
 const plain=h=>{const body=new DOMParser().parseFromString(sanitize(h),'text/html').body,blocks=[...body.querySelectorAll('p,h1,h2,h3,h4,h5,h6,li,blockquote,pre')].map(x=>x.textContent.replace(/\u00a0/g,' ').trim()).filter(Boolean);return(blocks.length?blocks.join('\n\n'):body.textContent.replace(/\u00a0/g,' ')).trim();};
 function decode(b,encoding='auto'){if(encoding!=='auto')try{return new TextDecoder(encoding).decode(b);}catch{}if(b[0]===255&&b[1]===254)return new TextDecoder('utf-16le').decode(b);if(b[0]===254&&b[1]===255)return new TextDecoder('utf-16be').decode(b);try{return new TextDecoder('utf-8',{fatal:true}).decode(b);}catch{return new TextDecoder('windows-1251').decode(b);}}
 function rtfToText(rtf){
