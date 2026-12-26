@@ -9,6 +9,7 @@ from einkxt_book_converter.exporters.mobi import export_mobi
 from einkxt_book_converter.importers.mobi import import_mobi
 
 IMAGE = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==")
+ILLUSTRATION = base64.b64decode("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==")
 
 
 def main() -> None:
@@ -19,7 +20,9 @@ def main() -> None:
         book = BookDocument(
             metadata=BookMetadata(title="Книга", authors=["Автор"], language="ru",
                                   publisher="Издатель", identifiers=["urn:test:book"]),
-            bodies=[ContentNode("body", children=[ContentNode("p", text="Проверка текста.")])],
+            bodies=[ContentNode("body", children=[ContentNode("p", text="Проверка текста."),
+                                                  ContentNode("image", attributes={"href": "images/figure.gif"})])],
+            resources={"images/figure.gif": ("image/gif", ILLUSTRATION)},
             cover_bytes=IMAGE, cover_media_type="image/png",
         )
         export_mobi(book, root / "native.mobi")
@@ -30,6 +33,9 @@ def main() -> None:
         assert book.metadata.publisher == "Издатель"
         assert book.metadata.identifiers == ["urn:test:book"]
         assert book.cover_bytes == IMAGE
+        figures = [node for node in book.walk() if node.tag == "img"]
+        assert any(book.resources.get(node.attributes.get("src"), (None, None))[1] == ILLUSTRATION
+                   for node in figures), "Inline illustration was not preserved"
         assert "Проверка текста." in "".join(node.text or "" for node in book.walk())
     else:
         raise ValueError("Expected create or verify")

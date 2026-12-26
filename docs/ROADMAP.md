@@ -1,3 +1,8 @@
+## Stage 4.587 — Inline MOBI illustration interoperability
+
+- Verify native-to-Android-to-native MOBI conversion preserves the cover and a separate inline illustration.
+- Synchronize version 0.4.587 and Android build 4587. Desktop releases remain deferred.
+
 ## Stage 4.586 — MOBI cover round trip
 
 - Read the EXTH cover record and retain validated cover images even when unreferenced in text.
