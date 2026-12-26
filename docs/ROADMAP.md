@@ -1,3 +1,9 @@
+## Stage 4.589 — Android combo MOBI/KF8 import
+
+- Locate the KF8 segment after a BOUNDARY record and read its relative indices without copying the input file.
+- Verify standalone and combo KF8 conversion against native-generated fixtures.
+- Synchronize version 0.4.589 and Android build 4589. Desktop releases remain deferred.
+
 ## Stage 4.588 — Offline Android standalone KF8 import
 
 - Reconstruct bounded standalone KF8 skeleton and fragment flows on Android, preserving supported metadata and raster images.

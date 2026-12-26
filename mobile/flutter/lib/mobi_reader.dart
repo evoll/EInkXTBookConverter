@@ -102,7 +102,7 @@ String _decodeMobi(Uint8List data, int encoding) {
 
 /// Supports MOBI6 with uncompressed, PalmDOC and HUFF/CDIC text.
 /// DRM is unsupported. KF8 reconstruction is handled by readKf8.
-MobiSource readMobi6(Uint8List data, {bool allowKf8 = false}) {
+MobiSource readMobi6(Uint8List data, {bool allowKf8 = false, int recordStart = 0}) {
   if (data.length > 128 * 1024 * 1024 || data.length < 86) {
     throw const FormatException('MOBI input is too large or truncated.');
   }
@@ -110,16 +110,17 @@ MobiSource readMobi6(Uint8List data, {bool allowKf8 = false}) {
   if (signature != 'BOOKMOBI' && signature != 'TEXtREAd') {
     throw const FormatException('Not a MOBI/PalmDOC database.');
   }
-  final count = _u16(data, 76);
-  final tableEnd = 78 + count * 8;
-  if (count < 2 || tableEnd > data.length) throw const FormatException('Invalid MOBI record table.');
-  final offsets = [for (var i = 0; i < count; i++) _u32(data, 78 + i * 8), data.length];
-  for (var i = 0; i < count; i++) {
+  final totalCount = _u16(data, 76);
+  final count = totalCount - recordStart;
+  final tableEnd = 78 + totalCount * 8;
+  if (recordStart < 0 || count < 2 || tableEnd > data.length) throw const FormatException('Invalid MOBI record table.');
+  final offsets = [for (var i = 0; i < totalCount; i++) _u32(data, 78 + i * 8), data.length];
+  for (var i = 0; i < totalCount; i++) {
     if (offsets[i] < tableEnd || offsets[i] >= offsets[i + 1] || offsets[i + 1] > data.length) {
       throw const FormatException('Invalid MOBI record offsets.');
     }
   }
-  Uint8List record(int i) => Uint8List.sublistView(data, offsets[i], offsets[i + 1]);
+  Uint8List record(int i) => Uint8List.sublistView(data, offsets[i + recordStart], offsets[i + recordStart + 1]);
   final header = record(0);
   if (header.length < 40 || latin1.decode(header.sublist(16, 20)) != 'MOBI') {
     throw const FormatException('Invalid MOBI header.');
@@ -330,27 +331,29 @@ List<_KfEntry> _kfIndex(List<Uint8List> records, int index) {
   return entries;
 }
 
-/// Reconstruct standalone, unencrypted KF8 primary XHTML flows.
+/// Reconstruct unencrypted standalone or combo KF8 primary XHTML flows.
 /// Resource and text sizes remain bounded by the MOBI reader's input limits.
 MobiSource readKf8(Uint8List data) {
   if (data.length < 86 || data.length > 128 * 1024 * 1024) {
     throw const FormatException('Invalid KF8 input size.');
   }
-  final count = _u16(data, 76), tableEnd = 78 + count * 8;
+  final recordStart = _kfStart(data);
+  if (recordStart == null) throw const FormatException('Not a KF8 book.');
+  final totalCount = _u16(data, 76), count = totalCount - recordStart, tableEnd = 78 + totalCount * 8;
   if (count < 2 || tableEnd > data.length) throw const FormatException('Invalid KF8 record table.');
-  final offsets = [for (var i = 0; i < count; i++) _u32(data, 78 + i * 8), data.length];
+  final offsets = [for (var i = 0; i < totalCount; i++) _u32(data, 78 + i * 8), data.length];
   final records = <Uint8List>[];
-  for (var i = 0; i < count; i++) {
+  for (var i = 0; i < totalCount; i++) {
     if (offsets[i] < tableEnd || offsets[i] >= offsets[i + 1] || offsets[i + 1] > data.length) {
       throw const FormatException('Invalid KF8 record offsets.');
     }
-    records.add(Uint8List.sublistView(data, offsets[i], offsets[i + 1]));
+    if (i >= recordStart) records.add(Uint8List.sublistView(data, offsets[i], offsets[i + 1]));
   }
   final header = records.first;
   if (header.length < 256 || (_u32(header, 24) != 248 && _u32(header, 36) < 8)) {
     throw const FormatException('Not a standalone KF8 book.');
   }
-  final source = readMobi6(data, allowKf8: true);
+  final source = readMobi6(data, allowKf8: true, recordStart: recordStart);
   final raw = source.rawText!, encoding = _u32(header, 28);
   final fdstIndex = _u32(header, 192), fragIndex = _u32(header, 248), skelIndex = _u32(header, 252);
   if (fdstIndex >= count || fragIndex >= count || skelIndex >= count) {
@@ -412,10 +415,24 @@ MobiSource readKf8(Uint8List data) {
 }
 
 
-bool isKf8(Uint8List data) {
-  if (data.length < 86) return false;
-  final offset = _u32(data, 78);
-  return offset <= data.length - 40 &&
-      latin1.decode(data.sublist(offset + 16, offset + 20)) == 'MOBI' &&
-      (_u32(data, offset + 24) == 248 || _u32(data, offset + 36) >= 8);
+
+int? _kfStart(Uint8List data) {
+  if (data.length < 86) return null;
+  final count = _u16(data, 76), tableEnd = 78 + count * 8;
+  if (count < 2 || tableEnd > data.length) return null;
+  bool isHeader(int offset) {
+    return offset >= tableEnd && offset <= data.length - 40 &&
+        latin1.decode(data.sublist(offset + 16, offset + 20)) == 'MOBI' &&
+        (_u32(data, offset + 24) == 248 || _u32(data, offset + 36) >= 8);
+  }
+  if (isHeader(_u32(data, 78))) return 0;
+  for (var i = 1; i + 1 < count; i++) {
+    final offset = _u32(data, 78 + i * 8);
+    if (offset >= tableEnd && offset <= data.length - 8 &&
+        latin1.decode(data.sublist(offset, offset + 8)) == 'BOUNDARY' &&
+        isHeader(_u32(data, 78 + (i + 1) * 8))) return i + 1;
+  }
+  return null;
 }
+
+bool isKf8(Uint8List data) => _kfStart(data) != null;

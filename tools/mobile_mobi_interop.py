@@ -3,6 +3,7 @@
 import base64
 from pathlib import Path
 import sys
+import struct
 
 from einkxt_book_converter.book_model import BookDocument, BookMetadata, ContentNode
 from einkxt_book_converter.exporters.mobi import export_mobi
@@ -11,6 +12,24 @@ from einkxt_book_converter.importers.mobi import import_mobi
 
 IMAGE = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==")
 ILLUSTRATION = base64.b64decode("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==")
+
+
+def combine_mobi_kf8(mobi: bytes, kf8: bytes) -> bytes:
+    def records(data: bytes) -> list[bytes]:
+        count = struct.unpack_from(">H", data, 76)[0]
+        offsets = [struct.unpack_from(">I", data, 78 + i * 8)[0] for i in range(count)]
+        offsets.append(len(data))
+        return [data[offsets[i]:offsets[i + 1]] for i in range(count)]
+
+    parts = records(mobi) + [b"BOUNDARY"] + records(kf8)
+    header = bytearray(mobi[:78])
+    struct.pack_into(">H", header, 76, len(parts))
+    offset = 78 + len(parts) * 8
+    table = bytearray()
+    for i, part in enumerate(parts):
+        table.extend(struct.pack(">I", offset) + bytes([0]) + i.to_bytes(3, "big"))
+        offset += len(part)
+    return bytes(header) + bytes(table) + b"".join(parts)
 
 
 def main() -> None:
@@ -28,8 +47,10 @@ def main() -> None:
         )
         export_mobi(book, root / "native.mobi")
         export_kf8(book, root / "native.azw3")
+        (root / "combo.mobi").write_bytes(combine_mobi_kf8(
+            (root / "native.mobi").read_bytes(), (root / "native.azw3").read_bytes()))
     elif action == "verify":
-        for filename in ("android.mobi", "android-from-kf8.mobi"):
+        for filename in ("android.mobi", "android-from-kf8.mobi", "android-from-combo.mobi"):
             book = import_mobi(root / filename)
             assert book.metadata.title == "Книга"
             assert book.metadata.authors == ["Автор"]

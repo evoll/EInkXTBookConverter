@@ -74,6 +74,9 @@ void main() {
     final kf8 = await File('$directory/native.azw3').readAsBytes();
     final converted = await service.convert(fileName: 'native.azw3', input: kf8, outputFormat: 'mobi');
     await File('$directory/android-from-kf8.mobi').writeAsBytes(converted.bytes);
+    final combo = await File('$directory/combo.mobi').readAsBytes();
+    final combined = await service.convert(fileName: 'combo.mobi', input: combo, outputFormat: 'mobi');
+    await File('$directory/android-from-combo.mobi').writeAsBytes(combined.bytes);
   }, skip: Platform.environment['EINKXT_MOBI_INTEROP_DIR'] == null);
 
   test('preserves an unreferenced MOBI cover record', () async {
