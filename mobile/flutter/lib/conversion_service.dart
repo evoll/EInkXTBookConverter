@@ -5095,9 +5095,12 @@ class ConversionService {
       author: source.author.isEmpty ? book.author : source.author,
       language: source.language.isEmpty ? book.language : source.language,
       paragraphs: book.paragraphs, sections: book.sections, assets: book.assets,
-      links: book.links, notes: book.notes, description: book.description,
-      publisher: book.publisher, subjects: book.subjects, identifier: book.identifier,
-      date: book.date, rights: book.rights,
+      links: book.links, notes: book.notes,
+      description: source.description.isEmpty ? book.description : source.description,
+      publisher: source.publisher.isEmpty ? book.publisher : source.publisher,
+      subjects: source.subjects.isEmpty ? book.subjects : source.subjects,
+      identifier: source.identifier.isEmpty ? book.identifier : source.identifier,
+      date: source.date.isEmpty ? book.date : source.date, rights: book.rights,
     );
   }
 

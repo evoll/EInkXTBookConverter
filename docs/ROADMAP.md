@@ -1,3 +1,9 @@
+## Stage 4.581 — Android MOBI metadata
+
+- Preserve EXTH publisher, description, identifiers, subjects and date in local MOBI6 import.
+- Test metadata through an Android MOBI-to-EPUB conversion.
+- Synchronize version 0.4.581 and Android build 4581. Desktop releases remain deferred.
+
 ## Stage 4.580 — PalmDOC test fixture correction
 
 - Correct the overlapping back-reference fixture to encode three copied bytes.

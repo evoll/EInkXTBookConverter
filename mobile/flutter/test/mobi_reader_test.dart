@@ -50,6 +50,55 @@ void main() {
     expect(utf8.decode(restored.bytes), contains('Проверка текста.'));
   });
 
+  test('preserves EXTH metadata in local EPUB conversion', () async {
+    final original = mobiFixture();
+    final table = ByteData.sublistView(original);
+    final start = table.getUint32(78), textStart = table.getUint32(86);
+    final fields = <int, String>{100: 'Автор', 101: 'Издатель', 103: 'Описание',
+      104: 'urn:test:book', 105: 'История', 106: '2024', 503: 'Название', 524: 'ru'};
+    final records = <List<int>>[];
+    for (final entry in fields.entries) {
+      final value = utf8.encode(entry.value);
+      final record = Uint8List(8 + value.length);
+      final view = ByteData.sublistView(record);
+      view.setUint32(0, entry.key);
+      view.setUint32(4, record.length);
+      record.setRange(8, record.length, value);
+      records.add(record);
+    }
+    final exth = Uint8List(12 + records.fold<int>(0, (n, r) => n + r.length));
+    exth.setRange(0, 4, ascii.encode('EXTH'));
+    final exthView = ByteData.sublistView(exth);
+    exthView.setUint32(4, exth.length);
+    exthView.setUint32(8, records.length);
+    var pos = 12;
+    for (final record in records) {
+      exth.setRange(pos, pos + record.length, record);
+      pos += record.length;
+    }
+    final header = Uint8List.fromList([
+      ...original.sublist(start, start + 248), ...exth, ...original.sublist(start + 248, textStart),
+    ]);
+    ByteData.sublistView(header).setUint32(0x54, 248 + exth.length);
+    final bytes = Uint8List.fromList([
+      ...original.sublist(0, start), ...header, ...original.sublist(textStart),
+    ]);
+    ByteData.sublistView(bytes).setUint32(86, start + header.length);
+    final source = readMobi6(bytes);
+    expect(source.title, 'Название');
+    expect(source.author, 'Автор');
+    expect(source.publisher, 'Издатель');
+    expect(source.description, 'Описание');
+    expect(source.identifier, 'urn:test:book');
+    expect(source.subjects, ['История']);
+    expect(source.date, '2024');
+    expect(source.language, 'ru');
+    final result = await const ConversionService().convert(fileName: 'book.mobi', input: bytes, outputFormat: 'epub');
+    final metadata = await const ConversionService().inspectBookMetadata(fileName: result.fileName, input: result.bytes);
+    expect(metadata['publisher'], 'Издатель');
+    expect(metadata['identifier'], 'urn:test:book');
+  });
+
   test('preserves a referenced embedded image in EPUB output', () async {
     final original = mobiFixture();
     final data = ByteData.sublistView(original);
