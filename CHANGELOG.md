@@ -1,3 +1,11 @@
+## Stage 4.579 — Offline Android MOBI6 input
+
+- Import unencrypted MOBI6/AZW with uncompressed or PalmDOC text locally.
+- Preserve title, author, language and supported embedded raster images.
+- Reject unsupported compression, KF8 and DRM with an actionable error.
+- Add parser and conversion regression tests. KF8 and MOBI output still require the optional server.
+- Synchronize version 0.4.579 and Android build 4579. Desktop releases remain deferred.
+
 ## Stage 4.578 — Responsive Android output writes
 
 - Serialize SAF output operations on a worker thread.

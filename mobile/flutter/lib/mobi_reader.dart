@@ -1,0 +1,191 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+/// Text and metadata from an unencrypted MOBI6/PalmDOC database.
+class MobiSource {
+  const MobiSource(this.html, this.title, this.author, this.language, this.images);
+  final String html;
+  final String title;
+  final String author;
+  final String language;
+  final Map<int, Uint8List> images;
+}
+
+int _u16(Uint8List data, int offset) => (data[offset] << 8) | data[offset + 1];
+int _u32(Uint8List data, int offset) =>
+    (data[offset] << 24) | (data[offset + 1] << 16) |
+    (data[offset + 2] << 8) | data[offset + 3];
+
+Uint8List _recordText(Uint8List record, Uint8List header) {
+  if (header.length < 0xf4 || _u32(header, 20) < 0xe4) return record;
+  final flags = _u16(header, 0xf2);
+  var end = record.length;
+  for (var bit = 1; bit < 16; bit++) {
+    if ((flags & (1 << bit)) == 0) continue;
+    var size = 0;
+    var consumed = 0;
+    var found = false;
+    for (var i = end - 1; i >= 0 && consumed < 4; i--) {
+      final value = record[i];
+      size |= (value & 0x7f) << (7 * consumed++);
+      if ((value & 0x80) != 0) { found = true; break; }
+    }
+    if (!found || size < consumed || size > end) {
+      throw const FormatException('Invalid MOBI record trailer.');
+    }
+    end -= size;
+  }
+  if ((flags & 1) != 0) {
+    if (end == 0) throw const FormatException('Missing MOBI record trailer.');
+    final size = (record[end - 1] & 3) + 1;
+    if (size > end) throw const FormatException('Invalid MOBI record trailer.');
+    end -= size;
+  }
+  return Uint8List.sublistView(record, 0, end);
+}
+
+Uint8List _palmDoc(Uint8List data, int limit) {
+  final output = BytesBuilder(copy: false);
+  final decoded = <int>[];
+  var i = 0;
+  while (i < data.length) {
+    final byte = data[i++];
+    if (byte >= 1 && byte <= 8) {
+      if (i + byte > data.length) throw const FormatException('Truncated PalmDOC literal.');
+      decoded.addAll(data.getRange(i, i + byte));
+      i += byte;
+    } else if (byte >= 0xc0) {
+      decoded.addAll([0x20, byte ^ 0x80]);
+    } else if (byte >= 0x80) {
+      if (i >= data.length) throw const FormatException('Truncated PalmDOC reference.');
+      final pair = (byte << 8) | data[i++];
+      final distance = (pair >> 3) & 0x7ff;
+      final length = (pair & 7) + 3;
+      if (distance == 0 || distance > decoded.length) {
+        throw const FormatException('Invalid PalmDOC reference.');
+      }
+      for (var j = 0; j < length; j++) {
+        decoded.add(decoded[decoded.length - distance]);
+      }
+    } else {
+      decoded.add(byte);
+    }
+    if (decoded.length > limit) throw const FormatException('PalmDOC exceeds declared text length.');
+  }
+  output.add(decoded);
+  return output.takeBytes();
+}
+
+String _decodeMobi(Uint8List data, int encoding) {
+  if (encoding == 65001) return utf8.decode(data, allowMalformed: true);
+  if (encoding != 1252) throw FormatException('Unsupported MOBI encoding: $encoding.');
+  const cp1252 = <int>[
+    0x20ac,0x81,0x201a,0x192,0x201e,0x2026,0x2020,0x2021,
+    0x2c6,0x2030,0x160,0x2039,0x152,0x8d,0x17d,0x8f,
+    0x90,0x2018,0x2019,0x201c,0x201d,0x2022,0x2013,0x2014,
+    0x2dc,0x2122,0x161,0x203a,0x153,0x9d,0x17e,0x178,
+  ];
+  return String.fromCharCodes(data.map((b) => b >= 0x80 && b < 0xa0 ? cp1252[b - 0x80] : b));
+}
+
+/// Supports MOBI6 with uncompressed or PalmDOC text. DRM, KF8 and HUFF/CDIC
+/// require the optional server. All record offsets and expansions are bounded.
+MobiSource readMobi6(Uint8List data) {
+  if (data.length > 128 * 1024 * 1024 || data.length < 86) {
+    throw const FormatException('MOBI input is too large or truncated.');
+  }
+  final signature = latin1.decode(data.sublist(60, 68));
+  if (signature != 'BOOKMOBI' && signature != 'TEXtREAd') {
+    throw const FormatException('Not a MOBI/PalmDOC database.');
+  }
+  final count = _u16(data, 76);
+  final tableEnd = 78 + count * 8;
+  if (count < 2 || tableEnd > data.length) throw const FormatException('Invalid MOBI record table.');
+  final offsets = [for (var i = 0; i < count; i++) _u32(data, 78 + i * 8), data.length];
+  for (var i = 0; i < count; i++) {
+    if (offsets[i] < tableEnd || offsets[i] >= offsets[i + 1] || offsets[i + 1] > data.length) {
+      throw const FormatException('Invalid MOBI record offsets.');
+    }
+  }
+  Uint8List record(int i) => Uint8List.sublistView(data, offsets[i], offsets[i + 1]);
+  final header = record(0);
+  if (header.length < 40 || latin1.decode(header.sublist(16, 20)) != 'MOBI') {
+    throw const FormatException('Invalid MOBI header.');
+  }
+  final headerLength = _u32(header, 20);
+  if (headerLength < 24 || headerLength > header.length - 16) {
+    throw const FormatException('Invalid MOBI header length.');
+  }
+  if (_u16(header, 12) != 0) throw const FormatException('Encrypted MOBI is not supported.');
+  if (_u32(header, 24) == 248 || _u32(header, 36) >= 8) {
+    throw const FormatException('KF8/AZW3 requires the optional conversion server.');
+  }
+  final compression = _u16(header, 0);
+  if (compression != 1 && compression != 2) {
+    throw const FormatException('This MOBI compression requires the optional conversion server.');
+  }
+  final length = _u32(header, 4);
+  final textRecords = _u16(header, 8);
+  final encoding = _u32(header, 28);
+  if (length > 128 * 1024 * 1024 || textRecords < 1 || textRecords >= count) {
+    throw const FormatException('Invalid MOBI text length or record count.');
+  }
+  final text = BytesBuilder(copy: false);
+  var produced = 0;
+  for (var i = 1; i <= textRecords && produced < length; i++) {
+    final part = _recordText(record(i), header);
+    final remaining = length - produced;
+    final decoded = compression == 2 ? _palmDoc(part, remaining < 1048576 ? remaining : 1048576)
+        : Uint8List.sublistView(part, 0, part.length < remaining ? part.length : remaining);
+    text.add(decoded);
+    produced += decoded.length;
+  }
+  if (produced != length) throw const FormatException('MOBI text length does not match its header.');
+  var title = '';
+  var author = '';
+  var language = '';
+  if (header.length >= 0x5c) {
+    final start = _u32(header, 0x54), size = _u32(header, 0x58);
+    if (start <= header.length && size <= header.length - start) {
+      title = _decodeMobi(Uint8List.sublistView(header, start, start + size), encoding).trim();
+    }
+  }
+  final exth = 16 + headerLength;
+  if (exth + 12 <= header.length && latin1.decode(header.sublist(exth, exth + 4)) == 'EXTH') {
+    final end = exth + _u32(header, exth + 4);
+    final entries = _u32(header, exth + 8);
+    if (end > header.length || entries > 4096) throw const FormatException('Invalid MOBI metadata.');
+    var pos = exth + 12;
+    final authors = <String>[];
+    for (var i = 0; i < entries; i++) {
+      if (pos + 8 > end) throw const FormatException('Truncated MOBI metadata.');
+      final type = _u32(header, pos), size = _u32(header, pos + 4);
+      if (size < 8 || size > end - pos) throw const FormatException('Invalid MOBI metadata record.');
+      if (type == 100 || type == 503 || type == 524) {
+        final value = _decodeMobi(Uint8List.sublistView(header, pos + 8, pos + size), encoding).trim();
+        if (type == 100 && value.isNotEmpty) authors.add(value);
+        if (type == 503 && value.isNotEmpty) title = value;
+        if (type == 524 && value.isNotEmpty) language = value;
+      }
+      pos += size;
+    }
+    author = authors.join('; ');
+  }
+  final images = <int, Uint8List>{};
+  if (header.length >= 0x70) {
+    final firstImage = _u32(header, 0x6c);
+    if (firstImage < count) {
+      for (var i = firstImage; i < count; i++) {
+        final bytes = record(i);
+        final jpeg = bytes.length >= 3 && bytes[0] == 0xff && bytes[1] == 0xd8 && bytes[2] == 0xff;
+        final png = bytes.length >= 8 && latin1.decode(bytes.sublist(0, 8)) == '\x89PNG\r\n\x1a\n';
+        final gif = bytes.length >= 6 && (latin1.decode(bytes.sublist(0, 6)) == 'GIF87a' ||
+            latin1.decode(bytes.sublist(0, 6)) == 'GIF89a');
+        final webp = bytes.length >= 12 && latin1.decode(bytes.sublist(0, 4)) == 'RIFF' &&
+            latin1.decode(bytes.sublist(8, 12)) == 'WEBP';
+        if (jpeg || png || gif || webp) images[i] = bytes;
+      }
+    }
+  }
+  return MobiSource(_decodeMobi(text.takeBytes(), encoding), title, author, language, images);
+}

@@ -9,6 +9,7 @@ import 'package:html/parser.dart' as html_parser;
 import 'package:image/image.dart' as img;
 
 import 'epub_metadata.dart';
+import 'mobi_reader.dart';
 import 'office_table.dart';
 import 'raster_tone.dart';
 
@@ -1114,7 +1115,7 @@ class ConversionService {
     }.contains(style);
   }
 
-  static const supportedInputs = <String>{'txt', 'md', 'markdown', 'fb2', 'fb2zip', 'fb3', 'fb3zip', 'epub', 'kepub', 'docx', 'odt', 'rtf', 'html', 'htm', 'xhtml'};
+  static const supportedInputs = <String>{'txt', 'md', 'markdown', 'fb2', 'fb2zip', 'fb3', 'fb3zip', 'epub', 'kepub', 'docx', 'odt', 'rtf', 'html', 'htm', 'xhtml', 'mobi', 'azw'};
   static const supportedOutputs = <String>{'txt', 'md', 'html', 'fb2', 'fb2zip', 'fb3', 'fb3zip', 'epub', 'epub2', 'kepub', 'docx', 'odt', 'rtf'};
 
   Map<String, Object?> _analyzeStructureSync(
@@ -1476,6 +1477,7 @@ class ConversionService {
       }
     }
     return switch (extension) {
+      'mobi' || 'azw' => _parseMobi(input, fileName),
       'fb3' || 'fb3zip' => _parseFb3(input, fileName),
       'fb2zip' => _parseFb2Zip(input, fileName),
       'epub' || 'kepub' => _parseEpub(input, fileName,
@@ -5085,7 +5087,21 @@ class ConversionService {
         notes: notes.values.toList(growable: false));
   }
 
-  BookContent _parseHtml(String text, String fileName) {
+  BookContent _parseMobi(Uint8List input, String fileName) {
+    final source = readMobi6(input);
+    final book = _parseHtml(source.html, fileName, mobiImages: source.images);
+    return BookContent(
+      title: source.title.isEmpty ? book.title : source.title,
+      author: source.author.isEmpty ? book.author : source.author,
+      language: source.language.isEmpty ? book.language : source.language,
+      paragraphs: book.paragraphs, sections: book.sections, assets: book.assets,
+      links: book.links, notes: book.notes, description: book.description,
+      publisher: book.publisher, subjects: book.subjects, identifier: book.identifier,
+      date: book.date, rights: book.rights,
+    );
+  }
+
+  BookContent _parseHtml(String text, String fileName, {Map<int, Uint8List> mobiImages = const {}}) {
     final document = html_parser.parse(text);
     final forbidden = <String>{
       'script', 'style', 'noscript', 'template', 'iframe', 'frame',
@@ -5094,6 +5110,7 @@ class ConversionService {
     final assets = <BookAsset>[];
     final links = <BookLink>[];
     final assetsByDataUri = <String, BookAsset>{};
+    final mobiImageUris = <int, String>{};
     var totalImageAssetBytes = 0;
 
     BookAsset? inlineDataImage(String source, String altText) {
@@ -5180,7 +5197,20 @@ class ConversionService {
         if (forbidden.contains(tag)) return '';
         if (tag == 'img') {
           final altText = node.attributes['alt']?.trim() ?? '';
-          final source = node.attributes['src']?.trim() ?? '';
+          var source = node.attributes['src']?.trim() ?? '';
+          if (mobiImages.isNotEmpty) {
+            var index = int.tryParse(node.attributes['recindex'] ?? '');
+            if (index == null && source.startsWith('kindle:embed:')) {
+              index = int.tryParse(source.substring(13).split('?').first, radix: 32);
+            }
+            index ??= int.tryParse(source);
+            final bytes = mobiImages[index];
+            if (bytes != null) {
+              final mime = bytes[0] == 0xff ? 'image/jpeg' : bytes[0] == 0x89 ? 'image/png' :
+                  bytes[0] == 0x47 ? 'image/gif' : 'image/webp';
+              source = mobiImageUris.putIfAbsent(index!, () => 'data:$mime;base64,${base64.encode(bytes)}');
+            }
+          }
           return inlineDataImage(source, altText)?.marker ?? altText;
         }
         if (tag == 'a') {
