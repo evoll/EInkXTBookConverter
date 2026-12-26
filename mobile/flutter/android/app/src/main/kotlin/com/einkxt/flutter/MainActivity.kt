@@ -10,9 +10,11 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Locale
+import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
     private companion object {
+        private val outputExecutor = Executors.newSingleThreadExecutor()
         private val startupCleanupLock = Any()
         private var startupCleanupCompleted = false
     }
@@ -26,7 +28,7 @@ class MainActivity : FlutterActivity() {
     private var pendingFileExtensions: Set<String> = emptySet()
     private var pendingDirectoryResult: MethodChannel.Result? = null
     private var pendingOutputDirectoryResult: MethodChannel.Result? = null
-    private var outputTreeUri: Uri? = null
+    @Volatile private var outputTreeUri: Uri? = null
     private val outputFolderPreferenceKey = "batch_output_tree_uri"
     private var pendingExtensions: Set<String> = emptySet()
 
@@ -239,18 +241,26 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                     "saveOutputFile" -> {
-                        try {
-                            val fileName = call.argument<String>("fileName")
-                                ?: throw IllegalArgumentException("Output file name is missing.")
-                            val tempPath = call.argument<String>("tempPath")
-                                ?: throw IllegalArgumentException("Temporary output path is missing.")
-                            val overwrite = call.argument<Boolean>("overwrite") ?: false
-                            val relativeDirectory = call.argument<String>("relativeDirectory") ?: ""
-                            result.success(saveOutputFile(fileName, tempPath, overwrite, relativeDirectory))
-                        } catch (error: SafBackupRetained) {
-                            result.error("output_backup_retained", error.message, error.backupName)
-                        } catch (error: Exception) {
-                            result.error("output_save_failed", error.message, null)
+                        val fileName = call.argument<String>("fileName")
+                        val tempPath = call.argument<String>("tempPath")
+                        val treeUri = outputTreeUri
+                        if (fileName == null || tempPath == null || treeUri == null) {
+                            result.error("output_save_failed", "Output file, temporary path and folder are required.", null)
+                            return@setMethodCallHandler
+                        }
+                        val overwrite = call.argument<Boolean>("overwrite") ?: false
+                        val relativeDirectory = call.argument<String>("relativeDirectory") ?: ""
+                        // Providers may be remote. Serialize writes off the UI thread
+                        // so name checks and replacement cannot race each other.
+                        outputExecutor.execute {
+                            try {
+                                val uri = saveOutputFile(fileName, tempPath, overwrite, relativeDirectory, treeUri)
+                                runOnUiThread { result.success(uri) }
+                            } catch (error: SafBackupRetained) {
+                                runOnUiThread { result.error("output_backup_retained", error.message, error.backupName) }
+                            } catch (error: Exception) {
+                                runOnUiThread { result.error("output_save_failed", error.message, null) }
+                            }
                         }
                     }
                     else -> result.notImplemented()
@@ -441,8 +451,7 @@ class MainActivity : FlutterActivity() {
         super.onActivityResult(requestCode, resultCode, data)
     }
 
-    private fun saveOutputFile(fileName: String, tempPath: String, overwrite: Boolean, relativeDirectory: String): String {
-        val treeUri = outputTreeUri ?: throw IllegalStateException("Choose an output folder first.")
+    private fun saveOutputFile(fileName: String, tempPath: String, overwrite: Boolean, relativeDirectory: String, treeUri: Uri): String {
         // A provider or the user can revoke access while this activity remains alive.
         val hasPersistedAccess = contentResolver.persistedUriPermissions.any { permission ->
             permission.uri == treeUri &&
@@ -450,11 +459,15 @@ class MainActivity : FlutterActivity() {
                 permission.isWritePermission
         }
         if (!hasPersistedAccess) {
-            if (outputTreeUri == treeUri) outputTreeUri = null
-            getSharedPreferences("einkxt_settings", Context.MODE_PRIVATE)
-                .edit()
-                .remove(outputFolderPreferenceKey)
-                .commit()
+            runOnUiThread {
+                if (outputTreeUri == treeUri) {
+                    outputTreeUri = null
+                    getSharedPreferences("einkxt_settings", Context.MODE_PRIVATE)
+                        .edit()
+                        .remove(outputFolderPreferenceKey)
+                        .apply()
+                }
+            }
             throw SecurityException("The selected output folder permission was revoked. Choose an output folder again.")
         }
         val safeName = SafOutputPolicy.sanitizeOutputFileName(fileName)

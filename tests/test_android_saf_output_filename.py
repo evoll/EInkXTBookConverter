@@ -80,7 +80,9 @@ def test_untrusted_method_channel_mime_argument_is_not_used_for_saf_creation() -
     assert "call.argument<String>(\"mimeType\")" not in handler
     assert "val overwrite = call.argument<Boolean>(\"overwrite\") ?: false" in handler
     assert "val relativeDirectory = call.argument<String>(\"relativeDirectory\") ?: \"\"" in handler
-    assert "saveOutputFile(fileName, tempPath, overwrite, relativeDirectory)" in handler
+    assert "saveOutputFile(fileName, tempPath, overwrite, relativeDirectory, treeUri)" in handler
+    assert "outputExecutor.execute" in handler
+    assert "runOnUiThread" in handler
 
 
 def test_provider_output_stream_is_closed_even_when_source_open_fails() -> None:

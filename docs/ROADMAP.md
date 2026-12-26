@@ -1,3 +1,10 @@
+## Stage 4.578 — Responsive Android output writes
+
+- Serialize SAF output operations on a worker thread.
+- Capture the selected destination when each save is requested.
+- Clear revoked folder permissions only if the selection is still current.
+- Synchronize version 0.4.578 and Android build 4578. Desktop releases remain deferred.
+
 ## Stage 4.577 — SAF regression contract correction
 
 - Update the Python source contract to check the extracted bounded copy policy.
