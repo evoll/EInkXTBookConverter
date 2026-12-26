@@ -7,7 +7,7 @@ import 'huffcdic.dart';
 class MobiSource {
   const MobiSource(this.html, this.title, this.author, this.language, this.images, {
     this.publisher = '', this.description = '', this.identifier = '',
-    this.subjects = const [], this.date = '',
+    this.subjects = const [], this.date = '', this.coverIndex,
   });
   final String html;
   final String title;
@@ -19,6 +19,7 @@ class MobiSource {
   final String identifier;
   final List<String> subjects;
   final String date;
+  final int? coverIndex;
 }
 
 int _u16(Uint8List data, int offset) => (data[offset] << 8) | data[offset + 1];
@@ -168,6 +169,7 @@ MobiSource readMobi6(Uint8List data) {
   var language = '';
   var publisher = '', description = '', identifier = '', date = '';
   final subjects = <String>[];
+  int? coverOffset;
   if (header.length >= 0x5c) {
     final start = _u32(header, 0x54), size = _u32(header, 0x58);
     if (start <= header.length && size <= header.length - start) {
@@ -185,6 +187,7 @@ MobiSource readMobi6(Uint8List data) {
       if (pos + 8 > end) throw const FormatException('Truncated MOBI metadata.');
       final type = _u32(header, pos), size = _u32(header, pos + 4);
       if (size < 8 || size > end - pos) throw const FormatException('Invalid MOBI metadata record.');
+      if (type == 201 && size >= 12) coverOffset = _u32(header, pos + 8);
       if (const {100, 101, 103, 104, 105, 106, 113, 503, 524}.contains(type)) {
         final value = _decodeMobi(Uint8List.sublistView(header, pos + 8, pos + size), encoding).trim();
         if (type == 100 && value.isNotEmpty) authors.add(value);
@@ -201,9 +204,11 @@ MobiSource readMobi6(Uint8List data) {
     author = authors.join('; ');
   }
   final images = <int, Uint8List>{};
+  int? coverIndex;
   if (header.length >= 0x70) {
     final firstImage = _u32(header, 0x6c);
     if (firstImage < count) {
+      if (coverOffset != null && coverOffset < count - firstImage) coverIndex = firstImage + coverOffset;
       for (var i = firstImage; i < count; i++) {
         final bytes = record(i);
         final jpeg = bytes.length >= 3 && bytes[0] == 0xff && bytes[1] == 0xd8 && bytes[2] == 0xff;
@@ -216,6 +221,7 @@ MobiSource readMobi6(Uint8List data) {
       }
     }
   }
+  if (!images.containsKey(coverIndex)) coverIndex = null;
   return MobiSource(_decodeMobi(text.takeBytes(), encoding), title, author, language, images,
-      publisher: publisher, description: description, identifier: identifier, subjects: subjects, date: date);
+      publisher: publisher, description: description, identifier: identifier, subjects: subjects, date: date, coverIndex: coverIndex);
 }

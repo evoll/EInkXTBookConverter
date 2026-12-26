@@ -1,9 +1,11 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:einkxt_book_converter/conversion_service.dart';
 import 'package:einkxt_book_converter/mobi_reader.dart';
 import 'package:einkxt_book_converter/huffcdic.dart';
+import 'package:einkxt_book_converter/mobi_writer.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:archive/archive.dart';
 
@@ -57,6 +59,25 @@ Uint8List mobiFixture({int compression = 1, int encryption = 0, int version = 6}
 }
 
 void main() {
+  test('round trips the native MOBI interoperability fixture', () async {
+    final directory = Platform.environment['EINKXT_MOBI_INTEROP_DIR']!;
+    final input = await File('$directory/native.mobi').readAsBytes();
+    const service = ConversionService();
+    final output = await service.convert(fileName: 'native.mobi', input: input, outputFormat: 'mobi');
+    await File('$directory/android.mobi').writeAsBytes(output.bytes);
+  }, skip: Platform.environment['EINKXT_MOBI_INTEROP_DIR'] == null);
+
+  test('preserves an unreferenced MOBI cover record', () async {
+    final image = base64.decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==');
+    final bytes = writeMobi6(html: '<html><body><p>Text</p></body></html>', title: 'Book',
+      author: '', language: 'en', publisher: '', description: '', identifier: '',
+      subjects: const [], date: '', cover: image, coverMediaType: 'image/png');
+    expect(readMobi6(bytes).coverIndex, isNotNull);
+    final assets = await const ConversionService().inspectBookImages(fileName: 'book.mobi', input: bytes);
+    expect(assets.where((asset) => asset.isCover).length, 1);
+    expect(assets.first.bytes, image);
+  });
+
   test('writes local MOBI6 and AZW with metadata and reads them back', () async {
     const service = ConversionService();
     final input = Uint8List.fromList(utf8.encode('Текст для электронной книги.'));

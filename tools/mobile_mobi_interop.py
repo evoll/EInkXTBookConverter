@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""Exercise native/Android MOBI interoperability using a synthetic book."""
+import base64
+from pathlib import Path
+import sys
+
+from einkxt_book_converter.book_model import BookDocument, BookMetadata, ContentNode
+from einkxt_book_converter.exporters.mobi import export_mobi
+from einkxt_book_converter.importers.mobi import import_mobi
+
+IMAGE = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==")
+
+
+def main() -> None:
+    action, directory = sys.argv[1:]
+    root = Path(directory)
+    root.mkdir(parents=True, exist_ok=True)
+    if action == "create":
+        book = BookDocument(
+            metadata=BookMetadata(title="Книга", authors=["Автор"], language="ru",
+                                  publisher="Издатель", identifiers=["urn:test:book"]),
+            bodies=[ContentNode("body", children=[ContentNode("p", text="Проверка текста.")])],
+            cover_bytes=IMAGE, cover_media_type="image/png",
+        )
+        export_mobi(book, root / "native.mobi")
+    elif action == "verify":
+        book = import_mobi(root / "android.mobi")
+        assert book.metadata.title == "Книга"
+        assert book.metadata.authors == ["Автор"]
+        assert book.metadata.publisher == "Издатель"
+        assert book.metadata.identifiers == ["urn:test:book"]
+        assert book.cover_bytes == IMAGE
+        assert "Проверка текста." in "".join(node.text or "" for node in book.walk())
+    else:
+        raise ValueError("Expected create or verify")
+
+
+if __name__ == "__main__":
+    main()

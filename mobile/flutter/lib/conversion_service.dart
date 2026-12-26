@@ -5092,12 +5092,21 @@ class ConversionService {
 
   BookContent _parseMobi(Uint8List input, String fileName) {
     final source = readMobi6(input);
-    final book = _parseHtml(source.html, fileName, mobiImages: source.images);
+    final book = _parseHtml(source.html, fileName, mobiImages: source.images, mobiCoverIndex: source.coverIndex);
+    final assets = [...book.assets];
+    final coverIndex = source.coverIndex;
+    if (coverIndex != null && !assets.any((asset) => asset.isCover)) {
+      final cover = _parseHtml('<img recindex="$coverIndex">', fileName,
+          mobiImages: source.images, mobiCoverIndex: coverIndex).assets.firstOrNull;
+      if (cover != null) {
+        assets.add(cover.copyWith(id: 'mobi-cover', marker: '\uE000EINKXT_ASSET:mobi-cover\uE001', isCover: true));
+      }
+    }
     return BookContent(
       title: source.title.isEmpty ? book.title : source.title,
       author: source.author.isEmpty ? book.author : source.author,
       language: source.language.isEmpty ? book.language : source.language,
-      paragraphs: book.paragraphs, sections: book.sections, assets: book.assets,
+      paragraphs: book.paragraphs, sections: book.sections, assets: assets,
       links: book.links, notes: book.notes,
       description: source.description.isEmpty ? book.description : source.description,
       publisher: source.publisher.isEmpty ? book.publisher : source.publisher,
@@ -5107,7 +5116,7 @@ class ConversionService {
     );
   }
 
-  BookContent _parseHtml(String text, String fileName, {Map<int, Uint8List> mobiImages = const {}}) {
+  BookContent _parseHtml(String text, String fileName, {Map<int, Uint8List> mobiImages = const {}, int? mobiCoverIndex}) {
     final document = html_parser.parse(text);
     final forbidden = <String>{
       'script', 'style', 'noscript', 'template', 'iframe', 'frame',
@@ -5168,6 +5177,7 @@ class ConversionService {
         mediaType: mediaType,
         bytes: bytes,
         altText: altText,
+        isCover: mobiCoverIndex != null && mobiImageUris[mobiCoverIndex] == source,
       );
       assets.add(asset);
       assetsByDataUri[cacheKey] = asset;

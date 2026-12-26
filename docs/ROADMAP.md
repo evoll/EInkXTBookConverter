@@ -1,3 +1,9 @@
+## Stage 4.586 — MOBI cover round trip
+
+- Read the EXTH cover record and retain validated cover images even when unreferenced in text.
+- Test cover inspection and native/Android MOBI round trips in CI.
+- Synchronize version 0.4.586 and Android build 4586. Desktop releases remain deferred.
+
 ## Stage 4.585 — MOBI writer analyzer corrections
 
 - Use Dart interpolation for cover and record references and the output-name test.

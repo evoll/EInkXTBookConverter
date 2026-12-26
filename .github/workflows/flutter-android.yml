@@ -11,6 +11,9 @@ on:
   push:
     paths:
       - "mobile/flutter/**"
+      - "tools/mobile_mobi_interop.py"
+      - "src/einkxt_book_converter/importers/mobi.py"
+      - "src/einkxt_book_converter/exporters/mobi.py"
       - "web/index.html"
       - "web/version.json"
       - "pyproject.toml"
@@ -115,8 +118,15 @@ jobs:
         run: flutter pub get --enforce-lockfile
       - name: Analyze Dart sources
         run: flutter analyze
-      - name: Run conversion unit tests
-        run: flutter test --reporter expanded
+      - name: Run conversion unit tests and native MOBI interoperability
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PYTHONPATH="../../src"
+          export EINKXT_MOBI_INTEROP_DIR="$RUNNER_TEMP/mobi-interop"
+          python ../../tools/mobile_mobi_interop.py create "$EINKXT_MOBI_INTEROP_DIR"
+          flutter test --reporter expanded
+          python ../../tools/mobile_mobi_interop.py verify "$EINKXT_MOBI_INTEROP_DIR"
       - name: Generate Android EPUBCheck samples
         run: dart run tool/create_epubcheck_samples.dart "$RUNNER_TEMP/android-epubcheck-samples"
       - name: Validate Android EPUB exports with pinned EPUBCheck
