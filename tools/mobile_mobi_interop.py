@@ -6,6 +6,7 @@ import sys
 
 from einkxt_book_converter.book_model import BookDocument, BookMetadata, ContentNode
 from einkxt_book_converter.exporters.mobi import export_mobi
+from einkxt_book_converter.exporters.kf8 import export_kf8
 from einkxt_book_converter.importers.mobi import import_mobi
 
 IMAGE = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==")
@@ -26,17 +27,19 @@ def main() -> None:
             cover_bytes=IMAGE, cover_media_type="image/png",
         )
         export_mobi(book, root / "native.mobi")
+        export_kf8(book, root / "native.azw3")
     elif action == "verify":
-        book = import_mobi(root / "android.mobi")
-        assert book.metadata.title == "Книга"
-        assert book.metadata.authors == ["Автор"]
-        assert book.metadata.publisher == "Издатель"
-        assert book.metadata.identifiers == ["urn:test:book"]
-        assert book.cover_bytes == IMAGE
-        figures = [node for node in book.walk() if node.tag == "img"]
-        assert any(book.resources.get(node.attributes.get("src"), (None, None))[1] == ILLUSTRATION
-                   for node in figures), "Inline illustration was not preserved"
-        assert "Проверка текста." in "".join(node.text or "" for node in book.walk())
+        for filename in ("android.mobi", "android-from-kf8.mobi"):
+            book = import_mobi(root / filename)
+            assert book.metadata.title == "Книга"
+            assert book.metadata.authors == ["Автор"]
+            assert book.metadata.publisher == "Издатель"
+            assert book.metadata.identifiers == ["urn:test:book"]
+            assert book.cover_bytes == IMAGE
+            figures = [node for node in book.walk() if node.tag == "img"]
+            assert any(book.resources.get(node.attributes.get("src"), (None, None))[1] == ILLUSTRATION
+                       for node in figures), "Inline illustration was not preserved"
+            assert "Проверка текста." in "".join(node.text or "" for node in book.walk())
     else:
         raise ValueError("Expected create or verify")
 

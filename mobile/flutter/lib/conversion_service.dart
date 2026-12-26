@@ -1116,7 +1116,7 @@ class ConversionService {
     }.contains(style);
   }
 
-  static const supportedInputs = <String>{'txt', 'md', 'markdown', 'fb2', 'fb2zip', 'fb3', 'fb3zip', 'epub', 'kepub', 'docx', 'odt', 'rtf', 'html', 'htm', 'xhtml', 'mobi', 'azw'};
+  static const supportedInputs = <String>{'txt', 'md', 'markdown', 'fb2', 'fb2zip', 'fb3', 'fb3zip', 'epub', 'kepub', 'docx', 'odt', 'rtf', 'html', 'htm', 'xhtml', 'mobi', 'azw', 'azw3', 'azw8'};
   static const supportedOutputs = <String>{'txt', 'md', 'html', 'fb2', 'fb2zip', 'fb3', 'fb3zip', 'epub', 'epub2', 'kepub', 'docx', 'odt', 'rtf', 'mobi', 'azw'};
 
   Map<String, Object?> _analyzeStructureSync(
@@ -1480,7 +1480,7 @@ class ConversionService {
       }
     }
     return switch (extension) {
-      'mobi' || 'azw' => _parseMobi(input, fileName),
+      'mobi' || 'azw' || 'azw3' || 'azw8' => _parseMobi(input, fileName),
       'fb3' || 'fb3zip' => _parseFb3(input, fileName),
       'fb2zip' => _parseFb2Zip(input, fileName),
       'epub' || 'kepub' => _parseEpub(input, fileName,
@@ -5091,7 +5091,7 @@ class ConversionService {
   }
 
   BookContent _parseMobi(Uint8List input, String fileName) {
-    final source = readMobi6(input);
+    final source = isKf8(input) ? readKf8(input) : readMobi6(input);
     final book = _parseHtml(source.html, fileName, mobiImages: source.images, mobiCoverIndex: source.coverIndex);
     final assets = [...book.assets];
     final coverIndex = source.coverIndex;

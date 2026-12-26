@@ -1,3 +1,9 @@
+## Stage 4.588 — Offline Android standalone KF8 import
+
+- Reconstruct bounded standalone KF8 skeleton and fragment flows on Android, preserving supported metadata and raster images.
+- Verify native-generated AZW3 input through Android MOBI export and native reimport in CI. Combo books and DRM remain unsupported.
+- Synchronize version 0.4.588 and Android build 4588. Desktop releases remain deferred.
+
 ## Stage 4.587 — Inline MOBI illustration interoperability
 
 - Verify native-to-Android-to-native MOBI conversion preserves the cover and a separate inline illustration.

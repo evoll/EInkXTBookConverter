@@ -14,6 +14,7 @@ on:
       - "tools/mobile_mobi_interop.py"
       - "src/einkxt_book_converter/importers/mobi.py"
       - "src/einkxt_book_converter/exporters/mobi.py"
+      - "src/einkxt_book_converter/exporters/kf8.py"
       - "web/index.html"
       - "web/version.json"
       - "pyproject.toml"

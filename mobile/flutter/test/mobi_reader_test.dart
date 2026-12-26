@@ -59,12 +59,21 @@ Uint8List mobiFixture({int compression = 1, int encryption = 0, int version = 6}
 }
 
 void main() {
-  test('round trips the native MOBI interoperability fixture', () async {
+  test('rejects a truncated KF8 header', () {
+    final input = mobiFixture(version: 8);
+    expect(isKf8(input), isTrue);
+    expect(() => readKf8(input), throwsFormatException);
+  });
+
+  test('round trips native MOBI and KF8 interoperability fixtures', () async {
     final directory = Platform.environment['EINKXT_MOBI_INTEROP_DIR']!;
     final input = await File('$directory/native.mobi').readAsBytes();
     const service = ConversionService();
     final output = await service.convert(fileName: 'native.mobi', input: input, outputFormat: 'mobi');
     await File('$directory/android.mobi').writeAsBytes(output.bytes);
+    final kf8 = await File('$directory/native.azw3').readAsBytes();
+    final converted = await service.convert(fileName: 'native.azw3', input: kf8, outputFormat: 'mobi');
+    await File('$directory/android-from-kf8.mobi').writeAsBytes(converted.bytes);
   }, skip: Platform.environment['EINKXT_MOBI_INTEROP_DIR'] == null);
 
   test('preserves an unreferenced MOBI cover record', () async {

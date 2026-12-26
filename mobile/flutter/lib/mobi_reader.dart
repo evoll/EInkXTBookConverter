@@ -7,7 +7,7 @@ import 'huffcdic.dart';
 class MobiSource {
   const MobiSource(this.html, this.title, this.author, this.language, this.images, {
     this.publisher = '', this.description = '', this.identifier = '',
-    this.subjects = const [], this.date = '', this.coverIndex,
+    this.subjects = const [], this.date = '', this.coverIndex, this.rawText,
   });
   final String html;
   final String title;
@@ -20,6 +20,7 @@ class MobiSource {
   final List<String> subjects;
   final String date;
   final int? coverIndex;
+  final Uint8List? rawText;
 }
 
 int _u16(Uint8List data, int offset) => (data[offset] << 8) | data[offset + 1];
@@ -100,8 +101,8 @@ String _decodeMobi(Uint8List data, int encoding) {
 }
 
 /// Supports MOBI6 with uncompressed, PalmDOC and HUFF/CDIC text.
-/// DRM and KF8 require the optional server. Record expansions are bounded.
-MobiSource readMobi6(Uint8List data) {
+/// DRM is unsupported. KF8 reconstruction is handled by readKf8.
+MobiSource readMobi6(Uint8List data, {bool allowKf8 = false}) {
   if (data.length > 128 * 1024 * 1024 || data.length < 86) {
     throw const FormatException('MOBI input is too large or truncated.');
   }
@@ -128,7 +129,7 @@ MobiSource readMobi6(Uint8List data) {
     throw const FormatException('Invalid MOBI header length.');
   }
   if (_u16(header, 12) != 0) throw const FormatException('Encrypted MOBI is not supported.');
-  if (_u32(header, 24) == 248 || _u32(header, 36) >= 8) {
+  if (!allowKf8 && (_u32(header, 24) == 248 || _u32(header, 36) >= 8)) {
     throw const FormatException('KF8/AZW3 requires the optional conversion server.');
   }
   final compression = _u16(header, 0);
@@ -222,6 +223,199 @@ MobiSource readMobi6(Uint8List data) {
     }
   }
   if (!images.containsKey(coverIndex)) coverIndex = null;
-  return MobiSource(_decodeMobi(text.takeBytes(), encoding), title, author, language, images,
-      publisher: publisher, description: description, identifier: identifier, subjects: subjects, date: date, coverIndex: coverIndex);
+  final rawText = text.takeBytes();
+  return MobiSource(allowKf8 ? '' : _decodeMobi(rawText, encoding), title, author, language, images,
+      publisher: publisher, description: description, identifier: identifier, subjects: subjects, date: date, coverIndex: coverIndex, rawText: allowKf8 ? rawText : null);
+}
+
+
+int _kfVar(Uint8List bytes, int pos, int end) {
+  var value = 0;
+  for (var i = 0; i < 4 && pos + i < end; i++) {
+    final byte = bytes[pos + i];
+    value = (value << 7) | (byte & 127);
+    if ((byte & 128) != 0) return value;
+  }
+  throw const FormatException('Invalid KF8 variable-length integer.');
+}
+
+int _kfVarSize(Uint8List bytes, int pos, int end) {
+  for (var i = 0; i < 4 && pos + i < end; i++) {
+    if ((bytes[pos + i] & 128) != 0) return i + 1;
+  }
+  throw const FormatException('Invalid KF8 variable-length integer.');
+}
+
+class _KfEntry {
+  const _KfEntry(this.name, this.tags);
+  final String name;
+  final Map<int, List<int>> tags;
+}
+
+List<_KfEntry> _kfIndex(List<Uint8List> records, int index) {
+  if (index >= records.length) throw const FormatException('KF8 index is out of range.');
+  final first = records[index];
+  if (first.length < 56 || latin1.decode(first.sublist(0, 4)) != 'INDX') {
+    throw const FormatException('Invalid KF8 index header.');
+  }
+  final tagOffset = _u32(first, 4), count = _u32(first, 24), cncx = _u32(first, 52);
+  if (count > 100000 || cncx > 100000 || index + 1 + count + cncx > records.length ||
+      tagOffset + 12 > first.length || latin1.decode(first.sublist(tagOffset, tagOffset + 4)) != 'TAGX') {
+    throw const FormatException('Invalid KF8 index range.');
+  }
+  final tagLength = _u32(first, tagOffset + 4), controls = _u32(first, tagOffset + 8);
+  if (tagLength < 12 || tagLength > first.length - tagOffset || (tagLength - 12) % 4 != 0 || controls > 32) {
+    throw const FormatException('Invalid KF8 TAGX table.');
+  }
+  final entries = <_KfEntry>[];
+  for (var n = 0; n < count; n++) {
+    final record = records[index + 1 + n];
+    if (record.length < 56 || latin1.decode(record.sublist(0, 4)) != 'INDX') {
+      throw const FormatException('Invalid KF8 entry record.');
+    }
+    final idxt = _u32(record, 20), size = _u32(record, 24);
+    if (size > 100000 - entries.length || idxt + 4 + 2 * size > record.length ||
+        latin1.decode(record.sublist(idxt, idxt + 4)) != 'IDXT') {
+      throw const FormatException('Invalid KF8 IDXT table.');
+    }
+    for (var j = 0; j < size; j++) {
+      final offset = _u16(record, idxt + 4 + 2 * j);
+      if (offset >= record.length) throw const FormatException('Invalid KF8 entry offset.');
+      final nameSize = record[offset], start = offset + 1 + nameSize;
+      if (start + controls > record.length) throw const FormatException('Truncated KF8 entry.');
+      final name = latin1.decode(record.sublist(offset + 1, start));
+      var pos = start + controls, control = 0;
+      final tags = <int, List<int>>{};
+      for (var t = tagOffset + 12; t < tagOffset + tagLength; t += 4) {
+        final tag = first[t], values = first[t + 1], mask = first[t + 2], endFlag = first[t + 3];
+        if ((endFlag & 1) != 0) { control++; continue; }
+        if (mask == 0) continue;
+        if (control >= controls) throw const FormatException('Invalid KF8 control byte.');
+        final value = record[start + control] & mask;
+        var bits = 0, m = mask;
+        while (m != 0) { bits += m & 1; m >>= 1; }
+        int number;
+        int? budget;
+        if (value == mask && bits > 1) {
+          budget = _kfVar(record, pos, record.length);
+          pos += _kfVarSize(record, pos, record.length);
+          number = 0;
+        } else if (value == mask) {
+          number = values;
+        } else {
+          var shift = 0;
+          while (((mask >> shift) & 1) == 0) { shift++; }
+          number = (value >> shift) * values;
+        }
+        if (number > 100000) throw const FormatException('Too many KF8 tag values.');
+        final list = tags.putIfAbsent(tag, () => <int>[]);
+        if (budget != null) {
+          var used = 0;
+          while (used < budget) {
+            final width = _kfVarSize(record, pos, record.length);
+            used += width;
+            if (used > budget || list.length >= 100000) throw const FormatException('Invalid KF8 tag budget.');
+            list.add(_kfVar(record, pos, record.length)); pos += width;
+          }
+        } else {
+          for (var k = 0; k < number; k++) {
+            final width = _kfVarSize(record, pos, record.length);
+            list.add(_kfVar(record, pos, record.length)); pos += width;
+          }
+        }
+      }
+      entries.add(_KfEntry(name, tags));
+    }
+  }
+  return entries;
+}
+
+/// Reconstruct standalone, unencrypted KF8 primary XHTML flows.
+/// Resource and text sizes remain bounded by the MOBI reader's input limits.
+MobiSource readKf8(Uint8List data) {
+  if (data.length < 86 || data.length > 128 * 1024 * 1024) {
+    throw const FormatException('Invalid KF8 input size.');
+  }
+  final count = _u16(data, 76), tableEnd = 78 + count * 8;
+  if (count < 2 || tableEnd > data.length) throw const FormatException('Invalid KF8 record table.');
+  final offsets = [for (var i = 0; i < count; i++) _u32(data, 78 + i * 8), data.length];
+  final records = <Uint8List>[];
+  for (var i = 0; i < count; i++) {
+    if (offsets[i] < tableEnd || offsets[i] >= offsets[i + 1] || offsets[i + 1] > data.length) {
+      throw const FormatException('Invalid KF8 record offsets.');
+    }
+    records.add(Uint8List.sublistView(data, offsets[i], offsets[i + 1]));
+  }
+  final header = records.first;
+  if (header.length < 256 || (_u32(header, 24) != 248 && _u32(header, 36) < 8)) {
+    throw const FormatException('Not a standalone KF8 book.');
+  }
+  final source = readMobi6(data, allowKf8: true);
+  final raw = source.rawText!, encoding = _u32(header, 28);
+  final fdstIndex = _u32(header, 192), fragIndex = _u32(header, 248), skelIndex = _u32(header, 252);
+  if (fdstIndex >= count || fragIndex >= count || skelIndex >= count) {
+    throw const FormatException('Invalid KF8 flow indices.');
+  }
+  final fdst = records[fdstIndex];
+  if (fdst.length < 20 || latin1.decode(fdst.sublist(0, 4)) != 'FDST') {
+    throw const FormatException('Missing KF8 FDST.');
+  }
+  final flows = _u32(fdst, 8), flowStart = _u32(fdst, 12), flowEnd = _u32(fdst, 16);
+  if (flows < 1 || flows > 1024 || 12 + flows * 8 > fdst.length ||
+      flowStart > flowEnd || flowEnd > raw.length) {
+    throw const FormatException('Invalid KF8 primary flow.');
+  }
+  final skeletons = _kfIndex(records, skelIndex), fragments = _kfIndex(records, fragIndex);
+  var cursor = 0, work = 0;
+  final bodies = StringBuffer('<html><body>');
+  final bodyPattern = RegExp(r'<body\b[^>]*>([\s\S]*?)</body\s*>', caseSensitive: false);
+  for (final skeleton in skeletons) {
+    final num = skeleton.tags[1]?.firstOrNull ?? 0, pair = skeleton.tags[6] ?? const <int>[];
+    if (pair.length < 2 || num > fragments.length - cursor || num > 4096) {
+      throw const FormatException('Invalid KF8 skeleton.');
+    }
+    if (num == 0) continue;
+    final offset = pair[0], length = pair[1];
+    if (offset < flowStart || offset + length > flowEnd) throw const FormatException('Invalid KF8 skeleton range.');
+    work += length;
+    if (work > 512 * 1024 * 1024) throw const FormatException('KF8 reconstruction exceeds safety limit.');
+    var section = Uint8List.fromList(Uint8List.sublistView(raw, offset, offset + length));
+    for (var i = 0; i < num; i++) {
+      final fragment = fragments[cursor++], p = fragment.tags[6] ?? const <int>[];
+      if (p.length < 2) throw const FormatException('Invalid KF8 fragment.');
+      final insert = (int.tryParse(fragment.name) ?? -1) - offset;
+      final start = offset + length + p[0], size = p[1];
+      if (insert < 0 || insert > section.length || start < flowStart || start + size > flowEnd) {
+        throw const FormatException('Invalid KF8 fragment range.');
+      }
+      work += section.length + size;
+      if (work > 512 * 1024 * 1024) throw const FormatException('KF8 reconstruction exceeds safety limit.');
+      final next = Uint8List(section.length + size);
+      next.setRange(0, insert, section);
+      next.setRange(insert, insert + size, raw, start);
+      next.setRange(insert + size, next.length, section, insert);
+      section = next;
+    }
+    final match = bodyPattern.firstMatch(_decodeMobi(section, encoding));
+    if (match == null) throw const FormatException('KF8 section has no body.');
+    bodies.write(match.group(1));
+  }
+  if (bodies.length == '<html><body>'.length) throw const FormatException('KF8 has no readable sections.');
+  bodies.write('</body></html>');
+  final firstImage = _u32(header, 108);
+  final images = <int, Uint8List>{};
+  for (final entry in source.images.entries) { images[entry.key - firstImage + 1] = entry.value; }
+  final cover = source.coverIndex;
+  return MobiSource(bodies.toString(), source.title, source.author, source.language, images,
+      publisher: source.publisher, description: source.description, identifier: source.identifier,
+      subjects: source.subjects, date: source.date, coverIndex: cover == null ? null : cover - firstImage + 1);
+}
+
+
+bool isKf8(Uint8List data) {
+  if (data.length < 86) return false;
+  final offset = _u32(data, 78);
+  return offset <= data.length - 40 &&
+      latin1.decode(data.sublist(offset + 16, offset + 20)) == 'MOBI' &&
+      (_u32(data, offset + 24) == 248 || _u32(data, offset + 36) >= 8);
 }
