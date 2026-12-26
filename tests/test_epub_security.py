@@ -80,3 +80,39 @@ def test_malformed_url_does_not_abort_epub_import(tmp_path):
     book = import_epub(source)
     assert any("malformed href URL" in message for message in book.diagnostics)
     assert not any("[invalid" in value for node in book.walk() for value in node.attributes.values())
+
+
+def test_epub_rejects_excessive_xhtml_nesting_before_sanitization(tmp_path):
+    import pytest
+    from einkxt_book_converter.importers.epub import EPUBImportError
+
+    source = tmp_path / "deep.epub"
+    _write_security_epub(source)
+    with zipfile.ZipFile(source) as archive:
+        entries = [(entry, archive.read(entry)) for entry in archive.infolist()]
+    with zipfile.ZipFile(source, "w") as archive:
+        for entry, content in entries:
+            if entry.filename.endswith("chapter.xhtml"):
+                content = ("<html><body>" + "<div>" * 300 + "Text" +
+                           "</div>" * 300 + "</body></html>").encode()
+            archive.writestr(entry, content)
+    with pytest.raises(EPUBImportError, match="nesting exceeds"):
+        import_epub(source)
+
+
+def test_epub_rejects_excessive_metadata_nesting(tmp_path):
+    import pytest
+    from einkxt_book_converter.importers.epub import EPUBImportError
+
+    source = tmp_path / "deep-metadata.epub"
+    _write_security_epub(source)
+    with zipfile.ZipFile(source) as archive:
+        entries = [(entry, archive.read(entry)) for entry in archive.infolist()]
+    with zipfile.ZipFile(source, "w") as archive:
+        for entry, content in entries:
+            if entry.filename.endswith(".opf"):
+                content = content.replace(b"<metadata ", b"<metadata ").replace(
+                    b"</metadata>", b"<x>" * 300 + b"</x>" * 300 + b"</metadata>")
+            archive.writestr(entry, content)
+    with pytest.raises(EPUBImportError, match="nesting exceeds"):
+        import_epub(source)

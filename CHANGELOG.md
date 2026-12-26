@@ -1,3 +1,10 @@
+## Stage 4.567 — Native EPUB XML depth
+
+- Validate XML nesting before recursive EPUB sanitization and model conversion.
+- Apply the 256-level limit to package, chapter, navigation and SVG XML.
+- Add regression tests for deeply nested XHTML and OPF metadata.
+- Synchronize version 0.4.567 and Android build 4567. Desktop releases remain deferred.
+
 ## Stage 4.566 — FictionBook regression corrections
 
 - Keep unreferenced Android notes out of main prose while preserving other auxiliary bodies.

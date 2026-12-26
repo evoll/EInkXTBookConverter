@@ -10,7 +10,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 from ..book_model import BookDocument
 from ..engine.metadata_edit import read_epub_series
-from ..xml_nodes import from_element, local_name
+from ..xml_nodes import from_element, local_name, validate_xml_depth
 
 class EPUBImportError(ValueError):
     pass
@@ -19,6 +19,16 @@ MAX_TOTAL_UNCOMPRESSED = 512 * 1024 * 1024
 MAX_MEMBER = 128 * 1024 * 1024
 MAX_MEMBERS = 100_000
 MAX_EXPANSION_RATIO = 1000
+
+
+def _parse_xml(data: bytes) -> ET.Element:
+    """Validate depth before recursive markup sanitization or model conversion."""
+    root = ET.fromstring(data)
+    try:
+        validate_xml_depth(root)
+    except ValueError as exc:
+        raise EPUBImportError(f"Invalid EPUB XML: {exc}") from exc
+    return root
 
 def _safe_member(base: str, href: str) -> str:
     href = unquote(href.split('#', 1)[0].split('?', 1)[0])
@@ -34,7 +44,7 @@ def _font_encryption(zf: zipfile.ZipFile, names: set[str], opf: ET.Element) -> d
     if "META-INF/encryption.xml" not in names:
         return {}
     try:
-        root = ET.fromstring(zf.read("META-INF/encryption.xml"))
+        root = _parse_xml(zf.read("META-INF/encryption.xml"))
     except ET.ParseError as exc:
         raise EPUBImportError("Malformed EPUB encryption.xml.") from exc
     identifier_id = opf.get("unique-identifier", "")
@@ -193,7 +203,7 @@ def import_epub(path: Path) -> BookDocument:
                 mimetype_issue = "EPUB mimetype member has an invalid value."
             if 'META-INF/container.xml' not in names:
                 raise EPUBImportError("Missing META-INF/container.xml.")
-            container = ET.fromstring(zf.read('META-INF/container.xml'))
+            container = _parse_xml(zf.read('META-INF/container.xml'))
             rootfile = next((e for e in container.iter() if local_name(e.tag) == 'rootfile'), None)
             if rootfile is None or not rootfile.attrib.get('full-path'):
                 raise EPUBImportError("container.xml does not identify an OPF package.")
@@ -203,7 +213,7 @@ def import_epub(path: Path) -> BookDocument:
             opf_path = posixpath.normpath(rootfile_path)
             if opf_path.startswith('../') or opf_path.startswith('/'):
                 raise EPUBImportError("Unsafe OPF path in container.xml.")
-            opf = ET.fromstring(zf.read(opf_path))
+            opf = _parse_xml(zf.read(opf_path))
             font_encryption = _font_encryption(zf, names, opf)
             opf_dir = posixpath.dirname(opf_path)
             package_version = opf.attrib.get('version', '2.0')
@@ -299,7 +309,7 @@ def import_epub(path: Path) -> BookDocument:
                 if member not in names:
                     continue
                 try:
-                    xhtml = ET.fromstring(zf.read(member))
+                    xhtml = _parse_xml(zf.read(member))
                 except ET.ParseError as exc:
                     raise EPUBImportError(f"XHTML parse error in {member}: {exc}") from exc
                 _sanitize_active_markup(xhtml, doc.diagnostics, member)
@@ -369,7 +379,7 @@ def import_epub(path: Path) -> BookDocument:
                     data = zf.read(member)
                     if media_lower in {'image/svg+xml', 'application/svg+xml'}:
                         try:
-                            svg_root = ET.fromstring(data)
+                            svg_root = _parse_xml(data)
                             _sanitize_active_markup(svg_root, doc.diagnostics, resource_key)
                             data = ET.tostring(svg_root, encoding='utf-8', xml_declaration=True)
                         except ET.ParseError:
@@ -390,7 +400,7 @@ def import_epub(path: Path) -> BookDocument:
                 resource_type = resource_media.lower()
                 if resource_type in {'image/svg+xml', 'application/svg+xml'}:
                     try:
-                        svg_root = ET.fromstring(resource_data)
+                        svg_root = _parse_xml(resource_data)
                         _sanitize_active_markup(svg_root, doc.diagnostics, resource_key)
                         doc.resources[resource_key] = (
                             resource_media,
@@ -414,7 +424,7 @@ def import_epub(path: Path) -> BookDocument:
                 nav_href = nav_item.attrib.get('href', '')
                 nav_member = _safe_member(opf_dir, nav_href)
                 if nav_member in names:
-                    nav_root = ET.fromstring(zf.read(nav_member))
+                    nav_root = _parse_xml(zf.read(nav_member))
                     toc_nav = next((element for element in nav_root.iter()
                                     if local_name(element.tag) == 'nav'
                                     and 'toc' in element.attrib.get('{http://www.idpf.org/2007/ops}type', '').split()), None)
@@ -451,7 +461,7 @@ def import_epub(path: Path) -> BookDocument:
                 if ncx_item is not None:
                     ncx_member = _safe_member(opf_dir, ncx_item.attrib.get('href', ''))
                     if ncx_member in names:
-                        ncx_root = ET.fromstring(zf.read(ncx_member))
+                        ncx_root = _parse_xml(zf.read(ncx_member))
                         nav_map = next((element for element in ncx_root.iter()
                                         if local_name(element.tag) == 'navMap'), None)
                         if nav_map is not None:
@@ -514,7 +524,7 @@ def import_epub(path: Path) -> BookDocument:
                 if ncx_item is not None:
                     ncx_member = _safe_member(opf_dir, ncx_item.attrib.get('href', ''))
                     if ncx_member in names:
-                        ncx_root = ET.fromstring(zf.read(ncx_member))
+                        ncx_root = _parse_xml(zf.read(ncx_member))
                         ncx_base = posixpath.dirname(ncx_member)
                         page_list = next((element for element in ncx_root.iter()
                                           if local_name(element.tag) == 'pageList'), None)
