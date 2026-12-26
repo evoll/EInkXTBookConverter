@@ -1,3 +1,9 @@
+## Stage 4.591 — Offline Android standalone KF8 export
+
+- Write basic unencrypted AZW3/AZW8 books with metadata, raster images and a cover locally.
+- Check Android output with the native KF8 importer. This writer uses one XHTML section and does not generate an NCX table of contents.
+- Synchronize version 0.4.591 and Android build 4591. Desktop releases remain deferred.
+
 ## Stage 4.590 — KF8 analyzer correction
 
 - Add a block around the combo-boundary return flagged by Dart analysis.

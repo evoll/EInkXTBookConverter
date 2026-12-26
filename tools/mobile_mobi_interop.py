@@ -8,6 +8,7 @@ import struct
 from einkxt_book_converter.book_model import BookDocument, BookMetadata, ContentNode
 from einkxt_book_converter.exporters.mobi import export_mobi
 from einkxt_book_converter.exporters.kf8 import export_kf8
+from einkxt_book_converter.importers.kf8 import import_kf8
 from einkxt_book_converter.importers.mobi import import_mobi
 
 IMAGE = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==")
@@ -50,8 +51,10 @@ def main() -> None:
         (root / "combo.mobi").write_bytes(combine_mobi_kf8(
             (root / "native.mobi").read_bytes(), (root / "native.azw3").read_bytes()))
     elif action == "verify":
-        for filename in ("android.mobi", "android-from-kf8.mobi", "android-from-combo.mobi"):
-            book = import_mobi(root / filename)
+        books = [import_mobi(root / name) for name in (
+            "android.mobi", "android-from-kf8.mobi", "android-from-combo.mobi")]
+        books.append(import_kf8(root / "android.azw3"))
+        for book in books:
             assert book.metadata.title == "Книга"
             assert book.metadata.authors == ["Автор"]
             assert book.metadata.publisher == "Издатель"

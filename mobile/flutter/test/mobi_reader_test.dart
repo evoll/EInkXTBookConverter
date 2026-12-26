@@ -74,6 +74,8 @@ void main() {
     final kf8 = await File('$directory/native.azw3').readAsBytes();
     final converted = await service.convert(fileName: 'native.azw3', input: kf8, outputFormat: 'mobi');
     await File('$directory/android-from-kf8.mobi').writeAsBytes(converted.bytes);
+    final azw3 = await service.convert(fileName: 'native.mobi', input: input, outputFormat: 'azw3');
+    await File('$directory/android.azw3').writeAsBytes(azw3.bytes);
     final combo = await File('$directory/combo.mobi').readAsBytes();
     final combined = await service.convert(fileName: 'combo.mobi', input: combo, outputFormat: 'mobi');
     await File('$directory/android-from-combo.mobi').writeAsBytes(combined.bytes);

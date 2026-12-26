@@ -666,7 +666,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   Set<String> get _allowedInputExtensions =>
       {..._localInputExtensions, ...?_serverCapabilities?.inputExtensions};
 
-  List<String> get _localOutputIds => const ['fb2', 'fb2zip', 'fb3', 'fb3zip', 'epub3', 'epub2', 'kepub', 'txt', 'md', 'html', 'docx', 'odt', 'rtf', 'mobi', 'azw'];
+  List<String> get _localOutputIds => const ['fb2', 'fb2zip', 'fb3', 'fb3zip', 'epub3', 'epub2', 'kepub', 'txt', 'md', 'html', 'docx', 'odt', 'rtf', 'mobi', 'azw', 'azw3', 'azw8'];
 
   List<DropdownMenuItem<String>> _outputItems() {
     final labels = <String, String>{
@@ -685,6 +685,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       'rtf': 'RTF',
       'mobi': 'MOBI',
       'azw': 'AZW (MOBI6)',
+      'azw3': 'AZW3 (KF8)',
+      'azw8': 'AZW8 (KF8)',
     };
     labels.addAll(_serverCapabilities?.outputFormats ?? const {});
     return labels.entries.map((entry) => DropdownMenuItem(
@@ -1198,7 +1200,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         !ConversionService.supportedInputs.contains(localImageExtension) &&
             serverCanInspect;
     final localCoverFormats = const {
-      'epub3', 'epub2', 'kepub', 'fb2', 'fb2zip', 'fb3', 'fb3zip', 'mobi', 'azw',
+      'epub3', 'epub2', 'kepub', 'fb2', 'fb2zip', 'fb3', 'fb3zip', 'mobi', 'azw', 'azw3', 'azw8',
     };
     final serverCoverFormats = const {
       'epub3', 'epub2', 'kepub', 'fb2', 'fb2zip', 'fb3', 'fb3zip',
@@ -1308,7 +1310,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       ));
       return;
     }
-    final localMetadataFormats = const {'epub3', 'epub2', 'kepub', 'fb2', 'fb2zip', 'fb3', 'fb3zip', 'mobi', 'azw'};
+    final localMetadataFormats = const {'epub3', 'epub2', 'kepub', 'fb2', 'fb2zip', 'fb3', 'fb3zip', 'mobi', 'azw', 'azw3', 'azw8'};
     final serverMetadataFormat = _serverBackend != 'calibre' &&
         (_serverCapabilities?.outputFormats.containsKey(_output) ?? false);
     if (_metadataEdits.isNotEmpty &&
