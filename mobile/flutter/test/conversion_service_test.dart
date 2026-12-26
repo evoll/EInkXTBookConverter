@@ -378,7 +378,11 @@ void main() {
         }
       } else {
         if (extension == 'odt') {
-          archive.add(ArchiveFile.string('mimetype', 'application/vnd.oasis.opendocument.text'));
+          final mime = utf8.encode('application/vnd.oasis.opendocument.text');
+          archive.add(ArchiveFile.noCompress('mimetype', mime.length, mime));
+        } else {
+          archive.add(ArchiveFile.string('[Content_Types].xml',
+              '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>'));
         }
         archive.add(ArchiveFile.string(extension == 'docx' ? 'word/document.xml' : 'content.xml', deep));
       }

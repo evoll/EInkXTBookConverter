@@ -1,3 +1,9 @@
+## Stage 4.575 — Android XML test fixtures
+
+- Add the required DOCX content-types part to the nesting test.
+- Store the ODT mimetype uncompressed as required by the importer.
+- Synchronize version 0.4.575 and Android build 4575. Desktop releases remain deferred.
+
 ## Stage 4.574 — Browser PalmDB record views
 
 - Read MOBI and KF8 records as views of the original byte buffer.
