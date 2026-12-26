@@ -1,3 +1,9 @@
+## Stage 4.604 — Public corpus download resilience
+
+- Pin the remaining mutable GitHub corpus URLs to verified commit revisions.
+- Enable the existing immutable-revision CDN fallback for DOCX and PDF samples.
+- Check raw GitHub corpus revisions in tests and synchronize version 0.4.604, Android build 4604.
+
 ## Stage 4.603 — Android KF8 heading navigation
 
 - Write individual heading targets when Android exports a single KF8 section with multiple headings.

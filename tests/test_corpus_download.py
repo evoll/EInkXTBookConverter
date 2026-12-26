@@ -79,3 +79,13 @@ def test_corpus_fallback_does_not_hide_missing_source(monkeypatch):
     monkeypatch.setattr(corpus, "download_bytes", missing)
     with pytest.raises(urllib.error.HTTPError):
         corpus.fetch("https://raw.githubusercontent.com/owner/repo/" + "b" * 40 + "/book.txt")
+
+
+def test_extended_raw_github_sources_use_immutable_revisions():
+    import json
+    import re
+    from tools import extended_corpus_smoke as corpus
+    for entry in json.loads(corpus.MANIFEST.read_text(encoding="utf-8")):
+        source = entry["source"]
+        if source.startswith("https://raw.githubusercontent.com/"):
+            assert re.match(r"https://raw\.githubusercontent\.com/[^/]+/[^/]+/[0-9a-f]{40}/", source), entry["id"]
