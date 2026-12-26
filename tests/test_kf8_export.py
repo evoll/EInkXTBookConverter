@@ -222,3 +222,45 @@ def test_kf8_to_epub_navigation_keeps_heading_destinations(tmp_path):
         assert any(link.endswith("#second") for link in links)
         assert any(b'id="first"' in archive.read(n) and b'id="second"' in archive.read(n)
                    for n in archive.namelist() if n.endswith(".xhtml") and n != nav_name)
+
+
+def test_kf8_preserves_source_toc_labels_and_nonheading_targets(tmp_path):
+    book = BookDocument(metadata=BookMetadata(title="Book"), bodies=[
+        ContentNode("body", children=[
+            ContentNode("h1", text="Original heading", attributes={"id": "chapter"}),
+            ContentNode("p", text="Text", attributes={"id": "passage"}),
+        ])
+    ], properties={
+        "rebuild_toc": False,
+        "epub_dir": "OEBPS",
+        "epub_spine_files": ["text/chapter.xhtml"],
+        "epub_toc_entries": [
+            {"href": "text/chapter.xhtml#chapter", "label": "Editorial title", "level": 1},
+            {"href": "text/chapter.xhtml#passage", "label": "Passage", "level": 2},
+        ],
+    })
+    output = tmp_path / "source-toc.azw3"
+    export_kf8(book, output)
+    restored = import_kf8(output)
+    toc = restored.properties["native_toc_entries"]
+    assert [(e["label"], e["level"], e["anchor"]) for e in toc] == [
+        ("Editorial title", 1, "chapter"), ("Passage", 2, "passage")]
+    assert any(n.attributes.get("id") == "passage" for n in restored.walk())
+    import importlib.util
+    if importlib.util.find_spec("mobi"):
+        import mobi
+        import xml.etree.ElementTree as ET
+        import shutil
+        root, unpacked = mobi.extract(str(output))
+        try:
+            with zipfile.ZipFile(unpacked) as archive:
+                ncx = ET.fromstring(archive.read("OEBPS/toc.ncx"))
+                links = [e.attrib["src"] for e in ncx.iter() if e.tag.endswith("}content")]
+                assert links[0].endswith("#chapter") and links[1].endswith("#passage")
+        finally:
+            shutil.rmtree(root)
+
+
+    book.properties["rebuild_toc"] = True
+    export_kf8(book, output)
+    assert [e["label"] for e in import_kf8(output).properties["native_toc_entries"]] == ["Original heading"]

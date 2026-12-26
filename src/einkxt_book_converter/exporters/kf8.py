@@ -6,7 +6,7 @@ import re
 import struct
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from ..book_model import BookDocument
 from ..xml_nodes import local_name
@@ -118,24 +118,6 @@ def _make_index(tag_rows, entries, *, cnc_count=1, label_tag=None):
     return first_record, bytes(entry_record), cnc_records, cnc_offsets
 
 
-def _heading_entries(book: BookDocument):
-    entries = []
-    for body_index, body in enumerate(book.bodies):
-        def walk(node):
-            yield node
-            for child in node.children:
-                yield from walk(child)
-        for node in walk(body):
-            tag = local_name(node.tag).lower()
-            if tag in {"h1", "h2", "h3", "h4", "h5", "h6"}:
-                label = "".join(part.text or "" for part in walk(node)).strip()
-                if label:
-                    entries.append((label, int(tag[1]) - 1, body_index))
-    if not entries:
-        entries.append((book.metadata.title or "Contents", 0, 0))
-    return entries[:2000]
-
-
 def _valid_image(media: str, data: bytes) -> bool:
     if media == "image/jpeg":
         return data.startswith(b"\xff\xd8\xff")
@@ -201,6 +183,9 @@ def export_kf8(book: BookDocument, path: Path) -> None:
     # and native conversion validation preserve the spine/body count.
     body_fragments = []
     heading_targets = []
+    anchor_targets = {}
+    preserve_toc = not book.properties.get("rebuild_toc", False) and (
+        book.properties.get("epub_toc_entries") or book.properties.get("native_toc_entries"))
     for body_index, body in enumerate(book.bodies):
         single = BookDocument(
             metadata=book.metadata,
@@ -255,6 +240,13 @@ def export_kf8(book: BookDocument, path: Path) -> None:
             pieces.append(serialized)
         fragment = "".join(pieces).encode("utf-8") or b"<p></p>"
         body_fragments.append(fragment)
+        if preserve_toc:
+            from html import unescape
+            for tag in re.finditer(rb"<[a-zA-Z][^>]*>", fragment):
+                identifier = re.search(rb'\sid="([^"]+)"', tag.group(), re.IGNORECASE)
+                if identifier:
+                    anchor = unescape(identifier.group(1).decode("utf-8"))
+                    anchor_targets.setdefault((body_index, anchor), tag.end())
         positions = list(re.finditer(rb"<h[1-6]\b[^>]*>", fragment, re.IGNORECASE))
         # Match serialized byte positions, including empty headings in the alignment.
         if len(positions) != len(headings):
@@ -299,7 +291,39 @@ def export_kf8(book: BookDocument, path: Path) -> None:
     frag_first, frag_entry, frag_cncx, _ = _make_index(
         frag_rows, fragment_entries, label_tag=2)
 
-    heading_items = heading_targets[:2000] or [(book.metadata.title or "Contents", 0, 0, 0)]
+    heading_items = heading_targets[:2000]
+    if preserve_toc:
+        preserved = []
+        native = book.properties.get("native_toc_entries") or []
+        source = book.properties.get("epub_toc_entries") or []
+        spine = book.properties.get("epub_spine_files") or []
+        base = book.properties.get("epub_dir", "")
+        spine_by_path = {
+            posixpath.normpath(posixpath.join(base, unquote(href.split("#", 1)[0].split("?", 1)[0]))): i
+            for i, href in enumerate(spine)
+        }
+        for item in (source if source and spine else native):
+            if source and spine:
+                href, _, anchor = item.get("href", "").partition("#")
+                body_index = spine_by_path.get(posixpath.normpath(posixpath.join(base, unquote(href))))
+                anchor = unquote(anchor)
+            else:
+                body_index = item.get("body_index")
+                anchor = item.get("anchor", "")
+            label = str(item.get("label") or "").strip()
+            if not isinstance(body_index, int) or not 0 <= body_index < len(body_fragments) or not label:
+                continue
+            position = anchor_targets.get((body_index, anchor)) if anchor else 0
+            if position is None:
+                continue
+            level = max(0, min(5, int(item.get("level", 1)) - 1))
+            preserved.append((label, level, body_index, position))
+            if len(preserved) >= 2000:
+                break
+        if preserved:
+            heading_items = preserved
+    if not heading_items:
+        heading_items = [(book.metadata.title or "Contents", 0, 0, 0)]
     ncx_rows = [(3, 1, 1, 0), (4, 1, 2, 0), (6, 2, 4, 0),
                 (21, 1, 8, 0), (22, 1, 16, 0), (23, 1, 32, 0), (0, 0, 0, 1)]
     ncx_entries = []

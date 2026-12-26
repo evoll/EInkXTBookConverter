@@ -489,11 +489,11 @@ def import_kf8(path: Path) -> BookDocument:
             fid = (ftags.get(4) or [None])[0]
             targets = heading_targets.get(fid, {})
             if targets:
-                # Resolve targets at heading boundaries without changing heading text.
+                # Resolve targets at element boundaries without changing content.
                 from html import unescape
                 pieces = []
                 last = 0
-                for match in re.finditer(rb"<h[1-6]\b[^>]*>", payload, re.IGNORECASE):
+                for match in re.finditer(rb"<[a-z][^>]*>", payload, re.IGNORECASE):
                     items = targets.get(match.end(), [])
                     if not items:
                         continue
@@ -503,9 +503,11 @@ def import_kf8(path: Path) -> BookDocument:
                     if existing:
                         anchor = unescape(next(v for v in existing.groups() if v is not None)
                                           .decode(codec, "replace"))
-                    else:
+                    elif re.match(rb"<h[1-6]\b", tag, re.IGNORECASE):
                         anchor = items[0]["anchor"]
                         tag = tag[:-1] + f' id="{anchor}">'.encode("ascii")
+                    else:
+                        continue
                     pieces.extend((payload[last:match.start()], tag))
                     for item in items:
                         item["anchor"] = anchor

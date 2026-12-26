@@ -1,3 +1,10 @@
+## Stage 4.605 — Preserve source KF8 contents
+
+- Retain source EPUB and KF8 navigation labels, hierarchy and valid element targets when TOC rebuilding is disabled.
+- Restore non-heading navigation anchors in native and browser KF8 imports.
+- Verify editorial labels and non-heading destinations with native, browser and KindleUnpack tests.
+- Synchronize version 0.4.605 and Android build 4605. Desktop releases remain deferred.
+
 ## Stage 4.604 — Public corpus download resilience
 
 - Pin the remaining mutable GitHub corpus URLs to verified commit revisions.

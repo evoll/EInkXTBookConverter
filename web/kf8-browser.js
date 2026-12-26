@@ -1,5 +1,5 @@
 /* Bounded browser-local KF8/AZW3 XHTML skeleton/fragment importer. */
-import {createHuffDecoder} from './huffcdic-browser.js?v=4.604.0';
+import {createHuffDecoder} from './huffcdic-browser.js?v=4.605.0';
 const MAX_FILE=512*1024*1024,MAX_TEXT=256*1024*1024,utf8=new TextDecoder("utf-8");
 const r16=(b,o)=>(b[o]<<8)|b[o+1],r32=(b,o)=>((b[o]*0x1000000)+(b[o+1]<<16)+(b[o+2]<<8)+b[o+3])>>>0;
 const dec=(b,c)=>new TextDecoder(c,{fatal:false}).decode(b);
@@ -83,8 +83,9 @@ export async function readKf8(file,sourceBytes=null){
    if(targets.size){
     // Windows-1252 decoding provides one character per byte for ASCII tag offsets.
     const sourceText=new TextDecoder("windows-1252").decode(payload),lower=sourceText.toLowerCase(),parts=[];let last=0;
-    for(const match of sourceText.matchAll(/<h[1-6]\b[^>]*>/gi)){
-     const end=match.index+match[0].length,items=targets.get(end);if(!items)continue;
+    for(const match of sourceText.matchAll(/<[a-z][^>]*>/gi)){
+     const end=match.index+match[0].length,items=targets.get(end);
+     if(!items||(!/\sid\s*=/i.test(match[0])&&!/^<h[1-6]\b/i.test(match[0])))continue;
      let marker="data-einkxt-kf8-nav-"+markerEntries.size;
      while(lower.includes(marker))marker+="x";
      parts.push(payload.subarray(last,end-1),kfEnc.encode(" "+marker+'=""'));last=end-1;
@@ -147,7 +148,7 @@ function kfMakeIndex(rows,entries,{cncCount=0,labelTag=null}={}){
  for(let i=0;i<entries.length;i++){const [name,tagValues]=entries[i],nameBytes=kfEnc.encode(String(name));if(nameBytes.length>255)throw Error("KF8 index entry name too long.");entryOffsets.push(headerSize+payloadLength);let control=0;const valuesBytes=[];for(const [tag,per,mask,end]of rows){if(end&1||!mask)continue;let values=[...(tagValues[tag]||[])];if(!values.length)continue;if(tag===labelTag)values=[cncOffsets.get(Number(values[0]))];if(values.length%per||values.length/per!==1||(mask&(mask-1))!==0)throw Error("Unsupported KF8 TAGX value shape.");control|=mask;for(const v of values)valuesBytes.push(kfVarlen(Number(v)));}const part=kfJoin([Uint8Array.of(nameBytes.length),nameBytes,Uint8Array.of(control),...valuesBytes]);payload.push(part);payloadLength+=part.length;}
  if(headerSize+payloadLength>60000)throw Error("KF8 index record exceeds size limit.");const entry=new Uint8Array(headerSize+payloadLength+4+2*entries.length);entry.set(kfEnc.encode("INDX"));kfU32(entry,4,headerSize);const idxt=headerSize+payloadLength;kfU32(entry,20,idxt);kfU32(entry,24,entries.length);let at=headerSize;for(const p of payload){entry.set(p,at);at+=p.length;}entry.set(kfEnc.encode("IDXT"),idxt);for(let i=0;i<entryOffsets.length;i++){if(entryOffsets[i]>65535)throw Error("KF8 IDXT offset exceeds 16-bit range.");kfU16(entry,idxt+4+i*2,entryOffsets[i]);}return[kfJoin([first,tagx]),entry,cncRecords];
 }
-function kfRenderFragment(book,ch,embedMap){
+function kfRenderFragment(book,ch,embedMap,collectAnchors=false){
  const d=new DOMParser().parseFromString("<html><body>"+(ch.html||"")+"</body></html>","text/html");
  d.querySelectorAll("script,iframe,object,embed,form,style").forEach(n=>n.remove());
  for(const e of d.body.querySelectorAll("*"))for(const a of [...e.attributes])if(/^on/i.test(a.name)||["srcdoc","srcset","style"].includes(a.name.toLowerCase())||(["href","src","xlink:href"].includes(a.name.toLowerCase())&&/^\s*(javascript|vbscript):/i.test(a.value)))e.removeAttribute(a.name);
@@ -167,18 +168,42 @@ function kfRenderFragment(book,ch,embedMap){
   const h=headings[i++];if(h)targets.push({...h,offset});
  }
  if(i!==headings.length)throw Error("Cannot locate AZW3 headings in serialized XHTML.");
- return {data:kfEnc.encode(xhtml),headings:targets};
+ const anchors=new Map();
+ if(collectAnchors){
+  let previous=0,bytes=0;
+  for(const match of xhtml.matchAll(/<[a-z][^>]*>/gi)){
+   const end=match.index+match[0].length;
+   bytes+=kfEnc.encode(xhtml.slice(previous,end)).length;previous=end;
+   const id=match[0].match(/\sid="([^"]+)"/i)?.[1];
+   if(id){const value=id.includes("&")?new DOMParser().parseFromString('<x id="'+id+'"/>',"application/xml").documentElement.getAttribute("id"):id;
+    if(value&&!anchors.has(value))anchors.set(value,bytes);}
+  }
+ }
+ return {data:kfEnc.encode(xhtml),headings:targets,anchors};
 }
-export function writeKf8(book){
+export function writeKf8(book,opts={}){
  const chapters=book.chapters||[];if(!chapters.length)throw Error("Cannot export an empty book to AZW3.");const title=String(book.title||"Untitled").trim()||"Untitled",titleBytes=kfEnc.encode(title);if(titleBytes.length>65535)throw Error("AZW3 title exceeds 65535 UTF-8 bytes.");
  const images=[],embedMap=new Map();for(const r of book.resources||[]){const m=media(r.data);if(!m||m!==r.media)continue;if(!kfValidImage(m,r.data))throw Error("AZW3 image has an invalid signature.");const uri="kindle:embed:"+kfBase32(images.length+1)+"?mime="+m;embedMap.set(r,uri);images.push(r);}if(book.coverData&&!images.some(r=>r.data===book.coverData)){const m=media(book.coverData);if(m&&kfValidImage(m,book.coverData))images.push({sourcePath:"OEBPS/images/cover."+ext(m),path:"OEBPS/images/cover."+ext(m),media:m,data:book.coverData});}const coverIndex=book.coverData?images.findIndex(r=>r.data===book.coverData):-1;
- const skeletonText='<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>'+title.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")+'</title></head><body></body></html>',skeleton=kfEnc.encode(skeletonText),insertAt=kfEnc.encode(skeletonText.slice(0,skeletonText.indexOf("</body>"))).length,rendered=chapters.map(ch=>kfRenderFragment(book,ch,embedMap)),fragments=rendered.map(r=>r.data);
+ const skeletonText='<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>'+title.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")+'</title></head><body></body></html>',skeleton=kfEnc.encode(skeletonText),insertAt=kfEnc.encode(skeletonText.slice(0,skeletonText.indexOf("</body>"))).length,rendered=chapters.map(ch=>kfRenderFragment(book,ch,embedMap,opts.rebuild_toc===false&&!opts.split_chapters)),fragments=rendered.map(r=>r.data);
  const flowParts=[],skelEntries=[],fragEntries=[];let cursor=0;for(let i=0;i<fragments.length;i++){const frag=fragments[i],off=cursor;flowParts.push(skeleton,frag);skelEntries.push([String(i),{1:[1],6:[off,skeleton.length]},""]);fragEntries.push([String(off+insertAt),{2:[i],3:[i],4:[i],6:[0,frag.length]},"kindle:pos:fid:"+kfBase32(i)+":off:0000000000"]);cursor+=skeleton.length+frag.length;}
  const rawFlow=kfJoin(flowParts);if(rawFlow.length>256*1024*1024)throw Error("AZW3 text exceeds 256 MiB.");
  const fdst=new Uint8Array(20);fdst.set(kfEnc.encode("FDST"));kfU32(fdst,4,20);kfU32(fdst,8,1);kfU32(fdst,12,0);kfU32(fdst,16,rawFlow.length);
  const skelRows=[[1,1,1,0],[6,2,2,0],[0,0,0,1]],fragRows=[[2,1,1,0],[3,1,2,0],[4,1,4,0],[6,2,8,0],[0,0,0,1]];
  const [skelFirst,skelEntry]=kfMakeIndex(skelRows,skelEntries,{cncCount:0}),[fragFirst,fragEntry,fragLabels]=kfMakeIndex(fragRows,fragEntries,{cncCount:1,labelTag:2});
  const headingEntries=[];for(let bi=0;bi<rendered.length&&headingEntries.length<2000;bi++)for(const h of rendered[bi].headings){if(headingEntries.length>=2000)break;headingEntries.push([h.label,h.level,bi,h.offset]);}
+ if(opts.rebuild_toc===false&&!opts.split_chapters&&Array.isArray(book.tocEntries)&&book.tocEntries.length){
+  const preserved=[];
+  for(const entry of book.tocEntries){
+   const bi=entry.bodyIndex,fragment=entry.fragment||"",label=String(entry.label||"").trim();
+   if(!Number.isInteger(bi)||bi<0||bi>=rendered.length||!label)continue;
+   let offset=fragment?rendered[bi].anchors.get(fragment):0;
+   if(offset===undefined){try{offset=rendered[bi].anchors.get(decodeURIComponent(fragment));}catch{}}
+   if(offset===undefined)continue;
+   preserved.push([label,Math.max(0,Math.min(5,(Number(entry.level)||1)-1)),bi,offset]);
+   if(preserved.length>=2000)break;
+  }
+  if(preserved.length){headingEntries.length=0;headingEntries.push(...preserved);}
+ }
  if(!headingEntries.length)headingEntries.push([title,0,0,0]);const ncxRows=[[3,1,1,0],[4,1,2,0],[6,2,4,0],[21,1,8,0],[22,1,16,0],[23,1,32,0],[0,0,0,1]],ncxEntries=headingEntries.map(([label,level,bi,offset],i)=>[String(i),{3:[i],4:[level],6:[bi,offset]},label]);
  const navStack=[];
  for(let i=0;i<ncxEntries.length;i++){

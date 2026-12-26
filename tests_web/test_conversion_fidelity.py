@@ -1260,3 +1260,52 @@ def test_browser_kf8_import_restores_heading_navigation(browser_page):
     assert [entry["fragment"] for entry in result["toc"]] == ["first", "second"]
     assert "#first" in result["nav"] and "#second" in result["nav"]
     assert "data-einkxt-kf8-nav-" not in result["html"]
+
+
+def test_browser_kf8_preserves_source_toc_labels_and_nonheading_targets(browser_page):
+    result = browser_page.evaluate("""async () => {
+      const {writeKf8,readKf8}=await import('./kf8-browser.js');
+      const book={title:'Book',chapters:[{title:'Original heading',
+        html:'<h1 id="chapter">Original heading</h1><p id="passage">Text</p>'}],
+        tocEntries:[{bodyIndex:0,fragment:'chapter',label:'Editorial title',level:1},
+                    {bodyIndex:0,fragment:'passage',label:'Passage',level:2}]};
+      const preserved=await readKf8(new File([writeKf8(book,{rebuild_toc:false})],'book.azw3'));
+      const rebuilt=await readKf8(new File([writeKf8(book,{rebuild_toc:true})],'book.azw3'));
+      return {preserved:preserved.tocEntries,rebuilt:rebuilt.tocEntries};
+    }""")
+    assert [(e["label"], e["level"], e["fragment"]) for e in result["preserved"]] == [
+        ("Editorial title", 1, "chapter"), ("Passage", 2, "passage")]
+    assert [e["label"] for e in result["rebuilt"]] == ["Original heading"]
+
+
+def test_browser_epub_to_kf8_keeps_editorial_navigation(browser_page, tmp_path):
+    from einkxt_book_converter.book_model import BookDocument, BookMetadata, ContentNode
+    from einkxt_book_converter.exporters.epub import export_epub
+    from einkxt_book_converter.importers.kf8 import import_kf8
+
+    book = BookDocument(metadata=BookMetadata(title="Book"), bodies=[
+        ContentNode("body", children=[
+            ContentNode("h1", text="Heading", attributes={"id": "chapter"}),
+            ContentNode("p", text="Text", attributes={"id": "passage"}),
+        ])
+    ], properties={
+        "rebuild_toc": False, "epub_dir": "OEBPS",
+        "epub_spine_files": ["text/chapter.xhtml"],
+        "epub_toc_entries": [
+            {"href": "text/chapter.xhtml#chapter", "label": "Editorial title", "level": 1},
+            {"href": "text/chapter.xhtml#passage", "label": "Passage", "level": 2},
+        ],
+    })
+    source = tmp_path / "source.epub"
+    export_epub(book, source)
+    data = browser_page.evaluate("""async input => {
+      const {convertBook}=await import('./local-converter.js');
+      const file=new File([Uint8Array.from(atob(input),c=>c.charCodeAt(0))],'source.epub');
+      const result=await convertBook(file,'azw3',{rebuild_toc:false});
+      return Array.from(new Uint8Array(await result.blob.arrayBuffer()));
+    }""", base64.b64encode(source.read_bytes()).decode())
+    target = tmp_path / "output.azw3"
+    target.write_bytes(bytes(data))
+    toc = import_kf8(target).properties["native_toc_entries"]
+    assert [(e["label"], e["level"], e["anchor"]) for e in toc] == [
+        ("Editorial title", 1, "chapter"), ("Passage", 2, "passage")]
