@@ -1,6 +1,6 @@
 /* Local, DRM-free MOBI6/PalmDOC adapter. */
-import {readKf8,palmDoc,textRecordPayload} from './kf8-browser.js?v=4.573.0';
-import {createHuffDecoder} from './huffcdic-browser.js?v=4.573.0';
+import {readKf8,palmDoc,textRecordPayload} from './kf8-browser.js?v=4.574.0';
+import {createHuffDecoder} from './huffcdic-browser.js?v=4.574.0';
 const MAX=512*1024*1024,MAX_TEXT=256*1024*1024,enc=new TextEncoder(),utf8=new TextDecoder();
 const r16=(b,o)=>(b[o]<<8)|b[o+1],r32=(b,o)=>((b[o]*0x1000000)+(b[o+1]<<16)+(b[o+2]<<8)+b[o+3])>>>0;
 const w16=(b,o,v)=>{b[o]=v>>>8;b[o+1]=v;},w32=(b,o,v)=>{b[o]=v>>>24;b[o+1]=v>>>16;b[o+2]=v>>>8;b[o+3]=v;};
@@ -15,7 +15,7 @@ function render(book,map){const parts=[],chapters=book.chapters?.length?book.cha
 export async function readMobi(file){
  if(file.size>MAX)throw Error("MOBI exceeds the 512 MiB browser limit.");
  const b=new Uint8Array(await file.arrayBuffer());if(b.length>MAX)throw Error("MOBI exceeds the 512 MiB browser limit.");if(b.length<86||!["BOOKMOBI","TEXtREAd"].includes(utf8.decode(b.slice(60,68))))throw Error("Not a recognized PalmDB/MOBI book.");
- const n=r16(b,76);if(n<2||78+n*8>b.length)throw Error("Invalid PalmDB record table.");const offsets=[];for(let i=0;i<n;i++)offsets.push(r32(b,78+i*8));offsets.push(b.length);const table=78+n*8;if(offsets.some((v,i)=>v<table||v>=offsets[i+1]||offsets[i+1]>b.length))throw Error("Invalid PalmDB record offsets.");const recs=offsets.slice(0,-1).map((v,i)=>b.slice(v,offsets[i+1])),r=recs[0];
+ const n=r16(b,76);if(n<2||78+n*8>b.length)throw Error("Invalid PalmDB record table.");const offsets=[];for(let i=0;i<n;i++)offsets.push(r32(b,78+i*8));offsets.push(b.length);const table=78+n*8;if(offsets.some((v,i)=>v<table||v>=offsets[i+1]||offsets[i+1]>b.length))throw Error("Invalid PalmDB record offsets.");const recs=offsets.slice(0,-1).map((v,i)=>b.subarray(v,offsets[i+1])),r=recs[0];
  if(r.length<40||r16(r,12)!==0)throw Error("Encrypted or truncated MOBI is not supported.");const comp=r16(r,0),length=r32(r,4),count=r16(r,8),hlen=r32(r,20),type=r32(r,24),encoding=r32(r,28),version=r32(r,36);
  if(utf8.decode(r.slice(16,20))!=="MOBI"||hlen<24||16+hlen>r.length)throw Error("Malformed MOBI header.");if(version>=8||type===248)return readKf8(file,b);if(![65001,1252,932].includes(encoding))throw Error("Unsupported MOBI encoding "+encoding);if(!count||1+count>recs.length||length>MAX_TEXT)throw Error("Invalid MOBI text length/record count.");const codec=encoding===65001?"utf-8":encoding===1252?"windows-1252":"shift_jis",parts=[],huff=comp===17480?createHuffDecoder(recs,r):null;let total=0;
  for(const rec of recs.slice(1,1+count)){const left=length-total;if(left<=0)break;const payload=textRecordPayload(rec,r);const p=comp===1?payload.slice(0,left):comp===2?palmDoc(payload,left):comp===17480?huff.decode(payload,left):null;if(!p)throw Error("Unsupported MOBI compression "+comp);parts.push(p);total+=p.length;}if(total!==length)throw Error("MOBI text length mismatch.");

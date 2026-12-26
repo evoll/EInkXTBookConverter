@@ -1,3 +1,10 @@
+## Stage 4.574 — Browser PalmDB record views
+
+- Read MOBI and KF8 records as views of the original byte buffer.
+- Avoid copying every record when opening large PalmDB books.
+- Retain the existing browser conversion and round-trip regression coverage.
+- Synchronize version 0.4.574 and Android build 4574. Desktop releases remain deferred.
+
 ## Stage 4.573 — Browser KF8 source reuse
 
 - Reuse the loaded MOBI bytes when dispatching to the KF8 reader.
