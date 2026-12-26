@@ -1,6 +1,8 @@
 """Native FictionBook 3 package importer (OPC ZIP container)."""
 from __future__ import annotations
 
+from contextlib import ExitStack
+from pathlib import Path
 import mimetypes
 import posixpath
 import zipfile
@@ -10,6 +12,7 @@ from urllib.parse import unquote
 
 import xml.etree.ElementTree as ET
 
+from ..archive_io import ArchiveSizeError, open_bounded_zip
 from ..book_model import BookDocument, BookMetadata, ContentNode
 from ..xml_nodes import local_name, validate_xml_depth
 
@@ -188,14 +191,19 @@ def _package_media_types(archive: zipfile.ZipFile, names: set[str]):
             defaults[element.attrib["Extension"].lower()] = media
     return overrides, defaults
 
-def _load_package(payload: bytes, source_format: str, _depth: int = 0) -> BookDocument:
+def _load_package(payload: bytes | Path, source_format: str, _depth: int = 0) -> BookDocument:
     if _depth >= 3:
         raise FB3ImportError("FB3 nested package depth exceeds the limit.")
-    try:
-        archive = zipfile.ZipFile(BytesIO(payload))
-    except (OSError, zipfile.BadZipFile) as exc:
-        raise FB3ImportError(f"Invalid FB3 ZIP container: {exc}") from exc
-    with archive:
+    with ExitStack() as stack:
+        try:
+            if isinstance(payload, Path):
+                archive = stack.enter_context(open_bounded_zip(payload, MAX_TOTAL))
+            else:
+                archive = stack.enter_context(zipfile.ZipFile(BytesIO(payload)))
+        except ArchiveSizeError as exc:
+            raise FB3ImportError("FB3 input exceeds the 512 MiB limit.") from exc
+        except (OSError, zipfile.BadZipFile) as exc:
+            raise FB3ImportError(f"Invalid FB3 ZIP container: {exc}") from exc
         infos = _validate(archive)
         names = {i.filename for i in infos}
         # A .fb3.zip is commonly a ZIP wrapper around one .fb3 package.
@@ -344,21 +352,5 @@ def _load_package(payload: bytes, source_format: str, _depth: int = 0) -> BookDo
 
 
 def import_fb3(path) -> BookDocument:
-    """Import FB3 or FB3.zip. Never extract archive paths to the filesystem."""
-    from pathlib import Path
-
-    path = Path(path)
-    try:
-        source_size = path.stat().st_size
-    except OSError as exc:
-        raise FB3ImportError("Cannot read FB3 source file.") from exc
-    if source_size > MAX_TOTAL:
-        raise FB3ImportError("FB3 input exceeds the 512 MiB limit.")
-    try:
-        with path.open("rb") as source:
-            payload = source.read(MAX_TOTAL + 1)
-    except OSError as exc:
-        raise FB3ImportError("Cannot read FB3 source file.") from exc
-    if len(payload) > MAX_TOTAL:
-        raise FB3ImportError("FB3 input exceeds the 512 MiB limit.")
-    return _load_package(payload, "fb3")
+    """Import FB3 or FB3.zip without extracting or buffering the entire source."""
+    return _load_package(Path(path), "fb3")

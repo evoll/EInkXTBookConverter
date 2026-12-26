@@ -1,6 +1,7 @@
 """Native importers for common office text document formats."""
 from __future__ import annotations
 
+from contextlib import contextmanager, ExitStack
 import mimetypes
 import posixpath
 import re
@@ -9,6 +10,7 @@ import xml.etree.ElementTree as ET
 from urllib.parse import unquote, urlsplit
 from pathlib import Path
 
+from ..archive_io import ArchiveSizeError, open_bounded_zip
 from ..book_model import BookDocument, BookMetadata, ContentNode
 from ..xml_nodes import validate_xml_depth
 
@@ -33,19 +35,21 @@ def _parse_office_xml(data: bytes) -> ET.Element:
     return root
 
 
-def _check_office_archive_file(source: Path) -> None:
-    """Reject oversized source files before ZipFile parses their central directory."""
-    try:
-        size = source.stat().st_size
-    except OSError as exc:
-        raise ValueError(f"Cannot inspect Office package: {exc}") from exc
-    if size > MAX_OFFICE_ARCHIVE_SIZE:
-        raise ValueError("Office package exceeds the 512 MiB archive-size limit.")
+@contextmanager
+def _open_office_package(source: Path, kind: str):
+    """Keep the opened source and its size bound alive for the entire import."""
+    with ExitStack() as stack:
+        try:
+            archive = stack.enter_context(open_bounded_zip(source, MAX_OFFICE_ARCHIVE_SIZE))
+        except ArchiveSizeError as exc:
+            raise ValueError("Office package exceeds the 512 MiB archive-size limit.") from exc
+        except (OSError, zipfile.BadZipFile) as exc:
+            raise ValueError(f"Invalid {kind} package: {exc}") from exc
+        yield archive
 
 
-def _validate_office_archive(archive: zipfile.ZipFile, source: Path) -> None:
+def _validate_office_archive(archive: zipfile.ZipFile) -> None:
     """Reject unsafe ZIP metadata before parsing DOCX/ODT members."""
-    _check_office_archive_file(source)
     infos = archive.infolist()
     if len(infos) > MAX_OFFICE_MEMBERS:
         raise ValueError("Office package exceeds the 100,000-member limit.")
@@ -697,13 +701,8 @@ def _extract_docx_cover(node: ContentNode, resources: dict[str, tuple[str, bytes
 def import_docx(path: Path) -> BookDocument:
     """Import DOCX text, supported structure/resources, and semantic notes."""
     source = Path(path)
-    _check_office_archive_file(source)
-    try:
-        archive = zipfile.ZipFile(source)
-    except (OSError, zipfile.BadZipFile) as exc:
-        raise ValueError(f"Invalid DOCX package: {exc}") from exc
-    with archive:
-        _validate_office_archive(archive, source)
+    with _open_office_package(source, "DOCX") as archive:
+        _validate_office_archive(archive)
         try:
             document = _parse_office_xml(_read_office_member(archive, "word/document.xml"))
         except (KeyError, ET.ParseError) as exc:
@@ -1111,13 +1110,8 @@ def _odt_node(element: ET.Element, archive: zipfile.ZipFile,
 def import_odt(path: Path) -> BookDocument:
     """Import ODT body blocks, headings, lists, tables, links and Pictures resources."""
     source = Path(path)
-    _check_office_archive_file(source)
-    try:
-        archive = zipfile.ZipFile(source)
-    except (OSError, zipfile.BadZipFile) as exc:
-        raise ValueError(f"Invalid ODT package: {exc}") from exc
-    with archive:
-        _validate_office_archive(archive, source)
+    with _open_office_package(source, "ODT") as archive:
+        _validate_office_archive(archive)
         try:
             root = _parse_office_xml(_read_office_member(archive, "content.xml"))
         except (KeyError, ET.ParseError) as exc:

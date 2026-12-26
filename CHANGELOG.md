@@ -1,3 +1,10 @@
+## Stage 4.571 — Office and FB3 archive snapshots
+
+- Read DOCX and ODT through the bounded source snapshot.
+- Stream the outer FB3 package without buffering the entire source.
+- Test early physical-size rejection for all three formats.
+- Synchronize version 0.4.571 and Android build 4571. Desktop releases remain deferred.
+
 ## Stage 4.570 — Bounded ZIP source snapshots
 
 - Limit physical EPUB and FB2 ZIP inputs to 512 MiB and 256 MiB respectively.

@@ -39,3 +39,14 @@ def test_archive_import_rejects_oversized_source_before_zip_parsing(tmp_path, mo
     monkeypatch.setattr(module, "MAX_ARCHIVE_SIZE", 4)
     with pytest.raises(error, match="safety limit"):
         importer(source)
+
+
+def test_office_and_fb3_reject_oversized_sources(tmp_path, monkeypatch):
+    from einkxt_book_converter.importers import fb3, office
+    source = tmp_path / "oversized.zip"
+    source.write_bytes(b"not even a zip")
+    monkeypatch.setattr(office, "MAX_OFFICE_ARCHIVE_SIZE", 4)
+    monkeypatch.setattr(fb3, "MAX_TOTAL", 4)
+    for importer in (office.import_docx, office.import_odt, fb3.import_fb3):
+        with pytest.raises(ValueError, match="512 MiB"):
+            importer(source)
