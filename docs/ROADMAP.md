@@ -1,3 +1,11 @@
+## Stage 4.573 — Browser KF8 source reuse
+
+- Reuse the loaded MOBI bytes when dispatching to the KF8 reader.
+- Reject oversized MOBI and AZW3 sources before reading them.
+- Add a browser regression for single-read and size-limit behavior.
+- Record the user's Android v0.4.566 installation, update and FB2.zip → EPUB confirmation.
+- Synchronize version 0.4.573 and Android build 4573. Desktop releases remain deferred.
+
 ## Stage 4.572 — Browser source buffering limits
 
 - Route ZIP, Office, EPUB and MOBI sources directly to their format readers.

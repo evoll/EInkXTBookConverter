@@ -1063,3 +1063,23 @@ def test_browser_package_sources_are_read_once_and_text_is_bounded(browser_page)
     assert result["reads"] == 1
     assert result["oversizedReads"] == 0
     assert "256 MiB" in result["message"]
+
+
+def test_browser_kf8_source_read_once_and_size_checked(browser_page):
+    result = browser_page.evaluate("""async () => {
+      const {convertBook}=await import('./local-converter.js');
+      const output=await convertBook(new File(['Hello world'],'source.txt'),'azw3');
+      const file=new File([output.blob],'source.azw3');
+      const read=file.arrayBuffer.bind(file);
+      let reads=0;
+      file.arrayBuffer=async()=>{reads++;return read();};
+      await convertBook(file,'txt');
+      let oversizedReads=0,message='';
+      try{await convertBook({name:'large.azw3',size:513*1024*1024,
+        arrayBuffer:async()=>{oversizedReads++;throw Error('unexpected read');}},'txt');}
+      catch(e){message=e.message;}
+      return {reads,oversizedReads,message};
+    }""")
+    assert result["reads"] == 1
+    assert result["oversizedReads"] == 0
+    assert "512 MiB" in result["message"]
