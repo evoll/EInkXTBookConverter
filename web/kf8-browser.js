@@ -1,5 +1,5 @@
 /* Bounded browser-local KF8/AZW3 XHTML skeleton/fragment importer. */
-import {createHuffDecoder} from './huffcdic-browser.js?v=4.609.0';
+import {createHuffDecoder} from './huffcdic-browser.js?v=4.610.0';
 const MAX_FILE=512*1024*1024,MAX_TEXT=256*1024*1024,utf8=new TextDecoder("utf-8");
 const r16=(b,o)=>(b[o]<<8)|b[o+1],r32=(b,o)=>((b[o]*0x1000000)+(b[o+1]<<16)+(b[o+2]<<8)+b[o+3])>>>0;
 const dec=(b,c)=>new TextDecoder(c,{fatal:false}).decode(b);
@@ -30,7 +30,7 @@ function parseIndex(records,firstIndex){if(firstIndex<0||firstIndex>=records.len
 function readNavigation(records,index,fragments){
  const result=new Map(),byFid=new Map();
  if(!index||index>=records.length)return result;
- for(const f of fragments){const fid=f.tags[4]?.[0],section=f.tags[3]?.[0];if(fid!==undefined&&section!==undefined)byFid.set(fid,section);}
+ fragments.forEach((f,fid)=>{const section=f.tags[3]?.[0];if(section!==undefined)byFid.set(fid,section);});
  try{
   const header=records[index],entries=r32(header,24),count=r32(header,52);
   for(const entry of parseIndex(records,index)){
@@ -89,18 +89,20 @@ export async function readKf8(file,sourceBytes=null){
  for(const sk of skeletons){
   const nav=navigation.get(sectionIndex++)||[],tags=sk.tags,num=(tags[1]||[0])[0],pair=tags[6]||[];
   if(pair.length<2||num>fragments.length-cursor||num>4096)throw Error("Invalid KF8 skeleton.");
-  const selected=fragments.slice(cursor,cursor+num);cursor+=num;if(!num)continue;
+  const firstFid=cursor,selected=fragments.slice(cursor,cursor+num);cursor+=num;if(!num)continue;
   const [offset,length]=pair;if(offset<flowStart||offset+length>flowEnd)throw Error("KF8 skeleton outside primary flow.");
   work+=length;if(work>512*1024*1024)throw Error("KF8 reconstruction exceeds safety limit.");
   let skeleton=raw.subarray(offset,offset+length);
-  const markerEntries=new Map();
-  for(const fr of selected){
+  const markerEntries=new Map(),edits=[];
+  for(let fragmentIndex=0;fragmentIndex<selected.length;fragmentIndex++){
+   const fr=selected[fragmentIndex];
    const fp=fr.tags[6]||[];if(fp.length<2)throw Error("KF8 fragment has no offset/length.");
    const [fo,fl]=fp,insert=Number(fr.name)-offset,source=offset+length+fo;
    if(!Number.isSafeInteger(insert)||insert<0||insert>skeleton.length||source<flowStart||source+fl>flowEnd)throw Error("KF8 fragment coordinates out of bounds.");
-   work+=skeleton.length+fl;if(work>512*1024*1024)throw Error("KF8 reconstruction exceeds safety limit.");
-   let payload=raw.subarray(source,source+fl);
-   const fid=fr.tags[4]?.[0],targets=navigationByFid.get(fid)||new Map();
+   work+=skeleton.length+fl+16*edits.length;if(work>512*1024*1024)throw Error("KF8 reconstruction exceeds safety limit.");
+   for(const edit of edits)if(edit.at>=insert)edit.at+=fl;
+   const payload=raw.subarray(source,source+fl);
+   const fid=firstFid+fragmentIndex,targets=navigationByFid.get(fid)||new Map();
    if(hasPositionLinks&&fid!==undefined){
     const anchors=[],sourceText=dec(payload,"windows-1252");
     for(const match of sourceText.matchAll(/<[a-z](?:[^<>"']|"[^"]*"|'[^']*')*>/gi)){
@@ -116,19 +118,23 @@ export async function readKf8(file,sourceBytes=null){
    }
    if(targets.size){
     // Windows-1252 decoding provides one character per byte for ASCII tag offsets.
-    const sourceText=new TextDecoder("windows-1252").decode(payload),lower=sourceText.toLowerCase(),parts=[];let last=0;
+    const sourceText=dec(payload,"windows-1252"),lower=sourceText.toLowerCase();
     for(const match of sourceText.matchAll(/<[a-z](?:[^<>"']|"[^"]*"|'[^']*')*>/gi)){
      const end=match.index+match[0].length,items=targets.get(end);
      if(!items||(!/\sid\s*=/i.test(match[0])&&!/^<h[1-6]\b/i.test(match[0])))continue;
      let marker="data-einkxt-kf8-nav-"+markerEntries.size;
      while(lower.includes(marker))marker+="x";
-     const at=match[0].endsWith("/>")?end-2:end-1;
-     parts.push(payload.subarray(last,at),kfEnc.encode(" "+marker+'=""'));last=at;
+     const at=insert+end-(match[0].endsWith("/>")?2:1);
+     edits.push({at,data:kfEnc.encode(" "+marker+'=""')});
      markerEntries.set(marker,items);
     }
-    if(parts.length){parts.push(payload.subarray(last));payload=join(parts);}
    }
    skeleton=join([skeleton.subarray(0,insert),payload,skeleton.subarray(insert)]);
+  }
+  if(edits.length){
+   const parts=[];let last=0;
+   for(const {at,data} of edits.sort((a,b)=>a.at-b.at)){parts.push(skeleton.subarray(last,at),data);last=at;}
+   parts.push(skeleton.subarray(last));skeleton=join(parts);
   }
   const d=safeHtml(skeleton,codec);
   const usedIds=new Set([...d.body.querySelectorAll("[id]")].map(e=>e.id));

@@ -367,10 +367,10 @@ Map<int, ({String label, int level})> _kfNavigation(
   final result = <int, ({String label, int level})>{};
   if (index == 0 || index >= records.length) return result;
   final sectionByFid = <int, int>{};
-  for (final fragment in fragments) {
-    final fid = fragment.tags[4]?.firstOrNull;
-    final section = fragment.tags[3]?.firstOrNull;
-    if (fid != null && section != null) sectionByFid[fid] = section;
+  // FID is the row index in the fragment table, not its sequence-number tag.
+  for (var fid = 0; fid < fragments.length; fid++) {
+    final section = fragments[fid].tags[3]?.firstOrNull;
+    if (section != null) sectionByFid[fid] = section;
   }
   // Navigation is optional. A damaged NCX must not prevent reading intact text.
   try {

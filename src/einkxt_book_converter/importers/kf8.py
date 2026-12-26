@@ -19,6 +19,8 @@ MAX_KF8_TEXT_SIZE = 256 * 1024 * 1024
 MAX_INDEX_RECORDS = 100_000
 MAX_INDEX_ENTRIES = 100_000
 MAX_CNCX_PHRASES = 100_000
+MAX_RECONSTRUCTION_WORK = 512 * 1024 * 1024
+MAX_FRAGMENTS_PER_SECTION = 4096
 
 
 
@@ -405,9 +407,8 @@ def import_kf8(path: Path) -> BookDocument:
     skeletons, _ = _parse_index(records, skel_index)
     fragments, frag_cncx = _parse_index(records, frag_index)
     fragment_section_by_fid = {}
-    for fragment in fragments:
+    for fid, fragment in enumerate(fragments):
         ftags = fragment["tags"]
-        fid = (ftags.get(4) or [None])[0]
         section = (ftags.get(3) or [None])[0]
         if fid is not None and section is not None:
             fragment_section_by_fid[fid] = section
@@ -515,6 +516,7 @@ def import_kf8(path: Path) -> BookDocument:
         flow_resources[flow_index] = flow_name
 
     frag_cursor = 0
+    reconstruction_work = 0
     for skeleton in skeletons:
         tags = skeleton["tags"]
         num_frag = (tags.get(1) or [0])[0]
@@ -522,29 +524,42 @@ def import_kf8(path: Path) -> BookDocument:
         if len(offset_values) < 2:
             raise MobiImportError("AZW3 skeleton entry has no offset/length pair.")
         offset, length = offset_values[:2]
-        if num_frag > len(fragments) - frag_cursor:
+        if num_frag > len(fragments) - frag_cursor or num_frag > MAX_FRAGMENTS_PER_SECTION:
             raise MobiImportError("AZW3 skeleton references more fragments than the index contains.")
+        first_fid = frag_cursor
         selected = fragments[frag_cursor:frag_cursor + num_frag]
         frag_cursor += num_frag
         if not num_frag:
             continue
         if offset < flow0_start or offset + length > flow0_end:
             raise MobiImportError("AZW3 skeleton is outside primary FDST flow.")
+        reconstruction_work += length
+        if reconstruction_work > MAX_RECONSTRUCTION_WORK:
+            raise MobiImportError("KF8 reconstruction exceeds safety limit.")
         skeleton_bytes = bytearray(raw_flow[offset:offset + length])
-        for fragment in selected:
+        # Keep reconstruction byte coordinates independent of synthetic navigation IDs.
+        edits = []
+        for fid, fragment in enumerate(selected, start=first_fid):
             ftags = fragment["tags"]
             pair = ftags.get(6) or []
             if len(pair) < 2:
                 raise MobiImportError("AZW3 fragment entry has no offset/length pair.")
             frag_offset, frag_length = pair[:2]
-            insert_offset = int(fragment["name"])
+            try:
+                insert_offset = int(fragment["name"])
+            except ValueError as exc:
+                raise MobiImportError("Invalid KF8 fragment insertion offset.") from exc
             insert_at = insert_offset - offset
             source_at = offset + length + frag_offset
             if (insert_at < 0 or insert_at > len(skeleton_bytes)
                     or source_at < flow0_start or source_at + frag_length > flow0_end):
                 raise MobiImportError("AZW3 fragment coordinates are outside primary FDST flow.")
+            reconstruction_work += len(skeleton_bytes) + frag_length + 16 * len(edits)
+            if reconstruction_work > MAX_RECONSTRUCTION_WORK:
+                raise MobiImportError("KF8 reconstruction exceeds safety limit.")
+            edits = [(position + frag_length if position >= insert_at else position, data)
+                     for position, data in edits]
             payload = raw_flow[source_at:source_at + frag_length]
-            fid = (ftags.get(4) or [None])[0]
             targets = heading_targets.get(fid, {})
             if fid in link_offsets:
                 for position, anchor in _link_anchors(payload, link_offsets[fid], codec).items():
@@ -552,32 +567,33 @@ def import_kf8(path: Path) -> BookDocument:
             if targets:
                 # Resolve targets at element boundaries without changing content.
                 from html import unescape
-                pieces = []
-                last = 0
-                for match in re.finditer(rb"<[a-z][^>]*>", payload, re.IGNORECASE):
+                for match in _TAG.finditer(payload):
                     items = targets.get(match.end(), [])
                     if not items:
                         continue
                     tag = match.group()
-                    existing = re.search(rb"""\sid\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))""",
-                                         tag, re.IGNORECASE)
+                    existing = _ID.search(tag)
                     if existing:
                         anchor = unescape(next(v for v in existing.groups() if v is not None)
                                           .decode(codec, "replace"))
                     elif re.match(rb"<h[1-6]\b", tag, re.IGNORECASE):
                         anchor = items[0]["anchor"]
-                        tag = tag[:-1] + f' id="{anchor}">'.encode("ascii")
+                        position = insert_at + match.end() - (2 if tag.endswith(b"/>") else 1)
+                        edits.append((position, f' id="{anchor}"'.encode("ascii")))
                     else:
                         continue
-                    pieces.extend((payload[last:match.start()], tag))
                     for item in items:
                         item["anchor"] = anchor
                         resolved_anchors.add(item["index"])
-                    last = match.end()
-                if pieces:
-                    pieces.append(payload[last:])
-                    payload = b"".join(pieces)
             skeleton_bytes[insert_at:insert_at] = payload
+        if edits:
+            parts = []
+            previous = 0
+            for position, data in sorted(edits):
+                parts.extend((skeleton_bytes[previous:position], data))
+                previous = position
+            parts.append(skeleton_bytes[previous:])
+            skeleton_bytes = b"".join(parts)
         markup = skeleton_bytes.decode(codec, "replace")
         parser = _BodyMarkup(record_map)
         parser.feed(markup)

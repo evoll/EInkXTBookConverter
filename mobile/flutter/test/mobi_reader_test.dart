@@ -66,6 +66,30 @@ void main() {
     expect(() => readKf8(input), throwsFormatException);
   });
 
+  test('KF8 navigation uses fragment rows when sequence numbers repeat', () {
+    const html = '<html><body><main><p>One</p><p>Two</p></main></body></html>';
+    final bytes = writeKf8(html: html, title: 'Book', author: '', language: 'en',
+      publisher: '', description: '', identifier: '', subjects: const [], date: '',
+      sectionOffsets: [html.indexOf('<p>One'), html.indexOf('<p>Two')],
+      sections: const [(label: 'First label', level: 1), (label: 'Second label', level: 2)]);
+    final data = ByteData.sublistView(bytes);
+    int record(int index) => data.getUint32(78 + index * 8);
+    final firstIndex = data.getUint32(record(0) + 248);
+    final entryRecord = record(firstIndex + 1);
+    final idxt = entryRecord + data.getUint32(entryRecord + 20);
+    final row = entryRecord + data.getUint16(idxt + 6);
+    var position = row + 2 + bytes[row];
+    // Skip the variable-length CNCX label offset and section number (tags 2/3).
+    for (var field = 0; field < 2; field++) {
+      while ((bytes[position++] & 128) == 0) {}
+    }
+    expect(bytes[position], 0x81);
+    bytes[position] = 0x80; // Second row now has the same sequence number as the first.
+    final source = readKf8(bytes);
+    expect(source.html, contains('<h1>First label</h1>'));
+    expect(source.html, contains('<h2>Second label</h2>'));
+  });
+
   test('round trips native MOBI and KF8 interoperability fixtures', () async {
     final directory = Platform.environment['EINKXT_MOBI_INTEROP_DIR']!;
     final input = await File('$directory/native.mobi').readAsBytes();

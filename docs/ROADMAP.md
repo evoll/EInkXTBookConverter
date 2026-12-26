@@ -1,3 +1,11 @@
+## Stage 4.610 — Multi-fragment KF8 reconstruction
+
+- Use fragment table row IDs rather than sequence numbers for NCX and position destinations in native and browser imports; align Android NCX lookup.
+- Defer synthetic navigation anchors until reconstruction is complete so later fragment insertion coordinates remain unchanged.
+- Limit native reconstruction work and fragments per section; test a synthetic two-fragment skeleton, including non-ASCII and quoted markup boundaries in the existing suite.
+- Refresh the native Kindle import scope documentation.
+- Synchronize version 0.4.610 and Android build 4610. Desktop releases remain deferred.
+
 ## Stage 4.609 — Browser KF8 internal links
 
 - Encode document-scoped links as byte-accurate KF8 fragment positions in browser-local exports.

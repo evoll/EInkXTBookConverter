@@ -223,3 +223,26 @@ def test_kf8_cncx_alignment_padding_and_body_only(tmp_path):
     assert parser.found_body
     assert len(parser.root.children) == 1
     assert parser.root.children[0].text == "Text"
+
+
+def test_kf8_multiple_fragments_keep_markup_navigation_and_row_id(tmp_path):
+    from tools.kf8_regression_fixture import multifragment_book
+    source = tmp_path / "multiple.azw3"
+    multifragment_book(source)
+    book = import_kf8(source)
+    headings = [node for node in book.walk() if node.tag in ("h1", "h2")]
+    assert [node.text for node in headings] == ["First", "Second"]
+    assert [node.attributes["id"] for node in headings] == [
+        item["anchor"] for item in book.properties["native_toc_entries"]]
+    assert any(node.tag == "p" and node.text == "Second text" for node in book.walk())
+    assert next(node.attributes["href"] for node in book.walk() if node.tag == "a").endswith("#target")
+
+
+def test_kf8_reconstruction_work_limit(tmp_path, monkeypatch):
+    from einkxt_book_converter.importers import kf8
+    from tools.kf8_regression_fixture import multifragment_book
+    source = tmp_path / "multiple.azw3"
+    multifragment_book(source)
+    monkeypatch.setattr(kf8, "MAX_RECONSTRUCTION_WORK", 100)
+    with pytest.raises(MobiImportError, match="reconstruction exceeds"):
+        import_kf8(source)

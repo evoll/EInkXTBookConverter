@@ -1370,3 +1370,22 @@ def test_browser_kf8_preserves_scoped_internal_links(browser_page, tmp_path):
             assert external_links["External"] == "https://example.org/"
     finally:
         shutil.rmtree(root)
+
+
+def test_browser_kf8_multiple_fragments_keep_markup_navigation_and_row_id(browser_page, tmp_path):
+    from tools.kf8_regression_fixture import multifragment_book
+    source = tmp_path / "multiple.azw3"
+    multifragment_book(source)
+    result = browser_page.evaluate("""async input=>{
+      const {readKf8}=await import('./kf8-browser.js');
+      const book=await readKf8(new File([Uint8Array.from(atob(input),c=>c.charCodeAt(0))],'multiple.azw3'));
+      const d=new DOMParser().parseFromString(book.chapters[0].html,'text/html');
+      return {headings:[...d.querySelectorAll('h1,h2')].map(e=>[e.textContent,e.id]),
+        paragraphs:[...d.querySelectorAll('p')].map(e=>e.textContent),
+        link:d.querySelector('a').getAttribute('href'),toc:book.tocEntries};
+    }""", base64.b64encode(source.read_bytes()).decode())
+    assert [item[0] for item in result["headings"]] == ["First", "Second"]
+    assert [item[1] for item in result["headings"]] == [e["fragment"] for e in result["toc"]]
+    assert all(item[1] for item in result["headings"])
+    assert result["paragraphs"] == ["First text Next", "Second text"]
+    assert result["link"] == "#target"
