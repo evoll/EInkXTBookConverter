@@ -1,3 +1,8 @@
+## Stage 4.580 — PalmDOC test fixture correction
+
+- Correct the overlapping back-reference fixture to encode three copied bytes.
+- Synchronize version 0.4.580 and Android build 4580. Desktop releases remain deferred.
+
 ## Stage 4.579 — Offline Android MOBI6 input
 
 - Import unencrypted MOBI6/AZW with uncompressed or PalmDOC text locally.

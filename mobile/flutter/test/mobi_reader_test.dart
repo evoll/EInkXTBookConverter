@@ -92,7 +92,7 @@ void main() {
     final data = ByteData.sublistView(fixture);
     final start = data.getUint32(86);
     // ASCII A followed by a distance-one, length-three back-reference.
-    final small = Uint8List.fromList([...fixture.sublist(0, start), 65, 0x80, 0x0b]);
+    final small = Uint8List.fromList([...fixture.sublist(0, start), 65, 0x80, 0x08]);
     ByteData.sublistView(small).setUint32(data.getUint32(78) + 4, 4);
     expect(readMobi6(small).html, 'AAAA');
   });
