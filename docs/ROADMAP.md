@@ -1,3 +1,10 @@
+## Stage 4.600 — KF8 heading navigation within a section
+
+- Write byte-accurate KF8 navigation targets for individual headings in native and browser exports.
+- Preserve existing heading IDs and generate collision-safe IDs for headings without one.
+- Verify distinct navigation anchors using KindleUnpack, including Unicode and empty headings.
+- Synchronize version 0.4.600 and Android build 4600. Desktop releases remain deferred.
+
 ## Stage 4.599 — Android multiple identifiers
 
 - Preserve the ordered identifier list through EPUB, MOBI6 and KF8 imports and exports.

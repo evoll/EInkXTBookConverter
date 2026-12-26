@@ -1220,3 +1220,24 @@ def test_browser_mobi6_with_kindleunpack(browser_page, tmp_path):
         [sys.executable, str(ROOT / "tools/verify_mobi6_unpack.py"), str(path)],
         check=True,
     )
+
+
+def test_browser_kf8_navigation_targets_headings_within_one_body(browser_page, tmp_path):
+    mobi = pytest.importorskip("mobi")
+    import xml.etree.ElementTree as ET
+    import zipfile
+    data = browser_page.evaluate("""async () => {
+      const {writeKf8}=await import('./kf8-browser.js');
+      return Array.from(writeKf8({title:'Книга',chapters:[{title:'',
+        html:'<h1 id="existing">Первый</h1><p>Текст с Unicode</p><h2></h2><h2>Второй</h2>'
+      }],resources:[]}));
+    }""")
+    path = tmp_path / "headings.azw3"
+    path.write_bytes(bytes(data))
+    _, unpacked = mobi.extract(str(path))
+    with zipfile.ZipFile(unpacked) as archive:
+        ncx = ET.fromstring(archive.read("OEBPS/toc.ncx"))
+        links = [e.attrib["src"] for e in ncx.iter() if e.tag.endswith("}content")]
+        assert len(links) == 2 and links[0] != links[1]
+        assert links[0].endswith("#existing")
+        assert "#einkxt-kf8-heading-" in links[1]

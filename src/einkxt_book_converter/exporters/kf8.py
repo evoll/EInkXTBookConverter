@@ -200,7 +200,8 @@ def export_kf8(book: BookDocument, path: Path) -> None:
     # Each source body gets its own skeleton/fragment pair so the importer
     # and native conversion validation preserve the spine/body count.
     body_fragments = []
-    for body in book.bodies:
+    heading_targets = []
+    for body_index, body in enumerate(book.bodies):
         single = BookDocument(
             metadata=book.metadata,
             bodies=[body],
@@ -218,6 +219,27 @@ def export_kf8(book: BookDocument, path: Path) -> None:
                              if local_name(element.tag) == "body"), None)
         if body_element is None:
             raise ValueError("XHTML serialization did not produce a body.")
+        used_ids = {element.get("id") for element in body_element.iter() if element.get("id")}
+        headings = []
+        for element in body_element.iter():
+            if not isinstance(element.tag, str):
+                continue
+            tag = local_name(element.tag).lower()
+            if tag not in {"h1", "h2", "h3", "h4", "h5", "h6"}:
+                continue
+            label = "".join(element.itertext()).strip()
+            if not label:
+                headings.append(None)
+                continue
+            if not element.get("id"):
+                number = len(headings) + 1
+                anchor = f"einkxt-kf8-heading-{number}"
+                while anchor in used_ids:
+                    number += 1
+                    anchor = f"einkxt-kf8-heading-{number}"
+                element.set("id", anchor)
+                used_ids.add(anchor)
+            headings.append((label, int(tag[1]) - 1))
         pieces = []
         if body_element.text:
             from html import escape
@@ -233,6 +255,12 @@ def export_kf8(book: BookDocument, path: Path) -> None:
             pieces.append(serialized)
         fragment = "".join(pieces).encode("utf-8") or b"<p></p>"
         body_fragments.append(fragment)
+        positions = list(re.finditer(rb"<h[1-6]\b[^>]*>", fragment, re.IGNORECASE))
+        # Match serialized byte positions, including empty headings in the alignment.
+        if len(positions) != len(headings):
+            raise ValueError("Cannot locate KF8 headings in serialized XHTML.")
+        heading_targets.extend((item[0], item[1], body_index, match.end())
+                               for item, match in zip(headings, positions) if item)
 
     raw_flow_parts = []
     skeleton_entries = []
@@ -271,15 +299,15 @@ def export_kf8(book: BookDocument, path: Path) -> None:
     frag_first, frag_entry, frag_cncx, _ = _make_index(
         frag_rows, fragment_entries, label_tag=2)
 
-    heading_items = _heading_entries(book)
+    heading_items = heading_targets[:2000] or [(book.metadata.title or "Contents", 0, 0, 0)]
     ncx_rows = [(3, 1, 1, 0), (4, 1, 2, 0), (6, 2, 4, 0),
                 (21, 1, 8, 0), (22, 1, 16, 0), (23, 1, 32, 0), (0, 0, 0, 1)]
     ncx_entries = []
-    for index, (label, level, body_index) in enumerate(heading_items):
+    for index, (label, level, body_index, position) in enumerate(heading_items):
         target_body = max(0, min(int(body_index), len(book.bodies) - 1))
         ncx_entries.append((
             str(index),
-            {3: [index], 4: [level], 6: [target_body, 0]},
+            {3: [index], 4: [level], 6: [target_body, position]},
             label,
         ))
     # NCX levels must start at zero and cannot skip a parent level.

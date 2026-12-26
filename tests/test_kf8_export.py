@@ -144,3 +144,36 @@ def test_kf8_preserves_epub_semantic_attributes(tmp_path):
     export_kf8(book, output)
     restored = import_kf8(output)
     assert {n.attributes.get("epub:type") for n in restored.walk()} >= {"noteref", "footnote", "backlink"}
+
+
+def test_kf8_navigation_targets_headings_within_one_body(tmp_path):
+    book = BookDocument(metadata=BookMetadata(title="Книга"), bodies=[
+        ContentNode("body", children=[
+            ContentNode("h1", text="Первый", attributes={"id": "existing"}),
+            ContentNode("p", text="Текст с Unicode"),
+            ContentNode("h2"),
+            ContentNode("h2", text="Второй"),
+        ])
+    ])
+    output = tmp_path / "headings.azw3"
+    export_kf8(book, output)
+    raw = output.read_bytes()
+    record_count = int.from_bytes(raw[76:78], "big")
+    starts = [int.from_bytes(raw[78 + i * 8:82 + i * 8], "big")
+              for i in range(record_count)] + [len(raw)]
+    records = [raw[a:b] for a, b in zip(starts, starts[1:])]
+    ncx_index = int.from_bytes(records[0][244:248], "big")
+    entries, _ = _parse_index(records, ncx_index)
+    targets = [entry["tags"][6] for entry in entries]
+    assert len(targets) == 2
+    assert targets[0][0] == targets[1][0] == 0
+    assert 0 < targets[0][1] < targets[1][1]
+    mobi = pytest.importorskip("mobi")
+    import xml.etree.ElementTree as ET
+    _, unpacked = mobi.extract(str(output))
+    with zipfile.ZipFile(unpacked) as archive:
+        ncx = ET.fromstring(archive.read("OEBPS/toc.ncx"))
+        links = [e.attrib["src"] for e in ncx.iter() if e.tag.endswith("}content")]
+        assert len(links) == 2 and links[0] != links[1]
+        assert links[0].endswith("#existing")
+        assert "#einkxt-kf8-heading-" in links[1]
