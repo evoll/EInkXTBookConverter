@@ -162,6 +162,23 @@ void main() {
     }
   });
 
+  test('preserves multiple identifiers through EPUB and Kindle formats', () async {
+    const service = ConversionService();
+    const ids = ['urn:test:one', 'urn:test:two;part'];
+    final epub = await service.convert(fileName: 'book.txt',
+      input: Uint8List.fromList(utf8.encode('Текст книги.')),
+      outputFormat: 'epub', metadataEdits: const {'identifiers': ids});
+    for (final format in ['mobi', 'azw3']) {
+      final output = await service.convert(fileName: epub.fileName,
+        input: epub.bytes, outputFormat: format);
+      final metadata = await service.inspectBookMetadata(fileName: 'book.$format', input: output.bytes);
+      expect(metadata['identifiers'], ids);
+      final restored = await service.convert(fileName: 'book.$format', input: output.bytes, outputFormat: 'epub');
+      final restoredMetadata = await service.inspectBookMetadata(fileName: restored.fileName, input: restored.bytes);
+      expect(restoredMetadata['identifiers'], ids);
+    }
+  });
+
 
   test('decodes bounded HUFF/CDIC and rejects recursive phrases', () {
     final (huff, cdic) = huffFixture();

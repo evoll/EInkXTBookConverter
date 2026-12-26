@@ -288,6 +288,7 @@ class BookContent {
     this.publisher = '',
     this.subjects = const <String>[],
     this.identifier = '',
+    this.identifiers = const <String>[],
     this.date = '',
     this.rights = '',
     this.epubMetadata,
@@ -306,6 +307,7 @@ class BookContent {
   final String publisher;
   final List<String> subjects;
   final String identifier;
+  final List<String> identifiers;
   final String date;
   final String rights;
   final EpubSourceMetadata? epubMetadata;
@@ -1294,6 +1296,7 @@ class ConversionService {
     identifier: edits.containsKey('identifiers')
         ? ((edits['identifiers'] as List<String>).firstOrNull ?? '')
         : book.identifier,
+    identifiers: edits['identifiers'] as List<String>? ?? book.identifiers,
     date: edits['date'] as String? ?? book.date,
     rights: book.rights,
     epubMetadata: book.epubMetadata,
@@ -1339,6 +1342,7 @@ class ConversionService {
     publisher: book.publisher,
     subjects: book.subjects,
     identifier: book.identifier,
+    identifiers: book.identifiers,
     date: book.date,
     rights: book.rights,
     epubMetadata: book.epubMetadata,
@@ -1512,7 +1516,8 @@ class ConversionService {
     'title': book.title,
     'language': book.language,
     'authors': book.author.split(';').map((name) => name.trim()).where((name) => name.isNotEmpty).toList(),
-    'identifiers': book.identifier.isEmpty ? <String>[] : [book.identifier],
+    'identifiers': book.identifiers.isNotEmpty ? book.identifiers :
+        (book.identifier.isEmpty ? <String>[] : [book.identifier]),
     'subjects': book.subjects,
     'description': book.description,
     'publisher': book.publisher,
@@ -1656,6 +1661,7 @@ class ConversionService {
       publisher: book.publisher,
       subjects: book.subjects,
       identifier: book.identifier,
+      identifiers: book.identifiers,
       date: book.date,
       rights: book.rights,
       epubMetadata: book.epubMetadata,
@@ -3321,6 +3327,10 @@ class ConversionService {
       publisher: publisher,
       subjects: subjects,
       identifier: identifier,
+      identifiers: [
+        if (identifier.isNotEmpty) identifier,
+        ...metadataValues('identifier').where((value) => value != identifier).toSet(),
+      ],
       date: date,
       rights: rights,
       epubMetadata: EpubSourceMetadata(metadataElement, uidId: uniqueIdentifierId,
@@ -5115,6 +5125,7 @@ class ConversionService {
       publisher: source.publisher.isEmpty ? book.publisher : source.publisher,
       subjects: source.subjects.isEmpty ? book.subjects : source.subjects,
       identifier: source.identifier.isEmpty ? book.identifier : source.identifier,
+      identifiers: source.identifiers.isEmpty ? book.identifiers : source.identifiers,
       date: source.date.isEmpty ? book.date : source.date, rights: book.rights,
     );
   }
@@ -5696,7 +5707,7 @@ class ConversionService {
     }
     return writeMobi6(html: _writeHtml(book), title: book.title, author: book.author,
       language: book.language, publisher: book.publisher, description: book.description,
-      identifier: book.identifier, subjects: book.subjects, date: book.date,
+      identifier: book.identifier, identifiers: book.identifiers, subjects: book.subjects, date: book.date,
       cover: cover?.bytes, coverMediaType: cover?.mediaType);
   }
 
@@ -5714,7 +5725,7 @@ class ConversionService {
     return writeKf8(html: html, sectionOffsets: offsets, sections: sections,
       title: book.title, author: book.author,
       language: book.language, publisher: book.publisher, description: book.description,
-      identifier: book.identifier, subjects: book.subjects, date: book.date,
+      identifier: book.identifier, identifiers: book.identifiers, subjects: book.subjects, date: book.date,
       cover: cover?.bytes, coverMediaType: cover?.mediaType);
   }
 
@@ -6393,6 +6404,7 @@ class ConversionService {
       publisher: book.publisher,
       subjects: book.subjects,
       identifier: book.identifier,
+      identifiers: book.identifiers,
       date: book.date,
       rights: book.rights,
     );

@@ -5,7 +5,7 @@ import 'dart:typed_data';
 Uint8List writeMobi6({
   required String html, required String title, required String author,
   required String language, required String publisher, required String description,
-  required String identifier, required List<String> subjects, required String date,
+  required String identifier, List<String> identifiers = const [], required List<String> subjects, required String date,
   Uint8List? cover, String? coverMediaType,
 }) {
   const maxBytes = 128 * 1024 * 1024;
@@ -69,9 +69,10 @@ Uint8List writeMobi6({
     addMetadata(100, utf8.encode(name));
   }
   for (final field in <int, String>{101: publisher, 103: description,
-    104: identifier, 106: date, 503: actualTitle, 524: language}.entries) {
+    106: date, 503: actualTitle, 524: language}.entries) {
     addMetadata(field.key, utf8.encode(field.value));
   }
+  for (final id in identifiers.isEmpty ? [identifier] : identifiers) { addMetadata(104, utf8.encode(id)); }
   for (final subject in subjects) { addMetadata(105, utf8.encode(subject)); }
   if (coverKey != null) {
     final bytes = Uint8List(4);

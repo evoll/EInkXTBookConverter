@@ -48,7 +48,8 @@ def main() -> None:
         )
         export_mobi(book, root / "native.mobi")
         export_kf8(book, root / "native.azw3")
-        chapters = BookDocument(metadata=BookMetadata(title="Главы", language="ru", authors=["Первый", "Второй"]), bodies=[
+        chapters = BookDocument(metadata=BookMetadata(title="Главы", language="ru", authors=["Первый", "Второй"],
+                                                       identifiers=["urn:test:one", "urn:test:two"]), bodies=[
             ContentNode("body", children=[ContentNode("h1", text="Первая глава"), ContentNode("p", text="Первый текст.")]),
             ContentNode("body", children=[ContentNode("h2", text="Вторая глава"), ContentNode("p", text="Второй текст.")]),
         ])
@@ -61,6 +62,7 @@ def main() -> None:
         books.append(import_kf8(root / "android.azw3"))
         chapters = import_kf8(root / "android-chapters.azw3")
         assert chapters.metadata.authors == ["Первый", "Второй"], chapters.metadata.authors
+        assert chapters.metadata.identifiers == ["urn:test:one", "urn:test:two"], chapters.metadata.identifiers
         toc = chapters.properties["native_toc_entries"]
         labels = [entry["label"] for entry in toc]
         assert "Первая глава" in labels and "Вторая глава" in labels, labels

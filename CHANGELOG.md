@@ -1,3 +1,10 @@
+## Stage 4.599 — Android multiple identifiers
+
+- Preserve the ordered identifier list through EPUB, MOBI6 and KF8 imports and exports.
+- Write separate EXTH identifier records without splitting identifier values.
+- Test identifiers containing semicolons and native/Android interoperability.
+- Synchronize version 0.4.599 and Android build 4599. Desktop releases remain deferred.
+
 ## Stage 4.598 — Multiple-author Kindle metadata
 
 - Preserve all EPUB creators in the Android book model and metadata inspector.

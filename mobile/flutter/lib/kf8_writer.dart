@@ -120,7 +120,7 @@ Uint8List writeKf8({
   required String language,
   required String publisher,
   required String description,
-  required String identifier,
+  required String identifier, List<String> identifiers = const [],
   required List<String> subjects,
   required String date,
   Uint8List? cover,
@@ -347,13 +347,13 @@ Uint8List writeKf8({
   for (final field in <int, String>{
     101: publisher,
     103: description,
-    104: identifier,
     106: date,
     503: actualTitle,
     524: language,
   }.entries) {
     addExth(field.key, utf8.encode(field.value));
   }
+  for (final id in identifiers.isEmpty ? [identifier] : identifiers) { addExth(104, utf8.encode(id)); }
   for (final subject in subjects) {
     addExth(105, utf8.encode(subject));
   }

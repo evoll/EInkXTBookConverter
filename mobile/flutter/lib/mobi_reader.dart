@@ -7,7 +7,7 @@ import 'huffcdic.dart';
 class MobiSource {
   const MobiSource(this.html, this.title, this.author, this.language, this.images, {
     this.publisher = '', this.description = '', this.identifier = '',
-    this.subjects = const [], this.date = '', this.coverIndex, this.rawText, this.imageStart,
+    this.subjects = const [], this.identifiers = const [], this.date = '', this.coverIndex, this.rawText, this.imageStart,
   });
   final String html;
   final String title;
@@ -17,6 +17,7 @@ class MobiSource {
   final String publisher;
   final String description;
   final String identifier;
+  final List<String> identifiers;
   final List<String> subjects;
   final String date;
   final int? coverIndex;
@@ -172,6 +173,7 @@ MobiSource readMobi6(Uint8List data, {bool allowKf8 = false, int recordStart = 0
   var language = '';
   var publisher = '', description = '', identifier = '', date = '';
   final subjects = <String>[];
+  final identifiers = <String>[];
   int? coverOffset;
   if (header.length >= 0x5c) {
     final start = _u32(header, 0x54), size = _u32(header, 0x58);
@@ -196,7 +198,10 @@ MobiSource readMobi6(Uint8List data, {bool allowKf8 = false, int recordStart = 0
         if (type == 100 && value.isNotEmpty) authors.add(value);
         if (type == 101 && publisher.isEmpty) publisher = value;
         if (type == 103 && description.isEmpty) description = value;
-        if ((type == 104 || type == 113) && identifier.isEmpty) identifier = value;
+        if ((type == 104 || type == 113) && value.isNotEmpty && !identifiers.contains(value)) {
+          identifiers.add(value);
+          if (identifier.isEmpty) identifier = value;
+        }
         if (type == 105 && value.isNotEmpty && !subjects.contains(value)) subjects.add(value);
         if (type == 106 && date.isEmpty) date = value;
         if (type == 503 && value.isNotEmpty) title = value;
@@ -227,7 +232,7 @@ MobiSource readMobi6(Uint8List data, {bool allowKf8 = false, int recordStart = 0
   if (!images.containsKey(coverIndex)) coverIndex = null;
   final rawText = text.takeBytes();
   return MobiSource(allowKf8 ? '' : _decodeMobi(rawText, encoding), title, author, language, images,
-      publisher: publisher, description: description, identifier: identifier, subjects: subjects, date: date, coverIndex: coverIndex, rawText: allowKf8 ? rawText : null,
+      publisher: publisher, description: description, identifier: identifier, identifiers: identifiers, subjects: subjects, date: date, coverIndex: coverIndex, rawText: allowKf8 ? rawText : null,
       imageStart: allowKf8 || header.length < 0x70 || _u32(header, 0x50) == 0 ? null : _u32(header, 0x6c));
 }
 
@@ -476,7 +481,7 @@ MobiSource readKf8(Uint8List data) {
   for (final entry in source.images.entries) { images[entry.key - firstImage + 1] = entry.value; }
   final cover = source.coverIndex;
   return MobiSource(bodies.toString(), source.title, source.author, source.language, images,
-      publisher: source.publisher, description: source.description, identifier: source.identifier,
+      publisher: source.publisher, description: source.description, identifier: source.identifier, identifiers: source.identifiers,
       subjects: source.subjects, date: source.date, coverIndex: cover == null ? null : cover - firstImage + 1);
 }
 
