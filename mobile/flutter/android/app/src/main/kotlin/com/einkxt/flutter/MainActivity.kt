@@ -647,41 +647,21 @@ class MainActivity : FlutterActivity() {
         uri: Uri, name: String, relative: String, fileIndex: Int, totalBytes: LongArray
     ): Map<String, String> {
         val target = File(cacheDir, "einkxt-folder-${System.nanoTime()}-$fileIndex.bin")
-        var fileBytes = 0L
-        var firstFingerprint = 0x811c9dc5L
-        var secondFingerprint = 0x9e3779b9L
+        val copied: SafInputCopy.Result
         try {
-            contentResolver.openInputStream(uri)?.use { input ->
-                FileOutputStream(target).use { outputStream ->
-                    val buffer = ByteArray(64 * 1024)
-                    while (true) {
-                        val read = input.read(buffer)
-                        if (read < 0) break
-                        fileBytes += read
-                        totalBytes[0] += read
-                        if (fileBytes > 128L * 1024L * 1024L) {
-                            throw IllegalStateException("A selected book exceeds the 128 MiB per-file import limit.")
-                        }
-                        if (totalBytes[0] > 256L * 1024L * 1024L) {
-                            throw IllegalStateException("Selected books exceed the 256 MiB aggregate import limit.")
-                        }
-                        for (index in 0 until read) {
-                            val value = (buffer[index].toInt() and 0xff).toLong()
-                            firstFingerprint = ((firstFingerprint xor value) * 0x01000193L) and 0xffffffffL
-                            secondFingerprint = ((secondFingerprint * 33L) xor (value + 0x9dL)) and 0xffffffffL
-                        }
-                        outputStream.write(buffer, 0, read)
-                    }
+            copied = contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(target).use { output ->
+                    SafInputCopy.copy(input, output, 256L * 1024 * 1024 - totalBytes[0])
                 }
             } ?: throw IllegalStateException("Unable to read selected document: $relative")
         } catch (error: Exception) {
-            totalBytes[0] -= fileBytes
             target.delete()
             throw error
         }
+        totalBytes[0] += copied.bytes
         val identityName = relative.lowercase(Locale.ROOT)
-        val fingerprint = firstFingerprint.toString(16).padStart(8, '0') +
-            secondFingerprint.toString(16).padStart(8, '0')
+        val fingerprint = copied.fingerprint
+        val fileBytes = copied.bytes
         return mapOf(
             "name" to name, "displayName" to relative, "relativePath" to relative,
             "path" to target.absolutePath, "deduplicationName" to identityName,

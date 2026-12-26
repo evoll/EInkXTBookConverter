@@ -1,3 +1,10 @@
+## Stage 4.576 — Android SAF copy verification
+
+- Share bounded stream copying for individual and folder document selections.
+- Update aggregate queue accounting only after a successful copy.
+- Test binary fidelity, write failures, limits and fingerprint compatibility with Dart.
+- Synchronize version 0.4.576 and Android build 4576. Desktop releases remain deferred.
+
 ## Stage 4.575 — Android XML test fixtures
 
 - Add the required DOCX content-types part to the nesting test.

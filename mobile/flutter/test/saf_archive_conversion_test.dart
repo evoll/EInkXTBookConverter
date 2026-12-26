@@ -9,6 +9,11 @@ import 'package:einkxt_book_converter/main.dart' show SelectedBook;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('queue identity matches the Android SAF copy fingerprint', () {
+    expect(bookDeduplicationKey('book.fb2.zip', utf8.encode('abc')),
+        'book.fb2.zip|3|1a47e90b499375f8');
+  });
+
   for (final format in ['fb2zip', 'fb3zip']) {
     for (final fromFolder in [false, true]) {
       test('cached $format survives ${fromFolder ? 'folder' : 'single'} handoff and conversion', () async {
