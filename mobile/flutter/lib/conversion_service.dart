@@ -5701,13 +5701,20 @@ class ConversionService {
     for (final asset in book.assets) {
       if (asset.isCover) { cover = asset; break; }
     }
-    return writeKf8(html: _writeHtml(book), title: book.title, author: book.author,
+    final offsets = <int>[];
+    // Keep note references in one XHTML document until cross-section Kindle
+    // position links can be generated for them.
+    final html = _writeHtml(book, sectionOffsets: book.notes.isEmpty ? offsets : null);
+    final sections = book.sections.take(offsets.length)
+        .map((section) => (label: section.title, level: section.level)).toList();
+    return writeKf8(html: html, sectionOffsets: offsets, sections: sections,
+      title: book.title, author: book.author,
       language: book.language, publisher: book.publisher, description: book.description,
       identifier: book.identifier, subjects: book.subjects, date: book.date,
       cover: cover?.bytes, coverMediaType: cover?.mediaType);
   }
 
-  String _writeHtml(BookContent book) {
+  String _writeHtml(BookContent book, {List<int>? sectionOffsets}) {
     String escapeHtml(String value) => value
         .replaceAll('&', '&amp;')
         .replaceAll('<', '&lt;')
@@ -5818,6 +5825,9 @@ class ConversionService {
     output.write('</header><main>');
     if (book.sections.isNotEmpty) {
       for (final section in book.sections) {
+        if (sectionOffsets != null && sectionOffsets.length < 2000) {
+          sectionOffsets.add(output.length);
+        }
         final level = section.level.clamp(1, 6);
         output.write('<section>');
         if (section.title.isNotEmpty) {

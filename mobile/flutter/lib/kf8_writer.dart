@@ -8,7 +8,9 @@ Uint8List _be32(int value) {
 }
 
 List<int> _varint(int value) {
-  if (value < 0 || value >= 1 << 28) throw const FormatException('KF8 index value is out of range.');
+  if (value < 0 || value >= 1 << 28) {
+    throw const FormatException('KF8 index value is out of range.');
+  }
   final result = <int>[value & 127];
   value >>= 7;
   while (value > 0) {
@@ -20,7 +22,17 @@ List<int> _varint(int value) {
   return ordered;
 }
 
-(List<int>, List<int>) _index(List<List<int>> rows, Map<int, List<int>> values, String name) {
+typedef _Entry = ({String name, Map<int, List<int>> values, String label});
+
+/// Build one INDX entry record and, for navigation, bounded CNCX label records.
+(List<int>, List<int>, List<List<int>>) _index(
+  List<List<int>> rows,
+  List<_Entry> entries, {
+  bool navigation = false,
+}) {
+  if (entries.isEmpty || entries.length > 2000) {
+    throw const FormatException('KF8 index entry count is out of range.');
+  }
   final tagx = BytesBuilder(copy: false)
     ..add(ascii.encode('TAGX'))
     ..add(_be32(12 + 4 * rows.length))
@@ -33,72 +45,160 @@ List<int> _varint(int value) {
   final header = ByteData.sublistView(first);
   header.setUint32(4, 56);
   header.setUint32(24, 1);
-  final nameBytes = ascii.encode(name);
-  if (nameBytes.length > 255) throw const FormatException('KF8 index name is too long.');
-  var control = 0;
+  final labels = <List<int>>[];
   final payload = BytesBuilder(copy: false);
-  for (final row in rows) {
-    if ((row[3] & 1) != 0 || row[2] == 0) continue;
-    final items = values[row[0]];
-    if (items == null || items.isEmpty) continue;
-    control |= row[2];
-    for (final value in items) {
-      payload.add(_varint(value));
+  final offsets = <int>[];
+  var labelRecord = BytesBuilder(copy: false);
+  for (final entry in entries) {
+    var labelOffset = 0;
+    if (navigation) {
+      final label = utf8.encode(
+        String.fromCharCodes(entry.label.runes.take(256)),
+      );
+      final encoded = [..._varint(label.length), ...label];
+      if (labelRecord.length + encoded.length > 65535) {
+        labels.add(labelRecord.takeBytes());
+        labelRecord = BytesBuilder(copy: false);
+      }
+      labelOffset = labels.length * 65536 + labelRecord.length;
+      labelRecord.add(encoded);
     }
+    final name = ascii.encode(entry.name);
+    if (name.length > 255) {
+      throw const FormatException('KF8 index name is too long.');
+    }
+    offsets.add(56 + payload.length);
+    var control = 0;
+    final values = BytesBuilder(copy: false);
+    for (final row in rows) {
+      if ((row[3] & 1) != 0 || row[2] == 0) continue;
+      final items = navigation && row[0] == 3
+          ? [labelOffset]
+          : entry.values[row[0]];
+      if (items == null || items.isEmpty) continue;
+      if (items.length != row[1]) {
+        throw const FormatException('Invalid KF8 tag value count.');
+      }
+      control |= row[2];
+      for (final value in items) {
+        values.add(_varint(value));
+      }
+    }
+    payload
+      ..add([name.length])
+      ..add(name)
+      ..add([control])
+      ..add(values.takeBytes());
   }
-  final entry = BytesBuilder(copy: false)
-    ..add([nameBytes.length])
-    ..add(nameBytes)
-    ..add([control])
-    ..add(payload.takeBytes());
-  final entryBytes = entry.takeBytes();
+  if (navigation) labels.add(labelRecord.takeBytes());
+  if (56 + payload.length > 60000) {
+    throw const FormatException('KF8 index record is too large.');
+  }
+  header.setUint32(52, labels.length);
+  final entryBytes = payload.takeBytes();
   final idxt = 56 + entryBytes.length;
-  final record = Uint8List(idxt + 6);
+  final record = Uint8List(idxt + 4 + offsets.length * 2);
   record.setRange(0, 4, ascii.encode('INDX'));
   final fields = ByteData.sublistView(record);
   fields.setUint32(20, idxt);
-  fields.setUint32(24, 1);
+  fields.setUint32(24, entries.length);
   record.setRange(56, idxt, entryBytes);
   record.setRange(idxt, idxt + 4, ascii.encode('IDXT'));
-  fields.setUint16(idxt + 4, 56);
-  return ([...first, ...tagx.takeBytes()], record);
+  for (var i = 0; i < offsets.length; i++) {
+    fields.setUint16(idxt + 4 + i * 2, offsets[i]);
+  }
+  return ([...first, ...tagx.takeBytes()], record, labels);
 }
 
-/// Write a basic standalone, unencrypted KF8 book with one XHTML section.
+/// Write a standalone, unencrypted KF8 book with section navigation.
 Uint8List writeKf8({
-  required String html, required String title, required String author,
-  required String language, required String publisher, required String description,
-  required String identifier, required List<String> subjects, required String date,
-  Uint8List? cover, String? coverMediaType,
+  required String html,
+  required String title,
+  required String author,
+  required String language,
+  required String publisher,
+  required String description,
+  required String identifier,
+  required List<String> subjects,
+  required String date,
+  Uint8List? cover,
+  String? coverMediaType,
+  List<int> sectionOffsets = const [],
+  List<({String label, int level})> sections = const [],
 }) {
   const maxBytes = 128 * 1024 * 1024;
-  if (html.length > 2 * maxBytes) throw const FormatException('KF8 HTML exceeds the safety limit.');
-  final body = RegExp(r'<body\b[^>]*>([\s\S]*?)</body\s*>', caseSensitive: false).firstMatch(html);
-  if (body == null) throw const FormatException('KF8 output requires an HTML body.');
-  var fragment = body.group(1)!;
-  final imagePattern = RegExp(r'src="(data:(image/(?:png|jpeg|gif|webp));base64,([A-Za-z0-9+/=]+))"');
+  if (html.length > 2 * maxBytes) {
+    throw const FormatException('KF8 HTML exceeds the safety limit.');
+  }
+  final body = RegExp(
+    r'<body\b[^>]*>([\s\S]*?)</body\s*>',
+    caseSensitive: false,
+  ).firstMatch(html);
+  if (body == null) {
+    throw const FormatException('KF8 output requires an HTML body.');
+  }
+  final bodyStart = body.start + body.group(0)!.indexOf('>') + 1;
+  final bodyEnd = bodyStart + body.group(1)!.length;
+  if (sectionOffsets.length != sections.length ||
+      sectionOffsets.length > 2000) {
+    throw const FormatException('Invalid KF8 section navigation.');
+  }
+  final fragments = <String>[];
+  if (sectionOffsets.isEmpty || sections.length != sectionOffsets.length) {
+    fragments.add(body.group(1)!);
+  } else {
+    for (var i = 0; i < sectionOffsets.length; i++) {
+      final start = sectionOffsets[i];
+      final end = i + 1 < sectionOffsets.length
+          ? sectionOffsets[i + 1]
+          : bodyEnd;
+      if (start < bodyStart || end < start || end > bodyEnd) {
+        throw const FormatException('Invalid KF8 section boundaries.');
+      }
+      fragments.add(
+        (i == 0 ? html.substring(bodyStart, start) : '<main>') +
+            html.substring(start, end) +
+            (i + 1 < sectionOffsets.length ? '</main>' : ''),
+      );
+    }
+  }
+  final imagePattern = RegExp(
+    r'src="(data:(image/(?:png|jpeg|gif|webp));base64,([A-Za-z0-9+/=]+))"',
+  );
   final images = <String, Uint8List>{};
   var imageBytes = 0;
-  for (final match in imagePattern.allMatches(fragment)) {
-    final key = match[1]!;
-    if (images.containsKey(key)) continue;
-    final encoded = match[3]!;
-    if (encoded.length > ((maxBytes - imageBytes) * 4 ~/ 3) + 4) {
-      throw const FormatException('KF8 images exceed the safety limit.');
+  for (final fragment in fragments) {
+    for (final match in imagePattern.allMatches(fragment)) {
+      final key = match[1]!;
+      if (images.containsKey(key)) continue;
+      final encoded = match[3]!;
+      if (encoded.length > ((maxBytes - imageBytes) * 4 ~/ 3) + 4) {
+        throw const FormatException('KF8 images exceed the safety limit.');
+      }
+      final bytes = base64.decode(encoded);
+      imageBytes += bytes.length;
+      images[key] = bytes;
     }
-    final bytes = base64.decode(encoded);
-    imageBytes += bytes.length;
-    images[key] = bytes;
   }
   String? coverKey;
-  if (cover != null && const {'image/png', 'image/jpeg', 'image/gif', 'image/webp'}.contains(coverMediaType)) {
-    if (cover.length > maxBytes - imageBytes) throw const FormatException('KF8 cover exceeds the safety limit.');
+  if (cover != null &&
+      const {
+        'image/png',
+        'image/jpeg',
+        'image/gif',
+        'image/webp',
+      }.contains(coverMediaType)) {
+    if (cover.length > maxBytes - imageBytes) {
+      throw const FormatException('KF8 cover exceeds the safety limit.');
+    }
     coverKey = 'data:${coverMediaType!};base64,${base64.encode(cover)}';
     if (!images.containsKey(coverKey)) imageBytes += cover.length;
     images.putIfAbsent(coverKey, () => cover);
   }
   final keys = images.keys.toList(growable: false);
-  final indexes = <String, int>{for (var i = 0; i < keys.length; i++) keys[i]: i + 1};
+  final indexes = <String, int>{
+    for (var i = 0; i < keys.length; i++) keys[i]: i + 1,
+  };
   const alphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUV';
   String base32(int value) {
     var result = '';
@@ -108,14 +208,61 @@ Uint8List writeKf8({
     }
     return result.padLeft(4, '0');
   }
-  fragment = fragment.replaceAllMapped(imagePattern, (match) {
-    return 'src="kindle:embed:${base32(indexes[match[1]]!)}?mime=${match[2]!}"';
-  });
+
+  for (var i = 0; i < fragments.length; i++) {
+    fragments[i] = fragments[i].replaceAllMapped(imagePattern, (match) {
+      return 'src="kindle:embed:${base32(indexes[match[1]]!)}?mime=${match[2]!}"';
+    });
+  }
   const skeleton = '<html><head></head><body></body></html>';
-  final skel = ascii.encode(skeleton), frag = utf8.encode(fragment.isEmpty ? '<p></p>' : fragment);
-  if (skel.length + frag.length > maxBytes) throw const FormatException('KF8 text exceeds the safety limit.');
+  final skel = ascii.encode(skeleton);
   final insert = skeleton.indexOf('</body>');
-  final flow = BytesBuilder(copy: false)..add(skel)..add(frag);
+  final flow = BytesBuilder(copy: false);
+  final skelEntries = <_Entry>[],
+      fragEntries = <_Entry>[],
+      navEntries = <_Entry>[];
+  for (var i = 0; i < fragments.length; i++) {
+    final frag = utf8.encode(fragments[i].isEmpty ? '<p></p>' : fragments[i]);
+    if (flow.length + skel.length + frag.length > maxBytes) {
+      throw const FormatException('KF8 text exceeds the safety limit.');
+    }
+    final offset = flow.length;
+    skelEntries.add((
+      name: i.toString(),
+      values: {
+        1: [1],
+        6: [offset, skel.length],
+      },
+      label: '',
+    ));
+    fragEntries.add((
+      name: (offset + insert).toString(),
+      values: {
+        2: [i],
+        3: [i],
+        4: [i],
+        6: [0, frag.length],
+      },
+      label: '',
+    ));
+    final label = i < sections.length && sections[i].label.trim().isNotEmpty
+        ? sections[i].label.trim()
+        : title;
+    final level = i < sections.length
+        ? (sections[i].level - 1).clamp(0, 5).toInt()
+        : 0;
+    navEntries.add((
+      name: i.toString(),
+      values: {
+        4: [level],
+        6: [i, 0],
+      },
+      label: label,
+    ));
+    flow
+      ..add(skel)
+      ..add(frag);
+  }
   final raw = flow.takeBytes();
   final fdst = Uint8List(20);
   fdst.setRange(0, 4, ascii.encode('FDST'));
@@ -123,15 +270,36 @@ Uint8List writeKf8({
   fd.setUint32(4, 20);
   fd.setUint32(8, 1);
   fd.setUint32(16, raw.length);
-  final skelIndex = _index([[1, 1, 1, 0], [6, 2, 2, 0], [0, 0, 0, 1]],
-      {1: [1], 6: [0, skel.length]}, '0');
-  final fragIndex = _index([[2, 1, 1, 0], [3, 1, 2, 0], [4, 1, 4, 0], [6, 2, 8, 0], [0, 0, 0, 1]],
-      {2: [0], 3: [0], 4: [0], 6: [0, frag.length]}, insert.toString());
+  final skelIndex = _index([
+    [1, 1, 1, 0],
+    [6, 2, 2, 0],
+    [0, 0, 0, 1],
+  ], skelEntries);
+  final fragIndex = _index([
+    [2, 1, 1, 0],
+    [3, 1, 2, 0],
+    [4, 1, 4, 0],
+    [6, 2, 8, 0],
+    [0, 0, 0, 1],
+  ], fragEntries);
+  final navIndex = _index(
+    [
+      [3, 1, 1, 0],
+      [4, 1, 2, 0],
+      [6, 2, 4, 0],
+      [0, 0, 0, 1],
+    ],
+    navEntries,
+    navigation: true,
+  );
   final textCount = (raw.length + 4095) ~/ 4096;
-  final fdstIndex = 1 + textCount, resourceStart = fdstIndex + 5;
+  final fdstIndex = 1 + textCount,
+      resourceStart = fdstIndex + 7 + navIndex.$3.length;
   final actualTitle = title.trim().isEmpty ? 'Untitled' : title.trim();
   final titleBytes = utf8.encode(actualTitle);
-  if (titleBytes.length > 65535) throw const FormatException('KF8 title is too long.');
+  if (titleBytes.length > 65535) {
+    throw const FormatException('KF8 title is too long.');
+  }
   final exthBody = BytesBuilder(copy: false);
   var exthCount = 0;
   void addExth(int type, List<int> bytes) {
@@ -144,8 +312,16 @@ Uint8List writeKf8({
     exthBody.add(bytes);
     exthCount++;
   }
-  for (final field in <int, String>{100: author, 101: publisher, 103: description,
-    104: identifier, 106: date, 503: actualTitle, 524: language}.entries) {
+
+  for (final field in <int, String>{
+    100: author,
+    101: publisher,
+    103: description,
+    104: identifier,
+    106: date,
+    503: actualTitle,
+    524: language,
+  }.entries) {
     addExth(field.key, utf8.encode(field.value));
   }
   for (final subject in subjects) {
@@ -170,7 +346,7 @@ Uint8List writeKf8({
   h.setUint32(0x6c, images.isEmpty ? 0xffffffff : resourceStart);
   h.setUint32(0x80, 0x40);
   h.setUint32(192, fdstIndex);
-  h.setUint32(244, 0xffffffff);
+  h.setUint32(244, fdstIndex + 5);
   h.setUint32(248, fdstIndex + 3);
   h.setUint32(252, fdstIndex + 1);
   header.setRange(264, 268, ascii.encode('EXTH'));
@@ -183,8 +359,20 @@ Uint8List writeKf8({
     final end = offset + 4096 < raw.length ? offset + 4096 : raw.length;
     records.add(Uint8List.sublistView(raw, offset, end));
   }
-  records.addAll([fdst, skelIndex.$1, skelIndex.$2, fragIndex.$1, fragIndex.$2, ...images.values]);
-  if (records.length > 65535) throw const FormatException('Too many KF8 records.');
+  records.addAll([
+    fdst,
+    skelIndex.$1,
+    skelIndex.$2,
+    fragIndex.$1,
+    fragIndex.$2,
+    navIndex.$1,
+    navIndex.$2,
+    ...navIndex.$3,
+    ...images.values,
+  ]);
+  if (records.length > 65535) {
+    throw const FormatException('Too many KF8 records.');
+  }
   final pdb = Uint8List(78 + records.length * 8);
   pdb.setRange(60, 68, ascii.encode('BOOKMOBI'));
   final table = ByteData.sublistView(pdb);
@@ -197,7 +385,9 @@ Uint8List writeKf8({
     pdb[78 + i * 8 + 6] = (i >> 8) & 255;
     pdb[78 + i * 8 + 7] = i & 255;
     offset += records[i].length;
-    if (offset > maxBytes) throw const FormatException('KF8 output exceeds the safety limit.');
+    if (offset > maxBytes) {
+      throw const FormatException('KF8 output exceeds the safety limit.');
+    }
   }
   final output = BytesBuilder(copy: false)..add(pdb);
   for (final record in records) {

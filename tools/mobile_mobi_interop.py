@@ -48,12 +48,24 @@ def main() -> None:
         )
         export_mobi(book, root / "native.mobi")
         export_kf8(book, root / "native.azw3")
+        chapters = BookDocument(metadata=BookMetadata(title="Главы", language="ru"), bodies=[
+            ContentNode("body", children=[ContentNode("h1", text="Первая глава"), ContentNode("p", text="Первый текст.")]),
+            ContentNode("body", children=[ContentNode("h2", text="Вторая глава"), ContentNode("p", text="Второй текст.")]),
+        ])
+        export_kf8(chapters, root / "chapters.azw3")
         (root / "combo.mobi").write_bytes(combine_mobi_kf8(
             (root / "native.mobi").read_bytes(), (root / "native.azw3").read_bytes()))
     elif action == "verify":
         books = [import_mobi(root / name) for name in (
             "android.mobi", "android-from-kf8.mobi", "android-from-combo.mobi")]
         books.append(import_kf8(root / "android.azw3"))
+        chapters = import_kf8(root / "android-chapters.azw3")
+        toc = chapters.properties["native_toc_entries"]
+        labels = [entry["label"] for entry in toc]
+        assert "Первая глава" in labels and "Вторая глава" in labels, labels
+        first = next(entry["body_index"] for entry in toc if entry["label"] == "Первая глава")
+        second = next(entry["body_index"] for entry in toc if entry["label"] == "Вторая глава")
+        assert first < second, toc
         for book in books:
             assert book.metadata.title == "Книга"
             assert book.metadata.authors == ["Автор"]

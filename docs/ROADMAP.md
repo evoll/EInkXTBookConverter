@@ -1,3 +1,10 @@
+## Stage 4.593 — Android KF8 chapter navigation
+
+- Write separate KF8 skeletons and NCX entries for up to 2,000 sections, with bounded Unicode CNCX label records.
+- Preserve note references in a single XHTML section when cross-section Kindle links cannot be generated.
+- Verify chapter labels and destinations through native/Android round trips, including large label pools.
+- Synchronize version 0.4.593 and Android build 4593. Desktop releases remain deferred.
+
 ## Stage 4.592 — KF8 writer analyzer correction
 
 - Use Dart interpolation for cover and embedded-image URIs.

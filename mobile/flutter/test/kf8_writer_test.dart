@@ -1,0 +1,90 @@
+import 'dart:typed_data';
+
+import 'package:einkxt_book_converter/kf8_writer.dart';
+import 'package:einkxt_book_converter/mobi_reader.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test('writes separate KF8 sections and navigation with Unicode labels', () {
+    const prefix = '<html><body><header>Книга</header><main>';
+    const first = '<section><h1>Первая</h1><p>Один</p></section>';
+    const second = '<section><h2>Вторая</h2><p>Два</p></section>';
+    const html = '$prefix$first$second</main></body></html>';
+    final bytes = writeKf8(
+      html: html,
+      title: 'Книга',
+      author: 'Автор',
+      language: 'ru',
+      publisher: '',
+      description: '',
+      identifier: '',
+      subjects: const [],
+      date: '',
+      sectionOffsets: [prefix.length, prefix.length + first.length],
+      sections: [(label: 'Первая', level: 1), (label: 'Вторая', level: 2)],
+    );
+    final source = readKf8(bytes);
+    expect(source.html, contains('Один'));
+    expect(source.html, contains('Два'));
+    final pdb = ByteData.sublistView(bytes);
+    final header = pdb.getUint32(78);
+    final navIndex = pdb.getUint32(header + 244);
+    final navOffset = pdb.getUint32(78 + navIndex * 8);
+    expect(
+      String.fromCharCodes(bytes.sublist(navOffset, navOffset + 4)),
+      'INDX',
+    );
+    final entryOffset = pdb.getUint32(78 + (navIndex + 1) * 8);
+    expect(pdb.getUint32(entryOffset + 24), 2);
+  });
+
+  test('rejects invalid section offsets', () {
+    expect(
+      () => writeKf8(
+        html: '<html><body>Text</body></html>',
+        title: 'Book',
+        author: '',
+        language: '',
+        publisher: '',
+        description: '',
+        identifier: '',
+        subjects: const [],
+        date: '',
+        sectionOffsets: [0],
+        sections: [(label: 'Chapter', level: 1)],
+      ),
+      throwsFormatException,
+    );
+  });
+
+  test('splits large Unicode navigation label pools into CNCX records', () {
+    final html = StringBuffer('<html><body><main>');
+    final offsets = <int>[];
+    final sections = <({String label, int level})>[];
+    for (var i = 0; i < 300; i++) {
+      offsets.add(html.length);
+      html.write('<section><p>Текст $i</p></section>');
+      sections.add((label: 'Ж' * 256, level: 1));
+    }
+    html.write('</main></body></html>');
+    final bytes = writeKf8(
+      html: html.toString(),
+      title: 'Книга',
+      author: '',
+      language: 'ru',
+      publisher: '',
+      description: '',
+      identifier: '',
+      subjects: const [],
+      date: '',
+      sectionOffsets: offsets,
+      sections: sections,
+    );
+    final pdb = ByteData.sublistView(bytes);
+    final header = pdb.getUint32(78);
+    final navIndex = pdb.getUint32(header + 244);
+    final navOffset = pdb.getUint32(78 + navIndex * 8);
+    expect(pdb.getUint32(navOffset + 52), greaterThan(1));
+    expect(readKf8(bytes).html, contains('Текст 299'));
+  });
+}
