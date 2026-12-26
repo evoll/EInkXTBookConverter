@@ -1,3 +1,10 @@
+## Stage 4.570 — Bounded ZIP source snapshots
+
+- Limit physical EPUB and FB2 ZIP inputs to 512 MiB and 256 MiB respectively.
+- Read ZIP central directories through a snapshot that cannot grow during processing.
+- Test source growth, normal ZIP reads and early oversized-input rejection.
+- Synchronize version 0.4.570 and Android build 4570. Desktop releases remain deferred.
+
 ## Stage 4.569 — HTML nesting limits
 
 - Bound native HTML and Markdown-rendered HTML trees before recursive model traversal.

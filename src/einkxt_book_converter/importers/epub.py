@@ -8,6 +8,7 @@ import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
+from ..archive_io import ArchiveSizeError, open_bounded_zip
 from ..book_model import BookDocument
 from ..engine.metadata_edit import read_epub_series
 from ..xml_nodes import from_element, local_name, validate_xml_depth
@@ -15,6 +16,7 @@ from ..xml_nodes import from_element, local_name, validate_xml_depth
 class EPUBImportError(ValueError):
     pass
 
+MAX_ARCHIVE_SIZE = 512 * 1024 * 1024
 MAX_TOTAL_UNCOMPRESSED = 512 * 1024 * 1024
 MAX_MEMBER = 128 * 1024 * 1024
 MAX_MEMBERS = 100_000
@@ -191,7 +193,7 @@ def validate_epub_archive(zf: zipfile.ZipFile) -> list[zipfile.ZipInfo]:
 def import_epub(path: Path) -> BookDocument:
     path = Path(path)
     try:
-        with zipfile.ZipFile(path) as zf:
+        with open_bounded_zip(path, MAX_ARCHIVE_SIZE) as zf:
             infos = validate_epub_archive(zf)
             names = set(i.filename for i in infos)
             mimetype_issue = None
@@ -597,5 +599,7 @@ def import_epub(path: Path) -> BookDocument:
             return doc
     except EPUBImportError:
         raise
+    except ArchiveSizeError as exc:
+        raise EPUBImportError(f"Invalid EPUB: {exc}") from exc
     except (OSError, zipfile.BadZipFile, KeyError, ET.ParseError) as exc:
         raise EPUBImportError(f"Invalid or unreadable EPUB: {exc}") from exc

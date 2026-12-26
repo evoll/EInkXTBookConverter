@@ -4,8 +4,10 @@ from __future__ import annotations
 import zipfile
 from pathlib import Path, PurePosixPath
 
+from ..archive_io import ArchiveSizeError, open_bounded_zip
 from .fb2 import import_fb2_bytes
 
+MAX_ARCHIVE_SIZE = 256 * 1024 * 1024
 MAX_MEMBERS = 10000
 MAX_TOTAL_SIZE = 256 * 1024 * 1024
 MAX_MEMBER_SIZE = 256 * 1024 * 1024
@@ -54,7 +56,7 @@ def import_fb2_zip(path: Path):
     """Import one FB2 XML document from a ZIP archive without extracting paths."""
     path = Path(path)
     try:
-        with zipfile.ZipFile(path) as archive:
+        with open_bounded_zip(path, MAX_ARCHIVE_SIZE) as archive:
             infos = _validated_members(archive)
             candidates = [i for i in infos if not i.is_dir() and i.filename.lower().endswith(".fb2")]
             if len(candidates) != 1:
@@ -66,6 +68,8 @@ def import_fb2_zip(path: Path):
                 raise FB2ArchiveError("FB2 ZIP document size is invalid.")
     except FB2ArchiveError:
         raise
+    except ArchiveSizeError as exc:
+        raise FB2ArchiveError(f"Invalid FB2 ZIP: {exc}") from exc
     except (OSError, zipfile.BadZipFile, RuntimeError, EOFError) as exc:
         raise FB2ArchiveError(f"Invalid or unreadable FB2 ZIP: {exc}") from exc
     book = import_fb2_bytes(payload)
