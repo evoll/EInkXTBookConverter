@@ -1,3 +1,10 @@
+## Stage 4.594 — Android KF8 navigation import
+
+- Read bounded NCX/CNCX labels and use the first section label when its XHTML has no heading.
+- Retain readable content when navigation is missing or malformed. Existing headings remain unchanged.
+- Test Unicode labels, multiple CNCX records and damaged navigation.
+- Synchronize version 0.4.594 and Android build 4594. Desktop releases remain deferred.
+
 ## Stage 4.593 — Android KF8 chapter navigation
 
 - Write separate KF8 skeletons and NCX entries for up to 2,000 sections, with bounded Unicode CNCX label records.

@@ -38,6 +38,41 @@ void main() {
     expect(pdb.getUint32(entryOffset + 24), 2);
   });
 
+  test(
+    'restores missing headings from NCX and tolerates missing navigation',
+    () {
+      const prefix = '<html><body><main>';
+      const first = '<section><p>Первый текст</p></section>';
+      const second = '<section><p>Второй текст</p></section>';
+      const html = '$prefix$first$second</main></body></html>';
+      final bytes = writeKf8(
+        html: html,
+        title: 'Книга',
+        author: '',
+        language: 'ru',
+        publisher: '',
+        description: '',
+        identifier: '',
+        subjects: const [],
+        date: '',
+        sectionOffsets: [prefix.length, prefix.length + first.length],
+        sections: [
+          (label: 'Первая & начало', level: 1),
+          (label: 'Вторая', level: 2),
+        ],
+      );
+      final source = readKf8(bytes);
+      expect(source.html, contains('<h1>Первая &amp; начало</h1>'));
+      expect(source.html, contains('<h2>Вторая</h2>'));
+      final damaged = Uint8List.fromList(bytes);
+      final pdb = ByteData.sublistView(damaged);
+      pdb.setUint32(pdb.getUint32(78) + 244, 0xffffffff);
+      final withoutNavigation = readKf8(damaged);
+      expect(withoutNavigation.html, contains('Первый текст'));
+      expect(withoutNavigation.html, isNot(contains('Первая &amp; начало')));
+    },
+  );
+
   test('rejects invalid section offsets', () {
     expect(
       () => writeKf8(
@@ -85,6 +120,8 @@ void main() {
     final navIndex = pdb.getUint32(header + 244);
     final navOffset = pdb.getUint32(78 + navIndex * 8);
     expect(pdb.getUint32(navOffset + 52), greaterThan(1));
-    expect(readKf8(bytes).html, contains('Текст 299'));
+    final restored = readKf8(bytes).html;
+    expect(restored, contains('Текст 299'));
+    expect(RegExp('<h1>Ж+').allMatches(restored).length, 300);
   });
 }

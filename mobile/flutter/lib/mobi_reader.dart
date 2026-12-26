@@ -331,6 +331,63 @@ List<_KfEntry> _kfIndex(List<Uint8List> records, int index) {
   return entries;
 }
 
+/// Read a CNCX label referenced by an NCX entry. Offsets use 64 KiB records.
+String _kfNavigationLabel(List<Uint8List> records, int index, int offset) {
+  if (index >= records.length || records[index].length < 56) return '';
+  final header = records[index];
+  final entryCount = _u32(header, 24), labelCount = _u32(header, 52);
+  final recordNumber = offset >> 16;
+  if (recordNumber >= labelCount ||
+      index + 1 + entryCount + recordNumber >= records.length) {
+    return '';
+  }
+  final record = records[index + 1 + entryCount + recordNumber];
+  final start = offset & 0xffff;
+  if (start >= record.length) return '';
+  final size = _kfVar(record, start, record.length);
+  final content = start + _kfVarSize(record, start, record.length);
+  if (size > 16384 || size > record.length - content) return '';
+  return utf8
+      .decode(record.sublist(content, content + size), allowMalformed: true)
+      .trim();
+}
+
+Map<int, ({String label, int level})> _kfNavigation(
+  List<Uint8List> records,
+  int index,
+  List<_KfEntry> fragments,
+) {
+  final result = <int, ({String label, int level})>{};
+  if (index == 0 || index >= records.length) return result;
+  final sectionByFid = <int, int>{};
+  for (final fragment in fragments) {
+    final fid = fragment.tags[4]?.firstOrNull;
+    final section = fragment.tags[3]?.firstOrNull;
+    if (fid != null && section != null) sectionByFid[fid] = section;
+  }
+  // Navigation is optional. A damaged NCX must not prevent reading intact text.
+  try {
+    for (final entry in _kfIndex(records, index)) {
+      final labelOffset = entry.tags[3]?.firstOrNull;
+      final fid = entry.tags[6]?.firstOrNull;
+      final section = sectionByFid[fid];
+      if (labelOffset == null || section == null || result.containsKey(section)) {
+        continue;
+      }
+      final label = _kfNavigationLabel(records, index, labelOffset);
+      if (label.isNotEmpty) {
+        result[section] = (
+          label: label,
+          level: ((entry.tags[4]?.firstOrNull ?? 0) + 1).clamp(1, 6).toInt(),
+        );
+      }
+    }
+  } on FormatException {
+    return {};
+  }
+  return result;
+}
+
 /// Reconstruct unencrypted standalone or combo KF8 primary XHTML flows.
 /// Resource and text sizes remain bounded by the MOBI reader's input limits.
 MobiSource readKf8(Uint8List data) {
@@ -369,10 +426,12 @@ MobiSource readKf8(Uint8List data) {
     throw const FormatException('Invalid KF8 primary flow.');
   }
   final skeletons = _kfIndex(records, skelIndex), fragments = _kfIndex(records, fragIndex);
-  var cursor = 0, work = 0;
+  final navigation = _kfNavigation(records, _u32(header, 244), fragments);
+  var cursor = 0, work = 0, sectionIndex = 0;
   final bodies = StringBuffer('<html><body>');
   final bodyPattern = RegExp(r'<body\b[^>]*>([\s\S]*?)</body\s*>', caseSensitive: false);
   for (final skeleton in skeletons) {
+    final nav = navigation[sectionIndex++];
     final num = skeleton.tags[1]?.firstOrNull ?? 0, pair = skeleton.tags[6] ?? const <int>[];
     if (pair.length < 2 || num > fragments.length - cursor || num > 4096) {
       throw const FormatException('Invalid KF8 skeleton.');
@@ -401,7 +460,12 @@ MobiSource readKf8(Uint8List data) {
     }
     final match = bodyPattern.firstMatch(_decodeMobi(section, encoding));
     if (match == null) throw const FormatException('KF8 section has no body.');
-    bodies.write(match.group(1));
+    final content = match.group(1)!;
+    if (nav != null && !RegExp(r'<h[1-6](?:\s|>)', caseSensitive: false).hasMatch(content)) {
+      final label = const HtmlEscape(HtmlEscapeMode.element).convert(nav.label);
+      bodies.write('<h${nav.level}>$label</h${nav.level}>');
+    }
+    bodies.write(content);
   }
   if (bodies.length == '<html><body>'.length) throw const FormatException('KF8 has no readable sections.');
   bodies.write('</body></html>');
