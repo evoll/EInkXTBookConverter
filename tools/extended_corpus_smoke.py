@@ -97,11 +97,32 @@ def prepare(entry: dict, cache: Path, download: bool) -> Path:
     return path
 
 
+
+def verify_kindle_unpack(path: Path) -> None:
+    """Check that an independent reader can extract the generated Kindle book."""
+    import mobi
+    import shutil
+    import xml.etree.ElementTree as ET
+    root, output = mobi.extract(str(path))
+    try:
+        if path.suffix.lower() == ".azw3":
+            with zipfile.ZipFile(output) as archive:
+                ncx = ET.fromstring(archive.read("OEBPS/toc.ncx"))
+                assert any(node.tag.endswith("}content") for node in ncx.iter()), "Missing KF8 navigation"
+                documents = [ET.fromstring(archive.read(name)) for name in archive.namelist()
+                             if name.startswith("OEBPS/Text/") and name.endswith(".xhtml")]
+                assert any("".join(doc.itertext()).strip() for doc in documents), "Empty KF8 text"
+        else:
+            assert Path(output).read_text(encoding="utf-8").strip(), "Empty MOBI6 text"
+    finally:
+        shutil.rmtree(root)
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache", type=Path, default=Path.home() / ".cache/einkxt-extended-corpus")
     parser.add_argument("--download", action="store_true")
     parser.add_argument("--report", type=Path)
+    parser.add_argument("--kindleunpack", action="store_true", help="Verify generated Kindle routes with mobi 0.4.1")
     parser.add_argument("--diagnostics", action="store_true", help="Also measure lossy or optional derived formats")
     parser.add_argument("--id", action="append", default=[], help="Run only this corpus ID; repeatable")
     args = parser.parse_args()
@@ -147,6 +168,9 @@ def main() -> int:
                             check["title_equal"] = True
                         if not expected["authors"]:
                             check["authors_equal"] = True
+                        if args.kindleunpack and extension in {"mobi", "azw3"}:
+                            verify_kindle_unpack(target)
+                            check["kindleunpack_verified"] = True
                         route.update(check=check, ok=passed(check))
                     except Exception as exc:
                         route.update(ok=False, error=str(exc))

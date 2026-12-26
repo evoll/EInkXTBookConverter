@@ -154,3 +154,8 @@ FictionBook diagnostics. Optional diagnostic conversions do not fail the
 summary. The command exits unsuccessfully for missing reports, incomplete
 coverage or failed required checks. The public corpus workflow uploads the
 summary with the individual reports.
+
+The extended corpus also checks selected DOCX and PDF inputs through MOBI6 and KF8.
+Use `--kindleunpack` with `tools/extended_corpus_smoke.py` and install
+`mobi==0.4.1` to validate extraction with the independent KindleUnpack reader.
+This check supplements native round-trip comparisons.

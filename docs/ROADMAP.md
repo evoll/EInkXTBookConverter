@@ -1,3 +1,9 @@
+## Stage 4.607 — Independent corpus extraction
+
+- Verify selected public DOCX/PDF Kindle outputs with pinned KindleUnpack in CI.
+- Keep native fidelity comparisons alongside external extraction checks.
+- Synchronize version 0.4.607 and Android build 4607. Desktop releases remain deferred.
+
 ## Stage 4.606 — Kindle routes in public corpus
 
 - Check MOBI6 and KF8 conversions of independent DOCX and two-column PDF samples.
