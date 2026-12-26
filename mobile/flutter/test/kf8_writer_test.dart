@@ -1,10 +1,43 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:einkxt_book_converter/kf8_writer.dart';
 import 'package:einkxt_book_converter/mobi_reader.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:xml/xml.dart';
 
 void main() {
+  test('writes valid XHTML with UTF-8 titles and byte-based offsets', () {
+    final bytes = writeKf8(
+      html: '<html><body><main><p>Текст</p></main></body></html>',
+      title: 'Книга & <текст>',
+      author: '',
+      language: 'ru',
+      publisher: '',
+      description: '',
+      identifier: '',
+      subjects: const [],
+      date: '',
+    );
+    final pdb = ByteData.sublistView(bytes);
+    final start = pdb.getUint32(86);
+    final end = pdb.getUint32(94);
+    final text = utf8.decode(bytes.sublist(start, end));
+    final closing = text.indexOf('</html>') + '</html>'.length;
+    expect(closing, greaterThan('</html>'.length));
+    // The flow stores the skeleton followed by its fragment.
+    final skeleton = text.substring(0, closing);
+    final fragment = text.substring(closing);
+    final insertion = skeleton.indexOf('</body>');
+    final document = XmlDocument.parse(
+      skeleton.replaceRange(insertion, insertion, fragment),
+    );
+    expect(document.rootElement.namespaceUri, 'http://www.w3.org/1999/xhtml');
+    expect(document.findAllElements('title').single.innerText, 'Книга & <текст>');
+    expect(document.findAllElements('p').single.innerText, 'Текст');
+    expect(readKf8(bytes).html, contains('Текст'));
+  });
+
   test('writes separate KF8 sections and navigation with Unicode labels', () {
     const prefix = '<html><body><header>Книга</header><main>';
     const first = '<section><h1>Первая</h1><p>Один</p></section>';

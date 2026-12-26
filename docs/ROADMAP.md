@@ -1,3 +1,10 @@
+## Stage 4.595 — KF8 XHTML and browser navigation
+
+- Write namespace-qualified XHTML skeletons with escaped UTF-8 titles and byte-based fragment offsets.
+- Correct browser UTF-8 fragment offsets, restore optional NCX headings, split large CNCX label pools, serialize XHTML fragments and bound reconstruction without argument spreading.
+- Test XML parsing, Unicode titles and large browser fragments alongside native/Android round trips.
+- Synchronize version 0.4.595 and Android build 4595. Desktop releases remain deferred.
+
 ## Stage 4.594 — Android KF8 navigation import
 
 - Read bounded NCX/CNCX labels and use the first section label when its XHTML has no heading.

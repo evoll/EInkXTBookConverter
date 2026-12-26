@@ -1083,3 +1083,94 @@ def test_browser_kf8_source_read_once_and_size_checked(browser_page):
     assert result["reads"] == 1
     assert result["oversizedReads"] == 0
     assert "512 MiB" in result["message"]
+
+
+def test_browser_kf8_unicode_offsets_and_large_fragments(browser_page):
+    result = browser_page.evaluate("""async () => {
+      const {writeKf8,readKf8}=await import('./kf8-browser.js');
+      const text='Проверка '.repeat(24000);
+      const bytes=writeKf8({title:'Книга & текст',language:'ru',
+        chapters:[{title:'',html:'<p>'+text+'</p>'},
+                  {title:'',html:'<p>Вторая часть</p>'}],resources:[]});
+      const file=new File([bytes],'book.azw3');
+      const book=await readKf8(file);
+      return {title:book.title,chapters:book.chapters.map(c=>c.html)};
+    }""")
+    assert result["title"] == "Книга & текст"
+    assert "Проверка" in result["chapters"][0]
+    assert "Вторая часть" in result["chapters"][1]
+
+
+def test_browser_kf8_restores_optional_ncx_label(browser_page, tmp_path):
+    from test_epub_repair_browser import make_kf8
+
+    path = tmp_path / "sample.azw3"
+    make_kf8(path)
+    result = browser_page.evaluate("""async (bytes) => {
+      const {readKf8}=await import('./kf8-browser.js');
+      const book=await readKf8(new File([Uint8Array.from(bytes)],'sample.azw3'));
+      return book.chapters[0];
+    }""", list(path.read_bytes()))
+    assert result["title"] == "Chapter One"
+    assert "KF8 native" in result["html"]
+
+
+def test_browser_kf8_unicode_offsets_with_native_reader(browser_page, tmp_path):
+    from einkxt_book_converter.importers.kf8 import import_kf8
+
+    data = browser_page.evaluate("""async () => {
+      const {writeKf8}=await import('./kf8-browser.js');
+      return Array.from(writeKf8({title:'Книга & <текст>',language:'ru',
+        chapters:[{title:'Первая',html:'<p>Один</p>'},
+                  {title:'Вторая',html:'<p>Два</p>'}],resources:[]}));
+    }""")
+    path = tmp_path / "browser.azw3"
+    path.write_bytes(bytes(data))
+    book = import_kf8(path)
+    assert book.metadata.title == "Книга & <текст>"
+    assert len(book.bodies) == 2
+    content = "".join(node.text or "" for node in book.walk())
+    assert "Один" in content and "Два" in content
+
+
+def test_browser_kf8_splits_large_unicode_navigation_pool(browser_page):
+    result = browser_page.evaluate("""async () => {
+      const {writeKf8,readKf8}=await import('./kf8-browser.js');
+      const chapters=Array.from({length:300},(_,i)=>{
+        const title='Ж'.repeat(250)+String(i);
+        return {title,html:'<h1>'+title+'</h1><p>Текст '+i+'</p>'};
+      });
+      const bytes=writeKf8({title:'Книга',chapters,resources:[]});
+      const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+      const header=view.getUint32(78),ncxIndex=view.getUint32(header+244);
+      const ncx=view.getUint32(78+ncxIndex*8);
+      const count=view.getUint32(ncx+52),resourceStart=view.getUint32(header+108);
+      const book=await readKf8(new File([bytes],'book.azw3'));
+      return {count,resourceStart,ncxIndex,last:book.chapters.at(-1)};
+    }""")
+    assert result["count"] > 1
+    assert result["resourceStart"] == result["ncxIndex"] + 2 + result["count"]
+    assert result["last"]["title"].endswith("299")
+    assert "Текст 299" in result["last"]["html"]
+
+
+def test_browser_kf8_writes_xml_compatible_fragments(browser_page):
+    result = browser_page.evaluate("""async () => {
+      const {writeKf8}=await import('./kf8-browser.js');
+      const bytes=writeKf8({title:'Книга',chapters:[
+        {title:'',html:'<p>А&nbsp;Б<br>В</p>'}
+      ],resources:[]});
+      const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+      const start=view.getUint32(86),end=view.getUint32(94);
+      const flow=new TextDecoder().decode(bytes.subarray(start,end));
+      const split=flow.indexOf('</html>')+7;
+      const skeleton=flow.slice(0,split),fragment=flow.slice(split);
+      const xml=skeleton.replace('</body>',fragment+'</body>');
+      const doc=new DOMParser().parseFromString(xml,'application/xhtml+xml');
+      return {errors:doc.querySelectorAll('parsererror').length,
+        breaks:doc.getElementsByTagNameNS('http://www.w3.org/1999/xhtml','br').length,
+        text:doc.documentElement.textContent};
+    }""")
+    assert result["errors"] == 0
+    assert result["breaks"] == 1
+    assert "А\u00a0Б" in result["text"]

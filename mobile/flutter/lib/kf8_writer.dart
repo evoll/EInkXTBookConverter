@@ -214,9 +214,21 @@ Uint8List writeKf8({
       return 'src="kindle:embed:${base32(indexes[match[1]]!)}?mime=${match[2]!}"';
     });
   }
-  const skeleton = '<html><head></head><body></body></html>';
-  final skel = ascii.encode(skeleton);
-  final insert = skeleton.indexOf('</body>');
+  final actualTitle = title.trim().isEmpty ? 'Untitled' : title.trim();
+  final titleBytes = utf8.encode(actualTitle);
+  if (titleBytes.length > 65535) {
+    throw const FormatException('KF8 title is too long.');
+  }
+  // XML 1.0 disallows control characters except tab, newline and carriage return.
+  final xmlTitle = const HtmlEscape(HtmlEscapeMode.element).convert(
+    actualTitle.replaceAll(RegExp(r'[\x00-\x08\x0B\x0C\x0E-\x1F]'), '\uFFFD'),
+  );
+  final skeleton =
+      '<html xmlns="http://www.w3.org/1999/xhtml">'
+      '<head><title>$xmlTitle</title></head><body></body></html>';
+  final skel = utf8.encode(skeleton);
+  // Index positions are byte offsets, including when the title is non-ASCII.
+  final insert = utf8.encode(skeleton.substring(0, skeleton.indexOf('</body>'))).length;
   final flow = BytesBuilder(copy: false);
   final skelEntries = <_Entry>[],
       fragEntries = <_Entry>[],
@@ -295,11 +307,6 @@ Uint8List writeKf8({
   final textCount = (raw.length + 4095) ~/ 4096;
   final fdstIndex = 1 + textCount,
       resourceStart = fdstIndex + 7 + navIndex.$3.length;
-  final actualTitle = title.trim().isEmpty ? 'Untitled' : title.trim();
-  final titleBytes = utf8.encode(actualTitle);
-  if (titleBytes.length > 65535) {
-    throw const FormatException('KF8 title is too long.');
-  }
   final exthBody = BytesBuilder(copy: false);
   var exthCount = 0;
   void addExth(int type, List<int> bytes) {

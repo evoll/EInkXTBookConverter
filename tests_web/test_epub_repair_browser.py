@@ -368,6 +368,8 @@ def make_kf8(path: Path) -> None:
     image = bytes([0x89]) + b"PNG\r\n\x1a\n" + b"KF8_IMAGE"
     ncx_tags = [(3, 1, 1, 0), (4, 1, 2, 0), (6, 2, 4, 0), (0, 0, 0, 1)]
     ncx_first, ncx_entry = kf8_index(ncx_tags, "0", 0x07, [0, 0, 0, 0])
+    ncx_first = bytearray(ncx_first)
+    struct.pack_into(">I", ncx_first, 52, 1)  # One CNCX label record.
     records = [rec0, raw_flow, bytes(fdst), skel_first, skel_entry, frag_first, frag_entry, image, ncx_first, ncx_entry, kf8_varlen(11) + b"Chapter One"]
     header = bytearray(78)
     header[60:68] = b"BOOKMOBI"
