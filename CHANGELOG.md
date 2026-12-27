@@ -1,3 +1,10 @@
+## Stage 4.620 — Native PDF external hyperlinks and inline breaks
+
+- Preserve safe HTTP, HTTPS and mailto destinations as clickable PDF link annotations in paragraph text and table cells; preserve visible text for unsafe or unsupported internal and relative links.
+- Validate destination schemes, hosts, credentials, port, percent encoding and control characters before generating annotations. Escape generated markup and retain inline line breaks.
+- Verify annotated link destinations and extracted text, including Cyrillic paths, query parameters, malformed links and literal markup characters.
+- Synchronize version 0.4.620 and Android build 4620. Desktop releases remain deferred.
+
 ## Stage 4.619 — Merged native PDF tables and beta VPS deferral
 
 - Render horizontal and vertical merged text cells as wrapping grids; keep vertical spans together on a single page and use the readable linearized fallback if a grid cannot fit or is malformed.

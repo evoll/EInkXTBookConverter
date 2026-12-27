@@ -345,3 +345,51 @@ def test_native_pdf_vertical_merge_too_tall_uses_text_fallback(tmp_path):
     text = " ".join(page.extract_text() for page in PdfReader(destination).pages)
     assert "Tall merge | First row" in text
     assert all(f"Cell {i:03d}" in text for i in range(1, 40))
+
+
+def _pdf_uri_links(reader):
+    return [str(action["/URI"]) for page in reader.pages
+            for annotation in page.get("/Annots", [])
+            if (action := annotation.get_object().get("/A")) and action.get("/S") == "/URI"]
+
+
+def test_native_pdf_preserves_external_links_in_text_and_table(tmp_path):
+    source = tmp_path / "links.html"
+    output = tmp_path / "links.pdf"
+    source.write_text(
+        '<html><body><p>Before <a href="https://example.org/a?x=1&amp;y=2">Link <em>nested</em></a> after.'
+        '<br/>Separate line &lt;literal&gt;.</p>'
+        '<table><tr><td><a href="https://example.org/путь">Table link</a></td>'
+        '<td><a href="mailto:test@example.org">Contact</a></td></tr></table></body></html>', encoding="utf-8")
+    convert_native(source, output, clean=False)
+    reader = PdfReader(str(output))
+    assert set(_pdf_uri_links(reader)) == {
+        "https://example.org/a?x=1&y=2",
+        "https://example.org/%D0%BF%D1%83%D1%82%D1%8C",
+        "mailto:test@example.org",
+    }
+    text = " ".join(page.extract_text() or "" for page in reader.pages)
+    assert "Before Link nested after." in text
+    assert "Separate line <literal>." in text
+    assert "Table link" in text and "Contact" in text
+    assert "after.\nSeparate" in text
+
+
+def test_native_pdf_rejects_nonpassive_or_malformed_link_targets(tmp_path):
+    from einkxt_book_converter.book_model import BookDocument, ContentNode
+    from einkxt_book_converter.exporters.pdf import export_pdf
+    bad = ["javascript:alert(1)", "file:///etc/passwd", "pdf:remote.pdf", "#missing",
+           "https://user:pass@example.org", "https://example.org:99999", "https://",
+           "https://example.org/%zz", "https://example.org/a\\b",
+           "https://example.org/%0a", "https://example.org/\u202e",
+           "mailto:test@example.org?subject=x%0d%0aBcc:other@example.org",
+           "../relative.html", "//example.org", "https://example.org/a\n"]
+    nodes = [ContentNode("a", text=f"Retained {i}", attributes={"href": href}, tail="; ")
+             for i, href in enumerate(bad)]
+    book = BookDocument(bodies=[ContentNode("body", children=[ContentNode("p", children=nodes)])])
+    output = tmp_path / "safe.pdf"
+    export_pdf(book, output)
+    reader = PdfReader(str(output))
+    assert not _pdf_uri_links(reader)
+    text = " ".join(page.extract_text() or "" for page in reader.pages)
+    assert all(f"Retained {i}" in text for i in range(len(bad)))

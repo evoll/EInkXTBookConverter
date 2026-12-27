@@ -8,7 +8,9 @@ from __future__ import annotations
 
 from io import BytesIO
 from pathlib import Path
-from urllib.parse import unquote
+import re
+import unicodedata
+from urllib.parse import quote, unquote, urlsplit
 from xml.sax.saxutils import escape
 
 from ..book_model import BookDocument, ContentNode
@@ -18,20 +20,58 @@ def _tag(node: ContentNode) -> str:
     return node.tag.rsplit("}", 1)[-1].lower()
 
 
-def _inline_parts(node: ContentNode):
-    """Keep embedded images at their position among text and tail nodes."""
-    if _tag(node) in {"img", "image"}:
+def _external_link(value: str) -> str:
+    """Only passive, absolute external destinations are eligible for PDF links."""
+    if not value or len(value) > 4096 or re.search(r"[\x00-\x20\x7f\\]|%(?![0-9A-Fa-f]{2})", value):
+        return ""
+    if any(c.isspace() or unicodedata.category(c) in {"Cc", "Cf", "Cs"} for c in value) or re.search(r"%(?:0[0-9a-f]|1[0-9a-f]|7f)", value, re.I):
+        return ""
+    try:
+        parts = urlsplit(value)
+        if parts.scheme.lower() in {"http", "https"}:
+            if not parts.hostname or parts.username is not None or parts.password is not None:
+                return ""
+            _ = parts.port
+        elif parts.scheme.lower() == "mailto":
+            if parts.netloc or "@" not in parts.path or re.search(r"[<>]", parts.path):
+                return ""
+        else:
+            return ""
+    except ValueError:
+        return ""
+    return quote(value, safe=":/?#[]@!$&'()*+,;=%")
+
+
+def _inline_text(text: str, markup: bool, href: str = "") -> str:
+    if not markup:
+        return text
+    safe = escape(text).replace("\n", "<br/>")
+    if href and text.strip():
+        target = escape(href, {'"': '&quot;'})
+        return f'<link href="{target}">{safe}</link>'
+    return safe
+
+
+def _inline_parts(node: ContentNode, *, markup: bool = False, href: str = ""):
+    """Keep embedded images and safe external links at their source position."""
+    tag = _tag(node)
+    if tag in {"img", "image"}:
         yield node
         return
+    if tag == "br":
+        yield _inline_text("\n", markup)
+        return
+    if tag == "a" and markup:
+        href = _external_link(node.attributes.get("href") or node.attributes.get("{http://www.w3.org/1999/xlink}href") or "")
     if node.text:
-        yield node.text
+        yield _inline_text(node.text, markup, href)
     for child in node.children:
-        yield from _inline_parts(child)
+        yield from _inline_parts(child, markup=markup, href=href)
         if child.tail:
-            yield child.tail
+            yield _inline_text(child.tail, markup, href)
 
 
-def _paragraphs(node: ContentNode, *, structured_tables: bool = True):
+def _paragraphs(node: ContentNode, *, structured_tables: bool = True, markup: bool = False):
     """Yield text blocks and embedded image nodes in source order."""
     tag = _tag(node)
     if tag == "table" and structured_tables:
@@ -41,7 +81,7 @@ def _paragraphs(node: ContentNode, *, structured_tables: bool = True):
         cells, images = [], []
         for child in node.children:
             if _tag(child) in {"td", "th"}:
-                parts = list(_paragraphs(child, structured_tables=False))
+                parts = list(_paragraphs(child, structured_tables=False, markup=markup))
                 cells.append(" ".join(text for kind, text in parts if kind != "image" and text))
                 images.extend(image for kind, image in parts if kind == "image")
         if cells:
@@ -52,7 +92,7 @@ def _paragraphs(node: ContentNode, *, structured_tables: bool = True):
             return
     if tag in {"p", "h1", "h2", "h3", "h4", "h5", "h6", "title", "subtitle", "blockquote", "li", "pre"}:
         pending = []
-        for part in _inline_parts(node):
+        for part in _inline_parts(node, markup=markup):
             if isinstance(part, ContentNode):
                 text = "".join(pending).strip()
                 if text:
@@ -73,11 +113,11 @@ def _paragraphs(node: ContentNode, *, structured_tables: bool = True):
         return
     # Generic containers (including table cells) may contain text directly
     # or mixed inline content. Keep it together until a block is encountered.
-    inline = {"span", "a", "em", "strong", "b", "i", "u", "sup", "sub", "code", "small"}
-    pending = [node.text or ""]
+    inline = {"span", "a", "em", "strong", "b", "i", "u", "sup", "sub", "code", "small", "br"}
+    pending = [_inline_text(node.text or "", markup)]
     for child in node.children:
         if _tag(child) in inline:
-            for part in _inline_parts(child):
+            for part in _inline_parts(child, markup=markup):
                 if isinstance(part, ContentNode):
                     text = "".join(pending).strip()
                     if text:
@@ -91,8 +131,8 @@ def _paragraphs(node: ContentNode, *, structured_tables: bool = True):
             if text:
                 yield ("p", text)
             pending.clear()
-            yield from _paragraphs(child, structured_tables=structured_tables)
-        pending.append(child.tail or "")
+            yield from _paragraphs(child, structured_tables=structured_tables, markup=markup)
+        pending.append(_inline_text(child.tail or "", markup))
     text = "".join(pending).strip()
     if text:
         yield ("p", text)
@@ -174,7 +214,7 @@ def _simple_table_flowable(node: ContentNode, styles, max_width: float, max_heig
         fragments = [text for kind, text in _paragraphs(cell, structured_tables=False) if text]
         if sum(len(text) for text in fragments) > 500:
             return None
-        contents = "<br/>".join(escape(text).replace("\n", "<br/>") for text in fragments)
+        contents = "<br/>".join(text for kind, text in _paragraphs(cell, structured_tables=False, markup=True) if text)
         style = styles["BookTableHeader"] if _tag(cell) == "th" else styles["BookTableCell"]
         paragraph = Paragraph(contents, style)
         height = paragraph.wrap(width * cs - 10, max_height)[1] + 8
@@ -339,7 +379,7 @@ def export_pdf(book: BookDocument, path: Path, *, page_size: str = "A4") -> None
             if kind == "table":
                 table = _simple_table_flowable(text, styles, document.width - 12, document.height - 12)
                 if table is None:
-                    append_blocks(_paragraphs(text, structured_tables=False))
+                    append_blocks(_paragraphs(text, structured_tables=False, markup=True))
                 else:
                     story.append(table)
                     story.append(Spacer(1, 8))
@@ -359,13 +399,13 @@ def export_pdf(book: BookDocument, path: Path, *, page_size: str = "A4") -> None
             if not text:
                 story.append(Spacer(1, 6))
                 continue
-            safe = escape(text).replace("\n", "<br/>")
+            safe = text  # escaped by _paragraphs(markup=True)
             style = styles["BookHeading"] if kind in heading_tags else styles["BookBody"]
             story.append(Paragraph(safe, style))
     for body_index, body in enumerate(book.bodies):
         if body_index:
             story.append(PageBreak())
-        append_blocks(_paragraphs(body))
+        append_blocks(_paragraphs(body, markup=True))
     if not story:
         story.append(Paragraph("No extractable text content.", styles["BookBody"]))
     document.build(story)
