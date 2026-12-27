@@ -813,7 +813,10 @@ def import_docx(path: Path) -> BookDocument:
                 list_num_ids = []
                 blocks.append(_docx_table(item, archive, relationships, resources, note_refs))
         blocks.extend(note_nodes)
-        metadata = _docx_core_metadata(archive, source.stem)
+        metadata = _docx_core_metadata(archive, "")
+        inferred_title = not metadata.title
+        if inferred_title:
+            metadata.title = source.stem
     body_node = ContentNode("body", children=blocks) if blocks else None
     cover = _extract_docx_cover(body_node, resources) if body_node is not None else None
     book = BookDocument(
@@ -824,6 +827,8 @@ def import_docx(path: Path) -> BookDocument:
         resources=resources,
         source_format="docx",
     )
+    if inferred_title:
+        book.properties["title_inferred_from_filename"] = True
     return book
 
 
@@ -1116,7 +1121,10 @@ def import_odt(path: Path) -> BookDocument:
             root = _parse_office_xml(_read_office_member(archive, "content.xml"))
         except (KeyError, ET.ParseError) as exc:
             raise ValueError(f"ODT content.xml is missing or invalid: {exc}") from exc
-        metadata = _odt_metadata(archive, source.stem)
+        metadata = _odt_metadata(archive, "")
+        inferred_title = not metadata.title
+        if inferred_title:
+            metadata.title = source.stem
         style_roots = [root]
         try:
             style_roots.append(_parse_office_xml(_read_office_member(archive, "styles.xml")))
@@ -1143,6 +1151,8 @@ def import_odt(path: Path) -> BookDocument:
             body.children.append(note)
         book = BookDocument(metadata=metadata, bodies=[body] if body.children else [],
                             resources=resources, source_format="odt")
+        if inferred_title:
+            book.properties["title_inferred_from_filename"] = True
     return book
 
 
@@ -1200,13 +1210,15 @@ def import_rtf(path: Path) -> BookDocument:
         value = rtf_to_text(r"{\rtf1\ansi " + match.group(1) + "}", encoding=encoding, errors="replace")
         return re.sub(r"\s+", " ", value).strip()
 
-    title = info_value("title") or source.stem
+    title = info_value("title")
     authors = [value.strip() for value in info_value("author").split(";") if value.strip()]
     subjects = [value.strip() for value in info_value("keywords").split(";") if value.strip()]
     description = info_value("comment") or info_value("subject")
     book = BookDocument(
-        metadata=BookMetadata(title=title, authors=authors, subjects=subjects, description=description),
+        metadata=BookMetadata(title=title or source.stem, authors=authors, subjects=subjects, description=description),
         source_format="rtf",
     )
     book.bodies = [ContentNode("body", children=[ContentNode("p", text=item) for item in paragraphs])] if paragraphs else []
+    if not title:
+        book.properties["title_inferred_from_filename"] = True
     return book

@@ -321,6 +321,8 @@ def import_pdf(path: Path, options=None) -> BookDocument:
                 ocr_document.close()
         body = ContentNode("body", children=paragraphs)
         book = BookDocument(metadata=book_metadata, bodies=[body] if paragraphs else [], source_format="pdf")
+        if not title:
+            book.properties["title_inferred_from_filename"] = True
         book.properties["pdf_page_count"] = page_count
         book.properties["pdf_ocr_pages"] = ocr_page_count
         book.properties["pdf_pages_without_extractable_text"] = pages_without_text

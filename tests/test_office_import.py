@@ -241,3 +241,37 @@ def test_odt_import_preserves_tab_and_line_break_controls(tmp_path: Path):
     assert paragraph.children[0].text == "\t"
     assert paragraph.children[0].tail == "After"
     assert paragraph.children[1].tail == "Next line"
+
+
+@pytest.mark.parametrize("extension,importer,member,markup", [
+    ("docx", import_docx, "word/document.xml",
+     f'<w:document xmlns:w="{W}"><w:body><w:p><w:r><w:t>Body content</w:t></w:r></w:p></w:body></w:document>'),
+    ("odt", import_odt, "content.xml",
+     f'<office:document-content xmlns:office="{OFFICE}" xmlns:text="{TEXT}"><office:body><office:text><text:p>Body content</text:p></office:text></office:body></office:document-content>'),
+])
+def test_office_filename_title_is_metadata_only(tmp_path, extension, importer, member, markup):
+    from einkxt_book_converter.exporters.pdf import export_pdf
+    from einkxt_book_converter.exporters.text import render_text
+    from pypdf import PdfReader
+
+    source = tmp_path / f"private-filename.{extension}"
+    with zipfile.ZipFile(source, "w") as archive:
+        archive.writestr(member, markup)
+    book = importer(source)
+    assert book.metadata.title == "private-filename"
+    assert book.properties["title_inferred_from_filename"] is True
+    assert "private-filename" not in render_text(book, markdown=True)
+    target = tmp_path / "out.pdf"
+    export_pdf(book, target)
+    reader = PdfReader(target)
+    assert reader.metadata.title == "private-filename"
+    assert "private-filename" not in reader.pages[0].extract_text()
+    assert "Body content" in reader.pages[0].extract_text()
+
+
+def test_rtf_filename_title_is_marked_inferred(tmp_path):
+    source = tmp_path / "private.rtf"
+    source.write_text(r"{\rtf1\ansi Body content}", encoding="ascii")
+    book = import_rtf(source)
+    assert book.metadata.title == "private"
+    assert book.properties["title_inferred_from_filename"] is True

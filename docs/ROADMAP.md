@@ -1,3 +1,10 @@
+## Stage 4.627 — Title provenance and native PDF title deduplication
+
+- Distinguish filename-inferred metadata from explicitly supplied titles in standalone HTML, DOCX, ODT, RTF and PDF imports. Keep filename fallback in document metadata without inserting it into native PDF or plain-text reading order.
+- Suppress the extra PDF metadata title only when the first visible text block exactly matches it after whitespace/Unicode normalization. Retain the source heading, later duplicate headings and metadata; place the author line after the matching first title.
+- Add regression tests for missing metadata, explicit title provenance and title/author reading order. Keep explicit metadata overrides supported.
+- Synchronize version 0.4.627 and Android build 4627. Desktop releases remain deferred.
+
 ## Stage 4.626 — Native PDF inline typography
 
 - Preserve semantic bold, italic, nested bold/italic, underline, strikeout, superscript and subscript in reflowed PDF, including FictionBook emphasis/strikethrough, mixed text, safe links and table cells.

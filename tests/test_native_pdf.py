@@ -618,3 +618,43 @@ def test_pdf_fictionbook_inline_styles_remain_balanced_at_image_break():
     for kind, content in blocks:
         if kind == 'p':
             Paragraph(content, getSampleStyleSheet()['BodyText'])
+
+
+def test_pdf_and_html_filename_fallback_not_printed(tmp_path):
+    from einkxt_book_converter.exporters.pdf import export_pdf
+    from einkxt_book_converter.importers.text import import_html
+    source_pdf = tmp_path / "private-source.pdf"
+    document = canvas.Canvas(str(source_pdf))
+    document.setTitle("")
+    document.drawString(72, 760, "Actual page content.")
+    document.save()
+    source_html = tmp_path / "private-source.html"
+    source_html.write_text("<html><body><p>Actual page content.</p></body></html>", encoding="utf-8")
+    for book in (import_pdf(source_pdf), import_html(source_html)):
+        assert book.metadata.title == "private-source"
+        assert book.properties["title_inferred_from_filename"]
+        target = tmp_path / "result.pdf"
+        export_pdf(book, target)
+        reader = PdfReader(target)
+        assert reader.metadata.title == "private-source"
+        assert "private-source" not in reader.pages[0].extract_text()
+        assert "Actual page content." in reader.pages[0].extract_text()
+
+
+def test_pdf_does_not_duplicate_first_title_but_keeps_later_occurrences(tmp_path):
+    from einkxt_book_converter.book_model import BookDocument, BookMetadata, ContentNode
+    from einkxt_book_converter.exporters.pdf import export_pdf
+    book = BookDocument(metadata=BookMetadata(title="Actual title", authors=["Author name"]),
+                        bodies=[ContentNode("body", children=[
+                            ContentNode("h1", children=[ContentNode("strong", "Actual title")]),
+                            ContentNode("p", "Body text"),
+                            ContentNode("h2", "Actual title"),
+                        ])])
+    target = tmp_path / "result.pdf"
+    export_pdf(book, target)
+    reader = PdfReader(target)
+    text = reader.pages[0].extract_text()
+    assert reader.metadata.title == "Actual title"
+    assert text.count("Actual title") == 2
+    assert text.index("Actual title") < text.index("Author name") < text.index("Body text")
+    assert len(book.bodies[0].children) == 3

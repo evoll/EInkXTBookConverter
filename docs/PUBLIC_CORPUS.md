@@ -146,6 +146,8 @@ or LibreOffice. Stage 4.619: the pinned merged-cell DOCX reflow now displays a g
 
 Stage 4.626: inspected all four generated pages from direct native DOCX-to-PDF conversion of the two pinned bread samples. Images, both rectangular/merged tables and all numbered instructions are visible, without clipped text in these pages. Metadata titles can repeat the source heading or expose a filename fallback; this remains a separate layout issue. Original DOCX rendering was not compared on this pass.
 
+Stage 4.627: rendered both DOCX samples again; each has one visible source heading, and the filename fallback is no longer printed. Inspected both revised first pages; image and table remain visible and numbered items continue in reading order.
+
 ## Native PDF navigation
 
 Stage 4.623 adds an independent PDF destination check on the four pinned

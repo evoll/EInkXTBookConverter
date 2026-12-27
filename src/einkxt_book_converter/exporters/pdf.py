@@ -534,6 +534,27 @@ def _font_family(reportlab_module: object) -> tuple[Path, Path, Path, Path]:
     return tuple(bundled / filename for filename in ("Vera.ttf", "VeraBd.ttf", "VeraIt.ttf", "VeraBI.ttf"))
 
 
+def _title_already_present(book: BookDocument) -> bool:
+    """Suppress only an exact title matching the first visible text block.
+
+    A cover illustration, table or unrelated opening block stops the check.
+    Never remove content from the source or deduplicate subsequent headings.
+    """
+    def normalize(value: str) -> str:
+        return unicodedata.normalize("NFC", " ".join(value.split()))
+
+    title = normalize(book.metadata.title)
+    if not title:
+        return False
+    for body in book.bodies:
+        for kind, value in _paragraphs(body):
+            if kind in {"image", "table"}:
+                return False
+            if value and normalize(value):
+                return kind in {"p", "h1", "h2", "h3", "h4", "h5", "h6", "title", "subtitle"} and normalize(value) == title
+    return False
+
+
 def export_pdf(book: BookDocument, path: Path, *, page_size: str = "A4") -> None:
     try:
         import reportlab
@@ -601,11 +622,19 @@ def export_pdf(book: BookDocument, path: Path, *, page_size: str = "A4") -> None
     has_readable_text = bool(book.metadata.authors or (book.metadata.title and not book.properties.get("title_inferred_from_filename")) or any((n.text or "").strip() or (n.tail or "").strip() for n in book.walk()))
     # A filename-derived title is useful PDF metadata, but was not part of
     # the source text and must not be inserted into the reading order.
-    if book.metadata.title and not book.properties.get("title_inferred_from_filename"):
+    explicit_title = bool(book.metadata.title and not book.properties.get("title_inferred_from_filename"))
+    title_in_body = explicit_title and _title_already_present(book)
+    if explicit_title and not title_in_body:
         story.append(Paragraph(escape(book.metadata.title), styles["BookTitle"]))
-    if book.metadata.authors:
-        story.append(Paragraph(escape(", ".join(book.metadata.authors)), styles["BookAuthor"]))
-        story.append(Spacer(1, 8))
+    author_pending = bool(book.metadata.authors)
+    def append_author():
+        nonlocal author_pending
+        if author_pending:
+            story.append(Paragraph(escape(", ".join(book.metadata.authors)), styles["BookAuthor"]))
+            story.append(Spacer(1, 8))
+            author_pending = False
+    if not title_in_body:
+        append_author()
     heading_tags = {"h1", "h2", "h3", "h4", "h5", "h6", "title", "subtitle"}
     def append_blocks(blocks):
         for kind, text in blocks:
@@ -640,6 +669,8 @@ def export_pdf(book: BookDocument, path: Path, *, page_size: str = "A4") -> None
             else:
                 style = styles["BookHeading"] if kind in heading_tags else styles["BookBody"]
             story.append(Paragraph(safe, style))
+            if title_in_body and style.name != "BookAnchor":
+                append_author()
     for body_index, body in enumerate(book.bodies):
         if body_index:
             story.append(PageBreak())

@@ -1116,11 +1116,13 @@ def import_html(path: Path) -> BookDocument:
     title_node = next((node for node in [builder.root, *list(_walk_nodes(builder.root))]
                        if node.tag.lower() == "title"), None)
     title = " ".join("".join(builder.page_title).split()) or (
-        " ".join((title_node.text or "").split()) if title_node else source.stem
+        " ".join((title_node.text or "").split()) if title_node else ""
     )
     book = BookDocument(metadata=BookMetadata(title=title or source.stem),
                         bodies=[builder.root] if builder.root.children else [],
                         resources=builder.resources, source_format="html")
+    if not title:
+        book.properties["title_inferred_from_filename"] = True
     book.properties["text_encoding"] = encoding
     if builder.dropped:
         book.diagnostics.append("Active HTML content was removed during import.")
