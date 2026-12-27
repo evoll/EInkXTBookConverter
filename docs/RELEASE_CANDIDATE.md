@@ -37,7 +37,7 @@ the debug identity and are not suitable for distribution.
 See [Android device validation](ANDROID_DEVICE_VALIDATION.md) for the scope of
 the user-confirmed v0.4.566 checks.
 
-The candidate workflow also starts the exact VPS archive with Docker Compose and checks authentication, static assets and a TXT → FB2 → FB2 ZIP → EPUB conversion over HTTP. The asset audit checks archive contents, CRC integrity, unsafe paths, credential filenames, architecture and version. The workflow
+The candidate workflow also starts the exact VPS archive with Docker Compose and checks authentication, static assets and a TXT → FB2 → FB2 ZIP → EPUB conversion over HTTP. The smoke also requires rejection of actual multipart conversion requests with missing or incorrect keys, verifies the served web version and backend health version, and refuses redirects or non-loopback HTTP URLs. The asset audit checks archive contents, CRC integrity, unsafe paths, credential filenames, architecture and version. The workflow
 also exercises the shipped Caddy example through a local HTTPS reverse proxy with a temporary local CA. This does not verify a public domain, public certificate or independent VPS. The workflow separately verifies APK signatures with Android build tools. Neither check
 replaces an installation or an independent VPS test.
 

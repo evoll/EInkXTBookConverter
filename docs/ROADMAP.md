@@ -1,3 +1,10 @@
+## Stage 4.618 — VPS candidate authentication and served-version smoke
+
+- Exercise real multipart conversion requests without the API key and with an incorrect key; require HTTP 401 before testing valid conversions.
+- Verify the static web manifest version against the backend health version and expected candidate version.
+- Require HTTPS for non-loopback smoke URLs and reject redirects so a test API key is not forwarded to a different origin.
+- Synchronize version 0.4.618 and Android build 4618. Desktop releases remain deferred.
+
 ## Stage 4.617 — Native PDF text tables
 
 - Render bounded rectangular text tables as readable grids with wrapping, Unicode cell text and repeated explicit header rows across pages.
