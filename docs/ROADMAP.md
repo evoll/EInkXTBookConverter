@@ -1,3 +1,10 @@
+## Stage 4.622 — Bilingual public beta user guides
+
+- Add equivalent Russian and English quick-start guides covering installation, local/server conversion, compound archives, reader profiles, OCR, DRM, privacy, browser saving limitations and safe issue reporting.
+- Link the guides directly from the project README and public beta checklist. Remove stale fixed latest-release wording and distinguish static browser processing from the self-hosted API.
+- Test local documentation links and cross-language coverage of core topics. Real-device accessibility acceptance remains outstanding.
+- Synchronize version 0.4.622 and Android build 4622. Desktop releases remain deferred.
+
 ## Stage 4.621 — Android offline routes and format selection
 
 - Derive the Android file and folder input filters from the offline engine catalog, including MOBI, AZW, AZW3 and AZW8 and all compound FictionBook/EPUB aliases.
