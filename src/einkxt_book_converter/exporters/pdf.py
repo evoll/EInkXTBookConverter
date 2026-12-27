@@ -659,10 +659,13 @@ def export_pdf(book: BookDocument, path: Path, *, page_size: str = "A4") -> None
                   "LETTER": pagesizes.LETTER, "LEGAL": pagesizes.LEGAL}
     if page_size not in page_sizes:
         raise ValueError(f"Unsupported PDF page size: {page_size}")
+    # Fixed A4 margins leave an excessively narrow column on small readers.
+    # Preserve the larger-format layout; use proportionate A5/A6 margins.
+    horizontal, vertical = {"A5": (15, 15), "A6": (10, 10)}.get(page_size, (22, 20))
     document = SimpleDocTemplate(
         str(path), pagesize=page_sizes[page_size],
-        rightMargin=22 * mm, leftMargin=22 * mm,
-        topMargin=20 * mm, bottomMargin=20 * mm,
+        rightMargin=horizontal * mm, leftMargin=horizontal * mm,
+        topMargin=vertical * mm, bottomMargin=vertical * mm,
         title=book.metadata.title or "EInkXT Book",
         author=", ".join(book.metadata.authors),
     )

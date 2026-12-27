@@ -1,3 +1,10 @@
+## Stage 4.629 — Compact native PDF margins and navigation geometry
+
+- Use 15 mm margins on A5 and 10 mm on A6 for more usable text width on small e-ink readers; leave A4, Letter and Legal margins unchanged.
+- Validate native internal PDF annotation rectangles and /XYZ target coordinates against their respective page bounds, in addition to page identity. Test intentionally invalid coordinates.
+- Extend pinned public navigation coverage to Castle Rackrent on A6. With the same source and preceding-stage renderer, its A6 output falls from 377 to 222 pages, with all 101 internal links still valid.
+- Synchronize version 0.4.629 and Android build 4629. Desktop releases remain deferred.
+
 ## Stage 4.628 — Native PDF preformatted text, quotes and verses
 
 - Retain indentation, tabs (four spaces), repeated spaces and newlines in preformatted blocks with a local monospace font when available. Allow long lines to wrap on narrow page sizes.

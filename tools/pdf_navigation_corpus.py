@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from pathlib import Path
 import tempfile
 
@@ -23,34 +24,58 @@ from einkxt_book_converter.exporters.pdf import export_pdf
 MINIMUM_RESOLVED = {"11": 12, "21": 671, "1342": 164, "2600": 382, "standard-castle-rackrent": 101}
 
 
+def _point_in_page(page, x, y) -> bool:
+    try:
+        x, y = float(x), float(y)
+        box = page.mediabox
+        return (math.isfinite(x) and math.isfinite(y)
+                and float(box.left) - 0.1 <= x <= float(box.right) + 0.1
+                and float(box.bottom) - 0.1 <= y <= float(box.top) + 0.1)
+    except (TypeError, ValueError, OverflowError):
+        return False
+
+
 def inspect_pdf(path: Path) -> dict:
     reader = PdfReader(path)
-    page_ids = {page.indirect_reference.idnum for page in reader.pages}
-    count = invalid = 0
+    pages = {page.indirect_reference.idnum: page for page in reader.pages}
+    count = invalid = invalid_rect = invalid_coords = 0
     for page in reader.pages:
         for reference in page.get("/Annots", []):
             annotation = reference.get_object()
             if "/Dest" not in annotation:
                 continue
             count += 1
+            rect = annotation.get("/Rect")
+            if not (isinstance(rect, list) and len(rect) == 4
+                    and _point_in_page(page, rect[0], rect[1])
+                    and _point_in_page(page, rect[2], rect[3])
+                    and float(rect[0]) < float(rect[2]) and float(rect[1]) < float(rect[3])):
+                invalid_rect += 1
             dest = annotation["/Dest"]
-            if not isinstance(dest, list) or not dest or getattr(dest[0], "idnum", None) not in page_ids:
+            if not isinstance(dest, list) or not dest or getattr(dest[0], "idnum", None) not in pages:
                 invalid += 1
+            elif not (len(dest) == 5 and dest[1] == "/XYZ"
+                      and _point_in_page(pages[dest[0].idnum], dest[2], dest[3])):
+                # The native writer emits precise /XYZ anchor destinations.
+                invalid_coords += 1
     return {"pages": len(reader.pages), "pdf_internal_annotations": count,
-            "invalid_page_destinations": invalid}
+            "invalid_page_destinations": invalid, "invalid_annotation_rectangles": invalid_rect,
+            "invalid_destination_coordinates": invalid_coords}
 
 
-def check(source: Path, output: Path, minimum: int) -> dict:
+def check(source: Path, output: Path, minimum: int, page_size: str = "A4") -> dict:
     book = import_native_book(source)
     baseline = audit_scoped_links(book)
-    export_pdf(book, output)
+    export_pdf(book, output, page_size=page_size)
     result = inspect_pdf(output)
     result.update(source_internal=baseline.internal, source_resolved=baseline.resolved)
     # A wrapped or nested link can create multiple annotations. This is a
     # coverage floor and destination-integrity check, not exact visual parity.
     result["ok"] = (baseline.resolved >= minimum
                     and result["pdf_internal_annotations"] >= baseline.resolved
-                    and result["invalid_page_destinations"] == 0)
+                    and result["invalid_page_destinations"] == 0
+                    and result["invalid_annotation_rectangles"] == 0
+                    and result["invalid_destination_coordinates"] == 0)
     return result
 
 
@@ -67,13 +92,15 @@ def main() -> int:
                   for entry in json.loads(EXTENDED.read_text(encoding="utf-8"))})
     records = []
     with tempfile.TemporaryDirectory(prefix="einkxt-pdf-navigation-") as directory:
-        for identity, minimum in MINIMUM_RESOLVED.items():
-            record = {"id": identity}
+        cases = [(identity, minimum, "A4") for identity, minimum in MINIMUM_RESOLVED.items()]
+        cases.append(("standard-castle-rackrent", MINIMUM_RESOLVED["standard-castle-rackrent"], "A6"))
+        for identity, minimum, page_size in cases:
+            record = {"id": identity, "page_size": page_size}
             records.append(record)
             try:
                 entry, cache, prepare = books[identity]
                 source = prepare(entry, cache, args.download)
-                record.update(check(source, Path(directory) / f"{identity}.pdf", minimum))
+                record.update(check(source, Path(directory) / f"{identity}-{page_size}.pdf", minimum, page_size))
             except Exception as error:
                 record.update(ok=False, error=str(error))
     report = json.dumps({"books": records}, ensure_ascii=False, indent=2)

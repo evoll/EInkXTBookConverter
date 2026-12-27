@@ -499,7 +499,7 @@ def test_native_pdf_long_paragraph_anchor_follows_page_split(tmp_path):
     output = tmp_path / "long-anchor.pdf"
     export_pdf(BookDocument(bodies=[body]), output, page_size="A6")
     reader = PdfReader(output)
-    page_index = next(i for i, p in enumerate(reader.pages) if "Unique anchored destination" in p.extract_text())
+    page_index = next(i for i, p in enumerate(reader.pages) if "Unique anchored destination" in " ".join(p.extract_text().split()))
     assert page_index > 0
     assert _pdf_internal_destinations(reader)[0] == [page_index]
 
@@ -508,16 +508,17 @@ def test_pdf_navigation_corpus_inspector_counts_local_destinations(tmp_path):
     from tools.pdf_navigation_corpus import inspect_pdf
     output = tmp_path / "navigation-report.pdf"
     pdf = canvas.Canvas(str(output), pagesize=A4)
-    pdf.bookmarkPage("first")
+    pdf.bookmarkPage("first", fit="XYZ", left=72, top=760, zoom=0)
     pdf.drawString(72, 760, "Local and external links")
     pdf.linkRect("", "second", (72, 700, 200, 720))
     pdf.linkURL("https://example.org/", (72, 650, 200, 670))
     pdf.showPage()
-    pdf.bookmarkPage("second")
+    pdf.bookmarkPage("second", fit="XYZ", left=72, top=760, zoom=0)
     pdf.drawString(72, 760, "Destination")
     pdf.linkRect("", "first", (72, 700, 200, 720))
     pdf.save()
-    assert inspect_pdf(output) == {"pages": 2, "pdf_internal_annotations": 2, "invalid_page_destinations": 0}
+    assert inspect_pdf(output) == {"pages": 2, "pdf_internal_annotations": 2, "invalid_page_destinations": 0,
+                                   "invalid_annotation_rectangles": 0, "invalid_destination_coordinates": 0}
 
 
 def test_pdf_native_list_markers_order_and_navigation(tmp_path):
@@ -674,9 +675,9 @@ def test_pdf_preserves_code_indentation_quote_paragraphs_and_long_lines(tmp_path
     assert "root\n    child\n    more" in result.replace("\xa0", " ")
     assert result.count("W") == 300
     assert "After blocks." in result
-    # A6 has less than 175 points of usable horizontal space. The
-    # 300-character token must be split into short rendered lines.
-    assert max(line.count("W") for line in result.splitlines()) <= 40
+    # The 300-character token must be split into short rendered lines
+    # even with the compact A6 margins.
+    assert max(line.count("W") for line in result.splitlines()) <= 50
 
 
 def test_pdf_preserves_fictionbook_stanzas_and_verse_lines(tmp_path):
@@ -694,3 +695,37 @@ def test_pdf_preserves_fictionbook_stanzas_and_verse_lines(tmp_path):
     # Every verse is a separate text line rather than a single flattened run.
     assert "First line" in [line.strip() for line in result.splitlines()]
     assert "Third line" in [line.strip() for line in result.splitlines()]
+
+
+def test_pdf_navigation_corpus_inspector_rejects_out_of_page_geometry(tmp_path):
+    from tools.pdf_navigation_corpus import inspect_pdf
+    output = tmp_path / "bad-geometry.pdf"
+    pdf = canvas.Canvas(str(output), pagesize=A4)
+    pdf.bookmarkPage("outside", fit="XYZ", left=-100, top=2000, zoom=0)
+    pdf.drawString(72, 760, "Outside coordinates")
+    pdf.linkRect("", "outside", (-50, 700, 200, 720))
+    pdf.save()
+    report = inspect_pdf(output)
+    assert report["invalid_page_destinations"] == 0
+    assert report["invalid_annotation_rectangles"] == 1
+    assert report["invalid_destination_coordinates"] == 1
+
+
+def test_pdf_small_page_margins_use_more_readable_width(tmp_path):
+    from einkxt_book_converter.book_model import BookDocument, ContentNode
+    from einkxt_book_converter.exporters.pdf import export_pdf
+    # Compare actual first-line positions of the same content.
+    book = BookDocument(bodies=[ContentNode("body", children=[ContentNode("p", "Left margin")])])
+    offsets = {}
+    for size in ("A4", "A5", "A6"):
+        output = tmp_path / (size + ".pdf")
+        export_pdf(book, output, page_size=size)
+        transforms = []
+        page = PdfReader(output).pages[0]
+        def visitor(text, cm, tm, _font, _size):
+            if "Left margin" in text:
+                transforms.append(cm[4] + tm[4])
+        page.extract_text(visitor_text=visitor)
+        assert transforms
+        offsets[size] = transforms[0]
+    assert offsets["A6"] < offsets["A5"] < offsets["A4"]

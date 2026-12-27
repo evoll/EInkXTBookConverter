@@ -150,6 +150,8 @@ Stage 4.627: rendered both DOCX samples again; each has one visible source headi
 
 ## Native PDF navigation
 
+Stage 4.629: the five A4 conversions and an additional Castle Rackrent A6 conversion produced 1,431 internal annotations in total, with zero invalid page references, out-of-page annotation rectangles or destination coordinates. This checks geometric validity, not complete visual or semantic equivalence. Visual comparison of the A6 chapter and linked first endnote before and after the margin change shows a wider text column and readable underlined reference. The same source takes 222 pages instead of 377.
+
 Stage 4.623 adds an independent PDF destination check on the four pinned
 Gutenberg EPUBs and Standard Ebooks Castle Rackrent. Run it against the
 already verified caches:
