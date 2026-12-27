@@ -1,3 +1,10 @@
+## Stage 4.624 — External EPUB notes in native PDF and safe note loading
+
+- Render explicitly linked footnotes and endnotes outside the EPUB spine once in native PDF, including backlinks to every source reference. Preserve the source model, and respect the option to disable notes.
+- Rebase unique note-descendant IDs and confirmed relative links, and avoid accidental links into the owner chapter. Reject ambiguous resources and duplicate note targets, oversized or malformed/deep XML, and unsafe internal destinations.
+- Test shared note loading across Markdown, FB2, DOCX, ODT and PDF, including multiple references, disabled notes and malformed note resources.
+- Synchronize version 0.4.624 and Android build 4624. Desktop releases remain deferred.
+
 ## Stage 4.623 — Native PDF internal navigation and note backlinks
 
 - Map confirmed EPUB spine-local and cross-document fragment links to PDF page destinations, including chapter starts, FictionBook note targets and backlinks. Preserve the source model without renaming its IDs.

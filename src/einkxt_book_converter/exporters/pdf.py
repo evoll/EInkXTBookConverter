@@ -6,7 +6,7 @@ or embed the original EPUB/FB2 styling.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from io import BytesIO
 from pathlib import Path
 import posixpath
@@ -447,6 +447,16 @@ def export_pdf(book: BookDocument, path: Path, *, page_size: str = "A4") -> None
         from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, PageBreak
     except ImportError as exc:
         raise RuntimeError("PDF export requires the reportlab package.") from exc
+
+    # EPUB may keep explicitly referenced notes in XHTML resources outside
+    # the spine. Work on a private tree so the export does not modify input.
+    if book.source_format == "epub" and book.resources:
+        from ..engine.external_notes import clone_content, materialize_external_epub_notes, semantic_tokens
+        if (any(media.lower() in {"application/xhtml+xml", "text/html"} for media, _ in book.resources.values())
+                and any(_tag(node) == "a" and semantic_tokens(node) & {"noteref", "doc-noteref"}
+                        for node in book.walk())):
+            book = replace(book, bodies=[clone_content(body) for body in book.bodies])
+            materialize_external_epub_notes(book)
 
     regular_path, bold_path = _font_pair(reportlab)
     regular_name, bold_name = "EInkXT-Unicode", "EInkXT-Unicode-Bold"

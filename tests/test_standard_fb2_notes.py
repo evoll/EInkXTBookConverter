@@ -160,6 +160,26 @@ def test_epub_linked_notes_outside_spine_export_to_markdown(tmp_path, kind):
     odt_roundtrip = render_text(import_odt(odt), markdown=True)
     assert odt_roundtrip.count(f'[^{kind}-1]') == 3
     assert 'Outside note' in odt_roundtrip
+    from einkxt_book_converter.engine.native import convert_native
+    from einkxt_book_converter.conversion_options import ConversionOptions
+    from pypdf import PdfReader
+    pdf = tmp_path / 'out.pdf'
+    convert_native(source, pdf, clean=False)
+    reader = PdfReader(pdf)
+    assert len(reader.pages) == 2
+    assert sum((page.extract_text() or '').count('Outside note') for page in reader.pages) == 1
+    page_destinations = []
+    for page in reader.pages:
+        page_destinations.append(sorted(reader.get_page_number(
+            annotation.get_object()['/Dest'][0].get_object()) for annotation in page.get('/Annots', [])
+            if '/Dest' in annotation.get_object()))
+    assert page_destinations == [[0, 0, 1], [0]]
+    no_notes = tmp_path / 'without-notes.pdf'
+    convert_native(source, no_notes, clean=False, options=ConversionOptions(preserve_footnotes=False))
+    without_notes = PdfReader(no_notes)
+    assert all('Outside note' not in (page.extract_text() or '') for page in without_notes.pages)
+    assert not any('/Dest' in annotation.get_object() for page in without_notes.pages
+                   for annotation in page.get('/Annots', []))
 
 
 def test_native_fb3_roundtrip_preserves_standard_note_semantics(tmp_path):
