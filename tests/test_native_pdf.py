@@ -559,3 +559,62 @@ def test_pdf_markdown_tasks_and_multipage_list_item(tmp_path):
     assert "[ ] Pending task" in result
     assert result.count("long item text") == 1600
     assert "2. Last item" in result
+
+
+def test_pdf_inline_typography_uses_real_fonts_and_preserves_links(tmp_path):
+    source = tmp_path / "typography.html"
+    output = tmp_path / "typography.pdf"
+    source.write_text(
+        '<html><body><p>Normal <strong>Bold <em>Both</em> Tail</strong> '
+        '<em>Italic</em> <u>Underlined</u> <del>Deleted</del> '
+        'Base<sup>High</sup><sub>Low</sub> End '
+        '<a href="https://example.org/"><strong>Styled link</strong></a> '
+        '&lt;img src="bad"&gt;.</p>'
+        '<table><tr><th>Label</th><th><em>Italic header</em></th></tr>'
+        '<tr><td><strong>Cell bold</strong></td><td><s>Cell strike</s></td></tr></table>'
+        '</body></html>', encoding="utf-8")
+    convert_native(source, output, clean=False)
+    page = PdfReader(output).pages[0]
+    fonts = {}
+    font, size, rise = None, 0, 0
+    for operands, operation in page.get_contents().operations:
+        if operation == b"Tf":
+            font, size = operands
+        elif operation == b"Ts":
+            rise = operands[0]
+        elif operation == b"Tj":
+            for word in str(operands[0]).split():
+                fonts.setdefault(word, (font, size, rise))
+    extracted = page.extract_text()
+    for word in ("Normal", "Bold", "Both", "Tail", "Italic", "Underlined", "Deleted",
+                 "High", "Low", "End", "Styled", "Cell", "strike"):
+        assert word in extracted
+    assert '<img src="bad">' in ' '.join(extracted.split())
+    assert fonts['Normal'][0] != fonts['Bold'][0]
+    assert fonts['Bold'][0] == fonts['Tail'][0] == fonts['Styled'][0]
+    assert len({fonts[word][0] for word in ("Normal", "Bold", "Both", "Italic")}) == 4
+    assert fonts['High'][1] < fonts['Normal'][1]
+    assert fonts['Low'][1] < fonts['Normal'][1]
+    assert fonts['High'][2] > 0 > fonts['Low'][2]
+    assert fonts['End'][1:] == fonts['Normal'][1:]
+    annotations = [a.get_object() for a in page.get('/Annots', [])]
+    assert any(a.get('/A', {}).get('/URI') == 'https://example.org/' for a in annotations)
+
+
+def test_pdf_fictionbook_inline_styles_remain_balanced_at_image_break():
+    from einkxt_book_converter.book_model import ContentNode
+    from einkxt_book_converter.exporters.pdf import _paragraphs
+    from reportlab.platypus import Paragraph
+    from reportlab.lib.styles import getSampleStyleSheet
+
+    root = ContentNode('p', children=[ContentNode('emphasis', 'Before', children=[
+        ContentNode('image', tail='After'),
+        ContentNode('strikethrough', 'Crossed', tail='Inside'),
+    ], tail='Plain')])
+    blocks = list(_paragraphs(root, markup=True))
+    assert blocks[0] == ('p', '<i>Before</i>')
+    assert blocks[1][0] == 'image'
+    assert blocks[2] == ('p', '<i>After</i><i><strike>Crossed</strike></i><i>Inside</i>Plain')
+    for kind, content in blocks:
+        if kind == 'p':
+            Paragraph(content, getSampleStyleSheet()['BodyText'])

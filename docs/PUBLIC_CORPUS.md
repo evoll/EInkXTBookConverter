@@ -144,6 +144,8 @@ raster inclusion improved; PDF footer text is retained, simple tables render as 
 tables remain linearized, and the original DOCX rendering was not compared in Microsoft Word
 or LibreOffice. Stage 4.619: the pinned merged-cell DOCX reflow now displays a grid with a vertically merged notes cell; its rendered first page was inspected. This is partial visual acceptance, not full layout parity.
 
+Stage 4.626: inspected all four generated pages from direct native DOCX-to-PDF conversion of the two pinned bread samples. Images, both rectangular/merged tables and all numbered instructions are visible, without clipped text in these pages. Metadata titles can repeat the source heading or expose a filename fallback; this remains a separate layout issue. Original DOCX rendering was not compared on this pass.
+
 ## Native PDF navigation
 
 Stage 4.623 adds an independent PDF destination check on the four pinned

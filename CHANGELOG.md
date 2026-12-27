@@ -1,3 +1,11 @@
+## Stage 4.626 — Native PDF inline typography
+
+- Preserve semantic bold, italic, nested bold/italic, underline, strikeout, superscript and subscript in reflowed PDF, including FictionBook emphasis/strikethrough, mixed text, safe links and table cells.
+- Register real regular, bold, italic and bold-italic variants from supported local Unicode font families; on minimal installations prefer available Unicode fonts to Latin-only variants.
+- Generate balanced writer-owned markup even around image breaks; pass escaped source text without interpreting arbitrary markup or CSS.
+- Test actual PDF font and text-rise operators, safe link annotations and balanced formatting. Original source styles and font choices are not reproduced.
+- Synchronize version 0.4.626 and Android build 4626. Desktop releases remain deferred.
+
 ## Stage 4.625 — Native PDF list structure and HTML anchors
 
 - Render ordered and unordered lists as distinct items with bounded nested indentation; preserve explicit start and item values, reversed numbering, alphabetic and Roman markers, and Markdown task states. Keep custom list markers visible without duplicate bullets.

@@ -153,17 +153,29 @@ def _plan_navigation(book: BookDocument) -> _PdfNavigation:
     return navigation
 
 
-def _inline_text(text: str, markup: bool, href: str = "") -> str:
+_INLINE_FORMAT = {
+    "b": "b", "strong": "b", "i": "i", "em": "i", "emphasis": "i",
+    "u": "u", "s": "strike", "strike": "strike", "strikethrough": "strike", "del": "strike",
+    "sup": "super", "sub": "sub",
+}
+_INLINE_TAGS = {"span", "a", "code", "small", "br", "cite", "mark", *_INLINE_FORMAT}
+
+
+def _inline_text(text: str, markup: bool, href: str = "", formats: tuple[str, ...] = ()) -> str:
     if not markup:
         return text
     safe = escape(text).replace("\n", "<br/>")
+    # Emit only writer-owned balanced markup around each run. Image breaks,
+    # anchors and paragraph splitting never leave a formatting tag open.
+    for name in reversed(formats):
+        safe = f"<{name}>{safe}</{name}>"
     if href and text.strip():
         target = escape(href, {'"': '&quot;'})
-        return f'<link href="{target}"><u>{safe}</u></link>'
+        safe = f'<link href="{target}">{safe if "u" in formats else f"<u>{safe}</u>"}</link>'
     return safe
 
 
-def _inline_parts(node: ContentNode, *, markup: bool = False, href: str = "", navigation: _PdfNavigation | None = None):
+def _inline_parts(node: ContentNode, *, markup: bool = False, href: str = "", navigation: _PdfNavigation | None = None, formats: tuple[str, ...] = ()):
     """Keep embedded images and safe links at their source position."""
     tag = _tag(node)
     if markup and navigation and (anchor := navigation.anchor_markup(node)):
@@ -176,12 +188,16 @@ def _inline_parts(node: ContentNode, *, markup: bool = False, href: str = "", na
         return
     if tag == "a" and markup:
         href = navigation.destination(node) if navigation else _external_link(_link_value(node))
+    if markup and (format_tag := _INLINE_FORMAT.get(tag)) and format_tag not in formats:
+        # A conflicting nested sub/sup uses the innermost vertical position.
+        formats = tuple(name for name in formats if not (
+            format_tag in {"sub", "super"} and name in {"sub", "super"})) + (format_tag,)
     if node.text:
-        yield _inline_text(node.text, markup, href)
+        yield _inline_text(node.text, markup, href, formats)
     for child in node.children:
-        yield from _inline_parts(child, markup=markup, href=href, navigation=navigation)
+        yield from _inline_parts(child, markup=markup, href=href, navigation=navigation, formats=formats)
         if child.tail:
-            yield _inline_text(child.tail, markup, href)
+            yield _inline_text(child.tail, markup, href, formats)
 
 
 def _list_number(raw: str, fallback: int) -> int:
@@ -312,10 +328,9 @@ def _paragraphs(node: ContentNode, *, structured_tables: bool = True, markup: bo
         return
     # Generic containers (including table cells) may contain text directly
     # or mixed inline content. Keep it together until a block is encountered.
-    inline = {"span", "a", "em", "strong", "b", "i", "u", "sup", "sub", "code", "small", "br"}
     pending = [navigation.anchor_markup(node) if markup and navigation else "", _inline_text(node.text or "", markup)]
     for child in node.children:
-        if _tag(child) in inline:
+        if _tag(child) in _INLINE_TAGS:
             for part in _inline_parts(child, markup=markup, navigation=navigation):
                 if isinstance(part, ContentNode):
                     text = "".join(pending).strip()
@@ -402,7 +417,7 @@ def _simple_table_flowable(node: ContentNode, styles, max_width: float, max_heig
     spans = []
     vertical = []
     header = bool(rows[0].children) and all(_tag(cell) == "th" for cell in rows[0].children)
-    permitted = {"td", "th", "p", "span", "a", "em", "strong", "b", "i", "u", "sup", "sub", "code", "small", "br"}
+    permitted = {"td", "th", "p", *_INLINE_TAGS}
     for r, c, rs, cs, cell in placements:
         pending = [cell]
         while pending:
@@ -493,28 +508,30 @@ def _raster_flowable(book: BookDocument, node: ContentNode, max_width: float, ma
         return None
 
 
-def _font_pair(reportlab_module: object) -> tuple[Path, Path]:
-    """Locate a system Unicode TTF pair; fail rather than emit broken glyphs."""
+def _font_family(reportlab_module: object) -> tuple[Path, Path, Path, Path]:
+    """Select a Unicode font family without mixing different font metrics."""
     candidates = (
-        ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-         "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
-        ("/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
-         "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf"),
-        ("C:/Windows/Fonts/arial.ttf", "C:/Windows/Fonts/arialbd.ttf"),
-        ("C:/Windows/Fonts/calibri.ttf", "C:/Windows/Fonts/calibrib.ttf"),
-        ("/System/Library/Fonts/Supplemental/Arial.ttf",
-         "/System/Library/Fonts/Supplemental/Arial Bold.ttf"),
-        ("/Library/Fonts/Arial.ttf", "/Library/Fonts/Arial Bold.ttf"),
+        ("/usr/share/fonts/truetype/dejavu", "DejaVuSans.ttf", "DejaVuSans-Bold.ttf",
+         "DejaVuSans-Oblique.ttf", "DejaVuSans-BoldOblique.ttf"),
+        ("/usr/share/fonts/truetype/liberation2", "LiberationSans-Regular.ttf", "LiberationSans-Bold.ttf",
+         "LiberationSans-Italic.ttf", "LiberationSans-BoldItalic.ttf"),
+        ("/usr/share/fonts/truetype/liberation", "LiberationSans-Regular.ttf", "LiberationSans-Bold.ttf",
+         "LiberationSans-Italic.ttf", "LiberationSans-BoldItalic.ttf"),
+        ("C:/Windows/Fonts", "arial.ttf", "arialbd.ttf", "ariali.ttf", "arialbi.ttf"),
+        ("C:/Windows/Fonts", "calibri.ttf", "calibrib.ttf", "calibrii.ttf", "calibriz.ttf"),
+        ("/System/Library/Fonts/Supplemental", "Arial.ttf", "Arial Bold.ttf",
+         "Arial Italic.ttf", "Arial Bold Italic.ttf"),
+        ("/Library/Fonts", "Arial.ttf", "Arial Bold.ttf", "Arial Italic.ttf", "Arial Bold Italic.ttf"),
     )
-    for regular, bold in candidates:
-        regular_path, bold_path = Path(regular), Path(bold)
-        if regular_path.is_file() and bold_path.is_file():
-            return regular_path, bold_path
-    # ReportLab's bundled font is a last-resort Latin font. It is not
-    # assumed to cover Cyrillic; the Unicode regression test requires a
-    # suitable system font to be present in supported desktop environments.
+    for directory, *names in candidates:
+        regular, bold, italic, bold_italic = (Path(directory) / name for name in names)
+        if regular.is_file() and bold.is_file():
+            # A minimal font installation can lack italic variants; retain
+            # Unicode coverage instead of mixing in a Latin-only fallback.
+            return regular, bold, italic if italic.is_file() else regular, (
+                bold_italic if bold_italic.is_file() else bold)
     bundled = Path(reportlab_module.__file__).parent / "fonts"
-    return bundled / "Vera.ttf", bundled / "VeraBd.ttf"
+    return tuple(bundled / filename for filename in ("Vera.ttf", "VeraBd.ttf", "VeraIt.ttf", "VeraBI.ttf"))
 
 
 def export_pdf(book: BookDocument, path: Path, *, page_size: str = "A4") -> None:
@@ -540,13 +557,14 @@ def export_pdf(book: BookDocument, path: Path, *, page_size: str = "A4") -> None
             book = replace(book, bodies=[clone_content(body) for body in book.bodies])
             materialize_external_epub_notes(book)
 
-    regular_path, bold_path = _font_pair(reportlab)
     regular_name, bold_name = "EInkXT-Unicode", "EInkXT-Unicode-Bold"
+    italic_name, bold_italic_name = "EInkXT-Unicode-Italic", "EInkXT-Unicode-BoldItalic"
     if regular_name not in pdfmetrics.getRegisteredFontNames():
-        pdfmetrics.registerFont(TTFont(regular_name, str(regular_path)))
-        pdfmetrics.registerFont(TTFont(bold_name, str(bold_path)))
+        for name, font_path in zip((regular_name, bold_name, italic_name, bold_italic_name),
+                                   _font_family(reportlab)):
+            pdfmetrics.registerFont(TTFont(name, str(font_path)))
         pdfmetrics.registerFontFamily(regular_name, normal=regular_name, bold=bold_name,
-                                     italic=regular_name, boldItalic=bold_name)
+                                     italic=italic_name, boldItalic=bold_italic_name)
 
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
