@@ -31,14 +31,17 @@ def _inline_parts(node: ContentNode):
             yield child.tail
 
 
-def _paragraphs(node: ContentNode):
+def _paragraphs(node: ContentNode, *, structured_tables: bool = True):
     """Yield text blocks and embedded image nodes in source order."""
     tag = _tag(node)
+    if tag == "table" and structured_tables:
+        yield ("table", node)
+        return
     if tag == "tr":
         cells, images = [], []
         for child in node.children:
             if _tag(child) in {"td", "th"}:
-                parts = list(_paragraphs(child))
+                parts = list(_paragraphs(child, structured_tables=False))
                 cells.append(" ".join(text for kind, text in parts if kind != "image" and text))
                 images.extend(image for kind, image in parts if kind == "image")
         if cells:
@@ -88,11 +91,86 @@ def _paragraphs(node: ContentNode):
             if text:
                 yield ("p", text)
             pending.clear()
-            yield from _paragraphs(child)
+            yield from _paragraphs(child, structured_tables=structured_tables)
         pending.append(child.tail or "")
     text = "".join(pending).strip()
     if text:
         yield ("p", text)
+
+
+
+def _simple_table_flowable(node: ContentNode, styles, max_width: float, max_height: float):
+    """Return a bounded grid for ordinary rectangular text tables.
+
+    Merged cells, nested tables, image cells, captions, and oversized rows
+    fall back to the existing linearized representation rather than risking
+    missing text or a failed page layout.
+    """
+    from reportlab.lib import colors
+    from reportlab.platypus import LongTable, Paragraph, TableStyle
+
+    rows = []
+    if (node.text or "").strip():
+        return None
+    for child in node.children:
+        if (child.tail or "").strip():
+            return None
+        if _tag(child) == "tr":
+            rows.append(child)
+        elif _tag(child) in {"thead", "tbody", "tfoot"} and not (child.text or "").strip():
+            if any(_tag(row) != "tr" or (row.tail or "").strip() for row in child.children):
+                return None
+            rows.extend(child.children)
+        else:
+            return None
+    if not 1 <= len(rows) <= 300:
+        return None
+    columns = len(rows[0].children)
+    if not 2 <= columns <= 6 or max_width / columns < 48:
+        return None
+    width = max_width / columns
+    grid, row_heights = [], []
+    header = all(_tag(cell) == "th" for cell in rows[0].children)
+    permitted = {"td", "th", "p", "span", "a", "em", "strong", "b", "i", "u", "sup", "sub", "code", "small", "br"}
+    for row in rows:
+        if (row.text or "").strip() or len(row.children) != columns:
+            return None
+        rendered, heights = [], []
+        for cell in row.children:
+            if _tag(cell) not in {"td", "th"} or (cell.tail or "").strip():
+                return None
+            if any(cell.attributes.get(key, "1") != "1" for key in ("rowspan", "colspan")):
+                return None
+            pending = [cell]
+            while pending:
+                current = pending.pop()
+                if _tag(current) not in permitted:
+                    return None
+                pending.extend(current.children)
+            fragments = [text for kind, text in _paragraphs(cell, structured_tables=False) if text]
+            if sum(len(text) for text in fragments) > 500:
+                return None
+            contents = "<br/>".join(escape(text).replace("\n", "<br/>") for text in fragments)
+            style = styles["BookTableHeader"] if _tag(cell) == "th" else styles["BookTableCell"]
+            paragraph = Paragraph(contents, style)
+            height = paragraph.wrap(width - 10, max_height)[1] + 8
+            if height > max_height - 16:
+                return None
+            rendered.append(paragraph)
+            heights.append(height)
+        grid.append(rendered)
+        row_heights.append(max(heights))
+    table = LongTable(grid, colWidths=[width] * columns, repeatRows=int(header), hAlign="LEFT")
+    table.setStyle(TableStyle([
+        ("GRID", (0, 0), (-1, -1), .5, colors.HexColor("#a0a0a0")),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 5), ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+        ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+    ] + ([("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8e8e8"))] if header else [])))
+    # Header + next row must fit together on a fresh page.
+    if header and len(grid) > 1 and row_heights[0] + max(row_heights[1:]) > max_height:
+        return None
+    return table
 
 
 MAX_PDF_RASTER_PIXELS = 40_000_000
@@ -196,6 +274,8 @@ def export_pdf(book: BookDocument, path: Path, *, page_size: str = "A4") -> None
                               keepWithNext=True, spaceBefore=10, spaceAfter=6))
     styles.add(ParagraphStyle(name="BookBody", parent=styles["BodyText"], fontName=regular_name,
                               leading=15, spaceAfter=8))
+    styles.add(ParagraphStyle(name="BookTableCell", parent=styles["BookBody"], fontSize=9, leading=12, spaceAfter=0))
+    styles.add(ParagraphStyle(name="BookTableHeader", parent=styles["BookTableCell"], fontName=bold_name))
     page_sizes = {"A4": pagesizes.A4, "A5": pagesizes.A5, "A6": pagesizes.A6,
                   "LETTER": pagesizes.LETTER, "LEGAL": pagesizes.LEGAL}
     if page_size not in page_sizes:
@@ -218,10 +298,16 @@ def export_pdf(book: BookDocument, path: Path, *, page_size: str = "A4") -> None
         story.append(Paragraph(escape(", ".join(book.metadata.authors)), styles["BookAuthor"]))
         story.append(Spacer(1, 8))
     heading_tags = {"h1", "h2", "h3", "h4", "h5", "h6", "title", "subtitle"}
-    for body_index, body in enumerate(book.bodies):
-        if body_index:
-            story.append(PageBreak())
-        for kind, text in _paragraphs(body):
+    def append_blocks(blocks):
+        for kind, text in blocks:
+            if kind == "table":
+                table = _simple_table_flowable(text, styles, document.width - 12, document.height - 12)
+                if table is None:
+                    append_blocks(_paragraphs(text, structured_tables=False))
+                else:
+                    story.append(table)
+                    story.append(Spacer(1, 8))
+                continue
             if kind == "image":
                 image = _raster_flowable(book, text, document.width - 12, document.height - 24, raster_budget)
                 alt = text.attributes.get("alt", "").strip()
@@ -240,6 +326,10 @@ def export_pdf(book: BookDocument, path: Path, *, page_size: str = "A4") -> None
             safe = escape(text).replace("\n", "<br/>")
             style = styles["BookHeading"] if kind in heading_tags else styles["BookBody"]
             story.append(Paragraph(safe, style))
+    for body_index, body in enumerate(book.bodies):
+        if body_index:
+            story.append(PageBreak())
+        append_blocks(_paragraphs(body))
     if not story:
         story.append(Paragraph("No extractable text content.", styles["BookBody"]))
     document.build(story)

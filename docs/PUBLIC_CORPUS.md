@@ -138,10 +138,10 @@ with PDF pages produced through EPUB reflow. Page counts and images can
 differ. The report does not assign a visual-fidelity score. The source remains
 unchanged. Review links, notes, reading order and tables manually.
 
-Stages 4.615–4.616: inspected both pages of the pinned two-column PDF reflow and
+Stages 4.615–4.617: inspected both pages of the pinned two-column PDF reflow and
 the two pinned DOCX samples through EPUB to PDF. Visual paragraph spacing and
-raster inclusion improved; PDF footer text is retained, table rows are still
-linearized, and the original DOCX rendering was not compared in Microsoft Word
+raster inclusion improved; PDF footer text is retained, simple tables render as grids while merged-cell
+tables remain linearized, and the original DOCX rendering was not compared in Microsoft Word
 or LibreOffice. This is partial visual acceptance, not full layout parity.
 
 ## Combined acceptance summary

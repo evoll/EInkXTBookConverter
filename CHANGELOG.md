@@ -1,3 +1,10 @@
+## Stage 4.617 — Native PDF text tables
+
+- Render bounded rectangular text tables as readable grids with wrapping, Unicode cell text and repeated explicit header rows across pages.
+- Retain the linearized fallback for merged or nested cells, image-containing tables, oversized rows and narrow pages.
+- Verify table text and drawn grid lines through PDF extraction and inspect a pinned public DOCX reflow; the second merged-cell sample still uses the fallback.
+- Synchronize version 0.4.617 and Android build 4617. Desktop releases remain deferred.
+
 ## Stage 4.616 — Native PDF raster illustrations and version audit
 
 - Render embedded raster illustrations in native PDF reflow, including images nested in text paragraphs. Keep original text and image order outside linearized table rows.

@@ -271,3 +271,38 @@ def test_native_pdf_raster_budget_preserves_alt_fallback(tmp_path, monkeypatch):
     reader = PdfReader(destination)
     assert not reader.pages[0].images
     assert "Budget-limited picture" in reader.pages[0].extract_text()
+
+
+def test_native_pdf_real_grid_for_simple_table_and_fallback_for_merged_cells(tmp_path):
+    from pypdf.generic import ContentStream
+    source = tmp_path / "table.html"
+    output = tmp_path / "table.pdf"
+    source.write_text("<html><body><p>Table before.</p><table><tr><th>Header one</th><th>Header two</th></tr>"
+                      "<tr><td>First value</td><td>Second value</td></tr></table>"
+                      "<table><tr><td colspan='2'>Merged value</td></tr><tr><td>Third value</td><td>Fourth value</td></tr></table>"
+                      "<p>Table after.</p></body></html>", encoding="utf-8")
+    convert_native(source, output, clean=False)
+    reader = PdfReader(output)
+    page = reader.pages[0]
+    text = page.extract_text()
+    assert all(value in text for value in ("Header one", "Header two", "First value", "Second value", "Merged value", "Third value", "Fourth value"))
+    assert "First value | Second value" not in text
+    assert "Third value | Fourth value" in text
+    assert sum(op == b"l" for _, op in ContentStream(page.get_contents(), reader).operations) >= 4
+
+
+def test_native_pdf_table_header_repeats_and_rows_fit_small_pages(tmp_path):
+    from einkxt_book_converter.book_model import BookDocument, ContentNode
+    from einkxt_book_converter.exporters.pdf import export_pdf
+    heading = ContentNode("tr", children=[ContentNode("th", text="Column alpha"), ContentNode("th", text="Column beta")])
+    rows = [heading] + [ContentNode("tr", children=[ContentNode("td", text=f"Cell {i:03d} alpha"),
+                                                     ContentNode("td", text=f"Cell {i:03d} beta with several words")]) for i in range(40)]
+    book = BookDocument(bodies=[ContentNode("body", children=[ContentNode("table", children=rows)])])
+    destination = tmp_path / "long.pdf"
+    export_pdf(book, destination, page_size="A6")
+    reader = PdfReader(destination)
+    pages = [page.extract_text() for page in reader.pages]
+    assert len(pages) > 1
+    assert all("Column alpha" in page and "Column beta" in page for page in pages)
+    all_text = " ".join(pages)
+    assert all(f"Cell {i:03d} alpha" in all_text for i in range(40))
