@@ -658,3 +658,39 @@ def test_pdf_does_not_duplicate_first_title_but_keeps_later_occurrences(tmp_path
     assert text.count("Actual title") == 2
     assert text.index("Actual title") < text.index("Author name") < text.index("Body text")
     assert len(book.bodies[0].children) == 3
+
+
+def test_pdf_preserves_code_indentation_quote_paragraphs_and_long_lines(tmp_path):
+    source = tmp_path / "blocks.html"
+    output = tmp_path / "blocks.pdf"
+    source.write_text('<p>Before blocks.</p><blockquote><p>First quote paragraph.</p>'
+                      '<p>Second quote paragraph.</p></blockquote>'
+                      '<pre>root\n    child\n\tmore\n\nend\n' + "W" * 300 +
+                      '</pre><p>After blocks.</p>', encoding="utf-8")
+    convert_native(source, output, clean=False, options=ConversionOptions(pdf_page_size="A6"))
+    reader = PdfReader(output)
+    result = "\n".join(page.extract_text() or "" for page in reader.pages)
+    assert "First quote paragraph.\nSecond quote paragraph." in result
+    assert "root\n    child\n    more" in result.replace("\xa0", " ")
+    assert result.count("W") == 300
+    assert "After blocks." in result
+    # A6 has less than 175 points of usable horizontal space. The
+    # 300-character token must be split into short rendered lines.
+    assert max(line.count("W") for line in result.splitlines()) <= 40
+
+
+def test_pdf_preserves_fictionbook_stanzas_and_verse_lines(tmp_path):
+    source = tmp_path / "verse.fb2"
+    output = tmp_path / "verse.pdf"
+    source.write_text('<FictionBook><body><section><title><p>Poetry</p></title>'
+                      '<poem><stanza><v>First line</v><v>  Indented line</v></stanza>'
+                      '<stanza><v>Third line</v></stanza></poem>'
+                      '<empty-line/><p>End text.</p></section></body></FictionBook>', encoding="utf-8")
+    convert_native(source, output, clean=False)
+    reader = PdfReader(output)
+    result = "\n".join(page.extract_text() or "" for page in reader.pages)
+    assert "First line" in result and "Indented line" in result and "Third line" in result
+    assert result.index("First line") < result.index("Indented line") < result.index("Third line") < result.index("End text.")
+    # Every verse is a separate text line rather than a single flattened run.
+    assert "First line" in [line.strip() for line in result.splitlines()]
+    assert "Third line" in [line.strip() for line in result.splitlines()]

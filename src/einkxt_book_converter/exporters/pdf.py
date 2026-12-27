@@ -161,10 +161,17 @@ _INLINE_FORMAT = {
 _INLINE_TAGS = {"span", "a", "code", "small", "br", "cite", "mark", *_INLINE_FORMAT}
 
 
-def _inline_text(text: str, markup: bool, href: str = "", formats: tuple[str, ...] = ()) -> str:
+def _inline_text(text: str, markup: bool, href: str = "", formats: tuple[str, ...] = (), preserve_space: bool = False) -> str:
     if not markup:
         return text
-    safe = escape(text).replace("\n", "<br/>")
+    safe = escape(text.expandtabs(4) if preserve_space else text)
+    if preserve_space:
+        # Keep indentation and repeated spaces, but allow a normal break at
+        # the end of each run (long tokens can still split in Paragraph).
+        safe = re.sub(r" +", lambda match: "&#160;" * (len(match[0]) - 1) + " "
+                      if len(match[0]) > 1 else " ", safe)
+        safe = re.sub(r"(?m)^ ", "&#160;", safe)
+    safe = safe.replace("\n", "<br/>")
     # Emit only writer-owned balanced markup around each run. Image breaks,
     # anchors and paragraph splitting never leave a formatting tag open.
     for name in reversed(formats):
@@ -175,7 +182,7 @@ def _inline_text(text: str, markup: bool, href: str = "", formats: tuple[str, ..
     return safe
 
 
-def _inline_parts(node: ContentNode, *, markup: bool = False, href: str = "", navigation: _PdfNavigation | None = None, formats: tuple[str, ...] = ()):
+def _inline_parts(node: ContentNode, *, markup: bool = False, href: str = "", navigation: _PdfNavigation | None = None, formats: tuple[str, ...] = (), preserve_space: bool = False):
     """Keep embedded images and safe links at their source position."""
     tag = _tag(node)
     if markup and navigation and (anchor := navigation.anchor_markup(node)):
@@ -193,11 +200,11 @@ def _inline_parts(node: ContentNode, *, markup: bool = False, href: str = "", na
         formats = tuple(name for name in formats if not (
             format_tag in {"sub", "super"} and name in {"sub", "super"})) + (format_tag,)
     if node.text:
-        yield _inline_text(node.text, markup, href, formats)
+        yield _inline_text(node.text, markup, href, formats, preserve_space)
     for child in node.children:
-        yield from _inline_parts(child, markup=markup, href=href, navigation=navigation, formats=formats)
+        yield from _inline_parts(child, markup=markup, href=href, navigation=navigation, formats=formats, preserve_space=preserve_space)
         if child.tail:
-            yield _inline_text(child.tail, markup, href, formats)
+            yield _inline_text(child.tail, markup, href, formats, preserve_space)
 
 
 def _list_number(raw: str, fallback: int) -> int:
@@ -243,6 +250,18 @@ def _list_marker(node: ContentNode, item: ContentNode, number: int) -> str:
 def _paragraphs(node: ContentNode, *, structured_tables: bool = True, markup: bool = False, navigation: _PdfNavigation | None = None, list_depth: int = 0):
     """Yield text blocks and embedded image nodes in source order."""
     tag = _tag(node)
+    # The EPUB writer stores these FictionBook semantics on their XHTML
+    # equivalents. Only recognize an expected tag/semantic combination.
+    original = node.attributes.get("data-einkxt-fb2-tag")
+    if (tag, original) in {("p", "v"), ("div", "stanza"), ("blockquote", "poem"), ("p", "empty-line")}:
+        tag = original
+    if tag == "empty-line" and ((node.text or "").strip() or node.children):
+        tag = "p"  # preserve unexpected visible content in malformed source
+    if tag == "empty-line":
+        if markup and navigation and (anchor := navigation.anchor_markup(node)):
+            yield ("p", anchor)
+        yield ("p", "")
+        return
     if tag in {"ol", "ul"}:
         # Keep item boundaries and nested-list order. Use bounded indentation
         # rather than unbreakable compound flowables for very long items.
@@ -301,9 +320,9 @@ def _paragraphs(node: ContentNode, *, structured_tables: bool = True, markup: bo
             for image in images:
                 yield ("image", image)
             return
-    if tag in {"p", "h1", "h2", "h3", "h4", "h5", "h6", "title", "subtitle", "blockquote", "pre"}:
+    if tag in {"p", "h1", "h2", "h3", "h4", "h5", "h6", "title", "subtitle", "pre", "v"}:
         pending = []
-        for part in _inline_parts(node, markup=markup, navigation=navigation):
+        for part in _inline_parts(node, markup=markup, navigation=navigation, preserve_space=tag in {"pre", "v"}):
             if isinstance(part, ContentNode):
                 text = "".join(pending).strip()
                 if text:
@@ -328,14 +347,16 @@ def _paragraphs(node: ContentNode, *, structured_tables: bool = True, markup: bo
         return
     # Generic containers (including table cells) may contain text directly
     # or mixed inline content. Keep it together until a block is encountered.
+    block_kind = "quote" if tag in {"blockquote", "cite", "epigraph"} else "p"
     pending = [navigation.anchor_markup(node) if markup and navigation else "", _inline_text(node.text or "", markup)]
     for child in node.children:
-        if _tag(child) in _INLINE_TAGS:
+        if (_tag(child) in _INLINE_TAGS and not
+                (_tag(child) == "cite" and any(_tag(part) not in _INLINE_TAGS for part in child.children))):
             for part in _inline_parts(child, markup=markup, navigation=navigation):
                 if isinstance(part, ContentNode):
                     text = "".join(pending).strip()
                     if text:
-                        yield ("p", text)
+                        yield (block_kind, text)
                     pending.clear()
                     yield ("image", part)
                 else:
@@ -343,13 +364,18 @@ def _paragraphs(node: ContentNode, *, structured_tables: bool = True, markup: bo
         else:
             text = "".join(pending).strip()
             if text:
-                yield ("p", text)
+                yield (block_kind, text)
             pending.clear()
-            yield from _paragraphs(child, structured_tables=structured_tables, markup=markup, navigation=navigation, list_depth=list_depth)
+            for kind, content in _paragraphs(child, structured_tables=structured_tables, markup=markup,
+                                              navigation=navigation, list_depth=list_depth):
+                yield (block_kind if kind == "p" and content else kind, content)
         pending.append(_inline_text(child.tail or "", markup))
     text = "".join(pending).strip()
     if text:
-        yield ("p", text)
+        yield (block_kind, text)
+
+    if tag == "stanza":
+        yield ("p", "")
 
 
 
@@ -534,6 +560,18 @@ def _font_family(reportlab_module: object) -> tuple[Path, Path, Path, Path]:
     return tuple(bundled / filename for filename in ("Vera.ttf", "VeraBd.ttf", "VeraIt.ttf", "VeraBI.ttf"))
 
 
+def _monospace_font() -> Path | None:
+    for name in ("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+                 "/usr/share/fonts/truetype/liberation2/LiberationMono-Regular.ttf",
+                 "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",
+                 "C:/Windows/Fonts/consola.ttf",
+                 "/System/Library/Fonts/Supplemental/Courier New.ttf"):
+        path = Path(name)
+        if path.is_file():
+            return path
+    return None
+
+
 def _title_already_present(book: BookDocument) -> bool:
     """Suppress only an exact title matching the first visible text block.
 
@@ -587,6 +625,14 @@ def export_pdf(book: BookDocument, path: Path, *, page_size: str = "A4") -> None
         pdfmetrics.registerFontFamily(regular_name, normal=regular_name, bold=bold_name,
                                      italic=italic_name, boldItalic=bold_italic_name)
 
+    mono_name = regular_name
+    if mono_path := _monospace_font():
+        mono_name = "EInkXT-Mono"
+        if mono_name not in pdfmetrics.getRegisteredFontNames():
+            pdfmetrics.registerFont(TTFont(mono_name, str(mono_path)))
+            pdfmetrics.registerFontFamily(mono_name, normal=mono_name, bold=mono_name,
+                                         italic=mono_name, boldItalic=mono_name)
+
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     styles = getSampleStyleSheet()
@@ -598,6 +644,10 @@ def export_pdf(book: BookDocument, path: Path, *, page_size: str = "A4") -> None
                               keepWithNext=True, spaceBefore=10, spaceAfter=6))
     styles.add(ParagraphStyle(name="BookBody", parent=styles["BodyText"], fontName=regular_name,
                               leading=15, spaceAfter=8))
+    styles.add(ParagraphStyle(name="BookPre", parent=styles["BookBody"], fontName=mono_name,
+                              fontSize=9, leading=12, leftIndent=8, splitLongWords=True))
+    styles.add(ParagraphStyle(name="BookQuote", parent=styles["BookBody"], leftIndent=16, rightIndent=8))
+    styles.add(ParagraphStyle(name="BookVerse", parent=styles["BookBody"], leftIndent=16, leading=14, spaceAfter=0))
     for depth in range(1, 6):
         styles.add(ParagraphStyle(name=f"BookList{depth}", parent=styles["BookBody"],
                                   leftIndent=depth * 10, spaceAfter=4))
@@ -666,6 +716,8 @@ def export_pdf(book: BookDocument, path: Path, *, page_size: str = "A4") -> None
                 style = styles["BookAnchor"]
             elif kind.startswith("list-"):
                 style = styles["BookList" + kind.split("-", 1)[1]]
+            elif kind in {"pre", "quote", "v"}:
+                style = styles[{"pre": "BookPre", "quote": "BookQuote", "v": "BookVerse"}[kind]]
             else:
                 style = styles["BookHeading"] if kind in heading_tags else styles["BookBody"]
             story.append(Paragraph(safe, style))

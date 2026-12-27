@@ -1,3 +1,10 @@
+## Stage 4.628 — Native PDF preformatted text, quotes and verses
+
+- Retain indentation, tabs (four spaces), repeated spaces and newlines in preformatted blocks with a local monospace font when available. Allow long lines to wrap on narrow page sizes.
+- Preserve distinct paragraphs in block quotations, and indent ordinary quote text. Retain FictionBook verse line boundaries, stanza spacing and explicit empty lines, including equivalent exporter-tagged XHTML.
+- Verify selectable text, quote paragraphs, indented code, long-line bounds and verse order. Exact CSS and mixed nested block layout are not reproduced.
+- Synchronize version 0.4.628 and Android build 4628. Desktop releases remain deferred.
+
 ## Stage 4.627 — Title provenance and native PDF title deduplication
 
 - Distinguish filename-inferred metadata from explicitly supplied titles in standalone HTML, DOCX, ODT, RTF and PDF imports. Keep filename fallback in document metadata without inserting it into native PDF or plain-text reading order.
