@@ -25,6 +25,9 @@ jobs:
       - name: Check links and notes through round trips
         if: always()
         run: python tools/navigation_corpus_smoke.py --download --cache "$RUNNER_TEMP/navigation" --report "$RUNNER_TEMP/navigation-report.json"
+      - name: Verify native PDF internal destinations on pinned editions
+        if: always()
+        run: python tools/pdf_navigation_corpus.py --gutenberg-cache "$RUNNER_TEMP/corpus" --extended-cache "$RUNNER_TEMP/extended-corpus" --report "$RUNNER_TEMP/pdf-navigation-report.json"
       - name: Install browser test dependencies
         if: always()
         run: |
@@ -51,6 +54,7 @@ jobs:
             ${{ runner.temp }}/corpus-report.json
             ${{ runner.temp }}/extended-report.json
             ${{ runner.temp }}/navigation-report.json
+            ${{ runner.temp }}/pdf-navigation-report.json
             ${{ runner.temp }}/browser-navigation-report.json
             ${{ runner.temp }}/corpus-summary.json
           if-no-files-found: warn

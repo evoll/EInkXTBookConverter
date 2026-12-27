@@ -1,3 +1,10 @@
+## Stage 4.623 — Native PDF internal navigation and note backlinks
+
+- Map confirmed EPUB spine-local and cross-document fragment links to PDF page destinations, including chapter starts, FictionBook note targets and backlinks. Preserve the source model without renaming its IDs.
+- Keep ambiguous, missing and table-cell targets as visible text rather than producing invalid or misleading PDF links. Underline clickable external and internal links for visibility.
+- Verify navigation after paragraph splitting, duplicate IDs, encoded EPUB paths, empty anchors and linearized tables. Add pinned public EPUB-to-PDF destination coverage to the corpus workflow.
+- Synchronize version 0.4.623 and Android build 4623. Desktop releases remain deferred.
+
 ## Stage 4.622 — Bilingual public beta user guides
 
 - Add equivalent Russian and English quick-start guides covering installation, local/server conversion, compound archives, reader profiles, OCR, DRM, privacy, browser saving limitations and safe issue reporting.

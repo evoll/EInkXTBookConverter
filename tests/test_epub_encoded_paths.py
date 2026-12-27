@@ -126,6 +126,17 @@ def test_epub_export_remaps_internal_spine_links_after_chapter_renaming(tmp_path
             chapter = archive.read("OEBPS/text/chapter-0001.xhtml").decode("utf-8")
             assert 'href="chapter-0002.xhtml#target"' in chapter
 
+    from einkxt_book_converter.engine.native import convert_native
+    from pypdf import PdfReader
+    pdf_output = tmp_path / "cross-spine.pdf"
+    convert_native(source, pdf_output, clean=False)
+    reader = PdfReader(pdf_output)
+    assert len(reader.pages) == 2
+    links = [annotation.get_object() for annotation in reader.pages[0]["/Annots"]]
+    assert len(links) == 1
+    assert links[0]["/Dest"][0].idnum == reader.pages[1].indirect_reference.idnum
+    assert "Destination" in reader.pages[1].extract_text()
+
 
 def test_epub_member_path_rejects_backslash_and_nul(tmp_path: Path):
     import pytest

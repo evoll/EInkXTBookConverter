@@ -393,3 +393,128 @@ def test_native_pdf_rejects_nonpassive_or_malformed_link_targets(tmp_path):
     assert not _pdf_uri_links(reader)
     text = " ".join(page.extract_text() or "" for page in reader.pages)
     assert all(f"Retained {i}" in text for i in range(len(bad)))
+
+
+def _pdf_internal_destinations(reader):
+    page_ids = {page.indirect_reference.idnum: index for index, page in enumerate(reader.pages)}
+    return [[page_ids[annotation.get_object()["/Dest"][0].idnum]
+             for annotation in page.get("/Annots", []) if "/Dest" in annotation.get_object()]
+            for page in reader.pages]
+
+
+def test_native_pdf_scoped_links_notes_and_cross_document_targets(tmp_path):
+    from copy import deepcopy
+    from einkxt_book_converter.book_model import BookDocument, ContentNode
+    from einkxt_book_converter.exporters.pdf import export_pdf
+
+    def link(text, href, **attrs):
+        return ContentNode("a", text=text, attributes={"href": href, **attrs}, tail="; ")
+
+    first = ContentNode("body", children=[
+        ContentNode("p", text="First chapter", attributes={"id": "same"}),
+        ContentNode("p", children=[
+            link("Note reference", "../Notes/two.xhtml#%D1%81%D0%BD%D0%BE%D1%81%D0%BA%D0%B0", id="reference"),
+            link("Chapter start", "../Notes/two.xhtml"),
+            link("Local first", "#same"),
+            link("Missing local", "#сноска"),
+        ]),
+    ])
+    second = ContentNode("body", children=[
+        ContentNode("p", text="Second chapter", attributes={"id": "same"}),
+        ContentNode("section", attributes={"id": "сноска"}, children=[
+            ContentNode("p", text="Note body ", children=[link("Back to reference", "../Text/one.xhtml#reference")]),
+        ]),
+        ContentNode("p", children=[link("Local second", "#same")]),
+    ])
+    book = BookDocument(bodies=[first, second], source_format="epub",
+                        properties={"epub_spine_files": ["Text/one.xhtml", "Notes/two.xhtml"]})
+    snapshot = deepcopy(book.bodies)
+    output = tmp_path / "scoped.pdf"
+    export_pdf(book, output)
+    reader = PdfReader(output)
+    assert len(reader.pages) == 2
+    assert _pdf_internal_destinations(reader) == [[1, 1, 0], [0, 1]]
+    assert "Missing local" in reader.pages[0].extract_text()
+    assert "Note body" in reader.pages[1].extract_text()
+    assert book.bodies == snapshot
+    assert any("1 unresolved" in message for message in book.diagnostics)
+
+
+def test_native_pdf_duplicate_and_table_targets_remain_text(tmp_path):
+    from einkxt_book_converter.book_model import BookDocument, ContentNode
+    from einkxt_book_converter.exporters.pdf import export_pdf
+
+    def link(text, href):
+        return ContentNode("a", text=text, attributes={"href": href}, tail="; ")
+
+    body = ContentNode("body", children=[
+        ContentNode("p", children=[link("Duplicate link", "#duplicate"),
+                                   link("Table target link", "#cell"),
+                                   link("Legacy named target", "#legacy"),
+                                   link("Empty target link", "#empty")]),
+        ContentNode("p", text="Duplicate one", attributes={"id": "duplicate"}),
+        ContentNode("p", text="Duplicate two", attributes={"id": "duplicate"}),
+        ContentNode("p", children=[ContentNode("a", attributes={"name": "legacy"}, tail="Legacy target text")]),
+        ContentNode("p", attributes={"id": "empty"}),
+        ContentNode("table", children=[ContentNode("tr", children=[
+            ContentNode("td", attributes={"id": "cell"}, text="Cell target"),
+            ContentNode("td", children=[link("Table link to legacy", "#legacy")]),
+        ])]),
+    ])
+    book = BookDocument(bodies=[body])
+    output = tmp_path / "ambiguous.pdf"
+    export_pdf(book, output)
+    reader = PdfReader(output)
+    assert _pdf_internal_destinations(reader) == [[0, 0, 0]]
+    assert not _pdf_uri_links(reader)
+    text = reader.pages[0].extract_text()
+    assert all(value in text for value in ("Duplicate link", "Table target link", "Cell target", "Legacy target text"))
+    assert any("2 unresolved" in message for message in book.diagnostics)
+
+
+def test_native_pdf_fictionbook_cross_body_notes(tmp_path):
+    from einkxt_book_converter.book_model import BookDocument, ContentNode
+    from einkxt_book_converter.exporters.pdf import export_pdf
+    xlink = "{http://www.w3.org/1999/xlink}href"
+    body = ContentNode("body", children=[ContentNode("p", text="Book ", children=[
+        ContentNode("a", text="Note", attributes={"id": "ref", xlink: "#note"})
+    ])])
+    notes = ContentNode("body", children=[ContentNode("section", attributes={"id": "note"}, children=[
+        ContentNode("p", text="Footnote text ", children=[ContentNode("a", text="Return", attributes={xlink: "#ref"})])
+    ])])
+    output = tmp_path / "fictionbook.pdf"
+    export_pdf(BookDocument(bodies=[body, notes], source_format="fb2"), output)
+    assert _pdf_internal_destinations(PdfReader(output)) == [[1], [0]]
+
+
+def test_native_pdf_long_paragraph_anchor_follows_page_split(tmp_path):
+    from einkxt_book_converter.book_model import BookDocument, ContentNode
+    from einkxt_book_converter.exporters.pdf import export_pdf
+    body = ContentNode("body", children=[
+        ContentNode("p", children=[ContentNode("a", text="Find the target", attributes={"href": "#later"})]),
+        ContentNode("p", text="Repeated filler text for page layout. " * 300, children=[
+            ContentNode("span", attributes={"id": "later"}, text="Unique anchored destination"),
+        ]),
+    ])
+    output = tmp_path / "long-anchor.pdf"
+    export_pdf(BookDocument(bodies=[body]), output, page_size="A6")
+    reader = PdfReader(output)
+    page_index = next(i for i, p in enumerate(reader.pages) if "Unique anchored destination" in p.extract_text())
+    assert page_index > 0
+    assert _pdf_internal_destinations(reader)[0] == [page_index]
+
+
+def test_pdf_navigation_corpus_inspector_counts_local_destinations(tmp_path):
+    from tools.pdf_navigation_corpus import inspect_pdf
+    output = tmp_path / "navigation-report.pdf"
+    pdf = canvas.Canvas(str(output), pagesize=A4)
+    pdf.bookmarkPage("first")
+    pdf.drawString(72, 760, "Local and external links")
+    pdf.linkRect("", "second", (72, 700, 200, 720))
+    pdf.linkURL("https://example.org/", (72, 650, 200, 670))
+    pdf.showPage()
+    pdf.bookmarkPage("second")
+    pdf.drawString(72, 760, "Destination")
+    pdf.linkRect("", "first", (72, 700, 200, 720))
+    pdf.save()
+    assert inspect_pdf(output) == {"pages": 2, "pdf_internal_annotations": 2, "invalid_page_destinations": 0}

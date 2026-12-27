@@ -144,6 +144,23 @@ raster inclusion improved; PDF footer text is retained, simple tables render as 
 tables remain linearized, and the original DOCX rendering was not compared in Microsoft Word
 or LibreOffice. Stage 4.619: the pinned merged-cell DOCX reflow now displays a grid with a vertically merged notes cell; its rendered first page was inspected. This is partial visual acceptance, not full layout parity.
 
+## Native PDF navigation
+
+Stage 4.623 adds an independent PDF destination check on the four pinned
+Gutenberg EPUBs and Standard Ebooks Castle Rackrent. Run it against the
+already verified caches:
+
+```sh
+python tools/pdf_navigation_corpus.py --gutenberg-cache /path/to/corpus   --extended-cache /path/to/extended-corpus --report pdf-navigation-report.json
+```
+
+The check requires the source's pinned minimum resolved links and at least
+as many PDF internal annotations, with every destination referencing an
+actual output page. A wrapped or nested link can generate multiple annotations;
+this does not prove that every link has the right semantic target. Targeted
+regression fixtures also verify exact destination pages, scoped IDs, and
+footnote backlinks. Manual reader and layout verification remains separate.
+
 ## Combined acceptance summary
 
 After producing the four reports, validate coverage and summarize failures with

@@ -6,8 +6,10 @@ or embed the original EPUB/FB2 styling.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from io import BytesIO
 from pathlib import Path
+import posixpath
 import re
 import unicodedata
 from urllib.parse import quote, unquote, urlsplit
@@ -42,19 +44,130 @@ def _external_link(value: str) -> str:
     return quote(value, safe=":/?#[]@!$&'()*+,;=%")
 
 
+def _link_value(node: ContentNode) -> str:
+    return node.attributes.get("href") or node.attributes.get("{http://www.w3.org/1999/xlink}href") or ""
+
+
+def _internal_parts(value: str):
+    """Parse passive local references without fetching or opening any path."""
+    if not value or len(value) > 4096 or re.search(r"[\x00-\x20\x7f\\]|%(?![0-9A-Fa-f]{2})", value):
+        return None
+    try:
+        parts = urlsplit(value)
+        if parts.scheme or parts.netloc or parts.query or value.startswith(("/", "//")):
+            return None
+        path, fragment = unquote(parts.path, errors="strict"), unquote(parts.fragment, errors="strict")
+    except (ValueError, UnicodeError):
+        return None
+    if path.startswith("/") or "\\" in path or any(unicodedata.category(c) in {"Cc", "Cf", "Cs"} for c in path + fragment):
+        return None
+    return (path, fragment) if path or fragment else None
+
+
+@dataclass
+class _PdfNavigation:
+    anchors: dict[int, str] = field(default_factory=dict)
+    links: dict[int, str] = field(default_factory=dict)
+
+    def anchor_markup(self, node: ContentNode) -> str:
+        name = self.anchors.get(id(node))
+        return f'<a name="{name}"/>' if name else ""
+
+    def destination(self, node: ContentNode) -> str:
+        return self.links.get(id(node), "") or _external_link(_link_value(node))
+
+
+def _plan_navigation(book: BookDocument) -> _PdfNavigation:
+    """Map unique rendered destinations in source-document scope.
+
+    Table targets are deliberately excluded: repeated header rows and the
+    linear fallback cannot guarantee a single cell coordinate. Links in
+    cells can still refer to rendered destinations outside the table.
+    """
+    navigation = _PdfNavigation()
+    raw_paths = book.properties.get("epub_spine_files", [])
+    scoped = isinstance(raw_paths, list) and len(raw_paths) == len(book.bodies) and bool(raw_paths)
+    paths = []
+    for value in raw_paths if scoped else [""] * len(book.bodies):
+        parsed = _internal_parts(value) if isinstance(value, str) else None
+        paths.append(posixpath.normpath(parsed[0]) if parsed and parsed[0] and not parsed[1] else "")
+    path_indices: dict[str, int | None] = {}
+    for index, path in enumerate(paths):
+        if path:
+            path_indices[path] = None if path in path_indices else index
+
+    local_ids: list[dict[str, int | None]] = []
+    global_ids: dict[str, int | None] = {}
+    eligible: set[int] = set()
+    references: list[tuple[int, int, str, str]] = []
+    # Explicit stack also keeps input traversal independent of Python's recursion limit.
+    for index, body in enumerate(book.bodies):
+        names: dict[str, int | None] = {}
+        local_ids.append(names)
+        pending = [(body, True)]
+        while pending:
+            node, allowed = pending.pop()
+            node_id = id(node)
+            tag = _tag(node)
+            allowed = allowed and tag not in {"table", "tr"}
+            identifiers = {node.attributes.get("id"), node.attributes.get("{http://www.w3.org/XML/1998/namespace}id")}
+            if tag == "a":
+                identifiers.add(node.attributes.get("name"))
+                if parsed := _internal_parts(_link_value(node)):
+                    references.append((index, node_id, *parsed))
+            identifiers.difference_update({None, ""})
+            if allowed and (identifiers or node is body):
+                eligible.add(node_id)
+            for ident in identifiers:
+                names[ident] = None if ident in names else node_id
+                global_ids[ident] = None if ident in global_ids else node_id
+            descend = allowed and tag not in {"img", "image", "br", "hr"}
+            pending.extend((child, descend) for child in reversed(node.children))
+
+    unresolved = 0
+    for index, source, path, fragment in references:
+        target = None
+        target_index = index
+        if path:
+            if scoped and paths[index]:
+                normalized = posixpath.normpath(posixpath.join(posixpath.dirname(paths[index]), path))
+                target_index = path_indices.get(normalized)
+            else:
+                target_index = None
+        if target_index is not None:
+            if fragment:
+                names = local_ids[target_index]
+                if fragment in names:
+                    target = names[fragment]
+                elif not path and not scoped:
+                    target = global_ids.get(fragment)
+            elif path:
+                target = id(book.bodies[target_index])
+        if target is None or target not in eligible:
+            unresolved += 1
+            continue
+        name = navigation.anchors.setdefault(target, f"einkxt-pdf-{len(navigation.anchors) + 1}")
+        navigation.links[source] = "#" + name
+    if unresolved:
+        book.diagnostics.append(f"PDF export retained {unresolved} unresolved, ambiguous or unsupported internal links as text.")
+    return navigation
+
+
 def _inline_text(text: str, markup: bool, href: str = "") -> str:
     if not markup:
         return text
     safe = escape(text).replace("\n", "<br/>")
     if href and text.strip():
         target = escape(href, {'"': '&quot;'})
-        return f'<link href="{target}">{safe}</link>'
+        return f'<link href="{target}"><u>{safe}</u></link>'
     return safe
 
 
-def _inline_parts(node: ContentNode, *, markup: bool = False, href: str = ""):
-    """Keep embedded images and safe external links at their source position."""
+def _inline_parts(node: ContentNode, *, markup: bool = False, href: str = "", navigation: _PdfNavigation | None = None):
+    """Keep embedded images and safe links at their source position."""
     tag = _tag(node)
+    if markup and navigation and (anchor := navigation.anchor_markup(node)):
+        yield anchor
     if tag in {"img", "image"}:
         yield node
         return
@@ -62,16 +175,16 @@ def _inline_parts(node: ContentNode, *, markup: bool = False, href: str = ""):
         yield _inline_text("\n", markup)
         return
     if tag == "a" and markup:
-        href = _external_link(node.attributes.get("href") or node.attributes.get("{http://www.w3.org/1999/xlink}href") or "")
+        href = navigation.destination(node) if navigation else _external_link(_link_value(node))
     if node.text:
         yield _inline_text(node.text, markup, href)
     for child in node.children:
-        yield from _inline_parts(child, markup=markup, href=href)
+        yield from _inline_parts(child, markup=markup, href=href, navigation=navigation)
         if child.tail:
             yield _inline_text(child.tail, markup, href)
 
 
-def _paragraphs(node: ContentNode, *, structured_tables: bool = True, markup: bool = False):
+def _paragraphs(node: ContentNode, *, structured_tables: bool = True, markup: bool = False, navigation: _PdfNavigation | None = None):
     """Yield text blocks and embedded image nodes in source order."""
     tag = _tag(node)
     if tag == "table" and structured_tables:
@@ -81,7 +194,7 @@ def _paragraphs(node: ContentNode, *, structured_tables: bool = True, markup: bo
         cells, images = [], []
         for child in node.children:
             if _tag(child) in {"td", "th"}:
-                parts = list(_paragraphs(child, structured_tables=False, markup=markup))
+                parts = list(_paragraphs(child, structured_tables=False, markup=markup, navigation=navigation))
                 cells.append(" ".join(text for kind, text in parts if kind != "image" and text))
                 images.extend(image for kind, image in parts if kind == "image")
         if cells:
@@ -92,7 +205,7 @@ def _paragraphs(node: ContentNode, *, structured_tables: bool = True, markup: bo
             return
     if tag in {"p", "h1", "h2", "h3", "h4", "h5", "h6", "title", "subtitle", "blockquote", "li", "pre"}:
         pending = []
-        for part in _inline_parts(node, markup=markup):
+        for part in _inline_parts(node, markup=markup, navigation=navigation):
             if isinstance(part, ContentNode):
                 text = "".join(pending).strip()
                 if text:
@@ -106,18 +219,22 @@ def _paragraphs(node: ContentNode, *, structured_tables: bool = True, markup: bo
             yield (tag, text)
         return
     if tag in {"img", "image"}:
+        if markup and navigation and (anchor := navigation.anchor_markup(node)):
+            yield ("p", anchor)
         yield ("image", node)
         return
     if tag in {"br", "hr"}:
+        if markup and navigation and (anchor := navigation.anchor_markup(node)):
+            yield ("p", anchor)
         yield ("p", "")
         return
     # Generic containers (including table cells) may contain text directly
     # or mixed inline content. Keep it together until a block is encountered.
     inline = {"span", "a", "em", "strong", "b", "i", "u", "sup", "sub", "code", "small", "br"}
-    pending = [_inline_text(node.text or "", markup)]
+    pending = [navigation.anchor_markup(node) if markup and navigation else "", _inline_text(node.text or "", markup)]
     for child in node.children:
         if _tag(child) in inline:
-            for part in _inline_parts(child, markup=markup):
+            for part in _inline_parts(child, markup=markup, navigation=navigation):
                 if isinstance(part, ContentNode):
                     text = "".join(pending).strip()
                     if text:
@@ -131,7 +248,7 @@ def _paragraphs(node: ContentNode, *, structured_tables: bool = True, markup: bo
             if text:
                 yield ("p", text)
             pending.clear()
-            yield from _paragraphs(child, structured_tables=structured_tables, markup=markup)
+            yield from _paragraphs(child, structured_tables=structured_tables, markup=markup, navigation=navigation)
         pending.append(_inline_text(child.tail or "", markup))
     text = "".join(pending).strip()
     if text:
@@ -139,7 +256,7 @@ def _paragraphs(node: ContentNode, *, structured_tables: bool = True, markup: bo
 
 
 
-def _simple_table_flowable(node: ContentNode, styles, max_width: float, max_height: float):
+def _simple_table_flowable(node: ContentNode, styles, max_width: float, max_height: float, navigation: _PdfNavigation | None = None):
     """Return a bounded grid for ordinary rectangular text tables with spans.
 
     Invalid spans, multi-page vertical merges, nested tables, image cells, captions, and oversized rows
@@ -214,7 +331,7 @@ def _simple_table_flowable(node: ContentNode, styles, max_width: float, max_heig
         fragments = [text for kind, text in _paragraphs(cell, structured_tables=False) if text]
         if sum(len(text) for text in fragments) > 500:
             return None
-        contents = "<br/>".join(text for kind, text in _paragraphs(cell, structured_tables=False, markup=True) if text)
+        contents = "<br/>".join(text for kind, text in _paragraphs(cell, structured_tables=False, markup=True, navigation=navigation) if text)
         style = styles["BookTableHeader"] if _tag(cell) == "th" else styles["BookTableCell"]
         paragraph = Paragraph(contents, style)
         height = paragraph.wrap(width * cs - 10, max_height)[1] + 8
@@ -350,6 +467,8 @@ def export_pdf(book: BookDocument, path: Path, *, page_size: str = "A4") -> None
                               keepWithNext=True, spaceBefore=10, spaceAfter=6))
     styles.add(ParagraphStyle(name="BookBody", parent=styles["BodyText"], fontName=regular_name,
                               leading=15, spaceAfter=8))
+    styles.add(ParagraphStyle(name="BookAnchor", parent=styles["BookBody"], fontSize=1, leading=0,
+                              spaceBefore=0, spaceAfter=0, keepWithNext=True))
     styles.add(ParagraphStyle(name="BookTableCell", parent=styles["BookBody"], fontSize=9, leading=12, spaceAfter=0))
     styles.add(ParagraphStyle(name="BookTableHeader", parent=styles["BookTableCell"], fontName=bold_name))
     page_sizes = {"A4": pagesizes.A4, "A5": pagesizes.A5, "A6": pagesizes.A6,
@@ -364,6 +483,7 @@ def export_pdf(book: BookDocument, path: Path, *, page_size: str = "A4") -> None
         author=", ".join(book.metadata.authors),
     )
     story = []
+    navigation = _plan_navigation(book)
     raster_budget = [MAX_PDF_RASTER_OUTPUT_BYTES]
     has_readable_text = bool(book.metadata.authors or (book.metadata.title and not book.properties.get("title_inferred_from_filename")) or any((n.text or "").strip() or (n.tail or "").strip() for n in book.walk()))
     # A filename-derived title is useful PDF metadata, but was not part of
@@ -377,9 +497,9 @@ def export_pdf(book: BookDocument, path: Path, *, page_size: str = "A4") -> None
     def append_blocks(blocks):
         for kind, text in blocks:
             if kind == "table":
-                table = _simple_table_flowable(text, styles, document.width - 12, document.height - 12)
+                table = _simple_table_flowable(text, styles, document.width - 12, document.height - 12, navigation)
                 if table is None:
-                    append_blocks(_paragraphs(text, structured_tables=False, markup=True))
+                    append_blocks(_paragraphs(text, structured_tables=False, markup=True, navigation=navigation))
                 else:
                     story.append(table)
                     story.append(Spacer(1, 8))
@@ -400,12 +520,15 @@ def export_pdf(book: BookDocument, path: Path, *, page_size: str = "A4") -> None
                 story.append(Spacer(1, 6))
                 continue
             safe = text  # escaped by _paragraphs(markup=True)
-            style = styles["BookHeading"] if kind in heading_tags else styles["BookBody"]
+            if re.fullmatch(r'(?:<a name="einkxt-pdf-\d+"/>\s*)+', safe):
+                style = styles["BookAnchor"]
+            else:
+                style = styles["BookHeading"] if kind in heading_tags else styles["BookBody"]
             story.append(Paragraph(safe, style))
     for body_index, body in enumerate(book.bodies):
         if body_index:
             story.append(PageBreak())
-        append_blocks(_paragraphs(body, markup=True))
+        append_blocks(_paragraphs(body, markup=True, navigation=navigation))
     if not story:
         story.append(Paragraph("No extractable text content.", styles["BookBody"]))
     document.build(story)
