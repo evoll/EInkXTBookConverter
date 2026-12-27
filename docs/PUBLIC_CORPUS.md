@@ -142,7 +142,7 @@ Stages 4.615–4.617: inspected both pages of the pinned two-column PDF reflow a
 the two pinned DOCX samples through EPUB to PDF. Visual paragraph spacing and
 raster inclusion improved; PDF footer text is retained, simple tables render as grids while merged-cell
 tables remain linearized, and the original DOCX rendering was not compared in Microsoft Word
-or LibreOffice. This is partial visual acceptance, not full layout parity.
+or LibreOffice. Stage 4.619: the pinned merged-cell DOCX reflow now displays a grid with a vertically merged notes cell; its rendered first page was inspected. This is partial visual acceptance, not full layout parity.
 
 ## Combined acceptance summary
 

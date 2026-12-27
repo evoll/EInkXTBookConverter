@@ -1,3 +1,10 @@
+## Stage 4.619 — Merged native PDF tables and beta VPS deferral
+
+- Render horizontal and vertical merged text cells as wrapping grids; keep vertical spans together on a single page and use the readable linearized fallback if a grid cannot fit or is malformed.
+- Verify extracted text and grid strokes, including invalid and oversized merged-cell cases. Inspect the pinned merged-cell DOCX reflow.
+- Permit an explicit, reasoned deferral of independent VPS acceptance for beta; missing or failed evidence remains blocking, and packaged candidate checks remain required.
+- Synchronize version 0.4.619 and Android build 4619. Desktop releases remain deferred.
+
 ## Stage 4.618 — VPS candidate authentication and served-version smoke
 
 - Exercise real multipart conversion requests without the API key and with an incorrect key; require HTTP 401 before testing valid conversions.

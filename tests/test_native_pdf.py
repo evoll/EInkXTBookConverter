@@ -273,7 +273,7 @@ def test_native_pdf_raster_budget_preserves_alt_fallback(tmp_path, monkeypatch):
     assert "Budget-limited picture" in reader.pages[0].extract_text()
 
 
-def test_native_pdf_real_grid_for_simple_table_and_fallback_for_merged_cells(tmp_path):
+def test_native_pdf_real_grid_for_simple_and_horizontally_merged_cells(tmp_path):
     from pypdf.generic import ContentStream
     source = tmp_path / "table.html"
     output = tmp_path / "table.pdf"
@@ -287,7 +287,7 @@ def test_native_pdf_real_grid_for_simple_table_and_fallback_for_merged_cells(tmp
     text = page.extract_text()
     assert all(value in text for value in ("Header one", "Header two", "First value", "Second value", "Merged value", "Third value", "Fourth value"))
     assert "First value | Second value" not in text
-    assert "Third value | Fourth value" in text
+    assert "Third value | Fourth value" not in text
     assert sum(op == b"l" for _, op in ContentStream(page.get_contents(), reader).operations) >= 4
 
 
@@ -306,3 +306,42 @@ def test_native_pdf_table_header_repeats_and_rows_fit_small_pages(tmp_path):
     assert all("Column alpha" in page and "Column beta" in page for page in pages)
     all_text = " ".join(pages)
     assert all(f"Cell {i:03d} alpha" in all_text for i in range(40))
+
+
+def test_native_pdf_vertical_merge_renders_each_cell_once_and_invalid_grid_falls_back(tmp_path):
+    from einkxt_book_converter.book_model import BookDocument, ContentNode
+    from einkxt_book_converter.exporters.pdf import export_pdf
+    def cell(text, **attrs):
+        return ContentNode("td", text=text, attributes=attrs)
+    table = ContentNode("table", children=[
+        ContentNode("tr", children=[cell("Vertical merged value", rowspan="2"), cell("Upper right")]),
+        ContentNode("tr", children=[cell("Lower right")]),
+        ContentNode("tr", children=[cell("Last left"), cell("Last right")]),
+    ])
+    invalid = ContentNode("table", children=[
+        ContentNode("tr", children=[cell("Invalid span", rowspan="999"), cell("Preserved value")]),
+        ContentNode("tr", children=[cell("Fallback next"), cell("Fallback end")]),
+    ])
+    book = BookDocument(bodies=[ContentNode("body", children=[table, invalid])])
+    destination = tmp_path / "spans.pdf"
+    export_pdf(book, destination)
+    text = " ".join(page.extract_text() for page in PdfReader(destination).pages)
+    for phrase in ("Vertical merged value", "Upper right", "Lower right", "Last left", "Last right"):
+        assert text.count(phrase) == 1
+    assert "Last left | Last right" not in text
+    assert "Invalid span | Preserved value" in text
+    assert "Fallback next | Fallback end" in text
+
+
+def test_native_pdf_vertical_merge_too_tall_uses_text_fallback(tmp_path):
+    from einkxt_book_converter.book_model import BookDocument, ContentNode
+    from einkxt_book_converter.exporters.pdf import export_pdf
+    rows = [ContentNode("tr", children=[ContentNode("td", text="Tall merge", attributes={"rowspan": "40"}),
+                                                      ContentNode("td", text="First row")])]
+    rows += [ContentNode("tr", children=[ContentNode("td", text=f"Cell {i:03d}")]) for i in range(1, 40)]
+    book = BookDocument(bodies=[ContentNode("body", children=[ContentNode("table", children=rows)])])
+    destination = tmp_path / "tall.pdf"
+    export_pdf(book, destination, page_size="A6")
+    text = " ".join(page.extract_text() for page in PdfReader(destination).pages)
+    assert "Tall merge | First row" in text
+    assert all(f"Cell {i:03d}" in text for i in range(1, 40))

@@ -22,6 +22,7 @@ def test_readiness_requires_evidence_and_preserves_deferred_p0():
     for key in REQUIRED:
         evidence["checks"][key] = {"status": "pass", "evidence": "Recorded test result"}
     evidence["checks"][DEFERABLE[0]] = {"status": "deferred", "evidence": "Owner deferred P0"}
+    evidence["checks"]["vps_https_auth_conversion"] = {"status": "pass", "evidence": "Recorded VPS test"}
     result = assess(manifest, evidence)
     assert result["ready"] and result["checks"][DEFERABLE[0]]["status"] == "deferred"
     evidence["checks"][REQUIRED[0]]["status"] = "deferred"
@@ -72,6 +73,7 @@ def test_readiness_cli_checks_candidate_and_external_evidence(tmp_path):
     for key in REQUIRED:
         evidence["checks"][key] = {"status": "pass", "evidence": "Test record"}
     evidence["checks"][DEFERABLE[0]] = {"status": "deferred", "evidence": "Owner decision"}
+    evidence["checks"]["vps_https_auth_conversion"] = {"status": "deferred", "evidence": "Independent VPS deferred by owner"}
     evidence_path = tmp_path / "evidence.json"
     evidence_path.write_text(json.dumps(evidence))
     report = tmp_path / "report.json"
@@ -104,3 +106,20 @@ def test_workflow_evidence_is_bound_to_candidate_and_attempt():
                    {"path": ".github/workflows/tests.yml"}, {"repository": {"full_name": "other/repo"}}):
         with pytest.raises(ValueError, match="provenance"):
             with_workflow_run(manifest, evidence, dict(run, **change))
+
+
+def test_independent_vps_deferral_is_explicit_and_never_treated_as_pass():
+    manifest, evidence = sample()
+    for key in REQUIRED + DEFERABLE:
+        evidence["checks"][key] = {"status": "pass", "evidence": "Recorded result"}
+    key = "vps_https_auth_conversion"
+    for status in ("pending", "fail"):
+        evidence["checks"][key] = {"status": status, "evidence": "Not accepted"}
+        assert assess(manifest, evidence)["blockers"] == [key]
+    evidence["checks"][key] = {"status": "deferred", "evidence": "Owner deferred independent VPS to beta"}
+    report = assess(manifest, evidence)
+    assert report["ready"] and report["deferred"] == [key]
+    assert report["checks"][key]["status"] == "deferred"
+    evidence["checks"][key]["evidence"] = ""
+    with pytest.raises(ValueError, match="Evidence or reason"):
+        assess(manifest, evidence)

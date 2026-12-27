@@ -23,11 +23,10 @@ REQUIRED = (
     "browser_chrome",
     "browser_firefox",
     "browser_safari",
-    "vps_https_auth_conversion",
     "visual_document_review",
     "ru_en_documentation",
 )
-DEFERABLE = ("android_install_update_p0",)
+DEFERABLE = ("android_install_update_p0", "vps_https_auth_conversion")
 
 
 def with_workflow_run(manifest: dict, evidence: dict, run: dict) -> dict:
@@ -81,7 +80,9 @@ def assess(manifest: dict, evidence: dict) -> dict:
     blockers += [key for key in DEFERABLE if results[key]["status"] not in {"pass", "deferred"}]
     return {"schema_version": 1, "version": manifest["version"], "commit": manifest["commit"],
             "workflow_url": manifest["workflow_url"], "ready": not blockers,
-            "blockers": blockers, "checks": results}
+            "blockers": blockers,
+            "deferred": [key for key in DEFERABLE if results[key]["status"] == "deferred"],
+            "checks": results}
 
 
 def main() -> int:

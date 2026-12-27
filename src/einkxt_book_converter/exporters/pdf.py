@@ -100,9 +100,9 @@ def _paragraphs(node: ContentNode, *, structured_tables: bool = True):
 
 
 def _simple_table_flowable(node: ContentNode, styles, max_width: float, max_height: float):
-    """Return a bounded grid for ordinary rectangular text tables.
+    """Return a bounded grid for ordinary rectangular text tables with spans.
 
-    Merged cells, nested tables, image cells, captions, and oversized rows
+    Invalid spans, multi-page vertical merges, nested tables, image cells, captions, and oversized rows
     fall back to the existing linearized representation rather than risking
     missing text or a failed page layout.
     """
@@ -125,50 +125,86 @@ def _simple_table_flowable(node: ContentNode, styles, max_width: float, max_heig
             return None
     if not 1 <= len(rows) <= 300:
         return None
-    columns = len(rows[0].children)
-    if not 2 <= columns <= 6 or max_width / columns < 48:
-        return None
-    width = max_width / columns
-    grid, row_heights = [], []
-    header = all(_tag(cell) == "th" for cell in rows[0].children)
-    permitted = {"td", "th", "p", "span", "a", "em", "strong", "b", "i", "u", "sup", "sub", "code", "small", "br"}
-    for row in rows:
-        if (row.text or "").strip() or len(row.children) != columns:
+    # Resolve each cell into a bounded logical grid before allocating flowables.
+    # Holes, intersecting spans and overflows retain the lossless linear fallback.
+    occupied = [set() for _ in rows]
+    placements = []
+    columns = 0
+    for r, row in enumerate(rows):
+        if (row.text or "").strip():
             return None
-        rendered, heights = [], []
+        c = 0
         for cell in row.children:
             if _tag(cell) not in {"td", "th"} or (cell.tail or "").strip():
                 return None
-            if any(cell.attributes.get(key, "1") != "1" for key in ("rowspan", "colspan")):
+            spans = [cell.attributes.get(key, "1") for key in ("rowspan", "colspan")]
+            if any(not value or len(value) > 3 or not value.isascii() or not value.isdecimal() for value in spans):
                 return None
-            pending = [cell]
-            while pending:
-                current = pending.pop()
-                if _tag(current) not in permitted:
-                    return None
-                pending.extend(current.children)
-            fragments = [text for kind, text in _paragraphs(cell, structured_tables=False) if text]
-            if sum(len(text) for text in fragments) > 500:
+            rs, cs = map(int, spans)
+            while c in occupied[r]:
+                c += 1
+            if not (1 <= rs <= len(rows) - r and 1 <= cs <= 6 - c):
                 return None
-            contents = "<br/>".join(escape(text).replace("\n", "<br/>") for text in fragments)
-            style = styles["BookTableHeader"] if _tag(cell) == "th" else styles["BookTableCell"]
-            paragraph = Paragraph(contents, style)
-            height = paragraph.wrap(width - 10, max_height)[1] + 8
-            if height > max_height - 16:
+            slots = set(range(c, c + cs))
+            if any(slots & occupied[y] for y in range(r, r + rs)):
                 return None
-            rendered.append(paragraph)
-            heights.append(height)
-        grid.append(rendered)
-        row_heights.append(max(heights))
-    table = LongTable(grid, colWidths=[width] * columns, repeatRows=int(header), hAlign="LEFT")
+            for y in range(r, r + rs):
+                occupied[y].update(slots)
+            placements.append((r, c, rs, cs, cell))
+            columns = max(columns, c + cs)
+            c += cs
+    if not 2 <= columns <= 6 or max_width / columns < 48:
+        return None
+    if any(row != set(range(columns)) for row in occupied):
+        return None
+    width = max_width / columns
+    grid = [["" for _ in range(columns)] for _ in rows]
+    row_heights = [8.0 for _ in rows]
+    spans = []
+    vertical = []
+    header = bool(rows[0].children) and all(_tag(cell) == "th" for cell in rows[0].children)
+    permitted = {"td", "th", "p", "span", "a", "em", "strong", "b", "i", "u", "sup", "sub", "code", "small", "br"}
+    for r, c, rs, cs, cell in placements:
+        pending = [cell]
+        while pending:
+            current = pending.pop()
+            if _tag(current) not in permitted:
+                return None
+            pending.extend(current.children)
+        fragments = [text for kind, text in _paragraphs(cell, structured_tables=False) if text]
+        if sum(len(text) for text in fragments) > 500:
+            return None
+        contents = "<br/>".join(escape(text).replace("\n", "<br/>") for text in fragments)
+        style = styles["BookTableHeader"] if _tag(cell) == "th" else styles["BookTableCell"]
+        paragraph = Paragraph(contents, style)
+        height = paragraph.wrap(width * cs - 10, max_height)[1] + 8
+        if height > max_height - 16:
+            return None
+        grid[r][c] = paragraph
+        if rs == 1:
+            row_heights[r] = max(row_heights[r], height)
+        else:
+            vertical.append((r, rs, height))
+        if rs > 1 or cs > 1:
+            spans.append(("SPAN", (c, r), (c + cs - 1, r + rs - 1)))
+    # Vertical spans are kept on one page. This avoids ReportLab splitting
+    # through a merged cell and preserves a deterministic reading order.
+    for r, count, height in vertical:
+        deficit = max(0.0, height - sum(row_heights[r:r + count]))
+        for y in range(r, r + count):
+            row_heights[y] += deficit / count
+    if vertical and sum(row_heights) > max_height - 2:
+        return None
+    table = LongTable(grid, colWidths=[width] * columns, rowHeights=row_heights,
+                      repeatRows=int(header and not vertical), splitByRow=int(not vertical), hAlign="LEFT")
     table.setStyle(TableStyle([
         ("GRID", (0, 0), (-1, -1), .5, colors.HexColor("#a0a0a0")),
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
         ("LEFTPADDING", (0, 0), (-1, -1), 5), ("RIGHTPADDING", (0, 0), (-1, -1), 5),
         ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-    ] + ([("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8e8e8"))] if header else [])))
+    ] + spans + ([("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8e8e8"))] if header else [])))
     # Header + next row must fit together on a fresh page.
-    if header and len(grid) > 1 and row_heights[0] + max(row_heights[1:]) > max_height:
+    if header and not vertical and len(grid) > 1 and row_heights[0] + max(row_heights[1:]) > max_height:
         return None
     return table
 

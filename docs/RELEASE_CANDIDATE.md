@@ -25,7 +25,7 @@ the debug identity and are not suitable for distribution.
    FB2.zip and FB3.zip files and nested folders from local and cloud providers.
 4. Test cancellation, resumption, duplicate names and low storage. Confirm that
    a failed replacement leaves the original or reports the backup filename.
-5. Deploy the server archive on a clean VPS using `SERVER-README.EN.md` or
+5. When not explicitly deferred by the owner for beta, deploy the server archive on a clean VPS using `SERVER-README.EN.md` or
    `SERVER-README.RU.md`. Verify HTTPS, rejection without the API key and a
    successful conversion with the key. Test with the production domain.
 6. Test the deployed web application in real Chrome, Firefox and Safari,
@@ -68,8 +68,10 @@ Inspect representative outputs and use EPUBCheck for EPUB conformance.
 Copy `docs/RELEASE_ACCEPTANCE.template.json` outside the candidate directory.
 Set its version and commit from `candidate-manifest.json`. Record each check
 as `pass`, `fail`, `pending` or `deferred`, with a test result or reason
-in the evidence field. The Android install/update P0 may be deferred with
-an explicit reason. Other checks must pass for the readiness result.
+in the evidence field. The Android install/update P0 and independent VPS/public TLS acceptance may be deferred with
+an explicit owner reason for beta. A pending or failed VPS check still blocks readiness; the
+packaged Docker/Caddy candidate workflow must pass regardless. The report lists deferred
+checks separately; recheck independent VPS before stable release. Other checks must pass.
 
 ```sh
 python tools/assess_release_readiness.py /path/to/candidate /path/to/acceptance.json \
