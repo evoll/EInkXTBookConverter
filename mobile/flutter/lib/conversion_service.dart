@@ -1133,36 +1133,9 @@ class ConversionService {
       throw FormatException('Офлайн-анализ структуры не поддерживает .$extension. Подключите нативный сервер.');
     }
     if (input.isEmpty) throw const FormatException('Файл пуст.');
-    final isEpub = extension == 'epub' || extension == 'kepub';
-    final isFb3 = extension == 'fb3' || extension == 'fb3zip';
-    final isFb2Zip = extension == 'fb2zip';
-    final isOffice = extension == 'docx' || extension == 'odt';
-    final isRtf = extension == 'rtf';
-    final isMarkdown = extension == 'md' || extension == 'markdown';
-    final isHtml = extension == 'html' || extension == 'htm' || extension == 'xhtml';
-    if ((isHtml || isRtf) && input.length > 32 * 1024 * 1024) {
-      throw const FormatException('Документ превышает безопасный лимит офлайн-анализа 32 МиБ.');
-    }
-    final decoded = isFb3 || isFb2Zip || isEpub || isOffice ? null : _decode(input);
-    final book = isFb3
-        ? _parseFb3(input, fileName)
-        : isFb2Zip
-            ? _parseFb2Zip(input, fileName)
-            : isEpub
-            ? _parseEpub(input, fileName)
-            : extension == 'docx'
-                ? _parseDocx(input, fileName)
-                : extension == 'odt'
-                    ? _parseOdt(input, fileName)
-                    : isRtf
-                        ? _parseRtf(decoded!, fileName)
-                        : extension == 'fb2'
-                            ? _parseFb2(decoded!, fileName)
-                            : isHtml
-                                ? _parseHtml(decoded!, fileName)
-                                : isMarkdown
-                                    ? _parseMarkdown(decoded!, fileName)
-                                    : _parseText(decoded!, fileName);
+    // Use the same format-aware parser as conversion and metadata inspection.
+    // In particular, MOBI/KF8 must not be interpreted as a raw text file.
+    final book = _importBook(fileName, input, extension);
 
     final minimumLevel = book.sections.isEmpty
         ? null

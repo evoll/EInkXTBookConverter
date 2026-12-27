@@ -1,3 +1,10 @@
+## Stage 4.621 — Android offline routes and format selection
+
+- Derive the Android file and folder input filters from the offline engine catalog, including MOBI, AZW, AZW3 and AZW8 and all compound FictionBook/EPUB aliases.
+- Use one extension normalization for conversion, chapter analysis, metadata/image actions and EPUB audit/repair; structure analysis imports MOBI/KF8 rather than reading binary records as text.
+- Make the on-device searchable PDF-to-PDF route selectable without an API connection, require enabled searchable output and supported auto/all OCR, and never silently substitute a server-reflowed PDF for that request.
+- Synchronize version 0.4.621 and Android build 4621. Desktop releases remain deferred.
+
 ## Stage 4.620 — Native PDF external hyperlinks and inline breaks
 
 - Preserve safe HTTP, HTTPS and mailto destinations as clickable PDF link annotations in paragraph text and table cells; preserve visible text for unsafe or unsupported internal and relative links.

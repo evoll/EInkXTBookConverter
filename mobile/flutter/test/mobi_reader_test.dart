@@ -316,6 +316,21 @@ void main() {
     expect(utf8.decode(restored.bytes), contains('Проверка текста.'));
   });
 
+  test('analyzes the parsed offline MOBI book rather than binary records', () async {
+    const service = ConversionService();
+    final report = await service.analyzeStructure(fileName: 'book.mobi', input: mobiFixture());
+    final reference = await service.analyzeStructure(
+      fileName: 'book.html',
+      input: Uint8List.fromList(utf8.encode('<html><body><h1>Глава</h1><p>Проверка текста.</p></body></html>')),
+    );
+    for (final field in ['chapter_count', 'word_count', 'paragraph_count', 'estimated_text_bytes']) {
+      expect(report[field], reference[field], reason: field);
+    }
+    expect(report['word_count'], greaterThan(0));
+    await expectLater(service.analyzeStructure(fileName: 'encrypted.mobi',
+        input: mobiFixture(encryption: 1)), throwsFormatException);
+  });
+
   test('preserves EXTH metadata in local EPUB conversion', () async {
     final original = mobiFixture();
     final table = ByteData.sublistView(original);

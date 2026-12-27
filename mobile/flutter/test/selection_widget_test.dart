@@ -105,6 +105,39 @@ void main() {
     expect(isSupportedInputName('no-extension', allowed), isFalse);
   });
 
+  test('offline picker accepts all Kindle aliases and compound formats', () {
+    for (final name in ['book.MOBI', 'book.AZW', 'book.AZW3', 'book.AZW8',
+        'book.fb2.zip', 'book.fbz', 'book.fb3.zip', 'book.kepub.epub',
+        'book.epub2', 'book.epub3', 'book.pdf']) {
+      expect(isSupportedInputName(name, localInputExtensions), isTrue, reason: name);
+    }
+    for (final name in ['book.fb2.zip', 'book.fbz', 'book.fb3.zip',
+        'book.epub2', 'book.epub3', 'book.kepub.epub', 'book.AZW8']) {
+      expect(isOfflineEngineInput(name), isTrue, reason: name);
+    }
+    expect(isOfflineEngineInput('book.pdf'), isFalse);
+    expect(isEpubInput('book.epub2'), isTrue);
+    expect(isEpubInput('book.epub3'), isTrue);
+    expect(isEpubInput('book.kepub.epub'), isTrue);
+    expect(isEpubInput('book.fb2.zip'), isFalse);
+    for (final name in ['book.kfx', 'book.zip', 'book.fb2zip', 'book.fb3zip']) {
+      expect(isSupportedInputName(name, localInputExtensions), isFalse, reason: name);
+    }
+  });
+
+  test('offline searchable PDF route requires PDF, enabled search and supported OCR', () {
+    bool accepts(String name, String output, {bool enabled = true, String mode = 'auto', String language = 'rus+eng'}) =>
+        canUseLocalSearchablePdf(name, output, searchablePdfOutput: enabled,
+            pdfOcrMode: mode, pdfOcrLanguage: language);
+    expect(accepts('book.PDF', 'pdf'), isTrue);
+    expect(accepts('book.pdf', 'pdf', mode: 'all', language: 'eng'), isTrue);
+    expect(accepts('book.pdf', 'pdf', enabled: false), isFalse);
+    expect(accepts('book.pdf', 'pdf', mode: 'off'), isFalse);
+    expect(accepts('book.pdf', 'pdf', language: 'deu'), isFalse);
+    expect(accepts('book.epub', 'pdf'), isFalse);
+    expect(accepts('book.pdf', 'epub3'), isFalse);
+  });
+
   testWidgets('queue actions expose descriptive localized accessibility labels', (tester) async {
     tester.view.physicalSize = const Size(900, 1800);
     tester.view.devicePixelRatio = 1;

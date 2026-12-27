@@ -1,3 +1,7 @@
+## Stage 4.621 — offline format selection and searchable PDF
+
+The file and folder selectors derive supported extensions from the offline engine, including DRM-free MOBI/AZW/KF8. Structure analysis uses the same importer as conversion. EPUB audit and repair recognize EPUB 2/3 filename aliases. PDF output is selectable without a server; PDF-to-PDF works offline when searchable PDF is enabled and OCR is set to auto/all with Russian, English or both. Other book-to-PDF routes require a compatible server.
+
 ## Current Android status — version 0.4.443, Stage 4.443 / build 4443
 
 Android uses local conversion by default. Server access requires explicit opt-in in Settings. Legacy default-enabled settings are reset once; the server address remains available. The optional server deployment archive is documented in [the server guide](../packaging/api-server/SERVER-README.RU.md).

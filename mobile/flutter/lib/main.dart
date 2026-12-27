@@ -192,6 +192,43 @@ String inputExtensionForName(String name) {
 bool isSupportedInputName(String name, Set<String> allowedExtensions) =>
     allowedExtensions.contains(inputExtensionForName(name));
 
+String localEngineInputFormat(String name) => switch (inputExtensionForName(name)) {
+  '.kepub.epub' || '.kepub' => 'kepub',
+  '.fb2.zip' || '.fbz' => 'fb2zip',
+  '.fb3.zip' => 'fb3zip',
+  '.epub2' || '.epub3' => 'epub',
+  final extension => extension.replaceFirst('.', ''),
+};
+
+bool isOfflineEngineInput(String name) =>
+    ConversionService.supportedInputs.contains(localEngineInputFormat(name));
+
+bool isEpubInput(String name) =>
+    const {'epub', 'kepub'}.contains(localEngineInputFormat(name));
+
+
+/// Derive the picker catalog from the actual offline import engine, with
+/// aliases for container suffixes and the Android platform PDF bridge.
+final Set<String> localInputExtensions = Set<String>.unmodifiable({
+  '.pdf',
+  for (final extension in ConversionService.supportedInputs)
+    ...(switch (extension) {
+      'fb2zip' => const {'.fb2.zip', '.fbz'},
+      'fb3zip' => const {'.fb3.zip'},
+      'epub' => const {'.epub', '.epub2', '.epub3'},
+      'kepub' => const {'.kepub', '.kepub.epub'},
+      _ => {'.$extension'},
+    }),
+});
+
+bool canUseLocalSearchablePdf(String name, String output, {
+  required bool searchablePdfOutput,
+  required String pdfOcrMode,
+  required String pdfOcrLanguage,
+}) => inputExtensionForName(name) == '.pdf' && output == 'pdf' &&
+    searchablePdfOutput && const {'auto', 'all'}.contains(pdfOcrMode) &&
+    const {'rus+eng', 'rus', 'eng'}.contains(pdfOcrLanguage);
+
 String _collisionOutputFileName(String fileName, int index) {
   final lower = fileName.toLowerCase();
   const compoundExtensions = ['.kepub.epub', '.fb2.zip', '.fb3.zip'];
@@ -657,16 +694,12 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     }
   }
 
-  static const _localInputExtensions = <String>{
-    '.txt', '.pdf', '.md', '.markdown', '.fb2', '.fb2.zip', '.fbz', '.fb3', '.fb3.zip', '.epub', '.epub2', '.epub3', '.kepub', '.kepub.epub', '.docx', '.odt', '.rtf', '.html', '.htm', '.xhtml',
-  };
-
   String _extensionOf(String name) => inputExtensionForName(name);
 
   Set<String> get _allowedInputExtensions =>
-      {..._localInputExtensions, ...?_serverCapabilities?.inputExtensions};
+      {...localInputExtensions, ...?_serverCapabilities?.inputExtensions};
 
-  List<String> get _localOutputIds => const ['fb2', 'fb2zip', 'fb3', 'fb3zip', 'epub3', 'epub2', 'kepub', 'txt', 'md', 'html', 'docx', 'odt', 'rtf', 'mobi', 'azw', 'azw3', 'azw8'];
+  List<String> get _localOutputIds => const ['fb2', 'fb2zip', 'fb3', 'fb3zip', 'epub3', 'epub2', 'kepub', 'txt', 'md', 'html', 'docx', 'odt', 'rtf', 'mobi', 'azw', 'azw3', 'azw8', 'pdf'];
 
   List<DropdownMenuItem<String>> _outputItems() {
     final labels = <String, String>{
@@ -687,6 +720,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       'azw': 'AZW (MOBI6)',
       'azw3': 'AZW3 (KF8)',
       'azw8': 'AZW8 (KF8)',
+      'pdf': 'PDF',
     };
     labels.addAll(_serverCapabilities?.outputFormats ?? const {});
     return labels.entries.map((entry) => DropdownMenuItem(
@@ -698,24 +732,19 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   String get _localOutput => _output == 'epub3' ? 'epub' : _output;
 
   bool _canUseLocal(SelectedBook book) {
-    final rawExtension = _extensionOf(book.name);
-    final String extension;
-    if (rawExtension == '.kepub.epub' || rawExtension == '.kepub') {
-      extension = 'kepub';
-    } else if (rawExtension == '.fb2.zip' || rawExtension == '.fbz') {
-      extension = 'fb2zip';
-    } else if (rawExtension == '.fb3.zip') {
-      extension = 'fb3zip';
-    } else if (rawExtension == '.epub2' || rawExtension == '.epub3') {
-      extension = 'epub';
-    } else {
-      extension = rawExtension.replaceFirst('.', '');
+    if (_output == 'pdf') {
+      return canUseLocalSearchablePdf(book.name, _output,
+          searchablePdfOutput: _searchablePdfOutput,
+          pdfOcrMode: _pdfOcrMode, pdfOcrLanguage: _pdfOcrLanguage);
     }
-    return (ConversionService.supportedInputs.contains(extension) || extension == 'pdf') &&
+    return (isOfflineEngineInput(book.name) || localEngineInputFormat(book.name) == 'pdf') &&
         ConversionService.supportedOutputs.contains(_localOutput);
   }
 
   bool _canUseServer(SelectedBook book) {
+    // The explicit page-preserving PDF option selects the offline Android
+    // bridge; never silently replace it with a reflowed server PDF.
+    if (_extensionOf(book.name) == '.pdf' && _output == 'pdf' && _searchablePdfOutput) return false;
     final capabilities = _serverCapabilities;
     final kfxRoute = _output == 'kfx' || _extensionOf(book.name) == '.kfx';
     return capabilities != null &&
@@ -1187,18 +1216,9 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     final tone = _rasterTone;
     final quality = _jpegQuality.round();
     final extension = _extensionOf(book.name);
-    final localImageExtension = switch (extension) {
-      '.kepub.epub' || '.kepub' => 'kepub',
-      '.fb2.zip' || '.fbz' => 'fb2zip',
-      '.fb3.zip' => 'fb3zip',
-      '.epub2' || '.epub3' => 'epub',
-      _ => extension.replaceFirst('.', ''),
-    };
     final serverCanInspect = _serverCapabilities?.bookImages == true &&
         (_serverCapabilities?.inputExtensions.contains(extension) ?? false);
-    final useServerPreview =
-        !ConversionService.supportedInputs.contains(localImageExtension) &&
-            serverCanInspect;
+    final useServerPreview = !isOfflineEngineInput(book.name) && serverCanInspect;
     final localCoverFormats = const {
       'epub3', 'epub2', 'kepub', 'fb2', 'fb2zip', 'fb3', 'fb3zip', 'mobi', 'azw', 'azw3', 'azw8',
     };
@@ -1530,15 +1550,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
 
   Future<Map<String, Object>> _readMetadata(SelectedBook book, String encoding) async =>
       _service.inspectBookMetadata(fileName: book.name, input: await book.loadBytes(english: _useEnglish), txtEncoding: encoding);
-  bool _canAnalyzeOffline(SelectedBook book) {
-    final rawExtension = _extensionOf(book.name);
-    final extension = rawExtension == '.kepub.epub' || rawExtension == '.kepub'
-        ? 'kepub'
-        : rawExtension == '.fb3.zip'
-            ? 'fb3zip'
-            : rawExtension.replaceFirst('.', '');
-    return ConversionService.supportedInputs.contains(extension);
-  }
+  bool _canAnalyzeOffline(SelectedBook book) => isOfflineEngineInput(book.name);
 
   Future<void> _previewSelectedBook() async {
     if (_previewBusy || _busy || _books.isEmpty) return;
@@ -1583,7 +1595,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   Future<void> _auditSelectedEpub() async {
     if (_epubBusy || _busy) return;
     final book = _books.firstWhere(
-      (item) => item.name.toLowerCase().endsWith('.epub') || item.name.toLowerCase().endsWith('.kepub'),
+      (item) => isEpubInput(item.name),
       orElse: () => throw FormatException(_t('Выберите EPUB-файл.', 'Select an EPUB file.')),
     );
     setState(() { _epubBusy = true; _epubAudit = null; _epubRepairChoices.clear(); });
@@ -1612,7 +1624,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   Future<void> _repairSelectedEpub() async {
     if (_epubBusy || _busy) return;
     final book = _books.firstWhere(
-      (item) => item.name.toLowerCase().endsWith('.epub') || item.name.toLowerCase().endsWith('.kepub'),
+      (item) => isEpubInput(item.name),
       orElse: () => throw FormatException(_t('Выберите EPUB-файл.', 'Select an EPUB file.')),
     );
     final offline = _serverCapabilities == null;
@@ -2369,12 +2381,14 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                             if (value == 'metadata') _editMetadata(book);
                           },
                           itemBuilder: (_) => [
-                            if (!_busy && isSupportedInputName(book.name, _localInputExtensions))
+                            if (!_busy && (isOfflineEngineInput(book.name) ||
+                                (_serverCapabilities?.bookImages == true &&
+                                 _serverCapabilities!.inputExtensions.contains(_extensionOf(book.name)))))
                               PopupMenuItem(
                                 value: 'images',
                                 child: Text(_t('Предпросмотр изображений', 'Preview images')),
                               ),
-                            if (!_busy && isSupportedInputName(book.name, _localInputExtensions))
+                            if (!_busy && isOfflineEngineInput(book.name))
                               PopupMenuItem(
                                 value: 'metadata',
                                 child: Text(_t('Изменить метаданные', 'Edit metadata')),
@@ -2521,7 +2535,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             if (_chapterPreview != null) _buildChapterPreview(),
           ],
         )),
-        if (_books.any((book) => book.name.toLowerCase().endsWith('.epub') || book.name.toLowerCase().endsWith('.kepub')))
+        if (_books.any((book) => isEpubInput(book.name)))
           Card(child: ExpansionTile(
             leading: Icon(Icons.fact_check_outlined, color: Theme.of(context).colorScheme.primary),
             title: Text(_t('Аудит и исправление EPUB', 'EPUB audit and repair')),
@@ -2639,6 +2653,10 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     if (_hasRun && _batchCancelled) return _t('Остановлено. Сохранено: $_savedBooks из $_runTotal', 'Stopped. Saved: $_savedBooks of $_runTotal');
     if (_hasRun) return _t('Сохранено: $_savedBooks из $_runTotal', 'Saved: $_savedBooks of $_runTotal');
     if (_books.isEmpty) return _t('Добавьте книги для начала', 'Add books to get started');
+    if (!_canConvertAll && _output == 'pdf' && _books.every((book) => _extensionOf(book.name) == '.pdf')) {
+      return _t('Для PDF без сервера включите поиск, OCR авто/все и русский или английский язык.',
+          'For offline PDF, enable searchable text, auto/all OCR and Russian or English.');
+    }
     return _canConvertAll ? _t('Готово к конвертации', 'Ready to convert')
         : _t('Для части файлов требуется сервер', 'A server is required for some files');
   }
