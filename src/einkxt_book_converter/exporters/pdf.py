@@ -184,9 +184,91 @@ def _inline_parts(node: ContentNode, *, markup: bool = False, href: str = "", na
             yield _inline_text(child.tail, markup, href)
 
 
-def _paragraphs(node: ContentNode, *, structured_tables: bool = True, markup: bool = False, navigation: _PdfNavigation | None = None):
+def _list_number(raw: str, fallback: int) -> int:
+    # Bound hostile integers before parsing and rendering markers.
+    try:
+        return int(raw) if len(raw) <= 9 else fallback
+    except (TypeError, ValueError):
+        return fallback
+
+
+def _list_marker(node: ContentNode, item: ContentNode, number: int) -> str:
+    if re.search(r'(?:^|;)\s*list-style-type\s*:\s*none\s*(?:;|$)',
+                 item.attributes.get('style', ''), re.I):
+        marker = ''
+    elif _tag(node) == 'ol':
+        numbering = node.attributes.get('type', '1')
+        label = str(number)
+        if numbering in {'a', 'A'} and number > 0:
+            current, letters = number, []
+            while current:
+                current, remainder = divmod(current - 1, 26)
+                letters.append(chr(ord('A') + remainder))
+            label = ''.join(reversed(letters))
+        elif numbering in {'i', 'I'} and 1 <= number <= 3999:
+            current, letters = number, []
+            for value, roman in ((1000, 'M'), (900, 'CM'), (500, 'D'), (400, 'CD'),
+                                 (100, 'C'), (90, 'XC'), (50, 'L'), (40, 'XL'),
+                                 (10, 'X'), (9, 'IX'), (5, 'V'), (4, 'IV'), (1, 'I')):
+                count, current = divmod(current, value)
+                letters.append(roman * count)
+            label = ''.join(letters)
+        if numbering in {'a', 'i'}:
+            label = label.lower()
+        marker = f'{label}. '
+    else:
+        marker = '• '
+    task = item.attributes.get('data-task')
+    if task in {'checked', 'unchecked'}:
+        marker += '[x] ' if task == 'checked' else '[ ] '
+    return marker
+
+
+def _paragraphs(node: ContentNode, *, structured_tables: bool = True, markup: bool = False, navigation: _PdfNavigation | None = None, list_depth: int = 0):
     """Yield text blocks and embedded image nodes in source order."""
     tag = _tag(node)
+    if tag in {"ol", "ul"}:
+        # Keep item boundaries and nested-list order. Use bounded indentation
+        # rather than unbreakable compound flowables for very long items.
+        depth = min(list_depth + 1, 5)
+        list_style = f"list-{depth}"
+        anchor = navigation.anchor_markup(node) if markup and navigation else ""
+        if anchor or (node.text or "").strip():
+            yield ("p", anchor + _inline_text(node.text or "", markup))
+        items = [child for child in node.children if _tag(child) == "li"]
+        reversed_order = "reversed" in node.attributes
+        step = -1 if reversed_order else 1
+        number = _list_number(node.attributes.get("start", ""), len(items) if reversed_order else 1)
+        for child in node.children:
+            if _tag(child) != "li":
+                yield from _paragraphs(child, structured_tables=structured_tables, markup=markup,
+                                       navigation=navigation, list_depth=depth)
+            else:
+                number = _list_number(child.attributes.get("value", ""), number)
+                marker = _inline_text(_list_marker(node, child, number), markup)
+                first = True
+                carried = ""
+                for kind, content in _paragraphs(child, structured_tables=structured_tables,
+                                                  markup=markup, navigation=navigation, list_depth=depth):
+                    if kind in {"image", "table"} or kind.startswith("list-"):
+                        if first and (marker or carried):
+                            yield (list_style, carried + marker)
+                        first = False
+                        yield (kind, content)
+                    elif content:
+                        if first and markup and re.fullmatch(r'(?:<a name="einkxt-pdf-\d+"/>\s*)+', content):
+                            carried += content
+                            continue
+                        if first:
+                            content = carried + marker + content
+                            first = False
+                        yield (list_style, content)
+                if first and (marker or carried):
+                    yield (list_style, carried + marker)
+                number += step
+            if (child.tail or "").strip():
+                yield (list_style, _inline_text(child.tail, markup))
+        return
     if tag == "table" and structured_tables:
         yield ("table", node)
         return
@@ -203,7 +285,7 @@ def _paragraphs(node: ContentNode, *, structured_tables: bool = True, markup: bo
             for image in images:
                 yield ("image", image)
             return
-    if tag in {"p", "h1", "h2", "h3", "h4", "h5", "h6", "title", "subtitle", "blockquote", "li", "pre"}:
+    if tag in {"p", "h1", "h2", "h3", "h4", "h5", "h6", "title", "subtitle", "blockquote", "pre"}:
         pending = []
         for part in _inline_parts(node, markup=markup, navigation=navigation):
             if isinstance(part, ContentNode):
@@ -248,7 +330,7 @@ def _paragraphs(node: ContentNode, *, structured_tables: bool = True, markup: bo
             if text:
                 yield ("p", text)
             pending.clear()
-            yield from _paragraphs(child, structured_tables=structured_tables, markup=markup, navigation=navigation)
+            yield from _paragraphs(child, structured_tables=structured_tables, markup=markup, navigation=navigation, list_depth=list_depth)
         pending.append(_inline_text(child.tail or "", markup))
     text = "".join(pending).strip()
     if text:
@@ -477,6 +559,9 @@ def export_pdf(book: BookDocument, path: Path, *, page_size: str = "A4") -> None
                               keepWithNext=True, spaceBefore=10, spaceAfter=6))
     styles.add(ParagraphStyle(name="BookBody", parent=styles["BodyText"], fontName=regular_name,
                               leading=15, spaceAfter=8))
+    for depth in range(1, 6):
+        styles.add(ParagraphStyle(name=f"BookList{depth}", parent=styles["BookBody"],
+                                  leftIndent=depth * 10, spaceAfter=4))
     styles.add(ParagraphStyle(name="BookAnchor", parent=styles["BookBody"], fontSize=1, leading=0,
                               spaceBefore=0, spaceAfter=0, keepWithNext=True))
     styles.add(ParagraphStyle(name="BookTableCell", parent=styles["BookBody"], fontSize=9, leading=12, spaceAfter=0))
@@ -532,6 +617,8 @@ def export_pdf(book: BookDocument, path: Path, *, page_size: str = "A4") -> None
             safe = text  # escaped by _paragraphs(markup=True)
             if re.fullmatch(r'(?:<a name="einkxt-pdf-\d+"/>\s*)+', safe):
                 style = styles["BookAnchor"]
+            elif kind.startswith("list-"):
+                style = styles["BookList" + kind.split("-", 1)[1]]
             else:
                 style = styles["BookHeading"] if kind in heading_tags else styles["BookBody"]
             story.append(Paragraph(safe, style))

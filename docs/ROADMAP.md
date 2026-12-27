@@ -1,3 +1,10 @@
+## Stage 4.625 — Native PDF list structure and HTML anchors
+
+- Render ordered and unordered lists as distinct items with bounded nested indentation; preserve explicit start and item values, reversed numbering, alphabetic and Roman markers, and Markdown task states. Keep custom list markers visible without duplicate bullets.
+- Preserve passive HTML IDs, legacy anchor names and safe list attributes while continuing to discard arbitrary inline CSS and event handlers.
+- Verify navigation to list items, nested reading order and multipage list content. Original CSS layout is not reproduced.
+- Synchronize version 0.4.625 and Android build 4625. Desktop releases remain deferred.
+
 ## Stage 4.624 — External EPUB notes in native PDF and safe note loading
 
 - Render explicitly linked footnotes and endnotes outside the EPUB spine once in native PDF, including backlinks to every source reference. Preserve the source model, and respect the option to disable notes.

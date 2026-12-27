@@ -518,3 +518,44 @@ def test_pdf_navigation_corpus_inspector_counts_local_destinations(tmp_path):
     pdf.linkRect("", "first", (72, 700, 200, 720))
     pdf.save()
     assert inspect_pdf(output) == {"pages": 2, "pdf_internal_annotations": 2, "invalid_page_destinations": 0}
+
+
+def test_pdf_native_list_markers_order_and_navigation(tmp_path):
+    source = tmp_path / "list.html"
+    output = tmp_path / "list.pdf"
+    source.write_text(
+        '<html><body><p><a href="#item">Jump to item</a></p>'
+        '<ol start="4"><li>Alpha<ul><li>Nested bullet</li></ul></li>'
+        '<li id="item" value="8"><p>Beta</p><p>Continuation</p></li><li>Gamma</li></ol>'
+        '<ol reversed=""><li>Reverse first</li><li>Reverse last</li></ol>'
+        '<ol type="A" start="26"><li>Letter Z</li><li>Letter AA</li></ol>'
+        '<ol type="i" start="9"><li>Roman nine</li><li>Roman ten</li></ol>'
+        '<ul><li style="list-style-type: none">Custom marker</li></ul></body></html>',
+        encoding="utf-8")
+    convert_native(source, output, clean=False)
+    reader = PdfReader(output)
+    result = " ".join(" ".join((page.extract_text() or "").split()) for page in reader.pages)
+    for phrase in ("4. Alpha", "• Nested bullet", "8. Beta", "Continuation", "9. Gamma",
+                   "2. Reverse first", "1. Reverse last", "Z. Letter Z", "AA. Letter AA",
+                   "ix. Roman nine", "x. Roman ten", "Custom marker"):
+        assert phrase in result, result
+    assert "• Custom marker" not in result
+    assert result.index("Alpha") < result.index("Nested bullet") < result.index("Beta")
+    assert result.index("Beta") < result.index("Continuation") < result.index("Gamma")
+    assert sum('/Dest' in annotation.get_object() for page in reader.pages
+               for annotation in page.get('/Annots', [])) == 1
+
+
+def test_pdf_markdown_tasks_and_multipage_list_item(tmp_path):
+    source = tmp_path / "tasks.md"
+    output = tmp_path / "tasks.pdf"
+    source.write_text("- [x] Completed task\n- [ ] Pending task\n\n1. " +
+                      "long item text " * 1600 + "\n2. Last item\n", encoding="utf-8")
+    convert_native(source, output, clean=False)
+    reader = PdfReader(output)
+    result = " ".join(" ".join((page.extract_text() or "").split()) for page in reader.pages)
+    assert len(reader.pages) > 2
+    assert "[x] Completed task" in result
+    assert "[ ] Pending task" in result
+    assert result.count("long item text") == 1600
+    assert "2. Last item" in result

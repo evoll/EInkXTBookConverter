@@ -1008,11 +1008,21 @@ def import_html(path: Path) -> BookDocument:
                 return
             if tag not in self.VOID and len(self.stack) >= 256:
                 raise ValueError("HTML nesting exceeds the 256-level safety limit.")
-            attrs = {key.lower(): value for key, value in attrs if value is not None}
-            attrs = {key: value for key, value in attrs.items()
-                     if key in {"href", "src", "alt", "title", "colspan", "rowspan", "start", "value"}
-                     and not key.startswith("on")}
+            raw_attrs = {key.lower(): value for key, value in attrs}
+            attrs = {key: value for key, value in raw_attrs.items()
+                     if key in {"href", "src", "alt", "title", "colspan", "rowspan", "start", "value", "id"}
+                     and value is not None}
+            if tag == "ol":
+                if "reversed" in raw_attrs:
+                    attrs["reversed"] = ""
+                if raw_attrs.get("type") in {"1", "a", "A", "i", "I"}:
+                    attrs["type"] = raw_attrs["type"]
+            if tag == "li" and re.fullmatch(r"\s*list-style-type\s*:\s*none\s*;?\s*",
+                                             raw_attrs.get("style") or "", re.I):
+                attrs["style"] = "list-style-type: none"
             if tag == "a":
+                if raw_attrs.get("name"):
+                    attrs["name"] = raw_attrs["name"]
                 target = attrs.get("href", "").strip().lower()
                 if target.startswith(("javascript:", "vbscript:", "data:")):
                     attrs.pop("href", None)

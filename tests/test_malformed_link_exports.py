@@ -33,3 +33,19 @@ def test_html_malformed_image_is_reported_without_reading_it(tmp_path):
     source.write_text('<p>Text<img src="http://[invalid" alt="image"></p>', encoding="utf-8")
     book = import_html(source)
     assert any("malformed image URL" in message for message in book.diagnostics)
+
+
+def test_html_keeps_passive_list_metadata_and_anchor_without_active_style(tmp_path):
+    source = tmp_path / "book.html"
+    source.write_text('<ol reversed type="i" onclick="bad()"><li id="point" '
+                      'style="background:url(https://example.org/a)">Text</li>'
+                      '<li style="list-style-type: none">No marker</li></ol>'
+                      '<a name="legacy">Legacy</a>', encoding="utf-8")
+    book = import_html(source)
+    nodes = list(book.walk())
+    ordered = next(node for node in nodes if node.tag == "ol")
+    items = [node for node in nodes if node.tag == "li"]
+    assert ordered.attributes == {"reversed": "", "type": "i"}
+    assert items[0].attributes == {"id": "point"}
+    assert items[1].attributes == {"style": "list-style-type: none"}
+    assert next(node for node in nodes if node.tag == "a").attributes == {"name": "legacy"}
