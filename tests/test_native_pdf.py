@@ -223,3 +223,51 @@ def test_searchable_pdf_keeps_page_geometry_and_adds_hidden_text(tmp_path, monke
     assert searchable_page.extract_text().strip() == "Searchable"
     assert float(searchable_page.mediabox.width) == float(original_page.mediabox.width)
     assert float(searchable_page.mediabox.height) == float(original_page.mediabox.height)
+
+
+def test_native_pdf_embeds_raster_in_mixed_paragraph_and_keeps_text(tmp_path):
+    from io import BytesIO
+    from PIL import Image
+    from einkxt_book_converter.book_model import BookDocument, ContentNode
+    from einkxt_book_converter.exporters.pdf import export_pdf
+
+    data = BytesIO()
+    Image.new("RGB", (40, 20), "red").save(data, format="PNG")
+    image = ContentNode("img", attributes={"src": "picture.png", "alt": "Red picture"}, tail="After image.")
+    book = BookDocument(bodies=[ContentNode("body", children=[ContentNode("p", text="Before image.", children=[image])])],
+                        resources={"picture.png": ("image/png", data.getvalue())})
+    destination = tmp_path / "picture.pdf"
+    export_pdf(book, destination)
+    reader = PdfReader(destination)
+    assert sum(len(page.images) for page in reader.pages) == 1
+    text = " ".join(page.extract_text() for page in reader.pages)
+    assert text.index("Before image.") < text.index("Red picture") < text.index("After image.")
+
+
+def test_native_pdf_image_fallback_does_not_open_external_url(tmp_path):
+    from einkxt_book_converter.book_model import BookDocument, ContentNode
+    from einkxt_book_converter.exporters.pdf import export_pdf
+    image = ContentNode("img", attributes={"src": "https://example.invalid/image.png", "alt": "Unavailable picture"})
+    book = BookDocument(bodies=[ContentNode("body", children=[ContentNode("p", children=[image])])])
+    output = tmp_path / "fallback.pdf"
+    export_pdf(book, output)
+    assert "Unavailable picture" in PdfReader(output).pages[0].extract_text()
+    assert any("could not render" in message for message in book.diagnostics)
+
+
+def test_native_pdf_raster_budget_preserves_alt_fallback(tmp_path, monkeypatch):
+    from io import BytesIO
+    from PIL import Image
+    from einkxt_book_converter.book_model import BookDocument, ContentNode
+    from einkxt_book_converter.exporters import pdf
+    payload = BytesIO()
+    Image.new("RGB", (80, 40), "blue").save(payload, format="PNG")
+    image = ContentNode("img", attributes={"src": "picture.png", "alt": "Budget-limited picture"})
+    book = BookDocument(bodies=[ContentNode("body", children=[image])],
+                        resources={"picture.png": ("image/png", payload.getvalue())})
+    monkeypatch.setattr(pdf, "MAX_PDF_RASTER_OUTPUT_BYTES", 1)
+    destination = tmp_path / "budget.pdf"
+    pdf.export_pdf(book, destination)
+    reader = PdfReader(destination)
+    assert not reader.pages[0].images
+    assert "Budget-limited picture" in reader.pages[0].extract_text()

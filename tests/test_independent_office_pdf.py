@@ -85,3 +85,22 @@ def test_release_guides_include_both_vps_instructions():
         assert f"SERVER-README.{other}.md" in guide
         for command in ("docker compose up -d --build", "X-API-Key", "Caddyfile.example"):
             assert command in guide
+
+
+def test_independent_docx_image_survives_epub_to_pdf(tmp_path):
+    from PIL import Image
+    from docx.shared import Inches
+    image = tmp_path / "illustration.png"
+    Image.new("RGB", (80, 40), "blue").save(image)
+    source, epub, pdf = (tmp_path / name for name in ("illustrated.docx", "illustrated.epub", "illustrated.pdf"))
+    doc = Document()
+    doc.add_paragraph("Text immediately before the illustration.")
+    doc.add_picture(str(image), width=Inches(1))
+    doc.add_paragraph("Text immediately after the illustration.")
+    doc.save(source)
+    convert_file(source, epub, clean=False)
+    convert_file(epub, pdf, clean=False)
+    reader = PdfReader(pdf)
+    assert sum(len(page.images) for page in reader.pages) == 1
+    text = " ".join(page.extract_text() for page in reader.pages)
+    assert text.index("Text immediately before") < text.index("Text immediately after")

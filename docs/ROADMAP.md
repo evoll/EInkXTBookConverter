@@ -1,3 +1,10 @@
+## Stage 4.616 — Native PDF raster illustrations and version audit
+
+- Render embedded raster illustrations in native PDF reflow, including images nested in text paragraphs. Keep original text and image order outside linearized table rows.
+- Constrain raster format, dimensions and aggregate encoded image size; never fetch external resources. Missing or unsupported images retain a text placeholder.
+- Verify illustrated DOCX → EPUB → PDF with an independent fixture and visually inspect two pinned public DOCX reflows; table rows remain linearized.
+- Require package version to derive from Stage and verify the README Android build number. Synchronize version 0.4.616 and Android build 4616. Desktop releases remain deferred.
+
 ## Stage 4.615 — PDF paragraph spacing recovery
 
 - Recover paragraph breaks from repeated baseline spacing and unambiguous consecutive text lines in native PDF reflow, without dropping text or changing its order.

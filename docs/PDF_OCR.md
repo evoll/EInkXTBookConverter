@@ -6,7 +6,7 @@ This page records the shipped PDF OCR behavior by target. The static browser, of
 | --- | --- | --- | --- |
 | GitHub Pages browser | On-device browser processing; bundled Russian and English models | Auto mode OCRs pages with no or very little selectable text; all-page mode OCRs every page | Can preserve source PDF pages and add invisible selectable OCR text when enabled. Book-to-PDF output keeps rendered page artwork and adds an invisible selectable text layer from the same layout pass |
 | Android offline | On-device Android processing; Russian and English models bundled in the APK | Off keeps selectable page text without OCR; auto OCRs pages with fewer than 24 non-whitespace selectable characters; all OCRs every page. Searchable PDF requires auto or all. | PDF-to-PDF can preserve source page artwork and add invisible OCR text; PDF-to-EPUB can retain each full-page image with its extracted or OCR text in the same section |
-| Desktop and self-hosted native API | Native Tesseract; supported installed language models | Off, auto and all modes | Selectable reflowed PDF export; optional searchable PDF output that retains the original PDF page artwork |
+| Desktop and self-hosted native API | Native Tesseract; supported installed language models | Off, auto and all modes | Selectable reflowed PDF export with supported embedded raster illustrations; optional searchable PDF output that retains the original PDF page artwork |
 
 ## Safety limits
 
@@ -27,6 +27,8 @@ The limits describe current application checks, not guarantees that every PDF wi
 ## Output boundaries
 
 Browser searchable-PDF mode preserves each source page and places invisible OCR word text using the browser viewport transform. It does not reconstruct table structure or guarantee perfect reading order. Normal browser book-to-PDF output keeps raster page artwork and overlays the text captured during that layout pass; it does not restore semantic document structure. The Android offline route uses page headings to retain source-page boundaries in text-based exports.
+
+Native reflowed PDF export renders embedded raster images (PNG, JPEG, GIF, WebP, BMP and TIFF), with 32 MiB input, 40 megapixels per image and 128 MiB aggregate normalized image data limits. Animated images use the first frame; larger images are downscaled to a maximum side of 1800 pixels. Alternative descriptions appear as text below images; unresolved or unsupported resources use a text placeholder. Table rows remain linearized, and source geometry, styles and vector art are not reproduced.
 
 Native searchable PDF output preserves the original visible page and adds selectable OCR text. This native PDF-to-PDF option is independent of ordinary reflowed PDF export. It is not available in the GitHub Pages browser exporter. Android now provides a separate offline searchable-PDF path when enabled.
 

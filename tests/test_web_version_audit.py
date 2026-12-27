@@ -5,14 +5,15 @@ from pathlib import Path
 from tools.audit_web_version import audit_web_build
 
 
-def make_project(root: Path, version: str = "0.4.108", stage: str = "4.147") -> None:
+def make_project(root: Path, version: str = "0.4.147", stage: str = "4.147") -> None:
     (root / "src" / "einkxt_book_converter").mkdir(parents=True)
     (root / "web").mkdir()
     (root / "docs").mkdir()
     (root / "tools").mkdir()
     (root / "mobile" / "flutter" / "android" / "app").mkdir(parents=True)
     (root / "README.md").write_text(
-        f"Project status: active development, version {version} (Stages 4.98–{stage}).",
+        f"Project status: active development, version {version} (Stages 4.98–{stage}). "
+        f"Android build number {stage.replace('.', '')} is derived from the stage",
         encoding="utf-8",
     )
     (root / "pyproject.toml").write_text(
@@ -74,7 +75,7 @@ def test_web_build_version_audit_rejects_manifest_drift(tmp_path):
     make_project(tmp_path)
     manifest_path = tmp_path / "web" / "version.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    manifest["version"] = "0.4.107"
+    manifest["version"] = "0.4.146"
     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
     assert any("web manifest version" in error for error in audit_web_build(tmp_path))
 
@@ -93,7 +94,7 @@ def test_web_build_version_audit_rejects_html_version_drift(tmp_path):
     make_project(tmp_path)
     html_path = tmp_path / "web" / "index.html"
     html_path.write_text(
-        html_path.read_text(encoding="utf-8").replace("0.4.108", "0.4.107"),
+        html_path.read_text(encoding="utf-8").replace("0.4.147", "0.4.146"),
         encoding="utf-8",
     )
     assert any("application-version metadata" in error for error in audit_web_build(tmp_path))
@@ -118,14 +119,14 @@ def test_web_build_version_audit_rejects_stage_drift(tmp_path):
 def test_web_build_version_audit_rejects_flutter_version_drift(tmp_path):
     make_project(tmp_path)
     pubspec = tmp_path / "mobile" / "flutter" / "pubspec.yaml"
-    pubspec.write_text("name: einkxt_book_converter\nversion: 0.4.107+4147\n", encoding="utf-8")
+    pubspec.write_text("name: einkxt_book_converter\nversion: 0.4.146+4147\n", encoding="utf-8")
     assert any("Flutter version" in error for error in audit_web_build(tmp_path))
 
 
 def test_web_build_version_audit_rejects_flutter_stage_build_drift(tmp_path):
     make_project(tmp_path)
     pubspec = tmp_path / "mobile" / "flutter" / "pubspec.yaml"
-    pubspec.write_text("name: einkxt_book_converter\nversion: 0.4.108+4146\n", encoding="utf-8")
+    pubspec.write_text("name: einkxt_book_converter\nversion: 0.4.147+4146\n", encoding="utf-8")
     assert any("Flutter build number" in error for error in audit_web_build(tmp_path))
 
 
@@ -156,3 +157,15 @@ def test_web_build_version_audit_rejects_stale_transitive_module_cache_keys(tmp_
 
 
 
+
+
+def test_web_build_version_audit_rejects_mismatched_stage_even_if_metadata_agrees(tmp_path):
+    make_project(tmp_path, version="0.4.146")
+    assert any("package version must derive" in error for error in audit_web_build(tmp_path))
+
+
+def test_web_build_version_audit_rejects_readme_build_number_drift(tmp_path):
+    make_project(tmp_path)
+    readme = tmp_path / "README.md"
+    readme.write_text(readme.read_text().replace("4147", "4146"))
+    assert any("README Android build number" in error for error in audit_web_build(tmp_path))

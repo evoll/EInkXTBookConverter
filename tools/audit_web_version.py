@@ -49,6 +49,8 @@ def audit_web_build(root: Path = ROOT) -> list[str]:
         stage = manifest.get("stage")
         if not isinstance(stage, str) or not re.fullmatch(r"4\.\d+", stage):
             errors.append(f"web manifest stage is invalid: {stage!r}")
+        elif package_version != f"0.{stage}":
+            errors.append("package version must derive from Stage")
 
         readme = (root / "README.md").read_text(encoding="utf-8")
         status = re.search(
@@ -58,6 +60,9 @@ def audit_web_build(root: Path = ROOT) -> list[str]:
         )
         if not status or status.group(1) != package_version or status.group(2) != stage:
             errors.append("README version/stage status does not match package and web manifest")
+        build_label = re.search(r"Android build number (\d+) is derived from the stage", readme)
+        if not build_label or build_label.group(1) != str(stage).replace(".", ""):
+            errors.append("README Android build number does not match Stage")
 
         html = (root / "web" / "index.html").read_text(encoding="utf-8")
         if f"Web v{package_version}" not in html or 'id="web-version"' not in html:
