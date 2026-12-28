@@ -165,3 +165,22 @@ def test_kindle_metadata_edits_preserve_unedited_fields_and_source(
     assert restored.metadata.authors == ["Edited Kindle author", "Second Kindle author"]
     assert restored.metadata.language == "en"
     assert restored.metadata.publisher == "Original publisher"
+
+
+@pytest.mark.parametrize(("extension", "importer"), [
+    (".epub", import_epub), (".fb2", import_fb2), (".fb2.zip", import_fb2_zip),
+    (".fb3", import_fb3), (".fb3.zip", import_fb3),
+])
+def test_rights_metadata_edits_and_clearing(source_epub, tmp_path, extension, importer):
+    destination = tmp_path / ("edited" + extension)
+    convert_file(source_epub, destination, options=ConversionOptions(metadata_overrides={"rights": "© Автор"}))
+    assert importer(destination).metadata.rights == "© Автор"
+    cleared = tmp_path / ("cleared" + extension)
+    convert_file(destination, cleared, options=ConversionOptions(metadata_overrides={"rights": ""}))
+    assert importer(cleared).metadata.rights == ""
+
+
+def test_kindle_rejects_rights_edits(source_epub, tmp_path):
+    with pytest.raises(ValueError, match="rights"):
+        convert_file(source_epub, tmp_path / "book.azw3",
+                     options=ConversionOptions(metadata_overrides={"rights": "Copyright"}))

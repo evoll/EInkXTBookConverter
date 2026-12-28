@@ -1,3 +1,8 @@
+## Stage 4.669 — Editable rights in native exports
+
+- Support rights overrides and clearing for EPUB and FictionBook, and reject unsupported Kindle rights edits.
+- Synchronize version 0.4.669 and Android build 4669.
+
 ## Stage 4.668 — Read legacy ODT rights
 
 - Accept Dublin Core rights in existing ODT files alongside the project’s user-defined field.

@@ -15,7 +15,7 @@ LIST_FIELDS = {"authors", "identifiers", "subjects"}
 DC_FIELDS = {
     "title": "title", "authors": "creator", "language": "language",
     "identifiers": "identifier", "subjects": "subject", "description": "description",
-    "publisher": "publisher", "date": "date",
+    "publisher": "publisher", "date": "date", "rights": "rights",
 }
 SERIES_FIELDS = {"series", "series_index"}
 EDITABLE_FIELDS = DC_FIELDS.keys() | SERIES_FIELDS
@@ -63,7 +63,8 @@ def unsupported_metadata_override_fields(destination: Path, fields: set[str]) ->
     suffix = destination.suffix.lower()
     is_fb3 = suffix in FB3_SUFFIXES or name.endswith(".fb3.zip")
     is_kindle = suffix in KINDLE_SUFFIXES
-    return fields & SERIES_FIELDS if is_fb3 or is_kindle else set()
+    return (fields & (SERIES_FIELDS | {"rights"}) if is_kindle else
+            fields & SERIES_FIELDS if is_fb3 else set())
 
 
 def _series_nodes(metadata: ContentNode) -> tuple[list[ContentNode], dict[str, str]]:
