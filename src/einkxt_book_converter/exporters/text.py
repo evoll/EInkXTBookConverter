@@ -507,7 +507,7 @@ def render_text(book: BookDocument, markdown: bool = False) -> str:
         _prepare_semantic_markdown_notes(book)
     sections=[]
     inferred_title = bool(book.properties.get("title_inferred_from_filename"))
-    if book.metadata.title and book.source_format not in {'md', 'markdown'} and not inferred_title:
+    if book.metadata.title and book.source_format not in {'md', 'markdown'} and not inferred_title and not (markdown and book.properties.get("markdown_frontmatter")):
         if markdown: sections.append('# ' + _escape_md(book.metadata.title))
         else: sections.append(book.metadata.title)
     if book.metadata.authors and not (markdown and book.properties.get("markdown_frontmatter")):
@@ -523,8 +523,22 @@ def render_text(book: BookDocument, markdown: bool = False) -> str:
 
 def _write(book: BookDocument, path: Path, markdown: bool) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
+    has_rich_metadata = any((book.metadata.identifiers, book.metadata.subjects,
+                             book.metadata.description, book.metadata.publisher,
+                             book.metadata.date, book.metadata.series, book.metadata.series_index))
+    frontmatter = markdown and (book.properties.get("markdown_frontmatter") or
+                                (book.source_format not in {"md", "markdown"} and has_rich_metadata))
+    if frontmatter:
+        # Keep generated metadata out of the reading text. The caller's model
+        # and its source headings remain unchanged.
+        from copy import copy
+        book = copy(book)
+        book.properties = {**book.properties, "markdown_frontmatter": True}
+        if book.properties.get("title_inferred_from_filename"):
+            book.metadata = copy(book.metadata)
+            book.metadata.title = ""
     content = render_text(book, markdown)
-    if markdown and book.properties.get("markdown_frontmatter"):
+    if frontmatter:
         from ..importers.markdown_frontmatter import render_frontmatter
         content = render_frontmatter(book.metadata) + content
     path.write_text(content, encoding='utf-8', newline='\n')

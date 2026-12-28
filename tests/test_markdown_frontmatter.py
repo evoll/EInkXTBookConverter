@@ -64,3 +64,35 @@ def test_frontmatter_rejects_duplicate_and_complex_keys():
         assert body == text
         assert values == {}
         assert warnings
+
+
+def test_markdown_export_preserves_rich_metadata_from_other_formats(tmp_path):
+    from einkxt_book_converter.book_model import BookDocument, BookMetadata, ContentNode
+    from einkxt_book_converter.exporters.text import export_markdown
+
+    metadata = BookMetadata(title="Книга", authors=["Автор"], language="ru",
+                            identifiers=["urn:book:123"], subjects=["Проза"],
+                            description="Первая\nВторая", publisher="Издатель")
+    book = BookDocument(metadata=metadata, source_format="epub", bodies=[
+        ContentNode("body", children=[ContentNode("h1", text="Глава"), ContentNode("p", text="Текст.")])
+    ])
+    target = tmp_path / "book.md"
+    export_markdown(book, target)
+    restored = import_markdown(target)
+    assert restored.metadata == metadata
+    body = render_text(restored, markdown=True)
+    assert "Глава" in body and "Текст" in body
+    assert "Автор" not in body
+    assert not book.properties
+
+
+def test_markdown_export_does_not_promote_inferred_filename_title(tmp_path):
+    from einkxt_book_converter.book_model import BookDocument, BookMetadata
+    from einkxt_book_converter.exporters.text import export_markdown
+
+    book = BookDocument(metadata=BookMetadata(title="fallback", subjects=["Prose"]),
+                        source_format="pdf", properties={"title_inferred_from_filename": True})
+    target = tmp_path / "different.md"
+    export_markdown(book, target)
+    assert "title:" not in target.read_text(encoding="utf-8").split("---")[1]
+    assert book.metadata.title == "fallback"

@@ -1,3 +1,8 @@
+## Stage 4.647 — Rich metadata in native Markdown exports
+
+- Preserve book metadata in native Markdown exports from other formats without adding synthetic title paragraphs.
+- Synchronize version 0.4.647 and Android build 4647.
+
 ## Stage 4.646 — Pages deployment evidence
 
 - Validate optional Pages deployment evidence against the candidate commit and main-branch push.
