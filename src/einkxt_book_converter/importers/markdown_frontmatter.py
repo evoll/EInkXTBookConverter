@@ -86,8 +86,8 @@ def apply_frontmatter(metadata: BookMetadata, values: dict[str, object]) -> None
 
 
 def render_frontmatter(metadata: BookMetadata) -> str:
-    """Serialize recognized metadata as safe YAML, omitting empty fields."""
-    import yaml
+    """Write YAML-compatible JSON values that all three clients can read."""
+    import json
     values = {}
     for key in ("title", "authors", "language", "identifiers", "subjects", "description",
                 "publisher", "date", "series", "series_index"):
@@ -96,4 +96,11 @@ def render_frontmatter(metadata: BookMetadata) -> str:
             values[key] = value
     if not values:
         return ""
-    return "---\n" + yaml.safe_dump(values, allow_unicode=True, sort_keys=False).rstrip() + "\n---\n"
+    def quoted(value: object) -> str:
+        # YAML treats these Unicode separators as line breaks in some parsers.
+        return (json.dumps(value, ensure_ascii=False)
+                .replace("\u0085", "\\u0085")
+                .replace("\u2028", "\\u2028")
+                .replace("\u2029", "\\u2029"))
+
+    return "---\n" + "\n".join(f"{key}: {quoted(value)}" for key, value in values.items()) + "\n---\n"

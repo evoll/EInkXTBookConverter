@@ -1493,3 +1493,25 @@ def test_browser_markdown_frontmatter_round_trip(browser_page):
     assert "<nickname>Автор</nickname>" in result["fb2"]
     assert "<lang>ru</lang>" in result["fb2"]
     assert "fiction" in result["fb2"]
+
+
+def test_native_markdown_frontmatter_is_readable_in_browser(browser_page, tmp_path):
+    from einkxt_book_converter.importers.text import import_markdown
+    from einkxt_book_converter.exporters.text import export_markdown
+
+    source = tmp_path / "source.md"
+    source.write_text('---\ntitle: "Книга: том 1"\nauthor: [Автор, Другой]\nlanguage: ru\n'
+                      'description: |\n  Первая строка\n  Вторая строка\n'
+                      'tags: [fiction, "history, Europe"]\n---\n# Глава\n\nТекст.\n', encoding="utf-8")
+    target = tmp_path / "export.md"
+    export_markdown(import_markdown(source), target)
+    result = browser_page.evaluate("""async (source) => {
+      const {convertBook} = await import('./local-converter.js');
+      return await (await convertBook(new File([source], 'book.md'), 'fb2')).blob.text();
+    }""", target.read_text(encoding="utf-8"))
+    assert "<book-title>Книга: том 1</book-title>" in result
+    assert "<nickname>Автор</nickname>" in result
+    assert "<nickname>Другой</nickname>" in result
+    assert "<lang>ru</lang>" in result
+    assert "history, Europe" in result
+    assert "Первая строка" in result

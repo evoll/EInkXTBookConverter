@@ -1,3 +1,8 @@
+## Stage 4.642 — Portable Markdown metadata serialization
+
+- Write native Markdown metadata as portable quoted YAML values for Web and Android.
+- Synchronize version 0.4.642 and Android build 4642.
+
 ## Stage 4.641 — Reject ambiguous Markdown metadata
 
 - Reject duplicate and complex YAML keys instead of silently overriding metadata.
