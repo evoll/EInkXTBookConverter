@@ -1,3 +1,8 @@
+## Stage 4.659 — Preserve tagged Android builds
+
+- Keep Android artifact and emulator checks enabled for tag pushes as well as main and manual runs.
+- Synchronize version 0.4.659 and Android build 4659.
+
 ## Stage 4.658 — Reduce validation branch build time
 
 - Run Flutter tests on validation branches and retain APK builds and emulator smoke on main or manual dispatch.

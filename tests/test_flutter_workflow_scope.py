@@ -11,7 +11,7 @@ def test_flutter_validation_runs_tests_before_main_only_builds():
     jobs = workflow["jobs"]
     steps = jobs["flutter"]["steps"]
     named = {step["name"]: step for step in steps if "name" in step}
-    condition = "github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'"
+    condition = "github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'"
     for name in ("Analyze Dart sources", "Run conversion unit tests and native MOBI interoperability",
                  "Run Android SAF filename policy JVM tests"):
         assert "if" not in named[name]
