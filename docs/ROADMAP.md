@@ -1,3 +1,8 @@
+## Stage 4.656 — Verify the published web version
+
+- Check the live Pages manifest and HTML after deployment with bounded retries.
+- Synchronize version 0.4.656 and Android build 4656.
+
 ## Stage 4.655 — Portable Unicode Markdown metadata
 
 - Escape YAML line separators in browser Markdown exports for native readers.

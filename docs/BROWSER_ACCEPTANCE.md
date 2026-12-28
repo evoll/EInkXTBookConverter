@@ -42,3 +42,14 @@ deployments, check the HTTPS address, rejected missing key and successful
 conversion with the correct key using the instructions in
 [SERVER-README.EN.md](../packaging/api-server/SERVER-README.EN.md) and
 [SERVER-README.RU.md](../packaging/api-server/SERVER-README.RU.md).
+
+## Published version verification
+
+The Pages workflow checks the public manifest, HTML version metadata, badge and
+application cache key after deployment. It retries while the CDN propagates
+the new files. A failed verification requires checking the workflow log and
+the deployed URL. It does not roll back the deployment automatically.
+
+To check a specific checkout against its public site, run
+`python tools/verify_published_web.py https://OWNER.github.io/REPOSITORY/`.
+The checkout must match the expected deployed version.

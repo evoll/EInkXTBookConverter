@@ -6,6 +6,7 @@ on:
     paths:
       - 'web/**'
       - 'tools/build_wasm_core.py'
+      - 'tools/verify_published_web.py'
       - 'tests_web/test_wasm_core.mjs'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
@@ -90,6 +91,8 @@ jobs:
         with:
           path: _site
   deploy:
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -99,3 +102,15 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+  verify:
+    runs-on: ubuntu-latest
+    needs: deploy
+    steps:
+      - name: Checkout deployment source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Verify published website version
+        env:
+          PAGES_URL: ${{ needs.deploy.outputs.page_url }}
+        run: python3 tools/verify_published_web.py "$PAGES_URL"
