@@ -68,14 +68,27 @@ def check(source: Path, output: Path, minimum: int, page_size: str = "A4") -> di
     baseline = audit_scoped_links(book)
     export_pdf(book, output, page_size=page_size)
     result = inspect_pdf(output)
-    result.update(source_internal=baseline.internal, source_resolved=baseline.resolved)
+    def outline_entries(items):
+        for item in items:
+            if isinstance(item, list):
+                yield from outline_entries(item)
+            else:
+                yield item
+
+    reader = PdfReader(output)
+    outline = list(outline_entries(reader.outline))
+    invalid_outline = sum(reader.get_destination_page_number(item) not in range(len(reader.pages))
+                          for item in outline)
+    result.update(source_internal=baseline.internal, source_resolved=baseline.resolved,
+                  outline_entries=len(outline), invalid_outline_destinations=invalid_outline)
     # A wrapped or nested link can create multiple annotations. This is a
     # coverage floor and destination-integrity check, not exact visual parity.
     result["ok"] = (baseline.resolved >= minimum
                     and result["pdf_internal_annotations"] >= baseline.resolved
                     and result["invalid_page_destinations"] == 0
                     and result["invalid_annotation_rectangles"] == 0
-                    and result["invalid_destination_coordinates"] == 0)
+                    and result["invalid_destination_coordinates"] == 0
+                    and result["invalid_outline_destinations"] == 0)
     return result
 
 
