@@ -1,3 +1,8 @@
+## Stage 4.648 — Rich metadata in browser Markdown exports
+
+- Preserve rich book metadata in browser Markdown exports from other formats.
+- Synchronize version 0.4.648 and Android build 4648.
+
 ## Stage 4.647 — Rich metadata in native Markdown exports
 
 - Preserve book metadata in native Markdown exports from other formats without adding synthetic title paragraphs.

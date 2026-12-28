@@ -1547,3 +1547,22 @@ def test_browser_markdown_frontmatter_folded_blocks(browser_page):
       return await (await convertBook(source, 'fb2')).blob.text();
     }""")
     assert "First line second line\nNext paragraph" in result
+
+
+def test_browser_fb2_markdown_preserves_rich_metadata(browser_page):
+    result = browser_page.evaluate("""async () => {
+      const {convertBook} = await import('./local-converter.js');
+      const xml = '<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">' +
+        '<description><title-info><author><first-name>Writer</first-name></author>' +
+        '<book-title>Book</book-title><annotation><p>Description</p></annotation>' +
+        '<keywords>fiction, prose</keywords><lang>ru</lang></title-info></description>' +
+        '<body><section><title><p>Chapter</p></title><p>Text.</p></section></body></FictionBook>';
+      const md = await convertBook(new File([xml], 'book.fb2'), 'md');
+      const restored = await convertBook(new File([md.blob], 'book.md'), 'fb2');
+      return {markdown: await md.blob.text(), fb2: await restored.blob.text()};
+    }""")
+    assert result["markdown"].startswith("---\n")
+    assert "<book-title>Book</book-title>" in result["fb2"]
+    assert "Description" in result["fb2"]
+    assert "fiction" in result["fb2"]
+    assert "<lang>ru</lang>" in result["fb2"]
