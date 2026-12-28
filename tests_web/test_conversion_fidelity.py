@@ -1566,3 +1566,17 @@ def test_browser_fb2_markdown_preserves_rich_metadata(browser_page):
     assert "Description" in result["fb2"]
     assert "fiction" in result["fb2"]
     assert "<lang>ru</lang>" in result["fb2"]
+
+
+def test_browser_markdown_escapes_yaml_unicode_separators(browser_page, tmp_path):
+    from einkxt_book_converter.importers.text import import_markdown
+
+    description = "first\u0085second\u2028third\u2029end"
+    source = '---\ntitle: Book\ndescription: "first\\u0085second\\u2028third\\u2029end"\n---\nBody.\n'
+    markdown = browser_page.evaluate("""async (source) => {
+      const {convertBook} = await import('./local-converter.js');
+      return await (await convertBook(new File([source], 'book.md'), 'md')).blob.text();
+    }""", source)
+    target = tmp_path / "output.md"
+    target.write_text(markdown, encoding="utf-8")
+    assert import_markdown(target).metadata.description == description

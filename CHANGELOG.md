@@ -1,3 +1,8 @@
+## Stage 4.655 — Portable Unicode Markdown metadata
+
+- Escape YAML line separators in browser Markdown exports for native readers.
+- Synchronize version 0.4.655 and Android build 4655.
+
 ## Stage 4.654 — Android Markdown metadata test boundaries
 
 - Check that FB2 annotations remain in Markdown metadata and outside the reading body.

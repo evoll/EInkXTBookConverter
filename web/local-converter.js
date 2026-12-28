@@ -1,9 +1,9 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.654.0';
-import {writeKf8} from './kf8-browser.js?v=4.654.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.655.0';
+import {writeKf8} from './kf8-browser.js?v=4.655.0';
 import MarkdownIt from './vendor/markdown-it/markdown-it.esm.min.mjs';
 import markdownFootnotes from './vendor/markdown-it/markdown-it-footnote.mjs';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.654.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.655.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -1786,7 +1786,7 @@ function writeBrowserMarkdown(book){
  if(!metadata.authors&&book.author)metadata.authors=[book.author];
  if(!metadata.identifiers&&book.identifier)metadata.identifiers=[book.identifier];
  const heading=book.markdownFrontmatter?'':'# '+markdownEscape(book.title)+'\n\n';
- return '---\n'+Object.entries(metadata).map(([key,value])=>key+': '+JSON.stringify(value)).join('\n')+'\n---\n'+heading+chapters+'\n';
+ return '---\n'+Object.entries(metadata).map(([key,value])=>key+': '+JSON.stringify(value).replace(/[\u0085\u2028\u2029]/g,ch=>'\\u'+ch.charCodeAt(0).toString(16).padStart(4,'0'))).join('\n')+'\n---\n'+heading+chapters+'\n';
 }
 
 async function parse(file,opts){
