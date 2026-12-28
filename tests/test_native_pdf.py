@@ -729,3 +729,18 @@ def test_pdf_small_page_margins_use_more_readable_width(tmp_path):
         assert transforms
         offsets[size] = transforms[0]
     assert offsets["A6"] < offsets["A5"] < offsets["A4"]
+
+
+def test_pdf_collapses_source_indentation_without_losing_explicit_breaks(tmp_path):
+    from einkxt_book_converter.book_model import BookDocument, ContentNode
+    from einkxt_book_converter.exporters.pdf import export_pdf
+    body = ContentNode("body", children=[
+        ContentNode("p", "One\n   sentence ", children=[
+            ContentNode("em", "\nwith emphasis", tail="\n and tail."),
+            ContentNode("br", tail="Explicit new line."),
+        ]),
+    ])
+    target = tmp_path / "whitespace.pdf"
+    export_pdf(BookDocument(bodies=[body]), target)
+    result = PdfReader(target).pages[0].extract_text()
+    assert "One sentence with emphasis and tail.\nExplicit new line." in result

@@ -1,3 +1,8 @@
+## Stage 4.630 — Native PDF source whitespace reflow
+
+- Collapse ordinary XHTML line wrapping and indentation in reflowed PDF while retaining explicit line breaks and preformatted or verse whitespace.
+- Add a regression test for mixed inline formatting and explicit breaks.
+
 ## Stage 4.629 — Compact native PDF margins and navigation geometry
 
 - Use 15 mm margins on A5 and 10 mm on A6 for more usable text width on small e-ink readers; leave A4, Letter and Legal margins unchanged.

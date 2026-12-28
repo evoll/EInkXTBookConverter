@@ -164,6 +164,10 @@ _INLINE_TAGS = {"span", "a", "code", "small", "br", "cite", "mark", *_INLINE_FOR
 def _inline_text(text: str, markup: bool, href: str = "", formats: tuple[str, ...] = (), preserve_space: bool = False) -> str:
     if not markup:
         return text
+    if not preserve_space:
+        text = re.sub(r"[ \t\r\n\f]+", " ", text)
+        if not text.strip():
+            return text
     safe = escape(text.expandtabs(4) if preserve_space else text)
     if preserve_space:
         # Keep indentation and repeated spaces, but allow a normal break at
@@ -191,7 +195,7 @@ def _inline_parts(node: ContentNode, *, markup: bool = False, href: str = "", na
         yield node
         return
     if tag == "br":
-        yield _inline_text("\n", markup)
+        yield "<br/>" if markup else "\n"
         return
     if tag == "a" and markup:
         href = navigation.destination(node) if navigation else _external_link(_link_value(node))
