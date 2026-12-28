@@ -1,3 +1,8 @@
+## Stage 4.657 — Verify deployed commit identity
+
+- Publish build provenance and verify the Pages commit alongside the version.
+- Synchronize version 0.4.657 and Android build 4657.
+
 ## Stage 4.656 — Verify the published web version
 
 - Check the live Pages manifest and HTML after deployment with bounded retries.

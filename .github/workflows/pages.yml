@@ -73,6 +73,7 @@ jobs:
           mkdir -p _site
           cp -R web/. _site/
           touch _site/.nojekyll
+          python -c "import json,os,pathlib; p=pathlib.Path('_site'); v=json.loads((p/'version.json').read_text()); (p/'build-info.json').write_text(json.dumps({'version':v['version'],'stage':v['stage'],'commit':os.environ['GITHUB_SHA']})+'\n',encoding='utf-8')"
           test -s _site/wasm/format_core.wasm.b64
           test -s _site/app.js
           test -s _site/vendor/pdfjs/build/pdf.mjs
@@ -113,4 +114,4 @@ jobs:
       - name: Verify published website version
         env:
           PAGES_URL: ${{ needs.deploy.outputs.page_url }}
-        run: python3 tools/verify_published_web.py "$PAGES_URL"
+        run: python3 tools/verify_published_web.py "$PAGES_URL" --commit "$GITHUB_SHA"

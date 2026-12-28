@@ -46,7 +46,8 @@ conversion with the correct key using the instructions in
 ## Published version verification
 
 The Pages workflow checks the public manifest, HTML version metadata, badge and
-application cache key after deployment. It retries while the CDN propagates
+application cache key after deployment. It also checks the published build identity
+against the exact Git commit when the workflow supplies `--commit`. It retries while the CDN propagates
 the new files. A failed verification requires checking the workflow log and
 the deployed URL. It does not roll back the deployment automatically.
 

@@ -40,3 +40,18 @@ def test_published_web_rejects_stale_or_mixed_deployment(manifest, html):
     with pytest.raises(ValueError):
         module.verify("https://example.org/project/", EXPECTED,
                       lambda url: json.dumps(manifest) if "version.json" in url else html)
+
+
+def test_published_web_checks_commit_identity():
+    commit = "a" * 40
+
+    def fetch(url):
+        if "version.json" in url:
+            return json.dumps(EXPECTED)
+        if "build-info.json" in url:
+            return json.dumps({**EXPECTED, "commit": commit})
+        return HTML
+
+    module.verify("https://example.org/project/", EXPECTED, fetch, commit=commit)
+    with pytest.raises(ValueError, match="build identity"):
+        module.verify("https://example.org/project/", EXPECTED, fetch, commit="b" * 40)
