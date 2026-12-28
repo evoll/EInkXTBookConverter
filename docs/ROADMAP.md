@@ -1,3 +1,8 @@
+## Stage 4.668 — Read legacy ODT rights
+
+- Accept Dublin Core rights in existing ODT files alongside the project’s user-defined field.
+- Synchronize version 0.4.668 and Android build 4668.
+
 ## Stage 4.667 — Android office rights
 
 - Interoperate with native DOCX and ODT rights metadata on Android.

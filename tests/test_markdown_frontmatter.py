@@ -158,3 +158,27 @@ def test_rights_survive_office_round_trips(tmp_path):
         target = tmp_path / ("book." + ext)
         export(book, target)
         assert read(target).metadata.rights == "© Автор"
+
+
+def test_odt_reads_legacy_dc_rights(tmp_path):
+    import zipfile
+    from einkxt_book_converter.book_model import BookDocument, BookMetadata, ContentNode
+    from einkxt_book_converter.exporters.odt import export_odt
+    from einkxt_book_converter.importers.office import import_odt
+
+    source = tmp_path / "source.odt"
+    export_odt(BookDocument(metadata=BookMetadata(title="Book"),
+                            bodies=[ContentNode("body", children=[ContentNode("p", text="Body.")])]), source)
+    target = tmp_path / "legacy.odt"
+    with zipfile.ZipFile(source) as original, zipfile.ZipFile(target, "w") as updated:
+        for entry in original.infolist():
+            data = original.read(entry)
+            if entry.filename == "meta.xml":
+                # Use the namespace URI independent of the serializer's prefix.
+                import xml.etree.ElementTree as ET
+                root = ET.fromstring(data)
+                meta = next(n for n in root.iter() if n.tag.endswith("}meta"))
+                ET.SubElement(meta, "{http://purl.org/dc/elements/1.1/}rights").text = "© Автор"
+                data = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+            updated.writestr(entry, data)
+    assert import_odt(target).metadata.rights == "© Автор"

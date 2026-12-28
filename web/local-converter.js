@@ -1,9 +1,9 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.667.0';
-import {writeKf8} from './kf8-browser.js?v=4.667.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.668.0';
+import {writeKf8} from './kf8-browser.js?v=4.668.0';
 import MarkdownIt from './vendor/markdown-it/markdown-it.esm.min.mjs';
 import markdownFootnotes from './vendor/markdown-it/markdown-it-footnote.mjs';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.667.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.668.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -836,7 +836,7 @@ function odtRender(n,styles,imagePaths,noteState,listDepth=0,inheritedStyle=''){
 async function readOdt(file){const z=await unzip(file),mime=z.get('mimetype');if(!mime||utf8.decode(mime).trim()!=='application/vnd.oasis.opendocument.text')throw Error('Invalid ODT mimetype');const content=z.get('content.xml');if(!content)throw Error('ODT content.xml is missing');const d=xml(utf8.decode(content)),body=node(d,'text');if(!body)throw Error('ODT office:text body is missing');const styles=odtStyleMap([content,z.get('styles.xml')]),resources=[],imagePaths=new Map();for(const path of z.keys()){if(!path.startsWith('Pictures/'))continue;const data=z.get(path);if(!data)continue;const name=path.split('/').pop(),out='OEBPS/images/'+name;resources.push({sourcePath:out,path:out,media:({'png':'image/png','jpg':'image/jpeg','jpeg':'image/jpeg','gif':'image/gif','svg':'image/svg+xml','webp':'image/webp'})[name.split('.').pop().toLowerCase()]||'application/octet-stream',data});imagePaths.set(path,out);}const meta=z.get('meta.xml'),md=meta?xml(utf8.decode(meta)):null;const state={serial:0,refSerial:0,notes:[],refs:new Map(),listLast:new Map(),listIds:new Map(),listStyles:odtListStyleMap([content,z.get('styles.xml')])};
 const main=[...body.childNodes].map(n=>odtRender(n,styles,imagePaths,state)).join('');
 const notes=state.notes.map(n=>'<aside id="'+esc(n.target)+'" role="doc-'+n.kind+'" data-odt-note-label="'+esc(n.label)+'" data-odt-custom-label="'+esc(n.customLabel)+'">'+n.html+(state.refs.get(n.target)||[]).map(id=>'<a role="doc-backlink" href="#'+esc(id)+'">↩</a>').join('')+'</aside>').join('');
-const chapters=[{title:'',html:sanitize(main+notes)}];return{title:val(md||d,'title')||file.name.replace(/\\.odt$/i,''),author:val(md||d,'creator'),language:val(md||d,'language')||'en',rights:md?[...md.getElementsByTagNameNS('*','user-defined')].find(n=>n.getAttributeNS('urn:oasis:names:tc:opendocument:xmlns:meta:1.0','name')==='rights')?.textContent.trim()||'':'',chapters,resources};}
+const chapters=[{title:'',html:sanitize(main+notes)}];return{title:val(md||d,'title')||file.name.replace(/\\.odt$/i,''),author:val(md||d,'creator'),language:val(md||d,'language')||'en',rights:md?[...md.getElementsByTagNameNS('*','user-defined')].find(n=>n.getAttributeNS('urn:oasis:names:tc:opendocument:xmlns:meta:1.0','name')==='rights')?.textContent.trim()||val(md,'rights'):'',chapters,resources};}
 function odtListStylesXml(){
  const formats=[['BulletList',''],['NumberedList','1'],['NumberedListLowerAlpha','a'],['NumberedListUpperAlpha','A'],['NumberedListLowerRoman','i'],['NumberedListUpperRoman','I']];
  return formats.map(([name,format])=>{

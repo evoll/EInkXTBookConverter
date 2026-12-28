@@ -853,6 +853,7 @@ def _odt_metadata(archive: zipfile.ZipFile, fallback: str) -> BookMetadata:
     metadata.publisher = _xml_text(root, "publisher")
     metadata.language = _xml_text(root, "language")
     metadata.date = _xml_text(root, "date")
+    metadata.rights = _xml_text(root, "rights")
     metadata.identifiers = [
         value for node in root.iter() if _local(node.tag) == "identifier"
         if (value := "".join(node.itertext()).strip())
