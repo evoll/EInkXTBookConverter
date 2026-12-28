@@ -1,3 +1,8 @@
+## Stage 4.666 — Browser DOCX rights
+
+- Preserve rights using interoperable DOCX custom properties and package relationships.
+- Synchronize version 0.4.666 and Android build 4666.
+
 ## Stage 4.665 — Browser ODT rights
 
 - Interoperate with native ODT rights metadata in the browser.

@@ -1,9 +1,9 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.665.0';
-import {writeKf8} from './kf8-browser.js?v=4.665.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.666.0';
+import {writeKf8} from './kf8-browser.js?v=4.666.0';
 import MarkdownIt from './vendor/markdown-it/markdown-it.esm.min.mjs';
 import markdownFootnotes from './vendor/markdown-it/markdown-it-footnote.mjs';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.665.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.666.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -1143,7 +1143,9 @@ async function readDocx(file){
  const bodyHtml=restoreDocxLists([...body.childNodes].map(n=>docxRender(n,styles,rels,images,noteRefs)).join(''),docxNumbering(z.get('word/numbering.xml')));
  const noteHtml=notes.map(note=>{const parsed=noteRefs.get(note.kind+':'+note.id),backlinks=Array.from({length:parsed?.references||0},(_,index)=>'<a href="#docx-'+note.kind+'-ref-'+esc(note.id)+'-'+(index+1)+'" epub:type="backlink" role="doc-backlink">↩</a>').join(' ');return'<aside id="docx-'+note.kind+'-'+esc(note.id)+'" epub:type="'+note.kind+'" role="doc-'+note.kind+'">'+note.html+(backlinks?'<p>'+backlinks+'</p>':'')+'</aside>';}).join('');
  const html=bodyHtml+noteHtml;
- return{title:val(meta||d,'title')||file.name.replace(/\.docx$/i,''),author:val(meta||d,'creator'),language:val(meta||d,'language')||'en',chapters:[{title:'',html:sanitize(html)}],resources};
+ const custom=z.get('docProps/custom.xml'),customDoc=custom?xml(utf8.decode(custom)):null;
+ const rights=customDoc?[...customDoc.getElementsByTagNameNS('*','property')].find(n=>n.getAttribute('name')==='EInkXT.Rights')?.textContent.trim()||'':'';
+ return{title:val(meta||d,'title')||file.name.replace(/\.docx$/i,''),author:val(meta||d,'creator'),language:val(meta||d,'language')||'en',rights,chapters:[{title:'',html:sanitize(html)}],resources};
 }
 // Preserve HTML table spans as Word grid spans and vertical merge continuations.
 function renderDocxTable(table,render,style){
@@ -1293,12 +1295,12 @@ if(b.docxListNumbers.length){
  numberingOverride=['<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>'];
 }
 const rels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'+imageRels.join('')+linkRels.join('')+'</Relationships>';
-const rootRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>';
+const rootRels='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>'+(b.rights?'<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/custom-properties" Target="docProps/custom.xml"/>':'')+'</Relationships>';
 const styles='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style><w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/></w:style>'+[1,2,3,4,5,6].map(i=>'<w:style w:type="paragraph" w:styleId="Heading'+i+'"><w:name w:val="heading '+i+'"/><w:basedOn w:val="Normal"/></w:style>').join('')+'</w:styles>';
 const core='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>'+esc(b.title)+'</dc:title><dc:creator>'+esc(b.author||'')+'</dc:creator></cp:coreProperties>';
 const defaults=[['rels','application/vnd.openxmlformats-package.relationships+xml'],['xml','application/xml'],...([...contentTypes].map(ext=>[ext,docxMediaType('x.'+ext)]))].map(([ext,type])=>'<Default Extension="'+ext+'" ContentType="'+type+'"/>').join('');
-const ct='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'+defaults+'<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>'+noteOverrides.join('')+numberingOverride.join('')+'</Types>';
-entries.push(['[Content_Types].xml',enc.encode(ct)],['_rels/.rels',enc.encode(rootRels)],['word/document.xml',enc.encode(documentXml)],['word/_rels/document.xml.rels',enc.encode(rels)],['word/styles.xml',enc.encode(styles)],['docProps/core.xml',enc.encode(core)]);entries.push(...mediaEntries,...noteEntries,...numberingEntry);return zip(entries,'application/vnd.openxmlformats-officedocument.wordprocessingml.document');}
+const ct='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'+defaults+'<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>'+(b.rights?'<Override PartName="/docProps/custom.xml" ContentType="application/vnd.openxmlformats-officedocument.custom-properties+xml"/>':'')+''+noteOverrides.join('')+numberingOverride.join('')+'</Types>';
+entries.push(['[Content_Types].xml',enc.encode(ct)],['_rels/.rels',enc.encode(rootRels)],['word/document.xml',enc.encode(documentXml)],['word/_rels/document.xml.rels',enc.encode(rels)],['word/styles.xml',enc.encode(styles)],['docProps/core.xml',enc.encode(core)]);if(b.rights){const custom='<?xml version="1.0" encoding="UTF-8"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/custom-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"><property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="2" name="EInkXT.Rights"><vt:lpwstr>'+esc(b.rights)+'</vt:lpwstr></property></Properties>';entries.push(['docProps/custom.xml',enc.encode(custom)]);}entries.push(...mediaEntries,...noteEntries,...numberingEntry);return zip(entries,'application/vnd.openxmlformats-officedocument.wordprocessingml.document');}
 function pdfSelectableText(content,page){
  const [left,bottom,right,top]=page.view,width=right-left,height=top-bottom;
  const items=content.items.filter(item=>item.str&&(!item.transform||

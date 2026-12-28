@@ -1610,3 +1610,19 @@ def test_browser_odt_rights_interoperate_with_native(browser_page, tmp_path):
     target.write_bytes(bytes(result["bytes"]))
     assert import_odt(target).metadata.rights == "© Автор"
     assert 'rights: "© Автор"' in result["markdown"]
+
+
+def test_browser_docx_rights_interoperate_with_native(browser_page, tmp_path):
+    from einkxt_book_converter.importers.office import import_docx
+
+    result = browser_page.evaluate("""async () => {
+      const {convertBook} = await import('./local-converter.js');
+      const source = new File(['---\\ntitle: Book\\nrights: "© Автор"\\n---\\nBody.'], 'book.md');
+      const docx = await convertBook(source, 'docx');
+      const md = await convertBook(new File([docx.blob], 'book.docx'), 'md');
+      return {bytes: [...new Uint8Array(await docx.blob.arrayBuffer())], markdown: await md.blob.text()};
+    }""")
+    target = tmp_path / "book.docx"
+    target.write_bytes(bytes(result["bytes"]))
+    assert import_docx(target).metadata.rights == "© Автор"
+    assert 'rights: "© Автор"' in result["markdown"]
