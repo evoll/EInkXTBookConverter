@@ -1070,10 +1070,14 @@ void main() {
     final markdown = utf8.decode(result.bytes);
     expect(markdown, contains('# Основная книга'));
     expect(markdown, contains('Автор: Иван Петров'));
-    expect(markdown, contains('Глава первая'));
-    expect(markdown, contains('Основной текст.'));
-    expect(markdown, isNot(contains('Текст аннотации')));
-    expect(markdown, isNot(contains('Сноска не должна')));
+    final delimiter = markdown.indexOf('\n---\n');
+    expect(delimiter, greaterThan(0));
+    final body = markdown.substring(delimiter + 5);
+    expect(markdown.substring(0, delimiter), contains('Текст аннотации'));
+    expect(body, contains('Глава первая'));
+    expect(body, contains('Основной текст.'));
+    expect(body, isNot(contains('Текст аннотации')));
+    expect(body, isNot(contains('Сноска не должна')));
   });
 
   test('preserves named Markdown notes and ignores fenced code definitions', () async {

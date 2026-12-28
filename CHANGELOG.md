@@ -1,3 +1,8 @@
+## Stage 4.654 — Android Markdown metadata test boundaries
+
+- Check that FB2 annotations remain in Markdown metadata and outside the reading body.
+- Synchronize version 0.4.654 and Android build 4654.
+
 ## Stage 4.653 — Markdown metadata fidelity checks
 
 - Measure retained metadata fields in Markdown corpus routes and report mismatches explicitly.
