@@ -1,3 +1,8 @@
+## Stage 4.644 — Literal Markdown metadata blocks
+
+- Read literal YAML metadata blocks in Web and Android while preserving internal line breaks.
+- Synchronize version 0.4.644 and Android build 4644.
+
 ## Stage 4.643 — Markdown metadata comments
 
 - Support trailing YAML comments in browser and Android metadata while retaining quoted hash characters.

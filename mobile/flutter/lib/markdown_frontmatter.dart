@@ -74,7 +74,8 @@ import 'dart:convert';
     return items;
   }
   try {
-    for (final line in lines) {
+    for (var index = 0; index < lines.length; index++) {
+      final line = lines[index];
       if (line.trim().isEmpty || RegExp(r'^\s*#').hasMatch(line)) continue;
       final item = RegExp(r'^\s*-\s+(.+)$').firstMatch(line);
       if (item != null && list != null) {
@@ -85,7 +86,21 @@ import 'dart:convert';
       if (pair == null || values.containsKey(pair[1])) return null;
       final raw = withoutComment(pair[2] ?? '');
       list = null;
-      if (raw.isEmpty) {
+      if (raw == '|' || raw == '|-') {
+        final block = <String>[];
+        int? indent;
+        while (index + 1 < lines.length) {
+          final next = lines[index + 1];
+          final spaces = RegExp(r'^ *').firstMatch(next)!.end;
+          if (next.trim().isNotEmpty && spaces == 0) break;
+          if (next.trim().isNotEmpty) indent ??= spaces;
+          if (next.trim().isNotEmpty && spaces < indent!) return null;
+          block.add(next.trim().isEmpty ? '' : next.substring(indent!));
+          index++;
+        }
+        if (indent == null) return null;
+        values[pair[1]!] = block.join('\n');
+      } else if (raw.isEmpty) {
         list = <String>[];
         values[pair[1]!] = list;
       } else if (raw.startsWith('[')) {

@@ -30,4 +30,10 @@ void main() {
     expect(result.metadata['authors'], ['Writer']);
     expect(result.metadata['subjects'], ['fiction', 'prose']);
   });
+  test('reads literal description blocks', () {
+    final result = readMarkdownFrontmatter(
+        '---\ntitle: Book\ndescription: |-\n  First line\n  Second line\nauthor: Writer\n---\nBody');
+    expect(result!.metadata['description'], 'First line\nSecond line');
+    expect(result.metadata['authors'], ['Writer']);
+  });
 }

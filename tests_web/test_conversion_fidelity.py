@@ -1527,3 +1527,14 @@ def test_browser_markdown_frontmatter_comments(browser_page):
     assert "<nickname>Writer</nickname>" in result
     assert "comment" not in result
     assert "fiction" in result
+
+
+def test_browser_markdown_frontmatter_literal_blocks(browser_page):
+    result = browser_page.evaluate("""async () => {
+      const {convertBook} = await import('./local-converter.js');
+      const source = new File([`---\\ntitle: Book\\ndescription: |-\\n  First line\\n  Second line\\nauthor: Writer\\n---\\nBody`], 'book.md');
+      return await (await convertBook(source, 'fb2')).blob.text();
+    }""")
+    assert "<book-title>Book</book-title>" in result
+    assert "First line" in result and "Second line" in result
+    assert "<nickname>Writer</nickname>" in result
