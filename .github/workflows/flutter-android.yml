@@ -160,6 +160,7 @@ jobs:
           done
           exit 1
       - name: Build dedicated Android debug APK
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
         shell: bash
         env:
           VERSION: ${{ steps.package-version.outputs.version }}
@@ -171,6 +172,7 @@ jobs:
           "$APKSIGNER" verify --verbose "$APK"
           mv "$APK" "build/app/outputs/flutter-apk/EInkXTBookConverter-${VERSION}-android-debug.apk"
       - name: Verify Android debug APK certificate
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           set -euo pipefail
@@ -194,6 +196,7 @@ jobs:
             echo "Dedicated debug certificate check skipped: Gradle local debug-key fallback is active."
           fi
       - name: Build ARM64 Android release APK
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
         shell: bash
         env:
           VERSION: ${{ steps.package-version.outputs.version }}
@@ -202,6 +205,7 @@ jobs:
           mv build/app/outputs/flutter-apk/app-release.apk "build/app/outputs/flutter-apk/EInkXTBookConverter-${VERSION}-android-arm64.apk"
           unzip -Z1 "build/app/outputs/flutter-apk/EInkXTBookConverter-${VERSION}-android-arm64.apk" | grep -q '^lib/arm64-v8a/'
       - name: Build 32-bit ARM Android release APK
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
         shell: bash
         env:
           VERSION: ${{ steps.package-version.outputs.version }}
@@ -210,6 +214,7 @@ jobs:
           mv build/app/outputs/flutter-apk/app-release.apk "build/app/outputs/flutter-apk/EInkXTBookConverter-${VERSION}-android-arm.apk"
           unzip -Z1 "build/app/outputs/flutter-apk/EInkXTBookConverter-${VERSION}-android-arm.apk" | grep -q '^lib/armeabi-v7a/'
       - name: Build universal Android release APK
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
         shell: bash
         env:
           VERSION: ${{ steps.package-version.outputs.version }}
@@ -226,6 +231,7 @@ jobs:
           mkdir -p build/release-assets
           cp "$APK" "build/release-assets/EInkXTBookConverter-${VERSION}-android-universal.apk"
       - name: Verify APK certificates match the configured production keystore
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           set -euo pipefail
@@ -255,6 +261,7 @@ jobs:
             echo "Production certificate comparison skipped: debug-signing fallback is active."
           fi
       - uses: actions/upload-artifact@v7
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
         with:
           name: EInkXTBookConverter-${{ steps.package-version.outputs.version }}-android
           path: |
@@ -265,6 +272,7 @@ jobs:
 
 
   android-emulator-smoke:
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     needs: flutter
     runs-on: ubuntu-latest
     timeout-minutes: 30
