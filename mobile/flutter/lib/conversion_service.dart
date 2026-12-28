@@ -3818,7 +3818,9 @@ class ConversionService {
       final value = element.innerText.trim();
       if (value.isEmpty) continue;
       final key = element.name.local;
-      if (key == 'subject' || key == 'keyword') {
+      if (key == 'user-defined' && _officeAttribute(element, 'name') == 'rights') {
+        values['rights'] = value;
+      } else if (key == 'subject' || key == 'keyword') {
         final normalizedKey = key == 'keyword' ? 'keywords' : key;
         values.update(
           normalizedKey,
@@ -4290,7 +4292,9 @@ class ConversionService {
           .where((element) => element.name.local == 'property')) {
         final key = _officeAttribute(property, 'name').toLowerCase();
         final value = property.innerText.trim();
-        if (key.isNotEmpty && value.isNotEmpty) metadata[key] = value;
+        if (key.isNotEmpty && value.isNotEmpty) {
+          metadata[key == 'einkxt.rights' ? 'rights' : key] = value;
+        }
       }
     }
     final title = metadata['title'] ?? '';
@@ -7110,6 +7114,7 @@ class ConversionService {
       'xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">'
       '<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="2" name="Publisher">'
       '<vt:lpwstr>${_escapeXml(book.publisher)}</vt:lpwstr></property>'
+      '${book.rights.isEmpty ? '' : '<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="3" name="EInkXT.Rights"><vt:lpwstr>${_escapeXml(book.rights)}</vt:lpwstr></property>'}'
       '</Properties>',
     ));
     for (final entry in imageParts.entries) {
@@ -7396,7 +7401,7 @@ class ConversionService {
     }
     meta.write('<dc:identifier>${_escapeXml(book.identifier)}</dc:identifier>'
         '<dc:date>${_escapeXml(book.date)}</dc:date>'
-        '<dc:rights>${_escapeXml(book.rights)}</dc:rights>'
+        '${book.rights.isEmpty ? '' : '<meta:user-defined meta:name="rights">${_escapeXml(book.rights)}</meta:user-defined>'}'
         '</office:meta></office:document-meta>');
     final manifestEntries = StringBuffer(
       '<manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/>'

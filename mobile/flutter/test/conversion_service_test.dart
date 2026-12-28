@@ -3710,4 +3710,16 @@ $code````'''));
     expect(utf8.decode(markdown.bytes), contains('rights: "© Автор"'));
   });
 
+
+  test('preserves rights through Office formats', () async {
+    final source = Uint8List.fromList(utf8.encode(
+      '---\ntitle: Book\nrights: "© Автор"\n---\nBody.\n',
+    ));
+    for (final format in ['docx', 'odt']) {
+      final office = await service.convert(fileName: 'book.md', input: source, outputFormat: format);
+      final markdown = await service.convert(fileName: 'book.$format', input: office.bytes, outputFormat: 'md');
+      expect(utf8.decode(markdown.bytes), contains('rights: "© Автор"'), reason: format);
+    }
+  });
+
 }
