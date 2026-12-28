@@ -1,6 +1,6 @@
 {
-  "version": "0.5.0",
-  "stage": "5.0",
+  "version": "0.5.1",
+  "stage": "5.1",
   "features": {
     "kfx": false
   }

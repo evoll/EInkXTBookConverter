@@ -12,12 +12,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def stage_build_number(stage: str) -> str:
-    """Map a stage to an Android version code, reserving 1000 codes per major."""
-    if not isinstance(stage, str) or not re.fullmatch(r"[1-9]\d*\.(?:0|[1-9]\d{0,2})", stage):
-        raise ValueError(f"invalid stage: {stage!r}")
-    major, minor = map(int, stage.split("."))
-    return str(major * 1000 + minor)
+try:
+    from .stage_version import stage_build_number
+except ImportError:
+    from stage_version import stage_build_number
 
 
 def audit_web_build(root: Path = ROOT) -> list[str]:

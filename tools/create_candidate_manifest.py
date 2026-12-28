@@ -8,12 +8,15 @@ import os
 from pathlib import Path
 import re
 
+try:
+    from .stage_version import stage_build_number, version_stage
+except ImportError:
+    from stage_version import stage_build_number, version_stage
+
 
 def candidate_manifest(version: str, repository: str, commit: str,
                        run_id: str, run_attempt: str) -> dict[str, object]:
-    match = re.fullmatch(r"0\.4\.(\d+)", version)
-    if not match:
-        raise ValueError("Invalid candidate version")
+    stage = version_stage(version)
     if (not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_.-]+", repository)
             or any(part in {".", ".."} for part in repository.split("/"))):
         raise ValueError("Invalid repository name")
@@ -25,8 +28,8 @@ def candidate_manifest(version: str, repository: str, commit: str,
         "schema_version": 1,
         "candidate": "android-vps",
         "version": version,
-        "stage": f"4.{match.group(1)}",
-        "android_build": int("4" + match.group(1)),
+        "stage": stage,
+        "android_build": int(stage_build_number(stage)),
         "repository": repository,
         "commit": commit,
         "workflow_run_id": run_id,

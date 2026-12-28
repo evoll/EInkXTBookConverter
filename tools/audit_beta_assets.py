@@ -46,9 +46,11 @@ def audit_assets(directory: Path, version: str, *, commit: str | None = None,
                  repository: str | None = None, run_id: str | None = None,
                  run_attempt: str | None = None) -> dict[str, str]:
     import json
-    import re
-    if not re.fullmatch(r"0\.4\.\d+", version):
-        raise ValueError("Invalid beta version")
+    try:
+        from .stage_version import version_stage
+    except ImportError:
+        from stage_version import version_stage
+    version_stage(version)
     expected = {
         f"EInkXTBookConverter-{version}-android-arm64.apk": {"arm64-v8a"},
         f"EInkXTBookConverter-{version}-android-arm.apk": {"armeabi-v7a"},

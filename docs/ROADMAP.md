@@ -1,3 +1,8 @@
+## Stage 5.1 — Candidate version compatibility and safe stage updates
+
+- Accept canonical stage versions in candidate manifests and asset audits. Add a stage updater that preserves historical entries.
+- Synchronize version 0.5.1 and Android build 5001.
+
 ## Stage 5.0 — Stage migration and Markdown metadata
 
 - Import bounded YAML Markdown front matter into book metadata; preserve it on native Markdown round trips. Reject YAML tags, anchors and aliases.

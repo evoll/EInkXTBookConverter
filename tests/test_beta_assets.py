@@ -123,3 +123,19 @@ def test_candidate_provenance_matches_build_context(tmp_path, expected):
     make_assets(tmp_path)
     with pytest.raises(ValueError, match="expected build"):
         audit_assets(tmp_path, VERSION, **expected)
+
+
+def test_candidate_manifest_supports_new_major_and_stage_zero():
+    from tools.create_candidate_manifest import candidate_manifest
+    for version, stage, build in (("0.5.0", "5.0", 5000), ("0.5.200", "5.200", 5200)):
+        result = candidate_manifest(version, "owner/repo", "a" * 40, "123", "1")
+        assert result["stage"] == stage
+        assert result["android_build"] == build
+
+
+def test_candidate_manifest_rejects_noncanonical_versions():
+    import pytest
+    from tools.create_candidate_manifest import candidate_manifest
+    for version in ("0.5.020", "0.5.1000", "1.5.0", "0.0.5", "0.5"):
+        with pytest.raises(ValueError):
+            candidate_manifest(version, "owner/repo", "a" * 40, "123", "1")
