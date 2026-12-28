@@ -1,3 +1,8 @@
+## Stage 4.653 — Markdown metadata fidelity checks
+
+- Measure retained metadata fields in Markdown corpus routes and report mismatches explicitly.
+- Synchronize version 0.4.653 and Android build 4653.
+
 ## Stage 4.652 — Deployment evidence CLI regression coverage
 
 - Exercise Pages evidence success, pending, mismatch and report overwrite protection through the readiness CLI.

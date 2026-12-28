@@ -160,7 +160,7 @@ def main() -> int:
                     target = Path(directory) / f'{entry["id"]}-{int(clean)}.{extension}'
                     try:
                         convert_native(source, target, clean=clean)
-                        check = compare(expected, target)
+                        check = compare(expected, target, check_metadata=extension == "md")
                         check["authors_checked"] = bool(expected["authors"])
                         # Some input formats have no title or author metadata.
                         if not expected["authors"]:
@@ -183,7 +183,7 @@ def main() -> int:
                     target = Path(directory) / ("derived." + extension)
                     try:
                         convert_native(source, target, clean=False)
-                        check = compare(expected, target)
+                        check = compare(expected, target, check_metadata=extension == "md")
                         if not expected["authors"]:
                             check["authors_equal"] = True
                         route.update(check=check, ok=passed(check))

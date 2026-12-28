@@ -523,7 +523,7 @@ def render_text(book: BookDocument, markdown: bool = False) -> str:
 
 def _write(book: BookDocument, path: Path, markdown: bool) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    has_rich_metadata = any((book.metadata.identifiers, book.metadata.subjects,
+    has_rich_metadata = any((book.metadata.language, book.metadata.identifiers, book.metadata.subjects,
                              book.metadata.description, book.metadata.publisher,
                              book.metadata.date, book.metadata.series, book.metadata.series_index))
     frontmatter = markdown and (book.properties.get("markdown_frontmatter") or

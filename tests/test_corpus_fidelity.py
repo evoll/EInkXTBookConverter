@@ -44,3 +44,16 @@ def test_corpus_requires_explicit_title_equality():
     check = dict(text_equal=True, title_checked=True, title_equal=False,
                  authors_equal=True, images_expected=0, images_retained=0)
     assert not passed(check)
+
+
+def test_optional_metadata_comparison_reports_exact_missing_fields(tmp_path):
+    from tools.corpus_smoke import compare
+    source = BookDocument(metadata=BookMetadata(title="Book", language="ru",
+                          subjects=["Prose"], description="Description"),
+                          bodies=[ContentNode("body", text="Hello")])
+    target = tmp_path / "book.md"
+    target.write_text("---\ntitle: Book\nlanguage: ru\n---\nHello\n", encoding="utf-8")
+    check = compare(fingerprint(source), target, check_metadata=True)
+    assert check["metadata_checked"] == ["language", "subjects", "description"]
+    assert check["metadata_mismatches"] == ["subjects", "description"]
+    assert not passed(check)

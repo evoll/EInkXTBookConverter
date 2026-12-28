@@ -31,24 +31,33 @@ def fingerprint(book) -> dict:
         images.add(hashlib.sha256(book.cover_bytes).hexdigest())
     # XML formats can move whitespace between text and tail nodes.
     text = "".join(_normalized_text_signature(book).split()).encode("utf-8")
-    return {"text": hashlib.sha256(text).hexdigest(), "images": images,
+    metadata = {key: list(value) if isinstance(value, list) else value for key in
+                ("language", "identifiers", "subjects", "description", "publisher", "date", "series", "series_index")
+                for value in (getattr(book.metadata, key),)}
+    return {"text": hashlib.sha256(text).hexdigest(), "images": images, "metadata": metadata,
             "title": book.metadata.title, "title_inferred": bool(book.properties.get("title_inferred_from_filename")),
             "authors": tuple(book.metadata.authors)}
 
 
-def compare(expected: dict, path: Path) -> dict:
+def compare(expected: dict, path: Path, *, check_metadata: bool = False) -> dict:
     actual = fingerprint(import_native_book(path))
-    return {"text_equal": actual["text"] == expected["text"],
+    result = {"text_equal": actual["text"] == expected["text"],
             "title_equal": actual["title"] == expected["title"],
             "title_checked": bool(expected["title"]) and not expected.get("title_inferred", False),
             "authors_equal": actual["authors"] == expected["authors"],
             "images_expected": len(expected["images"]),
             "images_retained": len(expected["images"] & actual["images"])}
+    if check_metadata:
+        fields = [key for key, value in expected["metadata"].items() if value]
+        result["metadata_checked"] = fields
+        result["metadata_mismatches"] = [key for key in fields if actual["metadata"][key] != expected["metadata"][key]]
+        result["metadata_equal"] = not result["metadata_mismatches"]
+    return result
 
 
 def passed(check: dict) -> bool:
     return (check["text_equal"] and (not check.get("title_checked", True) or check["title_equal"]) and check["authors_equal"]
-            and check["images_expected"] == check["images_retained"])
+            and check["images_expected"] == check["images_retained"] and check.get("metadata_equal", True))
 
 
 def prepare(entry: dict, cache: Path, download: bool) -> Path:
