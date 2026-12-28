@@ -836,3 +836,29 @@ def test_cancelled_repair_releases_temporary_directory(tmp_path, monkeypatch):
     with pytest.raises(asyncio.CancelledError):
         asyncio.run(webapp.repair_epub_upload(object(), "[]"))
     assert not list(tmp_path.iterdir())
+
+
+def test_web_api_preserves_and_clears_rights_metadata(tmp_path):
+    from einkxt_book_converter.importers.epub import import_epub
+
+    file = {"file": ("source.txt", b"Original text.", "text/plain")}
+    response = client.post(
+        "/api/convert", files=file,
+        data={"output_format": "epub3", "backend": "native",
+              "options": json.dumps({"metadata_overrides": {"rights": "© Автор"}})},
+    )
+    assert response.status_code == 200, response.text
+    target = tmp_path / "edited.epub"
+    target.write_bytes(response.content)
+    assert import_epub(target).metadata.rights == "© Автор"
+    inspect = client.post("/api/book-metadata", files={"file": ("edited.epub", response.content, "application/epub+zip")})
+    assert inspect.status_code == 200
+    assert inspect.json()["metadata"]["rights"] == "© Автор"
+    cleared = client.post(
+        "/api/convert", files={"file": ("edited.epub", response.content, "application/epub+zip")},
+        data={"output_format": "epub3", "backend": "native",
+              "options": json.dumps({"metadata_overrides": {"rights": ""}})},
+    )
+    assert cleared.status_code == 200, cleared.text
+    target.write_bytes(cleared.content)
+    assert import_epub(target).metadata.rights == ""

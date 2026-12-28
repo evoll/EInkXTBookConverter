@@ -1,3 +1,8 @@
+## Stage 4.672 — Verify rights through the conversion API
+
+- Exercise rights inspection, editing and clearing through the native HTTP API.
+- Synchronize version 0.4.672 and Android build 4672.
+
 ## Stage 4.671 — Android rights metadata edits
 
 - Allow editing and clearing rights in Android EPUB and FictionBook exports.
