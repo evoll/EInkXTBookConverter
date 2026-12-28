@@ -1,4 +1,9 @@
-## Stage 4.630 — Native PDF source whitespace reflow
+## Stage 4.631 — Native PDF inline code
+
+- Render inline code with the available local monospace font, preserving escaped text and surrounding formatting. Fall back to the Unicode body font when no monospace font is available.
+- Verify font selection and literal angle brackets in generated PDF. Synchronize version 0.4.631 and Android build 4631.
+
+## Stage 4.631 — Native PDF source whitespace reflow
 
 - Collapse ordinary XHTML line wrapping and indentation in reflowed PDF while retaining explicit line breaks and preformatted or verse whitespace.
 - Add a regression test for mixed inline formatting and explicit breaks.

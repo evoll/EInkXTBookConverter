@@ -156,7 +156,7 @@ def _plan_navigation(book: BookDocument) -> _PdfNavigation:
 _INLINE_FORMAT = {
     "b": "b", "strong": "b", "i": "i", "em": "i", "emphasis": "i",
     "u": "u", "s": "strike", "strike": "strike", "strikethrough": "strike", "del": "strike",
-    "sup": "super", "sub": "sub",
+    "sup": "super", "sub": "sub", "code": "code", "tt": "code",
 }
 _INLINE_TAGS = {"span", "a", "code", "small", "br", "cite", "mark", *_INLINE_FORMAT}
 
@@ -179,7 +179,13 @@ def _inline_text(text: str, markup: bool, href: str = "", formats: tuple[str, ..
     # Emit only writer-owned balanced markup around each run. Image breaks,
     # anchors and paragraph splitting never leave a formatting tag open.
     for name in reversed(formats):
-        safe = f"<{name}>{safe}</{name}>"
+        if name == "code":
+            from reportlab.pdfbase import pdfmetrics
+            font = ("EInkXT-Mono" if "EInkXT-Mono" in pdfmetrics.getRegisteredFontNames()
+                    else "EInkXT-Unicode")
+            safe = f'<font name="{font}">{safe}</font>'
+        else:
+            safe = f"<{name}>{safe}</{name}>"
     if href and text.strip():
         target = escape(href, {'"': '&quot;'})
         safe = f'<link href="{target}">{safe if "u" in formats else f"<u>{safe}</u>"}</link>'

@@ -744,3 +744,21 @@ def test_pdf_collapses_source_indentation_without_losing_explicit_breaks(tmp_pat
     export_pdf(BookDocument(bodies=[body]), target)
     result = PdfReader(target).pages[0].extract_text()
     assert "One sentence with emphasis and tail.\nExplicit new line." in result
+
+
+def test_pdf_inline_code_uses_monospace_without_interpreting_markup(tmp_path):
+    source = tmp_path / "code.html"
+    source.write_text('<p>Before <code>x &lt; y</code> after <strong>bold</strong>.</p>', encoding="utf-8")
+    target = tmp_path / "code.pdf"
+    convert_native(source, target, clean=False)
+    page = PdfReader(target).pages[0]
+    fonts = []
+    def visit(text, _cm, _tm, font, _size):
+        if "x < y" in text and font:
+            fonts.append(str(font.get("/BaseFont", "")))
+    text = page.extract_text(visitor_text=visit)
+    assert "x < y" in text
+    # Font availability depends on the platform.
+    from einkxt_book_converter.exporters.pdf import _monospace_font
+    if _monospace_font():
+        assert any("Mono" in font or "Consolas" in font or "Courier" in font for font in fonts)
