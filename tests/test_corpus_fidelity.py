@@ -25,3 +25,22 @@ def test_fidelity_check_requires_all_fields():
     for field in ("text_equal", "title_equal", "authors_equal"):
         assert not passed({**check, field: False})
     assert not passed({**check, "images_retained": 1})
+
+
+def test_corpus_reports_inferred_titles_without_claiming_equality(tmp_path):
+    from tools.corpus_smoke import compare
+    source = BookDocument(metadata=BookMetadata(title="source"),
+                          bodies=[ContentNode("body", text="Hello")],
+                          properties={"title_inferred_from_filename": True})
+    target = tmp_path / "different.md"
+    target.write_text("Hello\n", encoding="utf-8")
+    check = compare(fingerprint(source), target)
+    assert not check["title_checked"]
+    assert not check["title_equal"]
+    assert passed(check)
+
+
+def test_corpus_requires_explicit_title_equality():
+    check = dict(text_equal=True, title_checked=True, title_equal=False,
+                 authors_equal=True, images_expected=0, images_retained=0)
+    assert not passed(check)

@@ -1,3 +1,8 @@
+## Stage 4.650 — Corpus title provenance
+
+- Report inferred filename titles as unchecked in corpus fidelity while retaining actual equality results.
+- Synchronize version 0.4.650 and Android build 4650.
+
 ## Stage 4.649 — Rich metadata in Android Markdown exports
 
 - Preserve book metadata in offline Android Markdown exports and add an EPUB round-trip test.

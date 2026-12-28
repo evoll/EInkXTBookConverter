@@ -161,11 +161,8 @@ def main() -> int:
                     try:
                         convert_native(source, target, clean=clean)
                         check = compare(expected, target)
-                        check["title_checked"] = bool(expected["title"])
                         check["authors_checked"] = bool(expected["authors"])
                         # Some input formats have no title or author metadata.
-                        if not expected["title"]:
-                            check["title_equal"] = True
                         if not expected["authors"]:
                             check["authors_equal"] = True
                         if args.kindleunpack and extension in {"mobi", "azw3"}:
@@ -187,8 +184,6 @@ def main() -> int:
                     try:
                         convert_native(source, target, clean=False)
                         check = compare(expected, target)
-                        if not expected["title"]:
-                            check["title_equal"] = True
                         if not expected["authors"]:
                             check["authors_equal"] = True
                         route.update(check=check, ok=passed(check))

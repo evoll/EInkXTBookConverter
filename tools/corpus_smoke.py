@@ -32,20 +32,22 @@ def fingerprint(book) -> dict:
     # XML formats can move whitespace between text and tail nodes.
     text = "".join(_normalized_text_signature(book).split()).encode("utf-8")
     return {"text": hashlib.sha256(text).hexdigest(), "images": images,
-            "title": book.metadata.title, "authors": tuple(book.metadata.authors)}
+            "title": book.metadata.title, "title_inferred": bool(book.properties.get("title_inferred_from_filename")),
+            "authors": tuple(book.metadata.authors)}
 
 
 def compare(expected: dict, path: Path) -> dict:
     actual = fingerprint(import_native_book(path))
     return {"text_equal": actual["text"] == expected["text"],
             "title_equal": actual["title"] == expected["title"],
+            "title_checked": bool(expected["title"]) and not expected.get("title_inferred", False),
             "authors_equal": actual["authors"] == expected["authors"],
             "images_expected": len(expected["images"]),
             "images_retained": len(expected["images"] & actual["images"])}
 
 
 def passed(check: dict) -> bool:
-    return (check["text_equal"] and check["title_equal"] and check["authors_equal"]
+    return (check["text_equal"] and (not check.get("title_checked", True) or check["title_equal"]) and check["authors_equal"]
             and check["images_expected"] == check["images_retained"])
 
 
