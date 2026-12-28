@@ -1,9 +1,9 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.644.0';
-import {writeKf8} from './kf8-browser.js?v=4.644.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.645.0';
+import {writeKf8} from './kf8-browser.js?v=4.645.0';
 import MarkdownIt from './vendor/markdown-it/markdown-it.esm.min.mjs';
 import markdownFootnotes from './vendor/markdown-it/markdown-it-footnote.mjs';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.644.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.645.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -1728,7 +1728,7 @@ function markdownFrontMatter(source){
    const pair=/^([A-Za-z_][A-Za-z_0-9]*):(?:\s+(.*)|\s*)$/.exec(line);
    if(!pair||Object.hasOwn(values,pair[1]))return null;
    const raw=withoutComment(pair[2]||'');list=null;
-   if(raw==='|'||raw==='|-'){
+   if(raw==='|'||raw==='|-'||raw==='>'||raw==='>-'){
     const block=[];let indent=null;
     while(index+1<lines.length){
      const next=lines[index+1],spaces=/^ */.exec(next)[0].length;
@@ -1738,7 +1738,17 @@ function markdownFrontMatter(source){
      block.push(next.trim()?next.slice(indent):'');index++;
     }
     if(indent===null)return null;
-    values[pair[1]]=block.join('\n');
+    if(raw[0]==='>'){
+     // Fold only uniformly indented lines. More complex indentation is
+     // retained as source text rather than approximated.
+     if(block.some(line=>line&&/^\s/.test(line)))throw Error('unsupported');
+     let value='',breaks=0;
+     for(const line of block){if(!line){breaks++;continue;}
+      if(value)value+=breaks?'\n'.repeat(breaks):' ';
+      value+=line;breaks=0;
+     }
+     values[pair[1]]=value;
+    }else values[pair[1]]=block.join('\n');
    }
    else if(!raw){list=[];values[pair[1]]=list;}
    else if(raw[0]==='[')values[pair[1]]=flowList(raw);

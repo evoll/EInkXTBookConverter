@@ -36,4 +36,10 @@ void main() {
     expect(result!.metadata['description'], 'First line\nSecond line');
     expect(result.metadata['authors'], ['Writer']);
   });
+  test('folds uniformly indented descriptions', () {
+    final result = readMarkdownFrontmatter(
+        '---\ntitle: Book\ndescription: >-\n  First line\n  second line\n\n  Next paragraph\n---\nBody');
+    expect(result!.metadata['description'], 'First line second line\nNext paragraph');
+    expect(readMarkdownFrontmatter('---\ntitle: Book\ndescription: >\n  first\n    indented\n---\nBody'), isNull);
+  });
 }

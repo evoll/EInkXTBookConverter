@@ -86,7 +86,7 @@ import 'dart:convert';
       if (pair == null || values.containsKey(pair[1])) return null;
       final raw = withoutComment(pair[2] ?? '');
       list = null;
-      if (raw == '|' || raw == '|-') {
+      if (raw == '|' || raw == '|-' || raw == '>' || raw == '>-') {
         final block = <String>[];
         int? indent;
         while (index + 1 < lines.length) {
@@ -99,7 +99,20 @@ import 'dart:convert';
           index++;
         }
         if (indent == null) return null;
-        values[pair[1]!] = block.join('\n');
+        if (raw.startsWith('>')) {
+          if (block.any((line) => line.isNotEmpty && RegExp(r'^\s').hasMatch(line))) return null;
+          var value = '';
+          var breaks = 0;
+          for (final line in block) {
+            if (line.isEmpty) { breaks++; continue; }
+            if (value.isNotEmpty) value += breaks > 0 ? List.filled(breaks, '\n').join() : ' ';
+            value += line;
+            breaks = 0;
+          }
+          values[pair[1]!] = value;
+        } else {
+          values[pair[1]!] = block.join('\n');
+        }
       } else if (raw.isEmpty) {
         list = <String>[];
         values[pair[1]!] = list;

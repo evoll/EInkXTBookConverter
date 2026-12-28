@@ -1538,3 +1538,12 @@ def test_browser_markdown_frontmatter_literal_blocks(browser_page):
     assert "<book-title>Book</book-title>" in result
     assert "First line" in result and "Second line" in result
     assert "<nickname>Writer</nickname>" in result
+
+
+def test_browser_markdown_frontmatter_folded_blocks(browser_page):
+    result = browser_page.evaluate("""async () => {
+      const {convertBook} = await import('./local-converter.js');
+      const source = new File([`---\\ntitle: Book\\ndescription: >-\\n  First line\\n  second line\\n\\n  Next paragraph\\n---\\nBody`], 'book.md');
+      return await (await convertBook(source, 'fb2')).blob.text();
+    }""")
+    assert "First line second line\nNext paragraph" in result

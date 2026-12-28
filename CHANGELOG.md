@@ -1,3 +1,8 @@
+## Stage 4.645 — Folded Markdown metadata blocks
+
+- Support uniformly indented folded YAML metadata in Web and Android.
+- Synchronize version 0.4.645 and Android build 4645.
+
 ## Stage 4.644 — Literal Markdown metadata blocks
 
 - Read literal YAML metadata blocks in Web and Android while preserving internal line breaks.
