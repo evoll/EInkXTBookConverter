@@ -1,3 +1,8 @@
+## Stage 4.652 — Deployment evidence CLI regression coverage
+
+- Exercise Pages evidence success, pending, mismatch and report overwrite protection through the readiness CLI.
+- Synchronize version 0.4.652 and Android build 4652.
+
 ## Stage 4.651 — Retain visible Markdown titles
 
 - Keep existing visible title and author lines alongside rich metadata after Android regression tests exposed the change.

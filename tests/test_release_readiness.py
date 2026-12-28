@@ -82,6 +82,20 @@ def test_readiness_cli_checks_candidate_and_external_evidence(tmp_path):
     result = subprocess.run(command, capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     assert json.loads(report.read_text())["ready"]
+    pages = tmp_path / "pages.json"
+    run = {"repository": {"full_name": manifest["repository"]}, "head_sha": manifest["commit"],
+           "path": ".github/workflows/pages.yml", "head_branch": "main", "event": "push",
+           "id": 456, "run_attempt": 1, "status": "completed", "conclusion": "success"}
+    pages.write_text(json.dumps(run))
+    with_pages = [*command, "--web-deployment-run", str(pages)]
+    assert subprocess.run(with_pages, capture_output=True).returncode == 0
+    assert json.loads(report.read_text())["web_deployment"]["status"] == "pass"
+    pages.write_text(json.dumps(dict(run, status="in_progress", conclusion=None)))
+    assert subprocess.run(with_pages, capture_output=True).returncode == 2
+    assert "web_deployment" in json.loads(report.read_text())["blockers"]
+    pages.write_text(json.dumps(dict(run, head_sha="b" * 40)))
+    assert subprocess.run(with_pages, capture_output=True).returncode == 1
+    assert subprocess.run([*with_pages, "--report", str(pages)], capture_output=True).returncode == 1
     evidence["checks"][REQUIRED[0]] = {"status": "pending", "evidence": ""}
     evidence_path.write_text(json.dumps(evidence))
     assert subprocess.run(command, capture_output=True).returncode == 2
