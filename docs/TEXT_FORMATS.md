@@ -48,5 +48,5 @@ preserves the recognized fields. Unknown fields are not exported.
 
 The parser rejects YAML tags, anchors and aliases and limits the header size
 and token count. Unrecognized or invalid headers remain in the document text.
-The browser and Android Markdown parsers do not currently interpret YAML front
-matter as metadata.
+The browser recognizes a simple subset of YAML scalar fields and lists. Complex
+headers remain text in the browser. Android does not yet interpret front matter.

@@ -1,9 +1,9 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.636.0';
-import {writeKf8} from './kf8-browser.js?v=4.636.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.637.0';
+import {writeKf8} from './kf8-browser.js?v=4.637.0';
 import MarkdownIt from './vendor/markdown-it/markdown-it.esm.min.mjs';
 import markdownFootnotes from './vendor/markdown-it/markdown-it-footnote.mjs';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.636.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.637.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -1670,6 +1670,55 @@ async function toFb3(b,opts={}){
  const core='<?xml version="1.0"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>'+esc(title)+'</dc:title><dc:creator>'+esc(authors.join(', '))+'</dc:creator><dc:description>'+esc(b.description||'')+'</dc:description></cp:coreProperties>';
  return zip([['[Content_Types].xml',types],['_rels/.rels',rootRels],['fb3/description.xml',description],['fb3/body.xml',bodyXml],['fb3/_rels/description.xml.rels',descRels],['fb3/_rels/body.xml.rels',bodyRels],['meta/core.xml',core],...imageEntries],'application/fictionbook3+zip');
 }
+// A deliberately small YAML subset for book metadata. Unsupported syntax
+// remains in the Markdown body instead of being partially consumed.
+function markdownFrontMatter(source){
+ const normalized=source.replace(/\r\n?/g,'\n');
+ if(!normalized.startsWith('---\n'))return null;
+ const end=normalized.indexOf('\n---',4);
+ if(end<0||end>65540)return null;
+ const lineEnd=normalized.indexOf('\n',end+1),stop=lineEnd<0?normalized.length:lineEnd;
+ if(normalized.slice(end+1,stop).trim()!=='---')return null;
+ const lines=normalized.slice(4,end).split('\n');
+ if(lines.length>2048)return null;
+ const values=Object.create(null);let list=null;
+ function scalar(raw){
+  const s=raw.trim();
+  if(!s||/^[!&*|>\[\]{}%@`]/.test(s))throw Error('unsupported');
+  if(s[0]==='"'){const value=JSON.parse(s);if(typeof value!=='string')throw Error('unsupported');return value;}
+  if(s[0]==="'"){if(!/^'(?:[^']|'')*'$/.test(s))throw Error('unsupported');return s.slice(1,-1).replace(/''/g,"'");}
+  if(/:\s|\s#|[\[\]{}]/.test(s))throw Error('unsupported');
+  return s;
+ }
+ try{
+  for(const line of lines){
+   if(!line.trim()||/^\s*#/.test(line))continue;
+   const item=/^\s*-\s+(.+)$/.exec(line);
+   if(item&&list){list.push(scalar(item[1]));continue;}
+   const pair=/^([A-Za-z_][A-Za-z_0-9]*):(?:\s+(.*)|\s*)$/.exec(line);
+   if(!pair||Object.hasOwn(values,pair[1]))return null;
+   const raw=(pair[2]||'').trim();list=null;
+   if(!raw){list=[];values[pair[1]]=list;}
+   else if(raw[0]==='['){const array=JSON.parse(raw);if(!Array.isArray(array)||!array.every(x=>typeof x==='string'))return null;values[pair[1]]=array;}
+   else values[pair[1]]=scalar(raw);
+  }
+ }catch{return null;}
+ const out={};
+ for(const key of ['title','language','description','publisher','date','series','series_index'])
+  if(typeof values[key]==='string'&&values[key].trim())out[key]=values[key].trim();
+ if(!out.language&&typeof values.lang==='string')out.language=values.lang;
+ for(const [key,aliases] of [['authors',['authors','author']],['subjects',['subjects','subject','tags']],['identifiers',['identifiers','identifier']]]){
+  const items=[];
+  for(const alias of aliases){const value=values[alias];for(const item of Array.isArray(value)?value:[value])
+   if(typeof item==='string'&&item.trim()&&!items.includes(item.trim()))items.push(item.trim());}
+  if(items.length)out[key]=items;
+ }
+ if(!Object.keys(out).length)return null;
+ if(out.authors)out.author=out.authors.join('; ');
+ if(out.identifiers)out.identifier=out.identifiers[0];
+ return {metadata:out,body:lineEnd<0?'':normalized.slice(lineEnd+1)};
+}
+
 async function parse(file,opts){
  const name=file.name.toLowerCase();
  if(name.endsWith('.pdf'))return readPdf(file,opts);
@@ -1697,7 +1746,11 @@ async function parse(file,opts){
  const s=decode(b,opts.txt_encoding||'auto');
  if(name.endsWith('.fb2'))return readFb2(s);
  if(name.endsWith('.rtf'))return{title:file.name.replace(/\.[^.]+$/,''),author:'',language:'en',chapters:[{title:'',html:txtHtml(rtfToText(s),opts)}]};
- if(name.endsWith('.md')||name.endsWith('.markdown'))return{title:file.name.replace(/\.[^.]+$/,''),author:'',language:'en',chapters:[{title:'',html:sanitize(mdHtml(s))}]};
+ if(name.endsWith('.md')||name.endsWith('.markdown')){
+  const front=markdownFrontMatter(s);
+  return {title:file.name.replace(/\.[^.]+$/,''),author:'',language:'en',...front?.metadata,
+   chapters:[{title:'',html:sanitize(mdHtml(front?front.body:s))}]};
+ }
  if(name.endsWith('.html')||name.endsWith('.htm')||name.endsWith('.xhtml')){
   const d=new DOMParser().parseFromString(s,'text/html'),author=d.querySelector('meta[name="author"],meta[property="article:author"]')?.getAttribute('content')||'';
   return{title:d.title||file.name,author,language:d.documentElement.lang||'en',chapters:[{title:'',html:sanitize(d.body.innerHTML)}]};

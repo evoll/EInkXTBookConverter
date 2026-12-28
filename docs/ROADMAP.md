@@ -1,3 +1,8 @@
+## Stage 4.637 — Browser Markdown metadata
+
+- Read simple YAML front matter in browser Markdown imports. Retain unsupported syntax as document text.
+- Synchronize version 0.4.637 and Android build 4637.
+
 ## Stage 4.636 — Markdown book metadata
 
 - Read bounded YAML front matter as native book metadata and preserve recognized fields on Markdown round trips. Reject tags, aliases and anchors.

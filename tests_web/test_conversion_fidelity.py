@@ -1442,3 +1442,28 @@ def test_browser_kf8_combo_recovers_shared_cover_and_illustration(browser_page, 
     }""", base64.b64encode(source.read_bytes()).decode())
     assert bytes(result["cover"]) == IMAGE
     assert bytes(result["figure"]) == ILLUSTRATION
+
+
+def test_browser_markdown_frontmatter_metadata(browser_page):
+    result = browser_page.evaluate("""async () => {
+      const {convertBook} = await import('./local-converter.js');
+      const source = new File(['---\\ntitle: Белые ночи\\nauthor: Ф. Достоевский\\nlang: ru\\ntags:\\n- fiction\\n---\\n# Глава\\n\\nТекст.'], 'fallback.md');
+      const {blob} = await convertBook(source, 'fb2');
+      return await blob.text();
+    }""")
+    assert "<book-title>Белые ночи</book-title>" in result
+    assert "<nickname>Ф. Достоевский</nickname>" in result
+    assert "<lang>ru</lang>" in result
+    assert "fiction" in result
+    assert "title: Белые ночи" not in result
+
+
+def test_browser_markdown_unsupported_frontmatter_stays_in_body(browser_page):
+    result = browser_page.evaluate("""async () => {
+      const {convertBook} = await import('./local-converter.js');
+      const source = new File(['---\\ntitle: &alias Book\\nauthor: *alias\\n---\\nBody text'], 'fallback.md');
+      const {blob} = await convertBook(source, 'fb2');
+      return await blob.text();
+    }""")
+    assert "<book-title>fallback</book-title>" in result
+    assert "title: &amp;alias Book" in result
