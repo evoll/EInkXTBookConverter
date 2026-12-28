@@ -30,6 +30,7 @@ class _MetadataEditorState extends State<MetadataEditor> {
     'description': ('Описание', 'Description'),
     'publisher': ('Издатель', 'Publisher'),
     'date': ('Дата', 'Date'),
+    'rights': ('Авторские права', 'Rights'),
     'identifiers': ('Идентификаторы', 'Identifiers'),
   };
   late final _enabled = widget.edits.keys.toSet();

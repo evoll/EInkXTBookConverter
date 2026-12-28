@@ -9,6 +9,7 @@ const editableMetadata = {
   'description': 'description',
   'publisher': 'publisher',
   'date': 'date',
+  'rights': 'rights',
   'series': '',
   'series_index': '',
 };

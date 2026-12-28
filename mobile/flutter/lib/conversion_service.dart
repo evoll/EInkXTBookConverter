@@ -1272,7 +1272,7 @@ class ConversionService {
         : book.identifier,
     identifiers: edits['identifiers'] as List<String>? ?? book.identifiers,
     date: edits['date'] as String? ?? book.date,
-    rights: book.rights,
+    rights: edits['rights'] as String? ?? book.rights,
     epubMetadata: book.epubMetadata,
     series: edits['series'] as String? ?? book.series,
     seriesIndex: edits['series_index'] as String? ?? book.seriesIndex,
@@ -1362,6 +1362,9 @@ class ConversionService {
     final edits = validateMetadataEdits(metadataEdits);
     if (edits.isNotEmpty && !const {'epub', 'epub2', 'kepub', 'fb2', 'fb2zip', 'fb3', 'fb3zip', 'mobi', 'azw', 'azw3', 'azw8'}.contains(target)) {
       throw const FormatException('Metadata edits require EPUB, FB2 or FB3 conversion.');
+    }
+    if (const {'mobi', 'azw', 'azw3', 'azw8'}.contains(target) && edits.containsKey('rights')) {
+      throw const FormatException('This format does not support rights metadata edits.');
     }
     if (const {'fb3', 'fb3zip', 'mobi', 'azw', 'azw3', 'azw8'}.contains(target) &&
         (edits.containsKey('series') || edits.containsKey('series_index'))) {

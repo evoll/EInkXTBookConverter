@@ -3722,4 +3722,21 @@ $code````'''));
     }
   });
 
+
+  test('edits and clears rights in EPUB and FictionBook', () async {
+    final source = Uint8List.fromList(utf8.encode('Body.'));
+    for (final format in ['epub', 'fb2', 'fb3']) {
+      final edited = await service.convert(fileName: 'book.txt', input: source,
+          outputFormat: format, metadataEdits: const {'rights': '© Автор'});
+      final metadata = await service.inspectBookMetadata(fileName: edited.fileName, input: edited.bytes);
+      expect(metadata['rights'], '© Автор', reason: format);
+      final cleared = await service.convert(fileName: edited.fileName, input: edited.bytes,
+          outputFormat: format, metadataEdits: const {'rights': ''});
+      final after = await service.inspectBookMetadata(fileName: cleared.fileName, input: cleared.bytes);
+      expect(after['rights'] ?? '', '', reason: format);
+    }
+    await expectLater(service.convert(fileName: 'book.txt', input: source,
+        outputFormat: 'azw3', metadataEdits: const {'rights': 'Copyright'}), throwsFormatException);
+  });
+
 }

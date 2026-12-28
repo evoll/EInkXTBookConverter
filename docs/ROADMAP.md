@@ -1,3 +1,8 @@
+## Stage 4.671 — Android rights metadata edits
+
+- Allow editing and clearing rights in Android EPUB and FictionBook exports.
+- Synchronize version 0.4.671 and Android build 4671.
+
 ## Stage 4.670 — Browser rights edits
 
 - Validate rights edits for EPUB and FictionBook and reject unsupported Kindle edits.
