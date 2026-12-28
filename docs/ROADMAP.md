@@ -1,3 +1,8 @@
+## Stage 4.664 — Preserve office rights metadata
+
+- Round-trip rights through DOCX custom properties and ODT user-defined metadata.
+- Synchronize version 0.4.664 and Android build 4664.
+
 ## Stage 4.663 — Android Markdown rights
 
 - Preserve rights metadata in offline Android Markdown and FictionBook conversions.

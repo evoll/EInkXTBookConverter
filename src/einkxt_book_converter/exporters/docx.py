@@ -652,6 +652,7 @@ def _custom_properties(book: BookDocument) -> bytes:
     root = ET.Element(_q(CUSTOM_NS, "Properties"))
     values = (
         ("Publisher", book.metadata.publisher),
+        ("Rights", book.metadata.rights),
         ("Series", book.metadata.series),
         ("SeriesIndex", book.metadata.series_index),
     )

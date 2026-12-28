@@ -408,6 +408,8 @@ def _metadata_xml(book: BookDocument) -> bytes:
     for subject in book.metadata.subjects:
         ET.SubElement(meta, _q(DC_NS, "subject")).text = subject
         ET.SubElement(meta, _q(META_NS, "keyword")).text = subject
+    if book.metadata.rights:
+        ET.SubElement(meta, _q(META_NS, "user-defined"), {_q(META_NS, "name"): "rights"}).text = book.metadata.rights
     if book.metadata.series:
         ET.SubElement(meta, _q(META_NS, "user-defined"), {_q(META_NS, "name"): "series"}).text = book.metadata.series
     if book.metadata.series_index:

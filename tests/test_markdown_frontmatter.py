@@ -144,3 +144,17 @@ def test_rights_survive_fictionbook_round_trips(tmp_path):
     fb3 = tmp_path / "book.fb3.zip"
     export_fb3(import_fb2(fb2), fb3, wrapped_zip=True)
     assert import_fb3(fb3).metadata.rights == "© Автор"
+
+
+def test_rights_survive_office_round_trips(tmp_path):
+    from einkxt_book_converter.book_model import BookDocument, BookMetadata, ContentNode
+    from einkxt_book_converter.exporters.docx import export_docx
+    from einkxt_book_converter.exporters.odt import export_odt
+    from einkxt_book_converter.importers.office import import_docx, import_odt
+
+    book = BookDocument(metadata=BookMetadata(title="Book", rights="© Автор"),
+                        bodies=[ContentNode("body", children=[ContentNode("p", text="Текст.")])])
+    for ext, export, read in (("docx", export_docx, import_docx), ("odt", export_odt, import_odt)):
+        target = tmp_path / ("book." + ext)
+        export(book, target)
+        assert read(target).metadata.rights == "© Автор"

@@ -153,6 +153,8 @@ def _docx_core_metadata(archive: zipfile.ZipFile, fallback: str) -> BookMetadata
             value = next((child.text or "" for child in prop if child.text), "")
             if name == "EInkXT.Publisher":
                 metadata.publisher = value
+            elif name == "EInkXT.Rights":
+                metadata.rights = value
             elif name == "EInkXT.Series":
                 metadata.series = value
             elif name == "EInkXT.SeriesIndex":
@@ -861,7 +863,9 @@ def _odt_metadata(archive: zipfile.ZipFile, fallback: str) -> BookMetadata:
             continue
         name = node.attrib.get(meta_name, "")
         value = "".join(node.itertext()).strip()
-        if name == "series":
+        if name == "rights":
+            metadata.rights = value
+        elif name == "series":
             metadata.series = value
         elif name == "series-index":
             metadata.series_index = value
