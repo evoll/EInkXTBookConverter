@@ -126,7 +126,7 @@ import 'dart:convert';
     return null;
   }
   final result = <String, dynamic>{};
-  for (final key in ['title', 'language', 'description', 'publisher', 'date', 'series', 'series_index']) {
+  for (final key in ['title', 'language', 'description', 'publisher', 'date', 'series', 'series_index', 'rights']) {
     final value = values[key];
     if (value is String && value.trim().isNotEmpty) result[key] = value.trim();
   }

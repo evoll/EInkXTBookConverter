@@ -1,3 +1,8 @@
+## Stage 4.663 — Android Markdown rights
+
+- Preserve rights metadata in offline Android Markdown and FictionBook conversions.
+- Synchronize version 0.4.663 and Android build 4663.
+
 ## Stage 4.662 — Browser Markdown rights
 
 - Preserve rights metadata between browser Markdown and FictionBook conversions.

@@ -5081,6 +5081,7 @@ class ConversionService {
     return BookContent(title: title, author: authors.join('; '), paragraphs: paragraphs, sections: sections,
         language: metadata['language'] as String? ?? 'ru',
         description: metadata['description'] as String? ?? '',
+        rights: metadata['rights'] as String? ?? '',
         publisher: metadata['publisher'] as String? ?? '',
         date: metadata['date'] as String? ?? '',
         series: metadata['series'] as String? ?? '',
@@ -6555,7 +6556,7 @@ class ConversionService {
     }
     final richMetadata = markdown && (book.identifiers.isNotEmpty || book.identifier.isNotEmpty ||
         book.subjects.isNotEmpty || book.description.isNotEmpty || book.publisher.isNotEmpty ||
-        book.date.isNotEmpty || book.series.isNotEmpty || book.seriesIndex.isNotEmpty);
+        book.date.isNotEmpty || book.series.isNotEmpty || book.seriesIndex.isNotEmpty || book.rights.isNotEmpty);
     final metadata = <String, Object>{
       if (book.title.isNotEmpty) 'title': book.title,
       if (book.author.isNotEmpty) 'authors': _splitAuthors(book.author),
@@ -6568,6 +6569,7 @@ class ConversionService {
       if (book.date.isNotEmpty) 'date': book.date,
       if (book.series.isNotEmpty) 'series': book.series,
       if (book.seriesIndex.isNotEmpty) 'series_index': book.seriesIndex,
+      if (book.rights.isNotEmpty) 'rights': book.rights,
     };
     final frontmatter = richMetadata
         ? "---\n${metadata.entries.map((entry) => '${entry.key}: ${jsonEncode(entry.value)}'.replaceAll('\u0085', r'\u0085').replaceAll('\u2028', r'\u2028').replaceAll('\u2029', r'\u2029')).join('\n')}\n---\n"

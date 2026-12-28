@@ -3699,4 +3699,15 @@ $code````'''));
     expect(utf8.decode(fb2.bytes), contains('Описание книги'));
     expect(utf8.decode(fb2.bytes), contains('Издательство EPUB'));
   });
+
+  test('preserves rights through Markdown and FictionBook', () async {
+    final source = Uint8List.fromList(utf8.encode(
+      '---\ntitle: Book\nrights: "© Автор"\n---\nBody.\n',
+    ));
+    final fb2 = await service.convert(fileName: 'book.md', input: source, outputFormat: 'fb2');
+    expect(utf8.decode(fb2.bytes), contains('info-type="rights"'));
+    final markdown = await service.convert(fileName: 'book.fb2', input: fb2.bytes, outputFormat: 'md');
+    expect(utf8.decode(markdown.bytes), contains('rights: "© Автор"'));
+  });
+
 }
