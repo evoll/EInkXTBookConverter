@@ -1,0 +1,56 @@
+from einkxt_book_converter.importers.text import import_markdown
+from einkxt_book_converter.importers.markdown_frontmatter import extract_frontmatter
+from einkxt_book_converter.exporters.text import render_text
+
+
+def test_frontmatter_preserves_metadata_without_becoming_book_text(tmp_path):
+    path = tmp_path / "fallback.md"
+    path.write_text('---\ntitle: "Белые ночи"\nauthors:\n  - Ф. Достоевский\nlang: ru\nidentifier: 00123\ntags: [fiction, prose]\ndate: 1848-01-01\n---\n# Начало\n\nТекст.\n', encoding="utf-8")
+    book = import_markdown(path)
+    assert book.metadata.title == "Белые ночи"
+    assert book.metadata.authors == ["Ф. Достоевский"]
+    assert book.metadata.language == "ru"
+    assert book.metadata.identifiers == ["00123"]
+    assert book.metadata.subjects == ["fiction", "prose"]
+    assert book.metadata.date == "1848-01-01"
+    assert not book.properties["title_inferred_from_filename"]
+    assert "identifier:" not in render_text(book)
+
+
+def test_frontmatter_does_not_consume_thematic_breaks_or_unknown_yaml():
+    for text in ("---\nOrdinary text\n---\nBody", "---\nlayout: post\n---\nBody", "---\ntitle: no closing"):
+        assert extract_frontmatter(text) == (text, {}, [])
+
+
+def test_frontmatter_rejects_yaml_aliases_and_tags():
+    for source in ("title: &name Book\nauthor: *name", "title: !!python/object:danger {}"):
+        text = f"---\n{source}\n---\nBody"
+        body, values, warnings = extract_frontmatter(text)
+        assert body == text and not values and warnings
+
+
+def test_frontmatter_invalid_yaml_is_retained():
+    text = "---\ntitle: [broken\n---\nBody"
+    body, values, warnings = extract_frontmatter(text)
+    assert body == text and not values and warnings
+
+
+def test_frontmatter_round_trip_preserves_metadata_and_body(tmp_path):
+    from einkxt_book_converter.exporters.text import export_markdown
+    source = tmp_path / "source.md"
+    source.write_text('---\ntitle: "Книга: том 1"\nauthor: [Автор, Другой]\nlanguage: ru\ndescription: |\n  Первая строка\n  Вторая строка\n---\n# Глава\n\nТекст.\n', encoding="utf-8")
+    original = import_markdown(source)
+    target = tmp_path / "out.md"
+    export_markdown(original, target)
+    restored = import_markdown(target)
+    assert restored.metadata == original.metadata
+    assert render_text(restored, markdown=True) == render_text(original, markdown=True)
+
+
+def test_frontmatter_does_not_change_plain_markdown_exports(tmp_path):
+    from einkxt_book_converter.exporters.text import export_markdown
+    source = tmp_path / "source.md"
+    source.write_text("# Heading\n\nText.\n", encoding="utf-8")
+    target = tmp_path / "out.md"
+    export_markdown(import_markdown(source), target)
+    assert not target.read_text(encoding="utf-8").startswith("---")

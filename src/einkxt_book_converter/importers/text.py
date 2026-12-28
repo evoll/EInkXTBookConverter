@@ -679,6 +679,8 @@ def import_markdown(path: Path, *, encoding: str = "auto") -> BookDocument:
 
     text, used_encoding = _read(path, encoding)
     text = text.replace('\r\n', '\n').replace('\r', '\n')
+    from .markdown_frontmatter import extract_frontmatter, apply_frontmatter
+    text, frontmatter, frontmatter_warnings = extract_frontmatter(text)
     text, heading_attribute_markers = _extract_heading_attributes(text)
     from .markdown_footnotes import prepare_footnotes, append_footnote_html
     from .markdown_security import is_unsafe_link_target
@@ -885,7 +887,10 @@ def import_markdown(path: Path, *, encoding: str = "auto") -> BookDocument:
 
     source_path = Path(path).resolve()
     book = BookDocument(metadata=BookMetadata(title=source_path.stem), source_format='md')
-    book.properties["title_inferred_from_filename"] = True
+    apply_frontmatter(book.metadata, frontmatter)
+    book.properties["title_inferred_from_filename"] = not bool(frontmatter.get("title"))
+    book.diagnostics.extend(frontmatter_warnings)
+    book.properties["markdown_frontmatter"] = bool(frontmatter)
     book.properties["text_encoding"] = used_encoding
     book.bodies = [builder.root] if builder.root.children or builder.root.text else []
     # Keep ordinary raw HTML, but remove executable attributes and dangerous
