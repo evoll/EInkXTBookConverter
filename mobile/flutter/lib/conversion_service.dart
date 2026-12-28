@@ -14,6 +14,7 @@ import 'mobi_writer.dart';
 import 'kf8_writer.dart';
 import 'office_table.dart';
 import 'raster_tone.dart';
+import 'markdown_frontmatter.dart';
 
 Map<String, Object?> _auditEpubInIsolate(String fileName, Uint8List input) =>
     const ConversionService()._auditEpubSync(fileName, input);
@@ -4916,6 +4917,9 @@ class ConversionService {
   }
 
   BookContent _parseMarkdown(String text, String fileName) {
+    final front = readMarkdownFrontmatter(text);
+    final metadata = front?.metadata ?? const <String, dynamic>{};
+    text = front?.body ?? text;
     String plainText(md.Node node, {bool skipNestedLists = false}) {
       if (node is md.Element) {
         if (node.tag == 'img') return node.attributes['alt'] ?? '';
@@ -4984,8 +4988,8 @@ class ConversionService {
         inlineSyntaxes: [_MarkdownNoteSyntax(notes)]);
     final nodes = document.parse(bodyLines.join('\n'));
 
-    var title = _stem(fileName);
-    var titleFound = false;
+    var title = metadata['title'] as String? ?? _stem(fileName);
+    var titleFound = metadata.containsKey('title');
     final paragraphs = <String>[];
     final sections = <BookSection>[];
     var sectionTitle = '';
@@ -5072,7 +5076,17 @@ class ConversionService {
       collect(node);
     }
     flushSection();
-    return BookContent(title: title, author: '', paragraphs: paragraphs, sections: sections,
+    final authors = metadata['authors'] as List<String>? ?? const <String>[];
+    final identifiers = metadata['identifiers'] as List<String>? ?? const <String>[];
+    return BookContent(title: title, author: authors.join('; '), paragraphs: paragraphs, sections: sections,
+        language: metadata['language'] as String? ?? 'ru',
+        description: metadata['description'] as String? ?? '',
+        publisher: metadata['publisher'] as String? ?? '',
+        date: metadata['date'] as String? ?? '',
+        series: metadata['series'] as String? ?? '',
+        seriesIndex: metadata['series_index'] as String? ?? '',
+        subjects: metadata['subjects'] as List<String>? ?? const <String>[],
+        identifier: identifiers.isEmpty ? '' : identifiers.first, identifiers: identifiers,
         notes: notes.values.toList(growable: false));
   }
 

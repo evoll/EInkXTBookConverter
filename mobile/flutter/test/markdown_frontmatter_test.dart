@@ -1,0 +1,19 @@
+import 'package:einkxt_book_converter/markdown_frontmatter.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test('reads supported Markdown metadata and preserves body', () {
+    final result = readMarkdownFrontmatter(
+        '---\ntitle: Белые ночи\nauthor: Ф. Достоевский\nlang: ru\ntags:\n- fiction\n---\n# Глава\nТекст.');
+    expect(result, isNotNull);
+    expect(result!.metadata['title'], 'Белые ночи');
+    expect(result.metadata['authors'], ['Ф. Достоевский']);
+    expect(result.metadata['subjects'], ['fiction']);
+    expect(result.body, '# Глава\nТекст.');
+  });
+
+  test('leaves unsupported YAML and ordinary separators untouched', () {
+    expect(readMarkdownFrontmatter('---\ntitle: &alias Book\nauthor: *alias\n---\nBody'), isNull);
+    expect(readMarkdownFrontmatter('---\nOrdinary text\n---\nBody'), isNull);
+  });
+}

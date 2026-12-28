@@ -1,3 +1,8 @@
+## Stage 4.638 — Android Markdown metadata
+
+- Read the browser-supported simple YAML front matter subset during offline Android import. Keep unsupported headers in the document body.
+- Synchronize version 0.4.638 and Android build 4638.
+
 ## Stage 4.637 — Browser Markdown metadata
 
 - Read simple YAML front matter in browser Markdown imports. Retain unsupported syntax as document text.
