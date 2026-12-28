@@ -1,24 +1,29 @@
-## Stage 4.634 — PDF outline heading positions
+## Stage 4.635 — Multiline FictionBook titles in PDF
+
+- Preserve word boundaries between paragraphs in FictionBook titles when producing PDF headings and outlines. Add a regression test for native text validation.
+- Synchronize version 0.4.635 and Android build 4635.
+
+## Stage 4.635 — PDF outline heading positions
 
 - Open PDF outline entries at the rendered heading position. Preserve the destination when a heading splits across pages.
-- Verify exact coordinates in generated PDF. Synchronize version 0.4.634 and Android build 4634.
+- Verify exact coordinates in generated PDF. Synchronize version 0.4.635 and Android build 4635.
 
-## Stage 4.634 — PDF outline corpus validation
+## Stage 4.635 — PDF outline corpus validation
 
 - Check that every generated PDF outline entry resolves to an existing page in the pinned public corpus. Report outline counts and invalid destinations alongside link geometry.
-- Synchronize version 0.4.634 and Android build 4634.
+- Synchronize version 0.4.635 and Android build 4635.
 
-## Stage 4.634 — PDF document outline
+## Stage 4.635 — PDF document outline
 
 - Add hierarchical PDF outline entries for source headings, linked to the pages where they are rendered. Normalize skipped heading levels and retain duplicate headings as separate entries.
-- Test outline titles, hierarchy and page destinations on a narrow PDF. Synchronize version 0.4.634 and Android build 4634.
+- Test outline titles, hierarchy and page destinations on a narrow PDF. Synchronize version 0.4.635 and Android build 4635.
 
-## Stage 4.634 — Native PDF inline code
+## Stage 4.635 — Native PDF inline code
 
 - Render inline code with the available local monospace font, preserving escaped text and surrounding formatting. Fall back to the Unicode body font when no monospace font is available.
-- Verify font selection and literal angle brackets in generated PDF. Synchronize version 0.4.634 and Android build 4634.
+- Verify font selection and literal angle brackets in generated PDF. Synchronize version 0.4.635 and Android build 4635.
 
-## Stage 4.634 — Native PDF source whitespace reflow
+## Stage 4.635 — Native PDF source whitespace reflow
 
 - Collapse ordinary XHTML line wrapping and indentation in reflowed PDF while retaining explicit line breaks and preformatted or verse whitespace.
 - Add a regression test for mixed inline formatting and explicit breaks.

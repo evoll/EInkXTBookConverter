@@ -797,3 +797,15 @@ def test_pdf_outline_opens_at_heading_position(tmp_path):
     assert entry["/Type"] == "/XYZ"
     assert 0 < float(entry["/Top"]) < float(reader.pages[0].mediabox.top)
     assert float(entry["/Left"]) > 0
+
+
+def test_pdf_fictionbook_multiline_title_keeps_word_boundaries(tmp_path):
+    source = tmp_path / "title.fb2"
+    source.write_text('<FictionBook><body><section><title><p>Part One</p>'
+                      '<p>The Beginning</p></title><p>Body text.</p></section></body></FictionBook>',
+                      encoding="utf-8")
+    target = tmp_path / "title.pdf"
+    convert_native(source, target, clean=False)
+    reader = PdfReader(target)
+    assert "Part One The Beginning" in reader.outline[0].title
+    assert "Part One The Beginning" in " ".join(reader.pages[0].extract_text().split())

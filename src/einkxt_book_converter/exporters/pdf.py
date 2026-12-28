@@ -330,6 +330,28 @@ def _paragraphs(node: ContentNode, *, structured_tables: bool = True, markup: bo
             for image in images:
                 yield ("image", image)
             return
+    if tag in {"title", "subtitle"} and any(_tag(child) in {"p", "div"} for child in node.children):
+        # FictionBook titles can contain several paragraphs. Preserve their
+        # boundaries when turning the title into a single outline heading.
+        parts = [navigation.anchor_markup(node) if markup and navigation else "",
+                 _inline_text(node.text or "", markup)]
+        for child in node.children:
+            if _tag(child) in {"p", "div"}:
+                for kind, content in _paragraphs(child, structured_tables=False, markup=markup,
+                                                 navigation=navigation):
+                    if kind != "image" and content:
+                        parts.append(" " + content + " ")
+                    elif kind == "image":
+                        yield ("image", content)
+            else:
+                for part in _inline_parts(child, markup=markup, navigation=navigation):
+                    if isinstance(part, str):
+                        parts.append(part)
+                    else:
+                        yield ("image", part)
+            parts.append(_inline_text(child.tail or "", markup))
+        yield (tag, "".join(parts).strip())
+        return
     if tag in {"p", "h1", "h2", "h3", "h4", "h5", "h6", "title", "subtitle", "pre", "v"}:
         pending = []
         for part in _inline_parts(node, markup=markup, navigation=navigation, preserve_space=tag in {"pre", "v"}):
