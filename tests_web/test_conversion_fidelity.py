@@ -1478,3 +1478,18 @@ def test_browser_markdown_frontmatter_inline_lists(browser_page):
     assert "<book-title>Book</book-title>" in result
     assert "fiction" in result and "history, Europe" in result and "reader&apos;s" not in result
     assert "reader's" in result
+
+
+def test_browser_markdown_frontmatter_round_trip(browser_page):
+    result = browser_page.evaluate("""async () => {
+      const {convertBook} = await import('./local-converter.js');
+      const source = new File([`---\\ntitle: Белые ночи\\nauthor: Автор\\nlang: ru\\ntags: [fiction, prose]\\n---\\n# Глава\\nТекст.`], 'book.md');
+      const md = await convertBook(source, 'md');
+      const fb2 = await convertBook(new File([md.blob], 'out.md'), 'fb2');
+      return {markdown: await md.blob.text(), fb2: await fb2.blob.text()};
+    }""")
+    assert result["markdown"].startswith("---\n")
+    assert "<book-title>Белые ночи</book-title>" in result["fb2"]
+    assert "<nickname>Автор</nickname>" in result["fb2"]
+    assert "<lang>ru</lang>" in result["fb2"]
+    assert "fiction" in result["fb2"]

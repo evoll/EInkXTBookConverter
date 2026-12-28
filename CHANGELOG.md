@@ -1,3 +1,8 @@
+## Stage 4.640 — Browser Markdown metadata round trips
+
+- Preserve recognized front matter when exporting browser Markdown.
+- Synchronize version 0.4.640 and Android build 4640.
+
 ## Stage 4.639 — Inline Markdown metadata lists
 
 - Accept plain and quoted YAML flow-list values in browser and Android Markdown metadata, including quoted commas. Retain malformed headers as text.
