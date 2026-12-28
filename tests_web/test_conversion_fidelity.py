@@ -1594,3 +1594,19 @@ def test_browser_markdown_preserves_fictionbook_rights(browser_page, tmp_path):
     target = tmp_path / "book.md"
     target.write_text(markdown, encoding="utf-8")
     assert import_markdown(target).metadata.rights == "© Автор"
+
+
+def test_browser_odt_rights_interoperate_with_native(browser_page, tmp_path):
+    from einkxt_book_converter.importers.office import import_odt
+
+    result = browser_page.evaluate("""async () => {
+      const {convertBook} = await import('./local-converter.js');
+      const source = new File(['---\\ntitle: Book\\nrights: "© Автор"\\n---\\nBody.'], 'book.md');
+      const odt = await convertBook(source, 'odt');
+      const md = await convertBook(new File([odt.blob], 'book.odt'), 'md');
+      return {bytes: [...new Uint8Array(await odt.blob.arrayBuffer())], markdown: await md.blob.text()};
+    }""")
+    target = tmp_path / "book.odt"
+    target.write_bytes(bytes(result["bytes"]))
+    assert import_odt(target).metadata.rights == "© Автор"
+    assert 'rights: "© Автор"' in result["markdown"]

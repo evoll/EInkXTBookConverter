@@ -1,3 +1,8 @@
+## Stage 4.665 — Browser ODT rights
+
+- Interoperate with native ODT rights metadata in the browser.
+- Synchronize version 0.4.665 and Android build 4665.
+
 ## Stage 4.664 — Preserve office rights metadata
 
 - Round-trip rights through DOCX custom properties and ODT user-defined metadata.
