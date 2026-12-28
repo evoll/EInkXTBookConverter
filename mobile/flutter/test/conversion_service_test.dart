@@ -3681,4 +3681,18 @@ $code````'''));
       throwsFormatException,
     );
   });
+  test('preserves rich EPUB metadata through Markdown', () async {
+    final markdown = await service.convert(
+      fileName: 'book.epub', input: _testEpub(), outputFormat: 'md',
+    );
+    expect(utf8.decode(markdown.bytes), startsWith('---\n'));
+    final fb2 = await service.convert(
+      fileName: 'book.md', input: markdown.bytes, outputFormat: 'fb2',
+    );
+    final document = XmlDocument.parse(utf8.decode(fb2.bytes));
+    expect(document.findAllElements('book-title').first.innerText, 'Книга EPUB');
+    expect(document.findAllElements('lang').first.innerText, 'ru');
+    expect(utf8.decode(fb2.bytes), contains('Описание книги'));
+    expect(utf8.decode(fb2.bytes), contains('Издательство EPUB'));
+  });
 }

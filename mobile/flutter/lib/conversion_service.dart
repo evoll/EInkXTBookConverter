@@ -6553,8 +6553,27 @@ class ConversionService {
       }
       noteLabels[note] = label;
     }
-    final title = markdown ? '# ${book.title}\n\n' : '';
-    final author = book.author.isEmpty
+    final richMetadata = markdown && (book.identifiers.isNotEmpty || book.identifier.isNotEmpty ||
+        book.subjects.isNotEmpty || book.description.isNotEmpty || book.publisher.isNotEmpty ||
+        book.date.isNotEmpty || book.series.isNotEmpty || book.seriesIndex.isNotEmpty);
+    final metadata = <String, Object>{
+      if (book.title.isNotEmpty) 'title': book.title,
+      if (book.author.isNotEmpty) 'authors': _splitAuthors(book.author),
+      if (book.language.isNotEmpty) 'language': book.language,
+      if (book.identifiers.isNotEmpty) 'identifiers': book.identifiers
+      else if (book.identifier.isNotEmpty) 'identifiers': [book.identifier],
+      if (book.subjects.isNotEmpty) 'subjects': book.subjects,
+      if (book.description.isNotEmpty) 'description': book.description,
+      if (book.publisher.isNotEmpty) 'publisher': book.publisher,
+      if (book.date.isNotEmpty) 'date': book.date,
+      if (book.series.isNotEmpty) 'series': book.series,
+      if (book.seriesIndex.isNotEmpty) 'series_index': book.seriesIndex,
+    };
+    final frontmatter = richMetadata
+        ? "---\n${metadata.entries.map((entry) => '${entry.key}: ${jsonEncode(entry.value)}'.replaceAll('\u0085', r'\u0085').replaceAll('\u2028', r'\u2028').replaceAll('\u2029', r'\u2029')).join('\n')}\n---\n"
+        : '';
+    final title = markdown && !richMetadata ? '# ${book.title}\n\n' : '';
+    final author = richMetadata || book.author.isEmpty
         ? ''
         : '${markdown ? '*Автор: ' : 'Автор: '}${book.author}${markdown ? '*' : ''}\n\n';
     String render(String value) {
@@ -6594,7 +6613,7 @@ class ConversionService {
           }).join('\n\n')}';
     if (book.sections.isEmpty) {
       final paragraphs = book.paragraphs.map(render).join('\n\n');
-      return '$title$author$paragraphs$noteText\n';
+      return '$frontmatter$title$author$paragraphs$noteText\n';
     }
     final content = book.sections.map((section) {
       final heading = section.title.isEmpty
@@ -6603,7 +6622,7 @@ class ConversionService {
       final paragraphs = section.paragraphs.map(render).join('\n\n');
       return '$heading$paragraphs';
     }).where((value) => value.isNotEmpty).join('\n\n');
-    return '$title$author$content$noteText\n';
+    return '$frontmatter$title$author$content$noteText\n';
   }
 
   String _escapeXml(String value) => value

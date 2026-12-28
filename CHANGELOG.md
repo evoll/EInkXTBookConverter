@@ -1,3 +1,8 @@
+## Stage 4.649 — Rich metadata in Android Markdown exports
+
+- Preserve book metadata in offline Android Markdown exports and add an EPUB round-trip test.
+- Synchronize version 0.4.649 and Android build 4649.
+
 ## Stage 4.648 — Rich metadata in browser Markdown exports
 
 - Preserve rich book metadata in browser Markdown exports from other formats.
