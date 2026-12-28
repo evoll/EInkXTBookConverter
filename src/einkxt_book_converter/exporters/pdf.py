@@ -672,7 +672,17 @@ def export_pdf(book: BookDocument, path: Path, *, page_size: str = "A4") -> None
     # Fixed A4 margins leave an excessively narrow column on small readers.
     # Preserve the larger-format layout; use proportionate A5/A6 margins.
     horizontal, vertical = {"A5": (15, 15), "A6": (10, 10)}.get(page_size, (22, 20))
-    document = SimpleDocTemplate(
+    class BookPdfDocument(SimpleDocTemplate):
+        def afterFlowable(self, flowable):
+            entry = getattr(flowable, "_book_outline", None)
+            if entry:
+                key, title, level = entry
+                # A bookmark is created on the page where the heading is
+                # actually laid out, including after a page break.
+                self.canv.bookmarkPage(key)
+                self.canv.addOutlineEntry(title, key, level=level, closed=False)
+
+    document = BookPdfDocument(
         str(path), pagesize=page_sizes[page_size],
         rightMargin=horizontal * mm, leftMargin=horizontal * mm,
         topMargin=vertical * mm, bottomMargin=vertical * mm,
@@ -699,7 +709,11 @@ def export_pdf(book: BookDocument, path: Path, *, page_size: str = "A4") -> None
     if not title_in_body:
         append_author()
     heading_tags = {"h1", "h2", "h3", "h4", "h5", "h6", "title", "subtitle"}
+    outline_levels = []
+    outline_count = 0
+
     def append_blocks(blocks):
+        nonlocal outline_count
         for kind, text in blocks:
             if kind == "table":
                 table = _simple_table_flowable(text, styles, document.width - 12, document.height - 12, navigation)
@@ -733,7 +747,18 @@ def export_pdf(book: BookDocument, path: Path, *, page_size: str = "A4") -> None
                 style = styles[{"pre": "BookPre", "quote": "BookQuote", "v": "BookVerse"}[kind]]
             else:
                 style = styles["BookHeading"] if kind in heading_tags else styles["BookBody"]
-            story.append(Paragraph(safe, style))
+            paragraph = Paragraph(safe, style)
+            if kind in heading_tags and not re.fullmatch(r'(?:<a name="einkxt-pdf-\d+"/>\s*)+', safe):
+                title = " ".join(paragraph.getPlainText().split())
+                if title:
+                    requested = int(kind[1]) if re.fullmatch(r"h[1-6]", kind) else 1
+                    while outline_levels and outline_levels[-1] >= requested:
+                        outline_levels.pop()
+                    level = len(outline_levels)
+                    outline_levels.append(requested)
+                    outline_count += 1
+                    paragraph._book_outline = (f"einkxt-outline-{outline_count}", title[:256], level)
+            story.append(paragraph)
             if title_in_body and style.name != "BookAnchor":
                 append_author()
     for body_index, body in enumerate(book.bodies):

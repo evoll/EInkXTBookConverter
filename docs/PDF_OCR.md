@@ -38,3 +38,5 @@ Native searchable PDF output preserves the original visible page and adds select
 The optional Android PDF-to-PDF route uses PDFBox Android to retain source pages, then appends invisible text from Tesseract word results. Word rectangles are mapped from rendered pixels through the PDF crop box and page rotation. The output embeds the device's Roboto or Noto Sans font so Russian and English remain searchable on other readers.
 
 The original input is not overwritten. Flutter's app-side file limit is 128 MiB; the native channel also guards at 256 MiB and the generated output is limited to 256 MiB. The route limits pages to 1,000, each OCR render to 10 megapixels and recognized text to 16 Mi characters. Android system-font availability and PDF operations can vary; malformed or unsupported PDFs fail instead of returning a partial copy. Saving an edited PDF invalidates existing digital signatures.
+
+Native reflowed PDF exports include a document outline for source headings. Outline entries open the page containing the heading.

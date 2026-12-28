@@ -762,3 +762,24 @@ def test_pdf_inline_code_uses_monospace_without_interpreting_markup(tmp_path):
     from einkxt_book_converter.exporters.pdf import _monospace_font
     if _monospace_font():
         assert any("Mono" in font or "Consolas" in font or "Courier" in font for font in fonts)
+
+
+def test_pdf_outline_tracks_headings_across_pages_and_skipped_levels(tmp_path):
+    source = tmp_path / "chapters.html"
+    source.write_text('<h1>First <em>chapter</em></h1><p>' + 'filler ' * 400 +
+                      '</p><h4>Deep section</h4><p>Text.</p><h2>Second section</h2>'
+                      '<h1>Final chapter</h1>', encoding="utf-8")
+    target = tmp_path / "outline.pdf"
+    convert_native(source, target, clean=False, options=ConversionOptions(pdf_page_size="A6"))
+    reader = PdfReader(target)
+    def flatten(items):
+        for item in items:
+            if isinstance(item, list):
+                yield from flatten(item)
+            else:
+                yield item
+    entries = list(flatten(reader.outline))
+    assert [entry.title for entry in entries] == [
+        "First chapter", "Deep section", "Second section", "Final chapter"]
+    assert reader.get_destination_page_number(entries[1]) > 0
+    assert reader.get_destination_page_number(entries[0]) == 0

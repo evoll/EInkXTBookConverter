@@ -1,9 +1,14 @@
-## Stage 4.631 — Native PDF inline code
+## Stage 4.632 — PDF document outline
+
+- Add hierarchical PDF outline entries for source headings, linked to the pages where they are rendered. Normalize skipped heading levels and retain duplicate headings as separate entries.
+- Test outline titles, hierarchy and page destinations on a narrow PDF. Synchronize version 0.4.632 and Android build 4632.
+
+## Stage 4.632 — Native PDF inline code
 
 - Render inline code with the available local monospace font, preserving escaped text and surrounding formatting. Fall back to the Unicode body font when no monospace font is available.
-- Verify font selection and literal angle brackets in generated PDF. Synchronize version 0.4.631 and Android build 4631.
+- Verify font selection and literal angle brackets in generated PDF. Synchronize version 0.4.632 and Android build 4632.
 
-## Stage 4.631 — Native PDF source whitespace reflow
+## Stage 4.632 — Native PDF source whitespace reflow
 
 - Collapse ordinary XHTML line wrapping and indentation in reflowed PDF while retaining explicit line breaks and preformatted or verse whitespace.
 - Add a regression test for mixed inline formatting and explicit breaks.
