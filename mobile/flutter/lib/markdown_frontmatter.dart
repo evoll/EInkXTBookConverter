@@ -29,6 +29,32 @@ import 'dart:convert';
     if (RegExp(r':\s|\s#|[\[\]{}]').hasMatch(s)) throw const FormatException();
     return s;
   }
+  List<String> flowList(String raw) {
+    if (!raw.endsWith(']')) throw const FormatException();
+    final inner = raw.substring(1, raw.length - 1).trim();
+    if (inner.isEmpty) return <String>[];
+    final items = <String>[];
+    var start = 0;
+    String? quote;
+    for (var i = 0; i < inner.length; i++) {
+      final c = inner[i];
+      if (quote != null) {
+        if (quote == '"' && c == r'\') { i++; continue; }
+        if (c == quote) {
+          if (quote == "'" && i + 1 < inner.length && inner[i + 1] == "'") { i++; continue; }
+          quote = null;
+        }
+      } else if (c == '"' || c == "'") {
+        quote = c;
+      } else if (c == ',') {
+        items.add(scalar(inner.substring(start, i)));
+        start = i + 1;
+      }
+    }
+    if (quote != null) throw const FormatException();
+    items.add(scalar(inner.substring(start)));
+    return items;
+  }
   try {
     for (final line in lines) {
       if (line.trim().isEmpty || RegExp(r'^\s*#').hasMatch(line)) continue;
@@ -45,9 +71,7 @@ import 'dart:convert';
         list = <String>[];
         values[pair[1]!] = list;
       } else if (raw.startsWith('[')) {
-        final array = jsonDecode(raw);
-        if (array is! List || array.any((item) => item is! String)) return null;
-        values[pair[1]!] = array;
+        values[pair[1]!] = flowList(raw);
       } else {
         values[pair[1]!] = scalar(raw);
       }

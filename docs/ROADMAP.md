@@ -1,3 +1,8 @@
+## Stage 4.639 — Inline Markdown metadata lists
+
+- Accept plain and quoted YAML flow-list values in browser and Android Markdown metadata, including quoted commas. Retain malformed headers as text.
+- Synchronize version 0.4.639 and Android build 4639.
+
 ## Stage 4.638 — Android Markdown metadata
 
 - Read the browser-supported simple YAML front matter subset during offline Android import. Keep unsupported headers in the document body.

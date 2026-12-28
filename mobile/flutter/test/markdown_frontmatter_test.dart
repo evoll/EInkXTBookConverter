@@ -16,4 +16,11 @@ void main() {
     expect(readMarkdownFrontmatter('---\ntitle: &alias Book\nauthor: *alias\n---\nBody'), isNull);
     expect(readMarkdownFrontmatter('---\nOrdinary text\n---\nBody'), isNull);
   });
+
+  test('reads plain and quoted inline lists', () {
+    final result = readMarkdownFrontmatter(
+        '---\ntitle: Book\ntags: [fiction, "history, Europe", \'reader\'\'s\']\n---\nBody');
+    expect(result!.metadata['subjects'], ['fiction', 'history, Europe', "reader's"]);
+    expect(readMarkdownFrontmatter('---\ntitle: Book\ntags: [broken, ]\n---\nBody'), isNull);
+  });
 }

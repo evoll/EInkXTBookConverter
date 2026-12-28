@@ -1467,3 +1467,14 @@ def test_browser_markdown_unsupported_frontmatter_stays_in_body(browser_page):
     }""")
     assert "<book-title>fallback</book-title>" in result
     assert "title: &amp;alias Book" in result
+
+
+def test_browser_markdown_frontmatter_inline_lists(browser_page):
+    result = browser_page.evaluate("""async () => {
+      const {convertBook} = await import('./local-converter.js');
+      const source = new File([`---\\ntitle: Book\\ntags: [fiction, "history, Europe", 'reader''s']\\n---\\nBody`], 'book.md');
+      return await (await convertBook(source, 'fb2')).blob.text();
+    }""")
+    assert "<book-title>Book</book-title>" in result
+    assert "fiction" in result and "history, Europe" in result and "reader&apos;s" not in result
+    assert "reader's" in result

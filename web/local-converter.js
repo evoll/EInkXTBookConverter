@@ -1,9 +1,9 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.638.0';
-import {writeKf8} from './kf8-browser.js?v=4.638.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.639.0';
+import {writeKf8} from './kf8-browser.js?v=4.639.0';
 import MarkdownIt from './vendor/markdown-it/markdown-it.esm.min.mjs';
 import markdownFootnotes from './vendor/markdown-it/markdown-it-footnote.mjs';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.638.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.639.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -1690,6 +1690,23 @@ function markdownFrontMatter(source){
   if(/:\s|\s#|[\[\]{}]/.test(s))throw Error('unsupported');
   return s;
  }
+ function flowList(raw){
+  if(!raw.endsWith(']'))throw Error('unsupported');
+  const inner=raw.slice(1,-1).trim();
+  if(!inner)return [];
+  const items=[];let start=0,quote='';
+  for(let i=0;i<inner.length;i++){
+   const c=inner[i];
+   if(quote){
+    if(quote==='"'&&c==='\\'){i++;continue;}
+    if(c===quote){if(quote==="'"&&inner[i+1]==="'"){i++;continue;}quote='';}
+   }else if(c==='"'||c==="'")quote=c;
+   else if(c===','){items.push(scalar(inner.slice(start,i)));start=i+1;}
+  }
+  if(quote)throw Error('unsupported');
+  items.push(scalar(inner.slice(start)));
+  return items;
+ }
  try{
   for(const line of lines){
    if(!line.trim()||/^\s*#/.test(line))continue;
@@ -1699,7 +1716,7 @@ function markdownFrontMatter(source){
    if(!pair||Object.hasOwn(values,pair[1]))return null;
    const raw=(pair[2]||'').trim();list=null;
    if(!raw){list=[];values[pair[1]]=list;}
-   else if(raw[0]==='['){const array=JSON.parse(raw);if(!Array.isArray(array)||!array.every(x=>typeof x==='string'))return null;values[pair[1]]=array;}
+   else if(raw[0]==='[')values[pair[1]]=flowList(raw);
    else values[pair[1]]=scalar(raw);
   }
  }catch{return null;}
