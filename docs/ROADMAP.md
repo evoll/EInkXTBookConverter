@@ -1,3 +1,8 @@
+## Stage 4.673 — Repair Android FB3 rights import
+
+- Place converted FB3 rights in the FictionBook description metadata read by Android.
+- Synchronize version 0.4.673 and Android build 4673.
+
 ## Stage 4.672 — Verify rights through the conversion API
 
 - Exercise rights inspection, editing and clearing through the native HTTP API.

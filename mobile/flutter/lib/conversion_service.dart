@@ -2510,9 +2510,9 @@ class ConversionService {
     if (description.isNotEmpty) fb2.write('<annotation><p>${_escapeXml(description)}</p></annotation>');
     if (subjects.isNotEmpty) fb2.write('<keywords>${_escapeXml(subjects.join(', '))}</keywords>');
     if (date.isNotEmpty) fb2.write('<date>${_escapeXml(date)}</date>');
-    if (rights.isNotEmpty) fb2.write('<custom-info info-type="rights">${_escapeXml(rights)}</custom-info>');
     fb2.write('<lang>${_escapeXml(descendantText(descriptionRoot, 'lang').isEmpty ? 'und' : descendantText(descriptionRoot, 'lang'))}</lang>');
     fb2.write('</title-info>');
+    if (rights.isNotEmpty) fb2.write('<custom-info info-type="rights">${_escapeXml(rights)}</custom-info>');
     if (publisher.isNotEmpty) fb2.write('<publish-info><publisher>${_escapeXml(publisher)}</publisher></publish-info>');
     if (identifier.isNotEmpty) fb2.write('<document-info><id>${_escapeXml(identifier)}</id></document-info>');
     fb2.write('</description><body>$bodyContent</body>${binaryXml.toString()}</FictionBook>');
