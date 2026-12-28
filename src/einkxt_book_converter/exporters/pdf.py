@@ -672,14 +672,24 @@ def export_pdf(book: BookDocument, path: Path, *, page_size: str = "A4") -> None
     # Fixed A4 margins leave an excessively narrow column on small readers.
     # Preserve the larger-format layout; use proportionate A5/A6 margins.
     horizontal, vertical = {"A5": (15, 15), "A6": (10, 10)}.get(page_size, (22, 20))
+    class OutlineParagraph(Paragraph):
+        def drawOn(self, canvas, x, y, _sW=0):
+            if entry := getattr(self, "_book_outline", None):
+                left, top = canvas.absolutePosition(x, y + self.height)
+                canvas.bookmarkHorizontalAbsolute(entry[0], top, left=left)
+            return super().drawOn(canvas, x, y, _sW)
+
+        def split(self, availWidth, availHeight):
+            parts = super().split(availWidth, availHeight)
+            if parts and (entry := getattr(self, "_book_outline", None)):
+                parts[0]._book_outline = entry
+            return parts
+
     class BookPdfDocument(SimpleDocTemplate):
         def afterFlowable(self, flowable):
             entry = getattr(flowable, "_book_outline", None)
             if entry:
                 key, title, level = entry
-                # A bookmark is created on the page where the heading is
-                # actually laid out, including after a page break.
-                self.canv.bookmarkPage(key)
                 self.canv.addOutlineEntry(title, key, level=level, closed=False)
 
     document = BookPdfDocument(
@@ -747,7 +757,7 @@ def export_pdf(book: BookDocument, path: Path, *, page_size: str = "A4") -> None
                 style = styles[{"pre": "BookPre", "quote": "BookQuote", "v": "BookVerse"}[kind]]
             else:
                 style = styles["BookHeading"] if kind in heading_tags else styles["BookBody"]
-            paragraph = Paragraph(safe, style)
+            paragraph = (OutlineParagraph if kind in heading_tags else Paragraph)(safe, style)
             if kind in heading_tags and not re.fullmatch(r'(?:<a name="einkxt-pdf-\d+"/>\s*)+', safe):
                 title = " ".join(paragraph.getPlainText().split())
                 if title:

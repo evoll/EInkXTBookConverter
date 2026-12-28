@@ -783,3 +783,17 @@ def test_pdf_outline_tracks_headings_across_pages_and_skipped_levels(tmp_path):
         "First chapter", "Deep section", "Second section", "Final chapter"]
     assert reader.get_destination_page_number(entries[1]) > 0
     assert reader.get_destination_page_number(entries[0]) == 0
+
+
+def test_pdf_outline_opens_at_heading_position(tmp_path):
+    source = tmp_path / "position.html"
+    source.write_text('<p>Opening paragraph.</p><h1>Heading position</h1><p>Following text.</p>',
+                      encoding="utf-8")
+    target = tmp_path / "position.pdf"
+    convert_native(source, target, clean=False)
+    reader = PdfReader(target)
+    entry = reader.outline[0]
+    assert entry.title == "Heading position"
+    assert entry["/Type"] == "/XYZ"
+    assert 0 < float(entry["/Top"]) < float(reader.pages[0].mediabox.top)
+    assert float(entry["/Left"]) > 0

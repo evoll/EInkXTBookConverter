@@ -77,8 +77,14 @@ def check(source: Path, output: Path, minimum: int, page_size: str = "A4") -> di
 
     reader = PdfReader(output)
     outline = list(outline_entries(reader.outline))
-    invalid_outline = sum(reader.get_destination_page_number(item) not in range(len(reader.pages))
-                          for item in outline)
+    invalid_outline = 0
+    for item in outline:
+        index = reader.get_destination_page_number(item)
+        if index not in range(len(reader.pages)):
+            invalid_outline += 1
+        elif (item.get("/Type") != "/XYZ" or not _point_in_page(
+                reader.pages[index], item.get("/Left"), item.get("/Top"))):
+            invalid_outline += 1
     result.update(source_internal=baseline.internal, source_resolved=baseline.resolved,
                   outline_entries=len(outline), invalid_outline_destinations=invalid_outline)
     # A wrapped or nested link can create multiple annotations. This is a
