@@ -29,12 +29,24 @@ def extract_frontmatter(text: str) -> tuple[str, dict[str, object], list[str]]:
         return text, {}, ["Markdown front matter exceeds the size limit."]
     import yaml
     from yaml.tokens import AliasToken, AnchorToken, TagToken, DirectiveToken
+
+    class MetadataLoader(yaml.BaseLoader):
+        def construct_mapping(self, node, deep=False):
+            keys = set()
+            for key, _ in node.value:
+                if not isinstance(key, yaml.ScalarNode) or key.value in keys:
+                    raise yaml.constructor.ConstructorError(
+                        None, None, "duplicate or non-scalar metadata key", key.start_mark
+                    )
+                keys.add(key.value)
+            return super().construct_mapping(node, deep=deep)
+
     try:
         for index, token in enumerate(yaml.scan(source)):
             if index >= _MAX_TOKENS or isinstance(token, (AliasToken, AnchorToken, TagToken, DirectiveToken)):
                 return text, {}, ["Markdown front matter contains unsupported YAML constructs."]
         # BaseLoader keeps dates and numeric identifiers as strings.
-        values = yaml.load(source, Loader=yaml.BaseLoader)
+        values = yaml.load(source, Loader=MetadataLoader)
     except (yaml.YAMLError, RecursionError, ValueError):
         return text, {}, ["Markdown front matter is invalid and was retained as text."]
     if not isinstance(values, dict) or not any(key in _KEYS for key in values):

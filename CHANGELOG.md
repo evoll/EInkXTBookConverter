@@ -1,3 +1,8 @@
+## Stage 4.641 — Reject ambiguous Markdown metadata
+
+- Reject duplicate and complex YAML keys instead of silently overriding metadata.
+- Synchronize version 0.4.641 and Android build 4641.
+
 ## Stage 4.640 — Browser Markdown metadata round trips
 
 - Preserve recognized front matter when exporting browser Markdown.

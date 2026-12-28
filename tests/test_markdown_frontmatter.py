@@ -54,3 +54,13 @@ def test_frontmatter_does_not_change_plain_markdown_exports(tmp_path):
     target = tmp_path / "out.md"
     export_markdown(import_markdown(source), target)
     assert not target.read_text(encoding="utf-8").startswith("---")
+
+
+def test_frontmatter_rejects_duplicate_and_complex_keys():
+    for source in ("title: first\ntitle: second", "title: Book\n? [a, b]\n: value",
+                   "title: Book\nauthor: {name: first, name: second}"):
+        text = f"---\n{source}\n---\nBody"
+        body, values, warnings = extract_frontmatter(text)
+        assert body == text
+        assert values == {}
+        assert warnings
