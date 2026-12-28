@@ -1,3 +1,8 @@
+## Stage 4.670 — Browser rights edits
+
+- Validate rights edits for EPUB and FictionBook and reject unsupported Kindle edits.
+- Synchronize version 0.4.670 and Android build 4670.
+
 ## Stage 4.669 — Editable rights in native exports
 
 - Support rights overrides and clearing for EPUB and FictionBook, and reject unsupported Kindle rights edits.

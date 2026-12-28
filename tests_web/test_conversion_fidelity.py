@@ -1626,3 +1626,25 @@ def test_browser_docx_rights_interoperate_with_native(browser_page, tmp_path):
     target.write_bytes(bytes(result["bytes"]))
     assert import_docx(target).metadata.rights == "© Автор"
     assert 'rights: "© Автор"' in result["markdown"]
+
+
+def test_browser_rights_metadata_edits(browser_page):
+    result = browser_page.evaluate("""async () => {
+      const {convertBook, inspectBookMetadata} = await import('./local-converter.js');
+      const source = new File(['Body.'], 'book.txt');
+      const results = [];
+      for (const format of ['epub3', 'fb2', 'fb3']) {
+        const first = await convertBook(source, format, {metadata_overrides: {rights: '© Автор'}});
+        const file = new File([first.blob], 'book.' + (format === 'epub3' ? 'epub' : format));
+        const metadata = await inspectBookMetadata(file);
+        const cleared = await convertBook(file, format, {metadata_overrides: {rights: ''}});
+        const after = await inspectBookMetadata(new File([cleared.blob], file.name));
+        results.push([format, metadata.rights, after.rights]);
+      }
+      let rejected = false;
+      try { await convertBook(source, 'azw3', {metadata_overrides: {rights: 'Copyright'}}); }
+      catch (error) { rejected = /rights/.test(error.message); }
+      return {results, rejected};
+    }""")
+    assert result["results"] == [[fmt, "© Автор", ""] for fmt in ("epub3", "fb2", "fb3")]
+    assert result["rejected"]
