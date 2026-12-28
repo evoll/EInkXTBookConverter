@@ -1,9 +1,9 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.642.0';
-import {writeKf8} from './kf8-browser.js?v=4.642.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.643.0';
+import {writeKf8} from './kf8-browser.js?v=4.643.0';
 import MarkdownIt from './vendor/markdown-it/markdown-it.esm.min.mjs';
 import markdownFootnotes from './vendor/markdown-it/markdown-it-footnote.mjs';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.642.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.643.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -1682,6 +1682,18 @@ function markdownFrontMatter(source){
  const lines=normalized.slice(4,end).split('\n');
  if(lines.length>2048)return null;
  const values=Object.create(null);let list=null;
+ function withoutComment(raw){
+  let quote='';
+  for(let i=0;i<raw.length;i++){
+   const c=raw[i];
+   if(quote){
+    if(quote==='"'&&c==='\\'){i++;continue;}
+    if(c===quote){if(quote==="'"&&raw[i+1]==="'"){i++;continue;}quote='';}
+   }else if(c==='"'||c==="'")quote=c;
+   else if(c==='#'&&(i===0||/\s/.test(raw[i-1])))return raw.slice(0,i).trim();
+  }
+  return raw.trim();
+ }
  function scalar(raw){
   const s=raw.trim();
   if(!s||/^[!&*|>\[\]{}%@`]/.test(s))throw Error('unsupported');
@@ -1711,10 +1723,10 @@ function markdownFrontMatter(source){
   for(const line of lines){
    if(!line.trim()||/^\s*#/.test(line))continue;
    const item=/^\s*-\s+(.+)$/.exec(line);
-   if(item&&list){list.push(scalar(item[1]));continue;}
+   if(item&&list){list.push(scalar(withoutComment(item[1])));continue;}
    const pair=/^([A-Za-z_][A-Za-z_0-9]*):(?:\s+(.*)|\s*)$/.exec(line);
    if(!pair||Object.hasOwn(values,pair[1]))return null;
-   const raw=(pair[2]||'').trim();list=null;
+   const raw=withoutComment(pair[2]||'');list=null;
    if(!raw){list=[];values[pair[1]]=list;}
    else if(raw[0]==='[')values[pair[1]]=flowList(raw);
    else values[pair[1]]=scalar(raw);

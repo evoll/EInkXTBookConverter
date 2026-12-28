@@ -23,4 +23,11 @@ void main() {
     expect(result!.metadata['subjects'], ['fiction', 'history, Europe', "reader's"]);
     expect(readMarkdownFrontmatter('---\ntitle: Book\ntags: [broken, ]\n---\nBody'), isNull);
   });
+  test('ignores comments outside quoted metadata', () {
+    final result = readMarkdownFrontmatter(
+        '---\ntitle: "Book #1" # title comment\nauthor: Writer # author comment\ntags: [fiction, prose] # tags\n---\nBody');
+    expect(result!.metadata['title'], 'Book #1');
+    expect(result.metadata['authors'], ['Writer']);
+    expect(result.metadata['subjects'], ['fiction', 'prose']);
+  });
 }

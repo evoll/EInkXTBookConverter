@@ -14,6 +14,24 @@ import 'dart:convert';
   if (lines.length > 2048) return null;
   final values = <String, dynamic>{};
   List<String>? list;
+  String withoutComment(String raw) {
+    String? quote;
+    for (var i = 0; i < raw.length; i++) {
+      final c = raw[i];
+      if (quote != null) {
+        if (quote == '"' && c == r'\') { i++; continue; }
+        if (c == quote) {
+          if (quote == "'" && i + 1 < raw.length && raw[i + 1] == "'") { i++; continue; }
+          quote = null;
+        }
+      } else if (c == '"' || c == "'") {
+        quote = c;
+      } else if (c == '#' && (i == 0 || RegExp(r'\s').hasMatch(raw[i - 1]))) {
+        return raw.substring(0, i).trim();
+      }
+    }
+    return raw.trim();
+  }
   String scalar(String raw) {
     final s = raw.trim();
     if (s.isEmpty || RegExp(r'^[!&*|>\[\]{}%@`]').hasMatch(s)) throw const FormatException();
@@ -60,12 +78,12 @@ import 'dart:convert';
       if (line.trim().isEmpty || RegExp(r'^\s*#').hasMatch(line)) continue;
       final item = RegExp(r'^\s*-\s+(.+)$').firstMatch(line);
       if (item != null && list != null) {
-        list.add(scalar(item[1]!));
+        list.add(scalar(withoutComment(item[1]!)));
         continue;
       }
       final pair = RegExp(r'^([A-Za-z_][A-Za-z_0-9]*):(?:\s+(.*)|\s*)$').firstMatch(line);
       if (pair == null || values.containsKey(pair[1])) return null;
-      final raw = (pair[2] ?? '').trim();
+      final raw = withoutComment(pair[2] ?? '');
       list = null;
       if (raw.isEmpty) {
         list = <String>[];

@@ -1515,3 +1515,15 @@ def test_native_markdown_frontmatter_is_readable_in_browser(browser_page, tmp_pa
     assert "<lang>ru</lang>" in result
     assert "history, Europe" in result
     assert "Первая строка" in result
+
+
+def test_browser_markdown_frontmatter_comments(browser_page):
+    result = browser_page.evaluate("""async () => {
+      const {convertBook} = await import('./local-converter.js');
+      const source = new File([`---\\ntitle: "Book #1" # title comment\\nauthor: Writer # author comment\\ntags: [fiction, prose] # tags\\n---\\nBody`], 'book.md');
+      return await (await convertBook(source, 'fb2')).blob.text();
+    }""")
+    assert "<book-title>Book #1</book-title>" in result
+    assert "<nickname>Writer</nickname>" in result
+    assert "comment" not in result
+    assert "fiction" in result

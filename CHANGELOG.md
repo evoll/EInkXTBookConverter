@@ -1,3 +1,8 @@
+## Stage 4.643 — Markdown metadata comments
+
+- Support trailing YAML comments in browser and Android metadata while retaining quoted hash characters.
+- Synchronize version 0.4.643 and Android build 4643.
+
 ## Stage 4.642 — Portable Markdown metadata serialization
 
 - Write native Markdown metadata as portable quoted YAML values for Web and Android.
