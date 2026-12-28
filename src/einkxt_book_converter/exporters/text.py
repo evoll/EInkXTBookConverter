@@ -528,17 +528,19 @@ def _write(book: BookDocument, path: Path, markdown: bool) -> None:
                              book.metadata.date, book.metadata.series, book.metadata.series_index))
     frontmatter = markdown and (book.properties.get("markdown_frontmatter") or
                                 (book.source_format not in {"md", "markdown"} and has_rich_metadata))
-    if frontmatter:
+    if frontmatter and book.source_format in {"md", "markdown"}:
         # Keep generated metadata out of the reading text. The caller's model
         # and its source headings remain unchanged.
         from copy import copy
         book = copy(book)
         book.properties = {**book.properties, "markdown_frontmatter": True}
-        if book.properties.get("title_inferred_from_filename"):
-            book.metadata = copy(book.metadata)
-            book.metadata.title = ""
     content = render_text(book, markdown)
     if frontmatter:
+        if book.properties.get("title_inferred_from_filename"):
+            from copy import copy
+            book = copy(book)
+            book.metadata = copy(book.metadata)
+            book.metadata.title = ""
         from ..importers.markdown_frontmatter import render_frontmatter
         content = render_frontmatter(book.metadata) + content
     path.write_text(content, encoding='utf-8', newline='\n')

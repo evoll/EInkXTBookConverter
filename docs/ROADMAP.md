@@ -1,3 +1,8 @@
+## Stage 4.651 — Retain visible Markdown titles
+
+- Keep existing visible title and author lines alongside rich metadata after Android regression tests exposed the change.
+- Synchronize version 0.4.651 and Android build 4651.
+
 ## Stage 4.650 — Corpus title provenance
 
 - Report inferred filename titles as unchecked in corpus fidelity while retaining actual equality results.

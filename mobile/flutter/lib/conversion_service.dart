@@ -6572,8 +6572,8 @@ class ConversionService {
     final frontmatter = richMetadata
         ? "---\n${metadata.entries.map((entry) => '${entry.key}: ${jsonEncode(entry.value)}'.replaceAll('\u0085', r'\u0085').replaceAll('\u2028', r'\u2028').replaceAll('\u2029', r'\u2029')).join('\n')}\n---\n"
         : '';
-    final title = markdown && !richMetadata ? '# ${book.title}\n\n' : '';
-    final author = richMetadata || book.author.isEmpty
+    final title = markdown ? '# ${book.title}\n\n' : '';
+    final author = book.author.isEmpty
         ? ''
         : '${markdown ? '*Автор: ' : 'Автор: '}${book.author}${markdown ? '*' : ''}\n\n';
     String render(String value) {

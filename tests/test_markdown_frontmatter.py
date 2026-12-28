@@ -82,7 +82,8 @@ def test_markdown_export_preserves_rich_metadata_from_other_formats(tmp_path):
     assert restored.metadata == metadata
     body = render_text(restored, markdown=True)
     assert "Глава" in body and "Текст" in body
-    assert "Автор" not in body
+    assert "Автор" in body
+    assert "# Книга" in body
     assert not book.properties
 
 
