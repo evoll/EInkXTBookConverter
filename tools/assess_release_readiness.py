@@ -55,6 +55,27 @@ def with_workflow_run(manifest: dict, evidence: dict, run: dict) -> dict:
     return updated
 
 
+def assess_web_deployment(manifest: dict, run: dict) -> dict:
+    """Assess a Pages deployment run for the exact candidate commit."""
+    if not isinstance(run, dict):
+        raise ValueError("Invalid web deployment run")
+    repository = run.get("repository")
+    if (not isinstance(repository, dict) or repository.get("full_name") != manifest["repository"]
+            or run.get("head_sha") != manifest["commit"]
+            or run.get("path") != ".github/workflows/pages.yml"
+            or run.get("head_branch") != "main" or run.get("event") != "push"):
+        raise ValueError("Web deployment run does not match the candidate provenance")
+    run_id, attempt = str(run.get("id")), str(run.get("run_attempt"))
+    if not run_id.isdecimal() or not attempt.isdecimal() or int(run_id) < 1 or int(attempt) < 1:
+        raise ValueError("Invalid web deployment run or attempt")
+    status, conclusion = run.get("status"), run.get("conclusion")
+    if not isinstance(status, str) or not status:
+        raise ValueError("Invalid web deployment status")
+    result = "pending" if status != "completed" else "pass" if conclusion == "success" else "fail"
+    return {"status": result, "workflow_url":
+            f'https://github.com/{manifest["repository"]}/actions/runs/{run_id}/attempts/{attempt}'}
+
+
 def assess(manifest: dict, evidence: dict) -> dict:
     if not isinstance(evidence, dict) or evidence.get("schema_version") != 1:
         raise ValueError("Invalid acceptance evidence schema")
@@ -91,15 +112,18 @@ def main() -> int:
     parser.add_argument("evidence", type=Path)
     parser.add_argument("--report", type=Path)
     parser.add_argument("--workflow-run", type=Path, help="GitHub Actions run JSON exported for this candidate")
+    parser.add_argument("--web-deployment-run", type=Path, help="Pages push run JSON for the candidate commit")
     args = parser.parse_args()
     try:
         candidate = args.candidate.resolve()
         evidence_path = args.evidence.resolve()
         if (evidence_path.is_relative_to(candidate) or
                 (args.report and args.report.resolve().is_relative_to(candidate)) or
-                (args.workflow_run and args.workflow_run.resolve().is_relative_to(candidate))):
+                (args.workflow_run and args.workflow_run.resolve().is_relative_to(candidate)) or
+                (args.web_deployment_run and args.web_deployment_run.resolve().is_relative_to(candidate))):
             raise ValueError("Evidence and reports must be outside the checksummed candidate directory")
-        if args.report and args.report.resolve() in {evidence_path, args.workflow_run.resolve() if args.workflow_run else None}:
+        if args.report and args.report.resolve() in {evidence_path, args.workflow_run.resolve() if args.workflow_run else None,
+                                                     args.web_deployment_run.resolve() if args.web_deployment_run else None}:
             raise ValueError("Report must not overwrite acceptance evidence")
         verify(candidate)
         manifest = json.loads((candidate / "candidate-manifest.json").read_text(encoding="utf-8"))
@@ -113,6 +137,14 @@ def main() -> int:
             run = json.loads(args.workflow_run.read_text(encoding="utf-8"))
             evidence = with_workflow_run(manifest, evidence, run)
         report = assess(manifest, evidence)
+        if args.web_deployment_run:
+            if args.web_deployment_run.stat().st_size > 1024 * 1024:
+                raise ValueError("Web deployment run JSON exceeds the 1 MiB limit")
+            deployment = assess_web_deployment(manifest, json.loads(args.web_deployment_run.read_text(encoding="utf-8")))
+            report["web_deployment"] = deployment
+            if deployment["status"] != "pass":
+                report["blockers"].append("web_deployment")
+                report["ready"] = False
         output = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
         if args.report:
             args.report.write_text(output, encoding="utf-8")

@@ -1,3 +1,8 @@
+## Stage 4.646 — Pages deployment evidence
+
+- Validate optional Pages deployment evidence against the candidate commit and main-branch push.
+- Synchronize version 0.4.646 and Android build 4646.
+
 ## Stage 4.645 — Folded Markdown metadata blocks
 
 - Support uniformly indented folded YAML metadata in Web and Android.

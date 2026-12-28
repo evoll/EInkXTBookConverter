@@ -123,3 +123,21 @@ def test_independent_vps_deferral_is_explicit_and_never_treated_as_pass():
     evidence["checks"][key]["evidence"] = ""
     with pytest.raises(ValueError, match="Evidence or reason"):
         assess(manifest, evidence)
+
+
+def test_web_deployment_requires_exact_candidate_main_push():
+    from tools.assess_release_readiness import assess_web_deployment
+
+    manifest, _ = sample()
+    run = {"repository": {"full_name": manifest["repository"]}, "head_sha": manifest["commit"],
+           "path": ".github/workflows/pages.yml", "head_branch": "main", "event": "push",
+           "id": 456, "run_attempt": 2, "status": "completed", "conclusion": "success"}
+    result = assess_web_deployment(manifest, run)
+    assert result == {"status": "pass", "workflow_url": "https://github.com/evoll/repo/actions/runs/456/attempts/2"}
+    assert assess_web_deployment(manifest, dict(run, status="in_progress"))["status"] == "pending"
+    assert assess_web_deployment(manifest, dict(run, conclusion="failure"))["status"] == "fail"
+    for change in ({"head_sha": "b" * 40}, {"head_branch": "feature"}, {"event": "workflow_dispatch"},
+                   {"path": ".github/workflows/tests.yml"}, {"id": 0}, {"run_attempt": None},
+                   {"repository": {"full_name": "other/repo"}}):
+        with pytest.raises(ValueError):
+            assess_web_deployment(manifest, dict(run, **change))

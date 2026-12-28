@@ -98,3 +98,11 @@ The assessment checks the repository, commit, run ID, attempt and workflow
 path against the candidate manifest. A completed successful run marks only
 the workflow check as passed. An unfinished run remains pending. The local
 JSON is evidence supplied by the operator and is not independently authenticated.
+
+### Optional Pages deployment evidence
+
+For a candidate built from a main-branch push, export the Pages workflow run
+for that same commit and pass it with `--web-deployment-run pages-run.json`.
+The assessment checks the repository, commit, workflow path, branch and event.
+A pending or failed supplied run blocks readiness. A successful workflow does
+not independently verify the live site or browser acceptance.
