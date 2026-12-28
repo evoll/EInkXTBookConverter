@@ -353,6 +353,7 @@ def _fb2_from_root(root: ET.Element) -> BookDocument:
             el.attrib.get("info-type", ""): ''.join(el.itertext()).strip()
             for el in description if local_name(el.tag) == "custom-info"
         }
+        doc.metadata.rights = custom_values.get("rights", "")
         if custom_values.get("einkxt:generated-author-placeholder") == "1":
             doc.metadata.authors = [author for author in doc.metadata.authors if author != "Unknown"]
         if custom_values.get("einkxt:generated-language-default") == doc.metadata.language:

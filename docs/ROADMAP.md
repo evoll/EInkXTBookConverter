@@ -1,3 +1,8 @@
+## Stage 4.661 — Preserve FictionBook rights
+
+- Round-trip rights through FB2 custom metadata and FB3 description metadata.
+- Synchronize version 0.4.661 and Android build 4661.
+
 ## Stage 4.660 — Preserve EPUB rights in Markdown
 
 - Map Dublin Core rights into the native book model and Markdown front matter.

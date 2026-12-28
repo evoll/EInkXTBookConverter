@@ -100,6 +100,8 @@ def export_fb2(book: BookDocument, path: Path) -> None:
             isbn = next((value for value in book.metadata.identifiers if "isbn" in value.lower()), None)
             if isbn:
                 ET.SubElement(publish_info, f"{{{FB_NS}}}isbn").text = isbn
+        if book.metadata.rights:
+            ET.SubElement(description, f"{{{FB_NS}}}custom-info", {"info-type": "rights"}).text = book.metadata.rights
         for info_type, marker_value in generated_markers:
             ET.SubElement(description, f"{{{FB_NS}}}custom-info", {"info-type": info_type}).text = marker_value
     resource_ids = {}

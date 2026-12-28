@@ -127,3 +127,20 @@ def test_rights_alone_triggers_markdown_frontmatter(tmp_path):
     export_markdown(BookDocument(metadata=BookMetadata(title="Book", rights="All rights reserved"),
                                  source_format="epub"), target)
     assert import_markdown(target).metadata.rights == "All rights reserved"
+
+
+def test_rights_survive_fictionbook_round_trips(tmp_path):
+    from einkxt_book_converter.book_model import BookDocument, BookMetadata, ContentNode
+    from einkxt_book_converter.exporters.fb2 import export_fb2
+    from einkxt_book_converter.exporters.fb3 import export_fb3
+    from einkxt_book_converter.importers.fb2 import import_fb2
+    from einkxt_book_converter.importers.fb3 import import_fb3
+
+    book = BookDocument(metadata=BookMetadata(title="Book", rights="© Автор"),
+                        bodies=[ContentNode("body", children=[ContentNode("p", text="Текст.")])])
+    fb2 = tmp_path / "book.fb2"
+    export_fb2(book, fb2)
+    assert import_fb2(fb2).metadata.rights == "© Автор"
+    fb3 = tmp_path / "book.fb3.zip"
+    export_fb3(import_fb2(fb2), fb3, wrapped_zip=True)
+    assert import_fb3(fb3).metadata.rights == "© Автор"

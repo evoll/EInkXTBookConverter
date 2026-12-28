@@ -278,6 +278,7 @@ def _load_package(payload: bytes | Path, source_format: str, _depth: int = 0) ->
         if classification is not None:
             metadata.subjects.extend(_text(e) for e in classification if local_name(e.tag) == "subject" and _text(e))
         annotation = _child(description_root, "annotation")
+        metadata.rights = _text(_child(description_root, "rights"))
         metadata.description = " ".join(" ".join(_text(p).split()) for p in (annotation if annotation is not None else ()) if local_name(p.tag) == "p")
         written = _child(description_root, "written")
         metadata.date = _text(_child(written, "date"))

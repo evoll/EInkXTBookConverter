@@ -76,6 +76,8 @@ def _make_fb3(book) -> bytes:
     if book.metadata.publisher:
         publish_info = ET.SubElement(desc, _q(FB3_DESC_NS, "paper-publish-info"))
         ET.SubElement(publish_info, _q(FB3_DESC_NS, "title")).text = book.metadata.publisher
+    if book.metadata.rights:
+        ET.SubElement(desc, _q(FB3_DESC_NS, "rights")).text = book.metadata.rights
     document = ET.SubElement(desc, _q(FB3_DESC_NS, "document-info"))
     created_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
     ET.SubElement(document, _q(FB3_DESC_NS, "created")).text = created_at
