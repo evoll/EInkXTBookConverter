@@ -284,7 +284,7 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None, c
     for author in book.metadata.authors:
         core_nodes.setdefault('creator', []).append(ET.SubElement(metadata, f'{{{DC_NS}}}creator'))
         core_nodes['creator'][-1].text = author
-    for field_name, field_value in (('description', book.metadata.description), ('publisher', book.metadata.publisher), ('date', book.metadata.date)):
+    for field_name, field_value in (('description', book.metadata.description), ('publisher', book.metadata.publisher), ('date', book.metadata.date), ('rights', book.metadata.rights)):
         if field_value:
             core_nodes.setdefault(field_name, []).append(ET.SubElement(metadata, f'{{{DC_NS}}}{field_name}'))
             core_nodes[field_name][-1].text = field_value
@@ -302,7 +302,7 @@ def export_epub(book: BookDocument, path: Path, *, version: str | None = None, c
         for child in list(source_el):
             child_name = local_name(child.tag)
             child_namespace = child.tag.split('}', 1)[0][1:] if child.tag.startswith('{') else ''
-            if child_namespace == DC_NS and child_name in {"title", "creator", "language", "identifier", "description", "publisher", "date", "subject"}:
+            if child_namespace == DC_NS and child_name in {"title", "creator", "language", "identifier", "description", "publisher", "date", "subject", "rights"}:
                 source_core_counts[child_name] = source_core_counts.get(child_name, 0) + 1
                 targets = core_nodes.get(child_name, [])
                 if child_name == 'identifier':

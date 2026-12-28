@@ -28,6 +28,7 @@ class BookMetadata:
     date: str = ""
     series: str = ""
     series_index: str = ""
+    rights: str = ""
 
 @dataclass
 class BookDocument:

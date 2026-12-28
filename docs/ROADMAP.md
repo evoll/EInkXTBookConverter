@@ -1,3 +1,8 @@
+## Stage 4.660 — Preserve EPUB rights in Markdown
+
+- Map Dublin Core rights into the native book model and Markdown front matter.
+- Synchronize version 0.4.660 and Android build 4660.
+
 ## Stage 4.659 — Preserve tagged Android builds
 
 - Keep Android artifact and emulator checks enabled for tag pushes as well as main and manual runs.

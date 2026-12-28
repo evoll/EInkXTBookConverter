@@ -9,7 +9,7 @@ _MAX_CHARS = 65536
 _MAX_TOKENS = 2048
 _KEYS = {"title", "author", "authors", "language", "lang", "identifier",
          "identifiers", "subject", "subjects", "tags", "description", "publisher",
-         "date", "series", "series_index"}
+         "date", "series", "series_index", "rights"}
 
 
 def extract_frontmatter(text: str) -> tuple[str, dict[str, object], list[str]]:
@@ -52,7 +52,7 @@ def extract_frontmatter(text: str) -> tuple[str, dict[str, object], list[str]]:
     if not isinstance(values, dict) or not any(key in _KEYS for key in values):
         return text, {}, []
     result: dict[str, object] = {}
-    for key in ("title", "language", "description", "publisher", "date", "series", "series_index"):
+    for key in ("title", "language", "description", "publisher", "date", "series", "series_index", "rights"):
         value = values.get(key)
         if isinstance(value, str) and value.strip():
             result[key] = value.strip()
@@ -90,7 +90,7 @@ def render_frontmatter(metadata: BookMetadata) -> str:
     import json
     values = {}
     for key in ("title", "authors", "language", "identifiers", "subjects", "description",
-                "publisher", "date", "series", "series_index"):
+                "publisher", "date", "series", "series_index", "rights"):
         value = getattr(metadata, key)
         if value:
             values[key] = value

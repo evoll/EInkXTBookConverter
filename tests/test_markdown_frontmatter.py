@@ -97,3 +97,33 @@ def test_markdown_export_does_not_promote_inferred_filename_title(tmp_path):
     export_markdown(book, target)
     assert "title:" not in target.read_text(encoding="utf-8").split("---")[1]
     assert book.metadata.title == "fallback"
+
+
+def test_epub_rights_survive_markdown_round_trip(tmp_path):
+    from einkxt_book_converter.book_model import BookDocument, BookMetadata, ContentNode
+    from einkxt_book_converter.exporters.epub import export_epub
+    from einkxt_book_converter.exporters.text import export_markdown
+    from einkxt_book_converter.importers.epub import import_epub
+
+    source = BookDocument(metadata=BookMetadata(title="Book", language="ru", rights="© Автор, 2026"),
+                          bodies=[ContentNode("body", children=[ContentNode("p", text="Текст.")])],
+                          source_format="epub")
+    epub = tmp_path / "source.epub"
+    export_epub(source, epub)
+    markdown = tmp_path / "book.md"
+    export_markdown(import_epub(epub), markdown)
+    restored = import_markdown(markdown)
+    assert restored.metadata.rights == "© Автор, 2026"
+    output = tmp_path / "output.epub"
+    export_epub(restored, output)
+    assert import_epub(output).metadata.rights == "© Автор, 2026"
+
+
+def test_rights_alone_triggers_markdown_frontmatter(tmp_path):
+    from einkxt_book_converter.book_model import BookDocument, BookMetadata
+    from einkxt_book_converter.exporters.text import export_markdown
+
+    target = tmp_path / "book.md"
+    export_markdown(BookDocument(metadata=BookMetadata(title="Book", rights="All rights reserved"),
+                                 source_format="epub"), target)
+    assert import_markdown(target).metadata.rights == "All rights reserved"

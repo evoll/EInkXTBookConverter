@@ -265,6 +265,7 @@ def import_epub(path: Path) -> BookDocument:
                     elif n == 'description' and value and not doc.metadata.description: doc.metadata.description = value
                     elif n == 'publisher' and value and not doc.metadata.publisher: doc.metadata.publisher = value
                     elif n == 'date' and value and not doc.metadata.date: doc.metadata.date = value
+                    elif n == 'rights' and value and not doc.metadata.rights: doc.metadata.rights = value
                     elif n == 'meta' and e.get('name', '').lower() == 'cover' and legacy_cover_id is None:
                         legacy_cover_id = e.get('content')
             cover_priority = 0
