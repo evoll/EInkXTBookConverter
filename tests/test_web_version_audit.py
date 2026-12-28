@@ -169,3 +169,27 @@ def test_web_build_version_audit_rejects_readme_build_number_drift(tmp_path):
     readme = tmp_path / "README.md"
     readme.write_text(readme.read_text().replace("4147", "4146"))
     assert any("README Android build number" in error for error in audit_web_build(tmp_path))
+
+
+def test_stage_build_numbers_remain_monotonic_across_major_versions():
+    from tools.audit_web_version import stage_build_number
+    assert stage_build_number("4.635") == "4635"
+    assert stage_build_number("5.0") == "5000"
+    assert stage_build_number("5.200") == "5200"
+
+
+def test_stage_build_numbers_reject_ambiguous_stages():
+    import pytest
+    from tools.audit_web_version import stage_build_number
+    for stage in ("5.000", "5.1000", "0.5", "5.-1", "5", ""):
+        with pytest.raises(ValueError):
+            stage_build_number(stage)
+
+
+def test_web_build_version_audit_accepts_new_major(tmp_path):
+    make_project(tmp_path, version="0.5.0", stage="5.0")
+    for path in (tmp_path / "web").glob("*.js"):
+        path.write_text(path.read_text().replace("v=4.147.0", "v=5.0.0"))
+    for path in (tmp_path / "README.md", tmp_path / "mobile/flutter/pubspec.yaml"):
+        path.write_text(path.read_text().replace("number 50 ", "number 5000 ").replace("+50", "+5000"))
+    assert audit_web_build(tmp_path) == []

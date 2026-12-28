@@ -30,7 +30,7 @@ def test_package_version_matches_readme_and_runtime() -> None:
 
     web_manifest = json.loads((ROOT / "web" / "version.json").read_text(encoding="utf-8"))
     current_stage = web_manifest["stage"]
-    assert project_version == f"0.4.{int(current_stage.split('.')[1])}"
+    assert project_version == f"0.{current_stage}"
 
     changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert changelog.startswith(f"## Stage {current_stage} — ")
@@ -44,7 +44,8 @@ def test_package_version_matches_readme_and_runtime() -> None:
     flutter_version = re.search(r"^version:\s*([0-9]+\.[0-9]+\.[0-9]+)\+([0-9]+)$", flutter_pubspec, re.MULTILINE)
     assert flutter_version is not None
     assert flutter_version.group(1) == project_version
-    assert flutter_version.group(2) == current_stage.replace(".", "")
+    from tools.audit_web_version import stage_build_number
+    assert flutter_version.group(2) == stage_build_number(current_stage)
     flutter_gradle = (ROOT / "mobile" / "flutter" / "android" / "app" / "build.gradle").read_text(encoding="utf-8")
     for field in ("versionCode", "versionName"):
         assert re.search(rf"^\s*{field}\s+flutter\.{field}\s*$", flutter_gradle, re.MULTILINE)

@@ -510,7 +510,7 @@ def render_text(book: BookDocument, markdown: bool = False) -> str:
     if book.metadata.title and book.source_format not in {'md', 'markdown'} and not inferred_title:
         if markdown: sections.append('# ' + _escape_md(book.metadata.title))
         else: sections.append(book.metadata.title)
-    if book.metadata.authors:
+    if book.metadata.authors and not (markdown and book.properties.get("markdown_frontmatter")):
         sections.append(', '.join(book.metadata.authors))
     for body in book.bodies:
         sections.extend(_blocks(body, markdown))
@@ -523,7 +523,11 @@ def render_text(book: BookDocument, markdown: bool = False) -> str:
 
 def _write(book: BookDocument, path: Path, markdown: bool) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(render_text(book, markdown), encoding='utf-8', newline='\n')
+    content = render_text(book, markdown)
+    if markdown and book.properties.get("markdown_frontmatter"):
+        from ..importers.markdown_frontmatter import render_frontmatter
+        content = render_frontmatter(book.metadata) + content
+    path.write_text(content, encoding='utf-8', newline='\n')
 
 
 def export_txt(book: BookDocument, path: Path) -> None:

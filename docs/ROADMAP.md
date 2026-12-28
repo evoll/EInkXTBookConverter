@@ -1,29 +1,35 @@
+## Stage 5.0 — Stage migration and Markdown metadata
+
+- Import bounded YAML Markdown front matter into book metadata; preserve it on native Markdown round trips. Reject YAML tags, anchors and aliases.
+- Synchronize package, browser and Android metadata for the 0.5 development series. Android build 5000 is derived from Stage 5.0.
+- Restore the distinct Stage 4.630–4.634 history entries and validate stage/build mappings across major versions. Desktop releases remain deferred.
+
 ## Stage 4.635 — Multiline FictionBook titles in PDF
 
 - Preserve word boundaries between paragraphs in FictionBook titles when producing PDF headings and outlines. Add a regression test for native text validation.
 - Synchronize version 0.4.635 and Android build 4635.
 
-## Stage 4.635 — PDF outline heading positions
+## Stage 4.634 — PDF outline heading positions
 
 - Open PDF outline entries at the rendered heading position. Preserve the destination when a heading splits across pages.
-- Verify exact coordinates in generated PDF. Synchronize version 0.4.635 and Android build 4635.
+- Verify exact coordinates in generated PDF. Synchronize version 0.4.634 and Android build 4634.
 
-## Stage 4.635 — PDF outline corpus validation
+## Stage 4.633 — PDF outline corpus validation
 
 - Check that every generated PDF outline entry resolves to an existing page in the pinned public corpus. Report outline counts and invalid destinations alongside link geometry.
-- Synchronize version 0.4.635 and Android build 4635.
+- Synchronize version 0.4.633 and Android build 4633.
 
-## Stage 4.635 — PDF document outline
+## Stage 4.632 — PDF document outline
 
 - Add hierarchical PDF outline entries for source headings, linked to the pages where they are rendered. Normalize skipped heading levels and retain duplicate headings as separate entries.
-- Test outline titles, hierarchy and page destinations on a narrow PDF. Synchronize version 0.4.635 and Android build 4635.
+- Test outline titles, hierarchy and page destinations on a narrow PDF. Synchronize version 0.4.632 and Android build 4632.
 
-## Stage 4.635 — Native PDF inline code
+## Stage 4.631 — Native PDF inline code
 
 - Render inline code with the available local monospace font, preserving escaped text and surrounding formatting. Fall back to the Unicode body font when no monospace font is available.
-- Verify font selection and literal angle brackets in generated PDF. Synchronize version 0.4.635 and Android build 4635.
+- Verify font selection and literal angle brackets in generated PDF. Synchronize version 0.4.631 and Android build 4631.
 
-## Stage 4.635 — Native PDF source whitespace reflow
+## Stage 4.630 — Native PDF source whitespace reflow
 
 - Collapse ordinary XHTML line wrapping and indentation in reflowed PDF while retaining explicit line breaks and preformatted or verse whitespace.
 - Add a regression test for mixed inline formatting and explicit breaks.

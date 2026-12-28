@@ -12,6 +12,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def stage_build_number(stage: str) -> str:
+    """Map a stage to an Android version code, reserving 1000 codes per major."""
+    if not isinstance(stage, str) or not re.fullmatch(r"[1-9]\d*\.(?:0|[1-9]\d{0,2})", stage):
+        raise ValueError(f"invalid stage: {stage!r}")
+    major, minor = map(int, stage.split("."))
+    return str(major * 1000 + minor)
+
+
 def audit_web_build(root: Path = ROOT) -> list[str]:
     errors: list[str] = []
     try:
@@ -40,14 +48,14 @@ def audit_web_build(root: Path = ROOT) -> list[str]:
         else:
             if flutter_version.group(1) != package_version:
                 errors.append(f"Flutter version {flutter_version.group(1)} != package version {package_version}")
-            if flutter_version.group(2) != str(stage).replace(".", ""):
+            if flutter_version.group(2) != stage_build_number(stage):
                 errors.append("Flutter build number does not match the current stage")
         flutter_gradle = (root / "mobile" / "flutter" / "android" / "app" / "build.gradle").read_text(encoding="utf-8")
         for field in ("versionCode", "versionName"):
             if not re.search(rf"^\s*{field}\s+flutter\.{field}\s*$", flutter_gradle, re.MULTILINE):
                 errors.append(f"Flutter Android Gradle must derive {field} from Flutter metadata")
         stage = manifest.get("stage")
-        if not isinstance(stage, str) or not re.fullmatch(r"4\.\d+", stage):
+        if not isinstance(stage, str) or not re.fullmatch(r"[1-9]\d*\.(?:0|[1-9]\d{0,2})", stage):
             errors.append(f"web manifest stage is invalid: {stage!r}")
         elif package_version != f"0.{stage}":
             errors.append("package version must derive from Stage")
@@ -61,7 +69,7 @@ def audit_web_build(root: Path = ROOT) -> list[str]:
         if not status or status.group(1) != package_version or status.group(2) != stage:
             errors.append("README version/stage status does not match package and web manifest")
         build_label = re.search(r"Android build number (\d+) is derived from the stage", readme)
-        if not build_label or build_label.group(1) != str(stage).replace(".", ""):
+        if not build_label or build_label.group(1) != stage_build_number(stage):
             errors.append("README Android build number does not match Stage")
 
         html = (root / "web" / "index.html").read_text(encoding="utf-8")
