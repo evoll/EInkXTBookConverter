@@ -1,3 +1,8 @@
+## Stage 4.662 — Browser Markdown rights
+
+- Preserve rights metadata between browser Markdown and FictionBook conversions.
+- Synchronize version 0.4.662 and Android build 4662.
+
 ## Stage 4.661 — Preserve FictionBook rights
 
 - Round-trip rights through FB2 custom metadata and FB3 description metadata.

@@ -1580,3 +1580,17 @@ def test_browser_markdown_escapes_yaml_unicode_separators(browser_page, tmp_path
     target = tmp_path / "output.md"
     target.write_text(markdown, encoding="utf-8")
     assert import_markdown(target).metadata.description == description
+
+
+def test_browser_markdown_preserves_fictionbook_rights(browser_page, tmp_path):
+    from einkxt_book_converter.importers.text import import_markdown
+
+    markdown = browser_page.evaluate("""async () => {
+      const {convertBook} = await import('./local-converter.js');
+      const source = new File(['---\\ntitle: Book\\nrights: "© Автор"\\n---\\nBody.'], 'book.md');
+      const fb2 = await convertBook(source, 'fb2');
+      return await (await convertBook(new File([fb2.blob], 'book.fb2'), 'md')).blob.text();
+    }""")
+    target = tmp_path / "book.md"
+    target.write_text(markdown, encoding="utf-8")
+    assert import_markdown(target).metadata.rights == "© Автор"

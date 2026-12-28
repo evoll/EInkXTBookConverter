@@ -1,9 +1,9 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.661.0';
-import {writeKf8} from './kf8-browser.js?v=4.661.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.662.0';
+import {writeKf8} from './kf8-browser.js?v=4.662.0';
 import MarkdownIt from './vendor/markdown-it/markdown-it.esm.min.mjs';
 import markdownFootnotes from './vendor/markdown-it/markdown-it-footnote.mjs';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.661.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.662.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -1756,7 +1756,7 @@ function markdownFrontMatter(source){
   }
  }catch{return null;}
  const out={};
- for(const key of ['title','language','description','publisher','date','series','series_index'])
+ for(const key of ['title','language','description','publisher','date','series','series_index','rights'])
   if(typeof values[key]==='string'&&values[key].trim())out[key]=values[key].trim();
  if(!out.language&&typeof values.lang==='string')out.language=values.lang;
  for(const [key,aliases] of [['authors',['authors','author']],['subjects',['subjects','subject','tags']],['identifiers',['identifiers','identifier']]]){
@@ -1775,11 +1775,11 @@ function writeBrowserMarkdown(book){
  const chapters=markdownChapters(book).map((content,index)=>
   (book.chapters[index].title?'## '+markdownEscape(book.chapters[index].title)+'\n\n':'')+content
  ).join('\n\n');
- const richMetadata=['description','publisher','date','series','series_index','subjects','identifiers','identifier']
+ const richMetadata=['description','publisher','date','series','series_index','rights','subjects','identifiers','identifier']
   .some(key=>typeof book[key]==='string'?!!book[key]:Array.isArray(book[key])&&book[key].length);
  if(!book.markdownFrontmatter&&!richMetadata)return '# '+markdownEscape(book.title)+'\n\n'+chapters+'\n';
  const metadata={};
- for(const key of ['title','language','description','publisher','date','series','series_index','authors','subjects','identifiers']){
+ for(const key of ['title','language','description','publisher','date','series','series_index','rights','authors','subjects','identifiers']){
   const value=book[key];
   if(typeof value==='string'&&value||Array.isArray(value)&&value.length)metadata[key]=value;
  }
