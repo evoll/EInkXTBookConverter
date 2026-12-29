@@ -33,12 +33,12 @@
   <meta name="theme-color" content="#10141c" />
   <meta name="description" content="Offline ebook conversion, EPUB auditing, repair and local TXT-to-FB2 workflows for desktop, web and Android." />
   <meta name="application-name" content="EInkXT Book Converter" />
-  <meta name="generator" content="EInkXT Book Converter 0.4.681 · Stage 4.681" />
-  <meta name="application-version" content="0.4.681" />
-  <meta name="application-stage" content="4.681" />
+  <meta name="generator" content="EInkXT Book Converter 0.4.682 · Stage 4.682" />
+  <meta name="application-version" content="0.4.682" />
+  <meta name="application-stage" content="4.682" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <title>EInkXT Book Converter</title>
-  <link rel="stylesheet" href="style.css?v=4.681.0" />
+  <link rel="stylesheet" href="style.css?v=4.682.0" />
 </head>
 <body>
   <main class="shell">
@@ -219,13 +219,18 @@
     </dialog>
     <dialog id="library-reader" class="library-dialog">
       <div class="library-heading"><h2 id="library-reader-title"></h2><button id="library-reader-close" type="button">Close</button></div>
+      <div class="library-heading">
+        <label><span id="library-font-label">Font size</span> <input id="library-font" type="number" min="14" max="32" value="18"></label>
+        <label><span id="library-section-label">Section</span> <input id="library-section" type="number" min="1" value="1"></label>
+        <button id="library-jump" type="button">Go</button>
+      </div>
       <pre id="library-reader-text" tabindex="0"></pre>
       <p id="library-reader-status" role="status"></p>
       <div class="library-heading"><button id="library-previous" type="button">Previous</button><span id="library-reader-progress"></span><button id="library-next" type="button">Next</button></div>
     </dialog>
-    <footer><span>© EInkXT Book Converter</span><span data-i18n="footer">Native conversion engine · Open source</span><span id="web-version" aria-label="Web application version" title="EInkXT Book Converter 0.4.681 · Stage 4.681">Web v0.4.681</span></footer>
+    <footer><span>© EInkXT Book Converter</span><span data-i18n="footer">Native conversion engine · Open source</span><span id="web-version" aria-label="Web application version" title="EInkXT Book Converter 0.4.682 · Stage 4.682">Web v0.4.682</span></footer>
   </main>
-  <script type="module" src="app.js?v=4.681.0"></script>
+  <script type="module" src="app.js?v=4.682.0"></script>
 <!-- Stage 4.152: resource reachability and explicit prune preview -->
 </body>
 </html>

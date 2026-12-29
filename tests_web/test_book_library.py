@@ -28,7 +28,7 @@ def test_book_library_persists_over_reload():
                 page.on("pageerror", lambda error: errors.append(str(error)))
                 page.goto(f"http://127.0.0.1:{server.server_port}/")
                 page.locator("#open-library").click()
-                payload = {"name": "sample.txt", "mimeType": "text/plain", "buffer": b"First section.\n\n" + b"word " * 1200}
+                payload = {"name": "sample.txt", "mimeType": "text/plain", "buffer": b"First section.\n\n" + b"word " * 2500}
                 page.locator("#library-import").set_input_files(payload)
                 page.locator("#library-books strong").wait_for()
                 page.locator("#library-books").get_by_role("button", name="Read", exact=True).click()
@@ -36,6 +36,12 @@ def test_book_library_persists_over_reload():
                 assert "First section" in page.locator("#library-reader-text").inner_text()
                 page.locator("#library-next").click()
                 page.wait_for_function("document.querySelector('#library-reader-progress').textContent.startsWith('2 /')")
+                page.locator("#library-section").fill("3")
+                page.locator("#library-jump").click()
+                page.wait_for_function("document.querySelector('#library-reader-progress').textContent.startsWith('3 /')")
+                page.locator("#library-font").fill("26")
+                page.locator("#library-font").press("Tab")
+                assert page.locator("#library-reader-text").evaluate("el=>getComputedStyle(el).fontSize") == "26px"
                 page.locator("#library-reader-close").click()
                 page.locator("#library-close").click()
                 page.reload()
@@ -47,7 +53,7 @@ def test_book_library_persists_over_reload():
                 page.wait_for_function("!document.querySelector('#library-add').disabled")
                 assert page.locator("#library-books strong").count() == 1
                 page.locator("#library-books").get_by_role("button", name="Read", exact=True).click()
-                page.wait_for_function("document.querySelector('#library-reader-progress').textContent.startsWith('2 /')")
+                page.wait_for_function("document.querySelector('#library-reader-progress').textContent.startsWith('3 /')")
                 page.locator("#library-reader-close").click()
                 page.locator("#library-books").get_by_role("button", name="Convert", exact=True).click()
                 assert "sample.txt" in page.locator("#filelist").inner_text()

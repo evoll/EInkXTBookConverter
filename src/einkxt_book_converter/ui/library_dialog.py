@@ -8,7 +8,7 @@ from PySide6.QtCore import QSize
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QFileDialog, QHBoxLayout, QLabel,
-    QLineEdit, QListWidget, QListWidgetItem, QListView, QMessageBox, QPushButton, QPlainTextEdit, QVBoxLayout,
+    QLineEdit, QListWidget, QListWidgetItem, QListView, QMessageBox, QPushButton, QPlainTextEdit, QSpinBox, QVBoxLayout,
 )
 
 from ..library import BookLibrary, LibraryBook, split_reader_text
@@ -29,6 +29,23 @@ class ReaderDialog(QDialog):
         font.setPointSize(16)
         self.text.setFont(font)
         layout.addWidget(self.text)
+        reader_controls = QHBoxLayout()
+        self.font_size = QSpinBox()
+        self.font_size.setRange(12, 32)
+        self.font_size.setValue(16)
+        self.font_size.valueChanged.connect(self.change_font)
+        reader_controls.addWidget(QLabel("Font size" if english else "Размер шрифта"))
+        reader_controls.addWidget(self.font_size)
+        reader_controls.addStretch()
+        self.section = QSpinBox()
+        self.section.setRange(1, len(self.parts))
+        self.section.setValue(self.position + 1)
+        reader_controls.addWidget(QLabel("Section" if english else "Раздел"))
+        reader_controls.addWidget(self.section)
+        jump = QPushButton("Go" if english else "Перейти")
+        jump.clicked.connect(lambda: self.go(self.section.value() - 1))
+        reader_controls.addWidget(jump)
+        layout.addLayout(reader_controls)
         bar = QHBoxLayout()
         self.previous = QPushButton("Previous" if english else "Назад")
         self.next = QPushButton("Next" if english else "Далее")
@@ -45,13 +62,21 @@ class ReaderDialog(QDialog):
 
     def show_part(self):
         self.text.setPlainText(self.parts[self.position])
+        self.section.setValue(self.position + 1)
         self.progress.setText(f"{self.position + 1} / {len(self.parts)}")
         self.previous.setEnabled(self.position > 0)
         self.next.setEnabled(self.position + 1 < len(self.parts))
 
+    def change_font(self, size: int):
+        font = self.text.font()
+        font.setPointSize(size)
+        self.text.setFont(font)
+
     def move(self, delta: int):
-        position = self.position + delta
-        if not 0 <= position < len(self.parts):
+        self.go(self.position + delta)
+
+    def go(self, position: int):
+        if position == self.position or not 0 <= position < len(self.parts):
             return
         try:
             self.book = self.library.save_position(self.book, position)

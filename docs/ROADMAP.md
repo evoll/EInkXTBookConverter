@@ -1,3 +1,8 @@
+## Stage 4.682 — Reader navigation and text size
+
+- Add direct section navigation and adjustable reader type size across Android, Web and Desktop.
+- Synchronize version 0.4.682 and Android build 4682.
+
 ## Stage 4.681 — Library covers and shelf layouts
 
 - Add bounded cover thumbnails and grid/list layouts on Android, Web and Desktop; update SAF regression assertions for independent library import.

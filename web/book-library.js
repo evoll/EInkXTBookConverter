@@ -98,7 +98,8 @@ export function setupBookLibrary({language, selectedFiles, supportedInput, addTo
       'library-close':['Закрыть','Close'],'library-sort-recent':['Недавние','Recent'],
       'library-sort-title':['Название','Title'],'library-sort-author':['Автор','Author'],
       'library-reader-close':['Закрыть','Close'],'library-previous':['Назад','Previous'],
-      'library-next':['Далее','Next']};
+      'library-next':['Далее','Next'],'library-font-label':['Размер шрифта','Font size'],
+      'library-section-label':['Раздел','Section'],'library-jump':['Перейти','Go']};
     byId('library-layout').textContent = grid ? tr('Список','List') : tr('Сетка','Grid');
     for (const [id, value] of Object.entries(pairs)) byId(id).textContent = tr(...value);
     query.placeholder = tr('Название или автор', 'Title or author');
@@ -174,19 +175,21 @@ export function setupBookLibrary({language, selectedFiles, supportedInput, addTo
   function showPart() {
     readerText.textContent = parts[position];
     readerText.scrollTop = 0;
+    byId('library-section').max = parts.length;
+    byId('library-section').value = position + 1;
     byId('library-reader-progress').textContent = (position + 1) + ' / ' + parts.length;
     byId('library-previous').disabled = position === 0;
     byId('library-next').disabled = position === parts.length - 1;
   }
   let moving = false;
-  async function go(delta) {
+  async function go(next) {
     if (moving || !active) return;
-    const next = position + delta;
-    if (next < 0 || next >= parts.length) return;
+    if (!Number.isInteger(next) || next === position || next < 0 || next >= parts.length) return;
+    readerStatus.textContent = "";
     moving = true;
     try { await browserLibrary.position(active,next); position = next; showPart(); }
     catch (_) { readerStatus.textContent = tr('Не удалось сохранить позицию.','Could not save reading position.'); }
-    finally { moving = false; }
+    finally { moving = false; byId('library-section').value = position + 1; }
   }
   auto.checked = localStorage.getItem('einkxt-library-auto') === 'true';
   auto.addEventListener('change', () => localStorage.setItem('einkxt-library-auto', String(auto.checked)));
@@ -200,8 +203,16 @@ export function setupBookLibrary({language, selectedFiles, supportedInput, addTo
   query.addEventListener('input', render); sort.addEventListener('change', render);
   byId('library-reader-close').addEventListener('click', () => reader.close());
   reader.addEventListener('close', () => run(refresh));
-  byId('library-previous').addEventListener('click', () => go(-1));
-  byId('library-next').addEventListener('click', () => go(1));
+  byId('library-previous').addEventListener('click', () => go(position - 1));
+  byId('library-next').addEventListener('click', () => go(position + 1));
+  byId('library-jump').addEventListener('click', () => {
+    const section = byId('library-section');
+    if (section.reportValidity()) go(Number(section.value) - 1);
+  });
+  const font = byId('library-font');
+  font.addEventListener('change', () => {
+    if (font.reportValidity() && font.value !== '') readerText.style.fontSize = font.value + 'px';
+  });
   labels();
   return {labels, async saveResult(blob, name) {
     if (auto.checked) await add(new File([blob],name,{type:blob.type}));

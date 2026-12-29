@@ -5,6 +5,7 @@ import 'package:einkxt_book_converter/book_library.dart';
 import 'package:einkxt_book_converter/library_page.dart';
 import 'package:einkxt_book_converter/conversion_service.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/material.dart';
 
 void main() {
   test('private copies persist independently of original paths', () async {
@@ -12,7 +13,12 @@ void main() {
     addTearDown(() => root.delete(recursive: true));
     final library = BookLibrary(root);
     final bytes = Uint8List.fromList([1, 2, 3]);
-    final book = await library.add('../book.fb2.zip', bytes, title: 'Book', author: 'Author');
+    final book = await library.add(
+      '../book.fb2.zip',
+      bytes,
+      title: 'Book',
+      author: 'Author',
+    );
     expect((await library.add('../book.fb2.zip', bytes)).id, book.id);
     expect((await BookLibrary(root).list()).single.title, 'Book');
     expect(await library.read(book), bytes);
@@ -34,26 +40,67 @@ void main() {
     expect((await library.list()).single.name, 'b.txt');
   });
 
-  test('cover derivatives survive reopening without replacing original bytes', () async {
-    final root = await Directory.systemTemp.createTemp('book-library-test');
-    addTearDown(() => root.delete(recursive: true));
-    final library = BookLibrary(root);
-    final bytes = Uint8List.fromList([1, 2, 3]);
-    final cover = Uint8List.fromList([4, 5, 6]);
-    final book = await library.add('book.fb2', bytes, cover: cover);
-    final reopened = (await BookLibrary(root).list()).single;
-    expect(reopened.coverPath, isNotNull);
-    expect(await File(reopened.coverPath!).readAsBytes(), cover);
-    expect(await library.read(book), bytes);
+  test(
+    'cover derivatives survive reopening without replacing original bytes',
+    () async {
+      final root = await Directory.systemTemp.createTemp('book-library-test');
+      addTearDown(() => root.delete(recursive: true));
+      final library = BookLibrary(root);
+      final bytes = Uint8List.fromList([1, 2, 3]);
+      final cover = Uint8List.fromList([4, 5, 6]);
+      final book = await library.add('book.fb2', bytes, cover: cover);
+      final reopened = (await BookLibrary(root).list()).single;
+      expect(reopened.coverPath, isNotNull);
+      expect(await File(reopened.coverPath!).readAsBytes(), cover);
+      expect(await library.read(book), bytes);
+    },
+  );
+
+  testWidgets('reader jumps and persists the chosen section', (tester) async {
+    final positions = <int>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LibraryReader(
+          book: const LibraryBook(
+            id: 'test',
+            name: 'book.txt',
+            title: 'Book',
+            author: '',
+            size: 12000,
+            addedAt: 0,
+          ),
+          text: List.filled(12000, 'a').join(),
+          english: true,
+          onPosition: (position) async {
+            positions.add(position);
+          },
+        ),
+      ),
+    );
+    await tester.tap(find.text('1 / 3'));
+    await tester.pumpAndSettle();
+    expect(find.text('Go to section'), findsOneWidget);
+    final slider = tester.widget<Slider>(find.byType(Slider));
+    slider.onChanged!(2);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Go'));
+    await tester.pumpAndSettle();
+    expect(positions, [2]);
+    expect(find.text('3 / 3'), findsOneWidget);
   });
 
-  test('reader imports original text and splits Unicode without losses', () async {
-    final text = await const ConversionService().readBookText(fileName: 'book.txt',
-      input: Uint8List.fromList('Hello world.\n\nNext chapter.'.codeUnits));
-    expect(text, contains('Hello world.'));
-    expect(text, contains('Next chapter.'));
-    final long = List.filled(5000, '😀').join();
-    expect(splitReaderText(long).join(), long);
-    expect(splitReaderText(long), hasLength(2));
-  });
+  test(
+    'reader imports original text and splits Unicode without losses',
+    () async {
+      final text = await const ConversionService().readBookText(
+        fileName: 'book.txt',
+        input: Uint8List.fromList('Hello world.\n\nNext chapter.'.codeUnits),
+      );
+      expect(text, contains('Hello world.'));
+      expect(text, contains('Next chapter.'));
+      final long = List.filled(5000, '😀').join();
+      expect(splitReaderText(long).join(), long);
+      expect(splitReaderText(long), hasLength(2));
+    },
+  );
 }

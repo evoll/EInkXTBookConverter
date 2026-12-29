@@ -328,3 +328,20 @@ def test_desktop_library_dialog_import_and_queue(tmp_path, desktop_window):
     dialog.queue_selected()
     assert len(queued) == 1
     assert queued[0].read_text(encoding="utf-8") == "A small book."
+
+
+def test_desktop_reader_jump_and_font_size(tmp_path, desktop_window):
+    from einkxt_book_converter.library import BookLibrary
+    from einkxt_book_converter.ui.library_dialog import ReaderDialog
+    source = tmp_path / "long.txt"
+    source.write_text("word " * 2500, encoding="utf-8")
+    library = BookLibrary(tmp_path / "library")
+    book = library.add(source)
+    reader = ReaderDialog(desktop_window, library, book, True)
+    reader.section.setValue(3)
+    reader.go(reader.section.value() - 1)
+    assert reader.position == 2
+    assert library.list()[0].position == 2
+    assert reader.progress.text().startswith("3 /")
+    reader.font_size.setValue(24)
+    assert reader.text.font().pointSize() == 24

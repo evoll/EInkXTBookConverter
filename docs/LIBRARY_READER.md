@@ -16,6 +16,7 @@ respective devices/profiles; they do not sync across platforms yet.
   file is untouched. Reading positions are section indices (maximum 4,000 Unicode
   scalars, preferring line breaks after 1,800). This is a basic reader, not
   typeset pagination or full EPUB rendering.
+- Jump to any section and adjust text size on all three platforms.
 - Keep a result copy after conversion if enabled (Android on by default,
   Web/Desktop opt-in). An unsuccessful library write must not invalidate an
   otherwise successful external save.

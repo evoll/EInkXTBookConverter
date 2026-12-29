@@ -338,7 +338,8 @@ class _LibraryReaderState extends State<LibraryReader> {
   }
 
   Future<void> _go(int index) async {
-    if (_saving || index < 0 || index >= _sections.length) return;
+    if (_saving || index == _part || index < 0 || index >= _sections.length)
+      return;
     setState(() {
       _saving = true;
       _error = null;
@@ -361,6 +362,40 @@ class _LibraryReaderState extends State<LibraryReader> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  Future<void> _jump() async {
+    var selected = _part;
+    final index = await showDialog<int>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: Text(t('Перейти к разделу', 'Go to section')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('${selected + 1} / ${_sections.length}'),
+              Slider(
+                value: selected.toDouble(),
+                max: (_sections.length - 1).toDouble(),
+                onChanged: (value) => update(() => selected = value.round()),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(t('Отмена', 'Cancel')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, selected),
+              child: Text(t('Перейти', 'Go')),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (mounted && index != null) await _go(index);
   }
 
   @override
@@ -412,7 +447,10 @@ class _LibraryReaderState extends State<LibraryReader> {
                 onPressed: _saving || _part == 0 ? null : () => _go(_part - 1),
                 icon: const Icon(Icons.chevron_left),
               ),
-              Text('${_part + 1} / ${_sections.length}'),
+              TextButton(
+                onPressed: _saving || _sections.length <= 1 ? null : _jump,
+                child: Text('${_part + 1} / ${_sections.length}'),
+              ),
               IconButton(
                 tooltip: t('Далее', 'Next'),
                 onPressed: _saving || _part + 1 == _sections.length
