@@ -1,3 +1,8 @@
+## Stage 4.674 — Check rights in the public corpus
+
+- Measure rights retention for formats that preserve book rights metadata.
+- Synchronize version 0.4.674 and Android build 4674.
+
 ## Stage 4.673 — Repair Android FB3 rights import
 
 - Place converted FB3 rights in the FictionBook description metadata read by Android.

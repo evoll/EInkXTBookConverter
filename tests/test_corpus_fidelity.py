@@ -57,3 +57,17 @@ def test_optional_metadata_comparison_reports_exact_missing_fields(tmp_path):
     assert check["metadata_checked"] == ["language", "subjects", "description"]
     assert check["metadata_mismatches"] == ["subjects", "description"]
     assert not passed(check)
+
+
+def test_rights_check_is_opt_in_and_detects_loss(tmp_path):
+    from tools.corpus_smoke import compare, passed
+
+    source = BookDocument(metadata=BookMetadata(title="Book", rights="© Author"),
+                          bodies=[ContentNode("body", text="Hello")])
+    target = tmp_path / "book.md"
+    target.write_text("---\ntitle: Book\n---\nHello\n", encoding="utf-8")
+    expected = fingerprint(source)
+    assert "rights_equal" not in compare(expected, target)
+    check = compare(expected, target, check_rights=True)
+    assert check["rights_equal"] is False
+    assert not passed(check)
