@@ -74,11 +74,16 @@ def compare(expected: dict, actual: dict) -> dict:
     keys = sorted(expected["counts"].keys() | actual["counts"].keys())
     lost_links = expected["link_targets"] - actual["link_targets"]
     added_links = actual["link_targets"] - expected["link_targets"]
+    lost_images = expected["images"] - actual["images"]
+    added_images = actual["images"] - expected["images"]
     return {
         "text_equal_ignoring_whitespace": expected["text_hash"] == actual["text_hash"],
         "tokens_retained": retained, "tokens_source": total,
         "images_source": len(expected["images"]),
         "images_identical": len(expected["images"] & actual["images"]),
+        "images_output": len(actual["images"]),
+        "images_missing_sha256": sorted(lost_images),
+        "images_added_sha256": sorted(added_images),
         "metadata_equal": expected["metadata"] == actual["metadata"],
         "metadata_mismatches": sorted(key for key in expected["metadata"].keys() | actual["metadata"].keys()
                                       if expected["metadata"].get(key) != actual["metadata"].get(key)),

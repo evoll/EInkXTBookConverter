@@ -1,3 +1,8 @@
+## Stage 4.676 — Report changed image assets in engine comparisons
+
+- List missing and added image hashes alongside image counts.
+- Synchronize version 0.4.676 and Android build 4676.
+
 ## Stage 4.675 — Report metadata differences by field
 
 - Compare all normalized metadata fields in engine reports and identify mismatches.

@@ -109,3 +109,13 @@ def test_comparison_reports_rich_metadata_differences():
     result = compare.compare(compare.snapshot(source), compare.snapshot(output))
     assert not result["metadata_equal"]
     assert result["metadata_mismatches"] == ["publisher", "rights"]
+
+
+def test_comparison_distinguishes_replaced_images_from_missing_images():
+    source = BookDocument(resources={"a": ("image/png", b"original")})
+    output = BookDocument(resources={"b": ("image/png", b"reencoded")})
+    result = compare.compare(compare.snapshot(source), compare.snapshot(output))
+    assert result["images_source"] == result["images_output"] == 1
+    assert result["images_identical"] == 0
+    assert result["images_missing_sha256"] == [compare.sha256(b"original")]
+    assert result["images_added_sha256"] == [compare.sha256(b"reencoded")]
