@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, replace
 import hashlib
+from io import BytesIO
 import json
 from pathlib import Path
 import re
@@ -26,7 +27,7 @@ class LibraryBook:
 
 
 def _valid_name(name: str) -> bool:
-    return bool(name and name not in {".", "..", "record.json"} and len(name) <= 1024
+    return bool(name and name not in {".", "..", "record.json", "cover.jpg"} and len(name) <= 1024
                 and Path(name).name == name and not re.search(r'[\\/\x00-\x1f]', name))
 
 
@@ -54,6 +55,10 @@ class BookLibrary:
         if not _valid_id(book.id) or not _valid_name(book.name):
             raise ValueError("Invalid library record")
         return self.root / book.id / book.name
+
+    def cover_path(self, book: LibraryBook) -> Path | None:
+        cover = self.path(book).parent / "cover.jpg"
+        return cover if cover.is_file() and cover.stat().st_size <= 256 * 1024 else None
 
     def list(self) -> list[LibraryBook]:
         self.root.mkdir(parents=True, exist_ok=True)
@@ -128,9 +133,20 @@ class BookLibrary:
                         return book
             title, author = name, ""
             try:
-                metadata = import_native_book(payload, ConversionOptions(pdf_ocr_mode="off")).metadata
+                document = import_native_book(payload, ConversionOptions(pdf_ocr_mode="off"))
+                metadata = document.metadata
                 title = (metadata.title or name)[:2048]
                 author = "; ".join(metadata.authors)[:4096]
+                if document.cover_bytes and document.cover_media_type in {"image/jpeg", "image/png"}:
+                    from PIL import Image, ImageOps
+                    with Image.open(BytesIO(document.cover_bytes)) as image:
+                        if image.width * image.height <= 16 * 1024 * 1024:
+                            thumb = ImageOps.exif_transpose(image)
+                            thumb.thumbnail((320, 320))
+                            buffer = BytesIO()
+                            thumb.convert("RGB").save(buffer, format="JPEG", quality=80)
+                            if buffer.tell() <= 256 * 1024:
+                                (staging / "cover.jpg").write_bytes(buffer.getvalue())
             except Exception:
                 # The original is still useful for later conversion or repair.
                 pass

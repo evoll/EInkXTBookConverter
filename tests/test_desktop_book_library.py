@@ -31,3 +31,26 @@ def test_corrupt_record_isolated_and_unicode_chunks(tmp_path):
     chunks = split_reader_text(text)
     assert len(chunks) == 2
     assert "".join(chunks) == text
+
+
+def test_library_cover_is_bounded_and_original_unchanged(tmp_path):
+    import base64
+    from io import BytesIO
+    from PIL import Image
+
+    buffer = BytesIO()
+    Image.new("RGB", (640, 960), "navy").save(buffer, "PNG")
+    encoded = base64.b64encode(buffer.getvalue()).decode()
+    source = tmp_path / "cover.fb2"
+    source.write_text(f'<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">'
+                      f'<description><title-info><book-title>Book</book-title><coverpage><image l:href="#cover"/></coverpage></title-info></description>'
+                      f'<body><section><p>Text</p></section></body><binary id="cover" content-type="image/png">{encoded}</binary></FictionBook>', encoding="utf-8")
+    original = source.read_bytes()
+    library = BookLibrary(tmp_path / "library")
+    book = library.add(source)
+    cover = library.cover_path(book)
+    assert cover is not None
+    with Image.open(cover) as image:
+        assert max(image.size) <= 320
+    assert library.path(book).read_bytes() == original
+    assert source.read_bytes() == original

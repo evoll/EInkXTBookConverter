@@ -831,10 +831,11 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
 
   Future<void> _storeLibraryBook(BookLibrary library, String name, Uint8List bytes) async {
     Map<String, Object> metadata = {};
-    try { metadata = await _service.inspectBookMetadata(fileName: name, input: bytes); }
+    Uint8List? cover;
+    try { (metadata, cover) = await _service.inspectLibraryBook(fileName: name, input: bytes); }
     catch (_) { /* Keep the original file even if metadata is unavailable. */ }
     await library.add(name, bytes, title: metadata['title'] as String?,
-      author: (metadata['authors'] as List?)?.whereType<String>().join('; ') ?? '');
+      author: (metadata['authors'] as List?)?.whereType<String>().join('; ') ?? '', cover: cover);
   }
 
   Future<void> _addToLibrary(List<SelectedBook> books) => _withLibrary((library) async {

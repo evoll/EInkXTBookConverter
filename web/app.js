@@ -1,6 +1,6 @@
-import {setupBookLibrary} from './book-library.js?v=4.680.0';
-import {createServerApi,serverFailure} from './server-api.js?v=4.680.0';
-import {convertBook,auditEpub,repairEpub,verifyEpub,previewChapterSplit,inspectBookImages,optimizeBrowserImage,inspectBookMetadata} from './local-converter.js?v=4.680.0';
+import {setupBookLibrary} from './book-library.js?v=4.681.0';
+import {createServerApi,serverFailure} from './server-api.js?v=4.681.0';
+import {convertBook,auditEpub,repairEpub,verifyEpub,previewChapterSplit,inspectBookImages,optimizeBrowserImage,inspectBookMetadata,inspectLibraryBook} from './local-converter.js?v=4.681.0';
 'use strict';
 
 // Narrow, query-gated hook used only by the Android instrumentation suite.
@@ -644,9 +644,9 @@ disconnectButton.addEventListener('click',()=>{
  connectServer();
 });
 const libraryUi=setupBookLibrary({language:resolvedLanguage,selectedFiles:()=>selectedFiles.slice(),supportedInput,
- addToQueue:file=>showFiles([...selectedFiles,file]),inspect:inspectBookMetadata,
+ addToQueue:file=>showFiles([...selectedFiles,file]),inspect:inspectLibraryBook,
  readText:async file=>(await convertBook(file,'txt',{pdf_ocr_mode:'off'})).blob.text()});
 loadSettings();applyLanguage();
 loadWebVersion();
 connectServer();
-(async()=>{try{const response=await fetch(new URL('wasm/format_core.wasm.b64?v=4.680.0',document.baseURI));if(!response.ok)throw new Error('WASM fetch failed');const bytes=Uint8Array.from(atob((await response.text()).trim()),c=>c.charCodeAt(0));const {instance}=await WebAssembly.instantiate(bytes);wasmCore=instance.exports;if(!wasmCore.supports_input||!wasmCore.conversion_route)throw new Error('WASM ABI mismatch');refreshBackend();}catch(error){apiStatus.textContent=t().wasmUnavailable+': '+error.message;convertReport.hidden=false;convertReport.textContent=t().wasmUnavailable+': '+error.message;}})();
+(async()=>{try{const response=await fetch(new URL('wasm/format_core.wasm.b64?v=4.681.0',document.baseURI));if(!response.ok)throw new Error('WASM fetch failed');const bytes=Uint8Array.from(atob((await response.text()).trim()),c=>c.charCodeAt(0));const {instance}=await WebAssembly.instantiate(bytes);wasmCore=instance.exports;if(!wasmCore.supports_input||!wasmCore.conversion_route)throw new Error('WASM ABI mismatch');refreshBackend();}catch(error){apiStatus.textContent=t().wasmUnavailable+': '+error.message;convertReport.hidden=false;convertReport.textContent=t().wasmUnavailable+': '+error.message;}})();

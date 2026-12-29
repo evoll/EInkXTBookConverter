@@ -14,9 +14,11 @@ class LibraryBook {
     required this.size,
     required this.addedAt,
     this.position = 0,
+    this.coverPath,
   });
   final String id, name, title, author;
   final int size, addedAt, position;
+  final String? coverPath;
 
   Map<String, Object> toJson() => {
     'schema': 1,
@@ -29,7 +31,7 @@ class LibraryBook {
     'position': position,
   };
 
-  factory LibraryBook.fromJson(Map<String, dynamic> data) {
+  factory LibraryBook.fromJson(Map<String, dynamic> data, {String? coverPath}) {
     final book = LibraryBook(
       id: data['id'] as String,
       name: data['name'] as String,
@@ -38,6 +40,7 @@ class LibraryBook {
       size: data['size'] as int,
       addedAt: data['added_at'] as int,
       position: data['position'] as int,
+      coverPath: coverPath,
     );
     if (data['schema'] != 1 ||
         !BookLibrary.validId(book.id) ||
@@ -74,8 +77,12 @@ class BookLibrary {
         final id = entity.uri.pathSegments.where((p) => p.isNotEmpty).last;
         final record = File(_path(id, 'record.json'));
         if (await record.length() > 64 * 1024) continue;
+        final cover = File(_path(id, 'cover.jpg'));
+        final hasCover =
+            await cover.exists() && await cover.length() <= 256 * 1024;
         final book = LibraryBook.fromJson(
           jsonDecode(await record.readAsString()) as Map<String, dynamic>,
+          coverPath: hasCover ? cover.path : null,
         );
         if (book.id == id &&
             await File(_path(id, 'book.bin')).length() == book.size) {
@@ -94,6 +101,7 @@ class BookLibrary {
     Uint8List bytes, {
     String? title,
     String author = '',
+    Uint8List? cover,
   }) async {
     if (bytes.isEmpty || bytes.length > maxBookBytes) {
       throw const FormatException('Invalid book size');
@@ -126,7 +134,16 @@ class BookLibrary {
           if (!equal) break;
           offset += chunk.length;
         }
-        if (equal && offset == bytes.length) return book;
+        if (equal && offset == bytes.length) {
+          if (cover != null &&
+              cover.length <= 256 * 1024 &&
+              book.coverPath == null) {
+            final temp = File(_path(book.id, 'cover.tmp'));
+            await temp.writeAsBytes(cover, flush: true);
+            await temp.rename(_path(book.id, 'cover.jpg'));
+          }
+          return book;
+        }
       } finally {
         await reader.close();
       }
@@ -149,6 +166,10 @@ class BookLibrary {
     final staging = await root.createTemp('.import-');
     try {
       await File('${staging.path}/book.bin').writeAsBytes(bytes, flush: true);
+      if (cover != null && cover.length <= 256 * 1024) {
+        await File('${staging.path}/cover.jpg')
+            .writeAsBytes(cover, flush: true);
+      }
       await File('${staging.path}/record.json')
           .writeAsString(jsonEncode(book.toJson()), flush: true);
       await staging.rename('${root.path}/$id');

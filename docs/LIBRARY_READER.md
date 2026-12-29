@@ -9,6 +9,7 @@ respective devices/profiles; they do not sync across platforms yet.
 ## Current foundation
 
 - Import files directly or copy books from the conversion queue.
+- Grid/list views with bounded local cover thumbnails (up to 320 pixels), plus fallback tiles for unsupported or missing covers.
 - Search by title, author or file name, sort by recent/title/author, and send a
   stored file back to conversion.
 - Read a text representation using the existing format importer; the source
@@ -25,7 +26,7 @@ respective devices/profiles; they do not sync across platforms yet.
 
 ## Next work
 
-Cover thumbnails, semantic navigation, reading settings, richer page and
+Semantic navigation, reading settings, richer page and
 image rendering, annotations, collection management, backups, OPDS, website
 imports, file sharing, and cross-platform portability of reading records.
 The browser's storage quota and eviction policy remain browser-controlled.

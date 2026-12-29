@@ -1,3 +1,8 @@
+## Stage 4.681 — Library covers and shelf layouts
+
+- Add bounded cover thumbnails and grid/list layouts on Android, Web and Desktop; update SAF regression assertions for independent library import.
+- Synchronize version 0.4.681 and Android build 4681.
+
 ## Stage 4.680 — Desktop local library and reading
 
 - Add independent local book storage, a library dialog, search, sorting, text reading, progress and optional conversion result copies in the Qt application.

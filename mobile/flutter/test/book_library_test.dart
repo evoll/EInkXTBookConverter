@@ -34,6 +34,19 @@ void main() {
     expect((await library.list()).single.name, 'b.txt');
   });
 
+  test('cover derivatives survive reopening without replacing original bytes', () async {
+    final root = await Directory.systemTemp.createTemp('book-library-test');
+    addTearDown(() => root.delete(recursive: true));
+    final library = BookLibrary(root);
+    final bytes = Uint8List.fromList([1, 2, 3]);
+    final cover = Uint8List.fromList([4, 5, 6]);
+    final book = await library.add('book.fb2', bytes, cover: cover);
+    final reopened = (await BookLibrary(root).list()).single;
+    expect(reopened.coverPath, isNotNull);
+    expect(await File(reopened.coverPath!).readAsBytes(), cover);
+    expect(await library.read(book), bytes);
+  });
+
   test('reader imports original text and splits Unicode without losses', () async {
     final text = await const ConversionService().readBookText(fileName: 'book.txt',
       input: Uint8List.fromList('Hello world.\n\nNext chapter.'.codeUnits));

@@ -37,7 +37,9 @@ def test_android_folder_picker_keeps_lazy_cache_file_paths_in_the_queue() -> Non
     assert "_folderImportService.readEntries(" in picker
     assert "sourcePath: book.path" in picker
     assert "sizeBytes: book.sizeBytes" in picker
-    assert "initialQueuedBytes: initialQueuedBytes" in picker
+    assert "initialQueuedBytes: toLibrary ? 0 : initialQueuedBytes" in picker
+    assert "initialQueuedBooks: toLibrary ? 0 : _books.length" in picker
+    assert "if (toLibrary) { await _addToLibrary(picked); } else { await _addBooks(picked); }" in picker
 
 
 def test_android_conversion_loads_each_path_backed_book_only_when_needed() -> None:
@@ -62,14 +64,14 @@ def test_folder_import_rejects_malformed_and_out_of_cache_entries_without_deleti
 
 
 def test_android_file_picker_retains_paths_instead_of_eagerly_loading_payloads() -> None:
-    picker = MAIN.split("Future<void> _pickBooks()", 1)[1].split("Future<void> _pickFolder()", 1)[0]
+    picker = MAIN.split("Future<void> _pickBooks(", 1)[1].split("Future<void> _pickFolder()", 1)[0]
     assert "final sourcePath = file.path" in picker
     assert "SelectedBook(file.name, null, sourcePath: sourcePath, sizeBytes: length)" in picker
     assert "file.readAsBytes()" in picker  # Compatibility fallback when the platform picker supplies no path.
 
 
 def test_android_file_and_folder_picker_failures_are_localized_without_raw_exception_details() -> None:
-    file_picker = MAIN.split("Future<void> _pickBooks()", 1)[1].split(
+    file_picker = MAIN.split("Future<void> _pickBooks(", 1)[1].split(
         "Future<void> _pickFolder()", 1
     )[0]
     folder_picker = MAIN.split("Future<void> _pickFolder()", 1)[1].split(

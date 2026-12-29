@@ -4,9 +4,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable
 
+from PySide6.QtCore import QSize
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QFileDialog, QHBoxLayout, QLabel,
-    QLineEdit, QListWidget, QMessageBox, QPushButton, QPlainTextEdit, QVBoxLayout,
+    QLineEdit, QListWidget, QListWidgetItem, QListView, QMessageBox, QPushButton, QPlainTextEdit, QVBoxLayout,
 )
 
 from ..library import BookLibrary, LibraryBook, split_reader_text
@@ -83,8 +85,12 @@ class LibraryDialog(QDialog):
         self.sort.currentIndexChanged.connect(self.refresh)
         controls.addWidget(self.search, 1)
         controls.addWidget(self.sort)
+        grid = QCheckBox(self.t("Сетка", "Grid"))
+        grid.toggled.connect(self.toggle_grid)
+        controls.addWidget(grid)
         layout.addLayout(controls)
         self.list = QListWidget()
+        self.list.setIconSize(QSize(48, 72))
         self.list.itemDoubleClicked.connect(lambda _: self.read_selected())
         layout.addWidget(self.list, 1)
         buttons = QHBoxLayout()
@@ -116,7 +122,18 @@ class LibraryDialog(QDialog):
         self.list.clear()
         for book in self.books:
             progress = self.t(" · Продолжить чтение", " · Continue reading") if book.position else ""
-            self.list.addItem(f"{book.title} · {book.author} · {book.name}{progress}")
+            item = QListWidgetItem(f"{book.title} · {book.author} · {book.name}{progress}")
+            cover = self.library.cover_path(book)
+            if cover:
+                item.setIcon(QIcon(str(cover)))
+            self.list.addItem(item)
+
+    def toggle_grid(self, enabled: bool):
+        self.list.setViewMode(QListView.ViewMode.IconMode if enabled else QListView.ViewMode.ListMode)
+        self.list.setIconSize(QSize(100, 150) if enabled else QSize(48, 72))
+        self.list.setGridSize(QSize(180, 210) if enabled else QSize())
+        self.list.setWordWrap(enabled)
+
 
     def selected(self):
         row = self.list.currentRow()

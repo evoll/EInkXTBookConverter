@@ -277,3 +277,10 @@ header{padding-bottom:18px}
 #library-books li small { display: block; overflow-wrap: anywhere; }
 #library-reader-text { font: 1.15rem/1.7 Georgia, serif; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 60vh; overflow: auto; padding: 12px; }
 @media(max-width: 420px) { #open-library { padding: 6px; font-size: 0.8rem; } }
+#library-books.library-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(140px,1fr)); gap: 12px; }
+#library-books.library-grid li { display: flex; flex-direction: column; justify-content: flex-start; min-width: 0; border-top: 0; padding: 8px; }
+.library-cover { display: grid; place-items: center; width: 52px; height: 74px; border-radius: 6px; background: #315b58; color: #fff; overflow: hidden; flex-shrink: 0; }
+.library-cover img { width: 100%; height: 100%; object-fit: contain; }
+.library-grid .library-cover { width: 100%; height: 150px; }
+.library-grid .library-actions { gap: 4px; }
+.library-grid .library-actions button { padding: 4px 8px; font-size: .85rem; }

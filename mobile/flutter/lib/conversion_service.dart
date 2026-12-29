@@ -1487,6 +1487,34 @@ class ConversionService {
   Future<String> readBookText({required String fileName, required Uint8List input}) =>
       Isolate.run(() => _writeText(_importBook(fileName, input, _extension(fileName))));
 
+  /// Derive a bounded raster thumbnail from the imported book, without
+  /// changing the cover in the original file.
+  Future<(Map<String, Object>, Uint8List?)> inspectLibraryBook({
+    required String fileName, required Uint8List input,
+  }) => Isolate.run(() {
+    final book = _importBook(fileName, input, _extension(fileName));
+    Uint8List? thumbnail;
+    try {
+      final covers = book.assets.where((asset) => asset.isCover).toList();
+      if (covers.isNotEmpty) {
+        final cover = covers.first;
+        final decoder = _rasterDecoder(cover);
+        if (decoder != null) {
+          final image = decoder.decode(cover.bytes);
+          if (image != null) {
+            final upright = img.bakeOrientation(image);
+            final size = upright.width > upright.height ? upright.width : upright.height;
+            final scaled = size <= 320 ? upright : img.copyResize(upright,
+              width: upright.width >= upright.height ? 320 : null,
+              height: upright.height > upright.width ? 320 : null);
+            thumbnail = Uint8List.fromList(img.encodeJpg(scaled, quality: 80));
+          }
+        }
+      }
+    } catch (_) { /* Unsupported cover images use the library fallback. */ }
+    return (_bookMetadata(book), thumbnail);
+  });
+
   Future<Map<String, Object>> inspectBookMetadata({
     required String fileName,
     required Uint8List input,

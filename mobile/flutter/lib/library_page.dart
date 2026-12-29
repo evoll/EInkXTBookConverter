@@ -1,3 +1,5 @@
+import 'dart:io';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
@@ -29,6 +31,7 @@ class LibraryPage extends StatefulWidget {
 class _LibraryPageState extends State<LibraryPage> {
   String _query = '';
   String _sort = 'recent';
+  bool _grid = true;
   String t(String ru, String en) => widget.english ? en : ru;
   @override
   Widget build(BuildContext context) {
@@ -62,6 +65,17 @@ class _LibraryPageState extends State<LibraryPage> {
                     child: Text(
                       t('Библиотека', 'Library'),
                       style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: _grid
+                        ? t('Показать списком', 'Show list')
+                        : t('Показать сеткой', 'Show grid'),
+                    onPressed: () => setState(() => _grid = !_grid),
+                    icon: Icon(
+                      _grid
+                          ? Icons.view_list_outlined
+                          : Icons.grid_view_outlined,
                     ),
                   ),
                   IconButton(
@@ -151,12 +165,79 @@ class _LibraryPageState extends State<LibraryPage> {
                     ),
                   ),
                 )
+              : _grid
+              ? GridView.builder(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 195,
+                    mainAxisExtent:
+                        260 *
+                        MediaQuery.textScalerOf(context)
+                            .scale(14)
+                            .clamp(14, 22) /
+                        14,
+                    crossAxisSpacing: 8,
+                    mainAxisSpacing: 8,
+                  ),
+                  itemCount: books.length,
+                  itemBuilder: (context, index) {
+                    final book = books[index];
+                    return Card(
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: widget.busy ? null : () => widget.onRead(book),
+                        child: Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(child: _cover(book)),
+                              const SizedBox(height: 4),
+                              Text(
+                                book.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
+                              Text(
+                                book.author,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      book.position > 0
+                                          ? t('Читаю', 'Reading')
+                                          : book.name
+                                                .split('.')
+                                                .last
+                                                .toUpperCase(),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  _menu(book),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                )
               : ListView.builder(
                   itemCount: books.length,
                   itemBuilder: (context, index) {
                     final book = books[index];
                     return ListTile(
-                      leading: const Icon(Icons.menu_book_outlined),
+                      leading: SizedBox(
+                        width: 40,
+                        height: 56,
+                        child: _cover(book),
+                      ),
                       title: Text(
                         book.title,
                         maxLines: 2,
@@ -171,33 +252,7 @@ class _LibraryPageState extends State<LibraryPage> {
                         ].join(' · '),
                       ),
                       onTap: widget.busy ? null : () => widget.onRead(book),
-                      trailing: PopupMenuButton<String>(
-                        enabled: !widget.busy,
-                        onSelected: (action) {
-                          if (action == 'queue') widget.onQueue(book);
-                          if (action == 'remove') widget.onRemove(book);
-                        },
-                        itemBuilder: (_) => [
-                          PopupMenuItem(
-                            value: 'queue',
-                            child: Text(
-                              t(
-                                'В очередь конвертации',
-                                'Add to conversion queue',
-                              ),
-                            ),
-                          ),
-                          PopupMenuItem(
-                            value: 'remove',
-                            child: Text(
-                              t(
-                                'Удалить копию из библиотеки',
-                                'Remove library copy',
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                      trailing: _menu(book),
                     );
                   },
                 ),
@@ -205,6 +260,42 @@ class _LibraryPageState extends State<LibraryPage> {
       ],
     );
   }
+
+  Widget _cover(LibraryBook book) {
+    final fallback = DecoratedBox(
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: const Center(child: Icon(Icons.menu_book_outlined, size: 32)),
+    );
+    final path = book.coverPath;
+    return path == null
+        ? fallback
+        : Image.file(
+            File(path),
+            fit: BoxFit.contain,
+            errorBuilder: (_, _, _) => fallback,
+          );
+  }
+
+  Widget _menu(LibraryBook book) => PopupMenuButton<String>(
+    enabled: !widget.busy,
+    onSelected: (action) {
+      if (action == 'queue') widget.onQueue(book);
+      if (action == 'remove') widget.onRemove(book);
+    },
+    itemBuilder: (_) => [
+      PopupMenuItem(
+        value: 'queue',
+        child: Text(t('В очередь конвертации', 'Add to conversion queue')),
+      ),
+      PopupMenuItem(
+        value: 'remove',
+        child: Text(t('Удалить копию из библиотеки', 'Remove library copy')),
+      ),
+    ],
+  );
 }
 
 /// A first reader mode uses scrollable text sections, with stable offsets into
