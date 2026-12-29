@@ -1,3 +1,8 @@
+## Stage 4.675 — Report metadata differences by field
+
+- Compare all normalized metadata fields in engine reports and identify mismatches.
+- Synchronize version 0.4.675 and Android build 4675.
+
 ## Stage 4.674 — Check rights in the public corpus
 
 - Measure rights retention for formats that preserve book rights metadata.

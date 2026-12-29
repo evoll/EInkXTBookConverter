@@ -101,3 +101,11 @@ def test_link_diagnostics_decode_fragment_and_namespaced_note_type():
     result = compare.snapshot(book)
     assert result["unresolved_local_fragments"] == 0
     assert result["counts"]["note:reference"] == 1
+
+
+def test_comparison_reports_rich_metadata_differences():
+    source = BookDocument(metadata=BookMetadata(title="Book", rights="© Author", publisher="Press"))
+    output = BookDocument(metadata=BookMetadata(title="Book", publisher="Other"))
+    result = compare.compare(compare.snapshot(source), compare.snapshot(output))
+    assert not result["metadata_equal"]
+    assert result["metadata_mismatches"] == ["publisher", "rights"]

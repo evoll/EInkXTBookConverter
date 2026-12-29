@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import dataclasses
 from collections import Counter
 import hashlib
 import json
@@ -62,8 +63,7 @@ def snapshot(book) -> dict:
         "images": images,
         "link_targets": targets,
         "unresolved_local_fragments": sum(fragment not in ids for fragment in fragments),
-        "metadata": {"title": book.metadata.title, "authors": list(book.metadata.authors),
-                     "language": book.metadata.language},
+        "metadata": dataclasses.asdict(book.metadata),
     }
 
 
@@ -80,6 +80,8 @@ def compare(expected: dict, actual: dict) -> dict:
         "images_source": len(expected["images"]),
         "images_identical": len(expected["images"] & actual["images"]),
         "metadata_equal": expected["metadata"] == actual["metadata"],
+        "metadata_mismatches": sorted(key for key in expected["metadata"].keys() | actual["metadata"].keys()
+                                      if expected["metadata"].get(key) != actual["metadata"].get(key)),
         "links": {
             "source": sum(expected["link_targets"].values()),
             "output": sum(actual["link_targets"].values()),
