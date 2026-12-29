@@ -1,3 +1,8 @@
+## Stage 4.679 — Resolve Android library analyzer findings
+
+- Apply the repository Dart style rules to the new library and reader code.
+- Synchronize version 0.4.679 and Android build 4679.
+
 ## Stage 4.678 — Browser-local library and reading
 
 - Store selected books in IndexedDB, offer local reading with saved position, search, sorting and queue handoff, with optional automatic result copies.

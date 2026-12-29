@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 import 'book_library.dart';
@@ -38,14 +39,16 @@ class _LibraryPageState extends State<LibraryPage> {
               '${b.title} ${b.author} ${b.name}'.toLowerCase().contains(query),
         )
         .toList();
-    if (_sort == 'title')
+    if (_sort == 'title') {
       books.sort(
         (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
       );
-    if (_sort == 'author')
+    }
+    if (_sort == 'author') {
       books.sort(
         (a, b) => a.author.toLowerCase().compareTo(b.author.toLowerCase()),
       );
+    }
     return Column(
       children: [
         Padding(
@@ -256,13 +259,14 @@ class _LibraryReaderState extends State<LibraryReader> {
         if (_scroll.hasClients) _scroll.jumpTo(0);
       }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(
           () => _error = t(
             'Не удалось сохранить позицию.',
             'Could not save reading position.',
           ),
         );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }

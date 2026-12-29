@@ -821,9 +821,9 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       final books = await library.list();
       if (mounted) setState(() => _libraryBooks = books);
     } catch (_) {
-      if (mounted) setState(() => _libraryError = _t(
+      if (mounted) { setState(() => _libraryError = _t(
         'Не удалось выполнить операцию с библиотекой. Проверьте доступ и свободное место.',
-        'Library operation failed. Check access and available storage.'));
+        'Library operation failed. Check access and available storage.')); }
     } finally { if (mounted) setState(() => _libraryBusy = false); }
   }
 
@@ -843,8 +843,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       try { await _storeLibraryBook(library, book.name, await book.loadBytes(english: _useEnglish)); }
       catch (_) { failed++; }
     }
-    if (failed > 0 && mounted) setState(() => _libraryError = _t(
-      'Не удалось добавить книг: $failed.', 'Could not import $failed book(s).'));
+    if (failed > 0 && mounted) { setState(() => _libraryError = _t(
+      'Не удалось добавить книг: $failed.', 'Could not import $failed book(s).')); }
   });
 
   Future<void> _openLibraryBook(LibraryBook book) async {

@@ -55,7 +55,8 @@ class BookLibrary {
   BookLibrary(this.root);
   final Directory root;
   static const maxBookBytes = 128 * 1024 * 1024;
-  static bool validId(String id) => id.length == 32 && RegExp(r'^[0-9a-f]{32}$').hasMatch(id);
+  static bool validId(String id) =>
+      id.length == 32 && RegExp(r'^[0-9a-f]{32}$').hasMatch(id);
   String _path(String id, String name) {
     if (!validId(id)) throw const FormatException('Invalid library ID');
     return '${root.path}/$id/$name';
@@ -66,8 +67,9 @@ class BookLibrary {
     final books = <LibraryBook>[];
     await for (final entity in root.list(followLinks: false)) {
       if (entity is! Directory ||
-          !validId(entity.uri.pathSegments.where((p) => p.isNotEmpty).last))
+          !validId(entity.uri.pathSegments.where((p) => p.isNotEmpty).last)) {
         continue;
+      }
       try {
         final id = entity.uri.pathSegments.where((p) => p.isNotEmpty).last;
         final record = File(_path(id, 'record.json'));
@@ -76,8 +78,9 @@ class BookLibrary {
           jsonDecode(await record.readAsString()) as Map<String, dynamic>,
         );
         if (book.id == id &&
-            await File(_path(id, 'book.bin')).length() == book.size)
+            await File(_path(id, 'book.bin')).length() == book.size) {
           books.add(book);
+        }
       } catch (_) {
         // A corrupt record must never stop discovery of other books.
       }
@@ -92,8 +95,9 @@ class BookLibrary {
     String? title,
     String author = '',
   }) async {
-    if (bytes.isEmpty || bytes.length > maxBookBytes)
+    if (bytes.isEmpty || bytes.length > maxBookBytes) {
       throw const FormatException('Invalid book size');
+    }
     if (name.isEmpty ||
         name.length > 1024 ||
         name.contains(RegExp(r'[\x00-\x1f]'))) {
@@ -135,7 +139,9 @@ class BookLibrary {
     final book = LibraryBook(
       id: id,
       name: name,
-      title: title?.trim().isNotEmpty == true ? String.fromCharCodes(title!.runes.take(2048)) : name,
+      title: title?.trim().isNotEmpty == true
+          ? String.fromCharCodes(title!.runes.take(2048))
+          : name,
       author: String.fromCharCodes(author.runes.take(4096)),
       size: bytes.length,
       addedAt: DateTime.now().millisecondsSinceEpoch,
@@ -154,11 +160,13 @@ class BookLibrary {
 
   Future<Uint8List> read(LibraryBook book) async {
     final file = File(_path(book.id, 'book.bin'));
-    if (await file.length() != book.size || book.size > maxBookBytes)
+    if (await file.length() != book.size || book.size > maxBookBytes) {
       throw const FormatException('Book size changed');
+    }
     final bytes = await file.readAsBytes();
-    if (bytes.length != book.size)
+    if (bytes.length != book.size) {
       throw const FormatException('Book size changed');
+    }
     return bytes;
   }
 
