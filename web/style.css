@@ -265,3 +265,15 @@ header{padding-bottom:18px}
 #server-auth label{display:flex;flex-direction:column;gap:6px;margin-bottom:8px;color:var(--muted)}
 #server-auth input{width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);font:inherit}
 #server-auth-status:empty{display:none}
+
+/* Library and reader are independent from the existing converter layout. */
+.library-dialog { width: min(720px, calc(100vw - 32px)); max-height: 88vh; overflow: auto; box-sizing: border-box; }
+.library-heading, .library-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.library-heading { justify-content: space-between; }
+.library-actions { margin: 8px 0; }
+#library-search { flex: 1; min-width: 120px; }
+#library-books { list-style: none; padding: 0; }
+#library-books li { padding: 12px 0; border-top: 1px solid currentColor; display: flex; gap: 8px; flex-wrap: wrap; justify-content: space-between; }
+#library-books li small { display: block; overflow-wrap: anywhere; }
+#library-reader-text { font: 1.15rem/1.7 Georgia, serif; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 60vh; overflow: auto; padding: 12px; }
+@media(max-width: 420px) { #open-library { padding: 6px; font-size: 0.8rem; } }

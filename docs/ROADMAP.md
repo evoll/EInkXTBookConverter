@@ -1,3 +1,8 @@
+## Stage 4.678 — Browser-local library and reading
+
+- Store selected books in IndexedDB, offer local reading with saved position, search, sorting and queue handoff, with optional automatic result copies.
+- Synchronize version 0.4.678 and Android build 4678.
+
 ## Stage 4.677 — Android library and reading foundation
 
 - Add app-private book copies, library navigation, search, basic text reading and persisted position; retain the existing conversion engine.
