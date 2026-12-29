@@ -1,0 +1,162 @@
+"""Private, persistent desktop library with original book copies."""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, replace
+import hashlib
+import json
+from pathlib import Path
+import re
+import shutil
+import tempfile
+import time
+import uuid
+
+MAX_BOOK_BYTES = 128 * 1024 * 1024
+
+
+@dataclass(frozen=True)
+class LibraryBook:
+    id: str
+    name: str
+    title: str
+    author: str
+    size: int
+    added_at: int
+    position: int = 0
+
+
+def _valid_name(name: str) -> bool:
+    return bool(name and name not in {".", "..", "record.json"} and len(name) <= 1024
+                and Path(name).name == name and not re.search(r'[\\/\x00-\x1f]', name))
+
+
+def _valid_id(value: str) -> bool:
+    return bool(re.fullmatch(r"[a-f0-9]{32}", value))
+
+
+def split_reader_text(text: str) -> list[str]:
+    parts = []
+    start = 0
+    for i, char in enumerate(text, 1):
+        if i - start >= 4000 or (i - start >= 1800 and char == "\n"):
+            parts.append(text[start:i])
+            start = i
+    if start < len(text) or not parts:
+        parts.append(text[start:])
+    return parts
+
+
+class BookLibrary:
+    def __init__(self, root: Path):
+        self.root = root
+
+    def path(self, book: LibraryBook) -> Path:
+        if not _valid_id(book.id) or not _valid_name(book.name):
+            raise ValueError("Invalid library record")
+        return self.root / book.id / book.name
+
+    def list(self) -> list[LibraryBook]:
+        self.root.mkdir(parents=True, exist_ok=True)
+        books = []
+        for directory in self.root.iterdir():
+            if directory.is_symlink() or not directory.is_dir() or not _valid_id(directory.name):
+                continue
+            try:
+                record = directory / "record.json"
+                if record.stat().st_size > 64 * 1024:
+                    continue
+                data = json.loads(record.read_text(encoding="utf-8"))
+                if data.pop("schema") != 1:
+                    continue
+                book = LibraryBook(**data)
+                source = self.path(book)
+                if (book.id == directory.name and type(book.size) is int
+                        and 0 < book.size <= MAX_BOOK_BYTES and type(book.position) is int
+                        and book.position >= 0 and type(book.added_at) is int
+                        and isinstance(book.title, str) and isinstance(book.author, str)
+                        and not source.is_symlink() and source.stat().st_size == book.size):
+                    books.append(book)
+            except (OSError, ValueError, TypeError, KeyError, AttributeError):
+                continue
+        return sorted(books, key=lambda book: book.added_at, reverse=True)
+
+    @staticmethod
+    def _write_record(directory: Path, book: LibraryBook) -> None:
+        # Atomic replace preserves the prior record if writing is interrupted.
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=directory,
+                                         prefix=".record-", delete=False) as stream:
+            temporary = Path(stream.name)
+            try:
+                json.dump({"schema": 1, **asdict(book)}, stream, ensure_ascii=False)
+                stream.flush()
+            except BaseException:
+                stream.close()
+                temporary.unlink(missing_ok=True)
+                raise
+        try:
+            temporary.replace(directory / "record.json")
+        finally:
+            temporary.unlink(missing_ok=True)
+
+    def add(self, source: Path) -> LibraryBook:
+        from .conversion_options import ConversionOptions
+        from .engine.native import import_native_book
+
+        name = source.name
+        if not _valid_name(name):
+            raise ValueError("Invalid book name")
+        self.root.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix=".import-", dir=self.root) as temporary:
+            staging = Path(temporary)
+            payload = staging / name
+            digest = hashlib.sha256()
+            length = 0
+            with source.open("rb") as input_stream, payload.open("xb") as output_stream:
+                while chunk := input_stream.read(64 * 1024):
+                    length += len(chunk)
+                    if length > MAX_BOOK_BYTES:
+                        raise ValueError("Book exceeds the 128 MiB input safety limit")
+                    digest.update(chunk)
+                    output_stream.write(chunk)
+            if not length:
+                raise ValueError("Empty book")
+            for book in self.list():
+                if book.name != name or book.size != length:
+                    continue
+                with self.path(book).open("rb") as existing:
+                    if hashlib.file_digest(existing, "sha256").digest() == digest.digest():
+                        return book
+            title, author = name, ""
+            try:
+                metadata = import_native_book(payload, ConversionOptions(pdf_ocr_mode="off")).metadata
+                title = (metadata.title or name)[:2048]
+                author = "; ".join(metadata.authors)[:4096]
+            except Exception:
+                # The original is still useful for later conversion or repair.
+                pass
+            book = LibraryBook(uuid.uuid4().hex, name, title, author, length,
+                               time.time_ns() // 1_000_000)
+            self._write_record(staging, book)
+            destination = self.root / book.id
+            staging.rename(destination)
+            return book
+
+    def save_position(self, book: LibraryBook, position: int) -> LibraryBook:
+        if type(position) is not int or position < 0:
+            raise ValueError("Invalid reading position")
+        updated = replace(book, position=position)
+        self._write_record(self.path(book).parent, updated)
+        return updated
+
+    def remove(self, book: LibraryBook) -> None:
+        shutil.rmtree(self.path(book).parent)
+
+    def read_text(self, book: LibraryBook) -> str:
+        from .conversion_options import ConversionOptions
+        from .engine.native import import_native_book
+        from .exporters.text import render_text
+
+        source = self.path(book)
+        if source.stat().st_size != book.size:
+            raise ValueError("Book size changed")
+        return render_text(import_native_book(source, ConversionOptions(pdf_ocr_mode="off")))

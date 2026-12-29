@@ -7,7 +7,7 @@ from dataclasses import replace
 from math import isfinite
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QSettings, QLocale, QTimer
+from PySide6.QtCore import Qt, QSettings, QLocale, QTimer, QStandardPaths
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication, QFileDialog, QHBoxLayout, QLabel, QListWidget, QMainWindow,
@@ -22,6 +22,8 @@ from ..engine.book_images import supports_cover_override
 from .format_options import output_spec
 from .image_preview import ImagePreviewDialog
 from .metadata_editor import MetadataEditor
+from ..library import BookLibrary
+from .library_dialog import LibraryDialog
 
 SUPPORTED_OUTPUTS = ["EPUB 3", "EPUB 2", "KEPUB", "FB2", "FB2.zip", "FB3", "FB3.zip", "TXT", "Markdown", "AZW3 (Native)", "AZW8 (Native)", "MOBI (Native)", "AZW (Native MOBI6-compatible)", "PDF (Native)", "RTF (Native)", "ODT (Native)", "DOCX (Native)", "KFX (Native)"]
 
@@ -82,6 +84,8 @@ class MainWindow(QMainWindow):
         self._cover_edits: dict[Path, dict] = {}
         self._image_optimization_edits: dict[Path, list[str]] = {}
         self.settings = QSettings("EInkXT", "BookConverter")
+        self.library = BookLibrary(Path(QStandardPaths.writableLocation(
+            QStandardPaths.StandardLocation.GenericDataLocation)) / "EInkXT" / "BookConverter" / "library")
 
         root = QWidget()
         layout = QVBoxLayout(root)
@@ -100,6 +104,9 @@ class MainWindow(QMainWindow):
         saved_language = self.settings.value("language", "auto")
         self.language.setCurrentIndex(max(0, self.language.findData(saved_language)))
         language_bar.addWidget(self.language)
+        self.library_button = QPushButton("Library")
+        self.library_button.clicked.connect(self.open_library)
+        language_bar.addWidget(self.library_button)
         language_bar.addStretch(1)
         layout.addLayout(language_bar)
 
@@ -461,6 +468,7 @@ class MainWindow(QMainWindow):
         self.current_language = lang
         self.setWindowTitle("EInkXT Book Converter")
         self.language_label.setText("Язык:" if ru else "Language:")
+        self.library_button.setText("Библиотека" if ru else "Library")
         self.language.setItemText(0, "Авто" if ru else "Auto")
         self.preset_label.setText("Профиль настроек" if ru else "Preset")
         self.image_profile_label.setText("Профиль изображений" if ru else "Image profile")
@@ -625,6 +633,18 @@ class MainWindow(QMainWindow):
         grayscale = self.grayscale.isChecked()
         self.image_gray_levels.setEnabled(grayscale)
         self.image_dither.setEnabled(grayscale and self.image_gray_levels.currentData() != 256)
+
+    def open_library(self) -> None:
+        if not self.convert_button.isEnabled():
+            return
+        try:
+            LibraryDialog(self, self.library, english=self.current_language != "ru",
+                          queued=self.files, on_queue=lambda path: self._add_paths([path]),
+                          allowed=_is_supported_input, file_filter=_supported_input_filter(),
+                          auto_save=self.settings.value("library/auto_save", False, type=bool),
+                          on_auto_save=lambda value: self.settings.setValue("library/auto_save", value)).exec()
+        except OSError as error:
+            QMessageBox.warning(self, self.library_button.text(), str(error))
 
     def add_files(self) -> None:
         names, _ = QFileDialog.getOpenFileNames(
@@ -977,8 +997,12 @@ class MainWindow(QMainWindow):
             jobs.append((source, destination))
 
         failures: list[str] = []
+        library_failures: list[str] = []
+        destinations = dict(jobs)
+        auto_library = self.settings.value("library/auto_save", False, type=bool)
         completed = 0
         self.convert_button.setEnabled(False)
+        self.library_button.setEnabled(False)
         executor = ThreadPoolExecutor(max_workers=concurrency, thread_name_prefix="einkxt-convert")
         pending = {
             executor.submit(convert_file, source, destination,
@@ -995,6 +1019,11 @@ class MainWindow(QMainWindow):
                     source = pending.pop(future)
                     try:
                         future.result()
+                        if auto_library:
+                            try:
+                                self.library.add(destinations[source])
+                            except Exception as exc:
+                                library_failures.append(f"{source.name}: {exc}")
                     except Exception as exc:
                         failures.append(f"{source.name}: {exc}")
                     completed += 1
@@ -1005,7 +1034,10 @@ class MainWindow(QMainWindow):
         finally:
             executor.shutdown(wait=True, cancel_futures=False)
             self.convert_button.setEnabled(True)
+            self.library_button.setEnabled(True)
 
+        if library_failures:
+            QMessageBox.warning(self, self.library_button.text(), "\n".join(library_failures))
         if failures:
             QMessageBox.warning(self, "Conversion completed with errors", "\n\n".join(failures))
             self.status.setText(f"Finished with {len(failures)} error(s)")

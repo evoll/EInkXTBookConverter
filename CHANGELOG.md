@@ -1,3 +1,8 @@
+## Stage 4.680 — Desktop local library and reading
+
+- Add independent local book storage, a library dialog, search, sorting, text reading, progress and optional conversion result copies in the Qt application.
+- Synchronize version 0.4.680 and Android build 4680.
+
 ## Stage 4.679 — Resolve Android library analyzer findings
 
 - Apply the repository Dart style rules to the new library and reader code.

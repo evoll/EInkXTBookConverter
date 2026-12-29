@@ -306,3 +306,25 @@ def test_desktop_splitter_remains_usable_at_common_window_sizes(
     assert reduced_sizes[1] < expanded_sizes[1]
     assert reduced_sizes[1] >= window.settings_container.minimumHeight()
     assert reduced_sizes[0] >= 120
+
+
+def test_desktop_library_dialog_import_and_queue(tmp_path, desktop_window):
+    from einkxt_book_converter.library import BookLibrary
+    from einkxt_book_converter.ui.library_dialog import LibraryDialog
+
+    source = tmp_path / "book.txt"
+    source.write_text("A small book.", encoding="utf-8")
+    library = BookLibrary(tmp_path / "library")
+    queued = []
+    dialog = LibraryDialog(desktop_window, library, english=True, queued=queued,
+                           on_queue=queued.append, allowed=_is_supported_input,
+                           file_filter="", auto_save=False, on_auto_save=lambda _: None)
+    dialog.import_paths([source])
+    assert dialog.list.count() == 1
+    dialog.search.setText("missing")
+    assert dialog.list.count() == 0
+    dialog.search.clear()
+    dialog.list.setCurrentRow(0)
+    dialog.queue_selected()
+    assert len(queued) == 1
+    assert queued[0].read_text(encoding="utf-8") == "A small book."

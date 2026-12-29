@@ -1,0 +1,171 @@
+"""Desktop library and local text reader, using the existing native importers."""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Callable
+
+from PySide6.QtWidgets import (
+    QCheckBox, QComboBox, QDialog, QFileDialog, QHBoxLayout, QLabel,
+    QLineEdit, QListWidget, QMessageBox, QPushButton, QPlainTextEdit, QVBoxLayout,
+)
+
+from ..library import BookLibrary, LibraryBook, split_reader_text
+
+
+class ReaderDialog(QDialog):
+    def __init__(self, parent, library: BookLibrary, book: LibraryBook, english: bool):
+        super().__init__(parent)
+        self.library, self.book = library, book
+        self.setWindowTitle(book.title)
+        self.resize(800, 700)
+        self.parts = split_reader_text(library.read_text(book))
+        self.position = min(book.position, len(self.parts) - 1)
+        layout = QVBoxLayout(self)
+        self.text = QPlainTextEdit()
+        self.text.setReadOnly(True)
+        font = self.text.font()
+        font.setPointSize(16)
+        self.text.setFont(font)
+        layout.addWidget(self.text)
+        bar = QHBoxLayout()
+        self.previous = QPushButton("Previous" if english else "Назад")
+        self.next = QPushButton("Next" if english else "Далее")
+        self.progress = QLabel()
+        self.previous.clicked.connect(lambda: self.move(-1))
+        self.next.clicked.connect(lambda: self.move(1))
+        bar.addWidget(self.previous)
+        bar.addStretch()
+        bar.addWidget(self.progress)
+        bar.addStretch()
+        bar.addWidget(self.next)
+        layout.addLayout(bar)
+        self.show_part()
+
+    def show_part(self):
+        self.text.setPlainText(self.parts[self.position])
+        self.progress.setText(f"{self.position + 1} / {len(self.parts)}")
+        self.previous.setEnabled(self.position > 0)
+        self.next.setEnabled(self.position + 1 < len(self.parts))
+
+    def move(self, delta: int):
+        position = self.position + delta
+        if not 0 <= position < len(self.parts):
+            return
+        try:
+            self.book = self.library.save_position(self.book, position)
+        except OSError as error:
+            QMessageBox.warning(self, self.windowTitle(), str(error))
+            return
+        self.position = position
+        self.show_part()
+
+
+class LibraryDialog(QDialog):
+    def __init__(self, parent, library: BookLibrary, *, english: bool,
+                 queued: list[Path], on_queue: Callable[[Path], None],
+                 allowed: Callable[[Path], bool], file_filter: str,
+                 auto_save: bool, on_auto_save: Callable[[bool], None]):
+        super().__init__(parent)
+        self.library, self.queued, self.on_queue = library, queued, on_queue
+        self.allowed, self.file_filter = allowed, file_filter
+        self.t = lambda ru, en: en if english else ru
+        self.english = english
+        self.setWindowTitle(self.t("Библиотека", "Library"))
+        self.resize(850, 600)
+        layout = QVBoxLayout(self)
+        controls = QHBoxLayout()
+        self.search = QLineEdit()
+        self.search.setPlaceholderText(self.t("Название или автор", "Title or author"))
+        self.search.textChanged.connect(self.refresh)
+        self.sort = QComboBox()
+        for ru, en, key in [("Недавние", "Recent", "recent"), ("Название", "Title", "title"), ("Автор", "Author", "author")]:
+            self.sort.addItem(self.t(ru, en), key)
+        self.sort.currentIndexChanged.connect(self.refresh)
+        controls.addWidget(self.search, 1)
+        controls.addWidget(self.sort)
+        layout.addLayout(controls)
+        self.list = QListWidget()
+        self.list.itemDoubleClicked.connect(lambda _: self.read_selected())
+        layout.addWidget(self.list, 1)
+        buttons = QHBoxLayout()
+        for ru, en, fn in [
+            ("Добавить книги", "Import books", self.pick),
+            ("Из очереди", "From queue", lambda: self.import_paths(list(self.queued))),
+            ("Читать", "Read", self.read_selected),
+            ("Конвертировать", "Convert", self.queue_selected),
+            ("Удалить копию", "Remove copy", self.remove_selected),
+        ]:
+            button = QPushButton(self.t(ru, en))
+            button.clicked.connect(fn)
+            buttons.addWidget(button)
+        layout.addLayout(buttons)
+        save = QCheckBox(self.t("Добавлять результаты в библиотеку", "Add conversion results to library"))
+        save.setChecked(auto_save)
+        save.toggled.connect(on_auto_save)
+        layout.addWidget(save)
+        self.books: list[LibraryBook] = []
+        self.refresh()
+
+    def refresh(self):
+        query = self.search.text().strip().casefold()
+        sort = self.sort.currentData()
+        self.books = [book for book in self.library.list()
+                      if query in f"{book.title} {book.author} {book.name}".casefold()]
+        if sort in {"title", "author"}:
+            self.books.sort(key=lambda book: getattr(book, sort).casefold())
+        self.list.clear()
+        for book in self.books:
+            progress = self.t(" · Продолжить чтение", " · Continue reading") if book.position else ""
+            self.list.addItem(f"{book.title} · {book.author} · {book.name}{progress}")
+
+    def selected(self):
+        row = self.list.currentRow()
+        return self.books[row] if 0 <= row < len(self.books) else None
+
+    def pick(self):
+        paths, _ = QFileDialog.getOpenFileNames(self, self.windowTitle(), "", self.file_filter)
+        self.import_paths([Path(path) for path in paths])
+
+    def import_paths(self, paths):
+        errors = []
+        for path in paths:
+            try:
+                if not self.allowed(path):
+                    raise ValueError(self.t("Неподдерживаемый формат", "Unsupported format"))
+                self.library.add(path)
+            except Exception as error:
+                errors.append(f"{path.name}: {error}")
+        self.refresh()
+        if errors:
+            QMessageBox.warning(self, self.windowTitle(), "\n".join(errors))
+
+    def read_selected(self):
+        book = self.selected()
+        if book:
+            try:
+                ReaderDialog(self, self.library, book, self.english).exec()
+                self.refresh()
+            except Exception as error:
+                QMessageBox.warning(self, self.windowTitle(), str(error))
+
+    def queue_selected(self):
+        book = self.selected()
+        if book:
+            self.on_queue(self.library.path(book))
+            self.accept()
+
+    def remove_selected(self):
+        book = self.selected()
+        if not book:
+            return
+        if self.library.path(book) in self.queued:
+            QMessageBox.information(self, self.windowTitle(), self.t(
+                "Сначала удалите книгу из очереди конвертации.", "Remove the book from the conversion queue first."))
+            return
+        if QMessageBox.question(self, self.windowTitle(), self.t(
+                "Удалить копию из библиотеки?", "Remove the library copy?")) == QMessageBox.StandardButton.Yes:
+            try:
+                self.library.remove(book)
+                self.refresh()
+            except OSError as error:
+                QMessageBox.warning(self, self.windowTitle(), str(error))
