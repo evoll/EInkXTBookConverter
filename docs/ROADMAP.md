@@ -1,3 +1,8 @@
+## Stage 4.677 — Android library and reading foundation
+
+- Add app-private book copies, library navigation, search, basic text reading and persisted position; retain the existing conversion engine.
+- Synchronize version 0.4.677 and Android build 4677.
+
 ## Stage 4.676 — Report changed image assets in engine comparisons
 
 - List missing and added image hashes alongside image counts.

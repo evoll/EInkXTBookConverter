@@ -1483,6 +1483,10 @@ class ConversionService {
     };
   }
 
+  /// Non-destructive text reader over the same importers used for conversion.
+  Future<String> readBookText({required String fileName, required Uint8List input}) =>
+      Isolate.run(() => _writeText(_importBook(fileName, input, _extension(fileName))));
+
   Future<Map<String, Object>> inspectBookMetadata({
     required String fileName,
     required Uint8List input,

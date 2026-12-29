@@ -119,6 +119,7 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "getFolderImportCacheRoot" -> result.success(cacheDir.canonicalPath)
+                    "getBookLibraryRoot" -> result.success(File(filesDir, "book-library").canonicalPath)
                     "pickBooks" -> {
                         if (pendingDirectoryResult != null || pendingFileResult != null) {
                             result.error("picker_busy", "A folder selection is already in progress.", null)

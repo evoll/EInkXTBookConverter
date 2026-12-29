@@ -10,6 +10,8 @@ import 'conversion_service.dart';
 import 'conversion_error_message.dart';
 import 'batch_output_service.dart';
 import 'book_batch_runner.dart';
+import 'book_library.dart';
+import 'library_page.dart';
 import 'folder_cache_handoff.dart';
 import 'folder_import_service.dart';
 import 'image_preview_sheet.dart';
@@ -35,12 +37,13 @@ class EInkXtApp extends StatelessWidget {
       themeMode: themeMode,
       theme: ThemeData(
         brightness: Brightness.light,
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF5144C7), brightness: Brightness.light),
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF315B58), brightness: Brightness.light),
+        scaffoldBackgroundColor: const Color(0xFFF5F2EA),
         useMaterial3: true,
       ),
       darkTheme: ThemeData(
         brightness: Brightness.dark,
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF8C82F2), brightness: Brightness.dark),
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF87C9BB), brightness: Brightness.dark),
         scaffoldBackgroundColor: const Color(0xFF10141C),
         useMaterial3: true,
       ),
@@ -316,6 +319,11 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   String _language = 'system';
   String _themeMode = 'system';
   int _selectedTab = 0;
+  BookLibrary? _library;
+  List<LibraryBook> _libraryBooks = [];
+  bool _libraryBusy = false;
+  String? _libraryError;
+  bool _saveToLibrary = true;
   String _output = 'epub3';
   String _profile = 'generic';
   bool _busy = false;
@@ -442,6 +450,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     'save_to_selected_folder': _saveToSelectedFolder,
     'overwrite_existing': _overwriteExisting,
     'open_after_conversion': _openAfterConversion,
+    'save_to_library': _saveToLibrary,
     'output': _output,
     'profile': _profile,
     'optimize_images': _optimizeImages,
@@ -518,6 +527,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             _saveToSelectedFolder = boolValue('save_to_selected_folder', _saveToSelectedFolder);
             _overwriteExisting = boolValue('overwrite_existing', _overwriteExisting);
             _openAfterConversion = boolValue('open_after_conversion', _openAfterConversion);
+            _saveToLibrary = boolValue('save_to_library', true);
             if (!const {'system', 'light', 'dark'}.contains(_themeMode)) _themeMode = 'system';
             appThemeMode.value = switch (_themeMode) { 'light' => ThemeMode.light, 'dark' => ThemeMode.dark, _ => ThemeMode.system };
             if (!const {'system', 'ru', 'en'}.contains(_language)) _language = 'system';
@@ -795,6 +805,79 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     'output_compression': _outputCompression,
   };
 
+  Future<BookLibrary> _getLibrary() async {
+    if (_library != null) return _library!;
+    final root = await _directoryChannel.invokeMethod<String>('getBookLibraryRoot');
+    if (root == null || root.isEmpty) throw StateError('Library storage unavailable');
+    return _library = BookLibrary(Directory(root));
+  }
+
+  Future<void> _withLibrary(Future<void> Function(BookLibrary) action) async {
+    if (_libraryBusy) return;
+    if (mounted) setState(() { _libraryBusy = true; _libraryError = null; });
+    try {
+      final library = await _getLibrary();
+      await action(library);
+      final books = await library.list();
+      if (mounted) setState(() => _libraryBooks = books);
+    } catch (_) {
+      if (mounted) setState(() => _libraryError = _t(
+        'Не удалось выполнить операцию с библиотекой. Проверьте доступ и свободное место.',
+        'Library operation failed. Check access and available storage.'));
+    } finally { if (mounted) setState(() => _libraryBusy = false); }
+  }
+
+  Future<void> _refreshLibrary() => _withLibrary((_) async {});
+
+  Future<void> _storeLibraryBook(BookLibrary library, String name, Uint8List bytes) async {
+    Map<String, Object> metadata = {};
+    try { metadata = await _service.inspectBookMetadata(fileName: name, input: bytes); }
+    catch (_) { /* Keep the original file even if metadata is unavailable. */ }
+    await library.add(name, bytes, title: metadata['title'] as String?,
+      author: (metadata['authors'] as List?)?.whereType<String>().join('; ') ?? '');
+  }
+
+  Future<void> _addToLibrary(List<SelectedBook> books) => _withLibrary((library) async {
+    var failed = 0;
+    for (final book in books) {
+      try { await _storeLibraryBook(library, book.name, await book.loadBytes(english: _useEnglish)); }
+      catch (_) { failed++; }
+    }
+    if (failed > 0 && mounted) setState(() => _libraryError = _t(
+      'Не удалось добавить книг: $failed.', 'Could not import $failed book(s).'));
+  });
+
+  Future<void> _openLibraryBook(LibraryBook book) async {
+    if (_libraryBusy) return;
+    await _withLibrary((library) async {
+      final text = await _service.readBookText(fileName: book.name, input: await library.read(book));
+      if (!mounted) return;
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
+        LibraryReader(book: book, text: text, english: _useEnglish,
+          onPosition: (position) => library.savePosition(book, position))));
+    });
+  }
+
+  Future<void> _queueLibraryBook(LibraryBook book) => _withLibrary((library) async {
+    await _addBooks([SelectedBook(book.name, await library.read(book))]);
+    if (mounted) setState(() => _selectedTab = 0);
+  });
+
+  Future<void> _removeLibraryBook(LibraryBook book) async {
+    final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+      title: Text(_t('Удалить копию?', 'Remove library copy?')),
+      content: Text(_t('Исходные файлы вне библиотеки останутся без изменений.',
+        'Original files outside the library will remain unchanged.')),
+      actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: Text(_t('Отмена', 'Cancel'))),
+        TextButton(onPressed: () => Navigator.pop(context, true), child: Text(_t('Удалить', 'Remove')))]));
+    if (confirmed == true) await _withLibrary((library) => library.remove(book));
+  }
+
+  void _selectTab(int index) {
+    setState(() => _selectedTab = index);
+    if (index == 2) _refreshLibrary();
+  }
+
   Future<void> _addBooks(List<SelectedBook> picked) async {
     if (picked.isEmpty) return;
     final existing = _books.map((book) => book.deduplicationKey).toSet();
@@ -870,12 +953,12 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     setState(() { _books.clear(); _metadataEdits.clear(); _coverEdits.clear(); _imageOptimizationEdits.clear(); _messages.clear(); _hasRun = false; });
     for (final book in queued) { await _cleanupFolderHandoff(book); }
   }
-  Future<void> _pickBooks() async {
+  Future<void> _pickBooks({bool toLibrary = false}) async {
     final allowed = _allowedInputExtensions.map((extension) => extension.replaceFirst('.', '')).toList()..sort();
     if (Platform.isAndroid) {
       try {
         final entries = await _directoryChannel.invokeMethod<List<dynamic>>('pickBookFiles', {'extensions': allowed});
-        if (entries != null && entries.isNotEmpty) await _importSafEntries(entries);
+        if (entries != null && entries.isNotEmpty) await _importSafEntries(entries, toLibrary: toLibrary);
       } catch (_) {
         _showMessage(_t('Не удалось прочитать выбранные файлы. Проверьте доступ и выберите их снова.',
             'Could not read the selected files. Check access and select them again.'));
@@ -941,7 +1024,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         ));
       }
     }
-    await _addBooks(picked);
+    if (toLibrary) { await _addToLibrary(picked); } else { await _addBooks(picked); }
   }
 
   Future<void> _pickFolder() async {
@@ -963,7 +1046,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     }
   }
 
-  Future<void> _importSafEntries(List<dynamic> entries, {bool fromFolder = false}) async {
+  Future<void> _importSafEntries(List<dynamic> entries, {bool fromFolder = false, bool toLibrary = false}) async {
     final existingKeys = _books
         .map((book) => book.deduplicationKey)
         .toSet();
@@ -976,9 +1059,9 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       entries,
       cacheRootPath: cacheRootPath,
       allowedExtensions: _allowedInputExtensions,
-      existingKeys: existingKeys,
-      initialQueuedBytes: initialQueuedBytes,
-      initialQueuedBooks: _books.length,
+      existingKeys: toLibrary ? <String>{} : existingKeys,
+      initialQueuedBytes: toLibrary ? 0 : initialQueuedBytes,
+      initialQueuedBooks: toLibrary ? 0 : _books.length,
     );
     final picked = imported.books
         .map((book) => SelectedBook(
@@ -991,7 +1074,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               deduplicationKey: book.deduplicationKey,
             ))
         .toList(growable: false);
-    await _addBooks(picked);
+    if (toLibrary) { await _addToLibrary(picked); } else { await _addBooks(picked); }
     await _folderCacheHandoff.cleanupUnusedEntries(
       entries,
       cacheRootPath: cacheRootPath,
@@ -1477,7 +1560,17 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                 }
                 final savedDisplayPath = relativeDirectory.isEmpty ? savedFileName : '$relativeDirectory/$savedFileName';
                 message = savedPath == null ? _t('${book.queueLabel}: сохранение отменено.', '${book.queueLabel}: saving was cancelled.') : _t('${book.queueLabel} → $savedDisplayPath: готово.', '${book.queueLabel} → $savedDisplayPath: complete.');
-                if (savedPath != null) _savedBooks++;
+                if (savedPath != null) {
+                  _savedBooks++;
+                  if (_saveToLibrary && Platform.isAndroid) {
+                    try {
+                      await _storeLibraryBook(await _getLibrary(), savedFileName, converted.bytes);
+                    } catch (_) {
+                      _messages.add(_t('Файл сохранён, но копию в библиотеке создать не удалось.',
+                        'File saved, but the library copy could not be created.'));
+                    }
+                  }
+                }
               } catch (error) {
                 final detail = error is PlatformException && error.code == 'output_backup_retained'
                     ? _t(
@@ -2589,62 +2682,43 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           ),
           SwitchListTile(contentPadding: EdgeInsets.zero, secondary: const Icon(Icons.sync_rounded), title: Text(_t('Перезаписывать существующие файлы', 'Overwrite existing files')), value: _overwriteExisting, onChanged: (value) { setState(() => _overwriteExisting = value); _saveConversionSettings(); }),
           Padding(padding: const EdgeInsets.only(left: 44, bottom: 8), child: Text(_t('Работает при сохранении в выбранную папку. Если папка не выбрана, Android предложит сохранить каждый файл отдельно.', 'Applies when saving to the selected folder. Without a selected folder, Android asks where to save each file.'), style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant))),
+          SwitchListTile(contentPadding: EdgeInsets.zero, secondary: const Icon(Icons.library_add_outlined),
+            title: Text(_t('Добавлять результат в библиотеку', 'Add results to library')),
+            value: _saveToLibrary, onChanged: (value) { setState(() => _saveToLibrary = value); _saveConversionSettings(); }),
           SwitchListTile(contentPadding: EdgeInsets.zero, secondary: const Icon(Icons.open_in_new_rounded), title: Text(_t('Открывать результат после конвертации', 'Open result after conversion')), value: _openAfterConversion, onChanged: (value) { setState(() => _openAfterConversion = value); _saveConversionSettings(); }),
         ]),
       )),
     ],
   );
 
-  Widget _buildTopTabs() => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-    child: DecoratedBox(
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(28),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(4),
-        child: Row(children: [
-          _topTab(0, Icons.sync_rounded, _t('Конвертер', 'Converter')),
-          _topTab(1, Icons.settings_outlined, _t('Настройки', 'Settings')),
-        ]),
-      ),
-    ),
-  );
+  Widget _buildNavigation() => SafeArea(top: false, child: Material(
+    color: Theme.of(context).colorScheme.surfaceContainerLow,
+    child: Row(children: [
+      _navigationTab(0, Icons.sync_rounded, _t('Конвертер', 'Converter')),
+      _navigationTab(2, Icons.library_books_outlined, _t('Библиотека', 'Library')),
+      _navigationTab(1, Icons.settings_outlined, _t('Настройки', 'Settings')),
+    ]),
+  ));
 
-  Widget _topTab(int index, IconData icon, String label) {
+  Widget _navigationTab(int index, IconData icon, String label) {
     final selected = _selectedTab == index;
     final colors = Theme.of(context).colorScheme;
-    final foreground = selected ? colors.onSecondaryContainer : colors.onSurfaceVariant;
+    final foreground = selected ? colors.primary : colors.onSurfaceVariant;
     return Expanded(child: Semantics(
-      container: true,
-      button: true,
-      selected: selected,
-      label: label,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          excludeFromSemantics: true,
-          borderRadius: BorderRadius.circular(24),
-          onTap: () => setState(() => _selectedTab = index),
-          child: AnimatedContainer(
-            duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 180),
-            constraints: const BoxConstraints(minHeight: 48),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-            decoration: BoxDecoration(
-              color: selected ? colors.secondaryContainer : Colors.transparent,
-              borderRadius: BorderRadius.circular(24),
-            ),
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(icon, size: 20, color: foreground),
-              const SizedBox(width: 6),
-              Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: foreground, fontWeight: selected ? FontWeight.w700 : FontWeight.w500))),
-            ]),
-          ),
+      container: true, button: true, selected: selected, label: label,
+      child: InkWell(excludeFromSemantics: true, onTap: () => _selectTab(index),
+        child: ExcludeSemantics(child: Padding(padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            DecoratedBox(decoration: BoxDecoration(color: selected ? colors.secondaryContainer : Colors.transparent,
+              borderRadius: BorderRadius.circular(20)),
+              child: Padding(padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 3),
+                child: Icon(icon, size: 22, color: foreground))),
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, color: foreground, fontWeight: selected ? FontWeight.w700 : FontWeight.w500)),
+          ]))),
         ),
       ),
-    ));
+    );
   }
 
   String _conversionStatus() {
@@ -2669,7 +2743,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   }
 
   Widget _buildConverterFooter() => SafeArea(
-    top: false,
+    top: false, bottom: false,
     child: Container(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
       decoration: BoxDecoration(
@@ -2768,16 +2842,23 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
           ],
         ),
       ],
-      bottom: PreferredSize(preferredSize: const Size.fromHeight(64), child: _buildTopTabs()),
     ),
     body: SafeArea(
       top: false,
       child: IndexedStack(
         index: _selectedTab,
-        children: [_buildConverterPage(context), _buildSettingsPage(context)],
+        children: [_buildConverterPage(context), _buildSettingsPage(context),
+          LibraryPage(books: _libraryBooks, english: _useEnglish, busy: _libraryBusy || _busy,
+            error: _libraryError, onRefresh: _refreshLibrary,
+            onImport: () => _pickBooks(toLibrary: true),
+            onAddQueue: () => _addToLibrary(List.of(_books)),
+            onRead: _openLibraryBook, onQueue: _queueLibraryBook, onRemove: _removeLibraryBook)],
       ),
     ),
-    bottomNavigationBar: _selectedTab == 0 ? _buildConverterFooter() : null,
+    bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, children: [
+      if (_selectedTab == 0) _buildConverterFooter(),
+      _buildNavigation(),
+    ]),
   );
 }
 
