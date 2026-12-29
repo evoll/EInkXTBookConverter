@@ -1,3 +1,8 @@
+## Stage 4.683 — Reader analyzer compatibility
+
+- Resolve Android analyzer diagnostics in direct section navigation and its widget test.
+- Synchronize version 0.4.683 and Android build 4683.
+
 ## Stage 4.682 — Reader navigation and text size
 
 - Add direct section navigation and adjustable reader type size across Android, Web and Desktop.

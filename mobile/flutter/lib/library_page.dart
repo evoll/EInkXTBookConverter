@@ -338,8 +338,9 @@ class _LibraryReaderState extends State<LibraryReader> {
   }
 
   Future<void> _go(int index) async {
-    if (_saving || index == _part || index < 0 || index >= _sections.length)
+    if (_saving || index == _part || index < 0 || index >= _sections.length) {
       return;
+    }
     setState(() {
       _saving = true;
       _error = null;

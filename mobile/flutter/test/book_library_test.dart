@@ -5,6 +5,7 @@ import 'package:einkxt_book_converter/book_library.dart';
 import 'package:einkxt_book_converter/library_page.dart';
 import 'package:einkxt_book_converter/conversion_service.dart';
 import 'package:flutter_test/flutter_test.dart';
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 void main() {
