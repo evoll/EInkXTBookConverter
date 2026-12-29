@@ -33,16 +33,16 @@
   <meta name="theme-color" content="#10141c" />
   <meta name="description" content="Offline ebook conversion, EPUB auditing, repair and local TXT-to-FB2 workflows for desktop, web and Android." />
   <meta name="application-name" content="EInkXT Book Converter" />
-  <meta name="generator" content="EInkXT Book Converter 0.4.683 · Stage 4.683" />
-  <meta name="application-version" content="0.4.683" />
-  <meta name="application-stage" content="4.683" />
+  <meta name="generator" content="EInkXT Book Converter 0.4.684 · Stage 4.684" />
+  <meta name="application-version" content="0.4.684" />
+  <meta name="application-stage" content="4.684" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <title>EInkXT Book Converter</title>
-  <link rel="stylesheet" href="style.css?v=4.683.0" />
+  <link rel="stylesheet" href="style.css?v=4.684.0" />
 </head>
 <body>
   <main class="shell">
-    <header><div class="brand"><img src="icon.svg" width="32" height="32" alt="">EInkXT <span>Book Converter</span></div><div class="header-actions"><button id="open-library" type="button">Library</button><div class="language-picker"><button id="language-button" type="button" aria-label="Language" aria-expanded="false" aria-controls="language-menu"><span id="language-flag">🌐</span></button><div class="language-menu" id="language-menu" hidden><button type="button" data-language="auto">🌐 Auto / Авто</button><button type="button" data-language="ru">🇷🇺 Русский</button><button type="button" data-language="en">🇬🇧 English</button></div></div><a class="github-link" href="https://github.com/evoll/EInkXTBookConverter" target="_blank" rel="noopener noreferrer" aria-label="GitHub repository" title="GitHub repository"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 .297a12 12 0 0 0-3.793 23.385c.6.111.82-.261.82-.577v-2.234c-3.338.726-4.043-1.416-4.043-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.09-.745.083-.729.083-.729 1.205.085 1.84 1.237 1.84 1.237 1.07 1.834 2.807 1.304 3.492.997.108-.775.418-1.305.762-1.605-2.665-.304-5.467-1.333-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.536-1.524.117-3.176 0 0 1.008-.323 3.301 1.23a11.5 11.5 0 0 1 6.01 0c2.292-1.553 3.298-1.23 3.298-1.23.655 1.652.243 2.873.12 3.176.77.84 1.235 1.91 1.235 3.221 0 4.61-2.807 5.624-5.479 5.921.43.372.814 1.102.814 2.222v3.293c0 .319.216.694.825.576A12.002 12.002 0 0 0 12 .297"/></svg></a></div></header>
+    <header><div class="brand"><img src="icon.svg" width="32" height="32" alt="">EInkXT <span>Book Converter</span></div><div class="header-actions"><div class="language-picker"><button id="language-button" type="button" aria-label="Language" aria-expanded="false" aria-controls="language-menu"><span id="language-flag">🌐</span></button><div class="language-menu" id="language-menu" hidden><button type="button" data-language="auto">🌐 Auto / Авто</button><button type="button" data-language="ru">🇷🇺 Русский</button><button type="button" data-language="en">🇬🇧 English</button></div></div><a class="github-link" href="https://github.com/evoll/EInkXTBookConverter" target="_blank" rel="noopener noreferrer" aria-label="GitHub repository" title="GitHub repository"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 .297a12 12 0 0 0-3.793 23.385c.6.111.82-.261.82-.577v-2.234c-3.338.726-4.043-1.416-4.043-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.09-.745.083-.729.083-.729 1.205.085 1.84 1.237 1.84 1.237 1.07 1.834 2.807 1.304 3.492.997.108-.775.418-1.305.762-1.605-2.665-.304-5.467-1.333-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.536-1.524.117-3.176 0 0 1.008-.323 3.301 1.23a11.5 11.5 0 0 1 6.01 0c2.292-1.553 3.298-1.23 3.298-1.23.655 1.652.243 2.873.12 3.176.77.84 1.235 1.91 1.235 3.221 0 4.61-2.807 5.624-5.479 5.921.43.372.814 1.102.814 2.222v3.293c0 .319.216.694.825.576A12.002 12.002 0 0 0 12 .297"/></svg></a></div></header>
     <section class="hero">
       <div class="eyebrow" data-i18n="eyebrow">EBOOK TOOLKIT</div>
       <h1 id="headline" data-i18n="headline">Convert. Clean.<br><em>Read beautifully.</em></h1>
@@ -206,31 +206,9 @@
           </div>
         </form>
       </dialog>
-    <dialog id="book-library" class="library-dialog">
-      <div class="library-heading"><h2 id="library-title">Library</h2><button id="library-close" type="button">Close</button></div>
-      <div class="library-actions"><button id="library-add" type="button">Import books</button><button id="library-add-queue" type="button">From queue</button>
-        <input id="library-import" type="file" multiple hidden>
-      </div>
-      <div class="library-actions"><input id="library-search" type="search" placeholder="Title or author">
-        <button id="library-layout" type="button">List</button><select id="library-sort"><option id="library-sort-recent" value="recent">Recent</option><option id="library-sort-title" value="title">Title</option><option id="library-sort-author" value="author">Author</option></select>
-      </div>
-      <label class="check"><input id="library-auto" type="checkbox"><span id="library-auto-label">Add conversion results to library</span></label>
-      <p id="library-status" role="status"></p><ul id="library-books"></ul>
-    </dialog>
-    <dialog id="library-reader" class="library-dialog">
-      <div class="library-heading"><h2 id="library-reader-title"></h2><button id="library-reader-close" type="button">Close</button></div>
-      <div class="library-heading">
-        <label><span id="library-font-label">Font size</span> <input id="library-font" type="number" min="14" max="32" value="18"></label>
-        <label><span id="library-section-label">Section</span> <input id="library-section" type="number" min="1" value="1"></label>
-        <button id="library-jump" type="button">Go</button>
-      </div>
-      <pre id="library-reader-text" tabindex="0"></pre>
-      <p id="library-reader-status" role="status"></p>
-      <div class="library-heading"><button id="library-previous" type="button">Previous</button><span id="library-reader-progress"></span><button id="library-next" type="button">Next</button></div>
-    </dialog>
-    <footer><span>© EInkXT Book Converter</span><span data-i18n="footer">Native conversion engine · Open source</span><span id="web-version" aria-label="Web application version" title="EInkXT Book Converter 0.4.683 · Stage 4.683">Web v0.4.683</span></footer>
+    <footer><span>© EInkXT Book Converter</span><span data-i18n="footer">Native conversion engine · Open source</span><span id="web-version" aria-label="Web application version" title="EInkXT Book Converter 0.4.684 · Stage 4.684">Web v0.4.684</span></footer>
   </main>
-  <script type="module" src="app.js?v=4.683.0"></script>
+  <script type="module" src="app.js?v=4.684.0"></script>
 <!-- Stage 4.152: resource reachability and explicit prune preview -->
 </body>
 </html>

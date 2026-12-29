@@ -1,3 +1,8 @@
+## Stage 4.684 — Converter-only Web scope
+
+- Remove the Web library, reader, and automatic book storage; keep the Android and Desktop libraries and reading roadmap. Retain the full Web conversion workflow and leave legacy browser library records untouched.
+- Synchronize version 0.4.684 and Android build 4684.
+
 ## Stage 4.683 — Reader analyzer compatibility
 
 - Resolve Android analyzer diagnostics in direct section navigation and its widget test.

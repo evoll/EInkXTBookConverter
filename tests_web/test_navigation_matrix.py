@@ -101,3 +101,86 @@ def test_batch_continues_after_invalid_book():
         server.shutdown()
         server.server_close()
         thread.join()
+
+
+def test_web_is_converter_only_even_with_legacy_library_data():
+    """Removing the Web reader must not read, overwrite or erase old books."""
+    playwright = pytest.importorskip("playwright.sync_api")
+    browser_name = os.environ.get("EINKXT_TEST_BROWSER", "chromium")
+    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=str(ROOT / "web")))
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        with playwright.sync_playwright() as runtime:
+            options = {"executable_path": os.environ["EINKXT_BROWSER_EXECUTABLE"]} if os.environ.get("EINKXT_BROWSER_EXECUTABLE") else {}
+            browser = getattr(runtime, browser_name).launch(**options)
+            try:
+                page = browser.new_page(accept_downloads=True)
+                page.add_init_script("""() => {
+                    window.legacyLibraryOps = [];
+                    for (const method of ['open', 'deleteDatabase']) {
+                        const original = IDBFactory.prototype[method];
+                        IDBFactory.prototype[method] = function(name, ...args) {
+                            if (name === 'einkxt-book-library') window.legacyLibraryOps.push(method);
+                            return original.call(this, name, ...args);
+                        };
+                    }
+                }""")
+                errors = []
+                requests = []
+                page.on("pageerror", lambda error: errors.append(str(error)))
+                page.on("request", lambda request: requests.append(request.url))
+                page.goto(f"http://127.0.0.1:{server.server_port}/")
+                assert not page.evaluate("window.legacyLibraryOps")
+                # Simulate the old opt-in and one saved record, then restart.
+                page.evaluate("""async () => {
+                    localStorage.setItem('einkxt-library-auto', 'true');
+                    await new Promise((resolve, reject) => {
+                        const request = indexedDB.open('einkxt-book-library', 1);
+                        request.onupgradeneeded = () => request.result.createObjectStore('books', {keyPath: 'id'});
+                        request.onerror = () => reject(request.error);
+                        request.onsuccess = () => {
+                            const db = request.result;
+                            const tx = db.transaction('books', 'readwrite');
+                            tx.objectStore('books').add({id:'legacy', name:'old.txt', position:5, blob:new Blob(['old book'])});
+                            tx.oncomplete = () => { db.close(); resolve(); };
+                            tx.onerror = () => { db.close(); reject(tx.error); };
+                        };
+                    });
+                }""")
+                page.reload()
+                for language in ("ru", "en"):
+                    page.locator("#language-button").click()
+                    page.locator(f'[data-language="{language}"]').click()
+                    assert page.locator("#open-library, #book-library, #library-reader, #library-auto").count() == 0
+                page.locator("#files").set_input_files({
+                    "name": "new-book.txt", "mimeType": "text/plain", "buffer": b"Converter only."
+                })
+                page.locator("#output-format").select_option("fb2")
+                with page.expect_download() as downloaded:
+                    page.locator("#convert-books").click()
+                assert downloaded.value.suggested_filename == "new-book.fb2"
+                assert b"Converter only." in downloaded.value.path().read_bytes()
+                page.wait_for_function("document.querySelector('#convert-report').textContent.includes('Conversion finished')")
+                assert not page.evaluate("window.legacyLibraryOps")
+                assert not any("book-library.js" in url for url in requests)
+                # Read only from this test after asserting no application access.
+                records = page.evaluate("""async () => await new Promise((resolve, reject) => {
+                    const request = indexedDB.open('einkxt-book-library', 1);
+                    request.onerror = () => reject(request.error);
+                    request.onsuccess = () => {
+                        const db = request.result;
+                        const tx = db.transaction('books', 'readonly');
+                        const books = tx.objectStore('books').getAll();
+                        tx.oncomplete = () => { db.close(); resolve(books.result.map(b => [b.id, b.position])); };
+                        tx.onerror = () => { db.close(); reject(tx.error); };
+                    };
+                })""")
+                assert records == [["legacy", 5]]
+                assert not errors, errors
+            finally:
+                browser.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join()

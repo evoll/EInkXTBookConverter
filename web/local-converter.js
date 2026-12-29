@@ -1,9 +1,9 @@
 /* Local browser ebook conversion. No upload or API endpoint is used. */
-import {readMobi,writeMobi} from './mobi-browser.js?v=4.683.0';
-import {writeKf8} from './kf8-browser.js?v=4.683.0';
+import {readMobi,writeMobi} from './mobi-browser.js?v=4.684.0';
+import {writeKf8} from './kf8-browser.js?v=4.684.0';
 import MarkdownIt from './vendor/markdown-it/markdown-it.esm.min.mjs';
 import markdownFootnotes from './vendor/markdown-it/markdown-it-footnote.mjs';
-import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.683.0';
+import {makeSearchablePdf,makeReflowedSearchablePdf} from './searchable-pdf.js?v=4.684.0';
 const enc=new TextEncoder(),utf8=new TextDecoder();
 const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
 const crc32=b=>{let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return(c^0xffffffff)>>>0;};
@@ -1928,19 +1928,6 @@ function sourceBookMetadata(book){
 
 export async function inspectBookMetadata(file,opts={}){
  return sourceBookMetadata(await parse(file,opts));
-}
-
-export async function inspectLibraryBook(file,opts={}){
- const book=await parse(file,opts),metadata=sourceBookMetadata(book);
- let cover=null;
- const type=(book.coverMediaType||'').toLowerCase();
- if(book.coverData&&book.coverData.length<=2*1024*1024&&['image/png','image/jpeg'].includes(type)){
-  try{
-   const result=await optimizeBrowserImage(book.coverData,type,{image_max_side:320,jpeg_quality:80});
-   if(result.data.length<=256*1024)cover=new Blob([result.data],{type:result.media});
-  }catch{ /* Keep the original and display a fallback cover. */ }
- }
- return {...metadata,cover};
 }
 
 function metadataOverrides(values){
