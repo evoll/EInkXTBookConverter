@@ -22,9 +22,14 @@ remove it themselves through the browser's site-data controls.
   stored file back to conversion.
 - Read a text representation using the existing format importer; the source
   file is untouched. Reading positions are section indices (maximum 4,000 Unicode
-  scalars, preferring line breaks after 1,800). This is a basic reader, not
-  typeset pagination or full EPUB rendering.
-- Jump to any section and adjust text size on Android and Desktop.
+  scalars, preferring line breaks after 1,800). Android now lays out each section
+  in viewport-sized pages and saves the UTF-16 character anchor in the section.
+  Older records without an anchor reopen at the section start. Desktop still
+  uses section scrolling. This remains a text representation, not full styled EPUB rendering.
+- Jump to any section and adjust text size on Android and Desktop. Android
+  supports edge taps, horizontal swipes, center tap for reading controls, and
+  session-level text size, margins, line spacing and paper colors. PDF uses
+  the same gestures at fit-to-page scale; pinch and zoomed panning are not page turns.
 - Search for a literal word or phrase without case sensitivity and jump to a
   matching text section, with a short excerpt for each matching section.
   Matches across section boundaries and in-section highlighting are not yet

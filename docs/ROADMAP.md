@@ -1,3 +1,8 @@
+## Stage 4.689 — Android paged reader and editorial layout
+
+- Viewport pagination with persistent text anchors, edge taps, horizontal swipes, center-tap reader controls, PDF gesture navigation, reading appearance options, and compact native converter and shelf styling.
+- Synchronize version 0.4.689 and Android build 4689.
+
 ## Stage 4.688 — Native favorites and PDF shelf progress
 
 - Add persistent favorites and favorites-only shelf filtering on Android/Desktop; distinguish PDF page progress from older text progress.

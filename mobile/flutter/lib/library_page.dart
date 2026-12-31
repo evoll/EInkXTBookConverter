@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import 'book_library.dart';
+import 'reader_page_gestures.dart';
+import 'reader_pagination.dart';
 
 class LibraryPage extends StatefulWidget {
   const LibraryPage({
@@ -67,32 +69,9 @@ class _LibraryPageState extends State<LibraryPage> {
                   Expanded(
                     child: Text(
                       t('Библиотека', 'Library'),
-                      style: Theme.of(context).textTheme.headlineSmall,
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(fontWeight: FontWeight.w700),
                     ),
-                  ),
-                  IconButton(
-                    tooltip: _favoritesOnly
-                        ? t('Все книги', 'Show all books')
-                        : t('Только избранное', 'Show favorites only'),
-                    onPressed: () =>
-                        setState(() => _favoritesOnly = !_favoritesOnly),
-                    icon: Icon(_favoritesOnly ? Icons.star : Icons.star_border),
-                  ),
-                  IconButton(
-                    tooltip: _grid
-                        ? t('Показать списком', 'Show list')
-                        : t('Показать сеткой', 'Show grid'),
-                    onPressed: () => setState(() => _grid = !_grid),
-                    icon: Icon(
-                      _grid
-                          ? Icons.view_list_outlined
-                          : Icons.grid_view_outlined,
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: widget.busy ? null : widget.onRefresh,
-                    tooltip: t('Обновить', 'Refresh'),
-                    icon: const Icon(Icons.refresh),
                   ),
                   IconButton(
                     onPressed: widget.busy ? null : widget.onImport,
@@ -109,7 +88,11 @@ class _LibraryPageState extends State<LibraryPage> {
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.search),
                   hintText: t('Название или автор', 'Title or author'),
-                  border: const OutlineInputBorder(),
+                  filled: true,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide.none,
+                  ),
                 ),
               ),
               Row(
@@ -138,6 +121,40 @@ class _LibraryPageState extends State<LibraryPage> {
                         child: Text(t('По автору', 'By author')),
                       ),
                     ],
+                  ),
+                ],
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      t('Коллекция', 'Collection'),
+                      style: Theme.of(context).textTheme.labelLarge,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: _favoritesOnly
+                        ? t('Все книги', 'Show all books')
+                        : t('Только избранное', 'Show favorites only'),
+                    onPressed: () =>
+                        setState(() => _favoritesOnly = !_favoritesOnly),
+                    icon: Icon(_favoritesOnly ? Icons.star : Icons.star_border),
+                  ),
+                  IconButton(
+                    tooltip: _grid
+                        ? t('Показать списком', 'Show list')
+                        : t('Показать сеткой', 'Show grid'),
+                    onPressed: () => setState(() => _grid = !_grid),
+                    icon: Icon(
+                      _grid
+                          ? Icons.view_list_outlined
+                          : Icons.grid_view_outlined,
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: widget.busy ? null : widget.onRefresh,
+                    tooltip: t('Обновить', 'Refresh'),
+                    icon: const Icon(Icons.refresh),
                   ),
                 ],
               ),
@@ -329,6 +346,7 @@ class LibraryReader extends StatefulWidget {
     required this.text,
     required this.english,
     required this.onPosition,
+    this.onReadingPosition,
     this.bookmarks = const [],
     this.onBookmarks,
   });
@@ -336,6 +354,7 @@ class LibraryReader extends StatefulWidget {
   final String text;
   final bool english;
   final Future<void> Function(int) onPosition;
+  final Future<void> Function(int, int)? onReadingPosition;
   final List<int> bookmarks;
   final Future<void> Function(List<int>)? onBookmarks;
   @override
@@ -347,6 +366,13 @@ class _LibraryReaderState extends State<LibraryReader> {
   late int _part;
   late Set<int> _bookmarks;
   double _fontSize = 19;
+  double _lineHeight = 1.55, _margin = 22;
+  String _paper = "system";
+  bool _chrome = true;
+  late int _offset;
+  List<int> _starts = [0];
+  int _screen = 0;
+  Object? _paginationKey;
   bool _saving = false;
   String? _error;
   final _scroll = ScrollController();
@@ -356,6 +382,7 @@ class _LibraryReaderState extends State<LibraryReader> {
     super.initState();
     _sections = splitReaderText(widget.text);
     _part = widget.book.position.clamp(0, _sections.length - 1).toInt();
+    _offset = widget.book.textOffset.clamp(0, _sections[_part].length).toInt();
     _bookmarks = widget.bookmarks
         .where((i) => i >= 0 && i < _sections.length)
         .toSet();
@@ -367,8 +394,11 @@ class _LibraryReaderState extends State<LibraryReader> {
     super.dispose();
   }
 
-  Future<void> _go(int index) async {
-    if (_saving || index == _part || index < 0 || index >= _sections.length) {
+  Future<void> _go(int index, {int offset = 0}) async {
+    if (_saving ||
+        (index == _part && offset == _offset) ||
+        index < 0 ||
+        index >= _sections.length) {
       return;
     }
     setState(() {
@@ -376,9 +406,17 @@ class _LibraryReaderState extends State<LibraryReader> {
       _error = null;
     });
     try {
-      await widget.onPosition(index);
+      final save = widget.onReadingPosition;
+      if (save != null) {
+        await save(index, offset);
+      } else if (index != _part) {
+        await widget.onPosition(index);
+      }
       if (mounted) {
-        setState(() => _part = index);
+        setState(() {
+          _part = index;
+          _offset = offset;
+        });
         if (_scroll.hasClients) _scroll.jumpTo(0);
       }
     } catch (_) {
@@ -549,83 +587,249 @@ class _LibraryReaderState extends State<LibraryReader> {
     if (mounted && index != null) await _go(index);
   }
 
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(widget.book.title, overflow: TextOverflow.ellipsis),
-      actions: [
-        if (widget.onBookmarks != null)
-          IconButton(
-            tooltip: t('Закладки', 'Bookmarks'),
-            onPressed: _saving ? null : _showBookmarks,
-            icon: Icon(
-              _bookmarks.contains(_part)
-                  ? Icons.bookmark
-                  : Icons.bookmark_border,
+  void _turn(bool forward) {
+    if (_saving) return;
+    if (forward) {
+      if (_screen + 1 < _starts.length) {
+        _go(_part, offset: _starts[_screen + 1]);
+      } else if (_part + 1 < _sections.length) {
+        _go(_part + 1);
+      }
+    } else if (_screen > 0) {
+      _go(_part, offset: _starts[_screen - 1]);
+    } else if (_part > 0) {
+      _go(_part - 1, offset: _sections[_part - 1].length);
+    }
+  }
+
+  Future<void> _appearance() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  t('Оформление чтения', 'Reading appearance'),
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                Text(
+                  t('Размер текста', 'Text size') + ' · ${_fontSize.round()}',
+                ),
+                Slider(
+                  value: _fontSize,
+                  min: 14,
+                  max: 32,
+                  divisions: 18,
+                  onChanged: (v) {
+                    setState(() => _fontSize = v);
+                    update(() {});
+                  },
+                ),
+                Text(t('Межстрочный интервал', 'Line spacing')),
+                Slider(
+                  value: _lineHeight,
+                  min: 1.15,
+                  max: 1.95,
+                  onChanged: (v) {
+                    setState(() => _lineHeight = v);
+                    update(() {});
+                  },
+                ),
+                Text(t('Поля', 'Margins')),
+                Slider(
+                  value: _margin,
+                  min: 12,
+                  max: 36,
+                  onChanged: (v) {
+                    setState(() => _margin = v);
+                    update(() {});
+                  },
+                ),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final mode in ['system', 'light', 'sepia', 'night'])
+                      ChoiceChip(
+                        label: Text(switch (mode) {
+                          'light' => t('Светлая', 'Light'),
+                          'sepia' => t('Сепия', 'Sepia'),
+                          'night' => t('Ночная', 'Night'),
+                          _ => t('Системная', 'System'),
+                        }),
+                        selected: _paper == mode,
+                        onSelected: (_) {
+                          setState(() => _paper = mode);
+                          update(() {});
+                        },
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  t(
+                    'Свайп или касание по краям — перелистывание. Касание центра — панель чтения.',
+                    'Swipe or tap an edge to turn pages. Tap the center to show reading controls.',
+                  ),
+                ),
+              ],
             ),
           ),
-        IconButton(
-          tooltip: t('Поиск по книге', 'Search book'),
-          onPressed: _saving ? null : _search,
-          icon: const Icon(Icons.search),
         ),
-        IconButton(
-          tooltip: t('Уменьшить шрифт', 'Smaller text'),
-          onPressed: _fontSize <= 14 ? null : () => setState(() => _fontSize--),
-          icon: const Icon(Icons.text_decrease),
-        ),
-        IconButton(
-          tooltip: t('Увеличить шрифт', 'Larger text'),
-          onPressed: _fontSize >= 32 ? null : () => setState(() => _fontSize++),
-          icon: const Icon(Icons.text_increase),
-        ),
-      ],
-    ),
-    body: SafeArea(
-      child: Column(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              controller: _scroll,
-              padding: const EdgeInsets.all(24),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 740),
-                  child: SelectableText(
-                    _sections[_part],
-                    style: TextStyle(
-                      fontSize: _fontSize,
-                      height: 1.65,
-                      fontFamily: 'serif',
+      ),
+    );
+  }
+
+  Widget _readingPage(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final background = switch (_paper) {
+      'light' => const Color(0xFFFFFEFA),
+      'sepia' => const Color(0xFFF1E4CA),
+      'night' => const Color(0xFF171B21),
+      _ => Theme.of(context).scaffoldBackgroundColor,
+    };
+    final foreground = switch (_paper) {
+      'light' => const Color(0xFF252522),
+      'sepia' => const Color(0xFF453428),
+      'night' => const Color(0xFFE1E3E4),
+      _ => colors.onSurface,
+    };
+    final style = DefaultTextStyle.of(context).style.merge(
+      TextStyle(
+        fontSize: _fontSize,
+        height: _lineHeight,
+        fontFamily: 'serif',
+        color: foreground,
+      ),
+    );
+    return ColoredBox(
+      color: background,
+      child: ReaderPageGestures(
+        key: const ValueKey('text-page-gestures'),
+        canTurn: () => !_saving,
+        onPrevious: () => _turn(false),
+        onNext: () => _turn(true),
+        onCenter: () => setState(() => _chrome = !_chrome),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(_margin, 12, _margin, 12),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.maxWidth.clamp(1.0, 740.0).toDouble();
+              final height = (constraints.maxHeight - 4)
+                  .clamp(1.0, double.infinity)
+                  .toDouble();
+              final scaler = MediaQuery.textScalerOf(context);
+              final direction = Directionality.of(context);
+              final key = (_part, width, height, style, scaler, direction);
+              if (_paginationKey != key) {
+                _starts = readerPageStarts(
+                  _sections[_part],
+                  width: width,
+                  height: height,
+                  style: style,
+                  scaler: scaler,
+                  direction: direction,
+                );
+                _paginationKey = key;
+              }
+              _screen = _starts
+                  .lastIndexWhere((start) => start <= _offset)
+                  .clamp(0, _starts.length - 1)
+                  .toInt();
+              final end = _screen + 1 < _starts.length
+                  ? _starts[_screen + 1]
+                  : _sections[_part].length;
+              return Align(
+                alignment: Alignment.topCenter,
+                child: SizedBox(
+                  width: width,
+                  child: SingleChildScrollView(
+                    key: ValueKey((_part, _screen)),
+                    controller: _scroll,
+                    child: SelectableText(
+                      _sections[_part].substring(_starts[_screen], end),
+                      style: style,
                     ),
                   ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
-          if (_error != null) Text(_error!),
-          LinearProgressIndicator(value: (_part + 1) / _sections.length),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: _chrome
+        ? AppBar(
+            title: Text(widget.book.title, overflow: TextOverflow.ellipsis),
+            actions: [
+              if (widget.onBookmarks != null)
+                IconButton(
+                  tooltip: t('Закладки', 'Bookmarks'),
+                  onPressed: _saving ? null : _showBookmarks,
+                  icon: Icon(
+                    _bookmarks.contains(_part)
+                        ? Icons.bookmark
+                        : Icons.bookmark_border,
+                  ),
+                ),
               IconButton(
-                tooltip: t('Назад', 'Previous'),
-                onPressed: _saving || _part == 0 ? null : () => _go(_part - 1),
-                icon: const Icon(Icons.chevron_left),
-              ),
-              TextButton(
-                onPressed: _saving || _sections.length <= 1 ? null : _jump,
-                child: Text('${_part + 1} / ${_sections.length}'),
+                tooltip: t('Поиск по книге', 'Search book'),
+                onPressed: _saving ? null : _search,
+                icon: const Icon(Icons.search),
               ),
               IconButton(
-                tooltip: t('Далее', 'Next'),
-                onPressed: _saving || _part + 1 == _sections.length
-                    ? null
-                    : () => _go(_part + 1),
-                icon: const Icon(Icons.chevron_right),
+                tooltip: t('Оформление чтения', 'Reading appearance'),
+                onPressed: _appearance,
+                icon: const Icon(Icons.text_fields),
               ),
             ],
-          ),
+          )
+        : null,
+    body: SafeArea(
+      child: Column(
+        children: [
+          Expanded(child: _readingPage(context)),
+          if (_error != null) Text(_error!),
+          if (_chrome)
+            LinearProgressIndicator(
+              value:
+                  (_part +
+                      (_offset /
+                          (_sections[_part].isEmpty
+                              ? 1
+                              : _sections[_part].length))) /
+                  _sections.length,
+            ),
+          if (_chrome)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                IconButton(
+                  tooltip: t('Назад', 'Previous'),
+                  onPressed: _saving ? null : () => _turn(false),
+                  icon: const Icon(Icons.chevron_left),
+                ),
+                TextButton(
+                  onPressed: _saving || _sections.length <= 1 ? null : _jump,
+                  child: Text('${_part + 1} / ${_sections.length}'),
+                ),
+                IconButton(
+                  tooltip: t('Далее', 'Next'),
+                  onPressed: _saving ? null : () => _turn(true),
+                  icon: const Icon(Icons.chevron_right),
+                ),
+              ],
+            ),
         ],
       ),
     ),

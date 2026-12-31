@@ -3,6 +3,8 @@ import 'dart:typed_data';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
+import 'reader_page_gestures.dart';
+
 /// Page-preserving, offline PDF viewer. Only the visible page is rendered.
 class LibraryPdfReader extends StatefulWidget {
   const LibraryPdfReader({
@@ -30,6 +32,7 @@ class _LibraryPdfReaderState extends State<LibraryPdfReader> {
   late final TransformationController _zoom;
   Uint8List? _image;
   bool _loading = false;
+  bool _chrome = true;
   String? _error;
   String t(String ru, String en) => widget.english ? en : ru;
 
@@ -123,7 +126,9 @@ class _LibraryPdfReaderState extends State<LibraryPdfReader> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(widget.title, overflow: TextOverflow.ellipsis)),
+    appBar: _chrome
+        ? AppBar(title: Text(widget.title, overflow: TextOverflow.ellipsis))
+        : null,
     body: SafeArea(
       child: Column(
         children: [
@@ -135,15 +140,23 @@ class _LibraryPdfReaderState extends State<LibraryPdfReader> {
                         ? const CircularProgressIndicator()
                         : Text(_error ?? 'PDF'),
                   )
-                : InteractiveViewer(
-                    transformationController: _zoom,
-                    minScale: 1,
-                    maxScale: 5,
-                    child: Center(
-                      child: Image.memory(
-                        _image!,
-                        fit: BoxFit.contain,
-                        gaplessPlayback: true,
+                : ReaderPageGestures(
+                    key: const ValueKey('pdf-page-gestures'),
+                    canTurn: () =>
+                        !_loading && _zoom.value.getMaxScaleOnAxis() <= 1.01,
+                    onPrevious: () => _load(_page - 1),
+                    onNext: () => _load(_page + 1),
+                    onCenter: () => setState(() => _chrome = !_chrome),
+                    child: InteractiveViewer(
+                      transformationController: _zoom,
+                      minScale: 1,
+                      maxScale: 5,
+                      child: Center(
+                        child: Image.memory(
+                          _image!,
+                          fit: BoxFit.contain,
+                          gaplessPlayback: true,
+                        ),
                       ),
                     ),
                   ),
@@ -159,29 +172,30 @@ class _LibraryPdfReaderState extends State<LibraryPdfReader> {
                 ),
               ],
             ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              IconButton(
-                tooltip: t('Назад', 'Previous'),
-                onPressed: _loading || _page == 0
-                    ? null
-                    : () => _load(_page - 1),
-                icon: const Icon(Icons.chevron_left),
-              ),
-              TextButton(
-                onPressed: _loading ? null : _jump,
-                child: Text('${_page + 1} / ${widget.pageCount}'),
-              ),
-              IconButton(
-                tooltip: t('Далее', 'Next'),
-                onPressed: _loading || _page + 1 >= widget.pageCount
-                    ? null
-                    : () => _load(_page + 1),
-                icon: const Icon(Icons.chevron_right),
-              ),
-            ],
-          ),
+          if (_chrome)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                IconButton(
+                  tooltip: t('Назад', 'Previous'),
+                  onPressed: _loading || _page == 0
+                      ? null
+                      : () => _load(_page - 1),
+                  icon: const Icon(Icons.chevron_left),
+                ),
+                TextButton(
+                  onPressed: _loading ? null : _jump,
+                  child: Text('${_page + 1} / ${widget.pageCount}'),
+                ),
+                IconButton(
+                  tooltip: t('Далее', 'Next'),
+                  onPressed: _loading || _page + 1 >= widget.pageCount
+                      ? null
+                      : () => _load(_page + 1),
+                  icon: const Icon(Icons.chevron_right),
+                ),
+              ],
+            ),
         ],
       ),
     ),

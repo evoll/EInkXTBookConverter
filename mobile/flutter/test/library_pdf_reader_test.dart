@@ -51,7 +51,10 @@ void main() {
     expect(requested, [0]);
     expect(find.text('1 / 3'), findsOneWidget);
     expect(find.byType(InteractiveViewer), findsOneWidget);
-    await tester.tap(find.byTooltip('Next'));
+    final surface = find.byKey(const ValueKey('pdf-page-gestures'));
+    await tester.tapAt(
+      tester.getRect(surface).centerRight - const Offset(12, 0),
+    );
     await tester.pumpAndSettle();
     expect(requested, [0, 1]);
     expect(saved, [0, 1]);
@@ -64,5 +67,8 @@ void main() {
     expect(requested, [0, 1, 2]);
     expect(saved, [0, 1, 2]);
     expect(find.text('3 / 3'), findsOneWidget);
+    await tester.dragFrom(tester.getCenter(surface), const Offset(140, 0));
+    await tester.pumpAndSettle();
+    expect(saved.last, 1);
   });
 }

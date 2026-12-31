@@ -40,12 +40,18 @@ class EInkXtApp extends StatelessWidget {
         brightness: Brightness.light,
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF315B58), brightness: Brightness.light),
         scaffoldBackgroundColor: const Color(0xFFF5F2EA),
+        appBarTheme: const AppBarTheme(backgroundColor: Color(0xFFF5F2EA), elevation: 0, scrolledUnderElevation: 0),
+        cardTheme: CardThemeData(color: const Color(0xFFFFFCF5), elevation: 0, margin: EdgeInsets.zero,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFFE6E1D5)))),
         useMaterial3: true,
       ),
       darkTheme: ThemeData(
         brightness: Brightness.dark,
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF87C9BB), brightness: Brightness.dark),
         scaffoldBackgroundColor: const Color(0xFF10141C),
+        appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF10141C), elevation: 0, scrolledUnderElevation: 0),
+        cardTheme: CardThemeData(elevation: 0, margin: EdgeInsets.zero,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFF323E44)))),
         useMaterial3: true,
       ),
       home: const ConverterHome(),
@@ -874,7 +880,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         LibraryReader(book: book, text: text, english: _useEnglish,
           bookmarks: bookmarks,
           onBookmarks: (positions) => library.saveBookmarks(book, positions),
-          onPosition: (position) => library.savePosition(book, position))));
+          onPosition: (position) => library.savePosition(book, position),
+          onReadingPosition: (section, offset) => library.savePosition(book, section, textOffset: offset))));
     });
   }
 
@@ -2405,7 +2412,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
         child: Column(children: [
           Container(
             width: 56, height: 56,
@@ -2417,8 +2424,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
           const SizedBox(height: 6),
-          Text(_t('Выберите книги для конвертации. Можно добавить несколько файлов сразу.',
-              'Choose books to convert. You can add multiple files at once.'),
+          Text(_t('EPUB · FB2 · FB3 · PDF · DOCX · TXT и другие',
+              'EPUB · FB2 · FB3 · PDF · DOCX · TXT and more'),
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant)),
           const SizedBox(height: 10),
@@ -2439,8 +2446,10 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   Widget _buildConverterPage(BuildContext context) {
     final selectedProfile = _profiles.firstWhere((profile) => profile.id == _profile);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
+        Text(_t('Конвертер книг', 'Book converter'), style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 12),
         if (_books.isEmpty)
           _buildImportCard()
         else
@@ -2481,7 +2490,9 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
                       leading: Container(
                         width: 42, height: 42,
                         decoration: BoxDecoration(color: accent.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(10)),
-                        child: Icon(Icons.description_outlined, color: accent),
+                        child: Center(child: FittedBox(fit: BoxFit.scaleDown,
+                          child: Padding(padding: const EdgeInsets.all(4),
+                            child: Text(_formatBadge(book.name), style: TextStyle(color: accent, fontSize: 11, fontWeight: FontWeight.w800))))),
                       ),
                       title: Text(book.queueLabel, maxLines: 2, overflow: TextOverflow.ellipsis),
                       subtitle: Text(
@@ -2840,7 +2851,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       title: Row(children: [
         Icon(Icons.menu_book_rounded, color: Theme.of(context).colorScheme.primary, size: 30),
         const SizedBox(width: 10),
-        const Flexible(child: Text('EInkXT Book Converter', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis)),
+        const Flexible(child: Text('EInkXT', semanticsLabel: 'EInkXT Book Converter', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w800, letterSpacing: -0.5), overflow: TextOverflow.ellipsis)),
       ]),
       actions: [
         if (_selectedTab == 0)

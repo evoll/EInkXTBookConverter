@@ -14,17 +14,19 @@ class LibraryBook {
     required this.size,
     required this.addedAt,
     this.position = 0,
+    this.textOffset = 0,
     this.coverPath,
     this.favorite = false,
     this.pdfPosition = 0,
   });
   final String id, name, title, author;
-  final int size, addedAt, position;
+  final int size, addedAt, position, textOffset;
   final String? coverPath;
   final bool favorite;
   final int pdfPosition;
-  int get readingPosition =>
-      name.toLowerCase().endsWith('.pdf') ? pdfPosition : position;
+  int get readingPosition => name.toLowerCase().endsWith('.pdf')
+      ? pdfPosition
+      : (position > 0 ? position : textOffset);
 
   Map<String, Object> toJson() => {
     'schema': 1,
@@ -35,6 +37,7 @@ class LibraryBook {
     'size': size,
     'added_at': addedAt,
     'position': position,
+    'text_offset': textOffset,
   };
 
   factory LibraryBook.fromJson(
@@ -51,6 +54,7 @@ class LibraryBook {
       size: data['size'] as int,
       addedAt: data['added_at'] as int,
       position: data['position'] as int,
+      textOffset: data['text_offset'] is int ? data['text_offset'] as int : 0,
       coverPath: coverPath,
       favorite: favorite,
       pdfPosition: pdfPosition,
@@ -60,7 +64,8 @@ class LibraryBook {
         book.name.isEmpty ||
         book.size <= 0 ||
         book.size > BookLibrary.maxBookBytes ||
-        book.position < 0) {
+        book.position < 0 ||
+        book.textOffset < 0) {
       throw const FormatException('Invalid library record');
     }
     return book;
@@ -206,9 +211,16 @@ class BookLibrary {
     return bytes;
   }
 
-  Future<void> savePosition(LibraryBook book, int position) async {
-    if (position < 0) throw const FormatException('Invalid reading position');
-    final data = book.toJson()..['position'] = position;
+  Future<void> savePosition(
+    LibraryBook book,
+    int position, {
+    int textOffset = 0,
+  }) async {
+    if (position < 0 || textOffset < 0)
+      throw const FormatException('Invalid reading position');
+    final data = book.toJson()
+      ..['position'] = position
+      ..['text_offset'] = textOffset;
     final temporary = File(_path(book.id, 'record.tmp'));
     await temporary.writeAsString(jsonEncode(data), flush: true);
     await temporary.rename(_path(book.id, 'record.json'));
