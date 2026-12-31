@@ -41,7 +41,7 @@ void main() {
 
   testWidgets('pasted text joins the normal conversion queue', (tester) async {
     await tester.pumpWidget(
-      MaterialApp(home: ConverterHome(initialLanguage: 'en')),
+      const MaterialApp(home: ConverterHome(initialLanguage: 'en')),
     );
     await tester.ensureVisible(find.text('Paste text'));
     await tester.tap(find.text('Paste text'));
