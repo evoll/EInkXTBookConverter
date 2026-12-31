@@ -90,6 +90,78 @@ void main() {
     expect(find.text('3 / 3'), findsOneWidget);
   });
 
+  test('favorite and PDF progress survive record updates', () async {
+    final root = await Directory.systemTemp.createTemp('favorites-test');
+    addTearDown(() => root.delete(recursive: true));
+    final library = BookLibrary(root);
+    final bytes = Uint8List.fromList([1, 2, 3]);
+    final book = await library.add('book.pdf', bytes);
+    await library.setFavorite(book, true);
+    await library.savePosition(book, 8);
+    await library.savePdfPosition(book, 3);
+    final saved = (await BookLibrary(root).list()).single;
+    expect(saved.favorite, isTrue);
+    expect(saved.position, 8);
+    expect(saved.readingPosition, 3);
+    expect((await library.add('book.pdf', bytes)).favorite, isTrue);
+    await library.setFavorite(saved, false);
+    expect((await library.list()).single.favorite, isFalse);
+  });
+
+  testWidgets('library favorites filter and PDF progress indicator', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: LibraryPage(
+            books: const [
+              LibraryBook(
+                id: 'a',
+                name: 'a.pdf',
+                title: 'PDF book',
+                author: '',
+                size: 1,
+                addedAt: 0,
+                favorite: true,
+                pdfPosition: 2,
+              ),
+              LibraryBook(
+                id: 'b',
+                name: 'b.txt',
+                title: 'Plain book',
+                author: '',
+                size: 1,
+                addedAt: 0,
+              ),
+            ],
+            english: true,
+            busy: false,
+            onImport: () {},
+            onAddQueue: () {},
+            onRead: (_) {},
+            onQueue: (_) {},
+            onRemove: (_) {},
+            onFavorite: (_) {},
+            onRefresh: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byTooltip('Show list'));
+    await tester.pumpAndSettle();
+    expect(find.text('★ PDF book'), findsOneWidget);
+    expect(find.text('Plain book'), findsOneWidget);
+    expect(find.textContaining('Continue reading'), findsOneWidget);
+    await tester.tap(find.byTooltip('Show favorites only'));
+    await tester.pumpAndSettle();
+    expect(find.text('★ PDF book'), findsOneWidget);
+    expect(find.text('Plain book'), findsNothing);
+    await tester.tap(find.byTooltip('Show all books'));
+    await tester.pumpAndSettle();
+    expect(find.text('Plain book'), findsOneWidget);
+  });
+
   test('bookmarks survive position changes and reopening', () async {
     final root = await Directory.systemTemp.createTemp('bookmarks-test');
     addTearDown(() => root.delete(recursive: true));

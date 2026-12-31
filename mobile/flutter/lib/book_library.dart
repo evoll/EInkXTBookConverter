@@ -15,10 +15,16 @@ class LibraryBook {
     required this.addedAt,
     this.position = 0,
     this.coverPath,
+    this.favorite = false,
+    this.pdfPosition = 0,
   });
   final String id, name, title, author;
   final int size, addedAt, position;
   final String? coverPath;
+  final bool favorite;
+  final int pdfPosition;
+  int get readingPosition =>
+      name.toLowerCase().endsWith('.pdf') ? pdfPosition : position;
 
   Map<String, Object> toJson() => {
     'schema': 1,
@@ -31,7 +37,12 @@ class LibraryBook {
     'position': position,
   };
 
-  factory LibraryBook.fromJson(Map<String, dynamic> data, {String? coverPath}) {
+  factory LibraryBook.fromJson(
+    Map<String, dynamic> data, {
+    String? coverPath,
+    bool favorite = false,
+    int pdfPosition = 0,
+  }) {
     final book = LibraryBook(
       id: data['id'] as String,
       name: data['name'] as String,
@@ -41,6 +52,8 @@ class LibraryBook {
       addedAt: data['added_at'] as int,
       position: data['position'] as int,
       coverPath: coverPath,
+      favorite: favorite,
+      pdfPosition: pdfPosition,
     );
     if (data['schema'] != 1 ||
         !BookLibrary.validId(book.id) ||
@@ -83,6 +96,8 @@ class BookLibrary {
         final book = LibraryBook.fromJson(
           jsonDecode(await record.readAsString()) as Map<String, dynamic>,
           coverPath: hasCover ? cover.path : null,
+          favorite: await File(_path(id, 'favorite')).exists(),
+          pdfPosition: await _readPdfPosition(id),
         );
         if (book.id == id &&
             await File(_path(id, 'book.bin')).length() == book.size) {
@@ -238,9 +253,11 @@ class BookLibrary {
   }
 
   /// PDF page indices are independent from older text-section progress.
-  Future<int> readPdfPosition(LibraryBook book) async {
+  Future<int> readPdfPosition(LibraryBook book) => _readPdfPosition(book.id);
+
+  Future<int> _readPdfPosition(String id) async {
     try {
-      final file = File(_path(book.id, 'pdf-position'));
+      final file = File(_path(id, 'pdf-position'));
       if (await file.length() > 32) return 0;
       final value = int.tryParse(await file.readAsString());
       return value != null && value >= 0 ? value : 0;
@@ -257,6 +274,15 @@ class BookLibrary {
       await temporary.rename(_path(book.id, 'pdf-position'));
     } finally {
       if (await temporary.exists()) await temporary.delete();
+    }
+  }
+
+  Future<void> setFavorite(LibraryBook book, bool favorite) async {
+    final marker = File(_path(book.id, 'favorite'));
+    if (favorite) {
+      await marker.create();
+    } else if (await marker.exists()) {
+      await marker.delete();
     }
   }
 

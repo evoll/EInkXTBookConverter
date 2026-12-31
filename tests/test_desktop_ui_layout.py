@@ -413,3 +413,28 @@ def test_desktop_pdf_reader_page_navigation(tmp_path, desktop_window):
         dialog.zoom.setValue(200)
         assert not dialog.pixmap.isNull()
         dialog.close()
+
+
+def test_desktop_library_favorite_filter_and_toggle(tmp_path, desktop_window):
+    from einkxt_book_converter.library import BookLibrary
+    from einkxt_book_converter.ui.library_dialog import LibraryDialog
+    source = tmp_path / "book.txt"
+    source.write_text("Test book", encoding="utf-8")
+    library = BookLibrary(tmp_path / "library")
+    book = library.add(source)
+    dialog = LibraryDialog(desktop_window, library, english=True, queued=[],
+                           on_queue=lambda _: None, allowed=lambda _: True, file_filter="",
+                           auto_save=False, on_auto_save=lambda _: None)
+    dialog.favorites.setChecked(True)
+    assert dialog.list.count() == 0
+    dialog.favorites.setChecked(False)
+    dialog.list.setCurrentRow(0)
+    dialog.toggle_favorite()
+    assert library.list()[0].favorite
+    dialog.favorites.setChecked(True)
+    assert dialog.list.count() == 1
+    assert dialog.list.item(0).text().startswith("★ ")
+    dialog.list.setCurrentRow(0)
+    dialog.toggle_favorite()
+    assert not library.list()[0].favorite
+    assert dialog.list.count() == 0

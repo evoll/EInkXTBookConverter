@@ -17,13 +17,14 @@ class LibraryPage extends StatefulWidget {
     required this.onQueue,
     required this.onRemove,
     required this.onRefresh,
+    required this.onFavorite,
     this.error,
   });
   final List<LibraryBook> books;
   final bool english, busy;
   final String? error;
   final VoidCallback onImport, onAddQueue, onRefresh;
-  final ValueChanged<LibraryBook> onRead, onQueue, onRemove;
+  final ValueChanged<LibraryBook> onRead, onQueue, onRemove, onFavorite;
   @override
   State<LibraryPage> createState() => _LibraryPageState();
 }
@@ -32,6 +33,7 @@ class _LibraryPageState extends State<LibraryPage> {
   String _query = '';
   String _sort = 'recent';
   bool _grid = true;
+  bool _favoritesOnly = false;
   String t(String ru, String en) => widget.english ? en : ru;
   @override
   Widget build(BuildContext context) {
@@ -39,6 +41,7 @@ class _LibraryPageState extends State<LibraryPage> {
     final books = widget.books
         .where(
           (b) =>
+              (!_favoritesOnly || b.favorite) &&
               '${b.title} ${b.author} ${b.name}'.toLowerCase().contains(query),
         )
         .toList();
@@ -66,6 +69,14 @@ class _LibraryPageState extends State<LibraryPage> {
                       t('Библиотека', 'Library'),
                       style: Theme.of(context).textTheme.headlineSmall,
                     ),
+                  ),
+                  IconButton(
+                    tooltip: _favoritesOnly
+                        ? t('Все книги', 'Show all books')
+                        : t('Только избранное', 'Show favorites only'),
+                    onPressed: () =>
+                        setState(() => _favoritesOnly = !_favoritesOnly),
+                    icon: Icon(_favoritesOnly ? Icons.star : Icons.star_border),
                   ),
                   IconButton(
                     tooltip: _grid
@@ -105,10 +116,7 @@ class _LibraryPageState extends State<LibraryPage> {
                 children: [
                   Expanded(
                     child: Text(
-                      t(
-                        'Книг: ${widget.books.length}',
-                        'Books: ${widget.books.length}',
-                      ),
+                      t('Книг: ${books.length}', 'Books: ${books.length}'),
                     ),
                   ),
                   DropdownButton<String>(
@@ -155,7 +163,9 @@ class _LibraryPageState extends State<LibraryPage> {
                   child: Padding(
                     padding: const EdgeInsets.all(24),
                     child: Text(
-                      query.isEmpty
+                      _favoritesOnly && query.isEmpty
+                          ? t('Нет избранных книг', 'No favorite books')
+                          : query.isEmpty
                           ? t(
                               'Добавьте книги, чтобы читать их без интернета.',
                               'Import books to read offline.',
@@ -194,7 +204,7 @@ class _LibraryPageState extends State<LibraryPage> {
                               Expanded(child: _cover(book)),
                               const SizedBox(height: 4),
                               Text(
-                                book.title,
+                                _title(book),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: Theme.of(context).textTheme.titleSmall,
@@ -208,7 +218,7 @@ class _LibraryPageState extends State<LibraryPage> {
                                 children: [
                                   Expanded(
                                     child: Text(
-                                      book.position > 0
+                                      book.readingPosition > 0
                                           ? t('Читаю', 'Reading')
                                           : book.name
                                                 .split('.')
@@ -239,7 +249,7 @@ class _LibraryPageState extends State<LibraryPage> {
                         child: _cover(book),
                       ),
                       title: Text(
-                        book.title,
+                        _title(book),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -247,7 +257,7 @@ class _LibraryPageState extends State<LibraryPage> {
                         [
                           if (book.author.isNotEmpty) book.author,
                           book.name,
-                          if (book.position > 0)
+                          if (book.readingPosition > 0)
                             t('Продолжить чтение', 'Continue reading'),
                         ].join(' · '),
                       ),
@@ -260,6 +270,9 @@ class _LibraryPageState extends State<LibraryPage> {
       ],
     );
   }
+
+  String _title(LibraryBook book) =>
+      book.favorite ? '★ ${book.title}' : book.title;
 
   Widget _cover(LibraryBook book) {
     final fallback = DecoratedBox(
@@ -284,8 +297,17 @@ class _LibraryPageState extends State<LibraryPage> {
     onSelected: (action) {
       if (action == 'queue') widget.onQueue(book);
       if (action == 'remove') widget.onRemove(book);
+      if (action == 'favorite') widget.onFavorite(book);
     },
     itemBuilder: (_) => [
+      PopupMenuItem(
+        value: 'favorite',
+        child: Text(
+          book.favorite
+              ? t('Убрать из избранного', 'Remove from favorites')
+              : t('В избранное', 'Add to favorites'),
+        ),
+      ),
       PopupMenuItem(
         value: 'queue',
         child: Text(t('В очередь конвертации', 'Add to conversion queue')),

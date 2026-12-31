@@ -17,6 +17,7 @@ remove it themselves through the browser's site-data controls.
 
 - Import files directly or copy books from the conversion queue.
 - Grid/list views with bounded local cover thumbnails (up to 320 pixels), plus fallback tiles for unsupported or missing covers.
+- Mark books as favorites, filter the shelf to favorites, and show PDF page progress independently from text progress.
 - Search by title, author or file name, sort by recent/title/author, and send a
   stored file back to conversion.
 - Read a text representation using the existing format importer; the source

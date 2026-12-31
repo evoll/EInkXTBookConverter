@@ -1,3 +1,8 @@
+## Stage 4.688 — Native favorites and PDF shelf progress
+
+- Add persistent favorites and favorites-only shelf filtering on Android/Desktop; distinguish PDF page progress from older text progress.
+- Synchronize version 0.4.688 and Android build 4688.
+
 ## Stage 4.687 — Native on-demand PDF reading
 
 - Add offline page-preserving PDF viewers and separate persisted page progress on Android and Desktop; Web remains conversion-only.

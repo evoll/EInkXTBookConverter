@@ -334,6 +334,9 @@ class LibraryDialog(QDialog):
         grid = QCheckBox(self.t("Сетка", "Grid"))
         grid.toggled.connect(self.toggle_grid)
         controls.addWidget(grid)
+        self.favorites = QCheckBox(self.t("Избранное", "Favorites"))
+        self.favorites.toggled.connect(self.refresh)
+        controls.addWidget(self.favorites)
         layout.addLayout(controls)
         self.list = QListWidget()
         self.list.setIconSize(QSize(48, 72))
@@ -350,6 +353,10 @@ class LibraryDialog(QDialog):
             button = QPushButton(self.t(ru, en))
             button.clicked.connect(fn)
             buttons.addWidget(button)
+        self.favorite_button = QPushButton()
+        self.favorite_button.clicked.connect(self.toggle_favorite)
+        self.list.currentRowChanged.connect(self.update_favorite_button)
+        buttons.addWidget(self.favorite_button)
         layout.addLayout(buttons)
         save = QCheckBox(self.t("Добавлять результаты в библиотеку", "Add conversion results to library"))
         save.setChecked(auto_save)
@@ -361,18 +368,40 @@ class LibraryDialog(QDialog):
     def refresh(self):
         query = self.search.text().strip().casefold()
         sort = self.sort.currentData()
+        selected = self.selected()
         self.books = [book for book in self.library.list()
-                      if query in f"{book.title} {book.author} {book.name}".casefold()]
+                      if (not self.favorites.isChecked() or book.favorite)
+                      and query in f"{book.title} {book.author} {book.name}".casefold()]
         if sort in {"title", "author"}:
             self.books.sort(key=lambda book: getattr(book, sort).casefold())
         self.list.clear()
         for book in self.books:
-            progress = self.t(" · Продолжить чтение", " · Continue reading") if book.position else ""
-            item = QListWidgetItem(f"{book.title} · {book.author} · {book.name}{progress}")
+            progress = self.t(" · Продолжить чтение", " · Continue reading") if book.reading_position else ""
+            item = QListWidgetItem(f"{'★ ' if book.favorite else ''}{book.title} · {book.author} · {book.name}{progress}")
             cover = self.library.cover_path(book)
             if cover:
                 item.setIcon(QIcon(str(cover)))
             self.list.addItem(item)
+        if selected:
+            row = next((index for index, book in enumerate(self.books) if book.id == selected.id), -1)
+            self.list.setCurrentRow(row)
+        self.update_favorite_button()
+
+    def update_favorite_button(self, *_):
+        book = self.selected()
+        self.favorite_button.setEnabled(book is not None)
+        self.favorite_button.setText(self.t("Убрать из избранного", "Remove favorite")
+                                     if book and book.favorite else self.t("В избранное", "Add favorite"))
+
+    def toggle_favorite(self):
+        book = self.selected()
+        if book is None:
+            return
+        try:
+            self.library.set_favorite(book, not book.favorite)
+            self.refresh()
+        except (OSError, ValueError) as error:
+            QMessageBox.warning(self, self.windowTitle(), str(error))
 
     def toggle_grid(self, enabled: bool):
         self.list.setViewMode(QListView.ViewMode.IconMode if enabled else QListView.ViewMode.ListMode)

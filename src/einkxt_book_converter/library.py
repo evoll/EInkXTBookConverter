@@ -24,6 +24,12 @@ class LibraryBook:
     size: int
     added_at: int
     position: int = 0
+    favorite: bool = False
+    pdf_position: int = 0
+
+    @property
+    def reading_position(self) -> int:
+        return self.pdf_position if self.name.lower().endswith(".pdf") else self.position
 
 
 def _valid_name(name: str) -> bool:
@@ -99,7 +105,7 @@ class BookLibrary:
                         and book.position >= 0 and type(book.added_at) is int
                         and isinstance(book.title, str) and isinstance(book.author, str)
                         and not source.is_symlink() and source.stat().st_size == book.size):
-                    books.append(book)
+                    books.append(replace(book, favorite=self.is_favorite(book), pdf_position=self.read_pdf_position(book)))
             except (OSError, ValueError, TypeError, KeyError, AttributeError):
                 continue
         return sorted(books, key=lambda book: book.added_at, reverse=True)
@@ -111,7 +117,10 @@ class BookLibrary:
                                          prefix=".record-", delete=False) as stream:
             temporary = Path(stream.name)
             try:
-                json.dump({"schema": 1, **asdict(book)}, stream, ensure_ascii=False)
+                data = asdict(book)
+                data.pop("favorite")
+                data.pop("pdf_position")
+                json.dump({"schema": 1, **data}, stream, ensure_ascii=False)
                 stream.flush()
             except BaseException:
                 stream.close()
@@ -259,6 +268,32 @@ class BookLibrary:
             temporary.replace(path)
         finally:
             temporary.unlink(missing_ok=True)
+
+    def _favorite_path(self, book: LibraryBook) -> Path:
+        source = self.path(book)
+        path = source.parent / "favorite"
+        if source.name.casefold() == path.name.casefold():
+            raise ValueError("Book name conflicts with reader metadata")
+        return path
+
+    def is_favorite(self, book: LibraryBook) -> bool:
+        try:
+            path = self._favorite_path(book)
+            return not path.is_symlink() and path.is_file()
+        except (OSError, ValueError):
+            return False
+
+    def set_favorite(self, book: LibraryBook, favorite: bool) -> None:
+        path = self._favorite_path(book)
+        if favorite:
+            try:
+                with path.open("xb"):
+                    pass
+            except FileExistsError:
+                if path.is_symlink() or not path.is_file():
+                    raise ValueError("Invalid favorites marker")
+        else:
+            path.unlink(missing_ok=True)
 
     def remove(self, book: LibraryBook) -> None:
         shutil.rmtree(self.path(book).parent)

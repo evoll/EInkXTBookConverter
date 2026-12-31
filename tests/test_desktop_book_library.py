@@ -120,3 +120,22 @@ def test_pdf_page_reader_renders_one_page_without_ocr(tmp_path):
     assert library.read_pdf_position(book) == 1
     assert library.list()[0].position == 7
     assert library.path(book).read_bytes() == source.read_bytes()
+
+
+def test_favorites_and_pdf_progress_survive_record_updates(tmp_path):
+    source = tmp_path / "book.pdf"
+    source.write_bytes(b"sample")
+    library = BookLibrary(tmp_path / "library")
+    book = library.add(source)
+    assert not library.list()[0].favorite
+    library.set_favorite(book, True)
+    library.save_pdf_position(book, 3)
+    library.save_position(book, 8)
+    saved = BookLibrary(library.root).list()[0]
+    assert saved.favorite
+    assert saved.reading_position == 3
+    assert saved.position == 8
+    assert library.add(source).favorite
+    library.set_favorite(saved, False)
+    assert not library.list()[0].favorite
+    assert library.list()[0].reading_position == 3

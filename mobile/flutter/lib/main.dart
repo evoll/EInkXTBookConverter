@@ -878,6 +878,9 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     });
   }
 
+  Future<void> _toggleLibraryFavorite(LibraryBook book) => _withLibrary(
+    (library) => library.setFavorite(book, !book.favorite));
+
   Future<void> _queueLibraryBook(LibraryBook book) => _withLibrary((library) async {
     await _addBooks([SelectedBook(book.name, await library.read(book))]);
     if (mounted) setState(() => _selectedTab = 0);
@@ -2872,7 +2875,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             error: _libraryError, onRefresh: _refreshLibrary,
             onImport: () => _pickBooks(toLibrary: true),
             onAddQueue: () => _addToLibrary(List.of(_books)),
-            onRead: _openLibraryBook, onQueue: _queueLibraryBook, onRemove: _removeLibraryBook)],
+            onRead: _openLibraryBook, onQueue: _queueLibraryBook, onRemove: _removeLibraryBook, onFavorite: _toggleLibraryFavorite)],
       ),
     ),
     bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, children: [
