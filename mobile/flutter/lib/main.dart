@@ -863,21 +863,24 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
         final count = await channel.invokeMethod<int>('pageCount', {'id': book.id});
         if (count == null || count <= 0) throw const FormatException('PDF has no pages.');
         final position = await library.readPdfPosition(book);
+        final appearance = await library.readReaderAppearance();
         if (!mounted) return;
         await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
           LibraryPdfReader(title: book.title, pageCount: count, position: position,
-            english: _useEnglish, loadPage: (page) async {
+            english: _useEnglish, volumeKeys: appearance.volumeKeys, loadPage: (page) async {
               final bytes = await channel.invokeMethod<Uint8List>('renderPage', {'id': book.id, 'page': page});
               if (bytes == null || bytes.isEmpty) throw const FormatException('Cannot render PDF page.');
               return bytes;
             }, onPosition: (page) => library.savePdfPosition(book, page))));
         return;
       }
-      final text = await _service.readBookText(fileName: book.name, input: await library.read(book));
+      final document = await _service.readBookForReader(fileName: book.name, input: await library.read(book));
+      final appearance = await library.readReaderAppearance();
       final bookmarks = await library.readBookmarks(book);
       if (!mounted) return;
       await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
-        LibraryReader(book: book, text: text, english: _useEnglish,
+        LibraryReader(book: book, text: document.text, english: _useEnglish,
+          chapters: document.chapters, appearance: appearance, onAppearance: library.saveReaderAppearance,
           bookmarks: bookmarks,
           onBookmarks: (positions) => library.saveBookmarks(book, positions),
           onPosition: (position) => library.savePosition(book, position),

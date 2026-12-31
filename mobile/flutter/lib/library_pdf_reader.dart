@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import 'reader_page_gestures.dart';
+import 'reader_hardware_keys.dart';
 
 /// Page-preserving, offline PDF viewer. Only the visible page is rendered.
 class LibraryPdfReader extends StatefulWidget {
@@ -15,10 +16,11 @@ class LibraryPdfReader extends StatefulWidget {
     required this.english,
     required this.loadPage,
     required this.onPosition,
+    this.volumeKeys = true,
   });
   final String title;
   final int pageCount, position;
-  final bool english;
+  final bool english, volumeKeys;
   final Future<Uint8List> Function(int) loadPage;
   final Future<void> Function(int) onPosition;
 
@@ -33,6 +35,7 @@ class _LibraryPdfReaderState extends State<LibraryPdfReader> {
   Uint8List? _image;
   bool _loading = false;
   bool _chrome = true;
+  ReaderHardwareKeys? _hardwareKeys;
   String? _error;
   String t(String ru, String en) => widget.english ? en : ru;
 
@@ -42,11 +45,18 @@ class _LibraryPdfReaderState extends State<LibraryPdfReader> {
     _page = widget.position.clamp(0, widget.pageCount - 1).toInt();
     _attemptedPage = _page;
     _zoom = TransformationController();
+    _hardwareKeys = ReaderHardwareKeys((forward) {
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+        _load(_page + (forward ? 1 : -1));
+      }
+    });
+    _hardwareKeys!.enable(widget.volumeKeys);
     _load(_page);
   }
 
   @override
   void dispose() {
+    _hardwareKeys?.dispose();
     _zoom.dispose();
     super.dispose();
   }

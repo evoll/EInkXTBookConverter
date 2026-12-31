@@ -25,11 +25,15 @@ remove it themselves through the browser's site-data controls.
   scalars, preferring line breaks after 1,800). Android now lays out each section
   in viewport-sized pages and saves the UTF-16 character anchor in the section.
   Older records without an anchor reopen at the section start. Desktop still
-  uses section scrolling. This remains a text representation, not full styled EPUB rendering.
+  uses section scrolling, with Page Up/Down crossing section boundaries and
+  Alt+Left/Right navigating text sections or PDF pages. This remains a text representation, not full styled EPUB rendering.
 - Jump to any section and adjust text size on Android and Desktop. Android
   supports edge taps, horizontal swipes, center tap for reading controls, and
-  session-level text size, margins, line spacing and paper colors. PDF uses
+  persistent text size, margins, line spacing, typeface, justification and paper colors. PDF uses
   the same gestures at fit-to-page scale; pinch and zoomed panning are not page turns.
+  Both native Android readers optionally turn pages with physical volume keys.
+  The text reader provides chapter contents from the import engine with exact
+  anchors in the existing text representation, rather than fabricated headings.
 - Android uses a paper-themed native interface with serif section headings,
   a More tab for existing settings, tablet side navigation at 900 logical px,
   and an input dialog for pasted text. Android emulator smoke uploads actual

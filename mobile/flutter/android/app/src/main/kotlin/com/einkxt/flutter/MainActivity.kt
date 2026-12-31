@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
+import android.view.KeyEvent
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -19,6 +20,8 @@ class MainActivity : FlutterActivity() {
         private var startupCleanupCompleted = false
     }
 
+    private var readerKeys: MethodChannel? = null
+    private var readerVolumeEnabled = false
     private val settingsChannel = "einkxt/settings"
     private val directoryChannel = "einkxt/directory"
     private val directoryRequestCode = 6108
@@ -34,6 +37,16 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        readerKeys = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "einkxt/reader_keys").also { channel ->
+            channel.setMethodCallHandler { call, result ->
+                if (call.method == "setEnabled") {
+                    readerVolumeEnabled = call.arguments == true
+                    result.success(null)
+                } else {
+                    result.notImplemented()
+                }
+            }
+        }
         // Recover transient files left behind if the process was killed during
         // SAF folder import or a batch-output handoff.
         synchronized(startupCleanupLock) {
@@ -289,6 +302,16 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (readerVolumeEnabled && (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                readerKeys?.invokeMethod("pageTurn", if (event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) "next" else "previous")
+            }
+            return true
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {

@@ -4,14 +4,23 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable
 
-from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QIcon, QPixmap
+from PySide6.QtCore import QEvent, QSize, Qt
+from PySide6.QtGui import QIcon, QKeySequence, QPixmap, QShortcut
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QFileDialog, QHBoxLayout, QLabel,
     QLineEdit, QListWidget, QListWidgetItem, QListView, QMessageBox, QPushButton, QPlainTextEdit, QSpinBox, QScrollArea, QVBoxLayout,
 )
 
 from ..library import BookLibrary, LibraryBook, split_reader_text, search_reader_sections
+
+
+def _reader_shortcuts(dialog, previous, following):
+    # Explicit section or PDF page shortcuts do not steal ordinary text
+    # selection and scrolling from the focused content widget.
+    for sequence, callback in (("Alt+Left", previous), ("Alt+Right", following)):
+        shortcut = QShortcut(QKeySequence(sequence), dialog)
+        shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        shortcut.activated.connect(callback)
 
 
 class ReaderDialog(QDialog):
@@ -27,6 +36,7 @@ class ReaderDialog(QDialog):
         layout = QVBoxLayout(self)
         self.text = QPlainTextEdit()
         self.text.setReadOnly(True)
+        self.text.installEventFilter(self)
         font = self.text.font()
         font.setPointSize(16)
         self.text.setFont(font)
@@ -66,7 +76,20 @@ class ReaderDialog(QDialog):
         bar.addStretch()
         bar.addWidget(self.next)
         layout.addLayout(bar)
+        _reader_shortcuts(self, lambda: self.move(-1), lambda: self.move(1))
         self.show_part()
+
+    def eventFilter(self, watched, event):
+        if watched is self.text and event.type() == QEvent.Type.KeyPress and event.modifiers() == Qt.KeyboardModifier.NoModifier:
+            bar = self.text.verticalScrollBar()
+            if event.key() == Qt.Key.Key_PageDown and bar.value() >= bar.maximum() and self.position + 1 < len(self.parts):
+                self.move(1)
+                return True
+            if event.key() == Qt.Key.Key_PageUp and bar.value() <= bar.minimum() and self.position > 0:
+                self.move(-1)
+                bar.setValue(bar.maximum())
+                return True
+        return super().eventFilter(watched, event)
 
     def _refresh_bookmark_label(self):
         marked = self.position in self.bookmarks
@@ -170,6 +193,7 @@ class PdfReaderDialog(QDialog):
         bar.addWidget(self.zoom)
         layout.addLayout(bar)
         self.pixmap = QPixmap()
+        _reader_shortcuts(self, lambda: self.go(self.position - 1), lambda: self.go(self.position + 1))
         self.go(self.position)
 
     def go(self, page: int):

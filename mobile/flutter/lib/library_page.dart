@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'book_library.dart';
 import 'reader_page_gestures.dart';
 import 'reader_pagination.dart';
+import 'reader_document.dart';
+import 'reader_hardware_keys.dart';
 
 class LibraryPage extends StatefulWidget {
   const LibraryPage({
@@ -350,6 +352,9 @@ class LibraryReader extends StatefulWidget {
     required this.english,
     required this.onPosition,
     this.onReadingPosition,
+    this.chapters = const [],
+    this.appearance = const ReaderAppearance(),
+    this.onAppearance,
     this.bookmarks = const [],
     this.onBookmarks,
   });
@@ -358,6 +363,9 @@ class LibraryReader extends StatefulWidget {
   final bool english;
   final Future<void> Function(int) onPosition;
   final Future<void> Function(int, int)? onReadingPosition;
+  final List<ReaderChapter> chapters;
+  final ReaderAppearance appearance;
+  final Future<void> Function(ReaderAppearance)? onAppearance;
   final List<int> bookmarks;
   final Future<void> Function(List<int>)? onBookmarks;
   @override
@@ -370,7 +378,9 @@ class _LibraryReaderState extends State<LibraryReader> {
   late Set<int> _bookmarks;
   double _fontSize = 19;
   double _lineHeight = 1.55, _margin = 22;
-  String _paper = "system";
+  String _paper = "system", _font = "serif";
+  bool _justify = false, _volumeKeys = true;
+  ReaderHardwareKeys? _hardwareKeys;
   bool _chrome = true;
   late int _offset;
   List<int> _starts = [0];
@@ -384,6 +394,18 @@ class _LibraryReaderState extends State<LibraryReader> {
   void initState() {
     super.initState();
     _sections = splitReaderText(widget.text);
+    _fontSize = widget.appearance.fontSize;
+    _lineHeight = widget.appearance.lineHeight;
+    _margin = widget.appearance.margin;
+    _paper = widget.appearance.paper;
+    _font = widget.appearance.font;
+    _justify = widget.appearance.justify;
+    _volumeKeys = widget.appearance.volumeKeys;
+    _hardwareKeys = ReaderHardwareKeys((forward) {
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) _turn(forward);
+    });
+    _hardwareKeys!.enable(_volumeKeys);
+
     _part = widget.book.position.clamp(0, _sections.length - 1).toInt();
     _offset = widget.book.textOffset.clamp(0, _sections[_part].length).toInt();
     _bookmarks = widget.bookmarks
@@ -393,6 +415,7 @@ class _LibraryReaderState extends State<LibraryReader> {
 
   @override
   void dispose() {
+    _hardwareKeys?.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -605,6 +628,50 @@ class _LibraryReaderState extends State<LibraryReader> {
     }
   }
 
+  Future<void> _contents() async {
+    final chapter = await showModalBottomSheet<ReaderChapter>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView.builder(
+          itemCount: widget.chapters.length + 1,
+          itemBuilder: (context, index) {
+            if (index == 0) {
+              return Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  t('Оглавление', 'Contents'),
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              );
+            }
+            final item = widget.chapters[index - 1];
+            return ListTile(
+              contentPadding: EdgeInsets.only(
+                left: 16.0 + 12 * (item.level - 1).clamp(0, 5),
+                right: 16,
+              ),
+              title: Text(item.title),
+              onTap: () => Navigator.pop(context, item),
+            );
+          },
+        ),
+      ),
+    );
+    if (!mounted || chapter == null) return;
+    var offset = chapter.offset;
+    for (var index = 0; index < _sections.length; index++) {
+      if (offset < _sections[index].length || index == _sections.length - 1) {
+        await _go(
+          index,
+          offset: offset.clamp(0, _sections[index].length).toInt(),
+        );
+        return;
+      }
+      offset -= _sections[index].length;
+    }
+  }
+
   Future<void> _appearance() async {
     await showModalBottomSheet<void>(
       context: context,
@@ -674,6 +741,48 @@ class _LibraryReaderState extends State<LibraryReader> {
                       ),
                   ],
                 ),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    ChoiceChip(
+                      label: Text(t('С засечками', 'Serif')),
+                      selected: _font == 'serif',
+                      onSelected: (_) {
+                        setState(() => _font = 'serif');
+                        update(() {});
+                      },
+                    ),
+                    ChoiceChip(
+                      label: Text(t('Без засечек', 'Sans serif')),
+                      selected: _font == 'sans-serif',
+                      onSelected: (_) {
+                        setState(() => _font = 'sans-serif');
+                        update(() {});
+                      },
+                    ),
+                  ],
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(t('Выравнивание по ширине', 'Justify text')),
+                  value: _justify,
+                  onChanged: (value) {
+                    setState(() => _justify = value);
+                    update(() {});
+                  },
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    t('Листать клавишами громкости', 'Volume keys turn pages'),
+                  ),
+                  value: _volumeKeys,
+                  onChanged: (value) {
+                    setState(() => _volumeKeys = value);
+                    update(() {});
+                    _hardwareKeys?.enable(value);
+                  },
+                ),
                 const SizedBox(height: 12),
                 Text(
                   t(
@@ -687,6 +796,28 @@ class _LibraryReaderState extends State<LibraryReader> {
         ),
       ),
     );
+    try {
+      await widget.onAppearance?.call(
+        ReaderAppearance(
+          fontSize: _fontSize,
+          lineHeight: _lineHeight,
+          margin: _margin,
+          paper: _paper,
+          font: _font,
+          justify: _justify,
+          volumeKeys: _volumeKeys,
+        ),
+      );
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _error = t(
+            'Не удалось сохранить оформление.',
+            'Could not save reading appearance.',
+          ),
+        );
+      }
+    }
   }
 
   Widget _readingPage(BuildContext context) {
@@ -707,7 +838,7 @@ class _LibraryReaderState extends State<LibraryReader> {
       TextStyle(
         fontSize: _fontSize,
         height: _lineHeight,
-        fontFamily: 'serif',
+        fontFamily: _font,
         color: foreground,
       ),
     );
@@ -758,6 +889,7 @@ class _LibraryReaderState extends State<LibraryReader> {
                     child: SelectableText(
                       _sections[_part].substring(_starts[_screen], end),
                       style: style,
+                      textAlign: _justify ? TextAlign.justify : TextAlign.start,
                     ),
                   ),
                 ),
@@ -775,6 +907,12 @@ class _LibraryReaderState extends State<LibraryReader> {
         ? AppBar(
             title: Text(widget.book.title, overflow: TextOverflow.ellipsis),
             actions: [
+              if (widget.chapters.isNotEmpty)
+                IconButton(
+                  tooltip: t('Оглавление', 'Contents'),
+                  onPressed: _saving ? null : _contents,
+                  icon: const Icon(Icons.format_list_bulleted),
+                ),
               if (widget.onBookmarks != null)
                 IconButton(
                   tooltip: t('Закладки', 'Bookmarks'),

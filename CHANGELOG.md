@@ -1,3 +1,8 @@
+## Stage 4.690 — Reader contents and persistent appearance
+
+- Native Android semantic chapter contents, persistent reading preferences, optional volume-key navigation, safe pagination on tiny viewports, and desktop reading keyboard navigation.
+- Synchronize version 0.4.690 and Android build 4690.
+
 ## Stage 4.689 — Android paged reader and editorial layout
 
 - Viewport pagination with persistent text anchors, edge taps, horizontal swipes, center-tap reader controls, PDF gesture navigation, reading appearance options, and compact native converter and shelf styling.

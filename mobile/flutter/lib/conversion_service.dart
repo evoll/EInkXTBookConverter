@@ -15,6 +15,7 @@ import 'kf8_writer.dart';
 import 'office_table.dart';
 import 'raster_tone.dart';
 import 'markdown_frontmatter.dart';
+import 'reader_document.dart';
 
 Map<String, Object?> _auditEpubInIsolate(String fileName, Uint8List input) =>
     const ConversionService()._auditEpubSync(fileName, input);
@@ -1486,6 +1487,13 @@ class ConversionService {
   /// Non-destructive text reader over the same importers used for conversion.
   Future<String> readBookText({required String fileName, required Uint8List input}) =>
       Isolate.run(() => _writeText(_importBook(fileName, input, _extension(fileName))));
+
+  Future<ReaderDocument> readBookForReader({required String fileName, required Uint8List input}) =>
+      Isolate.run(() {
+        final chapters = <ReaderChapter>[];
+        final text = _writeText(_importBook(fileName, input, _extension(fileName)), chapters: chapters);
+        return ReaderDocument(text, chapters);
+      });
 
   /// Derive a bounded raster thumbnail from the imported book, without
   /// changing the cover in the original file.
@@ -6579,7 +6587,7 @@ class ConversionService {
     return output.toString();
   }
 
-  String _writeText(BookContent book, {bool markdown = false}) {
+  String _writeText(BookContent book, {bool markdown = false, List<ReaderChapter>? chapters}) {
     final noteLabels = <BookNote, String>{};
     final usedLabels = <String>{};
     for (final note in book.notes) {
@@ -6656,13 +6664,22 @@ class ConversionService {
       final paragraphs = book.paragraphs.map(render).join('\n\n');
       return '$frontmatter$title$author$paragraphs$noteText\n';
     }
-    final content = book.sections.map((section) {
+    final content = StringBuffer();
+    final prefixLength = frontmatter.length + title.length + author.length;
+    for (final section in book.sections) {
+      final headingText = render(section.title);
       final heading = section.title.isEmpty
           ? ''
-          : '${markdown ? '${List<String>.filled(section.level.clamp(1, 5).toInt() + 1, '#').join()} ' : ''}${render(section.title)}\n\n';
+          : '${markdown ? '${List<String>.filled(section.level.clamp(1, 5).toInt() + 1, '#').join()} ' : ''}$headingText\n\n';
       final paragraphs = section.paragraphs.map(render).join('\n\n');
-      return '$heading$paragraphs';
-    }).where((value) => value.isNotEmpty).join('\n\n');
+      if (heading.isEmpty && paragraphs.isEmpty) continue;
+      if (content.isNotEmpty) content.write('\n\n');
+      if (section.title.isNotEmpty && chapters != null) {
+        chapters.add(ReaderChapter(headingText, prefixLength + content.length, section.level));
+      }
+      content.write(heading);
+      content.write(paragraphs);
+    }
     return '$frontmatter$title$author$content$noteText\n';
   }
 
