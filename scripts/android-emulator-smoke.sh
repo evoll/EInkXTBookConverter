@@ -57,6 +57,40 @@ install_apk() {
   return "$status"
 }
 
+capture_ui() {
+  local destination="${EINKXT_SCREENSHOT_DIR:-}"
+  [ -n "$destination" ] || return 0
+  mkdir -p "$destination"
+  sleep 3
+  timeout 20 adb exec-out screencap -p > "$destination/01-converter.png" || return 1
+  for entry in "02-library|Library|Библиотека" "03-more|More|Ещё"; do
+    IFS='|' read -r filename english russian <<< "$entry"
+    timeout 30 adb shell uiautomator dump /sdcard/einkxt-ui.xml >/dev/null 2>&1 || continue
+    local points
+    points="$(timeout 10 adb exec-out cat /sdcard/einkxt-ui.xml | python3 -c '
+import sys, re, xml.etree.ElementTree as ET
+try:
+    root = ET.fromstring(sys.stdin.read())
+    for node in root.iter("node"):
+        if node.get("text") in sys.argv[1:] or node.get("content-desc") in sys.argv[1:]:
+            coords = list(map(int, re.findall(r"\d+", node.get("bounds", ""))))
+            if len(coords) == 4:
+                print((coords[0]+coords[2])//2, (coords[1]+coords[3])//2)
+                break
+except ET.ParseError:
+    pass
+' "$english" "$russian")"
+    if [[ "$points" =~ ^[0-9]+\ [0-9]+$ ]]; then
+      timeout 10 adb shell input tap $points
+      sleep 2
+      timeout 20 adb exec-out screencap -p > "$destination/$filename.png" || true
+    else
+      echo "Screenshot step: navigation label $english unavailable in accessibility tree."
+    fi
+  done
+  timeout 10 adb shell rm -f /sdcard/einkxt-ui.xml || true
+}
+
 install_apk
 
 for attempt in $(seq 1 3); do
@@ -66,6 +100,7 @@ for attempt in $(seq 1 3); do
     for process_attempt in $(seq 1 60); do
       if python3 -c 'import subprocess,sys; sys.exit(subprocess.run(sys.argv[2:], timeout=int(sys.argv[1]), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode)' 5 adb shell pidof com.einkxt.flutter; then
         echo "Universal APK installed and application process is running."
+        capture_ui || echo "Optional screenshot capture did not complete."
         exit 0
       fi
       sleep 1

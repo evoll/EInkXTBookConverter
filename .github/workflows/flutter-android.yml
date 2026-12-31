@@ -295,6 +295,8 @@ jobs:
           name: EInkXTBookConverter-${{ needs.flutter.outputs.version }}-android
           path: android-artifacts
       - name: Verify universal APK installation and launch
+        env:
+          EINKXT_SCREENSHOT_DIR: android-ui-screens
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -304,3 +306,11 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: bash scripts/android-emulator-smoke.sh "android-artifacts/release-assets/EInkXTBookConverter-${{ needs.flutter.outputs.version }}-android-universal.apk"
+      - name: Save actual Android emulator screens
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: EInkXTBookConverter-${{ needs.flutter.outputs.version }}-android-ui
+          path: android-ui-screens/*.png
+          if-no-files-found: warn
+          retention-days: 30

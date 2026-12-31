@@ -216,8 +216,9 @@ class BookLibrary {
     int position, {
     int textOffset = 0,
   }) async {
-    if (position < 0 || textOffset < 0)
+    if (position < 0 || textOffset < 0) {
       throw const FormatException('Invalid reading position');
+    }
     final data = book.toJson()
       ..['position'] = position
       ..['text_offset'] = textOffset;

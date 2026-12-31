@@ -70,7 +70,10 @@ class _LibraryPageState extends State<LibraryPage> {
                     child: Text(
                       t('Библиотека', 'Library'),
                       style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(fontWeight: FontWeight.w700),
+                          ?.copyWith(
+                            fontFamily: 'serif',
+                            fontWeight: FontWeight.w700,
+                          ),
                     ),
                   ),
                   IconButton(
@@ -128,7 +131,7 @@ class _LibraryPageState extends State<LibraryPage> {
                 children: [
                   Expanded(
                     child: Text(
-                      t('Коллекция', 'Collection'),
+                      t('Вид', 'View'),
                       style: Theme.of(context).textTheme.labelLarge,
                     ),
                   ),
@@ -620,7 +623,7 @@ class _LibraryReaderState extends State<LibraryReader> {
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 Text(
-                  t('Размер текста', 'Text size') + ' · ${_fontSize.round()}',
+                  '${t('Размер текста', 'Text size')} · ${_fontSize.round()}',
                 ),
                 Slider(
                   value: _fontSize,

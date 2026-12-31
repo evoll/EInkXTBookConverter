@@ -262,7 +262,7 @@ void main() {
     final converterSemantics = tester.widget<Semantics>(find.byWidgetPredicate((widget) => widget is Semantics && widget.properties.label == 'Конвертер'));
     expect(converterSemantics.properties.button, isTrue);
     expect(converterSemantics.properties.selected, isTrue);
-    final settingsSemantics = tester.widget<Semantics>(find.byWidgetPredicate((widget) => widget is Semantics && widget.properties.label == 'Настройки'));
+    final settingsSemantics = tester.widget<Semantics>(find.byWidgetPredicate((widget) => widget is Semantics && widget.properties.label == 'Ещё'));
     expect(settingsSemantics.properties.button, isTrue);
     expect(settingsSemantics.properties.selected, isFalse);
     expect(find.text('Конвертировать (0)'), findsOneWidget);
@@ -272,9 +272,9 @@ void main() {
     expect(find.byTooltip('Добавить папку'), findsOneWidget);
     expect(find.byIcon(Icons.language), findsNothing);
 
-    await tester.tap(find.text('Настройки'));
+    await tester.tap(find.text('Ещё'));
     await tester.pumpAndSettle();
-    expect(tester.widget<Semantics>(find.byWidgetPredicate((widget) => widget is Semantics && widget.properties.label == 'Настройки')).properties.selected, isTrue);
+    expect(tester.widget<Semantics>(find.byWidgetPredicate((widget) => widget is Semantics && widget.properties.label == 'Ещё')).properties.selected, isTrue);
     expect(tester.widget<Semantics>(find.byWidgetPredicate((widget) => widget is Semantics && widget.properties.label == 'Конвертер')).properties.selected, isFalse);
 
     expect(find.byTooltip('Добавить папку'), findsNothing);
@@ -331,7 +331,7 @@ void main() {
       expect(find.text('Добавить файл'), findsOneWidget);
       expect(find.text('Конвертировать (0)'), findsOneWidget);
 
-      final settingsTab = find.ancestor(of: find.text('Настройки'), matching: find.byType(InkWell));
+      final settingsTab = find.ancestor(of: find.text('Ещё'), matching: find.byType(InkWell));
       await tester.tap(settingsTab);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);

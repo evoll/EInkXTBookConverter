@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
 /// UTF-16 offsets at scalar boundaries, independently of screen/font size.

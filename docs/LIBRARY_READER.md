@@ -30,6 +30,10 @@ remove it themselves through the browser's site-data controls.
   supports edge taps, horizontal swipes, center tap for reading controls, and
   session-level text size, margins, line spacing and paper colors. PDF uses
   the same gestures at fit-to-page scale; pinch and zoomed panning are not page turns.
+- Android uses a paper-themed native interface with serif section headings,
+  a More tab for existing settings, tablet side navigation at 900 logical px,
+  and an input dialog for pasted text. Android emulator smoke uploads actual
+  screens when accessible; it does not fabricate design mockups.
 - Search for a literal word or phrase without case sensitivity and jump to a
   matching text section, with a short excerpt for each matching section.
   Matches across section boundaries and in-section highlighting are not yet

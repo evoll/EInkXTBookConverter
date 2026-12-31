@@ -2380,6 +2380,19 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     },
   );
 
+  Future<void> _addPastedText() async {
+    if (_busy) return;
+    final value = await showDialog<({String title, String text})>(
+      context: context,
+      builder: (context) => _TextSourceDialog(english: _useEnglish),
+    );
+    if (!mounted || value == null) return;
+    final safeTitle = value.title.trim().replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), '_');
+    final base = String.fromCharCodes(safeTitle.runes.take(120)).trim().replaceAll(RegExp(r'^\.+|\.+$'), '');
+    final name = base.isEmpty ? 'Text.txt' : '$base.txt';
+    await _addBooks([SelectedBook(name, Uint8List.fromList(utf8.encode(value.text)))]);
+  }
+
   Widget _buildImportActions() => LayoutBuilder(builder: (context, constraints) {
     final files = FilledButton.icon(
       onPressed: _busy ? null : _pickBooks,
@@ -2393,13 +2406,15 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     );
     // Allow room for translated labels and large system font sizes.
     final minWidth = 350 * (MediaQuery.textScalerOf(context).scale(14) / 14);
-    if (constraints.maxWidth < minWidth) {
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        files, const SizedBox(height: 8), folder,
-      ]);
-    }
-    return Row(children: [
-      Expanded(child: files), const SizedBox(width: 10), Expanded(child: folder),
+    final primary = constraints.maxWidth < minWidth
+      ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          files, const SizedBox(height: 8), folder,
+        ])
+      : Row(children: [Expanded(child: files), const SizedBox(width: 10), Expanded(child: folder)]);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      primary,
+      TextButton.icon(onPressed: _busy ? null : _addPastedText,
+        icon: const Icon(Icons.text_snippet_outlined), label: Text(_t('Вставить текст', 'Paste text'))),
     ]);
   });
 
@@ -2448,7 +2463,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
-        Text(_t('Конвертер книг', 'Book converter'), style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
+        Text(_t('Конвертер книг', 'Book converter'), style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontFamily: 'serif', fontWeight: FontWeight.w700, letterSpacing: -0.5)),
         const SizedBox(height: 12),
         if (_books.isEmpty)
           _buildImportCard()
@@ -2686,6 +2701,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   Widget _buildSettingsPage(BuildContext context) => ListView(
     padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
     children: [
+      Text(_t('Настройки', 'Settings'), style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontFamily: 'serif', fontWeight: FontWeight.w700)),
+      const SizedBox(height: 12),
       _buildServerCard(),
       const SizedBox(height: 12),
       Card(child: Padding(
@@ -2725,20 +2742,21 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     ],
   );
 
-  Widget _buildNavigation() => SafeArea(top: false, child: Material(
+  Widget _buildNavigation({bool rail = false}) => SafeArea(top: false, child: Material(
     color: Theme.of(context).colorScheme.surfaceContainerLow,
-    child: Row(children: [
-      _navigationTab(0, Icons.sync_rounded, _t('Конвертер', 'Converter')),
-      _navigationTab(2, Icons.library_books_outlined, _t('Библиотека', 'Library')),
-      _navigationTab(1, Icons.settings_outlined, _t('Настройки', 'Settings')),
+    child: Flex(direction: rail ? Axis.vertical : Axis.horizontal,
+      mainAxisSize: MainAxisSize.min, children: [
+      _navigationTab(0, Icons.sync_rounded, _t('Конвертер', 'Converter'), rail: rail),
+      _navigationTab(2, Icons.library_books_outlined, _t('Библиотека', 'Library'), rail: rail),
+      _navigationTab(1, Icons.more_horiz_rounded, _t('Ещё', 'More'), rail: rail),
     ]),
   ));
 
-  Widget _navigationTab(int index, IconData icon, String label) {
+  Widget _navigationTab(int index, IconData icon, String label, {bool rail = false}) {
     final selected = _selectedTab == index;
     final colors = Theme.of(context).colorScheme;
     final foreground = selected ? colors.primary : colors.onSurfaceVariant;
-    return Expanded(child: Semantics(
+    final tab = Semantics(
       container: true, button: true, selected: selected, label: label,
       child: InkWell(excludeFromSemantics: true, onTap: () => _selectTab(index),
         child: ExcludeSemantics(child: Padding(padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
@@ -2751,8 +2769,8 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
               style: TextStyle(fontSize: 12, color: foreground, fontWeight: selected ? FontWeight.w700 : FontWeight.w500)),
           ]))),
         ),
-      ),
-    );
+      );
+    return rail ? SizedBox(width: 104, child: tab) : Expanded(child: tab);
   }
 
   String _conversionStatus() {
@@ -2845,7 +2863,9 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   );
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) {
+    final rail = MediaQuery.sizeOf(context).width >= 900;
+    return Scaffold(
     appBar: AppBar(
       titleSpacing: 16,
       title: Row(children: [
@@ -2879,7 +2899,9 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     ),
     body: SafeArea(
       top: false,
-      child: IndexedStack(
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (rail) _buildNavigation(rail: true),
+        Expanded(child: IndexedStack(
         index: _selectedTab,
         children: [_buildConverterPage(context), _buildSettingsPage(context),
           LibraryPage(books: _libraryBooks, english: _useEnglish, busy: _libraryBusy || _busy,
@@ -2887,12 +2909,45 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
             onImport: () => _pickBooks(toLibrary: true),
             onAddQueue: () => _addToLibrary(List.of(_books)),
             onRead: _openLibraryBook, onQueue: _queueLibraryBook, onRemove: _removeLibraryBook, onFavorite: _toggleLibraryFavorite)],
-      ),
+      )),
+      ]),
     ),
     bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, children: [
       if (_selectedTab == 0) _buildConverterFooter(),
-      _buildNavigation(),
+      if (!rail) _buildNavigation(),
     ]),
   );
+  }
 }
 
+
+class _TextSourceDialog extends StatefulWidget {
+  const _TextSourceDialog({required this.english});
+  final bool english;
+  @override
+  State<_TextSourceDialog> createState() => _TextSourceDialogState();
+}
+class _TextSourceDialogState extends State<_TextSourceDialog> {
+  final _title = TextEditingController();
+  final _text = TextEditingController();
+  String t(String ru, String en) => widget.english ? en : ru;
+  @override
+  void dispose() { _title.dispose(); _text.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(t('Текст для конвертации', 'Text to convert')),
+    content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      TextField(controller: _title, decoration: InputDecoration(labelText: t('Название', 'Title'))),
+      const SizedBox(height: 12),
+      TextField(controller: _text, minLines: 5, maxLines: 9,
+        onChanged: (_) => setState(() {}),
+        decoration: InputDecoration(labelText: t('Текст', 'Text'), alignLabelWithHint: true)),
+    ])),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: Text(t('Отмена', 'Cancel'))),
+      FilledButton(onPressed: _text.text.trim().isEmpty ? null : () =>
+        Navigator.pop(context, (title: _title.text, text: _text.text)),
+        child: Text(t('Добавить', 'Add'))),
+    ],
+  );
+}
