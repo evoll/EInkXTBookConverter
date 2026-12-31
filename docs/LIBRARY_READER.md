@@ -28,6 +28,10 @@ remove it themselves through the browser's site-data controls.
   matching text section, with a short excerpt for each matching section.
   Matches across section boundaries and in-section highlighting are not yet
   implemented.
+- Create, list, navigate to and remove persistent section bookmarks on
+  Android/Desktop. Bookmarks are saved in an independent atomic sidecar and
+  do not overwrite the reading position or source book. A malformed sidecar
+  does not prevent reading; bookmarks currently identify text sections.
 - Keep a result copy after conversion if enabled (Android on by default,
   Desktop opt-in). An unsuccessful library write must not invalidate an
   otherwise successful external save.

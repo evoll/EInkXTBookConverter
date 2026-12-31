@@ -307,11 +307,15 @@ class LibraryReader extends StatefulWidget {
     required this.text,
     required this.english,
     required this.onPosition,
+    this.bookmarks = const [],
+    this.onBookmarks,
   });
   final LibraryBook book;
   final String text;
   final bool english;
   final Future<void> Function(int) onPosition;
+  final List<int> bookmarks;
+  final Future<void> Function(List<int>)? onBookmarks;
   @override
   State<LibraryReader> createState() => _LibraryReaderState();
 }
@@ -319,6 +323,7 @@ class LibraryReader extends StatefulWidget {
 class _LibraryReaderState extends State<LibraryReader> {
   late final List<String> _sections;
   late int _part;
+  late Set<int> _bookmarks;
   double _fontSize = 19;
   bool _saving = false;
   String? _error;
@@ -329,6 +334,9 @@ class _LibraryReaderState extends State<LibraryReader> {
     super.initState();
     _sections = splitReaderText(widget.text);
     _part = widget.book.position.clamp(0, _sections.length - 1).toInt();
+    _bookmarks = widget.bookmarks
+        .where((i) => i >= 0 && i < _sections.length)
+        .toSet();
   }
 
   @override
@@ -399,6 +407,117 @@ class _LibraryReaderState extends State<LibraryReader> {
     if (mounted && index != null) await _go(index);
   }
 
+  Future<void> _showBookmarks() async {
+    final callback = widget.onBookmarks;
+    if (callback == null) return;
+    final ordered = _bookmarks.toList()..sort();
+    final action = await showDialog<({String kind, int section})>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(t('Закладки', 'Bookmarks')),
+        content: SizedBox(
+          width: 460,
+          height: 320,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              OutlinedButton.icon(
+                onPressed: () =>
+                    Navigator.pop(context, (kind: 'toggle', section: _part)),
+                icon: Icon(
+                  _bookmarks.contains(_part)
+                      ? Icons.bookmark_remove
+                      : Icons.bookmark_add_outlined,
+                ),
+                label: Text(
+                  _bookmarks.contains(_part)
+                      ? t('Убрать текущую закладку', 'Remove current bookmark')
+                      : t(
+                          'Добавить текущий раздел',
+                          'Bookmark current section',
+                        ),
+                ),
+              ),
+              if (ordered.isEmpty)
+                Expanded(
+                  child: Center(child: Text(t('Нет закладок', 'No bookmarks'))),
+                )
+              else
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: ordered.length,
+                    itemBuilder: (context, index) {
+                      final section = ordered[index];
+                      return ListTile(
+                        title: Text(
+                          t('Раздел ${section + 1}', 'Section ${section + 1}'),
+                        ),
+                        subtitle: Text(
+                          String.fromCharCodes(
+                            _sections[section].trim().runes.take(90),
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        onTap: () => Navigator.pop(context, (
+                          kind: 'go',
+                          section: section,
+                        )),
+                        trailing: IconButton(
+                          tooltip: t('Удалить закладку', 'Remove bookmark'),
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () => Navigator.pop(context, (
+                            kind: 'remove',
+                            section: section,
+                          )),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(t('Закрыть', 'Close')),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || action == null) return;
+    if (action.kind == 'go') {
+      await _go(action.section);
+      return;
+    }
+    final updated = {..._bookmarks};
+    if (action.kind == 'remove' || updated.contains(action.section)) {
+      updated.remove(action.section);
+    } else {
+      updated.add(action.section);
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await callback(updated.toList()..sort());
+      if (mounted) setState(() => _bookmarks = updated);
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _error = t(
+            'Не удалось сохранить закладки.',
+            'Could not save bookmarks.',
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   Future<void> _search() async {
     final index = await showDialog<int>(
       context: context,
@@ -413,6 +532,16 @@ class _LibraryReaderState extends State<LibraryReader> {
     appBar: AppBar(
       title: Text(widget.book.title, overflow: TextOverflow.ellipsis),
       actions: [
+        if (widget.onBookmarks != null)
+          IconButton(
+            tooltip: t('Закладки', 'Bookmarks'),
+            onPressed: _saving ? null : _showBookmarks,
+            icon: Icon(
+              _bookmarks.contains(_part)
+                  ? Icons.bookmark
+                  : Icons.bookmark_border,
+            ),
+          ),
         IconButton(
           tooltip: t('Поиск по книге', 'Search book'),
           onPressed: _saving ? null : _search,

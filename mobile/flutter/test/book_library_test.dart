@@ -90,6 +90,71 @@ void main() {
     expect(find.text('3 / 3'), findsOneWidget);
   });
 
+  test('bookmarks survive position changes and reopening', () async {
+    final root = await Directory.systemTemp.createTemp('bookmarks-test');
+    addTearDown(() => root.delete(recursive: true));
+    final library = BookLibrary(root);
+    final book = await library.add('book.txt', Uint8List.fromList([1, 2, 3]));
+    expect(await library.readBookmarks(book), isEmpty);
+    await library.saveBookmarks(book, [4, 1, 4]);
+    await library.savePosition(book, 2);
+    final reopened = BookLibrary(root);
+    final saved = (await reopened.list()).single;
+    expect(saved.position, 2);
+    expect(await reopened.readBookmarks(saved), [1, 4]);
+    await reopened.saveBookmarks(saved, [4]);
+    expect(await reopened.readBookmarks(saved), [4]);
+    await File('${root.path}/${book.id}/bookmarks.json')
+        .writeAsString('invalid');
+    expect(await reopened.readBookmarks(saved), isEmpty);
+    expect(await reopened.read(saved), [1, 2, 3]);
+  });
+
+  testWidgets('reader adds and removes bookmarks and navigates to them', (
+    tester,
+  ) async {
+    final positions = <int>[];
+    final saved = <List<int>>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LibraryReader(
+          book: const LibraryBook(
+            id: 'test',
+            name: 'book.txt',
+            title: 'Book',
+            author: '',
+            size: 12000,
+            addedAt: 0,
+          ),
+          text: List.filled(12000, 'a').join(),
+          english: true,
+          bookmarks: const [2],
+          onBookmarks: (values) async {
+            saved.add(values);
+          },
+          onPosition: (position) async {
+            positions.add(position);
+          },
+        ),
+      ),
+    );
+    await tester.tap(find.byTooltip('Bookmarks'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bookmark current section'));
+    await tester.pumpAndSettle();
+    expect(saved.last, [0, 2]);
+    await tester.tap(find.byTooltip('Bookmarks'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Section 3'));
+    await tester.pumpAndSettle();
+    expect(positions, [2]);
+    await tester.tap(find.byTooltip('Bookmarks'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove current bookmark'));
+    await tester.pumpAndSettle();
+    expect(saved.last, [0]);
+  });
+
   test('reader search is literal and returns Unicode excerpts', () {
     final parts = [
       'Other',

@@ -64,3 +64,23 @@ def test_reader_search_literal_unicode_and_excerpt():
     assert hits[0][1].endswith("…")
     assert search_reader_sections(parts, " ") == []
     assert search_reader_sections(parts, "not found") == []
+
+
+def test_reader_bookmarks_persist_independently_of_position(tmp_path):
+    source = tmp_path / "book.txt"
+    source.write_text("Test book", encoding="utf-8")
+    library = BookLibrary(tmp_path / "library")
+    book = library.add(source)
+    assert library.read_bookmarks(book) == []
+    library.save_bookmarks(book, [4, 1, 4])
+    library.save_position(book, 2)
+    reopened = BookLibrary(library.root)
+    saved = reopened.list()[0]
+    assert saved.position == 2
+    assert reopened.read_bookmarks(saved) == [1, 4]
+    reopened.save_bookmarks(saved, [4])
+    assert reopened.read_bookmarks(saved) == [4]
+    assert reopened.list()[0].position == 2
+    (library.path(saved).parent / "bookmarks.json").write_text("invalid", encoding="utf-8")
+    assert reopened.read_bookmarks(saved) == []
+    assert reopened.read_text(saved).strip() == "Test book"

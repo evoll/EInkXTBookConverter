@@ -199,6 +199,44 @@ class BookLibrary {
     await temporary.rename(_path(book.id, 'record.json'));
   }
 
+  /// Keep bookmarks separate from the record so updating the reading position
+  /// cannot accidentally overwrite bookmark changes made by the reader.
+  Future<List<int>> readBookmarks(LibraryBook book) async {
+    final file = File(_path(book.id, 'bookmarks.json'));
+    try {
+      if (!await file.exists() || await file.length() > 8 * 1024 * 1024) {
+        return [];
+      }
+      final data = jsonDecode(await file.readAsString());
+      if (data is! List) return [];
+      final positions =
+          data.whereType<int>().where((value) => value >= 0).toSet().toList()
+            ..sort();
+      return positions;
+    } catch (_) {
+      // An unreadable sidecar must not prevent reading the book itself.
+      return [];
+    }
+  }
+
+  Future<void> saveBookmarks(LibraryBook book, List<int> positions) async {
+    if (positions.any((value) => value < 0)) {
+      throw const FormatException('Invalid bookmark');
+    }
+    final sorted = positions.toSet().toList()..sort();
+    final data = jsonEncode(sorted);
+    if (data.length > 8 * 1024 * 1024) {
+      throw const FormatException('Bookmark sidecar exceeds safety limit');
+    }
+    final temporary = File(_path(book.id, 'bookmarks.tmp'));
+    try {
+      await temporary.writeAsString(data, flush: true);
+      await temporary.rename(_path(book.id, 'bookmarks.json'));
+    } finally {
+      if (await temporary.exists()) await temporary.delete();
+    }
+  }
+
   Future<void> remove(LibraryBook book) async {
     final directory = Directory('${root.path}/${book.id}');
     if (!validId(book.id)) throw const FormatException('Invalid library ID');

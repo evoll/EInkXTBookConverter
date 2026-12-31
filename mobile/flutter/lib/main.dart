@@ -852,9 +852,12 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
     if (_libraryBusy) return;
     await _withLibrary((library) async {
       final text = await _service.readBookText(fileName: book.name, input: await library.read(book));
+      final bookmarks = await library.readBookmarks(book);
       if (!mounted) return;
       await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
         LibraryReader(book: book, text: text, english: _useEnglish,
+          bookmarks: bookmarks,
+          onBookmarks: (positions) => library.saveBookmarks(book, positions),
           onPosition: (position) => library.savePosition(book, position))));
     });
   }

@@ -363,3 +363,26 @@ def test_desktop_reader_search_and_navigate(tmp_path, desktop_window):
     assert search.selected_section == 1
     reader.go(search.selected_section)
     assert library.list()[0].position == 1
+
+
+def test_desktop_reader_bookmarks_and_navigation(tmp_path, desktop_window):
+    from einkxt_book_converter.library import BookLibrary
+    from einkxt_book_converter.ui.library_dialog import ReaderBookmarksDialog, ReaderDialog
+    source = tmp_path / "long.txt"
+    source.write_text("word " * 2500, encoding="utf-8")
+    library = BookLibrary(tmp_path / "library")
+    book = library.add(source)
+    reader = ReaderDialog(desktop_window, library, book, True)
+    reader.update_bookmark(0)
+    reader.go(2)
+    reader.update_bookmark(2)
+    assert library.read_bookmarks(book) == [0, 2]
+    dialog = ReaderBookmarksDialog(reader, reader.parts, reader.position, reader.bookmarks, True)
+    assert dialog.results.count() == 2
+    dialog.results.setCurrentRow(0)
+    dialog.choose("go")
+    assert dialog.action == ("go", 0)
+    reader.go(dialog.action[1])
+    reader.update_bookmark(2, remove=True)
+    assert library.read_bookmarks(book) == [0]
+    assert library.list()[0].position == 0

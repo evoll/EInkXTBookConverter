@@ -1,3 +1,8 @@
+## Stage 4.686 — Native reader bookmarks
+
+- Add persistent section bookmarks, navigation and independent atomic reader-state storage on Android and Desktop.
+- Synchronize version 0.4.686 and Android build 4686.
+
 ## Stage 4.685 — Native reader text search
 
 - Add literal case-insensitive text search with excerpts and direct section navigation on Android and Desktop only.

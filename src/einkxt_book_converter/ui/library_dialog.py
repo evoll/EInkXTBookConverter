@@ -23,6 +23,7 @@ class ReaderDialog(QDialog):
         self.resize(800, 700)
         self.parts = split_reader_text(library.read_text(book))
         self.position = min(book.position, len(self.parts) - 1)
+        self.bookmarks = {i for i in library.read_bookmarks(book) if 0 <= i < len(self.parts)}
         layout = QVBoxLayout(self)
         self.text = QPlainTextEdit()
         self.text.setReadOnly(True)
@@ -40,6 +41,9 @@ class ReaderDialog(QDialog):
         search = QPushButton("Search book" if english else "Поиск по книге")
         search.clicked.connect(self.open_search)
         reader_controls.addWidget(search)
+        self.bookmark_button = QPushButton()
+        self.bookmark_button.clicked.connect(self.open_bookmarks)
+        reader_controls.addWidget(self.bookmark_button)
         reader_controls.addStretch()
         self.section = QSpinBox()
         self.section.setRange(1, len(self.parts))
@@ -64,6 +68,36 @@ class ReaderDialog(QDialog):
         layout.addLayout(bar)
         self.show_part()
 
+    def _refresh_bookmark_label(self):
+        marked = self.position in self.bookmarks
+        label = "Bookmarks" if self.english else "Закладки"
+        self.bookmark_button.setText(("★ " if marked else "") + label)
+
+    def update_bookmark(self, section: int, remove: bool = False):
+        if not 0 <= section < len(self.parts):
+            return
+        updated = set(self.bookmarks)
+        if remove or section in updated:
+            updated.discard(section)
+        else:
+            updated.add(section)
+        try:
+            self.library.save_bookmarks(self.book, sorted(updated))
+        except (OSError, ValueError) as error:
+            QMessageBox.warning(self, self.windowTitle(), str(error))
+            return
+        self.bookmarks = updated
+        self._refresh_bookmark_label()
+
+    def open_bookmarks(self):
+        dialog = ReaderBookmarksDialog(self, self.parts, self.position, self.bookmarks, self.english)
+        if dialog.exec() == QDialog.DialogCode.Accepted and dialog.action is not None:
+            action, section = dialog.action
+            if action == "go":
+                self.go(section)
+            else:
+                self.update_bookmark(section, remove=action == "remove")
+
     def open_search(self):
         dialog = ReaderSearchDialog(self, self.parts, self.english)
         if dialog.exec() == QDialog.DialogCode.Accepted and dialog.selected_section is not None:
@@ -71,6 +105,7 @@ class ReaderDialog(QDialog):
 
     def show_part(self):
         self.text.setPlainText(self.parts[self.position])
+        self._refresh_bookmark_label()
         self.section.setValue(self.position + 1)
         self.progress.setText(f"{self.position + 1} / {len(self.parts)}")
         self.previous.setEnabled(self.position > 0)
@@ -94,6 +129,54 @@ class ReaderDialog(QDialog):
             return
         self.position = position
         self.show_part()
+
+
+class ReaderBookmarksDialog(QDialog):
+    def __init__(self, parent, parts: list[str], position: int, bookmarks: set[int], english: bool):
+        super().__init__(parent)
+        self.position = position
+        self.ordered = sorted(bookmarks)
+        self.action: tuple[str, int] | None = None
+        self.t = lambda ru, en: en if english else ru
+        self.setWindowTitle(self.t("Закладки", "Bookmarks"))
+        self.resize(540, 430)
+        layout = QVBoxLayout(self)
+        toggle = QPushButton(self.t("Убрать текущую закладку", "Remove current bookmark")
+                             if position in bookmarks else self.t("Добавить текущий раздел", "Bookmark current section"))
+        toggle.clicked.connect(lambda: self.finish("toggle", position))
+        layout.addWidget(toggle)
+        self.results = QListWidget()
+        self.results.setWordWrap(True)
+        for index in self.ordered:
+            excerpt = " ".join(parts[index].strip()[:90].split())
+            self.results.addItem(f'{self.t("Раздел", "Section")} {index + 1} · {excerpt}')
+        self.results.itemActivated.connect(lambda _: self.choose("go"))
+        layout.addWidget(self.results, 1)
+        controls = QHBoxLayout()
+        go = QPushButton(self.t("Перейти", "Go"))
+        go.clicked.connect(lambda: self.choose("go"))
+        remove = QPushButton(self.t("Удалить закладку", "Remove bookmark"))
+        remove.clicked.connect(lambda: self.choose("remove"))
+        close = QPushButton(self.t("Закрыть", "Close"))
+        close.clicked.connect(self.reject)
+        for button in (go, remove, close):
+            controls.addWidget(button)
+        layout.addLayout(controls)
+        if self.ordered:
+            self.results.setCurrentRow(0)
+        else:
+            go.setEnabled(False)
+            remove.setEnabled(False)
+            layout.insertWidget(1, QLabel(self.t("Нет закладок", "No bookmarks")))
+
+    def finish(self, action: str, position: int):
+        self.action = (action, position)
+        self.accept()
+
+    def choose(self, action: str):
+        row = self.results.currentRow()
+        if 0 <= row < len(self.ordered):
+            self.finish(action, self.ordered[row])
 
 
 class ReaderSearchDialog(QDialog):

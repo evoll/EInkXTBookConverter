@@ -183,6 +183,48 @@ class BookLibrary:
         self._write_record(self.path(book).parent, updated)
         return updated
 
+    def _bookmark_path(self, book: LibraryBook) -> Path:
+        source = self.path(book)
+        path = source.parent / "bookmarks.json"
+        if source.name.casefold() == path.name.casefold():
+            raise ValueError("Book name conflicts with reader metadata")
+        return path
+
+    def read_bookmarks(self, book: LibraryBook) -> list[int]:
+        """Invalid sidecars never hide or prevent reading the original book."""
+        try:
+            path = self._bookmark_path(book)
+            if path.is_symlink() or path.stat().st_size > 8 * 1024 * 1024:
+                return []
+            values = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(values, list):
+                return []
+            return sorted({value for value in values if type(value) is int and value >= 0})
+        except (OSError, ValueError, TypeError):
+            return []
+
+    def save_bookmarks(self, book: LibraryBook, positions: list[int]) -> None:
+        if any(type(value) is not int or value < 0 for value in positions):
+            raise ValueError("Invalid bookmark")
+        path = self._bookmark_path(book)
+        data = json.dumps(sorted(set(positions)))
+        if len(data) > 8 * 1024 * 1024:
+            raise ValueError("Bookmark sidecar exceeds safety limit")
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
+                                         prefix=".bookmarks-", delete=False) as stream:
+            temporary = Path(stream.name)
+            try:
+                stream.write(data)
+                stream.flush()
+            except BaseException:
+                stream.close()
+                temporary.unlink(missing_ok=True)
+                raise
+        try:
+            temporary.replace(path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
     def remove(self, book: LibraryBook) -> None:
         shutil.rmtree(self.path(book).parent)
 
