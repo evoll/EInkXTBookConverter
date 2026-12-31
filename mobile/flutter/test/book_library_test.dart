@@ -90,6 +90,55 @@ void main() {
     expect(find.text('3 / 3'), findsOneWidget);
   });
 
+  test('reader search is literal and returns Unicode excerpts', () {
+    final parts = [
+      'Other',
+      '${List.filled(50, '😀').join()} ПРИВЕТ [мир]? ${List.filled(120, 'x').join()}',
+      'привет [мир]?',
+    ];
+    final hits = searchReaderSections(parts, '  привет [мир]? ');
+    expect(hits.map((hit) => hit.section), [1, 2]);
+    expect(hits.first.excerpt, contains('ПРИВЕТ [мир]?'));
+    expect(hits.first.excerpt, startsWith('…'));
+    expect(hits.first.excerpt, endsWith('…'));
+    expect(searchReaderSections(parts, ' '), isEmpty);
+  });
+
+  testWidgets('reader search opens the matching section and saves position', (
+    tester,
+  ) async {
+    final positions = <int>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LibraryReader(
+          book: const LibraryBook(
+            id: 'test',
+            name: 'book.txt',
+            title: 'Book',
+            author: '',
+            size: 4500,
+            addedAt: 0,
+          ),
+          text: '${List.filled(4500, 'a').join()} NEEDLE [sample]',
+          english: true,
+          onPosition: (position) async {
+            positions.add(position);
+          },
+        ),
+      ),
+    );
+    await tester.tap(find.byTooltip('Search book'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'needle [sample]');
+    await tester.tap(find.byTooltip('Find'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sections: 1'), findsOneWidget);
+    await tester.tap(find.text('Section 2'));
+    await tester.pumpAndSettle();
+    expect(positions, [1]);
+    expect(find.text('2 / 2'), findsOneWidget);
+  });
+
   test(
     'reader imports original text and splits Unicode without losses',
     () async {

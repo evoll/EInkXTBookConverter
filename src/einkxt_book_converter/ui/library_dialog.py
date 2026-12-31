@@ -11,13 +11,14 @@ from PySide6.QtWidgets import (
     QLineEdit, QListWidget, QListWidgetItem, QListView, QMessageBox, QPushButton, QPlainTextEdit, QSpinBox, QVBoxLayout,
 )
 
-from ..library import BookLibrary, LibraryBook, split_reader_text
+from ..library import BookLibrary, LibraryBook, split_reader_text, search_reader_sections
 
 
 class ReaderDialog(QDialog):
     def __init__(self, parent, library: BookLibrary, book: LibraryBook, english: bool):
         super().__init__(parent)
         self.library, self.book = library, book
+        self.english = english
         self.setWindowTitle(book.title)
         self.resize(800, 700)
         self.parts = split_reader_text(library.read_text(book))
@@ -36,6 +37,9 @@ class ReaderDialog(QDialog):
         self.font_size.valueChanged.connect(self.change_font)
         reader_controls.addWidget(QLabel("Font size" if english else "Размер шрифта"))
         reader_controls.addWidget(self.font_size)
+        search = QPushButton("Search book" if english else "Поиск по книге")
+        search.clicked.connect(self.open_search)
+        reader_controls.addWidget(search)
         reader_controls.addStretch()
         self.section = QSpinBox()
         self.section.setRange(1, len(self.parts))
@@ -59,6 +63,11 @@ class ReaderDialog(QDialog):
         bar.addWidget(self.next)
         layout.addLayout(bar)
         self.show_part()
+
+    def open_search(self):
+        dialog = ReaderSearchDialog(self, self.parts, self.english)
+        if dialog.exec() == QDialog.DialogCode.Accepted and dialog.selected_section is not None:
+            self.go(dialog.selected_section)
 
     def show_part(self):
         self.text.setPlainText(self.parts[self.position])
@@ -85,6 +94,52 @@ class ReaderDialog(QDialog):
             return
         self.position = position
         self.show_part()
+
+
+class ReaderSearchDialog(QDialog):
+    def __init__(self, parent, parts: list[str], english: bool):
+        super().__init__(parent)
+        self.parts = parts
+        self.selected_section: int | None = None
+        self.hits: list[tuple[int, str]] = []
+        self.t = lambda ru, en: en if english else ru
+        self.setWindowTitle(self.t("Поиск по книге", "Search book"))
+        self.resize(540, 430)
+        layout = QVBoxLayout(self)
+        controls = QHBoxLayout()
+        self.query = QLineEdit()
+        self.query.setPlaceholderText(self.t("Слово или фраза", "Word or phrase"))
+        self.query.setAccessibleName(self.query.placeholderText())
+        self.query.returnPressed.connect(self.search)
+        controls.addWidget(self.query, 1)
+        find = QPushButton(self.t("Найти", "Find"))
+        find.clicked.connect(self.search)
+        controls.addWidget(find)
+        layout.addLayout(controls)
+        self.count = QLabel()
+        layout.addWidget(self.count)
+        self.results = QListWidget()
+        self.results.setWordWrap(True)
+        self.results.itemActivated.connect(lambda _: self.choose())
+        layout.addWidget(self.results, 1)
+        go = QPushButton(self.t("Перейти", "Go"))
+        go.clicked.connect(self.choose)
+        layout.addWidget(go)
+
+    def search(self):
+        self.hits = search_reader_sections(self.parts, self.query.text())
+        self.results.clear()
+        for index, excerpt in self.hits:
+            self.results.addItem(f'{self.t("Раздел", "Section")} {index + 1} · {excerpt}')
+        self.count.setText(self.t("Разделов: ", "Sections: ") + str(len(self.hits)))
+        if self.hits:
+            self.results.setCurrentRow(0)
+
+    def choose(self):
+        row = self.results.currentRow()
+        if 0 <= row < len(self.hits):
+            self.selected_section = self.hits[row][0]
+            self.accept()
 
 
 class LibraryDialog(QDialog):

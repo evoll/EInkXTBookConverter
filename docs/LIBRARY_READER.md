@@ -24,6 +24,10 @@ remove it themselves through the browser's site-data controls.
   scalars, preferring line breaks after 1,800). This is a basic reader, not
   typeset pagination or full EPUB rendering.
 - Jump to any section and adjust text size on Android and Desktop.
+- Search for a literal word or phrase without case sensitivity and jump to a
+  matching text section, with a short excerpt for each matching section.
+  Matches across section boundaries and in-section highlighting are not yet
+  implemented.
 - Keep a result copy after conversion if enabled (Android on by default,
   Desktop opt-in). An unsuccessful library write must not invalidate an
   otherwise successful external save.

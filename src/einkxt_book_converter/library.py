@@ -47,6 +47,25 @@ def split_reader_text(text: str) -> list[str]:
     return parts
 
 
+def search_reader_sections(parts: list[str], query: str) -> list[tuple[int, str]]:
+    """One result per matching section; literal case-insensitive search."""
+    needle = query.strip()
+    if not needle:
+        return []
+    pattern = re.compile(re.escape(needle), re.IGNORECASE)
+    result = []
+    for index, part in enumerate(parts):
+        match = pattern.search(part)
+        if match is None:
+            continue
+        start, end = match.span()
+        excerpt = ("…" if start > 40 else "") + part[max(0, start - 40):start]
+        excerpt += part[start:min(end, start + 80)] + ("…" if end - start > 80 else "")
+        excerpt += part[end:end + 70] + ("…" if end + 70 < len(part) else "")
+        result.append((index, re.sub(r"\s+", " ", excerpt)))
+    return result
+
+
 class BookLibrary:
     def __init__(self, root: Path):
         self.root = root

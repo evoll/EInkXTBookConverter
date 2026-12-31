@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from einkxt_book_converter.library import BookLibrary, split_reader_text
+from einkxt_book_converter.library import BookLibrary, split_reader_text, search_reader_sections
 
 
 def test_library_persists_independent_copy_and_position(tmp_path):
@@ -54,3 +54,13 @@ def test_library_cover_is_bounded_and_original_unchanged(tmp_path):
         assert max(image.size) <= 320
     assert library.path(book).read_bytes() == original
     assert source.read_bytes() == original
+
+def test_reader_search_literal_unicode_and_excerpt():
+    parts = ["No result", "😀" * 50 + " ПРИВЕТ [мир]? " + "x" * 120, "привет [мир]?"]
+    hits = search_reader_sections(parts, "  привет [мир]? ")
+    assert [index for index, _ in hits] == [1, 2]
+    assert hits[0][1].startswith("…")
+    assert "ПРИВЕТ [мир]?" in hits[0][1]
+    assert hits[0][1].endswith("…")
+    assert search_reader_sections(parts, " ") == []
+    assert search_reader_sections(parts, "not found") == []

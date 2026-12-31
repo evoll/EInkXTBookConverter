@@ -1,3 +1,9 @@
+## Stage 4.685 — Native reader text search
+
+- Add literal case-insensitive text search with excerpts and direct section navigation on Android and Desktop only.
+- Make the converter-only browser regression fixture independent of Blob storage support in ephemeral WebKit contexts.
+- Synchronize version 0.4.685 and Android build 4685.
+
 ## Stage 4.684 — Converter-only Web scope
 
 - Remove the Web library, reader, and automatic book storage; keep the Android and Desktop libraries and reading roadmap. Retain the full Web conversion workflow and leave legacy browser library records untouched.

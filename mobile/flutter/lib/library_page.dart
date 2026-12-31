@@ -399,11 +399,25 @@ class _LibraryReaderState extends State<LibraryReader> {
     if (mounted && index != null) await _go(index);
   }
 
+  Future<void> _search() async {
+    final index = await showDialog<int>(
+      context: context,
+      builder: (context) =>
+          _ReaderSearchDialog(sections: _sections, english: widget.english),
+    );
+    if (mounted && index != null) await _go(index);
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: Text(widget.book.title, overflow: TextOverflow.ellipsis),
       actions: [
+        IconButton(
+          tooltip: t('Поиск по книге', 'Search book'),
+          onPressed: _saving ? null : _search,
+          icon: const Icon(Icons.search),
+        ),
         IconButton(
           tooltip: t('Уменьшить шрифт', 'Smaller text'),
           onPressed: _fontSize <= 14 ? null : () => setState(() => _fontSize--),
@@ -483,4 +497,123 @@ List<String> splitReaderText(String text) {
   }
   if (length > 0 || result.isEmpty) result.add(part.toString());
   return result;
+}
+
+/// One result per matching text section, with a short excerpt around the match.
+/// A literal Unicode case-insensitive search: user input is never a regex.
+List<({int section, String excerpt})> searchReaderSections(
+  List<String> sections,
+  String query,
+) {
+  final needle = query.trim();
+  if (needle.isEmpty) return [];
+  final pattern = RegExp(
+    RegExp.escape(needle),
+    caseSensitive: false,
+    unicode: true,
+  );
+  final hits = <({int section, String excerpt})>[];
+  for (var i = 0; i < sections.length; i++) {
+    final text = sections[i];
+    final match = pattern.firstMatch(text);
+    if (match == null) continue;
+    final before = text.substring(0, match.start).runes.toList();
+    final selected = text.substring(match.start, match.end).runes.toList();
+    final after = text.substring(match.end).runes;
+    final excerpt = [
+      if (before.length > 40) '…',
+      String.fromCharCodes(
+        before.skip(before.length > 40 ? before.length - 40 : 0),
+      ),
+      String.fromCharCodes(selected.take(80)),
+      if (selected.length > 80) '…',
+      String.fromCharCodes(after.take(70)),
+      if (after.length > 70) '…',
+    ].join().replaceAll(RegExp(r'\s+'), ' ');
+    hits.add((section: i, excerpt: excerpt));
+  }
+  return hits;
+}
+
+class _ReaderSearchDialog extends StatefulWidget {
+  const _ReaderSearchDialog({required this.sections, required this.english});
+  final List<String> sections;
+  final bool english;
+
+  @override
+  State<_ReaderSearchDialog> createState() => _ReaderSearchDialogState();
+}
+
+class _ReaderSearchDialogState extends State<_ReaderSearchDialog> {
+  final _query = TextEditingController();
+  List<({int section, String excerpt})> _hits = [];
+  bool _searched = false;
+  String t(String ru, String en) => widget.english ? en : ru;
+
+  void _run() {
+    setState(() {
+      _hits = searchReaderSections(widget.sections, _query.text);
+      _searched = _query.text.trim().isNotEmpty;
+    });
+  }
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(t('Поиск по книге', 'Search book')),
+    content: SizedBox(
+      width: 460,
+      height: 360,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: _query,
+            textInputAction: TextInputAction.search,
+            onSubmitted: (_) => _run(),
+            decoration: InputDecoration(
+              labelText: t('Слово или фраза', 'Word or phrase'),
+              suffixIcon: IconButton(
+                tooltip: t('Найти', 'Find'),
+                icon: const Icon(Icons.search),
+                onPressed: _run,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (_searched)
+            Text(t('Разделов: ${_hits.length}', 'Sections: ${_hits.length}')),
+          Expanded(
+            child: ListView.builder(
+              itemCount: _hits.length,
+              itemBuilder: (context, index) {
+                final hit = _hits[index];
+                return ListTile(
+                  title: Text(
+                    t(
+                      'Раздел ${hit.section + 1}',
+                      'Section ${hit.section + 1}',
+                    ),
+                  ),
+                  subtitle: Text(hit.excerpt),
+                  onTap: () => Navigator.pop(context, hit.section),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: Text(t('Закрыть', 'Close')),
+      ),
+    ],
+  );
 }

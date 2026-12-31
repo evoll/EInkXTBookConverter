@@ -345,3 +345,21 @@ def test_desktop_reader_jump_and_font_size(tmp_path, desktop_window):
     assert reader.progress.text().startswith("3 /")
     reader.font_size.setValue(24)
     assert reader.text.font().pointSize() == 24
+
+
+def test_desktop_reader_search_and_navigate(tmp_path, desktop_window):
+    from einkxt_book_converter.library import BookLibrary
+    from einkxt_book_converter.ui.library_dialog import ReaderDialog, ReaderSearchDialog
+    source = tmp_path / "long.txt"
+    source.write_text("word " * 900 + "NEEDLE [sample]", encoding="utf-8")
+    library = BookLibrary(tmp_path / "library")
+    reader = ReaderDialog(desktop_window, library, library.add(source), True)
+    search = ReaderSearchDialog(reader, reader.parts, True)
+    search.query.setText("needle [sample]")
+    search.search()
+    assert search.results.count() == 1
+    assert "NEEDLE [sample]" in search.results.item(0).text()
+    search.choose()
+    assert search.selected_section == 1
+    reader.go(search.selected_section)
+    assert library.list()[0].position == 1

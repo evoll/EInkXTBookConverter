@@ -142,7 +142,9 @@ def test_web_is_converter_only_even_with_legacy_library_data():
                         request.onsuccess = () => {
                             const db = request.result;
                             const tx = db.transaction('books', 'readwrite');
-                            tx.objectStore('books').add({id:'legacy', name:'old.txt', position:5, blob:new Blob(['old book'])});
+                            // The fixture only needs a durable sentinel. Avoid Blob storage
+                            // in WebKit's ephemeral automation context.
+                            tx.objectStore('books').add({id:'legacy', name:'old.txt', position:5, marker:'old book'});
                             tx.oncomplete = () => { db.close(); resolve(); };
                             tx.onerror = () => { db.close(); reject(tx.error); };
                         };
@@ -172,11 +174,11 @@ def test_web_is_converter_only_even_with_legacy_library_data():
                         const db = request.result;
                         const tx = db.transaction('books', 'readonly');
                         const books = tx.objectStore('books').getAll();
-                        tx.oncomplete = () => { db.close(); resolve(books.result.map(b => [b.id, b.position])); };
+                        tx.oncomplete = () => { db.close(); resolve(books.result.map(b => [b.id, b.position, b.marker])); };
                         tx.onerror = () => { db.close(); reject(tx.error); };
                     };
                 })""")
-                assert records == [["legacy", 5]]
+                assert records == [["legacy", 5, "old book"]]
                 assert not errors, errors
             finally:
                 browser.close()
