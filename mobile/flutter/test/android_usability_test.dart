@@ -40,6 +40,10 @@ void main() {
   });
 
   testWidgets('pasted text joins the normal conversion queue', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       const MaterialApp(home: ConverterHome(initialLanguage: 'en')),
     );
@@ -66,8 +70,13 @@ void main() {
     );
     await tester.tap(find.text('Add'));
     await tester.pumpAndSettle();
-    expect(find.text('My story.txt'), findsOneWidget);
     expect(find.text('Convert (1)'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('My story.txt'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('My story.txt'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

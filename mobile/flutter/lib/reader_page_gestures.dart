@@ -1,3 +1,5 @@
+import 'dart:async';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
@@ -27,6 +29,8 @@ class _ReaderPageGesturesState extends State<ReaderPageGestures> {
   Duration? _time;
   double _maxDistance = 0;
   bool _eligible = false;
+  bool _tapExpired = false;
+  Timer? _tapTimer;
 
   void _down(PointerDownEvent event) {
     _contacts.add(event.pointer);
@@ -37,6 +41,13 @@ class _ReaderPageGesturesState extends State<ReaderPageGestures> {
     _start = event.localPosition;
     _time = event.timeStamp;
     _maxDistance = 0;
+    _tapExpired = false;
+    _tapTimer?.cancel();
+    _tapTimer = Timer(const Duration(milliseconds: 280), () {
+      _tapExpired = true;
+      // A stationary long press belongs to text selection, not page turns.
+      if (_maxDistance <= 12) _eligible = false;
+    });
     _eligible = widget.canTurn?.call() ?? true;
   }
 
@@ -48,6 +59,7 @@ class _ReaderPageGesturesState extends State<ReaderPageGestures> {
 
   void _up(PointerUpEvent event) {
     _contacts.remove(event.pointer);
+    _tapTimer?.cancel();
     final start = _start;
     if (!_eligible || _contacts.isNotEmpty || start == null) return;
     _eligible = false;
@@ -60,7 +72,8 @@ class _ReaderPageGesturesState extends State<ReaderPageGestures> {
       (delta.dx < 0 ? widget.onNext : widget.onPrevious)();
       return;
     }
-    if (elapsed > const Duration(milliseconds: 280) ||
+    if (_tapExpired ||
+        elapsed > const Duration(milliseconds: 280) ||
         _maxDistance > 12 ||
         delta.distance > 12) {
       return;
@@ -78,6 +91,12 @@ class _ReaderPageGesturesState extends State<ReaderPageGestures> {
   }
 
   @override
+  void dispose() {
+    _tapTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => Listener(
     behavior: HitTestBehavior.opaque,
     onPointerDown: _down,
@@ -85,6 +104,7 @@ class _ReaderPageGesturesState extends State<ReaderPageGestures> {
     onPointerUp: _up,
     onPointerCancel: (event) {
       _contacts.remove(event.pointer);
+      _tapTimer?.cancel();
       _eligible = false;
     },
     child: widget.child,
