@@ -68,6 +68,7 @@ void main() {
           .at(1),
       'First chapter of a test book.',
     );
+    await tester.pump(); // Rebuild the submit button after entering text.
     await tester.tap(find.text('Add'));
     await tester.pumpAndSettle();
     expect(find.text('Convert (1)'), findsOneWidget);
