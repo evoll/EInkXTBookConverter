@@ -237,6 +237,29 @@ class BookLibrary {
     }
   }
 
+  /// PDF page indices are independent from older text-section progress.
+  Future<int> readPdfPosition(LibraryBook book) async {
+    try {
+      final file = File(_path(book.id, 'pdf-position'));
+      if (await file.length() > 32) return 0;
+      final value = int.tryParse(await file.readAsString());
+      return value != null && value >= 0 ? value : 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  Future<void> savePdfPosition(LibraryBook book, int page) async {
+    if (page < 0) throw const FormatException('Invalid PDF page');
+    final temporary = File(_path(book.id, 'pdf-position.tmp'));
+    try {
+      await temporary.writeAsString(page.toString(), flush: true);
+      await temporary.rename(_path(book.id, 'pdf-position'));
+    } finally {
+      if (await temporary.exists()) await temporary.delete();
+    }
+  }
+
   Future<void> remove(LibraryBook book) async {
     final directory = Directory('${root.path}/${book.id}');
     if (!validId(book.id)) throw const FormatException('Invalid library ID');

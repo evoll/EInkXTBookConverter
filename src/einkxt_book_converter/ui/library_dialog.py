@@ -4,11 +4,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable
 
-from PySide6.QtCore import QSize
-from PySide6.QtGui import QIcon
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QFileDialog, QHBoxLayout, QLabel,
-    QLineEdit, QListWidget, QListWidgetItem, QListView, QMessageBox, QPushButton, QPlainTextEdit, QSpinBox, QVBoxLayout,
+    QLineEdit, QListWidget, QListWidgetItem, QListView, QMessageBox, QPushButton, QPlainTextEdit, QSpinBox, QScrollArea, QVBoxLayout,
 )
 
 from ..library import BookLibrary, LibraryBook, split_reader_text, search_reader_sections
@@ -129,6 +129,89 @@ class ReaderDialog(QDialog):
             return
         self.position = position
         self.show_part()
+
+
+class PdfReaderDialog(QDialog):
+    def __init__(self, parent, library: BookLibrary, book: LibraryBook, renderer, english: bool):
+        super().__init__(parent)
+        self.library, self.book, self.renderer = library, book, renderer
+        self.t = lambda ru, en: en if english else ru
+        self.position = min(library.read_pdf_position(book), renderer.page_count - 1)
+        self.setWindowTitle(book.title)
+        self.resize(850, 730)
+        layout = QVBoxLayout(self)
+        self.scroll = QScrollArea()
+        self.scroll.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.image = QLabel()
+        self.scroll.setWidget(self.image)
+        layout.addWidget(self.scroll, 1)
+        self.status = QLabel()
+        self.status.setWordWrap(True)
+        layout.addWidget(self.status)
+        bar = QHBoxLayout()
+        self.previous = QPushButton(self.t("Назад", "Previous"))
+        self.previous.clicked.connect(lambda: self.go(self.position - 1))
+        self.next = QPushButton(self.t("Далее", "Next"))
+        self.next.clicked.connect(lambda: self.go(self.position + 1))
+        self.page = QSpinBox()
+        self.page.setRange(1, renderer.page_count)
+        self.progress = QLabel()
+        jump = QPushButton(self.t("Перейти", "Go"))
+        jump.clicked.connect(lambda: self.go(self.page.value() - 1))
+        self.zoom = QSpinBox()
+        self.zoom.setRange(50, 300)
+        self.zoom.setValue(100)
+        self.zoom.setSuffix("%")
+        self.zoom.valueChanged.connect(self.fit_page)
+        for widget in (self.previous, self.page, self.progress, jump, self.next):
+            bar.addWidget(widget)
+        bar.addStretch()
+        bar.addWidget(QLabel(self.t("Масштаб", "Zoom")))
+        bar.addWidget(self.zoom)
+        layout.addLayout(bar)
+        self.pixmap = QPixmap()
+        self.go(self.position)
+
+    def go(self, page: int):
+        if not 0 <= page < self.renderer.page_count:
+            return
+        try:
+            pixmap = QPixmap()
+            if not pixmap.loadFromData(self.renderer.render(page)):
+                raise ValueError(self.t("Не удалось открыть страницу", "Could not open page"))
+        except Exception as error:
+            self.status.setText(str(error))
+            return
+        self.position = page
+        self.pixmap = pixmap
+        self.status.clear()
+        try:
+            self.library.save_pdf_position(self.book, page)
+        except (OSError, ValueError) as error:
+            self.status.setText(str(error))
+        self.page.setValue(page + 1)
+        self.progress.setText(f"/ {self.renderer.page_count}")
+        self.previous.setEnabled(page > 0)
+        self.next.setEnabled(page + 1 < self.renderer.page_count)
+        self.fit_page()
+        self.scroll.horizontalScrollBar().setValue(0)
+        self.scroll.verticalScrollBar().setValue(0)
+
+    def fit_page(self, *_):
+        if not hasattr(self, "pixmap") or self.pixmap.isNull():
+            return
+        # The zoom value is relative to fitting the page in the viewport.
+        viewport = self.scroll.viewport().size()
+        factor = self.zoom.value() / 100
+        size = QSize(max(1, int(viewport.width() * factor)), max(1, int(viewport.height() * factor)))
+        scaled = self.pixmap.scaled(size, Qt.AspectRatioMode.KeepAspectRatio,
+                                    Qt.TransformationMode.SmoothTransformation)
+        self.image.setPixmap(scaled)
+        self.image.resize(scaled.size())
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.fit_page()
 
 
 class ReaderBookmarksDialog(QDialog):
@@ -323,7 +406,12 @@ class LibraryDialog(QDialog):
         book = self.selected()
         if book:
             try:
-                ReaderDialog(self, self.library, book, self.english).exec()
+                if book.name.lower().endswith(".pdf"):
+                    from ..pdf_reader import PdfPageReader
+                    with PdfPageReader(self.library.path(book)) as renderer:
+                        PdfReaderDialog(self, self.library, book, renderer, self.english).exec()
+                else:
+                    ReaderDialog(self, self.library, book, self.english).exec()
                 self.refresh()
             except Exception as error:
                 QMessageBox.warning(self, self.windowTitle(), str(error))

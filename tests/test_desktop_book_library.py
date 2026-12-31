@@ -84,3 +84,39 @@ def test_reader_bookmarks_persist_independently_of_position(tmp_path):
     (library.path(saved).parent / "bookmarks.json").write_text("invalid", encoding="utf-8")
     assert reopened.read_bookmarks(saved) == []
     assert reopened.read_text(saved).strip() == "Test book"
+
+
+def test_pdf_page_reader_renders_one_page_without_ocr(tmp_path):
+    import pytest
+    pytest.importorskip("pypdfium2")
+    from io import BytesIO
+    from PIL import Image, ImageChops
+    from reportlab.pdfgen import canvas
+    from einkxt_book_converter.pdf_reader import PdfPageReader, MAX_PAGE_SIDE
+
+    source = tmp_path / "pages.pdf"
+    pdf = canvas.Canvas(str(source), pagesize=(300, 500))
+    pdf.setFillColorRGB(0, 0, 0)
+    pdf.rect(30, 30, 120, 120, fill=1)
+    pdf.showPage()
+    pdf.setPageSize((500, 300))
+    pdf.drawString(40, 100, "Second page")
+    pdf.showPage()
+    pdf.save()
+    library = BookLibrary(tmp_path / "library")
+    book = library.add(source)
+    library.save_position(book, 7)
+    assert library.read_pdf_position(book) == 0
+    with PdfPageReader(library.path(book)) as reader:
+        assert reader.page_count == 2
+        with Image.open(BytesIO(reader.render(0))) as first, Image.open(BytesIO(reader.render(1))) as second:
+            assert first.height > first.width
+            assert second.width > second.height
+            assert max(first.size) == max(second.size) == MAX_PAGE_SIDE
+            assert ImageChops.difference(first.convert("RGB"), Image.new("RGB", first.size, "white")).getbbox()
+        with pytest.raises(ValueError):
+            reader.render(2)
+    library.save_pdf_position(book, 1)
+    assert library.read_pdf_position(book) == 1
+    assert library.list()[0].position == 7
+    assert library.path(book).read_bytes() == source.read_bytes()

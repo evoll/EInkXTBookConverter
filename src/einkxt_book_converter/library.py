@@ -225,6 +225,41 @@ class BookLibrary:
         finally:
             temporary.unlink(missing_ok=True)
 
+    def _pdf_position_path(self, book: LibraryBook) -> Path:
+        source = self.path(book)
+        path = source.parent / "pdf-position"
+        if source.name.casefold() == path.name.casefold():
+            raise ValueError("Book name conflicts with reader metadata")
+        return path
+
+    def read_pdf_position(self, book: LibraryBook) -> int:
+        try:
+            path = self._pdf_position_path(book)
+            if path.is_symlink() or path.stat().st_size > 32:
+                return 0
+            return max(0, int(path.read_text(encoding="ascii")))
+        except (OSError, ValueError):
+            return 0
+
+    def save_pdf_position(self, book: LibraryBook, page: int) -> None:
+        if type(page) is not int or page < 0:
+            raise ValueError("Invalid PDF page")
+        path = self._pdf_position_path(book)
+        with tempfile.NamedTemporaryFile(mode="w", encoding="ascii", dir=path.parent,
+                                         prefix=".pdf-position-", delete=False) as stream:
+            temporary = Path(stream.name)
+            try:
+                stream.write(str(page))
+                stream.flush()
+            except BaseException:
+                stream.close()
+                temporary.unlink(missing_ok=True)
+                raise
+        try:
+            temporary.replace(path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
     def remove(self, book: LibraryBook) -> None:
         shutil.rmtree(self.path(book).parent)
 

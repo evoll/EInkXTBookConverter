@@ -386,3 +386,30 @@ def test_desktop_reader_bookmarks_and_navigation(tmp_path, desktop_window):
     reader.update_bookmark(2, remove=True)
     assert library.read_bookmarks(book) == [0]
     assert library.list()[0].position == 0
+
+
+def test_desktop_pdf_reader_page_navigation(tmp_path, desktop_window):
+    from reportlab.pdfgen import canvas
+    from einkxt_book_converter.library import BookLibrary
+    from einkxt_book_converter.pdf_reader import PdfPageReader
+    from einkxt_book_converter.ui.library_dialog import PdfReaderDialog
+    source = tmp_path / "pages.pdf"
+    pdf = canvas.Canvas(str(source), pagesize=(300, 400))
+    pdf.drawString(30, 100, "First page")
+    pdf.showPage()
+    pdf.drawString(40, 100, "Second page")
+    pdf.showPage()
+    pdf.save()
+    library = BookLibrary(tmp_path / "library")
+    book = library.add(source)
+    with PdfPageReader(library.path(book)) as renderer:
+        dialog = PdfReaderDialog(desktop_window, library, book, renderer, True)
+        assert not dialog.pixmap.isNull()
+        assert dialog.page.value() == 1
+        dialog.go(1)
+        assert dialog.page.value() == 2
+        assert dialog.next.isEnabled() is False
+        assert library.read_pdf_position(book) == 1
+        dialog.zoom.setValue(200)
+        assert not dialog.pixmap.isNull()
+        dialog.close()

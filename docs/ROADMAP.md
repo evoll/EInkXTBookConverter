@@ -1,3 +1,8 @@
+## Stage 4.687 — Native on-demand PDF reading
+
+- Add offline page-preserving PDF viewers and separate persisted page progress on Android and Desktop; Web remains conversion-only.
+- Synchronize version 0.4.687 and Android build 4687.
+
 ## Stage 4.686 — Native reader bookmarks
 
 - Add persistent section bookmarks, navigation and independent atomic reader-state storage on Android and Desktop.

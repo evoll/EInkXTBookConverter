@@ -28,6 +28,11 @@ remove it themselves through the browser's site-data controls.
   matching text section, with a short excerpt for each matching section.
   Matches across section boundaries and in-section highlighting are not yet
   implemented.
+- PDF files open in an offline page-preserving viewer on Android/Desktop.
+  Only the requested page is rendered, with zoom and page navigation; the
+  page position is independent from the prior text-reader position.
+  PDF text selection, search, OCR inside the viewer and page bookmarks
+  are not implemented yet.
 - Create, list, navigate to and remove persistent section bookmarks on
   Android/Desktop. Bookmarks are saved in an independent atomic sidecar and
   do not overwrite the reading position or source book. A malformed sidecar
@@ -45,4 +50,4 @@ remove it themselves through the browser's site-data controls.
 Semantic navigation, reading settings, richer page and
 image rendering, annotations, collection management, backups, OPDS, website
 imports, file sharing, and cross-platform portability of reading records.
-The Android reader does not yet support PDF page rendering or API-only formats.
+The reader does not yet support API-only formats.

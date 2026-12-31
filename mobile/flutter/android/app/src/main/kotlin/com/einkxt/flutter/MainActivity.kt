@@ -71,6 +71,28 @@ class MainActivity : FlutterActivity() {
                     }
                 }.start()
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "einkxt/library_pdf")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "pageCount" && call.method != "renderPage") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                val id = call.argument<String>("id")
+                val index = call.argument<Int>("page")
+                if (id == null || (call.method == "renderPage" && index == null)) {
+                    result.error("invalid_library_pdf", "Missing PDF library ID or page.", null)
+                    return@setMethodCallHandler
+                }
+                Thread {
+                    try {
+                        val value: Any = if (call.method == "pageCount") LibraryPdfRenderer.count(this, id)
+                            else LibraryPdfRenderer.page(this, id, index!!)
+                        runOnUiThread { result.success(value) }
+                    } catch (error: Exception) {
+                        runOnUiThread { result.error("library_pdf_failed", error.message ?: "Cannot open PDF page.", null) }
+                    }
+                }.start()
+            }
         val preferences = getSharedPreferences("einkxt_settings", Context.MODE_PRIVATE)
         val restoredOutputTreeUri = preferences.getString(outputFolderPreferenceKey, null)
             ?.let { runCatching { Uri.parse(it) }.getOrNull() }

@@ -12,6 +12,7 @@ import 'batch_output_service.dart';
 import 'book_batch_runner.dart';
 import 'book_library.dart';
 import 'library_page.dart';
+import 'library_pdf_reader.dart';
 import 'folder_cache_handoff.dart';
 import 'folder_import_service.dart';
 import 'image_preview_sheet.dart';
@@ -851,6 +852,21 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
   Future<void> _openLibraryBook(LibraryBook book) async {
     if (_libraryBusy) return;
     await _withLibrary((library) async {
+      if (book.name.toLowerCase().endsWith('.pdf')) {
+        const channel = MethodChannel('einkxt/library_pdf');
+        final count = await channel.invokeMethod<int>('pageCount', {'id': book.id});
+        if (count == null || count <= 0) throw const FormatException('PDF has no pages.');
+        final position = await library.readPdfPosition(book);
+        if (!mounted) return;
+        await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
+          LibraryPdfReader(title: book.title, pageCount: count, position: position,
+            english: _useEnglish, loadPage: (page) async {
+              final bytes = await channel.invokeMethod<Uint8List>('renderPage', {'id': book.id, 'page': page});
+              if (bytes == null || bytes.isEmpty) throw const FormatException('Cannot render PDF page.');
+              return bytes;
+            }, onPosition: (page) => library.savePdfPosition(book, page))));
+        return;
+      }
       final text = await _service.readBookText(fileName: book.name, input: await library.read(book));
       final bookmarks = await library.readBookmarks(book);
       if (!mounted) return;
