@@ -880,7 +880,7 @@ class _ConverterHomeState extends State<ConverterHome> with WidgetsBindingObserv
       if (!mounted) return;
       await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
         LibraryReader(book: book, text: document.text, english: _useEnglish,
-          chapters: document.chapters, appearance: appearance, onAppearance: library.saveReaderAppearance,
+          chapters: document.chapters, notes: document.notes, illustrations: document.illustrations, appearance: appearance, onAppearance: library.saveReaderAppearance,
           bookmarks: bookmarks,
           onBookmarks: (positions) => library.saveBookmarks(book, positions),
           onPosition: (position) => library.savePosition(book, position),

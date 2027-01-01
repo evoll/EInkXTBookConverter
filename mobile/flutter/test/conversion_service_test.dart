@@ -1188,6 +1188,9 @@ void main() {
         'и снова <a type="note" l:href="#n1">1</a>.</p></section></body>'
         '<body name="notes"><section><p id="n1">Текст сноски.</p></section></body>'
         '</FictionBook>';
+    final document = await service.readBookForReader(
+      fileName: 'notes.fb2', input: Uint8List.fromList(utf8.encode(fb2)));
+    expect(document.notes.single.body, 'Текст сноски.');
     final result = await service.convert(
       fileName: 'notes.fb2', input: Uint8List.fromList(utf8.encode(fb2)), outputFormat: 'epub');
     final archive = ZipDecoder().decodeBytes(result.bytes);
@@ -3421,6 +3424,23 @@ $code````'''));
       outputFormat: 'txt',
     );
     expect(utf8.decode(restored.bytes), contains('Содержимое FB3 ZIP.'));
+  });
+
+  test('reader indexes internal EPUB headings and resolves footnotes', () async {
+    final document = await service.readBookForReader(fileName: 'book.epub',
+      input: _testEpub(withInternalHeading: true, withFootnotes: true));
+    final entry = document.chapters.singleWhere((item) => item.title == 'Глава A2');
+    expect(document.text.substring(entry.offset), startsWith(entry.title));
+    expect(document.notes.single.body, contains('Текст сноски'));
+  });
+
+  test('reader exposes FB3 illustrations before and after EPUB conversion', () async {
+    final source = _testFb3(withImage: true);
+    final book = await service.readBookForReader(fileName: 'book.fb3', input: source);
+    expect(book.illustrations.single.bytes, isNotEmpty);
+    final epub = await service.convert(fileName: 'book.fb3', input: source, outputFormat: 'epub');
+    final converted = await service.readBookForReader(fileName: 'book.epub', input: epub.bytes);
+    expect(converted.illustrations.single.bytes, orderedEquals(book.illustrations.single.bytes));
   });
 
   test('preserves bounded FB3 image relationships during import', () async {

@@ -1,3 +1,8 @@
+import 'dart:typed_data';
+
+typedef ReaderNote = ({String label, String body});
+typedef ReaderIllustration = ({String caption, Uint8List bytes});
+
 /// A stable text anchor in the same representation as legacy reader progress.
 class ReaderChapter {
   const ReaderChapter(this.title, this.offset, this.level);
@@ -6,7 +11,14 @@ class ReaderChapter {
 }
 
 class ReaderDocument {
-  const ReaderDocument(this.text, this.chapters);
+  const ReaderDocument(
+    this.text,
+    this.chapters, {
+    this.notes = const [],
+    this.illustrations = const [],
+  });
+  final List<ReaderNote> notes;
+  final List<ReaderIllustration> illustrations;
   final String text;
   final List<ReaderChapter> chapters;
 }

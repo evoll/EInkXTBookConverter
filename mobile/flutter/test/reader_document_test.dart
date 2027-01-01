@@ -28,7 +28,10 @@ void main() {
         document.text,
         await service.readBookText(fileName: 'book.md', input: bytes),
       );
-      expect(document.chapters.length, greaterThanOrEqualTo(2));
+      expect(document.chapters.map((c) => c.title), [
+        'Первая глава',
+        'Вторая глава',
+      ]);
       for (final entry in document.chapters) {
         expect(document.text.substring(entry.offset), startsWith(entry.title));
       }
@@ -84,6 +87,7 @@ void main() {
               addedAt: 0,
             ),
             text: text,
+            notes: const [(label: '1', body: 'A footnote')],
             chapters: [ReaderChapter('Chapter two', prefix.length + 1, 1)],
             english: true,
             onPosition: (_) async {},
@@ -95,9 +99,20 @@ void main() {
       );
       await tester.tap(find.byTooltip('Contents'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Notes'));
+      await tester.pumpAndSettle();
+      expect(find.text('A footnote'), findsOneWidget);
+      expect(saved, isEmpty);
+      await tester.tap(find.text('Chapters'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Chapter two'));
       await tester.pumpAndSettle();
       expect(saved, [(1, prefix.length + 1 - 4000)]);
+      final page = tester.widget<SelectableText>(find.byType(SelectableText));
+      final heading = page.textSpan!.children!.whereType<TextSpan>().singleWhere(
+        (span) => span.text == 'Chapter two',
+      );
+      expect(heading.style!.fontWeight, FontWeight.bold);
       expect(tester.takeException(), isNull);
     },
   );

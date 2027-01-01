@@ -117,3 +117,15 @@ Server mode is optional: local TXT, Markdown, FB2, EPUB, HTML/XHTML, DOCX and OD
 
 
 Android folder import uses the Storage Access Framework tree picker and recursively enumerates the selected tree. Traversal is capped at 32 directory levels and 1000 supported files, with 128 MiB per file and 256 MiB aggregate cached input limits. Selected files are copied into app cache for bounded processing and deleted after Flutter reads them; source documents are not modified.
+
+### Чтение и оглавление / Reading and contents
+
+В библиотеке откройте книгу и коснитесь центра страницы, если панель скрыта.
+В оглавлении выберите главу для перехода. Вкладки сносок и иллюстраций
+появляются при наличии распознанных данных. Иллюстрации можно увеличивать
+двумя пальцами. Закройте панель, чтобы вернуться к той же странице.
+
+Open a book from the library and tap the page center if the toolbar is hidden.
+Choose a chapter in Contents to jump to it. Notes and illustrations appear
+in separate tabs when detected. Pinch to zoom an illustration. Dismiss the
+panel to keep reading at the same position.

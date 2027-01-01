@@ -1450,6 +1450,7 @@ class ConversionService {
 
   BookContent _importBook(
     String fileName, Uint8List input, String extension, {
+    bool reader = false,
     bool splitEpubChapters = false,
     bool inspectImages = false,
     String txtEncoding = 'auto',
@@ -1469,13 +1470,13 @@ class ConversionService {
       'fb3' || 'fb3zip' => _parseFb3(input, fileName),
       'fb2zip' => _parseFb2Zip(input, fileName),
       'epub' || 'kepub' => _parseEpub(input, fileName,
-          splitChapters: splitEpubChapters, inspectImages: inspectImages),
+          splitChapters: reader || splitEpubChapters, inspectImages: inspectImages),
       'docx' => _parseDocx(input, fileName),
       'odt' => _parseOdt(input, fileName),
       'rtf' => _parseRtf(_decode(input), fileName),
       'fb2' => _parseFb2(_decode(input), fileName),
       'html' || 'htm' || 'xhtml' => _parseHtml(_decode(input), fileName),
-      'md' || 'markdown' => _parseMarkdown(_decodeWithEncoding(input, txtEncoding), fileName),
+      'md' || 'markdown' => _parseMarkdown(_decodeWithEncoding(input, txtEncoding), fileName, reader: reader),
       'txt' => _parseText(
         _decodeWithEncoding(input, txtEncoding), fileName,
         lineMode: txtLineMode, paragraphDetection: paragraphDetection,
@@ -1486,13 +1487,19 @@ class ConversionService {
 
   /// Non-destructive text reader over the same importers used for conversion.
   Future<String> readBookText({required String fileName, required Uint8List input}) =>
-      Isolate.run(() => _writeText(_importBook(fileName, input, _extension(fileName))));
+      Isolate.run(() => _writeText(_importBook(fileName, input, _extension(fileName), reader: true)));
 
   Future<ReaderDocument> readBookForReader({required String fileName, required Uint8List input}) =>
       Isolate.run(() {
         final chapters = <ReaderChapter>[];
-        final text = _writeText(_importBook(fileName, input, _extension(fileName)), chapters: chapters);
-        return ReaderDocument(text, chapters);
+        final book = _importBook(fileName, input, _extension(fileName), reader: true);
+        final notes = <ReaderNote>[];
+        final text = _writeText(book, chapters: chapters, readerNotes: notes);
+        return ReaderDocument(text, chapters, notes: notes, illustrations: [
+          for (final asset in book.assets)
+            if (asset.previewable && asset.bytes.isNotEmpty && asset.mediaType.startsWith('image/'))
+              (caption: asset.altText, bytes: asset.bytes),
+        ]);
       });
 
   /// Derive a bounded raster thumbnail from the imported book, without
@@ -4963,7 +4970,7 @@ class ConversionService {
     );
   }
 
-  BookContent _parseMarkdown(String text, String fileName) {
+  BookContent _parseMarkdown(String text, String fileName, {required bool reader}) {
     final front = readMarkdownFrontmatter(text);
     final metadata = front?.metadata ?? const <String, dynamic>{};
     text = front?.body ?? text;
@@ -5075,7 +5082,8 @@ class ConversionService {
             title = heading;
             titleFound = true;
           }
-          return;
+          // Conversion uses the first H1 as metadata. Readers also need its anchor.
+          if (!reader) return;
         }
         flushSection();
         sectionTitle = heading;
@@ -6587,7 +6595,7 @@ class ConversionService {
     return output.toString();
   }
 
-  String _writeText(BookContent book, {bool markdown = false, List<ReaderChapter>? chapters}) {
+  String _writeText(BookContent book, {bool markdown = false, List<ReaderChapter>? chapters, List<ReaderNote>? readerNotes}) {
     final noteLabels = <BookNote, String>{};
     final usedLabels = <String>{};
     for (final note in book.notes) {
@@ -6657,6 +6665,7 @@ class ConversionService {
         ? ''
         : '\n\n${book.notes.map((note) {
             final body = render(note.text);
+            readerNotes?.add((label: note.label, body: body));
             if (markdown) return '[^${noteLabels[note]}]: ${body.replaceAll('\n', '\n    ')}';
             return '${note.kind == 'footnote' ? 'Footnote' : 'Endnote'} ${note.label}: $body';
           }).join('\n\n')}';

@@ -37,6 +37,14 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // Recover transient files left behind if the process was killed during
+        // SAF folder import or a batch-output handoff.
+        synchronized(startupCleanupLock) {
+            if (!startupCleanupCompleted) {
+                runCatching { CacheTempCleanup.removeOrphanedFiles(cacheDir) }
+                startupCleanupCompleted = true
+            }
+        }
         readerKeys = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "einkxt/reader_keys").also { channel ->
             channel.setMethodCallHandler { call, result ->
                 if (call.method == "setEnabled") {
@@ -45,14 +53,6 @@ class MainActivity : FlutterActivity() {
                 } else {
                     result.notImplemented()
                 }
-            }
-        }
-        // Recover transient files left behind if the process was killed during
-        // SAF folder import or a batch-output handoff.
-        synchronized(startupCleanupLock) {
-            if (!startupCleanupCompleted) {
-                runCatching { CacheTempCleanup.removeOrphanedFiles(cacheDir) }
-                startupCleanupCompleted = true
             }
         }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "einkxt/pdf_ocr")
