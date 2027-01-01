@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'book_library.dart';
 import 'reader_page_gestures.dart';
 import 'reader_pagination.dart';
+import 'reader_document.dart';
+import 'reader_hardware_keys.dart';
 
 class LibraryPage extends StatefulWidget {
   const LibraryPage({
@@ -350,6 +352,11 @@ class LibraryReader extends StatefulWidget {
     required this.english,
     required this.onPosition,
     this.onReadingPosition,
+    this.chapters = const [],
+    this.notes = const [],
+    this.illustrations = const [],
+    this.appearance = const ReaderAppearance(),
+    this.onAppearance,
     this.bookmarks = const [],
     this.onBookmarks,
   });
@@ -358,6 +365,11 @@ class LibraryReader extends StatefulWidget {
   final bool english;
   final Future<void> Function(int) onPosition;
   final Future<void> Function(int, int)? onReadingPosition;
+  final List<ReaderChapter> chapters;
+  final List<ReaderNote> notes;
+  final List<ReaderIllustration> illustrations;
+  final ReaderAppearance appearance;
+  final Future<void> Function(ReaderAppearance)? onAppearance;
   final List<int> bookmarks;
   final Future<void> Function(List<int>)? onBookmarks;
   @override
@@ -366,11 +378,14 @@ class LibraryReader extends StatefulWidget {
 
 class _LibraryReaderState extends State<LibraryReader> {
   late final List<String> _sections;
+  final _sectionOffsets = <int>[];
   late int _part;
   late Set<int> _bookmarks;
   double _fontSize = 19;
   double _lineHeight = 1.55, _margin = 22;
-  String _paper = "system";
+  String _paper = "system", _font = "serif";
+  bool _justify = false, _volumeKeys = true;
+  ReaderHardwareKeys? _hardwareKeys;
   bool _chrome = true;
   late int _offset;
   List<int> _starts = [0];
@@ -384,6 +399,23 @@ class _LibraryReaderState extends State<LibraryReader> {
   void initState() {
     super.initState();
     _sections = splitReaderText(widget.text);
+    var base = 0;
+    for (final section in _sections) {
+      _sectionOffsets.add(base);
+      base += section.length;
+    }
+    _fontSize = widget.appearance.fontSize;
+    _lineHeight = widget.appearance.lineHeight;
+    _margin = widget.appearance.margin;
+    _paper = widget.appearance.paper;
+    _font = widget.appearance.font;
+    _justify = widget.appearance.justify;
+    _volumeKeys = widget.appearance.volumeKeys;
+    _hardwareKeys = ReaderHardwareKeys((forward) {
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) _turn(forward);
+    });
+    _hardwareKeys!.enable(_volumeKeys);
+
     _part = widget.book.position.clamp(0, _sections.length - 1).toInt();
     _offset = widget.book.textOffset.clamp(0, _sections[_part].length).toInt();
     _bookmarks = widget.bookmarks
@@ -393,6 +425,7 @@ class _LibraryReaderState extends State<LibraryReader> {
 
   @override
   void dispose() {
+    _hardwareKeys?.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -605,6 +638,117 @@ class _LibraryReaderState extends State<LibraryReader> {
     }
   }
 
+  Future<void> _contents() async {
+    final chapter = await showModalBottomSheet<ReaderChapter>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: DefaultTabController(
+          length:
+              1 +
+              (widget.notes.isEmpty ? 0 : 1) +
+              (widget.illustrations.isEmpty ? 0 : 1),
+          child: Column(
+            children: [
+              TabBar(
+                tabs: [
+                  Tab(text: t('Главы', 'Chapters')),
+                  if (widget.notes.isNotEmpty) Tab(text: t('Сноски', 'Notes')),
+                  if (widget.illustrations.isNotEmpty)
+                    Tab(
+                      icon: Icon(
+                        Icons.photo_library_outlined,
+                        semanticLabel: t('Иллюстрации', 'Illustrations'),
+                      ),
+                    ),
+                ],
+              ),
+              Expanded(
+                child: TabBarView(
+                  children: [
+                    if (widget.chapters.isEmpty)
+                      Center(
+                        child: Text(
+                          t('В книге нет глав', 'No chapters in this book'),
+                        ),
+                      )
+                    else
+                      ListView.builder(
+                        itemCount: widget.chapters.length,
+                        itemBuilder: (context, index) {
+                          final item = widget.chapters[index];
+                          return ListTile(
+                            contentPadding: EdgeInsets.only(
+                              left: 16.0 + 12 * (item.level - 1).clamp(0, 5),
+                              right: 16,
+                            ),
+                            title: Text(item.title),
+                            onTap: () => Navigator.pop(context, item),
+                          );
+                        },
+                      ),
+                    if (widget.notes.isNotEmpty)
+                      ListView.builder(
+                        itemCount: widget.notes.length,
+                        itemBuilder: (context, index) {
+                          final note = widget.notes[index];
+                          return ListTile(
+                            leading: Text(note.label),
+                            title: SelectableText(note.body),
+                          );
+                        },
+                      ),
+                    if (widget.illustrations.isNotEmpty)
+                      ListView.builder(
+                        itemCount: widget.illustrations.length,
+                        itemBuilder: (context, index) {
+                          final image = widget.illustrations[index];
+                          return Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Column(
+                              children: [
+                                InteractiveViewer(
+                                  child: Image.memory(
+                                    image.bytes,
+                                    cacheWidth: 1200,
+                                    fit: BoxFit.contain,
+                                    errorBuilder: (_, _, _) => Text(
+                                      t(
+                                        'Не удалось открыть изображение',
+                                        'Cannot display image',
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                if (image.caption.isNotEmpty)
+                                  Text(image.caption),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || chapter == null) return;
+    var offset = chapter.offset;
+    for (var index = 0; index < _sections.length; index++) {
+      if (offset < _sections[index].length || index == _sections.length - 1) {
+        await _go(
+          index,
+          offset: offset.clamp(0, _sections[index].length).toInt(),
+        );
+        return;
+      }
+      offset -= _sections[index].length;
+    }
+  }
+
   Future<void> _appearance() async {
     await showModalBottomSheet<void>(
       context: context,
@@ -674,6 +818,48 @@ class _LibraryReaderState extends State<LibraryReader> {
                       ),
                   ],
                 ),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    ChoiceChip(
+                      label: Text(t('С засечками', 'Serif')),
+                      selected: _font == 'serif',
+                      onSelected: (_) {
+                        setState(() => _font = 'serif');
+                        update(() {});
+                      },
+                    ),
+                    ChoiceChip(
+                      label: Text(t('Без засечек', 'Sans serif')),
+                      selected: _font == 'sans-serif',
+                      onSelected: (_) {
+                        setState(() => _font = 'sans-serif');
+                        update(() {});
+                      },
+                    ),
+                  ],
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(t('Выравнивание по ширине', 'Justify text')),
+                  value: _justify,
+                  onChanged: (value) {
+                    setState(() => _justify = value);
+                    update(() {});
+                  },
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    t('Листать клавишами громкости', 'Volume keys turn pages'),
+                  ),
+                  value: _volumeKeys,
+                  onChanged: (value) {
+                    setState(() => _volumeKeys = value);
+                    update(() {});
+                    _hardwareKeys?.enable(value);
+                  },
+                ),
                 const SizedBox(height: 12),
                 Text(
                   t(
@@ -687,6 +873,28 @@ class _LibraryReaderState extends State<LibraryReader> {
         ),
       ),
     );
+    try {
+      await widget.onAppearance?.call(
+        ReaderAppearance(
+          fontSize: _fontSize,
+          lineHeight: _lineHeight,
+          margin: _margin,
+          paper: _paper,
+          font: _font,
+          justify: _justify,
+          volumeKeys: _volumeKeys,
+        ),
+      );
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _error = t(
+            'Не удалось сохранить оформление.',
+            'Could not save reading appearance.',
+          ),
+        );
+      }
+    }
   }
 
   Widget _readingPage(BuildContext context) {
@@ -707,7 +915,7 @@ class _LibraryReaderState extends State<LibraryReader> {
       TextStyle(
         fontSize: _fontSize,
         height: _lineHeight,
-        fontFamily: 'serif',
+        fontFamily: _font,
         color: foreground,
       ),
     );
@@ -729,6 +937,48 @@ class _LibraryReaderState extends State<LibraryReader> {
                   .toDouble();
               final scaler = MediaQuery.textScalerOf(context);
               final direction = Directionality.of(context);
+              final section = _sections[_part];
+              final base = _sectionOffsets[_part];
+              final headings = widget.chapters
+                  .where(
+                    (chapter) =>
+                        chapter.offset < base + section.length &&
+                        chapter.offset + chapter.title.length > base,
+                  )
+                  .toList();
+              TextSpan styledRange(int start, int end) {
+                final spans = <TextSpan>[];
+                var cursor = start;
+                for (final heading in headings) {
+                  final from = (heading.offset - base)
+                      .clamp(cursor, end)
+                      .toInt();
+                  final to = (heading.offset + heading.title.length - base)
+                      .clamp(from, end)
+                      .toInt();
+                  if (to <= from) continue;
+                  if (cursor < from) {
+                    spans.add(TextSpan(text: section.substring(cursor, from)));
+                  }
+                  spans.add(
+                    TextSpan(
+                      text: section.substring(from, to),
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize:
+                            (style.fontSize ?? 19) *
+                            (heading.level <= 1 ? 1.25 : 1.1),
+                      ),
+                    ),
+                  );
+                  cursor = to;
+                }
+                if (cursor < end) {
+                  spans.add(TextSpan(text: section.substring(cursor, end)));
+                }
+                return TextSpan(style: style, children: spans);
+              }
+
               final key = (_part, width, height, style, scaler, direction);
               if (_paginationKey != key) {
                 _starts = readerPageStarts(
@@ -738,6 +988,7 @@ class _LibraryReaderState extends State<LibraryReader> {
                   style: style,
                   scaler: scaler,
                   direction: direction,
+                  styledRange: headings.isEmpty ? null : styledRange,
                 );
                 _paginationKey = key;
               }
@@ -755,10 +1006,21 @@ class _LibraryReaderState extends State<LibraryReader> {
                   child: SingleChildScrollView(
                     key: ValueKey((_part, _screen)),
                     controller: _scroll,
-                    child: SelectableText(
-                      _sections[_part].substring(_starts[_screen], end),
-                      style: style,
-                    ),
+                    child: headings.isNotEmpty
+                        ? SelectableText.rich(
+                            styledRange(_starts[_screen], end),
+                            style: style,
+                            textAlign: _justify
+                                ? TextAlign.justify
+                                : TextAlign.start,
+                          )
+                        : SelectableText(
+                            _sections[_part].substring(_starts[_screen], end),
+                            style: style,
+                            textAlign: _justify
+                                ? TextAlign.justify
+                                : TextAlign.start,
+                          ),
                   ),
                 ),
               );
@@ -775,6 +1037,14 @@ class _LibraryReaderState extends State<LibraryReader> {
         ? AppBar(
             title: Text(widget.book.title, overflow: TextOverflow.ellipsis),
             actions: [
+              if (widget.chapters.isNotEmpty ||
+                  widget.notes.isNotEmpty ||
+                  widget.illustrations.isNotEmpty)
+                IconButton(
+                  tooltip: t('Оглавление', 'Contents'),
+                  onPressed: _saving ? null : _contents,
+                  icon: const Icon(Icons.format_list_bulleted),
+                ),
               if (widget.onBookmarks != null)
                 IconButton(
                   tooltip: t('Закладки', 'Bookmarks'),

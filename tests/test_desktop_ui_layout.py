@@ -438,3 +438,30 @@ def test_desktop_library_favorite_filter_and_toggle(tmp_path, desktop_window):
     dialog.toggle_favorite()
     assert not library.list()[0].favorite
     assert dialog.list.count() == 0
+
+
+def test_reader_keyboard_crosses_section_boundaries(desktop_window, tmp_path):
+    from PySide6.QtTest import QTest
+    from einkxt_book_converter.library import BookLibrary
+    from einkxt_book_converter.ui.library_dialog import ReaderDialog
+
+    source = tmp_path / "long.txt"
+    source.write_text("A long test paragraph. " * 400, encoding="utf-8")
+    library = BookLibrary(tmp_path / "reader-library")
+    book = library.add(source)
+    reader = ReaderDialog(desktop_window, library, book, True)
+    try:
+        reader.show()
+        reader.text.setFocus()
+        QApplication.processEvents()
+        scroll = reader.text.verticalScrollBar()
+        scroll.setValue(scroll.maximum())
+        QTest.keyClick(reader.text, Qt.Key.Key_PageDown)
+        assert reader.position == 1
+        assert library.list()[0].position == 1
+        scroll.setValue(scroll.minimum())
+        QTest.keyClick(reader.text, Qt.Key.Key_PageUp)
+        assert reader.position == 0
+        assert library.list()[0].position == 0
+    finally:
+        reader.close()

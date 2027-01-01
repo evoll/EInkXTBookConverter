@@ -10,7 +10,15 @@ List<int> readerPageStarts(
   required TextStyle style,
   required TextScaler scaler,
   required TextDirection direction,
+  TextSpan Function(int, int)? styledRange,
 }) {
+  // A transient tiny viewport (keyboard, split screen) cannot fit even
+  // one line. Keep the whole section scrollable rather than creating one
+  // page per character and blocking the UI.
+  if (height < scaler.scale(style.fontSize ?? 19) * (style.height ?? 1.2) ||
+      width < 24) {
+    return [0];
+  }
   final boundaries = <int>[0];
   for (final rune in text.runes) {
     boundaries.add(boundaries.last + (rune > 0xffff ? 2 : 1));
@@ -25,10 +33,12 @@ List<int> readerPageStarts(
       var best = low;
       while (low <= high) {
         final mid = (low + high) ~/ 2;
-        painter.text = TextSpan(
-          text: text.substring(boundaries[start], boundaries[mid]),
-          style: style,
-        );
+        painter.text =
+            styledRange?.call(boundaries[start], boundaries[mid]) ??
+            TextSpan(
+              text: text.substring(boundaries[start], boundaries[mid]),
+              style: style,
+            );
         painter.layout(maxWidth: width.clamp(1.0, double.infinity).toDouble());
         if (painter.height <= height) {
           best = mid;

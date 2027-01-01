@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'reader_document.dart';
+
 /// A library entry owns a private copy of the source. Its display name is
 /// metadata only and is never used to construct a filesystem path.
 class LibraryBook {
@@ -285,6 +287,30 @@ class BookLibrary {
     try {
       await temporary.writeAsString(page.toString(), flush: true);
       await temporary.rename(_path(book.id, 'pdf-position'));
+    } finally {
+      if (await temporary.exists()) await temporary.delete();
+    }
+  }
+
+  Future<ReaderAppearance> readReaderAppearance() async {
+    try {
+      final file = File('${root.path}/reader-appearance.json');
+      if (await file.length() > 4096) return const ReaderAppearance();
+      return ReaderAppearance.fromJson(jsonDecode(await file.readAsString()));
+    } catch (_) {
+      return const ReaderAppearance();
+    }
+  }
+
+  Future<void> saveReaderAppearance(ReaderAppearance appearance) async {
+    await root.create(recursive: true);
+    final temporary = File('${root.path}/reader-appearance.tmp');
+    try {
+      await temporary.writeAsString(
+        jsonEncode(appearance.toJson()),
+        flush: true,
+      );
+      await temporary.rename('${root.path}/reader-appearance.json');
     } finally {
       if (await temporary.exists()) await temporary.delete();
     }
